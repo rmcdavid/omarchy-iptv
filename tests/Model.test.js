@@ -917,7 +917,8 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
   }, { files: ["Service.qml", "Service-pip.js", "Service-player.js", "Service-rewind.js", "Service-sources.js"],
        names: ["Service.qml", "Service-pip.js", "Service-player.js", "Service-rewind.js", "Service-sources.js"],
        // D-REL-16 (2026-11-25): each code-behind's first function is its build stamp.
-       moved: [24, 55, 17, 66], own: true, anchored: true, closes: true, viaPath: true })
+       // D-PLY-28 (2026-11-28): the player's 56th, startQueuedBehindProbe.
+       moved: [24, 56, 17, 66], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
@@ -7866,6 +7867,11 @@ checkCall("play fork: a zap at an attached player is not blind", () => Model.pla
 checkCall("play fork: stopping always goes back through a start", () => [Model.playFork({ playerPending: true, socketAttached: true, stopping: true }), Model.playFork({ playerPending: false, socketAttached: true, stopping: true })], ["start", "start"])
 checkCall("play fork: one control helper at a time, so a second intent queues", () => [Model.playFork({ socketAttached: true, controlBusy: true }), Model.playForkBlind({ playerPending: true, controlBusy: true })], ["queue", false])
 checkCall("play fork: no state at all is a start, never a zap into nothing", () => [Model.playFork(null), Model.playFork({}), Model.playForkBlind(null)], ["start", "start", false])
+checkCall("play fork (D-PLY-28): a start owed -- queued behind a probe, or a refused start's retry -- is a start over the birth edge it lit, an attached socket and a busy control slot; only a strict true counts", () => [
+  Model.playFork({ playerPending: true, startOwed: true }), Model.playFork({ socketAttached: true, startOwed: true }),
+  Model.playFork({ socketAttached: true, controlBusy: true, startOwed: true }), Model.playForkBlind({ playerPending: true, startOwed: true }),
+  Model.playFork({ playerPending: true, startOwed: "yes" })
+], ["start", "start", "start", false, "zap"])
 
 // zapArgs: Service.qml.playArgs, lifted. The additive flags decide whether
 // the far end refreshes the player's own now-playing record at all
@@ -10469,12 +10475,22 @@ check("D-PLY-4: a garbage or absent file is still a base, and a half-written rec
 // of its record, it was DROPPED - applyProbe()'s "nothing is running"
 // cleared nowPlaying, and drainPendingPlay() needs a nowPlaying. 28 of 30
 // trials at a 20 ms retry never started playing at all against 396a69a.
+// D-PLY-28 (2026-11-28): the second case read { seq: 6 } until then; the
+// three intents issued after the probe are now numbered past the record's
+// next number, 7 to 9, as if the probe had answered first.
 check("D-PLY-4: a probe an intent has overtaken keeps only its sequence resync", [
   Model.probeVerdict(5, 0, 0),          // the startup probe, nothing issued since
-  Model.probeVerdict(5, 0, 3),          // a play went out after it
+  Model.probeVerdict(5, 0, 3),          // three intents went out after it
   Model.probeVerdict(0, 2, 2),          // a fresh lock file, both sides at 2
   Model.probeVerdict(9, 4, 4).seq       // the resync is one past the record
-], [{ seq: 6, stale: false }, { seq: 6, stale: true }, { seq: 2, stale: false }, 10])
+], [{ seq: 6, stale: false }, { seq: 9, stale: true }, { seq: 2, stale: false }, 10])
+check("D-PLY-28: the intents a probe's answer has overtaken are numbered past the record's next number, the counter never goes back, and an answer nothing overtook resyncs as before", [
+  Model.probeVerdict(5, 0, 1).seq,      // one play queued behind the start-up probe: 7, not the 6 an older stop may hold
+  Model.probeVerdict(5, 4, 9).seq,      // five since: 6 + 5
+  Model.probeVerdict(5, 20, 30).seq,    // the counter is past the record already: it still moves on by the ten
+  Model.probeVerdict(5, 3, 1).seq,      // a counter below its issue (never produced): no negative gap
+  Model.probeVerdict(5, 2, 2)           // not overtaken
+], [7, 11, 30, 6, { seq: 6, stale: false }])
 check("D-PLY-4: staleness is measured BEFORE the resync, or every startup probe looks stale", (() => {
   // Reading it after moving playSeq is the mistake that silently switches
   // PO-3's mark off: the lock file always names a higher sequence than a
@@ -10547,7 +10563,7 @@ check("D-PLY-1: the respawn branch keeps the intent alive - wanted true, the obs
 })(), [true, true, false, false, true])
 check("D-PLY-4: applyProbe asks the decision instead of resyncing and then comparing", [
   /var verdict = Model\.probeVerdict\(probe\.seq, root\.probeSeq, root\.playSeq\)/.test(serviceSource),
-  /if \(verdict\.stale\) \{[\s\S]{0,400}?return\n\s+\}/.test(serviceSource),
+  /if \(verdict\.stale \|\| root\.startQueuedBehindProbe\(\)\) \{[\s\S]{0,400}?return\n\s+\}/.test(serviceSource),
   /root\.probeSeq = root\.playSeq[\s\S]{0,200}?playerProbeArgv/.test(serviceSource),
   /root\.playSeq = Math\.max\(root\.playSeq, probe\.seq \+ 1\)/.test(serviceSource)
 ], [true, true, true, false])
@@ -21267,6 +21283,290 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // above is the harness's alone. About 6 s.
     checkCall("D-PLY-78 (seeded world, slow players): 300 sequences of plays, stops and health restarts, half the starts and restarts holding the lock past a stop's wait -- nothing playing after a last stop, no zap into a player a stop then ladders, no last play dropped in silence or told falsely", () =>
       worldSweep(300, 4, 0.15, 0, 0, 0.5), { one: [], two: [], twoB: [], three: [], quiet: [] })
+
+    // ---- D-PLY-28 (lane-ply28r's orders and lane-ply28fix, 2026-11-28): a play made the moment a new shell answers ----
+    //
+    // player-scenario's P13 stops the player, restarts the shell and plays at
+    // the first instant the new shell answers. The play then lands inside
+    // the reattach probe Component.onCompleted sends (the D-PLY-4 window),
+    // and startPlayer's busy-slot branch queues it, lights the birth edge
+    // (`playerPending`) and arms the observer. Each check below is one order
+    // in which that play reached a player it should not, or none, driven
+    // through Service.qml's own functions. The fix: a start queued behind a
+    // probe (or a refused start's retry) is owed (`startOwed`), the play
+    // fork answers "start" for it, a probe it is queued behind is overruled
+    // by it, and an EOF while it is owed is a rung, not the play's end; and
+    // the intents a probe's answer has overtaken are numbered past the
+    // record's next number (Model.probeVerdict). The older shell's verbs in
+    // orders 2 to 5 are the detached stop it sent before it went away and the
+    // start that stop was waiting on, which P13's restart did not wait for
+    // (it waited for the player count, which reads 0 before that start has
+    // spawned). Each check is red on 7fd4dca except where it says it holds.
+    const PW28 = require("./player-world.js")
+    const PLAYER_GONE28 = (seq) => JSON.stringify({ ok: true, kind: "player.probe", running: false, responsive: false, pid: null, idle: null, stash: null, owner: null,
+                                                    seq, claimed: false, rewind: null, tls: null, launch: null, relay: null })
+    const FOUND28 = (seq, id) => probeOf({ seq, stash: STASH_OF(id, seq), launch: "current", relay: true })
+    const NOT_RUNNING28 = id => JSON.stringify({ ok: false, kind: "play", id, error: { code: "not_running", message: "mpv is not running" } })
+    // The observer's connect reaching a player on the socket, run through the
+    // Socket Component's own handler (h.socketChanged, compiled from the
+    // tree) on an object that reads connected, as the real Socket runs it
+    // inside the assignment (C4); and that player's EOF the same way.
+    const attach28 = h => { const s = { connected: true, write() {}, flush() {}, destroy() {} }; h.root.playerSocket = s; h.socketChanged.call(s); h.drain(); return s }
+    const eof28 = (h, s) => { s.connected = false; h.socketChanged.call(s); h.drain() }
+    const named28 = h => h.root.nowPlaying ? h.root.nowPlaying.id : null
+    const cards28 = h => toasts(h).map(t => t.split(" | ")[0])
+    // The player slot's runs with their --seq.
+    const seqAsks28 = h => {
+      const seen = []
+      let held = h.ids.playerProc.running
+      Object.defineProperty(h.ids.playerProc, "running", { get() { return held }, set(v) { held = v; if (v === true) { const c = H.helperView(h.ids.playerProc.command, h.ids.playerProc.environment); const i = c.indexOf("player"); const j = c.indexOf("--seq"); if (i !== -1 && c[i + 1] === "start") seen.push(Number(c[j + 1])) } }, configurable: true })
+      return seen
+    }
+    // playerSocketTimer on the clock as the repeating Timer it is (the world's
+    // own wrapper): fired, it stays armed unless its block stopped or
+    // restarted it. Put on the clock before the arm it is to see.
+    const hunt28 = h => {
+      const t = h.driveTimer("playerSocketTimer")
+      const pair = h.timed[h.timed.length - 1]
+      const fire = pair[1]
+      pair[1] = () => { const s = t.stops, r = t.restarts; fire(); if (t.stops === s && t.restarts === r) { t.running = true; t.armedAt = h.clock; t.armedInterval = t.interval } }
+      return t
+    }
+
+    // Order 1, the route the others rode on. The probe answers "nothing is
+    // running" after the play: stale, overruled, and the drain asked the
+    // play fork -- which read the busy branch's birth edge as a player up
+    // and answered "zap". So the user's first play went out as `play`, the
+    // control slot's lock-free verb, into whatever listened on the socket,
+    // and only its not_running answer turned it into the `player start` the
+    // lock orders behind a stop.
+    checkCall("D-PLY-28 order 1: a play made while the start-up reattach probe runs goes out, once that probe answers that nothing is running, as a `player start` -- never first as a lock-free zap at the socket", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.runPlayerProbe()
+      h.root.play(X.id, true, "")
+      h.drain()
+      exit(h, PLAYER_GONE28(5))
+      return [asks, zaps, named28(h)]
+    }, [["probe", "start:" + X.id], [], X.id])
+
+    // Order 2, and LOADED t12 of lane-ply28m's caged trials: that zap, slower
+    // than the socket hunt's 3 s burst (or loaded into a player an older
+    // shell's stop then laddered), left the hunt's own probe to answer -- not
+    // stale, the zap moved no sequence -- and its "nothing is running"
+    // cleared the play with nothing told.
+    checkCall("D-PLY-28 order 2: that play, with the socket hunt's 3 s burst spent meanwhile, is still asked for -- no zap, no probe of the hunt's, the channel named", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      hunt28(h)
+      h.root.runPlayerProbe()
+      h.root.play(X.id, true, "")
+      h.drain()
+      exit(h, PLAYER_GONE28(5))
+      h.elapse(3000)
+      if (h.ids.playerProc.running && asks[asks.length - 1] === "probe") exit(h, PLAYER_GONE28(6))
+      if (h.ids.controlProc.running) { h.ids.controlProc.running = false; h.root.handleControlResult(NOT_RUNNING28(X.id)); h.drain() }
+      return [asks, zaps, named28(h), cards28(h)]
+    }, [["probe", "start:" + X.id], [], X.id, []])
+
+    // Order 3: the play's arm (startPlayer's busy branch) connects to a player
+    // that is on the socket -- the older shell's, being laddered by its stop
+    // -- and that player dies while the probe is still out (it is slow over a
+    // busy player). handlePlayerGone counted only a start or a restart as "in
+    // flight", so the death read as the end of the play: `nowPlaying` and
+    // the queued id cleared, a "stopped unexpectedly" card, and the probe's
+    // stale answer then drained nothing.
+    checkCall("D-PLY-28 order 3: a player on the socket that dies while the start-up probe is still out, after the play's arm attached to it, does not take the queued play with it -- no card, and the play goes out once the probe answers", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h)
+      h.root.runPlayerProbe()
+      h.root.play(X.id, true, "")
+      h.drain()
+      const s = attach28(h)
+      eof28(h, s)
+      const between = [named28(h), h.root.pendingPlayId]
+      exit(h, PLAYER_GONE28(6))
+      return [between, asks, named28(h), cards28(h)]
+    }, [[X.id, X.id], ["probe", "start:" + X.id], X.id, []])
+
+    // D-PLY-80 (open), lane-ply28r's order 4, pinned as it is today so a fix
+    // shows here: the probe answers before the play, finds that same dying
+    // player alive, of this build and on the channel P13 plays, and adopts
+    // it. The play is then the row already playing (no verb, no sequence
+    // moved, no record), and the player's death a moment later -- attached,
+    // or not yet reached by the hunt -- ends it: told as "stopped
+    // unexpectedly", or, with the hunt's probe not stale, cleared in silence.
+    // Nothing this shell holds tells that player from a live one; the
+    // helper's lock does (the row).
+    checkCall("D-PLY-80 (open, today's loss pinned): a player the reattach adopted, which an older shell's stop ladders a moment after a play of its own channel, takes that play with it -- told attached, silent not", () => ["attached", "unattended"].map(how => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h)
+      hunt28(h)
+      h.root.runPlayerProbe()
+      exit(h, FOUND28(5, X.id))
+      const s = how === "attached" ? attach28(h) : null
+      const played = h.root.play(X.id, true, "")
+      h.drain()
+      if (s) eof28(h, s)
+      else {
+        h.elapse(3000)
+        if (h.ids.playerProc.running && asks[asks.length - 1] === "probe") exit(h, PLAYER_GONE28(6))
+      }
+      return [how, played, asks, named28(h), cards28(h)]
+    }), [["attached", true, ["probe"], null, ["74022 Playback stopped"]], ["unattended", true, ["probe", "probe"], null, []]])
+
+    // Order 5, the helper's half, in the seeded world (tests/player-world.js):
+    // the lock, its record, the ladder and the players. The older shell's
+    // start (seq 5) holds the lock past the restart, its player bound later
+    // in its lock section; that shell's stop (seq 6) waits for the lock. The
+    // new shell's play, queued behind its probe, was resynced to the record
+    // plus one -- 6, the older stop's own number -- so whichever of the two
+    // reached the lock second still ran (check_seq refuses only a LOWER
+    // seq), and when the stop was second it laddered the player the play had
+    // just been loaded into. Before the lock was even asked, order 1's zap
+    // could feed the older start's player directly; and a start refused
+    // `busy` behind the older stop's long ladder read that ladder's EOF,
+    // between its retries, as the play's end. 60 seeds; a seed is red when
+    // the play ends with the world playing something else or the shell
+    // naming nothing, or with a card. On 7fd4dca 41 of the 60.
+    checkCall("D-PLY-28 order 5 (seeded world): a play made at a new shell's start, while the older shell's start still holds the lock and that shell's stop waits for it, ends playing that channel, named, with no card", () => {
+      const red = []
+      for (let seed = 1; seed <= 60; seed++) {
+        const h = withThree(boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A)], KA), "lag", { bound: 1e7 }))
+        h.detached.length = 0
+        const w = PW28.playerWorld(h, { seed, sourceKey: KA, lockWaitMs: M.PLAYER_BOUNDS.lockMs + M.PLAYER_BOUNDS.lockPollMs })
+        const older = { kind: "older start", seq: 5 }
+        const p = { pid: 4290, alive: true, bound: false, channel: "", zapped: false, entries: 0 }
+        w.players.push(p)
+        w.player = p
+        w.record = 5
+        w.holder = older
+        const bindAt = w.between(0, 1500), releaseAt = bindAt + w.between(50, 2500)
+        w.events.push({ at: h.clock + bindAt, n: w.order++, label: "older spawn binds", fn: () => { p.bound = true } })
+        w.events.push({ at: h.clock + releaseAt, n: w.order++, label: "older start loads and releases", fn: () => { if (p.alive && p.channel === "") { p.channel = Y.id; p.entries++ } if (w.holder === older) w.holder = null } })
+        h.ids.Quickshell.execDetached(M.helperArgv(h.root.helperPath, M.playerStopArgv(h.root.socketPath, 6)))
+        h.root.runPlayerProbe()
+        h.root.play(X.id, true, "")
+        h.drain()
+        w.advance(60000)
+        const live = w.player && w.player.alive ? w.player : null
+        const ok = live !== null && live.channel === X.id && named28(h) === X.id && PW28.cardsOf(h).length === 0
+        if (!ok) red.push(seed)
+      }
+      return red
+    }, [])
+
+    // Rule 15's siblings of order 1 (lane-ply28fix). A second play made while
+    // the start-up probe is still out read the first play's birth edge the
+    // same way and went out at once as a zap; and a zap whose not_running
+    // answer queued its start behind the socket hunt's probe -- a probe that
+    // zap's intent does not make stale, it was issued before the probe --
+    // was zapped again by the drain and then cleared by that probe's
+    // "nothing is running" (LOADED t12's second half).
+    checkCall("D-PLY-28: a second play made while the start-up probe is still out queues behind it as the first did -- no lock-free zap at the socket -- and the last of them goes out as the start", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.runPlayerProbe()
+      h.root.play(X.id, true, "")
+      h.drain()
+      h.root.play(Y.id, true, "")
+      h.drain()
+      const meanwhile = zaps.slice()
+      exit(h, PLAYER_GONE28(5))
+      return [meanwhile, asks, zaps, named28(h)]
+    }, [[], ["probe", "start:" + Y.id], [], Y.id])
+    checkCall("D-PLY-28: a zap whose not_running answer queues its start behind the socket hunt's probe goes out as that start once the probe answers that nothing is running -- named, no second zap, no card", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      hunt28(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      exit(h, okStartSeq(X.id, h.root.playSeq))
+      h.root.play(Y.id, true, "")
+      h.drain()
+      h.elapse(3000)
+      const probing = asks[asks.length - 1]
+      h.ids.controlProc.running = false
+      h.root.handleControlResult(NOT_RUNNING28(Y.id))
+      h.drain()
+      exit(h, PLAYER_GONE28(h.root.playSeq - 1))
+      return [probing, asks, zaps, named28(h), cards28(h)]
+    }, ["probe", ["start:" + X.id, "probe", "start:" + Y.id], ["play:" + Y.id], Y.id, []])
+    // And the refused start's retry (lane-ply28r's P6): a start refused
+    // `busy` while the observer reached a player meanwhile -- one the verb
+    // holding the lock may be laddering -- was retried as a zap into it.
+    checkCall("D-PLY-28: a start refused busy while the observer has reached a player meanwhile is retried as a start, never as a zap into that player", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      attach28(h)
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      h.fireTimer("playRetryTimer")
+      h.drain()
+      return [asks, zaps, named28(h), cards28(h)]
+    }, [["start:" + X.id, "start:" + X.id], [], X.id, []])
+    // And the owed start is spent once a start goes out: after the retry's
+    // start answers and is observed, the next play is a zap again.
+    checkCall("D-PLY-28: once the owed start has gone out -- the refused start's retry, here -- and its player is observed, the next play is a zap again", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      h.fireTimer("playRetryTimer")
+      h.drain()
+      exit(h, okStartSeq(X.id, h.root.playSeq))
+      attach28(h)
+      h.root.play(Y.id, true, "")
+      h.drain()
+      return [asks, zaps, named28(h), h.root.startOwed]
+    }, [["start:" + X.id, "start:" + X.id], ["play:" + Y.id], Y.id, false])
+    // And the number: a play's start carries the same sequence whether the
+    // start-up probe answered before the play or after it (it was the
+    // record plus one after, plus two before).
+    checkCall("D-PLY-28: a play's start carries the same sequence whether the start-up probe answered before the play or after it", () => ["before", "after"].map(when => {
+      const h = withChannels(bootPlayer())
+      const seqs = seqAsks28(h)
+      h.root.runPlayerProbe()
+      if (when === "after") { h.root.play(X.id, true, ""); h.drain() }
+      exit(h, PLAYER_GONE28(5))
+      if (when === "before") { h.root.play(X.id, true, ""); h.drain() }
+      return [when, seqs]
+    }), [["before", [7]], ["after", [7]]])
+
+    // Two orders that HOLD on 7fd4dca, for what P13 reads (no change asked).
+    // (b) of D-PLY-28's row: a player slow under llvmpipe and load cannot by
+    // itself read as a dropped play, because `playing` is the birth edge
+    // while the start is out -- true from the play until the start answers
+    // or its own watchdog (58.25 s) stops it.
+    checkCall("D-PLY-28 order 6 (holds): a start that has not answered 15 s after the play keeps the channel named and `playing` true at every second of it -- a slow player alone does not read as a dropped play", () => {
+      const h = withChannels(bootPlayer())
+      h.root.play(X.id, true, "")
+      h.drain()
+      const seen = []
+      for (let t = 0; t < 15; t++) { h.elapse(1000); seen.push(h.root.playing === true) }
+      return [seen.filter(Boolean).length, named28(h), h.ids.playerProc.running === true, h.ids.playerProc.signals.slice()]
+    }, [15, X.id, true, []])
+
+    // And a start refused `no_socket` (a spawn slow to bind) or `busy` (the
+    // lock held, as by an older shell's stop) keeps the play and retries it,
+    // but `playing` reads false through each backoff (300, 600, 900 ms): a
+    // single read of `playing` that lands in a gap says idle about a play
+    // that goes on. (Not P13's DROPPED in practice: both refusals take 5 s
+    // or more to come, and P13's two reads followed the play within a second
+    // or two.)
+    checkCall("D-PLY-28 order 7 (holds, reads idle meanwhile): a start refused no_socket or busy keeps the play and starts it again, while `playing` reads false through the backoff", () => ["no_socket", "busy"].map(code => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      exit(h, refusedSeq(code, h.root.playSeq))
+      const gap = [h.root.playing === true, named28(h), h.ids.playRetryTimer.interval]
+      h.fireTimer("playRetryTimer")
+      h.drain()
+      return [code, gap, asks, h.root.playing === true, named28(h), toasts(h)]
+    }), ["no_socket", "busy"].map(code => [code, [false, X.id, 300], ["start:" + X.id, "start:" + X.id], true, X.id, []]))
   }
 
   // ---- restart on adoption (owner, 2026-10-31 and 2026-11-01), through Service.qml (N5) ----

@@ -599,6 +599,11 @@ Item {
   property var playerSocket: null           // the live Socket object, or null (C1)
   property bool playerWanted: false         // arms playerSocketTimer
   property bool playerPending: false        // a start we issued is not observable yet
+  // D-PLY-28: a `player start` of the intent decided and not yet issued --
+  // queued behind a probe in the player slot, or a refused start waiting
+  // out its backoff. `playerPending` lights the bar for it while no start is
+  // in flight, so the play fork reads this instead (Model.playFork).
+  property bool startOwed: false
   readonly property bool playerUp: (root.playerSocket !== null && root.playerSocket.connected) || root.playerPending
   readonly property bool playing: playerUp && nowPlaying !== null
   // PO 2026-09-24, amending R8 / R11 and UX ruling 9: the mark now SURVIVES a
@@ -2253,6 +2258,8 @@ Item {
 
   function probeOverruled() { return ServicePlayer.probeOverruled() }
 
+  function startQueuedBehindProbe() { return ServicePlayer.startQueuedBehindProbe() }
+
   function applyProbe(text) { return ServicePlayer.applyProbe(text) }
 
   function openOlderRestart(unsafe, migrated, pid, stash) { return ServicePlayer.openOlderRestart(unsafe, migrated, pid, stash) }
@@ -3720,9 +3727,11 @@ Item {
     onTriggered: {
       if (root.userStopped || !root.nowPlaying) return
       var id = String(root.nowPlaying.id)
+      // D-PLY-28: a refused start's retry is a start, never a zap into
+      // whatever the observer reached meanwhile (`startOwed`).
       var fork = Model.playFork({ socketAttached: root.socketAttached(), playerPending: root.playerPending,
                                   stopping: root.stopping, controlBusy: controlProc.running,
-                                  restartOwed: root.olderRestartOwed })
+                                  restartOwed: root.olderRestartOwed, startOwed: root.startOwed })
       if (fork === "queue") {
         root.pendingPlayId = id
         return

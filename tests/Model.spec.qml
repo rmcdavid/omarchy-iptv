@@ -755,6 +755,9 @@ TestCase {
     compare(Model.tlsReloadDisposition({ pending: true, nowPlayingId: "t:a", cacheDir: "/c", playerUp: true, channelsLoaded: true,
                                          hasChannel: true, sourceMatches: false }), "clear")
     compare(Model.playFork({ socketAttached: true, restartOwed: true }), "start")
+    // D-PLY-28: a start owed is a start over the birth edge it lit.
+    compare(Model.playFork({ playerPending: true, startOwed: true }), "start")
+    compare(Model.playFork({ playerPending: true }), "zap")
     compare(Model.olderRestartKeepsPause({ seq: 3, spent: true }, 3), true)
     compare(Model.olderRestartKeepsPause({ seq: 3, spent: true }, 4), false)
   }
@@ -799,7 +802,10 @@ TestCase {
 
   function test_probeAnIntentHasOvertakenKeepsOnlyItsResync() {
     compare(Model.probeVerdict(5, 0, 0), { seq: 6, stale: false })   // the startup probe
-    compare(Model.probeVerdict(5, 0, 3), { seq: 6, stale: true })    // a play went out after it
+    // D-PLY-28 (2026-11-28): { seq: 6 } until then; the three intents
+    // issued after it are numbered past the record's next number.
+    compare(Model.probeVerdict(5, 0, 3), { seq: 9, stale: true })    // three intents went out after it
+    compare(Model.probeVerdict(5, 0, 1).seq, 7)
     compare(Model.probeVerdict(0, 2, 2), { seq: 2, stale: false })
     // Measured before the resync, or a lock file that names a higher
     // sequence than a just-started shell makes every probe look stale - and

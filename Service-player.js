@@ -134,9 +134,12 @@
       root.olderRestart = Model.olderRestartWith(root.olderRestart, { spent: true })
       olderRestartTimer.stop()
     }
+    // D-PLY-28: and while a start is owed (queued behind a probe, or a
+    // refused start's backoff), the start branch too: the birth edge
+    // startPlayer lit for it is no player coming up.
     var fork = Model.playFork({ socketAttached: root.socketAttached(), playerPending: root.playerPending,
                                 stopping: root.stopping, controlBusy: controlProc.running,
-                                restartOwed: root.olderRestartOwed })
+                                restartOwed: root.olderRestartOwed, startOwed: root.startOwed })
     if (fork === "start") {
       root.startPlayer(channel)
       return true
@@ -173,6 +176,7 @@
   // against nothing is a cheap no-op that also tidies a stale socket.
   function stop() {
     root.pendingPlayId = ""
+    root.startOwed = false
     root.wantFocus = false
     focusTimer.stop()
     // Nothing queued may resurrect the player after a stop (D-LIVE-15).
@@ -633,14 +637,22 @@
   // drained, it put the player on the older channel under the newer name
   // until a health tick's repair, now that a retry made while a stop settles
   // keeps the queue (D-PLY-43).
+  // D-PLY-28: an id startPlayer queued behind a probe is a start owed, and
+  // it goes out as one. The fork read that start's own birth edge as a
+  // player coming up and zapped the socket, lock-free, at every shell start;
+  // a zap slower than the socket hunt then met the hunt's probe, whose true
+  // "nothing is running" cleared the play with nothing told.
   function drainPendingPlay() {
     var id = root.pendingPlayId
     root.pendingPlayId = ""
-    if (id === "" || root.userStopped || !root.nowPlaying) return
+    if (id === "") return
+    var owed = root.startOwed
+    root.startOwed = false
+    if (root.userStopped || !root.nowPlaying) return
     if (String(root.nowPlaying.id) !== String(id)) return
     var fork = Model.playFork({ socketAttached: root.socketAttached(), playerPending: root.playerPending,
                                 stopping: root.stopping, controlBusy: controlProc.running,
-                                restartOwed: root.olderRestartOwed })
+                                restartOwed: root.olderRestartOwed, startOwed: owed })
     if (fork === "zap") {
       root.runControl("play", root.playArgs(id))
       return
@@ -706,6 +718,9 @@
       // call in flight returns, the way a zap burst coalesces.
       root.playerPending = true
       root.playerWanted = true
+      // D-PLY-28: behind a probe, nothing is starting: the start is owed.
+      // (Behind a start or a restart, the one in flight brings a player up.)
+      if (root.playerKind === "probe") root.startOwed = true
       root.armPlayerSocket()
       root.pendingPlayId = Model.channelId(channel)
       return
@@ -737,6 +752,7 @@
     var argv = verb === "restart"
       ? Model.playerRestartArgv(root.socketPath, root.activeCacheDir, key, root.playSeq, scope, since, extra.args, fromRung, Quickshell.processId, keepPause, root.ownerToken)
       : Model.playerStartArgv(root.socketPath, root.activeCacheDir, key, root.playSeq, scope, since, extra.args, Quickshell.processId, keepPause, root.ownerToken)
+    root.startOwed = false
     root.sessionSocket = root.socketAttached() ? root.playerSocket : null
     root.sessionSeq = root.playSeq
     root.sessionInStop = root.stopping
@@ -1032,6 +1048,9 @@
       root.playRetries += 1
       playRetryTimer.interval = root.playRetryBaseMs * root.playRetries
       playRetryTimer.restart()
+      // D-PLY-28: the retry is this start again, not a zap into a player
+      // the observer reaches meanwhile (one an older verb is laddering).
+      root.startOwed = true
       root.noteSessionOutcome("retrying")
       return
     }
@@ -1153,6 +1172,14 @@
     root.timedOutPlay = null
   }
 
+  // D-PLY-28: startPlayer's busy branch queued the intent's start behind the
+  // probe in the player slot (the only writer that sets both), and the drain
+  // after this answer issues it.
+  function startQueuedBehindProbe() {
+    return root.startOwed && root.pendingPlayId !== "" && root.nowPlaying !== null
+      && String(root.nowPlaying.id) === String(root.pendingPlayId) && !root.userStopped
+  }
+
   function applyProbe(text) {
     var probe = Model.parsePlayerProbe(text)
     if (!probe.valid) {
@@ -1164,7 +1191,7 @@
       // D-PLY-35's probe was out lost its `nowPlaying`, its observer and its
       // hunt to the stopped start's failure, and the only card named that
       // start, so the play then played unobserved under an idle bar.
-      if (Model.probeVerdict(0, root.probeSeq, root.playSeq).stale) {
+      if (Model.probeVerdict(0, root.probeSeq, root.playSeq).stale || root.startQueuedBehindProbe()) {
         root.probeOverruled()
         return
       }
@@ -1193,7 +1220,11 @@
     // measured against.
     var verdict = Model.probeVerdict(probe.seq, root.probeSeq, root.playSeq)
     root.playSeq = verdict.seq
-    if (verdict.stale) {
+    // D-PLY-28: and a start queued behind this probe is the newer word too,
+    // whether or not an intent moved the counter (a zap issued before the
+    // probe whose not_running answer queued it): its "nothing is running"
+    // cleared the play the start was about to bring up.
+    if (verdict.stale || root.startQueuedBehindProbe()) {
       // Everything below is about a world the user has since moved on from;
       // the play they issued owns the outcome, and drainPendingPlay() is
       // about to deliver it.
@@ -2009,6 +2040,13 @@
       return
     }
     focusTimer.stop()
+    // D-PLY-28: a start owed for this intent -- queued behind a probe, or a
+    // refused start's retry -- has not run, so the player that died is not
+    // its player: the observer reached one that was there before it (an
+    // older shell's, which that shell's stop was laddering). Read as the
+    // play's end, it cleared the play and told "stopped unexpectedly".
+    var owedPlay = root.startQueuedBehindProbe() ? root.pendingPlayId : ""
+    var owedRetry = root.startOwed && playRetryTimer.running
     playRetryTimer.stop()
     playerSocketTimer.stop()
     var current = root.nowPlaying
@@ -2030,7 +2068,8 @@
     // that ladders a player down and spawns its replacement under one lock
     // delivers the old one's death here while that call is still running.
     var death = Model.playerDeathKind({
-      sessionInFlight: playerProc.running && (root.playerKind === "start" || root.playerKind === "restart"),
+      sessionInFlight: (playerProc.running && (root.playerKind === "start" || root.playerKind === "restart"))
+        || owedPlay !== "" || owedRetry,
       relaunchPending: root.relaunchPending,
       nowPlaying: current !== null,
       hasChannel: current !== null && !!root.channelIndex[String(current.id)],
@@ -2048,6 +2087,7 @@
     root.stopConfirmLook = false
     root.stopOlderStartOk = false
     root.pendingPlayId = ""
+    var retries = root.playRetries
     root.playRetries = 0
     // D-PLY-35: a stopped start whose player the socket reached has its end
     // told here, as every death is; the probe's later "nothing there" must
@@ -2077,10 +2117,17 @@
       // this death for the same reason a queued relaunch does.
       root.playerPending = true
       root.playerWanted = true
+      // D-PLY-28: and the start still owed goes out as it would have.
+      if (owedPlay !== "") root.pendingPlayId = owedPlay
+      if (owedRetry) {
+        root.playRetries = retries
+        playRetryTimer.restart()
+      }
       root.armPlayerSocket()
       root.noteSessionOutcome("respawning")
       return
     }
+    root.startOwed = false
     if (death === "relaunch") {
       // The health verdict's one automatic relaunch, a moment after the
       // exit: the old socket file is gone by then and a stop() in the
