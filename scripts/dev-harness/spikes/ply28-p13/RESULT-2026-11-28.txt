@@ -43,6 +43,11 @@ the heavy lock held, nice 10; the player on run.sh's software-GPU lever;
 stand-ins for omarchy-notification-send (logged every card: only "Bar setting
 ignored", 74016, in every arm) and hyprctl first on the harness's PATH. The
 crash journal read 89 before the first arm, after every arm and at the end.
+[2026-11-28, lane-ply28fix2, on the measure recheck: in every trials.sh arm.
+SITU-1's notify.log also holds one 74011 "Stream failed" card for the dead
+channel, from player-scenario's dead-channel segment, not from P13. And the
+arms ran (10:09-10:52) from this rig before it was committed (10:59:31),
+with run.sh's harness quickshell under no gdb; no crash followed.]
 
 trials.sh is P13's trial line for line -- `ipc stop`, until no player (10),
 until no record (6), `run.sh restart-shell`, play_asap -- after
@@ -53,6 +58,14 @@ shell with its kernel start time, every player.lock change, every console
 line of harness.log, stamped), and `ipc playerTrace` every 250 ms from the
 play until the observer has been on a player for 2 s or 60 s pass.
 scenario.sh runs player-scenario.sh whole beside the sampler.
+[2026-11-28, lane-ply28fix2, on the measure recheck: "line for line" but
+that poll, and it is the difference that mattered. P13 moved on at the
+record, so its next stop met the previous trial's start still holding the
+lock (in SITU-1's procs at 18 of P13's 20 restarts); the rig's 2 s on a
+player let that start finish (a trial's stop met a running start at most 3
+times in 224 trials). So "no harness step lost a play" covers the rig's
+pacing, not P13's; docs/QA-RESULTS.md "D-PLY-28: fixed" has the orders that
+live in it.]
 classify.py merges a trial's files into its `timeline` and the row below.
 
 The arms
@@ -63,6 +76,13 @@ LOADED   ply28-p13-20261128-101715-3766408   10:17:50-10:31:29  2.37 (after 20 s
 IDLE-2   ply28-p13-20261128-103616-3832758   10:36:33-10:41:09  1.17 / 1.61 2.44 3.31                       40     40   0     0        0
 SITU-1   player-20261128-104139-3856371      10:41:39-10:47:14  2.29 / 2-3 (not sampled per trial)          20     20   0     0        0
 BASE-1   ply28-p13-20261128-104742-3876661   10:47:55-10:52:11  1.49 / 1.45 3.54 5.45  (202a7bc)            40     40   0     0        0
+[2026-11-28, lane-ply28fix2, on the measure recheck: LOADED's wall clock ran
+to 10:32:06, t104's end (it ran 10:31:59-10:32:06), not 10:31:29. SITU-1's
+load (2.29 at its start, 2.01 at its end) puts it outside 3-6, and its
+"20 OK" is P13's three checks, which see neither half of this drop (the
+bracket under "What P13 reads of it"); its 0 drops is read from its procs
+instead: each of P13's 20 restarts was followed by a zap (+1.2-1.5 s), a
+`player start` (+1.7-2.0 s) and an mpv.]
 
 IDLE-1 ran with sampler.py before its young-process re-read (a fork caught
 inside exec was ignored for good, so 3 of 40 rows miss the mpv column); the
@@ -76,7 +96,11 @@ every arm's folders for the tables below).
 LOADED: two CPU loops (`timeout 870 nice -n 19 python3 -I -c
 'while 1: pass'`, pids 3767233 and 3767234) from 10:17:30; the second was
 ended by its pid at 10:20:14, load 6.14 and rising past the brief's 3-6, so
-trials 1-11 ran under two loops; the first ran to its timeout (10:32:00):
+trials 1-11 ran under two loops [lane-ply28fix2, on the measure recheck:
+trials 1-12, the drop among them -- t12's play landed at 10:19:33.25 and
+its poll ran to 10:20:33 -- and the load was falling from 8.48 by then:
+t11 started at 7.36, t12 at 8.48 (10:19:30), t13 at 4.24]; the first ran
+to its timeout (10:32:00):
 14.5 minutes of added load in all. LOADED's plays by load: 2 below 3, 100 in
 3-6 (all OK), 2 above 6: t11 at 7.97 (OK, attached at 4.50 s) and t12 at 8.48
 (DROPPED). SITU-1: 190 passed, 9 failed (the 9 window checks a cage cannot
@@ -131,6 +155,19 @@ What P13 reads of it. P13's dropped check is `until_eq true 15 svc
 poll comes before step 6; the drop then reads only as P13's lost-record count
 (t12: playing at 0.18 s, the record NOSESSION, P13's "loses its session
 record" red) -- the row's "a drop on trial 5 also reds P13's record check".
+[2026-11-28, lane-ply28fix2, on the measure recheck: wrong. In P13's pacing
+this drop reads as NOTHING. trials.sh asked until_session only after its
+poll ended, so t12's NOSESSION was read at +70.7 s, where P13 at 7fd4dca
+asked it straight after `playing` first read true; t12's playerTrace held
+the session t:live1 from +0.18 s to +4.17 s. And P13 read the record on
+disk, which a 20 ms reader beside this rig saw land 0.96-1.81 s after the
+play in 30 trials (load 2.2-4.6; at t12's 8.48 UNVERIFIED), before the
+hunt's probe could clear it (out at +2.95 s, answered at +4.16 s in t12).
+The row's phrase of 2026-11-02 is P13's FINAL check, "the record names the
+channel that is demonstrably playing", after a DROPPED last trial (RACE_TRIALS
+5): a DROPPED trial `continue`s past the losses count. And `playing` first
+read true at 0.09-0.31 s (trials.tsv), not within 0.2 s: 6 of LOADED's 104
+later, up to 0.305 s.]
 Its "15 s" is 150 polls of `ipc state` with a 0.1 s sleep each, longer than
 15 s of wall clock. How the recorded "DROPPED" lines (playing false at the
 first poll) arose is not observed here: this mechanism gives them only when
@@ -156,7 +193,9 @@ a proposed fix.
 UNVERIFIED, and where
 ---------------------
 - The live drop is one trial (LOADED t12, load 8.48, two loops); within load
-  3-6 no live trial dropped (0 of 100 LOADED, 0 of 20 SITU-1). The rate
+  3-6 no live trial dropped (0 of 100 LOADED, 0 of 20 SITU-1) [lane-ply28fix2:
+  0 of 100 LOADED; SITU-1 ran at 2-3, and its 0 is read from its procs,
+  above, not from P13's checks]. The rate
   recorded on 2026-11-02 (11 of 60 at load 3.2-4.6, BASE-1's tree among them)
   was not reproduced: BASE-1 0 of 40, its zaps faster still (no relay).
 - How the 2026-10-26 and 2026-11-02 "DROPPED" lines arose (above).
@@ -169,7 +208,8 @@ The trial tables
 ----------------
 Times are seconds after the play landed (play_asap's ok). Columns:
 classify.py's header. p13: pass, record (its lost-record count) or drop (its
-DROPPED line).
+DROPPED line). [lane-ply28fix2: the rig's reading of those, not P13's: the
+record is read after the poll, as the bracket above says.]
 
 IDLE-1
 trial  load       attempt  restart       loaded  probe        start           mpv            playing  attached  letgo  p13   class
