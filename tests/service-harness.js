@@ -91,7 +91,13 @@ function makeIds(h) {
   })
   // Timers do not run; restart() and stop() are COUNTED, so a test can see
   // that a watchdog was armed (R23c) without the harness running its clock.
-  const timer = name => ({ name, restarts: 0, stops: 0, restart() { this.restarts++ }, stop() { this.stops++ }, start() {}, running: false })
+  // And `running` reads as QML's Timer reads it after each of them (rule 10;
+  // the code recheck of D-PLY-28's 1411188, committed by lane-ply28fix2):
+  // handlePlayerGone asks playRetryTimer.running, the service's first read
+  // of a Timer's state, and a double that always read false hid the owed
+  // retry's EOF path from every check that does not drive that Timer.
+  // A `running:` binding in a Timer's own block is still not modelled.
+  const timer = name => ({ name, restarts: 0, stops: 0, restart() { this.restarts++; this.running = true }, stop() { this.stops++; this.running = false }, start() { this.running = true }, running: false })
   const view = name => ({ name, reload() {}, text() { return "" }, setText() {} })
   return {
     stateFile: h.stateFile,

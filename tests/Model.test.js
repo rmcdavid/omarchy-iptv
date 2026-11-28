@@ -21429,7 +21429,13 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // between its retries, as the play's end. 60 seeds; a seed is red when
     // the play ends with the world playing something else or the shell
     // naming nothing, or with a card. On 7fd4dca 41 of the 60.
-    checkCall("D-PLY-28 order 5 (seeded world): a play made at a new shell's start, while the older shell's start still holds the lock and that shell's stop waits for it, ends playing that channel, named, with no card", () => {
+    // [2026-11-28, lane-ply28fix2: it holds while the older shell zapped
+    // nothing after its last recorded verb, which is this world's (its stop
+    // is the record plus one). A zap writes no record, so an older shell
+    // that zapped after its last start numbers its stop past the record
+    // plus one, and the new start still gets the record plus two: the pin
+    // after this check, filed on D-PLY-80's row.]
+    checkCall("D-PLY-28 order 5 (seeded world): a play made at a new shell's start, while the older shell's start still holds the lock and that shell's stop waits for it -- a shell that zapped nothing after that start -- ends playing that channel, named, with no card", () => {
       const red = []
       for (let seed = 1; seed <= 60; seed++) {
         const h = withThree(boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A)], KA), "lag", { bound: 1e7 }))
@@ -21455,6 +21461,44 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       return red
     }, [])
+
+    // D-PLY-80 (open), the same cross-shell class by another road, pinned
+    // as it is today so a fix shows here (the code recheck of 1411188's
+    // probe, committed by lane-ply28fix2): order 5's world with the older
+    // shell's stop numbered past k zaps it made after its last start. Only
+    // start, restart and stop write the lock record, and play() moves the
+    // counter on every zap, so that stop carries the record plus 1 + k while
+    // the new shell's start still carries the record plus two. check_seq
+    // refuses only a LOWER number: at k = 1 the two tie and the stop ladders
+    // the new player whenever it reaches the lock second; at k = 2 the stop
+    // is the higher number in either order. The fix needs the helper (the
+    // row: an owner token on `player stop`).
+    checkCall("D-PLY-80 (open, the zap residual pinned): order 5's world with the older shell's stop numbered past one or two zaps it made after its last start -- the new shell's play is lost on 27 of 60 seeds at one zap and on all 60 at two", () => [1, 2].map(k => {
+      const red = []
+      for (let seed = 1; seed <= 60; seed++) {
+        const h = withThree(boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A)], KA), "lag", { bound: 1e7 }))
+        h.detached.length = 0
+        const w = PW28.playerWorld(h, { seed, sourceKey: KA, lockWaitMs: M.PLAYER_BOUNDS.lockMs + M.PLAYER_BOUNDS.lockPollMs })
+        const older = { kind: "older start", seq: 5 }
+        const p = { pid: 4290, alive: true, bound: false, channel: "", zapped: false, entries: 0 }
+        w.players.push(p)
+        w.player = p
+        w.record = 5
+        w.holder = older
+        const bindAt = w.between(0, 1500), releaseAt = bindAt + w.between(50, 2500)
+        w.events.push({ at: h.clock + bindAt, n: w.order++, label: "older spawn binds", fn: () => { p.bound = true } })
+        w.events.push({ at: h.clock + releaseAt, n: w.order++, label: "older start loads and releases", fn: () => { if (p.alive && p.channel === "") { p.channel = Y.id; p.entries++ } if (w.holder === older) w.holder = null } })
+        h.ids.Quickshell.execDetached(M.helperArgv(h.root.helperPath, M.playerStopArgv(h.root.socketPath, 6 + k)))
+        h.root.runPlayerProbe()
+        h.root.play(X.id, true, "")
+        h.drain()
+        w.advance(60000)
+        const live = w.player && w.player.alive ? w.player : null
+        const ok = live !== null && live.channel === X.id && named28(h) === X.id && PW28.cardsOf(h).length === 0
+        if (!ok) red.push(seed)
+      }
+      return [k, red.length]
+    }), [[1, 27], [2, 60]])
 
     // Rule 15's siblings of order 1 (lane-ply28fix). A second play made while
     // the start-up probe is still out read the first play's birth edge the
@@ -21492,6 +21536,29 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       exit(h, PLAYER_GONE28(h.root.playSeq - 1))
       return [probing, asks, zaps, named28(h), cards28(h)]
     }, ["probe", ["start:" + X.id, "probe", "start:" + Y.id], ["play:" + Y.id], Y.id, []])
+    // And the same overrule in applyProbe's OTHER branch, the answer it cannot
+    // read (the code recheck of 1411188, its c1; committed by lane-ply28fix2):
+    // a start in flight is stopped by its watchdog, D-PLY-35's probe goes
+    // out, a zap made meanwhile answers not_running and queues its start
+    // behind that probe, and the probe's answer is garbage. Without the
+    // overrule the unreadable branch settled the stopped start's failure --
+    // `nowPlaying` cleared, "Could not start playback" -- and the queued
+    // start was dropped.
+    checkCall("D-PLY-28: an answer D-PLY-35's probe cannot read, with a zap's not_running start queued behind that probe, does not end that start's play -- the start goes out, named, no card", () => {
+      const h = bootPlayer()
+      const asks = slotAsks(h)
+      playing(h)
+      h.root.play(Y.id, true, "")
+      h.drain()
+      const zapped = h.ids.controlProc.running === true
+      stopped(h)
+      exit(h, "")
+      h.ids.controlProc.running = false
+      h.root.handleControlResult(NOT_RUNNING28(Y.id))
+      h.drain()
+      exit(h, "not json")
+      return [zapped, asks, named28(h), cards28(h)]
+    }, [true, ["start:" + X.id, "probe", "start:" + Y.id], Y.id, []])
     // And the refused start's retry (lane-ply28r's P6): a start refused
     // `busy` while the observer reached a player meanwhile -- one the verb
     // holding the lock may be laddering -- was retried as a zap into it.
@@ -21506,6 +21573,43 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       h.drain()
       return [asks, zaps, named28(h), cards28(h)]
     }, [["start:" + X.id, "start:" + X.id], [], X.id, []])
+    // And the drain spends the owed start only on an id it drains (the code
+    // recheck of 1411188, its c2; committed by lane-ply28fix2). Every control
+    // reply's handler ends in drainPendingPlay -- status, tracks, pause and
+    // play -- so one that lands in the refused start's backoff with nothing
+    // queued must leave the retry owed: spent there, the retry zapped the
+    // player the observer had reached, the case the check above closes.
+    checkCall("D-PLY-28: a drain with nothing queued, in a refused start's backoff with the observer on a player, leaves the retry a start", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      attach28(h)
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      h.root.drainPendingPlay()
+      h.fireTimer("playRetryTimer")
+      h.drain()
+      return [asks, zaps, named28(h), cards28(h)]
+    }, [["start:" + X.id, "start:" + X.id], [], X.id, []])
+    // And the EOF of that player in the backoff (order 5's retry seeds, out
+    // of the world): a rung while the retry is owed, so the retry is kept
+    // armed and goes out as the start. Reachable only since the Timer double
+    // reads `running` as QML's does (tests/service-harness.js); with the
+    // double that always read false, the fixed tree read this EOF as the
+    // play's end.
+    checkCall("D-PLY-28: the EOF of the player the observer reached, in a refused start's backoff, is a rung -- the retry stays armed and goes out as the start, named, no card", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      const s = attach28(h)
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      eof28(h, s)
+      const between = [named28(h), h.ids.playRetryTimer.running === true, cards28(h)]
+      h.fireTimer("playRetryTimer")
+      h.drain()
+      return [between, asks, zaps, named28(h), cards28(h)]
+    }, [[X.id, true, []], ["start:" + X.id, "start:" + X.id], [], X.id, []])
     // And the owed start is spent once a start goes out: after the retry's
     // start answers and is observed, the next play is a zap again.
     checkCall("D-PLY-28: once the owed start has gone out -- the refused start's retry, here -- and its player is observed, the next play is a zap again", () => {
