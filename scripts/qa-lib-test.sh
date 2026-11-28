@@ -4531,6 +4531,65 @@ echo 1 >"$RS/rc"
 is "a shell that does not answer (qs exits 1) is restarted as recorded, whatever it printed" "$(rs_restart)" "set set [] 0 number asks=1 before"
 [[ -z $RS_ALT ]] || rm -rf "$RS_ALT"
 
+# ================== qa_p13_class and qa_player_verbs (D-PLY-28)
+
+section "qa_p13_class / D-PLY-28: what a P13 trial saw, on a player and not on \`playing\`"
+
+# The classes lane-ply28m measured: OK observed within 15 s and kept 2 s,
+# SLOW observed later inside the 60 s poll, DROPPED let go, OTHER the rest.
+# P13 read `playing` before, which the start owed behind the start-up probe
+# made true at once, so the loss it was written for read as a lost record.
+is "qa_p13_class: observed at 1.8 s and kept is OK" "$(qa_p13_class 1 1800 - 1)" "OK"
+is "qa_p13_class: observed at exactly the bound is OK" "$(qa_p13_class 1 15000 - 1)" "OK"
+is "qa_p13_class: observed a millisecond past it is SLOW" "$(qa_p13_class 1 15001 - 1)" "SLOW"
+is "qa_p13_class: observed at 17.5 s (a held lock's retries) is SLOW" "$(qa_p13_class 1 17500 - 1)" "SLOW"
+is "qa_p13_class: never observed and let go at 4.2 s (LOADED t12) is DROPPED" "$(qa_p13_class 1 - 4169 0)" "DROPPED"
+is "qa_p13_class: observed, then let go inside the 2 s it must be kept, is DROPPED" "$(qa_p13_class 1 1200 2100 0)" "DROPPED"
+is "qa_p13_class: a let-go reading earlier than an observed and kept play does not drop it" "$(qa_p13_class 1 1900 300 1)" "OK"
+is "qa_p13_class: a play the new shell never accepted is OTHER" "$(qa_p13_class 0 - - 0)" "OTHER"
+is "qa_p13_class: never observed and never let go is OTHER" "$(qa_p13_class 1 - - 0)" "OTHER"
+is "qa_p13_class: observed, not kept and never let go (another channel named) is OTHER" "$(qa_p13_class 1 1200 - 0)" "OTHER"
+is "qa_p13_class: a reading that is not a number is no observation" "$(qa_p13_class 1 NOSTATE - 1)" "OTHER"
+
+section "qa_player_verbs / D-PLY-28: the old shell's start and stop, counted before P13 restarts"
+
+# Stand-ins with a helper's argv shape -- `<interpreter> <helper> player
+# <verb> ...` -- as python3 runs a sleep under them, so /proc holds exactly
+# the items a helper's run does; each by the pid recorded at its start.
+PV=$TMP/pv
+mkdir -p "$PV/bin" "$PV/other/bin"
+printf '#!/usr/bin/python3\n' >"$PV/bin/omarchy-iptv"
+printf '#!/usr/bin/python3\n' >"$PV/other/bin/omarchy-iptv"
+ln -s "$PV/bin/omarchy-iptv" "$PV/link-omarchy-iptv"
+PV_PIDS=()
+pv_start() {   # pv_start <helper item> <verb...>
+  local helper=$1 i; shift
+  python3 -I -c 'import time; time.sleep(30)' "$helper" "$@" &
+  PV_PIDS+=("$!")
+  for ((i = 0; i < 50; i++)); do
+    grep -qaF -- "$helper" "/proc/$!/cmdline" 2>/dev/null && return 0
+    sleep 0.05
+  done
+  return 1
+}
+is "qa_player_verbs: nothing running is 0" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "0"
+pv_start "$PV/bin/omarchy-iptv" player stop --socket "$PV/mpv.sock" --seq 6
+is "qa_player_verbs: a running \`player stop\` is 1" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "1"
+pv_start "$PV/bin/omarchy-iptv" player probe --socket "$PV/mpv.sock"
+pv_start "$PV/bin/omarchy-iptv" player relay
+pv_start "$PV/bin/omarchy-iptv" play --socket "$PV/mpv.sock"
+is "qa_player_verbs: a probe, the relay and a zap are not counted" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "1"
+pv_start "$PV/link-omarchy-iptv" player start
+pv_start "$PV/bin/omarchy-iptv" player restart --from term
+is "qa_player_verbs: a start through a link to the helper and a restart are counted" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "3"
+pv_start "$PV/other/bin/omarchy-iptv" player stop --seq 9
+is "qa_player_verbs: another tree's helper is not this one" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "3"
+is "qa_player_verbs: and is counted as its own" "$(qa_player_verbs "$PV/other/bin/omarchy-iptv")" "1"
+for pid in "${PV_PIDS[@]}"; do qa_signal_named TERM "import time; time.sleep(30)" "$pid"; done
+for pid in "${PV_PIDS[@]}"; do timeout 10 tail --pid="$pid" -f /dev/null; wait "$pid" 2>/dev/null; done
+is "qa_player_verbs: and 0 once they have ended" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "0"
+is "qa_player_verbs: no helper named answers 0, not every process" "$(qa_player_verbs "")" "0"
+
 # CLAUDE.md rule 11, applied to this file: if a section stops executing, the
 # summary must say so rather than printing a smaller number nobody reads.
 # Raise this when you add a check; never lower it to make a run green.
@@ -4830,7 +4889,11 @@ is "a shell that does not answer (qs exits 1) is restarted as recorded, whatever
 # 860 -> 870 on 2026-11-28 (F-HARNESS-51, the daily run): restart-shell over
 # a stub qs and a stub quickshell, the seed the new shell is given. Red on
 # 3eae25c's run.sh (10 of 10: nobody asked), and on nine mutants of the fix.
-EXPECTED=870
+# 870 -> 889 on 2026-11-28 (D-PLY-28, lane-ply28fix): qa_p13_class's eleven
+# cases and qa_player_verbs' eight, over stand-in processes with a helper's
+# argv shape. New code, so red on one-decision mutants of each (QA-RESULTS
+# "D-PLY-28: fixed").
+EXPECTED=889
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

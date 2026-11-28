@@ -52,4 +52,6 @@ echo "== player-scenario exited $rc; loadavg $(cut -d' ' -f1-3 /proc/loadavg)"
 timeout 10 tail --pid="$SPID" -f /dev/null
 wait "$SPID" 2>/dev/null
 for f in "$SCRATCH"/transcripts/player-*.out; do [[ -f $f ]] && cp -p "$f" "$OUT/"; done
+# lane-ply28fix: P13's own per-trial folder beside its transcript (D-PLY-28).
+for f in "$SCRATCH"/transcripts/player-*-p13; do [[ -d $f ]] && cp -rp "$f" "$OUT/"; done
 exit "$rc"

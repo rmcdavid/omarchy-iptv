@@ -514,6 +514,69 @@ if not isinstance(s, dict) or not s.get("id"):
 print(s["id"])' "$1" 2>/dev/null || printf '%s\n' "$QA_NO_FILE"
 }
 
+# qa_p13_class <landed 0|1> <attached_ms|-> <letgo_ms|-> <kept 0|1>
+#   D-PLY-28 (lane-ply28fix, 2026-11-28): what one of player-scenario's P13
+#   trials saw, in lane-ply28m's classes. `landed` is whether the new shell
+#   accepted the play at all; `attached_ms` the first reading, in ms after
+#   the play landed, with the observer on a player (socketAttached) and the
+#   play's channel named; `letgo_ms` the first reading with nothing named;
+#   `kept` whether the attached play was still named, and observed, 2 s on.
+#     OK       observed within QA_P13_BOUND_MS and kept
+#     SLOW     observed later, within the QA_P13_SLOW_MS the poll runs, kept
+#     DROPPED  let go (nothing named), and not observed and kept
+#     OTHER    anything else: not landed, or neither kept nor let go
+#   P13 read `playing`, which the start owed behind the start-up probe makes
+#   true within 0.1-0.3 s of the play, so a play lost after that read as
+#   nothing but a lost record, and the "DROPPED" lines of 2026-10-26 and
+#   2026-11-02 said nothing of which of three things they were. The bound:
+#   the slowest of lane-ply28m's 224 caged trials was observed at 4.50 s
+#   (load 7.97), at most 2.57 s at load 3-6, so 15 s, P13's own figure, is
+#   3.3 times the slowest measured; 60 s outlasts a start's own watchdog
+#   (58.25 s), past which a play is no longer slow but failed.
+QA_P13_BOUND_MS=15000
+QA_P13_SLOW_MS=60000
+qa_p13_class() {
+  local landed=${1-} attached=${2--} letgo=${3--} kept=${4-0}
+  [[ $landed == 1 ]] || { printf 'OTHER\n'; return 0; }
+  if [[ $attached =~ ^[0-9]+$ && $kept == 1 ]]; then
+    if (( attached <= QA_P13_BOUND_MS )); then printf 'OK\n'; else printf 'SLOW\n'; fi
+    return 0
+  fi
+  if [[ $letgo =~ ^[0-9]+$ ]]; then printf 'DROPPED\n'; else printf 'OTHER\n'; fi
+}
+
+# qa_player_verbs <helper>: how many processes now run <helper>'s `player
+# start`, `player restart` or `player stop` -- an argv item that resolves to
+# <helper>, then the items `player` and the verb. D-PLY-28: P13 restarted the
+# shell while the older shell's stop still waited for the lock behind that
+# shell's own start, whose player then outlived the restart; a new shell
+# could adopt it and see it laddered under a play of its own channel
+# (D-PLY-80). The socket is not on a start's argv (it rides in the
+# environment since D-SINK-47, and a helper's environ is closed to this uid
+# by its shield), so the count is of the helper path: a run of the same tree
+# elsewhere counts too, which a caller must not have going. Read from /proc,
+# so nothing here finds a pid by pattern.
+qa_player_verbs() {
+  python3 -I -c '
+import os, sys
+helper = os.path.realpath(sys.argv[1])
+n = 0
+for entry in os.listdir("/proc"):
+    if not entry.isdigit() or int(entry) == os.getpid():
+        continue
+    try:
+        with open("/proc/%s/cmdline" % entry, "rb") as handle:
+            items = [os.fsdecode(i) for i in handle.read().split(b"\0")]
+    except OSError:
+        continue
+    for at, item in enumerate(items[:-2]):
+        if item.endswith("omarchy-iptv") and os.path.realpath(item) == helper:
+            if items[at + 1] == "player" and items[at + 2] in ("start", "restart", "stop"):
+                n += 1
+            break
+print(n)' "${1-}" 2>/dev/null || printf 'NOCOUNT\n'
+}
+
 # ------------------------------------------------------------ /proc reads
 
 # qa_cmdline <pid>: the process command line, space separated.
