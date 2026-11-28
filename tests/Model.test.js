@@ -21435,7 +21435,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // that zapped after its last start numbers its stop past the record
     // plus one, and the new start still gets the record plus two: the pin
     // after this check, filed on D-PLY-80's row.]
-    checkCall("D-PLY-28 order 5 (seeded world): a play made at a new shell's start, while the older shell's start still holds the lock and that shell's stop waits for it -- a shell that zapped nothing after that start -- ends playing that channel, named, with no card", () => {
+    checkCall("D-PLY-28 order 5 (seeded world): a play made at a new shell's start, while the older shell's start still holds the lock and that shell's stop waits for it -- a shell that numbered no intent after that start that wrote no record -- ends playing that channel, named, with no card", () => {
       const red = []
       for (let seed = 1; seed <= 60; seed++) {
         const h = withThree(boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A)], KA), "lag", { bound: 1e7 }))
@@ -21671,6 +21671,82 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       h.drain()
       return [code, gap, asks, h.root.playing === true, named28(h), toasts(h)]
     }), ["no_socket", "busy"].map(code => [code, [false, X.id, 300], ["start:" + X.id, "start:" + X.id], true, X.id, []]))
+
+    // The second code recheck of ply28 (2026-11-28) mutated three decisions
+    // of the fix that no check above held (its d1, d2 and d3) and drove one
+    // order no lane named (its e1, which predates the fix). Each check is
+    // red on its own mutant; the last is red on 26be748 and on 7fd4dca.
+    // d1: the owed-retry reading of an EOF asks for an ARMED retry, so an
+    // EOF while the play's start is queued behind the probe (order 3) arms
+    // none, and nothing zaps after that start goes out.
+    checkCall("D-PLY-28: an EOF while the play's start is queued behind the start-up probe arms no retry -- the start goes out when the probe answers, and no zap follows it", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.runPlayerProbe()
+      h.root.play(X.id, true, "")
+      h.drain()
+      const s = attach28(h)
+      eof28(h, s)
+      exit(h, PLAYER_GONE28(6))
+      const armed = h.ids.playRetryTimer.running === true
+      if (armed) { h.fireTimer("playRetryTimer"); h.drain() }
+      return [armed, asks, zaps, named28(h), cards28(h)]
+    }, [false, ["probe", "start:" + X.id], [], X.id, []])
+    // d2: only an OWED start makes the queue a start behind the probe. The
+    // attached player's death while a zap burst's last zap waits for the
+    // control slot (nothing owed) is the play's end, as before the fix --
+    // not a rung of a start nobody issued. Holds on 7fd4dca too.
+    checkCall("D-PLY-28: the attached player's death while a zap burst's last zap waits for the control slot is read as it was before D-PLY-28 -- the play's end, told -- not a rung of a start nobody issued", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      exit(h, okStartSeq(X.id, h.root.playSeq))
+      const s = attach28(h)
+      h.root.play(Y.id, true, "")
+      h.drain()
+      h.root.play(X.id, true, "")
+      h.drain()
+      const queued = [h.root.pendingPlayId, h.ids.controlProc.running === true]
+      eof28(h, s)
+      return [queued, asks, zaps, named28(h), h.root.playerPending, h.root.pendingPlayId, h.root.relaunchPending, cards28(h)]
+    }, [[X.id, true], ["start:" + X.id], ["play:" + Y.id], null, false, "", false, ["74022 Playback stopped"]])
+    // d3: the backoff's EOF, a rung, keeps the retry count, so the next
+    // refusal backs off further and playRetryMax still binds.
+    checkCall("D-PLY-28: a refused start's backoff EOF keeps the retry count -- the next refusal backs off 600 ms, not 300", () => {
+      const h = withChannels(bootPlayer())
+      h.root.play(X.id, true, "")
+      h.drain()
+      const s = attach28(h)
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      eof28(h, s)
+      h.fireTimer("playRetryTimer")
+      h.drain()
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      return [h.root.playRetries, h.ids.playRetryTimer.interval, h.ids.playRetryTimer.running === true]
+    }, [2, 600, true])
+    // e1: a zap made while the start is in flight (the fork reads that
+    // start's birth edge) answers not_running AFTER the start was refused
+    // busy. The not_running answer issues the start of the zapped channel;
+    // the refused start's retry, left armed, then fired with nothing owed
+    // and zapped lock-free into that start's flight. issuePlayerSession now
+    // stops it.
+    checkCall("D-PLY-28: a refused start's retry does not zap after a start of the same play went out during its backoff", () => {
+      const h = withChannels(bootPlayer())
+      const asks = slotAsks(h), zaps = zapsOf(h)
+      h.root.play(X.id, true, "")
+      h.drain()
+      h.root.play(Y.id, true, "")
+      h.drain()
+      const zapped = zaps.slice()
+      exit(h, refusedSeq("busy", h.root.playSeq))
+      h.ids.controlProc.running = false
+      h.root.handleControlResult(NOT_RUNNING28(Y.id))
+      h.drain()
+      const armed = h.ids.playRetryTimer.running === true
+      if (armed) { h.fireTimer("playRetryTimer"); h.drain() }
+      return [zapped, armed, asks, zaps, named28(h), cards28(h)]
+    }, [["play:" + Y.id], false, ["start:" + X.id, "start:" + Y.id], ["play:" + Y.id], Y.id, []])
   }
 
   // ---- restart on adoption (owner, 2026-10-31 and 2026-11-01), through Service.qml (N5) ----

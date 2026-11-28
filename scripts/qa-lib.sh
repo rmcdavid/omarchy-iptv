@@ -534,7 +534,7 @@ print(s["id"])' "$1" 2>/dev/null || printf '%s\n' "$QA_NO_FILE"
 #   they were. The bound: the slowest of lane-ply28m's 224 caged trials was
 #   observed at 4.50 s (load 7.97), at most 2.45 s at load 3-6 on 7fd4dca
 #   (2.54 s on 0.16.0's code; this said 2.57 s, LOADED t01 at load 2.37,
-#   until lane-ply28fix2 re-read the trial tables), so 15 s, P13's own
+#   until the measure recheck re-read the trial tables), so 15 s, P13's own
 #   figure, is 3.3 times the slowest measured; 60 s outlasts a start's own
 #   watchdog (58.25 s), past which a play is no longer slow but failed.
 QA_P13_BOUND_MS=15000

@@ -32270,3 +32270,55 @@ the node runs and at the end.
 - handlePlayerGone's stopping branch with a play queued behind a probe
   (above) is read, not driven.
 - F-HARNESS-138's cause is read in the scenario; it was seen once.
+
+**The lead's settle (2026-11-28).** The second pass's measure recheck read
+the branch pushable (three nits); its code recheck of 26be748 blocked it on
+three one-decision mutants of the fix that no check held, each surviving
+the whole suite at 4210 checks, 0 failures:
+- d1, handlePlayerGone's `owedRetry` without `playRetryTimer.running`: an
+  EOF while the start is queued behind the probe armed a retry, which
+  zapped lock-free after the start went out;
+- d2, `startQueuedBehindProbe` without `root.startOwed`: a zap burst's
+  queued zap read as an owed start, so the attached player's death was a
+  rung of a start nobody issued, untold;
+- d3, the respawn without `root.playRetries = retries`: the backoff's EOF
+  reset the backoff and granted fresh tries.
+
+Each has a node check now, taken from the recheck's scratch text, red on
+its own mutant. The recheck also drove an order no lane named, e1, which
+predates the fix: start X in flight, the user zaps Y (the fork reads X's
+birth edge, so Y goes out as a zap), X is refused `busy` (its retry armed,
+the start owed), Y's not_running issues start Y (which spends the owed
+start), and X's retry, still armed, then fires with nothing owed and the
+birth edge lit, and zaps Y lock-free into start Y's flight. The fix, the
+lead's call under the owner's standing authority of 2026-11-09:
+issuePlayerSession stops playRetryTimer, whichever route issued the start,
+and keeps the count, so a refusal of that start backs off further and
+playRetryMax binds. The retry was for `nowPlaying`, which the start
+carries. With it d1 is equivalent (the EOF's retry is spent by the start
+the drain issues), so d1's check is shown red on d1 over 26be748's
+Service-player.js. Node runs, the whole suite each (scratchpad
+lead-ply28/summary.txt):
+- the tip: 4214 checks, 0 failures of its own;
+- 26be748's Service-player.js under the tip's suite: 1 failure, e1's check;
+- that, with d1: 2, d1's check and e1's;
+- the tip with d1: 0 (equivalent, as the recheck read it);
+- the tip with d2: 1, d2's check; with d3: 1, d3's check;
+- 7fd4dca's Service-player.js, Service.qml and model/player.mjs: 21, the
+  18 the fix lanes named and d1's, d3's and e1's checks (d2's holds there,
+  as it guards a path the fix should not change).
+The copies carry no `.git`, so every arm also read the two D-REL-16 checks
+that run build_stamps.py red (`git ls-files` refuses there); the gate runs
+them in the worktree, green.
+
+The residual's condition on D-PLY-28's row, on D-PLY-80's and in the
+bracket above is widened as the recheck read it: not only a zap, but any
+intent the older shell numbered after its last recorded verb that wrote no
+record, a start refused before it held the lock among them (read in the
+helper, not driven). The recheck's measure nits are settled in RESULT and
+qa-lib.sh. The pre-rebuild commits 79823bb, 9772b13 and 1411188, which the
+cage transcripts print, are kept on this machine under
+refs/keep/ply28-prerebuild/; they are never pushed, and the mapping above
+is the record for anyone else.
+
+The crash journal read 89 before and after the lead's runs.

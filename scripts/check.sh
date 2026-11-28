@@ -897,7 +897,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 3), and D-PLY-80's second pin, an older stop numbered past zaps (27 and
 # 60 of 60 seeds; red on f04, f06 and f12). The new suite over 7fd4dca's
 # code: 18 failures. The mutants are named in QA-RESULTS "D-PLY-28: fixed".
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4210}
+# 2026-11-28, the lead at the ply28 settle (the second code recheck of
+# 26be748): 4210 -> 4214 -- the three one-decision mutants no check held
+# (d1, d2, d3, each check red on its own) and the order e1, a refused
+# start's retry zapping over a start issued during its backoff (red on
+# 26be748 and on 7fd4dca; issuePlayerSession now stops the retry).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4214}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

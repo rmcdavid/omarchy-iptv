@@ -78,7 +78,9 @@ SITU-1   player-20261128-104139-3856371      10:41:39-10:47:14  2.29 / 2-3 (not 
 BASE-1   ply28-p13-20261128-104742-3876661   10:47:55-10:52:11  1.49 / 1.45 3.54 5.45  (202a7bc)            40     40   0     0        0
 [2026-11-28, lane-ply28fix2, on the measure recheck: LOADED's wall clock ran
 to 10:32:06, t104's end (it ran 10:31:59-10:32:06), not 10:31:29. SITU-1's
-load (2.29 at its start, 2.01 at its end) puts it outside 3-6, and its
+load during P13 was not sampled (2.29 at its start, 2.01 at its end), so
+it is not counted in 3-6 [the lead, 2026-11-28: this said its load "puts
+it outside 3-6" until the second measure recheck], and its
 "20 OK" is P13's three checks, which see neither half of this drop (the
 bracket under "What P13 reads of it"); its 0 drops is read from its procs
 instead: each of P13's 20 restarts was followed by a zap (+1.2-1.5 s), a

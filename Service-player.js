@@ -753,6 +753,13 @@
       ? Model.playerRestartArgv(root.socketPath, root.activeCacheDir, key, root.playSeq, scope, since, extra.args, fromRung, Quickshell.processId, keepPause, root.ownerToken)
       : Model.playerStartArgv(root.socketPath, root.activeCacheDir, key, root.playSeq, scope, since, extra.args, Quickshell.processId, keepPause, root.ownerToken)
     root.startOwed = false
+    // D-PLY-28 (the lead, 2026-11-28, on the second code recheck's e1): a
+    // retry armed for this play is spent by this start, whichever route
+    // issued it. Left armed, a refused start's retry fired over the start a
+    // zap's not_running had sent meanwhile, read nothing owed and the birth
+    // edge lit, and zapped lock-free into that start's flight. The count
+    // stays, so a refusal of this start backs off further and the cap binds.
+    playRetryTimer.stop()
     root.sessionSocket = root.socketAttached() ? root.playerSocket : null
     root.sessionSeq = root.playSeq
     root.sessionInStop = root.stopping
