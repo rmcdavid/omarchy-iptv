@@ -31760,3 +31760,565 @@ and not filed (the lead's call).
    run.sh's help and the harness README, bindingValue's scope, and pipPeek.
    Each is taken above or in the code; the evidence it named is kept
    outside /tmp.
+
+## D-PLY-28: P13's dropped play, measured (lane-ply28m, 2026-11-28)
+
+The question D-PLY-28 left: when player-scenario's P13 reads "the play was
+DROPPED, nothing ever started", is it a play the new service loses while it
+starts, a player slower than P13's 15 s under llvmpipe and load, or the
+harness? **It is the first: a product race, measured live and reproduced in
+node.** Tree: branch ply28 at 7fd4dca, dev's pushed tip, with the rig beside
+it (committed with this section). No shipped file changed.
+
+**The rig** (scripts/dev-harness/spikes/ply28-p13/, RESULT-2026-11-28.txt
+beside it holds every trial's row). trials.sh runs player-scenario's set-up
+and then P13's trial loop line for line, and keeps three things per trial:
+- the driver's own events;
+- sampler.py's kernel view, every 50 ms: each helper verb, player and shell
+  of the run with its kernel start time, each change of player.lock, and each
+  console line of harness.log, stamped;
+- a new harness verb, `ipc playerTrace` (scripts/dev-harness/shell.qml),
+  every 250 ms from the play. It carries the player slot's verb, the queued
+  play, the intent numbers, the stop's settle and the restart episode.
+
+The poll runs until the observer has been on a player for 2 s, or 60 s.
+scenario.sh runs player-scenario.sh whole with the sampler beside it.
+classify.py merges each trial into a timeline and a row.
+
+[2026-11-28, lane-ply28fix2, on the measure recheck: line for line but one,
+and it is the one that mattered. The rig's poll keeps a trial going until
+the observer has been on a player for 2 s (the sentence above), where P13
+moved on at the record, so P13's next stop met the previous trial's start
+still holding the lock and the rig's stops did not. The cross-shell orders
+of the next section live in exactly that difference, so this section's
+finding that the harness lost no play covers the rig's pacing, not P13's;
+see the next section and its brackets.]
+
+Every arm ran in a nested headless cage of its own (rig.sh) inside
+private-bus.sh:
+- DISPLAY, WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE, QT_QPA_PLATFORMTHEME
+  and OMARCHY_IPTV_HARNESS_DIR unset on the outer command;
+- short private runtime, TMP, QML cache and harness folders;
+- the heavy lock held, at nice 10;
+- the player on run.sh's software-GPU lever;
+- stand-ins for omarchy-notification-send and hyprctl first on the
+  harness's PATH.
+
+Every card the stand-in logged was "Bar setting ignored". The crash journal
+read 89 before, after every arm and at the end.
+[2026-11-28, lane-ply28fix2, on the measure recheck: every card of the four
+trials.sh arms (20, 52, 20 and 20, all 74016). SITU-1's notify.log also
+holds one 74011 "Stream failed" card for the dead channel, from
+player-scenario's dead-channel segment, not from P13. And a process note,
+not a record error: these arms ran 10:09-10:52 from the rig before it was
+committed (10:59:31), and the harness quickshell run.sh starts runs under
+no gdb, where the lead's rule exempts only a committed test or scenario run
+as committed; no crash followed (the journal 89 throughout, no coredump
+that day). trials.sh's cleanup stopped its sampler with a bare `kill -TERM`
+until lane-ply28fix2 put it through qa_signal_named.]
+
+| Arm | Tree | Transcript | Load at the start / at the plays | Trials | OK | SLOW | DROPPED | OTHER |
+|---|---|---|---|---|---|---|---|---|
+| IDLE-1 | 7fd4dca | ply28-p13-20261128-100952-3741496 | 0.35 / 0.56-4.31 | 40 | 40 | 0 | 0 | 0 |
+| LOADED | 7fd4dca | ply28-p13-20261128-101715-3766408 | 2.37 / 2.37-8.48, median 4.48 | 104 | 103 | 0 | 1 | 0 |
+| IDLE-2 | 7fd4dca | ply28-p13-20261128-103616-3832758 | 1.17 / 1.61-3.31 | 40 | 40 | 0 | 0 | 0 |
+| SITU-1, player-scenario whole, `--race-trials 20` | 7fd4dca | player-20261128-104139-3856371 | 2.29 / about 2-3 | 20 | 20 by P13's checks | - | 0 | - |
+| BASE-1, the rig `--baseline 202a7bc` | 0.16.0's code | ply28-p13-20261128-104742-3876661 | 1.49 / 1.45-5.45 | 40 | 40 | 0 | 0 | 0 |
+
+LOADED's load came from two CPU loops (`timeout 870 nice -n 19 python3 -I -c
+'while 1: pass'`, from 10:17:30).
+- The second was ended by its pid at 10:20:14, at load 6.14 and rising past
+  3-6, so trials 1-11 ran under both loops.
+  [2026-11-28, lane-ply28fix2, on the measure recheck: trials 1-12 ran
+  under both loops, the drop among them. t12's play landed at 10:19:33.25
+  and was let go about 4.2 s later, and loaded.notes stamps the kill's rc at
+  10:20:14.206, inside t12's 60 s poll. And the load was falling from 8.48
+  by then, not rising: t11 started at 7.36, t12 at 8.48 (10:19:30), t13 at
+  4.24.]
+- The first ran to its timeout at 10:32:00: 14.5 minutes of added load in
+  all.
+- 100 of LOADED's plays fell in load 3-6, all OK.
+- IDLE-1's sampler missed a fork caught inside exec (3 rows lack the mpv
+  column). The class reads the poll, so it is unaffected, and IDLE-2 repeats
+  the arm with the final sampler.
+- SITU-1 read 190 passed, 9 failed (the window checks a cage cannot answer)
+  and 2 skipped.
+
+**The one non-OK trial, LOADED t12** (load 8.48; evidence at
+scripts/dev-harness/spikes/ply28-p13/evidence/loaded-t12/, its timeline in
+the RESULT). Its class is DROPPED: the service let go of the play, and no
+player was ever asked for it. Times are after the play.
+- -0.14 s: the start-up probe went out (Service.qml:2869).
+- 0.00: the play landed while the probe was out, as in all 224 trials of the
+  rig's four arms. startPlayer found the slot busy (Service-player.js:704-711):
+  `playerPending` set, the socket hunt armed, the play queued. `playing` read
+  true at 0.18 s.
+- +0.71: the probe answered no player. Its answer was stale and was
+  overruled (Service-player.js:1194-1201), and playSeq was resynced to 10026.
+  The drain asked Model.playFork, which reads `playerPending` as a player
+  coming up (model/player.mjs:268-273), so it sent a ZAP, `play`
+  (Service-player.js:636-646), into a socket no start was bringing up.
+- +2.95: the hunt gave up after its 12 tries of 250 ms (Service.qml:3434-3453,
+  163-164) and probed. That probe's sequence equals playSeq, so its answer is
+  not stale.
+- +3.53: the zap answered `not_running`. Its start queued behind the hunt's
+  probe, and the drain at the end of handleControlResult zapped again.
+- +4.16: the hunt's probe answered no player. applyProbe's no-player branch
+  (Service-player.js:1238-1252) set `nowPlaying` to null and
+  playerWanted/playerPending to false, and retired the record.
+- +6.19: the second zap's `not_running` met no `nowPlaying` and was only the
+  warning "play failed: mpv is not running" (Service-player.js:599).
+
+Nothing was started and no card was raised. Watched for 60 s.
+
+The race is the queued play's zap against the hunt's 3 s. Measured from the
+play to the drained `play` helper's exit:
+
+| Arm | Zap time | Median |
+|---|---|---|
+| IDLE-1 | 0.45-1.06 s | |
+| IDLE-2 | 0.47-1.38 s | |
+| LOADED | 0.83-3.53 s | 1.11 s |
+| BASE-1 | 0.28-0.92 s | |
+
+In LOADED, t12 took 3.53 s and the next slowest was t44, 2.65 s at load 5.03.
+
+It is D-PLY-4's dropped-play half by another road. There, the stale probe's
+"nothing is running" cleared `nowPlaying`. Here, the stale answer is overruled
+as it should be, and the play is then sent the wrong way. The next probe's
+TRUE "nothing is running" clears it, true only because nothing was started.
+
+**Not the bound.** No rig trial of 224 attached later than 4.50 s (LOADED
+t11, load 7.97), and none read SLOW. P13's "15 s" is 150 `ipc state` polls,
+each with a 0.1 s sleep, so it is longer than 15 s of wall clock.
+
+**What P13 reads of it.** P13's dropped check is `until_eq true 15` on
+`playing` and one more reading. The queued start makes `playing` true at once
+(playerPending; 0.09-0.31 s in every rig trial), so the check passes at its
+first poll whenever that poll comes before the clear. t12 read playing at
+0.18 s and its record as NOSESSION: in P13 that is the lost-record count, the
+row's "a drop on trial 5 also reds P13's record check". The recorded
+"DROPPED" lines need P13's first `ipc state` to answer after the clear. That
+latency at P13's start was never measured in situ, so how those lines arose
+is UNVERIFIED. The harness's half is P13's check, which reads the intent and
+not a player, and P14's truncation of the evidence. Neither lost a play here.
+
+[2026-11-28, lane-ply28fix2, on the measure recheck: the lost-record half
+of that is wrong. In P13's pacing this drop shows as NOTHING, neither a
+DROPPED line nor a lost record.
+- The rig reads the record at another time than P13. trials.sh runs
+  `until_session` only after its poll ends (2 s on a player, or 60 s), so
+  t12's NOSESSION was read at +70.7 s (`result p13 pass session NOSESSION`
+  in its events), where P13 at 7fd4dca asks it straight after `playing`
+  first reads true. t12's own playerTrace held the session t:live1 from
+  +0.18 s to +4.17 s. classify.py's `p13` column is the rig's reading, not
+  P13's.
+- P13 reads the record on disk (qa_session_id over state.json). A 20 ms
+  reader beside the committed rig timed that record landing 0.96-1.81 s
+  after the play in all 30 of the recheck's trials (1411188 idle and under
+  one loop, 7fd4dca's code under one loop; load 2.2-4.6), while the clear
+  needs the hunt's probe, out at +2.95 s and answered at +4.16 s in t12. So
+  P13 finds the record and sends the next trial's `ipc stop` before any
+  such clear. That timing at t12's load of 8.48 was not measured:
+  UNVERIFIED.
+- The row's "a drop on trial 5 also reds P13's record check" (QA-RESULTS
+  of 2026-11-02, "P13 3 (trial 5 dropped, so its record check too)", with
+  RACE_TRIALS 5) is the FINAL check, not the lost-record count: a DROPPED
+  trial `continue`s past the losses count, so the red was "the record names
+  the channel that is demonstrably playing" after a DROPPED last trial,
+  with `playing` false. The fix lane's DROP arm (the next section) shows
+  exactly that shape: that check red, NOSESSION against NOFIELD, and the
+  losses check green.
+- `playing` first read true 0.09-0.31 s after the play, as above; the
+  board's "within 0.2 s" was wrong (6 of LOADED's 104 later, up to 0.305 s,
+  trials.tsv).]
+
+**Node reproduction** (scratch, not committed; handed to the fix lane). The
+setup is tests/service-harness.js's bootService over the shipped Service.qml
+and its code-behinds. The steps, in order:
+1. runPlayerProbe(), the start-up probe.
+2. applyChannels with two channels.
+3. play("t:x").
+4. The probe exits with no player (seq 10025).
+5. playerSocketTimer's own onTriggered is fired until it probes. The
+   harness's Timer double has no `tries`, so the test seeds it to 0.
+6. The hunt's probe exits with no player, and the zap exits `not_running`,
+   in either order.
+
+Both orders end with `nowPlaying` null, `playing` false, no `player start`,
+no card and one "play failed" warning. The control is the zap answering
+before the hunt gives up, which is every idle trial's order: it issues
+`player start --seq 10026`. In a scratch clone, one decision issues that start
+at once in all three orders: in the stale branch, drop `playerPending` when
+the probe found no player, nothing is attached and a play is queued. That
+places the defect at the stale answer and the drain. It probes the cause and
+is not a proposed fix.
+
+**Filed.** F-HARNESS-137: `run.sh restart-shell` seeds the recorded
+`playlistUrl` on every other restart. The card alternates strictly in all
+four rig arms (20 of 40, 52 of 104, 20 of 40, 20 of 40), so P13's trials
+alternate between two start-ups. t12 was one of the shells that posted the
+card. That is one sample, so whether the card bears on the drop is
+UNVERIFIED.
+
+**Rule 15.** Searched for every place a queued intent goes through
+Model.playFork after a probe answers:
+- drainPendingPlay's callers (Service-player.js:831, 959, 1001, 1051, and
+  handleControlResult's 409-616);
+- playRetryTimer (Service.qml:3711): after a refused start, the refusal tail
+  has cleared `playerPending`, so it starts; after a zap's retryable failure
+  it reads the same fork as the drain;
+- relaunchTimer, which starts or restarts.
+
+Searched for every probe that can be issued after a play and read the world
+before that play started:
+- the hunt's: this one, observed;
+- probeRetryTimer's: overruled by a newer intent since D-PLY-76;
+- stopSettleTimer's and stopLookTimer's: they run only while a stop settles
+  or a confirmation is pending, which a play clears;
+- the health tick's relay probe (Service-player.js:551), the recover probe
+  (948) and lookForWithdrawn's (800): each comes after a start answered or
+  after a stop.
+
+Read, not run, except the hunt's.
+
+**Red first, refusals.** The rig carries no gate check. Its refusals were
+shown on synthetic desk shapes, each exit 2 before anything starts and with
+no output folder made:
+- trials.sh toward a target whose runtime folder's hyprland.lock names it;
+- trials.sh with DISPLAY set;
+- rig.sh with WAYLAND_DISPLAY set.
+
+Their mutants were not run, because a mutant would start a harness toward a
+compositor.
+
+**UNVERIFIED.**
+- The live drop is one trial, at load 8.48. The 2026-11-02 rate (11 of 60 at
+  load 3.2-4.6, 202a7bc among the trees) was not reproduced: at 3-6, 0 of 100
+  here, and BASE-1 0 of 40 with faster zaps. [lane-ply28fix2: at 8.48 under
+  both loops, above.]
+- [lane-ply28fix2] When the on-disk record lands at a load of 8.48 (above):
+  measured at 2.2-4.6 only.
+- How the recorded DROPPED lines arose (above).
+- Whether the shell's own event loop, and not only the helper's run, can
+  delay the zap's reply past the hunt.
+
+**Not run.** Nothing of the desk. The fix is the fix lane's.
+
+## D-PLY-28: fixed (lane-ply28fix, 2026-11-28)
+
+The fix lane after lane-ply28m's measurement (the section above) and
+lane-ply28r's reading, which drove seven orders through Service.qml's own
+functions in node and reproduced a loss in five. Tree: branch ply28 at
+9772b13 (79823bb the service, 9772b13 the scenario), on d5ecf15. Every
+cage arm below ran on 9772b13 exactly; the mutant arm on a scratch clone
+of it with one line changed.
+[2026-11-28, lane-ply28fix2: the branch was rebuilt so that the defect
+ledger reads green at every commit (the code recheck found it red at
+79823bb and 9772b13, which cite D-PLY-80 before the commit that filed its
+row): the row moved into the service's commit. 79823bb is now b1d4fbe,
+9772b13 is 1dc7b02 and 1411188 is d58e7d8. b1d4fbe and 1dc7b02 differ from
+the originals in docs/STATUS.md alone (that row), and d58e7d8's tree is
+1411188's byte for byte, so every arm ran on 1dc7b02's code; the
+transcripts print 9772b13, which no branch holds now. And "exactly" rests,
+for the scenario arms, on HEAD alone: scenario.sh printed HEAD without
+trials.sh's `+local changes` flag (it prints the flag, and keeps a dirty
+tree's diff beside the arm, since lane-ply28fix2), so SITU and SLOW rest on
+HEAD 9772b13 and the clean trials.sh runs before (12:03:53) and after
+(12:40:30); nothing contrary was found. The DROP arm's one-line mutant was
+not kept (its clone was deleted); its run matches the description (no zap,
+no start, let go at the hunt's probe, 3512 and 3553 ms).]
+
+**The defect, as both lanes found it.** A play made while a new shell's
+reattach probe is out reaches startPlayer's busy branch, which queues it
+and lights `playerPending` so the bar reads playing at once. The probe's
+answer is stale and overruled, and the drain asked Model.playFork, which
+read that birth edge as a player coming up and sent the play as a ZAP,
+the control slot's lock-free `play`, into a socket nothing was starting.
+Its `not_running` turned it into a start one helper run later, and when
+the zap outlasted the socket hunt's 3 s burst, the hunt's own probe -- not
+stale, the zap moved no counter -- answered "nothing is running" and
+cleared the play with nothing told (LOADED t12). With an older shell's
+verbs still running (P13 restarted inside that window, below), the same
+route fed a player that shell's stop then laddered (order 2), an EOF of
+that player read as the play's end (order 3), the queued start took the
+very sequence number the older stop held (order 5), and an adopted player
+of the same channel took the play with it (order 4).
+[2026-11-28, lane-ply28fix2, on the measure recheck: orders 2 to 5 were
+driven through Service.qml in node, order 5 over tests/player-world.js,
+whose timing for the older shell's start is drawn, not measured; none was
+seen in a cage (SITU-1 dropped nothing, and the new P13 no longer restarts
+in that window). What kept evidence does show is the precondition: in
+SITU-1's procs the old shell's `player stop` was still waiting for the lock
+at 18 of P13's 20 restarts (the old start's mpv exec'd after the stop
+began); in this lane's SITU at 0 of 20; and in the rig's 224 trials a
+trial's stop met a running start at most 3 times (the recheck's reading of
+the procs files).]
+
+**The fix** (79823bb). A start the shell decided and has not issued is
+OWED: `startOwed` (Service.qml), set where startPlayer queues the intent
+behind a probe and where a start refused `busy` or `no_socket` arms its
+retry, cleared when a start or restart goes out and by a stop.
+- Model.playFork answers "start" for an owed start, at all three of its
+  callers: play() (a second play during the probe zapped at once),
+  drainPendingPlay (order 1) and playRetryTimer (a retry zapped whatever
+  the observer reached meanwhile).
+- applyProbe overrules a probe a start is queued behind, in both its
+  branches, as it overrules a stale one (`startQueuedBehindProbe`, a new
+  code-behind function with its forwarder): the hunt's probe answering
+  "nothing" while a zap's not_running start waited behind it cleared that
+  start (t12's second half).
+- handlePlayerGone reads an EOF while a start is owed as a rung, keeping
+  the queued id and the retry (order 3): the player that died is not the
+  owed start's.
+- Model.probeVerdict numbers the intents a probe's answer has overtaken
+  past the record's next number, `max(current, record + 1 + (current -
+  issuedAt))`, which is what the probe answering first would have given
+  (order 5). The D-PLY-4 pin `probeVerdict(5, 0, 3)` moves from seq 6 to
+  9, in node and in the qml spec.
+  [2026-11-28, lane-ply28fix2, on the code recheck: that closes order 5's
+  tie only while the older shell zapped nothing after its last recorded
+  verb. play() moves playSeq on every zap, and only start, restart and stop
+  write the lock record (bin/helper/08-player-verbs.py), so an older shell
+  that zapped k times after its last start sent its stop at R+1+k against
+  the new start's R+2, and check_seq refuses only a lower number. In order
+  5's own world: 27 of 60 seeds lost at k = 1 and 60 of 60 at k = 2 (60
+  and 60 on 7fd4dca's code), committed as D-PLY-80's second pin and filed
+  on its row, the same cross-shell class with the same proposed fix (an
+  owner token on `player stop`). P13 no longer paces into that window
+  either: it waits out the old shell's verbs before each restart.]
+No wording changed: the fix sends what was already sent, earlier and by
+the lock-ordered verb.
+
+**Node** (tests/Model.test.js, the end of the D-PLY-35..78 block, and two
+model checks): 14 new checks, 4206 (base 4192), 0 failures. The new suite
+on 7fd4dca's code: 14 failures -- nine of the twelve new service checks
+(the D-PLY-80 pin and orders 6 and 7 hold on both trees), the two new
+model checks, and the three pins this change moves (D-PLY-4's arithmetic,
+D-PLY-4's shape test of applyProbe, D-REL-14's count of moved functions,
+55 to 56, also in tests/test_service_files.py). lane-ply28r's
+orders 1, 2, 3 and 5 are among them (5 over tests/player-world.js, 60
+seeds: 41 red on 7fd4dca, 0 now), with four siblings (a second play
+during the probe, a zap's not_running start queued behind the hunt's
+probe, a refused start's retry with the observer attached, the start's
+sequence before and after the probe), one that the owed start is spent
+once a start goes out, and orders 6 and 7, which hold. Twelve one-decision
+mutants of the fix, each red in the standalone run of these checks: the
+busy branch owing nothing (7 red), the fork ignoring it (8), the probe not
+overruled (1), the EOF not in flight (2), the respawn dropping the queue
+(1), the refusal owing nothing (2), the resync back to record plus one
+(2), the start keeping it owed (1), the drain, play() and the retry timer
+each not passing it (7, 1, 2), the respawn dropping the retry (1). The
+qml spec's count is unchanged (114); its two tests gained three compares.
+
+[2026-11-28, lane-ply28fix2, on the code recheck: two decisions of the fix
+were held by no check. Without the owed start's overrule in applyProbe's
+unreadable branch (the recheck's c1), and with the drain spending the owed
+start before it knows an id is queued (c2), the whole suite stayed at 0
+failures; the records' "applyProbe, both branches" was true of the code
+and held for one branch only. And the service's first read of a Timer's
+state, handlePlayerGone's `playRetryTimer.running`, met a double that
+always read false, so the owed retry's EOF path was reached only by order
+5's world (where f12 reddened one seed). Now: the Timer double reads
+`running` as QML's Timer does after restart(), start() and stop()
+(tests/service-harness.js; a `running:` binding in a block is still not
+modelled), and four checks join the twelve -- the unreadable answer's
+overrule, the drain with nothing queued in a refused start's backoff, that
+backoff's EOF as a rung, and D-PLY-80's second pin (above). 4210 checks, 0
+failures. Each red, through the whole suite: c1 1 failure, c2 1, the old
+Timer double 1 (the EOF check, red on the fixed tree), f12 3 (it was 1),
+f04 4, f06 5; and the new suite over 7fd4dca's code 18 failures, the 14
+above and all four new. The recheck's c3 (stop() keeps it owed) and c5 (an
+ended death keeps it) still survive (re-run over the new suite: 4210, 0
+failures each); the recheck read both as equivalent, since every later
+reader starts anyway or needs a timer or an id those paths clear, and this
+lane wrote no check for them. qa-lib-test: qa_p13_class
+given a play never accepted with a let-go time, as P13 gives it (890), red
+on the recheck's c7, the `landed` test removed (1 failure; that section
+alone 12 of 12 on the tree, 11 of 12 on c7).]
+
+**D-PLY-80, filed.** lane-ply28r's order 4 stays: the start-up probe
+adopts a player an older shell's stop is about to ladder, and a play of
+its channel is "the row already playing". Nothing the shell holds tells
+that player from a live one; the fix needs the helper (a design call, the
+row). It is pinned as it is today ("D-PLY-80 (open, today's loss
+pinned)"), both halves, green on both trees.
+
+**The harness** (9772b13). P13 now:
+- judges each trial on a PLAYER, not on `playing`: observed (socketAttached
+  and t:live1 named), let go (nothing named), and kept 2 s, every 0.2 s on
+  the wall clock to 60 s, classed by qa_p13_class (scripts/qa-lib.sh): OK
+  observed within 15 s and kept, SLOW later, DROPPED let go, OTHER the
+  rest. 15 s stays: 3.3 times the slowest of lane-ply28m's 224 caged trials
+  (4.50 s, load 7.97) and 6 times the slowest of these (2.46 s); 60 s
+  outlasts a start's own watchdog (58.25 s);
+- keeps, per trial, the readings (tNN.poll) and the shell's console lines
+  from before its restart (tNN.log) in a 0700 folder beside its transcript,
+  so P14's truncation no longer takes them;
+- waits, before each restart, for the old shell's `player start`,
+  `restart` and `stop` to have ended (qa_player_verbs: an argv item that
+  resolves to this tree's helper, then `player` and the verb; the socket
+  is not on a start's argv since D-SINK-47), and counts a wait past 30 s as
+  its own check. P13 had restarted while the stop it had just sent waited
+  for the lock behind the previous trial's start, which is D-PLY-80's
+  window and not the start-up one: in the scenario each trial ended at the
+  record, which play() writes at once, while the rig waited for 2 s of a
+  player, which is why the rig never met orders 2 to 5;
+- reports six checks (dropped, slow, other, the old verbs, the record, the
+  record's channel), EXPECTED_CHECKS 200 -> 203;
+- `--race-lock-hold N` (0 to 20) holds the player lock from each restart
+  with flock, the lever that shows SLOW.
+qa-lib-test.sh: 19 new checks (889), qa_p13_class's eleven and
+qa_player_verbs' eight over stand-in processes with a helper's argv shape,
+red on six one-decision mutants (the bound strict: 1; kept ignored: 2; a
+probe counted: 3; the name alone: 2; no realpath: 2; let-go ignored: 2).
+
+**Caged, on 9772b13.** lane-ply28m's rig (rig.sh in private-bus.sh, the
+same environment, folders and stand-ins; the heavy lock at nice 10), its
+trials.sh unchanged:
+
+| Arm | Transcript | Load at the plays | Trials | OK | SLOW | DROPPED | OTHER | Attached |
+|---|---|---|---|---|---|---|---|---|
+| IDLE | ply28-p13-20261128-115900-3995853 | 1.30-3.30, median 2.80 | 40 | 40 | 0 | 0 | 0 | 1.17-1.62 s |
+| LOADED, one loop | ply28-p13-20261128-120353-4018012 | 3.66-6.02, median 4.58 | 120 | 120 | 0 | 0 | 0 | 1.25-2.46 s |
+| HEAVY, two loops 240 s | ply28-p13-20261128-124030-4146656 | 2.97-6.05, median 5.17 | 29 | 29 | 0 | 0 | 0 | 1.33-2.18 s |
+
+- The queued start now goes out 0.35-0.45 s after the play idle and
+  0.38-1.22 s loaded, where the zap it replaces took 0.45-1.38 s idle and
+  0.83-3.53 s loaded (lane-ply28m), and attaches earlier for it (idle
+  1.16-1.62 s against 1.60-1.85). Every first start's seq is the record
+  plus two (the old shell's stop at plus one).
+  [2026-11-28, lane-ply28fix2, on the measure recheck: idle 1.17-1.62 s,
+  as the table says, against 1.60-1.91 s (IDLE-1) and 1.59-2.22 s (IDLE-2)
+  on the driver's clock; and the old shell's stop IS the record, so the
+  start is that stop plus two, in all 189 trials and the recheck's 20.]
+- LOADED ran with `--load-loops 2 --load-secs 870`, as lane-ply28m's did;
+  the load read 6.19 after the rig's 20 s settle, before any trial, so the
+  second loop was ended by its pid then (12:04:28) [lane-ply28fix2, on the
+  measure recheck: no record of that kill was kept, and trial 1 began at
+  12:04:28.17], and every trial ran
+  under one loop for 14.5 minutes: 119 of 120 plays at load 3-6, one at
+  6.02.
+- HEAVY is beyond the brief: two loops for 240 s, to reach the load t12
+  dropped at. It did not: the plays read 2.97-6.05.
+- The rig's own P13 check read pass in all 189, every record t:live1.
+
+player-scenario.sh whole in the cage (rig.sh's SCENARIO arm, `--race-trials
+20`, transcript player-20261128-121912-4083590): **192 passed, 10 failed,
+2 skipped**, 202 assertions, the floor green. P13: 20 of 20 OK, observed at
+1.27-1.80 s, all six checks green. The failures: the nine window checks a
+cage cannot answer (P1 two, P4, P5, P8, P6, P11, P12 two) and **L7's
+hold-end window, filed F-HARNESS-138**: P0 last seen 15.19 s after the
+shell named its channel and never sampled missing, so `l_in_window` read
+NONE, while the stop line and every other L7 check were green. Read in the
+scenario: `l_wait_gone` returns at the first `alive` reading without P0,
+and `sampler_stop`'s stop file is checked by the sampler before it
+samples, so a P0 that left during the sampler's 50 ms sleep is never
+sampled gone. Nothing in it touches a play; L7 was green in the two runs
+after this one.
+
+**Red first, in the cage.**
+- SLOW: player-scenario with `--race-lock-hold 17 --race-trials 2` on
+  9772b13 (player-20261128-122659-4108028): both trials SLOW, observed at
+  16.6 s, after two `busy` refusals of the start and the third start's wait ("another player command
+  holds the lock", in tNN.log), the slow check red (2 against 0) and the
+  other five P13 checks green; 192 passed, 10 failed (the nine window
+  checks and that one), L7 green.
+- DROPPED: the same scenario, `--race-trials 2`, on a scratch clone of
+  9772b13 whose drainPendingPlay returns on an owed start
+  (player-20261128-123223-4124182): both trials DROPPED, let go at 3.5 s
+  (the hunt's probe), the dropped check red and the record check red
+  (NOSESSION); L9 also red, six checks (its first play lands at a shell
+  start and is the one dropped), and the nine window checks; 185 passed,
+  19 failed.
+
+**Rule 15**, searched by shape:
+- every writer of `pendingPlayId` (play()'s zap burst, the drain's
+  re-queue, reapplyIntent, startPlayer's busy branch, settleTimedOutPlay,
+  playRetryTimer's queue): only the busy branch queues a START; the others
+  queue a zap the fork already chose or a repair over a player found up.
+  Cleared;
+- every caller of Model.playFork: play(), drainPendingPlay, playRetryTimer,
+  each fixed;
+- every writer of `playerPending` the fork reads as a player up: the busy
+  branch (owed now), issuePlayerSession (a start issued), the adoption (a
+  player found), handlePlayerGone's stopping branch (lights it for any verb
+  in the slot; a play queued behind a probe there is owed by the busy
+  branch, so the fork starts it: read, not driven), the respawn branch.
+  Cleared but the first;
+- every probe answer that can clear a play: applyProbe's no-player,
+  unreadable, unresponsive, unsafe and unidentifiable branches, all behind
+  the overrule now;
+- every EOF reading: handlePlayerGone's two paths, the stopping one keeping
+  the queue and the retries already (D-PLY-43);
+- every resync of the intent counter: Model.probeVerdict's two callers;
+- the "row already playing" shortcut: D-PLY-80;
+- the harness: player-scenario's other restarts after a stop (lane-ply28r's
+  awk found only P13), P12's own wait for its start (`pgrep -f "bin/
+  omarchy-iptv player start"`), and L9, whose first play lands at a shell
+  start (red under the mutant above, green on the tree).
+
+The crash journal read 89 before the first arm, after every arm, after
+the node runs and at the end.
+
+**UNVERIFIED.**
+- None of these arms reached t12's load (8.48); the heaviest play read
+  6.05.
+- [lane-ply28fix2] Orders 2 to 5, and D-PLY-80's two orders, in a cage:
+  driven in node only (above), the older shell's start in
+  tests/player-world.js drawn, not measured.
+- handlePlayerGone's stopping branch with a play queued behind a probe
+  (above) is read, not driven.
+- F-HARNESS-138's cause is read in the scenario; it was seen once.
+
+**The lead's settle (2026-11-28).** The second pass's measure recheck read
+the branch pushable (three nits); its code recheck of 26be748 blocked it on
+three one-decision mutants of the fix that no check held, each surviving
+the whole suite at 4210 checks, 0 failures:
+- d1, handlePlayerGone's `owedRetry` without `playRetryTimer.running`: an
+  EOF while the start is queued behind the probe armed a retry, which
+  zapped lock-free after the start went out;
+- d2, `startQueuedBehindProbe` without `root.startOwed`: a zap burst's
+  queued zap read as an owed start, so the attached player's death was a
+  rung of a start nobody issued, untold;
+- d3, the respawn without `root.playRetries = retries`: the backoff's EOF
+  reset the backoff and granted fresh tries.
+
+Each has a node check now, taken from the recheck's scratch text, red on
+its own mutant. The recheck also drove an order no lane named, e1, which
+predates the fix: start X in flight, the user zaps Y (the fork reads X's
+birth edge, so Y goes out as a zap), X is refused `busy` (its retry armed,
+the start owed), Y's not_running issues start Y (which spends the owed
+start), and X's retry, still armed, then fires with nothing owed and the
+birth edge lit, and zaps Y lock-free into start Y's flight. The fix, the
+lead's call under the owner's standing authority of 2026-11-09:
+issuePlayerSession stops playRetryTimer, whichever route issued the start,
+and keeps the count, so a refusal of that start backs off further and
+playRetryMax binds. The retry was for `nowPlaying`, which the start
+carries. With it d1 is equivalent (the EOF's retry is spent by the start
+the drain issues), so d1's check is shown red on d1 over 26be748's
+Service-player.js. Node runs, the whole suite each (scratchpad
+lead-ply28/summary.txt):
+- the tip: 4214 checks, 0 failures of its own;
+- 26be748's Service-player.js under the tip's suite: 1 failure, e1's check;
+- that, with d1: 2, d1's check and e1's;
+- the tip with d1: 0 (equivalent, as the recheck read it);
+- the tip with d2: 1, d2's check; with d3: 1, d3's check;
+- 7fd4dca's Service-player.js, Service.qml and model/player.mjs: 21, the
+  18 the fix lanes named and d1's, d3's and e1's checks (d2's holds there,
+  as it guards a path the fix should not change).
+The copies carry no `.git`, so every arm also read the two D-REL-16 checks
+that run build_stamps.py red (`git ls-files` refuses there); the gate runs
+them in the worktree, green.
+
+The residual's condition on D-PLY-28's row, on D-PLY-80's and in the
+bracket above is widened as the recheck read it: not only a zap, but any
+intent the older shell numbered after its last recorded verb that wrote no
+record, a start refused before it held the lock among them (read in the
+helper, not driven). The recheck's measure nits are settled in RESULT and
+qa-lib.sh. The pre-rebuild commits 79823bb, 9772b13 and 1411188, which the
+cage transcripts print, are kept on this machine under
+refs/keep/ply28-prerebuild/; they are never pushed, and the mapping above
+is the record for anyone else.
+
+The crash journal read 89 before and after the lead's runs.

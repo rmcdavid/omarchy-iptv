@@ -1,0 +1,515 @@
+D-PLY-28: P13's dropped play, measured (lane-ply28m, 2026-11-28)
+=================================================================
+
+What was asked. player-scenario.sh's P13 restarts the harness shell, issues a
+play at the earliest instant the new shell answers one (play_asap) and reads
+"the play was DROPPED" when the service does not read `playing` within its
+wait. It did so in 2 of 35 caged trials on 2026-10-26 and 11 of 60 on
+2026-11-02, and nobody knew whether (a) a play issued while the new service
+starts is lost, (b) the player only takes longer than 15 s under llvmpipe and
+load, or (c) something of the harness's. P14 truncates harness.log, so P13's
+console lines were never kept.
+
+The answer: (a). A play issued while the start-up probe is out is queued, the
+probe's stale "nothing is running" is overruled, and the queued play is then
+sent as a ZAP into a socket nothing is starting, because the start the play
+asked for left `playerPending` true. When that zap's helper run outlasts the
+socket hunt's 3 s burst, the hunt's own probe -- issued after the resync, so
+not stale -- finds nothing running and clears nowPlaying: the play is lost,
+no player is ever asked for, no card is raised, the session record is
+retired. Seen live once (LOADED t12, load 8.48) and reproduced in node through
+Service.qml's own functions in every order. (b) is ruled out here: no rig
+trial of 224 attached later than 4.50 s. (c): no harness step lost a play; P13's own
+check is weak (below), and the restarted shell's bar entry alternates
+(F-HARNESS-137).
+
+Tree, host, rig
+---------------
+Tree: branch ply28 at 7fd4dca (dev's pushed tip), with this folder and
+scripts/dev-harness/shell.qml's `playerTrace` verb beside it, uncommitted
+while the arms ran and committed with this file; no shipped file changed.
+BASE-1 ran the plugin from a `git archive` of 202a7bc (0.16.0's code) with
+this tree's harness (trials.sh --baseline). Host: quickshell
+0.3.2.r7.g2b4501a-1, qt6-base 6.12.0-3, mpv 0.41.0-6, cage 0.3.1-1, ffmpeg
+9.0.2-2, python 3.14.8-1; 4 logical CPUs, 7.6 GB.
+
+Every arm ran in its own nested headless cage (rig.sh: WLR_BACKENDS=headless,
+WLR_RENDERER=pixman, no input devices) inside scripts/dev-harness/
+private-bus.sh, the outer command under `env -u DISPLAY -u WAYLAND_DISPLAY
+-u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME -u
+OMARCHY_IPTV_HARNESS_DIR` with a short private XDG_RUNTIME_DIR, TMPDIR,
+QML_DISK_CACHE_PATH and harness folder (27 bytes) under /tmp/claude-1000,
+the heavy lock held, nice 10; the player on run.sh's software-GPU lever;
+stand-ins for omarchy-notification-send (logged every card: only "Bar setting
+ignored", 74016, in every arm) and hyprctl first on the harness's PATH. The
+crash journal read 89 before the first arm, after every arm and at the end.
+[2026-11-28, lane-ply28fix2, on the measure recheck: in every trials.sh arm.
+SITU-1's notify.log also holds one 74011 "Stream failed" card for the dead
+channel, from player-scenario's dead-channel segment, not from P13. And the
+arms ran (10:09-10:52) from this rig before it was committed (10:59:31),
+with run.sh's harness quickshell under no gdb; no crash followed.]
+
+trials.sh is P13's trial line for line -- `ipc stop`, until no player (10),
+until no record (6), `run.sh restart-shell`, play_asap -- after
+player-scenario's set-up (the same fixture behind --serve, P1's cold play,
+P10's lock push to 9999, a play of t:live2), and keeps per trial: the
+driver's events, sampler.py's kernel view (every helper verb, player and
+shell with its kernel start time, every player.lock change, every console
+line of harness.log, stamped), and `ipc playerTrace` every 250 ms from the
+play until the observer has been on a player for 2 s or 60 s pass.
+scenario.sh runs player-scenario.sh whole beside the sampler.
+[2026-11-28, lane-ply28fix2, on the measure recheck: "line for line" but
+that poll, and it is the difference that mattered. P13 moved on at the
+record, so its next stop met the previous trial's start still holding the
+lock (in SITU-1's procs at 18 of P13's 20 restarts); the rig's 2 s on a
+player let that start finish (a trial's stop met a running start at most 3
+times in 224 trials). So "no harness step lost a play" covers the rig's
+pacing, not P13's; docs/QA-RESULTS.md "D-PLY-28: fixed" has the orders that
+live in it.]
+classify.py merges a trial's files into its `timeline` and the row below.
+
+The arms
+--------
+arm      transcript                          wall (CST)       load: start / at the plays (min med max)      trials  OK  SLOW  DROPPED  OTHER
+IDLE-1   ply28-p13-20261128-100952-3741496   10:10:06-10:14:39  0.35 / 0.56 2.32 4.31                       40     40   0     0        0
+LOADED   ply28-p13-20261128-101715-3766408   10:17:50-10:31:29  2.37 (after 20 s of load) / 2.37 4.48 8.48    104   103   0     1        0
+IDLE-2   ply28-p13-20261128-103616-3832758   10:36:33-10:41:09  1.17 / 1.61 2.44 3.31                       40     40   0     0        0
+SITU-1   player-20261128-104139-3856371      10:41:39-10:47:14  2.29 / 2-3 (not sampled per trial)          20     20   0     0        0
+BASE-1   ply28-p13-20261128-104742-3876661   10:47:55-10:52:11  1.49 / 1.45 3.54 5.45  (202a7bc)            40     40   0     0        0
+[2026-11-28, lane-ply28fix2, on the measure recheck: LOADED's wall clock ran
+to 10:32:06, t104's end (it ran 10:31:59-10:32:06), not 10:31:29. SITU-1's
+load during P13 was not sampled (2.29 at its start, 2.01 at its end), so
+it is not counted in 3-6 [the lead, 2026-11-28: this said its load "puts
+it outside 3-6" until the second measure recheck], and its
+"20 OK" is P13's three checks, which see neither half of this drop (the
+bracket under "What P13 reads of it"); its 0 drops is read from its procs
+instead: each of P13's 20 restarts was followed by a zap (+1.2-1.5 s), a
+`player start` (+1.7-2.0 s) and an mpv.]
+
+IDLE-1 ran with sampler.py before its young-process re-read (a fork caught
+inside exec was ignored for good, so 3 of 40 rows miss the mpv column); the
+class is read off the poll and is unaffected. IDLE-2 repeats it with the
+re-read, which LOADED had too. Added after LOADED, none of them changing a
+trials.sh trial: rig.sh's SCENARIO mode and scenario.sh (SITU-1), sampler.py's
+harness.log truncation handling (no trials.sh arm truncates it), trials.sh's
+--baseline (BASE-1), and classify.py's p13 and letgo columns (it re-read
+every arm's folders for the tables below).
+
+LOADED: two CPU loops (`timeout 870 nice -n 19 python3 -I -c
+'while 1: pass'`, pids 3767233 and 3767234) from 10:17:30; the second was
+ended by its pid at 10:20:14, load 6.14 and rising past the brief's 3-6, so
+trials 1-11 ran under two loops [lane-ply28fix2, on the measure recheck:
+trials 1-12, the drop among them -- t12's play landed at 10:19:33.25 and
+its poll ran to 10:20:33 -- and the load was falling from 8.48 by then:
+t11 started at 7.36, t12 at 8.48 (10:19:30), t13 at 4.24]; the first ran
+to its timeout (10:32:00):
+14.5 minutes of added load in all. LOADED's plays by load: 2 below 3, 100 in
+3-6 (all OK), 2 above 6: t11 at 7.97 (OK, attached at 4.50 s) and t12 at 8.48
+(DROPPED). SITU-1: 190 passed, 9 failed (the 9 window checks a cage cannot
+answer), 2 skipped; P13 20 of 20, the plays landing on attempts 1 1 1 2 1 1
+1 1 1 1 1 1 1 1 1 1 1 1 2 1.
+
+How long the queued play's zap took (the drained `play` helper, kernel start
+to gone, after the play): IDLE-1 0.45-1.06 s, IDLE-2 0.47-1.38, LOADED
+0.83-3.53 (median 1.11; t12 3.53, the next t44 2.65 at load 5.03), BASE-1
+0.28-0.92. The socket hunt gives up 12 x 250 ms after the play armed it.
+
+The mechanism (7fd4dca)
+-----------------------
+1. Service.qml:2869 (Component.onCompleted) issues the reattach probe with
+   probeSeq 0. In all 224 trials of the four trials.sh arms the play landed
+   while it was out.
+2. play(): Model.playFork says "start" (Service-player.js:137-141), and
+   startPlayer finds the player slot busy with the probe
+   (Service-player.js:704-711): playerPending = true, playerWanted = true,
+   the socket hunt armed (armPlayerSocket), pendingPlayId queued. `playing`
+   (playerUp && nowPlaying, Service.qml:602-603) now reads true.
+3. The probe answers: nothing running, the lock record 10025.
+   Service-player.js:1194-1201 resyncs playSeq to 10026 and, the answer
+   being stale, returns; playerPending stays true.
+4. handlePlayerResult drains (Service-player.js:827-831): drainPendingPlay
+   (Service-player.js:636-646) asks Model.playFork, which reads playerUp
+   from playerPending (model/player.mjs:268-273) and answers "zap": a
+   `play` helper run into a socket no start is bringing up.
+5. The hunt (playerSocketTimer, Service.qml:3434-3453; 12 tries of 250 ms,
+   Service.qml:163-164) gives up and calls runPlayerProbe(): probeSeq =
+   playSeq = 10026, so its answer is NOT stale.
+6. If the zap has not turned into a start by then -- it answers
+   `not_running`, which is a start (Service-player.js:575-583) -- the hunt's
+   probe answers nothing running and applyProbe's no-player branch
+   (Service-player.js:1238-1252) sets nowPlaying = null, playerWanted =
+   playerPending = false and retires the record (markDeadSession). In t12's
+   order the zap answered while the hunt's probe held the player slot, so
+   its start was queued again behind that probe, the drain at the end of
+   handleControlResult (Service-player.js:615-616) zapped again, and the
+   probe then cleared nowPlaying; the second zap's not_running met no
+   nowPlaying and was the warning "play failed: mpv is not running"
+   (Service-player.js:599, Model.playFailureVerdict "failed").
+Nothing is started, nothing is told, and the record P13 waits for is gone.
+It is D-PLY-4's dropped-play half by another road: there the stale probe's
+"nothing is running" cleared nowPlaying; here the stale answer is overruled
+as it should be, the play is sent the wrong way, and the next probe's true
+"nothing is running" -- true because nothing was started -- clears it.
+
+What P13 reads of it. P13's dropped check is `until_eq true 15 svc
+"d['playing']"` and one more reading. `playing` is true from step 2, within
+0.1-0.3 s of the play, so the check passes at its first poll whenever that
+poll comes before step 6; the drop then reads only as P13's lost-record count
+(t12: playing at 0.18 s, the record NOSESSION, P13's "loses its session
+record" red) -- the row's "a drop on trial 5 also reds P13's record check".
+[2026-11-28, lane-ply28fix2, on the measure recheck: wrong. In P13's pacing
+this drop reads as NOTHING. trials.sh asked until_session only after its
+poll ended, so t12's NOSESSION was read at +70.7 s, where P13 at 7fd4dca
+asked it straight after `playing` first read true; t12's playerTrace held
+the session t:live1 from +0.18 s to +4.17 s. And P13 read the record on
+disk, which a 20 ms reader beside this rig saw land 0.96-1.81 s after the
+play in 30 trials (load 2.2-4.6; at t12's 8.48 UNVERIFIED), before the
+hunt's probe could clear it (out at +2.95 s, answered at +4.16 s in t12).
+The row's phrase of 2026-11-02 is P13's FINAL check, "the record names the
+channel that is demonstrably playing", after a DROPPED last trial (RACE_TRIALS
+5): a DROPPED trial `continue`s past the losses count. And `playing` first
+read true at 0.09-0.31 s (trials.tsv), not within 0.2 s: 6 of LOADED's 104
+later, up to 0.305 s.]
+Its "15 s" is 150 polls of `ipc state` with a 0.1 s sleep each, longer than
+15 s of wall clock. How the recorded "DROPPED" lines (playing false at the
+first poll) arose is not observed here: this mechanism gives them only when
+P13's first `ipc state` answers after step 6, and that reply's latency at
+P13's start was never measured in situ (UNVERIFIED).
+
+The node reproduction (scratch, not committed): tests/service-harness.js's
+bootService over this tree, with the shipped Service.qml and its
+code-behinds: runPlayerProbe() (the start-up probe), applyChannels with two
+channels, play("t:x"), the probe's exit with a no-player reply (seq 10025),
+playerSocketTimer's own onTriggered fired until it probes (its `tries`
+property seeded 0: the harness's Timer double has none), then the hunt's
+probe's no-player exit and the zap's `not_running` exit, in either order.
+Both orders end nowPlaying null, `playing` false, no `player start` issued,
+no card, one "play failed: mpv is not running" warning. The control, the zap
+answering before the hunt gives up (every idle trial's order), issues
+`player start --seq 10026` and plays. One scratch decision -- the stale
+probe's branch dropping playerPending when it found no player, nothing is
+attached and a play is queued -- makes all three orders issue that start at
+once, which places the defect at steps 3-4; it is a probe of the cause, not
+a proposed fix.
+
+UNVERIFIED, and where
+---------------------
+- The live drop is one trial (LOADED t12, load 8.48, two loops); within load
+  3-6 no live trial dropped (0 of 100 LOADED, 0 of 20 SITU-1) [lane-ply28fix2:
+  0 of 100 LOADED; SITU-1 ran at 2-3, and its 0 is read from its procs,
+  above, not from P13's checks]. The rate
+  recorded on 2026-11-02 (11 of 60 at load 3.2-4.6, BASE-1's tree among them)
+  was not reproduced: BASE-1 0 of 40, its zaps faster still (no relay).
+- How the 2026-10-26 and 2026-11-02 "DROPPED" lines arose (above).
+- Whether the shell's own event loop, not the helper, ever delays the zap's
+  reply past the hunt: only the helper's run time was measured.
+- That the restarted shell's alternating bar entry (F-HARNESS-137) bears on
+  the drop: t12 was one of the shells that posted the card; one sample.
+
+The trial tables
+----------------
+Times are seconds after the play landed (play_asap's ok). Columns:
+classify.py's header. p13: pass, record (its lost-record count) or drop (its
+DROPPED line). [lane-ply28fix2: the rig's reading of those, not P13's: the
+record is read after the poll, as the bracket above says.]
+
+IDLE-1
+trial  load       attempt  restart       loaded  probe        start           mpv            playing  attached  letgo  p13   class
+t01    0.35/0.56  1        -1.12..-0.81  -0.22   -0.05..0.46  1.05 seq=10004  1.40 0.20.0+e  0.11     1.63      -      pass  OK   
+t02    0.84/0.84  1        -1.12..-0.82  -0.21   -0.06..0.41  0.92 seq=10006  1.31 0.20.0+e  0.10     1.80      -      pass  OK   
+t03    1.17/1.17  1        -1.12..-0.81  -0.21   -0.07..0.46  0.96 seq=10008  1.28 0.20.0+e  0.10     1.60      -      pass  OK   
+t04    1.32/1.29  1        -1.10..-0.80  -0.23   -0.06..0.44  0.91 seq=10010  1.27 0.20.0+e  0.09     1.81      -      pass  OK   
+t05    1.75/1.75  1        -1.10..-0.80  -0.21   -0.05..0.47  0.94 seq=10012  1.33 0.20.0+e  0.12     1.83      -      pass  OK   
+t06    1.93/1.93  1        -1.14..-0.82  -0.22   -0.07..0.45  0.90 seq=10014  -              0.19     1.68      -      pass  OK   
+t07    2.10/2.49  1        -1.22..-0.81  -0.19   -0.06..0.43  0.84 seq=10016  1.31 0.20.0+e  0.12     1.61      -      pass  OK   
+t08    2.29/2.29  1        -1.12..-0.81  -0.21   -0.06..0.46  0.88 seq=10018  1.29 0.20.0+e  0.09     1.85      -      pass  OK   
+t09    2.19/2.09  1        -1.10..-0.80  -0.22   -0.05..0.40  0.79 seq=10020  1.20 0.20.0+e  0.10     1.60      -      pass  OK   
+t10    1.92/1.92  1        -1.16..-0.83  -0.21   -0.05..0.46  0.96 seq=10022  -              0.10     1.83      -      pass  OK   
+t11    1.77/1.77  1        -1.24..-0.82  -0.24   -0.07..0.43  0.94 seq=10024  1.30 0.20.0+e  0.10     1.63      -      pass  OK   
+t12    1.87/1.80  1        -1.12..-0.81  -0.20   -0.07..0.43  0.89 seq=10026  1.30 0.20.0+e  0.10     1.84      -      pass  OK   
+t13    1.65/1.65  1        -1.11..-0.80  -0.24   -0.07..0.49  0.91 seq=10028  1.26 0.20.0+e  0.11     1.82      -      pass  OK   
+t14    1.60/1.60  1        -1.10..-0.80  -0.18   -0.05..0.39  0.84 seq=10030  1.26 0.20.0+e  0.12     1.62      -      pass  OK   
+t15    1.71/1.74  1        -1.10..-0.80  -0.22   -0.06..0.44  0.86 seq=10032  1.26 0.20.0+e  0.10     1.63      -      pass  OK   
+t16    2.00/2.00  1        -1.14..-0.83  -0.22   -0.06..0.45  0.96 seq=10034  1.28 0.20.0+e  0.11     1.61      -      pass  OK   
+t17    2.00/2.00  1        -1.12..-0.81  -0.21   -0.06..0.52  0.94 seq=10036  1.29 0.20.0+e  0.09     1.61      -      pass  OK   
+t18    2.16/2.63  1        -1.11..-0.80  -0.19   -0.06..0.43  0.86 seq=10038  1.24 0.20.0+e  0.10     1.65      -      pass  OK   
+t19    2.42/2.42  1        -1.11..-0.81  -0.22   -0.05..0.45  0.93 seq=10040  1.28 0.20.0+e  0.10     1.63      -      pass  OK   
+t20    2.38/2.38  1        -1.11..-0.81  -0.23   -0.06..0.39  0.85 seq=10042  1.27 0.20.0+e  0.10     1.64      -      pass  OK   
+t21    2.51/2.87  1        -1.13..-0.82  -0.23   -0.07..0.44  0.88 seq=10044  1.24 0.20.0+e  0.11     1.83      -      pass  OK   
+t22    2.80/2.80  1        -1.22..-0.81  -0.23   -0.07..0.39  0.93 seq=10046  1.38 0.20.0+e  0.10     1.80      -      pass  OK   
+t23    2.74/2.60  1        -1.10..-0.79  -0.21   -0.05..0.46  0.98 seq=10048  1.35 0.20.0+e  0.11     1.60      -      pass  OK   
+t24    2.39/2.39  1        -1.17..-0.86  -0.22   -0.06..0.45  0.86 seq=10050  1.23 0.20.0+e  0.09     1.63      -      pass  OK   
+t25    2.20/2.20  1        -1.10..-0.79  -0.21   -0.05..0.46  0.90 seq=10052  1.25 0.20.0+e  0.10     1.84      -      pass  OK   
+t26    2.34/2.24  1        -1.12..-0.80  -0.21   -0.06..0.46  0.89 seq=10054  1.26 0.20.0+e  0.10     1.84      -      pass  OK   
+t27    2.06/2.06  1        -1.10..-0.80  -0.21   -0.06..0.46  0.96 seq=10056  1.34 0.20.0+e  0.10     1.84      -      pass  OK   
+t28    1.97/1.97  1        -1.11..-0.81  -0.19   -0.06..0.38  0.80 seq=10058  1.22 0.20.0+e  0.10     1.61      -      pass  OK   
+t29    2.05/2.37  1        -1.10..-0.79  -0.22   -0.05..0.45  0.93 seq=10060  1.31 0.20.0+e  0.10     1.82      -      pass  OK   
+t30    2.66/2.66  1        -1.12..-0.81  -0.20   -0.06..0.37  0.86 seq=10062  1.30 0.20.0+e  0.10     1.84      -      pass  OK   
+t31    2.61/2.56  1        -1.11..-0.80  -0.22   -0.05..0.50  0.91 seq=10064  1.29 0.20.0+e  0.10     1.84      -      pass  OK   
+t32    2.35/2.35  1        -1.13..-0.82  -0.22   -0.06..0.45  0.96 seq=10066  1.31 0.20.0+e  0.10     1.60      -      pass  OK   
+t33    2.57/2.57  1        -1.11..-0.80  -0.23   -0.06..0.39  0.85 seq=10068  -              0.10     1.64      -      pass  OK   
+t34    2.60/2.55  1        -1.12..-0.82  -0.21   -0.07..0.41  0.77 seq=10070  1.23 0.20.0+e  0.11     1.64      -      pass  OK   
+t35    2.83/2.83  1        -1.10..-0.80  -0.22   -0.05..0.50  0.96 seq=10072  1.34 0.20.0+e  0.11     1.90      -      pass  OK   
+t36    2.76/2.76  1        -1.15..-0.85  -0.25   -0.06..0.42  0.82 seq=10074  1.24 0.20.0+e  0.11     1.63      -      pass  OK   
+t37    2.94/3.27  1        -1.11..-0.80  -0.22   -0.06..0.45  0.92 seq=10076  1.29 0.20.0+e  0.10     1.84      -      pass  OK   
+t38    3.33/3.33  1        -1.13..-0.80  -0.23   -0.06..0.44  1.02 seq=10078  1.34 0.20.0+e  0.10     1.62      -      pass  OK   
+t39    3.46/3.46  1        -1.12..-0.82  -0.21   -0.06..0.42  0.98 seq=10080  1.31 0.20.0+e  0.10     1.65      -      pass  OK   
+t40    3.90/4.31  1        -1.12..-0.81  -0.20   -0.06..0.48  0.93 seq=10082  1.28 0.20.0+e  0.10     1.63      -      pass  OK   
+class: OK 40 of 40
+p13: pass 40 of 40
+
+LOADED
+trial  load       attempt  restart       loaded  probe        start           mpv            playing  attached  letgo  p13     class  
+t01    2.37/2.37  1        -1.38..-1.04  -0.31   -0.11..0.68  1.38 seq=10004  1.91 0.20.0+e  0.11     2.54      -      pass    OK     
+t02    2.93/2.93  1        -1.41..-1.07  -0.31   -0.10..0.57  1.11 seq=10006  1.74 0.20.0+e  0.13     2.14      -      pass    OK     
+t03    3.01/3.17  1        -1.41..-1.06  -0.33   -0.10..0.50  1.23 seq=10008  1.75 0.20.0+e  0.14     2.07      -      pass    OK     
+t04    3.88/3.88  1        -1.48..-1.05  -0.28   -0.09..0.47  1.06 seq=10010  1.53 0.20.0+e  0.20     2.18      -      pass    OK     
+t05    4.13/4.13  1        -1.24..-0.88  -0.23   -0.08..0.50  0.96 seq=10012  1.64 0.20.0+e  0.13     2.16      -      pass    OK     
+t06    4.04/4.12  1        -1.53..-1.06  -0.30   -0.09..0.53  1.10 seq=10014  1.73 0.20.0+e  0.14     2.12      -      pass    OK     
+t07    4.35/4.35  1        -1.39..-1.06  -0.31   -0.09..0.58  1.45 seq=10016  1.91 0.20.0+e  0.16     2.37      -      pass    OK     
+t08    4.84/4.84  1        -1.39..-1.05  -0.30   -0.06..0.63  1.17 seq=10018  1.69 0.20.0+e  0.16     2.41      -      pass    OK     
+t09    4.85/5.10  1        -1.33..-1.03  -0.26   -0.12..0.79  1.27 seq=10020  1.81 0.20.0+e  0.13     2.43      -      pass    OK     
+t10    5.33/5.33  1        -1.47..-1.10  -0.31   -0.10..0.62  1.35 seq=10022  1.89 0.20.0+e  0.16     2.42      -      pass    OK     
+t11    7.36/7.97  1        -3.32..-2.54  -0.65   -0.15..1.28  2.09 seq=10024  3.74 0.20.0+e  0.27     4.47      -      pass    OK     
+t12    8.48/8.48  1        -1.52..-1.06  -0.36   -0.14..0.71  -               -              0.18     -         4.17   record  DROPPED
+t13    4.24/4.24  1        -1.16..-0.85  -0.24   -0.08..0.60  1.08 seq=10028  1.63 0.20.0+e  0.16     2.06      -      pass    OK     
+t14    4.46/4.27  1        -1.15..-0.84  -0.22   -0.08..0.42  0.85 seq=10030  1.40 0.20.0+e  0.13     1.97      -      pass    OK     
+t15    4.16/4.16  1        -1.32..-1.02  -0.33   -0.09..0.51  1.01 seq=10032  1.76 0.20.0+e  0.14     2.17      -      pass    OK     
+t16    4.07/3.90  1        -1.25..-0.84  -0.20   -0.08..0.48  1.05 seq=10034  1.51 0.20.0+e  0.14     1.97      -      pass    OK     
+t17    3.83/3.83  1        -1.22..-0.89  -0.24   -0.09..0.48  0.99 seq=10036  1.45 0.20.0+e  0.16     1.80      -      pass    OK     
+t18    3.85/3.70  1        -1.21..-0.87  -0.23   -0.09..0.50  1.00 seq=10038  1.53 0.20.0+e  0.09     1.98      -      pass    OK     
+t19    3.80/3.80  1        -1.28..-0.89  -0.28   -0.11..0.55  1.10 seq=10040  1.58 0.20.0+e  0.12     1.97      -      pass    OK     
+t20    3.74/3.60  1        -1.20..-0.87  -0.25   -0.10..0.43  0.98 seq=10042  1.53 0.20.0+e  0.10     1.77      -      pass    OK     
+t21    3.55/3.55  1        -1.24..-0.89  -0.26   -0.11..0.53  1.06 seq=10044  1.54 0.20.0+e  0.15     2.01      -      pass    OK     
+t22    3.51/3.38  1        -1.20..-0.88  -0.24   -0.09..0.49  1.10 seq=10046  1.50 0.20.0+e  0.09     1.91      -      pass    OK     
+t23    3.51/3.51  1        -1.30..-0.86  -0.25   -0.09..0.48  0.99 seq=10048  1.60 0.20.0+e  0.09     2.04      -      pass    OK     
+t24    3.55/3.43  2        -1.31..-1.02  -0.39   -0.25..0.34  0.81 seq=10050  1.34 0.20.0+e  0.14     1.75      -      pass    OK     
+t25    3.23/3.23  1        -1.16..-0.85  -0.24   -0.07..0.54  1.20 seq=10052  1.60 0.20.0+e  0.09     1.98      -      pass    OK     
+t26    3.21/3.12  1        -1.19..-0.85  -0.24   -0.08..0.49  0.99 seq=10054  1.47 0.20.0+e  0.16     1.76      -      pass    OK     
+t27    3.27/3.27  1        -1.18..-0.86  -0.24   -0.05..0.54  1.00 seq=10056  1.42 0.20.0+e  0.11     1.98      -      pass    OK     
+t28    3.49/3.69  1        -1.20..-0.84  -0.20   -0.07..0.63  1.34 seq=10058  1.67 0.20.0+e  0.11     1.97      -      pass    OK     
+t29    3.87/3.87  1        -1.29..-0.94  -0.31   -0.11..0.48  0.90 seq=10060  1.42 0.20.0+e  0.11     1.79      -      pass    OK     
+t30    3.72/3.72  1        -1.23..-0.87  -0.23   -0.10..0.50  1.13 seq=10062  1.51 0.20.0+e  0.10     1.98      -      pass    OK     
+t31    3.75/4.01  1        -1.29..-0.84  -0.24   -0.07..0.49  1.01 seq=10064  1.48 0.20.0+e  0.11     2.00      -      pass    OK     
+t32    4.17/4.17  1        -1.18..-0.86  -0.26   -0.08..0.47  1.08 seq=10066  1.56 0.20.0+e  0.14     2.02      -      pass    OK     
+t33    4.31/4.61  1        -1.25..-0.88  -0.23   -0.07..0.50  1.12 seq=10068  1.58 0.20.0+e  0.15     2.03      -      pass    OK     
+t34    4.72/4.72  1        -1.23..-0.88  -0.22   -0.09..0.61  1.15 seq=10070  1.53 0.20.0+e  0.17     2.04      -      pass    OK     
+t35    4.66/4.93  1        -1.16..-0.84  -0.22   -0.09..0.51  0.92 seq=10072  1.37 0.20.0+e  0.10     1.83      -      pass    OK     
+t36    5.02/5.02  1        -1.11..-0.82  -0.20   -0.06..0.53  1.12 seq=10074  1.56 0.20.0+e  0.09     1.96      -      pass    OK     
+t37    5.10/5.57  1        -1.21..-0.85  -0.24   -0.08..0.49  1.20 seq=10076  1.64 0.20.0+e  0.09     2.15      -      pass    OK     
+t38    5.20/5.20  1        -1.22..-0.88  -0.23   -0.08..0.49  1.00 seq=10078  1.44 0.20.0+e  0.10     1.82      -      pass    OK     
+t39    5.27/5.65  1        -1.19..-0.87  -0.25   -0.08..0.53  1.15 seq=10080  1.56 0.20.0+e  0.14     1.99      -      pass    OK     
+t40    5.75/5.75  1        -1.24..-0.86  -0.23   -0.08..0.54  1.13 seq=10082  1.52 0.20.0+e  0.15     1.99      -      pass    OK     
+t41    5.77/5.87  1        -1.15..-0.82  -0.19   -0.06..0.49  1.16 seq=10084  1.62 0.20.0+e  0.15     1.98      -      pass    OK     
+t42    5.64/5.64  1        -1.22..-0.85  -0.23   -0.09..0.39  0.99 seq=10086  1.50 0.20.0+e  0.17     1.81      -      pass    OK     
+t43    5.67/5.38  1        -1.20..-0.88  -0.24   -0.09..0.48  0.98 seq=10088  1.43 0.20.0+e  0.10     1.76      -      pass    OK     
+t44    5.03/5.03  1        -1.21..-0.84  -0.25   -0.09..0.53  1.08 seq=10090  1.57 0.20.0+e  0.10     1.96      -      pass    OK     
+t45    4.78/4.56  1        -1.19..-0.82  -0.21   -0.06..0.51  1.17 seq=10092  1.62 0.20.0+e  0.17     2.01      -      pass    OK     
+t46    4.28/4.28  1        -1.22..-0.84  -0.24   -0.09..0.43  1.01 seq=10094  1.43 0.20.0+e  0.17     1.87      -      pass    OK     
+t47    4.25/4.25  1        -1.25..-0.87  -0.23   -0.08..0.45  0.91 seq=10096  1.42 0.20.0+e  0.16     1.88      -      pass    OK     
+t48    4.05/4.05  1        -1.24..-0.86  -0.23   -0.10..0.56  1.08 seq=10098  1.53 0.20.0+e  0.15     2.02      -      pass    OK     
+t49    4.12/4.12  1        -1.22..-0.88  -0.26   -0.11..0.52  1.19 seq=10100  1.56 0.20.0+e  0.14     1.98      -      pass    OK     
+t50    4.26/4.26  1        -1.20..-0.88  -0.25   -0.10..0.37  0.80 seq=10102  1.34 0.20.0+e  0.15     1.60      -      pass    OK     
+t51    4.32/4.32  1        -1.15..-0.83  -0.24   -0.06..0.54  1.21 seq=10104  1.60 0.20.0+e  0.10     2.17      -      pass    OK     
+t52    4.37/4.66  1        -1.30..-0.86  -0.22   -0.09..0.56  1.13 seq=10106  1.53 0.20.0+e  0.16     2.00      -      pass    OK     
+t53    4.69/4.69  1        -1.17..-0.86  -0.26   -0.08..0.42  1.08 seq=10108  1.57 0.20.0+e  0.10     1.96      -      pass    OK     
+t54    4.64/4.91  1        -1.22..-0.84  -0.25   -0.08..0.53  1.15 seq=10110  1.55 0.20.0+e  0.10     2.01      -      pass    OK     
+t55    4.59/4.59  1        -1.19..-0.86  -0.24   -0.07..0.48  0.98 seq=10112  1.49 0.20.0+e  0.16     1.82      -      pass    OK     
+t56    4.62/4.90  1        -1.22..-0.89  -0.29   -0.12..0.38  0.80 seq=10114  1.40 0.20.0+e  0.16     2.06      -      pass    OK     
+t57    4.66/4.66  1        -1.19..-0.87  -0.23   -0.08..0.44  0.98 seq=10116  1.39 0.20.0+e  0.14     1.82      -      pass    OK     
+t58    4.61/4.80  1        -1.17..-0.86  -0.22   -0.09..0.40  0.83 seq=10118  1.39 0.20.0+e  0.15     1.85      -      pass    OK     
+t59    4.82/4.82  1        -1.20..-0.83  -0.21   -0.07..0.47  1.06 seq=10120  1.54 0.20.0+e  0.14     2.00      -      pass    OK     
+t60    4.91/5.16  1        -1.20..-0.86  -0.26   -0.09..0.47  1.11 seq=10122  1.58 0.20.0+e  0.14     2.02      -      pass    OK     
+t61    5.15/5.15  1        -1.19..-0.86  -0.21   -0.08..0.51  1.03 seq=10124  1.42 0.20.0+e  0.17     1.80      -      pass    OK     
+t62    5.13/5.28  1        -1.19..-0.88  -0.27   -0.09..0.46  1.08 seq=10126  1.48 0.20.0+e  0.10     1.96      -      pass    OK     
+t63    5.34/5.34  1        -1.26..-0.83  -0.23   -0.08..0.44  0.98 seq=10128  1.47 0.20.0+e  0.17     1.76      -      pass    OK     
+t64    5.39/5.20  1        -1.23..-0.87  -0.27   -0.08..0.51  1.08 seq=10130  1.53 0.20.0+e  0.15     2.01      -      pass    OK     
+t65    5.27/5.27  1        -1.15..-0.83  -0.18   -0.06..0.49  1.05 seq=10132  1.56 0.20.0+e  0.10     1.96      -      pass    OK     
+t66    5.08/5.00  1        -1.22..-0.90  -0.24   -0.08..0.43  1.08 seq=10134  1.56 0.20.0+e  0.15     2.03      -      pass    OK     
+t67    4.68/4.68  1        -1.15..-0.86  -0.21   -0.09..0.46  1.13 seq=10136  1.52 0.20.0+e  0.14     2.00      -      pass    OK     
+t68    4.62/4.73  2        -1.33..-0.91  -0.29   -0.11..0.49  1.12 seq=10138  1.56 0.20.0+e  0.16     2.00      -      pass    OK     
+t69    4.43/4.43  1        -1.21..-0.86  -0.25   -0.08..0.48  0.99 seq=10140  1.40 0.20.0+e  0.15     1.82      -      pass    OK     
+t70    4.56/4.51  1        -1.16..-0.85  -0.22   -0.09..0.45  0.92 seq=10142  1.47 0.20.0+e  0.13     1.74      -      pass    OK     
+t71    4.79/4.79  1        -1.22..-0.87  -0.27   -0.08..0.46  0.98 seq=10144  1.40 0.20.0+e  0.14     1.80      -      pass    OK     
+t72    4.65/4.44  1        -1.24..-0.88  -0.26   -0.11..0.47  0.90 seq=10146  1.38 0.20.0+e  0.16     1.87      -      pass    OK     
+t73    4.56/4.56  1        -1.20..-0.85  -0.25   -0.09..0.53  1.21 seq=10148  1.59 0.20.0+e  0.15     2.01      -      pass    OK     
+t74    4.60/4.39  1        -1.18..-0.84  -0.22   -0.08..0.46  0.98 seq=10150  1.47 0.20.0+e  0.09     1.97      -      pass    OK     
+t75    4.44/4.44  1        -1.19..-0.83  -0.23   -0.08..0.45  0.90 seq=10152  1.41 0.20.0+e  0.15     1.81      -      pass    OK     
+t76    4.24/4.06  1        -1.20..-0.86  -0.26   -0.10..0.52  0.90 seq=10154  1.35 0.20.0+e  0.17     1.84      -      pass    OK     
+t77    3.98/3.98  1        -1.20..-0.85  -0.24   -0.09..0.44  1.07 seq=10156  1.54 0.20.0+e  0.15     2.03      -      pass    OK     
+t78    3.90/4.07  1        -1.18..-0.84  -0.22   -0.09..0.61  1.16 seq=10158  1.53 0.20.0+e  0.18     2.03      -      pass    OK     
+t79    4.14/4.14  1        -1.19..-0.86  -0.23   -0.10..0.56  1.15 seq=10160  1.56 0.20.0+e  0.17     2.02      -      pass    OK     
+t80    4.45/4.45  1        -1.21..-0.85  -0.23   -0.09..0.45  0.92 seq=10162  1.42 0.20.0+e  0.09     1.78      -      pass    OK     
+t81    4.50/4.78  1        -1.19..-0.85  -0.25   -0.08..0.53  1.31 seq=10164  1.65 0.20.0+e  0.10     2.30      -      pass    OK     
+t82    5.04/5.04  1        -1.15..-0.85  -0.22   -0.08..0.46  0.85 seq=10166  1.41 0.20.0+e  0.14     1.87      -      pass    OK     
+t83    5.03/5.19  1        -1.24..-0.87  -0.23   -0.10..0.50  1.11 seq=10168  1.49 0.20.0+e  0.17     2.07      -      pass    OK     
+t84    4.93/4.93  2        -1.36..-1.05  -0.45   -0.28..0.28  0.84 seq=10170  1.26 0.20.0+e  0.15     1.81      -      pass    OK     
+t85    4.94/5.10  1        -1.18..-0.83  -0.19   -0.06..0.54  1.18 seq=10172  1.58 0.20.0+e  0.09     2.04      -      pass    OK     
+t86    5.10/5.10  1        -1.25..-0.85  -0.24   -0.09..0.53  1.28 seq=10174  1.63 0.20.0+e  0.09     2.05      -      pass    OK     
+t87    5.09/5.32  1        -1.21..-0.85  -0.22   -0.08..0.56  1.20 seq=10176  1.57 0.20.0+e  0.10     1.96      -      pass    OK     
+t88    4.97/4.97  1        -1.20..-0.85  -0.24   -0.07..0.54  1.27 seq=10178  1.65 0.20.0+e  0.10     2.21      -      pass    OK     
+t89    4.82/4.99  1        -1.17..-0.85  -0.23   -0.08..0.45  0.91 seq=10180  1.42 0.20.0+e  0.10     1.79      -      pass    OK     
+t90    4.99/4.99  1        -1.18..-0.87  -0.27   -0.10..0.45  1.15 seq=10182  1.65 0.20.0+e  0.17     2.04      -      pass    OK     
+t91    4.99/4.91  1        -1.20..-0.83  -0.22   -0.08..0.51  1.16 seq=10184  1.57 0.20.0+e  0.14     1.93      -      pass    OK     
+t92    4.92/4.92  1        -1.18..-0.88  -0.26   -0.10..0.46  1.09 seq=10186  1.54 0.20.0+e  0.16     2.04      -      pass    OK     
+t93    4.77/4.55  2        -1.24..-0.88  -0.24   -0.09..0.44  1.05 seq=10188  1.53 0.20.0+e  0.16     2.04      -      pass    OK     
+t94    4.66/4.66  1        -1.32..-0.87  -0.24   -0.10..0.55  1.03 seq=10190  1.46 0.20.0+e  0.15     1.84      -      pass    OK     
+t95    4.53/4.33  1        -1.16..-0.86  -0.22   -0.07..0.51  1.10 seq=10192  1.56 0.20.0+e  0.18     2.10      -      pass    OK     
+t96    4.46/4.46  1        -1.17..-0.84  -0.25   -0.09..0.53  1.10 seq=10194  1.50 0.20.0+e  0.11     2.00      -      pass    OK     
+t97    4.42/4.23  1        -1.19..-0.82  -0.21   -0.06..0.51  1.08 seq=10196  1.56 0.20.0+e  0.10     2.06      -      pass    OK     
+t98    4.29/4.29  1        -1.25..-0.89  -0.27   -0.09..0.56  1.07 seq=10198  1.55 0.20.0+e  0.17     1.86      -      pass    OK     
+t99    4.11/3.94  1        -1.12..-0.82  -0.24   -0.07..0.49  1.10 seq=10200  1.55 0.20.0+e  0.15     2.03      -      pass    OK     
+t100   4.02/4.02  1        -1.18..-0.86  -0.28   -0.09..0.55  1.19 seq=10202  1.59 0.20.0+e  0.10     2.01      -      pass    OK     
+t101   3.94/3.79  1        -1.22..-0.86  -0.25   -0.09..0.47  1.14 seq=10204  1.57 0.20.0+e  0.15     2.03      -      pass    OK     
+t102   3.88/3.88  1        -1.20..-0.86  -0.27   -0.10..0.45  0.90 seq=10206  1.46 0.20.0+e  0.16     1.81      -      pass    OK     
+t103   3.73/3.59  1        -1.23..-0.88  -0.26   -0.09..0.41  0.86 seq=10208  1.44 0.20.0+e  0.18     2.10      -      pass    OK     
+t104   3.71/3.71  1        -1.11..-0.81  -0.19   -0.06..0.44  0.93 seq=10210  1.29 0.20.0+e  0.11     1.89      -      pass    OK     
+class: DROPPED 1, OK 103 of 104
+p13: pass 103, record 1 of 104
+
+IDLE-2
+trial  load       attempt  restart       loaded  probe        start           mpv            playing  attached  letgo  p13   class
+t01    1.66/1.61  1        -1.10..-0.80  -0.24   -0.06..0.38  0.89 seq=10004  1.26 0.20.0+e  0.09     1.81      -      pass  OK   
+t02    2.04/2.04  1        -1.13..-0.82  -0.22   -0.06..0.54  1.20 seq=10006  1.68 0.20.0+e  0.10     2.12      -      pass  OK   
+t03    2.12/2.11  1        -1.31..-0.98  -0.29   -0.11..0.56  1.27 seq=10008  1.76 0.20.0+e  0.12     2.21      -      pass  OK   
+t04    2.42/2.42  1        -1.10..-0.81  -0.22   -0.06..0.45  0.96 seq=10010  1.29 0.20.0+e  0.09     1.62      -      pass  OK   
+t05    2.39/2.28  1        -1.10..-0.80  -0.20   -0.05..0.43  0.92 seq=10012  1.32 0.20.0+e  0.12     1.80      -      pass  OK   
+t06    2.57/2.57  1        -1.31..-0.93  -0.28   -0.09..0.45  1.05 seq=10014  1.55 0.20.0+e  0.17     1.85      -      pass  OK   
+t07    2.45/2.45  1        -1.13..-0.82  -0.20   -0.06..0.48  0.91 seq=10016  1.30 0.20.0+e  0.09     1.80      -      pass  OK   
+t08    2.57/2.85  1        -1.12..-0.81  -0.22   -0.06..0.45  0.93 seq=10018  1.27 0.20.0+e  0.09     1.61      -      pass  OK   
+t09    2.62/2.62  1        -1.21..-0.80  -0.23   -0.06..0.45  0.88 seq=10020  1.31 0.20.0+e  0.11     1.83      -      pass  OK   
+t10    2.57/2.57  1        -1.11..-0.81  -0.22   -0.06..0.45  0.87 seq=10022  1.28 0.20.0+e  0.10     1.81      -      pass  OK   
+t11    2.54/2.54  1        -1.10..-0.80  -0.21   -0.06..0.46  0.96 seq=10024  1.31 0.20.0+e  0.10     1.58      -      pass  OK   
+t12    2.50/2.50  1        -1.12..-0.81  -0.24   -0.07..0.38  0.84 seq=10026  1.25 0.20.0+e  0.10     1.62      -      pass  OK   
+t13    2.46/2.42  1        -1.13..-0.82  -0.20   -0.06..0.42  0.90 seq=10028  1.29 0.20.0+e  0.10     1.84      -      pass  OK   
+t14    2.55/2.55  1        -1.12..-0.81  -0.21   -0.06..0.41  0.92 seq=10030  1.28 0.20.0+e  0.10     1.81      -      pass  OK   
+t15    2.34/2.34  1        -1.11..-0.81  -0.22   -0.06..0.45  0.93 seq=10032  1.32 0.20.0+e  0.10     1.84      -      pass  OK   
+t16    2.48/2.44  1        -1.11..-0.81  -0.20   -0.06..0.48  0.97 seq=10034  1.32 0.20.0+e  0.11     1.61      -      pass  OK   
+t17    2.32/2.32  1        -1.12..-0.81  -0.21   -0.06..0.46  0.94 seq=10036  1.32 0.20.0+e  0.11     1.85      -      pass  OK   
+t18    2.22/2.22  1        -1.11..-0.80  -0.19   -0.06..0.43  0.93 seq=10038  1.31 0.20.0+e  0.10     1.83      -      pass  OK   
+t19    2.28/2.50  1        -1.10..-0.79  -0.18   -0.06..0.45  0.87 seq=10040  1.25 0.20.0+e  0.11     1.81      -      pass  OK   
+t20    2.62/2.62  1        -1.10..-0.80  -0.19   -0.06..0.49  0.99 seq=10042  1.35 0.20.0+e  0.10     1.61      -      pass  OK   
+t21    2.65/2.52  1        -1.11..-0.80  -0.18   -0.06..0.49  0.93 seq=10044  1.29 0.20.0+e  0.10     1.60      -      pass  OK   
+t22    2.40/2.40  1        -1.11..-0.80  -0.21   -0.06..0.42  0.83 seq=10046  1.23 0.20.0+e  0.10     1.60      -      pass  OK   
+t23    2.28/2.28  1        -1.37..-0.95  -0.28   -0.10..0.74  1.34 seq=10048  1.67 0.20.0+e  0.14     2.05      -      pass  OK   
+t24    2.58/2.53  1        -1.12..-0.81  -0.20   -0.06..0.37  0.85 seq=10050  1.26 0.20.0+e  0.11     1.82      -      pass  OK   
+t25    2.65/2.65  1        -1.21..-0.80  -0.22   -0.05..0.47  0.96 seq=10052  1.35 0.20.0+e  0.10     1.83      -      pass  OK   
+t26    2.52/2.40  1        -1.12..-0.81  -0.19   -0.06..0.44  0.88 seq=10054  1.26 0.20.0+e  0.11     1.82      -      pass  OK   
+t27    2.21/2.21  1        -1.12..-0.81  -0.19   -0.06..0.43  0.97 seq=10056  1.31 0.20.0+e  0.11     1.61      -      pass  OK   
+t28    2.43/2.43  1        -1.13..-0.83  -0.24   -0.07..0.43  0.89 seq=10058  1.28 0.20.0+e  0.11     1.66      -      pass  OK   
+t29    2.39/2.28  1        -1.21..-0.80  -0.18   -0.05..0.49  1.02 seq=10060  1.35 0.20.0+e  0.10     1.61      -      pass  OK   
+t30    2.10/2.10  1        -1.13..-0.82  -0.21   -0.07..0.47  0.94 seq=10062  1.26 0.20.0+e  0.10     1.60      -      pass  OK   
+t31    1.93/1.93  1        -1.12..-0.81  -0.19   -0.06..0.44  0.88 seq=10064  1.26 0.20.0+e  0.11     1.85      -      pass  OK   
+t32    2.18/2.16  1        -1.11..-0.81  -0.20   -0.06..0.47  0.88 seq=10066  1.31 0.20.0+e  0.10     1.84      -      pass  OK   
+t33    2.39/2.39  1        -1.10..-0.79  -0.20   -0.05..0.47  0.91 seq=10068  1.33 0.20.0+e  0.10     1.81      -      pass  OK   
+t34    2.36/2.36  1        -1.12..-0.81  -0.21   -0.07..0.47  0.97 seq=10070  1.35 0.20.0+e  0.10     1.81      -      pass  OK   
+t35    2.44/2.44  1        -1.10..-0.80  -0.19   -0.05..0.43  0.97 seq=10072  1.35 0.20.0+e  0.10     1.85      -      pass  OK   
+t36    2.64/2.64  1        -1.10..-0.79  -0.21   -0.05..0.47  0.93 seq=10074  1.30 0.20.0+e  0.10     1.90      -      pass  OK   
+t37    2.67/2.54  1        -1.14..-0.84  -0.19   -0.05..0.48  0.88 seq=10076  1.27 0.20.0+e  0.10     1.65      -      pass  OK   
+t38    2.74/2.74  1        -1.12..-0.82  -0.21   -0.07..0.46  0.92 seq=10078  1.30 0.20.0+e  0.10     1.82      -      pass  OK   
+t39    3.00/3.00  1        -1.11..-0.81  -0.21   -0.07..0.47  0.94 seq=10080  1.32 0.20.0+e  0.11     1.81      -      pass  OK   
+t40    3.08/3.31  1        -1.13..-0.82  -0.20   -0.07..0.42  0.88 seq=10082  1.26 0.20.0+e  0.10     1.83      -      pass  OK   
+class: OK 40 of 40
+p13: pass 40 of 40
+
+BASE-1
+trial  load       attempt  restart       loaded  probe        start           mpv     playing  attached  letgo  p13   class
+t01    1.49/1.49  1        -1.08..-0.78  -0.23   -0.05..0.35  0.69 seq=10004  0.90 -  0.10     1.26      -      pass  OK   
+t02    1.45/1.45  1        -1.07..-0.78  -0.18   -0.06..0.34  0.63 seq=10006  0.87 -  0.10     1.30      -      pass  OK   
+t03    1.58/1.53  1        -1.08..-0.78  -0.18   -0.06..0.29  0.55 seq=10008  0.91 -  0.11     1.11      -      pass  OK   
+t04    1.89/1.89  2        -1.19..-0.89  -0.30   -0.17..0.22  0.50 seq=10010  0.75 -  0.11     1.05      -      pass  OK   
+t05    2.06/2.06  1        -1.08..-0.78  -0.18   -0.06..0.29  0.63 seq=10012  0.88 -  0.11     1.30      -      pass  OK   
+t06    2.29/2.29  1        -1.08..-0.79  -0.19   -0.07..0.28  0.65 seq=10014  0.87 -  0.10     1.27      -      pass  OK   
+t07    2.35/2.24  1        -1.08..-0.78  -0.17   -0.05..0.30  0.69 seq=10016  0.90 -  0.10     1.30      -      pass  OK   
+t08    2.06/2.06  1        -1.21..-0.81  -0.18   -0.06..0.34  0.70 seq=10018  0.91 -  0.09     1.28      -      pass  OK   
+t09    2.22/2.22  1        -1.12..-0.82  -0.22   -0.07..0.31  0.66 seq=10020  0.93 -  0.10     1.28      -      pass  OK   
+t10    2.44/2.44  2        -1.24..-0.94  -0.36   -0.18..0.21  0.58 seq=10022  0.81 -  0.11     1.29      -      pass  OK   
+t11    2.57/2.44  1        -1.11..-0.81  -0.21   -0.06..0.32  0.68 seq=10024  0.90 -  0.10     1.30      -      pass  OK   
+t12    2.24/2.24  1        -1.12..-0.81  -0.21   -0.07..0.31  0.65 seq=10026  0.89 -  0.11     1.28      -      pass  OK   
+t13    2.47/4.35  2        -2.83..-2.11  -0.77   -0.34..0.50  0.86 seq=10028  1.71 -  0.20     2.52      -      pass  OK   
+t14    5.36/5.17  1        -1.74..-1.02  -0.20   -0.06..0.32  0.70 seq=10030  0.92 -  0.10     1.27      -      pass  OK   
+t15    5.17/5.40  1        -1.11..-0.80  -0.18   -0.06..0.34  0.70 seq=10032  0.93 -  0.10     1.26      -      pass  OK   
+t16    5.45/5.45  1        -1.11..-0.80  -0.22   -0.06..0.30  0.67 seq=10034  0.90 -  0.11     1.31      -      pass  OK   
+t17    5.41/5.41  1        -1.09..-0.79  -0.18   -0.05..0.34  0.71 seq=10036  0.93 -  0.10     1.28      -      pass  OK   
+t18    5.14/5.05  1        -1.12..-0.81  -0.23   -0.06..0.29  0.71 seq=10038  0.95 -  0.10     1.29      -      pass  OK   
+t19    5.05/5.20  1        -1.11..-0.80  -0.24   -0.05..0.34  0.61 seq=10040  0.93 -  0.11     1.14      -      pass  OK   
+t20    5.11/5.11  2        -1.23..-0.92  -0.34   -0.17..0.25  0.59 seq=10042  0.84 -  0.11     1.29      -      pass  OK   
+t21    4.78/4.78  1        -1.21..-0.80  -0.21   -0.06..0.36  0.66 seq=10044  0.92 -  0.10     1.27      -      pass  OK   
+t22    4.56/4.27  1        -1.11..-0.81  -0.20   -0.08..0.33  0.68 seq=10046  0.90 -  0.11     1.31      -      pass  OK   
+t23    4.01/4.01  1        -1.11..-0.80  -0.19   -0.05..0.28  0.62 seq=10048  0.91 -  0.10     1.29      -      pass  OK   
+t24    3.69/3.69  1        -1.10..-0.80  -0.23   -0.06..0.35  0.65 seq=10050  0.90 -  0.11     1.31      -      pass  OK   
+t25    3.55/3.55  2        -1.22..-0.91  -0.34   -0.18..0.23  0.57 seq=10052  0.80 -  0.11     1.26      -      pass  OK   
+t26    3.83/3.76  1        -1.11..-0.80  -0.18   -0.05..0.29  0.65 seq=10054  0.89 -  0.10     1.30      -      pass  OK   
+t27    3.78/3.78  1        -1.12..-0.81  -0.24   -0.07..0.33  0.66 seq=10056  0.91 -  0.11     1.30      -      pass  OK   
+t28    4.12/4.12  1        -1.10..-0.80  -0.21   -0.06..0.32  0.58 seq=10058  0.86 -  0.10     1.09      -      pass  OK   
+t29    3.87/3.87  2        -1.23..-0.92  -0.33   -0.18..0.24  0.55 seq=10060  0.77 -  0.11     1.09      -      pass  OK   
+t30    3.96/3.72  1        -1.11..-0.80  -0.24   -0.06..0.34  0.68 seq=10062  0.90 -  0.10     1.29      -      pass  OK   
+t31    3.75/3.75  1        -1.12..-0.81  -0.23   -0.07..0.29  0.66 seq=10064  0.89 -  0.11     1.29      -      pass  OK   
+t32    3.52/3.52  1        -1.10..-0.80  -0.21   -0.06..0.31  0.64 seq=10066  0.87 -  0.10     1.30      -      pass  OK   
+t33    3.56/3.56  2        -1.23..-0.92  -0.32   -0.18..0.20  0.53 seq=10068  0.79 -  0.11     1.09      -      pass  OK   
+t34    3.60/3.47  1        -1.11..-0.81  -0.24   -0.07..0.34  0.68 seq=10070  0.90 -  0.10     1.31      -      pass  OK   
+t35    3.19/3.19  1        -1.21..-0.79  -0.20   -0.05..0.32  0.69 seq=10072  0.90 -  0.10     1.29      -      pass  OK   
+t36    3.34/3.34  1        -1.10..-0.80  -0.23   -0.06..0.34  0.67 seq=10074  0.92 -  0.10     1.28      -      pass  OK   
+t37    3.15/3.15  1        -1.11..-0.81  -0.22   -0.06..0.31  0.63 seq=10076  0.87 -  0.11     1.31      -      pass  OK   
+t38    3.22/3.04  1        -1.11..-0.80  -0.22   -0.06..0.37  0.78 seq=10078  1.00 -  0.12     1.41      -      pass  OK   
+t39    3.12/3.12  1        -1.12..-0.82  -0.24   -0.06..0.33  0.64 seq=10080  0.89 -  0.10     1.28      -      pass  OK   
+t40    2.95/2.95  2        -1.24..-0.93  -0.36   -0.19..0.21  0.51 seq=10082  0.78 -  0.12     1.06      -      pass  OK   
+class: OK 40 of 40
+p13: pass 40 of 40
+
+SITU-1 (player-scenario.sh whole, --race-trials 20): P13's three checks passed; its trials are not split here (the scenario asks no playerTrace).
+
+LOADED t12, the dropped trial (evidence/loaded-t12/timeline.txt whole; here the play path only, paths as <tree> and <h>)
+------------------------------------------------------------------------------------------------
+   -2.738 EV   trial 12 loadavg 8.48 3.69 1.82
+   -2.738 EV   stop
+   -2.647 PROC LOCK {"schema": 1, "seq": 10024, "verb": "start", "at": 1795882766}
+   -2.599 PROC start 3774208 helper player stop seq=10025 (seen +0.005)
+   -1.753 PROC LOCK {"schema": 1, "seq": 10025, "verb": "stop", "at": 1795882771}
+   -1.701 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::PeerClosedError
+   -1.648 PROC GONE 3773954
+   -1.600 EV   players0
+   -1.597 PROC GONE 3774208
+   -1.518 EV   nosession NOSESSION
+   -1.518 EV   restart-begin
+   -1.069 PROC start 3774363 shell - (seen +0.038)
+   -1.064 EV   restart-end
+   -0.616 PROC GONE 3773944
+   -0.357 PROC LOG  DEBUG qml: [harness] service loaded; helper <tree>/bin/omarchy-iptv cache <h>/cache/omarchy-iptv socket <h>/runtime/omarchy-iptv/mpv.sock
+   -0.139 PROC start 3774424 helper player probe (seen +0.061)
+   -0.071 PROC LOG   WARN qml: omarchy-iptv: playlistUrl is no longer read from the bar settings and was removed. Add or switch sources in the guide's Sources screen.
+   -0.029 EV   attempt 1 ok
+   -0.019 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +0.000 EV   play-landed attempt 1 loadavg 8.48 3.69 1.82
+   +0.177 POLL {"cacheLoaded":true,"channels":3,"controlKind":"","deadSessionPending":false,"lastError":"","nowPlaying":"t:live1","olderRestart":null,"pendingPlayId":"t:live1","playRetries":0,"playSeq":1,"playerKind":"probe","playerPending":true,"playerUp":true,"playerWanted":true,"playing":true,"pr ...
+   +0.245 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +0.480 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +0.691 PROC start 3774479 helper play (seen +0.023)
+   +0.714 PROC GONE 3774424
+   +0.715 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +0.992 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +1.001 POLL {"controlKind":"play","pendingPlayId":"","playSeq":10026,"playerKind":""}
+   +1.206 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +1.481 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +1.746 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +1.958 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +2.221 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +2.483 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +2.748 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +2.951 PROC start 3774564 helper player probe (seen +0.004)
+   +2.956 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +3.171 POLL {"playerKind":"probe","probeSeq":10026}
+   +3.501 PROC start 3774592 helper play (seen +0.031)
+   +3.532 PROC GONE 3774479
+   +3.532 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +3.696 POLL {"lastError":"mpv is not running"}
+   +3.793 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +4.052 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(...) QLocalSocket::ServerNotFoundError
+   +4.158 PROC GONE 3774564
+   +4.169 POLL {"nowPlaying":null,"playerKind":"","playerPending":false,"playerUp":false,"playerWanted":false,"playing":false,"session":null,"sessionConsumed":true,"zapReady":false}
+   +6.194 PROC GONE 3774592
+   +6.194 PROC LOG   WARN qml: omarchy-iptv: play failed: mpv is not running
+   +6.442 POLL {"controlKind":""}
+  +59.979 EV   poll-end first-playing 0.204 attached never
+  +60.044 EV   ipc-state-ms 64
+  +70.745 EV   result p13 pass session NOSESSION

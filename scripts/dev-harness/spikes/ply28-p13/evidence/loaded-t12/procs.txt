@@ -1,0 +1,84 @@
+1795882770.597 APPEAR 3773622 1795882760.086 shell -
+1795882770.597 APPEAR 3773944 1795882766.336 helper player relay
+1795882770.597 APPEAR 3773954 1795882766.376 mpv build=0.20.0+eb750068
+1795882770.598 LOCK {"schema": 1, "seq": 10024, "verb": "start", "at": 1795882766}
+1795882770.651 APPEAR 3774208 1795882770.646 helper player stop seq=10025
+1795882770.702 APPEAR 3774209 1795882770.656 helper state
+1795882771.492 APPEAR 3774218 1795882771.486 helper state
+1795882771.492 GONE 3774209
+1795882771.492 LOCK {"schema": 1, "seq": 10025, "verb": "stop", "at": 1795882771}
+1795882771.544 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7f62205a3100) QLocalSocket::PeerClosedError
+1795882771.597 GONE 3773954
+1795882771.648 GONE 3774208
+1795882771.957 GONE 3773622
+1795882771.957 GONE 3774218
+1795882772.214 APPEAR 3774363 1795882772.176 shell -
+1795882772.267 LOG   INFO: Launching config: "<h>/root/shell.qml"
+1795882772.267 LOG   INFO: Shell ID: "038cb363eb4a569896aa47f6ee1c693e" Path ID "038cb363eb4a569896aa47f6ee1c693e"
+1795882772.267 LOG   INFO: Saving logs to "<h>/runtime/quickshell/by-id/fbw82k008pt/log.qslog"
+1795882772.369 LOG MESA-EGL: warning: failed to get driver name for fd -1
+1795882772.369 LOG MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+1795882772.369 LOG MESA-EGL: warning: failed to get driver name for fd -1
+1795882772.629 GONE 3773944
+1795882772.783 LOG   WARN: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+1795882772.834 LOG  DEBUG qml: [harness] bar widget loaded
+1795882772.888 LOG  DEBUG qml: [harness] service loaded; helper <tree>/bin/omarchy-iptv cache <h>/cache/omarchy-iptv socket <h>/runtime/omarchy-iptv/mpv.sock
+1795882772.888 LOG  DEBUG qml: [harness] root <tree> playlist (set)
+1795882773.053 LOG  DEBUG qml: [harness] guide loaded
+1795882773.053 LOG   WARN: Failed to initialize layershell integration
+1795882773.053 LOG   WARN: Failed to initialize layershell integration
+1795882773.110 LOG   WARN qt.qpa.wayland: Could not create wl_egl_window with size 0x0
+1795882773.110 LOG   WARN qt.qpa.wayland: eglSwapBuffers failed with 0x300d, surface: 0x0
+1795882773.167 APPEAR 3774424 1795882773.106 helper player probe
+1795882773.172 APPEAR 3774427 1795882773.106 helper config shield
+1795882773.174 LOG   INFO: Configuration Loaded
+1795882773.174 LOG  DEBUG qml: [harness] configuredChanged {"configured":true}
+1795882773.174 LOG   WARN qml: omarchy-iptv: playlistUrl is no longer read from the bar settings and was removed. Add or switch sources in the guide's Sources screen.
+1795882773.225 APPEAR 3774432 1795882773.186 helper state
+1795882773.226 LOG   WARN qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.portal.Desktop was not provided by any .service files")
+1795882773.226 LOG  DEBUG qml: [harness] updateEntryInline io.github.rmcdavid.iptv keys: id,refreshMinutes,mpvArgs,showChannelName,maxRecents,barLabelMaxWidth,channelOrder,numberEntryMs,barShowChannelNumber,pipCorner,pipSizePercent,pipMargin,sourceKey,showLogos playlist (none) epg (none)
+1795882773.226 LOG  DEBUG qml: [harness] updateEntryInline io.github.rmcdavid.iptv keys: id,refreshMinutes,mpvArgs,showChannelName,maxRecents,barLabelMaxWidth,channelOrder,numberEntryMs,barShowChannelNumber,pipCorner,pipSizePercent,pipMargin,sourceKey,showLogos playlist (none) epg (none)
+1795882773.226 LOG  DEBUG qml: [harness] updateEntryInline: nothing changed (already stored, or no entry in left,centerBegin,center,centerEnd,right,tray )
+1795882773.226 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2493a9680) QLocalSocket::ServerNotFoundError
+1795882773.226 LOG  DEBUG qml: [harness] updateEntryInline io.github.rmcdavid.iptv keys: id,refreshMinutes,mpvArgs,showChannelName,maxRecents,barLabelMaxWidth,channelOrder,numberEntryMs,barShowChannelNumber,pipCorner,pipSizePercent,pipMargin,sourceKey,showLogos playlist (none) epg (none)
+1795882773.226 LOG  DEBUG qml: [harness] updateEntryInline: nothing changed (already stored, or no entry in left,centerBegin,center,centerEnd,right,tray )
+1795882773.490 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498aca00) QLocalSocket::ServerNotFoundError
+1795882773.725 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2493619c0) QLocalSocket::ServerNotFoundError
+1795882773.959 APPEAR 3774479 1795882773.936 helper play
+1795882773.959 GONE 3774424
+1795882773.960 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498acc80) QLocalSocket::ServerNotFoundError
+1795882774.126 APPEAR 3774485 1795882774.106 helper cache prune
+1795882774.126 APPEAR 3774486 1795882774.116 helper state
+1795882774.126 GONE 3774432
+1795882774.180 GONE 3774427
+1795882774.180 LOG   WARN qml: omarchy-iptv config shield: omarchy-iptv: config shield: omarchy/shell.json 0644 -> 0600
+1795882774.237 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+1795882774.343 APPEAR 3774494 1795882774.306 helper config shield
+1795882774.451 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+1795882774.726 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+1795882774.991 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+1795882775.203 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+1795882775.466 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+1795882775.517 APPEAR 3774538 1795882775.486 helper state
+1795882775.518 GONE 3774486
+1795882775.728 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad900) QLocalSocket::ServerNotFoundError
+1795882775.993 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad900) QLocalSocket::ServerNotFoundError
+1795882776.200 APPEAR 3774564 1795882776.196 helper player probe
+1795882776.201 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad900) QLocalSocket::ServerNotFoundError
+1795882776.359 GONE 3774485
+1795882776.777 APPEAR 3774592 1795882776.746 helper play
+1795882776.777 GONE 3774479
+1795882776.777 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad7c0) QLocalSocket::ServerNotFoundError
+1795882776.882 GONE 3774494
+1795882777.038 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0000) QLocalSocket::ServerNotFoundError
+1795882777.297 LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0000) QLocalSocket::ServerNotFoundError
+1795882777.402 APPEAR 3774607 1795882777.396 shell -
+1795882777.403 GONE 3774564
+1795882777.454 EXEC 3774607 helper state
+1795882777.983 GONE 3774538
+1795882778.869 APPEAR 3774662 1795882778.856 helper state
+1795882778.869 GONE 3774607
+1795882779.439 GONE 3774592
+1795882779.439 LOG   WARN qml: omarchy-iptv: play failed: mpv is not running
+1795882780.264 GONE 3774662
+1795882844.011 END stopfile

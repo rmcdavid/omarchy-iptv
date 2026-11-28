@@ -1688,6 +1688,24 @@ returns the recorded `seq`, and `applyProbe()` sets
 dir cleared, both sides reset to 0 together and the inode re-check (4.2) catches
 the recreate.
 
+**[Amended 2026-11-28, D-PLY-28 (the lead, at the ply28 merge): the resync is
+`Model.probeVerdict`'s, and it is no longer the formula above. An answer
+nothing overtook resyncs to the record's next number, as before; an answer an
+intent has overtaken (`playSeq` moved since the probe went out at `issuedAt`)
+is stale, and the intents made since are numbered past the record's next
+number, `max(current, recorded + 1 + (current - issuedAt))`, which is what
+the probe answering first would have given. Without it a play made during the
+start-up probe took the number an older shell's last stop held, and the
+seq rule, which refuses only a lower number, let that stop ladder the new
+player. It still ties when the older shell numbered an intent after its last
+recorded verb that wrote no record (a zap, or a start refused before the lock):
+D-PLY-80. And the play fork (`Model.playFork`) has an input it did not have:
+`startOwed`, a start the shell has decided and not yet issued -- queued behind
+a probe in the player slot, or a refused start's retry -- for which the fork
+answers "start" over the birth edge it lit, and which overrules a probe it is
+queued behind (`startQueuedBehindProbe`); issuePlayerSession spends it, and
+stops any retry armed for the same play.]**
+
 `stopping` is redefined, keeping the property name so its four existing read
 sites are untouched:
 

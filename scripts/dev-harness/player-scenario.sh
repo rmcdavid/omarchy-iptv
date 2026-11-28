@@ -28,7 +28,10 @@
 #   P12 socket respawn    D-PLY-1 trigger B: the same after a socket unlink that
 #                         makes `player start` ladder the old player down
 #   P13 startup race      D-PLY-4: a play issued from the earliest instant the
-#                         successor's IPC accepts one keeps its session record
+#                         successor's IPC accepts one keeps its session record;
+#                         D-PLY-28: and its player is observed within 15 s,
+#                         each trial classed OK, SLOW, DROPPED or OTHER with
+#                         its own readings and console lines kept
 #   P14 marked once       D-PLY-3: PO-3's record is retired when it is consumed,
 #                         so the next start does not raise the same mark again.
 #                         Since D-PLY-33 (owner, 2026-10-28) the reattach marks
@@ -144,6 +147,8 @@
 #   ./scripts/dev-harness/player-scenario.sh
 #   ./scripts/dev-harness/player-scenario.sh --baseline <pre-M2-02 ref>
 #   ./scripts/dev-harness/player-scenario.sh --race-trials 30   (D-PLY-4's measurement)
+#   ./scripts/dev-harness/player-scenario.sh --race-lock-hold 17 (P13 must read SLOW: the
+#                         player lock held 17 s from each restart, D-PLY-28)
 #
 # Output: one PASS/FAIL line per check and a summary. No URL is ever printed.
 set -uo pipefail
@@ -171,6 +176,7 @@ PLUGIN_ROOT=${OMARCHY_IPTV_PLUGIN_ROOT:-$ROOT}
 BASELINE=""
 EXPORT_DIR=""
 RACE_TRIALS=5
+RACE_LOCK_HOLD=0
 pass=0
 fail=0
 # `pass`/`fail` count OUTCOMES; `checks` counts ASSERTIONS. A `|| bad` guard
@@ -201,10 +207,20 @@ while (($# > 0)); do
   case $1 in
     --baseline) BASELINE=$2; shift ;;
     --race-trials) RACE_TRIALS=$2; shift ;;
+    --race-lock-hold) RACE_LOCK_HOLD=$2; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
+# D-PLY-28: P13's demonstration lever, a whole number of seconds under the
+# retries' own reach (a start refused `busy` is tried four times, the last
+# waiting out the lock until about 26 s after the play).
+if [[ ! $RACE_LOCK_HOLD =~ ^[0-9]+$ ]] || (( RACE_LOCK_HOLD > 20 )); then
+  echo "--race-lock-hold takes 0 to 20 seconds" >&2; exit 2
+fi
+if (( RACE_LOCK_HOLD > 0 )) && ! command -v flock >/dev/null 2>&1; then
+  echo "SKIP player-scenario: --race-lock-hold needs flock, which is not on PATH" >&2; exit 77
+fi
 
 ok()  { printf 'PASS %s\n' "$*"; pass=$((pass + 1)); }
 bad() { printf 'FAIL %s\n' "$*"; fail=$((fail + 1)); }
@@ -1289,34 +1305,102 @@ until_eq "omarchy-iptv|Harness Live Two" 10 window_of "$PID12B" || true
 is "P12 the window is the new player's, titled with the channel" "$(window_of "$PID12B")" "omarchy-iptv|Harness Live Two"
 is "P12 still exactly one window" "$(windows_named)" "1"
 
-echo "== P13 D-PLY-4: the startup state race (ARCHITECTURE-PLAYER.md section 15)"
+echo "== P13 D-PLY-4 / D-PLY-28: the startup race (ARCHITECTURE-PLAYER.md section 15)"
 # Measured by QA at 14 losses in 30 trials. state.json is read
 # asynchronously while a play can be issued immediately, so the arriving
 # file used to replace the session record the play had just written - and
 # PO-3 then had no evidence that the channel died unattended.
+#
+# D-PLY-28 (lane-ply28fix, 2026-11-28). The dropped-play check read
+# `playing`, which the start owed behind the start-up probe makes true
+# within 0.1-0.3 s of the play, and the record check then read the record
+# on disk, which the play writes within about 2 s (0.96-1.81 s in 30 caged
+# trials at load 2.2-4.6) and which the socket hunt's probe clears only
+# later (4.16 s in the one live drop): so a play lost that way read as
+# nothing at all, and P14's truncation of harness.log kept nothing of it
+# (lane-ply28fix2, on the measure recheck; this said "only as a lost
+# record" until then). Now
+# each trial is judged on a PLAYER -- the observer on one and the play's
+# channel named, kept 2 s -- classed by qa_p13_class (OK, SLOW, DROPPED,
+# OTHER) on the wall clock, and keeps its own evidence: the service's
+# readings from the play on and the shell's console lines of the trial, in
+# a 0700 folder beside the transcript. And no restart begins while the old
+# shell's `player start` or `stop` still runs: P13 used to restart while
+# the stop it had just sent waited for the lock behind the previous trial's
+# start, whose player then outlived the shell -- a race between two shells
+# (D-PLY-80), not this window. A trial that has to wait past 30 s says so.
 losses=0
-nostarts=0
+dropped=0
+slowed=0
+others=0
+misses=0
 landed=""
+P13_DIR=""
+if [[ -n ${QA_TRANSCRIPT:-} ]]; then
+  P13_DIR="${QA_TRANSCRIPT%.out}-p13"
+  mkdir -m 700 -- "$P13_DIR" 2>/dev/null || P13_DIR=""
+fi
 for ((trial = 1; trial <= RACE_TRIALS; trial++)); do
   ipc stop >/dev/null
   until_eq 0 10 player_count || true
   until_no_session 6 || true
-  "$RUN" restart-shell >>"$LOG" 2>&1 || { bad "P13 trial $trial: restart-shell failed (see $LOG)"; exit 1; }
-  attempt=$(play_asap "t:live1")
-  landed="$landed $attempt"
-  until_eq true 15 svc "d['playing']" || true
-  if [[ "$(svc "d['playing']")" != "true" ]]; then
-    # The worse half of the same race: the probe's stale "nothing is
-    # running" cleared nowPlaying and drainPendingPlay dropped the play.
-    bad "P13 trial $trial: the play was DROPPED, nothing ever started"
-    nostarts=$((nostarts + 1))
-    continue
+  if ! until_eq 0 30 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv"; then
+    misses=$((misses + 1))
+    echo "   P13 trial $trial: the old shell's player verbs still ran 30 s after its stop ($(qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv"))"
   fi
+  until_eq 0 10 player_count || true
+  from=$(stat -c %s "$SCRATCH/harness.log" 2>/dev/null || echo 0)
+  "$RUN" restart-shell >>"$LOG" 2>&1 || { bad "P13 trial $trial: restart-shell failed (see $LOG)"; exit 1; }
+  held=""
+  if (( RACE_LOCK_HOLD > 0 )); then
+    # --race-lock-hold: the player lock held from here, so the play's start
+    # waits, is refused `busy` and retried; what P13 then reads is SLOW.
+    flock -x "$SCRATCH/runtime/omarchy-iptv/player.lock" sleep "$RACE_LOCK_HOLD" >/dev/null 2>&1 &
+    held=$!
+  fi
+  attempt=$(play_asap "t:live1")
+  t_play=${EPOCHREALTIME/[.,]/}
+  landed="$landed $attempt"
+  ok_play=0; [[ $attempt != 0 ]] && ok_play=1
+  attached=-; letgo=-; kept=0; since=0
+  poll="${P13_DIR:-/dev/null}"; [[ -n $P13_DIR ]] && poll="$P13_DIR/$(printf 't%02d' "$trial").poll"
+  # Every 0.2 s from the play: observed (the observer on a player and the
+  # channel named), let go (nothing named), and, once observed, kept while
+  # the channel stays named until it has been observed 2 s on.
+  while :; do
+    r=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+    el=$(( (${EPOCHREALTIME/[.,]/} - t_play) / 1000 ))
+    ( umask 077; printf '%d %s\n' "$el" "$r" >>"$poll" )
+    sa=${r%% *}; id=${r#* }; id=${id%% *}
+    [[ $id == None && $letgo == - ]] && letgo=$el
+    if [[ $attached != - && $id != t:live1 ]]; then
+      break
+    elif [[ $sa == True && $id == t:live1 ]]; then
+      [[ $attached == - ]] && { attached=$el; since=$el; }
+      (( el - since >= 2000 )) && { kept=1; break; }
+    fi
+    (( ok_play == 1 && el < QA_P13_SLOW_MS )) || break
+    sleep 0.2
+  done
+  class=$(qa_p13_class "$ok_play" "$attached" "$letgo" "$kept")
+  if [[ -n $P13_DIR ]]; then
+    ( umask 077; tail -c +"$((from + 1))" "$SCRATCH/harness.log" >"$P13_DIR/$(printf 't%02d' "$trial").log" 2>/dev/null )
+  fi
+  [[ -n $held ]] && { timeout $((RACE_LOCK_HOLD + 10)) tail --pid="$held" -f /dev/null; wait "$held" 2>/dev/null; }
+  echo "   P13 trial $trial: $class (attempt $attempt, observed at ${attached} ms, let go at ${letgo} ms, kept $kept)"
+  case $class in
+    DROPPED) dropped=$((dropped + 1)); bad "P13 trial $trial: the play was DROPPED (see ${P13_DIR:-the transcript})"; continue ;;
+    SLOW) slowed=$((slowed + 1)) ;;
+    OTHER) others=$((others + 1)); bad "P13 trial $trial: the play ended otherwise (see ${P13_DIR:-the transcript})"; continue ;;
+  esac
   until_session "t:live1" 8 || true
   [[ "$(session_id)" == "t:live1" ]] || losses=$((losses + 1))
 done
-echo "   P13 the play landed on attempt(s):$landed"
-is "P13 no play issued at shell start is dropped ($RACE_TRIALS trials)" "$nostarts" "0"
+echo "   P13 the play landed on attempt(s):$landed; each trial's readings and console lines in ${P13_DIR:-<none>}"
+is "P13 no play issued at shell start is dropped ($RACE_TRIALS trials)" "$dropped" "0"
+is "P13 no play issued at shell start is slow: each one's player observed within $((QA_P13_BOUND_MS / 1000)) s ($RACE_TRIALS trials)" "$slowed" "0"
+is "P13 no play issued at shell start ends any other way ($RACE_TRIALS trials)" "$others" "0"
+is "P13 the old shell's player verbs had ended before each restart ($RACE_TRIALS trials)" "$misses" "0"
 is "P13 no play issued at shell start loses its session record ($RACE_TRIALS trials)" "$losses" "0"
 is "P13 and the record names the channel that is demonstrably playing" "$(session_id)" "$(np id)"
 
@@ -2022,7 +2106,9 @@ until_eq 0 8 player_count || true
 # for decision 15 of D-SINK-102 -- L7 15 -> 15, L8 9 -> 14, L10 15 -> 17: each
 # reads a no-mark premise and its premises inside the hold, then the stop at
 # the hold's end, nothing on the socket after the list, and no notice.
-EXPECTED_CHECKS=200
+# 200 -> 203 (lane-ply28fix, 2026-11-28, D-PLY-28): P13's slow, other and
+# old-verbs checks beside its dropped one.
+EXPECTED_CHECKS=203
 ran=$((checks + skipped))
 is "the harness ran every check it has" "$ran" "$EXPECTED_CHECKS"
 

@@ -881,7 +881,28 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 2026-11-28, the daily run (D-A11Y-15): 4191 -> 4192 -- a service the bar
 # is still waiting for is said to be starting; red on 4159ab8's model and
 # on four mutants of the reading.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4192}
+# 2026-11-28, lane-ply28fix (D-PLY-28): 4192 -> 4206 -- a play queued
+# behind the start-up probe is a start owed: twelve checks through the
+# service (lane-ply28r's orders 1, 2, 3 and 5, four siblings -- the sequence
+# among them -- the owed start spent, D-PLY-80's pin, orders 6 and 7) and
+# two of the model's fork and resync; on 7fd4dca 11 of the 14 are red (with
+# the three pins this moves, 14 failures), and each is red on some of
+# twelve one-decision mutants of the fix. [lane-ply28fix2: this listed "the
+# sequence" twice, thirteen items for the twelve.]
+# 2026-11-28, lane-ply28fix2 (D-PLY-28, the code recheck of 1411188):
+# 4206 -> 4210 -- the owed start's overrule in applyProbe's unreadable
+# branch (red on c1, 1 failure), the drain that spends it only on an id it
+# drains (c2, 1), the EOF in a refused start's backoff as a rung (red with
+# the Timer double that always read `running` false, 1; f04 4, f06 5, f12
+# 3), and D-PLY-80's second pin, an older stop numbered past zaps (27 and
+# 60 of 60 seeds; red on f04, f06 and f12). The new suite over 7fd4dca's
+# code: 18 failures. The mutants are named in QA-RESULTS "D-PLY-28: fixed".
+# 2026-11-28, the lead at the ply28 settle (the second code recheck of
+# 26be748): 4210 -> 4214 -- the three one-decision mutants no check held
+# (d1, d2, d3, each check red on its own) and the order e1, a refused
+# start's retry zapping over a start issued during its backoff (red on
+# 26be748 and on 7fd4dca; issuePlayerSession now stops the retry).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4214}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

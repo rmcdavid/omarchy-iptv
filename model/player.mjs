@@ -265,10 +265,18 @@ function playerVerbBoundMs(kind) {
 // the zap are one event. (A zap there would be refused by the helper's build
 // gate and routed to the same start, a round trip later.) Service.qml's
 // play() calls this function since the same change (F-GATE-18, rule 12).
+//
+// D-PLY-28 (2026-11-28): `startOwed` -- a start the shell decided and has
+// not issued, queued behind a probe in the player slot or waiting out a
+// refused start's backoff -- answers "start" too. Service.startPlayer lights
+// `playerPending` for such a start so the bar reads playing, and this fork
+// read that edge as a player coming up: the first play at every shell start
+// went out as a lock-free zap, and one slower than the socket hunt's burst
+// was lost to the hunt's probe.
 function playFork(state) {
   var s = state || {}
   var playerUp = !!s.socketAttached || !!s.playerPending
-  if (!playerUp || s.stopping || s.restartOwed === true) return "start"
+  if (!playerUp || s.stopping || s.restartOwed === true || s.startOwed === true) return "start"
   if (s.controlBusy) return "queue"
   return "zap"
 }
@@ -1096,10 +1104,20 @@ function endedVerdict(lastEndFile, userStopped, stopping) {
 // come from one call rather than from two lines a caller can order wrongly.
 // (They were: reading staleness after the resync makes every startup probe
 // look stale, which silently disables PO-3's mark.)
+//
+// D-PLY-28 (2026-11-28): the intents issued after the probe went out are
+// numbered past the record's next number, as they would have been had the
+// probe answered first (the resync, then each intent one more). Resynced to
+// the record plus one, a play queued behind a new shell's start-up probe
+// took the very number an older shell's last stop had been issued with
+// while that stop still waited for the lock, and check_seq refuses only a
+// LOWER number: whichever reached the lock second ran, and the stop then
+// laddered the player the play had just been loaded into.
 function probeVerdict(recordedSeq, issuedAt, currentSeq) {
   var recorded = Math.floor(Number(recordedSeq)) || 0
   var current = Math.floor(Number(currentSeq)) || 0
-  return { seq: Math.max(current, recorded + 1), stale: current !== (Math.floor(Number(issuedAt)) || 0) }
+  var issued = Math.floor(Number(issuedAt)) || 0
+  return { seq: Math.max(current, recorded + 1 + Math.max(0, current - issued)), stale: current !== issued }
 }
 
 // What a socket EOF means, which is not always "the player ended" (4.8

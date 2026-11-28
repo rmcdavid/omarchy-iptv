@@ -1,0 +1,101 @@
+  -13.159 PROC start 3773622 shell - (seen +10.511)
+   -6.909 PROC start 3773944 helper player relay (seen +4.261)
+   -6.869 PROC start 3773954 mpv build=0.20.0+eb750068 (seen +4.221)
+   -2.738 EV   trial 12 loadavg 8.48 3.69 1.82
+   -2.738 EV   stop
+   -2.647 PROC LOCK {"schema": 1, "seq": 10024, "verb": "start", "at": 1795882766}
+   -2.599 PROC start 3774208 helper player stop seq=10025 (seen +0.005)
+   -2.589 PROC start 3774209 helper state (seen +0.046)
+   -1.759 PROC start 3774218 helper state (seen +0.006)
+   -1.753 PROC GONE 3774209
+   -1.753 PROC LOCK {"schema": 1, "seq": 10025, "verb": "stop", "at": 1795882771}
+   -1.701 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7f62205a3100) QLocalSocket::PeerClosedError
+   -1.648 PROC GONE 3773954
+   -1.600 EV   players0
+   -1.597 PROC GONE 3774208
+   -1.518 EV   nosession NOSESSION
+   -1.518 EV   restart-begin
+   -1.288 PROC GONE 3773622
+   -1.288 PROC GONE 3774218
+   -1.069 PROC start 3774363 shell - (seen +0.038)
+   -1.064 EV   restart-end
+   -0.978 PROC LOG   INFO: Launching config: "<h>/root/shell.qml"
+   -0.978 PROC LOG   INFO: Shell ID: "038cb363eb4a569896aa47f6ee1c693e" Path ID "038cb363eb4a569896aa47f6ee1c693e"
+   -0.978 PROC LOG   INFO: Saving logs to "<h>/runtime/quickshell/by-id/fbw82k008pt/log.qslog"
+   -0.876 PROC LOG MESA-EGL: warning: failed to get driver name for fd -1
+   -0.876 PROC LOG MESA-EGL: warning: MESA-LOADER: failed to retrieve device information
+   -0.876 PROC LOG MESA-EGL: warning: failed to get driver name for fd -1
+   -0.616 PROC GONE 3773944
+   -0.462 PROC LOG   WARN: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+   -0.411 PROC LOG  DEBUG qml: [harness] bar widget loaded
+   -0.357 PROC LOG  DEBUG qml: [harness] service loaded; helper <tree>/bin/omarchy-iptv cache <h>/cache/omarchy-iptv socket <h>/runtime/omarchy-iptv/mpv.sock
+   -0.357 PROC LOG  DEBUG qml: [harness] root <tree> playlist (set)
+   -0.192 PROC LOG  DEBUG qml: [harness] guide loaded
+   -0.192 PROC LOG   WARN: Failed to initialize layershell integration
+   -0.192 PROC LOG   WARN: Failed to initialize layershell integration
+   -0.139 PROC start 3774424 helper player probe (seen +0.061)
+   -0.139 PROC start 3774427 helper config shield (seen +0.066)
+   -0.135 PROC LOG   WARN qt.qpa.wayland: Could not create wl_egl_window with size 0x0
+   -0.135 PROC LOG   WARN qt.qpa.wayland: eglSwapBuffers failed with 0x300d, surface: 0x0
+   -0.071 PROC LOG   INFO: Configuration Loaded
+   -0.071 PROC LOG  DEBUG qml: [harness] configuredChanged {"configured":true}
+   -0.071 PROC LOG   WARN qml: omarchy-iptv: playlistUrl is no longer read from the bar settings and was removed. Add or switch sources in the guide's Sources screen.
+   -0.059 PROC start 3774432 helper state (seen +0.039)
+   -0.029 EV   attempt 1 ok
+   -0.019 PROC LOG   WARN qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.portal.Desktop was not provided by any .service files")
+   -0.019 PROC LOG  DEBUG qml: [harness] updateEntryInline io.github.rmcdavid.iptv keys: id,refreshMinutes,mpvArgs,showChannelName,maxRecents,barLabelMaxWidth,channelOrder,numberEntryMs,barShowChannelNumber,pipCorner,pipSizePercent,pipMargin,sourceKey,showLogos playlist (none) epg (none)
+   -0.019 PROC LOG  DEBUG qml: [harness] updateEntryInline io.github.rmcdavid.iptv keys: id,refreshMinutes,mpvArgs,showChannelName,maxRecents,barLabelMaxWidth,channelOrder,numberEntryMs,barShowChannelNumber,pipCorner,pipSizePercent,pipMargin,sourceKey,showLogos playlist (none) epg (none)
+   -0.019 PROC LOG  DEBUG qml: [harness] updateEntryInline: nothing changed (already stored, or no entry in left,centerBegin,center,centerEnd,right,tray )
+   -0.019 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2493a9680) QLocalSocket::ServerNotFoundError
+   -0.019 PROC LOG  DEBUG qml: [harness] updateEntryInline io.github.rmcdavid.iptv keys: id,refreshMinutes,mpvArgs,showChannelName,maxRecents,barLabelMaxWidth,channelOrder,numberEntryMs,barShowChannelNumber,pipCorner,pipSizePercent,pipMargin,sourceKey,showLogos playlist (none) epg (none)
+   -0.019 PROC LOG  DEBUG qml: [harness] updateEntryInline: nothing changed (already stored, or no entry in left,centerBegin,center,centerEnd,right,tray )
+   +0.000 EV   play-landed attempt 1 loadavg 8.48 3.69 1.82
+   +0.177 POLL {"cacheLoaded":true,"channels":3,"controlKind":"","deadSessionPending":false,"lastError":"","nowPlaying":"t:live1","olderRestart":null,"pendingPlayId":"t:live1","playRetries":0,"playSeq":1,"playerKind":"probe","playerPending":true,"playerUp":true,"playerWanted":true,"playing":true,"probeRetried":false,"probeRetrySeq":0,"probeSeq":0,"relaunchPending":false,"service":true,"session":"t:live1","sessionConsumed":false,"sessionInStop":false,"sessionOverPlayer":false,"sessionSeq":0,"socketAttached":false,"stateLoadKind":"loaded","stateLoaded":true,"stopConfirmPending":false,"stopOlderStartOk":false,"stopSeq":0,"stopping":false,"timedOutPlay":false,"userStopped":false,"zapReady":true}
+   +0.245 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498aca00) QLocalSocket::ServerNotFoundError
+   +0.480 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2493619c0) QLocalSocket::ServerNotFoundError
+   +0.691 PROC start 3774479 helper play (seen +0.023)
+   +0.714 PROC GONE 3774424
+   +0.715 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498acc80) QLocalSocket::ServerNotFoundError
+   +0.861 PROC start 3774485 helper cache prune (seen +0.020)
+   +0.871 PROC start 3774486 helper state (seen +0.010)
+   +0.881 PROC GONE 3774432
+   +0.935 PROC GONE 3774427
+   +0.935 PROC LOG   WARN qml: omarchy-iptv config shield: omarchy-iptv: config shield: omarchy/shell.json 0644 -> 0600
+   +0.992 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+   +1.001 POLL {"controlKind":"play","pendingPlayId":"","playSeq":10026,"playerKind":""}
+   +1.061 PROC start 3774494 helper config shield (seen +0.037)
+   +1.206 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+   +1.481 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+   +1.746 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+   +1.958 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+   +2.221 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0640) QLocalSocket::ServerNotFoundError
+   +2.241 PROC start 3774538 helper state (seen +0.031)
+   +2.273 PROC GONE 3774486
+   +2.483 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad900) QLocalSocket::ServerNotFoundError
+   +2.748 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad900) QLocalSocket::ServerNotFoundError
+   +2.951 PROC start 3774564 helper player probe (seen +0.004)
+   +2.956 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad900) QLocalSocket::ServerNotFoundError
+   +3.114 PROC GONE 3774485
+   +3.171 POLL {"playerKind":"probe","probeSeq":10026}
+   +3.501 PROC start 3774592 helper play (seen +0.031)
+   +3.532 PROC GONE 3774479
+   +3.532 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498ad7c0) QLocalSocket::ServerNotFoundError
+   +3.637 PROC GONE 3774494
+   +3.696 POLL {"lastError":"mpv is not running"}
+   +3.793 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0000) QLocalSocket::ServerNotFoundError
+   +4.052 PROC LOG   WARN quickshell.io.socket: Socket error for Socket(0x7ff2498a0000) QLocalSocket::ServerNotFoundError
+   +4.151 PROC start 3774607 shell - (seen +0.006)
+   +4.158 PROC GONE 3774564
+   +4.169 POLL {"nowPlaying":null,"playerKind":"","playerPending":false,"playerUp":false,"playerWanted":false,"playing":false,"session":null,"sessionConsumed":true,"zapReady":false}
+   +4.209 PROC EXEC 3774607 helper state
+   +4.738 PROC GONE 3774538
+   +5.611 PROC start 3774662 helper state (seen +0.013)
+   +5.624 PROC GONE 3774607
+   +6.194 PROC GONE 3774592
+   +6.194 PROC LOG   WARN qml: omarchy-iptv: play failed: mpv is not running
+   +6.442 POLL {"controlKind":""}
+   +7.019 PROC GONE 3774662
+  +59.979 EV   poll-end first-playing 0.204 attached never
+  +60.044 EV   ipc-state-ms 64
+  +70.745 EV   result p13 pass session NOSESSION
+  +70.766 PROC END stopfile

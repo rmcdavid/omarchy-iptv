@@ -1682,6 +1682,44 @@ ShellRoot {
     // The same three fields as one reading, for a scenario that wants a
     // single point rather than a window (and for a human at the prompt).
     function health(): string { return JSON.stringify(harness.healthSnapshot(serviceLoader.item)) }
+    // D-PLY-28 (lane-ply28m, 2026-11-28): the service's start-up and play
+    // decision state in one small reading, for the P13 trial rig under
+    // spikes/ply28-p13/, which polls it every 250 ms from the play. `state`
+    // carries the outcome (playing, nowPlaying); this carries what decides
+    // it: the player slot's verb, the queued play, the intent numbers the
+    // probe and the start went out with, the stop's settle, the restart
+    // episode, and whether the state file and the channel list have landed.
+    // Read only, every field optional ("undefined", the healthSnapshot
+    // sentinel, for a property a tree does not have): channel ids, numbers,
+    // flags, and `lastError` as `state` already reports it (the service's
+    // own reason text, hosts only); never a URL or a path.
+    function playerTrace(): string {
+      var s = serviceLoader.item
+      if (!s) return JSON.stringify({ service: false })
+      var v = function (name) { var x = s[name]; return x === undefined ? "undefined" : x }
+      var np = s.nowPlaying
+      var ep = s.olderRestart
+      var st = s.userState
+      var sock = s.playerSocket
+      return JSON.stringify({
+        service: true,
+        playing: v("playing"), nowPlaying: np ? String(np.id || "") : null,
+        playerUp: v("playerUp"), playerPending: v("playerPending"), playerWanted: v("playerWanted"),
+        socketAttached: sock === undefined ? "undefined" : (sock !== null && sock.connected === true),
+        playerKind: v("playerKind"), controlKind: v("controlKind"), pendingPlayId: v("pendingPlayId"),
+        playSeq: v("playSeq"), probeSeq: v("probeSeq"), probeRetried: v("probeRetried"), probeRetrySeq: v("probeRetrySeq"),
+        sessionSeq: v("sessionSeq"), sessionInStop: v("sessionInStop"), sessionOverPlayer: v("sessionOverPlayer"),
+        stopping: v("stopping"), stopSeq: v("stopSeq"), stopConfirmPending: v("stopConfirmPending"),
+        stopOlderStartOk: v("stopOlderStartOk"), userStopped: v("userStopped"), playRetries: v("playRetries"),
+        relaunchPending: v("relaunchPending"), timedOutPlay: s.timedOutPlay === undefined ? "undefined" : s.timedOutPlay !== null,
+        olderRestart: ep === undefined ? "undefined" : (ep ? { spent: ep.spent === true, unsafe: ep.unsafe === true } : null),
+        zapReady: v("zapReady"), deadSessionPending: v("deadSessionPending"), sessionConsumed: v("sessionConsumed"),
+        cacheLoaded: v("cacheLoaded"), channels: s.channels ? s.channels.length : null,
+        stateLoaded: v("stateLoaded"), stateLoadKind: v("stateLoadKind"),
+        session: st && st.session && st.session.id ? String(st.session.id) : null,
+        lastError: v("lastError")
+      })
+    }
     function state(): string {
       var g = guideLoader.item
       var s = serviceLoader.item
