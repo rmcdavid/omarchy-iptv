@@ -4538,7 +4538,9 @@ section "qa_p13_class / D-PLY-28: what a P13 trial saw, on a player and not on \
 # The classes lane-ply28m measured: OK observed within 15 s and kept 2 s,
 # SLOW observed later inside the 60 s poll, DROPPED let go, OTHER the rest.
 # P13 read `playing` before, which the start owed behind the start-up probe
-# made true at once, so the loss it was written for read as a lost record.
+# made true at once, and then the record on disk, which the play writes
+# within about 2 s and nothing had cleared yet, so the loss it was written
+# for read as nothing at all (lane-ply28fix2, on the measure recheck).
 is "qa_p13_class: observed at 1.8 s and kept is OK" "$(qa_p13_class 1 1800 - 1)" "OK"
 is "qa_p13_class: observed at exactly the bound is OK" "$(qa_p13_class 1 15000 - 1)" "OK"
 is "qa_p13_class: observed a millisecond past it is SLOW" "$(qa_p13_class 1 15001 - 1)" "SLOW"
@@ -4547,6 +4549,10 @@ is "qa_p13_class: never observed and let go at 4.2 s (LOADED t12) is DROPPED" "$
 is "qa_p13_class: observed, then let go inside the 2 s it must be kept, is DROPPED" "$(qa_p13_class 1 1200 2100 0)" "DROPPED"
 is "qa_p13_class: a let-go reading earlier than an observed and kept play does not drop it" "$(qa_p13_class 1 1900 300 1)" "OK"
 is "qa_p13_class: a play the new shell never accepted is OTHER" "$(qa_p13_class 0 - - 0)" "OTHER"
+# And as P13 hands it over (the code recheck of 1411188, its c7): a play
+# not accepted takes one reading, which names nothing, so it comes with a
+# let-go time, and is still OTHER, not a play the service dropped.
+is "qa_p13_class: a play the new shell never accepted, its one reading naming nothing, is OTHER and not DROPPED" "$(qa_p13_class 0 - 0 0)" "OTHER"
 is "qa_p13_class: never observed and never let go is OTHER" "$(qa_p13_class 1 - - 0)" "OTHER"
 is "qa_p13_class: observed, not kept and never let go (another channel named) is OTHER" "$(qa_p13_class 1 1200 - 0)" "OTHER"
 is "qa_p13_class: a reading that is not a number is no observation" "$(qa_p13_class 1 NOSTATE - 1)" "OTHER"
@@ -4893,7 +4899,10 @@ is "qa_player_verbs: no helper named answers 0, not every process" "$(qa_player_
 # cases and qa_player_verbs' eight, over stand-in processes with a helper's
 # argv shape. New code, so red on one-decision mutants of each (QA-RESULTS
 # "D-PLY-28: fixed").
-EXPECTED=889
+# 889 -> 890 on 2026-11-28 (D-PLY-28, lane-ply28fix2): qa_p13_class given a
+# play that was never accepted with a let-go time, as P13 gives it; red on
+# the code recheck's c7, the `landed` test removed (1 failure).
+EXPECTED=890
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

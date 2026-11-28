@@ -25,7 +25,13 @@ play the trial landed (play_asap's "ok") as zero, and prints one table row:
   p13       what P13's own checks would have read: drop (no `playing` true
             within 15 s: its "the play was DROPPED" line), record (playing
             read true, and its until_session found no t:live1 record: its
-            lost-record count), or pass
+            lost-record count), or pass. [lane-ply28fix2, on the measure
+            recheck: the record half is NOT P13's reading. trials.sh asks
+            until_session only after its poll ends (2 s on a player, or
+            60 s), where P13 asked it straight after `playing` first read
+            true, while the play's record stood; so t12's `record` here
+            is a record read at +70.7 s, and in P13's pacing that drop
+            reads as neither a DROPPED line nor a lost record.]
   class     the outcome, the brief's words:
             OK       attached within 15 s of the play
             SLOW     attached later, within the 60 s poll

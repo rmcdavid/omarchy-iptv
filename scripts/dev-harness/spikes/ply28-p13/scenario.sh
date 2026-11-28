@@ -35,7 +35,11 @@ SOCK="$SCRATCH/runtime/omarchy-iptv/mpv.sock"
 python3 -I -B "$HERE/sampler.py" "$SOCK" "$ROOT/bin/omarchy-iptv" "$SCRATCH/harness.log" 0 \
   "$OUT/procs" "$OUT/procs.stop" 1700 &
 SPID=$!
-echo "== scenario arm: tree $ROOT ($(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)), sampler $SPID, loadavg $(cut -d' ' -f1-3 /proc/loadavg)"
+# lane-ply28fix2 (the measure recheck): the tree is HEAD plus trials.sh's
+# `+local changes` flag, and the changes themselves are kept beside the arm,
+# 0600, so a mutant arm names its one line.
+echo "== scenario arm: tree $ROOT ($(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)$(git -C "$ROOT" diff --quiet HEAD -- 2>/dev/null || echo ' +local changes')), sampler $SPID, loadavg $(cut -d' ' -f1-3 /proc/loadavg)"
+git -C "$ROOT" diff --quiet HEAD -- 2>/dev/null || ( umask 077; git -C "$ROOT" diff HEAD -- >"$OUT/tree.diff" 2>/dev/null )
 : >"$OUT/out"
 chmod 0600 "$OUT/out"
 "$ROOT/scripts/dev-harness/player-scenario.sh" "$@" 2>&1 | python3 -I -u -c '

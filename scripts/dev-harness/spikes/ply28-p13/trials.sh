@@ -101,13 +101,18 @@ if [[ -n $BASELINE ]]; then
 fi
 HELPER="$PLUGIN_ROOT/bin/omarchy-iptv"
 echo "== tree $ROOT ($(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)$(git -C "$ROOT" diff --quiet HEAD -- 2>/dev/null || echo ' +local changes'))  scratch $SCRATCH"
+# lane-ply28fix2: and the local changes themselves (a mutant arm's one
+# line), kept beside the arm, 0600.
+git -C "$ROOT" diff --quiet HEAD -- 2>/dev/null || ( umask 077; git -C "$ROOT" diff HEAD -- >"$OUT/tree.diff" 2>/dev/null )
 echo "== trials $TRIALS  load loops $LOAD_LOOPS for ${LOAD_SECS}s  seq push $SEQ_PUSH  nested $WAYLAND_DISPLAY  loadavg $(cut -d' ' -f1-3 /proc/loadavg)"
 
 LOOP_PIDS=()
 SPID=""
 cleanup() {
   local p
-  [[ -n $SPID ]] && kill -TERM "$SPID" 2>/dev/null
+  # lane-ply28fix2: by the pid recorded at its start AND its own script on
+  # its argv, through a pidfd (qa_signal_named), never a bare kill.
+  [[ -n $SPID ]] && qa_signal_named TERM "$HERE/sampler.py" "$SPID"
   for p in "${LOOP_PIDS[@]}"; do qa_signal_named TERM timeout "$p"; done
   "$RUN" reap >/dev/null 2>&1
   [[ -n $EXPORT_DIR && -d $EXPORT_DIR ]] && rm -rf -- "$EXPORT_DIR"

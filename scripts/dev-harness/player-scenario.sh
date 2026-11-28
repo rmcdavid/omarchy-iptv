@@ -1313,8 +1313,13 @@ echo "== P13 D-PLY-4 / D-PLY-28: the startup race (ARCHITECTURE-PLAYER.md sectio
 #
 # D-PLY-28 (lane-ply28fix, 2026-11-28). The dropped-play check read
 # `playing`, which the start owed behind the start-up probe makes true
-# within 0.1-0.3 s of the play, so a play lost after that read only as a
-# lost record, and P14's truncation of harness.log kept nothing of it. Now
+# within 0.1-0.3 s of the play, and the record check then read the record
+# on disk, which the play writes within about 2 s (0.96-1.81 s in 30 caged
+# trials at load 2.2-4.6) and which the socket hunt's probe clears only
+# later (4.16 s in the one live drop): so a play lost that way read as
+# nothing at all, and P14's truncation of harness.log kept nothing of it
+# (lane-ply28fix2, on the measure recheck; this said "only as a lost
+# record" until then). Now
 # each trial is judged on a PLAYER -- the observer on one and the play's
 # channel named, kept 2 s -- classed by qa_p13_class (OK, SLOW, DROPPED,
 # OTHER) on the wall clock, and keeps its own evidence: the service's
