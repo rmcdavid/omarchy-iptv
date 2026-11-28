@@ -31760,3 +31760,189 @@ and not filed (the lead's call).
    run.sh's help and the harness README, bindingValue's scope, and pipPeek.
    Each is taken above or in the code; the evidence it named is kept
    outside /tmp.
+
+## D-PLY-28: P13's dropped play, measured (lane-ply28m, 2026-11-28)
+
+The question D-PLY-28 left: when player-scenario's P13 reads "the play was
+DROPPED, nothing ever started", is it a play the new service loses while it
+starts, a player slower than P13's 15 s under llvmpipe and load, or the
+harness? **It is the first: a product race, measured live and reproduced in
+node.** Tree: branch ply28 at 7fd4dca, dev's pushed tip, with the rig beside
+it (committed with this section). No shipped file changed.
+
+**The rig** (scripts/dev-harness/spikes/ply28-p13/, RESULT-2026-11-28.txt
+beside it holds every trial's row). trials.sh runs player-scenario's set-up
+and then P13's trial loop line for line, and keeps three things per trial:
+- the driver's own events;
+- sampler.py's kernel view, every 50 ms: each helper verb, player and shell
+  of the run with its kernel start time, each change of player.lock, and each
+  console line of harness.log, stamped;
+- a new harness verb, `ipc playerTrace` (scripts/dev-harness/shell.qml),
+  every 250 ms from the play. It carries the player slot's verb, the queued
+  play, the intent numbers, the stop's settle and the restart episode.
+
+The poll runs until the observer has been on a player for 2 s, or 60 s.
+scenario.sh runs player-scenario.sh whole with the sampler beside it.
+classify.py merges each trial into a timeline and a row.
+
+Every arm ran in a nested headless cage of its own (rig.sh) inside
+private-bus.sh:
+- DISPLAY, WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE, QT_QPA_PLATFORMTHEME
+  and OMARCHY_IPTV_HARNESS_DIR unset on the outer command;
+- short private runtime, TMP, QML cache and harness folders;
+- the heavy lock held, at nice 10;
+- the player on run.sh's software-GPU lever;
+- stand-ins for omarchy-notification-send and hyprctl first on the
+  harness's PATH.
+
+Every card the stand-in logged was "Bar setting ignored". The crash journal
+read 89 before, after every arm and at the end.
+
+| Arm | Tree | Transcript | Load at the start / at the plays | Trials | OK | SLOW | DROPPED | OTHER |
+|---|---|---|---|---|---|---|---|---|
+| IDLE-1 | 7fd4dca | ply28-p13-20261128-100952-3741496 | 0.35 / 0.56-4.31 | 40 | 40 | 0 | 0 | 0 |
+| LOADED | 7fd4dca | ply28-p13-20261128-101715-3766408 | 2.37 / 2.37-8.48, median 4.48 | 104 | 103 | 0 | 1 | 0 |
+| IDLE-2 | 7fd4dca | ply28-p13-20261128-103616-3832758 | 1.17 / 1.61-3.31 | 40 | 40 | 0 | 0 | 0 |
+| SITU-1, player-scenario whole, `--race-trials 20` | 7fd4dca | player-20261128-104139-3856371 | 2.29 / about 2-3 | 20 | 20 by P13's checks | - | 0 | - |
+| BASE-1, the rig `--baseline 202a7bc` | 0.16.0's code | ply28-p13-20261128-104742-3876661 | 1.49 / 1.45-5.45 | 40 | 40 | 0 | 0 | 0 |
+
+LOADED's load came from two CPU loops (`timeout 870 nice -n 19 python3 -I -c
+'while 1: pass'`, from 10:17:30).
+- The second was ended by its pid at 10:20:14, at load 6.14 and rising past
+  3-6, so trials 1-11 ran under both loops.
+- The first ran to its timeout at 10:32:00: 14.5 minutes of added load in
+  all.
+- 100 of LOADED's plays fell in load 3-6, all OK.
+- IDLE-1's sampler missed a fork caught inside exec (3 rows lack the mpv
+  column). The class reads the poll, so it is unaffected, and IDLE-2 repeats
+  the arm with the final sampler.
+- SITU-1 read 190 passed, 9 failed (the window checks a cage cannot answer)
+  and 2 skipped.
+
+**The one non-OK trial, LOADED t12** (load 8.48; evidence at
+scripts/dev-harness/spikes/ply28-p13/evidence/loaded-t12/, its timeline in
+the RESULT). Its class is DROPPED: the service let go of the play, and no
+player was ever asked for it. Times are after the play.
+- -0.14 s: the start-up probe went out (Service.qml:2869).
+- 0.00: the play landed while the probe was out, as in all 224 trials of the
+  rig's four arms. startPlayer found the slot busy (Service-player.js:704-711):
+  `playerPending` set, the socket hunt armed, the play queued. `playing` read
+  true at 0.18 s.
+- +0.71: the probe answered no player. Its answer was stale and was
+  overruled (Service-player.js:1194-1201), and playSeq was resynced to 10026.
+  The drain asked Model.playFork, which reads `playerPending` as a player
+  coming up (model/player.mjs:268-273), so it sent a ZAP, `play`
+  (Service-player.js:636-646), into a socket no start was bringing up.
+- +2.95: the hunt gave up after its 12 tries of 250 ms (Service.qml:3434-3453,
+  163-164) and probed. That probe's sequence equals playSeq, so its answer is
+  not stale.
+- +3.53: the zap answered `not_running`. Its start queued behind the hunt's
+  probe, and the drain at the end of handleControlResult zapped again.
+- +4.16: the hunt's probe answered no player. applyProbe's no-player branch
+  (Service-player.js:1238-1252) set `nowPlaying` to null and
+  playerWanted/playerPending to false, and retired the record.
+- +6.19: the second zap's `not_running` met no `nowPlaying` and was only the
+  warning "play failed: mpv is not running" (Service-player.js:599).
+
+Nothing was started and no card was raised. Watched for 60 s.
+
+The race is the queued play's zap against the hunt's 3 s. Measured from the
+play to the drained `play` helper's exit:
+
+| Arm | Zap time | Median |
+|---|---|---|
+| IDLE-1 | 0.45-1.06 s | |
+| IDLE-2 | 0.47-1.38 s | |
+| LOADED | 0.83-3.53 s | 1.11 s |
+| BASE-1 | 0.28-0.92 s | |
+
+In LOADED, t12 took 3.53 s and the next slowest was t44, 2.65 s at load 5.03.
+
+It is D-PLY-4's dropped-play half by another road. There, the stale probe's
+"nothing is running" cleared `nowPlaying`. Here, the stale answer is overruled
+as it should be, and the play is then sent the wrong way. The next probe's
+TRUE "nothing is running" clears it, true only because nothing was started.
+
+**Not the bound.** No rig trial of 224 attached later than 4.50 s (LOADED
+t11, load 7.97), and none read SLOW. P13's "15 s" is 150 `ipc state` polls,
+each with a 0.1 s sleep, so it is longer than 15 s of wall clock.
+
+**What P13 reads of it.** P13's dropped check is `until_eq true 15` on
+`playing` and one more reading. The queued start makes `playing` true at once
+(playerPending; 0.09-0.31 s in every rig trial), so the check passes at its
+first poll whenever that poll comes before the clear. t12 read playing at
+0.18 s and its record as NOSESSION: in P13 that is the lost-record count, the
+row's "a drop on trial 5 also reds P13's record check". The recorded
+"DROPPED" lines need P13's first `ipc state` to answer after the clear. That
+latency at P13's start was never measured in situ, so how those lines arose
+is UNVERIFIED. The harness's half is P13's check, which reads the intent and
+not a player, and P14's truncation of the evidence. Neither lost a play here.
+
+**Node reproduction** (scratch, not committed; handed to the fix lane). The
+setup is tests/service-harness.js's bootService over the shipped Service.qml
+and its code-behinds. The steps, in order:
+1. runPlayerProbe(), the start-up probe.
+2. applyChannels with two channels.
+3. play("t:x").
+4. The probe exits with no player (seq 10025).
+5. playerSocketTimer's own onTriggered is fired until it probes. The
+   harness's Timer double has no `tries`, so the test seeds it to 0.
+6. The hunt's probe exits with no player, and the zap exits `not_running`,
+   in either order.
+
+Both orders end with `nowPlaying` null, `playing` false, no `player start`,
+no card and one "play failed" warning. The control is the zap answering
+before the hunt gives up, which is every idle trial's order: it issues
+`player start --seq 10026`. In a scratch clone, one decision issues that start
+at once in all three orders: in the stale branch, drop `playerPending` when
+the probe found no player, nothing is attached and a play is queued. That
+places the defect at the stale answer and the drain. It probes the cause and
+is not a proposed fix.
+
+**Filed.** F-HARNESS-137: `run.sh restart-shell` seeds the recorded
+`playlistUrl` on every other restart. The card alternates strictly in all
+four rig arms (20 of 40, 52 of 104, 20 of 40, 20 of 40), so P13's trials
+alternate between two start-ups. t12 was one of the shells that posted the
+card. That is one sample, so whether the card bears on the drop is
+UNVERIFIED.
+
+**Rule 15.** Searched for every place a queued intent goes through
+Model.playFork after a probe answers:
+- drainPendingPlay's callers (Service-player.js:831, 959, 1001, 1051, and
+  handleControlResult's 409-616);
+- playRetryTimer (Service.qml:3711): after a refused start, the refusal tail
+  has cleared `playerPending`, so it starts; after a zap's retryable failure
+  it reads the same fork as the drain;
+- relaunchTimer, which starts or restarts.
+
+Searched for every probe that can be issued after a play and read the world
+before that play started:
+- the hunt's: this one, observed;
+- probeRetryTimer's: overruled by a newer intent since D-PLY-76;
+- stopSettleTimer's and stopLookTimer's: they run only while a stop settles
+  or a confirmation is pending, which a play clears;
+- the health tick's relay probe (Service-player.js:551), the recover probe
+  (948) and lookForWithdrawn's (800): each comes after a start answered or
+  after a stop.
+
+Read, not run, except the hunt's.
+
+**Red first, refusals.** The rig carries no gate check. Its refusals were
+shown on synthetic desk shapes, each exit 2 before anything starts and with
+no output folder made:
+- trials.sh toward a target whose runtime folder's hyprland.lock names it;
+- trials.sh with DISPLAY set;
+- rig.sh with WAYLAND_DISPLAY set.
+
+Their mutants were not run, because a mutant would start a harness toward a
+compositor.
+
+**UNVERIFIED.**
+- The live drop is one trial, at load 8.48. The 2026-11-02 rate (11 of 60 at
+  load 3.2-4.6, 202a7bc among the trees) was not reproduced: at 3-6, 0 of 100
+  here, and BASE-1 0 of 40 with faster zaps.
+- How the recorded DROPPED lines arose (above).
+- Whether the shell's own event loop, and not only the helper's run, can
+  delay the zap's reply past the hunt.
+
+**Not run.** Nothing of the desk. The fix is the fix lane's.
