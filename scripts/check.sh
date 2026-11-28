@@ -881,7 +881,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 2026-11-28, the daily run (D-A11Y-15): 4191 -> 4192 -- a service the bar
 # is still waiting for is said to be starting; red on 4159ab8's model and
 # on four mutants of the reading.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4192}
+# 2026-11-28, lane-ply28fix (D-PLY-28): 4192 -> 4206 -- a play queued
+# behind the start-up probe is a start owed: twelve checks through the
+# service (lane-ply28r's orders 1, 2, 3 and 5, four siblings, the owed start
+# spent, the sequence, D-PLY-80's pin, orders 6 and 7) and two of the
+# model's fork and resync; red on 7fd4dca (14 with the three pins this
+# moves) and on twelve one-decision mutants of the fix.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4206}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
