@@ -137,9 +137,15 @@
     // D-PLY-28: and while a start is owed (queued behind a probe, or a
     // refused start's backoff), the start branch too: the birth edge
     // startPlayer lit for it is no player coming up.
+    // D-PLY-80: and while the reattach waits out another instance's start or
+    // restart (foreignHold), the start branch too -- numbered past every verb
+    // the probe listed, which the lock and the seq rule order after them --
+    // and this play ends the wait.
+    var held = root.foreignHold !== null
+    root.endForeignHold()
     var fork = Model.playFork({ socketAttached: root.socketAttached(), playerPending: root.playerPending,
                                 stopping: root.stopping, controlBusy: controlProc.running,
-                                restartOwed: root.olderRestartOwed, startOwed: root.startOwed })
+                                restartOwed: root.olderRestartOwed, startOwed: root.startOwed, held: held })
     if (fork === "start") {
       root.startPlayer(channel)
       return true
@@ -225,9 +231,16 @@
     // when any of those questions was open this stop's own look and
     // backstop look even with nothing attached, as after an older start's
     // ok: at most two probes, each finding nothing when this stop took.
+    // D-PLY-80: and so while the reattach waits out another instance's start
+    // (foreignHold), or while a stop it took over from another instance
+    // settles (stopInherited): with nothing attached this stop has no other
+    // way to learn that the player that verb leaves outlived it.
     var asking = root.stopConfirmPending || root.probeRetried
       || (playerProc.running && root.playerKind === "probe")
-      || (root.stopping && (root.stopOlderStartOk || root.stopByShell))
+      || (root.stopping && (root.stopOlderStartOk || root.stopByShell || root.stopInherited))
+      || root.foreignHold !== null
+    root.endForeignHold()
+    root.stopInherited = false
     root.stopConfirmPending = false
     root.stopConfirmLook = false
     root.stopByShell = false
@@ -1189,6 +1202,8 @@
 
   function applyProbe(text) {
     var probe = Model.parsePlayerProbe(text)
+    // D-PLY-80: the other instance's last word (below), declared here.
+    var word = null
     if (!probe.valid) {
       // The review of 8504ba8: an intent issued after this probe went out is
       // the newer word over an answer it cannot read as much as over one it
@@ -1219,13 +1234,24 @@
       // D-PLY-35: and when this probe was looking for what a stopped start
       // left, it has found nothing it can name, so that start fails here.
       root.settleTimedOutPlay(false)
+      // D-PLY-80: and a wait for another instance's start (foreignHold) is not
+      // answered by it: asked again until the wait's own bound, then ended,
+      // so that no hold outlives its bound on answers nothing can read.
+      if (root.foreignHold !== null) {
+        if (Date.now() < root.foreignHold.until) foreignHoldTimer.restart()
+        else root.endForeignHold()
+      }
       return
     }
     // Ordering survives the restart, and an intent issued after this probe
     // went out is the newer word (4.10, section 15). Both answers come from
     // the one call because the resync moves the counter the other is
     // measured against.
-    var verdict = Model.probeVerdict(probe.seq, root.probeSeq, root.playSeq)
+    // D-PLY-80: and the number it resyncs past is the record's, or a higher
+    // one a verb still to finish at the lock carries when another instance
+    // issued it (Model.probeIssuedSeq), so a play made meanwhile goes out
+    // numbered past every such verb.
+    var verdict = Model.probeVerdict(Model.probeIssuedSeq(probe, root.probeSeq), root.probeSeq, root.playSeq)
     root.playSeq = verdict.seq
     // D-PLY-28: and a start queued behind this probe is the newer word too,
     // whether or not an intent moved the counter (a zap issued before the
@@ -1238,11 +1264,39 @@
       root.probeOverruled()
       return
     }
+    // D-PLY-80: a stop this instance took over from another
+    // (settleOlderStop) whose look or backstop finds the record PAST that
+    // stop with a player running has found that instance's later word, one
+    // the census had not seen (a verb not yet exec'd at it, or issued after
+    // this instance's first probe): that instance's channel. The settle ends
+    // and the answer is read as a reattach's, below, so the player is
+    // adopted, never stopped.
+    if (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq) {
+      root.stopConfirmPending = false
+      root.stopConfirmLook = false
+      root.stopInherited = false
+      root.stopAt = 0
+      root.userStopped = false
+      root.stopOlderStartOk = false
+      stopSettleTimer.stop()
+      stopLookTimer.stop()
+    }
     if (root.stopConfirmPending) {
       root.stopConfirmPending = false
       var look = root.stopConfirmLook
       root.stopConfirmLook = false
       if (look && !(probe.running && Number(probe.seq) > root.stopSeq)) {
+        // D-PLY-80: a stop taken over from another instance
+        // that the census no longer lists, under a record below it, with a
+        // player running, gave up on the lock (that instance's start held it
+        // past the stop's wait) and left the player playing; this instance
+        // stops it now, at the look, not at the backstop.
+        if (root.stopInherited && probe.running && Number(probe.seq) < root.stopSeq
+            && !Model.probeListsVerb(probe, "stop", root.stopSeq)) {
+          console.warn("omarchy-iptv: stopping a player another shell's stop gave up on")
+          root.stopForeignPlayer()
+          return
+        }
         // The early look (the review of 9d604cf): the lock record holds this
         // stop's own sequence, or one before it, so the stop is laddering or
         // still waiting for the lock. A second stop then was D-PLY-40's
@@ -1272,6 +1326,33 @@
         root.noteSessionOutcome("stopped")
       }
       return
+    }
+    // D-PLY-80: the last word another instance has still to say at the lock
+    // decides what this reattach finds -- the highest verb the probe lists
+    // that this instance did not issue and that will act when it gets there
+    // (Model.probeForeignWord; during a wait, the highest at or below the
+    // wait's number, Model.probeForeignPending). A stop is taken over as this
+    // instance's own settle (settleOlderStop): idle at once, the player it
+    // ladders never adopted. A start or a restart is waited out
+    // (holdForForeign): nothing adopted, named or fed, the answer asked again,
+    // and the player it leaves then read as any reattach reads one. Only while
+    // this instance has no intent of its own outstanding (the intent guard): a
+    // stop settling, a channel named or a stopped start looked for keep
+    // today's path.
+    if (!root.stopping && root.nowPlaying === null && root.timedOutPlay === null) {
+      word = root.foreignHold !== null
+        ? Model.probeForeignPending(probe, root.foreignHold.seq)
+        : Model.probeForeignWord(probe, root.probeSeq)
+      if (word !== null && word.verb === "stop") {
+        root.endForeignHold()
+        root.settleOlderStop(word.seq)
+        return
+      }
+      if (word !== null && (root.foreignHold === null || Date.now() < root.foreignHold.until)) {
+        root.holdForForeign(word)
+        return
+      }
+      root.endForeignHold()
     }
     if (!probe.running) {
       root.playerWanted = false
@@ -1394,6 +1475,93 @@
     root.reestablishAdopted()
     // D-PLY-35: a stopped start's player, found and adopted.
     root.settleTimedOutPlay(true)
+  }
+
+  // D-PLY-80 (lane-ply80-lock's design, the judge's synthesis): the reattach
+  // found another instance's `player stop` still to run as that instance's
+  // last word (Model.probeForeignWord). This instance opens that stop's
+  // settle as if its own user had pressed it, issuing no stop and moving no
+  // number: idle at once, the session record retired as stopped, a play made
+  // meanwhile a start (play(): `stopping`), and its look and backstop asking
+  // even with nothing attached (`stopOlderStartOk`), so a player that
+  // outlives it -- a stop that gave up on the lock -- is stopped by this
+  // instance, at the look once the census no longer lists that stop
+  // (applyProbe), and a later word of the other instance's is adopted
+  // (applyProbe, `stopInherited`).
+  function settleOlderStop(seq) {
+    root.pendingPlayId = ""
+    root.startOwed = false
+    relaunchTimer.stop()
+    playRetryTimer.stop()
+    playerSocketTimer.stop()
+    root.relaunchPending = false
+    root.playRetries = 0
+    root.nowPlaying = null
+    root.userStopped = true
+    root.playerPending = false
+    root.playerWanted = false
+    root.tlsReloadPending = false
+    root.endOlderRestart()
+    root.clearRewind()
+    root.stopConfirmPending = false
+    root.stopConfirmLook = false
+    root.stopByShell = false
+    // And this answer, read as the re-read of an ambiguous one, spends that
+    // re-read (the review of 8504ba8's rule: left set, a later idle answer
+    // was taken for it and its player stopped as foreign).
+    root.probeRetried = false
+    root.probeRetryMigrated = false
+    root.stopSeq = seq
+    root.stopAt = Date.now()
+    root.stopOlderStartOk = true
+    root.stopInherited = true
+    root.stopFromBackstop = false
+    stopSettleTimer.restart()
+    stopLookTimer.restart()
+    root.noteSessionOutcome("stopped")
+    root.settleTimedOutPlay(false)
+  }
+
+  // D-PLY-80: another instance's start or restart is still to finish at the
+  // lock as its last word (Model.probeForeignWord). Its player is not this
+  // instance's to adopt yet -- a stop of that instance numbered below it may
+  // ladder the one found, or that verb reload or replace it -- so nothing is
+  // adopted, named or fed; a play made meanwhile is a start numbered past it
+  // (play(): `held`), and the answer is asked again every
+  // FOREIGN_HOLD_POLL_MS (foreignHoldTimer) until the census lists none of
+  // that instance's verbs, or that verb's own watchdog has passed, when the
+  // answer is read as any reattach's. The first word keeps
+  // the wait's bound. It assigns no channel (applyProbe calls it only with
+  // none named), so no record is dropped.
+  function holdForForeign(word) {
+    if (root.foreignHold === null) {
+      root.foreignHold = { seq: word.seq, verb: word.verb, until: Date.now() + Model.playerWatchdogMs(word.verb) }
+    }
+    root.playerWanted = false
+    playerSocketTimer.stop()
+    root.playerPending = false
+    root.tlsReloadPending = false
+    root.endOlderRestart()
+    root.clearRewind()
+    root.probeRetried = false
+    root.probeRetryMigrated = false
+    foreignHoldTimer.restart()
+  }
+
+  function endForeignHold() {
+    if (root.foreignHold === null) return
+    root.foreignHold = null
+    foreignHoldTimer.stop()
+  }
+
+  // The hold's re-probe: asked once the player slot is free.
+  function pollForeignHold() {
+    if (root.foreignHold === null) return
+    if (playerProc.running) {
+      foreignHoldTimer.restart()
+      return
+    }
+    root.runPlayerProbe()
   }
 
   // Restart on adoption: the episode opens on the reattach's adoption of a
@@ -1670,6 +1838,11 @@
   // against the last stop issued, the user's or the shell's.
   function stopUnadoptedPlayer(outcome) {
     root.playSeq += 1
+    // D-PLY-80: this stop is the shell's own, and the last word now: a stop
+    // taken over from another instance, or a wait for that instance's start,
+    // ends here.
+    root.stopInherited = false
+    root.endForeignHold()
     root.playerWanted = false
     playerSocketTimer.stop()
     root.playerPending = false

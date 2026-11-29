@@ -219,6 +219,11 @@ function makeIds(h) {
     // read the adoption makes of a pid it did not have (pipPeek), which
     // nothing here answers -- the compositor's reply is not this harness's.
     probeRetryTimer: timer("probeRetryTimer"),
+    // D-PLY-80: the reattach's wait for another instance's start or restart
+    // (holdForForeign), re-probed by this Timer. Counted, and driven from its
+    // own block only by a check that asks (h.driveTimer), as the stop's
+    // backstop is; tests/player-world.js drives it.
+    foreignHoldTimer: timer("foreignHoldTimer"),
     // Restart on adoption: the hold over a player another build launched,
     // driven from its own Timer block by h.elapse (a tree without the block
     // has a Timer that never comes due, which is that tree).

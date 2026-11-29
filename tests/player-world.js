@@ -29,7 +29,23 @@
 //     connection (`failed`, `closed`); else the load was seen playing.
 //   - `play` (the zap): no lock; it loads into whatever player listens on the
 //     socket when it connects, or answers `not_running`.
-//   - `player probe`: lock-free, the record and the live player's stash.
+//   - `player probe`: lock-free, the record and the live player's stash,
+//     and (D-PLY-80) its census, `pending`: every verb that takes the lock
+//     (start, restart, stop) whose process is alive when the probe answers,
+//     with its --seq, as the helper's pending_player_verbs lists them off
+//     /proc -- a detached stop from its issue until it exits (a moment after
+//     it gives up, finds nothing, is superseded or lets the lock go after its
+//     ladder), the player slot's start or restart until it answers or is
+//     TERMed, and another launcher's verb on its --seq 0 until it exits. A
+//     verb of ANOTHER shell (D-PLY-80's orders) is put in the world by the
+//     check that needs it: its detached stop through execDetached, as the
+//     shell's own; a start it put in the lock as `w.holder`, listed while it
+//     holds it; and any other verb through `w.others`, listed until it is
+//     `done` -- which a start or restart of it becomes when it answers, as
+//     its process exits then, and a stop when it exits. The census is
+//     read at the moment the probe answers, the record beside it, so a verb
+//     that finishes is either listed or recorded, never neither (the
+//     helper reads its census before the record for the same reason).
 //   - The socket observer: h.socketWorld's sockets connect only to a live,
 //     bound player and see its death a few milliseconds after it, through
 //     the Component's own handler (tests/service-harness.js).
@@ -130,7 +146,7 @@ function playerWorld(h, o) {
   const sourceKey = String(opts.sourceKey || "")
   const nameOf = id => String((h.root.channelIndex[id] || {}).name || "")
   const w = { record: 0, holder: null, waiters: [], player: null, players: [], nextPid: 4300, sockets: [],
-              events: [], order: 0, issued: 0, stops: [], writes: [], log: [], slot: null, control: null }
+              events: [], order: 0, issued: 0, stops: [], others: [], writes: [], log: [], slot: null, control: null }
   const at = (ms, label, fn) => { w.events.push({ at: h.clock + ms, n: w.order++, label, fn }) }
   const note = line => { w.log.push(Math.round(h.clock - w.t0) + " " + line) }
   w.t0 = h.clock
@@ -177,7 +193,7 @@ function playerWorld(h, o) {
     })
     return s
   } }
-  for (const id of ["stopSettleTimer", "stopLookTimer", "playRetryTimer", "probeRetryTimer", "relaunchTimer"]) h.driveTimer(id)
+  for (const id of ["stopSettleTimer", "stopLookTimer", "playRetryTimer", "probeRetryTimer", "relaunchTimer", "foreignHoldTimer"]) h.driveTimer(id)
   // playerSocketTimer repeats: fired, it stays armed unless its own block
   // stopped or restarted it.
   const hunt = h.driveTimer("playerSocketTimer")
@@ -266,12 +282,17 @@ function playerWorld(h, o) {
       if (!v.waiting) return
       v.waiting = false
       w.waiters.splice(w.waiters.indexOf(v), 1)
+      v.gaveUp = true
       note(v.kind + " @" + v.seq + " gives up on the lock")
-      if (v.kind !== "stop") reply(v, JSON.stringify({ ok: false, kind: "player." + v.kind, error: { code: "busy", message: BUSY }, id: v.id, seq: v.seq }))
+      if (v.kind === "stop" || v.kind === "foreign") exits(v, 0)
+      else reply(v, JSON.stringify({ ok: false, kind: "player." + v.kind, error: { code: "busy", message: BUSY }, id: v.id, seq: v.seq }))
     })
   }
 
   function release(ms) { at(ms, "lock released", () => { w.holder = null }) }
+  // D-PLY-80: a verb's process ends a moment after it lets the lock go or
+  // gives up on it; until then the probe's census lists it (census()).
+  function exits(v, ms) { at(ms + between(1, 20), "verb exits", () => { v.done = true }) }
 
   function grant(v) {
     v.waiting = false
@@ -286,11 +307,13 @@ function playerWorld(h, o) {
       w.record = Math.max(w.record, v.seq)
       note("another launcher's verb holds the lock for " + v.holdMs + " ms (record " + w.record + ")")
       release(v.holdMs)
+      exits(v, v.holdMs)
       return
     }
     if (v.seq < w.record) {
       note(v.kind + " @" + v.seq + " superseded (record " + w.record + ")")
       release(5)
+      if (v.kind === "stop") exits(v, 5)
       if (v.kind !== "stop") at(between(5, 30), "superseded answers", () => reply(v, JSON.stringify({ ok: false, kind: "player." + v.kind, error: { code: "superseded", message: "intent " + v.seq + " is older than the recorded " + w.record }, id: v.id, seq: v.seq })))
       return
     }
@@ -309,10 +332,12 @@ function playerWorld(h, o) {
   function work(v) {
     const p = w.player && w.player.alive ? w.player : null
     if (v.kind === "stop") {
-      if (!p) { note("stop @" + v.seq + " finds nothing"); release(5); return }
+      if (!p) { note("stop @" + v.seq + " finds nothing"); release(5); exits(v, 5); return }
       const ladder = rnd() < 0.65 ? between(20, 300) : between(2000, 7000)
       at(ladder, "ladder", () => kill(p, v))
-      release(ladder + between(1, 100))
+      const held = ladder + between(1, 100)
+      release(held)
+      exits(v, held)
       return
     }
     if (p && v.kind === "start") {
@@ -345,7 +370,9 @@ function playerWorld(h, o) {
     at(Math.floor(took * 0.8), "spawn binds", () => { q.bound = true; w.player = q; note("player " + q.pid + " binds") })
     at(took, "spawn load", () => {
       if (w.holder === v) w.holder = null
-      if (!q.alive || v.dead) return
+      // D-PLY-80: another shell's verb whose spawn died first answers that
+      // and exits (the shell's own is left to its watchdog, as before).
+      if (!q.alive || v.dead) { if (w.others.indexOf(v) !== -1) reply(v, ""); return }
       if (q.zapped) { note("start @" + v.seq + " stands down for " + q.channel); firstLoad(v, q, true, { id: q.channel, name: nameOf(q.channel) }); return }
       write(q, v)
       firstLoad(v, q, true, null)
@@ -370,15 +397,42 @@ function playerWorld(h, o) {
     return p.channel === "" ? null : { schema: 1, playing: true, id: p.channel, name: nameOf(p.channel), group: "G", launchedFrom: "", sourceKey, since: 1, entryId: p.entries, seq: w.record, verb: "start" }
   }
 
+  // D-PLY-80: the probe's census (the header): the live verbs that take the
+  // lock, each its verb word and its --seq, sorted by number and then word
+  // and the highest 16 kept, as pending_cut keeps them. The older start a
+  // check puts in the lock is a start; another launcher's verb is a
+  // terminal `player stop` on its --seq 0.
+  function census() {
+    const live = []
+    const seen = new Set()
+    const add = v => {
+      if (!v || seen.has(v) || v.done || v.answered || v.dead) return
+      seen.add(v)
+      const verb = v.kind === "older start" ? "start" : v.kind === "foreign" ? "stop" : v.kind
+      if (verb === "start" || verb === "restart" || verb === "stop") live.push({ verb, seq: Math.max(0, Number(v.seq) || 0) })
+    }
+    add(w.holder)
+    for (const v of w.waiters) add(v)
+    for (const v of w.stops) add(v)
+    for (const v of w.others) add(v)
+    if (w.slot) add(w.slot)
+    live.sort((a, b) => a.seq !== b.seq ? a.seq - b.seq : (a.verb < b.verb ? -1 : a.verb > b.verb ? 1 : 0))
+    return live.slice(Math.max(0, live.length - 16))
+  }
+
   function probeReply() {
     const p = w.player && w.player.alive && w.player.bound ? w.player : null
-    if (!p) return JSON.stringify({ ok: true, kind: "player.probe", running: false, responsive: false, pid: null, idle: null, stash: null, owner: null, seq: w.record, claimed: false, rewind: null, tls: null })
+    const pending = census()
+    if (!p) return JSON.stringify({ ok: true, kind: "player.probe", running: false, responsive: false, pid: null, idle: null, stash: null, owner: null, seq: w.record, claimed: false, rewind: null, tls: null, pending })
     const stash = stashOf(p)
     return JSON.stringify({ ok: true, kind: "player.probe", running: true, responsive: true, pid: p.pid, idle: stash === null, stash, owner: null, seq: w.record, claimed: true, rewind: null,
-      tls: { verify: true, optionCount: 0, unpinned: 0, migrated: false } })
+      tls: { verify: true, optionCount: 0, unpinned: 0, migrated: false }, pending })
   }
 
   function reply(v, text) {
+    // D-PLY-80: another shell's start or restart answers into nothing of
+    // this shell's; its process exits as it prints.
+    if (w.others.indexOf(v) !== -1) { if (!v.done) { v.done = true; note(v.kind + " @" + v.seq + " of another shell exits") } return }
     if (w.slot !== v || v.answered) return
     v.answered = true
     w.slot = null
@@ -433,6 +487,20 @@ function playerWorld(h, o) {
     note("another launcher wants the lock")
     wantLock(v)
   }
+  // D-PLY-80: a verb of ANOTHER shell, `{ kind, seq, id }`, wanting the lock
+  // `afterMs` from now: listed by the census from now until it is done (it
+  // answers, or gives up), and run under the lock as the shell's own verb of
+  // that kind is (a start loads its channel into the live player or spawns
+  // one). -> the verb.
+  w.other = (o2, afterMs) => {
+    const v = Object.assign({ issue: ++w.issued, laddered: 0 }, o2)
+    w.others.push(v)
+    note("another shell's " + v.kind + (v.id ? " " + v.id : "") + " @" + v.seq + " is issued")
+    at(afterMs === undefined ? between(30, 300) : afterMs, "lock wanted", () => wantLock(v))
+    return v
+  }
+  w.census = census
+  w.exits = exits
   w.rnd = rnd
   w.between = between
   w.note = note

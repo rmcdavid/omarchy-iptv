@@ -121,7 +121,9 @@ class ThisTree(unittest.TestCase):
         self.assertEqual(cut, raw(os.path.join(ROOT, "Service.qml")))
         # D-REL-16 (2026-11-25): each code-behind's first function is its build stamp.
         # D-PLY-28 (2026-11-28): the player's 56th, startQueuedBehindProbe.
-        self.assertEqual(counts, [24, 56, 17, 66])
+        # D-PLY-80 (2026-11-28): its 57th to 60th, settleOlderStop,
+        # holdForForeign, endForeignHold and pollForeignHold.
+        self.assertEqual(counts, [24, 60, 17, 66])
 
     def test_a_service_qml_path_reads_the_same_as_its_root(self):
         self.assertEqual(service_files.service_text(os.path.join(ROOT, "Service.qml")), service_files.service_text(ROOT))
