@@ -936,7 +936,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # own-verb guard (red on play() keeping the pending confirmation, 1); and
 # the socketless census rows read as a probe's `pending` (red on e124a42's
 # fixture and on a foreign word that counts seq 0, 1 each).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4258}
+# 2026-11-29, lane-ply80fix4 (D-PLY-80, the third rechecks of 0e96046):
+# 4258 -> 4260 -- C1's two choices: the word it acts on, a later stop
+# waiting behind the later start that holds the lock (red on the word asked
+# only at the record, 1), and the number its hold waits at, a poll that
+# still lists the held start (red on e124a42 and on the hold opened at the
+# taken-over stop's number, 1).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4260}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

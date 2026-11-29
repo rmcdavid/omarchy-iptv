@@ -22598,11 +22598,19 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       return [looked, backstop, atBackstop, named28(h), zaps.slice(), stops80(h), cards28(h)]
     }
     // The second code recheck of e124a42, its RQ1: the look yields to the
-    // other shell's later start @7 (the lead's C2) and its answer's resync
-    // numbers this shell past 7, so at the backstop the reattach's own
-    // question no longer counts @7 as the other shell's. Red on e124a42: X
-    // adopted and named at the backstop while @7 was listed, and the health
-    // tick's repair then zapped X back over Z, the other shell's last word.
+    // other shell's later start @7 (the lead's C2). The reattach's own
+    // question does not count @7 at the backstop, and the look's answer is
+    // not why: this shell's counter has stood at 7 since the FIRST answer,
+    // the taken-over stop's number plus one (Model.probeVerdict), which is
+    // the number the other shell's very next verb carries; the look's and the
+    // backstop's probes both go out at 7, and a verb numbered at a probe's
+    // own issue reads as this shell's (Model.probeForeignWord asks past it;
+    // the third records recheck of 0e96046 measured the first probe's issue,
+    // the counter after its answer, the look's issue, the counter after the
+    // look's answer and the backstop's issue as 0, 7, 7, 7 and 7, and
+    // lane-ply80fix4 again). Red on e124a42: X adopted and named at the
+    // backstop while @7 was listed, and the health tick's repair then zapped
+    // X back over Z, the other shell's last word.
     checkCall("D-PLY-80 (U15, the other shell's later start holding the lock at the backstop): the look yields to that start, and the backstop finds the record past the taken-over stop, that start still listed and the player still on X -- nothing adopted or named while it is listed; then its player, on Z, adopted and named, no zap of X over it, no stop, no card", () =>
       laterAtBackstop80([{ verb: "start", seq: 7 }]),
       [true, true, [null, []], Z.id, [], [], []])
@@ -22728,6 +22736,81 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       attach28(h)
       return [at, asking, starts.length, hunted, h.root.foreignHold === null, named28(h), h.root.socketAttached(), stops80(h), cards28(h)]
     }), [["look", true, 1, true, true, X.id, true, [], []], ["backstop", true, 1, true, true, X.id, true, [], []]])
+    // The third rechecks of 0e96046 (lane-ply80fix4): the two choices C1
+    // makes once the later-word rule has ended the take-over -- WHICH listed
+    // word it acts on, and the number a hold it opens waits at -- were held by
+    // no check: a one-decision mutant of either passed all 4258. The order
+    // they share: the taken-over stop @6 gave up behind the other shell's
+    // start @5; the look yields to that shell's later start @7; the
+    // backstop's answer is `atBackstop`.
+    const c1Backstop80 = atBackstop => {
+      const h = withThree(bootPlayer())
+      const zaps = zapsOf(h)
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, OWED80(5, X.id, [{ verb: "start", seq: 7 }]))
+      h.elapse(h.root.stopSettleMs + 10)
+      const backstop = h.ids.playerProc.running
+      if (backstop) exit(h, atBackstop)
+      return { h, zaps, looked, backstop }
+    }
+    // The number a hold C1 opens waits at is the held verb's own (@7), not the
+    // taken-over stop's: the hold's polls ask only at or below that number
+    // (Model.probeForeignPending), so a hold opened at 6 reads a poll that
+    // still lists @7 (record 7: @7 holds the lock, the player still on X) as
+    // "nothing at or below 6" and adopts X, named, while @7 is about to load
+    // Z -- RQ1's loss one poll later. Green on the tree; red on e124a42's
+    // Service-player.js (X adopted at the backstop) and on the third code
+    // recheck's m1 (the hold opened at the stop's number), which passed all
+    // 4258 because every other C1 check answers the first poll with nothing
+    // listed.
+    checkCall("D-PLY-80 (U15, C1's hold at the held start's own number): the backstop finds the other shell's later start @7 holding the lock, the player still on X -- held; a poll a second later still lists @7, the player still on X: still held, nothing adopted or named; then its player, on Z, adopted and named, no zap of X over it, no stop, no card", () => {
+      const { h, zaps, looked, backstop } = c1Backstop80(OWED80(7, X.id, [{ verb: "start", seq: 7 }]))
+      const atBackstop = [named28(h), h.root.foreignHold !== null]
+      h.elapse(1100)
+      const polled = h.ids.playerProc.running
+      if (polled) exit(h, OWED80(7, X.id, [{ verb: "start", seq: 7 }]))
+      const atPoll = [named28(h), h.root.foreignHold !== null, stops80(h).slice()]
+      for (let i = 0; i < 3; i++) {
+        h.elapse(1100)
+        if (h.ids.playerProc.running) exit(h, OWED80(7, Z.id, []))
+      }
+      h.root.controlKind = "status"
+      h.root.handleControlResult(st80(Z.id, 7))
+      h.drain()
+      return [looked, backstop, atBackstop, polled, atPoll, named28(h), zaps.slice(), stops80(h), cards28(h)]
+    }, [true, true, [null, true], true, [null, true, []], Z.id, [], [], []])
+    // The word C1 acts on is the HIGHEST later word listed
+    // (Model.probeForeignWord past the taken-over stop), not the one at the
+    // record: at the backstop the other shell's later start @7 holds the lock
+    // (record 7, the player still on X) and its later stop @8 waits behind it
+    // (both listed). The stop is that shell's last word, so it is taken over
+    // at 8 -- nothing adopted, named or held -- and when @7 has loaded Z and
+    // @8 ladders it, nothing is told, attached or not. Red on the third
+    // records recheck's mc1b (the word asked only at the record, which holds
+    // on @7 and then, once @7 has run, adopts Z while @8 is listed: "Playback
+    // stopped" attached, Z named over no player unattended), which passed all
+    // 4258. Green on e124a42's Service-player.js, where the reattach's own
+    // question found @8 past this shell's issue number: it holds C1's choice,
+    // not C1.
+    checkCall("D-PLY-80 (U15, a later stop waiting behind the later start that holds the lock): at the backstop record 7, the player on X, [start 7, stop 8] listed -- the last word is the stop: taken over at 8, nothing adopted, named or held; @7 loads Z and @8 ladders it: idle, nothing named, no stop of this shell's, no card, attached or not", () => ["attached", "unattended"].map(how => {
+      const { h, zaps } = c1Backstop80(OWED80(7, X.id, [{ verb: "start", seq: 7 }, { verb: "stop", seq: 8 }]))
+      const atBackstop = [named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, h.root.foreignHold === null]
+      let sock = null
+      if (how === "attached") { h.elapse(300); sock = attach28(h) }
+      let asked = 0
+      for (let i = 0; i < 25; i++) {
+        h.elapse(1000)
+        if (i === 12 && sock !== null) eof28(h, sock)
+        if (h.ids.playerProc.running) { exit(h, asked === 0 ? OWED80(7, Z.id, [{ verb: "stop", seq: 8 }]) : GONE80(8, [])); asked++ }
+      }
+      return [how, atBackstop, asked, named28(h), stops80(h), cards28(h), zaps.slice()]
+    }), [["attached", [null, true, true, 8, true], 1, null, [], [], []], ["unattended", [null, true, true, 8, true], 2, null, [], [], []]])
     // ---- end of D-PLY-80's checks ----
   }
 
