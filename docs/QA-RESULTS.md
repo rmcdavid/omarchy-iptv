@@ -32948,7 +32948,14 @@ taken-over stop" means the other shell's later verb holds the lock, not that
 it has run. The later-word rule fired on exactly that, with a player up, and
 read the answer as a reattach's, whose own question, asked at this shell's
 issue number, no longer counted that verb once the look's answer had
-resynced past it. Driven by hand through Service.qml's own functions: stop
+resynced past it [corrected 2026-11-29, lane-ply80fix4, on the third records
+recheck of 0e96046: the counter stood at 7 from the FIRST answer, the
+taken-over stop's number plus one, which is the number the other shell's
+next verb carries; the look's answer moved nothing, both later probes went
+out at 7, and a question asked past a probe's own issue reads @7 as this
+shell's -- the tie the open order below names (measured: 0, 7, 7, 7, 7, in
+the bracket at this subsection's end)]. Driven by hand through Service.qml's
+own functions: stop
 @6 taken over behind start @5; at the look, start @7 listed (or stop @6 still
 listed beside it); at the backstop, record 7, @7 still listed, the player
 still on X; then @7 loads Z and the health tick reads Z. e124a42 adopted X,
@@ -33119,3 +33126,81 @@ test_player_census.py 15 OK. The full gate is in this lane's result.
 
 The crash journal read 89 at this lane's start (06:29), after every run and
 at its end; it started no Qt process of its own.
+
+[2026-11-29, lane-ply80fix4, on the third rechecks of 0e96046 (the code,
+recheck3-ply80-code, and the records, recheck3-ply80-records, both
+"blocked"). Their must-fix findings are settled here, red first; no shipped
+file changes, two checks are added (b0152dd, with RQ1's comment and the
+node floor) and three sentences corrected (the records commit that carries
+this bracket).
+
+- **The number C1's hold waits at** (the code recheck's first finding). Its
+  mutant m1 opens the hold at the taken-over stop's number (6) rather than
+  the held start's (7), and passed all 4258: every C1 check answered the
+  hold's first poll with nothing listed. The hold's polls ask only at or
+  below its number (Model.probeForeignPending), so a poll that still lists
+  @7 -- record 7, @7 holding the lock, the player still on X -- reads as
+  nothing under m1, and X is adopted and named one poll later. Now held by
+  "D-PLY-80 (U15, C1's hold at the held start's own number)": the backstop
+  holds on @7; a poll a second later still lists @7, the player on X, and
+  the hold stands, nothing named; then Z is adopted and named, no zap, no
+  stop, no card. Under m1 it reads `[true,true,[null,true],true,["t:x",
+  false,[]],"t:x",["play:t:x"],[],[]]` where `[true,true,[null,true],true,
+  [null,true,[]],"t:z",[],[],[]]` is wanted: X named at the poll and zapped
+  back over Z. On e124a42's Service-player.js X is adopted at the backstop.
+- **The word C1 acts on** (the records recheck's first finding). Its mutant
+  mc1b asks the word only at the record (Model.probeForeignPending at
+  `probe.seq`) and passed all 4258. Now held by "D-PLY-80 (U15, a later stop
+  waiting behind the later start that holds the lock)", the recheck's R3h in
+  the file's style: at the backstop record 7, the player on X, [start 7,
+  stop 8] listed, the stop is the last word, taken over at 8, nothing held
+  or named; @7 loads Z, @8 ladders it, and nothing is told, attached or not.
+  Under mc1b it reads `[["attached",[null,false,false,6,false],1,null,[],
+  ["74022 Playback stopped"],[]],["unattended",[null,false,false,6,false],1,
+  "t:z",[],[],[]]]`: held on @7, then Z adopted while @8 was listed. Green
+  on e124a42's Service-player.js, where the reattach's own question found @8
+  past this shell's issue number: it holds C1's choice, not C1, and is
+  committed on its mutant (rule 11).
+- **The fast driver** (the service block through the end of D-PLY-80's
+  checks, 186 -> 188): the tree 0 failures; e124a42's Service-player.js 4
+  (RQ1, RQ2, RQ5 and the hold check); m1 1 (the hold check alone); mc1b 1
+  (the word check alone); the word asked at the lowest later word,
+  `probeForeignPending(probe, stopSeq + 1)`, 2 (RQ5 and the word check); the
+  hold opened at the record's predecessor 1 (the hold check; in this order
+  that number is the stop's, so it is m1 again). The whole node suite, 4260
+  checks: the tree 0 failures, m1 1, mc1b 1, each the new check alone.
+- **The mechanism RQ1's records named** (the records recheck's second
+  finding, a nit). RQ1's comment in tests/Model.test.js, 4.10's bracket "The
+  order the rechecks drove" and this subsection's C1 paragraph said the
+  look's answer resynced this shell past @7. It moved nothing: the counter
+  stood at 7 from the first answer, the taken-over stop's number plus one
+  (Model.probeVerdict over Model.probeIssuedSeq), the number the other
+  shell's next verb carries; the look's and the backstop's probes both went
+  out at 7, and Model.probeForeignWord asks past a probe's own issue, so it
+  reads @7 as this shell's own. Re-measured by this lane in a scratch check
+  through Service.qml's own functions, never committed: the first probe's
+  issue, the counter after its answer, the look's issue, the counter after
+  the look's answer and the backstop's issue read 0, 7, 7, 7 and 7, and
+  Model.probeForeignWord over the backstop's answer at 7 reads null. Each
+  sentence is corrected where it stands (the test comment rewritten, the two
+  records in a dated bracket). Searched for the same claim elsewhere (rule
+  15): "answer's resync", "resynced past", "past 7", "look's answer" and "no
+  longer count" over docs/, tests/Model.test.js, tests/player-world.js,
+  Service.qml, Service-player.js, model/player.mjs and scripts/qa-lib.sh; no
+  other sentence names the look's answer as the cause. The b193431 check's
+  "the backstop then adopts what it played" stands: in its "ran" arm the
+  backstop's answer lists nothing.
+- **Not settled: H1 and H2 have no id** (the code recheck's second finding,
+  the records recheck's third; neither must-fix). The two orders above,
+  "A hold asks only at or below its own number" and "The later-word rule
+  asks for a running player", stay open and unnumbered, here, in 4.5's and
+  4.10's brackets and in D-PLY-80's row: filing them is the lead's call, and
+  this lane proposes it. The records recheck drove both again in scratch
+  checks and the code recheck the first, each reading as recorded; the
+  records recheck found both predate C1 (e124a42's backstop adopted X in
+  them).
+
+Node 4258 -> 4260, 0 failures; python unchanged (3170 by discovery). The
+full gate is in this lane's result. The crash journal read 89 at this
+lane's start (09:05) and after every run; it started no Qt process of its
+own.]

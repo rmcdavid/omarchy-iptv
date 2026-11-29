@@ -2101,8 +2101,19 @@ player it found may still be the one before it.
 - **The order the rechecks drove.** The look yields to the other instance's
   later start @7 (C2: the look's rule above). Its answer's resync numbers this
   instance past 7, so at the backstop the reattach's own question no longer
-  counts @7 as the other's. The backstop's answer has record 7, @7 still
-  listed and the player still on X. The later-word rule adopted X and named
+  counts @7 as the other's. [Corrected 2026-11-29, lane-ply80fix4, on the
+  third records recheck of 0e96046: the look's answer moves nothing. This
+  instance's counter has stood at 7 since the FIRST answer, the taken-over
+  stop's number plus one (Model.probeVerdict over Model.probeIssuedSeq),
+  which is the number the other instance's very next verb carries; the look's
+  and the backstop's probes both go out at 7, and the reattach's question
+  asks past a probe's own issue, so it reads @7 as this instance's own
+  (measured through Service.qml's own functions: the first probe's issue, the
+  counter after its answer, the look's issue, the counter after the look's
+  answer and the backstop's issue read 0, 7, 7, 7 and 7). It is the tie 4.5's
+  bracket of this date names. The order, the loss and the fix stand.] The
+  backstop's answer has record 7, @7 still listed and the player still on
+  X. The later-word rule adopted X and named
   it, and once @7 had loaded Z the health tick's repair zapped X back over
   it: the other instance's last word lost, the channel the user stopped
   playing. The same with the taken-over stop still listed at the look beside
@@ -2139,6 +2150,26 @@ player it found may still be the one before it.
   with the lock holder listed)": the look stops the player at once when the
   census lists only the start at or below the taken-over stop that holds
   the lock; red on the conjunct asked past 0, which before it no check held.
+  [2026-11-29, lane-ply80fix4, on the third rechecks of 0e96046 (code and
+  records): C1's own two choices were held by no check, each mutant passing
+  all 4258. WHICH word: the highest later word listed, not the one at the
+  record -- held by "D-PLY-80 (U15, a later stop waiting behind the later
+  start that holds the lock)": at the backstop record 7, the player on X,
+  [start 7, stop 8] listed, the stop is taken over at 8, nothing held or
+  named, and nothing is told when @7 loads Z and @8 ladders it, attached or
+  not; red on the word asked only at the record (the records recheck's
+  mc1b: held on @7, then Z adopted while @8 was listed, "Playback stopped"
+  attached, Z named over no player unattended) and on it asked at the
+  lowest later word; green on e124a42, where the reattach's own question
+  found @8 past this instance's issue number, so it holds the choice, not
+  C1. WHICH number a hold waits at: the held verb's own -- held by "D-PLY-80
+  (U15, C1's hold at the held start's own number)": a poll a second after
+  the backstop that still lists @7, the player still on X, keeps the hold,
+  nothing named; red on e124a42 (X adopted at the backstop) and on a hold
+  opened at the taken-over stop's number (the code recheck's m1), which
+  adopts X at that poll, named, and zaps it back over Z once the health
+  tick reads Z. QA-RESULTS "The second rechecks of e124a42, settled", its
+  closing bracket.]
 - **Open, proposed to the lead, not built** (rule 15: every place applyProbe
   ends a take-over or a hold and then adopts):
   - a hold's poll asks only at or below the hold's number, so a later verb of
