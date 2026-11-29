@@ -1266,11 +1266,23 @@
     }
     // D-PLY-80: a stop this instance took over from another
     // (settleOlderStop) whose look or backstop finds the record PAST that
-    // stop with a player running has found that instance's later word, one
-    // the census had not seen (a verb not yet exec'd at it, or issued after
-    // this instance's first probe): that instance's channel. The settle ends
-    // and the answer is read as a reattach's, below, so the player is
-    // adopted, never stopped.
+    // stop with a player running has found that instance's later word: a
+    // verb the census had not seen at the first answer (not yet exec'd at
+    // it, or issued after it), or one the look yielded to. The settle ends,
+    // and the player is never stopped for that stop.
+    // [The second rechecks of e124a42 (the lead's C1): a verb writes its
+    // record as it TAKES the lock (player_start: acquire_lock, check_seq,
+    // write_lock_record, then adopt_or_spawn and the load), so a record past
+    // the stop means that verb holds the lock, not that it has run, and the
+    // player found may still be the one before it. So the census decides
+    // next, as at a reattach: that instance's later word still listed
+    // (Model.probeForeignWord past the stop) is taken over when it is a stop
+    // and waited out when it is a start or a restart; only with none listed
+    // is the answer read as a reattach's, below, and the player adopted.
+    // Never this instance's own verb: the branch needs a take-over's
+    // confirmation pending, the look and the backstop arm one only with no
+    // channel named, a play clears it, and every stop of this instance's
+    // clears `stopInherited`.]
     if (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq) {
       root.stopConfirmPending = false
       root.stopConfirmLook = false
@@ -1280,6 +1292,15 @@
       root.stopOlderStartOk = false
       stopSettleTimer.stop()
       stopLookTimer.stop()
+      word = Model.probeForeignWord(probe, root.stopSeq)
+      if (word !== null && word.verb === "stop") {
+        root.settleOlderStop(word.seq)
+        return
+      }
+      if (word !== null) {
+        root.holdForForeign(word)
+        return
+      }
     }
     if (root.stopConfirmPending) {
       root.stopConfirmPending = false
@@ -1295,7 +1316,10 @@
         // numbered past the stop, still to reach the lock): that verb is its
         // last word, which the take-over yields to, and a stop of this
         // instance's own would supersede it or ladder its player. The
-        // backstop then adopts what it played, or stops what is left.
+        // backstop then decides: that word still listed under a record past
+        // the stop is waited out, or taken over when it is a stop (the
+        // later-word rule above); once it is not, its player is adopted, or
+        // what is left stopped when it gave up too.
         if (root.stopInherited && probe.running && Number(probe.seq) < root.stopSeq
             && !Model.probeListsVerb(probe, "stop", root.stopSeq)
             && Model.probeForeignWord(probe, root.stopSeq) === null) {

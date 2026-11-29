@@ -22531,6 +22531,179 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     }, [X.id, false, [], []])
     checkCall("D-PLY-81 (open, the residual pinned, seeded world, J11): the older shell's start holding the lock past its stop's wait, the stop giving up and exiting, the new shell's probe 100 ms after that start lets the lock go -- nothing played -- ends with that start's player playing, named, on every one of 30 seeds", () =>
       red80(30, { older: { bind: [0, 1500], release: [LW80 + 400, LW80 + 2000], releaseFrom: "start", loadAt: "release" }, olderChannel: Y.id, stopSeq: 6, expect: "", probeAfterRelease: 100 }), 30)
+    // ---- the second rechecks of e124a42 (lane-ply80fix3, 2026-11-29; the lead's C1 and C3) ----
+    //
+    // A verb writes its lock record as it TAKES the lock (the helper's
+    // player_start: acquire_lock, check_seq, write_lock_record, then
+    // adopt_or_spawn and the load), so a take-over's look or backstop that
+    // finds the record past the stop it took over has found the other
+    // shell's later verb HOLDING the lock, not one that has run: the player
+    // found may still be the one before it. The later-word rule therefore
+    // ends the take-over and lets the census decide, as a reattach does: a
+    // later start or restart still listed is waited out, a later stop still
+    // listed is taken over, and only with none listed is the player adopted
+    // (the lead's C1, the second code recheck's candidate c2).
+    const st80 = (id, seq) => JSON.stringify({ ok: true, kind: "status", running: true, playing: true, paused: false, idle: false, mpv: "0.41.0", relay: true, stash: STASH_OF(id, seq) }) + "\n"
+    // The taken-over stop @6 gave up behind the other shell's start @5; the
+    // 5 s look finds the record below it and the player up, with `lookPending`
+    // listed; at the backstop the other shell's later start @7 HOLDS the lock
+    // (record 7, still listed) and the player is still on X; @7 then loads Z,
+    // and the health tick reads Z on the player.
+    const laterAtBackstop80 = lookPending => {
+      const h = withThree(bootPlayer())
+      const zaps = zapsOf(h)
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, OWED80(5, X.id, lookPending))
+      h.elapse(h.root.stopSettleMs + 10)
+      const backstop = h.ids.playerProc.running
+      if (backstop) exit(h, OWED80(7, X.id, [{ verb: "start", seq: 7 }]))
+      const atBackstop = [named28(h), stops80(h).slice()]
+      for (let i = 0; i < 3; i++) {
+        h.elapse(1100)
+        if (h.ids.playerProc.running) exit(h, OWED80(7, Z.id, []))
+      }
+      h.root.controlKind = "status"
+      h.root.handleControlResult(st80(Z.id, 7))
+      h.drain()
+      return [looked, backstop, atBackstop, named28(h), zaps.slice(), stops80(h), cards28(h)]
+    }
+    // The second code recheck of e124a42, its RQ1: the look yields to the
+    // other shell's later start @7 (the lead's C2) and its answer's resync
+    // numbers this shell past 7, so at the backstop the reattach's own
+    // question no longer counts @7 as the other shell's. Red on e124a42: X
+    // adopted and named at the backstop while @7 was listed, and the health
+    // tick's repair then zapped X back over Z, the other shell's last word.
+    checkCall("D-PLY-80 (U15, the other shell's later start holding the lock at the backstop): the look yields to that start, and the backstop finds the record past the taken-over stop, that start still listed and the player still on X -- nothing adopted or named while it is listed; then its player, on Z, adopted and named, no zap of X over it, no stop, no card", () =>
+      laterAtBackstop80([{ verb: "start", seq: 7 }]),
+      [true, true, [null, []], Z.id, [], [], []])
+    // Its RQ2: the same with the taken-over stop @6 still listed at the look
+    // beside @7, so the look returns early (red on b193431's code as on
+    // e124a42's: the later-word rule adopting a listed verb predates the
+    // look's yield).
+    checkCall("D-PLY-80 (U15, as above with the taken-over stop still listed at the look beside the later start): nothing adopted or named while that start is listed at the backstop; then Z adopted, named, no zap of X over it, no stop, no card", () =>
+      laterAtBackstop80([{ verb: "stop", seq: 6 }, { verb: "start", seq: 7 }]),
+      [true, true, [null, []], Z.id, [], [], []])
+    // Its RQ5: the later word is a STOP. The look finds the taken-over stop
+    // gone, the record below it and the player up, with the other shell's
+    // later stop @8 listed (waiting), and yields; at the backstop @8 holds the
+    // lock, laddering (record 8, still listed), the player still up. That
+    // stop is the other shell's last word, so it is taken over -- this
+    // shell's settle now follows that stop, as at a reattach, rather than
+    // waiting it out as a start is -- nothing adopted or named, and the
+    // player's death tells nothing, attached or not. Red on e124a42: X
+    // adopted and named at the backstop, and told "Playback stopped" when the
+    // observer reached it.
+    checkCall("D-PLY-80 (U15 with a later stop): the look yields to the other shell's later stop @8, and at the backstop @8 holds the lock laddering (record 8, still listed) with the player up -- taken over (a settle of this shell's on that stop, no wait): nothing adopted or named, and the player's death tells nothing, attached or not", () => ["attached", "unattended"].map(how => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, OWED80(5, X.id, [{ verb: "stop", seq: 8 }]))
+      const atLook = [named28(h), stops80(h).slice()]
+      h.elapse(h.root.stopSettleMs + 10)
+      const backstop = h.ids.playerProc.running
+      if (backstop) exit(h, OWED80(8, X.id, [{ verb: "stop", seq: 8 }]))
+      const atBackstop = [named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, h.root.foreignHold === null]
+      if (how === "attached") { const s = attach28(h); h.elapse(500); eof28(h, s) }
+      for (let i = 0; i < 25; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, GONE80(8, [])) }
+      return [how, looked, atLook, backstop, atBackstop, named28(h), stops80(h), cards28(h)]
+    }), [["attached", true, [null, []], true, [null, true, true, 8, true], null, [], []], ["unattended", true, [null, []], true, [null, true, true, 8, true], null, [], []]])
+    // Its RQ4: the same later stop found by the look itself -- the record
+    // already past the taken-over stop at 5 s, because the other shell's
+    // later stop @8 holds the lock, laddering (listed), the player still up.
+    // Taken over there too: nothing adopted or named, no stop of this
+    // shell's own, and the player's death tells nothing, attached or not.
+    // Green on e124a42, where the reattach's own question, asked at the
+    // look's issue number, took it over; red on mutants that take the later
+    // stop as a start to wait out, read no stop as a word, or keep the
+    // later-word rule from the look.
+    checkCall("D-PLY-80 (U15 with a later stop, at the look): the take-over's 5 s look finds the record past the taken-over stop, held by the other shell's later stop @8 (listed, laddering), the player up -- taken over: nothing adopted or named, no stop sent, and the player's death tells nothing, attached or not", () => ["attached", "unattended"].map(how => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, OWED80(8, X.id, [{ verb: "stop", seq: 8 }]))
+      const atLook = [named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, h.root.foreignHold === null]
+      if (how === "attached") { const s = attach28(h); h.elapse(500); eof28(h, s) }
+      for (let i = 0; i < 25; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, GONE80(8, [])) }
+      return [how, looked, atLook, named28(h), stops80(h), cards28(h)]
+    }), [["attached", true, [null, true, true, 8, true], null, [], []], ["unattended", true, [null, true, true, 8, true], null, [], []]])
+    // Its RQ3 (the lead's C3): J5's order with the other shell's LOCK HOLDER,
+    // its start @5, still listed at the 5 s look -- the taken-over stop @6
+    // gone, the record below it, the player up. @5 is at or below the stop,
+    // so it is no later word: the look stops the player at once, numbered
+    // past the stop, rather than leaving it to the backstop alone (whose one
+    // stop a lock holder outlasting its 6.05 s wait would outlive). Green on
+    // e124a42; red on the mutant that asks the look's yield past 0 rather
+    // than past the stop (the second code recheck's q1).
+    checkCall("D-PLY-80 (J5 with the lock holder listed): the taken-over stop gone at the 5 s look with only the other shell's start at or below it (@5) still listed -- the look stops the player at once, numbered past the stop; nothing named, no card", () => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }]))
+      return [looked, stops80(h).map(s => s > 6), named28(h), cards28(h)]
+    }, [true, [true], null, []])
+    // The lead's C1, its guard: the later-word rule's take-over and wait
+    // never reach this shell's own verb. The branch needs a take-over's
+    // confirmation pending; the look and the backstop arm one only with no
+    // channel named, a play clears it, and every stop of this shell's own
+    // clears `stopInherited`. So a play made while the take-over's look or
+    // backstop asks -- whose answers, that probe's (stale: the play is the
+    // newer word) and the socket hunt's after the play's own start, both list
+    // that start -- is never waited out: its channel named, the observer
+    // attached, no stop, no card, as today. The listing is a stand-in: with
+    // one player slot no answer of this shell's can list a start of its own
+    // in flight, so the check asks more of the rule than the world does. Red
+    // on the one-decision mutant of play() that no longer clears the pending
+    // confirmation.
+    checkCall("D-PLY-80 (the later-word rule never this shell's own): a play made while the take-over's look or backstop asks, that probe's answer and the socket hunt's after the play's start both listing that start -- never waited out: the channel named, the observer attached, no stop, no card", () => ["look", "backstop"].map(at => {
+      const h = withThree(bootPlayer())
+      const runs = runs80(h)
+      hunt28(h)
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      if (at === "backstop") {
+        if (h.ids.playerProc.running) exit(h, OWED80(5, X.id, [{ verb: "stop", seq: 6 }]))
+        h.elapse(h.root.stopSettleMs - h.root.stopLookMs)
+      }
+      const asking = h.ids.playerProc.running && h.root.stopConfirmPending === true
+      h.root.play(X.id, true, "")
+      h.drain()
+      const own = h.root.playSeq
+      if (h.ids.playerProc.running) exit(h, OWED80(5, X.id, [{ verb: "start", seq: own }]))
+      const last = runs[runs.length - 1] || ""
+      if (h.ids.playerProc.running && last.indexOf("start:" + X.id) === 0) exit(h, okStart80(X.id, lastSeq80(runs)))
+      const starts = runs.filter(r => r.indexOf("start:") === 0)
+      const startSeq = lastSeq80(starts)
+      for (let i = 0; i < 40 && !h.ids.playerProc.running; i++) h.elapse(250)
+      const hunted = h.ids.playerProc.running
+      if (hunted) exit(h, OWED80(startSeq, X.id, [{ verb: "start", seq: startSeq }]))
+      attach28(h)
+      return [at, asking, starts.length, hunted, h.root.foreignHold === null, named28(h), h.root.socketAttached(), stops80(h), cards28(h)]
+    }), [["look", true, 1, true, true, X.id, true, [], []], ["backstop", true, 1, true, true, X.id, true, [], []]])
     // ---- end of D-PLY-80's checks ----
   }
 
