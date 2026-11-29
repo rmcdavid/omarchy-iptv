@@ -4471,7 +4471,13 @@ RS_ALT=""
 mkdir -p "$RS/bin"
 cat >"$RS/bin/quickshell" <<RS_SHELL
 #!/bin/bash
-printf '%s %s [%s] %s %s\n' "\${OMARCHY_IPTV_PLAYLIST:+set}" "\${OMARCHY_IPTV_EPG:+set}" "\${OMARCHY_IPTV_SOURCE_KEY-UNSET}" "\${OMARCHY_IPTV_SOURCE_KEY_SET-UNSET}" "\${OMARCHY_IPTV_ORDER-UNSET}" >"$RS/seen.tmp"
+printf '%s %s [%s] %s %s kept=%s\n' "\${OMARCHY_IPTV_PLAYLIST:+set}" "\${OMARCHY_IPTV_EPG:+set}" "\${OMARCHY_IPTV_SOURCE_KEY-UNSET}" "\${OMARCHY_IPTV_SOURCE_KEY_SET-UNSET}" "\${OMARCHY_IPTV_ORDER-UNSET}" "\${OMARCHY_IPTV_HARNESS_STORED_ENTRY-UNSET}" >"$RS/seen.tmp"
+# F-HARNESS-137: and the key names the fake host would STORE for this seed,
+# from shell.qml's own builder (HarnessLib.seedBarEntry) over this very
+# environment. Names only.
+node -e 'const H = require(process.argv[1])
+process.stdout.write(JSON.stringify(H.entryKeyNames(H.seedBarEntry(function (n) { return process.env[n] }, "io.github.rmcdavid.iptv"))))' "$ROOT/scripts/dev-harness/harness-lib.js" >"$RS/keys.tmp" 2>/dev/null
+mv "$RS/keys.tmp" "$RS/keys"
 mv "$RS/seen.tmp" "$RS/seen"
 RS_SHELL
 cat >"$RS/bin/qs" <<RS_QS
@@ -4489,7 +4495,7 @@ rs_reply() {   # rs_reply <storedKeys as JSON> <stored> <section>
 # as the restarted shell was seeded; "NOSHELL" when run.sh started none.
 rs_restart() {
   local i
-  rm -rf "$RS/h" "$RS/seen" "$RS/qs.argv" "$RS/qs.when"
+  rm -rf "$RS/h" "$RS/seen" "$RS/keys" "$RS/qs.argv" "$RS/qs.when"
   mkdir -p "$RS/h"
   echo gone >"$RS/h/qs.pid"
   { qa_env_line OMARCHY_IPTV_PLUGIN_ROOT "$ROOT"
@@ -4510,25 +4516,47 @@ rs_restart() {
 echo 0 >"$RS/rc"
 rs_reply '["mpvArgs","sourceKey"]' abcd1234 right
 is "a stored entry with the key mirror and no retired URL: the new shell is seeded with the key and no URL, asked once, before the stop" \
-   "$(rs_restart)" "  [abcd1234] 1 number asks=1 before"
+   "$(rs_restart)" "  [abcd1234] 1 number kept=1 asks=1 before"
 ck "and run.sh says so, naming no URL" 'grep -q "the host stores no playlistUrl or epgUrl" "$RS/out" && ! grep -q "rs.test\|secret" "$RS/out"'
 rs_reply '["mpvArgs","sourceKey"]' "" right
-is "a stored key mirror that is empty is seeded as set and empty" "$(rs_restart abcd1234 1)" "  [] 1 number asks=1 before"
+is "a stored key mirror that is empty is seeded as set and empty" "$(rs_restart abcd1234 1)" "  [] 1 number kept=1 asks=1 before"
 rs_reply '["mpvArgs"]' "" right
-is "no retired URL and no key mirror stored: no URL, and the recorded key seed stays as it was" "$(rs_restart)" "  [] 0 number asks=1 before"
+is "no retired URL and no key mirror stored: no URL, and the recorded key seed stays as it was" "$(rs_restart)" "  [] 0 number kept=1 asks=1 before"
 rs_reply '["playlistUrl","sourceKey"]' abcd1234 right
-is "a host that still stores playlistUrl (a strip that never landed) is restarted as recorded" "$(rs_restart)" "set set [] 0 number asks=1 before"
+is "a host that still stores playlistUrl (a strip that never landed) is restarted as recorded" "$(rs_restart)" "set set [] 0 number kept=UNSET asks=1 before"
 rs_reply '["epgUrl","sourceKey"]' abcd1234 right
-is "and so is one that still stores epgUrl alone" "$(rs_restart)" "set set [] 0 number asks=1 before"
+is "and so is one that still stores epgUrl alone" "$(rs_restart)" "set set [] 0 number kept=UNSET asks=1 before"
 rs_reply '["sourceKey"]' abcd1234 ""
-is "an entry the host's walk does not find tells nothing: restarted as recorded" "$(rs_restart)" "set set [] 0 number asks=1 before"
+is "an entry the host's walk does not find tells nothing: restarted as recorded" "$(rs_restart)" "set set [] 0 number kept=UNSET asks=1 before"
 rs_reply '["sourceKey"]' "../../etc" right
-is "a stored key that is no source key is not seeded: restarted as recorded" "$(rs_restart)" "set set [] 0 number asks=1 before"
+is "a stored key that is no source key is not seeded: restarted as recorded" "$(rs_restart)" "set set [] 0 number kept=UNSET asks=1 before"
 echo 'QSDIAG: no instance' >"$RS/reply"
-is "a reply that is not JSON: restarted as recorded" "$(rs_restart)" "set set [] 0 number asks=1 before"
+is "a reply that is not JSON: restarted as recorded" "$(rs_restart)" "set set [] 0 number kept=UNSET asks=1 before"
 rs_reply '["mpvArgs","sourceKey"]' abcd1234 right
 echo 1 >"$RS/rc"
-is "a shell that does not answer (qs exits 1) is restarted as recorded, whatever it printed" "$(rs_restart)" "set set [] 0 number asks=1 before"
+is "a shell that does not answer (qs exits 1) is restarted as recorded, whatever it printed" "$(rs_restart)" "set set [] 0 number kept=UNSET asks=1 before"
+# F-HARNESS-137. The entry a host kept carries NEITHER retired key: the
+# plugin's write removes them. Until this the restarted shell was seeded
+# with both, empty, so it stored `playlistUrl` by name, the next restart read
+# that as a strip that never landed and seeded the recorded URL again, and
+# every other restart posted the card (20 of 40 in lane-ply28m's arms). Each
+# reply below is what the shell the restart before it started would STORE:
+# the stub quickshell asks shell.qml's own builder over its own environment.
+echo 0 >"$RS/rc"
+rs_reply '["mpvArgs","sourceKey"]' abcd1234 right
+rs_chain=$(rs_restart)
+rs_keys1=$(cat "$RS/keys" 2>/dev/null)
+is "the shell a strip restart starts stores neither retired key, and the key mirror" \
+   "$(node -e 'const k = JSON.parse(process.argv[1]); process.stdout.write([k.indexOf("playlistUrl"), k.indexOf("epgUrl"), k.indexOf("sourceKey") >= 0, k.indexOf("mpvArgs") >= 0, k.length].join(" "))' "$rs_keys1" 2>&1)" "-1 -1 true true 12"
+for rs_i in 2 3 4; do
+  rs_reply "$(cat "$RS/keys" 2>/dev/null || echo '"unreadable"')" abcd1234 right
+  rs_chain+=" / $(rs_restart)"
+done
+is "so the restart after it strips again, and the two after that: no restart seeds the recorded URL" \
+   "$rs_chain" "  [abcd1234] 1 number kept=1 asks=1 before /   [abcd1234] 1 number kept=1 asks=1 before /   [abcd1234] 1 number kept=1 asks=1 before /   [abcd1234] 1 number kept=1 asks=1 before"
+rs_reply '["playlistUrl","sourceKey"]' abcd1234 right
+is "a restart as recorded presents both keys even when the terminal that runs it exports the lever" \
+   "$(OMARCHY_IPTV_HARNESS_STORED_ENTRY=1 rs_restart) $(node -e 'const k = JSON.parse(process.argv[1]); process.stdout.write([k.indexOf("playlistUrl") >= 0, k.indexOf("epgUrl") >= 0, k.length].join(" "))' "$(cat "$RS/keys" 2>/dev/null)" 2>&1)" "set set [] 0 number kept=UNSET asks=1 before true true 13"
 [[ -z $RS_ALT ]] || rm -rf "$RS_ALT"
 
 # ================== qa_p13_class and qa_player_verbs (D-PLY-28)
@@ -4902,7 +4930,11 @@ is "qa_player_verbs: no helper named answers 0, not every process" "$(qa_player_
 # 889 -> 890 on 2026-11-28 (D-PLY-28, lane-ply28fix2): qa_p13_class given a
 # play that was never accepted with a let-go time, as P13 gives it; red on
 # the code recheck's c7, the `landed` test removed (1 failure).
-EXPECTED=890
+# 890 -> 893 on 2026-11-29 (F-HARNESS-137, the daily run): four restarts in a
+# row, each answered with what the shell before it stores, as shell.qml's
+# own seed builder reads its environment. Red on 9a1da41's run.sh (6 of 13:
+# the second restart seeds the recorded URL), and on three mutants.
+EXPECTED=893
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

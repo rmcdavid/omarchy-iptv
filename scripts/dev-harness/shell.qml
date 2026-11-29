@@ -33,6 +33,9 @@ import "harness-lib.js" as HarnessLib
 //   OMARCHY_IPTV_ENTRY_MS   numberEntryMs setting
 //   OMARCHY_IPTV_BAR_NUMBER "false" hides the channel number in the bar
 //   OMARCHY_IPTV_HARNESS_WINDOW "floating" hosts the guide in a FloatingWindow (harness-only; see floatingGuide)
+//   OMARCHY_IPTV_HARNESS_STORED_ENTRY "1" seeds the entry WITHOUT `playlistUrl` and
+//                           `epgUrl`, as a host stores it after the plugin's
+//                           write (run.sh restart-shell, F-HARNESS-137)
 //   OMARCHY_IPTV_SOURCE_KEY_SET "1" seeds `sourceKey` on the entry (D-SINK-19), at
 //   OMARCHY_IPTV_SOURCE_KEY     this value, "" included (`run.sh --source-key`)
 //
@@ -83,34 +86,13 @@ ShellRoot {
   // on the seed (rule 10). With it a scenario can present the entry a host
   // would hold after an earlier shell wrote it: the key beside a fresh
   // `playlistUrl` set while the shell was down, or the key alone.
-  readonly property var seedBarEntry: harness.withSeedKey({
-    id: harness.pluginId,
-    playlistUrl: Quickshell.env("OMARCHY_IPTV_PLAYLIST") || "",
-    epgUrl: Quickshell.env("OMARCHY_IPTV_EPG") || "",
-    refreshMinutes: 360,
-    mpvArgs: Quickshell.env("OMARCHY_IPTV_MPV_ARGS") || "",
-    showChannelName: Quickshell.env("OMARCHY_IPTV_SHOW_NAME") !== "false",
-    maxRecents: 10,
-    barLabelMaxWidth: parseInt(Quickshell.env("OMARCHY_IPTV_LABEL_MAX") || "180", 10),
-    // M2-03. Seeded like every other key so `set`/`setStored` drive the same
-    // path at runtime; the defaults match manifest.json exactly, because a
-    // harness that is more generous than the real entry is the fake this
-    // project has been bitten by (CLAUDE.md rule 10).
-    channelOrder: Quickshell.env("OMARCHY_IPTV_ORDER") || "playlist",
-    numberEntryMs: parseInt(Quickshell.env("OMARCHY_IPTV_ENTRY_MS") || "2000", 10),
-    barShowChannelNumber: Quickshell.env("OMARCHY_IPTV_BAR_NUMBER") !== "false",
-    // M2-05, same rule: seeded so `set pipCorner ...` drives the real path,
-    // and with the design's own defaults so this fake is never more generous
-    // than the bar entry a user actually has. These three join manifest.json
-    // when lane V1's Model.SETTING_RANGES lands (handover request 1).
-    pipCorner: Quickshell.env("OMARCHY_IPTV_PIP_CORNER") || "top-right",
-    pipSizePercent: parseInt(Quickshell.env("OMARCHY_IPTV_PIP_PERCENT") || "30", 10),
-    pipMargin: parseInt(Quickshell.env("OMARCHY_IPTV_PIP_MARGIN") || "16", 10)
-  })
-  function withSeedKey(entry) {
-    if (Quickshell.env("OMARCHY_IPTV_SOURCE_KEY_SET") === "1") entry.sourceKey = Quickshell.env("OMARCHY_IPTV_SOURCE_KEY") || ""
-    return entry
-  }
+  // The entry itself is HarnessLib.seedBarEntry's (F-HARNESS-137), so node
+  // can ask what a shell seeded a given way stores: the defaults match
+  // manifest.json exactly, because a harness that is more generous than the
+  // real entry is the fake this project has been bitten by (CLAUDE.md rule
+  // 10), and a restart that presents the entry a host KEPT
+  // (OMARCHY_IPTV_HARNESS_STORED_ENTRY) carries no retired URL key at all.
+  readonly property var seedBarEntry: HarnessLib.seedBarEntry(function (name) { return Quickshell.env(name) }, harness.pluginId)
   // F-HARNESS-100 (2026-11-06). The sections the fake host walks are the
   // REAL host's: Util.barSections from the Commons/ run.sh links in from
   // /usr/share/omarchy/shell (six on 4.5.0), or 4.0.x's three where Util

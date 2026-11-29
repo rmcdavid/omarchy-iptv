@@ -371,7 +371,8 @@ preflight() {
   seam "the harness drives the guide key through the service" "$HERE/shell.qml" 'function pipKey\(\): string' 1
   seam "the harness answers with one pip snapshot"        "$HERE/shell.qml" 'function pipSnapshot\(s\)' 1
   seam "the harness state carries it"                     "$HERE/shell.qml" 'out\.service\.pip = harness\.pipSnapshot\(s\)' 1
-  seam "the harness seeds the three settings"             "$HERE/shell.qml" 'pipSizePercent: parseInt' 1
+  # F-HARNESS-137: the seed entry's builder moved into harness-lib.js.
+  seam "the harness seeds the three settings"             "$HERE/harness-lib.js" 'pipSizePercent: parseInt' 1
   seam "run.sh puts a scenario bin in front of PATH"      "$HERE/run.sh" 'export PATH="\$SCRATCH/bin:\$PATH"' 1
   seam "the stub compositor exists"                       "$HERE/stub-hyprctl.py" 'STUB_HYPRCTL_STATE' 2
   # The two behaviours that make the design's original failure detection

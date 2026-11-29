@@ -548,7 +548,8 @@ stored_entry_plan() {
 }
 
 # Apply stored_entry_plan's line over the environment last-start.env just
-# restored. Only the two retired URLs and the key mirror move; every other
+# restored. Only the two retired URLs (their values, and their keys through
+# OMARCHY_IPTV_HARNESS_STORED_ENTRY) and the key mirror move; every other
 # seed stays as recorded. `keep` and `unknown` change nothing.
 present_stored_entry() {
   local plan=$1
@@ -560,6 +561,12 @@ present_stored_entry() {
       export OMARCHY_IPTV_SOURCE_KEY="${plan#strip 1 }" OMARCHY_IPTV_SOURCE_KEY_SET=1 ;;
     *) return 0 ;;
   esac
+  # F-HARNESS-137: and without the two KEYS, not with them empty. The
+  # plugin's write removes them, so that is what the host stores; a seed
+  # that carried `playlistUrl: ""` made the shell that came back store the
+  # name, and the restart after it read `keep` above and seeded the recorded
+  # URL again, so every other restart posted the card.
+  export OMARCHY_IPTV_HARNESS_STORED_ENTRY=1
   echo "[run.sh] restart-shell: the host stores no playlistUrl or epgUrl for the entry, so the new shell is seeded with none (F-HARNESS-51)"
   return 0
 }
@@ -1239,6 +1246,9 @@ except Exception: print("<unreadable>")' | tr -d '\n')
     harness_env
     # shellcheck source=/dev/null
     . "$SCRATCH/last-start.env"
+    # Decided by this restart's own plan and by nothing else: never recorded,
+    # and never inherited from the terminal that runs the restart.
+    unset OMARCHY_IPTV_HARNESS_STORED_ENTRY
     present_stored_entry "$stored"
     # C2 (iii): come back to the tree --detach recorded, not to whatever this
     # terminal happens to export. Then assert the two agree, because a
@@ -1356,6 +1366,9 @@ except Exception: print("<unreadable>")' | tr -d '\n')
     if [[ $PLAYLIST == none ]]; then export OMARCHY_IPTV_PLAYLIST=""
     else export OMARCHY_IPTV_PLAYLIST="${PLAYLIST:-$SCRATCH/fixtures/harness.m3u}"; fi
     export OMARCHY_IPTV_EPG="$EPG"
+    # A first start presents the entry as recorded, both URL keys on it
+    # (F-HARNESS-137: only restart-shell presents the one a host kept).
+    unset OMARCHY_IPTV_HARNESS_STORED_ENTRY
     export OMARCHY_IPTV_OPEN="$OPEN"
     export OMARCHY_IPTV_VERTICAL="$VERTICAL"
     export OMARCHY_IPTV_SHOW_NAME="$SHOW_NAME"

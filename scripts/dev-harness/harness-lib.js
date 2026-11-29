@@ -126,6 +126,51 @@ function newKeyKind(Model, key, url, taken) {
   return "random"
 }
 
+// The entry shell.json starts with, built from the seed variables run.sh
+// exports (`env` answers a name with its value, or null or undefined for
+// one that is unset, as Quickshell.env does). It lives here, not in
+// shell.qml, so node can ask what a shell seeded a given way STORES
+// (F-HARNESS-137, rule 12).
+//
+// OMARCHY_IPTV_HARNESS_STORED_ENTRY "1" is the entry a host kept across a
+// shell restart after the plugin's own write: since D-SINK-19 that write
+// REMOVES `playlistUrl` and `epgUrl`, it does not empty them, so the seed
+// carries neither key. run.sh's restart-shell sets it when the outgoing
+// shell's host stored neither (F-HARNESS-51). Without it the seed carried
+// both keys, empty, the shell that came back stored `playlistUrl` by name,
+// and the restart after it read that as a strip that never landed and
+// seeded the recorded URL again: "Bar setting ignored" on every other
+// restart (F-HARNESS-137).
+//
+// `sourceKey` is seeded ONLY when run.sh was given --source-key (the SET
+// variable), and then at exactly that value, "" included (D-SINK-19; the
+// reason is beside shell.qml's seedBarEntry).
+function seedBarEntry(env, id) {
+  function v(name) { var x = env(name); return x === undefined || x === null ? "" : String(x) }
+  var entry = {
+    id: id,
+    playlistUrl: v("OMARCHY_IPTV_PLAYLIST"),
+    epgUrl: v("OMARCHY_IPTV_EPG"),
+    refreshMinutes: 360,
+    mpvArgs: v("OMARCHY_IPTV_MPV_ARGS"),
+    showChannelName: v("OMARCHY_IPTV_SHOW_NAME") !== "false",
+    maxRecents: 10,
+    barLabelMaxWidth: parseInt(v("OMARCHY_IPTV_LABEL_MAX") || "180", 10),
+    channelOrder: v("OMARCHY_IPTV_ORDER") || "playlist",
+    numberEntryMs: parseInt(v("OMARCHY_IPTV_ENTRY_MS") || "2000", 10),
+    barShowChannelNumber: v("OMARCHY_IPTV_BAR_NUMBER") !== "false",
+    pipCorner: v("OMARCHY_IPTV_PIP_CORNER") || "top-right",
+    pipSizePercent: parseInt(v("OMARCHY_IPTV_PIP_PERCENT") || "30", 10),
+    pipMargin: parseInt(v("OMARCHY_IPTV_PIP_MARGIN") || "16", 10)
+  }
+  if (v("OMARCHY_IPTV_HARNESS_STORED_ENTRY") === "1") {
+    delete entry.playlistUrl
+    delete entry.epgUrl
+  }
+  if (v("OMARCHY_IPTV_SOURCE_KEY_SET") === "1") entry.sourceKey = v("OMARCHY_IPTV_SOURCE_KEY")
+  return entry
+}
+
 // The key NAMES an entry carries, sorted, `id` excluded. Names only, never
 // values: the values can be a credentialed URL and this reaches a terminal
 // and a transcript (rule 5). What a scenario needs from it is whether the
@@ -472,5 +517,5 @@ if (typeof module !== "undefined") {
   module.exports = { entryKey: entryKey, entryKeyNames: entryKeyNames, pointerStateOf: pointerStateOf, POINTER_FIELDS: POINTER_FIELDS, storedOwnedValue: storedOwnedValue,
                      openDrawnSet: openDrawnSet, openDrawnSettle: openDrawnSettle, sourceKeysByUrl: sourceKeysByUrl, newKeyKind: newKeyKind,
                      hostSections: hostSections, hostUpdateEntry: hostUpdateEntry, hostLocate: hostLocate, hostEntryOf: hostEntryOf, hostSetBarWidget: hostSetBarWidget,
-                     hostWidgetSettings: hostWidgetSettings }
+                     hostWidgetSettings: hostWidgetSettings, seedBarEntry: seedBarEntry }
 }
