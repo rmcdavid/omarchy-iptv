@@ -942,7 +942,18 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # only at the record, 1), and the number its hold waits at, a poll that
 # still lists the held start (red on e124a42 and on the hold opened at the
 # taken-over stop's number, 1).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4260}
+# 2026-11-29, lane-ply83 (D-PLY-83 and D-PLY-84, the lead's calls L1 and
+# L2): 4260 -> 4270 -- a wait asks past the number it was opened past: the
+# other shell's later stop after the start it waits on, at the first poll or
+# the second; its later start; the tie at this shell's counter; the
+# take-over's own wait; the take-over's wait asked at or past the taken-over
+# stop; and every answer to a take-over's look or backstop that lists a word
+# past the stop ending it: the record past with no player yet, no player
+# under the record at or below the stop, the backstop's survivor stop, the
+# 72-cell table and the seeded world where the other shell keeps issuing
+# (each of the ten red on 9659d2f, 12 failures with the two amended checks;
+# each of 17 one-decision mutants red).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4270}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

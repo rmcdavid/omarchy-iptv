@@ -1053,8 +1053,9 @@ Item {
   // the reattach (settleOlderStop), not one this instance sent.
   property bool stopInherited: false
   // D-PLY-80: the reattach is waiting out another instance's start or
-  // restart still to finish at the lock, { seq, verb, until }
-  // (holdForForeign); null when not.
+  // restart still to finish at the lock, { seq, verb, past, until }
+  // (holdForForeign; `past`, the number its question is asked past,
+  // D-PLY-83); null when not.
   property var foreignHold: null
   // D-PLY-69: the intent number the player slot's start or restart went out
   // with, and whether a stop was still settling then (issuePlayerSession).
@@ -2271,7 +2272,7 @@ Item {
 
   function settleOlderStop(seq) { return ServicePlayer.settleOlderStop(seq) }
 
-  function holdForForeign(word) { return ServicePlayer.holdForForeign(word) }
+  function holdForForeign(word, past) { return ServicePlayer.holdForForeign(word, past) }
 
   function endForeignHold() { return ServicePlayer.endForeignHold() }
 

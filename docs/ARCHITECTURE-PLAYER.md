@@ -927,7 +927,8 @@ row of the table, restart on adoption (4.5.2) included.
     reads idle.
   - The probe is asked again every second (Model.FOREIGN_HOLD_POLL_MS,
     `foreignHoldTimer`). During the hold the question is the highest acting
-    entry at or below the hold's number (Model.probeForeignPending), since
+    entry at or below the hold's number (probeForeignPending, removed from
+    model/player.mjs by D-PLY-83's fix below), since
     the resync has numbered this instance past the other's verbs.
   - The hold ends when no such entry is listed, or once the first listed
     verb's own watchdog (Model.playerWatchdogMs: 58.25 s for a start,
@@ -963,7 +964,8 @@ question inside a take-over, and one order a hold does not ask.**
   is adopted only once none is listed.
 - **Open, proposed to the lead, not built** (D-PLY-83, filed 2026-11-29,
   the lead's call under the owner's standing authority of 2026-11-09). During a hold the question is
-  asked only at or below the hold's number (Model.probeForeignPending). So a
+  asked only at or below the hold's number (probeForeignPending, since
+  removed). So a
   LATER verb of that instance's, numbered past the hold and issued after it
   opened -- a stop after its start, from an instance still issuing (the
   judge's R3: D-HOST-8's surviving shell, a D-PLY-64 predecessor's timers)

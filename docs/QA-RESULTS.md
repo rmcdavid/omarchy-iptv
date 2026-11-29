@@ -32480,7 +32480,8 @@ Python by discovery: 3155 on 9a1da41, 3169 on 7843a99. PY_TESTS_MIN went
   0 to 2^31 - 1, reads a number above PENDING_SEQ_MAX as 0, sorts by number
   and then verb, and keeps the last 16: the helper's cut, the same end.
 - Model.parsePlayerProbe gains `pending`, `[]` from a helper too old to say.
-- Model.probeIssuedSeq, Model.probeForeignWord, Model.probeForeignPending,
+- Model.probeIssuedSeq, Model.probeForeignWord, probeForeignPending (removed
+  from model/player.mjs since, D-PLY-83),
   Model.probeListsVerb and Model.probeOlderStop, the last kept for the
   decision table.
 - Model.playFork gains `held`.
@@ -33138,7 +33139,7 @@ this bracket).
   mutant m1 opens the hold at the taken-over stop's number (6) rather than
   the held start's (7), and passed all 4258: every C1 check answered the
   hold's first poll with nothing listed. The hold's polls ask only at or
-  below its number (Model.probeForeignPending), so a poll that still lists
+  below its number (probeForeignPending, since removed), so a poll that still lists
   @7 -- record 7, @7 holding the lock, the player still on X -- reads as
   nothing under m1, and X is adopted and named one poll later. Now held by
   "D-PLY-80 (U15, C1's hold at the held start's own number)": the backstop
@@ -33149,7 +33150,7 @@ this bracket).
   [null,true,[]],"t:z",[],[],[]]` is wanted: X named at the poll and zapped
   back over Z. On e124a42's Service-player.js X is adopted at the backstop.
 - **The word C1 acts on** (the records recheck's first finding). Its mutant
-  mc1b asks the word only at the record (Model.probeForeignPending at
+  mc1b asks the word only at the record (probeForeignPending, since removed, at
   `probe.seq`) and passed all 4258. Now held by "D-PLY-80 (U15, a later stop
   waiting behind the later start that holds the lock)", the recheck's R3h in
   the file's style: at the backstop record 7, the player on X, [start 7,
