@@ -961,7 +961,8 @@ question inside a take-over, and one order a hold does not ask.**
   ends and this rule decides: the later word still listed is taken over when
   it is a stop and waited out when it is a start or a restart, and the player
   is adopted only once none is listed.
-- **Open, proposed to the lead, not built.** During a hold the question is
+- **Open, proposed to the lead, not built** (D-PLY-83, filed 2026-11-29,
+  the lead's call under the owner's standing authority of 2026-11-09). During a hold the question is
   asked only at or below the hold's number (Model.probeForeignPending). So a
   LATER verb of that instance's, numbered past the hold and issued after it
   opened -- a stop after its start, from an instance still issuing (the
@@ -2172,10 +2173,10 @@ player it found may still be the one before it.
   closing bracket.]
 - **Open, proposed to the lead, not built** (rule 15: every place applyProbe
   ends a take-over or a hold and then adopts):
-  - a hold's poll asks only at or below the hold's number, so a later verb of
+  - D-PLY-83: a hold's poll asks only at or below the hold's number, so a later verb of
     that instance's numbered past it is never asked (4.5's bracket of this
     date);
-  - the later-word rule asks for a player running, so a backstop that finds
+  - D-PLY-84: the later-word rule asks for a player running, so a backstop that finds
     the record past the stop while the later start holds the lock and has
     not spawned its player yet -- a window from its record to its fork of
     the relay and mpv, read, not measured -- ends the settle as stopped, and

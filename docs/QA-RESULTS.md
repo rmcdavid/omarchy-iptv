@@ -33093,7 +33093,7 @@ no kinder than the rule (rule 10). The shell's socket path is never empty
 C1-C7; both driven in node in scratch checks of this lane's, never
 committed, each with a candidate that turns it green while every committed
 check stays green):
-- **A hold asks only at or below its own number.** Hold on the other
+- **A hold asks only at or below its own number (D-PLY-83).** Hold on the other
   shell's start @7; at the poll @7 has run (record 7, its player on Z) and
   that shell's later stop @8 is listed, waiting. The hold ends and adopts Z,
   named, and the stop then ladders it: "Playback stopped" attached, Z named
@@ -33109,7 +33109,7 @@ check stays green):
   taken-over stop for C1's hold) and asks the reattach's question past it at
   every poll; the scratch driver reads 188 checks, only the other order's
   scratch check red.
-- **The later-word rule asks for a running player.** At the backstop the
+- **The later-word rule asks for a running player (D-PLY-84).** At the backstop the
   record is past the taken-over stop, the later start @7 holds the lock and
   has not spawned its player yet, and @7 is listed. The settle ends as
   "stopped" and nothing looks again; @7's player then plays under an idle
@@ -33198,7 +33198,8 @@ this bracket).
   this lane proposes it. The records recheck drove both again in scratch
   checks and the code recheck the first, each reading as recorded; the
   records recheck found both predate C1 (e124a42's backstop adopted X in
-  them).
+  them). [2026-11-29, the lead: filed as D-PLY-83 and D-PLY-84, both P4,
+  the lead's call under the owner's standing authority of 2026-11-09.]
 
 Node 4258 -> 4260, 0 failures; python unchanged (3170 by discovery). The
 full gate is in this lane's result. The crash journal read 89 at this
