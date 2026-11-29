@@ -980,7 +980,40 @@ question inside a take-over, and one order a hold does not ask.**
   probe's issue, or the taken-over stop for a hold the later-word rule
   opens) and asks the reattach's question past it at every poll -- turns it
   green with every committed check green (QA-RESULTS "The second rechecks
-  of e124a42, settled (lane-ply80fix3, 2026-11-29)").]**
+  of e124a42, settled (lane-ply80fix3, 2026-11-29)"). [2026-11-29,
+  lane-ply83: built, on the lead's call L1; the bracket below.]]**
+
+**[2026-11-29, lane-ply83 (the lead's calls L1 and L2 under the owner's
+standing authority of 2026-11-09): D-PLY-83 fixed; a hold asks the question
+that opened it.**
+- A hold keeps `past`, the number its question was opened past: at a
+  reattach, the issue of the probe whose answer opened it; when a
+  take-over's look or backstop opened it (D-PLY-84, 4.10's bracket of this
+  date), the number just below the taken-over stop, so that stop is asked
+  too (lane-ply83's proposal, built so; L1 named the stop's own number).
+- Every poll asks Model.probeForeignWord(probe, foreignHold.past), never the
+  hold's own number and never the poll's own issue: the resync leaves this
+  instance's counter at the record plus one, the number the other
+  instance's next verb carries (the poll's issue measured as 8 over a record
+  of 7). A later stop listed there is taken over (settleOlderStop); a later
+  start or a restart keeps the hold, its first `past` and its first bound.
+  The bullets of the D-PLY-80 bracket above that ask "at or below the hold's
+  number" and end the hold "when no such entry is listed" now read: past
+  `past`, and when none is listed past it.
+- It counts nothing of this instance's: every verb it issued before the hold
+  carries a number at or below `past`, and while the hold is open it issues
+  no lock verb -- play(), stop() and stopUnadoptedPlayer end the hold first,
+  and every other issuer needs a channel named, a restart episode or a TLS
+  reload owed, none of which a hold leaves (QA-RESULTS "D-PLY-83 and
+  D-PLY-84: fixed (lane-ply83, 2026-11-29)", its rule-15 list).
+- probeForeignPending is removed from model/player.mjs and Model.mjs: no
+  shipped code called it.
+- Held in node through Service.qml's own functions and the seeded world,
+  where the other shell keeps issuing after the hold opened. A verb it
+  issues once this instance has stopped looking is beyond any census (the
+  judge's R3). UNVERIFIED in a cage: the cross-shell segment (the lead's D5)
+  is the condition of the release that ships D-PLY-80, D-PLY-83 and
+  D-PLY-84 together (L4).]**
 
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
@@ -2187,7 +2220,56 @@ player it found may still be the one before it.
     no player when the census lists a later word) turns it green with every
     committed check green.
   QA-RESULTS "The second rechecks of e124a42, settled (lane-ply80fix3,
-  2026-11-29)".]**
+  2026-11-29)". [2026-11-29, lane-ply83: both built, on the lead's calls L1
+  and L2; the bracket below.]]**
+
+**[2026-11-29, lane-ply83 (the lead's calls L1 and L2 under the owner's
+standing authority of 2026-11-09): D-PLY-84 fixed; a take-over's
+confirmation that lists a later word ends the take-over.**
+- Every answer read while `stopConfirmPending && stopInherited` -- the 5 s
+  look's and the backstop's -- that lists a word of the other instance past
+  the taken-over stop (Model.probeForeignWord(probe, stopSeq) not null) ends
+  the take-over (`stopping`, `userStopped`, the look and the backstop), and
+  that word decides as the later-word rule did: a stop taken over at its
+  number (settleOlderStop), a start or a restart waited out (holdForForeign).
+  Whatever the record says and whether or not a player runs: a later start
+  holding the lock before its spawn, one still waiting under a record at or
+  below the stop, and a later stop alike.
+- Without a listed later word the confirmation reads as before: a record
+  past the stop with a player up is read as a reattach's and adopted; the
+  look's stop of a survivor, the early look, the backstop's stop of a
+  survivor and "the detached stop landed after all" are unchanged. The
+  look's own conjunct `Model.probeForeignWord(probe, stopSeq) === null`
+  (lane-ply80fix2's yield, the lead's call C2) always read true behind this
+  rule, so it is gone; its yield is this rule's.
+- The hold it opens asks at or past the taken-over stop (`past` the number
+  below it; lane-ply83's proposal, built so, where L1 and L2 named the
+  stop's own number). Asked past the stop, the hold forgot it: the look held
+  on the later start while the stop still laddered, the start gave up on
+  the lock behind that ladder, and the next poll adopted the player the stop
+  then killed, "Playback stopped" (the seeded world's seed 43). Asked at or
+  past it, that stop is the other instance's word again and is taken over
+  again. It counts nothing of this instance's: every verb it issued before
+  the take-over is numbered at or below the probe that took the stop over,
+  below the stop.
+- Never this instance's own verb, as before: its stops clear
+  `stopInherited` (stop(), stopUnadoptedPlayer), and its start or restart in
+  the one player slot is never running while that slot's probe answers.
+- Of the 72 cells the lead named ({look, backstop} x {record below, at, past
+  the stop} x {player, none} x {the stop listed, not} x {no later word, a
+  later start, a later stop}), 40 broke the rule on 9659d2f -- the look
+  waited nothing out (20), the backstop ended the settle as stopped with a
+  later word listed (12), the backstop stopped a survivor while a later word
+  was listed (8) -- and the tree reads all 72 as the rule says (QA-RESULTS
+  "D-PLY-83 and D-PLY-84: fixed (lane-ply83, 2026-11-29)", its table).
+- Changed against 9659d2f, by the rule: a hold the look opens that ends with
+  nothing listed adopts what plays, where 9659d2f's backstop stopped a
+  survivor, when the taken-over stop and the later start both gave up on the
+  lock. Whether such a hold should keep the take-over's survivor rule is
+  proposed to the lead, not built.
+- Held in node only; UNVERIFIED in a cage: the cross-shell segment is the
+  condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
+  together (L4).]**
 
 `stopping` is redefined, keeping the property name so its four existing read
 sites are untouched:

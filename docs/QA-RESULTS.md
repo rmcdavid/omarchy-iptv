@@ -33206,3 +33206,406 @@ Node 4258 -> 4260, 0 failures; python unchanged (3170 by discovery). The
 full gate is in this lane's result. The crash journal read 89 at this
 lane's start (09:05) and after every run; it started no Qt process of its
 own.]
+
+## D-PLY-83 and D-PLY-84: fixed (lane-ply83, 2026-11-29)
+
+[2026-11-29, lane-ply83.] The two open orders D-PLY-80's second and third
+rechecks left (both P4, player), built on branch ply83 from `dev` at
+9659d2f, in its worktree, red first: cf4865f (the code and the checks) and
+the records commit that carries this section. The lead's calls L1 to L4 at
+12:50, under the owner's standing authority of 2026-11-09, are what was
+built, except one choice inside them, which is this lane's proposal and is
+marked below. No helper change, no new verb, option, probe field, exit
+code or lock record (L3): python is 3170 by discovery, as on 9659d2f.
+Nothing here was watched on a real player or in a cage; the cross-shell
+caged segment (D-PLY-80's D5) stays UNVERIFIED, and is now the condition of
+the release that ships D-PLY-80, D-PLY-83 and D-PLY-84 together (L4).
+
+### What changed
+
+- **A hold asks past the number its question was opened past** (L1,
+  D-PLY-83). `foreignHold` gains `past`: for a hold the reattach's census
+  question opens, the issue of the probe whose answer opened it (`probeSeq`
+  as that answer is read); for a hold a take-over's confirmation opens, the
+  number just below the taken-over stop (below). Every poll asks
+  `Model.probeForeignWord(probe, foreignHold.past)`, the question that
+  opened it, never the hold's own number and never the poll's own issue
+  (the resync leaves this shell's counter at the record plus one, the
+  number the other shell's next verb carries: measured here as the poll's
+  issue, 8 over a record of 7). A later stop found there is taken over
+  (endForeignHold, settleOlderStop); a later start or restart keeps the
+  hold, its first `past` and its first bound (`until`). probeForeignPending
+  had no caller left in shipped code and is removed from model/player.mjs
+  and Model.mjs (the lead's call), the checks that named it moved to
+  probeForeignWord, its prefixed citations in the records cited bare.
+- **A take-over's confirmation that lists a later word ends the take-over,
+  and that word decides** (L2, D-PLY-84). Every answer read while
+  `stopConfirmPending && stopInherited` -- the 5 s look's and the
+  backstop's -- that lists a word of the other instance past the taken-over
+  stop (`Model.probeForeignWord(probe, stopSeq)` not null) ends the take-over
+  and decides as the later-word rule did: a stop taken over at its number,
+  a start or a restart held. Whatever the record says and whether or not a
+  player runs. Without a listed later word every cell reads as on 9659d2f.
+  The look's conjunct `Model.probeForeignWord(probe, stopSeq) === null`
+  (lane-ply80fix2's yield, the lead's call C2) always read true once this
+  rule had run, so it is gone, its yield now this rule's.
+- **The take-over's hold asks AT or past the taken-over stop** (this lane's
+  proposal, built so; L1 and L2 named the taken-over stop's own number). The
+  seeded world below found the order: the look holds on the later start
+  @7 while the taken-over stop @6 still ladders (record 6, listed); @7 gives
+  up on the lock behind that ladder; the next poll, asked past 6, finds
+  nothing, adopts X and names it, and @6's ladder then kills X: "Playback
+  stopped" (seed 43 of the take-over arm, k = 1). Asked past 5, the poll
+  finds @6, the other shell's last word again, and takes it over. It counts
+  nothing of this shell's: every verb this shell issued before the take-over
+  carries a number at or below the issue of the probe that took the stop
+  over, which is below the stop, and it issues none after (rule 15, below).
+  Mutant m8 (past the stop's own number) is red on the check that holds it
+  and on that world seed.
+
+### L2's table, driven
+
+Every cell of the lead's {look, backstop} x {record below, at, past the
+taken-over stop} x {player running, none} x {the taken-over stop listed,
+not} x {no later word, a later start, a later stop}, driven through
+Service.qml's own functions by the committed check "D-PLY-84 (L2's table)":
+the take-over of the other shell's stop @6 (its start @5 holding the lock
+over X); the 5 s look's answer is the cell's, or -- for a backstop cell --
+the early look (record 5, X up, @6 listed) and then the backstop's. The
+decision is read right after that answer. "settle runs": nothing decided,
+the take-over goes on; "stop sent @8": this shell's own stop of the player
+(the look's give-up rule, the backstop's survivor stop); "ended as
+stopped": the backstop's "the detached stop landed after all"; "held
+start@7 past N": a hold on @7, `past` N; "taken over @7": a settle of this
+shell's on that stop. 9659d2f's column is what it does; the last column is
+what D-PLY-80's rule as L2 states it says, and what the tree does, cell for
+cell (the check is green on the tree, and on 9659d2f differs in the 44
+marked cells).
+
+| # | Answer to | Record | Player | @6 listed | Later word | 9659d2f | The rule, and the tree |
+|---|---|---|---|---|---|---|---|
+| 1 | look | below (5) | up | yes | none | settle runs | settle runs |
+| 2 | look | below (5) | up | yes | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 3 | look | below (5) | up | yes | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 4 | look | below (5) | up | no | none | stop sent @8 | stop sent @8 |
+| 5 | look | below (5) | up | no | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 6 | look | below (5) | up | no | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 7 | look | below (5) | none | yes | none | settle runs | settle runs |
+| 8 | look | below (5) | none | yes | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 9 | look | below (5) | none | yes | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 10 | look | below (5) | none | no | none | settle runs | settle runs |
+| 11 | look | below (5) | none | no | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 12 | look | below (5) | none | no | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 13 | look | at (6) | up | yes | none | settle runs | settle runs |
+| 14 | look | at (6) | up | yes | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 15 | look | at (6) | up | yes | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 16 | look | at (6) | up | no | none | settle runs | settle runs |
+| 17 | look | at (6) | up | no | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 18 | look | at (6) | up | no | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 19 | look | at (6) | none | yes | none | settle runs | settle runs |
+| 20 | look | at (6) | none | yes | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 21 | look | at (6) | none | yes | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 22 | look | at (6) | none | no | none | settle runs | settle runs |
+| 23 | look | at (6) | none | no | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 24 | look | at (6) | none | no | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 25 | look | past (7) | up | yes | none | adopted t:x | adopted t:x |
+| 26 | look | past (7) | up | yes | start @7 | held start@7 past undefined (no `past`) | held start@7 past 5 |
+| 27 | look | past (7) | up | yes | stop @7 | taken over @7 | taken over @7 |
+| 28 | look | past (7) | up | no | none | adopted t:x | adopted t:x |
+| 29 | look | past (7) | up | no | start @7 | held start@7 past undefined (no `past`) | held start@7 past 5 |
+| 30 | look | past (7) | up | no | stop @7 | taken over @7 | taken over @7 |
+| 31 | look | past (7) | none | yes | none | settle runs | settle runs |
+| 32 | look | past (7) | none | yes | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 33 | look | past (7) | none | yes | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 34 | look | past (7) | none | no | none | settle runs | settle runs |
+| 35 | look | past (7) | none | no | start @7 | settle runs **(breaks)** | held start@7 past 5 |
+| 36 | look | past (7) | none | no | stop @7 | settle runs **(breaks)** | taken over @7 |
+| 37 | backstop | below (5) | up | yes | none | stop sent @8 | stop sent @8 |
+| 38 | backstop | below (5) | up | yes | start @7 | stop sent @8 **(breaks)** | held start@7 past 5 |
+| 39 | backstop | below (5) | up | yes | stop @7 | stop sent @8 **(breaks)** | taken over @7 |
+| 40 | backstop | below (5) | up | no | none | stop sent @8 | stop sent @8 |
+| 41 | backstop | below (5) | up | no | start @7 | stop sent @8 **(breaks)** | held start@7 past 5 |
+| 42 | backstop | below (5) | up | no | stop @7 | stop sent @8 **(breaks)** | taken over @7 |
+| 43 | backstop | below (5) | none | yes | none | ended as stopped | ended as stopped |
+| 44 | backstop | below (5) | none | yes | start @7 | ended as stopped **(breaks)** | held start@7 past 5 |
+| 45 | backstop | below (5) | none | yes | stop @7 | ended as stopped **(breaks)** | taken over @7 |
+| 46 | backstop | below (5) | none | no | none | ended as stopped | ended as stopped |
+| 47 | backstop | below (5) | none | no | start @7 | ended as stopped **(breaks)** | held start@7 past 5 |
+| 48 | backstop | below (5) | none | no | stop @7 | ended as stopped **(breaks)** | taken over @7 |
+| 49 | backstop | at (6) | up | yes | none | stop sent @8 | stop sent @8 |
+| 50 | backstop | at (6) | up | yes | start @7 | stop sent @8 **(breaks)** | held start@7 past 5 |
+| 51 | backstop | at (6) | up | yes | stop @7 | stop sent @8 **(breaks)** | taken over @7 |
+| 52 | backstop | at (6) | up | no | none | stop sent @8 | stop sent @8 |
+| 53 | backstop | at (6) | up | no | start @7 | stop sent @8 **(breaks)** | held start@7 past 5 |
+| 54 | backstop | at (6) | up | no | stop @7 | stop sent @8 **(breaks)** | taken over @7 |
+| 55 | backstop | at (6) | none | yes | none | ended as stopped | ended as stopped |
+| 56 | backstop | at (6) | none | yes | start @7 | ended as stopped **(breaks)** | held start@7 past 5 |
+| 57 | backstop | at (6) | none | yes | stop @7 | ended as stopped **(breaks)** | taken over @7 |
+| 58 | backstop | at (6) | none | no | none | ended as stopped | ended as stopped |
+| 59 | backstop | at (6) | none | no | start @7 | ended as stopped **(breaks)** | held start@7 past 5 |
+| 60 | backstop | at (6) | none | no | stop @7 | ended as stopped **(breaks)** | taken over @7 |
+| 61 | backstop | past (7) | up | yes | none | adopted t:x | adopted t:x |
+| 62 | backstop | past (7) | up | yes | start @7 | held start@7 past undefined (no `past`) | held start@7 past 5 |
+| 63 | backstop | past (7) | up | yes | stop @7 | taken over @7 | taken over @7 |
+| 64 | backstop | past (7) | up | no | none | adopted t:x | adopted t:x |
+| 65 | backstop | past (7) | up | no | start @7 | held start@7 past undefined (no `past`) | held start@7 past 5 |
+| 66 | backstop | past (7) | up | no | stop @7 | taken over @7 | taken over @7 |
+| 67 | backstop | past (7) | none | yes | none | ended as stopped | ended as stopped |
+| 68 | backstop | past (7) | none | yes | start @7 | ended as stopped **(breaks)** | held start@7 past 5 |
+| 69 | backstop | past (7) | none | yes | stop @7 | ended as stopped **(breaks)** | taken over @7 |
+| 70 | backstop | past (7) | none | no | none | ended as stopped | ended as stopped |
+| 71 | backstop | past (7) | none | no | start @7 | ended as stopped **(breaks)** | held start@7 past 5 |
+| 72 | backstop | past (7) | none | no | stop @7 | ended as stopped **(breaks)** | taken over @7 |
+
+So 40 cells break the rule on 9659d2f, every one of them with a later word
+listed outside "record past, player up": the look waited nothing out (20,
+all look cells; the backstop decided 13 s later, right when the later word
+had run by then and wrong in the backstop's own cells), the backstop ended
+the settle as stopped with a later word listed (12, D-PLY-84's order among
+them, cells 68 and 71; the lead's second cell, 44, 47, 56 and 59; the later
+start then plays under an idle bar), and the backstop stopped a survivor while a later word
+was listed (8; the lead's third cell, 38, 41, 50 and 53, a stop of this
+shell's over the other shell's last word). The 4 cells marked "no `past`"
+held on 9659d2f too; they differ only in the hold's new field. The 28 cells
+with no later word read as on 9659d2f on the tree. A later restart takes the
+start's branch (verb not "stop"); "D-PLY-84 (the order)" drives one.
+
+The three cells the lead named, driven to the end (each check red on
+9659d2f, green on the tree):
+- D-PLY-84's order (cell 71, and with a restart): held at or past 6, then
+  @7's player on Z adopted, named, the health tick's status (Z) repairing
+  nothing; on 9659d2f the settle ended as stopped and Z played under an
+  idle bar. "D-PLY-84 (the order)".
+- The record at or below the stop, no player, a later start listed waiting
+  (cells 47 and 59): held, not ended as stopped, then Z adopted, named; with
+  a later stop instead, taken over at 7, idle. "D-PLY-84 (no player, the
+  record at or below the stop)".
+- The backstop's survivor stop while a later start is listed (cells 41 and
+  53): no stop of this shell's, held, then Z adopted, named; with a later
+  stop (cells 42 and 54), taken over, no stop of this shell's, and X's
+  death told nothing, attached or not; on 9659d2f a stop @8 in every row.
+  "D-PLY-84 (the backstop's survivor stop)".
+
+### D-PLY-83's orders, driven
+
+Through Service.qml's own functions, both arms (attached and unattended)
+where D-PLY-80's checks have both:
+- "D-PLY-83 (the order)": the hold on @7 (record 5, X), and at the first
+  poll or the second @7 has run (record 7, its player on Z) with the other
+  shell's later stop @8 listed: taken over at 8, nothing adopted or named,
+  no stop of this shell's, and Z's death told nothing. On 9659d2f Z was
+  adopted at the poll: "Playback stopped" attached, Z named over no player
+  unattended, in all four rows.
+- "D-PLY-83 (a later start)": @7 run and the other shell's later start @9
+  listed: still held, nothing named; then @9's player on Y adopted, named,
+  and the health tick's status repairs nothing. On 9659d2f Z was adopted at
+  the poll and the repair zapped Z back over Y.
+- "D-PLY-83 (the tie)", the order the first candidate failed: the poll goes
+  out at 8, this shell's counter, the record plus one, and that is the
+  number the other shell's very next verb carries. Listed at the poll, a
+  stop @8 is taken over, a start or a restart @8 keeps the hold, and a stop
+  @9 is taken over. On 9659d2f every row adopted Z; on the poll asked past
+  its own issue (mutant m1) the three rows at 8 do.
+- "D-PLY-83 (the take-over's hold)": the backstop holds on @7 (record 7, X
+  up), and the first poll or the second finds @7 run and the later stop @8
+  listed: taken over at 8, nothing named, nothing told. On 9659d2f (a hold
+  opened at 7, asked at or below it) Z was adopted at the poll.
+- "D-PLY-83 (the take-over's hold asks at or past the taken-over stop)": the
+  look finds @6 laddering with @7 listed, holds; the poll finds @7 gone and
+  @6 still laddering X: @6 taken over again, nothing named, nothing told.
+  Red on m8 (X adopted at the poll); on 9659d2f the look held nothing.
+
+### Red first, and the mutants
+
+The whole node suite: the tree 4270 checks, 0 failures; the same suite over
+9659d2f's Service-player.js, Service.qml and model, 4270 checks, 12
+failures -- the ten new checks and the two amended ones (below), nothing
+else. The fast driver (the service block through the end of D-PLY-80's
+checks, 198 checks) took each one-decision mutant; m17 took the whole
+suite:
+
+| Mutant | Failures |
+|---|---|
+| m1 the poll asks past its own issue | 12 (J1, J7, J9, J10, three C1 checks, the order, the tie, the world among them) |
+| m2 the poll asks at or below the hold's number (9659d2f's question restored) | 6 |
+| m3 `past` taken from the poll, not the opening | 7 |
+| m4 L2's no-player arm removed (asked only with a player up) | 4 |
+| m5 L2 asked at the look only | 6 |
+| m6 L2 asked at the backstop only | 8 |
+| m7 the take-over's hold past the record | 5 |
+| m8 the take-over's hold past the stop's own number (L1's and L2's literal call) | 5 |
+| m9 the reattach's hold past the resynced counter, not the probe's issue | 7 |
+| m10 L2 asked past 0 | 4 (J5 with the lock holder listed, K5/K6 among them) |
+| m11 L2 asked past the probe's own issue | 12 |
+| m12 the hold's stop half removed (a later stop held) | 28 |
+| m13 L2's stop half removed | 5 |
+| m14 L2's start half removed | 12 |
+| m15 a listed word ends no take-over (only record past, player up) | 11 |
+| m16 `past` always 0 | 4 |
+| m17 (model) foreignWordOf counts a word at 0 | 1 of 4270 (C4) |
+
+m7, m8 and m16 redden checks that read the hold's `past` as well as
+behaviour; m16 is red on those readings alone and is equivalent in every
+order driven here (asked past 0, the take-over's hold also counts the older
+start @5 at or above the record, which no driven poll lists alone). m8 and m7
+are red on behaviour too ("asks at or past" and the world).
+
+The amended checks, each where L1 or L2 moved the rule it holds (the
+title's id kept; its tail says what it holds now):
+- "D-PLY-80 (U15, the other shell's later start still listed at the look)":
+  at the look `stopping` read true and now reads false (the take-over ends
+  there, the start waited out); in "gave up" (the taken-over stop and the
+  later start both gave up) the backstop stopped X, one stop past 7, nothing
+  named, and now the hold, finding nothing listed, adopts X, named, no stop.
+  That last is the reading any hold ends in ("adopted once it lists none");
+  whether a hold a take-over's look opened should keep the take-over's
+  survivor rule is proposed below, not decided.
+- "D-PLY-80 (U15 with a later stop)": the look yielded to the later stop @8
+  and the backstop took it over at 18.25 s (`stopping` true at 8); now the
+  look takes it over at 5 s (stopping, inherited, 8, no hold, no stop sent)
+  and that settle's own look, 5 s on, finds @8 laddering: the early look.
+  Same end.
+- "D-PLY-80 (C4)": the item that asked probeForeignPending at the top of
+  the counter asks probeForeignWord past -1 (null, as before); m17 stays red
+  on it alone.
+- "D-PLY-80 (J13)": its two hold rows ask probeForeignWord past 5 -- over
+  [start 7, stop 9] under record 6 the word was start 7 and is now stop 9,
+  the later stop the old question missed; over [start 7] under record 8
+  null, as before -- and its empty-entry row asks past 0 (null).
+- The C1 checks whose look lists the later start (RQ1, RQ2, "C1's hold at
+  the held start's own number", "a later stop waiting behind the later start
+  that holds the lock") are green unchanged; since L2 their "backstop"
+  answer reaches the hold's first poll, which their comments now say. The
+  backstop's own cells are the table's.
+
+### The seeded world: the other shell keeps issuing
+
+"D-PLY-83 and D-PLY-84 (seeded world)" (tests/Model.test.js, over
+tests/player-world.js, unchanged): the other shell's start @5 holds the lock
+over its player (bound 0-0.5 s in, X loaded at its bind, the lock let go 1
+to 2.5 s after); `hold`, nothing else of it listed, so the reattach waits it
+out; `take-over` and `backstop`, its stop @6 waiting behind it, taken over.
+Then it keeps issuing: k later verbs, numbered on from its own counter, each
+a stop or a start of Y or Z (drawn), the first 0-0.5 s after the answer
+(`hold`), 0-16.5 s after it (`take-over`, to meet the look) or in the two
+seconds before the backstop's census (`backstop`), each next 50-300 ms after
+the one before, so each is listed from its issue until it has run. A verb
+issued once this shell has stopped looking is beyond any census (the
+judge's R3) and is not asked. Nothing played: the end is right when what
+plays is what the last verb left, named, no card, no lock verb of this
+shell's; a last verb that gave up on the lock leaves no determinate end and
+is held only to the naming. X played (once this shell has read an answer
+sent after the last issue): X plays, named, no card. 60 seeds each; wrong
+ends (lost plays in the X rows), and in brackets the seeds whose last verb
+gave up:
+
+| Arm | k | 9659d2f, nothing played | 9659d2f, X played | tree, nothing played | tree, X played |
+|---|---|---|---|---|---|
+| hold | 1 | 18 (0) | 4 | 0 (0) | 0 |
+| hold | 2 | 21 (2) | 4 | 0 (2) | 0 |
+| hold | 5 | 25 (3) | 3 | 0 (4) | 0 |
+| take-over | 1 | 0 (1) | 0 | 0 (1) | 0 |
+| take-over | 2 | 0 (1) | 0 | 0 (0) | 0 |
+| take-over | 5 | 0 (3) | 0 | 0 (3) | 0 |
+| backstop | 1 | 2 (0) | 0 | 0 (0) | 0 |
+| backstop | 2 | 7 (0) | 0 | 0 (0) | 0 |
+| backstop | 5 | 3 (5) | 0 | 0 (5) | 0 |
+
+The take-over arm is 0 on 9659d2f: its breaks need a later word listed at
+the backstop, which a chain issued around the look has left by 18.25 s; the
+backstop arm is the one that meets them. Under the mutants the world reads:
+m1 57 and 57 in hold k = 1 (the tie: the chain's first verb carries this
+shell's counter) and 1 to 17 in nine other rows, m2 9659d2f's hold rows
+exactly, m3 1 to 9 in nine rows,
+m4 and m5 9659d2f's backstop rows, m6 1 and 1 in take-over k = 1, m7 1 to 2
+in four rows, m8 1 in take-over k = 1 (seed 43), m9 57, 57 and 1 in the
+hold rows. The world's draws are drawn, not measured.
+
+### Searched and cleared (rule 15)
+
+L1's claim, that this shell issues no lock verb while a hold is open, so
+every listed verb past `past` is the other instance's, was read over every
+path that moves `playSeq` or starts `player start`, `restart` or `stop`
+(Service-player.js, Service.qml, Service-sources.js, Service-rewind.js,
+Service-pip.js; `playSeq` is written only in Service-player.js and in
+Service.qml's relaunchTimer):
+- play(): moves `playSeq`, then ends the hold before its fork's start or zap,
+  nothing issued between; its early returns (no channel, no mpv, the row
+  already playing, which needs a channel named) issue nothing.
+- stop(): ends the hold before it moves `playSeq` and sends its stop.
+- stopUnadoptedPlayer() and stopForeignPlayer(): `playSeq`, then the hold
+  ended, then the stop. Their callers in applyProbe sit after step 5's own
+  endForeignHold or inside a take-over, which a hold excludes.
+- restartPlayer() (the health tick's verdict and its failures): needs
+  `playerUp`, not `stopping`, and a channel named.
+- relaunchTimer: returns with no channel named; playRetryTimer the same.
+- startPlayer(): its callers are play(), relaunchTimer, playRetryTimer,
+  drainPendingPlay (a queued id matching the channel named) and a zap's
+  `not_running` (Model.playFailureVerdict answers "start" only with a
+  channel named).
+- issuePlayerSession(): also reestablishAdopted's restart on adoption, which
+  needs an episode, ended by holdForForeign and opened only on the adoption
+  path after step 5's endForeignHold; reestablishForTls needs
+  `tlsReloadPending`, which holdForForeign clears and only adoption sets.
+- The health tick's repair (checkPlayerChannel, reapplyIntent) zaps, needs
+  a channel named, and is no lock verb; its relay check sends a probe.
+- A source switch (applyChannels, reconcileNowPlaying, reestablishAdopted),
+  rewind and picture-in-picture move no `playSeq` and start no lock verb.
+- The orphan check on destruction is not a verb the census lists, and runs
+  as this object goes; D-PLY-64's successor is another object, so its verbs
+  are exactly the foreign ones a hold of this object asks about.
+- During a hold nothing names a channel without ending it: `nowPlaying` is
+  assigned by play() (which ends the hold in the same call) and by the
+  adoption path (reached during a hold only through step 5, which ends it:
+  `stopping` and `timedOutPlay` cannot be set while a hold is open).
+L2's siblings, every answer applyProbe reads while a take-over's
+confirmation is pending: a stale answer is overruled before it (a play made
+during the look's or the backstop's probe, the own-verb check); an
+unreadable one reads as before; and this shell's own verbs cannot be the
+listed word past the stop -- its stops clear `stopInherited` (stop(),
+stopUnadoptedPlayer), and its start or restart in the one player slot is
+never running while that slot's probe answers. `stopInherited` stays true
+after the backstop's "the detached stop landed after all", as on 9659d2f;
+read, it is inert: the rule needs a confirmation pending, which only the
+look and the backstop of a new settle (each opened by stop(),
+stopUnadoptedPlayer or settleOlderStop, which set the flag afresh) or
+lookForWithdrawn arm, and lookForWithdrawn needs a start of this shell's
+numbered below the stop in flight, which a take-over cannot have. The
+seeded world's census (tests/player-world.js) was not changed (rule 10): it
+lists every verb from its issue until it has run, as the helper's census
+does. The key-mutation patches (scripts/dev-harness/spikes/key-mutations/)
+all apply, 20 of 20, on cf4865f.
+
+### Proposed to the lead (not defects)
+
+- The take-over's hold asking at or past the taken-over stop (`past` the
+  number below it) is this lane's choice against L1's and L2's "the
+  taken-over stop's number"; the evidence is m8 and seed 43 above. Reverting
+  it is the one token `root.stopSeq - 1` in applyProbe.
+- A hold a take-over's look opened that ends with nothing listed adopts the
+  player there, where 9659d2f's backstop stopped a survivor, in the order
+  where the taken-over stop and the later start both gave up on the lock
+  (the amended U15 check's "gave up"). D-PLY-80's rule says a hold ends in
+  the reattach's reading; whether such a hold should keep the take-over's
+  survivor rule (stop the player when the record is still below the
+  taken-over stop and it is no longer listed) is a call this lane did not
+  make. The seeded world holds that order only to the naming, which both
+  readings satisfy.
+
+### What stays open, and UNVERIFIED
+
+- A verb the other shell issues once this shell has stopped looking -- the
+  hold ended and the player adopted, or the take-over's settle ended -- is
+  beyond any census (the judge's R3); the world above does not ask it.
+- D-PLY-81 (a stop that gave up and exited before the census) and D-PLY-82
+  (a start holding the lock past about 24 s) stand as filed; their pins are
+  green unchanged.
+- The cross-shell caged segment (D-PLY-80's D5) is UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
+  together (L4). Nothing here was watched on a real player; the world's
+  timings are drawn.
+
+The counts: node 4260 -> 4270 (NODE_CHECKS_MIN raised), 0 failures; python
+3170 by discovery, unchanged, no helper file touched; the full gate on the
+committed tree is in this lane's result. The crash journal read 89 at this
+lane's start and after every run; the lane started no Qt process of its own.
