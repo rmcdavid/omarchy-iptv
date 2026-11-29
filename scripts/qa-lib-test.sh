@@ -4624,6 +4624,69 @@ for pid in "${PV_PIDS[@]}"; do timeout 10 tail --pid="$pid" -f /dev/null; wait "
 is "qa_player_verbs: and 0 once they have ended" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "0"
 is "qa_player_verbs: no helper named answers 0, not every process" "$(qa_player_verbs "")" "0"
 
+
+# ============== player-scenario's samplers and the stop file (F-HARNESS-138)
+#
+# L7, L8 and L10 wait for P0 to leave (l_wait_gone) and then tell the sampler
+# to stop. The sampler looked for its stop file BEFORE each sample, so when
+# P0 left inside its 50 ms sleep the file held no sample without P0 and
+# p0rel answered "first missed NONE" (seen once in a caged run, L7). Driven
+# here over the scenario's own program (L_PY, taken out of the script whole)
+# and stand-in processes this shell starts and signals by the pid bash
+# handed it: the sampler is held with SIGSTOP while its P0 is killed and
+# reaped and the stop file made, so every trial is the window itself. The
+# program that looked first answered NONE in 9 of 12 trials that way.
+section "player-scenario's samplers take one sample after the stop file (F-HARNESS-138)"
+SM=$TMP/sm
+mkdir -p "$SM"
+SM_PY=$(python3 -I -c 'import sys
+s = open(sys.argv[1]).read()
+head = "L_PY=$(cat <<" + chr(39) + "PY" + chr(39) + "\n"
+a = s.index(head) + len(head)
+sys.stdout.write(s[a:s.index("\nPY\n", a) + 1])' "$ROOT/scripts/dev-harness/player-scenario.sh" 2>/dev/null)
+sm_py() { python3 -I -B -c "$SM_PY" "$@"; }
+# sm_trial <n> -> "<first missed: seen|NONE> <the file's last line>"
+sm_trial() {
+  local sock=$SM/s$1 f=$SM/f$1 p0 sp i t0 w
+  rm -f -- "$f" "$f.stop"
+  python3 -I -c 'import time; time.sleep(60)' "--input-ipc-server=$sock" 2>/dev/null &
+  p0=$!
+  sm_py sample "$sock" "$f" 30 >/dev/null 2>&1 &
+  sp=$!
+  for ((i = 0; i < 200; i++)); do [[ $(grep -c -- "$p0" "$f" 2>/dev/null) -ge 2 ]] && break; sleep 0.05; done
+  t0=$(sm_py now)
+  kill -STOP "$sp" 2>/dev/null
+  kill -KILL "$p0" 2>/dev/null; wait "$p0" 2>/dev/null
+  : >"$f.stop"
+  kill -CONT "$sp" 2>/dev/null
+  timeout 15 tail --pid="$sp" -f /dev/null 2>/dev/null || kill -KILL "$sp" 2>/dev/null
+  wait "$sp" 2>/dev/null
+  w=$(sm_py p0rel "$f" "$p0" "$t0")
+  if [[ ${w#* } == NONE || -z $w ]]; then printf 'NONE'; else printf 'seen'; fi
+  printf ' %s\n' "$(tail -n 1 "$f" 2>/dev/null)"
+}
+is "a P0 that left while the sampler slept is in the samples, the stop coming before the next one: five trials" \
+   "$(for sm_i in 1 2 3 4 5; do sm_trial "$sm_i"; done | tr '\n' ',')" "seen END,seen END,seen END,seen END,seen END,"
+# The m8 sampler, the same loop: its "shell" leaves under the same hold.
+sm_m8() {
+  local f=$SM/m8 sh sp i
+  rm -f -- "$f" "$f.stop"
+  python3 -I -c 'import time; time.sleep(60)' 2>/dev/null &
+  sh=$!
+  sm_py m8 "$SM/m8.sock" "$sh" "$f" 30 >/dev/null 2>&1 &
+  sp=$!
+  for ((i = 0; i < 200; i++)); do [[ $(grep -c ' 1 - -$' "$f" 2>/dev/null) -ge 2 ]] && break; sleep 0.05; done
+  kill -STOP "$sp" 2>/dev/null
+  kill -KILL "$sh" 2>/dev/null; wait "$sh" 2>/dev/null
+  : >"$f.stop"
+  kill -CONT "$sp" 2>/dev/null
+  timeout 15 tail --pid="$sp" -f /dev/null 2>/dev/null || kill -KILL "$sp" 2>/dev/null
+  wait "$sp" 2>/dev/null
+  tail -n 1 "$f" 2>/dev/null | cut -d' ' -f2-
+}
+is "and the m8 sampler's last sample is taken after its stop: the shell that left reads down, three trials" \
+   "$(for sm_i in 1 2 3; do sm_m8; done | tr '\n' ',')" "0 - -,0 - -,0 - -,"
+
 # CLAUDE.md rule 11, applied to this file: if a section stops executing, the
 # summary must say so rather than printing a smaller number nobody reads.
 # Raise this when you add a check; never lower it to make a run green.
@@ -4934,7 +4997,11 @@ is "qa_player_verbs: no helper named answers 0, not every process" "$(qa_player_
 # row, each answered with what the shell before it stores, as shell.qml's
 # own seed builder reads its environment. Red on 9a1da41's run.sh (6 of 13:
 # the second restart seeds the recorded URL), and on three mutants.
-EXPECTED=893
+# 893 -> 895 on 2026-11-29 (F-HARNESS-138, the daily run): player-scenario's
+# two samplers held with SIGSTOP across the exit and the stop file. Red on
+# 958e8af's scenario (NONE in 3 of 5 trials, the m8 shell up in 3 of 3),
+# and on each loop's mutant.
+EXPECTED=895
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

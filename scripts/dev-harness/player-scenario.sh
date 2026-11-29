@@ -475,7 +475,8 @@ play_asap() {
 #   tokens <sock>                      pids whose argv holds --input-ipc-server=<sock> as an item
 #   alive <sock> <pid>                 alive | gone (a zombie's empty cmdline is gone)
 #   sample <sock> <file> <secs>        every 50 ms, "<monotonic> <pids>" into <file> (0600)
-#                                      until <file>.stop exists or <secs> pass
+#                                      until <file>.stop exists or <secs> pass, and one
+#                                      sample more once it exists (F-HARNESS-138)
 #   verdict <file> <p0> <p1>           samples:<n> max:<k> p0:yes|no p1:yes|no end:END|DEADLINE
 #                                      p0all:yes|no (P0 held the socket in EVERY sample)
 #   p0times <file> <p0>                "<last monotonic P0 was seen> <first monotonic it was not>"
@@ -612,23 +613,36 @@ def main(verb, args):
         token, path, end = tok(args[0]), args[1], time.monotonic() + float(args[2])
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
-            while time.monotonic() < end and not os.path.exists(path + ".stop"):
+            # F-HARNESS-138: the stop file is read BEFORE the sample and acted
+            # on after it, so one sample is always taken after the caller
+            # said stop. The caller says stop once what it waited for has
+            # happened (l_wait_gone: P0 left), and that can fall inside this
+            # loop's sleep; a loop that looked for the file first and
+            # stopped then wrote no sample of it, and p0rel read NONE.
+            told = False
+            while time.monotonic() < end and not told:
+                told = os.path.exists(path + ".stop")
                 pids = scan(token)
                 os.write(fd, ("%.3f %s\n" % (time.monotonic(), ",".join(str(p) for p in pids))).encode())
-                time.sleep(0.05)
-            os.write(fd, b"END\n" if os.path.exists(path + ".stop") else b"DEADLINE\n")
+                if not told:
+                    time.sleep(0.05)
+            os.write(fd, b"END\n" if told or os.path.exists(path + ".stop") else b"DEADLINE\n")
         finally:
             os.close(fd)
     elif verb == "m8":
         sock, shell, path, end = os.fsencode(args[0]), args[1], args[2], time.monotonic() + float(args[3])
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
-            while time.monotonic() < end and not os.path.exists(path + ".stop"):
+            # One sample after the stop file too, as `sample` (F-HARNESS-138).
+            told = False
+            while time.monotonic() < end and not told:
+                told = os.path.exists(path + ".stop")
                 up = 1 if items(shell) else 0
                 orphans = scan(sock, b"orphan-check")
                 players = scan(tok(args[0]))
                 os.write(fd, ("%.3f %d %s %s\n" % (time.monotonic(), up, ",".join(map(str, orphans)) or "-", ",".join(map(str, players)) or "-")).encode())
-                time.sleep(0.05)
+                if not told:
+                    time.sleep(0.05)
         finally:
             os.close(fd)
     elif verb == "m8verdict":
