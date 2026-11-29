@@ -1659,7 +1659,8 @@
       "probe reached launched by THIS build' (launch_verdict on SO_PEERCRED): current, older or unknown, null when",
       "nothing answered. Model.parsePlayerProbe keeps the three words and reads anything else as null, which the",
       "shell treats as a helper too old to say (today's path, unchanged).",
-      "D-SINK-102: `relay` is whether the player's relay answered as its own, additive, true or false, and null from a helper too old to say."
+      "D-SINK-102: `relay` is whether the player's relay answered as its own, additive, true or false, and null from a helper too old to say.",
+      "D-PLY-80 (2026-11-28): `pending` is the probe's census, the verbs that take the player lock and had not finished, read off /proc before the player and the record (pendingCensus says which), each its verb word and its --seq; fixed words and integers only. Pinned here like `pid`; `parsed` gains it with Model.parsePlayerProbe's reading."
     ],
     "reply": {
       "ok": true,
@@ -1708,7 +1709,13 @@
         "migrated": false
       },
       "launch": "current",
-      "relay": true
+      "relay": true,
+      "pending": [
+        {
+          "verb": "stop",
+          "seq": 43
+        }
+      ]
     },
     "keys": [
       "claimed",
@@ -1718,6 +1725,7 @@
       "mpvVersion",
       "ok",
       "owner",
+      "pending",
       "pid",
       "relay",
       "responsive",
@@ -1755,7 +1763,1216 @@
         "migrated": false
       },
       "launch": "current",
-      "relay": true
+      "relay": true,
+      "pending": [
+        {
+          "verb": "stop",
+          "seq": 43
+        }
+      ]
+    }
+  },
+  "pendingCensus": {
+    "_comment": [
+      "D-PLY-80 (2026-11-28; the judge's synthesis of lane-ply80-lock's census, built by lane-ply80h): which processes",
+      "`player probe` lists in its `pending` field, read off /proc/<pid>/cmdline -- the verbs that take the player lock",
+      "(start, restart, stop) and had not finished, each as its verb word and the --seq its argv names, nothing else.",
+      "`cases`: each argv is one process's command line, judged against the probe's socket `socket` (or the case's",
+      "`probeSocket`) with `defaultSocket` as the probe's own default; `entry` is what is listed for it, null for nothing.",
+      "tests/test_player_census.py runs every case through the shipping pending_entry (helper_player_verb, verb_option,",
+      "pending_seq and the socket rules) and holds every listed case to the verb's own argparse parse (a case whose",
+      "--socket or --seq the parse refuses, or reads as another socket or seq, is never listed). A case with a `builder`",
+      "is the shell's own command line as that Model builder makes it (Model.helperArgv over `helper`, then",
+      "Model.helperSpawn's `command` when `spawn`), for tests/Model.test.js to build and compare with `argv`, so the",
+      "census and the builders are one contract: --socket and --seq stay on the command of every lock verb.",
+      "`seqText` is pending_seq over the text a --seq carries (python only). `cut` is the sort and the cap, by (seq, verb)",
+      "ascending with the PENDING_MAX highest kept: pending_cut in python, and the reading Model.playerPendingVerbs is to",
+      "give the same 17 entries (a tie at the cut keeps the verb that sorts last). `pendingMax` is PENDING_MAX and",
+      "Model.PENDING_VERBS_MAX; `seqMax` is SEQ_MAX and Model.PENDING_SEQ_MAX, above which a census number is listed as 0.",
+      "[2026-11-29, the lead's call C4: a case that names no --socket, or an empty one, is judged against `defaultSocket`",
+      "as before and listed at seq 0, whatever its --seq says (a person's or a harness's verb, never a shell's); its --seq",
+      "still decides whether it is listed at all. tests/Model.test.js reads those cases' entries as a probe's `pending`",
+      "and holds that they decide no word.]"
+    ],
+    "socket": "/run/user/1000/omarchy-iptv/mpv.sock",
+    "defaultSocket": "/run/user/1000/omarchy-iptv/mpv.sock",
+    "helper": "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+    "verbs": [
+      "restart",
+      "start",
+      "stop"
+    ],
+    "pendingMax": 16,
+    "seqMax": 2147483645,
+    "seqArgMax": 2147483647,
+    "cases": [
+      {
+        "name": "the shell's stop, as Model.playerStopArgv builds it through helperArgv (started by execDetached, no helperSpawn)",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "9"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 9
+        },
+        "builder": {
+          "call": "playerStopArgv",
+          "args": [
+            "/run/user/1000/omarchy-iptv/mpv.sock",
+            9,
+            ""
+          ],
+          "spawn": false
+        }
+      },
+      {
+        "name": "the shell's stop from a rung",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "10",
+          "--from",
+          "term"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 10
+        },
+        "builder": {
+          "call": "playerStopArgv",
+          "args": [
+            "/run/user/1000/omarchy-iptv/mpv.sock",
+            10,
+            "term"
+          ],
+          "spawn": false
+        }
+      },
+      {
+        "name": "the shell's start, its private values moved into the environment by helperSpawn: --socket and --seq stay on argv",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "start",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "12",
+          "--since",
+          "1758000123",
+          "--owner-pid",
+          "301706",
+          "--args-from-env"
+        ],
+        "entry": {
+          "verb": "start",
+          "seq": 12
+        },
+        "builder": {
+          "call": "playerStartArgv",
+          "args": [
+            "/run/user/1000/omarchy-iptv/mpv.sock",
+            "/home/u/.cache/omarchy-iptv/sources/a1b2c3d4",
+            "t:bbc1.uk",
+            12,
+            "g:uk",
+            1758000123,
+            [
+              "--volume=5"
+            ],
+            301706,
+            false,
+            "0123456789abcdef0123456789abcdef"
+          ],
+          "spawn": true
+        }
+      },
+      {
+        "name": "the shell's restart, the same way",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "restart",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "13",
+          "--owner-pid",
+          "301706",
+          "--keep-pause",
+          "--from",
+          "term",
+          "--args-from-env"
+        ],
+        "entry": {
+          "verb": "restart",
+          "seq": 13
+        },
+        "builder": {
+          "call": "playerRestartArgv",
+          "args": [
+            "/run/user/1000/omarchy-iptv/mpv.sock",
+            "/home/u/.cache/omarchy-iptv/sources/a1b2c3d4",
+            "t:bbc1.uk",
+            13,
+            "",
+            0,
+            [],
+            "term",
+            301706,
+            true,
+            "0123456789abcdef0123456789abcdef"
+          ],
+          "spawn": true
+        }
+      },
+      {
+        "name": "an older shell's start (before D-SINK-47 and D-SINK-50): no -I, every private value on argv, only the verb and its seq read",
+        "argv": [
+          "python3",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "start",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--cache-dir",
+          "/home/u/.cache/omarchy-iptv/sources/a1b2c3d4",
+          "--id",
+          "t:bbc1.uk",
+          "--seq",
+          "5",
+          "--scope",
+          "g:uk",
+          "--owner-pid",
+          "301706",
+          "--mpv-arg=--volume=5"
+        ],
+        "entry": {
+          "verb": "start",
+          "seq": 5
+        }
+      },
+      {
+        "name": "an older shell's stop, the plain python3 form",
+        "argv": [
+          "python3",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "11"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 11
+        }
+      },
+      {
+        "name": "a person's stop typed with no --seq: listed as 0, which orders nothing",
+        "argv": [
+          "python3",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 0
+        }
+      },
+      {
+        "name": "no --socket names the default socket, the probe's own reading of it, and is listed at 0 whatever its --seq says: a person's or a harness's verb, never a shell's, whose number orders nothing the shell issued (the lead's C4)",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--seq",
+          "7"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 0
+        }
+      },
+      {
+        "name": "a start that names no --socket is listed at 0 the same",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "start",
+          "--seq",
+          "46",
+          "--id",
+          "t:bbc1.uk"
+        ],
+        "entry": {
+          "verb": "start",
+          "seq": 0
+        }
+      },
+      {
+        "name": "no --socket and a --seq its own parse refuses: never reaches the lock, not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--seq",
+          "x7"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an empty --socket is the default socket too, as socket_path reads it, and is listed at 0 the same",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "",
+          "--seq",
+          "8"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 0
+        }
+      },
+      {
+        "name": "no --socket, while the probe asks about another socket",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--seq",
+          "7"
+        ],
+        "entry": null,
+        "probeSocket": "/run/user/1000/omarchy-iptv-other/mpv.sock"
+      },
+      {
+        "name": "another socket",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv-other/mpv.sock",
+          "--seq",
+          "40"
+        ],
+        "entry": null
+      },
+      {
+        "name": "the same socket spelled with a dot segment reads as itself (socket_path's abspath)",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/./mpv.sock",
+          "--seq",
+          "6"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 6
+        }
+      },
+      {
+        "name": "a relative --socket is read against the verb's own working folder, which the probe does not read: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "omarchy-iptv/mpv.sock",
+          "--seq",
+          "41"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a --socket under ~ is read against the verb's own HOME: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "~/mpv.sock",
+          "--seq",
+          "42"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a relative --socket that climbs to this very socket from any shallow folder: still not listed, a relative one is never read",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "../../../../../../../../../../../../../../../../../../../../../../../../run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "42"
+        ],
+        "entry": null
+      },
+      {
+        "name": "the attached spellings",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket=/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq=14"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 14
+        }
+      },
+      {
+        "name": "--seq given twice: the last wins, as argparse stores it",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "3",
+          "--seq=15"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 15
+        }
+      },
+      {
+        "name": "--seq given twice the other way round",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq=16",
+          "--seq",
+          "4"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 4
+        }
+      },
+      {
+        "name": "a dangling --seq ends the verb at its parse: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a dangling --socket ends the verb at its parse: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--seq",
+          "5",
+          "--socket"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an option where --seq's value should be ends the verb at its parse: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "--from",
+          "term"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a negative --seq is a value to argparse, and the verb takes it as 0",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "-4"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 0
+        }
+      },
+      {
+        "name": "a --seq that is not an integer ends the verb at its parse: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "x7"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an empty --seq ends the verb at its parse, whatever follows it: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "",
+          "5"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a --seq past SEQ_ARG_MAX is refused at the parse: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "2147483648"
+        ],
+        "entry": null
+      },
+      {
+        "name": "SEQ_ARG_MAX runs and leaves a record that reads as none: listed as 0",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "2147483647"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 0
+        }
+      },
+      {
+        "name": "SEQ_MAX + 1 the same",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "2147483646"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 0
+        }
+      },
+      {
+        "name": "SEQ_MAX is listed as itself",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "start",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "2147483645"
+        ],
+        "entry": {
+          "verb": "start",
+          "seq": 2147483645
+        }
+      },
+      {
+        "name": "an abbreviation of --socket, which argparse takes for --socket: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--so",
+          "/run/user/1000/omarchy-iptv-other/mpv.sock",
+          "--seq",
+          "43"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an attached abbreviation of --socket, even naming this socket: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--sock=/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "44"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an abbreviation of --seq: not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--se",
+          "45"
+        ],
+        "entry": null
+      },
+      {
+        "name": "interpreter options that take a value, each in its own item (-X dev, -W ignore)",
+        "argv": [
+          "python3",
+          "-I",
+          "-X",
+          "dev",
+          "-W",
+          "ignore",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "restart",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "17"
+        ],
+        "entry": {
+          "verb": "restart",
+          "seq": 17
+        }
+      },
+      {
+        "name": "interpreter options run together, the value attached, and plain flags",
+        "argv": [
+          "python3",
+          "-IXdev",
+          "-S",
+          "-B",
+          "-u",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "start",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "18"
+        ],
+        "entry": {
+          "verb": "start",
+          "seq": 18
+        }
+      },
+      {
+        "name": "interpreter options run together, the value in the next item",
+        "argv": [
+          "python3",
+          "-IX",
+          "dev",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "19"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 19
+        }
+      },
+      {
+        "name": "an interpreter named with its version and folder",
+        "argv": [
+          "/usr/bin/python3.14",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "20"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 20
+        }
+      },
+      {
+        "name": "a -c program is no helper, whatever its text ends in",
+        "argv": [
+          "python3",
+          "-c",
+          "exec(open('/x').read())#/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "46"
+        ],
+        "entry": null
+      },
+      {
+        "name": "-c run together with -I is a -c program too",
+        "argv": [
+          "python3",
+          "-Ic",
+          "exec(open('/x').read())#/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "47"
+        ],
+        "entry": null
+      },
+      {
+        "name": "-m runs a module, whatever follows",
+        "argv": [
+          "python3",
+          "-m",
+          "sleepmod",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "48"
+        ],
+        "entry": null
+      },
+      {
+        "name": "-m with its module attached",
+        "argv": [
+          "python3",
+          "-msleepmod",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "49"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a program read from standard input",
+        "argv": [
+          "python3",
+          "-",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "50"
+        ],
+        "entry": null
+      },
+      {
+        "name": "-- before the script: missed, never invented",
+        "argv": [
+          "python3",
+          "--",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "51"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a long interpreter option's value reads as the script, and misses",
+        "argv": [
+          "python3",
+          "--check-hash-based-pycs",
+          "always",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "52"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a timeout in front is not the verb (its child is, and is listed as itself)",
+        "argv": [
+          "timeout",
+          "60",
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "53"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an env in front is not the verb (it execs the interpreter, which is listed as itself)",
+        "argv": [
+          "env",
+          "X=1",
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "54"
+        ],
+        "entry": null
+      },
+      {
+        "name": "another script name",
+        "argv": [
+          "python3",
+          "-I",
+          "/x/bin/omarchy-iptv-old",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "55"
+        ],
+        "entry": null
+      },
+      {
+        "name": "another script name, with a suffix",
+        "argv": [
+          "python3",
+          "-I",
+          "/x/bin/omarchy-iptv.py",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "56"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a program that is not the interpreter",
+        "argv": [
+          "ipython3",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "57"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a grep that names the same words",
+        "argv": [
+          "grep",
+          "-F",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "58"
+        ],
+        "entry": null
+      },
+      {
+        "name": "the probe takes no lock",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "probe",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock"
+        ],
+        "entry": null
+      },
+      {
+        "name": "the orphan check is not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "orphan-check",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--owner-pid",
+          "1"
+        ],
+        "entry": null
+      },
+      {
+        "name": "the relay is not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "relay",
+          "--child=4242"
+        ],
+        "entry": null
+      },
+      {
+        "name": "a zap takes no lock",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "play",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--id",
+          "t:bbc1.uk"
+        ],
+        "entry": null
+      },
+      {
+        "name": "the verb word is matched exactly",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "Stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "59"
+        ],
+        "entry": null
+      },
+      {
+        "name": "too short to name a verb",
+        "argv": [
+          "python3",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player"
+        ],
+        "entry": null
+      }
+    ],
+    "seqText": [
+      [
+        null,
+        0
+      ],
+      [
+        "0",
+        0
+      ],
+      [
+        "7",
+        7
+      ],
+      [
+        "-4",
+        0
+      ],
+      [
+        "+5",
+        5
+      ],
+      [
+        "1_000",
+        1000
+      ],
+      [
+        "x7",
+        null
+      ],
+      [
+        "",
+        null
+      ],
+      [
+        "7.0",
+        null
+      ],
+      [
+        "2147483645",
+        2147483645
+      ],
+      [
+        "2147483646",
+        0
+      ],
+      [
+        "2147483647",
+        0
+      ],
+      [
+        "2147483648",
+        null
+      ],
+      [
+        "99999999999999999999",
+        null
+      ]
+    ],
+    "cut": {
+      "entries": [
+        {
+          "verb": "stop",
+          "seq": 40
+        },
+        {
+          "verb": "start",
+          "seq": 3
+        },
+        {
+          "verb": "start",
+          "seq": 40
+        },
+        {
+          "verb": "restart",
+          "seq": 9
+        },
+        {
+          "verb": "stop",
+          "seq": 9
+        },
+        {
+          "verb": "start",
+          "seq": 12
+        },
+        {
+          "verb": "stop",
+          "seq": 1
+        },
+        {
+          "verb": "start",
+          "seq": 1
+        },
+        {
+          "verb": "stop",
+          "seq": 30
+        },
+        {
+          "verb": "restart",
+          "seq": 22
+        },
+        {
+          "verb": "stop",
+          "seq": 7
+        },
+        {
+          "verb": "start",
+          "seq": 18
+        },
+        {
+          "verb": "stop",
+          "seq": 25
+        },
+        {
+          "verb": "stop",
+          "seq": 2
+        },
+        {
+          "verb": "start",
+          "seq": 33
+        },
+        {
+          "verb": "stop",
+          "seq": 14
+        },
+        {
+          "verb": "restart",
+          "seq": 5
+        }
+      ],
+      "kept": [
+        {
+          "verb": "stop",
+          "seq": 1
+        },
+        {
+          "verb": "stop",
+          "seq": 2
+        },
+        {
+          "verb": "start",
+          "seq": 3
+        },
+        {
+          "verb": "restart",
+          "seq": 5
+        },
+        {
+          "verb": "stop",
+          "seq": 7
+        },
+        {
+          "verb": "restart",
+          "seq": 9
+        },
+        {
+          "verb": "stop",
+          "seq": 9
+        },
+        {
+          "verb": "start",
+          "seq": 12
+        },
+        {
+          "verb": "stop",
+          "seq": 14
+        },
+        {
+          "verb": "start",
+          "seq": 18
+        },
+        {
+          "verb": "restart",
+          "seq": 22
+        },
+        {
+          "verb": "stop",
+          "seq": 25
+        },
+        {
+          "verb": "stop",
+          "seq": 30
+        },
+        {
+          "verb": "start",
+          "seq": 33
+        },
+        {
+          "verb": "start",
+          "seq": 40
+        },
+        {
+          "verb": "stop",
+          "seq": 40
+        }
+      ]
     }
   },
   "stopLadder": [

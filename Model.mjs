@@ -133,14 +133,16 @@ export {
   OLDER_RESTART_HOLD_MS, probeLaunchOlder, adoptedSourceMatches,
   adoptedChannelReach, olderRestartDisposition, olderRestartKeepsPause,
   olderRestartWith, olderRestartOpen, playerTlsVerdict, PLAYER_LAUNCH_WORDS,
-  playerLaunch, parsePlayerProbe, olderPlayerUnsafe, parsePlayerEvent,
-  endedVerdict, probeVerdict, playerDeathKind, playerSessionFollowUp,
-  playerRouterState, pushPlayerLog, routePlayerEvent, rememberEntryOwner,
-  RELAY_ASK_TIMEOUT_MS, relayHandle, relayAsk, playerRefusedArgv,
-  relayRefusedReport, channelForEnd, endedReport, playerLogWarning,
-  playerTailReason, PLAYER_FORMAT_ERROR, PLAYER_FORMAT_SENTENCE,
-  unopenedFormatSentence, PLAYER_OUTPUT_ERRORS, outputFailure,
-  outputFailureSentence, deathReport
+  playerLaunch, PENDING_VERB_WORDS, PENDING_VERBS_MAX, PENDING_SEQ_MAX,
+  FOREIGN_HOLD_POLL_MS, playerPendingVerbs, probeIssuedSeq, probeForeignWord,
+  probeForeignPending, probeListsVerb, probeOlderStop, parsePlayerProbe,
+  olderPlayerUnsafe, parsePlayerEvent, endedVerdict, probeVerdict,
+  playerDeathKind, playerSessionFollowUp, playerRouterState, pushPlayerLog,
+  routePlayerEvent, rememberEntryOwner, RELAY_ASK_TIMEOUT_MS, relayHandle,
+  relayAsk, playerRefusedArgv, relayRefusedReport, channelForEnd, endedReport,
+  playerLogWarning, playerTailReason, PLAYER_FORMAT_ERROR,
+  PLAYER_FORMAT_SENTENCE, unopenedFormatSentence, PLAYER_OUTPUT_ERRORS,
+  outputFailure, outputFailureSentence, deathReport
 } from "./model/player.mjs"
 export {
   MPV_HANDOFF_TEXT, MPV_DISK_WARN, MPV_DISK_TEXT, mpvOptionBase,

@@ -902,7 +902,47 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # (d1, d2, d3, each check red on its own) and the order e1, a refused
 # start's retry zapping over a start issued during its backoff (red on
 # 26be748 and on 7fd4dca; issuePlayerSession now stops the retry).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4214}
+# 2026-11-28, lane-ply80s (D-PLY-80's model and shell, the judge's
+# synthesis of lane-ply80-lock's census): 4214 -> 4247 -- 33 checks: the
+# census read by the model (the fixture's probe vector, cut, verb words
+# and caps, the builders' --socket and --seq, the decision table, the play
+# fork's `held`), and the reattach's take-over, hold, later word and intent
+# guard through Service.qml's own functions and the seeded world, with
+# D-PLY-81's two pins. Over 9a1da41's code the new suite reads 31 failures
+# (28 of the new checks and the three structural pins they move); the five
+# green there (the builders, the stop before the probe, U7, J12 and the
+# D-PLY-81 pins) are each red on a one-decision mutant (p6/p7, m3, m4, s7,
+# p10). The model half alone (its commit): 4219. [2026-11-29, lane-ply80fix2,
+# on the records recheck of b193431: counted check by check, the 31 are 27
+# new checks, the rewritten order-2 promise and the three structural pins,
+# and SIX new checks are green there, the D-PLY-81 pins being two checks.]
+# 2026-11-29, lane-ply80fix2 (D-PLY-80, the code and records rechecks of
+# b193431): 4247 -> 4251 -- the take-over's 5 s look with the other shell's
+# later start still listed (U15's other order, the code recheck's RN1: red
+# on b193431, where the look stopped the player over that start, 1 failure);
+# the take-over over another build's player with the channel list landing,
+# no start sent (red with the take-over removed, which sends `player start`
+# of X over the stop, 16 failures); the look at the taken-over stop's own
+# record (red on the later word read at `>=`, 3); the session record spent
+# as stopped, observed with the decision unstubbed (red on settleOlderStop
+# without its noteSessionOutcome, 1).
+# 2026-11-29, lane-ply80fix3 (D-PLY-80, the second rechecks of e124a42, the
+# lead's C1, C3 and C4): 4251 -> 4258 -- the later-word rule waiting for a
+# later word the census still lists: a later start holding the lock at the
+# backstop, with and without the taken-over stop listed beside it at the
+# look, and a later stop holding it (each red on e124a42), the later stop
+# found by the look itself (red on the stop half removed, 2), J5 with the
+# lock holder listed (red on the look's yield asked past 0, 1), the
+# own-verb guard (red on play() keeping the pending confirmation, 1); and
+# the socketless census rows read as a probe's `pending` (red on e124a42's
+# fixture and on a foreign word that counts seq 0, 1 each).
+# 2026-11-29, lane-ply80fix4 (D-PLY-80, the third rechecks of 0e96046):
+# 4258 -> 4260 -- C1's two choices: the word it acts on, a later stop
+# waiting behind the later start that holds the lock (red on the word asked
+# only at the record, 1), and the number its hold waits at, a poll that
+# still lists the held start (red on e124a42 and on the hold opened at the
+# taken-over stop's number, 1).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4260}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1587,7 +1627,19 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4214}
 # 3153 -> 3155 on 2026-11-28 (F-HARNESS-76, the daily run): the stub's
 # profile token against the shipping read-back, on a loose player (red on
 # the old stub) and before the pin block.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3155}
+# 3155 -> 3169 on 2026-11-28 (D-PLY-80, lane-ply80h): tests/
+# test_player_census.py, `player probe`'s census of the lock's pending
+# verbs -- the shared pendingCensus vectors through the shipping reading and
+# the verb's own parse, a real stop waiting behind a held lock, stand-ins of
+# another build's verbs, a zombie, the cap live, the census read before the
+# player and the record, nothing of another argv printed, and D-PLY-38's
+# refusal. 13 of the 14 red on 9a1da41's helper; the 14th, the probe's
+# answer when the census cannot scan, red on the census that lists nothing
+# then, one of 15 one-decision mutants that each redden at least one.
+# 3169 -> 3170 on 2026-11-29 (D-PLY-80, lane-ply80fix2, the code recheck of
+# b193431): another account's verb is not listed (the uid rule through its
+# one seam); red on the census without proc_is_ours, which passed all 14.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3170}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

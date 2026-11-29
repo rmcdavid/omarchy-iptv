@@ -1049,6 +1049,13 @@ Item {
   // start refused or stopped by its watchdog, nothing named
   // (lookForWithdrawn).
   property bool stopOlderStartOk: false
+  // D-PLY-80: the settle running is another instance's stop, taken over by
+  // the reattach (settleOlderStop), not one this instance sent.
+  property bool stopInherited: false
+  // D-PLY-80: the reattach is waiting out another instance's start or
+  // restart still to finish at the lock, { seq, verb, until }
+  // (holdForForeign); null when not.
+  property var foreignHold: null
   // D-PLY-69: the intent number the player slot's start or restart went out
   // with, and whether a stop was still settling then (issuePlayerSession).
   // D-PLY-72: and whether it went out over a player it may ladder itself --
@@ -2261,6 +2268,14 @@ Item {
   function startQueuedBehindProbe() { return ServicePlayer.startQueuedBehindProbe() }
 
   function applyProbe(text) { return ServicePlayer.applyProbe(text) }
+
+  function settleOlderStop(seq) { return ServicePlayer.settleOlderStop(seq) }
+
+  function holdForForeign(word) { return ServicePlayer.holdForForeign(word) }
+
+  function endForeignHold() { return ServicePlayer.endForeignHold() }
+
+  function pollForeignHold() { return ServicePlayer.pollForeignHold() }
 
   function openOlderRestart(unsafe, migrated, pid, stash) { return ServicePlayer.openOlderRestart(unsafe, migrated, pid, stash) }
 
@@ -3633,6 +3648,17 @@ Item {
       root.olderRestart = Model.olderRestartWith(ep, { expired: true })
       root.reestablishAdopted()
     }
+  }
+
+  Timer {
+    // D-PLY-80: the reattach's wait for another instance's start or restart
+    // to finish at the lock asks the probe again (pollForeignHold), every
+    // FOREIGN_HOLD_POLL_MS until the census lists none of that instance's
+    // verbs or the listed verb's own watchdog has passed (holdForForeign).
+    id: foreignHoldTimer
+    interval: Model.FOREIGN_HOLD_POLL_MS
+    repeat: false
+    onTriggered: root.pollForeignHold()
   }
 
   Timer {
