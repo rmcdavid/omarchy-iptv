@@ -306,6 +306,27 @@ adopted the player that stop was about to ladder (D-PLY-80).
   or stderr. It finds none either when the census raises over that very
   process, where main()'s answer names the class.]**
 
+**[2026-11-29, lane-ply80fix2, on the code recheck of b193431: two readings
+of the census, stated.**
+- **The uid rule is now held.** A matching command line of another account
+  is never listed (proc_is_ours, find_player's rule). Nothing on this machine
+  runs a verb as another account, so a python test stands one in through the
+  only seam there is, proc_is_ours answering False for one stand-in's pid,
+  and finds it listed unpatched and not listed patched, in the census and in
+  the real probe's reply. The census without the rule passed all 14 earlier
+  tests; it is red on this one.
+- **A verb that names no `--socket` is listed against the probe's default
+  socket** (the judge's spec A), because its own `XDG_RUNTIME_DIR` cannot be
+  read: the helper's shield makes its environment unreadable. So a person's
+  `player stop --seq N` (N above 0) typed with no `--socket` in another
+  runtime folder -- a scratch or harness environment -- while this user's
+  reattach has nothing named reads as a foreign stop on this socket: taken
+  over, idle, and its 5 s look, finding that stop gone and the record below
+  N, stops the real player. The shell never omits `--socket`, so only a typed
+  `--seq` reaches this; it is a residual beside R7's, not driven, and the
+  narrowing -- list a socketless verb only at seq 0, which orders nothing --
+  is a change to spec A, proposed to the lead rather than made.]**
+
 ### 4.3 Helper `player` verb group - the frozen lane interface
 
 All argv are built by pure `Model` functions (lane PA) and consumed by
@@ -574,7 +595,15 @@ one additive field, `pending`.**
   numbers from 0 to 2^31 - 1, reads a number above Model.PENDING_SEQ_MAX as
   0, and keeps the same last Model.PENDING_VERBS_MAX in the same order.
 - **Mixed builds.** An older shell ignores the field. An older helper omits
-  it, the shell reads `[]`, and today's path runs.
+  it, the shell reads `[]`, and today's path runs. [2026-11-29,
+  lane-ply80fix2, on the code recheck of b193431: "mixed" here is a helper
+  and a shell of two builds. D-REL-16's mix of QML FILES -- the new
+  Service-player.js under an old Service.qml, which declares no
+  `foreignHold` and no forwarders -- throws in play(), stop() and applyProbe
+  (`root.endForeignHold` is not a function; `root.foreignHold.seq` of
+  undefined), read, not driven. It is the class every forwarder of the
+  service split adds, and the build stamps read such a mix as `Loaded
+  mid-update` (Model.buildVerdict).]
 - **What did not change (the lead's call under the owner's standing
   authority of 2026-11-09).** The error reply is unchanged, and the probe
   takes no lock and waits for nothing new. No verb, option, exit code, lock
@@ -1980,6 +2009,31 @@ probe's census (4.2's and 4.5's brackets).
     nothing, so the player is adopted and the stop ladders it, told "stopped
     unexpectedly" when attached, as today.]**
 
+**[2026-11-29, lane-ply80fix2, on the code recheck of b193431: the look's
+give-up rule yields to a later word still to run.** The rule above stopped
+the player whenever the stop it took over was no longer listed, the record
+was below it and a player ran. It did not ask whether the census listed a
+LATER word of that instance's. The order: the taken-over stop @6 gave up
+behind that instance's start @5, which held the lock, and that instance's
+later start @7 (issued after this instance's census: a D-PLY-64
+predecessor's drain, D-HOST-8's surviving shell, the judge's R2) was still
+waiting at the 5 s look. The look sent `player stop` @8, which either
+supersedes @7 at the lock or ladders the player @7 plays: the other
+instance's last word lost, and this shell idle. Now the look stops nothing
+while `Model.probeForeignWord(probe, stopSeq)` names a word, the same rule
+the reattach reads, asked past the taken-over stop; the backstop then decides
+once that verb has run: the later-word rule adopts its player when the
+record has passed the stop, and the backstop stops what is left when it gave
+up too. This is D3's second half ("the take-over yields to the other
+instance's later word") applied at the look, where its first half had
+overruled it. Held by "D-PLY-80 (U15, the other shell's later start still
+listed at the look)", both arms, red on b193431 and on the rule asked past
+a number above every listed verb. A later word still listed at the
+BACKSTOP, 18.25 s on, under a record below the stop, is a verb issued after
+the look (a start waits at most 6.05 s for the lock) or one stopped by a
+signal; the backstop stops the player as before (the judge's R3 and R8
+shapes, not driven).]**
+
 `stopping` is redefined, keeping the property name so its four existing read
 sites are untouched:
 
@@ -3060,7 +3114,20 @@ other two are read.
     each of k = 0, 1, 2 and 5), against 30 of 80 on 9a1da41.
   - Under the census the stop is taken over before any restart on adoption
     opens, and none is sent: the seeded world's nothing-played arm with
-    another build's player is red on 0 of 40 at each k.
+    another build's player is red on 0 of 40 at each k. [2026-11-29,
+    lane-ply80fix2, on the records recheck of b193431: that arm does not show
+    the "none is sent". On 9a1da41's code it sent no start in any of 160
+    runs, its 3 red seeds at each k each a card, and with the take-over
+    removed it sent none in 80: the judge's own limit, that the harness
+    never delivered the restart even on 9a1da41, which the records had
+    dropped. The guarantee is structural (settleOlderStop runs before
+    openOlderRestart can, and ends an episode, endOlderRestart), and it is
+    now held by hand: "D-PLY-80 (J2's take-over half, (iv))" takes the stop
+    over over another build's player and lands the channel list, which is
+    what delivers the automatic restart (N5); no episode opens and no start
+    goes out, and with the take-over removed the answer is adopted and
+    `player start` of X goes out over the stop. The critic's 80 of 80 is its
+    own world's figure, not re-run on the branch.]
 - **An older helper would refuse the new option.** A new option on
   `player stop` is refused by an older helper's parse (`parse_args`,
   exit 2). In D-REL-16's mixed cold start, new QML over an old helper,

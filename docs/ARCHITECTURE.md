@@ -4196,7 +4196,11 @@ Performance budget (10k channels):
     `player probe`'s `pending`, which has a cap of its own: at most
     `PENDING_MAX` = 16 entries, the highest kept, each a verb word and an
     integer, one per live lock verb on the socket
-    (docs/ARCHITECTURE-PLAYER.md 4.2 and 4.3)];
+    (docs/ARCHITECTURE-PLAYER.md 4.2 and 4.3) [2026-11-29, lane-ply80fix2:
+    one per live process, rather -- a start's forked child reads as its
+    parent until its exec, so one start can be listed twice for those
+    milliseconds (pending_player_verbs' docstring); the cap holds either
+    way]];
     `play` and `player start`'s `name`
     (`channels.json`, `M3U_MAX_NAME` since 0.14.3); `player start`'s
     `warnings` (option names from the user's own `mpvArgs`, the argv the
