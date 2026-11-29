@@ -1788,7 +1788,11 @@
       "`seqText` is pending_seq over the text a --seq carries (python only). `cut` is the sort and the cap, by (seq, verb)",
       "ascending with the PENDING_MAX highest kept: pending_cut in python, and the reading Model.playerPendingVerbs is to",
       "give the same 17 entries (a tie at the cut keeps the verb that sorts last). `pendingMax` is PENDING_MAX and",
-      "Model.PENDING_VERBS_MAX; `seqMax` is SEQ_MAX and Model.PENDING_SEQ_MAX, above which a census number is listed as 0."
+      "Model.PENDING_VERBS_MAX; `seqMax` is SEQ_MAX and Model.PENDING_SEQ_MAX, above which a census number is listed as 0.",
+      "[2026-11-29, the lead's call C4: a case that names no --socket, or an empty one, is judged against `defaultSocket`",
+      "as before and listed at seq 0, whatever its --seq says (a person's or a harness's verb, never a shell's); its --seq",
+      "still decides whether it is listed at all. tests/Model.test.js reads those cases' entries as a probe's `pending`",
+      "and holds that they decide no word.]"
     ],
     "socket": "/run/user/1000/omarchy-iptv/mpv.sock",
     "defaultSocket": "/run/user/1000/omarchy-iptv/mpv.sock",
@@ -1999,7 +2003,7 @@
         }
       },
       {
-        "name": "no --socket names the default socket, the probe's own reading of it",
+        "name": "no --socket names the default socket, the probe's own reading of it, and is listed at 0 whatever its --seq says: a person's or a harness's verb, never a shell's, whose number orders nothing the shell issued (the lead's C4)",
         "argv": [
           "python3",
           "-I",
@@ -2011,11 +2015,42 @@
         ],
         "entry": {
           "verb": "stop",
-          "seq": 7
+          "seq": 0
         }
       },
       {
-        "name": "an empty --socket is the default socket too, as socket_path reads it",
+        "name": "a start that names no --socket is listed at 0 the same",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "start",
+          "--seq",
+          "46",
+          "--id",
+          "t:bbc1.uk"
+        ],
+        "entry": {
+          "verb": "start",
+          "seq": 0
+        }
+      },
+      {
+        "name": "no --socket and a --seq its own parse refuses: never reaches the lock, not listed",
+        "argv": [
+          "python3",
+          "-I",
+          "/home/u/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--seq",
+          "x7"
+        ],
+        "entry": null
+      },
+      {
+        "name": "an empty --socket is the default socket too, as socket_path reads it, and is listed at 0 the same",
         "argv": [
           "python3",
           "-I",
@@ -2029,7 +2064,7 @@
         ],
         "entry": {
           "verb": "stop",
-          "seq": 8
+          "seq": 0
         }
       },
       {

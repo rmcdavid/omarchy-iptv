@@ -43,6 +43,7 @@ import time
 import unittest
 from unittest import mock
 
+import helper_loader  # noqa: E402  the suite's sandbox, which XDG_RUNTIME_DIR points into
 import test_player  # noqa: E402  the player's test case (a scratch socket, the stub mpv) and run()
 
 helper = test_player.helper
@@ -155,7 +156,9 @@ class PendingCasesTest(unittest.TestCase):
                     args = helper.build_parser().parse_args(parse)
                 theirs = helper.socket_path(args.socket) if args.socket else CENSUS["defaultSocket"]
                 self.assertEqual(theirs, case.get("probeSocket", CENSUS["socket"]))
-                seq = 0 if args.seq > helper.SEQ_MAX else max(0, args.seq)
+                # The lead's call C4: a verb that names no socket is listed
+                # at 0, whatever its parse reads as its seq.
+                seq = 0 if not args.socket or args.seq > helper.SEQ_MAX else max(0, args.seq)
                 self.assertEqual({"verb": verb, "seq": seq}, case["entry"])
 
     def test_d_ply_80_a_seq_is_read_as_the_verbs_parse_and_record_read_it(self):
@@ -325,16 +328,31 @@ class PendingProbeTest(CensusTestCase):
             probed = self.probe().get("pending")
         self.assertEqual([ours, theirs, probed], [[entry("stop", 9)], [], []])
 
-    def test_d_ply_80_no_socket_named_is_the_probes_default_socket(self):
+    def test_d_ply_80_no_socket_named_is_the_probes_default_socket_at_seq_0(self):
+        # The lead's call C4 (the second rechecks of e124a42): every shell
+        # since 0.17.0 puts --socket and --seq on its lock verbs, so one that
+        # names no socket, or an empty one, is a person's or a harness's. Its
+        # own default socket comes from its environment, not the probe's, and
+        # its number orders nothing a shell issued, so it is listed against
+        # the probe's default socket at 0, whatever its --seq says: still
+        # listed, and deciding no word. The probe here asks about its own
+        # default socket, the suite's sandbox's (tests/helper_loader.py
+        # points XDG_RUNTIME_DIR there at import), never the owner's, so the
+        # stand-ins' socketless verbs are on it. Before C4 they were listed
+        # at 21, 46 and 22, numbers a reattach would take over.
         other = self.stand_in()
         default = helper.default_socket_path()
+        self.assertTrue(default.startswith(str(helper_loader.SANDBOX) + os.sep), default)
         self.assertNotEqual(default, self.sock)
-        base = [sys.executable, "-I", "-S", other, "player", "stop"]
-        self.started(base + ["--seq", "21"])
-        self.started(base + ["--socket", "", "--seq", "22"])
-        self.started(base + ["--socket", self.sock, "--seq", "23"])
+        base = [sys.executable, "-I", "-S", other, "player"]
+        self.started(base + ["stop", "--seq", "21"])
+        self.started(base + ["start", "--seq", "46", "--id", "t:bbc1.uk"])
+        self.started(base + ["stop", "--socket", "", "--seq", "22"])
+        self.started(base + ["stop", "--socket", self.sock, "--seq", "23"])
+        self.started(base + ["stop", "--socket", default, "--seq", "24"])
         self.assertEqual([self.probe(default).get("pending"), self.probe().get("pending")],
-                         [[entry("stop", 21), entry("stop", 22)], [entry("stop", 23)]])
+                         [[entry("start", 0), entry("stop", 0), entry("stop", 0), entry("stop", 24)],
+                          [entry("stop", 23)]])
 
     def test_d_ply_80_the_highest_sixteen_live_verbs_are_listed_in_order(self):
         other = self.stand_in()

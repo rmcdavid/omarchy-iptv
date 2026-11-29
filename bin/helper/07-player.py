@@ -1241,7 +1241,10 @@ def find_player(sock_path: str) -> list[dict[str, Any]]:
 # parse refuses. A verb its parse refuses for another option (an unknown
 # one, a bad --from) is listed for the milliseconds it takes to exit. Read
 # but not seen: the private list a shell's verb carries in its environment,
-# which never holds --socket or --seq.
+# which never holds --socket or --seq. [2026-11-29, the lead's call C4: a
+# verb that names no --socket, or an empty one, is a person's or a
+# harness's, never a shell's; it is listed against the probe's default
+# socket at seq 0, whatever its --seq says (pending_entry).]
 #
 # PRIVACY (rule 5): an older shell's start carried ids, cache keys and the
 # user's mpv tokens on its argv. Nothing of another process's command line
@@ -1380,7 +1383,20 @@ def pending_entry(cmdline: list[str], sock_path: str, default_path: str | None) 
     (the probe's own default socket, None when it cannot be told) when it
     names none or an empty one -- and None otherwise. The whole reading of
     one command line, so the shared player-argv fixture's pendingCensus (dev
-    branch) runs the shipping decision."""
+    branch) runs the shipping decision.
+
+    A verb that names no `--socket`, or an empty one, is listed at seq 0,
+    whatever its `--seq` says (the lead's call C4 on D-PLY-80, under the
+    owner's standing authority of 2026-11-09). Every shell since 0.17.0
+    puts `--socket` and `--seq` on its `player start`, `restart` and `stop`,
+    so such a verb is a person's or a harness's: its own default socket
+    comes from ITS environment, which may not be the probe's (a scratch
+    XDG_RUNTIME_DIR), and its number orders nothing this shell issued.
+    Listed at its `--seq`, a reattach could take it over and its look stop
+    the player on the probe's socket. At 0 it is still listed, as a
+    person's seq-0 stop is, and decides no word (the shell asks seq > 0).
+    Its `--seq` still decides whether it is listed: one its own parse
+    refuses never reaches the lock."""
     matched = helper_player_verb(cmdline)
     if matched is None:
         return None
@@ -1404,7 +1420,9 @@ def pending_entry(cmdline: list[str], sock_path: str, default_path: str | None) 
     if theirs is None or theirs != sock_path:
         return None
     seq = pending_seq(text)
-    return None if seq is None else {"verb": verb, "seq": seq}
+    if seq is None:
+        return None
+    return {"verb": verb, "seq": seq if named else 0}
 
 
 def pending_cut(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:

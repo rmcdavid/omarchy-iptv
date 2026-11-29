@@ -8769,6 +8769,27 @@ checkCall("D-PLY-80: playerStopArgv, playerStartArgv and playerRestartArgv, as t
   },
   [[["playerStopArgv", true], ["playerStopArgv", true], ["playerStartArgv", true], ["playerRestartArgv", true]],
    [["player", "stop", true, true], ["player", "start", true, true], ["player", "restart", true, true]]])
+// The lead's call C4 (the second rechecks of e124a42; lane-ply80fix3,
+// 2026-11-29): a lock verb whose argv names no --socket, or an empty one,
+// is a person's or a harness's, never a shell's (the builders above keep
+// --socket on every verb the shell starts), and the helper lists it at seq 0
+// whatever its --seq says (pending_entry, over the fixture's cases in
+// tests/test_player_census.py). Read here as the shell reads a probe's
+// `pending`: such entries resync no counter and are no word, so a reattach
+// takes over or waits out nothing of them. Red on e124a42's fixture (the
+// socketless rows listed at 7 and 8) and on a model that counts a word at 0.
+checkCall("D-PLY-80 (C4): the fixture's socketless lock verbs are listed at 0, and as a probe's `pending` they resync nothing and decide no word, past the probe's issue or under a hold",
+  () => {
+    const pc = playerFixture.pendingCensus
+    const named = argv => { let v = null; argv.forEach((item, i) => { if (item === "--socket") v = argv[i + 1]; else if (item.indexOf("--socket=") === 0) v = item.slice(9) }); return v }
+    const socketless = pc.cases.filter(c => c.entry !== null && !named(c.argv))
+    // Under a record of 0 (nothing has run yet), where only their number
+    // keeps them from being a word, as during a hold.
+    const probe = Model.parsePlayerProbe(JSON.stringify({ ok: true, kind: "player.probe", running: true, seq: 0, pending: socketless.map(c => c.entry) }))
+    return [socketless.map(c => c.entry), probe.pending.length, Model.probeIssuedSeq(probe, 0), Model.probeForeignWord(probe, 0),
+            Model.probeForeignPending(probe, Model.PENDING_SEQ_MAX), Model.probeOlderStop(probe, 0)]
+  },
+  [[{ verb: "stop", seq: 0 }, { verb: "start", seq: 0 }, { verb: "stop", seq: 0 }], 3, 0, null, null, 0])
 // The decision table, as the shell reads it (lane-ply80-lock's rows, the
 // judge's J13): the census dropped to verb words and whole numbers, [] from
 // a helper too old to say; the number an answer resyncs past; the stop an
