@@ -1015,6 +1015,41 @@ that opened it.**
   is the condition of the release that ships D-PLY-80, D-PLY-83 and
   D-PLY-84 together (L4).]**
 
+**[2026-11-29, lane-ply83fix, on the code recheck of eb0f5ee: the hold a
+take-over's look or backstop opens asks at or past every verb of the other
+instance's still to act, not only the taken-over stop.**
+- Its `past` is the number below the lower of the record and the taken-over
+  stop (Math.min(stopSeq, record) - 1), where lane-ply83 built the number
+  below the stop and L1 named the stop's own number. Lane-ply83fix's
+  proposal, built so; the lead's to confirm or revert.
+- Why: a verb of that instance's numbered between the record and the stop
+  acts once the stop gives up on the lock. A lower stop the taken-over one
+  waited behind ladders the player, which a hold asked past the number below
+  the stop adopted and named ("Playback stopped" attached, the player named
+  over nothing unattended: the recheck's RC-J); a start still to run brings
+  its player up under an idle bar once that hold has ended with nothing past
+  it listed (its RC-K). Both were right, or stopped, on 9659d2f.
+- Below the record nothing acts (foreignWordOf), so the number asks every
+  listed verb that can. The bullet above that says the hold "counts nothing
+  of this instance's" no longer holds for this hold as written: a verb of
+  this instance's own still listed at or above the record is asked, and it
+  acts all the same, with no intent of this instance's outstanding. A hold
+  opened at a reattach keeps the probe's issue, as L1 has it.
+- Held by "D-PLY-83 (a lower stop)" and "D-PLY-83 (a lower start)" and by
+  the seeded world's widened scan (seeds 211 to 710, 5 and 8 later verbs,
+  and the seven seeds that met these orders), each red on eb0f5ee. Node
+  only; the cross-shell segment stays UNVERIFIED and is the condition of the
+  release that ships D-PLY-80, D-PLY-83 and D-PLY-84 together (L4).
+- Rule 15 over every census question asked past a probe's own issue found
+  D-PLY-83's tie once more, at the re-read of an ambiguous answer
+  (probeRetryTimer, above): it goes out at this instance's counter, which
+  the first answer's resync left at the record plus one, and asks past that,
+  so the other instance's next verb, carrying the same number, reads as this
+  instance's own, and a start of it listed there is stopped as a player this
+  instance cannot identify. Filed as D-PLY-85 (P4, open) and pinned as it
+  stands; its candidate, the re-read asking past the first probe's issue, is
+  a call beyond the lead's L1-L4 and is not built.]**
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this
@@ -2270,6 +2305,30 @@ confirmation that lists a later word ends the take-over.**
 - Held in node only; UNVERIFIED in a cage: the cross-shell segment is the
   condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
   together (L4).]**
+
+**[2026-11-29, lane-ply83fix, on the rechecks of eb0f5ee: the two choices
+the rule above makes now have checks of their own, and the hold it opens
+asks at or past every verb still to act.**
+- Only a stop taken over from another instance is read so (the intent
+  guard, `stopInherited`): the user's own stop, whose look or backstop lists
+  another instance's later start with its player up, keeps this instance's
+  own settle and stops the survivor. Held by "D-PLY-84 (the intent guard)",
+  red on the rule asked of every settle, which had passed the whole suite
+  (the code recheck's r1).
+- The highest listed word past the stop decides, in whichever order the
+  census lists them: a stop @8 over a start @7 taken over at 8, a start @8
+  over a stop @7 held. Held by "D-PLY-84 (two later words at one answer)",
+  red on the lowest deciding, which had passed the whole suite (the records
+  recheck's r5).
+- The hold's `past` is the number below the lower of the record and the
+  taken-over stop (4.5's bracket of this date), so the eight hold cells of
+  the table whose record is below the stop read `past 4`; every decision is
+  as before.
+- Still the lead's call: a hold the look opens that ends with nothing listed
+  adopts what plays, where 9659d2f's backstop stopped a survivor
+  (lane-ply83's P2, above), and with it the end of the recheck's RC-K
+  order, a lower start that runs once the stop and the later start gave up,
+  whose player is adopted and named; its check takes either reading.]**
 
 `stopping` is redefined, keeping the property name so its four existing read
 sites are untouched:

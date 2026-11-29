@@ -33262,6 +33262,14 @@ the release that ships D-PLY-80, D-PLY-83 and D-PLY-84 together (L4).
   over, which is below the stop, and it issues none after (rule 15, below).
   Mutant m8 (past the stop's own number) is red on the check that holds it
   and on that world seed.
+  [2026-11-29, lane-ply83fix, on the code recheck of eb0f5ee: and since
+  then at or past every verb of the other shell's still to act -- `past` is
+  the number below the lower of the record and the taken-over stop -- so a
+  lower verb of that shell's, numbered between the record and the stop, is
+  asked too (the recheck's blocker, settled at the end of this section). "It
+  counts nothing of this shell's" no longer holds as written: a verb of this
+  shell's own still listed at or above the record would be asked, and it acts
+  all the same, with no intent of this shell's outstanding.]
 
 ### L2's table, driven
 
@@ -33281,6 +33289,13 @@ shell's on that stop. 9659d2f's column is what it does; the last column is
 what D-PLY-80's rule as L2 states it says, and what the tree does, cell for
 cell (the check is green on the tree, and on 9659d2f differs in the 44
 marked cells).
+[2026-11-29, lane-ply83fix, on the records recheck of eb0f5ee: more
+exactly, the last column is the rule as L2 states it with this lane's
+`past` (its P1, below), where L2 named the taken-over stop's own number (6).
+And since the code recheck's blocker, settled at the end of this section,
+the eight hold cells whose record is 5, below the stop (2, 5, 8, 11, 38, 41,
+44 and 47), read `held start@7 past 4` on the tree; every decision is as the
+table shows.]
 
 | # | Answer to | Record | Player | @6 listed | Later word | 9659d2f | The rule, and the tree |
 |---|---|---|---|---|---|---|---|
@@ -33477,6 +33492,13 @@ title's id kept; its tail says what it holds now):
   that holds the lock") are green unchanged; since L2 their "backstop"
   answer reaches the hold's first poll, which their comments now say. The
   backstop's own cells are the table's.
+  [2026-11-29, lane-ply83fix, on the records recheck of eb0f5ee: their
+  comments said so for RQ1, RQ2 and "C1's hold at the held start's own
+  number", not for "a later stop waiting behind the later start that holds
+  the lock", whose comment still credited it with L2's choice of the highest
+  word; a mutant that made L2 act on the lowest passed the whole suite (the
+  recheck's r5, 4270 of 4270). Its comment is bracketed now, and L2's choice
+  has a check of its own, "D-PLY-84 (two later words at one answer)".]
 
 ### The seeded world: the other shell keeps issuing
 
@@ -33570,8 +33592,17 @@ read, it is inert: the rule needs a confirmation pending, which only the
 look and the backstop of a new settle (each opened by stop(),
 stopUnadoptedPlayer or settleOlderStop, which set the flag afresh) or
 lookForWithdrawn arm, and lookForWithdrawn needs a start of this shell's
-numbered below the stop in flight, which a take-over cannot have. The
-seeded world's census (tests/player-world.js) was not changed (rule 10): it
+numbered below the stop in flight, which a take-over cannot have.
+[2026-11-29, lane-ply83fix, on the code recheck of eb0f5ee (its RC-H,
+driven by it, not committed): not inert on one more path. A play made during
+the take-over's settle whose start is refused before it forks leaves
+`stopping` and `stopOlderStartOk` set and nothing named, so the take-over's
+own backstop arms a confirmation at 18.25 s and the rule reads the flag. It
+is still that settle's flag -- the stop running is the other shell's -- and
+the decision there (that shell's later start @7 held) is the rule's, where
+9659d2f ended the settle as stopped while @7 played under an idle bar.
+Clearing the flag in play() would be hygiene only, proposed to the lead.]
+The seeded world's census (tests/player-world.js) was not changed (rule 10): it
 lists every verb from its issue until it has run, as the helper's census
 does. The key-mutation patches (scripts/dev-harness/spikes/key-mutations/)
 all apply, 20 of 20, on cf4865f.
@@ -33582,6 +33613,11 @@ all apply, 20 of 20, on cf4865f.
   number below it) is this lane's choice against L1's and L2's "the
   taken-over stop's number"; the evidence is m8 and seed 43 above. Reverting
   it is the one token `root.stopSeq - 1` in applyProbe.
+  [2026-11-29, lane-ply83fix: that token is now `Math.min(root.stopSeq,
+  record) - 1`, the code recheck's candidate, after the recheck drove two
+  orders the number below the stop fails (its RC-J and RC-K); the bracket at
+  the end of this section. Both this number and lane-ply83's are proposals
+  against L1's literal one, which has the same gap.]
 - A hold a take-over's look opened that ends with nothing listed adopts the
   player there, where 9659d2f's backstop stopped a survivor, in the order
   where the taken-over stop and the later start both gave up on the lock
@@ -33597,6 +33633,14 @@ all apply, 20 of 20, on cf4865f.
 - A verb the other shell issues once this shell has stopped looking -- the
   hold ended and the player adopted, or the take-over's settle ended -- is
   beyond any census (the judge's R3); the world above does not ask it.
+- [2026-11-29, lane-ply83fix, on the code recheck of eb0f5ee (its RC-C,
+  driven by it): a hold whose first bound (`until`, 58.25 s for a start)
+  passes while the other shell still lists a later start ends there, and the
+  player then up is adopted and named; once that later start has loaded its
+  own channel, the health tick's status draws one zap of the adopted
+  channel back over it. By design -- the hold keeps its first bound, so that
+  no hold outlives it -- and it needs that shell to keep issuing for about a
+  minute; 9659d2f reached the same end sooner.]
 - D-PLY-81 (a stop that gave up and exited before the census) and D-PLY-82
   (a start holding the lock past about 24 s) stand as filed; their pins are
   green unchanged.
@@ -33609,3 +33653,204 @@ The counts: node 4260 -> 4270 (NODE_CHECKS_MIN raised), 0 failures; python
 3170 by discovery, unchanged, no helper file touched; the full gate on the
 committed tree is in this lane's result. The crash journal read 89 at this
 lane's start and after every run; the lane started no Qt process of its own.
+
+### The rechecks of eb0f5ee, settled (lane-ply83fix, 2026-11-29)
+
+[2026-11-29, lane-ply83fix. The code recheck and the records recheck of
+eb0f5ee both read "blocked". Settled on branch ply83 in 3390c46 (the code,
+the checks and D-PLY-85's row) and the records commit that carries this
+bracket, red first, in the same worktree after lane-ply83. Every must-fix
+finding is fixed; the others are recorded where they were stated or
+proposed to the lead below. No helper change (L3): python is 3170 by
+discovery, unchanged. Nothing was watched on a real player or in a cage:
+the cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
+condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
+together (L4).]
+
+**1. The take-over's hold forgot the other shell's verbs between the record
+and the taken-over stop** (the code recheck's blocker, must-fix). A hold a
+take-over's look or backstop opened asked past the number below the stop
+(lane-ply83's P1). A verb of that shell's numbered between the record and
+the stop acts once the stop gives up on the lock, and nothing asked it:
+- RC-J: the reattach finds the other shell's start @5 holding the lock over
+  X and two stops of it, @8 and @9, and takes @9 over; @8 then takes the
+  lock and ladders X (record 8), and the look lists a later start @10:
+  held. @9 and @10 give up behind @8; the poll lists @8 alone. eb0f5ee
+  adopted X and named it, and @8 killed it: "Playback stopped" attached, X
+  named over no player unattended. 9659d2f: the early look, then nothing
+  named or told.
+- RC-K: start @5 holding the lock with no player yet, start @7 waiting,
+  stop @9 taken over, start @10 listed at the look: held. @9 and @10 give
+  up; the poll lists @5 and @7. eb0f5ee ended the hold idle there (nothing
+  past 8 listed) and asked nothing again, and @7's Z played unnamed under an
+  idle bar, D-PLY-84's own symptom. 9659d2f: the backstop stopped Z.
+
+Fixed: the hold's `past` is the number below the lower of the record and
+the taken-over stop, `Math.min(root.stopSeq, record) - 1` in applyProbe,
+the code recheck's candidate. Below the record nothing acts
+(foreignWordOf), so the number asks every listed verb that can act. A verb
+of this shell's own still listed at or above the record is asked as well,
+and it acts all the same, with no intent of this shell's outstanding; a
+hold opened at a reattach keeps the probe's issue, as L1 has it. Built as
+lane-ply83fix's proposal: L1 and L2 named the stop's own number, which has
+the same gap (mutant f2 below), and lane-ply83's number below the stop has
+it too (f1). On the tree RC-J takes @8 over at the poll, nothing named or
+told, attached or not; RC-K keeps waiting on @7 and then adopts and names
+Z.
+
+Held by:
+- "D-PLY-83 (a lower stop)": RC-J, both arms.
+- "D-PLY-83 (a lower start)": RC-K. It takes either truthful end, Z adopted
+  and named or stopped by this shell, because which of the two is
+  lane-ply83's P2, still the lead's call; it is red on Z unnamed under an
+  idle bar.
+- "D-PLY-83 and D-PLY-84 (seeded world, the rechecks' scan)": the code
+  recheck's widened scan, committed. Seeds 211 to 710, 5 and 8 later verbs,
+  the three arms, nothing played here, and its seven seeds that met these
+  orders: hold k = 5 seed 385; hold k = 8 seeds 347, 412, 454 and 455;
+  take-over k = 8 seed 627; and with restarts in the chain, hold k = 5 seed
+  180. world83 takes the recheck's restart draw only when asked, so every
+  committed seed draws as before (the 60-seed row is unchanged, 0 in every
+  arm). Each of the seven is a last verb that gave up on the lock, graded
+  on the naming only.
+
+  | Arm | k | eb0f5ee | 9659d2f | tree |
+  |---|---|---|---|---|
+  | hold | 5 | 1 | 255 | 0 |
+  | hold | 8 | 4 | 278 | 0 |
+  | take-over | 5 | 0 | 6 | 0 |
+  | take-over | 8 | 1 | 12 | 0 |
+  | backstop | 5 | 0 | 47 | 0 |
+  | backstop | 8 | 0 | 39 | 0 |
+  | the seven seeds | | 7 wrong | 4 wrong (347, 455, 627 right) | 0 |
+
+- "D-PLY-84 (L2's table)", amended: its eight hold cells whose record is 5,
+  below the stop (2, 5, 8, 11, 38, 41, 44 and 47), read `held start@7 past
+  4`, were `past 5`; every decision as before, and its want is computed as
+  `Math.min(6, record) - 1`.
+
+**2. No check held L2's intent guard** (the code recheck, must-fix).
+"D-PLY-84 (the intent guard)", its RC-I, look and backstop: the user's own
+stop of X @7, whose answer lists another instance's start @8 with its
+player up, keeps this shell's own settle and stops the survivor (stops 7 and
+10), no hold, nothing named. Green on eb0f5ee and on 9659d2f; red on r1
+(L2 asked of every settle, without `stopInherited`: a hold on start @8, no
+stop sent), which had passed the whole suite, 4270 of 4270.
+
+**3. No check held which listed word decides at L2's own answers** (the
+records recheck, must-fix). "D-PLY-84 (two later words at one answer)", its
+four orders: the look's [start 7, stop 8] under record 5 with X up taken
+over at 8; the look's [stop 7, start 8] held on 8 (`past` 4); the
+backstop's [stop 7, start 8] under record 7 with no player held on 8
+(`past` 5); the backstop's [start 7, stop 8] under record 7 with X up taken
+over at 8. Red on r5 (the lowest deciding, each row the other way), which
+had passed the whole suite; on eb0f5ee red on the second row's `past`
+only; on 9659d2f only the last row reads so. The C1 word check's comment
+is bracketed (it holds the poll's choice since L2, not L2's), and so is
+this section's sentence that said the C1 comments all said so.
+
+**4. The nits**, settled in the records: the L2 table's last column is the
+rule with lane-ply83's `past`, not L2's words (bracket after its
+header); the look branch's code comment in applyProbe still said the
+backstop decides a later word and stops what is left (bracket there); the
+"inert" paragraph missed RC-H's path, a play during the take-over's
+settle whose start is refused before it forks (bracket there, the recheck's
+drive, not committed); "What stays open" gains RC-C, a hold's first bound
+passing while a later start is listed. The six citations of the removed
+name, cited bare by lane-ply83 rather than under a waiver: no action, as
+the recheck said.
+
+**5. Rule 15: every census question, and every take-over rule, whose lower
+bound can leave out a verb still to act** (the search the blocker named).
+- The reattach's question, past the probe's issue: at a new Service
+  object's first probe the issue is 0 and every verb another instance
+  issued is past it; a hold keeps its opening number (L1). Cleared.
+- The hold a take-over's confirmation opens: the blocker, fixed above.
+- L2's question, past the taken-over stop: by design it asks only words
+  past the stop. With none past it listed, the confirmation is left to the
+  take-over's own rules, and a lower verb then meets three of them:
+  - the look's give-up stop, which asks the taken-over stop alone
+    (probeListsVerb at `stopSeq`): a lower stop laddering the player draws
+    a stop of this shell's beside it, numbered past every listed verb --
+    idle either way, D-PLY-40's noise, no wrong end;
+  - the backstop's survivor stop: the same, over a player a lower start
+    brought up, idle and truthful (D3's reading);
+  - the backstop's "the detached stop landed after all", with no player up
+    and a lower start still listed that will act: the settle ends as
+    stopped and that start then plays under an idle bar. That is D-PLY-82's
+    class, a start below the taken-over stop that outlives it, filed open
+    as a design call (how long to look, against what bound); not changed
+    here. An L2 hold, where one is open, now waits such a start out.
+- The re-read of an ambiguous answer (probeRetryTimer): asked past its own
+  issue, which the first answer's resync left at the record plus one, so
+  the other shell's next verb at that number reads as this shell's own --
+  D-PLY-83's tie at the re-read. Driven: a start @6 listed at the re-read
+  (record 5) draws a stop @7 of this shell's ("a player this shell cannot
+  identify"), where the same start listed at the first answer is waited
+  out; a stop @6 there draws a stop @7 beside it; @7 is asked. Filed as
+  D-PLY-85 (P4, open) and pinned as it stands, "D-PLY-85 (open, the residual
+  pinned)", red on its candidate (the re-read asking past the first
+  probe's issue, kept when it is armed, a hold it opens keeping that number),
+  which over the service checks through the end of D-PLY-80's block (204)
+  turns only the pin red. Not built: L1 is the hold's rule, and this is a
+  decision beyond L1-L4. It predates the branch: over 9659d2f's code the
+  pin reads the same but for the hold's `past` field.
+- L1's lock-verb claim, re-read over the code recheck's wider list
+  (handlePlayerGone, the control play-failure restore of previousPlaying,
+  refusedWhilePlaying, probeRetryTimer, healthTimer, playerSocketTimer,
+  olderRestartTimer): none issues a lock verb with a hold open. Cleared, as
+  the recheck found.
+
+**6. Red first and the mutants.** The whole node suite: the tree 4276
+checks, 0 failures; over eb0f5ee's Service-player.js, 4276 and 5 failures
+(the four new checks the blocker and the records recheck need, and the
+amended table; the intent guard is green there, held by r1); over 9659d2f's
+Service-player.js, Service.qml and model, 4276 and 17 (lane-ply83's twelve,
+the same four, and the pin on its `past` field). The fast driver (the
+service checks through the end of D-PLY-80's block, 203 before the pin was
+added) took each one-decision mutant: lane-ply83's m1-m17 adapted to the
+new number, and this lane's f1-f7, r1 and r5.
+
+| Mutant | Failures of 203 |
+|---|---|
+| m1 the poll asks its own issue | 15 |
+| m2 the poll asks at or below the hold's number | 7 |
+| m3 `past` taken from the poll | 9 |
+| m4 L2's no-player arm removed | 7 |
+| m5 L2 at the look only | 8 |
+| m6 L2 at the backstop only | 11 |
+| m7 the take-over's hold past the record | 9 |
+| m8 the take-over's hold past the stop's own number | 9 |
+| m9 the reattach's hold past the resynced counter | 8 |
+| m10 L2 asked past 0 | 5 |
+| m11 L2 asked past the probe's issue | 14 |
+| m12 the hold's stop half removed | 32 |
+| m13 L2's stop half removed | 6 |
+| m14 L2's start half removed | 16 |
+| m15 a listed word ends no take-over | 15 |
+| m16 `past` always 0 | 7 |
+| m17 (model) foreignWordOf counts a word at 0 | 0; over the whole suite 1 of 4276 (C4) |
+| f1 the hold past the number below the stop (eb0f5ee's) | 5 |
+| f2 the hold past the stop's own number (L1's literal) | 9 |
+| f3 the hold past the lower of the record and the stop itself | 9 |
+| f4 the hold past the number below the higher of the two | 7 |
+| f5 the hold past the number below the record alone | 4 |
+| f6 the hold past the probe's issue | 12 |
+| f7 the hold past the held word's own number | 12 |
+| r1 L2 asked of every settle (no `stopInherited`) | 1 (the intent guard) |
+| r5 L2 acting on the lowest listed word | 1 (two later words) |
+
+f5 is red on the `past` readings only and equal in behaviour (above the
+stop the record bounds the same verbs), as m16 is. f1 to f4, f6 and f7 are
+red on the lower stop, the lower start and the scan, each a wrong end.
+
+**7. Proposed to the lead, not decided here.**
+- The hold's number (lane-ply83's P1, revised): `Math.min(stopSeq,
+  record) - 1`, built so; reverting it is that one expression.
+- Lane-ply83's P2 stands: a hold a take-over opened that ends with nothing
+  listed adopts what plays, where 9659d2f's backstop stopped a survivor
+  (D3). It also decides RC-K's end: the tree adopts and names Z, D3's
+  reading would stop it; both are truthful, and its check takes either.
+- Clearing `stopInherited` in play() (RC-H's path): hygiene only; the
+  decision there is the rule's either way.
+- D-PLY-85's candidate, above.
