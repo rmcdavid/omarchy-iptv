@@ -7873,6 +7873,16 @@ checkCall("play fork (D-PLY-28): a start owed -- queued behind a probe, or a ref
   Model.playFork({ playerPending: true, startOwed: "yes" })
 ], ["start", "start", "start", false, "zap"])
 
+// D-PLY-80 (lane-ply80s, 2026-11-28): a reattach waiting out another
+// instance's start or restart (`held`) is a start over an attached socket,
+// a birth edge and a busy control slot alike; only a strict true counts.
+// Red on 9a1da41 (no input).
+checkCall("play fork (D-PLY-80): while the reattach waits out another instance's start, a play is a start over an attached socket, the birth edge and a busy control slot; only a strict true counts", () => [
+  Model.playFork({ socketAttached: true, held: true }), Model.playFork({ playerPending: true, held: true }),
+  Model.playFork({ socketAttached: true, controlBusy: true, held: true }), Model.playForkBlind({ playerPending: true, held: true }),
+  Model.playFork({ socketAttached: true, held: "yes" }), Model.playFork({ socketAttached: true, held: false })
+], ["start", "start", "start", false, "zap", "zap"])
+
 // zapArgs: Service.qml.playArgs, lifted. The additive flags decide whether
 // the far end refreshes the player's own now-playing record at all
 // (`cmd_play` computes `session = bool(scope or since)`), and this was the
@@ -8705,6 +8715,96 @@ check("parsePlayerProbe: `relay` keeps true and false and reads anything else as
   [true, false, "true", 1, null, undefined].map(v => Model.parsePlayerProbe(JSON.stringify(Object.assign({}, probeFixture.reply, { relay: v }))).relay)
     .concat([Model.parsePlayerProbe("").relay]),
   [true, false, null, null, null, null, null])
+// D-PLY-80 (lane-ply80s, 2026-11-28): the probe's census, `pending`, the
+// node half of the shared fixture (lane-ply80h's pendingCensus; the python
+// half is tests/test_player_census.py). The probe vector's `pending` as the
+// shell reads it; [] from a helper too old to say. Red on 9a1da41 (no field).
+checkCall("D-PLY-80: parsePlayerProbe reads the shared probe vector's `pending` as the helper wrote it, and an answer without the field as []",
+  () => [Model.parsePlayerProbe(probeBody).pending, probeFixture.keys.indexOf("pending") !== -1,
+         Model.parsePlayerProbe(JSON.stringify(Object.assign({}, probeFixture.reply, { pending: undefined }))).pending,
+         Model.parsePlayerProbe(JSON.stringify(Object.assign({}, probeFixture.reply, { pending: "stop 43" }))).pending],
+  [probeFixture.reply.pending, true, [], []])
+// The helper's bounds on the list, read by the model: the same cap and the
+// same end kept (pending_cut over `cut.entries` gives `cut.kept`, three ties
+// at one number among them), the same verb words, and a number above SEQ_MAX
+// read as 0, as the helper lists it (seqText's whole numbers within an int,
+// where the two meet: the helper never writes one above SEQ_MAX, so the
+// model's reading of one is its own vector).
+checkCall("D-PLY-80: Model.playerPendingVerbs keeps the fixture's highest 16 by number and then verb, as pending_cut does, with the helper's cap, verb words and SEQ_MAX",
+  () => {
+    const pc = playerFixture.pendingCensus
+    const asNumber = pc.seqText.filter(([text]) => typeof text === "string" && /^[0-9]+$/.test(text) && Number(text) <= 2147483647)
+    return [Model.playerPendingVerbs(pc.cut.entries), Model.PENDING_VERBS_MAX === pc.pendingMax, Model.PENDING_SEQ_MAX === pc.seqMax,
+            Model.PENDING_VERB_WORDS.slice().sort(), asNumber.map(([text]) => (Model.playerPendingVerbs([{ verb: "stop", seq: Number(text) }])[0] || {}).seq),
+            Model.playerPendingVerbs(pc.cases.filter(c => c.entry !== null).map(c => c.entry)).length]
+  },
+  [playerFixture.pendingCensus.cut.kept, true, true, playerFixture.pendingCensus.verbs,
+   playerFixture.pendingCensus.seqText.filter(([text]) => typeof text === "string" && /^[0-9]+$/.test(text) && Number(text) <= 2147483647).map(([, seq]) => seq), 16])
+// The census's contract (the judge's B): `--socket` and `--seq` stay on the
+// COMMAND of every lock verb the shell starts -- a stop through
+// Model.helperArgv as execDetached starts it, a start and a restart through
+// Model.helperSpawn as Service.runHelper starts them -- where the helper's
+// census reads them off /proc; a builder that moved either into the
+// environment would hide the verb from every other instance's probe. The
+// fixture's builder cases, and the same asked of the builders directly.
+checkCall("D-PLY-80: playerStopArgv, playerStartArgv and playerRestartArgv, as the shell starts them, keep --socket and --seq on the command -- the fixture's builder cases, and each builder read for both flags beside their values",
+  () => {
+    const pc = playerFixture.pendingCensus
+    const built = pc.cases.filter(c => c.builder).map(c => {
+      let argv = Model.helperArgv(pc.helper, Model[c.builder.call](...c.builder.args))
+      if (c.builder.spawn) argv = Model.helperSpawn(argv, {}).command
+      return [c.builder.call, JSON.stringify(argv) === JSON.stringify(c.argv)]
+    })
+    const S = "/run/user/1000/omarchy-iptv/mpv.sock"
+    const at = (cmd, flag, value) => { const i = cmd.indexOf(flag); return i !== -1 && cmd[i + 1] === value }
+    const commands = [
+      Model.helperArgv("/h/omarchy-iptv", Model.playerStopArgv(S, 21, "")),
+      Model.helperSpawn(Model.helperArgv("/h/omarchy-iptv", Model.playerStartArgv(S, "/c/sources/k", "t:x", 22, "g:uk", 1, ["--volume=5"], 7, false, "0123456789abcdef0123456789abcdef")), {}).command,
+      Model.helperSpawn(Model.helperArgv("/h/omarchy-iptv", Model.playerRestartArgv(S, "/c/sources/k", "t:x", 23, "g:uk", 1, [], "term", 7, false, "0123456789abcdef0123456789abcdef")), {}).command
+    ]
+    return [built, commands.map((cmd, i) => [cmd[3], cmd[4], at(cmd, "--socket", S), at(cmd, "--seq", String(21 + i))])]
+  },
+  [[["playerStopArgv", true], ["playerStopArgv", true], ["playerStartArgv", true], ["playerRestartArgv", true]],
+   [["player", "stop", true, true], ["player", "start", true, true], ["player", "restart", true, true]]])
+// The decision table, as the shell reads it (lane-ply80-lock's rows, the
+// judge's J13): the census dropped to verb words and whole numbers, [] from
+// a helper too old to say; the number an answer resyncs past; the stop an
+// answer says is owed; and the last foreign word -- the highest acting
+// entry numbered past the probe's own issue (above 0, at or above the
+// record), a start tying a stop waited for -- and, during a hold, the
+// highest acting entry at or below the hold's number.
+checkCall("D-PLY-80: the probe's census as the shell reads it -- verbs and numbers only, [] from a helper too old to say; the number the answer resyncs past, the stop it says is owed and the last foreign word, counting only what was numbered past the probe's own issue", () => {
+  const P = (seq, pending) => Model.parsePlayerProbe(JSON.stringify({ ok: true, kind: "player.probe", running: true, seq, pending }))
+  return [
+    Model.parsePlayerProbe(JSON.stringify({ ok: true, kind: "player.probe", running: true, seq: 3 })).pending,
+    Model.parsePlayerProbe("garbage").pending,
+    P(3, [{ verb: "stop", seq: 7 }, { verb: "probe", seq: 9 }, { verb: "stop", seq: -1 }, { verb: "start", seq: 1.5 }, { verb: "start", seq: "8" }, null, { verb: "restart", seq: 2147483648 }, { verb: "__proto__", seq: 4 }, { verb: ["stop"], seq: 5 }, { verb: "stop", seq: 2147483646 }]).pending,
+    Model.probeIssuedSeq(P(3, [{ verb: "stop", seq: 7 }]), 0),
+    Model.probeIssuedSeq(P(3, [{ verb: "stop", seq: 7 }]), 7),
+    Model.probeIssuedSeq(P(9, [{ verb: "stop", seq: 7 }]), 0),
+    Model.probeOlderStop(P(3, [{ verb: "stop", seq: 7 }]), 0),
+    Model.probeOlderStop(P(3, [{ verb: "stop", seq: 7 }]), 7),
+    Model.probeOlderStop(P(9, [{ verb: "stop", seq: 7 }]), 0),
+    Model.probeOlderStop(P(7, [{ verb: "stop", seq: 7 }]), 0),
+    Model.probeOlderStop(P(3, [{ verb: "stop", seq: 7 }, { verb: "start", seq: 8 }]), 0),
+    Model.probeOlderStop(P(3, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 7 }]), 0),
+    Model.probeOlderStop(P(3, [{ verb: "stop", seq: 0 }]), 0),
+    Model.probeOlderStop(P(3, []), 0),
+    Model.probeForeignWord(P(5, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]), 0),
+    Model.probeForeignWord(P(5, [{ verb: "stop", seq: 6 }, { verb: "start", seq: 7 }]), 0),
+    Model.probeForeignWord(P(3, [{ verb: "stop", seq: 7 }, { verb: "start", seq: 7 }]), 0),
+    Model.probeForeignWord(P(3, [{ verb: "start", seq: 7 }, { verb: "stop", seq: 7 }]), 0),
+    Model.probeForeignWord(P(8, [{ verb: "stop", seq: 6 }, { verb: "stop", seq: 0 }]), 0),
+    Model.probeForeignWord(P(5, [{ verb: "stop", seq: 6 }]), 6),
+    Model.probeForeignPending(P(6, [{ verb: "start", seq: 7 }, { verb: "stop", seq: 9 }]), 8),
+    Model.probeForeignPending(P(8, [{ verb: "start", seq: 7 }]), 8),
+    [Model.probeListsVerb(P(5, [{ verb: "stop", seq: 6 }]), "stop", 6), Model.probeListsVerb(P(5, [{ verb: "start", seq: 6 }]), "stop", 6), Model.probeListsVerb(null, "stop", 6)],
+    [Model.probeIssuedSeq(null, 0), Model.probeForeignWord(undefined, 0), Model.probeForeignPending({ seq: 1, pending: [null, { verb: "stop", seq: "x" }] }, 9)]
+  ]
+}, [[], [], [{ verb: "stop", seq: 0 }, { verb: "stop", seq: 7 }], 7, 3, 9, 7, 0, 0, 7, 0, 7, 0, 0,
+    { verb: "stop", seq: 6 }, { verb: "start", seq: 7 }, { verb: "start", seq: 7 }, { verb: "start", seq: 7 }, null, null,
+    { verb: "start", seq: 7 }, null, [true, false, false], [0, null, null]])
+
 // D-SINK-102, decision 15: which older players cannot be made safe.
 check("olderPlayerUnsafe: unsafe when the TLS readings are not safe or the relay said it did not answer; a relay null (an old helper) keeps the TLS verdict",
   [[{ safe: true }, true], [{ safe: true }, null], [{ safe: true }, undefined], [{ safe: true }, false],

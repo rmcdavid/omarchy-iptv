@@ -273,10 +273,17 @@ function playerVerbBoundMs(kind) {
 // read that edge as a player coming up: the first play at every shell start
 // went out as a lock-free zap, and one slower than the socket hunt's burst
 // was lost to the hunt's probe.
+//
+// D-PLY-80 (2026-11-28): `held` -- the reattach is waiting out another
+// instance's start or restart that has still to finish at the lock
+// (Service holdForForeign) -- answers "start" too: the player found then is
+// that verb's to reload or replace, or that instance's stop's to ladder, so a
+// play is a start numbered past every listed verb, which the lock and the
+// seq rule order after them, never a lock-free zap into that player.
 function playFork(state) {
   var s = state || {}
   var playerUp = !!s.socketAttached || !!s.playerPending
-  if (!playerUp || s.stopping || s.restartOwed === true || s.startOwed === true) return "start"
+  if (!playerUp || s.stopping || s.restartOwed === true || s.startOwed === true || s.held === true) return "start"
   if (s.controlBusy) return "queue"
   return "zap"
 }
@@ -1005,8 +1012,145 @@ function playerLaunch(raw) {
   return typeof raw === "string" && PLAYER_LAUNCH_WORDS.indexOf(raw) !== -1 ? raw : null
 }
 
+// D-PLY-80 (2026-11-28, the judge's synthesis of lane-ply80-lock's census):
+// the verbs that take the player lock, as `player probe` lists them in its
+// `pending` field (bin/helper/07-player.py, pending_player_verbs), and the
+// helper's own bounds on that list: at most PENDING_MAX entries, the highest
+// kept, and a number above SEQ_MAX listed as 0, a terminal verb's (it runs
+// and leaves a record that reads as none). Declared above every function of
+// this part that names them (declared first).
+var PENDING_VERB_WORDS = ["restart", "start", "stop"]
+var PENDING_VERBS_MAX = 16
+var PENDING_SEQ_MAX = 2147483645
+// How often a reattach that waits out another instance's start or restart
+// asks the probe again (D-PLY-80): fixed, bounded by that
+// verb's own watchdog (playerWatchdogMs).
+var FOREIGN_HOLD_POLL_MS = 1000
+
+// D-PLY-80: the probe's `pending`, read. Each entry a verb word of
+// PENDING_VERB_WORDS and the --seq its argv names, an integer from 0 to
+// 2**31 - 1; anything else is dropped. A number above PENDING_SEQ_MAX reads
+// as 0, as the helper lists it, so no census number resyncs the counter past
+// a QML int (the judge's J4, the lock critic's K4). Sorted by number and then
+// verb, ascending, with the LAST PENDING_VERBS_MAX kept: the helper's
+// pending_cut, the same end (the shared fixture's `pendingCensus.cut`). []
+// from a helper too old to say, which keeps today's path.
+function playerPendingVerbs(raw) {
+  var list = Array.isArray(raw) ? raw : []
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i]
+    if (!item || typeof item !== "object") continue
+    var verb = item.verb
+    var seq = item.seq
+    if (typeof verb !== "string" || PENDING_VERB_WORDS.indexOf(verb) === -1) continue
+    if (typeof seq !== "number" || !isFinite(seq) || Math.floor(seq) !== seq || seq < 0 || seq > 2147483647) continue
+    out.push({ verb: verb, seq: seq > PENDING_SEQ_MAX || seq === 0 ? 0 : seq })
+  }
+  out.sort(function (a, b) { return a.seq !== b.seq ? a.seq - b.seq : (a.verb < b.verb ? -1 : a.verb > b.verb ? 1 : 0) })
+  return out.slice(Math.max(0, out.length - PENDING_VERBS_MAX))
+}
+
+// D-PLY-80: the entries of a probe answer's `pending` that name a lock verb
+// and a number, whatever shape `probe` has (a parsed answer, or anything).
+function pendingEntries(probe) {
+  var p = probe && typeof probe === "object" ? probe : {}
+  var list = Array.isArray(p.pending) ? p.pending : []
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i]
+    if (!e || typeof e !== "object") continue
+    var verb = str(e.verb)
+    var seq = Math.floor(Number(e.seq))
+    if (PENDING_VERB_WORDS.indexOf(verb) === -1 || !isFinite(seq)) continue
+    out.push({ verb: verb, seq: seq })
+  }
+  return out
+}
+
+// D-PLY-80: the number a probe's answer resyncs the counter past -- the
+// lock record's, or a higher one a verb still to finish carries, when this
+// instance did not issue it: numbered past `issuedAt` (playSeq when the
+// probe went out; every verb this instance issued before it carries a number
+// at or below it, so its own waiting verbs move nothing, and every verb
+// another instance issued is past it at a new Service object's first probe,
+// issuedAt 0). An older shell that numbered intents after its last recorded
+// verb -- a zap, a start refused before it held the lock -- sent its stop
+// past the record, and that stop is what this reads (D-PLY-80's second order).
+function probeIssuedSeq(probe, issuedAt) {
+  var p = probe && typeof probe === "object" ? probe : {}
+  var issued = Math.floor(Number(issuedAt)) || 0
+  var top = Math.max(0, Math.floor(Number(p.seq)) || 0)
+  var pending = pendingEntries(p)
+  for (var i = 0; i < pending.length; i++) {
+    if (pending[i].seq > issued && pending[i].seq > top) top = pending[i].seq
+  }
+  return top
+}
+
+// D-PLY-80: the highest entry that will act when it reaches the lock, among
+// those `foreign` admits: above 0 (a terminal verb orders nothing) and at or
+// above the record (one below it is superseded and does nothing). Whatever
+// order the lock grants them in, check_seq makes the highest one's effect the
+// end state: a stop's no player, a start's or a restart's its player. At one
+// number a start or a restart outranks a stop, because the end state is then
+// the grant order's, so it is waited for (the judge's J13). -> { verb, seq }
+// or null.
+function foreignWordOf(probe, foreign) {
+  var p = probe && typeof probe === "object" ? probe : {}
+  var record = Math.max(0, Math.floor(Number(p.seq)) || 0)
+  var pending = pendingEntries(p)
+  var word = null
+  for (var i = 0; i < pending.length; i++) {
+    var e = pending[i]
+    if (!(e.seq > 0) || e.seq < record || !foreign(e.seq)) continue
+    if (word === null || e.seq > word.seq || (e.seq === word.seq && word.verb === "stop" && e.verb !== "stop")) word = { verb: e.verb, seq: e.seq }
+  }
+  return word
+}
+
+// D-PLY-80: the last word another instance has still to say at the lock, as
+// a reattach reads it -- the highest acting entry numbered past `issuedAt`,
+// which this instance did not issue (foreignWordOf). A stop is taken over as
+// this instance's own settle (Service settleOlderStop); a start or a restart
+// is waited out (holdForForeign) and the player it leaves adopted after.
+function probeForeignWord(probe, issuedAt) {
+  var issued = Math.floor(Number(issuedAt)) || 0
+  return foreignWordOf(probe, function (seq) { return seq > issued })
+}
+
+// D-PLY-80: the same question during a hold, once this instance has numbered
+// past the other's verbs (the resync): those are the entries at or below
+// `top`, the hold's own number, and this instance's are all above it.
+function probeForeignPending(probe, top) {
+  var limit = Math.floor(Number(top)) || 0
+  return foreignWordOf(probe, function (seq) { return seq <= limit })
+}
+
+// D-PLY-80: whether the answer lists `verb` at `seq` -- a stop taken over,
+// still to finish (the 5 s look's question, Service applyProbe).
+function probeListsVerb(probe, verb, seq) {
+  var pending = pendingEntries(probe)
+  var v = str(verb)
+  var n = Math.floor(Number(seq))
+  for (var i = 0; i < pending.length; i++) {
+    if (pending[i].verb === v && pending[i].seq === n) return true
+  }
+  return false
+}
+
+// D-PLY-80: the stop an answer says is owed -- another instance's last word,
+// when that word is a stop -- as its number, or 0 when none is. Kept for the
+// decision table (lane-ply80-lock's design); the shell asks probeForeignWord.
+// A stop on the CLI's `--seq 0` is never owed: it stops whatever plays when
+// it runs, and the shell learns of it as it always has (U6).
+function probeOlderStop(probe, issuedAt) {
+  var word = probeForeignWord(probe, issuedAt)
+  return word !== null && word.verb === "stop" ? word.seq : 0
+}
+
 function parsePlayerProbe(text) {
-  var empty = { valid: false, running: false, responsive: false, pid: null, idle: null, stash: null, owner: null, seq: 0, rewind: null, tls: null, launch: null, relay: null }
+  var empty = { valid: false, running: false, responsive: false, pid: null, idle: null, stash: null, owner: null, seq: 0, rewind: null, tls: null, launch: null, relay: null, pending: [] }
   var doc = parseJsonObject(text)
   if (!doc || doc.ok !== true || str(doc.kind) !== "player.probe") return empty
   var pid = Math.floor(Number(doc.pid))
@@ -1030,7 +1174,10 @@ function parsePlayerProbe(text) {
     launch: playerLaunch(doc.launch),
     // D-SINK-102: whether the player's relay answered as its own; null from
     // a helper too old to say, which keeps today's path.
-    relay: doc.relay === true ? true : doc.relay === false ? false : null
+    relay: doc.relay === true ? true : doc.relay === false ? false : null,
+    // D-PLY-80: the verbs that take the lock and had not finished when the
+    // probe read /proc (playerPendingVerbs); [] from a helper too old to say.
+    pending: playerPendingVerbs(doc.pending)
   }
 }
 
@@ -1534,7 +1681,10 @@ export {
   adoptedSourceMatches, adoptedChannelReach, olderRestartDisposition,
   olderRestartKeepsPause, olderRestartWith, olderPlayerIdentity,
   sameOlderPlayer, olderRestartOpen, playerTlsVerdict, PLAYER_LAUNCH_WORDS,
-  playerLaunch, parsePlayerProbe, olderPlayerUnsafe, parsePlayerEvent,
+  playerLaunch, PENDING_VERB_WORDS, PENDING_VERBS_MAX, PENDING_SEQ_MAX,
+  FOREIGN_HOLD_POLL_MS, playerPendingVerbs, pendingEntries, probeIssuedSeq,
+  foreignWordOf, probeForeignWord, probeForeignPending, probeListsVerb,
+  probeOlderStop, parsePlayerProbe, olderPlayerUnsafe, parsePlayerEvent,
   playerEntryId, endedVerdict, probeVerdict, playerDeathKind,
   playerSessionFollowUp, playerRouterState, pushPlayerLog, routePlayerEvent,
   rememberEntryOwner, RELAY_ASK_TIMEOUT_MS, relayHandle, relayAsk,
