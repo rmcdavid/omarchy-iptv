@@ -4192,7 +4192,12 @@ Performance budget (10k channels):
     (`MAX_CLIPBOARD_CHARS`, D-CLIP-1); `config shield` (modes, a verdict
     and two path components); `player probe` and `status` (the stash and
     owner records this plugin writes into the player, whose name and
-    group come from `channels.json`); `play` and `player start`'s `name`
+    group come from `channels.json`) [2026-11-28, D-PLY-80: except
+    `player probe`'s `pending`, which has a cap of its own: at most
+    `PENDING_MAX` = 16 entries, the highest kept, each a verb word and an
+    integer, one per live lock verb on the socket
+    (docs/ARCHITECTURE-PLAYER.md 4.2 and 4.3)];
+    `play` and `player start`'s `name`
     (`channels.json`, `M3U_MAX_NAME` since 0.14.3); `player start`'s
     `warnings` (option names from the user's own `mpvArgs`, the argv the
     shell built); `player pause`, `seek`

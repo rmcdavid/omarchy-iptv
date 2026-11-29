@@ -555,11 +555,16 @@ qa_p13_class() {
 # shell while the older shell's stop still waited for the lock behind that
 # shell's own start, whose player then outlived the restart; a new shell
 # could adopt it and see it laddered under a play of its own channel
-# (D-PLY-80). The socket is not on a start's argv (it rides in the
-# environment since D-SINK-47, and a helper's environ is closed to this uid
-# by its shield), so the count is of the helper path: a run of the same tree
-# elsewhere counts too, which a caller must not have going. Read from /proc,
-# so nothing here finds a pid by pattern.
+# (D-PLY-80). The count is of the helper path, not of a socket: it does not
+# read the verb's --socket, so a run of the same tree on another socket
+# counts too, which a caller must not have going. [2026-11-28, D-PLY-80,
+# the judge's correction: this said the socket is not on a start's argv,
+# that it rides in the environment since D-SINK-47. It is on the argv of
+# every lock verb, a start's included: Model.helperSpawn moves only the
+# private values (HELPER_PRIVATE_VALUE in model/mpv.mjs holds neither
+# --socket nor --seq), and the helper's own census, pending_player_verbs,
+# reads both there. So the count could be narrowed to one socket; it has
+# not been.] Read from /proc, so nothing here finds a pid by pattern.
 qa_player_verbs() {
   python3 -I -c '
 import os, sys

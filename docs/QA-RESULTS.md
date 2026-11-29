@@ -32322,3 +32322,428 @@ refs/keep/ply28-prerebuild/; they are never pushed, and the mapping above
 is the record for anyone else.
 
 The crash journal read 89 before and after the lead's runs.
+
+## D-PLY-80: fixed (lane-ply80h, lane-ply80s, 2026-11-28)
+
+The build round after D-PLY-80's design round. That round had three designs
+(the lock as the arbiter, ownership, the reattach), three critics and a
+judge. The judge's synthesis was built on lane-ply80-lock's census, and
+nothing of the ownership design. It was built as the lead's call under the
+owner's standing authority of 2026-11-09 (2026-11-28, 22:10; D1-D6 below; D7
+is the owner's). Branch ply80 on 9a1da41:
+- 7843a99, the helper (lane-ply80h);
+- 6eb5335, the model, and cd9006f, the shell (lane-ply80s);
+- this records commit (lane-ply80q).
+
+Nothing here was watched on a real player or in a cage. Nobody in the round
+held a display, nested or real.
+
+**The defect, both orders** (D-PLY-80's row; lane-ply28r's order 4, and the
+code recheck of 1411188's second order).
+- *Order 1.* The user stops in shell A, and A restarts before its detached
+  `player stop` has run: that stop waits for the lock behind A's own
+  `player start`, whose player outlives the shell. B's start-up probe finds
+  the player alive, of this build and on A's channel, and adopts it. A play
+  of that channel is then "the row already playing", and the stop ladders
+  the player under it.
+- *Order 2.* A numbered k intents after its last recorded verb that wrote no
+  record (zaps, starts refused before the lock), so its stop carried R+1+k
+  against B's start at R+2. check_seq refuses only a lower number, so B's
+  play was lost.
+
+Nothing the shell held told such a player from a live one: the lock record
+holds only verbs that have taken the lock, and flock's waiters leave nothing
+in it.
+
+**The lead's call** (2026-11-28, 22:10), recorded as the lead's call under
+the owner's standing authority of 2026-11-09:
+- **D1.** No give-up mark this round. The judge's U9, a stop that gave up on
+  the lock and exited before B's census, is filed as D-PLY-81 and pinned.
+- **D2.** The hold asks again every 1 s, fixed, bounded by the listed verb's
+  Model.playerWatchdogMs. The bar reads idle during it and names nothing.
+- **D3.** Both of the take-over's rules are taken: the 5 s look stops a
+  survivor once the stop it took over is no longer listed and the record is
+  below it, and the take-over yields to the other instance's later word by
+  adopting it.
+- **D4.** The intent guard is kept: a typed high-seq stop while a channel is
+  named is read as today.
+- **D5.** The cross-shell caged segment gates the RELEASE that ships this,
+  not the merge; a later round that holds the nested display writes and runs
+  it.
+- **D6.** The census is a separate /proc pass in its own function, called
+  first in player_probe. find_player and its callers are unchanged, and
+  D-PLY-38's out-of-descriptors rule is mirrored. This differs from the
+  judge's recommendation, which was to fold the census into find_player's
+  pass.
+- **D7** stays the owner's: the release and its CHANGELOG lines.
+
+### The helper (lane-ply80h, 7843a99)
+
+The census is a block after find_player in bin/helper/07-player.py:
+- `pending_player_verbs`, the pass itself;
+- `pending_entry`, the whole reading of one command line, and `pending_cut`,
+  the sort and the cap, lifted so the shared fixture runs the shipping
+  decision;
+- `helper_player_verb`, `verb_option` and `pending_seq`, which reads a
+  `--seq` through the shipping seq_arg;
+- `proc_argv`, a reader that keeps empty items;
+- the constants: PENDING_MAX = 16, PENDING_VERBS, HELPER_SCRIPT_NAME and the
+  interpreter option sets.
+
+player_probe (bin/helper/08-player-verbs.py) calls it as the first statement
+of its try, before find_player and before the record, and puts `pending` in
+the ok payload. The error reply is unchanged. bin/omarchy-iptv was resealed
+(split-helper --seal). No verb, option, exit code, lock record or check_seq
+changed. docs/ARCHITECTURE-PLAYER.md 4.2 and 4.3 hold what is listed and
+what is not.
+
+What building it showed:
+- **Empty argv items.** find_player's proc_cmdline drops them. A census read
+  through it would list `--seq "" 5`, which the verb's own parse refuses, as
+  seq 5, and `--socket "" --seq 22` as nothing. Hence `proc_argv`, and the
+  mutant that reads proc_cmdline goes red (m9 in the table below). The judge's proof of concept
+  read proc_cmdline.
+- **Two things the proof of concept listed that it should not.** A `-c`
+  program, `python3 -Ic '<code>#/x/omarchy-iptv' player stop --seq N`, and
+  `--so /other.sock`, an abbreviation argparse takes for `--socket`, which
+  was listed against the default socket. Option clusters are now read letter
+  by letter. Abbreviations, a relative or `~` socket, and a dangling or
+  option-like value are not listed.
+- **The judge's R7 was wrong about wrappers.** A verb under `timeout` is
+  listed through its child interpreter (driven live: listed once). A verb
+  under `env` is listed because env execs the interpreter in place (read).
+  Only the wrapper's own process is not listed. That is right, since the
+  verb under it does take the lock.
+- **Cost.** One census pass has a median of 3.69 ms (3.53-4.64) at 227
+  processes and load 0.57. find_player has a median of 3.58 ms on the same
+  pass; 60 runs each.
+
+**Red first** (rule 11): tests/test_player_census.py, 14 tests.
+- The fixture's cases go through the shipping `pending_entry`. Every listed
+  case is held to the verb's own argparse parse.
+- The live tests use real processes:
+  - a real `player stop` waiting behind a real held lock, listed and then
+    recorded;
+  - what is listed and what is not, over stand-ins with an older helper's
+    and the shell's argv shapes;
+  - a zombie, listed as nothing;
+  - the cap, live;
+  - the census read before the player and the record, with a real stop let
+    go after each of the probe's three reads in turn;
+  - nothing of another process's argv printed: four credential-shaped tokens
+    on a stand-in's argv, absent from the real probe's stdout and stderr,
+    and absent when the census raises over that process;
+  - D-PLY-38's refusal, by patching only os.listdir.
+- On 9a1da41's helper with the final tests and fixture: 14 run, FAILED
+  (failures=6, errors=93). 13 tests red. The 14th, the probe's answer when
+  the census cannot scan, equals today's answer there, and is red on mutant
+  m8.
+- An existing test is red on the base too, test_player's probe-keys test,
+  because the fixture's keys now name `pending`.
+- On the tree: 14 OK. All test_player*.py: 245 OK.
+
+Fifteen one-decision mutants, each resealed and each red (failures counted
+over subtests, of 14 tests):
+
+| Mutant | Failures |
+|---|---|
+| m1, no socket match | 4 |
+| m2, no `-c` exclusion | 3 |
+| m3, the lowest 16 kept | 2 |
+| m4, the first `--seq` wins | 3 |
+| m5, no SEQ_MAX cap | 5 |
+| m6, the census read after the record | 3 |
+| m7, a census that keeps another argv item | 28 |
+| m8, out of descriptors lists nothing | 2 |
+| m9, reads proc_cmdline | 2 |
+| m10, an abbreviation read | 3 |
+| m11, a relative socket read (red once the case that climbs to this socket was added) | 1 |
+| m12, no `-m` exclusion | 2 |
+| m13, a census that logs what it could not read | 1 |
+| m14, a dangling option read as absent | 3 |
+| m15, a value option that takes no value | 3 failures, 2 errors |
+
+Python by discovery: 3155 on 9a1da41, 3169 on 7843a99. PY_TESTS_MIN went
+3155 -> 3169.
+
+### The model and the shell (lane-ply80s, 6eb5335 and cd9006f)
+
+**The model** (model/player.mjs, re-exported from Model.mjs):
+- Constants: Model.PENDING_VERB_WORDS, Model.PENDING_VERBS_MAX (16),
+  Model.PENDING_SEQ_MAX (2147483645) and Model.FOREIGN_HOLD_POLL_MS (1000).
+- Model.playerPendingVerbs. It keeps only those words and whole numbers from
+  0 to 2^31 - 1, reads a number above PENDING_SEQ_MAX as 0, sorts by number
+  and then verb, and keeps the last 16: the helper's cut, the same end.
+- Model.parsePlayerProbe gains `pending`, `[]` from a helper too old to say.
+- Model.probeIssuedSeq, Model.probeForeignWord, Model.probeForeignPending,
+  Model.probeListsVerb and Model.probeOlderStop, the last kept for the
+  decision table.
+- Model.playFork gains `held`.
+
+**The shell** (Service-player.js; Service.qml's `stopInherited`,
+`foreignHold`, `foreignHoldTimer` and four forwarders):
+- the resync through probeIssuedSeq;
+- the later-word rule;
+- the look's give-up rule;
+- the foreign-word step behind the intent guard;
+- the hold re-armed by an answer it cannot read;
+- play(), stop() and stopUnadoptedPlayer ending the hold and the take-over.
+
+docs/ARCHITECTURE-PLAYER.md 4.5 and 4.10 hold the rules. The player's moved
+functions went from 56 to 60 (settleOlderStop, holdForForeign,
+endForeignHold, pollForeignHold), in tests/Model.test.js and
+tests/test_service_files.py.
+
+**The test doubles** (rule 10).
+- The service harness gains `foreignHoldTimer`, which the seeded world
+  drives.
+- The world's census (tests/player-world.js) lists only live lock verbs with
+  the `--seq` on their argv:
+  - its stops, from issue to exit;
+  - the slot's start and restart, until they answer or are TERMed;
+  - another launcher's verb, as a seq-0 stop until it exits;
+  - another shell's verbs (`w.other`), until they answer or give up.
+- The older shell's start in the new world checks stays listed through a
+  drawn first-load window (100-1500 ms) after it lets the lock go, as its
+  process lives. That window is read from player_start, not measured. The
+  existing D-PLY-28 order 5 and the order 2 promise keep their construction:
+  the older start is listed only while it holds the lock.
+
+**Node** (tests/Model.test.js): 4214 -> 4247, 33 new checks, 0 failures on
+the tree. Five are model and fixture checks:
+- the fork's `held`;
+- the probe vector's `pending`;
+- the fixture's cut, caps and verbs;
+- the builders keeping `--socket` and `--seq` on the command;
+- the decision table, which carries the judge's J13, the tie.
+
+28 run through Service.qml's own functions and the seeded world, in the
+block that ends at "---- end of D-PLY-80's checks ----". Two existing pins
+were rewritten:
+- "D-PLY-80 (open, today's loss pinned)" is now "D-PLY-80, a helper too old
+  to list (no `pending`): today's path", unchanged and green;
+- "D-PLY-80 (open, the zap residual pinned)" is now "D-PLY-80 order 2
+  (seeded world)", which promises [[1,0],[2,0],[5,0]].
+
+The new suite over 9a1da41's code (a clone with .git, the new test files
+copied in): 4247 checks, 31 failures.
+- 27 of the new checks are red: four of the model's and 23 of the service
+  block's.
+- The second order's promise is red. It reads [[1,27],[2,60],[5,60]] there.
+- Three structural pins this change moves are red: the moved count, the
+  D-PLY-4 resync shape, and the session-branch list, which gains "stopped".
+- The six new checks green there are each red on a one-decision mutant
+  (the m-mutants here and below are lane-ply80-lock's, remade): the builders
+  (p6 and p7), the stop before the probe (m3), U7 (m4), J12 (s7), and the
+  two D-PLY-81 pins (s2, p8 and p10; p10 for the world pin).
+
+The world checks, red seeds of 40 or 60 per arm (0 in every arm on the
+tree):
+
+| Check | Arms | On 9a1da41's code |
+|---|---|---|
+| order 2 (the judge's U4) | k = 1, 2, 5, of 60 | 27, 60, 60 |
+| K3, adoption order | k = 0, 1, 2, 5 x X, Y, of 40 | 3, 3, 17, 17, 40, 40, 40, 40 |
+| K5/K6, nothing played | quick k = 0, 2; slow k = 0, 2; of 40 | 3, 3, 40, 40 |
+| K7, a play 0-6 s after the probe | quick k = 0, 2 x X, Y; slow likewise; of 40 | quick 3, 3, 40, 40; slow 0, 0, 0, 0 |
+| J9, U8 | hold 5-200 ms none, X; hold 50-2500 ms none, X; of 60 | 40, 29, 47, 29 |
+| J10, another shell's restart | of 60 | 60 |
+| J14, another build's player (iv) | k = 0, 1, 2, 5 x none, X; of 40 | none 3, 3, 3, 3; X 0, 23, 40, 40 |
+
+The judge's own figures for J14's X arm on 9a1da41 were 0, 17, 38 and 40, on
+the judge's tree. The branch's suite reads 0, 23, 40 and 40 there. Its world
+differs from the judge's (the older start is listed through a drawn
+first-load window), and the two runs were not compared further.
+
+**Mutants** (rule 11). 32 one-decision mutants of this tree's code, each run
+through lane-ply80s's fast driver over the service block (176-177 checks a
+run), every one red. lane-ply80s's result says 34; the kept summary holds
+these 32. p5 and p6 are 0 in the driver and red in the whole suite, on the
+cut check and the builders check.
+- The judge's s1-s13 (failures): s1 10, s2 4, s3 2, s4 2, s5 3, s6 1, s7 1,
+  s8 1, s9 2, s10 1, s11 1, s12 2, s13 8.
+- lane-ply80-lock's m1-m9, remade for this code: m1 8, m2 9, m3 6, m4 1
+  (2 after U7 was added), m5 2, m6 1, m7 5, m8 25, m9 1.
+- lane-ply80s's p1-p10: p1 1 (J15), p2 1 (J8), p3 1, p4 1, p5 and p6 in the
+  whole suite, p7 1 in the driver, p8 8, p9 8, p10 11 (both D-PLY-81 pins
+  turn).
+- The whole-suite runs on that copy (no .git) also read the two D-REL-16
+  checks that run build_stamps.py red, the unmutated copy included: an
+  artifact of the copy.
+
+**Static and lint** (lane-ply80s):
+- qmllint on Service.qml's inline view: 0 errors, 442 warnings, 396 of them
+  on Model members, against 437 and 391 on the base. The diff with line
+  numbers removed is +5 Model members only (playerWatchdogMs,
+  probeForeignPending, probeForeignWord, probeIssuedSeq, probeListsVerb).
+- Service.qml alone: 147 and 138 on both trees, with no new warning for
+  Model.FOREIGN_HOLD_POLL_MS (observed, not explained). check-model-members
+  judges that member and passes.
+- `git apply --check` succeeds for every patch: key-mutations 20 of 20,
+  chno-mutations 8 of 8, open-mutations 3 of 3.
+- split-model, split-service, build_stamps, release.py check and the defect
+  ledger are all ok.
+
+### The gates
+
+| Tree | Node, both arms | Python | qml spec | qa-lib-test | Verdict |
+|---|---|---|---|---|---|
+| 7843a99 | 4214 | 3169 OK (skipped=1), 791.5 s | 114 | 890 | all green |
+| cd9006f | 4247 | 3169 OK (skipped=1), 796.5 s | 114 | 890 | all green |
+
+Floors: NODE_CHECKS_MIN 4214 -> 4247 (lane-ply80s) and PY_TESTS_MIN
+3155 -> 3169 (lane-ply80h); the qml spec and qa-lib-test floors are
+unchanged. The full gate on the records commit is in lane-ply80q's result.
+
+### The acceptance table as it stands
+
+The judge's rows, re-checked against the branch's checks. The combinations:
+- (i) a new shell over the new helper;
+- (ii-a) the older instance an old Service still loaded (keepLoaded),
+  spawning the new helper files, with the new one new code;
+- (ii-b) the new instance itself an old Service, recreated in the same
+  process (D-PLY-64);
+- (iii) the older instance's pending stop an old helper process;
+- (iv) a new shell over a player an older helper spawned.
+
+"Closed" names the checks that hold it. Every check is node or python only:
+nothing was watched live.
+
+| Row | (i) | (ii-a) | (ii-b) | (iii) | (iv) |
+|---|---|---|---|---|---|
+| U1: a stop in A, a restart, nothing played in B (no player, idle, no card, nothing named) | closed while A's stop is alive at B's census: "order 1, nothing played" (laddered, and survived: the look's stop and the backstop's), J5 (stopped at 5 s, once), K5/K6 0 of 40 in four arms; closed when it ended before the census ("the stop before the probe", which holds on 9a1da41 too); OPEN when it gave up on the lock and exited before the census (D-PLY-81) | as (i), by construction: an old Service's verbs carry the same `--socket` and `--seq` (not driven as two Service objects) | today's | as (i): an older helper's stop (python, no `-I`) is listed (the live census test, and the fixture's older-shell cases); a real older helper was not run; D-PLY-81 as (i) | as (i): taken over before any restart on adoption opens; J14's nothing-played arm 0 of 40 at k = 0, 1, 2, 5, no start sent (3 of 40 at each k on 9a1da41); D-PLY-81 as (i) |
+| U2: a play of X, A's channel (plays, named, recorded, no card) | closed: order 1 (16 of 16 rows), K3 and K7 0 of 40 in every arm, order 2 0 of 60 at k = 1, 2, 5, K1 (8 of 8 rows), J8, J8b, J9's X arms 0 of 60 | as (i), by construction | today's | as (i), by the argv shape | closed: J14's X arm 0 of 40 at every k (0, 23, 40, 40 on 9a1da41) |
+| U3: a play of Y, another channel | as U2: the Y arms of order 1, K3, K7 and K1 | as U2 | today's | as U2 | J14 plays X only; Y's arm in (iv) not driven |
+| U4: U1-U3 after k = 1, 2, 5 intents that wrote no record | closed: order 1's and J14's k rows, order 2's promise, K3's k rows; the busy and retries-spent routes to R+1+k not driven separately (the world does not care why the stop carries that number) | as (i) | today's | as (i) | as (i) |
+| U5: no stop in A (B reattaches and keeps the player; another build's player is replaced, never fed) | with nothing listed, today's (read in the code: every new branch is skipped; the whole suite, every restart-on-adoption and D-PLY-72 check among them, green); with A's start or restart listed, closed: held, then the player its verb left adopted (J3; J10 0 of 60, 60 on 9a1da41); the change: B reads idle until A's verb leaves the census | as (i) | today's | as (i) | J2: no restart episode over the older player, nothing sent to it, the replacement adopted |
+| U6: a person's `player stop`, seq 0 | closed, by its unchanged behaviour: never taken over ("with no other shell's stop or start to run", the seq-0 row); a typed `--seq` above SEQ_MAX is listed and read as 0 (K4/J4, the python seq table); pending at the reattach, B adopts and the stop ladders, told when attached, as today | as (i) | as (i) | as (i) | as (i) |
+| U7: nothing inside one instance changes | today's: 4247 checks, 0 failures, every D-PLY-4, -28, -69, -72, -75, -76 and -77 check among them; python 3169 OK; this instance's own verbs are never foreign (U7's check, red on lane-ply80-lock's m4) | today's | today's | today's | today's |
+| U8: A stopped, then played W (its start above its stop) | closed: nothing played in B, held and W adopted (J1; J9 0 of 60 in both hold windows), or nothing where W's start gave up behind A's own stop's ladder; a play in B, a start past W, which plays (K1, J9's X arms) | as (i), by construction | today's | as (i) | as (i), by construction |
+| U9: A's stop gave up and exited before B's census | OPEN: D-PLY-81 (the player plays on, named, as on 9a1da41: its two pins, 30 of 30 seeds) | open | open | open | open |
+| U10: A's start holds the lock past about 24 s, beyond the take-over's backstop stop | open: the backstop's own stop gives up too, and the player plays under an idle bar (D-PLY-78's shape across shells; not driven) | | | | |
+| U11: a taken-over stop found by an ambiguous answer's re-read spends that re-read | closed ("an owed stop found by the re-read of an ambiguous answer", red on lane-ply80-lock's m9) | | | | |
+| U12: a census number at the top of the counter | closed (K4/J4: a queued start goes out at 2147483647 at most, and the parse keeps the highest 16 of 17; red on s8 and s9; python: SEQ_MAX + 1 listed as 0, red on lane-ply80h's m5) | | | | |
+| U13: the hold is bounded, and an unreadable answer keeps it asking and then ends it | closed (J7: once a second, `ceil(58250 / 1000)` asks, then adopted; J15; red on s3 and p1) | | | | |
+| U14: B stops during a hold | closed (J8's stop arm: numbered past the listed verbs, its settle asking; red on s10) | | | | |
+| U15: D-PLY-64, the predecessor drains a start after the successor took its stop over | closed for one object (J6: the later word adopted, nothing stopped; red on s6); read for two Service objects, not driven with two | | | | |
+| U16: a typed high-seq stop while B plays | today's (J12, which holds on 9a1da41; red on s7, the intent guard removed) | | | | |
+
+A blank cell is a row the judge graded for (i) alone.
+
+### The judge's residuals, re-read on the branch
+
+These are R2-R11 of the judge's synthesis; R1 is D-PLY-81.
+- **R2.** A verb not yet exec'd at the census reads as its parent, so the
+  answer is today's. A start of it that runs later is adopted by the
+  later-word rule (J6). That Qt's startDetached returns only after the exec
+  is read, not checked in its source.
+- **R3.** An older instance still issuing after B's first probe, at or below
+  B's counter, reads as B's own: superseded at the lock, or acting there, as
+  today. Above it with nothing named, it is taken over or held; a tie is
+  held. Not driven.
+- **R4.** (ii-b), and D-REL-16's mixed cold start of new QML over an old
+  helper, which sends no field, take today's path. The helper-too-old pin
+  holds the second.
+- **R5.** U10, above.
+- **R6.** A person's seq-0 stop: U6.
+- **R7, corrected.** Not listed: a verb under another script name, with a
+  relative or `~` `--socket`, or with an argparse abbreviation. A wrapper's
+  own process is not listed either, but the interpreter under it is (above).
+- **R8.** A SIGSTOPped foreign start holds B idle for up to 58.25 s, at one
+  probe a second (J7's bound).
+- **R9, re-read.** A hold that ends with nothing running goes to
+  markDeadSession. Since D-PLY-33 that retires the session record and marks
+  nothing, as today. The judge's "marks A's session channel as died
+  unattended" predates that reading.
+- **R10, costs.** One more /proc pass per probe (above); a hold reads idle
+  until A's verb leaves the census; a take-over runs up to two more probes;
+  the first play after either is a `player start`, which can wait the 6.05 s
+  lock and the older stop's ladder.
+- **R11.** Not observed live (below).
+
+### Corrected in passing
+
+- scripts/qa-lib.sh's comment on qa_player_verbs said the socket is not on a
+  start's argv, and that it rides in the environment since D-SINK-47. It is
+  on the argv of every lock verb: Model.helperSpawn moves only the private
+  values, and `HELPER_PRIVATE_VALUE` (model/mpv.mjs) holds neither
+  `--socket` nor `--seq`. The comment is corrected and the code unchanged:
+  the count is still of the helper path, not of a socket. "D-PLY-28: fixed"
+  above repeats the old sentence in its harness paragraph ("the socket is
+  not on a start's argv since D-SINK-47"); that sentence is wrong in the
+  same way.
+- docs/ARCHITECTURE.md's list of replies bounded without a new cap named
+  `player probe` whole. Its `pending` has a cap of its own, and a dated
+  bracket there says so.
+- The check.sh comment on NODE_CHECKS_MIN (lane-ply80s) says "28 of the new
+  checks", counting the rewritten order 2 promise as new. It also says "the
+  five green there" and names five items, the two D-PLY-81 pins as one. The
+  counts above are the same failures counted check by check: 27 new and the
+  promise, and six green.
+
+### Searched and cleared (rule 15), from the two lanes' results
+
+- Every reader of /proc/<pid>/cmdline in the helper and the harness.
+  - find_player's proc_cmdline keeps its reading: it asks only whether its
+    exact token is present, which a dropped empty item cannot change.
+  - launch_verdict also drops empty items. lane-ply80h judged that harmless:
+    the composed launch argv has none, so only a user's own `mpv` wrapper
+    could drop one, and every pin stays in place. Not changed, and offered
+    to the lead.
+  - qa_player_verbs is a harness count.
+- Every os.listdir("/proc") in the helper: find_player and the census, both
+  raising `no_descriptors`.
+- The seq readers: seq_arg, which the census reuses, record_seq, check_seq
+  and write_lock_record, all unchanged.
+- helper_arguments, which appends the environment's private list after the
+  argv. A list holding `--socket` or `--seq` would override what the census
+  reads; the shell's never holds them, and the code comment says so.
+- REPLY_READINGS: `pending` passes through no reading. lane-ply80h's m7
+  printed raw argv items through it, so the words-and-integers rule is what
+  keeps the field private, and the privacy test holds that rule.
+- Every reader of a probe's record number. The unreadable branch's
+  probeVerdict(0, ...) is a staleness test with no resync, and is left as it
+  is.
+- Every adoption: applyProbe is the only one, and the foreign-word step sits
+  before all of its branches.
+- The ten callers of runPlayerProbe, against the intent guard. The hunt's
+  "recover" path can pass it, and then only another instance's listed verbs
+  change anything (U7's check).
+- Every caller of Model.playFork, and everything that ends an intent's
+  question: stop(), stopUnadoptedPlayer and play() end the hold and the
+  take-over, held by p2, p3 and p4. The D-PLY-40 start ok and
+  handlePlayerGone leave `stopInherited` set. That is harmless: every reader
+  of it also asks for a pending confirmation, a look or `stopping`.
+- The builders, and the three mutation-patch folders (above).
+
+### Not run, and UNVERIFIED
+
+- **The cross-shell race in a cage: UNVERIFIED, and the condition of the
+  release that ships this (D5).** The judge's plan for that later round, a
+  new player-scenario segment:
+  - it does not wait out the old shell's verbs;
+  - each trial plays t:live1, holds the player lock for 4 s (under the stop's
+    6.05 s wait), stops, and restarts the shell at once;
+  - arm A plays nothing (within 30 s: no player, nothing named, no card, the
+    record retired); arm B plays t:live1 at the first answer (playing, named,
+    recorded, no card, kept 2 s);
+  - each probe's `pending` is logged (verbs and numbers only);
+  - an 8 s-hold variant records D-PLY-81, reported, not gated.
+- **Everything above is node or python.** Node runs through Service.qml's own
+  functions over a seeded world whose census, lock sections and first-load
+  windows are drawn, not measured. Python runs through the real verbs, real
+  processes and a real held lock.
+- Not driven:
+  - two Service objects in one process (U15, the (ii) combinations);
+  - a real older helper's verb (stand-ins of its argv shape instead);
+  - `proc_is_ours` against another account's process;
+  - the forked child's duplicate listing before its exec (read from
+    spawn_player);
+  - the busy and retries-spent routes to R+1+k.
+- Read and not driven: U10, R3, and the judge's claim that the owner design's
+  `player stop --owner-token` would be refused by an old helper's parse in a
+  mixed cold start.
+- How long a hold lasts against a real player is unknown.
+
+The crash journal read 89 throughout both lanes' runs; neither started a Qt
+process of its own.
