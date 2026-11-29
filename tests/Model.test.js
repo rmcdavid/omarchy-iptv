@@ -21979,8 +21979,11 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // later answer reads that channel as one that died unattended. Red on a
     // mutant of settleOlderStop without its noteSessionOutcome("stopped"),
     // which before this only the structural scan of the record's branches
-    // caught.
-    checkCall("D-PLY-80: the take-over of another shell's stop spends the session record as stopped (the session decision unstubbed)", () => {
+    // caught. [2026-11-29, lane-ply80fix3, on the second records recheck: the
+    // title said "as stopped", which this cannot observe -- every terminal
+    // outcome spends the record alike (Model.sessionAfterOutcome) -- so it
+    // says what it observes; the word "stopped" is the structural scan's.]
+    checkCall("D-PLY-80: the take-over of another shell's stop spends the session record (the session decision unstubbed)", () => {
       const h = withThree(bootPlayer())
       h.unstub("noteSessionOutcome")
       const before = h.root.sessionConsumed === true

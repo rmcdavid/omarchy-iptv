@@ -32631,12 +32631,12 @@ nothing was watched live.
 | U7: nothing inside one instance changes | today's: 4247 checks, 0 failures, every D-PLY-4, -28, -69, -72, -75, -76 and -77 check among them; python 3169 OK; this instance's own verbs are never foreign (U7's check, red on lane-ply80-lock's m4) | today's | today's | today's | today's |
 | U8: A stopped, then played W (its start above its stop) | closed: nothing played in B, held and W adopted (J1; J9 0 of 60 in both hold windows), or nothing where W's start gave up behind A's own stop's ladder; a play in B, a start past W, which plays (K1, J9's X arms) | as (i), by construction | today's | as (i) | as (i), by construction |
 | U9: A's stop gave up and exited before B's census | OPEN: D-PLY-81 (the player plays on, named, as on 9a1da41: its two pins, 30 of 30 seeds) | open | open | open | open |
-| U10: A's start holds the lock past about 24 s, beyond the take-over's backstop stop | open: the backstop's own stop gives up too, and the player plays under an idle bar (D-PLY-78's shape across shells; not driven) | | | | |
+| U10: A's start holds the lock past about 24 s, beyond the take-over's backstop stop | open, D-PLY-82 (filed 2026-11-29 on the lead's call C5): the backstop's own stop gives up too, and the player plays under an idle bar (D-PLY-78's shape across shells; not driven) | | | | |
 | U11: a taken-over stop found by an ambiguous answer's re-read spends that re-read | closed ("an owed stop found by the re-read of an ambiguous answer", red on lane-ply80-lock's m9) | | | | |
 | U12: a census number at the top of the counter | closed (K4/J4: a queued start goes out at 2147483647 at most, and the parse keeps the highest 16 of 17; red on s8 and s9; python: SEQ_MAX + 1 listed as 0, red on lane-ply80h's m5) | | | | |
 | U13: the hold is bounded, and an unreadable answer keeps it asking and then ends it | closed (J7: once a second, `ceil(58250 / 1000)` asks, then adopted; J15; red on s3 and p1) | | | | |
 | U14: B stops during a hold | closed (J8's stop arm: numbered past the listed verbs, its settle asking; red on s10) | | | | |
-| U15: D-PLY-64, the predecessor drains a start after the successor took its stop over | closed for one object (J6: the later word adopted, nothing stopped; red on s6); read for two Service objects, not driven with two [2026-11-29, lane-ply80fix2: J6 is the order where that start has written the record by the look. In the other, the code recheck's RN1, the taken-over stop gave up behind the start that held the lock and the look found it gone, the record below it, a player up and that later start still LISTED: b193431's look stopped the player over it (a stop past 7 over start 7), so the cell was open there. Fixed: the look's give-up rule now waits while the census lists a later word of that instance's (Model.probeForeignWord past the taken-over stop), and the backstop adopts what that start played or stops what is left once it gave up too; "D-PLY-80 (U15, the other shell's later start still listed at the look)", red on b193431. Closed for one object in both orders; two objects still not driven] | | | | |
+| U15: D-PLY-64, the predecessor drains a start after the successor took its stop over | closed for one object (J6: the later word adopted, nothing stopped; red on s6); read for two Service objects, not driven with two [2026-11-29, lane-ply80fix2: J6 is the order where that start has written the record by the look. In the other, the code recheck's RN1, the taken-over stop gave up behind the start that held the lock and the look found it gone, the record below it, a player up and that later start still LISTED: b193431's look stopped the player over it (a stop past 7 over start 7), so the cell was open there. Fixed: the look's give-up rule now waits while the census lists a later word of that instance's (Model.probeForeignWord past the taken-over stop), and the backstop adopts what that start played or stops what is left once it gave up too; "D-PLY-80 (U15, the other shell's later start still listed at the look)", red on b193431. Closed for one object in both orders; two objects still not driven] [2026-11-29, lane-ply80fix3, on the second rechecks of e124a42: "in both orders" was false. In RN1's order the look now yields, and the later start still HOLDS the lock at the backstop -- its record written at the grant, before its load -- so the later-word rule adopted the player still on X, named it, and the health tick's repair then zapped X over the Z that start loaded (the second code recheck's RQ1; RQ2, the taken-over stop still listed at the look beside it, is the same on b193431's code; RQ5, a later STOP holding the lock, adopted X and told "Playback stopped"). Fixed by the lead's call C1: the later-word rule waits a listed later start out and takes a listed later stop over, and adopts only once nothing is listed. Closed for one object, node only, in these orders: J6 (the later start has run by the look, nothing listed: adopted), RN1's two arms (still listed at the look: the look stops nothing; then adopted, or one stop past it when it gave up too), RQ1 and RQ2 (still listed at the backstop, holding the lock: waited out, then Z adopted, no zap), RQ5 and RQ4 (a later stop holding the lock at the backstop or at the look: taken over), each red first on e124a42 or on a mutant; two objects still not driven] | | | | |
 | U16: a typed high-seq stop while B plays | today's (J12, which holds on 9a1da41; red on s7, the intent guard removed) | | | | |
 
 A blank cell is a row the judge graded for (i) alone.
@@ -32655,7 +32655,7 @@ These are R2-R11 of the judge's synthesis; R1 is D-PLY-81.
 - **R4.** (ii-b), and D-REL-16's mixed cold start of new QML over an old
   helper, which sends no field, take today's path. The helper-too-old pin
   holds the second.
-- **R5.** U10, above.
+- **R5.** U10, above (D-PLY-82 since 2026-11-29).
 - **R6.** A person's seq-0 stop: U6.
 - **R7, corrected.** Not listed: a verb under another script name, with a
   relative or `~` `--socket`, or with an argparse abbreviation. A wrapper's
@@ -32783,7 +32783,10 @@ was wanted), and at the lock that stop either supersedes @7 or ladders the
 player @7 plays. The fix is the code recheck's candidate, one conjunct: the
 look stops nothing while `Model.probeForeignWord(probe, stopSeq)` names a
 word, and the backstop then adopts what that start played (the later-word
-rule) or stops what is left once it gave up too. It is D3's "yields to the
+rule) or stops what is left once it gave up too [corrected 2026-11-29,
+lane-ply80fix3: the backstop adopted the player even while that start still
+held the lock, before its load; it now waits the start out, or takes a later
+stop over, while the census lists it, the lead's call C1]. It is D3's "yields to the
 other instance's later word" asked at the look, where its first half had
 overruled it (docs/ARCHITECTURE-PLAYER.md 4.10's bracket). The check,
 "D-PLY-80 (U15, the other shell's later start still listed at the look)",
@@ -32897,7 +32900,7 @@ reads 10 again, U15's check among them.
   split adds, which the build stamps read as `Loaded mid-update` (4.3's
   bracket).
 - U10 has no id. Filing it needs the lead's call, proposed in this lane's
-  result.
+  result. [2026-11-29: filed as D-PLY-82 on the lead's call C5.]
 
 **Searched and cleared (rule 15), for the look's fix:** every place the
 take-over or its settle stops a player. The look's give-up rule is fixed.
@@ -32911,7 +32914,208 @@ fires for a listed verb. stopUnadoptedPlayer's callers outside the take-over
 sit below the stopConfirmPending block, which every look and backstop
 answer of a take-over returns from, and below the foreign-word step. For
 the uid test, every other caller of proc_is_ours: find_player only, whose
-rule is unchanged.
+rule is unchanged. [Corrected 2026-11-29, lane-ply80fix3, on the second
+rechecks of e124a42: "the later-word rule ... never fires for a listed
+verb" was false. A verb writes its record as it TAKES the lock, so a record
+past the stop and that verb still listed are one state, its lock section;
+the rule fired there and adopted the player before the verb had loaded
+(the second code recheck's RQ1, RQ2 and RQ5). The search above covered the
+places the take-over STOPS a player and missed the places it ADOPTS one;
+both are in the subsection after this one.]
 
 The crash journal read 89 at this lane's start (02:47), after every run and
+at its end; it started no Qt process of its own.
+
+### The second rechecks of e124a42, settled (lane-ply80fix3, 2026-11-29)
+
+[2026-11-29, lane-ply80fix3.] Two second-pass rechecks read e124a42 in
+clones of their own, the code (recheck2-ply80-code) and the records
+(recheck-ply80-records2), and both answered "blocked". The lead made seven
+calls on them, C1 to C7, at 06:30 under the owner's standing authority of
+2026-11-09. This lane built them on branch ply80, in the worktree, red
+first, in three commits: c21f9aa (the later-word rule and its checks),
+a147244 (the census's socketless rule and its tests) and the records commit
+that carries this subsection. The full gate ran on the committed tree (in
+this lane's result, for the reason fix2 gave above). Nothing here was
+watched on a real player or in a cage.
+
+**C1: the later-word rule waits for a later word the census still lists**
+(the code recheck's first and third findings, the records recheck's first;
+its orders RQ1, RQ2 and RQ5). A verb writes its lock record as it TAKES the
+lock -- `player start` runs acquire_lock, check_seq and write_lock_record,
+and only then adopt_or_spawn and the load -- so "the record has passed the
+taken-over stop" means the other shell's later verb holds the lock, not that
+it has run. The later-word rule fired on exactly that, with a player up, and
+read the answer as a reattach's, whose own question, asked at this shell's
+issue number, no longer counted that verb once the look's answer had
+resynced past it. Driven by hand through Service.qml's own functions: stop
+@6 taken over behind start @5; at the look, start @7 listed (or stop @6 still
+listed beside it); at the backstop, record 7, @7 still listed, the player
+still on X; then @7 loads Z and the health tick reads Z. e124a42 adopted X,
+named it, and the repair zapped X over Z: got `[true,true,["t:x",[]],"t:x",
+["play:t:x"],[],[]]` where `[true,true,[null,[]],"t:z",[],[],[]]` was
+wanted. With a later STOP @8 holding the lock instead, X was adopted and
+named and, with the observer on it, told "Playback stopped". The fix is the
+recheck's candidate c2: the rule ends the take-over and asks
+`Model.probeForeignWord(probe, stopSeq)`; a stop is taken over
+(settleOlderStop), a start or a restart waited out (holdForForeign), and only
+with none listed is the answer read as a reattach's.
+
+**Never this shell's own verb** (C1's check). The branch needs a take-over's
+confirmation pending: the look and the backstop arm one only with no channel
+named, play() clears it, and every stop of this shell's clears
+`stopInherited`; and a start of its own that answers ok past the stop ends
+the settle and stops the look first (handlePlayerResult's D-PLY-40 branch).
+The check makes a play while the look's probe, or the backstop's, is out,
+and lists that play's own start in that probe's answer (stale, overruled)
+and in the socket hunt's after the start: never waited out, named, attached,
+no stop, no card, as today. The listing is a stand-in -- with one player
+slot no answer can list a start of this shell's in flight -- so it asks more
+of the rule than the world does. Red on play() keeping the pending
+confirmation (1 failure, this check alone). A second mutant, the look's
+timer arming with a channel named, reads 0 and is equivalent in the orders
+that reach it: the start's own ok stops the look before it can arm, and a
+start still in flight holds the slot, so the look's probe is refused and its
+flag cleared at once (read in the code).
+
+**The checks** (node, through Service.qml's own functions; the fast driver,
+the service block through the end of D-PLY-80's checks, 180 -> 186):
+
+| Check | On e124a42's Service-player.js | Red on (driver failures of 186) |
+|---|---|---|
+| "D-PLY-80 (U15, the other shell's later start holding the lock at the backstop)" (RQ1) | red | the start half removed (2), the question asked at the reattach's own number (3), or at the record (3) |
+| "D-PLY-80 (U15, as above with the taken-over stop still listed at the look beside the later start)" (RQ2) | red (on b193431's code too, the recheck's reading) | the same three |
+| "D-PLY-80 (U15 with a later stop)" (RQ5; it also reads `stopping`, `stopInherited`, the stop number and no hold, so that a stop waited out is not a stop taken over) | red: X adopted; "Playback stopped" attached, X named unattended | the stop half removed, so the stop is waited out (2); the two question mutants (3 each) |
+| "D-PLY-80 (U15 with a later stop, at the look)" (RQ4) | green: there the reattach's own question, at the look's issue number, took the stop over | the stop half removed (2), the later-word rule kept from the look (2: this and J6), a foreign word that ignores stops (22) |
+| "D-PLY-80 (J5 with the lock holder listed)" (RQ3, the lead's C3) | green | the look's yield asked past 0, the recheck's q1 (1, this check alone) |
+| "D-PLY-80 (the later-word rule never this shell's own)" | green | play() keeping the pending confirmation (1, this check alone) |
+
+On e124a42's Service-player.js under these tests the driver reads 186
+checks and 3 failures, RQ1, RQ2 and RQ5. RQ4 is committed because mutants
+redden it (C3's condition), and it pins an order no other check holds, a
+later stop found by the look itself. The model mutant that reads no stop
+as a word reddens 22 checks, every take-over among them.
+
+**C2.** lane-ply80fix2's look conjunct (1704ac6) is the lead's call; the
+records now say so in place of "lane-ply80fix2's reading" (4.10's bracket,
+D-PLY-80's row). It was held by no check against asking past 0 (the code
+recheck's q1, which passed all 180); RQ3 holds it.
+
+**Every earlier mutant, re-run on this tree** (the judge's s1-s13,
+lane-ply80-lock's m1-m9, lane-ply80s's p1-p10, the first code recheck's n8,
+n17, n18, lane-ply80fix2's three, the second code recheck's q1 and q2; 41,
+through the fast driver at 186 checks): 36 red, from 1 to 34 failures each.
+s11, m6, p5 and p6 read 0 in the driver, as on e124a42, because the checks
+that hold them (J13's decision table, the cut and the builders) sit in the
+model section; n18 is equivalent, as both code rechecks found. The
+fix's own question mutants are in the table above.
+
+**C4: a lock verb that names no socket is listed at seq 0** (lane-ply80fix2's
+proposal 3). pending_entry lists a verb whose argv names no `--socket`, or
+an empty one, against the probe's default socket as before, at 0, whatever
+its `--seq` says; its `--seq` still decides whether it is listed at all (one
+its parse refuses is not). Every shell since 0.17.0 names its socket
+(Model.playerStopArgv and playerSessionArgv; `--socket` is not in
+HELPER_PRIVATE_VALUE), so such a verb is a person's or a harness's: its
+default socket comes from its own environment, which the probe cannot read,
+and its number orders nothing a shell issued. At 0 it decides no word.
+- Python (tests/test_player_census.py, 15 tests): the fixture's socketless
+  rows (two new, a start and a refused `--seq`) through the shipping
+  pending_entry, the parse-agreement test reading the rule, and the live
+  test's real stand-in verbs on the probe's own default socket -- the
+  suite's sandbox's, tests/helper_loader.py pointing `XDG_RUNTIME_DIR` there
+  at import, never the owner's. 15 OK on the tree. On e124a42's helper,
+  resealed: 4 failures, the three socketless rows listed at 7, 46 and 8 and
+  the live verbs at 21, 46 and 22, where 0 was wanted. On a helper that does
+  not list a socketless verb at all: 4 failures, the same four.
+- Node: "D-PLY-80 (C4): the fixture's socketless lock verbs are listed at 0,
+  and as a probe's `pending` they resync nothing and decide no word",
+  under a record of 0. The whole suite, 4258 checks: 0 failures on the tree;
+  1 on e124a42's fixture; 1 on a model whose foreign word counts seq 0 (the
+  `!(e.seq > 0)` of foreignWordOf), which no check held before: J13's seq-0
+  row sits under a record of 8.
+
+**C5.** The judge's U10 is D-PLY-82 (P4, player), filed with a row on the
+board and cited in D-PLY-80's row, 4.10's "What stays open" and the
+acceptance table above. D-PLY-82 was free (no commit on any branch, no
+worktree's docs/ named it). Reading the take-over's timers for the row
+moved its bound: about 24 s after the take-over when the look stops nothing,
+about 29 s when the look's own stop restarts the backstop's bound (read, not
+driven).
+
+**C6, the records.** Each sentence the second rechecks found false is
+corrected where it stands, in a dated bracket: "The rechecks of b193431,
+settled"'s "never fires for a listed verb" and its backstop sentence; the U15
+cell's "in both orders", which now names the orders and how each is held;
+4.10's "once that verb has run" and lane Q's "which the census had not
+seen"; and D-PLY-80's row's "the backstop adopts what that start played".
+D-PLY-80's state cell cites 1704ac6, c21f9aa and a147244 beside cd9006f, and
+its summary sentence states the look rule as it now is (the records
+recheck's fourth finding). The RN5 check is titled "spends the session
+record" (its fifth): every terminal outcome spends it alike. docs/SERVICE-SPLIT.md
+reads `Service-player.js` at 124,759 bytes on e124a42 and 126,098 after C1,
+and 2,399 root member sites (its second). Every UNVERIFIED mark stands: the
+cage is the lead's D5, the condition of the release that ships this.
+
+**Searched and cleared (rule 15).** C1's siblings: every place applyProbe
+ends a take-over or a hold and then adopts.
+- The later-word rule: fixed (C1).
+- The look's give-up rule (1704ac6): it stops, never adopts; RQ3 holds its
+  other half.
+- The reattach's own step, the hold's end and every row below it: a hold
+  ends when nothing at or below its number is listed, or at its bound, and
+  the table then adopts. One order is open there (below).
+- The stopConfirmPending block's not-running branch ends the settle as
+  stopped. One order is open there (below).
+- The backstop's running branch stops under a record below the stop, as
+  fix2 left it (R3 and R8).
+- stopUnadoptedPlayer's other callers and restart on adoption sit below the
+  foreign-word step, which returns first for any listed word.
+C4's siblings: every other reader of a verb's or a player's command line.
+find_player, launch_verdict and still_the_player read the PLAYER's argv for
+this socket's token, never a lock verb's; the orphan check is not a
+lock verb and the census does not list it; scripts/qa-lib.sh's
+qa_player_verbs counts lock verbs by the helper's path and reads no
+`--socket` (its comment already says so, lane Q's correction); the seeded
+world's census (tests/player-world.js) lists only the shell's own verbs,
+which name the socket, and another launcher's terminal stop at 0, so it is
+no kinder than the rule (rule 10). The shell's socket path is never empty
+(runtimeDir plus "/mpv.sock").
+
+**Open, proposed to the lead, not built** (a change of decision rule beyond
+C1-C7; both driven in node in scratch checks of this lane's, never
+committed, each with a candidate that turns it green while every committed
+check stays green):
+- **A hold asks only at or below its own number.** Hold on the other
+  shell's start @7; at the poll @7 has run (record 7, its player on Z) and
+  that shell's later stop @8 is listed, waiting. The hold ends and adopts Z,
+  named, and the stop then ladders it: "Playback stopped" attached, Z named
+  over no player unattended (got `[["attached",true,["t:z",true,false],null,
+  ["74022 Playback stopped"]],["unattended",true,["t:z",true,false],"t:z",
+  []]]`). Reach: the other instance still issuing after the hold opened (the
+  judge's R3), which R3's "taken over or held" overstated for a hold. The
+  first candidate tried, the poll also asking Model.probeForeignWord past its
+  own issue, did not close it: a resync leaves this shell's counter at the
+  record plus one, the number the other shell's very next verb carries, so
+  that verb reads as this shell's own. The second does: the hold keeps the
+  number its question was opened past (the opening probe's issue, or the
+  taken-over stop for C1's hold) and asks the reattach's question past it at
+  every poll; the scratch driver reads 188 checks, only the other order's
+  scratch check red.
+- **The later-word rule asks for a running player.** At the backstop the
+  record is past the taken-over stop, the later start @7 holds the lock and
+  has not spawned its player yet, and @7 is listed. The settle ends as
+  "stopped" and nothing looks again; @7's player then plays under an idle
+  bar (got `[null, []]` where `["t:z", []]` was wanted). Reach: the backstop
+  landing between that start's record and its fork of the relay and mpv
+  (read, not measured: milliseconds to the relay's interpreter start). The
+  candidate -- the rule also fires with no player when the census lists a
+  later word -- turns it green; 188 checks, only the hold's scratch check
+  red.
+
+**The counts.** Node 4251 -> 4258 (seven checks), 0 failures; python 3170
+by discovery, unchanged (two census tests rewritten, none added);
+test_player_census.py 15 OK. The full gate is in this lane's result.
+
+The crash journal read 89 at this lane's start (06:29), after every run and
 at its end; it started no Qt process of its own.

@@ -70,7 +70,7 @@ was.
 | `Service-sources.js` | 90,982 | 66 | sources: switching, probing, reconcile and adoption, cache jobs, the playlist and guide runs, the bar entry writer, logos, dead-channel marks |
 
 **[2026-11-25, D-REL-16, lane-l3a: the bytes and counts re-read on the l3stamp branch. Each code-behind's first function is now its build stamp, and `Service.qml` carries their four forwarders beside its own `buildStamp`; see "Adding a code-behind".]** **[Re-read again at the l3stamp tip by lane-l3fix, 2026-11-25, after the words recheck found the table still at lane-l3a's 0a5dbb5: lane-l3b's reading added three root functions (`ownBuildStamps`, `reportBuildStamp`, `buildReply`) and grew `Service.qml` and `Guide.qml`; the code-behinds are unchanged since 0a5dbb5.]**
-**[2026-11-29, lane-ply80fix2, on the records recheck of D-PLY-80's branch (ply80): the table is a reading of 2026-11-25 and had drifted before that branch -- D-PIP-8 grew `Service-pip.js` and D-PLY-28 added the player's 56th function (163 forwarders at 9a1da41) -- and D-PLY-80 added four more (settleOlderStop, holdForForeign, endForeignHold, pollForeignHold). Re-read on the branch: `Service.qml` 240,591 bytes, 50 of its own and 167 forwarders; `Service-pip.js` 20,964 bytes, 24; `Service-player.js` 124,760 bytes, 60; `Service-rewind.js` 9,410 bytes, 17; `Service-sources.js` 90,982 bytes, 66. The counts are what `tests/test_service_files.py` holds ([24, 60, 17, 66]); the bytes move with every edit and are a reading, not a check.]**
+**[2026-11-29, lane-ply80fix2, on the records recheck of D-PLY-80's branch (ply80): the table is a reading of 2026-11-25 and had drifted before that branch -- D-PIP-8 grew `Service-pip.js` and D-PLY-28 added the player's 56th function (163 forwarders at 9a1da41) -- and D-PLY-80 added four more (settleOlderStop, holdForForeign, endForeignHold, pollForeignHold). Re-read on the branch: `Service.qml` 240,591 bytes, 50 of its own and 167 forwarders; `Service-pip.js` 20,964 bytes, 24; `Service-player.js` 124,760 bytes, 60; `Service-rewind.js` 9,410 bytes, 17; `Service-sources.js` 90,982 bytes, 66. The counts are what `tests/test_service_files.py` holds ([24, 60, 17, 66]); the bytes move with every edit and are a reading, not a check.]** **[2026-11-29, lane-ply80fix3, on the second records recheck: `Service-player.js` read 124,759 bytes at e124a42, not 124,760; after D-PLY-80's later-word rule asked the census (the lead's C1) it reads 126,098, still 60 functions, and the other four files are as above.]**
 
 Each code-behind is mode 100644 and on `ALLOWLIST` in `scripts/release.py`
 (47 files on this tree); `release.py check` reads 47 files and 26 runtime
@@ -248,7 +248,8 @@ the judge stops judging. On this tree it reads 5 files, 4 code-behinds, 50
 root functions, 162 forwarders and 2,297 root member sites, 34 of 34 cases
 [2026-11-29, lane-ply80fix2: a reading of 2026-11-25; on D-PLY-80's
 branch it reads 50 root functions, 167 forwarders and 2,396 root member
-sites, 34 of 34 cases];
+sites, 34 of 34 cases; 2,399 sites since the later-word rule's three
+(lane-ply80fix3)];
 `scripts/check.sh` floors the sites at 2,200 and the cases at 34. Every
 refusal is one line naming its kind.
 

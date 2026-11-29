@@ -926,7 +926,17 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # record (red on the later word read at `>=`, 3); the session record spent
 # as stopped, observed with the decision unstubbed (red on settleOlderStop
 # without its noteSessionOutcome, 1).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4251}
+# 2026-11-29, lane-ply80fix3 (D-PLY-80, the second rechecks of e124a42, the
+# lead's C1, C3 and C4): 4251 -> 4258 -- the later-word rule waiting for a
+# later word the census still lists: a later start holding the lock at the
+# backstop, with and without the taken-over stop listed beside it at the
+# look, and a later stop holding it (each red on e124a42), the later stop
+# found by the look itself (red on the stop half removed, 2), J5 with the
+# lock holder listed (red on the look's yield asked past 0, 1), the
+# own-verb guard (red on play() keeping the pending confirmation, 1); and
+# the socketless census rows read as a probe's `pending` (red on e124a42's
+# fixture and on a foreign word that counts seq 0, 1 each).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4258}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
