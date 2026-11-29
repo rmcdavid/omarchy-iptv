@@ -1213,6 +1213,250 @@ def find_player(sock_path: str) -> list[dict[str, Any]]:
     return found
 
 
+# ------------------------------------------------- the lock's pending verbs
+# D-PLY-80 (2026-11-28; the judge's synthesis of lane-ply80-lock's census,
+# the lead's call under the owner's standing authority of 2026-11-09). The
+# lock record holds only the verbs that HAVE run under it, and flock's
+# waiters are invisible to it, so a new shell's start-up probe could not see
+# an older shell's `player stop` still waiting for the lock: it adopted the
+# player that stop was about to ladder, or numbered its own start at or
+# below the stop. Every verb that takes the lock is a process of this uid
+# whose command line names its verb, its socket and its intent number from
+# its exec on -- `--socket` and `--seq` stay on argv in every build since
+# M2-02 (Model.helperSpawn moves only the private values), whichever shell
+# started it -- so the probe reads them there. What has been issued and not
+# recorded is the set of those processes still alive; a verb that dies
+# leaves nothing (a zombie's command line reads empty), so nothing goes
+# stale. A separate /proc pass from find_player's, on purpose (the lead's
+# D6): find_player is every verb's identity of the player, and neither its
+# callers nor its answers change; the cost is one pass, on a probe only.
+#
+# Strict on purpose: a false listing idles a reattach and can let its
+# backstop stop a wanted player, so the reading misses rather than invents.
+# Not listed: a wrapper's own process (its child interpreter is listed as
+# itself), a -c or -m program, another script name, a --socket that is
+# relative or under ~ (it is read against the verb's own working folder or
+# HOME, which this does not read), an abbreviation of --socket or --seq
+# (argparse takes it, this does not), and a --socket or --seq the verb's own
+# parse refuses. A verb its parse refuses for another option (an unknown
+# one, a bad --from) is listed for the milliseconds it takes to exit. Read
+# but not seen: the private list a shell's verb carries in its environment,
+# which never holds --socket or --seq.
+#
+# PRIVACY (rule 5): an older shell's start carried ids, cache keys and the
+# user's mpv tokens on its argv. Nothing of another process's command line
+# but the verb word (one of PENDING_VERBS) and the seq integer is kept,
+# logged, printed or put in an exception here.
+HELPER_SCRIPT_NAME = "omarchy-iptv"
+PENDING_VERBS = frozenset(("start", "restart", "stop"))
+# The most verbs a probe reply lists, the highest-numbered kept
+# (Model.PENDING_VERBS_MAX; the shared player-argv fixture's pendingCensus,
+# dev branch).
+PENDING_MAX = 16
+# Interpreter options that take a value: the rest of their item, or the next
+# item when nothing follows the letter (`-X dev`, `-Xdev`, `-IX dev`).
+INTERPRETER_VALUE_OPTIONS = frozenset(("-X", "-W"))
+# Interpreter options that run something other than a script: `-c` program
+# text and `-m` module, alone or run together with flags (`-Ic`).
+INTERPRETER_PROGRAM_OPTIONS = frozenset(("-c", "-m"))
+# The two options the census reads; an abbreviation of either is refused.
+PENDING_OPTIONS = ("--socket", "--seq")
+
+
+def proc_argv(pid: int) -> list[str]:
+    """/proc/<pid>/cmdline as the process's argv, EMPTY items kept, each
+    decoded as Python decodes its own argv (os.fsdecode), [] when it cannot
+    be read. proc_cmdline, find_player's reading, drops empty items, and a
+    census reading through it would read `--seq "" 5` -- a verb its own
+    parse refuses -- as seq 5, and `--socket "" --seq 9` as no seq."""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as handle:
+            raw = handle.read()
+    except OSError:
+        return []
+    if not raw:
+        return []
+    if raw.endswith(b"\0"):
+        raw = raw[:-1]
+    return [os.fsdecode(part) for part in raw.split(b"\0")]
+
+
+def helper_player_verb(cmdline: list[str]) -> tuple[str, list[str]] | None:
+    """(verb, the items after it) when `cmdline` is a Python interpreter
+    running a script named HELPER_SCRIPT_NAME on a `player` verb that takes
+    the lock (PENDING_VERBS); None for anything else. Interpreter options
+    are skipped as the interpreter reads them, run together or not; `-c`,
+    `-m`, `-` (standard input) and `--` give None."""
+    if len(cmdline) < 4 or not os.path.basename(cmdline[0]).startswith("python"):
+        return None
+    value_letters = {option[1] for option in INTERPRETER_VALUE_OPTIONS}
+    program_letters = {option[1] for option in INTERPRETER_PROGRAM_OPTIONS}
+    index = 1
+    while index < len(cmdline):
+        item = cmdline[index]
+        if item in ("-", "--"):
+            return None
+        if not item.startswith("-"):
+            break
+        index += 1
+        if item.startswith("--"):
+            # A long option, read as a flag: one that takes a value
+            # (--check-hash-based-pycs) leaves that value read as the
+            # script, which misses.
+            continue
+        for at, letter in enumerate(item[1:], 1):
+            if letter in program_letters:
+                return None
+            if letter in value_letters:
+                if at == len(item) - 1:
+                    index += 1
+                break
+    if index + 2 >= len(cmdline):
+        return None
+    if os.path.basename(cmdline[index]) != HELPER_SCRIPT_NAME or cmdline[index + 1] != "player":
+        return None
+    verb = cmdline[index + 2]
+    return (verb, cmdline[index + 3:]) if verb in PENDING_VERBS else None
+
+
+def verb_option(args: list[str], name: str) -> str | None:
+    """The value of the option `name` in a verb's items, as argparse's store
+    keeps it: the LAST `name value` or `name=value` given, or None when it
+    is not given. ValueError, which the census reads as nothing to list,
+    when an exact `name` has no item after it, or one that starts with `-`
+    and is not a negative whole number (`--seq -4` is a value to argparse).
+    argparse ends the verb at its parse over the first and over an item it
+    reads as an option; the few others it takes as a value (`-4.5`, an item
+    holding a space) are, after --socket, not absolute, so not listed
+    anyway, and after --seq, not an integer or one the verb takes as 0,
+    which orders nothing. The message names no value."""
+    value: str | None = None
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item == name:
+            following = args[index + 1] if index + 1 < len(args) else None
+            if following is None or (following.startswith("-") and not following[1:].isdecimal()):
+                raise ValueError("an option with no value")
+            value = following
+            index += 2
+            continue
+        if item.startswith(name + "="):
+            value = item[len(name) + 1:]
+        index += 1
+    return value
+
+
+def abbreviates_pending_option(item: str) -> bool:
+    """Whether `item` is an abbreviation argparse would take for one of
+    PENDING_OPTIONS (`--so`, `--sock=...`, `--se`), which the census does
+    not read as one."""
+    name = item.split("=", 1)[0]
+    return len(name) > 2 and name.startswith("--") and any(
+        full != name and full.startswith(name) for full in PENDING_OPTIONS)
+
+
+def pending_seq(text: str | None) -> int | None:
+    """A pending verb's `--seq` as its own parse and verb take it: absent is
+    the CLI's default 0; one seq_arg refuses (not an integer, or above
+    SEQ_ARG_MAX) is None, because that verb exits at its parse and never
+    reaches the lock; one above SEQ_MAX is 0 (the judge of D-PLY-80): it
+    runs and leaves a record that reads as none (record_seq), so it orders
+    nothing after it, as a terminal verb's 0 does, and the shell's int
+    counter is never resynced past what it can hold; otherwise max(0, v),
+    as player_start and player_stop take it."""
+    if text is None:
+        return 0
+    try:
+        value = seq_arg(text)
+    except (ValueError, TypeError, argparse.ArgumentTypeError):
+        return None
+    return 0 if value > SEQ_MAX else max(0, value)
+
+
+def pending_entry(cmdline: list[str], sock_path: str, default_path: str | None) -> dict[str, Any] | None:
+    """{"verb", "seq"} when `cmdline` is a lock verb of this helper on
+    `sock_path` -- its `--socket` through socket_path, or `default_path`
+    (the probe's own default socket, None when it cannot be told) when it
+    names none or an empty one -- and None otherwise. The whole reading of
+    one command line, so the shared player-argv fixture's pendingCensus (dev
+    branch) runs the shipping decision."""
+    matched = helper_player_verb(cmdline)
+    if matched is None:
+        return None
+    verb, rest = matched
+    if any(abbreviates_pending_option(item) for item in rest):
+        return None
+    try:
+        named = verb_option(rest, "--socket")
+        text = verb_option(rest, "--seq")
+    except ValueError:
+        return None
+    if named:
+        if not os.path.isabs(named):
+            return None
+        try:
+            theirs: str | None = socket_path(named)
+        except (OSError, ValueError, HelperError):
+            return None
+    else:
+        theirs = default_path
+    if theirs is None or theirs != sock_path:
+        return None
+    seq = pending_seq(text)
+    return None if seq is None else {"verb": verb, "seq": seq}
+
+
+def pending_cut(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sorted by (seq, verb), ascending, the PENDING_MAX highest kept: the
+    order and the end Model.playerPendingVerbs keeps."""
+    return sorted(entries, key=lambda record: (record["seq"], record["verb"]))[-PENDING_MAX:]
+
+
+def pending_player_verbs(sock_path: str) -> list[dict[str, Any]]:
+    """Every live process of ours running this helper's `player start`,
+    `restart` or `stop` on `sock_path`, as {"verb", "seq"} (pending_entry),
+    through pending_cut: the verbs that hold the player lock, wait for it,
+    or have not reached it yet. One read of /proc and nothing else: no lock,
+    no wait, no log line. player_probe reads it BEFORE find_player and the
+    record, so a verb issued before the probe is listed here or, having
+    finished, in the record.
+
+    D-PLY-38's rule, as find_player keeps it: with no descriptor left the
+    scan cannot run, and "nothing pending" would be a false answer a
+    reattach acts on, so that raises no_descriptors (the probe then answers
+    as it does when find_player cannot scan); any other failure to list
+    /proc lists nothing. Once the listing is read its descriptor is free
+    again, so each command line's read has one.
+
+    A child the spawn forks reads as its parent until its exec, a few
+    milliseconds, so a start can be listed twice for that long: the shell
+    reads the highest word and whether a verb is listed, which a duplicate
+    does not change."""
+    try:
+        entries = os.listdir("/proc")
+    except OSError as error:
+        if out_of_descriptors(error):
+            raise no_descriptors(error) from None
+        return []
+    try:
+        default: str | None = default_socket_path()
+    except (OSError, ValueError, HelperError):
+        default = None
+    mine = os.getpid()
+    found: list[dict[str, Any]] = []
+    for name in entries:
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        if pid == mine:
+            continue
+        record = pending_entry(proc_argv(pid), sock_path, default)
+        if record is not None and proc_is_ours(pid):
+            found.append(record)
+    return pending_cut(found)
+
+
 def launch_verdict(pid: Any, sock_path: str) -> str:
     """Whether the process `pid` was launched by THIS build of the helper on
     `sock_path`: "current", "older" or "unknown" (restart on adoption, owner,

@@ -1587,7 +1587,16 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4214}
 # 3153 -> 3155 on 2026-11-28 (F-HARNESS-76, the daily run): the stub's
 # profile token against the shipping read-back, on a loose player (red on
 # the old stub) and before the pin block.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3155}
+# 3155 -> 3169 on 2026-11-28 (D-PLY-80, lane-ply80h): tests/
+# test_player_census.py, `player probe`'s census of the lock's pending
+# verbs -- the shared pendingCensus vectors through the shipping reading and
+# the verb's own parse, a real stop waiting behind a held lock, stand-ins of
+# another build's verbs, a zombie, the cap live, the census read before the
+# player and the record, nothing of another argv printed, and D-PLY-38's
+# refusal. 13 of the 14 red on 9a1da41's helper; the 14th, the probe's
+# answer when the census cannot scan, red on the census that lists nothing
+# then, one of 15 one-decision mutants that each redden at least one.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3169}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -2062,11 +2062,23 @@ def player_probe(args: argparse.Namespace) -> int:
     owes it."""
     sock = socket_path(args.socket)
     try:
+        # D-PLY-80 (2026-11-28): the verbs that take the lock and have not
+        # finished, read FIRST, before the player and the record below, so a
+        # verb issued before this probe is either still running, and listed
+        # here, or finished, and in the record (pending_player_verbs). Its
+        # D-PLY-38 refusal is find_player's, answered by the except below.
+        pending = pending_player_verbs(sock)
         found = find_player(sock)
         payload: dict[str, Any] = {
             "ok": True, "kind": "player.probe", "running": bool(found), "responsive": False,
             "pid": int(found[0]["pid"]) if found else None, "idle": None, "mpvVersion": None,
             "stash": None, "owner": None, "seq": record_seq(read_lock_file(sock)), "claimed": False,
+            # D-PLY-80, additive: [{"verb", "seq"}, ...], ascending, the
+            # PENDING_MAX highest. A verb word of PENDING_VERBS and an
+            # integer, nothing of another process's argv, so it needs no
+            # REPLY_READINGS row (rule 5). An older shell ignores it; read
+            # from an older helper, which omits it, it is [] (Model).
+            "pending": pending,
             "rewind": None,
             # D-SINK-16. Read by Model.playerTlsVerdict; null for a player that
             # was never reached, which that verdict reads as "do not feed it".
