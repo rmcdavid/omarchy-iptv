@@ -1300,6 +1300,19 @@
     // player adopted. Past the stop's own number, as the lead's call had it,
     // the wait forgot it, and adopted the player it was laddering (lane-ply83's
     // seeded world, its seed 43; lane-ply83's proposal, built so).]
+    // [The code recheck of eb0f5ee (lane-ply83fix, 2026-11-29): and at or
+    // past every verb of that instance's still to act, not only the stop --
+    // the hold's `past` is the number below the lower of the record and the
+    // taken-over stop. A verb of it numbered between the record and that
+    // stop acts once the stop gives up on the lock: a lower stop it waited
+    // behind, laddering the player, which a hold asked past the number below
+    // the stop then adopted and named (the recheck's RC-J), or a start still
+    // to run, whose player came up under an idle bar once that hold had
+    // ended with nothing past it listed (its RC-K). Below the record nothing
+    // acts (foreignWordOf), so the number asks every listed verb that can;
+    // this instance issues none while the hold is open, and one of its own
+    // still listed from before acts all the same. Lane-ply83fix's proposal,
+    // built so; the lead's call named the stop's own number.]
     if (root.stopConfirmPending && root.stopInherited) word = Model.probeForeignWord(probe, root.stopSeq)
     if (word !== null || (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq)) {
       root.stopConfirmPending = false
@@ -1315,7 +1328,7 @@
         return
       }
       if (word !== null) {
-        root.holdForForeign(word, root.stopSeq - 1)
+        root.holdForForeign(word, Math.min(root.stopSeq, Math.max(0, Math.floor(Number(probe.seq)) || 0)) - 1)
         return
       }
     }
@@ -1342,6 +1355,12 @@
         // look's own `Model.probeForeignWord(probe, root.stopSeq) === null`
         // (the lead's call C2), which always read true here, is gone; the
         // yield it stated is the rule above's.]
+        // [The records recheck of eb0f5ee (lane-ply83fix): nor does the
+        // backstop decide that word since then. The take-over ends at the
+        // answer that lists it, look or backstop, its timers stopped, and the
+        // hold that follows reads what is left once nothing is listed: a
+        // player up adopted, as at a reattach, where the backstop used to
+        // stop what was left (lane-ply83's P2, open for the lead).]
         if (root.stopInherited && probe.running && Number(probe.seq) < root.stopSeq
             && !Model.probeListsVerb(probe, "stop", root.stopSeq)) {
           console.warn("omarchy-iptv: stopping a player another shell's stop gave up on")
@@ -1603,6 +1622,10 @@
   // the taken-over stop when a take-over's confirmation opened it (D-PLY-84),
   // so that stop is asked too. Every poll asks past it (applyProbe), so a
   // later verb of that instance's is asked.]
+  // [The code recheck of eb0f5ee (lane-ply83fix): at a take-over's
+  // confirmation the number below the lower of the record and that stop, so
+  // that a verb of that instance's numbered between the record and the stop,
+  // still to act, is asked too (applyProbe).]
   function holdForForeign(word, past) {
     if (root.foreignHold === null) {
       root.foreignHold = { seq: word.seq, verb: word.verb, past: Math.max(0, Math.floor(Number(past)) || 0),

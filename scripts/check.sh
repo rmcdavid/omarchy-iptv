@@ -953,7 +953,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 72-cell table and the seeded world where the other shell keeps issuing
 # (each of the ten red on 9659d2f, 12 failures with the two amended checks;
 # each of 17 one-decision mutants red).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4270}
+# 2026-11-29, lane-ply83fix (the rechecks of eb0f5ee): 4270 -> 4276 -- a
+# take-over's wait asks past every verb still to act (a lower stop the
+# taken-over one waited behind, a lower start still to run, and the
+# rechecks' wider world scan with its seven seeds: each red on eb0f5ee);
+# L2's intent guard and its highest-word choice (each red on the mutant
+# that had passed the whole suite); and D-PLY-85's residual pinned (red on
+# its candidate).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4276}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

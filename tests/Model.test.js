@@ -22842,6 +22842,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // 4258. Green on e124a42's Service-player.js, where the reattach's own
     // question found @8 past this shell's issue number: it holds C1's choice,
     // not C1.
+    // [2026-11-29, lane-ply83fix, on the records recheck of eb0f5ee: since
+    // L2 (D-PLY-84) this check's look answer [start 7] ends the take-over and
+    // holds, so its [start 7, stop 8] answer "at the backstop" is read by the
+    // hold's first poll: it holds the poll's choice of the highest word, not
+    // L2's. L2's choice, at the look's and the backstop's own answers, is held
+    // by "D-PLY-84 (two later words at one answer)" below.]
     checkCall("D-PLY-80 (U15, a later stop waiting behind the later start that holds the lock): at the backstop record 7, the player on X, [start 7, stop 8] listed -- the last word is the stop: taken over at 8, nothing adopted, named or held; @7 loads Z and @8 ladders it: idle, nothing named, no stop of this shell's, no card, attached or not", () => ["attached", "unattended"].map(how => {
       const { h, zaps } = c1Backstop80(OWED80(7, X.id, [{ verb: "start", seq: 7 }, { verb: "stop", seq: 8 }]))
       const atBackstop = [named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, h.root.foreignHold === null]
@@ -23092,6 +23098,11 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // each cell reads as on 9659d2f (the look's give-up stop, the early look,
     // the adoption of a later word that has run, the backstop's survivor
     // stop, and its "the detached stop landed after all").
+    // [The code recheck of eb0f5ee (lane-ply83fix, 2026-11-29): a start is
+    // held at or past every verb of that shell's still to act, `past` the
+    // number below the lower of the record and the stop -- 4 in the cells
+    // whose record is 5, below the stop, and 5 in the others; every decision
+    // as before.]
     checkCall("D-PLY-84 (L2's table): every answer to a take-over's look or backstop that lists the other shell's word past the taken-over stop ends the take-over and that word decides -- a start held at or past the stop, a stop taken over at its number -- whatever the record says and whether or not a player runs; with none listed every cell reads as on 9659d2f", () => {
       const decide = (h, s0) => {
         const r = h.root
@@ -23134,7 +23145,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       const want = []
       for (const at of ["look", "backstop"]) for (const record of [5, 6, 7]) for (const running of [true, false]) for (const stop6 of [true, false]) for (const later of ["none", "start", "stop"]) {
-        want.push([at, record, running, stop6, later, later === "start" ? "held start@7 past 5" : later === "stop" ? "taken over @7" : today(at, record, running, stop6), []])
+        want.push([at, record, running, stop6, later, later === "start" ? "held start@7 past " + (Math.min(6, record) - 1) : later === "stop" ? "taken over @7" : today(at, record, running, stop6), []])
       }
       return want
     })())
@@ -23199,7 +23210,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       for (let i = 0; i < o.k; i++) {
         if (i > 0) w.advance(w.between(50, 300))
         const stop = w.rnd() < 0.5
-        chain.push(w.other(stop ? { kind: "stop", seq } : { kind: "start", seq, id: w.rnd() < 0.5 ? Y.id : Z.id }))
+        chain.push(w.other(stop ? { kind: "stop", seq } : { kind: o.restarts && w.rnd() < 0.3 ? "restart" : "start", seq, id: w.rnd() < 0.5 ? Y.id : Z.id }))
         seq++
       }
       const lastIssue = h.clock
@@ -23228,6 +23239,207 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     checkCall("D-PLY-83 and D-PLY-84 (seeded world): the other shell keeps issuing -- 1, 2 or 5 later verbs after the hold on its start opened, or after the take-over of its stop, or in the two seconds before that take-over's backstop -- nothing played here: what plays is what that shell's last verb left, named, no card, no verb of this shell's; X played here once it has read them: X, named, no card -- wrong ends of 60", () =>
       ["hold", "take-over", "backstop"].flatMap(arm => [1, 2, 5].flatMap(k => ["none", "x"].map(act => [arm, k, act, red83(60, { arm, k, play: act === "x" })[0]]))),
       ["hold", "take-over", "backstop"].flatMap(arm => [1, 2, 5].flatMap(k => ["none", "x"].map(act => [arm, k, act, 0]))))
+    // ---- The rechecks of eb0f5ee (lane-ply83fix, 2026-11-29; D-PLY-83 and D-PLY-84) ----
+    //
+    // A take-over's hold, and the two choices L2's rule makes that no check
+    // held: whose stop it is (the intent guard) and which listed word decides
+    // (the highest). `fh83` reads a hold as [verb, seq, past].
+    const fh83 = h => h.root.foreignHold === null ? null : [h.root.foreignHold.verb, h.root.foreignHold.seq, h.root.foreignHold.past]
+    // The intent guard (the code recheck's RC-I): L2's rule reads only a stop
+    // taken over from another instance (`stopInherited`). The user's own stop
+    // of X @7, whose look or backstop lists another instance's later start @8
+    // with its player up, keeps this shell's own path: no hold, the survivor
+    // stopped (@10), nothing named. Red on L2 asked of every settle (a hold on
+    // start @8, no stop sent); green on 9659d2f.
+    checkCall("D-PLY-84 (the intent guard): the user's own stop's look or backstop lists another instance's later start past it with its player up -- no hold: this shell's own settle stops the survivor, nothing named", () => ["look", "backstop"].map(at => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, []))
+      const adopted = [named28(h), h.root.playSeq]
+      attach28(h)
+      h.root.stop()
+      h.drain()
+      const stopped = [h.root.stopSeq, h.root.stopInherited === true, h.root.stopping]
+      h.elapse(h.root.stopLookMs + 10)
+      let asked = h.ids.playerProc.running
+      if (at === "backstop") {
+        if (asked) exit(h, OWED80(7, X.id, [{ verb: "stop", seq: 7 }]))
+        h.elapse(h.root.stopSettleMs - h.root.stopLookMs)
+        asked = h.ids.playerProc.running
+      }
+      if (asked) exit(h, OWED80(8, Z.id, [{ verb: "start", seq: 8 }]))
+      return [at, adopted, stopped, asked, named28(h), fh83(h), stops80(h)]
+    }), ["look", "backstop"].map(at => [at, [X.id, 6], [7, false, true], true, null, null, [7, 10]]))
+    // Two later words at one answer (the records recheck): the take-over of
+    // the other shell's stop @6 (its start @5 holding the lock over X), and
+    // the 5 s look's answer, or the backstop's after the early look, lists two
+    // of that shell's words past @6. The highest decides, whatever order they
+    // are listed in: a stop @8 over a start @7 taken over at 8, a start @8
+    // over a stop @7 held. Red on the lowest deciding (each row the other
+    // way: the records recheck's r5, which passed the whole suite); on
+    // 9659d2f only the last row reads so, where the later-word rule already
+    // decided (the record past the stop, X up).
+    checkCall("D-PLY-84 (two later words at one answer): a take-over's look or backstop that lists two of the other shell's words past the taken-over stop -- the highest decides, either order: a stop @8 over a start @7 taken over at 8, a start @8 over a stop @7 held; nothing named, no stop of this shell's", () => [
+      ["look", OWED80(5, X.id, [{ verb: "start", seq: 7 }, { verb: "stop", seq: 8 }])],
+      ["look", OWED80(5, X.id, [{ verb: "stop", seq: 7 }, { verb: "start", seq: 8 }])],
+      ["backstop", GONE80(7, [{ verb: "stop", seq: 7 }, { verb: "start", seq: 8 }])],
+      ["backstop", OWED80(7, X.id, [{ verb: "start", seq: 7 }, { verb: "stop", seq: 8 }])],
+    ].map(([at, answer]) => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 6 }]))
+      h.elapse(h.root.stopLookMs + 10)
+      if (at === "backstop") {
+        if (h.ids.playerProc.running) exit(h, OWED80(5, X.id, [{ verb: "stop", seq: 6 }]))
+        h.elapse(h.root.stopSettleMs - h.root.stopLookMs)
+      }
+      const look = h.root.stopConfirmLook
+      const s0 = stops80(h).length
+      const asked = h.ids.playerProc.running
+      if (asked) exit(h, answer)
+      return [at, look, asked, fh83(h), named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, stops80(h).slice(s0)]
+    }), [["look", true, true, null, null, true, true, 8, []],
+         ["look", true, true, ["start", 8, 4], null, false, false, 6, []],
+         ["backstop", false, true, ["start", 8, 5], null, false, false, 6, []],
+         ["backstop", false, true, null, null, true, true, 8, []]])
+    // A lower stop (the code recheck's RC-J): the reattach finds the other
+    // shell's start @5 holding the lock over X and two stops of it listed, @8
+    // and @9 (its user pressed stop twice); @9, the highest, is taken over.
+    // @8 then takes the lock and ladders X slowly (record 8, listed), and the
+    // 5 s look lists that shell's later start @10 too: held. @9 and @10 give
+    // up behind @8's ladder, and the next poll lists @8 alone. @8 is that
+    // shell's last word still to act, and it is taken over: nothing adopted
+    // or named, and X's death tells nothing, attached or not. Red on a hold
+    // asked past the number below the taken-over stop (X adopted and named
+    // at the poll: "Playback stopped" attached, X named over no player
+    // unattended).
+    checkCall("D-PLY-83 (a lower stop): the taken-over stop @9 waits behind the other shell's stop @8, which ladders X (record 8); the look lists that shell's later start @10, and once @9 and @10 give up the poll lists @8 alone -- @8 taken over: nothing adopted or named, nothing told, attached or not", () => ["attached", "unattended"].map(how => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, OWED80(5, X.id, [{ verb: "start", seq: 5 }, { verb: "stop", seq: 8 }, { verb: "stop", seq: 9 }]))
+      const first = [named28(h), h.root.stopSeq, h.root.stopInherited === true, fh83(h)]
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, OWED80(8, X.id, [{ verb: "stop", seq: 8 }, { verb: "stop", seq: 9 }, { verb: "start", seq: 10 }]))
+      const atLook = [named28(h), h.root.stopping, h.root.stopInherited === true, fh83(h)]
+      h.elapse(1100)
+      const polled = h.ids.playerProc.running
+      if (polled) exit(h, OWED80(8, X.id, [{ verb: "stop", seq: 8 }]))
+      const atPoll = [named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, fh83(h)]
+      if (how === "attached" && named28(h) !== null) { const s = attach28(h); h.elapse(500); eof28(h, s) }
+      for (let i = 0; i < 25; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, GONE80(8, [])) }
+      return [how, first, looked, atLook, polled, atPoll, named28(h), stops80(h), cards28(h)]
+    }), ["attached", "unattended"].map(how => [how, [null, 9, true, null], true, [null, false, false, ["start", 10, 7]], true, [null, true, true, 8, null], null, [], []]))
+    // A lower start (the code recheck's RC-K): the reattach finds the other
+    // shell's start @5 holding the lock with no player yet, its start @7
+    // waiting and its stop @9: @9 taken over. The 5 s look lists its later
+    // start @10 too: held. @9 and @10 give up on the lock; @5 and @7 are
+    // still listed, and the poll keeps waiting on @7, which then brings Z up.
+    // What plays at the end is named, or stopped by this shell; never Z
+    // under an idle bar. Which of the two -- Z adopted once nothing is
+    // listed, or stopped as a take-over's survivor (D3) -- is lane-ply83's
+    // P2, open for the lead, so this check takes either. Red on a hold asked
+    // past the number below the taken-over stop (the hold ended idle at the
+    // poll, nothing asked again, Z unnamed under an idle bar).
+    checkCall("D-PLY-83 (a lower start): the taken-over stop @9 and the later start @10 give up while the other shell's start @7, above the record, is still listed -- the hold keeps waiting on @7, and the end is truthful: Z named, or stopped by this shell; never Z unnamed under an idle bar; no card", () => {
+      const h = withThree(bootPlayer())
+      h.driveTimer("stopSettleTimer")
+      h.driveTimer("stopLookTimer")
+      h.driveTimer("foreignHoldTimer")
+      h.root.runPlayerProbe()
+      exit(h, GONE80(5, [{ verb: "start", seq: 5 }, { verb: "start", seq: 7 }, { verb: "stop", seq: 9 }]))
+      const first = [named28(h), h.root.stopSeq, h.root.stopInherited === true]
+      h.elapse(h.root.stopLookMs + 10)
+      const looked = h.ids.playerProc.running
+      if (looked) exit(h, GONE80(5, [{ verb: "start", seq: 5 }, { verb: "start", seq: 7 }, { verb: "stop", seq: 9 }, { verb: "start", seq: 10 }]))
+      const atLook = [named28(h), h.root.stopping, fh83(h)]
+      h.elapse(1100)
+      const polled = h.ids.playerProc.running
+      if (polled) exit(h, GONE80(5, [{ verb: "start", seq: 5 }, { verb: "start", seq: 7 }]))
+      const atPoll = [named28(h), h.root.stopping, h.root.stopInherited === true, fh83(h)]
+      // @7 has brought Z up: every later answer finds Z (record 7), until a
+      // stop of this shell's has gone out, and nothing after it.
+      const s0 = stops80(h).length
+      let asked = 0
+      for (let i = 0; i < 25; i++) {
+        h.elapse(1000)
+        if (!h.ids.playerProc.running) continue
+        asked++
+        const sent = stops80(h).slice(s0)
+        exit(h, sent.length > 0 ? GONE80(sent[sent.length - 1], []) : OWED80(7, Z.id, []))
+      }
+      const stopped = stops80(h).length > s0
+      const end = stopped ? (named28(h) === null ? "stopped by this shell" : "named over no player") : named28(h) === Z.id ? "Z named" : "Z unnamed"
+      return [first, looked, atLook, polled, atPoll, asked > 0, ["Z named", "stopped by this shell"].indexOf(end) !== -1, end === "Z unnamed" ? end : "truthful", cards28(h)]
+    }, [[null, 9, true], true, [null, false, ["start", 10, 4]], true, [null, false, false, ["start", 10, 4]], true, true, "truthful", []])
+    // D-PLY-85 (open, the residual pinned; lane-ply83fix's rule-15 search
+    // over every census question asked past a probe's own issue). The
+    // re-read an ambiguous answer arms (probeRetryTimer: a player that is
+    // idle, or carries no stash, and nothing listed) goes out 500 ms later
+    // at this shell's counter, resynced to the record plus one -- 6 over a
+    // record of 5 -- and asks the reattach's question past that issue, so
+    // the other shell's very next verb, which carries that same number, reads
+    // as this shell's own: D-PLY-83's tie, at the re-read rather than at a
+    // hold's poll. A start @6 listed there is stopped by this shell (stop @7,
+    // "a player this shell cannot identify"), where the same start listed at
+    // the first answer is waited out; a stop @6 there draws a stop @7 of this
+    // shell's beside it (idle either way). One past the tie (@7) is asked: a
+    // stop taken over, a start held. Pinned as it stands, the lead's call
+    // open: red on the candidate (the re-read asks past the first probe's
+    // issue, kept when it is armed), which takes @6 over or holds on it.
+    checkCall("D-PLY-85 (open, the residual pinned): the re-read of an ambiguous answer goes out at this shell's counter, the record plus one, and the other shell's next verb listed there at that number reads as this shell's own -- a start or a stop @6 there draws a stop @7 of this shell's; one past it, @7, asked (a stop taken over, a start held)", () =>
+      [[{ verb: "start", seq: 6 }], [{ verb: "stop", seq: 6 }], [{ verb: "stop", seq: 7 }], [{ verb: "start", seq: 7 }]].map(later => {
+        const h = withChannels(bootPlayer())
+        h.driveTimer("probeRetryTimer")
+        h.driveTimer("stopSettleTimer")
+        h.driveTimer("stopLookTimer")
+        h.driveTimer("foreignHoldTimer")
+        const idle = probeOf({ seq: 5, idle: true, stash: null, launch: "current", relay: true })
+        h.root.runPlayerProbe()
+        exit(h, idle)
+        const armed = [h.root.probeRetried, h.root.playSeq]
+        h.elapse(h.root.playerProbeRetryMs)
+        const issue = h.root.probeSeq
+        const asked = h.ids.playerProc.running
+        if (asked) exit(h, JP80(idle, later))
+        return [later[0].verb + "@" + later[0].seq, armed, issue, asked, named28(h), h.root.stopping, h.root.stopInherited === true, h.root.stopSeq, fh83(h), stops80(h)]
+      }),
+      [["start@6", [true, 6], 6, true, null, true, false, 7, null, [7]],
+       ["stop@6", [true, 6], 6, true, null, true, false, 7, null, [7]],
+       ["stop@7", [true, 6], 6, true, null, true, true, 7, null, []],
+       ["start@7", [true, 6], 6, true, null, false, false, 0, ["start", 7, 6], []]])
+    // The rechecks' world (the code recheck of eb0f5ee): order 5's seeded
+    // world above, widened as that recheck widened it -- seeds 211 to 710,
+    // k = 5 and 8 later verbs, the three arms, nothing played here -- and its
+    // seven seeds that met a lower verb of the other shell's acting once the
+    // taken-over stop gave up (its RC-J and RC-K in the world: hold k = 5
+    // seed 385; hold k = 8 seeds 347, 412, 454 and 455; take-over k = 8 seed
+    // 627; and, with restarts in the chain, hold k = 5 seed 180). Each of the
+    // seven is a last verb that gave up on the lock, graded only on the
+    // naming: what is named plays, with no card. On eb0f5ee each of the
+    // seven was wrong, and the scan read 1, 4, 0, 1, 0 and 0.
+    checkCall("D-PLY-83 and D-PLY-84 (seeded world, the rechecks' scan): the other shell keeps issuing, 5 or 8 later verbs, seeds 211 to 710 in the three arms, and the seven seeds where a lower verb of it acted once the taken-over stop gave up -- what is named plays, no card -- wrong ends", () => [
+      [["hold", 5, 385, false], ["hold", 8, 347, false], ["hold", 8, 412, false], ["hold", 8, 454, false], ["hold", 8, 455, false], ["take-over", 8, 627, false], ["hold", 5, 180, true]]
+        .map(([arm, k, seed, restarts]) => [arm, k, seed, restarts, world83(seed, { arm, k, restarts, play: false }).right]),
+      ["hold", "take-over", "backstop"].flatMap(arm => [5, 8].map(k => {
+        let red = 0
+        for (let seed = 211; seed <= 710; seed++) if (!world83(seed, { arm, k, play: false }).right) red++
+        return [arm, k, red]
+      })),
+    ], [
+      [["hold", 5, 385, false], ["hold", 8, 347, false], ["hold", 8, 412, false], ["hold", 8, 454, false], ["hold", 8, 455, false], ["take-over", 8, 627, false], ["hold", 5, 180, true]]
+        .map(([arm, k, seed, restarts]) => [arm, k, seed, restarts, true]),
+      ["hold", "take-over", "backstop"].flatMap(arm => [5, 8].map(k => [arm, k, 0])),
+    ])
     // ---- end of D-PLY-80's checks ----
   }
 
