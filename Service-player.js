@@ -1290,9 +1290,15 @@
         // that the census no longer lists, under a record below it, with a
         // player running, gave up on the lock (that instance's start held it
         // past the stop's wait) and left the player playing; this instance
-        // stops it now, at the look, not at the backstop.
+        // stops it now, at the look, not at the backstop. Not while the
+        // census lists a later word of that instance's (a verb of it
+        // numbered past the stop, still to reach the lock): that verb is its
+        // last word, which the take-over yields to, and a stop of this
+        // instance's own would supersede it or ladder its player. The
+        // backstop then adopts what it played, or stops what is left.
         if (root.stopInherited && probe.running && Number(probe.seq) < root.stopSeq
-            && !Model.probeListsVerb(probe, "stop", root.stopSeq)) {
+            && !Model.probeListsVerb(probe, "stop", root.stopSeq)
+            && Model.probeForeignWord(probe, root.stopSeq) === null) {
           console.warn("omarchy-iptv: stopping a player another shell's stop gave up on")
           root.stopForeignPlayer()
           return

@@ -306,6 +306,25 @@ class PendingProbeTest(CensusTestCase):
                          [entry("stop", 0), entry("stop", 11), entry("start", 12), entry("restart", 13),
                           entry("stop", 14), entry("stop", 15)])
 
+    def test_d_ply_80_another_accounts_verb_is_not_listed(self):
+        # The uid rule, find_player's (proc_is_ours): a matching command line
+        # of another account is never listed, or a crafted one could idle
+        # this user's reattach and let its look or backstop stop the player.
+        # Nothing on this machine runs a verb as another account, so the one
+        # seam there is stands in for one: proc_is_ours answering False for
+        # this stand-in's pid alone (the real check is the owner of
+        # /proc/<pid>). The same process is listed unpatched, so what drops
+        # it is the uid rule (the code recheck of b193431, its r1 mutant;
+        # lane-ply80fix2, 2026-11-29).
+        process = self.started([sys.executable, "-I", "-S", self.stand_in(), "player", "stop", "--socket", self.sock,
+                                "--seq", "9"])
+        ours = helper.pending_player_verbs(self.sock)
+        real = helper.proc_is_ours
+        with mock.patch.object(helper, "proc_is_ours", lambda pid: False if pid == process.pid else real(pid)):
+            theirs = helper.pending_player_verbs(self.sock)
+            probed = self.probe().get("pending")
+        self.assertEqual([ours, theirs, probed], [[entry("stop", 9)], [], []])
+
     def test_d_ply_80_no_socket_named_is_the_probes_default_socket(self):
         other = self.stand_in()
         default = helper.default_socket_path()

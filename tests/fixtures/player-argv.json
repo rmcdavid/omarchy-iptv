@@ -1763,7 +1763,13 @@
         "migrated": false
       },
       "launch": "current",
-      "relay": true
+      "relay": true,
+      "pending": [
+        {
+          "verb": "stop",
+          "seq": 43
+        }
+      ]
     }
   },
   "pendingCensus": {

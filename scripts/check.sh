@@ -912,8 +912,21 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # (28 of the new checks and the three structural pins they move); the five
 # green there (the builders, the stop before the probe, U7, J12 and the
 # D-PLY-81 pins) are each red on a one-decision mutant (p6/p7, m3, m4, s7,
-# p10). The model half alone (its commit): 4219.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4247}
+# p10). The model half alone (its commit): 4219. [2026-11-29, lane-ply80fix2,
+# on the records recheck of b193431: counted check by check, the 31 are 27
+# new checks, the rewritten order-2 promise and the three structural pins,
+# and SIX new checks are green there, the D-PLY-81 pins being two checks.]
+# 2026-11-29, lane-ply80fix2 (D-PLY-80, the code and records rechecks of
+# b193431): 4247 -> 4251 -- the take-over's 5 s look with the other shell's
+# later start still listed (U15's other order, the code recheck's RN1: red
+# on b193431, where the look stopped the player over that start, 1 failure);
+# the take-over over another build's player with the channel list landing,
+# no start sent (red with the take-over removed, which sends `player start`
+# of X over the stop, 16 failures); the look at the taken-over stop's own
+# record (red on the later word read at `>=`, 3); the session record spent
+# as stopped, observed with the decision unstubbed (red on settleOlderStop
+# without its noteSessionOutcome, 1).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4251}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1607,7 +1620,10 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4247}
 # refusal. 13 of the 14 red on 9a1da41's helper; the 14th, the probe's
 # answer when the census cannot scan, red on the census that lists nothing
 # then, one of 15 one-decision mutants that each redden at least one.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3169}
+# 3169 -> 3170 on 2026-11-29 (D-PLY-80, lane-ply80fix2, the code recheck of
+# b193431): another account's verb is not listed (the uid rule through its
+# one seam); red on the census without proc_is_ours, which passed all 14.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3170}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
