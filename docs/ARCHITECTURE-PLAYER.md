@@ -1143,6 +1143,41 @@ after this branch merges, red first and rechecked; it is not on this
 branch. QA-RESULTS, the lead's bracket at the end of "The lead's calls on
 round 1's proposals, built (lane-ply83b, 2026-11-29)".]**
 
+**[2026-11-30, lane-ply83cfix, on the code and records rechecks of
+7cc599b; the lead's calls M1, M4 and M5 under the owner's standing
+authority of 2026-11-09: a re-read still owed keeps its number.**
+- The bracket two above says `probeRetryPast` is -1 again once the re-read
+  has answered, whatever it found, "read inert". The no-player clear ran at
+  every no-player answer, not only the re-read's own: the socket hunt's
+  last try and the D-PLY-67 health tick's relay probe can answer inside the
+  re-read's 500 ms, and so can an answer that cannot be read, whose clear
+  (L8's own) is the sibling. With the number dropped there, the settle of a
+  stopped start opened the intent guard, and the re-read asked past its
+  own issue: the other instance's next start, at this instance's resynced
+  counter, read as this instance's own and its idle spawn stopped, where
+  955a8eb waited it out and named its channel. So it decided a stop.
+- Both clears are now guarded by `!probeRetryTimer.running`: the number is
+  kept through any other probe's answer while the re-read is owed, and the
+  re-read's own answer, the timer stopped, drops it as before.
+  `probeRetried`'s writes are unchanged.
+- The in-flight edge, read and driven: the player slot runs one verb at a
+  time and applyProbe is reached only from its exit, so once the re-read
+  has gone out the next answer is its own. Only a re-read that meets a busy
+  slot is dropped (runPlayerProbe answers false); the probe in that slot
+  is then read in its stead, with the timer stopped, and drops the number.
+  A re-read the timer overrules because a resync moved the counter past
+  it is dropped in probeOverruled.
+- D-PLY-87's fix (M4): the re-read's flags are cleared where the re-read
+  is spent -- at its own answer, or where its timer is disarmed -- never at
+  another probe's answer while it is owed. Not built on this branch.
+- D-PLY-89 (M5, P4, open): the timer is never stopped where the re-read is
+  spent (settleOlderStop, holdForForeign, stopUnadoptedPlayer), so a
+  re-read still goes out after it was spent. Not built.
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10). QA-RESULTS "The rechecks of 7cc599b, settled
+  (lane-ply83cfix, 2026-11-30)".]**
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this

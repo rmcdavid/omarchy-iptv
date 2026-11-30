@@ -34290,6 +34290,10 @@ never ended over an idle player.
   (955a8eb's `past`), k4 (past the held verb's number less one: five waits)
   and lane-ply83b's n5 (every word renewing the bound: the wait never ends)
   and n12 to n15.
+  [2026-11-30, lane-ply83cfix, on the records recheck of 7cc599b: on
+  955a8eb all eight rows differ, not three -- the three stuck rows by
+  decision (five waits, no stop), the five later-start and tie rows by the
+  number alone (armed and held past 0 rather than 7, Y named).]
 
 The records recheck's two must-fix findings:
 - D-PLY-83's row still said RC-K's check takes either end, P2 open: a
@@ -34307,6 +34311,18 @@ The records recheck's two must-fix findings:
   no-player clear removed) and k7 (stopUnadoptedPlayer's). `probeRetried`
   there is left as it was, because clearing it changes a decision:
   D-PLY-87, below.
+  [2026-11-30, lane-ply83cfix, on the rechecks of 7cc599b: not hygiene,
+  and not only at the re-read's own answer. The no-player clear ran at
+  every no-player answer, the socket hunt's last try and the health tick's
+  relay probe inside the re-read's 500 ms among them, and in the records
+  recheck's X1 order it decided a stop with no play or stop in between:
+  the re-read asked past its own issue and stopped the idle spawn the other
+  shell's next start @8 was bringing up (stop @10), where 955a8eb waited it
+  out and named Z. The round-2 recheck that grounded "inert" drove only the
+  re-read's own no-player answer followed by a play. The unreadable
+  answer's clear (L8's own) is the sibling. Both now keep the number while
+  the re-read is owed: "The rechecks of 7cc599b, settled (lane-ply83cfix,
+  2026-11-30)" at the end of this subsection.]
 
 Not must-fix, settled where it cost nothing:
 - D-PLY-87 (filed, P4, open): the records recheck's pre-existing finding.
@@ -34411,3 +34427,289 @@ owner's standing authority of 2026-11-09:
 - The cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
   D-PLY-85 together (L10).]
+
+#### The rechecks of 7cc599b, settled (lane-ply83cfix, 2026-11-30)
+
+[2026-11-30, lane-ply83cfix. The code recheck and the records recheck of
+7cc599b each blocked the branch on one order, the lead's concern, driven:
+a second probe's answer inside the re-read's 500 ms. Built on ply83 in its
+worktree, red first, on the lead's calls M1 to M7 under the owner's
+standing authority of 2026-11-09: the code and its checks in one commit,
+the records in the commit that carries this bracket. No helper change, no
+new verb, option, probe field, exit code or lock record (M7): python is
+3170 by discovery, unchanged.
+
+M1, the fix (the code recheck's candidate, its out/candidate.diff, built
+as it stands). Both clears of `probeRetryPast` that an answer other than
+the re-read's own can reach are guarded by `!probeRetryTimer.running`:
+applyProbe's no-player branch (lane-ply83bfix's, ac5b681) and its
+unreadable-answer branch (L8's own, 4a33807). A re-read still owed keeps
+its number through any other probe's answer, and the re-read that follows
+asks past the number its first answer asked past; its own answer, the
+timer stopped, drops it as before. `probeRetried`'s writes are exactly as
+they were (D-PLY-87 is its own item, M4); stopUnadoptedPlayer's clear is
+unchanged (it moves `playSeq`, so the owed re-read is overruled).
+
+The order, as both rechecks drove it: a reattach (record 5); a play of Y
+whose start @7 its watchdog stops; D-PLY-35's probe finds that start's
+spawn idle (record 7, the TERMed @7 listed by the census double) and arms
+the re-read past 7. A second answer inside its window finds no player --
+the socket hunt's last try, when D-PLY-35's probe answered late in the
+hunt's 3 s, or the D-PLY-67 health tick's relay probe -- or cannot be
+read. On 7cc599b that answer dropped the number and settled the stopped
+start, which opened the intent guard; the re-read then asked past its own
+issue, read the other shell's next start @8, at this shell's resynced
+counter, as this shell's own, and stopped its idle spawn (stop @10), so Z,
+the channel @8 loads, was never named. On the fix the re-read asks past 7,
+waits @8 out and names Z.
+
+M1's search (rule 15), every caller of runPlayerProbe read for the window
+and for the in-flight edge:
+- The start-up probe (Service.qml's Component.onCompleted): once.
+- The socket hunt's last try (playerSocketTimer): armed beside D-PLY-35's
+  probe and on a start's ok with the follow "recover"; in the window when
+  the first answer comes in the hunt's last 0.5 s. Driven (the window
+  check's hunt rows, X1).
+- The health tick's relay probe (Service-player.js, D-PLY-67): healthTimer
+  runs while the observer is up or a channel is named. Driven (the window
+  check's health rows, the observer-first check, the raced check).
+- D-PLY-35's probe, recover and lookForWithdrawn: they follow a start in
+  the slot, which moves `playSeq` (the timer overrules the re-read), except
+  a play retry's start at the same number (below).
+- stopLookTimer and stopSettleTimer: they follow a stop, which moves
+  `playSeq`; their answers are confirmations, which return before the
+  no-player branch.
+- pollForeignHold: needs a wait, and holdForForeign spends the re-read
+  (D-PLY-89).
+- probeRetryTimer: the re-read itself.
+
+The in-flight edge, after the timer has fired and before the re-read's own
+answer. The player slot runs one verb at a time (playerProc) and applyProbe
+is reached only from its exit (handlePlayerResult), so once the re-read has
+gone out the next answer is its own: no other answer can reach either clear
+in between. Only a re-read that meets a busy slot is dropped (runPlayerProbe
+answers false, and the timer's handler does not read it). Reachable, and
+driven ("D-PLY-85 (the re-read spent)", its busy rows): the hunt's last try
+goes out 300 ms after the arming and answers 600 ms after it, past the
+timer, and its answer is then read in the re-read's stead -- `probeRetried`
+still set, the number asked -- with the timer stopped, so it drops the
+number. No player or an unreadable answer: the start's card, nothing named
+or stopped, and nothing looks again. @8's idle spawn listed: stopped as a
+player read twice idle (stop @10), the intent guard closed while the
+stopped start is looked for -- the control's end. The same end on 9659d2f,
+0f546b0, 955a8eb, 7cc599b and the fix; only the number differs (7 left on
+955a8eb after the no-player answer, undefined on the two older codes). A
+busy slot holding a play retry's start instead drops the re-read with its
+flags left set: D-PLY-89's row, read.
+
+The code recheck's z8 order, driven on the fix ("the re-read spent", its
+resynced row): the second answer inside the window finds no player under
+record 8 -- the other shell's start @8 has written its record and not yet
+spawned -- so the number is kept through it, the resync moves the counter
+past the one the re-read was armed at, and the timer overrules the re-read
+(probeOverruled drops the number). What the user gets: Y's card, and
+nothing looks again (no probe in 30 s), so Z, which @8 then loads, plays
+with nothing named, the bar idle. The same end on all five codes; the fix
+changes only the number between the second answer and the overrule (7
+where 7cc599b had -1). So the candidate gives the user nothing different
+there from any earlier code, and this lane read M1's stop condition as
+asking whether the candidate itself gives a wrong end: it gives none in any
+order driven (the table below), and it ships. The end in this order is
+still not the one the other shell's last word asks for. Driven as scratch
+only, with the timer overruling the re-read only where an intent dropped
+its number (a resync no longer does): the re-read goes out, waits @8 out
+past 7 and names Z at 0.8 s and 5 s. Pre-existing (the overrule by a
+resync, not by an intent: D-PLY-76's rule asks the counter, which a resync
+moves), not built and not filed: proposed to the lead for an id, this
+lane's lane text filing only M5's.
+
+M2, the checks, through Service.qml's own functions with own83, the census
+double the branch commits (rule 10: a stuck helper listed at every answer
+while its process lives); five checks, 27 rows:
+- "D-PLY-85 (a second answer inside the re-read's window)": the code
+  recheck's RC3-CONCERN, eight rows (none, health, health-unresponsive,
+  health-garbage, hunt; loads at 0.8 s and 5 s).
+- "D-PLY-85 (the observer on the spawn first)": its RC3-ATTACH, four rows.
+- "D-PLY-85 (a wait's re-read raced)": its RC3-RACE, six rows (play, stop,
+  attach, health-gone, health-stop8, health-start9).
+- "D-PLY-85 (X1, the hunt's probe inside the re-read's window)": the
+  records recheck's X1, four rows.
+- "D-PLY-85 (the re-read spent)": M1's two edges and the re-read's own
+  unreadable answer, five rows.
+
+Every row on the four codes and the fix, through the fast driver (the
+service block through the end of D-PLY-80's checks) with the branch's test
+file over each code's Service-player.js and Service.qml (and, on 9659d2f,
+its model). `=` the row equals the fix's; `N` the same end and path, only
+the number or a flag differs; `P` the same end by another path (no wait,
+or fewer probes and no take-over); `D` another end. Every cell also carries the same card as the fix (Y's
+"Could not start playback", or "Playback stopped" after the observer's
+EOF), or none where the fix has none.
+
+| Row | 9659d2f | 0f546b0 | 955a8eb | 7cc599b | the fix |
+|---|---|---|---|---|---|
+| none, 0.8 s | N stop @10 | N stop @10 | = stop @10 | = stop @10 | stop @10 |
+| health, 0.8 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| health, 5 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| health-unresponsive, 0.8 s | N stop @9 | N stop @9 | N stop @9 | = stop @9 | stop @9 |
+| health-garbage, 0.8 s | D stop @10 | D stop @10 | D stop @10 | D stop @10 | Z named, wait on start @8 past 7 |
+| health-garbage, 5 s | D stop @10 | D stop @10 | D stop @10 | D stop @10 | Z named, wait on start @8 past 7 |
+| hunt, 0.8 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| hunt, 5 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| attach first, @8 listed at the second answer, 0.8 s | P Z named | P Z named | = Z named, wait on start @8 past 7 | = Z named, wait on start @8 past 7 | Z named, wait on start @8 past 7 |
+| attach first, @8 listed at the second answer, 5 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | = Z named, wait on start @8 past 7 | Z named, wait on start @8 past 7 |
+| attach first, @8 issued after it, 0.8 s | P Z named | P Z named | = Z named, wait on start @8 past 7 | P Z named | Z named, wait on start @8 past 7 |
+| attach first, @8 issued after it, 5 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| raced: play | N Y named | N Y named | N Y named | = Y named | Y named |
+| raced: stop | N stop @9 | N stop @9 | N stop @9 | = stop @9 | stop @9 |
+| raced: attach | N stop @9 | N stop @9 | D nothing stopped or named, wait on start @7 past 0 (still open) | = stop @9 | stop @9 |
+| raced: health-gone | D stop @10 | D stop @10 | N Z named | D stop @10 | Z named |
+| raced: health-stop8 | P stop @9 | P stop @9 | N stop @9 | = stop @9 | stop @9 |
+| raced: health-start9 | N Z named | N Z named | N Z named | = Z named | Z named |
+| X1: the hunt's no-player answer inside the window, 0.8 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| X1: the hunt's no-player answer inside the window, 5 s | D stop @10 | D stop @10 | = Z named, wait on start @8 past 7 | D stop @10 | Z named, wait on start @8 past 7 |
+| X1: control: the re-read first, 0.8 s | N stop @10 | N stop @10 | = stop @10 | = stop @10 | stop @10 |
+| X1: control: the re-read first, 5 s | N stop @10 | N stop @10 | = stop @10 | = stop @10 | stop @10 |
+| spent: busy, no player | N nothing stopped or named; number <undefined> at the end | N nothing stopped or named; number <undefined> at the end | N nothing stopped or named; number 7 at the end | = nothing stopped or named; number -1 at the end | nothing stopped or named; number -1 at the end |
+| spent: busy, unreadable | N nothing stopped or named; number <undefined> at the end | N nothing stopped or named; number <undefined> at the end | = nothing stopped or named; number -1 at the end | = nothing stopped or named; number -1 at the end | nothing stopped or named; number -1 at the end |
+| spent: busy, idle @8 | N stop @10; number <undefined> at the end | N stop @10; number <undefined> at the end | = stop @10; number -1 at the end | = stop @10; number -1 at the end | stop @10; number -1 at the end |
+| spent: resynced, no player at record 8 | N nothing stopped or named; number <undefined> at the end | N nothing stopped or named; number <undefined> at the end | = nothing stopped or named; number -1 at the end | N nothing stopped or named; number -1 at the end | nothing stopped or named; number -1 at the end |
+| spent: own answer, unreadable | N number <undefined> after | N number <undefined> after | = number -1 after | = number -1 after | number -1 after |
+
+Read across: the fix ends no row worse than any earlier code. The rows the
+lead's concern names -- health, hunt and X1 -- are red on 7cc599b, 0f546b0
+and 9659d2f by decision and equal 955a8eb's; the unreadable rows
+(health-garbage) are red on every earlier code, 955a8eb included, which is
+the code recheck's second finding (its sibling clear is L8's own); the
+observer-first rows at 5 s end in stop @10 on 7cc599b where @8 is issued
+after the second answer, and on 0f546b0 and 9659d2f both ways, and at 0.8
+s those codes name Z without a wait, the re-read finding Z already loaded;
+the raced health-gone row ends in stop @10 on 7cc599b, 0f546b0 and
+9659d2f, and 955a8eb names Z there too, after opening a new wait on @7
+past 0 at the second answer (the renewal ac5b681 bounded). The controls
+(none; X1's re-read first), the unresponsive row, and the play, stop, stop
+@8 and start @9 races end as on every code; the attach race too, but on
+955a8eb, whose new wait on @7 is still open at 40 s (the same renewal). The
+stop @8 race is D-PLY-89's order: stop @9, nothing named, on all five.
+
+Mutants (rule 11), through the fast driver without the seeded world (201
+checks on the fix, 0 failures), the code recheck of 7cc599b's mutate-c.py
+pointed at the fix, its no-player and unreadable lines moved to the guarded
+text:
+- Each guard removed alone: the no-player guard (g1) red on five checks
+  (the window, the observer-first, the raced, X1, the re-read spent); the
+  unreadable guard (g2) red on one, the window check's two health-garbage
+  rows (stop @10, nothing named).
+- The guard on the no-player clear only while `probeRetried` is set (the
+  code recheck's z4, as the lead's call states it): red on two, the
+  observer-first and the raced checks -- the observer's attach resets
+  `probeRetried`, so the clear runs again inside the window. z4 in the
+  recheck's own form, the clear only while `probeRetried` with no timer:
+  red on three.
+- This lane's own: y1, the no-player guard asking `probeRetried` instead of
+  the timer, red on four (its own answer no longer drops the number); y2,
+  the unreadable branch never dropping it, red on one (the re-read's own
+  unreadable answer); y3, the unreadable guard inverted, red on two; y4,
+  the no-player clear only with the timer stopped and `probeRetried`
+  clear, red on two; y5, the unreadable branch keeping `probeRetried` as
+  well while the timer runs, red on one (the health-garbage rows, by the
+  flag: the census answers before the idle branch, so Z is named either
+  way).
+- z6 (stopUnadoptedPlayer also clearing `probeRetried`) is now red on one,
+  the window check's health-unresponsive row, by `probeRetried` alone:
+  that row reads the flag as it stands, D-PLY-87's other half; no decision
+  moves.
+- z8 (probeOverruled keeping the number) is now red on one, "the re-read
+  spent"'s resynced row, by the number alone (7 left after the overrule).
+  No decision moves in any order found: after an overrule by a resync no
+  probe goes out before the next intent (the no-player branch stops the
+  hunt; the health tick is off with nothing named and no observer), and
+  every intent clears the number itself (play(), stop(),
+  stopUnadoptedPlayer).
+- k1 to k8 re-run, each red: k1 2, k2 1, k3 2, k4 2, k5 1, k6 2, k7 2, k8 3
+  -- k8, D-PLY-87's candidate's no-player half, now red on the X1 and
+  window checks besides the pin, by the flag (M4).
+- The earlier rounds', each red: m1 18, m2 6, m3 11, m4 5, m5 7, m6 12, m7
+  9, m8 9, m9 11, m10 8, m11 15, m12 35, m13 6, m14 16, m15 15, m16 13; f1
+  6, f2 9, f3 9, f4 8, f5 4, f6 12, f7 12; r1 2, r5 1; n1 1, n2 1, n3 2, n4
+  2, n5 4, n6 22, n7 1, n8 2, n9 2, n10 1, n11 1, n12 6, n13 8, n14 6, n15
+  3, n16 4; the code recheck's z2 2, z3 1, z7 3, z9 1. m17, a model mutant,
+  is 0 here as in every round (round 2 read it red over the whole suite;
+  not re-run).
+
+The world scans, re-run on the fix through the fast driver. The 500-seed
+scan (seeds 211 to 710; k = 3, 5 and 8; the hold, take-over and backstop
+arms; with and without restarts): 0 wrong ends in all 18 arms, every
+indeterminate count equal to 7cc599b's. The code recheck's variant scan
+(seeds 711 to 1210; its ins/wv.js): 231, 242, 253, 226, 247 and 254 wrong
+ends, 245, 311, 264, 237, 307 and 254 indeterminate, and the same first
+seeds, on the fix, on 7cc599b and on 955a8eb alike.
+
+M5: the code recheck's third finding filed as D-PLY-89 (P4, open,
+pre-existing): probeRetryTimer is never stopped where the re-read is spent,
+so a re-read still goes out after a take-over, a wait or a stop of this
+shell's has spent it. Driven: the raced check's stop @8 row, the code
+recheck's health-stop8, on 9659d2f, 0f546b0, 955a8eb, 7cc599b and the fix:
+stop @9, nothing named, no card. No player is what the other shell's last
+word, a stop, asked for, but this shell reaches it with a stop of its own
+on the answers of a re-read nothing owed, inside a settle that issues none.
+Read: a re-read that meets a busy slot is dropped silently. Candidate, read
+only: stop the timer wherever the re-read is spent. Not built.
+
+M4, D-PLY-87 (the lead's call amended): the re-read's flags are cleared
+where the re-read is spent -- at its own answer, or where its timer is
+disarmed -- never at another probe's answer while it is owed; the X1 order
+joins its red-first set (k8 is red on it now). Still not built on this
+branch.
+
+M6, accepted (the lead's call under the owner's standing authority of
+2026-11-09). c3 gives a later stuck verb its own full bound at the re-read:
+the code recheck's RC3-C3 plans, 600 s over an idle player under record 5,
+re-run on the fix through the fast driver and identical to 7cc599b's in
+every field -- @7 alone, one wait (to 58 s) and stop @9; @7 and @9 at once,
+one wait on @9 and stop @11; @7 with @9 stuck from 10 s (or @7 exiting at
+5 s and @9 stuck from 2 s), two waits (to 58 s, then @9 past 7 to 118 s)
+and stop @11; @7, a stuck restart @9 from 30 s and @11 from 100 s, three
+waits (to 58, 117 and 176 s) and stop @13; @7 with a stop @9 that never
+exits, taken over and stop @11; 955a8eb, in that recheck's log, renewing
+in the first four (11 waits in 600 s, never stopping). So @9, listed from
+2 s, is waited for until 118 s, up to one bound past J7's single bound;
+every renewal strictly raises the number asked past, and the waits end. A later word is waited out for its own bound, RC-C's trade. And the
+variant scan's wrong ends, equal on 7cc599b, 955a8eb, 0f546b0 and the fix,
+are D-PLY-82's slow-verb class (D2's residual: its traced seeds 711 and 714
+are a start writing its record after the hold's bound and a start holding
+the lock 65 s), unchanged by this branch: a bracket on D-PLY-82's row says
+so, its design call still open.
+
+M3, the records: the brackets that called the clear the re-read's own
+answer's, hygiene or read inert -- D-PLY-85's on the board, "The rechecks
+of 955a8eb, settled" above, 4.5's in docs/ARCHITECTURE-PLAYER.md, the
+comment above "D-PLY-85 (the re-read's number at its own answer)",
+Service.qml's on `probeRetryPast` and the comment beside the node floor in
+scripts/check.sh -- each carries a dated bracket now; the lead's
+confirmation of c3 on applyProbe's comment, beside its L5 and L7 brackets;
+F-HARNESS-139's "load-dependent" marked inferred, with five stand-ins
+started and three recorded, the 1.0 load in no kept log, and the records
+recheck's ten green runs; "the three waits" corrected above (all eight rows
+differ on 955a8eb, three by decision and five by the number); D-PLY-85's
+bracket on 9659d2f's take-over row (no wait, stop @8); D-PLY-88's "the
+channel @9 loads is stopped or never plays" marked reasoned, not shown by
+the rows.
+
+Counts. Node, tests/Model.test.js: 4289 checks, 0 failures on the fix
+(NODE_CHECKS_MIN 4284 -> 4289: five new checks). With the branch's test
+file over each code: 7cc599b's 4289, 5 failures (the five new); 955a8eb's
+4289, 5 (round 2's two D-PLY-85 checks and three of the five new: the
+window, the raced and the re-read spent); 0f546b0's 4289, 11; 9659d2f's
+4289, 27. Python 3170 by discovery, unchanged; the board 835 rows (D-PLY-89
+added). The key-mutation patches all apply, 20 of 20. The crash journal
+read 89 at this lane's start, after every run and at its end; the lane
+started no Qt process of its own. The full gate on the committed tree:
+this lane's result.
+
+What stays open: D-PLY-86, D-PLY-87, D-PLY-88 and D-PLY-89, P4, open, not
+built; the re-read overruled by a resync (M1's z8 order above), proposed to
+the lead for an id; D-PLY-82's and D-PLY-86's design calls. Node only;
+nothing was watched on a real player; the cross-shell caged segment
+(D-PLY-80's D5) stays UNVERIFIED and is the condition of the release that
+ships D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]
