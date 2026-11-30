@@ -33215,7 +33215,10 @@ rechecks left (both P4, player), built on branch ply83 from `dev` at
 the records commit that carries this section. The lead's calls L1 to L4 at
 12:50, under the owner's standing authority of 2026-11-09, are what was
 built, except one choice inside them, which is this lane's proposal and is
-marked below. No helper change, no new verb, option, probe field, exit
+marked below. [2026-11-29, lane-ply83bfix: that choice, as lane-ply83fix then amended
+it (the number below the lower of the record and the taken-over stop), is
+the lead's call L5 under the owner's standing authority of 2026-11-09,
+confirmed as built; lane-ply83b's subsection at the end of this section.] No helper change, no new verb, option, probe field, exit
 code or lock record (L3): python is 3170 by discovery, as on 9659d2f.
 Nothing here was watched on a real player or in a cage; the cross-shell
 caged segment (D-PLY-80's D5) stays UNVERIFIED, and is now the condition of
@@ -33270,6 +33273,10 @@ the release that ships D-PLY-80, D-PLY-83 and D-PLY-84 together (L4).
   counts nothing of this shell's" no longer holds as written: a verb of this
   shell's own still listed at or above the record would be asked, and it acts
   all the same, with no intent of this shell's outstanding.]
+  [2026-11-29, lane-ply83bfix: confirmed, the lead's call L5 under the
+  owner's standing authority of 2026-11-09; that no verb of this shell's
+  own is read here as the other's is driven since (lane-ply83b's L5 cells,
+  at the end of this section).]
 
 ### L2's table, driven
 
@@ -33606,6 +33613,10 @@ Clearing the flag in play() would be hygiene only, proposed to the lead.]
 a play leaves the take-over standing; every other end of its settle clears
 the flag now, and no later confirmation reads it at any of them (lane-ply83b's subsection "The lead's calls on round 1's proposals, built (lane-ply83b, 2026-11-29)",
 L6).]
+[2026-11-29, lane-ply83bfix, on the records recheck of 955a8eb: every
+other end but stopSettleTimer's own early returns while a channel is named,
+which leave the flag set (Service.qml's body; read inert, lane-ply83b's P2
+to the lead).]
 The seeded world's census (tests/player-world.js) was not changed (rule 10): it
 lists every verb from its issue until it has run, as the helper's census
 does. The key-mutation patches (scripts/dev-harness/spikes/key-mutations/)
@@ -33963,6 +33974,16 @@ channel named) reads this shell's own start @8, listed by D-PLY-35's probe
 as its watchdog stops it, as the other shell's later start and waits it out;
 n3 and n4 (stopUnadoptedPlayer or stop() leaving the flag set) wait out the
 other shell's start @9 inside this shell's own settle.
+[2026-11-29, lane-ply83bfix, on the records recheck of 955a8eb: open for
+the lead, not decided. In the (c) rows with @9 listed, this shell's own
+survivor stop @11, at its look's stop's backstop, supersedes the other
+shell's later start @9, or kills what @9 loads: the take-over ended at
+the look's stop, so L7's "while no later word of that instance's was
+listed during the take-over" allows it, but L7's reason -- a later start
+of that instance's supersedes the stop D3's survivor stop is about -- reads
+the other way. The same end on 9659d2f; reach needs a start holding the
+lock for about 23 s (D-PLY-82's premise). Proposed in lane-ply83bfix's
+result.]
 
 Committed as "D-PLY-83 (L5 (a) and (b), RC-H)" (twelve rows: (a) and (b)
 above, RC-H among them) and "D-PLY-83 (L5 (c))" (five rows), pinning what
@@ -34030,6 +34051,12 @@ read, play(), stop(), settleOlderStop, holdForForeign, and the re-read's
 own answer (both of the adoption path's `probeRetried = false`).
 onPlayerAttached resets `probeRetried` and not the number, so the re-read
 that still goes out (probeRetryTimer asks the sequence alone) asks past it.
+[2026-11-29, lane-ply83bfix, on the records recheck of 955a8eb: "the
+re-read's own answer" held only on its two stash branches; a re-read that
+found no player, or a player it then stopped as not answering or not
+verifying, left the number set. Cleared there since, held by a check; the
+other clears are redundant with one another and no check holds them alone.
+The bracket at the end of this subsection.]
 
 Rule 15, every probe whose answer is read within the same reattach after a
 resync:
@@ -34203,3 +34230,143 @@ not committed; the committed scan (5 and 8, no restarts) reads 0.
 - Node only. Nothing was watched on a real player; the cross-shell caged
   segment (D-PLY-80's D5) is UNVERIFIED and is the condition of the
   release that ships D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together.
+
+#### The rechecks of 955a8eb, settled (lane-ply83bfix, 2026-11-29)
+
+[2026-11-29, lane-ply83bfix. The code recheck and the records recheck of
+lane-ply83b's tip 955a8eb each blocked the branch. Built on ply83 in its
+worktree, red first: ac5b681 (the code and the checks) and the records
+commit that carries this bracket. Nothing beyond the lead's calls L1 to L10
+was decided; what needs a decision is proposed in this lane's result and
+marked open where it is stated. No helper change (L3, L10): python is 3170
+by discovery, unchanged.
+
+The code recheck's blocker: a wait whose verb stays listed past its bound
+never ended over an idle player.
+- The order, its RX-A (J7's with the stuck helper's player idle): the other
+  shell's start or restart @7 listed at every answer, record 5, the player
+  idle. The first poll past the wait's bound ends the wait (L1), and its
+  idle answer arms the re-read. Lane-ply83b's rule-15 sibling had that
+  re-read ask past the wait's `past` (0), so it found @7 again with no wait
+  open and opened a new wait with a new bound.
+- Driven through Service.qml's own functions, 250 s each, on four codes:
+
+| Order | 9659d2f | 0f546b0 | 955a8eb | The tree |
+|---|---|---|---|---|
+| a reattach's wait on start @7 | one wait, stop @9 | one wait, stop @9 | five waits (bounds at +0, +59.5, +119, +178.5, +238 s), a probe a second, no stop, nothing named | one wait, stop @9, no probe after it |
+| the same on restart @7 | the same | the same | five waits, 58.5 s apart | one wait, stop @9 |
+| a take-over's wait on @7 (L2, past 4) | no wait (no L2), stop @8 | one wait, stop @8 | five waits | one wait, stop @8 |
+| a later start @9 listed at the last poll (record 9, idle), loading Y at 0.3 s | Y named | Y named | Y named | Y named (the re-read finds Y; no wait) |
+| the same, loading at 0.8 s or 5 s | stop @11, nothing named | stop @11, nothing named | a wait on @9 past 0, Y named | a wait on @9 past 7, Y named |
+| the other shell's next start @8, at this shell's counter, listed at that re-read beside the stuck @7, loading Y at 0.8 s or 5 s | stop @9, nothing named | stop @9, nothing named | a wait on @8 past 0, Y named | a wait on @8 past 7, Y named |
+
+- The fix, the code recheck's c3 and lane-ply83bfix's proposal, built so:
+  when the last poll listed a verb, the re-read asks past
+  `Math.max(past, heldSeq)`, `heldSeq` being the wait's own number
+  (`foreignHold.seq`), read before the wait ends; with nothing listed it
+  asks past `past`, as lane-ply83b built. The verb whose bound ran out is
+  not asked again; a later verb past it still is. L1's bound decides that
+  the renewal ends; the number is the proposal.
+- The recheck said its c1 (the poll's own issue at a poll that listed a
+  verb) and c2 (the highest verb listed) both lose the later start's row.
+  Measured, c2 does (stop @11 at 0.8 and 5 s) and c1 does not: the poll's
+  issue there is the counter the earlier polls resynced past @7, 8, below
+  @9 (the recheck's own c1 log reads Y named in all three of its rows). c1
+  loses the last row instead -- it asks past 8 and reads the other shell's
+  next start @8 as this shell's own, D-PLY-85's tie once more, and stops its
+  player, as 0f546b0 does -- which this lane added for that reason. The
+  lead's literal L8, the poll's own issue at every last poll (round 2's
+  mutant n15), is c1 at such a poll and leaves the tie at one that lists
+  nothing too.
+- Held by "D-PLY-85 (a wait's bound at the re-read)", eight rows, the
+  table's tree column: red on 955a8eb (the three waits), on 0f546b0 (the
+  later start's and the tie's rows, and the number's reading), on 9659d2f,
+  and on k1 (c1: the tie's rows), k2 (c2: the later start's rows), k3
+  (955a8eb's `past`), k4 (past the held verb's number less one: five waits)
+  and lane-ply83b's n5 (every word renewing the bound: the wait never ends)
+  and n12 to n15.
+
+The records recheck's two must-fix findings:
+- D-PLY-83's row still said RC-K's check takes either end, P2 open: a
+  bracket there now names L7 and the amended check.
+- `probeRetryPast` was not -1 after a re-read that found no player, or one
+  it stopped as not answering or not verifying (stopUnadoptedPlayer), where
+  Service.qml's declaration, D-PLY-85's row and L8's paragraph above said
+  so. Driven: 0 after each of the three on 955a8eb. Now cleared in
+  applyProbe's no-player branch and in stopUnadoptedPlayer, which covers
+  every stop the shell issues itself (play() and stop() cleared it
+  already). No decision read the stale number -- a play or a stop cleared
+  it before any census question asked it -- so this is hygiene, held by
+  "D-PLY-85 (the re-read's number at its own answer)" (four rows, three red
+  on 955a8eb; 0f546b0 and 9659d2f lack the property) and red on k6 (the
+  no-player clear removed) and k7 (stopUnadoptedPlayer's). `probeRetried`
+  there is left as it was, because clearing it changes a decision:
+  D-PLY-87, below.
+
+Not must-fix, settled where it cost nothing:
+- D-PLY-87 (filed, P4, open): the records recheck's pre-existing finding.
+  A re-read that finds no player leaves `probeRetried` set, so a later
+  play's start stopped by its watchdog has its idle spawn, found by
+  D-PLY-35's probe, stopped at once with the start's card instead of
+  re-read. Pinned as it stands, "D-PLY-87 (open, the residual pinned)":
+  green on the tree, 955a8eb, 0f546b0 and 9659d2f, red on the candidate's
+  first half (k8, the no-player branch clearing `probeRetried`: Y named).
+  Not built: a change of decision beyond L1 to L10. Its row holds the
+  candidate.
+- L8's other clears (play(), stop(), probeOverruled, an unreadable answer,
+  settleOlderStop, holdForForeign) are redundant with one another, the
+  records recheck's x1 to x6 each 0 failures: probeOverruled runs for every
+  play or stop that overtakes an owed re-read, and play() and stop() clear
+  what it would. No check holds one of them alone, and none is claimed to;
+  the two clears added here are held.
+- The L6 check's `late` is a measurement, 0 on all three codes; its
+  comment says so now.
+- The D-PLY-82 pin's comment called its design call the owner's; it says
+  unchanged and still open now, as L9 and the row do.
+- Three round-1 spots in this section read as open proposals or overstated
+  L6, and L8's paragraph overstated the re-read's own answer; each carries
+  a bracket now.
+- L5 (c)'s rows with @9: whether this shell's survivor stop may supersede
+  the other shell's later start once the take-over has ended is marked open
+  for the lead at those rows, not decided.
+- The code recheck's nit (both flags left set at three answers):
+  `probeRetryPast` cleared, `probeRetried` left (D-PLY-87).
+
+Mutants, through the fast driver (the service block through the end of
+D-PLY-80's checks, 212 checks on the tree, 0 failures; lane-ply83b's n1 to
+n16 without the seeded world, 196): round 1's 26 each red but m17 (m1 18,
+m2 8, m3 11, m4 7, m5 9, m6 13, m7 11, m8 11, m9 11, m10 9, m11 16, m12 37,
+m13 6, m14 18, m15 17, m16 9; f1 7, f2 11, f3 11, f4 9, f5 4, f6 14, f7 14;
+r1 2, r5 1), m17 0 there and 1 of 4284 over the whole suite (C4);
+lane-ply83b's n1 to n16 each red (n1 1, n2 1, n3 2, n4 2, n5 3, n6 18, n7
+1, n8 2, n9 2, n10 1, n11 1, n12 2, n13 3, n14 2, n15 2, n16 1); this
+lane's k1 to k8 each red, 1 each (k5, the held number asked past even with
+nothing listed, is red only on the number's reading: it decides as the tree
+does in every order driven, and would differ only where a verb of the other
+shell's numbered between the record and the wait's own, unlisted at the
+poll, is listed at the re-read -- read, not driven). k1 to k5 and n5, n12 to n16
+were run again over the D-PLY-85 and D-PLY-87 checks once the tie's rows
+were added, each red; k1 there on the tie's rows.
+
+The rechecks' 500-seed world scan on the tree (seeds 211 to 710; k = 3, 5
+and 8; the hold, take-over and backstop arms; with and without restarts):
+0 wrong ends in all 18 arms, the indeterminate counts identical to
+lane-ply83b's.
+
+Counts. Node, tests/Model.test.js: 4284 checks, 0 failures on the tree
+(4281 at 955a8eb; NODE_CHECKS_MIN 4281 -> 4284: three new checks); over
+955a8eb's code 4284, 2 failures (the two D-PLY-85 checks); over 0f546b0's
+code 4284, 6 (lane-ply83b's four and these two); over 9659d2f's code 4284,
+22 (lane-ply83b's twenty and these two). The D-PLY-87 pin is green on all
+four, as it stands. Python 3170 by discovery, unchanged. The key-mutation
+patches all apply, 20 of 20, on ac5b681. The crash journal read 89 at this
+lane's start, after every run and at its end; the lane started no Qt
+process of its own. The full gate on the committed tree: this lane's
+result.
+
+What stays open: D-PLY-86 and D-PLY-87, both P4, open, not built; lane-ply83b's
+P2 (stopSettleTimer's own returns leave `stopInherited` set, read inert);
+L5 (c)'s question above. Node only; nothing was watched on a real player;
+the cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
+condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+D-PLY-85 together (L10).]

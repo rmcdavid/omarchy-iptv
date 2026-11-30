@@ -1100,6 +1100,39 @@ take-over's number confirmed, its premise driven, and D-PLY-85 fixed.**
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
   D-PLY-85 together (L10).]**
 
+**[2026-11-29, lane-ply83bfix, on the code and records rechecks of
+955a8eb: the re-read a wait's last poll arms, bounded, and the re-read's
+number cleared at every answer.**
+- That poll can still list the verb the wait was waiting on after the
+  wait's bound has run out (L1): a verb that outlives its own watchdog, a
+  stopped or hung helper of an instance that is gone. Asked past the wait's
+  `past`, the re-read found that verb again with no wait open and opened a
+  new wait with a new bound -- every 59 s, for as long as the verb stayed
+  listed over an idle player, with a probe a second and nothing stopped or
+  named (the code recheck's RX-A, through a reattach's wait and a
+  take-over's). So when that poll listed a verb, the re-read asks past
+  Math.max(past, heldSeq), `heldSeq` being the wait's own number, kept
+  before the wait ends: the verb whose bound ran out is not asked again, and
+  the idle player read twice is stopped, as on 0f546b0. A later verb of
+  that instance's, past it, is still asked and waited out, and the channel
+  its start loads is named: a later start listed at that poll (the
+  recheck's RX-C, whose player the highest verb listed would stop), and the
+  other instance's next start at this instance's counter, listed at the
+  re-read (whose player the poll's own issue would stop, D-PLY-85's tie
+  again); 0f546b0 stops both. The recheck's c3, lane-ply83bfix's proposal,
+  built so; L1's bound decides that the renewal ends.
+- `probeRetryPast` is -1 again once the re-read has answered, whatever it
+  found: the no-player answer and stopUnadoptedPlayer (a player that does
+  not answer, will not verify, or cannot be identified) left it at the
+  number it was armed with. Read inert, cleared now. `probeRetried` is left
+  as it was there: a re-read that finds no player leaves it set, and the
+  next idle answer, however much later -- a start's spawn found by
+  D-PLY-35's probe -- is taken for the re-read and stopped at once
+  (D-PLY-87, P4, open, pinned).
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10).]**
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this
