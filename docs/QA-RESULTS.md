@@ -34713,3 +34713,23 @@ the lead for an id; D-PLY-82's and D-PLY-86's design calls. Node only;
 nothing was watched on a real player; the cross-shell caged segment
 (D-PLY-80's D5) stays UNVERIFIED and is the condition of the release that
 ships D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]
+
+[2026-11-30, the lead, on lane-ply83cfix's return, its calls N1 to N4
+under the owner's standing authority of 2026-11-09. N1: M1's stop
+condition is read as the lane read it, a wrong end the candidate itself
+causes; the z8 order, the same end on 9659d2f, 0f546b0, 955a8eb, 7cc599b
+and the fix, is filed as D-PLY-90 (P4, open). The fifth check ("D-PLY-85
+(the re-read spent)") and z4's two forms are kept as committed. N2: the
+gate's first run on 060cf4e, red on one wall-clock check of D-SINK-112
+("49.5 ms over 42.0") and green on the node suite alone and on the gate's
+next run, is filed as F-PERF-4 (P4, open), F-PERF-3's sibling, which its
+repair did not reach. N3: D-PLY-87, D-PLY-89 and D-PLY-90 are one item,
+built together, because each is a write or a control of the re-read's
+flags and timer that the others' fixes move: stop probeRetryTimer and
+clear `probeRetried` and `probeRetryPast` where the re-read is spent,
+decide what a busy slot's drop spends, and overrule a re-read only where
+an intent dropped its number (the lane's scratch w1, driven on the z8
+order only); its red-first set is the three rows' pins, X1 and "D-PLY-85
+(the re-read spent)". N4: the branch goes to one final read-only recheck
+of 7cc599b to its tip, after the nightly of 2026-11-30, and then to the
+merge.]
