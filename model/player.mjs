@@ -1114,17 +1114,14 @@ function foreignWordOf(probe, foreign) {
 // which this instance did not issue (foreignWordOf). A stop is taken over as
 // this instance's own settle (Service settleOlderStop); a start or a restart
 // is waited out (holdForForeign) and the player it leaves adopted after.
+// [D-PLY-83 and D-PLY-84 (the lead's calls L1 and L2, 2026-11-29): the one
+// question the shell asks of the census. A wait asks it past the number it
+// was opened past (`foreignHold.past`), and a take-over's look and backstop
+// past the taken-over stop; probeForeignPending, the wait's question at or
+// below its own number, which never asked a later verb, is removed.]
 function probeForeignWord(probe, issuedAt) {
   var issued = Math.floor(Number(issuedAt)) || 0
   return foreignWordOf(probe, function (seq) { return seq > issued })
-}
-
-// D-PLY-80: the same question during a hold, once this instance has numbered
-// past the other's verbs (the resync): those are the entries at or below
-// `top`, the hold's own number, and this instance's are all above it.
-function probeForeignPending(probe, top) {
-  var limit = Math.floor(Number(top)) || 0
-  return foreignWordOf(probe, function (seq) { return seq <= limit })
 }
 
 // D-PLY-80: whether the answer lists `verb` at `seq` -- a stop taken over,
@@ -1683,13 +1680,13 @@ export {
   sameOlderPlayer, olderRestartOpen, playerTlsVerdict, PLAYER_LAUNCH_WORDS,
   playerLaunch, PENDING_VERB_WORDS, PENDING_VERBS_MAX, PENDING_SEQ_MAX,
   FOREIGN_HOLD_POLL_MS, playerPendingVerbs, pendingEntries, probeIssuedSeq,
-  foreignWordOf, probeForeignWord, probeForeignPending, probeListsVerb,
-  probeOlderStop, parsePlayerProbe, olderPlayerUnsafe, parsePlayerEvent,
-  playerEntryId, endedVerdict, probeVerdict, playerDeathKind,
-  playerSessionFollowUp, playerRouterState, pushPlayerLog, routePlayerEvent,
-  rememberEntryOwner, RELAY_ASK_TIMEOUT_MS, relayHandle, relayAsk,
-  playerRefusedArgv, relayRefusedReport, channelForEnd, endedReport,
-  PLAYER_WARNING_RE, playerLogWarning, playerTailReason, PLAYER_FORMAT_ERROR,
+  foreignWordOf, probeForeignWord, probeListsVerb, probeOlderStop,
+  parsePlayerProbe, olderPlayerUnsafe, parsePlayerEvent, playerEntryId,
+  endedVerdict, probeVerdict, playerDeathKind, playerSessionFollowUp,
+  playerRouterState, pushPlayerLog, routePlayerEvent, rememberEntryOwner,
+  RELAY_ASK_TIMEOUT_MS, relayHandle, relayAsk, playerRefusedArgv,
+  relayRefusedReport, channelForEnd, endedReport, PLAYER_WARNING_RE,
+  playerLogWarning, playerTailReason, PLAYER_FORMAT_ERROR,
   PLAYER_FORMAT_SENTENCE, unopenedFormatSentence, PLAYER_OUTPUT_ERRORS,
   outputFailure, outputFailureSentence, deathReport, loadFailedForOwnEntry
 }

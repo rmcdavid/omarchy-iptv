@@ -942,7 +942,64 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # only at the record, 1), and the number its hold waits at, a poll that
 # still lists the held start (red on e124a42 and on the hold opened at the
 # taken-over stop's number, 1).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4260}
+# 2026-11-29, lane-ply83 (D-PLY-83 and D-PLY-84, the lead's calls L1 and
+# L2): 4260 -> 4270 -- a wait asks past the number it was opened past: the
+# other shell's later stop after the start it waits on, at the first poll or
+# the second; its later start; the tie at this shell's counter; the
+# take-over's own wait; the take-over's wait asked at or past the taken-over
+# stop; and every answer to a take-over's look or backstop that lists a word
+# past the stop ending it: the record past with no player yet, no player
+# under the record at or below the stop, the backstop's survivor stop, the
+# 72-cell table and the seeded world where the other shell keeps issuing
+# (each of the ten red on 9659d2f, 12 failures with the two amended checks;
+# each of 17 one-decision mutants red).
+# 2026-11-29, lane-ply83fix (the rechecks of eb0f5ee): 4270 -> 4276 -- a
+# take-over's wait asks past every verb still to act (a lower stop the
+# taken-over one waited behind, a lower start still to run, and the
+# rechecks' wider world scan with its seven seeds: each red on eb0f5ee);
+# L2's intent guard and its highest-word choice (each red on the mutant
+# that had passed the whole suite); and D-PLY-85's residual pinned (red on
+# its candidate).
+# 2026-11-29, lane-ply83b (the lead's calls L5 to L9): 4276 -> 4281 -- L5's
+# premise driven cell by cell with a census double that lists this shell's
+# own verbs as long as they live, its (a) and (b) with RC-H (red on play()
+# clearing stopInherited and on a backstop armed with a channel named) and
+# its (c) (red on a stop of this shell's leaving the flag set); L6's five
+# ends of a take-over's settle (red on 0f546b0); RC-C (red on a bound
+# renewed by every later word); and D-PLY-82's class at a lower start
+# pinned (red on L2 asked past 0). The D-PLY-85 pin became the check of
+# L8, nine rows, in place.
+# 2026-11-29, lane-ply83bfix (the rechecks of 955a8eb): 4281 -> 4284 -- a
+# wait whose verb outlives its bound over an idle player ends there (red on
+# 955a8eb's renewal every 59 s, and on the poll's issue or the highest
+# listed verb, which stop a later start's player); the re-read's number
+# dropped at every answer (red on 955a8eb); and D-PLY-87 pinned (red on its
+# candidate). [2026-11-30, lane-ply83cfix: not at every answer -- dropped at
+# the re-read's own answer and kept through any other while the re-read is
+# owed; at a no-player answer inside the re-read's window that clear decided
+# a stop (the records recheck of 7cc599b's X1).]
+# 2026-11-30, lane-ply83cfix (the rechecks of 7cc599b, the lead's call M1):
+# 4284 -> 4289 -- a second answer inside the re-read's window (the health
+# tick's relay probe, the socket hunt's last try, an unreadable answer)
+# keeps its number, so the other shell's next start at this shell's counter
+# is waited out and its channel named: the window's eight rows, the
+# observer-first four, a wait's re-read raced six ways, the records
+# recheck's X1 (each red on 7cc599b), and the re-read spent (a busy slot, a
+# resync's overrule, its own unreadable answer; red on 7cc599b by the
+# number and on the guard mutants). [2026-11-30, lane-ply83efix, on the
+# records recheck of e609619: "the re-read spent" is red on 7cc599b by the
+# number and on g1; g2 reddens only the window check of these five.]
+# 2026-11-30, lane-ply83efix (the rechecks of e609619, the lead's call O1):
+# 4289 -> 4291 -- the unreadable-answer guard held in the two orders that
+# no check had driven with an unreadable second answer: the observer first
+# (six rows: a truncated line or an error reply, three worlds of the other
+# shell's start @8) and a wait's re-read raced (four rows: the two answers,
+# with and without the observer's attach), each row red on 7cc599b,
+# 955a8eb, 0f546b0 and 9659d2f; the first red on the guard kept only while
+# `probeRetried` is set (x1), the second on it kept only while a stopped
+# start is looked for (x8, every row) and on x1 (its two rows with the
+# attach), each mutant red over the whole node suite.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4291}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

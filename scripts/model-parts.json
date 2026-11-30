@@ -538,7 +538,6 @@
         "probeIssuedSeq",
         "foreignWordOf",
         "probeForeignWord",
-        "probeForeignPending",
         "probeListsVerb",
         "probeOlderStop",
         "parsePlayerProbe",

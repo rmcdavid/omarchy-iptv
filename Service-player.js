@@ -83,6 +83,8 @@
     // up is wanted, whatever the one before it did.
     root.stopConfirmPending = false
     root.stopConfirmLook = false
+    // D-PLY-85 (L8): and a re-read owed (probeRetryTimer overrules it).
+    root.probeRetryPast = -1
     root.playSeq += 1                       // every play is a new intent (4.10)
     root.previousPlaying = root.playerUp ? root.nowPlaying : null
     root.previousPlayingSeq = root.playSeq
@@ -244,6 +246,9 @@
     root.stopConfirmPending = false
     root.stopConfirmLook = false
     root.stopByShell = false
+    // D-PLY-85 (L8): the re-read this stop takes over (`asking`) is its own
+    // look's and backstop's now.
+    root.probeRetryPast = -1
     root.playSeq += 1
     root.stopSeq = root.playSeq
     root.stopAt = Date.now()
@@ -896,6 +901,16 @@
         // or laddered it; left set, the flag was asked by the next settle
         // that does not reset it (stopUnadoptedPlayer's).
         root.stopOlderStartOk = false
+        // [D-PLY-84 (the lead's call L6 under the owner's standing
+        // authority of 2026-11-09, lane-ply83b): and a stop taken over from
+        // another instance ends here with its settle. `stopInherited`
+        // belongs to the one settle settleOlderStop opened, so every end of
+        // that settle clears it -- this one, the backstop's "landed after
+        // all", the adoption, the EOF -- as L2's branch and every stop of
+        // this instance's already did; only a play leaves it standing
+        // (play(), the lead's call), and stopSettleTimer's own returns are
+        // Service.qml's (read inert, QA-RESULTS).]
+        root.stopInherited = false
       } else if (root.stopping) {
         // The review of 9d604cf: a start issued before the stop. Its player
         // was up; whether the stop laddered it or was refused behind this
@@ -1188,6 +1203,8 @@
   // review of 8504ba8, an unreadable answer to a probe the intent overtook.
   function probeOverruled() {
     root.probeRetried = false
+    // D-PLY-85 (L8): and the number it was to ask past.
+    root.probeRetryPast = -1
     // D-PLY-35: and a stopped start's, whose player the newer one adopts.
     root.timedOutPlay = null
   }
@@ -1230,7 +1247,22 @@
       // is no re-read of the ambiguous one before it. Left set, the next
       // idle answer, however much later -- a start's spawn found by
       // D-PLY-35's probe -- was taken for the re-read and stopped at once.
+      // [The rechecks of 7cc599b (lane-ply83cfix, 2026-11-30; the lead's
+      // call M1 under the owner's standing authority of 2026-11-09): but
+      // the re-read's number (D-PLY-85) stays while that re-read is still
+      // owed (probeRetryTimer running): this answer is then another probe's
+      // -- the health tick's relay probe, the socket hunt's -- inside the
+      // re-read's 500 ms, and the re-read that follows still asks the
+      // question its first answer asked. Dropped here, the settle of a
+      // stopped start below opened the intent guard, and the re-read asked
+      // past its own issue: the other shell's next start, at this shell's
+      // resynced counter, read as this shell's own and its idle spawn
+      // stopped (the code recheck's second finding). A re-read already
+      // gone out answers here itself, with the timer stopped, and drops
+      // it; one dropped by a busy slot is answered here by the probe in
+      // that slot, the same.]
       root.probeRetried = false
+      if (!probeRetryTimer.running) root.probeRetryPast = -1
       // D-PLY-35: and when this probe was looking for what a stopped start
       // left, it has found nothing it can name, so that start fails here.
       root.settleTimedOutPlay(false)
@@ -1283,7 +1315,42 @@
     // confirmation pending, the look and the backstop arm one only with no
     // channel named, a play clears it, and every stop of this instance's
     // clears `stopInherited`.]
-    if (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq) {
+    // [D-PLY-84 (the lead's call L2 under the owner's standing authority of
+    // 2026-11-09): and that instance's later word decides whatever the
+    // record says and whether or not a player runs. Every answer to the
+    // take-over's look or backstop that lists a word of it past the stop
+    // (Model.probeForeignWord past `stopSeq`) ends the take-over here: a
+    // later start holding the lock before its spawn (no player yet), one
+    // still waiting under a record at or below the stop, and a later stop
+    // alike. Only with none listed does the confirmation read as before: a
+    // record past the stop with a player up is adopted below, and the look's
+    // and the backstop's rules further down are unchanged. A hold opened
+    // here asks at or past the taken-over stop (holdForForeign's `past`, the
+    // number below it, D-PLY-83): that stop is the other instance's word again
+    // once the later one has gone -- a later start that gave up on the lock
+    // while the stop still ladders -- and is taken over again rather than its
+    // player adopted. Past the stop's own number, as the lead's call had it,
+    // the wait forgot it, and adopted the player it was laddering (lane-ply83's
+    // seeded world, its seed 43; lane-ply83's proposal, built so).]
+    // [The code recheck of eb0f5ee (lane-ply83fix, 2026-11-29): and at or
+    // past every verb of that instance's still to act, not only the stop --
+    // the hold's `past` is the number below the lower of the record and the
+    // taken-over stop. A verb of it numbered between the record and that
+    // stop acts once the stop gives up on the lock: a lower stop it waited
+    // behind, laddering the player, which a hold asked past the number below
+    // the stop then adopted and named (the recheck's RC-J), or a start still
+    // to run, whose player came up under an idle bar once that hold had
+    // ended with nothing past it listed (its RC-K). Below the record nothing
+    // acts (foreignWordOf), so the number asks every listed verb that can;
+    // this instance issues none while the hold is open, and one of its own
+    // still listed from before acts all the same. Lane-ply83fix's proposal,
+    // built so; the lead's call named the stop's own number.]
+    // [2026-11-29, lane-ply83b: confirmed, the lead's call L5 under the
+    // owner's standing authority of 2026-11-09; its premise, that no verb of
+    // this instance's own is read here as the other's, is driven in node
+    // ("D-PLY-83 (L5 (a) and (b), RC-H)", "D-PLY-83 (L5 (c))").]
+    if (root.stopConfirmPending && root.stopInherited) word = Model.probeForeignWord(probe, root.stopSeq)
+    if (word !== null || (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq)) {
       root.stopConfirmPending = false
       root.stopConfirmLook = false
       root.stopInherited = false
@@ -1292,13 +1359,12 @@
       root.stopOlderStartOk = false
       stopSettleTimer.stop()
       stopLookTimer.stop()
-      word = Model.probeForeignWord(probe, root.stopSeq)
       if (word !== null && word.verb === "stop") {
         root.settleOlderStop(word.seq)
         return
       }
       if (word !== null) {
-        root.holdForForeign(word)
+        root.holdForForeign(word, Math.min(root.stopSeq, Math.max(0, Math.floor(Number(probe.seq)) || 0)) - 1)
         return
       }
     }
@@ -1320,9 +1386,24 @@
         // the stop is waited out, or taken over when it is a stop (the
         // later-word rule above); once it is not, its player is adopted, or
         // what is left stopped when it gave up too.
+        // [D-PLY-84 (L2): that later word no longer reaches this line. The
+        // rule above ends the take-over on any answer that lists one, so the
+        // look's own `Model.probeForeignWord(probe, root.stopSeq) === null`
+        // (the lead's call C2), which always read true here, is gone; the
+        // yield it stated is the rule above's.]
+        // [The records recheck of eb0f5ee (lane-ply83fix): nor does the
+        // backstop decide that word since then. The take-over ends at the
+        // answer that lists it, look or backstop, its timers stopped, and the
+        // hold that follows reads what is left once nothing is listed: a
+        // player up adopted, as at a reattach, where the backstop used to
+        // stop what was left (lane-ply83's P2, open for the lead).]
+        // [2026-11-29, lane-ply83b: settled, the adoption stands -- the lead's
+        // call L7 under the owner's standing authority of 2026-11-09: that
+        // instance's last word was a start, which superseded the stop D3's
+        // survivor stop is about, so D3 applies only while no later word of
+        // it was listed during the take-over.]
         if (root.stopInherited && probe.running && Number(probe.seq) < root.stopSeq
-            && !Model.probeListsVerb(probe, "stop", root.stopSeq)
-            && Model.probeForeignWord(probe, root.stopSeq) === null) {
+            && !Model.probeListsVerb(probe, "stop", root.stopSeq)) {
           console.warn("omarchy-iptv: stopping a player another shell's stop gave up on")
           root.stopForeignPlayer()
           return
@@ -1353,6 +1434,8 @@
         // The detached stop landed after all. stop() already retired the
         // record; saying so again costs nothing and keeps this branch on the
         // same decision as every other ending.
+        // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+        root.stopInherited = false
         root.noteSessionOutcome("stopped")
       }
       return
@@ -1360,26 +1443,75 @@
     // D-PLY-80: the last word another instance has still to say at the lock
     // decides what this reattach finds -- the highest verb the probe lists
     // that this instance did not issue and that will act when it gets there
-    // (Model.probeForeignWord; during a wait, the highest at or below the
-    // wait's number, Model.probeForeignPending). A stop is taken over as this
-    // instance's own settle (settleOlderStop): idle at once, the player it
-    // ladders never adopted. A start or a restart is waited out
-    // (holdForForeign): nothing adopted, named or fed, the answer asked again,
-    // and the player it leaves then read as any reattach reads one. Only while
-    // this instance has no intent of its own outstanding (the intent guard): a
-    // stop settling, a channel named or a stopped start looked for keep
-    // today's path.
+    // (Model.probeForeignWord, past this probe's own issue; during a wait,
+    // past the number the wait was opened past, `foreignHold.past`). A stop
+    // is taken over as this instance's own settle (settleOlderStop): idle at
+    // once, the player it ladders never adopted. A start or a restart is
+    // waited out (holdForForeign): nothing adopted, named or fed, the answer
+    // asked again, and the player it leaves then read as any reattach reads
+    // one. Only while this instance has no intent of its own outstanding (the
+    // intent guard): a stop settling, a channel named or a stopped start
+    // looked for keep today's path.
+    // [D-PLY-83 (the lead's call L1 under the owner's standing authority of
+    // 2026-11-09): a wait asked only at or below its own number
+    // (Model.probeForeignPending, removed) never asked that instance's later
+    // verb, numbered past it -- its stop after the start it waits on, whose
+    // player the wait then adopted and the stop laddered. Asked past the
+    // poll's own issue it still would not be: the resync leaves this
+    // instance's counter at the record plus one, the number that instance's
+    // very next verb carries. So the wait asks the question that opened it,
+    // past the number it was opened past, at every poll; this instance
+    // issues no lock verb while it is open (play(), stop() and
+    // stopUnadoptedPlayer end it first, and every other issuer needs a
+    // channel named, a restart episode or a TLS reload owed, none of which
+    // a wait leaves), so every listed verb past that number is the other
+    // instance's. A later stop is taken over, a later start or restart
+    // keeps the wait, its first number and its first bound.]
+    // [D-PLY-85 (the lead's call L8 under the owner's standing authority
+    // of 2026-11-09, lane-ply83b): and the re-read of an ambiguous answer
+    // (probeRetryTimer) asks the question its first answer was asked, past
+    // the number that answer asked past (`probeRetryPast`, kept as the
+    // re-read is armed), not past its own issue: the first answer resynced
+    // this instance's counter to the record plus one, the number the other
+    // instance's very next verb carries, so asked past its own issue the
+    // re-read read that verb as this instance's -- D-PLY-83's tie, at the
+    // re-read -- and stopped the player its start was bringing up. A wait
+    // the re-read opens keeps that number as its `past`. And a re-read armed
+    // by a wait's last poll keeps the wait's `past`, the number that poll
+    // asked past (lane-ply83b's rule-15 sibling: the poll goes out at the
+    // resynced counter too).]
+    // [The code recheck of 955a8eb (lane-ply83bfix, 2026-11-29): but not
+    // past the wait's `past` when that poll still lists a verb the wait was
+    // waiting on: the wait has ended at its bound, so the re-read asks past
+    // that verb (`heldSeq`, the wait's own number). Asked past `past`, it
+    // found the verb again with no wait open and opened a new one with a new
+    // bound, every 59 s for as long as the verb stayed listed over an idle
+    // player (the code recheck's RX-A). A later verb of that instance's,
+    // past the one whose bound ran out, is still asked and still waited
+    // out. Lane-ply83bfix's proposal (the code recheck's c3), built so; L1's
+    // bound decides it.]
+    // [2026-11-29: confirmed as built, the lead's call P1 under the owner's
+    // standing authority of 2026-11-09 -- no longer a proposal (recorded
+    // here by lane-ply83cfix, 2026-11-30, on the records recheck of
+    // 7cc599b). And a later stuck verb, past the one whose bound ran out,
+    // gets a full bound of its own at the re-read -- up to one bound longer
+    // than J7's single bound, every renewal strictly raising the number
+    // asked past (the code recheck of 7cc599b's RC3-C3): accepted, the
+    // lead's call M6 under the same authority, 2026-11-30, a later word
+    // waited out for its own bound.]
+    var asked = root.probeRetryPast >= 0 ? Math.min(root.probeRetryPast, root.probeSeq) : root.probeSeq
+    var past = asked
+    var heldSeq = root.foreignHold !== null ? root.foreignHold.seq : -1
     if (!root.stopping && root.nowPlaying === null && root.timedOutPlay === null) {
-      word = root.foreignHold !== null
-        ? Model.probeForeignPending(probe, root.foreignHold.seq)
-        : Model.probeForeignWord(probe, root.probeSeq)
+      if (root.foreignHold !== null) past = root.foreignHold.past
+      word = Model.probeForeignWord(probe, past)
       if (word !== null && word.verb === "stop") {
         root.endForeignHold()
         root.settleOlderStop(word.seq)
         return
       }
       if (word !== null && (root.foreignHold === null || Date.now() < root.foreignHold.until)) {
-        root.holdForForeign(word)
+        root.holdForForeign(word, asked)
         return
       }
       root.endForeignHold()
@@ -1389,6 +1521,26 @@
       playerSocketTimer.stop()
       root.playerPending = false
       root.nowPlaying = null
+      // [The records recheck of 955a8eb (lane-ply83bfix, 2026-11-29): and
+      // no player is owed a re-read, so none is owed its number (D-PLY-85).
+      // `probeRetried` stays as it was: clearing it here changes what a
+      // later idle answer is taken for (D-PLY-87, open).]
+      // [The rechecks of 7cc599b (lane-ply83cfix, 2026-11-30; the lead's
+      // call M1 under the owner's standing authority of 2026-11-09): not
+      // at every answer. While the re-read is still owed (probeRetryTimer
+      // running) this answer is another probe's inside its 500 ms -- the
+      // socket hunt's last try, the health tick's relay probe -- and the
+      // re-read that follows still asks past the number its first answer
+      // asked past, so the number is kept. Dropped here, the re-read asked
+      // past its own issue, read the other shell's next start at this
+      // shell's resynced counter as this shell's own, and stopped the
+      // player that start was bringing up, where 955a8eb waited it out and
+      // named its channel (both rechecks' first finding, the records
+      // recheck's X1). So the clear did decide a stop, and the bracket
+      // above calling it the re-read's own answer's was wrong for that
+      // order. The re-read's own answer, the timer stopped, drops it as
+      // before.]
+      if (!probeRetryTimer.running) root.probeRetryPast = -1
       // Restart on adoption: no player, so nothing is owed a replacement.
       root.endOlderRestart()
       // D-PLY-35: a stopped start that left no player failed, and is told.
@@ -1453,15 +1605,18 @@
         root.probeRetried = true
         root.probeRetryMigrated = migrated
         root.probeRetrySeq = root.playSeq
+        root.probeRetryPast = word !== null ? Math.max(past, heldSeq) : past
         probeRetryTimer.restart()
         return
       }
       root.probeRetried = false
+      root.probeRetryPast = -1
       console.warn("omarchy-iptv: found a player this shell cannot identify, stopping it")
       root.stopForeignPlayer()
       return
     }
     root.probeRetried = false
+    root.probeRetryPast = -1
     // M2-05: the reattach path learns the window-owning pid too, so PiP
     // works on a player this shell did not start (4.7).
     root.notePlayerPid(probe.pid)
@@ -1480,6 +1635,8 @@
     root.userStopped = false
     root.stopAt = 0
     stopSettleTimer.stop()
+    // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends with it.]
+    root.stopInherited = false
     root.playerSourceKey = String(stash.sourceKey || "")
     root.nowPlaying = {
       id: String(stash.id),
@@ -1541,6 +1698,7 @@
     // was taken for it and its player stopped as foreign).
     root.probeRetried = false
     root.probeRetryMigrated = false
+    root.probeRetryPast = -1
     root.stopSeq = seq
     root.stopAt = Date.now()
     root.stopOlderStartOk = true
@@ -1563,9 +1721,20 @@
   // answer is read as any reattach's. The first word keeps
   // the wait's bound. It assigns no channel (applyProbe calls it only with
   // none named), so no record is dropped.
-  function holdForForeign(word) {
+  // [D-PLY-83 (L1): and the number the question that opened the wait was
+  // asked past, `past`, kept from the first word as the bound is: the issue
+  // of the probe whose answer opened it at a reattach, the number just below
+  // the taken-over stop when a take-over's confirmation opened it (D-PLY-84),
+  // so that stop is asked too. Every poll asks past it (applyProbe), so a
+  // later verb of that instance's is asked.]
+  // [The code recheck of eb0f5ee (lane-ply83fix): at a take-over's
+  // confirmation the number below the lower of the record and that stop, so
+  // that a verb of that instance's numbered between the record and the stop,
+  // still to act, is asked too (applyProbe).]
+  function holdForForeign(word, past) {
     if (root.foreignHold === null) {
-      root.foreignHold = { seq: word.seq, verb: word.verb, until: Date.now() + Model.playerWatchdogMs(word.verb) }
+      root.foreignHold = { seq: word.seq, verb: word.verb, past: Math.max(0, Math.floor(Number(past)) || 0),
+                           until: Date.now() + Model.playerWatchdogMs(word.verb) }
     }
     root.playerWanted = false
     playerSocketTimer.stop()
@@ -1575,6 +1744,7 @@
     root.clearRewind()
     root.probeRetried = false
     root.probeRetryMigrated = false
+    root.probeRetryPast = -1
     foreignHoldTimer.restart()
   }
 
@@ -1873,6 +2043,12 @@
     // ends here.
     root.stopInherited = false
     root.endForeignHold()
+    // [The records recheck of 955a8eb (lane-ply83bfix, 2026-11-29): and a
+    // re-read's number goes with the player this stop ladders, as with the
+    // user's stop (D-PLY-85): a player that does not answer, will not
+    // verify, or that this shell cannot identify. `probeRetried` stays as
+    // it was (D-PLY-87, open).]
+    root.probeRetryPast = -1
     root.playerWanted = false
     playerSocketTimer.stop()
     root.playerPending = false
@@ -2235,6 +2411,8 @@
         root.stopOlderStartOk = false
         root.stopConfirmPending = false
         root.stopConfirmLook = false
+        // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+        root.stopInherited = false
       }
       root.lastEndFile = null
       root.currentEntryId = 0
@@ -2313,6 +2491,8 @@
     root.stopAt = 0
     stopSettleTimer.stop()
     stopLookTimer.stop()
+    // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+    root.stopInherited = false
     // M2-05 / PIP3. The window PiP was applied to is gone, so PiP is over -
     // including on a respawn, which brings back a different window with a
     // different pid. Nothing remembers an intent across a window's lifetime

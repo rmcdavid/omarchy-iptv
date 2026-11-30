@@ -927,7 +927,8 @@ row of the table, restart on adoption (4.5.2) included.
     reads idle.
   - The probe is asked again every second (Model.FOREIGN_HOLD_POLL_MS,
     `foreignHoldTimer`). During the hold the question is the highest acting
-    entry at or below the hold's number (Model.probeForeignPending), since
+    entry at or below the hold's number (probeForeignPending, removed from
+    model/player.mjs by D-PLY-83's fix below), since
     the resync has numbered this instance past the other's verbs.
   - The hold ends when no such entry is listed, or once the first listed
     verb's own watchdog (Model.playerWatchdogMs: 58.25 s for a start,
@@ -963,7 +964,8 @@ question inside a take-over, and one order a hold does not ask.**
   is adopted only once none is listed.
 - **Open, proposed to the lead, not built** (D-PLY-83, filed 2026-11-29,
   the lead's call under the owner's standing authority of 2026-11-09). During a hold the question is
-  asked only at or below the hold's number (Model.probeForeignPending). So a
+  asked only at or below the hold's number (probeForeignPending, since
+  removed). So a
   LATER verb of that instance's, numbered past the hold and issued after it
   opened -- a stop after its start, from an instance still issuing (the
   judge's R3: D-HOST-8's surviving shell, a D-PLY-64 predecessor's timers)
@@ -978,7 +980,258 @@ question inside a take-over, and one order a hold does not ask.**
   probe's issue, or the taken-over stop for a hold the later-word rule
   opens) and asks the reattach's question past it at every poll -- turns it
   green with every committed check green (QA-RESULTS "The second rechecks
-  of e124a42, settled (lane-ply80fix3, 2026-11-29)").]**
+  of e124a42, settled (lane-ply80fix3, 2026-11-29)"). [2026-11-29,
+  lane-ply83: built, on the lead's call L1; the bracket below.]]**
+
+**[2026-11-29, lane-ply83 (the lead's calls L1 and L2 under the owner's
+standing authority of 2026-11-09): D-PLY-83 fixed; a hold asks the question
+that opened it.**
+- A hold keeps `past`, the number its question was opened past: at a
+  reattach, the issue of the probe whose answer opened it; when a
+  take-over's look or backstop opened it (D-PLY-84, 4.10's bracket of this
+  date), the number just below the taken-over stop, so that stop is asked
+  too (lane-ply83's proposal, built so; L1 named the stop's own number).
+  [2026-11-29, lane-ply83b: the lead's call L5 under the owner's standing authority of 2026-11-09 confirms `Math.min(stopSeq, record) - 1`, lane-ply83fix's revision of this number; the bracket of that date below.]
+- Every poll asks Model.probeForeignWord(probe, foreignHold.past), never the
+  hold's own number and never the poll's own issue: the resync leaves this
+  instance's counter at the record plus one, the number the other
+  instance's next verb carries (the poll's issue measured as 8 over a record
+  of 7). A later stop listed there is taken over (settleOlderStop); a later
+  start or a restart keeps the hold, its first `past` and its first bound.
+  The bullets of the D-PLY-80 bracket above that ask "at or below the hold's
+  number" and end the hold "when no such entry is listed" now read: past
+  `past`, and when none is listed past it.
+- It counts nothing of this instance's: every verb it issued before the hold
+  carries a number at or below `past`, and while the hold is open it issues
+  no lock verb -- play(), stop() and stopUnadoptedPlayer end the hold first,
+  and every other issuer needs a channel named, a restart episode or a TLS
+  reload owed, none of which a hold leaves (QA-RESULTS "D-PLY-83 and
+  D-PLY-84: fixed (lane-ply83, 2026-11-29)", its rule-15 list).
+- probeForeignPending is removed from model/player.mjs and Model.mjs: no
+  shipped code called it.
+- Held in node through Service.qml's own functions and the seeded world,
+  where the other shell keeps issuing after the hold opened. A verb it
+  issues once this instance has stopped looking is beyond any census (the
+  judge's R3). UNVERIFIED in a cage: the cross-shell segment (the lead's D5)
+  is the condition of the release that ships D-PLY-80, D-PLY-83 and
+  D-PLY-84 together (L4).]**
+
+**[2026-11-29, lane-ply83fix, on the code recheck of eb0f5ee: the hold a
+take-over's look or backstop opens asks at or past every verb of the other
+instance's still to act, not only the taken-over stop.**
+- Its `past` is the number below the lower of the record and the taken-over
+  stop (Math.min(stopSeq, record) - 1), where lane-ply83 built the number
+  below the stop and L1 named the stop's own number. Lane-ply83fix's
+  proposal, built so; the lead's to confirm or revert. [2026-11-29,
+  lane-ply83b: confirmed, the lead's call L5 under the owner's standing
+  authority of 2026-11-09.]
+- Why: a verb of that instance's numbered between the record and the stop
+  acts once the stop gives up on the lock. A lower stop the taken-over one
+  waited behind ladders the player, which a hold asked past the number below
+  the stop adopted and named ("Playback stopped" attached, the player named
+  over nothing unattended: the recheck's RC-J); a start still to run brings
+  its player up under an idle bar once that hold has ended with nothing past
+  it listed (its RC-K). Both were right, or stopped, on 9659d2f.
+- Below the record nothing acts (foreignWordOf), so the number asks every
+  listed verb that can. The bullet above that says the hold "counts nothing
+  of this instance's" no longer holds for this hold as written: a verb of
+  this instance's own still listed at or above the record is asked, and it
+  acts all the same, with no intent of this instance's outstanding. A hold
+  opened at a reattach keeps the probe's issue, as L1 has it.
+- Held by "D-PLY-83 (a lower stop)" and "D-PLY-83 (a lower start)" and by
+  the seeded world's widened scan (seeds 211 to 710, 5 and 8 later verbs,
+  and the seven seeds that met these orders), each red on eb0f5ee. Node
+  only; the cross-shell segment stays UNVERIFIED and is the condition of the
+  release that ships D-PLY-80, D-PLY-83 and D-PLY-84 together (L4).
+- Rule 15 over every census question asked past a probe's own issue found
+  D-PLY-83's tie once more, at the re-read of an ambiguous answer
+  (probeRetryTimer, above): it goes out at this instance's counter, which
+  the first answer's resync left at the record plus one, and asks past that,
+  so the other instance's next verb, carrying the same number, reads as this
+  instance's own, and a start of it listed there is stopped as a player this
+  instance cannot identify. Filed as D-PLY-85 (P4, open) and pinned as it
+  stands; its candidate, the re-read asking past the first probe's issue, is
+  a call beyond the lead's L1-L4 and is not built.]**
+
+**[2026-11-29, lane-ply83b (the lead's calls L5, L8 and L10 under the
+owner's standing authority of 2026-11-09, on round 1's proposals): the
+take-over's number confirmed, its premise driven, and D-PLY-85 fixed.**
+- L5: a wait a take-over's look or backstop opens asks past
+  Math.min(stopSeq, record) - 1, as built. Lane-ply83fix's proposal in the
+  bracket above is the lead's call now, not the lead's to confirm or revert.
+- Its premise, that no verb of this instance's own is read as the other
+  instance's, is driven rather than reasoned, with a census double that
+  lists this instance's own lock verbs for as long as they live (rule 10:
+  the helper's census reads /proc): a slot start until its exit, one its
+  watchdog stopped also in the probe issued as it exits (a child its spawn
+  forked reads as it until that child's exec), a detached stop for the
+  stop's whole bound. A play during the take-over's settle whose start is
+  refused at once, at 3 s or at 6 s, answers ok, is stopped by its
+  watchdog, or is queued behind the look's or the backstop's probe; a stop
+  of this instance's own in flight after the look's stop or the user's; and
+  a restart on adoption. No cell reads a verb of this instance's own as the
+  other's, on the tree or on 0f546b0. What holds it: one player slot (a
+  start in it keeps the look's and the backstop's probe from going out),
+  neither confirmation arming while a channel is named (which a start in
+  flight always has), an answer the play overrules as stale, and every
+  stop of this instance's clearing `stopInherited` and moving `stopSeq` to
+  itself. A backstop armed with a channel named (a mutant) reads this
+  instance's own start, listed by D-PLY-35's probe as it is stopped, as the
+  other's later start and waits it out (QA-RESULTS "The lead's calls on
+  round 1's proposals, built (lane-ply83b, 2026-11-29)", L5's cells).
+- L8, D-PLY-85 fixed: the re-read of an ambiguous answer (probeRetryTimer)
+  asks the reattach's question past the number its first answer asked past,
+  `probeRetryPast`, kept as the re-read is armed (-1 when none is owed):
+  past Math.min(probeRetryPast, probeSeq), and a wait it opens keeps that
+  number as its `past`. So the other instance's next verb, numbered at this
+  instance's resynced counter, is that instance's at the re-read too: a
+  start there waited out, a stop there taken over. Cleared wherever the
+  re-read is disarmed or overruled (probeOverruled, an answer that cannot be
+  read, a play, a stop, a take-over, a wait, the re-read's own answer); the
+  observer reaching the idle player meanwhile resets `probeRetried`, not the
+  number, so the re-read that still goes out asks past it.
+- And a re-read a wait's last poll arms keeps the wait's `past`: the number
+  that poll asked past, where the literal call ("the first probe's issue")
+  keeps the poll's issue, which is the resynced counter again, so the other
+  instance's next verb there read as this instance's own and a start of it
+  was stopped as a player this instance cannot identify (lane-ply83b's
+  rule-15 sibling, built so).
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10).]**
+
+**[2026-11-29, lane-ply83bfix, on the code and records rechecks of
+955a8eb: the re-read a wait's last poll arms, bounded, and the re-read's
+number cleared at every answer.**
+- That poll can still list the verb the wait was waiting on after the
+  wait's bound has run out (L1): a verb that outlives its own watchdog, a
+  stopped or hung helper of an instance that is gone. Asked past the wait's
+  `past`, the re-read found that verb again with no wait open and opened a
+  new wait with a new bound -- every 59 s, for as long as the verb stayed
+  listed over an idle player, with a probe a second and nothing stopped or
+  named (the code recheck's RX-A, through a reattach's wait and a
+  take-over's). So when that poll listed a verb, the re-read asks past
+  Math.max(past, heldSeq), `heldSeq` being the wait's own number, kept
+  before the wait ends: the verb whose bound ran out is not asked again, and
+  the idle player read twice is stopped, as on 0f546b0. A later verb of
+  that instance's, past it, is still asked and waited out, and the channel
+  its start loads is named: a later start listed at that poll (the
+  recheck's RX-C, whose player the highest verb listed would stop), and the
+  other instance's next start at this instance's counter, listed at the
+  re-read (whose player the poll's own issue would stop, D-PLY-85's tie
+  again); 0f546b0 stops both. The recheck's c3, lane-ply83bfix's proposal,
+  built so; L1's bound decides that the renewal ends.
+- `probeRetryPast` is -1 again once the re-read has answered, whatever it
+  found: the no-player answer and stopUnadoptedPlayer (a player that does
+  not answer, will not verify, or cannot be identified) left it at the
+  number it was armed with. Read inert, cleared now. `probeRetried` is left
+  as it was there: a re-read that finds no player leaves it set, and the
+  next idle answer, however much later -- a start's spawn found by
+  D-PLY-35's probe -- is taken for the re-read and stopped at once
+  (D-PLY-87, P4, open, pinned).
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10).]**
+
+**[2026-11-29, the lead's calls on lane-ply83bfix's proposals, under the
+owner's standing authority of 2026-11-09.** The re-read's bound above (the
+code recheck's c3: past `Math.max(past, heldSeq)` when the wait's last poll
+listed a verb, past `past` when it listed none) is confirmed as built, no
+longer a proposal. D-PLY-87's candidate (the re-read's flags cleared at
+every answer that ends it) is the fix, to be built in an item of its own
+after this branch merges, red first and rechecked; it is not on this
+branch. QA-RESULTS, the lead's bracket at the end of "The lead's calls on
+round 1's proposals, built (lane-ply83b, 2026-11-29)".]**
+
+**[2026-11-30, lane-ply83cfix, on the code and records rechecks of
+7cc599b; the lead's calls M1, M4 and M5 under the owner's standing
+authority of 2026-11-09: a re-read still owed keeps its number.**
+- The bracket two above says `probeRetryPast` is -1 again once the re-read
+  has answered, whatever it found, "read inert". The no-player clear ran at
+  every no-player answer, not only the re-read's own: the socket hunt's
+  last try and the D-PLY-67 health tick's relay probe can answer inside the
+  re-read's 500 ms, and so can an answer that cannot be read, whose clear
+  (L8's own) is the sibling. With the number dropped there, the settle of a
+  stopped start opened the intent guard, and the re-read asked past its
+  own issue: the other instance's next start, at this instance's resynced
+  counter, read as this instance's own and its idle spawn stopped, where
+  955a8eb waited it out and named its channel. So it decided a stop.
+- Both clears are now guarded by `!probeRetryTimer.running`: the number is
+  kept through any other probe's answer while the re-read is owed, and the
+  re-read's own answer, the timer stopped, drops it as before.
+  `probeRetried`'s writes are unchanged.
+- The in-flight edge, read and driven: the player slot runs one verb at a
+  time and applyProbe is reached only from its exit, so once the re-read
+  has gone out the next answer is its own. Only a re-read that meets a busy
+  slot is dropped (runPlayerProbe answers false); the probe in that slot
+  is then read in its stead, with the timer stopped, and drops the number.
+  A re-read the timer overrules because a resync moved the counter past
+  it is dropped in probeOverruled.
+- D-PLY-87's fix (M4): the re-read's flags are cleared where the re-read
+  is spent -- at its own answer, or where its timer is disarmed -- never at
+  another probe's answer while it is owed. Not built on this branch.
+- D-PLY-89 (M5, P4, open): the timer is never stopped where the re-read is
+  spent (settleOlderStop, holdForForeign, stopUnadoptedPlayer), so a
+  re-read still goes out after it was spent. Not built.
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10). QA-RESULTS "The rechecks of 7cc599b, settled
+  (lane-ply83cfix, 2026-11-30)".]**
+
+**[2026-11-30, lane-ply83efix, on the code and records rechecks of
+e609619; the lead's calls O1, O2 and O3 under the owner's standing
+authority of 2026-11-09: what the bracket above holds, and where it said
+more than the code does.**
+- "Kept through any other probe's answer while the re-read is owed" is the
+  two guarded clears: another probe's answer that finds no player or cannot
+  be read. Another probe's answer that acts -- the idle-twice stop, the
+  adoption, settleOlderStop, holdForForeign, stopUnadoptedPlayer -- first
+  asks its census question past the number, where the intent guard lets
+  one be asked, and then spends the re-read, dropping it. The committed
+  rows drive it for three -- the raced check's health-stop8
+  (settleOlderStop) and health-start9 (holdForForeign, the wait asked past
+  7) and the window check's health-unresponsive (stopUnadoptedPlayer);
+  the idle-twice stop and the adoption inside the window are read in the
+  code.
+- The unreadable-answer guard keeps the number whatever `probeRetried` and
+  `timedOutPlay` say. Until this round no check drove an unreadable second
+  answer with the flag already reset or with no stopped start looked for,
+  so the guard kept only while the flag is set too, or only while a
+  stopped start is looked for, passed the whole node suite (the code
+  recheck's first finding). Two checks hold it now (tests only): the observer first,
+  whose attach resets the flag, and a wait's re-read, which has no stopped
+  start, each with a truncated line and with the error reply the probe
+  verb writes.
+- D-PLY-89's sentence above, corrected: the re-read still goes out after a
+  take-over or a wait has spent it (settleOlderStop, holdForForeign), which
+  leave `playSeq` alone. Every stop of this shell's (stop(),
+  stopUnadoptedPlayer) moves `playSeq`, so the timer overrules the re-read
+  and none goes out. stopUnadoptedPlayer and the no-player branch clear the
+  number, not the flag.
+- D-PLY-91 (P4, open, the same end on 9659d2f): the unreadable branch
+  clears `probeRetried` while the re-read is owed, so a stop pressed in the
+  rest of the window with nothing attached reads `asking` false and opens
+  no look; a player that outlives that stop is never looked at. One item
+  with D-PLY-87, D-PLY-89 and D-PLY-90 (the lead's call O2, joining N3's).
+  Not built.
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10). QA-RESULTS "The rechecks of e609619, settled
+  (lane-ply83efix, 2026-11-30)".]**
+
+[2026-11-30, the lead, on recheck-ply83f, the read-only recheck of
+lane-ply83efix's four commits, which read the branch pushable; the lead's
+call under the owner's standing authority of 2026-11-09. The two checks
+this round added hold the unreadable-answer guard's keep half, the number
+kept while the re-read is owed; its drop half, the number dropped once the
+timer has stopped, was held by "D-PLY-85 (the re-read spent)" already.
+"None goes out" after a stop of this shell's is pinned for
+stopUnadoptedPlayer (the window check's health-unresponsive row) and read
+for stop(), driven only in scratch; N3's item adds a row for stop(), takes
+the socket hunt's unreadable last try into D-PLY-91's red-first set, and
+amends the raced check's two "nothing attached" rows red first. QA-RESULTS,
+the lead's bracket at the end of "The rechecks of e609619, settled
+(lane-ply83efix, 2026-11-30)".]
 
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
@@ -2185,7 +2438,144 @@ player it found may still be the one before it.
     no player when the census lists a later word) turns it green with every
     committed check green.
   QA-RESULTS "The second rechecks of e124a42, settled (lane-ply80fix3,
-  2026-11-29)".]**
+  2026-11-29)". [2026-11-29, lane-ply83: both built, on the lead's calls L1
+  and L2; the bracket below.]]**
+
+**[2026-11-29, lane-ply83 (the lead's calls L1 and L2 under the owner's
+standing authority of 2026-11-09): D-PLY-84 fixed; a take-over's
+confirmation that lists a later word ends the take-over.**
+- Every answer read while `stopConfirmPending && stopInherited` -- the 5 s
+  look's and the backstop's -- that lists a word of the other instance past
+  the taken-over stop (Model.probeForeignWord(probe, stopSeq) not null) ends
+  the take-over (`stopping`, `userStopped`, the look and the backstop), and
+  that word decides as the later-word rule did: a stop taken over at its
+  number (settleOlderStop), a start or a restart waited out (holdForForeign).
+  Whatever the record says and whether or not a player runs: a later start
+  holding the lock before its spawn, one still waiting under a record at or
+  below the stop, and a later stop alike.
+- Without a listed later word the confirmation reads as before: a record
+  past the stop with a player up is read as a reattach's and adopted; the
+  look's stop of a survivor, the early look, the backstop's stop of a
+  survivor and "the detached stop landed after all" are unchanged. The
+  look's own conjunct `Model.probeForeignWord(probe, stopSeq) === null`
+  (lane-ply80fix2's yield, the lead's call C2) always read true behind this
+  rule, so it is gone; its yield is this rule's.
+- The hold it opens asks at or past the taken-over stop (`past` the number
+  below it; lane-ply83's proposal, built so, where L1 and L2 named the
+  stop's own number). [2026-11-29, lane-ply83b: below the lower of the
+  record and the stop since lane-ply83fix, confirmed by the lead's call L5
+  under the owner's standing authority of 2026-11-09.] Asked past the stop, the hold forgot it: the look held
+  on the later start while the stop still laddered, the start gave up on
+  the lock behind that ladder, and the next poll adopted the player the stop
+  then killed, "Playback stopped" (the seeded world's seed 43). Asked at or
+  past it, that stop is the other instance's word again and is taken over
+  again. It counts nothing of this instance's: every verb it issued before
+  the take-over is numbered at or below the probe that took the stop over,
+  below the stop.
+- Never this instance's own verb, as before: its stops clear
+  `stopInherited` (stop(), stopUnadoptedPlayer), and its start or restart in
+  the one player slot is never running while that slot's probe answers.
+- Of the 72 cells the lead named ({look, backstop} x {record below, at, past
+  the stop} x {player, none} x {the stop listed, not} x {no later word, a
+  later start, a later stop}), 40 broke the rule on 9659d2f -- the look
+  waited nothing out (20), the backstop ended the settle as stopped with a
+  later word listed (12), the backstop stopped a survivor while a later word
+  was listed (8) -- and the tree reads all 72 as the rule says (QA-RESULTS
+  "D-PLY-83 and D-PLY-84: fixed (lane-ply83, 2026-11-29)", its table).
+- Changed against 9659d2f, by the rule: a hold the look opens that ends with
+  nothing listed adopts what plays, where 9659d2f's backstop stopped a
+  survivor, when the taken-over stop and the later start both gave up on the
+  lock. Whether such a hold should keep the take-over's survivor rule is
+  proposed to the lead, not built. [2026-11-29, lane-ply83b: settled, it
+  does not -- the adoption stands, the lead's call L7 under the owner's
+  standing authority of 2026-11-09; the bracket of that date below.]
+- Held in node only; UNVERIFIED in a cage: the cross-shell segment is the
+  condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
+  together (L4).]**
+
+**[2026-11-29, lane-ply83fix, on the rechecks of eb0f5ee: the two choices
+the rule above makes now have checks of their own, and the hold it opens
+asks at or past every verb still to act.**
+- Only a stop taken over from another instance is read so (the intent
+  guard, `stopInherited`): the user's own stop, whose look or backstop lists
+  another instance's later start with its player up, keeps this instance's
+  own settle and stops the survivor. Held by "D-PLY-84 (the intent guard)",
+  red on the rule asked of every settle, which had passed the whole suite
+  (the code recheck's r1).
+- The highest listed word past the stop decides, in whichever order the
+  census lists them: a stop @8 over a start @7 taken over at 8, a start @8
+  over a stop @7 held. Held by "D-PLY-84 (two later words at one answer)",
+  red on the lowest deciding, which had passed the whole suite (the records
+  recheck's r5).
+- The hold's `past` is the number below the lower of the record and the
+  taken-over stop (4.5's bracket of this date), so the eight hold cells of
+  the table whose record is below the stop read `past 4`; every decision is
+  as before.
+- Still the lead's call: a hold the look opens that ends with nothing listed
+  adopts what plays, where 9659d2f's backstop stopped a survivor
+  (lane-ply83's P2, above), and with it the end of the recheck's RC-K
+  order, a lower start that runs once the stop and the later start gave up,
+  whose player is adopted and named; its check takes either reading.
+  [2026-11-29, lane-ply83b: settled by the lead's call L7 under the owner's
+  standing authority of 2026-11-09 -- the adoption, and RC-K's check takes
+  it alone; the bracket below.]]**
+
+**[2026-11-29, lane-ply83b (the lead's calls L6, L7, L9 and L10 under the
+owner's standing authority of 2026-11-09, on round 1's proposals): how a
+take-over's wait ends, and the take-over's flag with its settle.**
+- L7: a wait opened at a take-over's look or backstop that ends with
+  nothing listed reads what plays as every wait's end reads it -- a player
+  up adopted and named, none: idle -- because the other instance's last word
+  was a start, which superseded the stop D3's survivor stop was about. D3's
+  stop of a survivor applies only while no later word of that instance's
+  was listed during the take-over. Lane-ply83's P2 above is the lead's call
+  now, not proposed; "D-PLY-83 (a lower start)" (the recheck's RC-K) takes
+  the adoption end alone, red on a wait's end that stops the player.
+- L6: `stopInherited` belongs to the one settle settleOlderStop opened, and
+  every end of that settle clears it: a later start's ok, the backstop's
+  "the detached stop landed after all", an adoption, the EOF with or
+  without a play in flight, beside L2's branch and every stop of this
+  instance's, which cleared it already. A play during the settle leaves the
+  take-over standing (play(), the lead's call: clearing it there turns a
+  refused play's later wait back into 9659d2f's idle bar). Driven: no answer
+  after any of those ends is read as a take-over's confirmation, on the tree
+  or on 0f546b0 -- every later confirmation is armed by a settle's own
+  opener, which sets the flag afresh, or by lookForWithdrawn, which needs a
+  start this instance issued below the stop, which only a stop of its own
+  puts there -- so it moves no decision: hygiene. stopSettleTimer's own
+  returns with a channel named leave it set (Service.qml's body, outside
+  this lane's files; read inert, proposed).
+- D-PLY-86 (filed, open): a play during the settle whose start fails once
+  the backstop's moment has passed leaves the take-over's question unasked
+  -- the look and the backstop ask nothing while a channel is named -- so
+  the player the take-over was settling, or the other instance's listed
+  later start's, plays under an idle bar after the play's card.
+- L9: D-PLY-82's class also reaches a lower start at the backstop's "the
+  detached stop landed after all" with no player up (pinned); where a wait
+  L2 opened is open, it waits such a start out.
+- Node only; UNVERIFIED in a cage, the condition of the release that ships
+  D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]**
+
+**[2026-11-29, the lead's calls on lane-ply83bfix's proposals, under the
+owner's standing authority of 2026-11-09: the take-over's give-up stop.**
+- The look that finds the taken-over stop gone, its record below it and the
+  player still up stops that player itself. That stop enacts the other
+  instance's stop on its behalf, and it ends the take-over (it clears
+  `stopInherited`). When a later start of that instance's is listed at that
+  stop's backstop with the player still up, this instance stops the
+  survivor once more, past that start (L5 (c)'s rows with @9). L7's reason
+  reads the other way: the other instance's last word was a start, which
+  superseded the stop this instance was enacting. So that backstop is to
+  yield to a later word of that instance's listed there, as the take-over's
+  own backstop does: filed as D-PLY-88 (P4, open, not built; the same on
+  0f546b0 and 9659d2f).
+- The user's own stop in the same place is not that case: it is this
+  instance's intent, and the intent guard keeps it over a later word of the
+  other instance's. No finding.
+- stopSettleTimer's own returns with a channel named leave
+  `stopInherited` set: not built, read inert; the next change to that
+  timer's body in Service.qml clears it there.
+- Node only; UNVERIFIED in a cage (L10).]**
 
 `stopping` is redefined, keeping the property name so its four existing read
 sites are untouched:
