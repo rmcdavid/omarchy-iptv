@@ -1247,8 +1247,22 @@
       // is no re-read of the ambiguous one before it. Left set, the next
       // idle answer, however much later -- a start's spawn found by
       // D-PLY-35's probe -- was taken for the re-read and stopped at once.
+      // [The rechecks of 7cc599b (lane-ply83cfix, 2026-11-30; the lead's
+      // call M1 under the owner's standing authority of 2026-11-09): but
+      // the re-read's number (D-PLY-85) stays while that re-read is still
+      // owed (probeRetryTimer running): this answer is then another probe's
+      // -- the health tick's relay probe, the socket hunt's -- inside the
+      // re-read's 500 ms, and the re-read that follows still asks the
+      // question its first answer asked. Dropped here, the settle of a
+      // stopped start below opened the intent guard, and the re-read asked
+      // past its own issue: the other shell's next start, at this shell's
+      // resynced counter, read as this shell's own and its idle spawn
+      // stopped (the code recheck's second finding). A re-read already
+      // gone out answers here itself, with the timer stopped, and drops
+      // it; one dropped by a busy slot is answered here by the probe in
+      // that slot, the same.]
       root.probeRetried = false
-      root.probeRetryPast = -1
+      if (!probeRetryTimer.running) root.probeRetryPast = -1
       // D-PLY-35: and when this probe was looking for what a stopped start
       // left, it has found nothing it can name, so that start fails here.
       root.settleTimedOutPlay(false)
@@ -1476,6 +1490,15 @@
     // past the one whose bound ran out, is still asked and still waited
     // out. Lane-ply83bfix's proposal (the code recheck's c3), built so; L1's
     // bound decides it.]
+    // [2026-11-29: confirmed as built, the lead's call P1 under the owner's
+    // standing authority of 2026-11-09 -- no longer a proposal (recorded
+    // here by lane-ply83cfix, 2026-11-30, on the records recheck of
+    // 7cc599b). And a later stuck verb, past the one whose bound ran out,
+    // gets a full bound of its own at the re-read -- up to one bound longer
+    // than J7's single bound, every renewal strictly raising the number
+    // asked past (the code recheck of 7cc599b's RC3-C3): accepted, the
+    // lead's call M6 under the same authority, 2026-11-30, a later word
+    // waited out for its own bound.]
     var asked = root.probeRetryPast >= 0 ? Math.min(root.probeRetryPast, root.probeSeq) : root.probeSeq
     var past = asked
     var heldSeq = root.foreignHold !== null ? root.foreignHold.seq : -1
@@ -1502,7 +1525,22 @@
       // no player is owed a re-read, so none is owed its number (D-PLY-85).
       // `probeRetried` stays as it was: clearing it here changes what a
       // later idle answer is taken for (D-PLY-87, open).]
-      root.probeRetryPast = -1
+      // [The rechecks of 7cc599b (lane-ply83cfix, 2026-11-30; the lead's
+      // call M1 under the owner's standing authority of 2026-11-09): not
+      // at every answer. While the re-read is still owed (probeRetryTimer
+      // running) this answer is another probe's inside its 500 ms -- the
+      // socket hunt's last try, the health tick's relay probe -- and the
+      // re-read that follows still asks past the number its first answer
+      // asked past, so the number is kept. Dropped here, the re-read asked
+      // past its own issue, read the other shell's next start at this
+      // shell's resynced counter as this shell's own, and stopped the
+      // player that start was bringing up, where 955a8eb waited it out and
+      // named its channel (both rechecks' first finding, the records
+      // recheck's X1). So the clear did decide a stop, and the bracket
+      // above calling it the re-read's own answer's was wrong for that
+      // order. The re-read's own answer, the timer stopped, drops it as
+      // before.]
+      if (!probeRetryTimer.running) root.probeRetryPast = -1
       // Restart on adoption: no player, so nothing is owed a replacement.
       root.endOlderRestart()
       // D-PLY-35: a stopped start that left no player failed, and is told.

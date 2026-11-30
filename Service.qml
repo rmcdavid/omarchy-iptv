@@ -1107,6 +1107,12 @@ Item {
   // last poll that still lists a verb whose bound ran out, past that verb's
   // number (the wait's own) instead; and -1 again once the re-read has
   // answered, whatever it found.]
+  // [The rechecks of 7cc599b (lane-ply83cfix, 2026-11-30; the lead's call
+  // M1 under the owner's standing authority of 2026-11-09): kept through
+  // any other probe's answer while that re-read is still owed (the timer
+  // running) -- a no-player answer or an unreadable one inside its 500 ms
+  // dropped it there, and the re-read then stopped the player the other
+  // shell's next start was bringing up.]
   property int probeRetryPast: -1
   property bool reconcilePending: false     // resolve nowPlaying once the cache lands
   // D-SINK-16: this shell adopted a player that was not verifying the stream's

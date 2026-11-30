@@ -974,8 +974,20 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 955a8eb's renewal every 59 s, and on the poll's issue or the highest
 # listed verb, which stop a later start's player); the re-read's number
 # dropped at every answer (red on 955a8eb); and D-PLY-87 pinned (red on its
-# candidate).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4284}
+# candidate). [2026-11-30, lane-ply83cfix: not at every answer -- dropped at
+# the re-read's own answer and kept through any other while the re-read is
+# owed; at a no-player answer inside the re-read's window that clear decided
+# a stop (the records recheck of 7cc599b's X1).]
+# 2026-11-30, lane-ply83cfix (the rechecks of 7cc599b, the lead's call M1):
+# 4284 -> 4289 -- a second answer inside the re-read's window (the health
+# tick's relay probe, the socket hunt's last try, an unreadable answer)
+# keeps its number, so the other shell's next start at this shell's counter
+# is waited out and its channel named: the window's eight rows, the
+# observer-first four, a wait's re-read raced six ways, the records
+# recheck's X1 (each red on 7cc599b), and the re-read spent (a busy slot, a
+# resync's overrule, its own unreadable answer; red on 7cc599b by the
+# number and on the guard mutants).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4289}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
