@@ -34768,12 +34768,12 @@ merge.]
 [2026-11-30, lane-ply83efix. Round 5 read e609619 twice, read-only: the
 code recheck blocked the branch on a test gap (its first finding, mustFix)
 and raised a pre-existing order (its second); the records recheck read it
-pushable with two mustFix findings, both words. Built on ply83 in its worktree on the
-lead's calls O1 to O5 under the owner's standing authority of 2026-11-09:
-tests, comments and records only. Nothing Service.qml, Service-player.js or
-a helper part does has changed, and there is no new verb, option, probe
-field, exit code or lock record (O5): python is 3170 by discovery,
-unchanged.
+pushable with two mustFix findings, both words. Built on ply83 in its
+worktree on the lead's calls O1 to O5 under the owner's standing authority
+of 2026-11-09: tests, comments and records only. Nothing Service.qml,
+Service-player.js or a helper part does has changed, and there is no new
+verb, option, probe field, exit code or lock record (O5): python is 3170
+by discovery, unchanged.
 
 O1, the unreadable-answer guard held. a283eaa guarded applyProbe's
 unreadable branch, `if (!probeRetryTimer.running) root.probeRetryPast =
@@ -34858,16 +34858,18 @@ the verb whose bound ran out, came after it.
 
 Read across: every row is red on every earlier code -- stop @10, or @9
 where the record is still 7, nothing named -- because none of them keeps
-the number through an unreadable answer (the unreadable clear on 955a8eb is
-L8's own, unguarded; 7cc599b's is the same). x1 gives that end in all six
-observer-first rows and in the two raced rows with the attach, whose reset
-it reads; x8 in all four raced rows, which have no stopped start looked
-for; neither moves the other check.
+the number through an unreadable answer (the unreadable clear on 955a8eb
+is L8's own, unguarded; 7cc599b's is the same). x1 gives that end in all
+six observer-first rows and in the two raced rows with the attach, whose
+reset it reads; x8 in all four raced rows, which have no stopped start
+looked for, and leaves the observer-first rows green, a stopped start
+being looked for there at the unreadable answer.
 
 Mutants (rule 11), through the fast driver without the seeded world: 203
-checks on the tip, 0 failures, 76 of them the D-PLY-8x checks. Which of
-the two new checks each reddens, and its count (round 5's code recheck's
-count, over 201, in brackets where it moved):
+checks on the tip, 0 failures (the D-PLY-8x checks alone, the seeded world
+included, 76, 0 failures, on the committed tree). Which of the two new
+checks each reddens, and its count (round 5's code recheck's count, over
+201, in brackets where it moved):
 - x1: 2 [0], the observer-first check (all six rows) and the raced check
   (its two rows with the attach). x8: 1 [0], the raced check (all four
   rows). Over the whole node suite: x1 4291 checks, 2 failures, the two
