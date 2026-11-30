@@ -1133,6 +1133,16 @@ number cleared at every answer.**
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
   D-PLY-85 together (L10).]**
 
+**[2026-11-29, the lead's calls on lane-ply83bfix's proposals, under the
+owner's standing authority of 2026-11-09.** The re-read's bound above (the
+code recheck's c3: past `Math.max(past, heldSeq)` when the wait's last poll
+listed a verb, past `past` when it listed none) is confirmed as built, no
+longer a proposal. D-PLY-87's candidate (the re-read's flags cleared at
+every answer that ends it) is the fix, to be built in an item of its own
+after this branch merges, red first and rechecked; it is not on this
+branch. QA-RESULTS, the lead's bracket at the end of "The lead's calls on
+round 1's proposals, built (lane-ply83b, 2026-11-29)".]**
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this
@@ -2455,6 +2465,27 @@ take-over's wait ends, and the take-over's flag with its settle.**
   L2 opened is open, it waits such a start out.
 - Node only; UNVERIFIED in a cage, the condition of the release that ships
   D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]**
+
+**[2026-11-29, the lead's calls on lane-ply83bfix's proposals, under the
+owner's standing authority of 2026-11-09: the take-over's give-up stop.**
+- The look that finds the taken-over stop gone, its record below it and the
+  player still up stops that player itself. That stop enacts the other
+  instance's stop on its behalf, and it ends the take-over (it clears
+  `stopInherited`). When a later start of that instance's is listed at that
+  stop's backstop with the player still up, this instance stops the
+  survivor once more, past that start (L5 (c)'s rows with @9). L7's reason
+  reads the other way: the other instance's last word was a start, which
+  superseded the stop this instance was enacting. So that backstop is to
+  yield to a later word of that instance's listed there, as the take-over's
+  own backstop does: filed as D-PLY-88 (P4, open, not built; the same on
+  0f546b0 and 9659d2f).
+- The user's own stop in the same place is not that case: it is this
+  instance's intent, and the intent guard keeps it over a later word of the
+  other instance's. No finding.
+- stopSettleTimer's own returns with a channel named leave
+  `stopInherited` set: not built, read inert; the next change to that
+  timer's body in Service.qml clears it there.
+- Node only; UNVERIFIED in a cage (L10).]**
 
 `stopping` is redefined, keeping the property name so its four existing read
 sites are untouched:

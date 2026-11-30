@@ -33984,6 +33984,8 @@ of that instance's supersedes the stop D3's survivor stop is about -- reads
 the other way. The same end on 9659d2f; reach needs a start holding the
 lock for about 23 s (D-PLY-82's premise). Proposed in lane-ply83bfix's
 result.]
+[2026-11-29: settled by the lead's call on it, D-PLY-88; the lead's
+bracket at the end of this subsection.]
 
 Committed as "D-PLY-83 (L5 (a) and (b), RC-H)" (twelve rows: (a) and (b)
 above, RC-H among them) and "D-PLY-83 (L5 (c))" (five rows), pinning what
@@ -34267,6 +34269,9 @@ never ended over an idle player.
   asks past `past`, as lane-ply83b built. The verb whose bound ran out is
   not asked again; a later verb past it still is. L1's bound decides that
   the renewal ends; the number is the proposal.
+  [2026-11-29: confirmed as built, the lead's call under the owner's
+  standing authority of 2026-11-09; the lead's bracket at the end of this
+  subsection.]
 - The recheck said its c1 (the poll's own issue at a poll that listed a
   verb) and c2 (the highest verb listed) both lose the later start's row.
   Measured, c2 does (stop @11 at 0.8 and 5 s) and c1 does not: the poll's
@@ -34380,3 +34385,29 @@ five times right after, at a load average of 1.0, was green each time; the
 branch touches no python, harness or helper file. Filed as F-HARNESS-139
 (P4, open; the test is outside this lane's files), and the gate run again
 on the commit that files it: this lane's result.]
+
+[2026-11-29, the lead's calls on lane-ply83bfix's proposals, under the
+owner's standing authority of 2026-11-09:
+- P1, the re-read a wait's last poll arms (the code recheck's c3):
+  confirmed as built. When that poll listed a verb, the re-read asks past
+  `Math.max(past, heldSeq)`; when it listed none, past `past`. No longer a
+  proposal.
+- P2, D-PLY-87: the candidate is the fix -- `probeRetried` and
+  `probeRetryMigrated` cleared in applyProbe's no-player branch and in
+  stopUnadoptedPlayer, beside `probeRetryPast` -- to be built in an item of
+  its own after this branch merges, red first and rechecked. Not on this
+  branch; the pin stays as it stands.
+- P3, L5 (c)'s rows with @9: two cases. The user's own stop keeps its
+  intent over a later word of the other shell's (the intent guard): no
+  finding. The look's give-up stop enacts the other shell's stop on that
+  shell's behalf, so its backstop is to yield to a later word of that
+  shell's listed there, as the take-over's own backstop does (L7's reason):
+  filed as D-PLY-88, P4, open, not built.
+- P4, F-HARNESS-139: open, an item of its own.
+- P5: stopSettleTimer's own returns with a channel named, which leave
+  `stopInherited` set (lane-ply83b's P2), stay unbuilt, read inert; the
+  next change to that timer's body in Service.qml clears it there.
+  D-PLY-86's and D-PLY-82's design calls stay open.
+- The cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10).]
