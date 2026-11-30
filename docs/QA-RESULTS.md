@@ -34449,6 +34449,16 @@ asks past the number its first answer asked past; its own answer, the
 timer stopped, drops it as before. `probeRetried`'s writes are exactly as
 they were (D-PLY-87 is its own item, M4); stopUnadoptedPlayer's clear is
 unchanged (it moves `playSeq`, so the owed re-read is overruled).
+[2026-11-30, lane-ply83efix, on the rechecks of e609619 (the lead's call
+O3 under the owner's standing authority of 2026-11-09): "Both clears ...
+that an answer other than the re-read's own can reach are guarded" and
+"keeps its number through any other probe's answer" say more than the code
+does. The two guarded clears are the no-player and the unreadable ones,
+so the number is kept through another probe's answer that finds no player
+or cannot be read; another probe's answer that acts -- the idle-twice
+stop, the adoption, settleOlderStop, holdForForeign, stopUnadoptedPlayer
+-- first asks its census question past the number, where the intent guard
+lets one be asked, and then spends the re-read, dropping it.]
 
 The order, as both rechecks drove it: a reattach (record 5); a play of Y
 whose start @7 its watchdog stops; D-PLY-35's probe finds that start's
@@ -34626,6 +34636,10 @@ text:
   hunt; the health tick is off with nothing named and no observer), and
   every intent clears the number itself (play(), stop(),
   stopUnadoptedPlayer).
+  [2026-11-30, lane-ply83efix, on the records recheck of e609619: "after
+  an overrule by a resync no probe goes out before the next intent" is
+  read across the issuers; driven for one order by round 5's records
+  recheck, C3: no probe in 40 s on five codes.]
 - k1 to k8 re-run, each red: k1 2, k2 1, k3 2, k4 2, k5 1, k6 2, k7 2, k8 3
   -- k8, D-PLY-87's candidate's no-player half, now red on the X1 and
   window checks besides the pin, by the flag (M4).
@@ -34655,6 +34669,16 @@ word, a stop, asked for, but this shell reaches it with a stop of its own
 on the answers of a re-read nothing owed, inside a settle that issues none.
 Read: a re-read that meets a busy slot is dropped silently. Candidate, read
 only: stop the timer wherever the re-read is spent. Not built.
+[2026-11-30, lane-ply83efix, on the records recheck of e609619 (the lead's
+call O3 under the owner's standing authority of 2026-11-09): "after a
+take-over, a wait or a stop of this shell's has spent it" says more than
+the code does. The re-read still goes out after a take-over or a wait
+(settleOlderStop, holdForForeign), which leave `playSeq` alone; every stop
+of this shell's (stop(), stopUnadoptedPlayer) moves `playSeq`, so
+probeRetryTimer overrules the re-read and none goes out (the committed
+"health-unresponsive" row pins it); and stopUnadoptedPlayer and the
+no-player branch clear the number, not the flag. The order driven here is
+a take-over's.]
 
 M4, D-PLY-87 (the lead's call amended): the re-read's flags are cleared
 where the re-read is spent -- at its own answer, or where its timer is
@@ -34733,3 +34757,205 @@ order only); its red-first set is the three rows' pins, X1 and "D-PLY-85
 (the re-read spent)". N4: the branch goes to one final read-only recheck
 of 7cc599b to its tip, after the nightly of 2026-11-30, and then to the
 merge.]
+
+#### The rechecks of e609619, settled (lane-ply83efix, 2026-11-30)
+
+[2026-11-30, lane-ply83efix. Round 5 read e609619 twice, read-only: the
+code recheck blocked the branch on a test gap (its first finding, mustFix)
+and raised a pre-existing order (its second); the records recheck read it
+pushable with two mustFix findings, both words. Built on ply83 in its worktree on the
+lead's calls O1 to O5 under the owner's standing authority of 2026-11-09:
+tests, comments and records only. Nothing Service.qml, Service-player.js or
+a helper part does has changed, and there is no new verb, option, probe
+field, exit code or lock record (O5): python is 3170 by discovery,
+unchanged.
+
+O1, the unreadable-answer guard held. a283eaa guarded applyProbe's
+unreadable branch, `if (!probeRetryTimer.running) root.probeRetryPast =
+-1`, so a re-read still owed keeps its number through another probe's
+answer that cannot be read. The guard asks the timer alone: the flag
+(`probeRetried`), which the observer's attach resets, and whether a stopped
+start is still looked for (`timedOutPlay`), which a wait's re-read never
+has, are not its business. The only unreadable second answers in the
+branch's checks were the window check's two health-garbage rows, both on
+the stopped start's path with the flag still set, so two one-decision
+mutants passed the whole node suite (the code recheck's out/x1.diff and
+out/x8.diff): x1, the number kept only while `probeRetried` is set too
+(z4g's twin in the unreadable branch), and x8, kept only while
+`timedOutPlay` is set. Each gives 7cc599b's end: the re-read asks past its
+own issue, reads the other shell's next start @8, at this shell's counter,
+as this shell's own, and stops its idle spawn with nothing named.
+
+Committed as two checks of their own, beside the two they are the
+unreadable variants of (this lane's choice: no committed row's expectation
+moves, and each mutant's red reads as a check of its own):
+- "D-PLY-85 (the observer on the spawn first, the second answer
+  unreadable)": six rows. The observer reaches the stopped start's idle
+  spawn 40 ms after D-PLY-35's probe answers (the flag reset, the number
+  kept), the health tick's relay probe goes out 60 ms later through the
+  tick's own handler with the relay down, and answers 100 ms after that
+  with a truncated line or with the error reply the probe verb writes
+  (error_payload, `running: false`; the shell reads both through one
+  branch), the observer still attached. Every later probe answers from one
+  of three worlds of the other shell's start @8 at a 5 s load: @8 listed
+  from the re-read on, under record 8 (the code recheck's LQ world C, the
+  committed observer-first check's "@8 issued after it" world); or the
+  re-read finding the stopped start's spawn idle once more with nothing
+  listed, and @8 from the next probe on, under record 8 (LQ's A) or with
+  the record still 7 (LQ's D).
+- "D-PLY-85 (a wait's re-read raced by an unreadable answer)": four rows.
+  The other shell's start @7 stuck in the census over an idle player under
+  record 5 until the wait's bound, so its last poll arms the re-read past
+  7; 50 ms later the observer attaches or not; 50 ms after that the health
+  tick's relay probe goes out, and answers at +200 ms with a truncated line
+  or the error reply. Every later probe answers as @8 brings Z up: its
+  idle spawn under record 8 with @7 and @8 listed for 3 s, then Z (the
+  code recheck's RG next8 world). Without the attach the tick is not
+  running in this order -- healthTimer runs while the observer is up or a
+  channel is named, and the harness reads `playerUp` false and nothing
+  named at the arming -- so those two rows reach the tick's reply through
+  its handler, as RG did: they hold the guard for another probe's
+  unreadable answer with `probeRetried` still set and no stopped start
+  looked for, which is x8's case and no path this order takes.
+
+Both through Service.qml's own functions with own83, the census double
+(rule 10: a stuck helper listed at every answer while its process lives),
+attach28's socket, the tick's own handler, and the Timer blocks the
+harness drives (rule 12). The cells read after the unreadable answer read
+`probeRetried` as it stands -- its clear there is D-PLY-91's (below) -- so
+the item that builds D-PLY-91 amends them, red first.
+
+Every row on the four codes, the tip, and the two mutants, through the
+fast driver (the service block through the end of D-PLY-80's checks) with
+the branch's test file over each code's Service-player.js and Service.qml
+(and, on 9659d2f, its model). `=` the row equals the tip's; `D` another
+end. "number" is `probeRetryPast` just after the second answer
+(`<undefined>` on the two codes that have none). Every cell carries the
+same card as the tip's (Y's "Could not start playback" in the
+observer-first rows, none in the raced rows), and the same arming, except
+on 955a8eb's raced rows, which arm the re-read past the wait's `past` (0):
+ac5b681, which arms it past the verb whose bound ran out, came after it.
+
+| Row | 9659d2f | 0f546b0 | 955a8eb | 7cc599b | the tip | x1 | x8 |
+|---|---|---|---|---|---|---|---|
+| observer first: a truncated line, @8 listed from the re-read | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @10; number -1 | = |
+| observer first: a truncated line, an idle re-read, then @8 at record 8 | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @10; number -1 | = |
+| observer first: a truncated line, an idle re-read, then @8 at record 7 | D stop @9; number <undefined> | D stop @9; number <undefined> | D stop @9; number -1 | D stop @9; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @9; number -1 | = |
+| observer first: an error reply, @8 listed from the re-read | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @10; number -1 | = |
+| observer first: an error reply, an idle re-read, then @8 at record 8 | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @10; number -1 | = |
+| observer first: an error reply, an idle re-read, then @8 at record 7 | D stop @9; number <undefined> | D stop @9; number <undefined> | D stop @9; number -1 | D stop @9; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @9; number -1 | = |
+| raced: a truncated line, nothing attached | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | = | D stop @10; number -1 |
+| raced: a truncated line, the observer attached first | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @10; number -1 | D stop @10; number -1 |
+| raced: an error reply, nothing attached | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | = | D stop @10; number -1 |
+| raced: an error reply, the observer attached first | D stop @10; number <undefined> | D stop @10; number <undefined> | D stop @10; number -1 | D stop @10; number -1 | Z named, wait on start @8 past 7; number 7 | D stop @10; number -1 | D stop @10; number -1 |
+
+Read across: every row is red on every earlier code -- stop @10, or @9
+where the record is still 7, nothing named -- because none of them keeps
+the number through an unreadable answer (the unreadable clear on 955a8eb is
+L8's own, unguarded; 7cc599b's is the same). x1 gives that end in all six
+observer-first rows and in the two raced rows with the attach, whose reset
+it reads; x8 in all four raced rows, which have no stopped start looked
+for; neither moves the other check.
+
+Mutants (rule 11), through the fast driver without the seeded world: 203
+checks on the tip, 0 failures, 76 of them the D-PLY-8x checks. Which of
+the two new checks each reddens, and its count (round 5's code recheck's
+count, over 201, in brackets where it moved):
+- x1: 2 [0], the observer-first check (all six rows) and the raced check
+  (its two rows with the attach). x8: 1 [0], the raced check (all four
+  rows). Over the whole node suite: x1 4291 checks, 2 failures, the two
+  new; x8 4291, 1, the raced one.
+- g2 (the unreadable guard removed): 3 [1], both new checks, every row,
+  besides the window check. y3 (that guard inverted): 4 [2], both, every
+  row. x3 (an unreadable answer of another probe spends the re-read): 3
+  [1], both, every row, by another end -- nothing stopped or named, the
+  re-read spent and nothing looking again.
+- y5 (the unreadable branch keeping `probeRetried` too while the timer
+  runs): 2 [1], the raced check's two rows without the attach, by the flag
+  alone (true after the second answer; Z still named).
+- k1 (c1, an expired wait's re-read armed past its issue): 3 [2], the
+  raced check's four rows (armed past 8: stop @10). k3 (armed past the
+  wait's `past`): 3 [2], four rows (Z named after a wait past 0). k4 (the
+  held verb asked again): 3 [2], four rows (a wait past 6).
+- Neither new check: g1 5, z4 3, z4g 2, z6 1, z8 1, y1 4, y2 1, y4 2, k2 1,
+  k5 1, k6 2, k7 2, k8 3, x2 5, x4 1, x5 2, x6 6, x9 2, x10 1, each its
+  round 5 count.
+
+The whole node suite with the branch's test file over each code: the tip
+4291 checks, 0 failures; 7cc599b's code 4291, 7 (round 4's five checks and
+the two new); 955a8eb's 4291, 7 (round 2's two D-PLY-85 checks, round 4's
+window, raced and re-read-spent checks, and the two new); 0f546b0's 4291,
+13 (the 11 round 4 read there, and the two new); 9659d2f's 4291, 29 (the
+27 round 4 read there, and the two new).
+
+O2, filed as D-PLY-91 (P4, open, pre-existing, not seen live; the code
+recheck's second finding, numbered by this lane on the lead's call): an
+unreadable answer of another probe inside the re-read's 500 ms clears
+`probeRetried` (applyProbe's unreadable branch), so stop() pressed in the
+rest of the window reads `asking` false, and with nothing attached the 5 s
+look and the backstop both skip; a player that outlives that stop is never
+looked at. Re-driven here on the five codes with the code recheck's
+ins/st.js, the same on each: a reattach that finds an idle player under
+record 5, the tick's relay probe answering unreadable at +230 ms, a stop
+at +300 ms (stop @7): `asking` false, 0 probes after the stop, stops [7];
+with no second answer, or a no-player one, `asking` true, 2 probes, stops
+[7, 8]. The tick does not run in that order (the harness reads `playerUp`
+false and nothing named after the reattach's answer), so this lane drove
+the same clear on a path that needs no tick, as scratch, on the five
+codes, the same on each: a play of Y whose start @7 its watchdog stops,
+D-PLY-35's probe finding the spawn idle 2.7 s later and arming the
+re-read, the socket hunt D-PLY-35 armed sending its last try 300 ms
+after, answering unreadable at +400 ms, a stop at +450 ms: `asking`
+false, 0 probes, stops [9]; stopping while the hunt's probe is still out,
+or with no second answer, `asking` true, 2 probes, stops [9, 10]. Read,
+not driven: D-SINK-71's `migrated` carry (`probeRetried &&
+probeRetryMigrated`) is dropped by this clear and by onPlayerAttached's.
+The lead's call O2: D-PLY-91 joins N3's one item -- D-PLY-87, D-PLY-89,
+D-PLY-90 and D-PLY-91, built together -- with ins/st.js's order in its
+red-first set; a dated bracket says so on the D-PLY-87, -89 and -90 rows.
+The candidates are on its row, read and not built.
+
+O3, the words, each a dated bracket with the old text left in place:
+- F-PERF-4: the red read was the third of the five shapes, not the
+  fourth -- element 3 of the returned list, shapes[2], a 2,000-unit path
+  ending in DEL behind 10.0.0.1, bounded at four times the short rows'
+  time plus 25 ms (42.0) -- and the title's "by another one plus 25 ms,
+  measured once each" is exact only for the neighbour; the first check
+  bounds by four or eight times the short time plus 25 ms, best of three
+  in one round. Read in tests/Model.test.js and in round 4's kept gate
+  log.
+- D-PLY-89 (its row; 4.5's lane-ply83cfix bracket in
+  docs/ARCHITECTURE-PLAYER.md; M5 above): the re-read still goes out after
+  a take-over or a wait (settleOlderStop, holdForForeign), which leave
+  `playSeq` alone; every stop of this shell's moves `playSeq`, so the
+  timer overrules the re-read and none goes out (the committed
+  "health-unresponsive" row pins it); stopUnadoptedPlayer and the
+  no-player branch clear the number, not the flag. "Not seen live (node
+  only)" on D-PLY-89's row and on D-PLY-88's.
+- "Kept through any other probe's answer" (Service.qml's bracket on
+  `probeRetryPast`, D-PLY-85's lane-ply83cfix bracket, 4.5, and M1 above):
+  kept through another probe's no-player or unreadable answer; an answer
+  that acts first asks its census question past the number and then
+  spends the re-read, dropping it.
+- scripts/check.sh's comment on "the re-read spent": red on 7cc599b by the
+  number and on g1; g2 reddens only the window check of those five.
+- The mutant paragraph above: "after an overrule by a resync no probe goes
+  out before the next intent" is read across the issuers, driven for one
+  order by round 5's records recheck (C3: no probe in 40 s on five codes).
+- docs/SERVICE-SPLIT.md: `Service.qml` reads 242,168 bytes after its
+  bracket; `Service-player.js` is unchanged at 138,629.
+
+Counts. Node, tests/Model.test.js: 4291 checks, 0 failures on the tip
+(NODE_CHECKS_MIN 4289 -> 4291: the two new checks). Python 3170 by
+discovery, unchanged. The board 838 rows (D-PLY-91 added). The
+key-mutation patches all apply, 20 of 20. split-service and split-model
+check ok. The crash journal read 89 at this lane's start, after every run
+and at its end; the lane started no Qt process of its own. The full gate
+on the committed tree: this lane's result.
+
+What stays open: D-PLY-86, D-PLY-87, D-PLY-88, D-PLY-89, D-PLY-90 and
+D-PLY-91, P4, open, not built (D-PLY-87, -89, -90 and -91 one item, N3 and
+O2); D-PLY-82's and D-PLY-86's design calls; F-PERF-4. Node only; nothing
+was watched on a real player; the cross-shell caged segment (D-PLY-80's
+D5) stays UNVERIFIED and is the condition of the release that ships
+D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]

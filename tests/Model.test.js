@@ -24366,6 +24366,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // in every row below. An answer that cannot be read is either a
     // truncated line or the error reply the helper's probe verb writes
     // (error_payload with `running: false`); the shell reads both as one.
+    // Where a row reads `probeRetried` it reads it as it stands: the
+    // unreadable answer's clear of it inside the window is D-PLY-91's
+    // (open, one item with D-PLY-87, -89 and -90), so the item that builds
+    // it amends the cells read after that answer, red first (y5, the flag
+    // kept too under the guard, reddens the raced check's two rows without
+    // the attach by the flag alone, the same end).
     const unreadable85 = [["a truncated line", '{"ok":true,"kind":"player.pro'],
                           ["an error reply", JSON.stringify({ ok: false, kind: "player.probe", error: { code: "socket_path_blocked", message: "the socket path is not a socket" }, running: false })]]
 

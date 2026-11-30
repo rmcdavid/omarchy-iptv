@@ -1178,6 +1178,42 @@ authority of 2026-11-09: a re-read still owed keeps its number.**
   D-PLY-85 together (L10). QA-RESULTS "The rechecks of 7cc599b, settled
   (lane-ply83cfix, 2026-11-30)".]**
 
+**[2026-11-30, lane-ply83efix, on the code and records rechecks of
+e609619; the lead's calls O1, O2 and O3 under the owner's standing
+authority of 2026-11-09: what the bracket above holds, and where it said
+more than the code does.**
+- "Kept through any other probe's answer while the re-read is owed" is the
+  two guarded clears: another probe's answer that finds no player or cannot
+  be read. Another probe's answer that acts -- the idle-twice stop, the
+  adoption, settleOlderStop, holdForForeign, stopUnadoptedPlayer -- first
+  asks its census question past the number, where the intent guard lets
+  one be asked, and then spends the re-read, dropping it.
+- The unreadable-answer guard keeps the number whatever `probeRetried` and
+  `timedOutPlay` say. Until this round no check drove an unreadable second
+  answer with the flag already reset or with no stopped start looked for,
+  so the guard kept only while the flag is set too, or only while a
+  stopped start is looked for, passed the whole node suite (the code
+  recheck's first finding). Two checks hold it now (tests only): the observer first,
+  whose attach resets the flag, and a wait's re-read, which has no stopped
+  start, each with a truncated line and with the error reply the probe
+  verb writes.
+- D-PLY-89's sentence above, corrected: the re-read still goes out after a
+  take-over or a wait has spent it (settleOlderStop, holdForForeign), which
+  leave `playSeq` alone. Every stop of this shell's (stop(),
+  stopUnadoptedPlayer) moves `playSeq`, so the timer overrules the re-read
+  and none goes out. stopUnadoptedPlayer and the no-player branch clear the
+  number, not the flag.
+- D-PLY-91 (P4, open, the same end on 9659d2f): the unreadable branch
+  clears `probeRetried` while the re-read is owed, so a stop pressed in the
+  rest of the window with nothing attached reads `asking` false and opens
+  no look; a player that outlives that stop is never looked at. One item
+  with D-PLY-87, D-PLY-89 and D-PLY-90 (the lead's call O2, joining N3's).
+  Not built.
+- Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
+  D-PLY-85 together (L10). QA-RESULTS "The rechecks of e609619, settled
+  (lane-ply83efix, 2026-11-30)".]**
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this

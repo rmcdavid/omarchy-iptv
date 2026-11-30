@@ -1113,6 +1113,13 @@ Item {
   // running) -- a no-player answer or an unreadable one inside its 500 ms
   // dropped it there, and the re-read then stopped the player the other
   // shell's next start was bringing up.]
+  // [The rechecks of e609619 (lane-ply83efix, 2026-11-30; the lead's call
+  // O3 under the owner's standing authority of 2026-11-09): kept through
+  // another probe's answer that finds no player or cannot be read, not
+  // through any; one that acts -- the idle-twice stop, the adoption,
+  // settleOlderStop, holdForForeign, stopUnadoptedPlayer -- first asks its
+  // census question past this number and then spends the re-read,
+  // dropping it.]
   property int probeRetryPast: -1
   property bool reconcilePending: false     // resolve nowPlaying once the cache lands
   // D-SINK-16: this shell adopted a player that was not verifying the stream's
