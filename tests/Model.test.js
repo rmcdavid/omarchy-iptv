@@ -24346,6 +24346,146 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       ["busy", "idle @8", true, [false, true, 7], [-1, 10, false], false, 0, -1, null, [10], ["74021 Could not start playback"]],
       ["resynced", "no player at record 8", true, null, [7, 9, true], false, 0, -1, null, [], ["74021 Could not start playback"]],
       ["own answer", "unreadable", 0, true, -1, false, [], null]])
+
+    // ---- The rechecks of e609619 (lane-ply83efix, 2026-11-30; the lead's call O1 under the owner's standing authority of 2026-11-09) ----
+    //
+    // The unreadable-answer guard (applyProbe's unreadable branch, `if
+    // (!probeRetryTimer.running) root.probeRetryPast = -1`) keeps the
+    // re-read's number while the re-read is owed whatever else stands: the
+    // flag (`probeRetried`), which the observer's attach resets, and whether
+    // a stopped start is still looked for (`timedOutPlay`), which a wait's
+    // re-read never has. Until these two checks only the window check's two
+    // health-garbage rows held it, with both still set at that answer, so
+    // two one-decision mutants passed the whole node suite (the code
+    // recheck of e609619's first finding): x1, the number kept only while
+    // `probeRetried` is set too (z4g's twin in this branch), and x8, kept
+    // only while `timedOutPlay` is set. Each gives 7cc599b's end -- the
+    // re-read asked past its own issue, the other shell's next start @8 at
+    // this shell's counter read as this shell's own, its idle spawn stopped
+    // with nothing named -- and so do 7cc599b, 955a8eb, 0f546b0 and 9659d2f
+    // in every row below. An answer that cannot be read is either a
+    // truncated line or the error reply the helper's probe verb writes
+    // (error_payload with `running: false`); the shell reads both as one.
+    const unreadable85 = [["a truncated line", '{"ok":true,"kind":"player.pro'],
+                          ["an error reply", JSON.stringify({ ok: false, kind: "player.probe", error: { code: "socket_path_blocked", message: "the socket path is not a socket" }, running: false })]]
+
+    // The observer-first order with the second answer unreadable (the code
+    // recheck of e609619's LQ attach rows): the observer reaches the stopped
+    // start's idle spawn 40 ms after D-PLY-35's probe answers (`probeRetried`
+    // reset by the attach, the number kept), then the health tick's relay
+    // probe answers inside the re-read's 500 ms with a line that cannot be
+    // read, the observer still attached. Every later probe answers from the
+    // row's world, the other shell's start @8 bringing Z up (its idle spawn,
+    // then Z 5 s after the first probe that lists it): @8 listed from the
+    // re-read on, under record 8; or the re-read finding the stopped start's
+    // spawn idle once more with nothing listed, and @8 from the next probe
+    // on, under record 8 or with the record still 7. Red on x1 (stop @10, or
+    // @9 with the record at 7, nothing named) and on the four older codes
+    // the same way; green on x8, `timedOutPlay` still set at this answer.
+    checkCall("D-PLY-85 (the observer on the spawn first, the second answer unreadable): the attach, then the health tick's relay probe answering with a truncated line or an error reply inside the re-read's window, keeps the re-read's number though the attach reset `probeRetried`, and the other shell's next start at this shell's counter is waited out and its channel named", () => {
+      const world = (kind, loadMs) => {
+        const st = { n: 0, t8: null }
+        return (h, o, seq) => {
+          st.n++
+          const mine = stops80(h).filter(s => s > seq)
+          if (mine.length) return o.with(GONE80(Math.max.apply(null, mine), []), [])
+          if (st.t8 === null && (kind === "@8 listed from the re-read" || st.n >= 2)) st.t8 = h.clock
+          if (st.t8 === null) return o.with(idle85(seq), [])
+          if (h.clock - st.t8 >= loadMs) return o.with(OWED80(seq + 1, Z.id, []), [])
+          return o.with(idle85(kind === "an idle re-read, then @8 at record 7" ? seq : seq + 1), [{ verb: "start", seq: seq + 1 }])
+        }
+      }
+      const rows = []
+      for (const [how, text] of unreadable85) for (const kind of ["@8 listed from the re-read", "an idle re-read, then @8 at record 8", "an idle re-read, then @8 at record 7"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        const seq = stoppedStart85(h, o, runs, 130)
+        h.elapse(40)
+        attach28(h)
+        const attached = [h.root.probeRetried, h.root.probeRetryPast, h.root.playerUp]
+        h.elapse(60)
+        h.root.controlKind = "status"
+        h.root.handleControlResult(relayDown85())
+        h.drain()
+        const asked = h.ids.playerProc.running && h.root.playerKind === "probe"
+        h.elapse(100)
+        if (h.ids.playerProc.running) exit(h, text)
+        const after = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, h.ids.probeRetryTimer.running]
+        const answer = world(kind, 5000)
+        let held = null
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          exit(h, answer(h, o, seq))
+          if (held === null && h.root.foreignHold !== null) held = fh83(h)
+        }
+        rows.push([how, kind, attached, asked, after, held, named28(h), stops80(h), cards28(h)])
+      }
+      return rows
+    }, ["a truncated line", "an error reply"].flatMap(how => ["@8 listed from the re-read", "an idle re-read, then @8 at record 8", "an idle re-read, then @8 at record 7"]
+      .map(kind => [how, kind, [false, 7, true], true, [false, 7, 8, true], ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]])))
+
+    // A wait's re-read raced by an unreadable answer (the code recheck of
+    // e609619's RG rows): the other shell's start @7 stuck in the census
+    // over an idle player under record 5 until the wait's bound, so its
+    // last poll arms the re-read past 7; 50 ms later the observer reaches
+    // the idle player or not, the health tick's relay probe goes out 50 ms
+    // after that, and it answers at +200 ms with a line that cannot be
+    // read. Every later probe answers as the other shell's start @8 brings
+    // Z up (its idle spawn under record 8 for 3 s, then Z). No stopped
+    // start is looked for here, so x8 drops the number in every row and x1
+    // where the attach reset `probeRetried`: stop @10, nothing named, as on
+    // the four older codes. Without the attach the tick is not running in
+    // this order (it runs while the observer is up or a channel is named),
+    // so those rows drive the tick's reply through its handler as the
+    // recheck's RG did: they hold the guard for an unreadable answer of
+    // another probe with `probeRetried` still set and no stopped start
+    // looked for, x8's case.
+    checkCall("D-PLY-85 (a wait's re-read raced by an unreadable answer): the health tick's relay probe answering with a truncated line or an error reply inside the window of the re-read a wait's last poll arms, the observer's attach before it or not, keeps the re-read's number, and the other shell's start @8 at this shell's counter is waited out and Z named", () => {
+      const next8 = (h, o, t) => stops80(h).length ? o.with(GONE80(Math.max.apply(null, stops80(h)), []), [{ verb: "start", seq: 7 }])
+        : t < 3000 ? o.with(idle85(8), [{ verb: "start", seq: 7 }, { verb: "start", seq: 8 }]) : o.with(OWED80(8, Z.id, []), [{ verb: "start", seq: 7 }])
+      const rows = []
+      for (const [how, text] of unreadable85) for (const attach of [false, true]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        h.root.runPlayerProbe()
+        exit(h, o.with(idle85(5), [{ verb: "start", seq: 7 }]))
+        const until = h.root.foreignHold.until
+        for (let i = 0; i < 200 && h.clock < until; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, o.with(idle85(5), [{ verb: "start", seq: 7 }])) }
+        for (let i = 0; i < 5 && h.root.foreignHold !== null && !h.ids.playerProc.running; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, o.with(idle85(5), [{ verb: "start", seq: 7 }])) }
+        const armed = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, fh83(h)]
+        h.elapse(50)
+        if (attach) attach28(h)
+        h.elapse(50)
+        h.root.controlKind = "status"
+        h.root.handleControlResult(relayDown85())
+        h.drain()
+        const asked = h.ids.playerProc.running && h.root.playerKind === "probe"
+        h.elapse(100)
+        if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, text)
+        const mid = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, fh83(h), h.ids.probeRetryTimer.running, h.root.timedOutPlay === null]
+        const t2 = h.clock
+        const kinds = []
+        let held = null
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          const k = h.root.playerKind
+          kinds.push(k)
+          if (k === "probe") exit(h, next8(h, o, h.clock - t2))
+          else exit(h, okStart80(Y.id, lastSeq80(runs)))
+          if (held === null && h.root.foreignHold !== null) held = fh83(h)
+        }
+        rows.push([how, attach ? "the observer attached first" : "nothing attached", armed, asked, mid, kinds.slice(0, 8).join(","), held, named28(h), fh83(h), stops80(h), cards28(h)])
+      }
+      return rows
+    }, ["a truncated line", "an error reply"].flatMap(how => ["nothing attached", "the observer attached first"]
+      .map(att => [how, att, [true, 7, 8, null], true, [false, 7, 8, null, true, true], "probe,probe,probe,probe", ["start", 8, 7], Z.id, null, [], []])))
     // ---- end of D-PLY-80's checks ----
   }
 

@@ -986,8 +986,20 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # observer-first four, a wait's re-read raced six ways, the records
 # recheck's X1 (each red on 7cc599b), and the re-read spent (a busy slot, a
 # resync's overrule, its own unreadable answer; red on 7cc599b by the
-# number and on the guard mutants).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4289}
+# number and on the guard mutants). [2026-11-30, lane-ply83efix, on the
+# records recheck of e609619: "the re-read spent" is red on 7cc599b by the
+# number and on g1; g2 reddens only the window check of these five.]
+# 2026-11-30, lane-ply83efix (the rechecks of e609619, the lead's call O1):
+# 4289 -> 4291 -- the unreadable-answer guard held in the two orders that
+# no check had driven with an unreadable second answer: the observer first
+# (six rows: a truncated line or an error reply, three worlds of the other
+# shell's start @8) and a wait's re-read raced (four rows: the two answers,
+# with and without the observer's attach), each row red on 7cc599b,
+# 955a8eb, 0f546b0 and 9659d2f; the first red on the guard kept only while
+# `probeRetried` is set (x1), the second on it kept only while a stopped
+# start is looked for (x8, every row) and on x1 (its two rows with the
+# attach), each mutant red over the whole node suite.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4291}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
