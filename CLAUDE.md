@@ -1424,7 +1424,11 @@ requests and raise the batch.
    cache, typing stays responsive, and the helper parses 10,000 channels in
    under a second.
 8. ASCII only in `.js`, `.mjs` and `.py` sources. Nerd Font glyphs belong in QML, by
-   codepoint, verified present in the installed font.
+   codepoint, verified present in the installed font. `tests/test_glyph_font.py`
+   asks the font fontconfig answers for `monospace` for every glyph of
+   `Model.GLYPHS` and every private-use code point a shipped file names
+   (F-GATE-33, 2026-11-30); a new glyph's entry carries its
+   `// U+XXXXX nf-name` comment, which that test holds the escape to.
 9. Never wait for the host to echo your own write back before updating your
    own UI. The Omarchy shell publishes a plugin's `barConfig` one write
    behind, so a plugin never receives the echo of its own settings write, and

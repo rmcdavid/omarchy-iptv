@@ -1639,7 +1639,10 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4260}
 # 3169 -> 3170 on 2026-11-29 (D-PLY-80, lane-ply80fix2, the code recheck of
 # b193431): another account's verb is not listed (the uid rule through its
 # one seam); red on the census without proc_is_ours, which passed all 14.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3170}
+# 3170 -> 3177 on 2026-11-30 (F-GATE-33, the daily run): tests/
+# test_glyph_font.py, seven tests that ask the installed font for every glyph
+# the plugin names; red on nine mutants and on a face without the glyphs.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3177}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

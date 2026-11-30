@@ -33205,3 +33205,69 @@ Node 4258 -> 4260, 0 failures; python unchanged (3170 by discovery). The
 full gate is in this lane's result. The crash journal read 89 at this
 lane's start (09:05) and after every run; it started no Qt process of its
 own.]
+
+## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
+
+Constraint 8 says a Nerd Font glyph is written by code point and "verified
+present in the installed font". Until today nothing in the gate asked the
+font: each entry of `GLYPHS` in model/build.mjs carries a comment from the
+day somebody ran fc-query, and tests/Model.test.js pins the Sources glyphs'
+code points to the numbers the design names, never to a font. F-GATE-33
+recorded that half as open on 2026-11-24.
+
+**What is held now** (tests/test_glyph_font.py, 7 tests, python step):
+
+- The glyphs are the shipping table: `Model.GLYPHS`, read by importing
+  Model.mjs in node. Each of its 19 values is one code point in a
+  private-use area.
+- The font is the file fontconfig answers for `monospace`, which is the
+  host's default `Style.fontFamily` (read in
+  /usr/share/omarchy/shell/Commons/Style.qml), in its regular and bold
+  faces: here JetBrainsMonoNerdFont-Regular.ttf and -Bold.ttf under
+  /usr/share/fonts/TTF. Its character map is fc-query's `%{charset}` of
+  that file, read by a reader with tests of its own.
+- Every table glyph is in both faces, and so is every private-use code
+  point written in a shipped QML, .js or .mjs file (release.py's
+  ALLOWLIST), as a raw character, a surrogate pair escape, a four-digit
+  escape or a braced one. Today that scan finds the table's 19 and nothing
+  else: the one raw glyph in a QML file is U+F0567 in a comment of
+  BarWidget.qml.
+- Each entry's escape spells the code point its own comment states, and the
+  model exports that code point.
+
+**Why the last one.** The installed font's map holds U+F0001 to U+F1AF0 as
+one run. A mistyped low surrogate inside that run is another glyph, and
+present, so the font check alone stayed green on `tvPause` written as
+U+F0FFF. Held to the comment, a mistype has to be made twice.
+
+**Shown red** (rule 11; each made in the worktree and put back):
+
+| Mutant | Red |
+|---|---|
+| `OMARCHY_IPTV_GLYPH_FONT` naming LiberationSans-Regular.ttf | both font checks |
+| `tvPause` as U+F1FD1, outside the font's run | both font checks, and the comment join |
+| `tvPause` as U+F0FFF, inside the run | the comment join alone |
+| `star` holding two glyphs | the one-code-point check |
+| U+F1FF0 appended raw to Guide.qml, in a comment | the shipped-file scan |
+| a four-digit escape for U+F8F0 appended to Service-pip.js | the shipped-file scan |
+| `dialpad`'s comment without its code point | the comment join |
+| `star`'s comment naming U+F04CF | the comment join |
+| `covered` answering true for everything | the reader's own test |
+| a PATH without fc-query | the class's set-up, as an error |
+
+**Not seen, and said in the test.** A user who sets another family in their
+shell settings draws with that family. Qt draws a code point the family
+lacks from a fallback face, so "present in this file" is the constraint's
+wording and stricter than "draws something". Whether the picture at a code
+point is the one its name says is a reader's judgement. The scan reads
+comments as well as code, so a glyph shown in a comment is held too; that
+is stricter than the constraint and costs nothing today.
+
+**The lead's calls under the owner's standing authority of 2026-11-09.**
+The font judged is fontconfig's `monospace` on the machine that runs the
+gate, not a pinned file name, so a font package that renames its files does
+not redden it and one that drops a glyph does. Both faces are asked. A
+machine without fontconfig's tools is red, not skipped.
+
+Python 3170 -> 3177 by discovery. No shipped file changed. F-GATE-33 stays
+open for constraint 4's write sites and the caged arms for 5 and 7.
