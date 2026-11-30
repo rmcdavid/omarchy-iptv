@@ -1466,8 +1466,19 @@
     // by a wait's last poll keeps the wait's `past`, the number that poll
     // asked past (lane-ply83b's rule-15 sibling: the poll goes out at the
     // resynced counter too).]
+    // [The code recheck of 955a8eb (lane-ply83bfix, 2026-11-29): but not
+    // past the wait's `past` when that poll still lists a verb the wait was
+    // waiting on: the wait has ended at its bound, so the re-read asks past
+    // that verb (`heldSeq`, the wait's own number). Asked past `past`, it
+    // found the verb again with no wait open and opened a new one with a new
+    // bound, every 59 s for as long as the verb stayed listed over an idle
+    // player (the code recheck's RX-A). A later verb of that instance's,
+    // past the one whose bound ran out, is still asked and still waited
+    // out. Lane-ply83bfix's proposal (the code recheck's c3), built so; L1's
+    // bound decides it.]
     var asked = root.probeRetryPast >= 0 ? Math.min(root.probeRetryPast, root.probeSeq) : root.probeSeq
     var past = asked
+    var heldSeq = root.foreignHold !== null ? root.foreignHold.seq : -1
     if (!root.stopping && root.nowPlaying === null && root.timedOutPlay === null) {
       if (root.foreignHold !== null) past = root.foreignHold.past
       word = Model.probeForeignWord(probe, past)
@@ -1487,6 +1498,11 @@
       playerSocketTimer.stop()
       root.playerPending = false
       root.nowPlaying = null
+      // [The records recheck of 955a8eb (lane-ply83bfix, 2026-11-29): and
+      // no player is owed a re-read, so none is owed its number (D-PLY-85).
+      // `probeRetried` stays as it was: clearing it here changes what a
+      // later idle answer is taken for (D-PLY-87, open).]
+      root.probeRetryPast = -1
       // Restart on adoption: no player, so nothing is owed a replacement.
       root.endOlderRestart()
       // D-PLY-35: a stopped start that left no player failed, and is told.
@@ -1551,7 +1567,7 @@
         root.probeRetried = true
         root.probeRetryMigrated = migrated
         root.probeRetrySeq = root.playSeq
-        root.probeRetryPast = past
+        root.probeRetryPast = word !== null ? Math.max(past, heldSeq) : past
         probeRetryTimer.restart()
         return
       }
@@ -1989,6 +2005,12 @@
     // ends here.
     root.stopInherited = false
     root.endForeignHold()
+    // [The records recheck of 955a8eb (lane-ply83bfix, 2026-11-29): and a
+    // re-read's number goes with the player this stop ladders, as with the
+    // user's stop (D-PLY-85): a player that does not answer, will not
+    // verify, or that this shell cannot identify. `probeRetried` stays as
+    // it was (D-PLY-87, open).]
+    root.probeRetryPast = -1
     root.playerWanted = false
     playerSocketTimer.stop()
     root.playerPending = false

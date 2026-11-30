@@ -969,7 +969,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # renewed by every later word); and D-PLY-82's class at a lower start
 # pinned (red on L2 asked past 0). The D-PLY-85 pin became the check of
 # L8, nine rows, in place.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4281}
+# 2026-11-29, lane-ply83bfix (the rechecks of 955a8eb): 4281 -> 4284 -- a
+# wait whose verb outlives its bound over an idle player ends there (red on
+# 955a8eb's renewal every 59 s, and on the poll's issue or the highest
+# listed verb, which stop a later start's player); the re-read's number
+# dropped at every answer (red on 955a8eb); and D-PLY-87 pinned (red on its
+# candidate).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4284}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

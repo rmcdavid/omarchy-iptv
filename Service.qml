@@ -1103,6 +1103,10 @@ Item {
   // that re-read was asked past -- the first probe's issue at a reattach, a
   // wait's `past` at its last poll -- which the re-read asks past too
   // (applyProbe), and -1 when none is owed.
+  // [The rechecks of 955a8eb (lane-ply83bfix, 2026-11-29): at a wait's
+  // last poll that still lists a verb whose bound ran out, past that verb's
+  // number (the wait's own) instead; and -1 again once the re-read has
+  // answered, whatever it found.]
   property int probeRetryPast: -1
   property bool reconcilePending: false     // resolve nowPlaying once the cache lands
   // D-SINK-16: this shell adopted a player that was not verifying the stream's
