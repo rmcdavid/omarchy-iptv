@@ -34458,7 +34458,12 @@ so the number is kept through another probe's answer that finds no player
 or cannot be read; another probe's answer that acts -- the idle-twice
 stop, the adoption, settleOlderStop, holdForForeign, stopUnadoptedPlayer
 -- first asks its census question past the number, where the intent guard
-lets one be asked, and then spends the re-read, dropping it.]
+lets one be asked, and then spends the re-read, dropping it. The committed
+rows drive it for three -- the raced check's health-stop8
+(settleOlderStop) and health-start9 (holdForForeign, the wait asked past
+7) and the window check's health-unresponsive (stopUnadoptedPlayer); the
+idle-twice stop and the adoption inside the window are read in the
+code.]
 
 The order, as both rechecks drove it: a reattach (record 5); a play of Y
 whose start @7 its watchdog stops; D-PLY-35's probe finds that start's
@@ -34774,17 +34779,18 @@ O1, the unreadable-answer guard held. a283eaa guarded applyProbe's
 unreadable branch, `if (!probeRetryTimer.running) root.probeRetryPast =
 -1`, so a re-read still owed keeps its number through another probe's
 answer that cannot be read. The guard asks the timer alone: the flag
-(`probeRetried`), which the observer's attach resets, and whether a stopped
-start is still looked for (`timedOutPlay`), which a wait's re-read never
-has, are not its business. The only unreadable second answers in the
-branch's checks were the window check's two health-garbage rows, both on
-the stopped start's path with the flag still set, so two one-decision
-mutants passed the whole node suite (the code recheck's out/x1.diff and
-out/x8.diff): x1, the number kept only while `probeRetried` is set too
-(z4g's twin in the unreadable branch), and x8, kept only while
-`timedOutPlay` is set. Each gives 7cc599b's end: the re-read asks past its
-own issue, reads the other shell's next start @8, at this shell's counter,
-as this shell's own, and stops its idle spawn with nothing named.
+(`probeRetried`), which the observer's attach resets, and whether a
+stopped start is still looked for (`timedOutPlay`), which a wait's re-read
+never has, are not its business. The only unreadable answers the branch's
+checks drove while the re-read was owed (the timer running) were the
+window check's two health-garbage rows, both on the stopped start's path
+with the flag still set, so two one-decision mutants passed the whole node
+suite (the code recheck's out/x1.diff and out/x8.diff): x1, the number
+kept only while `probeRetried` is set too (z4g's twin in the unreadable
+branch), and x8, kept only while `timedOutPlay` is set. Each gives
+7cc599b's end: the re-read asks past its own issue, reads the other
+shell's next start @8, at this shell's counter, as this shell's own, and
+stops its idle spawn with nothing named.
 
 Committed as two checks of their own, beside the two they are the
 unreadable variants of (this lane's choice: no committed row's expectation
@@ -34832,9 +34838,10 @@ the branch's test file over each code's Service-player.js and Service.qml
 end. "number" is `probeRetryPast` just after the second answer
 (`<undefined>` on the two codes that have none). Every cell carries the
 same card as the tip's (Y's "Could not start playback" in the
-observer-first rows, none in the raced rows), and the same arming, except
-on 955a8eb's raced rows, which arm the re-read past the wait's `past` (0):
-ac5b681, which arms it past the verb whose bound ran out, came after it.
+observer-first rows, none in the raced rows), and the same arming but for
+its number: none on 0f546b0 and 9659d2f, and on 955a8eb's raced rows the
+wait's `past` (0), the re-read armed past it: ac5b681, which arms it past
+the verb whose bound ran out, came after it.
 
 | Row | 9659d2f | 0f546b0 | 955a8eb | 7cc599b | the tip | x1 | x8 |
 |---|---|---|---|---|---|---|---|
@@ -34936,7 +34943,9 @@ O3, the words, each a dated bracket with the old text left in place:
   `probeRetryPast`, D-PLY-85's lane-ply83cfix bracket, 4.5, and M1 above):
   kept through another probe's no-player or unreadable answer; an answer
   that acts first asks its census question past the number and then
-  spends the re-read, dropping it.
+  spends the re-read, dropping it (driven for settleOlderStop,
+  holdForForeign and stopUnadoptedPlayer by committed rows; the idle-twice
+  stop and the adoption read).
 - scripts/check.sh's comment on "the re-read spent": red on 7cc599b by the
   number and on g1; g2 reddens only the window check of those five.
 - The mutant paragraph above: "after an overrule by a resync no probe goes

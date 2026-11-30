@@ -1187,7 +1187,12 @@ more than the code does.**
   be read. Another probe's answer that acts -- the idle-twice stop, the
   adoption, settleOlderStop, holdForForeign, stopUnadoptedPlayer -- first
   asks its census question past the number, where the intent guard lets
-  one be asked, and then spends the re-read, dropping it.
+  one be asked, and then spends the re-read, dropping it. The committed
+  rows drive it for three -- the raced check's health-stop8
+  (settleOlderStop) and health-start9 (holdForForeign, the wait asked past
+  7) and the window check's health-unresponsive (stopUnadoptedPlayer);
+  the idle-twice stop and the adoption inside the window are read in the
+  code.
 - The unreadable-answer guard keeps the number whatever `probeRetried` and
   `timedOutPlay` say. Until this round no check drove an unreadable second
   answer with the flag already reset or with no stopped start looked for,
