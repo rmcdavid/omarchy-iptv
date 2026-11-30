@@ -34970,3 +34970,36 @@ O2); D-PLY-82's and D-PLY-86's design calls; F-PERF-4. Node only; nothing
 was watched on a real player; the cross-shell caged segment (D-PLY-80's
 D5) stays UNVERIFIED and is the condition of the release that ships
 D-PLY-80, D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]
+
+[2026-11-30, the lead, on recheck-ply83f, the read-only recheck of
+e609619..e7e1f5c (lane-ply83efix's four commits): pushable, no finding to
+fix, three nits; the lead's calls under the owner's standing authority of
+2026-11-09. It re-ran the red-first evidence in its own clones: the whole
+node suite 4291/0 on the tip, 4291/2 on x1, 4291/1 on x8, 4291/7 on
+7cc599b's code; both new checks red on 955a8eb's, 0f546b0's and 9659d2f's,
+every cell as the table above; no committed expectation changed
+(tests/Model.test.js 146 lines added, none removed); D-PLY-91 free before
+this branch and its two orders the same on the tip and on 9659d2f's code;
+Service-player.js byte-identical to e609619, nothing under bin/ or model/;
+the private-id scan 0; the crash journal 89 throughout. Its nits, settled:
+(1) "the unreadable-answer guard was held only by the window check's two
+health-garbage rows" (D-PLY-85's lane-ply83efix bracket) is true of the
+guard's keep half, the number kept while the re-read is owed; its drop
+half was held by "D-PLY-85 (the re-read spent)" as well (y2 and y3 red
+there). (2) "the committed health-unresponsive row pins it" (D-PLY-89's
+row, 4.5 and M5 above) holds for stopUnadoptedPlayer; for stop() it is
+read and driven only in scratch (the ST controls: 2 probes after a stop
+inside the window, not 3), and N3's item adds a committed row for it.
+(3) The raced check's two "nothing attached" rows reach the health tick's
+reply in an order where the tick does not run, and their middle cell pins
+`probeRetried` false, D-PLY-91's clear; they stay as committed, and N3's
+item amends them red first. And on lane-ply83efix's proposals: N3's item
+takes the socket hunt's unreadable last try (its scratch st2.js) into
+D-PLY-91's red-first set beside the ST order; no pin of D-PLY-91 is
+committed before that item; the census-first reading for the idle-twice
+stop and the adoption inside the window stays read, as marked, and a check
+that drives another probe's idle or playing answer inside the window goes
+with N3's item. The branch merges into dev with the full gate run on the
+merged tree. The cross-shell caged segment (D-PLY-80's D5) stays
+UNVERIFIED and is the condition of the release that ships D-PLY-80,
+D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]

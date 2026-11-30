@@ -1219,6 +1219,20 @@ more than the code does.**
   D-PLY-85 together (L10). QA-RESULTS "The rechecks of e609619, settled
   (lane-ply83efix, 2026-11-30)".]**
 
+[2026-11-30, the lead, on recheck-ply83f, the read-only recheck of
+lane-ply83efix's four commits, which read the branch pushable; the lead's
+call under the owner's standing authority of 2026-11-09. The two checks
+this round added hold the unreadable-answer guard's keep half, the number
+kept while the re-read is owed; its drop half, the number dropped once the
+timer has stopped, was held by "D-PLY-85 (the re-read spent)" already.
+"None goes out" after a stop of this shell's is pinned for
+stopUnadoptedPlayer (the window check's health-unresponsive row) and read
+for stop(), driven only in scratch; N3's item adds a row for stop(), takes
+the socket hunt's unreadable last try into D-PLY-91's red-first set, and
+amends the raced check's two "nothing attached" rows red first. QA-RESULTS,
+the lead's bracket at the end of "The rechecks of e609619, settled
+(lane-ply83efix, 2026-11-30)".]
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this
