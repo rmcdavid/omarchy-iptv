@@ -34370,3 +34370,13 @@ L5 (c)'s question above. Node only; nothing was watched on a real player;
 the cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
 condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
 D-PLY-85 together (L10).]
+
+[2026-11-29, lane-ply83bfix, the full gate on c4550e8: exit 1, one failure
+of 3170 python tests -- `ArgvSweepTest` in tests/test_harness_sweepers.py,
+whose three stand-ins were first seen at 494 ms of its 500 ms sweep and
+each sampled once where it asks for two. Every other step was green, node
+4284 checks and 4284 without the own-write echo. The same file run alone
+five times right after, at a load average of 1.0, was green each time; the
+branch touches no python, harness or helper file. Filed as F-HARNESS-139
+(P4, open; the test is outside this lane's files), and the gate run again
+on the commit that files it: this lane's result.]
