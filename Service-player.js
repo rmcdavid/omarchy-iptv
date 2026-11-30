@@ -83,6 +83,8 @@
     // up is wanted, whatever the one before it did.
     root.stopConfirmPending = false
     root.stopConfirmLook = false
+    // D-PLY-85 (L8): and a re-read owed (probeRetryTimer overrules it).
+    root.probeRetryPast = -1
     root.playSeq += 1                       // every play is a new intent (4.10)
     root.previousPlaying = root.playerUp ? root.nowPlaying : null
     root.previousPlayingSeq = root.playSeq
@@ -244,6 +246,9 @@
     root.stopConfirmPending = false
     root.stopConfirmLook = false
     root.stopByShell = false
+    // D-PLY-85 (L8): the re-read this stop takes over (`asking`) is its own
+    // look's and backstop's now.
+    root.probeRetryPast = -1
     root.playSeq += 1
     root.stopSeq = root.playSeq
     root.stopAt = Date.now()
@@ -896,6 +901,16 @@
         // or laddered it; left set, the flag was asked by the next settle
         // that does not reset it (stopUnadoptedPlayer's).
         root.stopOlderStartOk = false
+        // [D-PLY-84 (the lead's call L6 under the owner's standing
+        // authority of 2026-11-09, lane-ply83b): and a stop taken over from
+        // another instance ends here with its settle. `stopInherited`
+        // belongs to the one settle settleOlderStop opened, so every end of
+        // that settle clears it -- this one, the backstop's "landed after
+        // all", the adoption, the EOF -- as L2's branch and every stop of
+        // this instance's already did; only a play leaves it standing
+        // (play(), the lead's call), and stopSettleTimer's own returns are
+        // Service.qml's (read inert, QA-RESULTS).]
+        root.stopInherited = false
       } else if (root.stopping) {
         // The review of 9d604cf: a start issued before the stop. Its player
         // was up; whether the stop laddered it or was refused behind this
@@ -1188,6 +1203,8 @@
   // review of 8504ba8, an unreadable answer to a probe the intent overtook.
   function probeOverruled() {
     root.probeRetried = false
+    // D-PLY-85 (L8): and the number it was to ask past.
+    root.probeRetryPast = -1
     // D-PLY-35: and a stopped start's, whose player the newer one adopts.
     root.timedOutPlay = null
   }
@@ -1231,6 +1248,7 @@
       // idle answer, however much later -- a start's spawn found by
       // D-PLY-35's probe -- was taken for the re-read and stopped at once.
       root.probeRetried = false
+      root.probeRetryPast = -1
       // D-PLY-35: and when this probe was looking for what a stopped start
       // left, it has found nothing it can name, so that start fails here.
       root.settleTimedOutPlay(false)
@@ -1313,6 +1331,10 @@
     // this instance issues none while the hold is open, and one of its own
     // still listed from before acts all the same. Lane-ply83fix's proposal,
     // built so; the lead's call named the stop's own number.]
+    // [2026-11-29, lane-ply83b: confirmed, the lead's call L5 under the
+    // owner's standing authority of 2026-11-09; its premise, that no verb of
+    // this instance's own is read here as the other's, is driven in node
+    // ("D-PLY-83 (L5 (a) and (b), RC-H)", "D-PLY-83 (L5 (c))").]
     if (root.stopConfirmPending && root.stopInherited) word = Model.probeForeignWord(probe, root.stopSeq)
     if (word !== null || (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq)) {
       root.stopConfirmPending = false
@@ -1361,6 +1383,11 @@
         // hold that follows reads what is left once nothing is listed: a
         // player up adopted, as at a reattach, where the backstop used to
         // stop what was left (lane-ply83's P2, open for the lead).]
+        // [2026-11-29, lane-ply83b: settled, the adoption stands -- the lead's
+        // call L7 under the owner's standing authority of 2026-11-09: that
+        // instance's last word was a start, which superseded the stop D3's
+        // survivor stop is about, so D3 applies only while no later word of
+        // it was listed during the take-over.]
         if (root.stopInherited && probe.running && Number(probe.seq) < root.stopSeq
             && !Model.probeListsVerb(probe, "stop", root.stopSeq)) {
           console.warn("omarchy-iptv: stopping a player another shell's stop gave up on")
@@ -1393,6 +1420,8 @@
         // The detached stop landed after all. stop() already retired the
         // record; saying so again costs nothing and keeps this branch on the
         // same decision as every other ending.
+        // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+        root.stopInherited = false
         root.noteSessionOutcome("stopped")
       }
       return
@@ -1424,15 +1453,31 @@
     // a wait leaves), so every listed verb past that number is the other
     // instance's. A later stop is taken over, a later start or restart
     // keeps the wait, its first number and its first bound.]
+    // [D-PLY-85 (the lead's call L8 under the owner's standing authority
+    // of 2026-11-09, lane-ply83b): and the re-read of an ambiguous answer
+    // (probeRetryTimer) asks the question its first answer was asked, past
+    // the number that answer asked past (`probeRetryPast`, kept as the
+    // re-read is armed), not past its own issue: the first answer resynced
+    // this instance's counter to the record plus one, the number the other
+    // instance's very next verb carries, so asked past its own issue the
+    // re-read read that verb as this instance's -- D-PLY-83's tie, at the
+    // re-read -- and stopped the player its start was bringing up. A wait
+    // the re-read opens keeps that number as its `past`. And a re-read armed
+    // by a wait's last poll keeps the wait's `past`, the number that poll
+    // asked past (lane-ply83b's rule-15 sibling: the poll goes out at the
+    // resynced counter too).]
+    var asked = root.probeRetryPast >= 0 ? Math.min(root.probeRetryPast, root.probeSeq) : root.probeSeq
+    var past = asked
     if (!root.stopping && root.nowPlaying === null && root.timedOutPlay === null) {
-      word = Model.probeForeignWord(probe, root.foreignHold !== null ? root.foreignHold.past : root.probeSeq)
+      if (root.foreignHold !== null) past = root.foreignHold.past
+      word = Model.probeForeignWord(probe, past)
       if (word !== null && word.verb === "stop") {
         root.endForeignHold()
         root.settleOlderStop(word.seq)
         return
       }
       if (word !== null && (root.foreignHold === null || Date.now() < root.foreignHold.until)) {
-        root.holdForForeign(word, root.probeSeq)
+        root.holdForForeign(word, asked)
         return
       }
       root.endForeignHold()
@@ -1506,15 +1551,18 @@
         root.probeRetried = true
         root.probeRetryMigrated = migrated
         root.probeRetrySeq = root.playSeq
+        root.probeRetryPast = past
         probeRetryTimer.restart()
         return
       }
       root.probeRetried = false
+      root.probeRetryPast = -1
       console.warn("omarchy-iptv: found a player this shell cannot identify, stopping it")
       root.stopForeignPlayer()
       return
     }
     root.probeRetried = false
+    root.probeRetryPast = -1
     // M2-05: the reattach path learns the window-owning pid too, so PiP
     // works on a player this shell did not start (4.7).
     root.notePlayerPid(probe.pid)
@@ -1533,6 +1581,8 @@
     root.userStopped = false
     root.stopAt = 0
     stopSettleTimer.stop()
+    // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends with it.]
+    root.stopInherited = false
     root.playerSourceKey = String(stash.sourceKey || "")
     root.nowPlaying = {
       id: String(stash.id),
@@ -1594,6 +1644,7 @@
     // was taken for it and its player stopped as foreign).
     root.probeRetried = false
     root.probeRetryMigrated = false
+    root.probeRetryPast = -1
     root.stopSeq = seq
     root.stopAt = Date.now()
     root.stopOlderStartOk = true
@@ -1639,6 +1690,7 @@
     root.clearRewind()
     root.probeRetried = false
     root.probeRetryMigrated = false
+    root.probeRetryPast = -1
     foreignHoldTimer.restart()
   }
 
@@ -2299,6 +2351,8 @@
         root.stopOlderStartOk = false
         root.stopConfirmPending = false
         root.stopConfirmLook = false
+        // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+        root.stopInherited = false
       }
       root.lastEndFile = null
       root.currentEntryId = 0
@@ -2377,6 +2431,8 @@
     root.stopAt = 0
     stopSettleTimer.stop()
     stopLookTimer.stop()
+    // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+    root.stopInherited = false
     // M2-05 / PIP3. The window PiP was applied to is gone, so PiP is over -
     // including on a respawn, which brings back a different window with a
     // different pid. Nothing remembers an intent across a window's lifetime

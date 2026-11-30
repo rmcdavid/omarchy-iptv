@@ -1098,6 +1098,12 @@ Item {
   // is the newer word over that answer as much as over a probe in flight,
   // so the re-read is not sent (probeOverruled).
   property int probeRetrySeq: 0
+  // D-PLY-85 (the lead's call L8 under the owner's standing authority of
+  // 2026-11-09): the number the census question of the answer that armed
+  // that re-read was asked past -- the first probe's issue at a reattach, a
+  // wait's `past` at its last poll -- which the re-read asks past too
+  // (applyProbe), and -1 when none is owed.
+  property int probeRetryPast: -1
   property bool reconcilePending: false     // resolve nowPlaying once the cache lands
   // D-SINK-16: this shell adopted a player that was not verifying the stream's
   // certificate, the probe has migrated it, and the channel it is already

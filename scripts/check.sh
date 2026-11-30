@@ -960,7 +960,16 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # L2's intent guard and its highest-word choice (each red on the mutant
 # that had passed the whole suite); and D-PLY-85's residual pinned (red on
 # its candidate).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4276}
+# 2026-11-29, lane-ply83b (the lead's calls L5 to L9): 4276 -> 4281 -- L5's
+# premise driven cell by cell with a census double that lists this shell's
+# own verbs as long as they live, its (a) and (b) with RC-H (red on play()
+# clearing stopInherited and on a backstop armed with a channel named) and
+# its (c) (red on a stop of this shell's leaving the flag set); L6's five
+# ends of a take-over's settle (red on 0f546b0); RC-C (red on a bound
+# renewed by every later word); and D-PLY-82's class at a lower start
+# pinned (red on L2 asked past 0). The D-PLY-85 pin became the check of
+# L8, nine rows, in place.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4281}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
