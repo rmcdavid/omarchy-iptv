@@ -999,7 +999,22 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # `probeRetried` is set (x1), the second on it kept only while a stopped
 # start is looked for (x8, every row) and on x1 (its two rows with the
 # attach), each mutant red over the whole node suite.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4291}
+# [2026-12-01, lane-rereadfix: "the re-read spent" above is retitled -- a
+# fire that meets the socket hunt's probe in the slot restarts the timer
+# and the re-read goes out once the slot is free, and a resync inside the
+# window carries the re-read along -- and its busy and resynced rows now
+# name Z (D-PLY-89, D-PLY-90).]
+# 2026-12-01, lane-rereadfix (D-PLY-87, -89, -90 and -91 built together,
+# the lead's calls N3, O2 and P1 to P12): 4291 -> 4306 -- fifteen checks:
+# D-PLY-91 (a) and (b), a stop inside the re-read's window, the observer's
+# attach and EOF before a stop, an intent inside the window (S3), the three
+# restart intents, D-SINK-71's memo, a start in the slot at the fire, a
+# resync inside the window, the 16 LQ rows the lead accepted (each red on
+# 6ea092b), the guard against a play that stops the timer (green on
+# 6ea092b, red on `asking` without the timer), the timer stopped at an
+# overrule, and three residuals pinned as they stand (D-PLY-92, -93, -94);
+# six committed checks amended in place, red first.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4306}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
