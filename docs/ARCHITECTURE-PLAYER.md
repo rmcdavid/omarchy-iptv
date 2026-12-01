@@ -1275,11 +1275,13 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   and the three restarts (restartPlayer, relaunchTimer's restart,
   reestablishAdopted's restart) are intents: each spends the count, the
   memo and the number at once and leaves the timer to run out to its
-  overrule (the lead's calls P1 and P7); the play and the three restarts
-  also drop a stopped start's intent while the timer runs (`timedOutPlay`),
-  and a stop leaves it to the overrule, which drops it 500 ms later. Left set, the next idle answer about the intent's own player inside
-  the window was taken for the second read and that player stopped (the
-  judge's S3, and its three restart siblings, each driven red on 6ea092b).
+  overrule (the lead's calls P1 and P7). Left set, the count made the next
+  idle answer about the intent's own player inside the window the second
+  read, and that player was stopped (the judge's S3, and its three restart
+  siblings, each driven red on 6ea092b). The play and the three restarts
+  also drop a stopped start's intent while the timer runs (`timedOutPlay`);
+  a stop leaves it to the overrule, which drops it when the window runs
+  out, unless an answer settles it first.
 - **The busy fire** (the lead's call P2): a fire that meets a probe in the
   slot restarts the timer and spends nothing -- that probe's answer is
   another probe's -- and the re-read goes out once the slot is free; one
@@ -1293,8 +1295,8 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   spent it; with nothing attached its look and backstop ask, as D-PLY-75
   has it. That look can stop the other shell's later start (B1: by design,
   under D-PLY-88's ruling that the user's own stop keeps its intent). A
-  stale answer's overrule stops the timer, so a stop after it does not look
-  (D-PLY-96, filed).
+  stale answer's overrule stops the timer, so a stop after it with nothing
+  attached does not look (D-PLY-96, filed).
 - **The confirmation branch** (the judge's open item 3, read and searched,
   not reached): a backstop that arms a confirmation while the re-read's own
   probe is out would take that answer before every write of the re-read's

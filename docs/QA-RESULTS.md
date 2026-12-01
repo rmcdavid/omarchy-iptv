@@ -35367,8 +35367,8 @@ as e7c0ad4 left them.
   246,194 (`git cat-file -s`, `wc -c`). Corrected in place, with a note
   saying so.
 - 4.5's "Kept" bullet and D-PLY-90's row said this shell's own restarts
-  "leave the number", in the present tense, two bullets above "Spent",
-  which says each restart spends it. True on 6ea092b and on the judge's
+  "leave the number", in the present tense, in the bullet directly above
+  "Spent", which says each restart spends it. True on 6ea092b and on the judge's
   synthesis, where design-reread-model's RP drove the candidate into a
   re-read after a restart; false on the fix since P7. Both now say so in
   the past, name the codes, and add that on the fix the withdrawn candidate
@@ -35407,10 +35407,10 @@ as e7c0ad4 left them.
   looks)" holds, with a stale answer between the play and the stop. Filed
   as D-PLY-96 (P4, open, pre-existing, not seen live (node only)) rather
   than changed in this item: the code the rechecks verified stays, the
-  candidate is read and named on the row (leave the timer running at an
-  overrule an intent caused; keep the stop where no intent moved the
-  counter, applyProbe's start queued behind the probe), and m15's ends over
-  the wider grids are unread. Pinned as "D-PLY-96 (open, the residual
+  candidate is read and named on the row (at applyProbe's two overrules,
+  leave the timer running when an intent has moved the counter since the
+  arm and stop it otherwise: the timer's own test), and m15's ends over the
+  wider grids are unread. Pinned as "D-PLY-96 (open, the residual
   pinned)": the RC-E order with its unused start-answer parameter dropped
   (the stop clears the play before its start goes out, so both of RC-E's
   start answers ran alike), two rows. Red first, through the fast driver
@@ -35485,20 +35485,40 @@ already accepted or 4.5's own end).
 - The code recheck's whole-suite reruns agree with the lane's: the fix
   4306 checks, 0 failures; the tip's tests over 6ea092b's two files 18
   failures, the same list one for one; m2 7, m3 3, m4 2, m6 2, m9 1, each
-  the lane's count; r1 to r3 each redden their six restart rows; m15 only
-  the overrule check. Every write of the four properties and every timer
+  the lane's count. Its fast-driver runs agree too: r1 to r3 each redden
+  their six restart rows, and m15 the overrule check (and its own RC-E
+  insertion). Every write of the four properties and every timer
   control matches the Q1 table; no other behavioural hunk; every `playSeq`
   writer spends; the key-mutation patches apply, 20 of 20.
 
 **Counts.** Node 4306 -> 4307 (NODE_CHECKS_MIN), the D-PLY-96 pin; python
-3177 unchanged. The board 843 rows (D-PLY-96 added). Service.qml and
-Service-player.js unchanged since e7c0ad4 (147,570 and 246,194 bytes, 60
+3177 unchanged. The board 843 rows (D-PLY-96 added). Service-player.js
+and Service.qml unchanged since e7c0ad4 (147,570 and 246,194 bytes, 60
 player functions, 167 forwarders). The crash journal read 89 before and
 after; this settle started no Qt process. The full gate runs on the merged
 tree before the push. Node only; nothing was watched on a real player; the
 cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
 condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84,
 D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 together.]
+
+[2026-12-01, the lead: a read-only recheck of 714ac11
+(recheck-reread-settle) returned pushable. It re-drove the D-PLY-96 pin
+and the overrule check on the tip, on 6ea092b's two files and on m15 with
+the ends above, ran the whole node suite (4307 checks, 0 failures, equal to
+NODE_CHECKS_MIN), found every guard green and the private-id scan 0, and
+confirmed that every word 714ac11 removes was added by this branch. Its one
+should-fix: the candidate's split between leaving the timer running and
+stopping it is the timer's own test, an intent since the ARM -- a start
+queued behind a probe that is not stale can follow a play inside the
+window, where stopping the timer would bring D-PLY-96's shape back. Taken
+on D-PLY-96's row and above. Its nits, taken: m15's whole-suite claim
+qualified (e7c0ad4's suite, net of the two D-REL-16 checks a copy without
+git fails); the code recheck's fast-driver runs no longer called
+whole-suite; 4.5's `timedOutPlay` sentence ("when the window runs out,
+unless an answer settles it first") and its D-PLY-96 sentence ("with
+nothing attached"); "the bullet directly above"; the Counts line's file
+order. The full gate ran green on 714ac11 (node 4307, python 3177) and runs
+again on the merged tree.]
 
 ## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
 
