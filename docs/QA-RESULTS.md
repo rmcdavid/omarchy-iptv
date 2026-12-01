@@ -35004,6 +35004,522 @@ merged tree. The cross-shell caged segment (D-PLY-80's D5) stays
 UNVERIFIED and is the condition of the release that ships D-PLY-80,
 D-PLY-83, D-PLY-84 and D-PLY-85 together (L10).]
 
+#### The ambiguous-probe re-read's lifecycle (lane-rereadfix, 2026-12-01)
+
+[2026-12-01, lane-rereadfix. D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91
+built together as one item (the lead's calls N3 and O2), on branch reread
+from `dev` at 6ea092b, in its worktree, on the lead's calls P1 to P13 of
+2026-12-01 under the owner's standing authority of 2026-11-09; the earlier
+calls (L1 to L10, M1 to M7, N1 to N4, O1 to O5) stand except where these
+change them. A design round ran first the same day: two designers (M, the
+model; D, the delta), a breaker on each, and a judge, who recommended a
+synthesis. This lane typed the synthesis in by hand (no `git apply`); with
+its comments stripped, Service-player.js and Service.qml equal the judge's
+synthesis line for line but for P7's three spends (below), which the
+synthesis lacks. Through the fast driver, with 6ea092b's test file, the
+design round's 236 driven rows read as on the synthesis but two, and those
+two -- design-reread-model's RP and design-reread-delta's RR, a restart
+inside the window -- differ in one cell, the number after the restart (-1
+where the synthesis kept 7 until the overrule: P7's spend), their ends the
+same. No helper change, no new
+verb, option, probe field, exit code or lock record, no new function and
+no new marker: 60 player functions, 167 forwarders, as before (P1, P13).
+Node only: everything here is driven through Service.qml's and
+Service-player.js's own functions with the census double own83 (rules 10
+and 12); nothing was watched on a real player. The cross-shell caged
+segment (D-PLY-80's D5) stays UNVERIFIED and is the condition of the
+release that ships D-PLY-80, D-PLY-83, D-PLY-84, D-PLY-85, D-PLY-87,
+D-PLY-89, D-PLY-90 and D-PLY-91 together.
+
+**The calls, as built.**
+- P1 (Q1), the lifecycle: the synthesis, in candidate D's shape --
+  per-branch guards, probeRetryTimer.running telling another probe's
+  answer from the re-read's own, no new function or marker, the D-REL-14
+  moved count unchanged. The table below is every write and every timer
+  control.
+- P2 (Q2), a busy fire: behind a probe the timer restarts and nothing is
+  spent; behind a start or a restart, probeOverruled.
+- P3 (Q3, D-PLY-90): a resync carries `probeRetrySeq` with `playSeq` while
+  the timer runs and no intent has moved `playSeq` since the arm. The
+  timer's test is unchanged word for word. The candidate recorded on
+  D-PLY-90's row, `&& probeRetryPast < 0`, is withdrawn (its row's
+  bracket): design-reread-model's RP drove it into a re-read after this
+  shell's own restart.
+- P4 (Q4, D-PLY-91): both halves -- another probe's unreadable answer keeps
+  the count, the memo and the number while the timer runs (y5; N3 and M4),
+  and stop()'s `asking` reads probeRetryTimer.running too. The 16 LQ rows
+  are accepted (below).
+- P5 (Q5): D-SINK-71's memo is read alone and cleared at every spend.
+- P6 (Q6): the observer's attach restarts the count only (its code is
+  unchanged; a bracket says so).
+- P7 (Q7): play() and stop() spend the count, the memo and the number at
+  once and leave the timer to its overrule; play() also drops `timedOutPlay`
+  while the timer runs. S3 is taken into the item as D-PLY-87's sibling. The
+  three restart intents were driven in S3's shape on 6ea092b, each red, so
+  each spends as play() does now (below).
+- P8: B2 filed as D-PLY-92 and pinned. P9: B1 recorded, by design. P10: the
+  observer-first check reads the hold right after the second answer. P11:
+  D-PLY-93, D-PLY-94 and D-PLY-95 filed; the first two pinned.
+- P12 and P13: the checks and the records below.
+
+**The lifecycle, every write and every timer control (Q1's table, as
+built).** "Spend" clears the count (`probeRetried`), the memo
+(`probeRetryMigrated`) and the number (`probeRetryPast`, -1); "keep"
+leaves all three.
+
+| Site | count | memo | number | `probeRetrySeq` | probeRetryTimer |
+|---|---|---|---|---|---|
+| the arm: applyProbe's idle or stash-less branch, count clear | set | set to this answer's `migrated` | set (D-PLY-85's rule) | set to `playSeq` | restart |
+| another probe's unreadable answer, timer running | keep | keep | keep | -- | -- |
+| the re-read's own unreadable answer (timer stopped) | spend | spend | spend | -- | -- |
+| a stale answer, readable or not -> probeOverruled | spend | spend | spend | -- | stop |
+| the resync (`playSeq = verdict.seq`) | -- | -- | -- | moved with `playSeq` while the timer runs and `probeRetrySeq === playSeq` | -- |
+| another probe's no-player answer, timer running | keep | keep | keep | -- | -- |
+| the re-read's own no-player answer (timer stopped) | spend | spend | spend | -- | -- |
+| every running, responsive answer: the memo's read | -- | read alone, then cleared | -- | -- | -- |
+| the idle-twice stop | spend (applyProbe), then stopUnadoptedPlayer | spend (stopUnadoptedPlayer) | spend | -- | stop (stopUnadoptedPlayer) |
+| the adoption | spend | cleared at the read above | spend | -- | stop |
+| settleOlderStop | spend | spend | spend | -- | stop |
+| holdForForeign | spend | spend | spend | -- | stop |
+| stopUnadoptedPlayer | spend | spend | spend | -- | stop |
+| onPlayerAttached | cleared (the count restarts) | keep | keep | -- | keep |
+| play() | spend, and `timedOutPlay = null` while the timer runs | spend | spend | -- | keep, to its overrule |
+| stop() | `asking` reads the count or the timer first; then spend | spend | spend | -- | keep, to its overrule |
+| restartPlayer, relaunchTimer's restart, reestablishAdopted's restart (P7) | spend, and `timedOutPlay = null` while the timer runs | spend | spend | -- | keep, to its overrule |
+| the fire, `playSeq !== probeRetrySeq` | probeOverruled: spend | spend | spend | -- | stop (it has fired) |
+| the fire, the slot holds a probe | keep | keep | keep | -- | restart |
+| the fire, the slot holds a start or a restart | probeOverruled: spend | spend | spend | -- | stop |
+| the fire, the slot free | the re-read goes out; owed until its own answer | | | | |
+| the confirmation branch (a look's or a backstop's answer) | not written | not written | not written | -- | -- |
+
+The timer is restarted only at the arm and at a fire behind a probe, and
+stopped at every spend but an intent's, which runs it out to the overrule;
+so `running` is true exactly while the re-read is owed and has not gone
+out, and an answer read with it running is another probe's.
+
+The confirmation branch (the judge's open item 3, P1: try to drive it).
+Not reached, so it spends nothing: a backstop arming a confirmation while
+the re-read's own probe is out would take that answer before every write
+above, and no order reaches it. Read: every settle opener spends the
+re-read -- stop() at once, and its overrule within 500 ms;
+stopUnadoptedPlayer and settleOlderStop with the timer stopped -- and an
+answer out at a stop is stale, overruled before that branch; during a
+settle no probe that is not a confirmation is read with nothing named (the
+health tick's relay probe is off while stopping, a stop stops the hunt, a
+start's follow-up while stopping is no probe, D-PLY-35's probe needs a
+channel named, a wait cannot open while stopping), so no re-read is armed
+inside one; and the look reads runPlayerProbe's answer and un-arms on a
+busy slot. Searched: a copy of the fix that logs any confirmation answer
+read with the count, the number or the timer set, run over every committed
+service check through D-PLY-80's block, the design round's 236 driven
+rows, break-reread-model's 624 BR rows, break-reread-delta's 7,020-row
+consistent grid and this lane's 24 restart rows: 0 such answers.
+
+**The restart intents (P7).** Driven in S3's shape on 6ea092b, each red:
+the re-read armed, the restart inside its window, the restart's ok, then
+the health tick's relay probe answering about the restart's own spawn.
+- restartPlayer (the health tick's second strike 100 ms after D-PLY-35's
+  probe armed the re-read): the idle answer taken for the second read,
+  stop @11, nothing named, Y's card.
+- relaunchTimer's restart (both strikes while D-PLY-35's probe holds the
+  slot, so the relaunch is queued and goes out 140 ms into the window):
+  the same, stop @11.
+- reestablishAdopted's restart (an older build's player adopted on X for
+  the hold before the channel list, the hunt's last try finding it idle --
+  an older build's player whose stream ended under its own idle mode -- and
+  the list landing 100 ms later, inside the window): the restart's spawn
+  stopped, @5, nothing named.
+With the spend (the count, the memo and the number at once, `timedOutPlay`
+while the timer runs, the timer to its overrule), each idle answer arms a
+fresh re-read and the channel stays named, no stop, no card. Committed as
+"D-PLY-87 (the restart intents spend the re-read)", 24 rows, each restart's
+six red on 6ea092b and on its own spend removed (r1, r2, r3); the control,
+no restart, stops the idle spawn read twice (@9) as 4.5 has it, on both.
+None is left to file.
+
+**The amended cells, old and new** (each also in a dated bracket above its
+check in tests/Model.test.js):
+
+| Check, row | Old | New | Row |
+|---|---|---|---|
+| "D-PLY-87 (open, the residual pinned)", retitled "D-PLY-87: a re-read that finds no player spends its count ...", row "re-read found no player" | ["re-read found no player", true, 7, true, [null, [9]], false, 1] | ["re-read found no player", false, 7, true, ["t:y", []], true, 0], its "nothing before" row's end | D-PLY-87 |
+| "D-PLY-85 (a second answer inside the re-read's window)", health-unresponsive, `after` | [true, -1, 9] | [false, -1, 9]; the end unchanged, stop @9, card 74021 | D-PLY-87 |
+| the same check, health-garbage at 0.8 s and 5 s, `after` | [false, 7, 8] | [true, 7, 8]; the end unchanged, a wait on @8 past 7, Z named | D-PLY-91 |
+| "D-PLY-85 (the observer on the spawn first)", "@8 listed at the second answer" at 0.8 s and 5 s, `after`'s timer | [false, -1, 8, true] | [false, -1, 8, false]; Z named, card 74022 | D-PLY-89 |
+| the same rows, `held` | ["start", 8, 7], read at the first probe after the second answer | ["start", 8, 7], read right after the second answer too (P10) | D-PLY-89 |
+| "D-PLY-85 (a wait's re-read raced)", play and stop, `mid` | [true, -1, 9, null, false, true] | [false, -1, 9, null, false, true]; Y named; the stop's look and backstop, stop @9 | D-PLY-87 |
+| the same check, health-stop8 | mid [false, -1, 8, null, true, true], kinds "probe,probe,probe,probe", stops [9] | mid [false, -1, 8, null, true, false], kinds "probe,probe", stops []; nothing named, no card | D-PLY-89 |
+| the same check, health-start9, `mid`'s timer | true | false; 3 probes, Z named | D-PLY-89 |
+| "D-PLY-85 (the re-read spent)", retitled, busy / no player and busy / unreadable | [..., [false, true, 7], [-1, 8, false], false, 0, -1, null, [], [74021]] | [..., [true, true, 7], [7, 8, true], false, 10, -1, "t:z", [], [74021]] | D-PLY-89 |
+| the same check, busy / idle @8, `atFire` | [false, true, 7] | [true, true, 7]; the end unchanged, stop @10 | D-PLY-89 |
+| the same check, resynced | reread false, probes 0, named null | reread true, probes 10, named "t:z"; `after` unchanged [7, 9, true] | D-PLY-90 |
+| "D-PLY-85 (a wait's re-read raced by an unreadable answer)", the two "nothing attached" rows, `mid` | [false, 7, 8, null, true, true] | [true, 7, 8, null, true, true]; 4 probes, a wait on @8, Z named | D-PLY-91 |
+
+Q10 (P10), the observer-first rows' `held`: on 6ea092b the first probe
+after the second answer was the stray re-read at 500 ms, which found the
+wait the second answer had opened still open; on the fix holdForForeign
+stops the timer, the first later probe is the wait's own poll at 1 s, after
+Z (a 0.8 s load) has loaded, and that read found the wait already ended, so
+`held` read null at 0.8 s with the old read alone. The wait still opens at
+the second answer on both codes; the check now reads it there as well.
+"D-PLY-85 (X1, the hunt's probe inside the re-read's window)" is unchanged,
+green on both codes, and red on m1.
+
+**The new checks** (folded into fifteen new checks; the design round's
+insertion files became checks of their own, titled by row, each driving the
+shipping functions):
+- "D-PLY-91 (a)" (st.js, three rows), "D-PLY-91 (b)" (st2.js, three),
+  "D-PLY-89 and D-PLY-91 (a stop inside the re-read's window)" (sw.js, four:
+  the committed row for stop() inside an owed window the lead asked for),
+  "D-PLY-91 (the observer's attach, its EOF, then a stop)" (ae.js, three),
+  "D-PLY-87 (an intent inside the window spends the count)" (s3.js,
+  twelve), "D-PLY-87 (the restart intents spend the re-read)" (this lane's
+  rs3, 24), "D-PLY-91 (D-SINK-71's memo)" (memo.js, four), "D-PLY-89 (a
+  start in the slot at the re-read's fire)" (q2.js, two), "D-PLY-90 (a
+  resync inside the window)" (rs.js, its five rows: z8 on the health and
+  hunt paths, and Z found playing at record 8 on three), "D-PLY-91
+  (another probe's unreadable answer is no first read)" (lq.js, the 16 rows
+  P4 names), each red on 6ea092b;
+- the guard "D-PLY-87 (a play then a stop inside the window still looks)"
+  (ps3.js, six rows, reading the number and the timer, not the count):
+  green on 6ea092b, red on m3;
+- "D-PLY-89 (the timer stopped at an overrule)" (so.js, two rows): red on
+  6ea092b by the timer cell alone (the ends equal), held by m15;
+- the pins "D-PLY-92 (open, the residual pinned)" (b2.js, six rows; red on
+  6ea092b, whose stray re-read looked), "D-PLY-93 (open, the residual
+  pinned)" (tp.js's three rows and to.js's hunt row) and "D-PLY-94 (open,
+  the residual pinned)" (ps0.js's rows "ok | idle", "ok | z",
+  "inflight-busy | idle" and "inflight-ok | z"), the last two green on
+  6ea092b (pre-existing).
+
+**Accepted by the lead (P4 and P8), the ends that are worse here than on
+6ea092b.**
+- The y5 class: in LQ worlds A and D the re-read's own answer is the idle
+  spawn under record 7 with nothing listed, and the other shell's start @8
+  is listed only from the next probe. 6ea092b's clear of the count at the
+  garble made that answer a first read, which bought a third look that
+  found @8, waited it out and named Z; kept, it is the second read and
+  stops @9. The same world with no second answer, or a no-player one,
+  stops @9 on 6ea092b, so the Z there came from the garble (the judge's
+  Q4). The 16 LQ rows are committed with that end (health/garbage/A/800:
+  armings 1, probes 3, Z named on 6ea092b; armings 0, probes 1, stop @9,
+  nothing named now; hunt/garbage/A/800: 15 probes and Z named; stop @9).
+  The same class covers break-reread-model's BR rows 197-199 and 405-407
+  (two other probes' answers inside the window, a garble then idle) and
+  break-reread-delta's 12 consistent-grid rows (three bases, garbage or an
+  error reply, at +100 or +300 ms, the other shell's start issued just
+  after the fire), which move to 4.5's own end, stop @9 (or @7 on the
+  reattach base). Not committed beyond the 16 LQ rows. The design
+  limitation they show is D-PLY-95.
+- B2 (D-PLY-92): a take-over that the observer's EOF ends while its player
+  lives. On 6ea092b only D-PLY-89's stray re-read looked ([7], [7, 8] and
+  [7, 8, 9] with no stop, a stop at +700 ms and one at +2 s); stopping the
+  timer at settleOlderStop removes the only look ([], [7], [7]). Pinned as
+  it stands.
+
+**B1 (P9), by design, no id.** A stop of the user's inside the window, after
+the observer's attach and EOF or after another probe's unreadable answer,
+now looks (`asking` true), and its 5 s look then finds the other shell's
+later start @8 holding the lock with Z up under record 8, past this stop,
+and stops it (@10). break-reread-delta's b1.js, four rows: "attach, EOF,
+stop" read `asking` false, 0 probes, stops [7] on 6ea092b, and reads
+`asking` true, 2 probes, stops [7, 10] now; "garbage, stop" the same move;
+"control: nothing, stop" (the count still set at the stop) [7, 10], 2
+probes, on both codes; "control: attach, EOF, no stop" no stop and Z named
+on both. D-PLY-88's row records the lead's ruling that
+the user's own stop keeps its intent over a later word of the other
+shell's; the control with the count set already ended so on 6ea092b.
+
+**The new ids** (P8 and P11; each P4, open, not seen live (node only);
+numbered in that order after a search of `git log --all` and every
+worktree's docs/): D-PLY-92 (B2), D-PLY-93 (another probe's no-player or
+unreadable answer inside the window settles a stopped start as not found,
+a false card when the re-read then adopts its Y; tp.js and to.js, the same
+on 6ea092b), D-PLY-94 (a stop with nothing attached right after this
+shell's own start answered ok and before the observer attached never looks;
+ps0.js, the same on 6ea092b; reach: a cross-shell lock holder in that gap),
+D-PLY-95 (the single re-read can decide "unidentifiable" before another
+shell's start reaches the census; a stated design limitation). No restart
+sibling is filed: all three were driven red and fixed.
+
+**Red first, and the mutants.**
+
+The whole node suite, tests/Model.test.js as committed at 20f897a: on the
+fix, 4306 checks, 0 failures (4291 at 6ea092b; fifteen new checks). Over
+6ea092b's Service-player.js and Service.qml (a clone of the branch with
+those two files set back), 4306 checks, 18 failures, every one of them
+this item's: the six amended checks -- "D-PLY-87: a re-read that finds no
+player spends its count", "D-PLY-85 (a second answer inside the re-read's
+window)", "(the observer on the spawn first)", "(a wait's re-read
+raced)", "(the re-read spent)" and "(a wait's re-read raced by an
+unreadable answer)" -- and twelve of the fifteen new: "D-PLY-91 (a)",
+"D-PLY-91 (b)", "D-PLY-89 and D-PLY-91 (a stop inside the re-read's
+window)", "D-PLY-91 (the observer's attach, its EOF, then a stop)",
+"D-PLY-87 (an intent inside the window spends the count)", "D-PLY-87 (the
+restart intents spend the re-read)", "D-PLY-91 (D-SINK-71's memo)",
+"D-PLY-89 (a start in the slot at the re-read's fire)", "D-PLY-90 (a
+resync inside the window)", "D-PLY-91 (another probe's unreadable answer
+is no first read)", "D-PLY-89 (the timer stopped at an overrule)" (by its
+timer cell; the ends are 6ea092b's) and "D-PLY-92 (open, the residual
+pinned)" (6ea092b's stray re-read looked). Green there: X1, every other
+committed check, the guard "D-PLY-87 (a play then a stop inside the
+window still looks)" and the pins of D-PLY-93 and D-PLY-94, which are
+6ea092b's own ends. The fast driver (the service block through the end of
+D-PLY-80's checks, the seeded worlds included, every new row): 234 checks,
+0 failures on the fix, the same 18 over 6ea092b's code.
+
+The whole suite on the seven mutants the lead named, each one edit of the
+fix: m2 7 failures, m3 3, m4 2, m6 2, m9 1, m13 1, m15 1 -- each the checks
+the table below names. (Those runs were made in a copy without git, where
+two D-REL-16 checks that run build_stamps.py also fail for every code
+alike, the fix's copy included; in the worktree, with git, the fix reads
+them green, and so did the clone above.)
+
+The judge's single-edit mutants m1 to m19, rebuilt on this lane's code
+(its mut.py edited the synthesis's text, so each edit was re-cut at the
+same decision here), and four of this lane's: p1 and p2 (a play or a stop
+stopping the timer as well: candidate M's spend, the break the guard
+holds) and r1 to r3 (each restart's spend removed). Through the fast
+driver with every new row; each mutant reddens at least one check, so none
+needed the whole suite beyond the seven above.
+
+| Mutant | The edit | Checks red (rows) |
+|---|---|---|
+| m1 | another probe's no-player answer clears the count (the no-player guard on the number only) | 4: the window check (health and hunt, 0.8 and 5 s), X1 (both hunt rows), D-PLY-91 (a) (its no-player control), D-PLY-90 (z8, health and hunt) |
+| m2 | another probe's unreadable answer clears the count (y5 removed) | 7: the window check (health-garbage, both), the raced-by-unreadable check (both "nothing attached"), D-PLY-91 (a) (garbage), D-PLY-91 (b) (hunt unreadable), the stop inside the window (R2), the memo (an unreadable answer, nothing attached), the LQ check (all 16) |
+| m3 | `asking` without the timer | 3: the stop inside the window (R3), the attach-EOF-stop check (attach, EOF, stop; attach, stop), the guard (all six) |
+| m4 | play() keeps the count | 2: the raced check (play), S3 (all twelve) |
+| m5 | play() keeps `timedOutPlay` | 1: S3 (its six S2 rows) |
+| m6 | no carry at the resync | 2: the re-read spent (resynced), D-PLY-90 (z8, health and hunt) |
+| m7 | settleOlderStop leaves the timer | 2: the raced check (health-stop8), the D-PLY-92 pin (all six) |
+| m8 | holdForForeign leaves the timer | 2: the observer-first check (@8 listed, both), the raced check (health-start9) |
+| m9 | the busy fire behind a probe overrules nothing and spends via its answer (D's rule) | 1: the re-read spent (its three busy rows) |
+| m10 | the busy fire restarts the timer behind a start too (M's rule) | 1: the start in the slot at the fire (its start row) |
+| m11 | the memo read with the count | 1: the memo (attach; attach, then an unreadable answer) |
+| m12 | stopUnadoptedPlayer keeps the count | 1: the window check (health-unresponsive) |
+| m13 | the re-read's own no-player answer keeps the count | 1: D-PLY-87 (re-read found no player) |
+| m14 | the adoption leaves the timer | 3: S3 (its four Z-playing rows), the restart intents (their eight playing rows), D-PLY-90 (its three found-Z rows) |
+| m15 | probeOverruled leaves the timer | 1: the timer stopped at an overrule |
+| m16 | stop() keeps the count | 2: the raced check (stop), the stop inside the window (R1, R2, R4) |
+| m17 | stopUnadoptedPlayer leaves the timer | 2: the re-read spent (busy / idle @8), the restart intents (the control's four idle rows) |
+| m18 | the re-read's own unreadable answer spends nothing | 1: the re-read spent (own answer, unreadable) |
+| m19 | the busy fire dropped silently (6ea092b's) | 2: the re-read spent (its three busy rows), the start in the slot at the fire (its start row) |
+| p1 | play() stops the timer too | 3: the raced check (play), S3 (all twelve), the guard (all six) |
+| p2 | stop() stops the timer too | 3: the raced check (stop), D-PLY-91 (b) (its no-second-answer control), the stop inside the window (R1 to R3) |
+| r1 | restartPlayer's spend removed | 1: the restart intents (restartPlayer's six) |
+| r2 | relaunchTimer's spend removed | 1: the restart intents (relaunchTimer's six) |
+| r3 | reestablishAdopted's spend removed | 1: the restart intents (reestablishAdopted's six) |
+
+The memo check was moved onto own83 after the batch; m2 and m11 were run
+again over it and redden the same rows.
+
+**Rule 15.** Searched, by shape: every write of `probeRetried`,
+`probeRetryMigrated`, `probeRetrySeq` and `probeRetryPast` and every
+control of probeRetryTimer in Service.qml and the four code-behinds (none
+outside Service-player.js and Service.qml); every write of `playSeq` (the
+intents: play(), stop(), stopUnadoptedPlayer, restartPlayer,
+relaunchTimer's restart, reestablishAdopted's restart; the one resync,
+applyProbe's `verdict.seq`); every caller of runPlayerProbe and whether it
+reads the answer (probeRetryTimer now does; stopSettleTimer still does not,
+and its confirmation is the open item above, not reached); every reader of
+`timedOutPlay` (D-PLY-93's settle, filed). The siblings found: the three
+restart intents (fixed); D-PLY-93 and D-PLY-94 (filed, pinned). Cleared:
+the socket hunt (a repeating timer, its last try an ordinary probe); the
+wait's poll (spent by holdForForeign); stopConfirmPending and
+stopConfirmLook (the same arm/answer shape; the look reads
+runPlayerProbe's answer and un-arms on a busy slot, the backstop arms only
+with nothing named, where a busy slot can hold only a probe, whose answer
+answers it); `stopOlderStartOk` (armed by a stop or a take-over, spent at
+the backstop or a later start's ok; no probe answers it).
+
+**Counts.** Node, tests/Model.test.js: 4306 checks, 0 failures on the fix
+(NODE_CHECKS_MIN 4291 -> 4306: fifteen new checks; six amended in place).
+Python 3177 by discovery, unchanged: no python file touched. The board 842
+rows (D-PLY-92 to D-PLY-95 added). The key-mutation patches all apply, 20
+of 20. split-service and split-model check ok; tests/test_service_files.py
+20 OK, its counts unchanged ([24, 60, 17, 66], 167 forwarders). The crash
+journal read 89 at this lane's start, after every run and at its end; the
+lane started no Qt process of its own. The full gate on the committed tree:
+this lane's result.
+
+What stays open: D-PLY-92, D-PLY-93, D-PLY-94 (P4, open, pinned) and
+D-PLY-95 (P4, a stated design limitation); D-PLY-86 and D-PLY-88 as filed;
+the stopSettleTimer busy drop above (read, not reached). Node only; nothing
+was watched on a real player; the cross-shell caged segment (D-PLY-80's
+D5) stays UNVERIFIED and is the condition of the release that ships
+D-PLY-80, D-PLY-83, D-PLY-84, D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and
+D-PLY-91 together.]
+
+#### The rechecks of e7c0ad4, settled (the lead, 2026-12-01)
+
+[2026-12-01, the lead, on branch reread after lane-rereadfix's two commits
+(20f897a, e7c0ad4). Two read-only rechecks read them in parallel: the code
+recheck (recheck-reread-code) returned pushable with one should-fix and
+four nits; the records recheck (recheck-reread-records) returned blocked on
+three false records, with two should-fix and five nits. The lead's calls
+below are made under the owner's standing authority of 2026-11-09. No
+shipped file changes in this settle: Service.qml and Service-player.js are
+as e7c0ad4 left them.
+
+**The false records, corrected.**
+- SERVICE-SPLIT's bracket read `Service-player.js` 147,537 bytes and
+  `Service.qml` 246,119; both commits of the branch hold 147,570 and
+  246,194 (`git cat-file -s`, `wc -c`). Corrected in place, with a note
+  saying so.
+- 4.5's "Kept" bullet and D-PLY-90's row said this shell's own restarts
+  "leave the number", in the present tense, in the bullet directly above
+  "Spent", which says each restart spends it. True on 6ea092b and on the judge's
+  synthesis, where design-reread-model's RP drove the candidate into a
+  re-read after a restart; false on the fix since P7. Both now say so in
+  the past, name the codes, and add that on the fix the withdrawn candidate
+  (`&& probeRetryPast < 0`) and the carry would act alike -- every intent
+  leaves the number at -1, a resync leaves it at 0 or above (read, not
+  driven; the records recheck's note). The carry stands on the lead's
+  call P3: it is built, held by its checks, and the timer's test is
+  unchanged word for word.
+- 4.5's "Spent" bullet said a stop drops a stopped start's intent
+  (`timedOutPlay`) while the timer runs. stop() does not touch it: only
+  play() (Service-player.js, the line after its D-PLY-87 bracket),
+  restartPlayer, reestablishAdopted's restart and relaunchTimer's restart
+  run `if (probeRetryTimer.running) root.timedOutPlay = null`; after a stop
+  the overrule drops it 500 ms later. The bullet now says that.
+
+**The should-fix findings, taken.**
+- D-PLY-80's, D-PLY-83's and D-PLY-84's rows, where D5 and the release
+  condition live, named only D-PLY-80, -83, -84 and -85; each now carries a
+  dated bracket naming D-PLY-87, -89, -90 and -91 too, D5 UNVERIFIED.
+  D-PLY-85's new bracket now states the condition as well.
+- D-PLY-91's row and 4.5's "Accepted" bullet named only the 16 LQ rows; both
+  now name break-reread-model's BR rows 197-199 and 405-407 and
+  break-reread-delta's 12 consistent-grid rows (stop @9, or @7 on the
+  reattach base), and the row and 4.5's "The stop's look" bullet name B1
+  with D-PLY-88's ruling.
+- The code recheck's should-fix (the lead's call P14): "D-PLY-89 (the timer
+  stopped at an overrule)" framed its no-look end as the desirable one ("a
+  world nothing asked about"). In its own world the probes after the stop
+  find the player gone. The code recheck drove the same order with the
+  stopped start's idle spawn alive and outliving every stop (its RC-E):
+  on 6ea092b and on the fix, `asking` false, 0 probes, stops [10], the spawn
+  unlooked; on m15 (the timer left running at every overrule) `asking`
+  true, 2 probes, stops [10, 11], the spawn stopped. The look the check
+  rules out is the only look at a surviving player there, and the order is
+  the one the guard "D-PLY-87 (a play then a stop inside the window still
+  looks)" holds, with a stale answer between the play and the stop. Filed
+  as D-PLY-96 (P4, open, pre-existing, not seen live (node only)) rather
+  than changed in this item: the code the rechecks verified stays, the
+  candidate is read and named on the row (at applyProbe's two overrules,
+  leave the timer running when an intent has moved the counter since the
+  arm and stop it otherwise: the timer's own test), and m15's ends over the
+  wider grids are unread. Pinned as "D-PLY-96 (open, the residual
+  pinned)": the RC-E order with its unused start-answer parameter dropped
+  (the stop clears the play before its start goes out, so both of RC-E's
+  start answers ran alike), two rows. Red first, through the fast driver
+  (the service block through the end of D-PLY-80's checks, filtered to this
+  check and the overrule check): green on the fix; red on 6ea092b's
+  Service-player.js and Service.qml by the timer cell alone (true there),
+  its ends 6ea092b's; red on m15 with the look ([10, 11], 2 probes). The
+  overrule check is green on the fix, red on 6ea092b by the same timer
+  cell, and red on m15 by its look (`asking` true, 2 probes, stops [10],
+  the player gone in its world). The overrule check's comment
+  now says it holds P1's control as built and that a fix of D-PLY-96
+  amends its first row; its "green on 6ea092b by its ends" was false (red
+  there by the timer cell), and so was the D-PLY-90 check's wording of the
+  same kind -- both corrected.
+
+**The nits.**
+- Taken: D-PLY-85's bracket now says the number is also spent at the three
+  restarts; D-PLY-93's row says which pairings were driven (the health
+  tick's no-player and unreadable answers, the hunt's unreadable one) and
+  that the hunt's no-player answer is read; D-PLY-94's row describes its
+  pin's fourth row ("inflight-busy | idle", 0 probes, stops [8]); D-PLY-92
+  to D-PLY-95 carry "under the owner's standing authority of 2026-11-09";
+  "D-PLY-91 (a)"'s comment says the END moves only with both halves
+  removed and the check is red on m2 alone by its count cell; "D-PLY-85
+  (the re-read spent)" is retitled again, since its busy / idle @8 row is
+  the hunt's idle answer read as the second read: "... is kept through that
+  probe's no-player or unreadable answer and goes out once the slot is free
+  (an idle one is its second read) ...".
+- Recorded, not changed: "D-PLY-91 (a)" reaches the relay probe through the
+  health tick's handler in an order where the tick does not run; its
+  comment says so, and "D-PLY-91 (b)" holds the same end on a reachable
+  path. The generated checks carry dead code (an unused `own` in the
+  D-PLY-92 pin, a never-taken branch in the D-PLY-93 pin, filtered set-ups
+  in the D-PLY-94 pin, unused world kinds and cells in the LQ check); it
+  cannot change a result, and trimming it is not worth a second red-first
+  pass. The lane's ledger figure (842 rows) came from its own run, not the
+  gate log, which prints the ledger's citation line only; both pass. The
+  confirmation branch's "0 such answers" rests on two independent
+  instrumentations, the lane's and the code recheck's, whose logs were kept
+  outside the tree and whose instrumented copies were not.
+
+**The code recheck's wider evidence, recorded** (6ea092b's code against the
+fix; the lead's call P15 accepts every worse move below, each the class
+already accepted or 4.5's own end).
+- Its own break orders. RC-A, a restart inside the window: equal, but for
+  the restart's ok, an unreadable relay answer, then a stop -- on 6ea092b
+  `asking` false, 0 probes, stops [10] and a false 74021 card; on the fix
+  `asking` true, 2 probes, stops [10, 11], no card. RC-B, two busy fires in
+  a row: with no player or an unreadable answer behind them the fix names Z
+  where 6ea092b named nothing; with the other shell's start @8 listed it
+  names Z where 6ea092b stopped @10; the rest equal. RC-C, an attach and an
+  EOF around a busy fire: behind a no-player or unreadable hunt answer
+  6ea092b sent no probe and left the idle spawn running, the fix sends two
+  and stops it @9; the rest equal. RC-D, a resync after an intent inside
+  one window: with @8 listed 6ea092b stopped the other shell's spawn @10
+  and named nothing, the fix (no carry: `probeRetrySeq` 6, `playSeq` 7)
+  arms afresh and names Y; the rest equal.
+- break-reread-delta's consistent grid, 7,020 rows: 5,459 the same, 12
+  differing in state only, 101 in counts only, 1,448 in their ends. The
+  only rows that lose a name are the 12 accepted y5 rows. Four read
+  `asking` true on 6ea092b and false now: take-overs with an attach, an
+  EOF and a stop at +700 ms, D-PLY-92's class. One moves from Y to Z: S3's
+  fix no longer re-applies the stale intent Y. Every other differing row
+  gains a look, a name, or loses a false card.
+- break-reread-model's BR, 624 rows: 495 differ, 23 worse or mixed by the
+  stops, name and card rule. Six are the accepted y5 rows 197-199 and
+  405-407. Fifteen are idle-world rows where P2 and P3 now give the player
+  this shell cannot identify the second read 4.5 intends, so it is stopped.
+  Two are own-world rows (19 and 435) where D-PLY-89's fix removes the
+  stray re-read that adopted Y after a take-over, and the take-over's own
+  look stops the player the other shell's stop gave up on (D-PLY-80's D3).
+- The code recheck's whole-suite reruns agree with the lane's: the fix
+  4306 checks, 0 failures; the tip's tests over 6ea092b's two files 18
+  failures, the same list one for one; m2 7, m3 3, m4 2, m6 2, m9 1, each
+  the lane's count. Its fast-driver runs agree too: r1 to r3 each redden
+  their six restart rows, and m15 the overrule check (and its own RC-E
+  insertion). Every write of the four properties and every timer
+  control matches the Q1 table; no other behavioural hunk; every `playSeq`
+  writer spends; the key-mutation patches apply, 20 of 20.
+
+**Counts.** Node 4306 -> 4307 (NODE_CHECKS_MIN), the D-PLY-96 pin; python
+3177 unchanged. The board 843 rows (D-PLY-96 added). Service-player.js
+and Service.qml unchanged since e7c0ad4 (147,570 and 246,194 bytes, 60
+player functions, 167 forwarders). The crash journal read 89 before and
+after; this settle started no Qt process. The full gate runs on the merged
+tree before the push. Node only; nothing was watched on a real player; the
+cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
+condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84,
+D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 together.]
+
+[2026-12-01, the lead: a read-only recheck of 714ac11
+(recheck-reread-settle) returned pushable. It re-drove the D-PLY-96 pin
+and the overrule check on the tip, on 6ea092b's two files and on m15 with
+the ends above, ran the whole node suite (4307 checks, 0 failures, equal to
+NODE_CHECKS_MIN), found every guard green and the private-id scan 0, and
+confirmed that every word 714ac11 removes was added by this branch. Its one
+should-fix: the candidate's split between leaving the timer running and
+stopping it is the timer's own test, an intent since the ARM -- a start
+queued behind a probe that is not stale can follow a play inside the
+window, where stopping the timer would bring D-PLY-96's shape back. Taken
+on D-PLY-96's row and above. Its nits, taken: m15's whole-suite claim
+qualified (e7c0ad4's suite, net of the two D-REL-16 checks a copy without
+git fails); the code recheck's fast-driver runs no longer called
+whole-suite; 4.5's `timedOutPlay` sentence ("when the window runs out,
+unless an answer settles it first") and its D-PLY-96 sentence ("with
+nothing attached"); "the bullet directly above"; the Counts line's file
+order. The full gate ran green on 714ac11 (node 4307, python 3177) and runs
+again on the merged tree.]
+
 ## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
 
 Constraint 8 says a Nerd Font glyph is written by code point and "verified

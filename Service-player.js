@@ -84,6 +84,18 @@
     root.stopConfirmPending = false
     root.stopConfirmLook = false
     // D-PLY-85 (L8): and a re-read owed (probeRetryTimer overrules it).
+    // [2026-12-01, D-PLY-87 (lane-rereadfix; the lead's calls P1 and P7
+    // under the owner's standing authority of 2026-11-09): its count and its
+    // memo go with its number here, so no answer before the timer's
+    // overrule is read as its second -- left set, an idle answer about this
+    // play's own player inside the window was taken for the re-read and
+    // stopped, or a stopped start's intent re-applied over this play
+    // (S3) -- and so does a stopped start's intent while the re-read is
+    // owed, which the overrule drops 500 ms later anyway. The timer runs on
+    // to that overrule: it is the window stop()'s `asking` reads.]
+    if (probeRetryTimer.running) root.timedOutPlay = null
+    root.probeRetried = false
+    root.probeRetryMigrated = false
     root.probeRetryPast = -1
     root.playSeq += 1                       // every play is a new intent (4.10)
     root.previousPlaying = root.playerUp ? root.nowPlaying : null
@@ -237,7 +249,19 @@
     // (foreignHold), or while a stop it took over from another instance
     // settles (stopInherited): with nothing attached this stop has no other
     // way to learn that the player that verb leaves outlived it.
-    var asking = root.stopConfirmPending || root.probeRetried
+    // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's calls P1 and P4
+    // under the owner's standing authority of 2026-11-09): "the re-read ...
+    // still owes (`probeRetried`, while its 500 ms run or its probe is
+    // out)" above was the flag alone, and two writes made it read false
+    // inside that window while the re-read was still owed: another probe's
+    // unreadable answer (cleared it until this date) and the observer's
+    // attach (resets it, onPlayerAttached), so a stop pressed then with
+    // nothing attached opened no look. A re-read is owed while probeRetryTimer
+    // runs, and after its fire until its own answer, which is a probe in
+    // flight; so `asking` reads the timer too. A play inside the window
+    // spends the count and leaves the timer running, so a stop after that
+    // play still looks (the guard against the rejected spend, PS3).]
+    var asking = root.stopConfirmPending || root.probeRetried || probeRetryTimer.running
       || (playerProc.running && root.playerKind === "probe")
       || (root.stopping && (root.stopOlderStartOk || root.stopByShell || root.stopInherited))
       || root.foreignHold !== null
@@ -247,7 +271,12 @@
     root.stopConfirmLook = false
     root.stopByShell = false
     // D-PLY-85 (L8): the re-read this stop takes over (`asking`) is its own
-    // look's and backstop's now.
+    // look's and backstop's now. [2026-12-01, D-PLY-87 (lane-rereadfix):
+    // its count and its memo with its number, as at a play; the timer runs
+    // on to its overrule (probeRetryTimer), which this stop's `playSeq`
+    // makes certain.]
+    root.probeRetried = false
+    root.probeRetryMigrated = false
     root.probeRetryPast = -1
     root.playSeq += 1
     root.stopSeq = root.playSeq
@@ -305,6 +334,19 @@
     root.healthSkips = 0
     root.relaunchPending = !root.relaunched && root.nowPlaying !== null
     root.relaunched = true
+    // [2026-12-01, D-PLY-87's sibling (lane-rereadfix; the lead's call P7
+    // under the owner's standing authority of 2026-11-09, rule 15): this
+    // restart is an intent, and it spends an owed re-read as play() does --
+    // its count, its memo and its number at once, and a stopped start's
+    // intent while the re-read is owed -- leaving the timer to its overrule.
+    // Left set, the health tick's relay probe answering about this
+    // restart's own spawn, idle, inside the window was taken for the
+    // re-read's second read and that spawn stopped (driven, "D-PLY-87 (the
+    // restart intents spend the re-read)").]
+    if (probeRetryTimer.running) root.timedOutPlay = null
+    root.probeRetried = false
+    root.probeRetryMigrated = false
+    root.probeRetryPast = -1
     root.playSeq += 1
     root.issuePlayerSession("restart", channel, "term")
   }
@@ -1201,10 +1243,25 @@
   // outcome. The stale branch of applyProbe below, and since D-PLY-76 the
   // re-read that has not gone out yet (probeRetryTimer) and, since the
   // review of 8504ba8, an unreadable answer to a probe the intent overtook.
+  // [2026-12-01, D-PLY-89 and D-PLY-90 (lane-rereadfix; the lead's calls
+  // P1, P2 and P3 under the owner's standing authority of 2026-11-09): and
+  // the re-read whose fire meets a start or a restart in the player slot
+  // (probeRetryTimer: that verb is this shell's own, at the same `playSeq`,
+  // and its reply adopts or replaces). The re-read's timer overrules it for
+  // an intent alone now -- a resync inside its window carries
+  // `probeRetrySeq` along (applyProbe) -- and an intent (play(), stop(), the
+  // three restarts) spends its count, memo and number at once and leaves the
+  // timer to run out to this overrule, the window stop()'s `asking` reads.]
   function probeOverruled() {
     root.probeRetried = false
+    // [2026-12-01, D-PLY-91 (lane-rereadfix): and the D-SINK-71 memo, which
+    // lives exactly as long as the re-read it was taken for.]
+    root.probeRetryMigrated = false
     // D-PLY-85 (L8): and the number it was to ask past.
     root.probeRetryPast = -1
+    // [2026-12-01, D-PLY-89 (lane-rereadfix): and its timer, which every
+    // place that spends the re-read stops but an intent's.]
+    probeRetryTimer.stop()
     // D-PLY-35: and a stopped start's, whose player the newer one adopts.
     root.timedOutPlay = null
   }
@@ -1261,8 +1318,24 @@
       // gone out answers here itself, with the timer stopped, and drops
       // it; one dropped by a busy slot is answered here by the probe in
       // that slot, the same.]
-      root.probeRetried = false
-      if (!probeRetryTimer.running) root.probeRetryPast = -1
+      // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's calls P1 and P4
+      // under the owner's standing authority of 2026-11-09): and the count
+      // and the memo stay with the number while the re-read is owed -- this
+      // answer is no answer to it (the lead's call M4) -- so stop() and the
+      // re-read's own answer read it as still owed. Cleared here, the next
+      // idle answer was a first one, which bought a third look, and a stop
+      // pressed in the rest of the window with nothing attached read
+      // `asking` false and opened no look. "One dropped by a busy slot is
+      // answered here by the probe in that slot" above no longer holds: a
+      // fire that meets a probe in the slot restarts the timer
+      // (probeRetryTimer), so that probe's answer is another probe's, read
+      // with the timer running, and the re-read goes out once the slot is
+      // free.]
+      if (!probeRetryTimer.running) {
+        root.probeRetried = false
+        root.probeRetryMigrated = false
+        root.probeRetryPast = -1
+      }
       // D-PLY-35: and when this probe was looking for what a stopped start
       // left, it has found nothing it can name, so that start fails here.
       root.settleTimedOutPlay(false)
@@ -1284,6 +1357,14 @@
     // issued it (Model.probeIssuedSeq), so a play made meanwhile goes out
     // numbered past every such verb.
     var verdict = Model.probeVerdict(Model.probeIssuedSeq(probe, root.probeSeq), root.probeSeq, root.playSeq)
+    // [2026-12-01, D-PLY-90 (lane-rereadfix; the lead's call P3 under the
+    // owner's standing authority of 2026-11-09): a resync inside the
+    // re-read's 500 ms moves the number it was armed at along with the
+    // counter, while no intent has moved the counter since the arm, so
+    // probeRetryTimer overrules it for an intent alone. Overruled by the
+    // resync, it left the other shell's start, whose record the resync
+    // read, unnamed: its channel played under an idle bar.]
+    if (probeRetryTimer.running && root.probeRetrySeq === root.playSeq) root.probeRetrySeq = verdict.seq
     root.playSeq = verdict.seq
     // D-PLY-28: and a start queued behind this probe is the newer word too,
     // whether or not an intent moved the counter (a zap issued before the
@@ -1540,7 +1621,19 @@
       // above calling it the re-read's own answer's was wrong for that
       // order. The re-read's own answer, the timer stopped, drops it as
       // before.]
-      if (!probeRetryTimer.running) root.probeRetryPast = -1
+      // [2026-12-01, D-PLY-87 (lane-rereadfix; the lead's calls P1 and P5
+      // under the owner's standing authority of 2026-11-09): and the count
+      // and the memo with the number, at the re-read's own answer only.
+      // "`probeRetried` stays as it was" above was D-PLY-87: a re-read that
+      // found no player left it set, so the next idle answer, however much
+      // later -- a start's spawn found by D-PLY-35's probe -- was taken for
+      // that re-read and its player stopped at once. Another probe's
+      // no-player answer inside the window keeps all three (M4).]
+      if (!probeRetryTimer.running) {
+        root.probeRetried = false
+        root.probeRetryMigrated = false
+        root.probeRetryPast = -1
+      }
       // Restart on adoption: no player, so nothing is owed a replacement.
       root.endOlderRestart()
       // D-PLY-35: a stopped start that left no player failed, and is told.
@@ -1576,7 +1669,13 @@
     var tls = Model.playerTlsVerdict(probe.tls)
     // D-SINK-71: whether this player had to be migrated, the retry of an
     // ambiguous first probe keeping that probe's answer (probeRetryMigrated).
-    var migrated = tls.migrated === true || (root.probeRetried && root.probeRetryMigrated)
+    // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's call P5 under the
+    // owner's standing authority of 2026-11-09): the memo alone, which lives
+    // exactly as long as the re-read it was taken for: set at the arm,
+    // cleared wherever the re-read is spent and here. Read through
+    // `probeRetried` it was lost to the observer's attach, which resets that
+    // flag, and to another probe's unreadable answer, which cleared it.]
+    var migrated = tls.migrated === true || root.probeRetryMigrated
     root.probeRetryMigrated = false
     // Restart on adoption (owner, 2026-10-31): a player ANOTHER build launched
     // is replaced, not migrated and kept. It is adopted for the hold below --
@@ -1617,6 +1716,12 @@
     }
     root.probeRetried = false
     root.probeRetryPast = -1
+    // [2026-12-01, D-PLY-89 (lane-rereadfix; the lead's call P1 under the
+    // owner's standing authority of 2026-11-09): and its timer. Another
+    // probe's playing answer inside the re-read's window adopts here and
+    // spends the re-read; left running, the timer still sent it, after the
+    // adoption.]
+    probeRetryTimer.stop()
     // M2-05: the reattach path learns the window-owning pid too, so PiP
     // works on a player this shell did not start (4.7).
     root.notePlayerPid(probe.pid)
@@ -1699,6 +1804,12 @@
     root.probeRetried = false
     root.probeRetryMigrated = false
     root.probeRetryPast = -1
+    // [2026-12-01, D-PLY-89 (lane-rereadfix; the lead's call P1 under the
+    // owner's standing authority of 2026-11-09): and its timer. Left
+    // running, its fire inside this settle sent a re-read nothing owed, whose
+    // idle answer armed a fresh one, and the next idle answer was stopped as
+    // a player this shell cannot identify (stop @9), ending the take-over.]
+    probeRetryTimer.stop()
     root.stopSeq = seq
     root.stopAt = Date.now()
     root.stopOlderStartOk = true
@@ -1745,6 +1856,9 @@
     root.probeRetried = false
     root.probeRetryMigrated = false
     root.probeRetryPast = -1
+    // [2026-12-01, D-PLY-89 (lane-rereadfix): and its timer; the wait asks
+    // its own question every second.]
+    probeRetryTimer.stop()
     foreignHoldTimer.restart()
   }
 
@@ -1848,6 +1962,17 @@
       return false
     }
     // "restart": once per episode, the same channel, at live, keeping pause.
+    // [2026-12-01, D-PLY-87's sibling (lane-rereadfix; the lead's call P7
+    // under the owner's standing authority of 2026-11-09, rule 15): an
+    // intent, which spends an owed re-read as play() does (restartPlayer's
+    // bracket). Driven: an older build's player adopted for the hold, found
+    // idle by the socket hunt's last try (the re-read armed), the list
+    // landing inside the window; the relay probe's idle answer about this
+    // restart's spawn was taken for the second read and the spawn stopped.]
+    if (probeRetryTimer.running) root.timedOutPlay = null
+    root.probeRetried = false
+    root.probeRetryMigrated = false
+    root.probeRetryPast = -1
     root.playSeq += 1
     root.olderRestart = Model.olderRestartWith(ep, { seq: root.playSeq, spent: true })
     olderRestartTimer.stop()
@@ -2048,7 +2173,15 @@
     // user's stop (D-PLY-85): a player that does not answer, will not
     // verify, or that this shell cannot identify. `probeRetried` stays as
     // it was (D-PLY-87, open).]
+    // [2026-12-01, D-PLY-87 and D-PLY-89 (lane-rereadfix; the lead's call
+    // P1 under the owner's standing authority of 2026-11-09): "stays as it
+    // was" above no longer holds. The flag, the memo and the timer go with
+    // the number: this stop spends the re-read, whether its answer was the
+    // re-read's own or another probe's inside the window.]
+    root.probeRetried = false
+    root.probeRetryMigrated = false
     root.probeRetryPast = -1
+    probeRetryTimer.stop()
     root.playerWanted = false
     playerSocketTimer.stop()
     root.playerPending = false
@@ -2154,6 +2287,13 @@
   function onPlayerAttached(sock) {
     root.playerPending = false
     root.playerWanted = true
+    // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's call P6 under the
+    // owner's standing authority of 2026-11-09): this restarts the
+    // re-read's count only. Its memo, its number and its timer stay, so the
+    // re-read is still owed: the observer now on the player gives the
+    // re-read's idle answer a fresh arming, a stop pressed meanwhile still
+    // looks (stop() reads the timer), and the memo survives (applyProbe
+    // reads it alone).]
     root.probeRetried = false
     // Observed properties are dropped when a connection closes, so a new
     // shell subscribes for itself rather than inheriting (4.4 step 13).

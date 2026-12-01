@@ -23949,6 +23949,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // (probeRetryTimer running) and dropped at the re-read's own answer, as
     // these rows still read; the orders where it decides are held by the
     // checks after D-PLY-87's pin below.]
+    // [2026-12-01, lane-rereadfix: `probeRetried` there is no longer left
+    // set -- D-PLY-87 is fixed in its item with -89, -90 and -91 -- and these
+    // rows still read the number alone, unchanged.]
     checkCall("D-PLY-85 (the re-read's number at its own answer): a re-read that finds no player, a player that does not answer, one that will not verify, or the player idle again leaves no number owed (-1)", () => ["no player", "not answering", "not verifying", "idle again"].map(second => {
       const idle = seq => probeOf({ seq, idle: true, stash: null, launch: "current", relay: true })
       const h = withThree(bootPlayer())
@@ -23977,7 +23980,17 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // identify, with the start's failure card and no re-read. With no
     // re-read before it, the same answer arms one and Y stays named. Red on
     // the candidate (the re-read's no-player answer clears `probeRetried`).
-    checkCall("D-PLY-87 (open, the residual pinned): a re-read that finds no player leaves probeRetried set -- a later play's start stopped by its watchdog, its spawn found idle by D-PLY-35's probe, is stopped at once with a card instead of re-read; with no re-read before it the spawn is re-read and Y stays named", () => ["re-read found no player", "nothing before"].map(before => {
+    // [2026-12-01, lane-rereadfix (D-PLY-87, -89, -90 and -91, one item; the
+    // lead's calls N3, O2 and P1 to P12 under the owner's standing authority
+    // of 2026-11-09): the pin is the check of the fix now, retitled. The
+    // re-read's own no-player answer spends its count with its memo and its
+    // number (applyProbe's no-player branch, the timer stopped), so the
+    // later idle answer arms a re-read and Y stays named, as with nothing
+    // before it. Old row: ["re-read found no player", true, 7, true, [null,
+    // [9]], false, 1]; new: ["re-read found no player", false, 7, true,
+    // ["t:y", []], true, 0]. Red on 6ea092b and on m13 (that branch leaving
+    // the flag); its end is held by play()'s spend too (m4).]
+    checkCall("D-PLY-87: a re-read that finds no player spends its count -- a later play's start stopped by its watchdog, its spawn found idle by D-PLY-35's probe, is re-read and Y stays named, as with no re-read before it", () => ["re-read found no player", "nothing before"].map(before => {
       const idle = seq => probeOf({ seq, idle: true, stash: null, launch: "current", relay: true })
       const h = withThree(bootPlayer())
       const runs = runs80(h)
@@ -24001,7 +24014,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       h.elapse(h.root.playerProbeRetryMs)
       const reread = h.ids.playerProc.running && h.root.playerKind === "probe"
       return [before, left, seq, d35, atAnswer, reread, cards28(h).length]
-    }), [["re-read found no player", true, 7, true, [null, [9]], false, 1], ["nothing before", false, 7, true, ["t:y", []], true, 0]])
+    }), [["re-read found no player", false, 7, true, ["t:y", []], true, 0], ["nothing before", false, 7, true, ["t:y", []], true, 0]])
 
     // ---- The rechecks of 7cc599b (lane-ply83cfix, 2026-11-30; the lead's call M1 under the owner's standing authority of 2026-11-09) ----
     //
@@ -24026,6 +24039,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // item that builds D-PLY-87 or D-PLY-89 amends those cells, red first:
     // at the hunt's or the health tick's answer inside the window it is
     // still set, the re-read still owed (the lead's call M4).
+    // [2026-12-01, lane-rereadfix: that item is built (D-PLY-87, -89, -90
+    // and -91, the lead's calls N3, O2 and P1 to P12 under the owner's
+    // standing authority of 2026-11-09). The cells it moves are amended in
+    // place, each with its old value in the bracket above its check, and
+    // QA-RESULTS "The ambiguous-probe re-read's lifecycle (lane-rereadfix,
+    // 2026-12-01)" lists every one.]
     const relayDown85 = () => JSON.stringify({ ok: true, kind: "status", running: true, paused: false, idle: true, mpvVersion: "mpv 0.41.0",
                                                stash: null, rewind: null, relay: false }) + "\n"
     const hunt85 = h => {
@@ -24059,6 +24078,14 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       return stopped ? o.with(GONE80(seq + 1, []), [])
         : h.clock - t8 < loadMs ? o.with(idle85(seq + 1), [{ verb: "start", seq: seq + 1 }]) : o.with(OWED80(seq + 1, Z.id, []), [])
     }
+    // [2026-12-01, lane-rereadfix (D-PLY-87 and D-PLY-91): two cells move.
+    // health-unresponsive's `after` was [true, -1, 9] and is [false, -1, 9]:
+    // stopUnadoptedPlayer spends the re-read's count with its number now
+    // (red on m12), the end unchanged (stop @9, the start's card). The two
+    // health-garbage rows' `after` was [false, 7, 8] and is [true, 7, 8]:
+    // another probe's unreadable answer keeps the count while the re-read is
+    // owed (the lead's call M4; red on m2), the end unchanged (a wait on @8
+    // past 7, Z named).]
     checkCall("D-PLY-85 (a second answer inside the re-read's window): the health tick's relay probe or the socket hunt's last try finding no player, or an answer that cannot be read, while the re-read is owed keeps its number, and the re-read waits out the other shell's next start at this shell's counter and names its channel; with no second answer, or one that stops the player, the stopped start's path as before", () =>
       [["none", 800], ["health", 800], ["health", 5000], ["health-unresponsive", 800], ["health-garbage", 800], ["health-garbage", 5000], ["hunt", 800], ["hunt", 5000]].map(([second, loadMs]) => {
         const h = withThree(bootPlayer())
@@ -24104,9 +24131,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         ["none", 800, 7, false, [true, 7, 8], true, null, null, [10], ["74021 Could not start playback"]],
         ["health", 800, 7, true, [true, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
         ["health", 5000, 7, true, [true, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
-        ["health-unresponsive", 800, 7, true, [true, -1, 9], false, null, null, [9], ["74021 Could not start playback"]],
-        ["health-garbage", 800, 7, true, [false, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
-        ["health-garbage", 5000, 7, true, [false, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
+        ["health-unresponsive", 800, 7, true, [false, -1, 9], false, null, null, [9], ["74021 Could not start playback"]],
+        ["health-garbage", 800, 7, true, [true, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
+        ["health-garbage", 5000, 7, true, [true, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
         ["hunt", 800, 7, true, [true, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]],
         ["hunt", 5000, 7, true, [true, 7, 8], true, ["start", 8, 7], Z.id, [], ["74021 Could not start playback"]]])
 
@@ -24119,6 +24146,19 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // @8's idle spawn). On 7cc599b the second answer dropped the number and,
     // with @8 issued after it and Z loading at 5 s, the re-reads stopped @8's
     // spawn (stop @10) with nothing named.
+    // [2026-12-01, lane-rereadfix (D-PLY-89; the lead's call P10 under the
+    // owner's standing authority of 2026-11-09): in the two "@8 listed at
+    // the second answer" rows the wait opens at that answer, and
+    // holdForForeign stops the re-read's timer now, so `after`'s last cell
+    // was true and is false (red on m8). Their `held` was read only at the
+    // probes after the second answer; on 6ea092b the first of them was the
+    // stray re-read at 500 ms, which found the wait still open, and on the
+    // fix it is the wait's own poll at 1 s, after Z (a 0.8 s load) has
+    // loaded, so that read found the wait already ended and `held` read null
+    // at 800 ms. So the check reads the wait right after the second answer
+    // too, where it opens on both codes, and `held` keeps its meaning (the
+    // wait that opened): ["start", 8, 7] in every row, on 6ea092b and on the
+    // fix.]
     checkCall("D-PLY-85 (the observer on the spawn first): the attach, the health tick's relay probe, the observer's EOF and a no-player answer inside the re-read's window keep the re-read's number unless that answer opens a wait itself, and the other shell's next start at this shell's counter is waited out and its channel named", () =>
       [[800, true], [5000, true], [800, false], [5000, false]].map(([loadMs, listedAt2]) => {
         const h = withThree(bootPlayer())
@@ -24139,7 +24179,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         if (h.ids.playerProc.running) exit(h, o.with(GONE80(seq, []), listedAt2 ? [{ verb: "start", seq: seq + 1 }] : []))
         const after = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, h.ids.probeRetryTimer.running]
         const t8 = h.clock
-        let held = null
+        let held = fh83(h)
         for (let i = 0; i < 120; i++) {
           h.elapse(250)
           if (!h.ids.playerProc.running) continue
@@ -24149,8 +24189,8 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         }
         return [listedAt2 ? "@8 listed at the second answer" : "@8 issued after it", loadMs, attached, asked, after, held, named28(h), stops80(h), cards28(h)]
       }), [
-        ["@8 listed at the second answer", 800, [false, 7, true], true, [false, -1, 8, true], ["start", 8, 7], Z.id, [], ["74022 Playback stopped"]],
-        ["@8 listed at the second answer", 5000, [false, 7, true], true, [false, -1, 8, true], ["start", 8, 7], Z.id, [], ["74022 Playback stopped"]],
+        ["@8 listed at the second answer", 800, [false, 7, true], true, [false, -1, 8, false], ["start", 8, 7], Z.id, [], ["74022 Playback stopped"]],
+        ["@8 listed at the second answer", 5000, [false, 7, true], true, [false, -1, 8, false], ["start", 8, 7], Z.id, [], ["74022 Playback stopped"]],
         ["@8 issued after it", 800, [false, 7, true], true, [false, 7, 8, true], ["start", 8, 7], Z.id, [], ["74022 Playback stopped"]],
         ["@8 issued after it", 5000, [false, 7, true], true, [false, 7, 8, true], ["start", 8, 7], Z.id, [], ["74022 Playback stopped"]]])
 
@@ -24166,6 +24206,18 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // and stopped its idle spawn (stop @10); Z is named now. The stop @8 row
     // ends as on every code: D-PLY-89's order (the re-read's timer still
     // runs after the take-over spent it), stop @9, nothing named.
+    // [2026-12-01, lane-rereadfix (D-PLY-87 and D-PLY-89): four rows move.
+    // play and stop: `mid` was [true, -1, 9, null, false, true] and is
+    // [false, -1, 9, null, false, true] -- an intent spends the re-read's
+    // count at once and leaves its timer to run out to the overrule (red on
+    // m4 and m16); the ends unchanged (Y named; the stop's look and
+    // backstop, stop @9). health-stop8: `mid` was [false, -1, 8, null, true,
+    // true], kinds "probe,probe,probe,probe", stops [9]; it is [false, -1, 8,
+    // null, true, false], "probe,probe", [] -- settleOlderStop stops the
+    // timer, so no re-read goes out inside the take-over's settle and only
+    // its look and backstop ask (red on m7); nothing named, no card, as
+    // before. health-start9: `mid`'s last cell was true and is false --
+    // holdForForeign stops it (red on m8); the end unchanged (Z named).]
     checkCall("D-PLY-85 (a wait's re-read raced): a play, a stop, the observer's attach, and the health tick's relay probe finding no player, the other shell's stop @8 or its start @9 inside the window of the re-read a wait's last poll arms -- the play named, the stop's look and backstop, the idle player stopped, the other shell's start @8 at this shell's counter waited out and Z named", () => {
       const stuck = (h, o) => stops80(h).length ? o.with(GONE80(Math.max.apply(null, stops80(h)), []), [{ verb: "start", seq: 7 }]) : o.with(idle85(5), [{ verb: "start", seq: 7 }])
       const next8 = (h, o, t) => stops80(h).length ? o.with(GONE80(Math.max.apply(null, stops80(h)), []), [{ verb: "start", seq: 7 }])
@@ -24213,12 +24265,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         return [race, armed, mid, kinds.slice(0, 8).join(","), named28(h), fh83(h), stops80(h), cards28(h)]
       })
     }, [
-      ["play", [true, 7, 8, null], [true, -1, 9, null, false, true], "start", Y.id, null, [], []],
-      ["stop", [true, 7, 8, null], [true, -1, 9, null, false, true], "probe,probe", null, null, [9], []],
+      ["play", [true, 7, 8, null], [false, -1, 9, null, false, true], "start", Y.id, null, [], []],
+      ["stop", [true, 7, 8, null], [false, -1, 9, null, false, true], "probe,probe", null, null, [9], []],
       ["attach", [true, 7, 8, null], [false, 7, 8, null, false, true], "probe,probe,probe", null, null, [9], []],
       ["health-gone", [true, 7, 8, null], [false, 7, 8, null, false, true], "probe,probe,probe,probe", Z.id, null, [], []],
-      ["health-stop8", [true, 7, 8, null], [false, -1, 8, null, true, true], "probe,probe,probe,probe", null, null, [9], []],
-      ["health-start9", [true, 7, 8, null], [false, -1, 10, ["start", 9, 7], false, true], "probe,probe,probe", Z.id, null, [], []]])
+      ["health-stop8", [true, 7, 8, null], [false, -1, 8, null, true, false], "probe,probe", null, null, [], []],
+      ["health-start9", [true, 7, 8, null], [false, -1, 10, ["start", 9, 7], false, false], "probe,probe,probe", Z.id, null, [], []]])
 
     // The records recheck of 7cc599b's X1 order: a reattach that finds no
     // player (record 5); 2 s later a play of Y whose start @7 its watchdog
@@ -24294,7 +24346,24 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // and 9659d2f. (c) The re-read's own answer unreadable: -1, as before.
     // `probeRetried` is not asked here: what the dropped re-read leaves set
     // is D-PLY-87's, open.
-    checkCall("D-PLY-85 (the re-read spent): a re-read dropped by a busy slot is answered by the probe in that slot, which drops its number; one overruled by a resync past it drops its number; its own unreadable answer drops it", () => {
+    // [2026-12-01, lane-rereadfix (D-PLY-89 and D-PLY-90; the lead's calls
+    // P2 and P3 under the owner's standing authority of 2026-11-09): (a) and
+    // (b) above no longer hold, and the check is retitled. (a) A fire that
+    // meets the hunt's probe in the slot restarts the timer and spends
+    // nothing; the hunt's answer is another probe's, read with the timer
+    // running, so a no-player or an unreadable one keeps the re-read, which
+    // goes out once the slot is free and waits Z out: the busy / no player
+    // and busy / unreadable rows were [..., [false, true, 7], [-1, 8,
+    // false], false, 0, -1, null, [], [card]] and are [..., [true, true, 7],
+    // [7, 8, true], false, 10, -1, "t:z", [], [card]] (red on m9 and m19);
+    // busy / idle @8's `atFire` was [false, true, 7] and is [true, true, 7],
+    // its end unchanged (the hunt's idle answer is the second idle read,
+    // stop @10; red on m9, m17 and m19). (b) A resync inside the window
+    // carries `probeRetrySeq` with the counter, so the timer no longer
+    // overrules the re-read: the resynced row was [..., false, 0, -1, null,
+    // ...] and is [..., true, 10, -1, "t:z", ...], `after` unchanged [7, 9,
+    // true] (red on m6). (c) is unchanged (red on m18).]
+    checkCall("D-PLY-85 (the re-read spent): a re-read whose fire meets the socket hunt's probe in the slot is kept through that probe's no-player or unreadable answer and goes out once the slot is free (an idle one is its second read); one a resync inside its window moves is carried, not overruled; its own unreadable answer drops it", () => {
       const rows = [["busy", "no player"], ["busy", "unreadable"], ["busy", "idle @8"], ["resynced", "no player at record 8"]].map(([kind, ans]) => {
         const h = withThree(bootPlayer())
         const runs = runs80(h)
@@ -24341,10 +24410,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       rows.push(["own answer", "unreadable", armed, reread, h.root.probeRetryPast, h.root.probeRetried, stops80(h), named28(h)])
       return rows
     }, [
-      ["busy", "no player", true, [false, true, 7], [-1, 8, false], false, 0, -1, null, [], ["74021 Could not start playback"]],
-      ["busy", "unreadable", true, [false, true, 7], [-1, 8, false], false, 0, -1, null, [], ["74021 Could not start playback"]],
-      ["busy", "idle @8", true, [false, true, 7], [-1, 10, false], false, 0, -1, null, [10], ["74021 Could not start playback"]],
-      ["resynced", "no player at record 8", true, null, [7, 9, true], false, 0, -1, null, [], ["74021 Could not start playback"]],
+      ["busy", "no player", true, [true, true, 7], [7, 8, true], false, 10, -1, Z.id, [], ["74021 Could not start playback"]],
+      ["busy", "unreadable", true, [true, true, 7], [7, 8, true], false, 10, -1, Z.id, [], ["74021 Could not start playback"]],
+      ["busy", "idle @8", true, [true, true, 7], [-1, 10, false], false, 0, -1, null, [10], ["74021 Could not start playback"]],
+      ["resynced", "no player at record 8", true, null, [7, 9, true], true, 10, -1, Z.id, [], ["74021 Could not start playback"]],
       ["own answer", "unreadable", 0, true, -1, false, [], null]])
 
     // ---- The rechecks of e609619 (lane-ply83efix, 2026-11-30; the lead's call O1 under the owner's standing authority of 2026-11-09) ----
@@ -24372,6 +24441,13 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // it amends the cells read after that answer, red first (y5, the flag
     // kept too under the guard, reddens the raced check's two rows without
     // the attach by the flag alone, the same end).
+    // [2026-12-01, lane-rereadfix (D-PLY-91; the lead's call P4 under the
+    // owner's standing authority of 2026-11-09): built so. The raced check's
+    // two "nothing attached" rows read `probeRetried` true after the
+    // unreadable answer now -- `mid` was [false, 7, 8, null, true, true] and
+    // is [true, 7, 8, null, true, true], the end unchanged (a wait on @8, Z
+    // named; red on m2) -- and the observer-first check's rows still read
+    // false, the attach having reset the count before that answer.]
     const unreadable85 = [["a truncated line", '{"ok":true,"kind":"player.pro'],
                           ["an error reply", JSON.stringify({ ok: false, kind: "player.probe", error: { code: "socket_path_blocked", message: "the socket path is not a socket" }, running: false })]]
 
@@ -24491,7 +24567,939 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       return rows
     }, ["a truncated line", "an error reply"].flatMap(how => ["nothing attached", "the observer attached first"]
-      .map(att => [how, att, [true, 7, 8, null], true, [false, 7, 8, null, true, true], "probe,probe,probe,probe", ["start", 8, 7], Z.id, null, [], []])))
+      .map(att => [how, att, [true, 7, 8, null], true, [att === "nothing attached", 7, 8, null, true, true], "probe,probe,probe,probe", ["start", 8, 7], Z.id, null, [], []])))
+    // D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91, built together (lane-rereadfix,
+    // 2026-12-01; the lead's calls N3, O2 and P1 to P12 under the owner's
+    // standing authority of 2026-11-09). The checks below are the item's
+    // red-first set beside the amended cells above; QA-RESULTS "The
+    // ambiguous-probe re-read's lifecycle (lane-rereadfix, 2026-12-01)" holds
+    // each one's rows on 6ea092b and the mutants that redden it.
+    //
+    // D-PLY-91 (a), the code recheck of e609619's ST order: a reattach finds an
+    // idle player under record 5, nothing attached, nothing listed, and arms the
+    // re-read; at +230 ms the health tick's relay probe answers with a truncated
+    // line (reached through the tick's handler: the tick does not run in this
+    // order); at +300 ms the user stops (stop @7), which gives up on the lock, so
+    // the idle player outlives it. On 6ea092b the unreadable answer cleared
+    // `probeRetried`, the stop read `asking` false, and nothing looked: 0 probes,
+    // stops [7]. Kept, the count and the timer both make `asking` true (the
+    // judge's ablation: the END moves only with both the keep and the timer
+    // term removed; the check is red on m2 alone through its count cell,
+    // [false, 0, true] where it holds [true, 0, true]).
+    checkCall("D-PLY-91 (a): another probe's unreadable answer inside the re-read's window keeps its count, so a stop pressed in the rest of that window with nothing attached looks, and stops the idle player that outlived it; with no second answer, or a no-player one, the same", () => {
+      const rows = []
+      for (const second of ["none", "garbage", "nop"]) {
+        const h = withThree(bootPlayer())
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        h.root.runPlayerProbe()
+        exit(h, o.with(idle85(5), []))
+        const armed = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running]
+        if (second !== "none") {
+          h.elapse(100)
+          h.root.controlKind = "status"
+          h.root.handleControlResult(relayDown85())
+          h.drain()
+          h.elapse(130)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, second === "garbage" ? '{"ok":true,"kind":"player.pro' : o.with(GONE80(5, []), []))
+        } else h.elapse(230)
+        const mid = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running]
+        h.elapse(70)
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          exit(h, o.with(idle85(5), []))
+        }
+        rows.push([second, armed, mid, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h)])
+      }
+      return rows
+    }, [["none", [true, 0, true], [true, 0, true], "asking true", "probes 2", "stops [7,8]", "named null"], ["garbage", [true, 0, true], [true, 0, true], "asking true", "probes 2", "stops [7,8]", "named null"], ["nop", [true, 0, true], [true, 0, true], "asking true", "probes 2", "stops [7,8]", "named null"]])
+
+    // D-PLY-91 (b), lane-ply83efix's order on a path that needs no tick: a play
+    // of Y whose start @7 its watchdog stops; D-PLY-35's probe finds the spawn
+    // idle 2.7 s later and arms the re-read; the hunt D-PLY-35 armed sends its
+    // last try 300 ms after, which answers unreadable at +400 ms; the user stops
+    // at +450 ms, and the stop gives up on the lock. On 6ea092b: `asking` false,
+    // 0 probes, stops [9]; now `asking` true, 2 probes, stops [9, 10].
+    checkCall("D-PLY-91 (b): the socket hunt's last try answering unreadable inside the window of the re-read D-PLY-35's probe armed, then a stop with nothing attached: the stop looks and stops the idle spawn that outlived it; stopping while the hunt's probe is out, or with no second answer, the same", () => {
+      const rows = []
+      for (const v of ["hunt unreadable, then stop", "control: stop while the hunt's probe is out", "control: no second answer"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        const late = v.indexOf("no second") === -1
+        if (late) hunt85(h)
+        const seq = stoppedStart85(h, o, runs, late ? 2700 : 130)
+        const t1 = h.clock
+        const armed = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running]
+        let atStop = null, asking = null
+        const doStop = () => { atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running, h.root.playerUp]; h.root.stop(); h.drain(); asking = h.root.stopOlderStartOk }
+        if (v === "hunt unreadable, then stop") {
+          h.elapse(t1 + 400 - h.clock)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, '{"ok":true,"kind":"player.pro')
+          h.elapse(50)
+          doStop()
+        } else if (v === "control: stop while the hunt's probe is out") {
+          h.elapse(t1 + 350 - h.clock)
+          doStop()
+          h.elapse(50)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, '{"ok":true,"kind":"player.pro')
+        } else {
+          h.elapse(300)
+          doStop()
+        }
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          exit(h, o.with(idle85(seq), []))
+        }
+        rows.push([v, armed, atStop, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["hunt unreadable, then stop", [true, 7, true], [true, 7, true, false, false], "asking true", "probes 2", "stops [9,10]", "named null", "cards [\"74021 Could not start playback\"]"], ["control: stop while the hunt's probe is out", [true, 7, true], [true, 7, true, true, true], "asking true", "probes 2", "stops [9,10]", "named null", "cards []"], ["control: no second answer", [true, 7, true], [true, 7, true, false, true], "asking true", "probes 2", "stops [9,10]", "named null", "cards []"]])
+
+    // stop() inside an owed window, the committed row N3's item adds (the lead's
+    // bracket on D-PLY-89, 2026-11-30). The stop gives up on the lock and the
+    // player outlives it; every probe from the stop on answers it as it stands.
+    // R1: a reattach's idle player under record 5, no second answer, a stop at
+    // +300. R2: the health tick's relay probe unreadable at +230 first (D-PLY-91
+    // (a)). R3: D-PLY-35's path, the observer reaching Y's idle spawn at +40 and
+    // its EOF at +100; Z at record 8 outlives the stop. R4: the stop while the
+    // re-read's own probe is out (+510). Each row: what stood at the stop,
+    // `asking`, the count and the timer after it, whether a re-read went out
+    // after the stop (none: the stop's own playSeq overrules it), probes, stops.
+    // On 6ea092b R2 and R3 opened no look (0 probes, stops [7] and [9]).
+    checkCall("D-PLY-89 and D-PLY-91 (a stop inside the re-read's window): a stop pressed while the re-read is owed -- with nothing before it, after another probe's unreadable answer, after the observer's attach and EOF, or with the re-read's own probe out -- looks, spends the count at once and sends no re-read after it", () => {
+      const rows = []
+      for (const v of ["R1 none", "R2 garbage", "R3 attach, EOF", "R4 re-read out"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        let seq = 5, after = () => o.with(idle85(5), [])
+        let t1
+        if (v === "R3 attach, EOF") {
+          seq = stoppedStart85(h, o, runs, 130)
+          t1 = h.clock
+          h.elapse(40)
+          const sock = attach28(h)
+          h.elapse(60)
+          eof28(h, sock)
+          after = () => stops80(h).filter(s => s > 9).length ? o.with(GONE80(Math.max.apply(null, stops80(h)), []), []) : o.with(OWED80(8, Z.id, []), [])
+        } else {
+          h.root.runPlayerProbe()
+          exit(h, o.with(idle85(5), []))
+          t1 = h.clock
+          if (v === "R2 garbage") {
+            h.elapse(100)
+            h.root.controlKind = "status"
+            h.root.handleControlResult(relayDown85())
+            h.drain()
+            h.elapse(130)
+            if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, '{"ok":true,"kind":"player.pro')
+          }
+        }
+        let outAtStop = false
+        if (v === "R4 re-read out") {
+          h.elapse(t1 + 510 - h.clock)
+          outAtStop = h.ids.playerProc.running && h.root.playerKind === "probe"
+        } else h.elapse(t1 + 300 - h.clock)
+        const atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.root.socketAttached(), outAtStop]
+        const s0 = stops80(h).length
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        const afterStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running]
+        if (v === "R4 re-read out") { h.elapse(90); if (h.ids.playerProc.running) exit(h, o.with(idle85(5), [])) }
+        let probes = 0, rereadAfterStop = false
+        const tStop = h.clock
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          if (h.clock - tStop < 1000) rereadAfterStop = true
+          exit(h, after())
+        }
+        rows.push([v, atStop, "asking " + asking, afterStop, "re-read after the stop " + rereadAfterStop, "probes " + probes, "stops " + JSON.stringify(stops80(h).slice(s0)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["R1 none", [true, 0, true, false, false], "asking true", [false, -1, true], "re-read after the stop false", "probes 2", "stops [7,8]", "named null", "cards []"], ["R2 garbage", [true, 0, true, false, false], "asking true", [false, -1, true], "re-read after the stop false", "probes 2", "stops [7,8]", "named null", "cards []"], ["R3 attach, EOF", [false, 7, true, false, false], "asking true", [false, -1, true], "re-read after the stop false", "probes 2", "stops [9,10]", "named null", "cards [\"74022 Playback stopped\"]"], ["R4 re-read out", [true, 0, false, false, true], "asking true", [false, -1, false], "re-read after the stop false", "probes 2", "stops [7,8]", "named null", "cards []"]])
+
+    // The observer's attach resets `probeRetried` inside the window
+    // (onPlayerAttached) while the re-read is still owed; its EOF then leaves
+    // nothing attached. A reattach finds an idle player under record 5 and arms
+    // the re-read; the observer reaches it at +50 ms and loses it at +150 ms; the
+    // user stops at +300 ms (stop @7), which gives up on the lock. On 6ea092b the
+    // first row read `asking` false: 0 probes, stops [7]. stop() reads the timer
+    // too now (red on m3).
+    checkCall("D-PLY-91 (the observer's attach, its EOF, then a stop): a stop with nothing attached inside the re-read's window looks whether or not the observer reached the idle player and lost it meanwhile; with the observer still on it, or never on it, the same", () => {
+      const rows = []
+      for (const v of ["attach, EOF, stop", "attach, stop (observer still on)", "no attach, stop"]) {
+        const h = withThree(bootPlayer())
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        h.root.runPlayerProbe()
+        exit(h, o.with(idle85(5), []))
+        let sock = null
+        h.elapse(50)
+        if (v !== "no attach, stop") sock = attach28(h)
+        h.elapse(100)
+        if (v === "attach, EOF, stop") eof28(h, sock)
+        h.elapse(150)
+        const atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.root.socketAttached(), h.root.playerUp]
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          exit(h, o.with(idle85(5), []))
+        }
+        rows.push([v, atStop, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["attach, EOF, stop", [false, 0, true, false, false], "asking true", "probes 2", "stops [7,8]", "named null", "cards []"], ["attach, stop (observer still on)", [false, 0, true, true, true], "asking true", "probes 2", "stops [7,8]", "named null", "cards []"], ["no attach, stop", [true, 0, true, false, false], "asking true", "probes 2", "stops [7,8]", "named null", "cards []"]])
+
+    // S3, the judge's (judge-reread's ins/s3.js), taken into the item as
+    // D-PLY-87's sibling (the lead's call P7): an intent left the count set, so
+    // the next idle answer was taken for the re-read. S1: a reattach's idle player
+    // under record 5, the re-read armed; S2: D-PLY-35's path (Y's start @7
+    // stopped, its spawn idle under record 7). A play of Z at +100 ms (a start
+    // on S1, a zap on S2), answered ok; at +200 or +380 ms the health tick's
+    // relay probe (through its handler) answers about the player Z's play left.
+    // On 6ea092b: S1 idle, stop @9, nothing named; S2 idle, stop @10 with Y's
+    // card; S2 with Z playing, the stopped start's Y re-applied over Z.
+    checkCall("D-PLY-87 (an intent inside the window spends the count): a play inside the re-read's window, then the health tick's relay probe answering about the play's own player -- idle with or without its stash, or playing Z -- is no second read: Z stays named, nothing stopped, no card", () => {
+      const rows = []
+      for (const setup of ["S1", "S2"]) for (const ans of ["idle-stashZ", "idle-nostash", "zplaying"]) for (const at of [200, 380]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        let r = 5
+        if (setup === "S2") r = stoppedStart85(h, o, runs, 130)
+        else { h.root.runPlayerProbe(); exit(h, o.with(idle85(5), [])) }
+        const t1 = h.clock
+        h.elapse(100)
+        h.root.play(Z.id, true, "")
+        h.drain()
+        h.elapse(50)
+        let zap = "-"
+        if (h.ids.controlProc.running) {
+          zap = "control"
+          h.ids.controlProc.running = false
+          h.root.handleControlResult(JSON.stringify({ ok: true, kind: "play", id: Z.id, name: "Z", entryId: 2 }))
+          h.drain()
+        } else if (h.ids.playerProc.running) zap = h.root.playerKind
+        if (h.ids.playerProc.running && h.root.playerKind === "start") { h.elapse(50); r = lastSeq80(runs); exit(h, okStart80(Z.id, r)) }
+        const afterPlay = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, named28(h)]
+        h.elapse(Math.max(0, t1 + at - h.clock))
+        h.root.controlKind = "status"
+        h.root.handleControlResult(relayDown85())
+        h.drain()
+        const asked = h.ids.playerProc.running && h.root.playerKind === "probe"
+        h.elapse(60)
+        const zst = { schema: 1, playing: true, id: Z.id, name: "Z", group: "G", launchedFrom: "", sourceKey: KA, since: 1, entryId: 2, seq: r, verb: "start" }
+        const text = ans === "idle-stashZ" ? o.with(probeOf({ seq: r, idle: true, stash: zst, launch: "current", relay: true }), [])
+          : ans === "idle-nostash" ? o.with(idle85(r), []) : o.with(FOUND28(r, Z.id), [])
+        if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, text)
+        const afterAns = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, named28(h)]
+        let probes = 0
+        for (let i = 0; i < 120; i++) {
+          h.elapse(250)
+          if (h.ids.controlProc.running) { h.ids.controlProc.running = false; h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, paused: false, idle: false, mpvVersion: "mpv 0.41.0", stash: null, rewind: null, relay: true }) + "\n"); h.drain() }
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, okStart80(Z.id, lastSeq80(runs))); continue }
+          probes++
+          const mine = stops80(h).filter(s => s > r)
+          exit(h, mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), []) : o.with(FOUND28(r, Z.id), []))
+        }
+        rows.push([setup, ans, "at " + at, "zap " + zap, afterPlay, "asked " + asked, afterAns, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["S1", "idle-stashZ", "at 200", "zap start", [false, -1, true, "t:z"], "asked true", [true, 7, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S1", "idle-stashZ", "at 380", "zap start", [false, -1, true, "t:z"], "asked true", [true, 7, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S1", "idle-nostash", "at 200", "zap start", [false, -1, true, "t:z"], "asked true", [true, 7, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S1", "idle-nostash", "at 380", "zap start", [false, -1, true, "t:z"], "asked true", [true, 7, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S1", "zplaying", "at 200", "zap start", [false, -1, true, "t:z"], "asked true", [false, -1, false, "t:z"], "probes 0", "stops []", "named t:z", "cards []"], ["S1", "zplaying", "at 380", "zap start", [false, -1, true, "t:z"], "asked true", [false, -1, false, "t:z"], "probes 0", "stops []", "named t:z", "cards []"], ["S2", "idle-stashZ", "at 200", "zap control", [false, -1, true, "t:z"], "asked true", [true, 9, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S2", "idle-stashZ", "at 380", "zap control", [false, -1, true, "t:z"], "asked true", [true, 9, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S2", "idle-nostash", "at 200", "zap control", [false, -1, true, "t:z"], "asked true", [true, 9, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S2", "idle-nostash", "at 380", "zap control", [false, -1, true, "t:z"], "asked true", [true, 9, true, "t:z"], "probes 1", "stops []", "named t:z", "cards []"], ["S2", "zplaying", "at 200", "zap control", [false, -1, true, "t:z"], "asked true", [false, -1, false, "t:z"], "probes 0", "stops []", "named t:z", "cards []"], ["S2", "zplaying", "at 380", "zap control", [false, -1, true, "t:z"], "asked true", [false, -1, false, "t:z"], "probes 0", "stops []", "named t:z", "cards []"]])
+
+    // The rule-15 siblings of play()'s spend (the lead's call P7): the three
+    // restarts are intents too, and each left the re-read's count readable until
+    // the timer's overrule. Each drives S3's shape on 6ea092b, red there:
+    // - restartPlayer: D-PLY-35's path (Y's start @7 stopped), the health tick's
+    //   first strike before D-PLY-35's probe answers, its second 100 ms after
+    //   the re-read is armed: the restart @9 goes out at once;
+    // - relaunchTimer: both strikes while D-PLY-35's probe holds the slot, so
+    //   restartPlayer queues the relaunch (relaunchTimer), which sends the
+    //   restart @9 inside the window D-PLY-35's idle answer armed;
+    // - reestablishAdopted: an older build's player adopted on X for the hold
+    //   (no channel list yet), the socket hunt's last try finding it idle (an
+    //   older build's player whose stream ended under its own idle mode), the
+    //   re-read armed, and the list landing 100 ms later: the restart, a
+    //   `player start --keep-pause` @3.
+    // The restart answers ok; at +200 or +380 ms the relay probe answers about
+    // its spawn. On 6ea092b each idle row stopped that spawn (stop @11, with
+    // Y's card on the stopped-start path; stop @5 on the adoption path) and
+    // named nothing. The control, no restart: the stopped start's spawn read
+    // idle twice is stopped (@9) with Y's card, as 4.5 has it.
+    checkCall("D-PLY-87 (the restart intents spend the re-read): restartPlayer, relaunchTimer's restart and reestablishAdopted's restart inside the re-read's window, then the relay probe's answer about the restart's own spawn, idle or playing, is no second read -- the channel stays named, nothing stopped, no card; with no restart the idle player read twice is stopped as before", () => {
+      const rows = []
+      const strike = JSON.stringify({ ok: false, kind: "status", error: { code: "ipc_error", message: "x" } }) + "\n"
+      const okVerbR = (kind, id, seq) => JSON.stringify(Object.assign(JSON.parse(okStart80(id, seq)), { kind: "player." + kind, replaced: 1 }))
+      const docOf = rows => JSON.stringify({ version: 1, generatedAt: 1, channels: rows })
+      for (const intent of ["restartPlayer", "relaunchTimer", "reestablishAdopted", "control: no restart"]) for (const ans of ["idle-stash", "idle-nostash", "playing"]) for (const at of [200, 380]) {
+        const h = intent === "reestablishAdopted" ? bootPlayer() : withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer", "relaunchTimer"]) h.driveTimer(t)
+        let id = Y.id, t1 = 0, seqR = 0
+        if (intent === "reestablishAdopted") {
+          id = "t:x"
+          hunt85(h)
+          h.root.runPlayerProbe()
+          exit(h, o.with(probeOf({ seq: 1, stash: STASH_OF("t:x", 1), launch: "older", relay: false }), []))
+          for (let i = 0; i < 40 && !(h.ids.playerProc.running && h.root.playerKind === "probe"); i++) h.elapse(100)
+          h.elapse(60)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, o.with(probeOf({ seq: 1, idle: true, stash: STASH_OF("t:x", 1), launch: "older", relay: false }), []))
+          t1 = h.clock
+          h.elapse(100)
+          h.root.applyChannels(docOf([{ name: "X", group: "G", tvgId: "x", url: "http://s.example.test/x.ts" }, { name: "Y", group: "G", tvgId: "y", url: "http://s.example.test/y.ts" }]), h.root.activeCacheDir)
+          h.drain()
+        } else {
+          h.root.runPlayerProbe()
+          exit(h, o.with(GONE80(5, []), []))
+          h.root.play(Y.id, true, "")
+          h.drain()
+          const seq = lastSeq80(runs)
+          h.elapse(M.playerWatchdogMs("start") + 10)
+          if (h.ids.playerProc.running) exit(h, "")
+          h.root.controlKind = "status"
+          h.root.handleControlResult(strike)
+          h.drain()
+          h.elapse(50)
+          if (intent === "relaunchTimer") {
+            h.root.controlKind = "status"
+            h.root.handleControlResult(strike)
+            h.drain()
+          }
+          h.elapse(80)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, o.with(idle85(seq), []))
+          t1 = h.clock
+          h.elapse(100)
+          if (intent === "restartPlayer") {
+            h.root.controlKind = "status"
+            h.root.handleControlResult(strike)
+            h.drain()
+          }
+          if (intent === "relaunchTimer") h.elapse(40)
+        }
+        const armedAt = h.clock - t1
+        const mid = [armedAt, h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, h.ids.playerProc.running ? h.root.playerKind : "-", h.ids.probeRetryTimer.running]
+        if (h.ids.playerProc.running && h.root.playerKind !== "probe") {
+          h.elapse(30)
+          seqR = h.root.playSeq
+          exit(h, h.root.playerKind === "restart" ? okVerbR("restart", id, seqR) : okVerbR("start", id, seqR))
+        } else seqR = h.root.playSeq - 1
+        const afterReply = [h.root.probeRetried, h.root.probeRetryPast, named28(h), h.ids.probeRetryTimer.running]
+        h.elapse(Math.max(0, t1 + at - h.clock))
+        h.root.controlKind = "status"
+        h.root.handleControlResult(relayDown85())
+        h.drain()
+        const asked = h.ids.playerProc.running && h.root.playerKind === "probe"
+        h.elapse(60)
+        const st = Object.assign(STASH_OF(id, seqR), {})
+        const text = ans === "idle-stash" ? o.with(probeOf({ seq: seqR, idle: true, stash: st, launch: "current", relay: true }), [])
+          : ans === "idle-nostash" ? o.with(idle85(seqR), []) : o.with(FOUND28(seqR, id), [])
+        if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, text)
+        const afterAns = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, named28(h)]
+        let probes = 0
+        for (let i = 0; i < 120; i++) {
+          h.elapse(250)
+          if (h.ids.controlProc.running) { h.ids.controlProc.running = false; h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, paused: false, idle: false, mpvVersion: "mpv 0.41.0", stash: null, rewind: null, relay: true }) + "\n"); h.drain() }
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, okVerbR(h.root.playerKind, id, lastSeq80(runs))); continue }
+          probes++
+          const mine = stops80(h).filter(s => s >= seqR)
+          exit(h, mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), []) : o.with(FOUND28(seqR, id), []))
+        }
+        rows.push([intent, ans, "at " + at, mid, afterReply, "asked " + asked, afterAns, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h)), "runs " + runs.join(",")])
+      }
+      return rows
+    }, [["restartPlayer", "idle-stash", "at 200", [100, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["restartPlayer", "idle-stash", "at 380", [100, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["restartPlayer", "idle-nostash", "at 200", [100, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["restartPlayer", "idle-nostash", "at 380", [100, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["restartPlayer", "playing", "at 200", [100, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [false, -1, false, "t:y"], "probes 0", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe"], ["restartPlayer", "playing", "at 380", [100, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [false, -1, false, "t:y"], "probes 0", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe"], ["relaunchTimer", "idle-stash", "at 200", [140, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["relaunchTimer", "idle-stash", "at 380", [140, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["relaunchTimer", "idle-nostash", "at 200", [140, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["relaunchTimer", "idle-nostash", "at 380", [140, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [true, 9, true, "t:y"], "probes 1", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe,probe"], ["relaunchTimer", "playing", "at 200", [140, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [false, -1, false, "t:y"], "probes 0", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe"], ["relaunchTimer", "playing", "at 380", [140, false, -1, 9, "restart", true], [false, -1, "t:y", true], "asked true", [false, -1, false, "t:y"], "probes 0", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,restart:t:y@9,probe"], ["reestablishAdopted", "idle-stash", "at 200", [100, false, -1, 3, "start", true], [false, -1, "t:x", true], "asked true", [true, 3, true, "t:x"], "probes 10", "stops []", "named t:x", "cards []", "runs probe,probe,start:t:x@3,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe"], ["reestablishAdopted", "idle-stash", "at 380", [100, false, -1, 3, "start", true], [false, -1, "t:x", true], "asked true", [true, 3, true, "t:x"], "probes 10", "stops []", "named t:x", "cards []", "runs probe,probe,start:t:x@3,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe"], ["reestablishAdopted", "idle-nostash", "at 200", [100, false, -1, 3, "start", true], [false, -1, "t:x", true], "asked true", [true, 3, true, "t:x"], "probes 10", "stops []", "named t:x", "cards []", "runs probe,probe,start:t:x@3,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe"], ["reestablishAdopted", "idle-nostash", "at 380", [100, false, -1, 3, "start", true], [false, -1, "t:x", true], "asked true", [true, 3, true, "t:x"], "probes 10", "stops []", "named t:x", "cards []", "runs probe,probe,start:t:x@3,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe"], ["reestablishAdopted", "playing", "at 200", [100, false, -1, 3, "start", true], [false, -1, "t:x", true], "asked true", [false, -1, false, "t:x"], "probes 10", "stops []", "named t:x", "cards []", "runs probe,probe,start:t:x@3,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe"], ["reestablishAdopted", "playing", "at 380", [100, false, -1, 3, "start", true], [false, -1, "t:x", true], "asked true", [false, -1, false, "t:x"], "probes 10", "stops []", "named t:x", "cards []", "runs probe,probe,start:t:x@3,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe,probe"], ["control: no restart", "idle-stash", "at 200", [100, true, 7, 8, "-", true], [true, 7, "t:y", true], "asked true", [false, -1, false, null], "probes 0", "stops [9]", "named null", "cards [\"74021 Could not start playback\"]", "runs probe,start:t:y@7,probe,probe"], ["control: no restart", "idle-stash", "at 380", [100, true, 7, 8, "-", true], [true, 7, "t:y", true], "asked true", [false, -1, false, null], "probes 0", "stops [9]", "named null", "cards [\"74021 Could not start playback\"]", "runs probe,start:t:y@7,probe,probe"], ["control: no restart", "idle-nostash", "at 200", [100, true, 7, 8, "-", true], [true, 7, "t:y", true], "asked true", [false, -1, false, null], "probes 0", "stops [9]", "named null", "cards [\"74021 Could not start playback\"]", "runs probe,start:t:y@7,probe,probe"], ["control: no restart", "idle-nostash", "at 380", [100, true, 7, 8, "-", true], [true, 7, "t:y", true], "asked true", [false, -1, false, null], "probes 0", "stops [9]", "named null", "cards [\"74021 Could not start playback\"]", "runs probe,start:t:y@7,probe,probe"], ["control: no restart", "playing", "at 200", [100, true, 7, 8, "-", true], [true, 7, "t:y", true], "asked true", [false, -1, false, "t:y"], "probes 0", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,probe"], ["control: no restart", "playing", "at 380", [100, true, 7, 8, "-", true], [true, 7, "t:y", true], "asked true", [false, -1, false, "t:y"], "probes 0", "stops []", "named t:y", "cards []", "runs probe,start:t:y@7,probe,probe"]])
+
+    // The D-SINK-71 memo (`probeRetryMigrated`) is read alone now and lives as
+    // long as the owed re-read (the lead's call P5). A reattach finds an older
+    // build's player idle with no stash, its TLS reading migrated, and arms the
+    // re-read; then nothing, the observer's attach, the attach and the health
+    // tick's relay probe answering unreadable, or that answer alone; the re-read
+    // finds it playing X and reads nothing left to migrate (mpv refused the
+    // mark). On 6ea092b the episode read `migrated` false in the last three
+    // rows: the attach and the unreadable answer dropped the memo with the count.
+    checkCall("D-PLY-91 (D-SINK-71's memo): an older build's player found idle and migrated is restarted as migrated by the re-read that adopts it, through the observer's attach, the attach and another probe's unreadable answer, or that answer alone", () => {
+      const rows = []
+      const MIG = { verify: true, optionCount: 0, unpinned: 0, migrated: true }
+      const SAFE_ = { verify: true, optionCount: 0, unpinned: 0, migrated: false }
+      for (const v of ["none", "attach", "attach, then an unreadable answer", "an unreadable answer, nothing attached"]) {
+        const h = withThree(bootPlayer())
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        h.root.runPlayerProbe()
+        exit(h, o.with(probeOf({ seq: 5, idle: true, stash: null, launch: "older", relay: true, tls: MIG }), []))
+        const t0 = h.clock
+        const armed = [h.root.probeRetried, h.root.probeRetryMigrated, h.ids.probeRetryTimer.running]
+        h.elapse(50)
+        if (v.indexOf("attach") === 0) attach28(h)
+        if (v.indexOf("unreadable") !== -1) {
+          h.elapse(50)
+          h.root.controlKind = "status"
+          h.root.handleControlResult(relayDown85())
+          h.drain()
+          h.elapse(100)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, '{"ok":true,"kind":"player.pro')
+        }
+        const mid = [h.root.probeRetried, h.root.probeRetryMigrated, h.ids.probeRetryTimer.running]
+        h.elapse(Math.max(0, t0 + h.root.playerProbeRetryMs + 1 - h.clock))
+        const reread = h.ids.playerProc.running && h.root.playerKind === "probe"
+        if (reread) exit(h, o.with(probeOf({ seq: 5, launch: "older", relay: true, tls: SAFE_ }), []))
+        const ep = h.root.olderRestart
+        rows.push([v, armed, mid, "reread " + reread, "named " + named28(h), "migrated " + (ep ? ep.migrated === true : null), "stops " + JSON.stringify(stops80(h))])
+      }
+      return rows
+    }, [["none", [true, true, true], [true, true, true], "reread true", "named t:x", "migrated true", "stops []"], ["attach", [true, true, true], [false, true, true], "reread true", "named t:x", "migrated true", "stops []"], ["attach, then an unreadable answer", [true, true, true], [false, true, true], "reread true", "named t:x", "migrated true", "stops []"], ["an unreadable answer, nothing attached", [true, true, true], [true, true, true], "reread true", "named t:x", "migrated true", "stops []"]])
+
+    // A busy slot's fire behind a start or a restart (the lead's call P2): the
+    // start is this shell's own, at the same playSeq, and its reply adopts or
+    // replaces, so the re-read is overruled there (probeOverruled), its count,
+    // memo and number spent. D-PLY-35's path, the re-read armed past 7; at +300
+    // ms a start of the same intent goes into the slot (startPlayer called
+    // directly, for its same-number callers); the timer fires behind it; the
+    // start answers ok on Y 2 s later; 30 s on a probe finds a player idle with
+    // nothing listed. On 6ea092b the fire was dropped silently with the count
+    // set, and that later idle answer was taken for the second read: stop @9, Y
+    // unnamed, a "Could not start playback" card for a start that played.
+    checkCall("D-PLY-89 (a start in the slot at the re-read's fire): the re-read is that start's, overruled as an intent's -- its Y stays named with no stop and no card 30 s on -- and with nothing in the slot the re-read goes out as before", () => {
+      const rows = []
+      for (const v of ["a start in the slot at the fire", "control: nothing in the slot"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        const seq = stoppedStart85(h, o, runs, 130)
+        const t1 = h.clock
+        h.elapse(300)
+        if (v.indexOf("control") !== 0) { h.root.startPlayer(h.root.channelIndex[Y.id]); h.drain() }
+        const mid = [h.root.playSeq, h.ids.playerProc.running ? h.root.playerKind : "-"]
+        h.elapse(Math.max(0, t1 + h.root.playerProbeRetryMs + 1 - h.clock))
+        const atFire = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running ? h.root.playerKind : "-"]
+        h.elapse(2000)
+        if (h.ids.playerProc.running && h.root.playerKind !== "probe") exit(h, okStart80(Y.id, h.root.playSeq))
+        else if (h.ids.playerProc.running) exit(h, o.with(OWED80(seq, Y.id, []), []))
+        const afterReply = [h.root.probeRetried, h.root.probeRetryPast, named28(h), JSON.stringify(stops80(h))]
+        h.elapse(30000)
+        let late = null
+        if (!h.ids.playerProc.running) {
+          h.root.runPlayerProbe()
+          if (h.ids.playerProc.running) exit(h, o.with(idle85(h.root.playSeq - 1), []))
+          late = [named28(h), JSON.stringify(stops80(h)), h.ids.probeRetryTimer.running]
+        }
+        rows.push([v, mid, atFire, afterReply, late, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["a start in the slot at the fire", [8, "start"], [false, -1, false, "start"], [false, -1, "t:y", "[]"], ["t:y", "[]", true], "named t:y", "stops []", "cards []"], ["control: nothing in the slot", [8, "-"], [true, 7, false, "probe"], [false, -1, "t:y", "[]"], ["t:y", "[]", true], "named t:y", "stops []", "cards []"]])
+
+    // The code recheck of e609619's RS rows, five of them (the judge's 10). The
+    // second answer inside the window resyncs past the re-read's arming: no
+    // player under record 8 with the other shell's start @8 listed (z8: on
+    // 6ea092b the timer overruled the re-read and Z played unnamed; the resync
+    // now carries `probeRetrySeq`, red on m6), or Z found playing at record 8 on
+    // the stopped-start path (health, hunt) and a wait's (health): adopted, and
+    // the re-read's timer stopped at that adoption, so no re-read goes out after
+    // it (the same end on 6ea092b, red there by the timer cell alone, which
+    // read true; red on m14).
+    checkCall("D-PLY-90 (a resync inside the window): the health tick's or the hunt's second answer under record 8 -- no player under the other shell's start @8, or Z found playing there -- carries the re-read along: the start waited out and Z named, or Z adopted with no re-read after it", () => {
+      const rows = []
+      for (const path of ["stopped", "wait"]) for (const second of ["health", "hunt"]) for (const ans of ["found Z @8", "idle @8 listed", "idle @8 alone", "z8"]) {
+        if (path === "wait" && second === "hunt") continue
+        if (!(ans === "found Z @8" || (path === "stopped" && ans === "z8"))) continue
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        let seq
+        if (path === "stopped") {
+          if (second === "hunt") hunt85(h)
+          seq = stoppedStart85(h, o, runs, second === "hunt" ? 2700 : 130)
+        } else {
+          h.root.runPlayerProbe()
+          exit(h, o.with(idle85(5), [{ verb: "start", seq: 7 }]))
+          const until = h.root.foreignHold.until
+          for (let i = 0; i < 200 && h.clock < until; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, o.with(idle85(5), [{ verb: "start", seq: 7 }])) }
+          for (let i = 0; i < 5 && h.root.foreignHold !== null && !h.ids.playerProc.running; i++) { h.elapse(1000); if (h.ids.playerProc.running) exit(h, o.with(idle85(5), [{ verb: "start", seq: 7 }])) }
+          seq = 7
+        }
+        const armed = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq]
+        const t1 = h.clock
+        const stuck = path === "wait" ? [{ verb: "start", seq: 7 }] : []
+        const text = ans === "found Z @8" ? o.with(OWED80(8, Z.id, []), stuck)
+          : ans === "idle @8 listed" ? o.with(idle85(8), stuck.concat([{ verb: "start", seq: 8 }]))
+          : ans === "idle @8 alone" ? o.with(idle85(8), stuck)
+          : o.with(GONE80(8, []), stuck.concat([{ verb: "start", seq: 8 }]))
+        if (second === "health") {
+          h.elapse(100)
+          h.root.controlKind = "status"
+          h.root.handleControlResult(relayDown85())
+          h.drain()
+          h.elapse(130)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, text)
+        } else {
+          h.elapse(Math.max(0, t1 + 300 - h.clock))
+          h.elapse(100)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, text)
+        }
+        const after = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, h.ids.probeRetryTimer.running, fh83(h)]
+        const t2 = h.clock
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          const mine = stops80(h).filter(s => s > 8)
+          exit(h, mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), stuck)
+            : ans === "found Z @8" || h.clock - t2 >= 800 ? o.with(OWED80(8, Z.id, []), stuck) : o.with(idle85(8), stuck.concat([{ verb: "start", seq: 8 }])))
+        }
+        rows.push([path, second, ans, armed, after, "probes " + probes, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["stopped", "health", "found Z @8", [true, 7, 8], [false, -1, 9, false, null], "probes 0", "named t:y", "stops []", "cards []"], ["stopped", "health", "z8", [true, 7, 8], [true, 7, 9, true, null], "probes 2", "named t:z", "stops []", "cards [\"74021 Could not start playback\"]"], ["stopped", "hunt", "found Z @8", [true, 7, 8], [false, -1, 9, false, null], "probes 13", "named t:z", "stops []", "cards []"], ["stopped", "hunt", "z8", [true, 7, 8], [true, 7, 9, true, null], "probes 14", "named t:z", "stops []", "cards [\"74021 Could not start playback\"]"], ["wait", "health", "found Z @8", [true, 7, 8], [false, -1, 9, false, null], "probes 0", "named t:z", "stops []", "cards []"]])
+
+    // The 16 LQ rows the lead's call P4 accepts (the code recheck of e609619's
+    // lq.js rows 0, 1, 5, 6, 10, 11, 15, 16, 30, 31, 35, 36, 40, 41, 45 and 46):
+    // the health tick's relay probe or the hunt's last try answering with a
+    // truncated line or an error reply inside the window of the re-read D-PLY-35's
+    // probe armed; in worlds A and D the re-read's own answer is the stopped
+    // start's idle spawn under record 7 with nothing listed, and the other
+    // shell's start @8 is listed only from the next probe on (loading Z at 0.8
+    // s or 5 s). On 6ea092b the garble cleared `probeRetried`, so the re-read's
+    // answer was a first read and bought a third look, which found @8 and named
+    // Z; kept, it is the second read, and stops @9 -- the end 6ea092b itself
+    // gives the same world with no second answer, or a no-player one. So the
+    // Z there was an accident of the garble (the judge's Q4; the lead's call
+    // P4: accepted). Red on 6ea092b and on m2 (the count cleared at another
+    // probe's unreadable answer).
+    const LQgarbage91 = '{"ok":true,"kind":"player.pro'
+    const LQerr91 = JSON.stringify({ ok: false, kind: "player.probe", error: { code: "internal", message: "x" } })
+    const LQworld91 = (kind, loadMs) => (h, o, seq, n, st) => {
+      const mine = stops80(h).filter(s => s > seq)
+      if (mine.length) return o.with(GONE80(Math.max.apply(null, mine), []), [])
+      if (st.t8 === null && (kind === "C" || n >= 2)) st.t8 = h.clock
+      const since = st.t8 === null ? -1 : h.clock - st.t8
+      if (kind === "B") return o.with(idle85(seq), [])
+      if (kind === "E") return n === 1 ? o.with(GONE80(seq, []), []) : since < loadMs ? o.with(idle85(seq + 1), [{ verb: "start", seq: seq + 1 }]) : o.with(OWED80(seq + 1, Z.id, []), [])
+      if (kind === "F") return o.with(idle85(seq), [])
+      if (n === 1 && kind !== "C") return o.with(idle85(seq), [])
+      if (kind === "D") return since < loadMs ? o.with(idle85(seq), [{ verb: "start", seq: seq + 1 }]) : o.with(OWED80(seq + 1, Z.id, []), [])
+      return since < loadMs ? o.with(idle85(seq + 1), [{ verb: "start", seq: seq + 1 }]) : o.with(OWED80(seq + 1, Z.id, []), [])
+    }
+    const LQrow91 = (second, how, kind, loadMs, attach) => {
+      const h = withThree(bootPlayer())
+      const runs = runs80(h)
+      const o = own83(h)
+      for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+      if (second === "hunt") hunt85(h)
+      const seq = stoppedStart85(h, o, runs, second === "hunt" ? 2700 : 130)
+      const armed = [h.root.probeRetried, h.root.probeRetryPast]
+      const t1 = h.clock
+      let sock = null
+      if (attach) { h.elapse(40); sock = attach28(h) }
+      const text = how === "garbage" ? LQgarbage91 : how === "error" ? LQerr91 : o.with(GONE80(seq, []), [])
+      let asked = false
+      if (second === "health") {
+        h.elapse(Math.max(0, t1 + 100 - h.clock))
+        h.root.controlKind = "status"
+        h.root.handleControlResult(relayDown85())
+        h.drain()
+        asked = h.ids.playerProc.running && h.root.playerKind === "probe"
+        h.elapse(130)
+        if (sock && how === "nop") eof28(h, sock)
+        if (h.ids.playerProc.running) exit(h, text)
+      } else {
+        h.elapse(Math.max(0, t1 + 300 - h.clock))
+        asked = h.ids.playerProc.running && h.root.playerKind === "probe"
+        h.elapse(100)
+        if (h.ids.playerProc.running) exit(h, text)
+      }
+      const after = [h.root.probeRetried, h.root.probeRetryPast, h.root.playSeq, h.ids.probeRetryTimer.running, h.root.timedOutPlay === null]
+      const world = LQworld91(kind, loadMs)
+      const st = { t8: null }
+      let n = 0, own = false
+      const trail = []
+      let rereads = 0
+      const r0 = h.ids.probeRetryTimer.restarts
+      for (let i = 0; i < 160; i++) {
+        h.elapse(250)
+        // F: an unreadable answer of the health tick inside every window
+        if (kind === "F" && h.ids.probeRetryTimer.running && !h.ids.playerProc.running && rereads < 3 && h.clock - h.ids.probeRetryTimer.armedAt < 300) {
+          rereads++
+          h.root.controlKind = "status"
+          h.root.handleControlResult(relayDown85())
+          h.drain()
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, LQgarbage91)
+        }
+        if (!h.ids.playerProc.running) continue
+        if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+        n++
+        const pre = [h.root.probeRetried, h.root.probeRetryPast, h.root.probeSeq]
+        exit(h, world(h, o, seq, n, st))
+        const rd = o.read()
+        if (rd[6]) own = true
+        if (trail.length < 6) trail.push(pre.concat([fh83(h), h.root.stopping, h.root.stopInherited === true]))
+      }
+      return [second, how, kind, loadMs, attach ? "attach" : "-", armed, asked, after, trail, "armings " + (h.ids.probeRetryTimer.restarts - r0), "probes " + n, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h)), "own " + own]
+    }
+    checkCall("D-PLY-91 (another probe's unreadable answer is no first read): with the other shell's start @8 not yet in the census at the re-read, the re-read's own idle answer is the second read and stops the stopped start's idle spawn (@9), as with no second answer or a no-player one; the garble no longer buys a third look", () => {
+      const rows = []
+      for (const second of ["health", "hunt"]) for (const how of ["garbage", "error"]) for (const kind of ["A", "D"]) for (const loadMs of [800, 5000]) {
+        const r = LQrow91(second, how, kind, loadMs, false)
+        rows.push(r.slice(0, 4).concat([r[7]], r.slice(9)))
+      }
+      return rows
+    }, [["health", "garbage", "A", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "garbage", "A", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "garbage", "D", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "garbage", "D", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "error", "A", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "error", "A", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "error", "D", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["health", "error", "D", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "garbage", "A", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "garbage", "A", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "garbage", "D", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "garbage", "D", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "error", "A", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "error", "A", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "error", "D", 800, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"], ["hunt", "error", "D", 5000, [true, 7, 8, true, true], "armings 0", "probes 1", "named null", "stops [9]", "cards [\"74021 Could not start playback\"]", "own false"]])
+
+    // The guard against the design round's rejected spend (break-reread-model's
+    // break 1, its ps3.js): D-PLY-35's path, a play of Z at +100 ms (a zap,
+    // answered ok, not_running or not at all), and the user's stop at +250 ms,
+    // which gives up on the lock. A play that stopped the timer as well left the
+    // stop `asking` false and the player unlooked; the play leaves it running.
+    // Green on 6ea092b; red on m3 (`asking` without the timer).
+    checkCall("D-PLY-87 (a play then a stop inside the window still looks): the play spends the count and leaves the timer running, so a stop pressed after it with nothing attached looks and stops the player that outlived it; when the stop takes, nothing more", () => {
+      const rows = []
+      for (const zap of ["ok", "not_running", "none"]) for (const world of ["stands", "gone"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        const r = stoppedStart85(h, o, runs, 130)
+        const t1 = h.clock
+        h.elapse(100)
+        h.root.play(Z.id, true, "")
+        h.drain()
+        const afterPlay = [h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running ? h.root.playerKind : "-", h.ids.controlProc.running ? h.root.controlKind : "-"]
+        h.elapse(50)
+        if (zap !== "none" && h.ids.controlProc.running) {
+          h.ids.controlProc.running = false
+          h.root.handleControlResult(zap === "ok" ? JSON.stringify({ ok: true, kind: "play", id: Z.id, name: "Z", entryId: 2 }) : NOT_RUNNING28(Z.id))
+          h.drain()
+        }
+        const slot = h.ids.playerProc.running ? h.root.playerKind : "-"
+        if (slot === "start") { h.elapse(50); exit(h, busy83(Z.id, lastSeq80(runs))) }
+        h.elapse(Math.max(0, t1 + 250 - h.clock))
+        const atStop = [h.root.probeRetryPast, h.ids.probeRetryTimer.running, named28(h)]
+        const s0 = stops80(h).length
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        const userStop = h.root.stopSeq
+        let probes = 0
+        const trail = []
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (h.ids.controlProc.running) { h.ids.controlProc.running = false; h.root.handleControlResult(NOT_RUNNING28(Z.id)); h.drain() }
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { trail.push(h.root.playerKind); exit(h, ""); continue }
+          probes++
+          const mine = stops80(h).filter(s => s > userStop)
+          const ans = world === "gone" ? o.with(GONE80(userStop, []), []) : mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), [])
+            : zap === "ok" ? o.with(OWED80(r, Z.id, []), []) : o.with(idle85(r), [])
+          trail.push((h.clock - t1) + ":" + JSON.parse(ans).running)
+          exit(h, ans)
+        }
+        rows.push([zap, world, afterPlay, "slot " + slot, atStop, "asking " + asking, trail, "probes " + probes, "stops " + JSON.stringify(stops80(h).slice(s0)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["ok", "stands", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:true", "18500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["ok", "gone", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:false", "18500:false"], "probes 2", "stops [10]", "named null", "cards []"], ["not_running", "stands", [-1, true, "-", "play"], "slot start", [-1, true, "t:z"], "asking true", ["5250:true", "18500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["not_running", "gone", [-1, true, "-", "play"], "slot start", [-1, true, "t:z"], "asking true", ["5250:false", "18500:false"], "probes 2", "stops [10]", "named null", "cards []"], ["none", "stands", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:true", "18500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["none", "gone", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:false", "18500:false"], "probes 2", "stops [10]", "named null", "cards []"]])
+
+    // probeOverruled stops the re-read's timer (the lead's call P1). The
+    // stopped start's path with the hunt: the re-read armed past 7; at +350 ms a
+    // play of Z queues its start behind the hunt's last try; the hunt's answer
+    // at +400 ms is stale (overruled); the user stops at +450 ms with nothing
+    // attached. With the timer left running at the overrule the stop would read
+    // `asking` true through it and look. Red on 6ea092b by the timer cell
+    // alone, its ends 6ea092b's; red on m15.
+    // [2026-12-01, the lead, on the code recheck of e7c0ad4 (the lead's call
+    // P14 under the owner's standing authority of 2026-11-09): this check holds
+    // P1's timer control as built, and its no-look end is not a desirable one.
+    // In this world the probes after the stop find the player gone; where the
+    // stopped start's idle spawn is alive and outlives the stop, the same
+    // no-look leaves it unlooked, the same on 6ea092b, and the look this check
+    // rules out is the only look at it: D-PLY-96, filed and pinned below. A
+    // fix of D-PLY-96 amends this check's first row.]
+    checkCall("D-PLY-89 (the timer stopped at an overrule): a play's stale answer inside the re-read's window overrules it and stops its timer, so a stop pressed after it with nothing attached asks no more than on 6ea092b; a stop alone looks", () => {
+      const rows = []
+      for (const v of ["play, stale answer, stop", "control: stop only"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        hunt85(h)
+        const seq = stoppedStart85(h, o, runs, 2700)
+        const t1 = h.clock
+        if (v.indexOf("control") !== 0) {
+          h.elapse(t1 + 350 - h.clock)
+          h.root.play(Z.id, true, "")
+          h.drain()
+          h.elapse(50)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, o.with(GONE80(seq, []), []))
+        }
+        h.elapse(Math.max(0, t1 + 450 - h.clock))
+        const atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running ? h.root.playerKind : "-"]
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, JSON.stringify({ ok: false, kind: "player.start", error: { code: "busy", message: "x" }, seq: h.root.playSeq })); continue }
+          probes++
+          exit(h, o.with(GONE80(h.root.playSeq, []), []))
+        }
+        rows.push([v, atStop, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["play, stale answer, stop", [false, -1, false, "-"], "asking false", "probes 0", "stops [10]", "named null", "cards []"], ["control: stop only", [true, 7, true, "probe"], "asking true", "probes 3", "stops [9]", "named null", "cards []"]])
+
+    // D-PLY-96 (P4, open; the code recheck of e7c0ad4's RC-E, filed on the
+    // lead's call P14 under the owner's standing authority of 2026-11-09). The
+    // order above, with the stopped start's idle spawn ALIVE: every probe finds
+    // it idle under record 7 until a stop of this shell's past the user's
+    // takes. The play's stale answer overrules the re-read and stops its timer,
+    // so the user's stop at +450 ms reads `asking` false and opens no look; the
+    // spawn outlives the stop (stops [10]) and nothing looks at it: 0 probes.
+    // The play's start never went out (the stop came first). The same on
+    // 6ea092b, whose `asking` did not read the timer. With the timer left
+    // running at the overrule (m15) the stop looks and stops the spawn: 2
+    // probes, stops [10, 11]. The control, the stop alone inside the window,
+    // looks and stops it on every code. Pinned as it stands on the fix.
+    checkCall("D-PLY-96 (open, the residual pinned): a play's stale answer that overrules the re-read stops its timer, so a stop pressed after it with nothing attached leaves the stopped start's idle spawn unlooked; a stop alone looks and stops it", () => {
+      const rows = []
+      for (const v of ["play, stale idle answer, stop", "control: stop only"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        hunt85(h)
+        const seq = stoppedStart85(h, o, runs, 2700)
+        const t1 = h.clock
+        if (v.indexOf("control") !== 0) {
+          h.elapse(t1 + 350 - h.clock)
+          h.root.play(Z.id, true, "")
+          h.drain()
+          h.elapse(50)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, o.with(idle85(seq), []))
+        }
+        h.elapse(Math.max(0, t1 + 450 - h.clock))
+        const atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running ? h.root.playerKind : "-", named28(h)]
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        const userStop = h.root.stopSeq
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, JSON.stringify({ ok: false, kind: "player.start", error: { code: "busy", message: "x" }, seq: lastSeq80(runs) })); continue }
+          probes++
+          const mine = stops80(h).filter(s => s > userStop)
+          exit(h, mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), []) : o.with(idle85(seq), []))
+        }
+        rows.push([v, atStop, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h)), "runs " + runs.join(",")])
+      }
+      return rows
+    }, [["play, stale idle answer, stop", [false, -1, false, "-", "t:z"], "asking false", "probes 0", "stops [10]", "named null", "cards []", "runs probe,start:t:y@7,probe,probe"], ["control: stop only", [true, 7, true, "probe", "t:y"], "asking true", "probes 3", "stops [9,10]", "named null", "cards []", "runs probe,start:t:y@7,probe,probe,probe,probe"]])
+
+    // D-PLY-92 (P4, open; break-reread-delta's B2, filed on the lead's call
+    // P8). A reattach arms the re-read over an idle player under record 5; the
+    // observer reaches it at +40 ms; at +100 ms the health tick's relay probe
+    // lists the other shell's stop @6, which is taken over (settleOlderStop,
+    // which stops the re-read's timer now: D-PLY-89); at +150 ms the observer's
+    // connection closes with the player alive, and handlePlayerGone ends the
+    // take-over's settle; the user stops at +700 ms, at +2000 ms, or not at all.
+    // The other shell's stop gives up at +1600 ms and so does this shell's: the
+    // idle player outlives every stop. With the EOF nothing looks at it: 0
+    // probes, and the user's stop reads `asking` false. On 6ea092b the only
+    // look was D-PLY-89's stray re-read ([7], [7, 8], [7, 8, 9]); D-PLY-89's fix
+    // removes it. Pinned as it stands on the fix.
+    checkCall("D-PLY-92 (open, the residual pinned): a take-over that the observer's EOF ends while its player lives leaves that player unlooked -- no probe, and a stop of the user's then reads asking false; without the EOF the take-over's look and backstop ask", () => {
+      const rows = []
+      for (const stopAt of [null, 700, 2000]) for (const eof of [true, false]) {
+        const h = withThree(bootPlayer())
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        h.root.runPlayerProbe()
+        exit(h, o.with(idle85(5), []))
+        const t0 = h.clock
+        const world = () => o.with(idle85(5), h.clock - t0 < 1600 ? [{ verb: "stop", seq: 6 }] : [])
+        h.elapse(40)
+        const sock = attach28(h)
+        h.elapse(60)
+        h.root.controlKind = "status"
+        h.root.handleControlResult(relayDown85())
+        h.drain()
+        h.elapse(20)
+        if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, world())
+        const took = [h.root.stopInherited === true, h.root.stopSeq, h.ids.probeRetryTimer.running]
+        h.elapse(30)
+        if (eof) eof28(h, sock)
+        let asking = null, probes = 0
+        const ev = stopAt === null ? 1e9 : t0 + stopAt
+        for (let i = 0; i < 240; i++) {
+          const next = h.clock + 250
+          if (h.clock < ev && next >= ev) { h.elapse(ev - h.clock); h.root.stop(); h.drain(); asking = h.root.stopOlderStartOk }
+          h.elapse(Math.max(0, next - h.clock))
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          const own = stops80(h)
+          exit(h, world())
+        }
+        rows.push(["stop " + stopAt, "eof " + eof, "took " + JSON.stringify(took), "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "stopping " + h.root.stopping, "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["stop null", "eof true", "took [true,6,false]", "asking null", "probes 0", "stops []", "named null", "stopping false", "cards []"], ["stop null", "eof false", "took [true,6,false]", "asking null", "probes 2", "stops [7,8]", "named null", "stopping false", "cards []"], ["stop 700", "eof true", "took [true,6,false]", "asking false", "probes 0", "stops [7]", "named null", "stopping false", "cards []"], ["stop 700", "eof false", "took [true,6,false]", "asking true", "probes 2", "stops [7,8]", "named null", "stopping false", "cards []"], ["stop 2000", "eof true", "took [true,6,false]", "asking false", "probes 0", "stops [7]", "named null", "stopping false", "cards []"], ["stop 2000", "eof false", "took [true,6,false]", "asking true", "probes 2", "stops [7,8]", "named null", "stopping false", "cards []"]])
+
+    // D-PLY-93 (P4, open, pre-existing; filed on the lead's call P11; the
+    // designers' tp.js and to.js). D-PLY-35's path: the re-read armed past 7 (Y
+    // named); inside its 500 ms the health tick's relay probe answers with no
+    // player, a truncated line, or not at all, or the hunt's last try answers
+    // with a truncated line; the re-read then finds the stopped start's own
+    // spawn playing Y (its load landed late). The second answer settles
+    // `timedOutPlay` as not found (settleTimedOutPlay(false)): "Could not start
+    // playback" is told and Y dropped; the re-read then adopts and names Y under
+    // that card. The same on 6ea092b. Pinned as it stands on the fix.
+    checkCall("D-PLY-93 (open, the residual pinned): another probe's no-player or unreadable answer inside the re-read's window settles the stopped start as not found -- its card told -- and the re-read then finds and names its Y under that card; with no second answer, no card", () => {
+      const rows = []
+      for (const second of ["none", "no player", "unreadable"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        const seq = stoppedStart85(h, o, runs, 130)
+        const t1 = h.clock
+        if (second !== "none") {
+          h.elapse(100)
+          h.root.controlKind = "status"
+          h.root.handleControlResult(relayDown85())
+          h.drain()
+          h.elapse(130)
+          if (h.ids.playerProc.running) exit(h, second === "no player" ? o.with(GONE80(seq, []), []) : '{"ok":true,"kind":"player.pro')
+        }
+        const mid = [h.root.timedOutPlay === null, named28(h), JSON.stringify(cards28(h))]
+        h.elapse(Math.max(0, t1 + h.root.playerProbeRetryMs + 1 - h.clock))
+        const reread = h.ids.playerProc.running && h.root.playerKind === "probe"
+        if (reread) exit(h, o.with(OWED80(seq, Y.id, []), []))
+        rows.push([second, mid, "reread " + reread, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
+      }
+      // the same on the socket hunt's last try (design-reread-model's to.js row)
+      for (const second of ["hunt garbage"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        if (second === "hunt garbage") hunt85(h)
+        const seq = stoppedStart85(h, o, runs, second === "hunt garbage" ? 2700 : 130)
+        const t1 = h.clock
+        if (second === "health garbage") {
+          h.elapse(100)
+          h.root.controlKind = "status"
+          h.root.handleControlResult(relayDown85())
+          h.drain()
+          h.elapse(130)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, '{"ok":true,"kind":"player.pro')
+        } else if (second === "hunt garbage") {
+          h.elapse(t1 + 400 - h.clock)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, '{"ok":true,"kind":"player.pro')
+        }
+        const mid = [named28(h), cards28(h).slice(), h.root.timedOutPlay === null]
+        let probes = 0
+        for (let i = 0; i < 80; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          exit(h, o.with(OWED80(seq, Y.id, []), []))
+        }
+        rows.push([second, mid, "probes " + probes, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["none", [false, "t:y", "[]"], "reread true", "named t:y", "stops []", "cards []"], ["no player", [true, null, "[\"74021 Could not start playback\"]"], "reread true", "named t:y", "stops []", "cards [\"74021 Could not start playback\"]"], ["unreadable", [true, null, "[\"74021 Could not start playback\"]"], "reread true", "named t:y", "stops []", "cards [\"74021 Could not start playback\"]"], ["hunt garbage", [null, ["74021 Could not start playback"], true], "probes 7", "named t:y", "stops []", "cards [\"74021 Could not start playback\"]"]])
+
+    // D-PLY-94 (P4, open, pre-existing; filed on the lead's call P11;
+    // break-reread-model's ps0.js). A reattach finds no player (record 5); a play
+    // of Z at +100 ms, its start @7 answering ok (or still in flight) before the
+    // user's stop at +250 ms with nothing attached; the stop @8 gives up on the
+    // lock (a lock holder of another shell's in that gap), so the player Z's
+    // start brought up outlives it. With the start's ok read before the stop
+    // nothing looks: 0 probes, stops [8], nothing named. A start answering ok
+    // after the stop is withdrawn and looked for (lookForWithdrawn): 2 probes,
+    // stops [8, 9]. The same on 6ea092b. Pinned as it stands on the fix.
+    checkCall("D-PLY-94 (open, the residual pinned): a stop with nothing attached right after this shell's own start answered ok, before the observer attached, opens no look -- 0 probes, and the player that start brought up plays on when the stop gives up on the lock; a start that answers ok after the stop is looked for", () => {
+      const sup = (id, seq) => JSON.stringify({ ok: false, kind: "player.start", error: { code: "superseded", message: "a newer command holds the record" }, id, seq })
+      const rows = []
+      for (const setup of ["S0"]) for (const reply of ["busy", "superseded", "ok", "inflight-busy", "inflight-ok"]) for (const world of ["idle", "z", "gone"]) {
+        if (world === "z" && reply.indexOf("ok") === -1) continue
+        if (!((reply === "ok" && world !== "gone") || (reply === "inflight-busy" && world === "idle") || (reply === "inflight-ok" && world === "z"))) continue
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        let r = 5
+        if (setup === "S2") r = stoppedStart85(h, o, runs, 130)
+        else { h.root.runPlayerProbe(); exit(h, o.with(setup === "S0" ? GONE80(5, []) : idle85(5), [])) }
+        const t1 = h.clock
+        h.elapse(100)
+        h.root.play(Z.id, true, "")
+        h.drain()
+        const zseq = lastSeq80(runs)
+        const afterPlay = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running ? h.root.playerKind : "-"]
+        const text = reply.indexOf("busy") !== -1 ? busy83(Z.id, zseq) : reply === "superseded" ? sup(Z.id, zseq) : okStart80(Z.id, zseq)
+        if (reply.indexOf("inflight") !== 0) { h.elapse(50); if (h.ids.playerProc.running && h.root.playerKind === "start") exit(h, text) }
+        h.elapse(Math.max(0, t1 + 250 - h.clock))
+        const atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.root.socketAttached(), h.root.playerUp, named28(h)]
+        const s0 = stops80(h).length
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        const userStop = h.root.stopSeq
+        const trail = []
+        if (reply.indexOf("inflight") === 0) { h.elapse(50); if (h.ids.playerProc.running && h.root.playerKind === "start") exit(h, text) }
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, ""); continue }
+          probes++
+          const mine = stops80(h).filter(s => s > userStop)
+          const ans = world === "gone" ? o.with(GONE80(userStop, []), []) : mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), [])
+            : world === "z" ? o.with(OWED80(zseq, Z.id, []), []) : o.with(idle85(r), [])
+          trail.push((h.clock - t1) + ":" + JSON.parse(ans).running)
+          exit(h, ans)
+        }
+        rows.push([setup, reply, world, "zseq " + zseq + " stop " + userStop, afterPlay, atStop, trail, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h).slice(s0)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
+      }
+      return rows
+    }, [["S0", "ok", "idle", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], [], "asking false", "probes 0", "stops [8]", "named null", "cards []"], ["S0", "ok", "z", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], [], "asking false", "probes 0", "stops [8]", "named null", "cards []"], ["S0", "inflight-busy", "idle", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], [], "asking false", "probes 0", "stops [8]", "named null", "cards []"], ["S0", "inflight-ok", "z", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5300:true", "18550:true"], "asking false", "probes 2", "stops [8,9]", "named null", "cards []"]])
+
     // ---- end of D-PLY-80's checks ----
   }
 

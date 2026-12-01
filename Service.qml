@@ -1048,6 +1048,11 @@ Item {
   // -- so that stop's look and backstop ask it again. D-PLY-78: and such a
   // start refused or stopped by its watchdog, nothing named
   // (lookForWithdrawn).
+  // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's call P4 under the
+  // owner's standing authority of 2026-11-09): "a re-read owed
+  // (`probeRetried`)" reads probeRetryTimer running as well: the observer's
+  // attach resets the flag inside the re-read's window, and a play inside it
+  // spends the count and leaves the timer running.]
   property bool stopOlderStartOk: false
   // D-PLY-80: the settle running is another instance's stop, taken over by
   // the reattach (settleOlderStop), not one this instance sent.
@@ -1087,6 +1092,11 @@ Item {
   // (D-SINK-72); the memo is kept for a player whose mark mpv refused, where
   // the retry would read nothing left to do. The restart episode needs the
   // first answer, as tlsReloadPending keeps it for a player of this build.
+  // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's call P5 under the
+  // owner's standing authority of 2026-11-09): read by the retry whatever
+  // `probeRetried` reads -- the observer's attach resets that -- not "while
+  // `probeRetried` is true" as above; set at the arm and cleared wherever the
+  // re-read is spent, so it lives exactly as long as the owed re-read.]
   property bool probeRetryMigrated: false
   // `playSeq` as it stood when the probe in flight was ISSUED (4.10). A
   // probe answers about the world it was sent into; an intent issued after
@@ -1120,6 +1130,16 @@ Item {
   // settleOlderStop, holdForForeign, stopUnadoptedPlayer -- first asks its
   // census question past this number and then spends the re-read,
   // dropping it.]
+  // [2026-12-01, D-PLY-87, -89, -90 and -91 (lane-rereadfix; the lead's
+  // calls P1 to P7 under the owner's standing authority of 2026-11-09): the
+  // count (`probeRetried`), the memo (`probeRetryMigrated`) and this number
+  // now live and die together with the owed re-read: kept through another
+  // probe's no-player or unreadable answer while probeRetryTimer runs,
+  // spent -- all three, and the timer stopped -- wherever the re-read is
+  // answered, acted on or overruled, and spent at once by an intent (a
+  // play, a stop, the three restarts), which leaves the timer to run out to
+  // its overrule. `probeRetrySeq` moves with a resync inside the window
+  // (D-PLY-90).]
   property int probeRetryPast: -1
   property bool reconcilePending: false     // resolve nowPlaying once the cache lands
   // D-SINK-16: this shell adopted a player that was not verifying the stream's
@@ -3709,6 +3729,23 @@ Item {
     // stale, as before. Asked of the sequence
     // alone, not of `probeRetried`: the observer attaching meanwhile resets
     // that (onPlayerAttached), and a play made after it was the same zap.
+    // [2026-12-01, D-PLY-87, -89, -90 and -91, one item (lane-rereadfix; the
+    // lead's calls N3, O2 and P1 to P7 under the owner's standing authority
+    // of 2026-11-09). This timer runs exactly while the re-read is owed and
+    // has not gone out: restarted at the arm (applyProbe) and below, behind
+    // a probe in the slot; stopped wherever the re-read is spent
+    // (probeOverruled, the adoption, settleOlderStop, holdForForeign,
+    // stopUnadoptedPlayer), except at an intent -- a play, a stop, the three
+    // restarts -- which spends its count, memo and number at once and leaves
+    // it to run out to the overrule here, the window stop()'s `asking`
+    // reads. So `running`
+    // tells another probe's answer from the re-read's own. "The stop takes
+    // the owed re-read over, stop() reading `probeRetried`" above reads the
+    // timer too now. The sequence test is unchanged, word for word, and since
+    // a resync inside the window moves `probeRetrySeq` with the counter
+    // (applyProbe, D-PLY-90) it reads "an intent was issued since the arm":
+    // play(), stop(), stopUnadoptedPlayer, and the three restarts
+    // (restartPlayer, relaunchTimer below, reestablishAdopted).]
     id: probeRetryTimer
     interval: root.playerProbeRetryMs
     repeat: false
@@ -3717,7 +3754,19 @@ Item {
         root.probeOverruled()
         return
       }
-      root.runPlayerProbe()
+      // [2026-12-01, D-PLY-89 (lane-rereadfix; the lead's call P2 under the
+      // owner's standing authority of 2026-11-09): a busy slot is no longer
+      // dropped silently, which left the count and the number set for the
+      // next answer however much later. Behind a probe it spends nothing:
+      // the timer restarts, that probe's answer is another probe's, read
+      // with the timer running (kept unless it acts), and the re-read goes
+      // out once the slot is free. Behind a start or a restart -- this
+      // shell's own, at the same `playSeq`, whose reply adopts or replaces --
+      // the re-read is that verb's, overruled as an intent's is.]
+      if (!root.runPlayerProbe()) {
+        if (root.playerKind === "probe") probeRetryTimer.restart()
+        else root.probeOverruled()
+      }
     }
   }
 
@@ -3753,6 +3802,16 @@ Item {
         // the fixed and the broken tree emit, so it passes either way and
         // proves nothing. Do not remove it without replacing the witness.
         console.log("omarchy-iptv: relaunching the unresponsive player, seq " + (root.playSeq + 1))
+        // [2026-12-01, D-PLY-87's sibling (lane-rereadfix; the lead's call
+        // P7 under the owner's standing authority of 2026-11-09, rule 15):
+        // an intent, which spends an owed re-read as play() does
+        // (restartPlayer's bracket in Service-player.js). Driven: a strike
+        // that met D-PLY-35's probe in the slot queued this restart, which
+        // went out inside the window that probe's idle answer armed.]
+        if (probeRetryTimer.running) root.timedOutPlay = null
+        root.probeRetried = false
+        root.probeRetryMigrated = false
+        root.probeRetryPast = -1
         root.playSeq += 1
         root.issuePlayerSession("restart", channel, "term")
       } else {
