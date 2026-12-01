@@ -1233,6 +1233,98 @@ amends the raced check's two "nothing attached" rows red first. QA-RESULTS,
 the lead's bracket at the end of "The rechecks of e609619, settled
 (lane-ply83efix, 2026-11-30)".]
 
+**[2026-12-01, lane-rereadfix (branch reread, unreleased; the lead's calls
+N3, O2 and P1 to P12 under the owner's standing authority of 2026-11-09):
+D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 fixed together; the re-read's
+lifecycle, stated once.** The table's ambiguous row ("re-probe once after
+500 ms; still ambiguous -> `player stop`") is unchanged in what it decides.
+What changed is when the one re-read is owed and what spends it. Four
+pieces of state carry it, all in Service.qml: the count (`probeRetried`),
+D-SINK-71's memo (`probeRetryMigrated`), the number its census question
+asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
+(`probeRetrySeq`); and its timer, probeRetryTimer.
+- **Armed** at applyProbe's idle or stash-less branch with the count clear:
+  the count, the memo, the number and `probeRetrySeq` set, the timer
+  restarted.
+- **Owed** while probeRetryTimer runs (its 500 ms window), and after its
+  fire until the re-read's own answer. The timer is restarted only at the
+  arm and by a fire that meets a probe in the player slot, and stopped
+  wherever the re-read is spent but at an intent, so `running` tells
+  another probe's answer from the re-read's own; no new marker.
+- **Kept** through another probe's answer that finds no player or cannot
+  be read (the count, the memo and the number; the lead's call M4), so the
+  next idle answer read with the count set is the second read -- the
+  re-read's own, or another probe's inside the window, as before. The
+  observer's attach restarts the count only (the memo, the number and the
+  timer stay: the lead's call P6). A resync inside the window moves
+  `probeRetrySeq` with the counter while no intent has moved it since the
+  arm (D-PLY-90, the lead's call P3), so the timer's test, unchanged word
+  for word, overrules the re-read for an intent alone; the candidate
+  recorded on D-PLY-90's row, `&& probeRetryPast < 0`, is withdrawn: this
+  shell's own restarts leave the number, and it sent the re-read after them.
+- **Spent** -- the count, the memo and the number cleared, the timer stopped
+  -- at the re-read's own answer whatever it finds (a no-player or an
+  unreadable one: the guarded clears, now with the count and the memo
+  beside the number; D-PLY-87), at another probe's answer that acts (the
+  idle-twice stop, the adoption, settleOlderStop, holdForForeign,
+  stopUnadoptedPlayer: each now stops the timer, D-PLY-89), and in
+  probeOverruled (a stale answer, or the fire's overrule). A play, a stop
+  and the three restarts (restartPlayer, relaunchTimer's restart,
+  reestablishAdopted's restart) are intents: each spends the count, the
+  memo and the number at once, and a stopped start's intent while the
+  timer runs (`timedOutPlay`, which the overrule drops 500 ms later), and
+  leaves the timer to run out to its overrule (the lead's calls P1 and
+  P7). Left set, the next idle answer about the intent's own player inside
+  the window was taken for the second read and that player stopped (the
+  judge's S3, and its three restart siblings, each driven red on 6ea092b).
+- **The busy fire** (the lead's call P2): a fire that meets a probe in the
+  slot restarts the timer and spends nothing -- that probe's answer is
+  another probe's -- and the re-read goes out once the slot is free; one
+  that meets a start or a restart, this shell's own at the same `playSeq`,
+  is overruled as an intent's. Until this date the fire was dropped
+  silently, with the count and the number left for the next answer however
+  much later.
+- **The stop's look** (D-PLY-91, the lead's call P4): stop() reads `asking`
+  from the timer as well as the count, so a stop pressed while the re-read
+  is owed looks even after the observer's attach reset the count or a play
+  spent it; with nothing attached its look and backstop ask, as D-PLY-75
+  has it.
+- **The confirmation branch** (the judge's open item 3, read and searched,
+  not reached): a backstop that arms a confirmation while the re-read's own
+  probe is out would take that answer before every write of the re-read's
+  state. No order reaches it: every settle opener spends the re-read (a
+  stop at once and by its overrule; stopUnadoptedPlayer and settleOlderStop
+  with the timer stopped), an answer out at a stop is stale and overruled
+  before that branch, and during a settle no probe that is not a
+  confirmation is read with nothing named, so no re-read is armed inside
+  one. Searched by an instrumented copy over every committed service check
+  through D-PLY-80's block, the design round's 236 driven rows, its 624 BR
+  rows, its 7,020-row consistent grid and this lane's restart rows: no
+  confirmation answer was read with the re-read's state set. So no spend
+  is added there.
+- **Accepted** (the lead's call P4): another probe's unreadable answer no
+  longer buys a third look. In the worlds where the re-read's own answer is
+  the idle spawn with nothing listed yet, that answer is the second read and
+  stops it (@9), which is the end 6ea092b gives the same world with no
+  second answer or a no-player one; 6ea092b's named Z there came from the
+  garble. The single re-read deciding "unidentifiable" before another
+  shell's start reaches the census is a stated design limitation (D-PLY-95).
+- **Filed** (the lead's calls P8 and P11; each P4, open, node only):
+  D-PLY-92, a take-over that the observer's EOF ends while its player
+  lives leaves that player unlooked (D-PLY-89's stray re-read was the only
+  look); D-PLY-93, another probe's no-player or unreadable answer inside
+  the window settles a stopped start as not found, so a later adoption of
+  its Y comes under a false card; D-PLY-94, a stop with nothing attached
+  right after this shell's own start answered ok never looks; D-PLY-95,
+  the design limitation above.
+- Node only: driven through Service.qml's and Service-player.js's own
+  functions with the census double, nothing watched on a real player. The
+  cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
+  condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84,
+  D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 together. QA-RESULTS
+  "The ambiguous-probe re-read's lifecycle (lane-rereadfix,
+  2026-12-01)".]**
+
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
 Every layer in 4.15 as it shipped is a layer on the argv of a player this
