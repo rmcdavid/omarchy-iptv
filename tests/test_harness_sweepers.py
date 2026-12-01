@@ -76,11 +76,26 @@ class RewindSweepTest(SweeperCase):
 
 
 class ArgvSweepTest(SweeperCase):
+    # F-HARNESS-139: the sweeper's window is counted from its own start, and
+    # on a loaded machine its first pass over /proc can take nearly all of a
+    # 0.5 s window (all three records first seen at 494 ms inside one full
+    # gate), which leaves one sample each. One sample says nothing about
+    # whether a record is rewritten on every tick, so the sweep is run again
+    # with a longer window until every record has two samples or the windows
+    # run out. A sweeper that records a pid once has one sample at every
+    # window, so the assertion below still goes red for it.
+    WINDOWS = ("0.5", "2", "8")
+
     def records(self):
-        out = os.path.join(self.work, "sweep.jsonl")
-        self.sweeper("argv-sweep.py", "0.5", out, env={"ARGV_NEEDLE": NEEDLE, "ARGV_HELPER": os.path.realpath(self.helper)})
-        with open(out) as fh:
-            return {row["pid"]: row for row in (json.loads(line) for line in fh if line.strip())}
+        got = {}
+        for window in self.WINDOWS:
+            out = os.path.join(self.work, "sweep-%s.jsonl" % window)
+            self.sweeper("argv-sweep.py", window, out, env={"ARGV_NEEDLE": NEEDLE, "ARGV_HELPER": os.path.realpath(self.helper)})
+            with open(out) as fh:
+                got = {row["pid"]: row for row in (json.loads(line) for line in fh if line.strip())}
+            if got and all(row["samples"] >= 2 for row in got.values()):
+                break
+        return got
 
     def test_a_helper_started_as_the_service_starts_it_is_seen_with_its_verb_and_where_the_needle_is(self):
         url = "http://user:%s@example.test/list.m3u" % NEEDLE

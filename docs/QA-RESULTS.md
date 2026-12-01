@@ -35069,3 +35069,44 @@ machine without fontconfig's tools is red, not skipped.
 
 Python 3170 -> 3177 by discovery. No shipped file changed. F-GATE-33 stays
 open for constraint 4's write sites and the caged arms for 5 and 7.
+
+## F-HARNESS-139: the argv sweep is run again when it had time for one sample (the daily run, 2026-12-01)
+
+`tests/test_harness_sweepers.py`'s `ArgvSweepTest` asserted two samples of
+every record from one 0.5 s run of scripts/dev-harness/fixtures/argv-sweep.py.
+The sweeper counts its window from its own start, so a first pass over /proc
+that takes most of the window leaves one sample each; that is the one red
+lane-ply83bfix saw inside a full gate (all three records first seen at
+494 ms). One sample cannot say whether a record is rewritten on every tick,
+which is what the assertion is for.
+
+**The change, test only.** `records` runs the sweep with a window of 0.5 s
+and, while any record has fewer than two samples, again with 2 s and then
+8 s, each into its own file. The assertion is unchanged and is made of the
+last sweep. A green run costs what it did (the file ran in 1.1 s three
+times); a sweeper that never re-samples costs 10.5 s and is red. The
+stand-ins sleep 20 s, above the three windows together.
+
+**Proven by mutants of the sweeper (rule 11).**
+
+| Mutant of argv-sweep.py | Old test | New test |
+|---|---|---|
+| `time.sleep(0.47)` before the first pass | red | green, at the 2 s window |
+| `"samples": 1`, a record kept as first seen | (not run) | red, at all three windows |
+
+**The lead's call under the owner's standing authority of 2026-11-09.** The
+row offered two candidates: ask two samples only of a record first seen a
+tick before the deadline, or count the window from the first full pass.
+The first lets the check pass on nothing on a slow machine, and the second
+changes the sweeper that argv-scenario.sh runs. The retry keeps the
+assertion whole and touches the test alone.
+
+**Not measured.** The cause is read from the one failing record, as the
+row says; the red was not reproduced before the change (ten runs by the
+records recheck, three here). Rule 15: no other test or scenario asserts a
+sample count (`grep '"samples"'` over tests/ and scripts/ finds this line
+and rewind-scenario.sh's reader of another file's key). The rewind sweep
+in the same file uses the same 0.5 s window and asserts pids and counts,
+which one pass answers.
+
+Python count unchanged. No shipped file changed.
