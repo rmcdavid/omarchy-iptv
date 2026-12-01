@@ -35350,6 +35350,156 @@ D5) stays UNVERIFIED and is the condition of the release that ships
 D-PLY-80, D-PLY-83, D-PLY-84, D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and
 D-PLY-91 together.]
 
+#### The rechecks of e7c0ad4, settled (the lead, 2026-12-01)
+
+[2026-12-01, the lead, on branch reread after lane-rereadfix's two commits
+(20f897a, e7c0ad4). Two read-only rechecks read them in parallel: the code
+recheck (recheck-reread-code) returned pushable with one should-fix and
+four nits; the records recheck (recheck-reread-records) returned blocked on
+three false records, with two should-fix and five nits. The lead's calls
+below are made under the owner's standing authority of 2026-11-09. No
+shipped file changes in this settle: Service.qml and Service-player.js are
+as e7c0ad4 left them.
+
+**The false records, corrected.**
+- SERVICE-SPLIT's bracket read `Service-player.js` 147,537 bytes and
+  `Service.qml` 246,119; both commits of the branch hold 147,570 and
+  246,194 (`git cat-file -s`, `wc -c`). Corrected in place, with a note
+  saying so.
+- 4.5's "Kept" bullet and D-PLY-90's row said this shell's own restarts
+  "leave the number", in the present tense, two bullets above "Spent",
+  which says each restart spends it. True on 6ea092b and on the judge's
+  synthesis, where design-reread-model's RP drove the candidate into a
+  re-read after a restart; false on the fix since P7. Both now say so in
+  the past, name the codes, and add that on the fix the withdrawn candidate
+  (`&& probeRetryPast < 0`) and the carry would act alike -- every intent
+  leaves the number at -1, a resync leaves it at 0 or above (read, not
+  driven; the records recheck's note). The carry stands on the lead's
+  call P3: it is built, held by its checks, and the timer's test is
+  unchanged word for word.
+- 4.5's "Spent" bullet said a stop drops a stopped start's intent
+  (`timedOutPlay`) while the timer runs. stop() does not touch it: only
+  play() (Service-player.js, the line after its D-PLY-87 bracket),
+  restartPlayer, reestablishAdopted's restart and relaunchTimer's restart
+  run `if (probeRetryTimer.running) root.timedOutPlay = null`; after a stop
+  the overrule drops it 500 ms later. The bullet now says that.
+
+**The should-fix findings, taken.**
+- D-PLY-80's, D-PLY-83's and D-PLY-84's rows, where D5 and the release
+  condition live, named only D-PLY-80, -83, -84 and -85; each now carries a
+  dated bracket naming D-PLY-87, -89, -90 and -91 too, D5 UNVERIFIED.
+  D-PLY-85's new bracket now states the condition as well.
+- D-PLY-91's row and 4.5's "Accepted" bullet named only the 16 LQ rows; both
+  now name break-reread-model's BR rows 197-199 and 405-407 and
+  break-reread-delta's 12 consistent-grid rows (stop @9, or @7 on the
+  reattach base), and the row and 4.5's "The stop's look" bullet name B1
+  with D-PLY-88's ruling.
+- The code recheck's should-fix (the lead's call P14): "D-PLY-89 (the timer
+  stopped at an overrule)" framed its no-look end as the desirable one ("a
+  world nothing asked about"). In its own world the probes after the stop
+  find the player gone. The code recheck drove the same order with the
+  stopped start's idle spawn alive and outliving every stop (its RC-E):
+  on 6ea092b and on the fix, `asking` false, 0 probes, stops [10], the spawn
+  unlooked; on m15 (the timer left running at every overrule) `asking`
+  true, 2 probes, stops [10, 11], the spawn stopped. The look the check
+  rules out is the only look at a surviving player there, and the order is
+  the one the guard "D-PLY-87 (a play then a stop inside the window still
+  looks)" holds, with a stale answer between the play and the stop. Filed
+  as D-PLY-96 (P4, open, pre-existing, not seen live (node only)) rather
+  than changed in this item: the code the rechecks verified stays, the
+  candidate is read and named on the row (leave the timer running at an
+  overrule an intent caused; keep the stop where no intent moved the
+  counter, applyProbe's start queued behind the probe), and m15's ends over
+  the wider grids are unread. Pinned as "D-PLY-96 (open, the residual
+  pinned)": the RC-E order with its unused start-answer parameter dropped
+  (the stop clears the play before its start goes out, so both of RC-E's
+  start answers ran alike), two rows. Red first, through the fast driver
+  (the service block through the end of D-PLY-80's checks, filtered to this
+  check and the overrule check): green on the fix; red on 6ea092b's
+  Service-player.js and Service.qml by the timer cell alone (true there),
+  its ends 6ea092b's; red on m15 with the look ([10, 11], 2 probes). The
+  overrule check is green on the fix, red on 6ea092b by the same timer
+  cell, and red on m15 by its look (`asking` true, 2 probes, stops [10],
+  the player gone in its world). The overrule check's comment
+  now says it holds P1's control as built and that a fix of D-PLY-96
+  amends its first row; its "green on 6ea092b by its ends" was false (red
+  there by the timer cell), and so was the D-PLY-90 check's wording of the
+  same kind -- both corrected.
+
+**The nits.**
+- Taken: D-PLY-85's bracket now says the number is also spent at the three
+  restarts; D-PLY-93's row says which pairings were driven (the health
+  tick's no-player and unreadable answers, the hunt's unreadable one) and
+  that the hunt's no-player answer is read; D-PLY-94's row describes its
+  pin's fourth row ("inflight-busy | idle", 0 probes, stops [8]); D-PLY-92
+  to D-PLY-95 carry "under the owner's standing authority of 2026-11-09";
+  "D-PLY-91 (a)"'s comment says the END moves only with both halves
+  removed and the check is red on m2 alone by its count cell; "D-PLY-85
+  (the re-read spent)" is retitled again, since its busy / idle @8 row is
+  the hunt's idle answer read as the second read: "... is kept through that
+  probe's no-player or unreadable answer and goes out once the slot is free
+  (an idle one is its second read) ...".
+- Recorded, not changed: "D-PLY-91 (a)" reaches the relay probe through the
+  health tick's handler in an order where the tick does not run; its
+  comment says so, and "D-PLY-91 (b)" holds the same end on a reachable
+  path. The generated checks carry dead code (an unused `own` in the
+  D-PLY-92 pin, a never-taken branch in the D-PLY-93 pin, filtered set-ups
+  in the D-PLY-94 pin, unused world kinds and cells in the LQ check); it
+  cannot change a result, and trimming it is not worth a second red-first
+  pass. The lane's ledger figure (842 rows) came from its own run, not the
+  gate log, which prints the ledger's citation line only; both pass. The
+  confirmation branch's "0 such answers" rests on two independent
+  instrumentations, the lane's and the code recheck's, whose logs were kept
+  outside the tree and whose instrumented copies were not.
+
+**The code recheck's wider evidence, recorded** (6ea092b's code against the
+fix; the lead's call P15 accepts every worse move below, each the class
+already accepted or 4.5's own end).
+- Its own break orders. RC-A, a restart inside the window: equal, but for
+  the restart's ok, an unreadable relay answer, then a stop -- on 6ea092b
+  `asking` false, 0 probes, stops [10] and a false 74021 card; on the fix
+  `asking` true, 2 probes, stops [10, 11], no card. RC-B, two busy fires in
+  a row: with no player or an unreadable answer behind them the fix names Z
+  where 6ea092b named nothing; with the other shell's start @8 listed it
+  names Z where 6ea092b stopped @10; the rest equal. RC-C, an attach and an
+  EOF around a busy fire: behind a no-player or unreadable hunt answer
+  6ea092b sent no probe and left the idle spawn running, the fix sends two
+  and stops it @9; the rest equal. RC-D, a resync after an intent inside
+  one window: with @8 listed 6ea092b stopped the other shell's spawn @10
+  and named nothing, the fix (no carry: `probeRetrySeq` 6, `playSeq` 7)
+  arms afresh and names Y; the rest equal.
+- break-reread-delta's consistent grid, 7,020 rows: 5,459 the same, 12
+  differing in state only, 101 in counts only, 1,448 in their ends. The
+  only rows that lose a name are the 12 accepted y5 rows. Four read
+  `asking` true on 6ea092b and false now: take-overs with an attach, an
+  EOF and a stop at +700 ms, D-PLY-92's class. One moves from Y to Z: S3's
+  fix no longer re-applies the stale intent Y. Every other differing row
+  gains a look, a name, or loses a false card.
+- break-reread-model's BR, 624 rows: 495 differ, 23 worse or mixed by the
+  stops, name and card rule. Six are the accepted y5 rows 197-199 and
+  405-407. Fifteen are idle-world rows where P2 and P3 now give the player
+  this shell cannot identify the second read 4.5 intends, so it is stopped.
+  Two are own-world rows (19 and 435) where D-PLY-89's fix removes the
+  stray re-read that adopted Y after a take-over, and the take-over's own
+  look stops the player the other shell's stop gave up on (D-PLY-80's D3).
+- The code recheck's whole-suite reruns agree with the lane's: the fix
+  4306 checks, 0 failures; the tip's tests over 6ea092b's two files 18
+  failures, the same list one for one; m2 7, m3 3, m4 2, m6 2, m9 1, each
+  the lane's count; r1 to r3 each redden their six restart rows; m15 only
+  the overrule check. Every write of the four properties and every timer
+  control matches the Q1 table; no other behavioural hunk; every `playSeq`
+  writer spends; the key-mutation patches apply, 20 of 20.
+
+**Counts.** Node 4306 -> 4307 (NODE_CHECKS_MIN), the D-PLY-96 pin; python
+3177 unchanged. The board 843 rows (D-PLY-96 added). Service.qml and
+Service-player.js unchanged since e7c0ad4 (147,570 and 246,194 bytes, 60
+player functions, 167 forwarders). The crash journal read 89 before and
+after; this settle started no Qt process. The full gate runs on the merged
+tree before the push. Node only; nothing was watched on a real player; the
+cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
+condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84,
+D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 together.]
+
 ## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
 
 Constraint 8 says a Nerd Font glyph is written by code point and "verified

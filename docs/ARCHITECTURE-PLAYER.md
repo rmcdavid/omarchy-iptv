@@ -1260,8 +1260,11 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   `probeRetrySeq` with the counter while no intent has moved it since the
   arm (D-PLY-90, the lead's call P3), so the timer's test, unchanged word
   for word, overrules the re-read for an intent alone; the candidate
-  recorded on D-PLY-90's row, `&& probeRetryPast < 0`, is withdrawn: this
-  shell's own restarts leave the number, and it sent the re-read after them.
+  recorded on D-PLY-90's row, `&& probeRetryPast < 0`, is withdrawn: on
+  6ea092b and on the judge's synthesis this shell's own restarts left the
+  number, and it sent the re-read after them (design-reread-model's RP).
+  Since P7 the restarts spend the number, so on the fix the two would act
+  alike (read, not driven); the carry stands on the lead's call P3.
 - **Spent** -- the count, the memo and the number cleared, the timer stopped
   -- at the re-read's own answer whatever it finds (a no-player or an
   unreadable one: the guarded clears, now with the count and the memo
@@ -1271,10 +1274,10 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   probeOverruled (a stale answer, or the fire's overrule). A play, a stop
   and the three restarts (restartPlayer, relaunchTimer's restart,
   reestablishAdopted's restart) are intents: each spends the count, the
-  memo and the number at once, and a stopped start's intent while the
-  timer runs (`timedOutPlay`, which the overrule drops 500 ms later), and
-  leaves the timer to run out to its overrule (the lead's calls P1 and
-  P7). Left set, the next idle answer about the intent's own player inside
+  memo and the number at once and leaves the timer to run out to its
+  overrule (the lead's calls P1 and P7); the play and the three restarts
+  also drop a stopped start's intent while the timer runs (`timedOutPlay`),
+  and a stop leaves it to the overrule, which drops it 500 ms later. Left set, the next idle answer about the intent's own player inside
   the window was taken for the second read and that player stopped (the
   judge's S3, and its three restart siblings, each driven red on 6ea092b).
 - **The busy fire** (the lead's call P2): a fire that meets a probe in the
@@ -1288,7 +1291,10 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   from the timer as well as the count, so a stop pressed while the re-read
   is owed looks even after the observer's attach reset the count or a play
   spent it; with nothing attached its look and backstop ask, as D-PLY-75
-  has it.
+  has it. That look can stop the other shell's later start (B1: by design,
+  under D-PLY-88's ruling that the user's own stop keeps its intent). A
+  stale answer's overrule stops the timer, so a stop after it does not look
+  (D-PLY-96, filed).
 - **The confirmation branch** (the judge's open item 3, read and searched,
   not reached): a backstop that arms a confirmation while the re-read's own
   probe is out would take that answer before every write of the re-read's
@@ -1307,8 +1313,12 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   the idle spawn with nothing listed yet, that answer is the second read and
   stops it (@9), which is the end 6ea092b gives the same world with no
   second answer or a no-player one; 6ea092b's named Z there came from the
-  garble. The single re-read deciding "unidentifiable" before another
-  shell's start reaches the census is a stated design limitation (D-PLY-95).
+  garble. That holds the 16 LQ rows, committed with that end, and, not
+  committed, break-reread-model's BR rows 197-199 and 405-407 and
+  break-reread-delta's 12 consistent-grid rows (stop @9, or @7 on the
+  reattach base). The single re-read deciding "unidentifiable" before
+  another shell's start reaches the census is a stated design limitation
+  (D-PLY-95).
 - **Filed** (the lead's calls P8 and P11; each P4, open, node only):
   D-PLY-92, a take-over that the observer's EOF ends while its player
   lives leaves that player unlooked (D-PLY-89's stray re-read was the only
@@ -1316,7 +1326,10 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   the window settles a stopped start as not found, so a later adoption of
   its Y comes under a false card; D-PLY-94, a stop with nothing attached
   right after this shell's own start answered ok never looks; D-PLY-95,
-  the design limitation above.
+  the design limitation above; and, on the code recheck of e7c0ad4 (the
+  lead's call P14), D-PLY-96, a play's stale answer that overrules the
+  re-read stops its timer, so a stop after it with nothing attached leaves
+  a stopped start's idle spawn unlooked.
 - Node only: driven through Service.qml's and Service-player.js's own
   functions with the census double, nothing watched on a real player. The
   cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the

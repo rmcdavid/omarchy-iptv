@@ -24363,7 +24363,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // overrules the re-read: the resynced row was [..., false, 0, -1, null,
     // ...] and is [..., true, 10, -1, "t:z", ...], `after` unchanged [7, 9,
     // true] (red on m6). (c) is unchanged (red on m18).]
-    checkCall("D-PLY-85 (the re-read spent): a re-read whose fire meets the socket hunt's probe in the slot is kept, not answered by that probe, and goes out once the slot is free; one a resync inside its window moves is carried, not overruled; its own unreadable answer drops it", () => {
+    checkCall("D-PLY-85 (the re-read spent): a re-read whose fire meets the socket hunt's probe in the slot is kept through that probe's no-player or unreadable answer and goes out once the slot is free (an idle one is its second read); one a resync inside its window moves is carried, not overruled; its own unreadable answer drops it", () => {
       const rows = [["busy", "no player"], ["busy", "unreadable"], ["busy", "idle @8"], ["resynced", "no player at record 8"]].map(([kind, ans]) => {
         const h = withThree(bootPlayer())
         const runs = runs80(h)
@@ -24583,7 +24583,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // the idle player outlives it. On 6ea092b the unreadable answer cleared
     // `probeRetried`, the stop read `asking` false, and nothing looked: 0 probes,
     // stops [7]. Kept, the count and the timer both make `asking` true (the
-    // judge's ablation: red only with both the keep and the timer term removed).
+    // judge's ablation: the END moves only with both the keep and the timer
+    // term removed; the check is red on m2 alone through its count cell,
+    // [false, 0, true] where it holds [true, 0, true]).
     checkCall("D-PLY-91 (a): another probe's unreadable answer inside the re-read's window keeps its count, so a stop pressed in the rest of that window with nothing attached looks, and stops the idle player that outlived it; with no second answer, or a no-player one, the same", () => {
       const rows = []
       for (const second of ["none", "garbage", "nop"]) {
@@ -25022,7 +25024,8 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // now carries `probeRetrySeq`, red on m6), or Z found playing at record 8 on
     // the stopped-start path (health, hunt) and a wait's (health): adopted, and
     // the re-read's timer stopped at that adoption, so no re-read goes out after
-    // it (green on 6ea092b by its end; red on m14).
+    // it (the same end on 6ea092b, red there by the timer cell alone, which
+    // read true; red on m14).
     checkCall("D-PLY-90 (a resync inside the window): the health tick's or the hunt's second answer under record 8 -- no player under the other shell's start @8, or Z found playing there -- carries the re-read along: the start waited out and Z named, or Z adopted with no re-read after it", () => {
       const rows = []
       for (const path of ["stopped", "wait"]) for (const second of ["health", "hunt"]) for (const ans of ["found Z @8", "idle @8 listed", "idle @8 alone", "z8"]) {
@@ -25231,8 +25234,16 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // play of Z queues its start behind the hunt's last try; the hunt's answer
     // at +400 ms is stale (overruled); the user stops at +450 ms with nothing
     // attached. With the timer left running at the overrule the stop would read
-    // `asking` true through it and look at a world nothing asked about. Green
-    // on 6ea092b by its ends; red on m15.
+    // `asking` true through it and look. Red on 6ea092b by the timer cell
+    // alone, its ends 6ea092b's; red on m15.
+    // [2026-12-01, the lead, on the code recheck of e7c0ad4 (the lead's call
+    // P14 under the owner's standing authority of 2026-11-09): this check holds
+    // P1's timer control as built, and its no-look end is not a desirable one.
+    // In this world the probes after the stop find the player gone; where the
+    // stopped start's idle spawn is alive and outlives the stop, the same
+    // no-look leaves it unlooked, the same on 6ea092b, and the look this check
+    // rules out is the only look at it: D-PLY-96, filed and pinned below. A
+    // fix of D-PLY-96 amends this check's first row.]
     checkCall("D-PLY-89 (the timer stopped at an overrule): a play's stale answer inside the re-read's window overrules it and stops its timer, so a stop pressed after it with nothing attached asks no more than on 6ea092b; a stop alone looks", () => {
       const rows = []
       for (const v of ["play, stale answer, stop", "control: stop only"]) {
@@ -25267,6 +25278,55 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       return rows
     }, [["play, stale answer, stop", [false, -1, false, "-"], "asking false", "probes 0", "stops [10]", "named null", "cards []"], ["control: stop only", [true, 7, true, "probe"], "asking true", "probes 3", "stops [9]", "named null", "cards []"]])
+
+    // D-PLY-96 (P4, open; the code recheck of e7c0ad4's RC-E, filed on the
+    // lead's call P14 under the owner's standing authority of 2026-11-09). The
+    // order above, with the stopped start's idle spawn ALIVE: every probe finds
+    // it idle under record 7 until a stop of this shell's past the user's
+    // takes. The play's stale answer overrules the re-read and stops its timer,
+    // so the user's stop at +450 ms reads `asking` false and opens no look; the
+    // spawn outlives the stop (stops [10]) and nothing looks at it: 0 probes.
+    // The play's start never went out (the stop came first). The same on
+    // 6ea092b, whose `asking` did not read the timer. With the timer left
+    // running at the overrule (m15) the stop looks and stops the spawn: 2
+    // probes, stops [10, 11]. The control, the stop alone inside the window,
+    // looks and stops it on every code. Pinned as it stands on the fix.
+    checkCall("D-PLY-96 (open, the residual pinned): a play's stale answer that overrules the re-read stops its timer, so a stop pressed after it with nothing attached leaves the stopped start's idle spawn unlooked; a stop alone looks and stops it", () => {
+      const rows = []
+      for (const v of ["play, stale idle answer, stop", "control: stop only"]) {
+        const h = withThree(bootPlayer())
+        const runs = runs80(h)
+        const o = own83(h)
+        for (const t of ["probeRetryTimer", "stopSettleTimer", "stopLookTimer", "foreignHoldTimer"]) h.driveTimer(t)
+        hunt85(h)
+        const seq = stoppedStart85(h, o, runs, 2700)
+        const t1 = h.clock
+        if (v.indexOf("control") !== 0) {
+          h.elapse(t1 + 350 - h.clock)
+          h.root.play(Z.id, true, "")
+          h.drain()
+          h.elapse(50)
+          if (h.ids.playerProc.running && h.root.playerKind === "probe") exit(h, o.with(idle85(seq), []))
+        }
+        h.elapse(Math.max(0, t1 + 450 - h.clock))
+        const atStop = [h.root.probeRetried, h.root.probeRetryPast, h.ids.probeRetryTimer.running, h.ids.playerProc.running ? h.root.playerKind : "-", named28(h)]
+        h.root.stop()
+        h.drain()
+        const asking = h.root.stopOlderStartOk
+        const userStop = h.root.stopSeq
+        let probes = 0
+        for (let i = 0; i < 160; i++) {
+          h.elapse(250)
+          if (!h.ids.playerProc.running) continue
+          if (h.root.playerKind !== "probe") { exit(h, JSON.stringify({ ok: false, kind: "player.start", error: { code: "busy", message: "x" }, seq: lastSeq80(runs) })); continue }
+          probes++
+          const mine = stops80(h).filter(s => s > userStop)
+          exit(h, mine.length ? o.with(GONE80(Math.max.apply(null, mine), []), []) : o.with(idle85(seq), []))
+        }
+        rows.push([v, atStop, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "cards " + JSON.stringify(cards28(h)), "runs " + runs.join(",")])
+      }
+      return rows
+    }, [["play, stale idle answer, stop", [false, -1, false, "-", "t:z"], "asking false", "probes 0", "stops [10]", "named null", "cards []", "runs probe,start:t:y@7,probe,probe"], ["control: stop only", [true, 7, true, "probe", "t:y"], "asking true", "probes 3", "stops [9,10]", "named null", "cards []", "runs probe,start:t:y@7,probe,probe,probe,probe"]])
 
     // D-PLY-92 (P4, open; break-reread-delta's B2, filed on the lead's call
     // P8). A reattach arms the re-read over an idle player under record 5; the
