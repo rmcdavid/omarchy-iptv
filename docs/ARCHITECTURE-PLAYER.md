@@ -962,7 +962,14 @@ P15 in a nested headless cage (QA-RESULTS "D-PLY-80's D5: the cross-shell race i
   its first probe answer or at its first IPC answer played its channel,
   named, recorded and kept to 30 s (arms B and C, 12 of 12 each), on real
   players. With the shell's own start still pending beside the stop (AS),
-  both were listed and it took the stop over and named nothing.
+  both were listed and it took the stop over and named nothing (7 of 7,
+  smoke3 and whole, reported and not gated; the same on 621937e, 4 of 4,
+  where no player was up at that first probe either) [2026-12-02,
+  lane-d5fix, from the records recheck of 15078fe: AS never placed the
+  window, a live player while the stop waits, and no gated arm held the
+  stop behind the shell's own start: they held it behind an outside
+  flock(1), as the judge's plan words it; whether that meets D5 is the
+  lead's call].
 - On 621937e, before the census, the same probe adopted and named the
   player the stop then laddered (arm A, 5 of 5) and the play was lost (arm
   B, 5 of 5); on a clone of 18f4ae3 with the census ignored in applyProbe,

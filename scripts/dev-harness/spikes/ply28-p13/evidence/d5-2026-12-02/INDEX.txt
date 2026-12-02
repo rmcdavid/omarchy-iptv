@@ -19,5 +19,14 @@ m2.diff.txt are the one-line mutants M1 and M2 ran with.
   whole    ef6e1a7                             the whole scenario, --race-trials 20
   base1b   --baseline 621937e (ef6e1a7)        --only P15, 5 per arm, 4 AS
 
+Added by lane-d5fix (2026-12-02): three runs of the measure recheck of
+15078fe, from its own clone of d5cage (written <clone>), through the same
+rig, redacted the same way:
+
+  recheck-tip1     15078fe                       --only P15, 4 per arm, 1 V8/V8L
+  recheck-base1    --baseline 621937e (15078fe)  --only P15, 3 per arm
+  recheck-cardmut  15078fe + recheck-cardmut.diff.txt
+                                                 --only P15, 1 per arm, 1 H83
+
 docs/QA-RESULTS.md, "D-PLY-80's D5: the cross-shell race in a cage
 (lane-d5cage, 2026-12-02)", is the record; these are its evidence.

@@ -1,0 +1,12 @@
+diff --git a/Service-player.js b/Service-player.js
+index dfec764..0ff9e48 100644
+--- a/Service-player.js
++++ b/Service-player.js
+@@ -1818,6 +1818,7 @@
+     stopSettleTimer.restart()
+     stopLookTimer.restart()
+     root.noteSessionOutcome("stopped")
++    root.notify("playerStopped", { name: "x" })
+     root.settleTimedOutPlay(false)
+   }
+ 

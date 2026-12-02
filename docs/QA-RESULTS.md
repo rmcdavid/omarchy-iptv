@@ -35785,10 +35785,21 @@ The instruments:
   no string of the reply). Read at the stdout collector's streamFinished,
   which a collector with waitForEnd raises before the Process's `exited`:
   the service's own exit handler can start the next verb on the same slot.
-  It watched 19 Processes in every shell of every run ("probe watch 19").
+  It watched 19 Processes in every shell P15 started ("probe watch 19", in
+  all 167 trial logs) [corrected 2026-12-02, lane-d5fix, from both rechecks
+  of 15078fe: this said "in every shell of every run"; in the whole run L4's
+  shell, running v0.16.0's keepLoaded Service, logged "probe watch 17"].
 - L_PY's `cross` sampler, every 50 ms: the socket's players, the lock's
   holder from /proc/locks (read; no lock taken) and every helper `player
   start|restart|stop|probe|orphan-check` on the socket, as `verb@seq:pid`.
+  [2026-12-02, lane-d5fix, from the measure recheck of 15078fe: 50 ms is the
+  sampler's sleep, not its spacing. Read over the 167 kept samples files of
+  this section's runs: a median 67 ms between samples, 99 in 100 under
+  95 ms, the largest gap 0.28 s (base1b's B05); every file ends with its
+  END line and spans at least 30.2 s. Nothing in crossverdict asks either
+  of a trial, so "never two at a 50 ms sample" means at every sample the
+  sampler took, and a sampler that died early would leave "never two" and
+  arm A's "no player but P0" passing on nothing; proposed to the lead.]
 - `crossverdict` (A's stop, when it was last seen and first missed, which
   verb took the lock after the hold, P0's end, the other players, the most
   at once, the window) and `crosskept`.
@@ -35808,7 +35819,7 @@ scripts/dev-harness/spikes/ply28-p13/evidence/d5-2026-12-02/ (the paths
 written as <tree>, <clone> and <p>). Load is the 1, 5 and 15 minute averages
 scenario.sh printed at its start and end.
 
-| Run | Transcript | Tree | Options (all `--only P15` but the last) | Local time | Load | Result |
+| Run | Transcript | Tree | Options (all `--only P15` but whole) | Local time | Load | Result |
 |---|---|---|---|---|---|---|
 | smoke1 | player-20261202-052241-1082688 | 054d299 + the segment's draft | `--cross-trials 1 --cross-v8-trials 0` | 05:22-05:24 | 3.10 0.88 0.55 / 4.14 1.84 0.93 | 20 of 20 |
 | base1 | player-20261202-052514-1090365 | `--baseline 621937e` (harness of the draft) | `--cross-trials 5 --cross-v8-trials 0` | 05:25-05:36 | 2.31 1.63 0.89 / 3.19 1.99 1.41 | 15 of 20: 5 red (red first, below) |
@@ -35887,6 +35898,14 @@ began (ms); "Record" is the session record on disk at 30 s.
   took the lock); no other player came; the record read NOSESSION. Each A
   trial's later probes are the take-over's look (+7.72-8.23 s) and backstop
   (+20.96-21.48 s), both `running:false record:<R+1> pending:none`.
+  [2026-12-02, lane-d5fix, from the measure recheck of 15078fe: a reading is
+  an `ipc state` every 0.2 s, and it stalls under load. The largest gap
+  between two readings of an arm-A trial in this section's runs was 1.77 s
+  (base1b's A01; 1.58-1.64 s in four others), so a naming shorter than a
+  gap would not be seen. On 621937e the restarted shell named the player
+  from its first named reading to its last for 0.43-1.72 s (2 to 5
+  readings), and all 10 arm-A trials there saw it: a limit, not a wrong
+  verdict. The record is read once, at 30 s (F-HARNESS-140).]
 - B and C: both orders at the lock were met. Where A's stop took it first,
   P0 was laddered and B's start spawned a new player (others 1): B 7 of 12,
   C 5 of 12. Where B's start took it first, it adopted P0 and A's stop was
@@ -35896,6 +35915,17 @@ began (ms); "Record" is the session record on disk at 30 s.
   `none`, or the later of two holders, in some trials. Kept from 4.11-4.67 s
   after the stop; at 30 s every B and C trial was attached, named t:live1,
   playing, time-pos advancing, its record t:live1.
+  [2026-12-02, lane-d5fix, from the measure recheck of 15078fe: the window
+  premise asks when the restarted shell's first PROBE answered, not when
+  the play landed, so a play issued late (after A's stop had taken the lock
+  and laddered P0, a slow `ipc` under load) would pass B or C as a plain
+  start on either tree. Read from the kept samples, the restarted shell's
+  start was first sampled 0.99-1.69 s before A's stop was last sampled in
+  all 34 B and C trials of main and whole (and at least 0.82 s before it in
+  the recheck's 8 on 15078fe, tip1's B03 the least), so no kept verdict
+  rests on a late play. Nothing checks it per trial: proposed to the lead
+  (record when play_asap returned, and count a B or C trial `missed` unless
+  that is at or before A's stop's last sample).]
 - No card and no other notice in any trial; the coredump journal read 89
   before and after.
 
@@ -36008,9 +36038,13 @@ The main run's six trials (and smoke2's two, the same):
   so B adopted P0 and named t:live1, which played on to 30 s, attached and
   named. That is the row's "the user's stop is lost, the player plays on and
   is named". Two things the row does not say: the session record read
-  NOSESSION throughout (A's own stop() retired it before the restart), so a
-  later death of that player is one no record describes; and no card or
-  notice was posted. D-PLY-81 stays open; its row gets a dated bracket.
+  NOSESSION at 30 s, the one time P15 reads it, and which writer retired it
+  is not read (F-HARNESS-140); if it was A's own stop(), a later death of
+  that player would be one no record describes (a reading, not observed);
+  and no card or notice was posted. D-PLY-81 stays open; its row gets a
+  dated bracket. [corrected 2026-12-02, lane-d5fix, from the records
+  recheck of 15078fe: this said the record read NOSESSION "throughout" and
+  that A's own stop() retired it before the restart; P15 reads neither.]
 
 ### A's own start pending beside its stop (AS, reported, not gated)
 
@@ -36031,6 +36065,20 @@ is listed, and the shell restarts at once. Seven trials on the tip (smoke3's
   start was superseded (no player at all);
 - nothing named at any reading, no player left at 30 s, the record retired,
   no card: 7 of 7.
+
+[2026-12-02, lane-d5fix, from the records recheck of 15078fe: the stop
+waited behind A's own start in 4 of the 7 (smoke3's AS01 and AS03, whole's
+AS01 and AS02: `lock:start`, one other player sampled) and took the lock
+first in the other 3 (smoke3's AS02, whole's AS03 and AS04). No player was
+up at the restarted shell's first probe in any of the 7, so AS never placed
+D-PLY-80's window (a live player while the stop waits), and it read OK in 4
+of 4 on 621937e (base1b) alike: it tells the trees apart in the census's
+listing alone. So no gated arm, and no AS trial while a player was up, held
+the stop behind the shell's OWN start, as D-PLY-80's row words D5 ("the old
+shell's stop held behind its start on purpose"): the gated arms held it
+behind a lock held from outside by flock(1), as the judge's plan words it
+("holds the player lock for 4 s"). Whether that meets D5 is the lead's
+call.]
 
 ### D-PLY-83's order across two live shells (H83, reported, not gated)
 
@@ -36060,7 +36108,19 @@ ef6e1a7 gives the arm a bridge: once the start is seen holding the lock, a
 second outside holder, flock(1), which blocks, queues behind it, so the
 kernel hands it the lock as the start lets go, ahead of the stop's next
 poll, and it keeps it 2 s; the first hold is 4 s, so the stop (sent at
-about 2.4 s, its wait 6.05 s) outlasts the bridge.
+about 2.4 s, its wait 6.05 s) outlasts the bridge when the start lets go
+within about a second. [corrected 2026-12-02, lane-d5fix, from the records
+recheck of 15078fe: this said the stop outlasts the bridge, without the
+condition. Read from the kept samples: in 14 of the 15 bridged trials
+(base83b 4, tip83 8, whole 2) the start held the lock about 0.9 s and the
+stop took it as the bridge let go, at about 7.0 s. In the whole run's H8301
+the start held it 4.6 s, to about 8.6 s; shell 1's stop gave up at 8.8 s
+while the bridge held the lock (stopgone 8.88); shell 2's next probe
+(+12.95 s, `running:true record:S launch:current pending:none`) found the
+start's player and stopped it with a stop of its own (the take-over's
+survivor rule, V8's path), and the player was gone at about 14.1 s. Shell 2
+named nothing, so the trial reads OK, but it is not the order this section
+describes, and nothing in the arm's line tells it apart.]
 
 | Run | Tree | Trials | The start first, with the bridge (the window) | Shell 2 named t:live1 | The stop first | Players left at 30 s | Cards |
 |---|---|---|---|---|---|---|---|
@@ -36120,17 +36180,26 @@ assertions, the floor (223 with the two skips) green.
   green.
 - P15: 20 of 20; its 15 gated trials OK (the table below); V8 3 of 3
   nothing played, V8L 3 of 3 D-PLY-81's shape, AS 4 of 4 OK, H83 4 of 4 OK
-  (3 with the bridge, so in the window).
+  (3 with the bridge: in H8302 and H8304 the stop outlasted it, D-PLY-83's
+  window; in H8301 the stop gave up while the bridge held the lock and
+  shell 2's look stopped the survivor, above) [corrected 2026-12-02,
+  lane-d5fix, from the records recheck of 15078fe: this said all 3 were in
+  the window].
 - L7, L8 and L10 read P0's last sample and first miss 15.07 / 15.13,
   15.28 / 15.34 and 15.31 / 15.36 s after the shell named its channel,
   inside 13-23 s: F-HARNESS-138's NONE did not recur, and L7 was green.
 - Notices. Before P15 the rig's own stand-in logged three: P7's "Stream
   failed" (the dead channel P7 plays on purpose) and two "Bar setting
   ignored", one of them P8's second shell, which starts fresh with
-  `--playlist`. From P15 on the scenario's stub logged eight "Bar setting
-  ignored" (four from H83's second shells; the rest not attributed: neither
-  stub stamps a time) and three "Playlist refreshed" (L7's, L8's and L10's
-  refreshes). No player card from P15.
+  `--playlist`. The scenario's stub, read once at the run's end, held eight
+  "Bar setting ignored" and three "Playlist refreshed" (L7's, L8's and
+  L10's refreshes), all logged from L1 on: L1's `l_notify_stub` empties the
+  log P15's shells had written to, so none of the eight is H83's, and what
+  P15's shells logged in this run is unknown. Every P15 trial line reads
+  `cards +0, other notices +0`, deltas read live before L1 and kept in the
+  console. [corrected 2026-12-02, lane-d5fix, from the records recheck of
+  15078fe: this said "From P15 on" and gave four of the eight to H83's
+  second shells.]
 - The crash journal read 89 before and after.
 
 | Trial | Class | First probe (s) | Its pending | A's stop seen to / gone (s) | P0 gone (s) | Other players | Window | Named | Kept | At 30 s | Record |
@@ -36161,10 +36230,36 @@ above). These went red in no run and on no mutant:
   players and card; the coredump journal. "No player" is crossverdict's
   `others`, `max` and `p0gone`, driven both ways in qa-lib-test, and V8L
   read PLAYED live; the card checks are the L segments' notify_cards and
-  notify_others, read here from the scenario's own stub, which posted no
-  player card in any run (every notice it logged was "Bar setting ignored",
-  one per H83 second shell, which starts fresh with `--playlist` as P8's
-  does).
+  notify_others, read here from the scenario's own stub, and no trial of
+  any run read a card or another notice (each trial line's `cards +0,
+  other notices +0`). [corrected 2026-12-02, lane-d5fix, from both rechecks
+  of 15078fe: this said every notice the stub logged was "Bar setting
+  ignored", one per H83 second shell. The stub's log ($SCRATCH/notify.log,
+  in each run's private harness folder) was kept by no run; the notify.log
+  kept beside each run in the lane's scratch is rig.sh's stand-in, which
+  `l_notify_stub` replaces at the same path before P15's first restart, so
+  it is empty in every `--only P15` run. lane-d5cage read the stub's line
+  count live in ten of the eleven `--only P15` runs (base1b's never) and
+  its text in main (four "Bar setting ignored") and whole (read after L1
+  had emptied it, above): no line in the five runs with no H83 arm, and as
+  many lines as H83 trials in the other five, which is how they were given
+  to H83's second shells, by count and not by poster.]
+  [2026-12-02, lane-d5fix: A:CARD and B:CARD have since been seen red. The
+  measure recheck of 15078fe ran `--only P15 --cross-trials 1
+  --cross-v8-trials 0 --cross-h83-trials 1` in a cage on 15078fe plus one
+  line, `root.notify("playerStopped", { name: "x" })` after
+  settleOlderStop's noteSessionOutcome (Service-player.js): 19 passed, 2
+  failed, A:CARD and B:CARD 1 of 1 each, the stub logging three "Playback
+  stopped" and one "Bar setting ignored"; C:CARD stayed OK, its play owed
+  so that settleOlderStop never ran, by the recheck's reading (transcript
+  player-20261202-092557-1804405; its console and the mutant are committed
+  beside this section's evidence as recheck-cardmut.console.txt and
+  recheck-cardmut.diff.txt). C's card
+  check is still unseen red, and no card check has a control: P15 does not
+  run L1's and L4's `l_py notifier` reading, so its card checks would pass
+  with nothing logged if a shell did not resolve the stub; the recheck read
+  one restarted shell's PATH beginning with the stub's folder (tip1), once,
+  by hand. Proposed to the lead: the notifier reading in the card class.]
 - **F-HARNESS-140** (filed, P4): arm A's record check read NOSESSION in
   every arm-A trial of every run, on 621937e (where the restarted shell
   adopted the player and the stop laddered it) and on M1 alike, so it never
@@ -36238,6 +36333,13 @@ above). These went red in no run and on no mutant:
   lock hold shorter than a sample.
 - Every run was under pixman with the player on the software-GPU lever, at
   load 0.7-3.7; nothing was run on the owner's desktop or a real GPU.
+- [2026-12-02, lane-d5fix, from the rechecks of 15078fe] Read from the kept
+  files only, and checked by no trial: that a B or C play landed inside the
+  window (the premise asks when the first probe answered); that the `cross`
+  sampler covered the 30 s; that P15's shells resolved the logging stub.
+  Arm A's readings can be 1.8 s apart. The stub's own log is kept by no
+  run. Each is a proposal to the lead in "The rechecks of 15078fe, settled"
+  below.
 - Whether the release condition (D5) is met is the lead's to settle.
 
 The crash journal read 89 at this lane's start (05:02), after every run, and
@@ -36252,3 +36354,91 @@ before 18f4ae3 was made, after a first run whose one red was
 tests/test_epg.py's 2,000-channel fetch at 2.39 s against its 2.0 s bound
 (1.12 s alone, right after); the gate on the records commit is in this
 lane's result.
+
+### The rechecks of 15078fe, settled (lane-d5fix, 2026-12-02)
+
+**[2026-12-02, lane-d5fix: two rechecks read 15078fe, lane-d5cage's tip. The
+measure recheck ran three caged runs from its own clone through rig.sh's
+SCENARIO arm (tip1: 15078fe, `--only P15 --cross-trials 4
+--cross-v8-trials 1`, 21 passed and 0 failed, P15 20 of 20; base1:
+`--baseline 621937e --only P15 --cross-trials 3`, 16 passed and 5 failed,
+as the lane's base1; cardmut, under "Never seen red" above) and re-read the
+lane's kept consoles, transcripts, polls and samples; the records recheck
+read the diff whole against the committed evidence. Neither found a gated
+verdict wrong; both found records that said more than the kept files show.
+This lane held no display: it started no cage, quickshell, qml or player.
+It read both rechecks, lane-d5cage's kept evidence (its scratch `runs/`:
+the consoles, transcripts, per-trial .poll, .samples and .log files and
+procs), the recheck's kept consoles, and lane-d5cage's own session record
+of its reads of the stub's log, and re-derived each figure below from those
+files before writing it.]**
+
+- **Corrected where they stand, each with its own bracket.** D-PLY-80's
+  row: run "main" credited with the AS arm, which ran only in smoke3 and
+  whole; a separate clause now says what AS showed, and that no gated arm
+  held the stop behind the shell's own start (the lead's call whether the
+  outside flock(1) meets D5); docs/ARCHITECTURE-PLAYER.md 4.5's AS sentence
+  with it. D-PLY-81's row and the V8L bullet: the record "read retired
+  throughout" and its writer named, where P15 reads it once, at 30 s, and
+  reads no writer. F-HARNESS-137's row, the whole run's notices and "Never
+  seen red": counts and attributions resting on a log no run kept, the
+  whole run's eight given in part to H83's shells after L1 had emptied the
+  log, and ten of eleven runs called "every run". F-HARNESS-140's row:
+  every run's arm-A count (37 of 37), and the take-over's own writer. H83's
+  bridge, here and in player-scenario.sh's comment above p15_h83: the stop
+  outlasts it only when the start lets go within about a second, and the
+  whole run's H8301 is the exception. "probe watch 19" and the run table's
+  header.
+- **Added from the kept files.** The sampler's real spacing and coverage;
+  arm A's reading gaps against how long 621937e named the player; when B's
+  and C's plays started against A's stop's last sample; A:CARD and B:CARD
+  seen red on the recheck's mutant. The recheck's three consoles and its
+  mutant are committed beside this section's evidence, redacted as the
+  lane's own (recheck-tip1, recheck-base1 and recheck-cardmut .console.txt,
+  recheck-cardmut.diff.txt; INDEX.txt names them).
+- **qa-lib-test.sh's P15 stand-ins** (the records recheck's nit) are now
+  signalled through qa_signal_named, by the `-c` text each was started
+  with, as the PV_PIDS stand-ins above them are, and waited for with a
+  bound, instead of a plain `kill` of a pid bash may already have reaped.
+  Shown both ways over the six stand-in shapes, each started as the section
+  starts it: with that needle every one answered 0 and ended within 3 s;
+  with a needle one character off every one answered 1 and was alive 3 s
+  later. The section alone: 10 of 10 on the tree. Not a check, so no count
+  moves (qa-lib-test 905).
+- **Not fixed here, proposed to the lead.** Each changes what P15 gates or
+  keeps, and each would be seen only in another caged run:
+  1. record when play_asap returned, and count a B or C trial `missed`
+     unless that is at or before A's stop's last sample (the measure
+     recheck's should-fix; no kept verdict is affected, above);
+  2. read `l_py notifier` of each restarted shell in the card class, as L1
+     and L4 do (both rechecks' nit);
+  3. count a trial whose samples lack END, or span under 30 s, as `missed`
+     (the measure recheck's nit);
+  4. keep the stub's log: copy `$SCRATCH/notify.log` into P15's trial folder
+     at the end of p15_run, before L1 empties it, so the next count of
+     F-HARNESS-137's cards is read from a kept file (both rechecks);
+  5. F-HARNESS-140's two options, as its row states them.
+  And the AS arm and H83 stay reported, not gated (lane-d5cage's proposal
+  5); a gated H83 would also need H8301's shape told apart.
+- **Searched (rule 15)**, over lane-d5cage's whole diff (054d299..15078fe)
+  and the rows and paragraphs it touched, by shape: every place the AS arm
+  is named (D-PLY-80's row, 4.5's bracket, this section's run table, the
+  red-first bullets: only the first two said more than AS ran, both
+  corrected); every "throughout" (V8L's bullet and D-PLY-81's row,
+  corrected; D-PLY-80's row uses it of other text); every count of the
+  stub's notices or "Bar setting ignored" (F-HARNESS-137, the whole run,
+  "Never seen red", corrected; the per-trial `cards +0, other notices +0`
+  are kept in every console and stand); every "outlasts" (the H83
+  paragraph and the scenario's comment, corrected); every "probe watch"
+  (one, corrected); every "5 of 5" (F-HARNESS-140, corrected; 4.5's
+  bracket and D-PLY-80's earlier "Not run" bracket give one run's count on
+  621937e, which is base1's, and the red-first table names its run); every
+  "50 ms" (the arm text and two of the scenario's check names keep it as
+  the sampler's nominal period; the bracket on the `cross` bullet says what
+  the spacing was).
+  The other plain `kill`s of this shell's own children in qa-lib-test.sh
+  (rp_deaf and rp_kind, the gdb trim's `kept`) are older than this segment
+  and were left as they are.
+
+Crash journal: 89 at this lane's start, after the P15 section's run and at
+the end. The counts at the gate on this lane's commits are in its result.

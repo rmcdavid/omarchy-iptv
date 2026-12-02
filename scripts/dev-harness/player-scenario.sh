@@ -1443,8 +1443,13 @@ p15_trial() {
 # outside holder (flock(1), which blocks, so the kernel hands it the lock
 # as the start lets go, ahead of the stop's next poll) keeps it 2 s more,
 # and the hold's 1 s poll lands inside. The hold is 4 s, so the stop (sent
-# at about 2.4 s, its wait 6.05 s) still outlasts that bridge. Shell 2
-# should name nothing in the 30 s and no player should be left.
+# at about 2.4 s, its wait 6.05 s) outlasts that bridge when the start lets
+# go within about a second (14 of the 15 bridged trials of 2026-12-02). A
+# start whose own hold runs long can leave the stop to give up while the
+# bridge holds the lock: the whole run's H8301 (the start held it 4.6 s),
+# where shell 2's look then stopped the survivor, which this line reads as
+# OK all the same. Shell 2 should name nothing in the 30 s and no player
+# should be left.
 p15_h83() {
   local n=$1 tag held t0 from2 probe1=NONE r el named=0 lines verdict cards0 notes0 cards notes final left class="" tstop
   local bridge="" taker="" i h
