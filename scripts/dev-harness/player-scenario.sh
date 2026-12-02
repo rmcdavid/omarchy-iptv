@@ -1437,10 +1437,17 @@ p15_trial() {
 # player comes up and the later stop ladders it: the order D-PLY-83 names,
 # where before its fix shell 2's hold adopted and named that player) or the
 # stop does (the start is then superseded and no player comes up). The line
-# says which. Shell 2 should name nothing in the 30 s and no player should
-# be left.
+# says which. D-PLY-83's window is the start gone from the census while its
+# player is up and the stop still waits, and the stop's own 50 ms poll
+# closes it at once; so once the start is seen holding the lock, a second
+# outside holder (flock(1), which blocks, so the kernel hands it the lock
+# as the start lets go, ahead of the stop's next poll) keeps it 2 s more,
+# and the hold's 1 s poll lands inside. The hold is 4 s, so the stop (sent
+# at about 2.4 s, its wait 6.05 s) still outlasts that bridge. Shell 2
+# should name nothing in the 30 s and no player should be left.
 p15_h83() {
   local n=$1 tag held t0 from2 probe1=NONE r el named=0 lines verdict cards0 notes0 cards notes final left class="" tstop
+  local bridge="" taker="" i h
   local poll="$SCRATCH/p15.poll" samples="$SCRATCH/p15.samples" log="$SCRATCH/p15.log"
   tag=$(printf 'H83%02d' "$n")
   if [[ -n $P15_DIR ]]; then poll="$P15_DIR/$tag.poll"; samples="$P15_DIR/$tag.samples"; log="$P15_DIR/$tag.log"; fi
@@ -1454,7 +1461,7 @@ p15_h83() {
   rm -f -- "$samples" "$samples.stop" "$poll"
   l_py cross "$SOCK" "$P15_LOCKF" "$samples" 80 >/dev/null 2>&1 &
   SAMPLER_PID=$!
-  flock -x "$P15_LOCKF" sleep 5 >/dev/null 2>&1 &
+  flock -x "$P15_LOCKF" sleep 4 >/dev/null 2>&1 &
   held=$!
   if ! until_eq "$held" 5 l_py lockpid "$P15_LOCKF"; then
     echo "   P15 $tag: NOHOLD (the lock holder $held was never seen holding the lock)"
@@ -1469,6 +1476,20 @@ p15_h83() {
   probe1=$(p15_first_probe "$SCRATCH/harness2.log" "$from2" 20)
   ipc stop >/dev/null
   tstop=$(p15_ms_since "$t0")
+  # The bridge: the first holder after the 4 s hold, read off /proc/locks;
+  # only a start gets one (a stop first supersedes the start: no window).
+  for ((i = 0; i < 80; i++)); do
+    h=$(l_py lockpid "$P15_LOCKF")
+    [[ -n $h && $h != "$held" ]] && break
+    sleep 0.1
+  done
+  if [[ -n $h && $h != "$held" ]]; then
+    case $(qa_cmdline "$h") in
+      *" player start "*) taker=start; flock -x "$P15_LOCKF" sleep 2 >/dev/null 2>&1 & bridge=$! ;;
+      *" player stop "*) taker=stop ;;
+      *) taker=other ;;
+    esac
+  fi
   while :; do
     el=$(p15_ms_since "$t0")
     (( el < 30000 )) || break
@@ -1484,6 +1505,7 @@ p15_h83() {
   sampler_stop "$samples"
   timeout 15 tail --pid="$held" -f /dev/null
   wait "$held" 2>/dev/null
+  if [[ -n $bridge ]]; then timeout 15 tail --pid="$bridge" -f /dev/null; wait "$bridge" 2>/dev/null; fi
   ( umask 077; tail -c +"$((from2 + 1))" "$SCRATCH/harness2.log" >"$log" 2>/dev/null )
   OMARCHY_IPTV_HARNESS_INSTANCE=2 "$RUN" shell-stop >>"$LOG" 2>&1
   verdict=$(l_py crossverdict "$samples" "$t0" 0 "$probe1" "$held")
@@ -1492,7 +1514,7 @@ p15_h83() {
   [[ -z $left ]] || class="$class,PLAYED"
   [[ $cards == 0 && $notes == 0 ]] || class="$class,CARD"
   class=${class#,}
-  echo "   P15 $tag: ${class:-OK} (reported, not gated; hold 5 s; shell 1's stop sent at +$tstop ms; $verdict -- lock:start with others above 0 is D-PLY-83's order, lock:stop the other; shell 2 named t:live1 in the window: $([[ $named == 1 ]] && echo yes || echo no); at 30 s shell 2 reads $final, players left: ${left:-none}; cards +$cards, other notices +$notes)"
+  echo "   P15 $tag: ${class:-OK} (reported, not gated; hold 4 s; shell 1's stop sent at +$tstop ms; first after the hold: ${taker:-none seen}, bridge $([[ -n $bridge ]] && echo 2 s || echo none) -- a start with a bridge is D-PLY-83's window; $verdict; shell 2 named t:live1 in the window: $([[ $named == 1 ]] && echo yes || echo no); at 30 s shell 2 reads $final, players left: ${left:-none}; cards +$cards, other notices +$notes)"
   echo "   P15 $tag shell 2's probes: $lines"
 }
 # p15_as <n>: D-PLY-80's order 1 as its row tells it, reported and not
