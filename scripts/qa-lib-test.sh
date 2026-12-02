@@ -1589,6 +1589,11 @@ scen rewind "$TDIR/r18" 'echo "PASS R1 back 10"' \
   'printf "%s\n" "$QA_TRANSCRIPT" >"'"$TMP"'/path18"' >/dev/null 2>&1
 T18=$(cat "$TMP/path18" 2>/dev/null)
 ck "a transcript was written under the name rewind" '[[ -n $T18 && -f $T18 ]]'
+# F-HARNESS-141: the same race as section 1's F-HARNESS-8, one section on:
+# `tee` is a separate process, so the sweep below can read the transcript
+# before its PASS line lands, and qa_leak_scan answers 2 for a file with no
+# PASS or FAIL line (904 of 905 once, 2026-12-02). Bounded, as section 1's.
+qa_wait_file "$T18" '^PASS R1 back 10$' 60 || printf 'qa-lib-test: gave up waiting for the R18 transcript to be written\n' >&2
 qa_leak_scan 'PASS|FAIL' "$R18_LEAK" "$T18" >/dev/null 2>&1
 is "R18's own sweep reads it as CLEAN: the transcript's path is not a leak hit" "$?" "0"
 # And the counter-case, so the assertion above is not passing for want of a
@@ -4687,6 +4692,91 @@ sm_m8() {
 is "and the m8 sampler's last sample is taken after its stop: the shell that left reads down, three trials" \
    "$(for sm_i in 1 2 3; do sm_m8; done | tr '\n' ',')" "0 - -,0 - -,0 - -,"
 
+# ============== player-scenario's P15 instruments (D-PLY-80's D5, lane-d5cage)
+#
+# P15's classes are decided by the instruments below, so each is driven both
+# ways here over its own text (rule 12): harness-lib.js's probeAnswerLine
+# (the console line shell.qml writes for each probe answer the service
+# reads) from node; and the scenario's own program (L_PY, taken out whole by
+# the section above) -- lockpid over a lock flock(1) holds, `cross` over
+# stand-ins with a helper's argv shape, and crossverdict and crosskept over
+# sample and poll files written here. Then P15's own floor and its option
+# refusals. New code, so each check is shown red on a one-decision mutant
+# (docs/QA-RESULTS.md, "D-PLY-80's D5").
+section "player-scenario's P15 instruments (D-PLY-80's D5)"
+pal() { node -e '
+const H = require(process.argv[1])
+const verb = process.argv[2]
+const cmd = verb === "probe" ? ["python3", "-I", "/t/bin/omarchy-iptv", "player", "probe", "--socket", "/s"]
+          : ["python3", "-I", "/t/bin/omarchy-iptv", "player", verb, "--socket", "/s", "--seq", "3"]
+process.stdout.write(JSON.stringify(H.probeAnswerLine(cmd, process.argv[3])))' "$ROOT/scripts/dev-harness/harness-lib.js" "$@" 2>/dev/null; }
+is "probeAnswerLine: a probe answer's census as verbs and numbers, in its order" \
+   "$(pal probe '{"ok":true,"running":true,"seq":5,"launch":"current","pending":[{"verb":"stop","seq":6},{"verb":"start","seq":7}]}')" \
+   '"running:true record:5 launch:current pending:stop@6,start@7"'
+is "probeAnswerLine: an entry whose verb or seq it does not list prints as ?, and no string of the reply reaches the line" \
+   "$(pal probe '{"ok":true,"running":false,"seq":"5","launch":"http://u:pw@h.test","path":"http://u:pw@h.test/x","pending":[{"verb":"stop; rm","seq":6},{"verb":"stop","seq":"6"},{"verb":"stop","seq":6.5},{"verb":"orphan-check","seq":1},null]}')" \
+   '"running:false record:- launch:- pending:?,?,?,?,?"'
+is "probeAnswerLine: no field reads absent, [] none, garbage unreadable, an error reply error" \
+   "$(pal probe '{"ok":true,"running":true,"seq":4}') $(pal probe '{"ok":true,"running":true,"seq":4,"pending":[]}') $(pal probe 'not json') $(pal probe '{"ok":false,"error":{"code":"busy"}}')" \
+   '"running:true record:4 launch:- pending:absent" "running:true record:4 launch:- pending:none" "unreadable" "error"'
+is "probeAnswerLine: a run that is not a probe prints nothing" \
+   "$(pal stop '{"ok":true}') $(pal start '{"ok":true,"pending":[]}')" '"" ""'
+P15T=$TMP/p15
+mkdir -p "$P15T"
+: >"$P15T/lock"
+p15_free=$(sm_py lockpid "$P15T/lock")
+flock -x "$P15T/lock" sleep 3 >/dev/null 2>&1 &
+p15_holder=$!
+for ((p15_i = 0; p15_i < 60; p15_i++)); do [[ $(sm_py lockpid "$P15T/lock") == "$p15_holder" ]] && break; sleep 0.05; done
+p15_held=$(sm_py lockpid "$P15T/lock")
+timeout 10 tail --pid="$p15_holder" -f /dev/null
+wait "$p15_holder" 2>/dev/null
+is "lockpid: nothing on a free lock, the holder's pid while flock(1) holds it, nothing once it lets go" \
+   "[$p15_free] [$( [[ $p15_held == "$p15_holder" ]] && echo holder || echo "$p15_held")] [$(sm_py lockpid "$P15T/lock")]" "[] [holder] []"
+p15_sock=$P15T/mpv.sock
+p15_pids=()
+python3 -I -c 'import time; time.sleep(20)' /t/bin/omarchy-iptv player stop --socket "$p15_sock" --seq 7 & p15_pids+=($!)
+python3 -I -c 'import time; time.sleep(20)' /t/bin/omarchy-iptv player start --socket "$p15_sock" --seq 8 --id t:live1 & p15_pids+=($!)
+python3 -I -c 'import time; time.sleep(20)' /t/bin/omarchy-iptv player probe --socket "$p15_sock" & p15_pids+=($!)
+python3 -I -c 'import time; time.sleep(20)' /t/bin/omarchy-iptv player stop --socket "$P15T/other.sock" --seq 9 & p15_pids+=($!)
+python3 -I -c 'import time; time.sleep(20)' /t/bin/omarchy-iptv player status --socket "$p15_sock" & p15_pids+=($!)
+python3 -I -c 'import time; time.sleep(20)' "--input-ipc-server=$p15_sock" & p15_pids+=($!)
+p15_up() {   # every stand-in has exec'd its python: the argv the sampler reads
+  local p
+  for p in "${p15_pids[@]:0:5}"; do [[ $(tr '\0' ' ' </proc/"$p"/cmdline 2>/dev/null) == *omarchy-iptv* ]] || return 1; done
+  [[ $(sm_py tokens "$p15_sock") == "${p15_pids[5]}" ]]
+}
+for ((p15_i = 0; p15_i < 100; p15_i++)); do p15_up && break; sleep 0.05; done
+sm_py cross "$p15_sock" "$P15T/lock" "$P15T/samples" 0.3 >/dev/null 2>&1
+p15_want="players:${p15_pids[5]} lock:- verbs:$(printf '%s\n' "${p15_pids[0]} stop@7:${p15_pids[0]}" "${p15_pids[1]} start@8:${p15_pids[1]}" "${p15_pids[2]} probe@-:${p15_pids[2]}" | sort -n | cut -d' ' -f2 | paste -sd,)"
+# Each stand-in signalled through its pidfd and only while its command line
+# still names the sleep it was started with (as PV_PIDS's above): bash reaps
+# a child that died early, and its pid may be someone else's by now.
+for p15_p in "${p15_pids[@]}"; do qa_signal_named TERM "import time; time.sleep(20)" "$p15_p"; done
+for p15_p in "${p15_pids[@]}"; do timeout 10 tail --pid="$p15_p" -f /dev/null; wait "$p15_p" 2>/dev/null; done
+is "cross: a sample names the socket's player, the lock's holder and the lock verbs and probes on that socket by pid, and nothing on another socket or of another verb" \
+   "$(head -n 1 "$P15T/samples" | cut -d' ' -f2-) $(tail -n 1 "$P15T/samples")" "$p15_want DEADLINE"
+printf '%s\n' "999.850 players:100 lock:60 verbs:start@6:60" "999.900 players:100 lock:50 verbs:-" "1000.100 players:100 lock:50 verbs:stop@7:200" \
+  "1001.500 players:100 lock:50 verbs:stop@7:200,probe@-:300" "1004.000 players:100 lock:200 verbs:stop@7:200,start@8:400" \
+  "1004.600 players:- lock:- verbs:start@8:400" "1004.700 players:- lock:400 verbs:start@8:400" "1005.200 players:500 lock:- verbs:-" END >"$P15T/v1"
+sed 's/^1004.000 players:100 lock:200 /1004.000 players:100 lock:400 /' "$P15T/v1" >"$P15T/v2"
+sed 's/^1005.200 players:500 /1005.200 players:500,501 /' "$P15T/v1" >"$P15T/v3"
+is "crossverdict: A's stop, when it went, which verb took the lock after the hold, P0's end, the others, the most at once, and the window both ways" \
+   "$(sm_py crossverdict "$P15T/v1" 1000.000 100 1001501 50) | $(sm_py crossverdict "$P15T/v2" 1000.000 100 1001501 50 | cut -d' ' -f4) $(sm_py crossverdict "$P15T/v3" 1000.000 100 1001501 50 | cut -d' ' -f6,7) $(sm_py crossverdict "$P15T/v1" 1000.000 100 1004700 50 | cut -d' ' -f8) $(sm_py crossverdict "$P15T/v1" 1000.000 100 NONE 50 | cut -d' ' -f8)" \
+   "stop:stop@7 stopseen:0.10-4.00 stopgone:4.60 lock:stop p0gone:4.60 others:1 max:1 win:yes | lock:start others:2 max:2 win:no win:NOPROBE"
+printf '%s\n' "100 NOSTATE" "1000 True t:live1 True" "1600 True t:live1 True" "2200 True t:live1 True" "2800 True t:live1 True" \
+  "3400 True t:live1 True" "4700 True t:live1 True" "5200 False t:live1 True" "5700 True t:live1 True" >"$P15T/k1"
+printf '%s\n' "4700 True t:live1 True" "5300 True t:live1 True" "5900 True t:live1 True" "6800 True t:live1 True" >"$P15T/k2"
+is "crosskept: two seconds of attached, named, playing readings at or after A's stop's end, unbroken" \
+   "$(sm_py crosskept "$P15T/k1" 4.6) $(sm_py crosskept "$P15T/k1" NONE) $(sm_py crosskept "$P15T/k2" 4.6)" \
+   "kept:0 at:- kept:1 at:1000 kept:1 at:4700"
+p15_declared=$(grep -oE '^P15_CHECKS=[0-9]+' "$PS" | head -1 | cut -d= -f2)
+p15_counted=$(awk '/^p15_run\(\) \{$/ { on = 1 } on && /^(is|ck) / { n++ } on && /^\}$/ { print n + 0; exit }' "$PS")
+is "P15's own floor (--only P15) matches the column-0 checks inside p15_run" "${p15_declared:-undeclared}" "${p15_counted:-no p15_run}"
+is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials of V8, H83 or AS each refuse and write no transcript" \
+   "$(tr_refuse player-scenario.sh --only P9) $(tr_refuse player-scenario.sh --cross-trials 0) $(tr_refuse player-scenario.sh --cross-trials 13) $(tr_refuse player-scenario.sh --cross-v8-trials 13) $(tr_refuse player-scenario.sh --cross-h83-trials 13) $(tr_refuse player-scenario.sh --cross-as-trials 13)" \
+   "2 0 2 0 2 0 2 0 2 0 2 0"
+
 # CLAUDE.md rule 11, applied to this file: if a section stops executing, the
 # summary must say so rather than printing a smaller number nobody reads.
 # Raise this when you add a check; never lower it to make a run green.
@@ -5001,7 +5091,12 @@ is "and the m8 sampler's last sample is taken after its stop: the shell that lef
 # two samplers held with SIGSTOP across the exit and the stop file. Red on
 # 958e8af's scenario (NONE in 3 of 5 trials, the m8 shell up in 3 of 3),
 # and on each loop's mutant.
-EXPECTED=895
+# 895 -> 905 on 2026-12-02 (D-PLY-80's D5, lane-d5cage): player-scenario's
+# P15 instruments -- harness-lib.js's probeAnswerLine (4), and L_PY's
+# lockpid, cross, crossverdict and crosskept (4) -- P15's own floor and its
+# option refusals. New code, so red on one-decision mutants of each
+# (QA-RESULTS "D-PLY-80's D5").
+EXPECTED=905
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

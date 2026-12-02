@@ -953,6 +953,46 @@ has not been watched on a real player or in a cage: the cross-shell caged
 segment is the condition of the release that ships this (the lead's D5), and
 it is UNVERIFIED until that segment runs.]**
 
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran, player-scenario
+P15 in a nested headless cage (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)").**
+- The shell's stop waits on a lock held from outside when that shell
+  restarts at once: the restarted shell's first probe listed that stop
+  (`pending:stop@R+1`) in 36 of 36 trials of the main run (18f4ae3).
+- It took the stop over and named nothing (arm A, 12 of 12), and a play at
+  its first probe answer or at its first IPC answer played its channel,
+  named, recorded and kept to 30 s (arms B and C, 12 of 12 each), on real
+  players. With the shell's own start still pending beside the stop (AS),
+  both were listed and it took the stop over and named nothing (7 of 7,
+  smoke3 and whole, reported and not gated; on 621937e it named nothing
+  too, 4 of 4, with nothing listed, because that tree's probe has no
+  census, no take-over, and no player up at that first probe either
+  [corrected 2026-12-02, the lead, from the second records recheck of
+  cf49857: this said "the same on 621937e"]) [2026-12-02,
+  lane-d5fix, from the records recheck of 15078fe: AS never placed the
+  window, a live player while the stop waits, and no gated arm held the
+  stop behind the shell's own start: they held it behind an outside
+  flock(1), as the judge's plan words it; whether that meets D5 is the
+  lead's call].
+- On 621937e, before the census, the same probe adopted and named the
+  player the stop then laddered (arm A, 5 of 5) and the play was lost (arm
+  B, 5 of 5); on a clone of 18f4ae3 with the census ignored in applyProbe,
+  the same (2 of 2 each).
+- Observed so for one shell process after another. Two Service objects in
+  one process (D-PLY-64's), a real older helper's verb, and order 2 (k
+  intents after the last record) were not run. Whether this meets the
+  release's condition is the lead's to settle.]**
+
+**[2026-12-02, the lead's call under the owner's standing authority of
+2026-11-09: D5 is met as the judge planned it** (QA-RESULTS "D5 settled, and
+the second pass of cf49857 (the lead, 2026-12-02)"). The gated arms held the
+stop behind an outside flock(1), not behind the old shell's own start; the
+census lists this helper's live verbs from /proc whoever holds the lock
+(`pending_player_verbs`, read, not measured), so the holder does not enter
+the take-over's decision. Two Service objects in one process, a real older
+helper's verb, order 2, D-PLY-84's window and the re-read's orders stay
+UNVERIFIED; the brackets of this date in 4.10 and the re-read's brackets,
+which point here, ship held in node only.]**
+
 **[2026-11-29, lane-ply80fix3, on the second rechecks of e124a42: the same
 question inside a take-over, and one order a hold does not ask.**
 - **Inside a take-over** (4.10's bracket of this date, the lead's call C1
@@ -1016,6 +1056,16 @@ that opened it.**
   is the condition of the release that ships D-PLY-80, D-PLY-83 and
   D-PLY-84 together (L4).]**
 
+**[2026-12-02, lane-d5cage: the order this bracket holds was run in a cage --
+player-scenario P15's H83, two live harness shells, the hold on the other
+shell's start with that shell's later stop waiting, a second outside lock
+holder keeping the lock 2 s after the start lets go. On ef6e1a7's text the
+hold took the later stop over and named nothing in 8 of 8; on 75071e4,
+before this fix, it adopted and named the player the stop then laddered in
+each of the 4 trials of 7 that met the window. Reported, not gated; two
+processes, not two Service objects in one (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "D-PLY-83's
+order across two live shells").]**
+
 **[2026-11-29, lane-ply83fix, on the code recheck of eb0f5ee: the hold a
 take-over's look or backstop opens asks at or past every verb of the other
 instance's still to act, not only the taken-over stop.**
@@ -1043,6 +1093,8 @@ instance's still to act, not only the taken-over stop.**
   and the seven seeds that met these orders), each red on eb0f5ee. Node
   only; the cross-shell segment stays UNVERIFIED and is the condition of the
   release that ships D-PLY-80, D-PLY-83 and D-PLY-84 together (L4).
+  [2026-12-02, lane-d5cage: the segment ran (4.5's bracket of this date);
+  the hold a take-over's confirmation opens was not placed in it.]
 - Rule 15 over every census question asked past a probe's own issue found
   D-PLY-83's tie once more, at the re-read of an ambiguous answer
   (probeRetryTimer, above): it goes out at this instance's counter, which
@@ -1100,6 +1152,12 @@ take-over's number confirmed, its premise driven, and D-PLY-85 fixed.**
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
   D-PLY-85 together (L10).]**
 
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran (4.5's bracket
+of this date). The re-read's orders were not placed in it: each needs this
+build's player found idle, or without a stash, with nothing listed, and a
+second event inside the next 500 ms (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not
+place"). Node only, as above.]**
+
 **[2026-11-29, lane-ply83bfix, on the code and records rechecks of
 955a8eb: the re-read a wait's last poll arms, bounded, and the re-read's
 number cleared at every answer.**
@@ -1132,6 +1190,12 @@ number cleared at every answer.**
 - Node only; the cross-shell caged segment (D5) stays UNVERIFIED and is the
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
   D-PLY-85 together (L10).]**
+
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran (4.5's bracket
+of this date). The re-read's orders were not placed in it: each needs this
+build's player found idle, or without a stash, with nothing listed, and a
+second event inside the next 500 ms (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not
+place"). Node only, as above.]**
 
 **[2026-11-29, the lead's calls on lane-ply83bfix's proposals, under the
 owner's standing authority of 2026-11-09.** The re-read's bound above (the
@@ -1178,6 +1242,12 @@ authority of 2026-11-09: a re-read still owed keeps its number.**
   D-PLY-85 together (L10). QA-RESULTS "The rechecks of 7cc599b, settled
   (lane-ply83cfix, 2026-11-30)".]**
 
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran (4.5's bracket
+of this date). The re-read's orders were not placed in it: each needs this
+build's player found idle, or without a stash, with nothing listed, and a
+second event inside the next 500 ms (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not
+place"). Node only, as above.]**
+
 **[2026-11-30, lane-ply83efix, on the code and records rechecks of
 e609619; the lead's calls O1, O2 and O3 under the owner's standing
 authority of 2026-11-09: what the bracket above holds, and where it said
@@ -1218,6 +1288,12 @@ more than the code does.**
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
   D-PLY-85 together (L10). QA-RESULTS "The rechecks of e609619, settled
   (lane-ply83efix, 2026-11-30)".]**
+
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran (4.5's bracket
+of this date). The re-read's orders were not placed in it: each needs this
+build's player found idle, or without a stash, with nothing listed, and a
+second event inside the next 500 ms (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not
+place"). Node only, as above.]**
 
 [2026-11-30, the lead, on recheck-ply83f, the read-only recheck of
 lane-ply83efix's four commits, which read the branch pushable; the lead's
@@ -1339,6 +1415,12 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 together. QA-RESULTS
   "The ambiguous-probe re-read's lifecycle (lane-rereadfix,
   2026-12-01)".]**
+
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran (4.5's bracket
+of this date). The re-read's orders were not placed in it: each needs this
+build's player found idle, or without a stash, with nothing listed, and a
+second event inside the next 500 ms (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not
+place"). Node only, as above.]**
 
 #### 4.5.1 TLS on a player this shell did not launch (D-SINK-16)
 
@@ -2599,6 +2681,13 @@ confirmation that lists a later word ends the take-over.**
 - Held in node only; UNVERIFIED in a cage: the cross-shell segment is the
   condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
   together (L4).]**
+
+**[2026-12-02, lane-d5cage: the cross-shell caged segment ran (4.5's bracket
+of this date). This rule's later word at the look or the backstop was not
+placed in it: D-PLY-84's window is a start's record write to its spawn,
+milliseconds, and an outside lock holder makes a start wait, not hold the
+lock unspawned (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not place"). Node only,
+as above.]**
 
 **[2026-11-29, lane-ply83fix, on the rechecks of eb0f5ee: the two choices
 the rule above makes now have checks of their own, and the hold it opens

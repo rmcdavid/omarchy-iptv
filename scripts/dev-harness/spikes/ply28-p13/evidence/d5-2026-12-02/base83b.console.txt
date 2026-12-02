@@ -1,0 +1,58 @@
+private-bus.sh: bus pid 1468160 at unix:path=<p>/b/dbus-VZQor9YHrE,guid=530849d66b9daf03af152dfa6b101e08
+RIG: nested wayland-0 cage 1468172 child 1468175 runtime <p>/r harness <p>/h
+== scenario arm: tree <tree> (afb8cb61 +local changes), sampler 1468189, loadavg 1.62 2.51 2.67
+== transcript <p>/h/transcripts/player-20261202-073257-1468199.out
+== baseline tree 75071e4 (75071e48) exported
+== plugin tree <p>/t/omarchy-iptv-baseline-CGx3Ry   scratch <p>/h
+== L helpers: v0.15.0 0.15.0 (11 parts), v0.16.0 0.16.0 (11 parts)
+== generating the test stream (ffmpeg, 120 s)
+== start the harness (detached, fixture server, player kept across restarts)
+== P15 D-PLY-80's D5: the shell restarts while its stop still waits for the player lock (the cross-shell race)
+   P15 A01: OK (hold 4 s; P0 1468960, record 4; stop:stop@5 stopseen:0.13-3.96 stopgone:4.03 lock:stop p0gone:3.96 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A01 probes: +2.52 s running:true record:4 launch:current pending:stop@5; +7.88 s running:false record:5 launch:- pending:none; +21.12 s running:false record:5 launch:- pending:none
+   P15 B01: OK (hold 4 s; P0 1471049, record 8; stop:stop@9 stopseen:0.11-3.97 stopgone:4.05 lock:start p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4058; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B01 probes: +2.85 s running:true record:8 launch:current pending:stop@9
+   P15 C01: OK (hold 4 s; P0 1473218, record 13; stop:stop@14 stopseen:0.12-4.00 stopgone:4.07 lock:start p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4362; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C01 probes: +2.48 s running:true record:13 launch:current pending:stop@14
+   P15 H8301: OK (reported, not gated; hold 4 s; shell 1's stop sent at +2401 ms; first after the hold: none seen, bridge none -- a start with a bridge is D-PLY-83's window; stop:stop@19 stopseen:2.43-3.91 stopgone:3.98 lock:none p0gone:NONE others:0 max:0 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8301 shell 2's probes: +2.31 s running:false record:17 launch:- pending:start@18; +4.00 s running:false record:17 launch:- pending:start@18,stop@19; +5.34 s running:false record:19 launch:- pending:none
+   P15 H8302: NAMED (reported, not gated; hold 4 s; shell 1's stop sent at +2364 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@22 stopseen:2.38-7.10 stopgone:7.17 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: yes; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8302 shell 2's probes: +2.26 s running:false record:20 launch:- pending:start@21; +4.01 s running:false record:20 launch:- pending:start@21,stop@22; +5.53 s running:true record:21 launch:current pending:stop@22
+   P15 H8303: OK (reported, not gated; hold 4 s; shell 1's stop sent at +2413 ms; first after the hold: other, bridge none -- a start with a bridge is D-PLY-83's window; stop:stop@26 stopseen:2.45-3.91 stopgone:3.98 lock:none p0gone:NONE others:0 max:0 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8303 shell 2's probes: +2.28 s running:false record:24 launch:- pending:start@25; +4.05 s running:false record:24 launch:- pending:start@25,stop@26; +5.39 s running:false record:26 launch:- pending:none
+   P15 H8304: NAMED (reported, not gated; hold 4 s; shell 1's stop sent at +2401 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@29 stopseen:2.43-7.02 stopgone:7.09 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: yes; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8304 shell 2's probes: +2.31 s running:false record:27 launch:- pending:start@28; +4.19 s running:false record:27 launch:- pending:start@28,stop@29; +5.73 s running:true record:28 launch:current pending:stop@29
+   P15 H8305: NAMED (reported, not gated; hold 4 s; shell 1's stop sent at +2518 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@33 stopseen:2.52-6.98 stopgone:7.05 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: yes; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8305 shell 2's probes: +2.40 s running:false record:31 launch:- pending:start@32; +4.25 s running:false record:31 launch:- pending:start@32,stop@33; +5.72 s running:true record:32 launch:current pending:stop@33
+   P15 H8306: OK (reported, not gated; hold 4 s; shell 1's stop sent at +3028 ms; first after the hold: none seen, bridge none -- a start with a bridge is D-PLY-83's window; stop:stop@37 stopseen:3.05-3.98 stopgone:4.12 lock:stop p0gone:NONE others:0 max:0 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8306 shell 2's probes: +2.74 s running:false record:35 launch:- pending:start@36; +6.42 s running:false record:37 launch:- pending:none
+   P15 H8307: NAMED (reported, not gated; hold 4 s; shell 1's stop sent at +2381 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@40 stopseen:2.39-7.03 stopgone:7.10 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: yes; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8307 shell 2's probes: +2.28 s running:false record:38 launch:- pending:start@39; +3.99 s running:false record:38 launch:- pending:start@39,stop@40; +5.50 s running:true record:39 launch:current pending:stop@40
+   P15 each trial's readings, samples and console lines in <p>/h/transcripts/player-20261202-073257-1468199-p15; V8 and V8L (D-PLY-81), AS (D-PLY-80's order 1 with A's start pending) and H83 (D-PLY-83) above are reported, not gated
+PASS P15 premise: every trial was set up -- the shell before played t:live1 on one player, its start answered and its record was on disk -- and the lock was seen held from outside before the stop (3 trials of A, B and C)
+PASS P15 premise: the window was met in every trial: when the restarted shell's first probe answered, the kernel still sampled A's stop and P0
+PASS P15 the restarted shell's first probe listed A's stop in its census (pending) in every trial that met the window
+PASS P15 A: nothing played: no player but P0, never two, and P0 gone within 30 s of the stop (1 trials)
+PASS P15 A: the restarted shell named nothing at any reading in the 30 s (1 trials)
+PASS P15 A: the session record retired within the 30 s (1 trials)
+PASS P15 A: no player card and no other notice (1 trials)
+PASS P15 B: a play of t:live1 landed at the restarted shell's first probe answer (1 trials)
+PASS P15 B: t:live1 kept 2 s once A's stop had gone: attached, named and playing (1 trials)
+PASS P15 B: still attached, named and playing at 30 s, time-pos advancing (1 trials)
+PASS P15 B: the session record names t:live1 (1 trials)
+PASS P15 B: never two players on the socket at any 50 ms sample (1 trials)
+PASS P15 B: no player card and no other notice (1 trials)
+PASS P15 C: a play of t:live1 landed at the restarted shell's first IPC answer (1 trials)
+PASS P15 C: t:live1 kept 2 s once A's stop had gone: attached, named and playing (1 trials)
+PASS P15 C: still attached, named and playing at 30 s, time-pos advancing (1 trials)
+PASS P15 C: the session record names t:live1 (1 trials)
+PASS P15 C: never two players on the socket at any 50 ms sample (1 trials)
+PASS P15 C: no player card and no other notice (1 trials)
+PASS P15 the coredump journal did not move
+PASS the harness ran every check P15 has (20)
+
+== summary: 21 passed, 0 failed, 0 skipped, 20 assertions executed
+== player-scenario exited 0; loadavg 3.71 3.26 2.94
+RIG: scenario.sh exited 0
+RIG: cage gone
+RIG: notify stand-in lines 0, hyprctl stand-in lines 81

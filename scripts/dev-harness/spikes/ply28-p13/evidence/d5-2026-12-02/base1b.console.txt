@@ -1,0 +1,80 @@
+private-bus.sh: bus pid 1616181 at unix:path=<p>/b/dbus-Gf1xxGzXPj,guid=beb91f40c154da1199ebbb186b102768
+RIG: nested wayland-0 cage 1616206 child 1616209 runtime <p>/r harness <p>/h
+== scenario arm: tree <tree> (ef6e1a7d +local changes), sampler 1616223, loadavg 2.29 3.19 3.48
+== transcript <p>/h/transcripts/player-20261202-081257-1616233.out
+== baseline tree 621937e (621937ea) exported
+== plugin tree <p>/t/omarchy-iptv-baseline-sZIQyc   scratch <p>/h
+== L helpers: v0.15.0 0.15.0 (11 parts), v0.16.0 0.16.0 (11 parts)
+== generating the test stream (ffmpeg, 120 s)
+== start the harness (detached, fixture server, player kept across restarts)
+== P15 D-PLY-80's D5: the shell restarts while its stop still waits for the player lock (the cross-shell race)
+   P15 A01: NAMED (hold 4 s; P0 1617002, record 3; stop:stop@4 stopseen:0.11-4.07 stopgone:4.14 lock:stop p0gone:4.07 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: -; named in the window: yes; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A01 probes: +2.48 s running:true record:3 launch:current pending:absent
+gave up after 20s waiting for a time-pos on the socket
+   P15 B01: LOST,END,RECORD (hold 4 s; P0 1619096, record 6; stop:stop@7 stopseen:0.12-4.06 stopgone:4.13 lock:stop p0gone:4.06 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:0 at:-; at 30 s: False None False, time-pos never-up; record NOSESSION; cards +0, other notices +0)
+   P15 B01 probes: +2.59 s running:true record:6 launch:current pending:absent
+   P15 C01: OK (hold 4 s; P0 1622003, record 9; stop:stop@10 stopseen:0.13-3.98 stopgone:4.06 lock:none p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:1 at:4105; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C01 probes: +2.88 s running:true record:9 launch:current pending:absent
+   P15 A02: NAMED (hold 4 s; P0 1624046, record 13; stop:stop@14 stopseen:0.12-3.96 stopgone:4.03 lock:stop p0gone:4.03 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: -; named in the window: yes; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A02 probes: +2.61 s running:true record:13 launch:current pending:absent
+gave up after 20s waiting for a time-pos on the socket
+   P15 B02: LOST,END,RECORD (hold 4 s; P0 1626136, record 16; stop:stop@17 stopseen:0.12-3.99 stopgone:4.07 lock:stop p0gone:4.07 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:0 at:-; at 30 s: False None False, time-pos never-up; record NOSESSION; cards +0, other notices +0)
+   P15 B02 probes: +2.63 s running:true record:16 launch:current pending:absent
+   P15 C02: OK (hold 4 s; P0 1629028, record 19; stop:stop@20 stopseen:0.13-4.01 stopgone:4.07 lock:stop p0gone:4.07 others:1 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:1 at:4492; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C02 probes: +3.41 s running:true record:19 launch:current pending:absent
+   P15 A03: NAMED (hold 4 s; P0 1631094, record 23; stop:stop@24 stopseen:0.12-4.01 stopgone:4.07 lock:stop p0gone:4.01 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: -; named in the window: yes; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A03 probes: +2.32 s running:true record:23 launch:current pending:absent
+gave up after 20s waiting for a time-pos on the socket
+   P15 B03: LOST,END,RECORD (hold 4 s; P0 1633180, record 26; stop:stop@27 stopseen:0.11-3.96 stopgone:4.03 lock:stop p0gone:4.03 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:0 at:-; at 30 s: False None False, time-pos never-up; record NOSESSION; cards +0, other notices +0)
+   P15 B03 probes: +2.63 s running:true record:26 launch:current pending:absent
+   P15 C03: OK (hold 4 s; P0 1636133, record 29; stop:stop@30 stopseen:0.11-4.00 stopgone:4.08 lock:none p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:1 at:4135; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C03 probes: +2.57 s running:true record:29 launch:current pending:absent
+   P15 A04: NAMED (hold 4 s; P0 1638174, record 33; stop:stop@34 stopseen:0.13-4.00 stopgone:4.07 lock:stop p0gone:4.07 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: -; named in the window: yes; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A04 probes: +2.39 s running:true record:33 launch:current pending:absent
+gave up after 20s waiting for a time-pos on the socket
+   P15 B04: LOST,END,RECORD (hold 4 s; P0 1640267, record 36; stop:stop@37 stopseen:0.12-3.99 stopgone:4.06 lock:stop p0gone:4.06 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:0 at:-; at 30 s: False None False, time-pos never-up; record NOSESSION; cards +0, other notices +0)
+   P15 B04 probes: +2.69 s running:true record:36 launch:current pending:absent
+   P15 C04: OK (hold 4 s; P0 1643143, record 39; stop:stop@40 stopseen:0.14-3.96 stopgone:4.05 lock:stop p0gone:4.05 others:1 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:1 at:4291; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C04 probes: +2.43 s running:true record:39 launch:current pending:absent
+   P15 A05: NAMED (hold 4 s; P0 1645205, record 43; stop:stop@44 stopseen:0.14-4.00 stopgone:4.08 lock:stop p0gone:4.08 others:0 max:1 win:yes; first probe listed A's stop: absent; play landed: -; named in the window: yes; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A05 probes: +2.38 s running:true record:43 launch:current pending:absent
+   P15 B05: OK (hold 4 s; P0 1647279, record 46; stop:stop@47 stopseen:0.12-4.20 stopgone:4.37 lock:stop p0gone:4.20 others:1 max:1 win:no; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:1 at:13031; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B05 probes: +5.16 s running:false record:47 launch:- pending:absent
+   P15 C05: OK (hold 4 s; P0 1649447, record 51; stop:stop@52 stopseen:0.12-4.06 stopgone:4.13 lock:stop p0gone:4.06 others:1 max:1 win:yes; first probe listed A's stop: absent; play landed: 1; named in the window: yes; kept:1 at:4504; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C05 probes: +3.25 s running:true record:51 launch:current pending:absent
+   P15 AS01: OK (reported, not gated; hold 5 s; A's start listed at +133 ms, its stop sent then; stop:stop@56 stopseen:0.23-6.11 stopgone:6.18 lock:start p0gone:NONE others:1 max:1 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS01 probes: +2.53 s running:false record:54 launch:- pending:absent
+   P15 AS02: OK (reported, not gated; hold 5 s; A's start listed at +107 ms, its stop sent then; stop:stop@58 stopseen:0.20-4.92 stopgone:4.98 lock:none p0gone:NONE others:0 max:0 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS02 probes: +2.52 s running:false record:56 launch:- pending:absent
+   P15 AS03: OK (reported, not gated; hold 5 s; A's start listed at +110 ms, its stop sent then; stop:stop@60 stopseen:0.27-6.17 stopgone:6.25 lock:start p0gone:NONE others:1 max:1 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS03 probes: +2.62 s running:false record:58 launch:- pending:absent
+   P15 AS04: OK (reported, not gated; hold 5 s; A's start listed at +108 ms, its stop sent then; stop:stop@62 stopseen:0.26-6.13 stopgone:6.21 lock:start p0gone:NONE others:1 max:1 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS04 probes: +2.54 s running:false record:60 launch:- pending:absent
+   P15 each trial's readings, samples and console lines in <p>/h/transcripts/player-20261202-081257-1616233-p15; V8 and V8L (D-PLY-81), AS (D-PLY-80's order 1 with A's start pending) and H83 (D-PLY-83) above are reported, not gated
+PASS P15 premise: every trial was set up -- the shell before played t:live1 on one player, its start answered and its record was on disk -- and the lock was seen held from outside before the stop (15 trials of A, B and C)
+FAIL P15 premise: the window was met in every trial: when the restarted shell's first probe answered, the kernel still sampled A's stop and P0 (got '1', want '0')
+FAIL P15 the restarted shell's first probe listed A's stop in its census (pending) in every trial that met the window (got '14', want '0')
+PASS P15 A: nothing played: no player but P0, never two, and P0 gone within 30 s of the stop (5 trials)
+FAIL P15 A: the restarted shell named nothing at any reading in the 30 s (5 trials) (got '5', want '0')
+PASS P15 A: the session record retired within the 30 s (5 trials)
+PASS P15 A: no player card and no other notice (5 trials)
+PASS P15 B: a play of t:live1 landed at the restarted shell's first probe answer (5 trials)
+FAIL P15 B: t:live1 kept 2 s once A's stop had gone: attached, named and playing (5 trials) (got '4', want '0')
+FAIL P15 B: still attached, named and playing at 30 s, time-pos advancing (5 trials) (got '4', want '0')
+FAIL P15 B: the session record names t:live1 (5 trials) (got '4', want '0')
+PASS P15 B: never two players on the socket at any 50 ms sample (5 trials)
+PASS P15 B: no player card and no other notice (5 trials)
+PASS P15 C: a play of t:live1 landed at the restarted shell's first IPC answer (5 trials)
+PASS P15 C: t:live1 kept 2 s once A's stop had gone: attached, named and playing (5 trials)
+PASS P15 C: still attached, named and playing at 30 s, time-pos advancing (5 trials)
+PASS P15 C: the session record names t:live1 (5 trials)
+PASS P15 C: never two players on the socket at any 50 ms sample (5 trials)
+PASS P15 C: no player card and no other notice (5 trials)
+PASS P15 the coredump journal did not move
+PASS the harness ran every check P15 has (20)
+
+== summary: 15 passed, 6 failed, 0 skipped, 20 assertions executed
+== player-scenario exited 1; loadavg 2.68 3.28 3.38
+RIG: scenario.sh exited 1
+RIG: cage gone
+RIG: notify stand-in lines 0, hyprctl stand-in lines 159

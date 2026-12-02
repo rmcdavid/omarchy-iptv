@@ -32,6 +32,16 @@
 #                         D-PLY-28: and its player is observed within 15 s,
 #                         each trial classed OK, SLOW, DROPPED or OTHER with
 #                         its own readings and console lines kept
+#   P15 cross-shell race  D-PLY-80's D5: the shell restarts while its own stop still
+#                         waits for the player lock (held 4 s from outside); the new
+#                         shell's census lists that stop. A plays nothing (no player
+#                         but P0, nothing named, the record retired, no card); B and
+#                         C play t:live1 at the new shell's first probe answer and
+#                         first IPC answer (kept 2 s, playing at 30 s, recorded, one
+#                         player, no card); V8 and V8L (an 8 s hold, D-PLY-81), AS
+#                         (A's own start pending beside its stop) and H83 (D-PLY-83,
+#                         two live shells) are reported, not gated.
+#                         `--only P15` runs it alone
 #   P14 marked once       D-PLY-3: PO-3's record is retired when it is consumed,
 #                         so the next start does not raise the same mark again.
 #                         Since D-PLY-33 (owner, 2026-10-28) the reattach marks
@@ -149,6 +159,10 @@
 #   ./scripts/dev-harness/player-scenario.sh --race-trials 30   (D-PLY-4's measurement)
 #   ./scripts/dev-harness/player-scenario.sh --race-lock-hold 17 (P13 must read SLOW: the
 #                         player lock held 17 s from each restart, D-PLY-28)
+#   ./scripts/dev-harness/player-scenario.sh --only P15 --cross-trials 12 --cross-v8-trials 3
+#                         (D-PLY-80's D5 alone: 12 trials of each gated arm, 3 of each 8 s variant;
+#                         --cross-as-trials N adds A's own start pending beside its stop and
+#                         --cross-h83-trials N D-PLY-83's two-shell order, both reported)
 #
 # Output: one PASS/FAIL line per check and a summary. No URL is ever printed.
 set -uo pipefail
@@ -177,6 +191,16 @@ BASELINE=""
 EXPORT_DIR=""
 RACE_TRIALS=5
 RACE_LOCK_HOLD=0
+# P15 (D-PLY-80's D5): `--only P15` runs the harness start and P15 alone, so
+# a trial loop costs minutes rather than the whole scenario; the trials per
+# gated arm (A, B and C), per 8 s variant (V8 and V8L, reported only), of
+# D-PLY-80's order 1 with A's own start still pending (AS, reported only;
+# none unless asked) and of D-PLY-83's two-shell order (H83, likewise).
+ONLY=""
+CROSS_TRIALS=5
+CROSS_V8_TRIALS=3
+CROSS_H83_TRIALS=0
+CROSS_AS_TRIALS=0
 pass=0
 fail=0
 # `pass`/`fail` count OUTCOMES; `checks` counts ASSERTIONS. A `|| bad` guard
@@ -208,6 +232,11 @@ while (($# > 0)); do
     --baseline) BASELINE=$2; shift ;;
     --race-trials) RACE_TRIALS=$2; shift ;;
     --race-lock-hold) RACE_LOCK_HOLD=$2; shift ;;
+    --only) ONLY=$2; shift ;;
+    --cross-trials) CROSS_TRIALS=$2; shift ;;
+    --cross-v8-trials) CROSS_V8_TRIALS=$2; shift ;;
+    --cross-h83-trials) CROSS_H83_TRIALS=$2; shift ;;
+    --cross-as-trials) CROSS_AS_TRIALS=$2; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -220,6 +249,24 @@ if [[ ! $RACE_LOCK_HOLD =~ ^[0-9]+$ ]] || (( RACE_LOCK_HOLD > 20 )); then
 fi
 if (( RACE_LOCK_HOLD > 0 )) && ! command -v flock >/dev/null 2>&1; then
   echo "SKIP player-scenario: --race-lock-hold needs flock, which is not on PATH" >&2; exit 77
+fi
+if [[ -n $ONLY && $ONLY != P15 ]]; then
+  echo "--only takes P15" >&2; exit 2
+fi
+if [[ ! $CROSS_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_TRIALS < 1 || CROSS_TRIALS > 12 )); then
+  echo "--cross-trials takes 1 to 12" >&2; exit 2
+fi
+if [[ ! $CROSS_V8_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_V8_TRIALS > 12 )); then
+  echo "--cross-v8-trials takes 0 to 12" >&2; exit 2
+fi
+if [[ ! $CROSS_H83_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_H83_TRIALS > 12 )); then
+  echo "--cross-h83-trials takes 0 to 12" >&2; exit 2
+fi
+if [[ ! $CROSS_AS_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_AS_TRIALS > 12 )); then
+  echo "--cross-as-trials takes 0 to 12" >&2; exit 2
+fi
+if ! command -v flock >/dev/null 2>&1; then
+  echo "SKIP player-scenario: P15 holds the player lock with flock, which is not on PATH" >&2; exit 77
 fi
 
 ok()  { printf 'PASS %s\n' "$*"; pass=$((pass + 1)); }
@@ -506,6 +553,20 @@ play_asap() {
 #   notifier <pid> <dir>               stub | other | none | NOENV: which omarchy-notification-send
 #                                      <pid>'s own PATH resolves first (/proc/<pid>/environ; the
 #                                      shell is ours and dumpable) -- the "no card" checks' control
+#   lockpid <lock>                     P15: the pids /proc/locks names as holding a flock on <lock>'s
+#                                      inode, or nothing (read: no lock is taken)
+#   cross <sock> <lock> <file> <secs>  P15's sampler: every 50 ms "<epoch> players:<pids|-> lock:<pids|->
+#                                      verbs:<verb@seq:pid,...|->" into <file> (0600), the verbs every
+#                                      helper `player start|restart|stop|probe|orphan-check` on <sock>
+#                                      (seq `-` when none is named); END or DEADLINE as `sample`
+#   crossverdict <file> <t0> <p0> <probe ms|NONE> <hold pid>
+#                                      stop:<verb@seq|NONE> stopseen:<a>-<b> stopgone:<s|NONE>
+#                                      lock:<the verb that took the lock after the hold|none>
+#                                      p0gone:<s|NONE> others:<n> max:<k> win:yes|no|NOPROBE, times in
+#                                      seconds after <t0>; win: A's stop and P0 both still sampled
+#                                      at or after the first probe's answer
+#   crosskept <poll> <from s|NONE>     kept:1|0 at:<ms|-> -- two seconds of readings, at or after
+#                                      <from>, all attached, naming t:live1 and playing
 L_PY=$(cat <<'PY'
 import json, os, socket, sys, time
 
@@ -599,6 +660,80 @@ def ipc(sock, command):
     finally:
         conn.close()
     return None
+
+def lock_pids(path):
+    """P15 (D-PLY-80's D5): the pids /proc/locks names as holding a flock on
+    <path>'s inode. Read only: no lock is taken, so reading it moves no
+    waiter. A blocked waiter's line ("->") is skipped: the helpers wait with
+    LOCK_NB and a poll, and never block."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return []
+    found = set()
+    try:
+        with open("/proc/locks") as handle:
+            for line in handle:
+                parts = line.split()
+                if len(parts) < 6 or parts[1] != "FLOCK" or not parts[4].isdigit():
+                    continue
+                dev = parts[5].split(":")
+                try:
+                    same = len(dev) == 3 and int(dev[2]) == st.st_ino \
+                        and int(dev[0], 16) == os.major(st.st_dev) and int(dev[1], 16) == os.minor(st.st_dev)
+                except ValueError:
+                    same = False
+                if same:
+                    found.add(int(parts[4]))
+    except OSError:
+        return []
+    return sorted(found)
+
+def lock_verbs(sock):
+    """P15: `<verb>@<seq>:<pid>` of every helper process whose argv runs
+    `player` start, restart, stop, probe or orphan-check on <sock>, by pid.
+    Words of that list and numbers only; seq `-` when the argv names none."""
+    me = os.getpid()
+    want = os.fsencode(sock)
+    out = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit() or int(entry) == me:
+            continue
+        argv = items(entry)
+        at = next((k for k in range(1, len(argv) - 1) if argv[k] == b"player" and argv[k - 1].endswith(b"omarchy-iptv")), None)
+        if at is None or argv[at + 1] not in (b"start", b"restart", b"stop", b"probe", b"orphan-check"):
+            continue
+        rest = argv[at + 2:]
+        if not any((rest[k] == b"--socket" and k + 1 < len(rest) and rest[k + 1] == want) or rest[k] == b"--socket=" + want
+                   for k in range(len(rest))):
+            continue
+        seq = "-"
+        for k in range(len(rest) - 1):
+            if rest[k] == b"--seq" and rest[k + 1].isdigit():
+                seq = str(int(rest[k + 1]))
+        out.append((int(entry), "%s@%s:%s" % (argv[at + 1].decode(), seq, entry)))
+    return [text for _, text in sorted(out)]
+
+def cross_rows(path):
+    rows = []
+    try:
+        lines = open(path).read().splitlines()
+    except OSError:
+        return rows
+    for line in lines:
+        fields = line.split(" ")
+        if len(fields) != 4:
+            continue
+        try:
+            stamp = float(fields[0])
+            kv = dict(field.split(":", 1) for field in fields[1:])
+            players = [int(x) for x in kv["players"].split(",") if x.isdigit()]
+            locks = [int(x) for x in kv["lock"].split(",") if x.isdigit()]
+            verbs = [] if kv["verbs"] == "-" else [(w, int(p)) for w, p in (v.rsplit(":", 1) for v in kv["verbs"].split(","))]
+        except (ValueError, KeyError):
+            continue
+        rows.append((stamp, players, locks, verbs))
+    return rows
 
 def main(verb, args):
     if verb == "tokens":
@@ -720,6 +855,87 @@ def main(verb, args):
             print("%s %s" % (rel(last0), rel(gone0)))
         else:
             print("%s %s" % ("%.3f" % last0 if last0 is not None else "NONE", "%.3f" % gone0 if gone0 is not None else "NONE"))
+    elif verb == "lockpid":
+        print(" ".join(str(p) for p in lock_pids(args[0])))
+    elif verb == "cross":
+        token, sock, lock, path = tok(args[0]), args[0], args[1], args[2]
+        end = time.monotonic() + float(args[3])
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            # One sample after the stop file too, as `sample` (F-HARNESS-138).
+            told = False
+            while time.monotonic() < end and not told:
+                told = os.path.exists(path + ".stop")
+                os.write(fd, ("%.3f players:%s lock:%s verbs:%s\n" % (
+                    time.time(), ",".join(str(p) for p in scan(token)) or "-",
+                    ",".join(str(p) for p in lock_pids(lock)) or "-", ",".join(lock_verbs(sock)) or "-")).encode())
+                if not told:
+                    time.sleep(0.05)
+            os.write(fd, b"END\n" if told or os.path.exists(path + ".stop") else b"DEADLINE\n")
+        finally:
+            os.close(fd)
+    elif verb == "crossverdict":
+        rows = cross_rows(args[0])
+        try:
+            t0 = float(args[1])
+        except ValueError:
+            print("NOCLOCK")
+            return
+        p0 = int(args[2]) if args[2].isdigit() else 0
+        probe = float(args[3]) / 1000.0 if args[3].isdigit() else None
+        hold = int(args[4]) if args[4].isdigit() else 0
+        rel = lambda t: "NONE" if t is None else "%.2f" % (t - t0)
+        after = [row for row in rows if row[0] >= t0 - 0.2]
+        # A's stop: the first stop verb sampled from the stop on (the old
+        # shell sends it before the restart; the new one's come later).
+        stop = next(((word, pid) for _, _, _, verbs in after for word, pid in verbs if word.startswith("stop@")), None)
+        seen = [row[0] for row in after if stop is not None and stop[1] in [pid for _, pid in row[3]]]
+        last = seen[-1] if seen else None
+        gone = next((row[0] for row in after if last is not None and row[0] > last), None)
+        # Which verb took the lock first once the hold had let it go.
+        held = [row[0] for row in after if hold and hold in row[2]]
+        who = "none"
+        if held:
+            for stamp, _, locks, verbs in after:
+                if stamp <= held[-1]:
+                    continue
+                takers = [pid for pid in locks if pid != hold]
+                if takers:
+                    who = dict((pid, word) for word, pid in verbs).get(takers[0], "other").split("@")[0]
+                    break
+        p0seen = [row[0] for row in after if p0 and p0 in row[1]]
+        p0gone = next((row[0] for row in after if p0seen and row[0] > p0seen[-1]), None)
+        others = sorted({pid for row in after for pid in row[1] if pid != p0})
+        most = max([len(row[1]) for row in after] or [0])
+        if probe is None:
+            win = "NOPROBE"
+        else:
+            win = "yes" if last is not None and last >= probe and p0seen and p0seen[-1] >= probe else "no"
+        print("stop:%s stopseen:%s-%s stopgone:%s lock:%s p0gone:%s others:%d max:%d win:%s" % (
+            stop[0] if stop else "NONE", rel(seen[0] if seen else None), rel(last), rel(gone), who,
+            rel(p0gone), len(others), most, win))
+    elif verb == "crosskept":
+        try:
+            start = None if args[1] == "NONE" else float(args[1]) * 1000.0
+        except ValueError:
+            start = None
+        run = kept = None
+        try:
+            lines = open(args[0]).read().splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            fields = line.split(" ")
+            good = len(fields) == 4 and fields[0].isdigit() and fields[1:] == ["True", "t:live1", "True"] \
+                and (start is None or int(fields[0]) >= start)
+            if not good:
+                run = None
+                continue
+            if run is None:
+                run = int(fields[0])
+            if kept is None and int(fields[0]) - run >= 2000:
+                kept = run
+        print("kept:%d at:%s" % (0 if kept is None else 1, "-" if kept is None else kept))
     elif verb == "build":
         argv = items(args[2])
         if not argv:
@@ -852,6 +1068,30 @@ notify_cards() {   # player cards the scenario's notification stub logged (never
 # only notices those cells drew, one refresh notice each (lane-fh112).
 notify_others() {
   qa_delta "$(qa_count $'\t(Bar setting ignored|Playlist refreshed)\t' "$SCRATCH/notify.log")" "$(qa_count $'^[0-9]+\t' "$SCRATCH/notify.log")"
+}
+# l_notify_stub: the scenario's own notification stub, in front of PATH for
+# every shell started after it (run.sh harness_env puts $SCRATCH/bin first),
+# and an empty $SCRATCH/notify.log, so "no card" is read off what the shell
+# actually posted. Written for the L segments at L1, and since 2026-12-02
+# for P15 too (lane-d5cage), before its first restart.
+l_notify_stub() {
+  mkdir -p "$SCRATCH/bin"
+  cat >"$SCRATCH/bin/omarchy-notification-send" <<'STUB'
+#!/bin/bash
+# player-scenario's L segments: the host's notification wrapper, logged. One
+# line per post (tab-separated argv) into $SCRATCH/notify.log, and, as the
+# real wrapper does with -p, a server id on stdout.
+log="${0%/*}/../notify.log"
+umask 077
+n=$(( $(wc -l <"$log" 2>/dev/null || echo 0) + 1 ))
+line=""
+for a in "$@"; do line="$line"$'\t'"$a"; done
+printf '%s%s\t\n' "$n" "$line" >>"$log"
+for a in "$@"; do [[ $a == -p ]] && { echo "$n"; break; }; done
+exit 0
+STUB
+  chmod 0700 "$SCRATCH/bin/omarchy-notification-send"
+  : >"$SCRATCH/notify.log"
 }
 # l_export <tag>: the tag's own tree, checked whole (the stub and every part
 # it names), or nothing.
@@ -1007,6 +1247,397 @@ except ValueError:
 print("NOFIELD" if "launch" not in d else str(d["launch"]))'
 }
 
+# ---- P15 (D-PLY-80's D5, lane-d5cage, 2026-12-02): the cross-shell race,
+# in the judge's plan for it (docs/QA-RESULTS.md, "D-PLY-80: fixed", its
+# "Not run, and UNVERIFIED"). Each trial: the shell before (A) plays t:live1
+# and its start answers; the player lock is taken from outside with flock,
+# as P13's --race-lock-hold takes it, and seen held (/proc/locks); A's stop
+# goes out and waits for that lock; and the shell restarts AT ONCE, without
+# waiting out A's verbs (P13 waits them out). The lock is let go after
+# <hold> s, under the stop's own 6.05 s wait. The arms:
+#   A    nothing played. Within 30 s of the stop: no player but P0, never
+#        two, P0 gone; the restarted shell names nothing at any reading; the
+#        session record retired; no card and no other notice.
+#   B    a play of t:live1 at the restarted shell's first PROBE answer (the
+#        order D-PLY-80 names: before the fix that probe adopted P0, the play
+#        was "the row already playing", and A's stop then laddered P0). Within
+#        30 s: kept 2 s once A's stop has gone (attached, named, playing);
+#        still so at the window's end with time-pos advancing; the record
+#        t:live1; never two players at a 50 ms sample; no card, no notice.
+#   C    the same with the play at the restarted shell's first IPC answer
+#        (P13's instant: the play is owed behind that probe).
+#   V8   the 8 s hold the judge's plan reports for D-PLY-81, restart at once:
+#        A's stop gives up on the lock (6.05 s) while the restarted shell
+#        settles the stop it took over. Reported, not gated.
+#   V8L  the 8 s hold with the restart only once A's stop has given up and
+#        exited: D-PLY-81's reach, the census listing nothing. Reported, not
+#        gated.
+# The window is a premise of every gated trial, read off the kernel, so it
+# holds on a tree whose probe lists nothing: when the restarted shell's
+# first probe answered (shell.qml's `probe answer at` line), A's stop and P0
+# were both still sampled. Each probe's `pending` is printed (verbs and
+# numbers only), and that the first one listed A's stop is a check of its
+# own. Each trial keeps its readings (.poll), its 50 ms kernel samples
+# (.samples: players, the lock's holder, the helper verbs on the socket) and
+# the shells' console lines (.log) in a 0700 folder beside the transcript.
+P15_CHECKS=20
+P15_LOCKF="$SCRATCH/runtime/omarchy-iptv/player.lock"
+P15_DIR=""
+declare -A P15_F=()
+p15_ms_since() {   # p15_ms_since <EPOCHREALTIME then>: whole ms since
+  local now=${EPOCHREALTIME/[.,]/} then=${1/[.,]/}
+  printf '%d\n' $(( (now - then) / 1000 ))
+}
+# p15_first_probe <log> <from> <secs>: the wall-clock ms of the first
+# `probe answer at` line after the first "service loaded" line -- the
+# restarted shell's own first probe answer -- in <log> past byte <from>;
+# NONE when none came in <secs>.
+p15_first_probe() {
+  local file=$1 from=$2 secs=$3 i v
+  for ((i = 0; i <= secs * 20; i++)); do
+    v=$(tail -c +"$((from + 1))" "$file" 2>/dev/null | p15_probe_ms)
+    [[ $v =~ ^[0-9]+$ ]] && { printf '%s\n' "$v"; return 0; }
+    (( i < secs * 20 )) && sleep 0.05
+  done
+  echo NONE
+  return 1
+}
+p15_probe_ms() {
+  awk '/\[harness\] service loaded/ { on = 1; next }
+       on && /\[harness\] probe answer at [0-9]+ / { for (k = 1; k < NF; k++) if ($k == "at") { print $(k + 1); exit } }' 2>/dev/null
+}
+# p15_probe_lines <log> <t0>: every probe answer the restarted shell read,
+# "+<s> <probeAnswerLine>", joined by "; ".
+p15_probe_lines() {
+  awk -v t0="$2" '/\[harness\] service loaded/ { on = 1; next }
+       on && /\[harness\] probe answer at [0-9]+ / {
+         for (k = 1; k < NF; k++) if ($k == "at") break
+         line = sprintf("+%.2f s", $(k + 1) / 1000 - t0)
+         for (m = k + 2; m <= NF; m++) line = line " " $m
+         out = out (out == "" ? "" : "; ") line
+       }
+       END { print (out == "" ? "none" : out) }' "$1" 2>/dev/null
+}
+p15_fail() { P15_F[$1]=$(( ${P15_F[$1]:-0} + 1 )); }
+# p15_trial <arm> <n> <hold s>: one trial; prints its line and counts its
+# failures in P15_F (A, B and C only; V8 and V8L are printed, not counted).
+p15_trial() {
+  local arm=$1 n=$2 hold=$3 tag p0 rec from held t0 r el probe1=NONE landed=- named=0
+  local cards0 notes0 cards notes sess final adv=- verdict kept="kept:- at:-" first lines listed=- class="" stopword
+  local poll="$SCRATCH/p15.poll" samples="$SCRATCH/p15.samples" log="$SCRATCH/p15.log" gated=1
+  [[ $arm == V8 || $arm == V8L ]] && gated=0
+  tag=$(printf '%s%02d' "$arm" "$n")
+  if [[ -n $P15_DIR ]]; then poll="$P15_DIR/$tag.poll"; samples="$P15_DIR/$tag.samples"; log="$P15_DIR/$tag.log"; fi
+  # A quiet start: nothing playing, and no verb of the shell before still to run.
+  ipc stop >/dev/null
+  until_eq 0 15 player_count || true
+  until_eq 0 30 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  # Shell A plays t:live1; its start has answered and its record is on disk.
+  ipc play "t:live1" >/dev/null
+  until_eq "True t:live1" 20 svc "'%s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'))" || true
+  until_eq 0 30 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  until_session "t:live1" 8 || true
+  p0=$(l_py tokens "$SOCK")
+  rec=$(lock_seq)
+  if ! [[ $p0 =~ ^[0-9]+$ && $rec =~ ^[0-9]+$ && $(session_id) == t:live1 && $(qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv") == 0 ]]; then
+    (( gated )) && p15_fail unready
+    echo "   P15 $tag: UNREADY (player ${p0:-<none>}, record ${rec:-?}, session $(session_id))"
+    return 0
+  fi
+  from=$(stat -c %s "$SCRATCH/harness.log" 2>/dev/null || echo 0)
+  cards0=$(notify_cards)
+  notes0=$(notify_others)
+  rm -f -- "$samples" "$samples.stop" "$poll"
+  l_py cross "$SOCK" "$P15_LOCKF" "$samples" 80 >/dev/null 2>&1 &
+  SAMPLER_PID=$!
+  # The lock held from outside, as P13's --race-lock-hold holds it, and seen
+  # held before the stop goes out.
+  flock -x "$P15_LOCKF" sleep "$hold" >/dev/null 2>&1 &
+  held=$!
+  if ! until_eq "$held" 5 l_py lockpid "$P15_LOCKF"; then
+    (( gated )) && p15_fail nohold
+    echo "   P15 $tag: NOHOLD (the lock holder $held was never seen holding the lock)"
+    timeout $((hold + 10)) tail --pid="$held" -f /dev/null
+    wait "$held" 2>/dev/null
+    sampler_stop "$samples"
+    return 0
+  fi
+  t0=$EPOCHREALTIME
+  ipc stop >/dev/null
+  # V8L, D-PLY-81's reach: the restart waits until A's stop has given up.
+  [[ $arm == V8L ]] && { until_eq 0 12 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true; }
+  "$RUN" restart-shell >>"$LOG" 2>&1 || { bad "P15 $tag: restart-shell failed (see $LOG)"; exit 1; }
+  case $arm in
+    B) probe1=$(p15_first_probe "$SCRATCH/harness.log" "$from" 20) && landed=$(play_asap "t:live1") ;;
+    C) landed=$(play_asap "t:live1") ;;
+  esac
+  # Every 0.2 s until 30 s after the stop: the restarted shell's reading.
+  while :; do
+    el=$(p15_ms_since "$t0")
+    (( el < 30000 )) || break
+    r=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+    ( umask 077; printf '%d %s\n' "$el" "$r" >>"$poll" )
+    [[ $r == *" t:live1 "* ]] && named=1
+    sleep 0.2
+  done
+  final=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+  [[ $arm == B || $arm == C ]] && adv=$(l_advances)
+  sess=$(session_id)
+  cards=$(qa_delta "$cards0" "$(notify_cards)")
+  notes=$(qa_delta "$notes0" "$(notify_others)")
+  sampler_stop "$samples"
+  timeout $((hold + 10)) tail --pid="$held" -f /dev/null
+  wait "$held" 2>/dev/null
+  ( umask 077; tail -c +"$((from + 1))" "$SCRATCH/harness.log" >"$log" 2>/dev/null )
+  [[ $probe1 == NONE ]] && probe1=$(p15_first_probe "$log" 0 0)
+  verdict=$(l_py crossverdict "$samples" "$t0" "$p0" "$probe1" "$held")
+  lines=$(p15_probe_lines "$log" "$t0")
+  # Whether the first probe's census named A's stop: its `stop@<seq>` (the
+  # sampler's word for it, `stop:stop@7`) among that answer's `pending`.
+  first=${lines%%; *}
+  stopword=${verdict%% *}
+  stopword=${stopword#stop:}
+  if [[ $first == *" pending:absent" ]]; then
+    listed=absent
+  elif [[ $first == *" pending:"* ]]; then
+    [[ $stopword != NONE && ",${first##* pending:}," == *",$stopword,"* ]] && listed=yes || listed=no
+  fi
+  if [[ $arm == A || $arm == V8 || $arm == V8L ]]; then
+    [[ $verdict =~ others:0\  && $verdict =~ max:[01]\  && ! $verdict =~ p0gone:NONE ]] || class="$class,PLAYED"
+    (( named == 0 )) || class="$class,NAMED"
+    [[ $sess == "$QA_NO_SESSION" ]] || class="$class,RECORD"
+  else
+    [[ $landed =~ ^[1-9][0-9]*$ ]] || class="$class,NOPLAY"
+    kept=$(l_py crosskept "$poll" "$(sed -n 's/.* stopgone:\([^ ]*\) .*/\1/p' <<<"$verdict")")
+    [[ $kept == kept:1* ]] || class="$class,LOST"
+    [[ $final == "True t:live1 True" && $adv == advancing ]] || class="$class,END"
+    [[ $sess == t:live1 ]] || class="$class,RECORD"
+    [[ $verdict =~ max:[01]\  ]] || class="$class,TWO"
+  fi
+  [[ $cards == 0 && $notes == 0 ]] || class="$class,CARD"
+  class=${class#,}
+  if (( gated )); then
+    if [[ $verdict != *" win:yes" ]]; then
+      p15_fail missed
+    elif [[ $listed != yes ]]; then
+      p15_fail unlisted
+    fi
+    local k
+    for k in ${class//,/ }; do p15_fail "$arm:$k"; done
+  fi
+  echo "   P15 $tag: ${class:-OK} (hold $hold s; P0 $p0, record $rec; $verdict; first probe listed A's stop: $listed; play landed: $landed; named in the window: $([[ $named == 1 ]] && echo yes || echo no); $kept; at 30 s: $final, time-pos $adv; record $sess; cards +$cards, other notices +$notes)"
+  echo "   P15 $tag probes: $lines"
+}
+# p15_h83 <n>: D-PLY-83's order, reported and not gated (the optional arm of
+# D5): a hold on another shell's start whose LATER stop must be asked. Two
+# live shells, as P8's: shell 1 plays t:live1 while the lock is held from
+# outside (5 s), so its start waits; shell 2 (instance 2) starts, and its
+# first probe lists that start, so it holds; then shell 1 stops, numbered
+# past the hold. When the lock is let go, either the start runs first (a
+# player comes up and the later stop ladders it: the order D-PLY-83 names,
+# where before its fix shell 2's hold adopted and named that player) or the
+# stop does (the start is then superseded and no player comes up). The line
+# says which. D-PLY-83's window is the start gone from the census while its
+# player is up and the stop still waits, and the stop's own 50 ms poll
+# closes it at once; so once the start is seen holding the lock, a second
+# outside holder (flock(1), which blocks, so the kernel hands it the lock
+# as the start lets go, ahead of the stop's next poll) keeps it 2 s more,
+# and the hold's 1 s poll lands inside. The hold is 4 s, so the stop (sent
+# at about 2.4 s, its wait 6.05 s) outlasts that bridge when the start lets
+# go within about a second (14 of lane-d5cage's 15 bridged trials). A
+# start whose own hold runs long can leave the stop to give up while the
+# bridge holds the lock: the whole run's H8301 (the start held it 4.6 s),
+# where shell 2's look then stopped the survivor, which this line reads as
+# OK all the same. Shell 2 should name nothing in the 30 s and no player
+# should be left.
+p15_h83() {
+  local n=$1 tag held t0 from2 probe1=NONE r el named=0 lines verdict cards0 notes0 cards notes final left class="" tstop
+  local bridge="" taker="" i h
+  local poll="$SCRATCH/p15.poll" samples="$SCRATCH/p15.samples" log="$SCRATCH/p15.log"
+  tag=$(printf 'H83%02d' "$n")
+  if [[ -n $P15_DIR ]]; then poll="$P15_DIR/$tag.poll"; samples="$P15_DIR/$tag.samples"; log="$P15_DIR/$tag.log"; fi
+  ipc stop >/dev/null
+  until_eq 0 15 player_count || true
+  until_eq 0 30 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  OMARCHY_IPTV_HARNESS_INSTANCE=2 "$RUN" shell-stop >>"$LOG" 2>&1
+  from2=$(stat -c %s "$SCRATCH/harness2.log" 2>/dev/null || echo 0)
+  cards0=$(notify_cards)
+  notes0=$(notify_others)
+  rm -f -- "$samples" "$samples.stop" "$poll"
+  l_py cross "$SOCK" "$P15_LOCKF" "$samples" 80 >/dev/null 2>&1 &
+  SAMPLER_PID=$!
+  flock -x "$P15_LOCKF" sleep 4 >/dev/null 2>&1 &
+  held=$!
+  if ! until_eq "$held" 5 l_py lockpid "$P15_LOCKF"; then
+    echo "   P15 $tag: NOHOLD (the lock holder $held was never seen holding the lock)"
+    timeout 15 tail --pid="$held" -f /dev/null
+    wait "$held" 2>/dev/null
+    sampler_stop "$samples"
+    return 0
+  fi
+  t0=$EPOCHREALTIME
+  ipc play "t:live1" >/dev/null
+  OMARCHY_IPTV_HARNESS_INSTANCE=2 "$RUN" --detach --keep --timeout 0 --instance 2 --playlist "$FIX/player.m3u" >>"$LOG" 2>&1
+  probe1=$(p15_first_probe "$SCRATCH/harness2.log" "$from2" 20)
+  ipc stop >/dev/null
+  tstop=$(p15_ms_since "$t0")
+  # The bridge: the first holder after the 4 s hold, read off /proc/locks;
+  # only a start gets one (a stop first supersedes the start: no window).
+  for ((i = 0; i < 80; i++)); do
+    h=$(l_py lockpid "$P15_LOCKF")
+    [[ -n $h && $h != "$held" ]] && break
+    sleep 0.1
+  done
+  if [[ -n $h && $h != "$held" ]]; then
+    case $(qa_cmdline "$h") in
+      *" player start "*) taker=start; flock -x "$P15_LOCKF" sleep 2 >/dev/null 2>&1 & bridge=$! ;;
+      *" player stop "*) taker=stop ;;
+      *) taker=other ;;
+    esac
+  fi
+  while :; do
+    el=$(p15_ms_since "$t0")
+    (( el < 30000 )) || break
+    r=$(svc2 "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+    ( umask 077; printf '%d %s\n' "$el" "$r" >>"$poll" )
+    [[ $r == *" t:live1 "* ]] && named=1
+    sleep 0.2
+  done
+  final=$(svc2 "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+  left=$(l_py tokens "$SOCK")
+  cards=$(qa_delta "$cards0" "$(notify_cards)")
+  notes=$(qa_delta "$notes0" "$(notify_others)")
+  sampler_stop "$samples"
+  timeout 15 tail --pid="$held" -f /dev/null
+  wait "$held" 2>/dev/null
+  if [[ -n $bridge ]]; then timeout 15 tail --pid="$bridge" -f /dev/null; wait "$bridge" 2>/dev/null; fi
+  ( umask 077; tail -c +"$((from2 + 1))" "$SCRATCH/harness2.log" >"$log" 2>/dev/null )
+  OMARCHY_IPTV_HARNESS_INSTANCE=2 "$RUN" shell-stop >>"$LOG" 2>&1
+  verdict=$(l_py crossverdict "$samples" "$t0" 0 "$probe1" "$held")
+  lines=$(p15_probe_lines "$log" "$t0")
+  (( named == 0 )) || class="$class,NAMED"
+  [[ -z $left ]] || class="$class,PLAYED"
+  [[ $cards == 0 && $notes == 0 ]] || class="$class,CARD"
+  class=${class#,}
+  echo "   P15 $tag: ${class:-OK} (reported, not gated; hold 4 s; shell 1's stop sent at +$tstop ms; first after the hold: ${taker:-none seen}, bridge $([[ -n $bridge ]] && echo 2 s || echo none) -- a start with a bridge is D-PLY-83's window; $verdict; shell 2 named t:live1 in the window: $([[ $named == 1 ]] && echo yes || echo no); at 30 s shell 2 reads $final, players left: ${left:-none}; cards +$cards, other notices +$notes)"
+  echo "   P15 $tag shell 2's probes: $lines"
+}
+# p15_as <n>: D-PLY-80's order 1 as its row tells it, reported and not
+# gated: the shell's stop waits for the lock behind that shell's OWN start,
+# both still listed when the restarted shell first probes. The lock is
+# held from outside (5 s) before the play, so A's start waits for it too;
+# A's stop goes out after it, and the shell restarts at once. When the hold
+# lets go, either the start runs first (P0 comes up, and the stop ladders
+# it) or the stop does (the start is then superseded and nothing comes up);
+# the line says which. The restarted shell should name nothing, no player
+# should be left at 30 s, the record retired, and no card.
+p15_as() {
+  local n=$1 tag held t0 from probe1=NONE r el named=0 lines verdict cards0 notes0 cards notes final left sess class="" tplay
+  local poll="$SCRATCH/p15.poll" samples="$SCRATCH/p15.samples" log="$SCRATCH/p15.log"
+  tag=$(printf 'AS%02d' "$n")
+  if [[ -n $P15_DIR ]]; then poll="$P15_DIR/$tag.poll"; samples="$P15_DIR/$tag.samples"; log="$P15_DIR/$tag.log"; fi
+  ipc stop >/dev/null
+  until_eq 0 15 player_count || true
+  until_eq 0 30 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  from=$(stat -c %s "$SCRATCH/harness.log" 2>/dev/null || echo 0)
+  cards0=$(notify_cards)
+  notes0=$(notify_others)
+  rm -f -- "$samples" "$samples.stop" "$poll"
+  l_py cross "$SOCK" "$P15_LOCKF" "$samples" 80 >/dev/null 2>&1 &
+  SAMPLER_PID=$!
+  flock -x "$P15_LOCKF" sleep 5 >/dev/null 2>&1 &
+  held=$!
+  if ! until_eq "$held" 5 l_py lockpid "$P15_LOCKF"; then
+    echo "   P15 $tag: NOHOLD (the lock holder $held was never seen holding the lock)"
+    timeout 15 tail --pid="$held" -f /dev/null
+    wait "$held" 2>/dev/null
+    sampler_stop "$samples"
+    return 0
+  fi
+  t0=$EPOCHREALTIME
+  ipc play "t:live1" >/dev/null
+  until_eq 1 5 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  tplay=$(p15_ms_since "$t0")
+  ipc stop >/dev/null
+  "$RUN" restart-shell >>"$LOG" 2>&1 || { bad "P15 $tag: restart-shell failed (see $LOG)"; exit 1; }
+  while :; do
+    el=$(p15_ms_since "$t0")
+    (( el < 30000 )) || break
+    r=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+    ( umask 077; printf '%d %s\n' "$el" "$r" >>"$poll" )
+    [[ $r == *" t:live1 "* ]] && named=1
+    sleep 0.2
+  done
+  final=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+  left=$(l_py tokens "$SOCK")
+  sess=$(session_id)
+  cards=$(qa_delta "$cards0" "$(notify_cards)")
+  notes=$(qa_delta "$notes0" "$(notify_others)")
+  sampler_stop "$samples"
+  timeout 15 tail --pid="$held" -f /dev/null
+  wait "$held" 2>/dev/null
+  ( umask 077; tail -c +"$((from + 1))" "$SCRATCH/harness.log" >"$log" 2>/dev/null )
+  probe1=$(p15_first_probe "$log" 0 0)
+  verdict=$(l_py crossverdict "$samples" "$t0" 0 "$probe1" "$held")
+  lines=$(p15_probe_lines "$log" "$t0")
+  (( named == 0 )) || class="$class,NAMED"
+  [[ -z $left ]] || class="$class,PLAYED"
+  [[ $sess == "$QA_NO_SESSION" ]] || class="$class,RECORD"
+  [[ $cards == 0 && $notes == 0 ]] || class="$class,CARD"
+  class=${class#,}
+  echo "   P15 $tag: ${class:-OK} (reported, not gated; hold 5 s; A's start listed at +$tplay ms, its stop sent then; $verdict -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: $([[ $named == 1 ]] && echo yes || echo no); at 30 s: $final, players left: ${left:-none}; record $sess; cards +$cards, other notices +$notes)"
+  echo "   P15 $tag probes: $lines"
+}
+# p15_run: the segment, run once in the whole scenario (after P14) and alone
+# under `--only P15`. Its checks sit at column 0, as P2's do: qa-lib-test.sh
+# recounts EXPECTED_CHECKS and P15_CHECKS from the lines that start with one.
+p15_run() {
+echo "== P15 D-PLY-80's D5: the shell restarts while its stop still waits for the player lock (the cross-shell race)"
+local j0 n arm
+l_notify_stub
+"$RUN" restart-shell >>"$LOG" 2>&1 || { bad "P15 the first restart-shell failed (see $LOG)"; exit 1; }
+wait_log 'service loaded' 20 || bad "P15 the shell did not start"
+until_eq 3 20 svc "d['channels']" || true
+P15_DIR=""
+if [[ -n ${QA_TRANSCRIPT:-} ]]; then
+  P15_DIR="${QA_TRANSCRIPT%.out}-p15"
+  mkdir -m 700 -- "$P15_DIR" 2>/dev/null || P15_DIR=""
+fi
+P15_F=()
+j0=$(crash_count)
+for ((n = 1; n <= CROSS_TRIALS; n++)); do
+  for arm in A B C; do p15_trial "$arm" "$n" 4; done
+done
+for ((n = 1; n <= CROSS_V8_TRIALS; n++)); do
+  for arm in V8 V8L; do p15_trial "$arm" "$n" 8; done
+done
+for ((n = 1; n <= CROSS_AS_TRIALS; n++)); do p15_as "$n"; done
+for ((n = 1; n <= CROSS_H83_TRIALS; n++)); do p15_h83 "$n"; done
+echo "   P15 each trial's readings, samples and console lines in ${P15_DIR:-<none>}; V8 and V8L (D-PLY-81), AS (D-PLY-80's order 1 with A's start pending) and H83 (D-PLY-83) above are reported, not gated"
+is "P15 premise: every trial was set up -- the shell before played t:live1 on one player, its start answered and its record was on disk -- and the lock was seen held from outside before the stop ($((3 * CROSS_TRIALS)) trials of A, B and C)" "${P15_F[unready]:-0} ${P15_F[nohold]:-0}" "0 0"
+is "P15 premise: the window was met in every trial: when the restarted shell's first probe answered, the kernel still sampled A's stop and P0" "${P15_F[missed]:-0}" "0"
+is "P15 the restarted shell's first probe listed A's stop in its census (pending) in every trial that met the window" "${P15_F[unlisted]:-0}" "0"
+is "P15 A: nothing played: no player but P0, never two, and P0 gone within 30 s of the stop ($CROSS_TRIALS trials)" "${P15_F[A:PLAYED]:-0}" "0"
+is "P15 A: the restarted shell named nothing at any reading in the 30 s ($CROSS_TRIALS trials)" "${P15_F[A:NAMED]:-0}" "0"
+is "P15 A: the session record retired within the 30 s ($CROSS_TRIALS trials)" "${P15_F[A:RECORD]:-0}" "0"
+is "P15 A: no player card and no other notice ($CROSS_TRIALS trials)" "${P15_F[A:CARD]:-0}" "0"
+is "P15 B: a play of t:live1 landed at the restarted shell's first probe answer ($CROSS_TRIALS trials)" "${P15_F[B:NOPLAY]:-0}" "0"
+is "P15 B: t:live1 kept 2 s once A's stop had gone: attached, named and playing ($CROSS_TRIALS trials)" "${P15_F[B:LOST]:-0}" "0"
+is "P15 B: still attached, named and playing at 30 s, time-pos advancing ($CROSS_TRIALS trials)" "${P15_F[B:END]:-0}" "0"
+is "P15 B: the session record names t:live1 ($CROSS_TRIALS trials)" "${P15_F[B:RECORD]:-0}" "0"
+is "P15 B: never two players on the socket at any 50 ms sample ($CROSS_TRIALS trials)" "${P15_F[B:TWO]:-0}" "0"
+is "P15 B: no player card and no other notice ($CROSS_TRIALS trials)" "${P15_F[B:CARD]:-0}" "0"
+is "P15 C: a play of t:live1 landed at the restarted shell's first IPC answer ($CROSS_TRIALS trials)" "${P15_F[C:NOPLAY]:-0}" "0"
+is "P15 C: t:live1 kept 2 s once A's stop had gone: attached, named and playing ($CROSS_TRIALS trials)" "${P15_F[C:LOST]:-0}" "0"
+is "P15 C: still attached, named and playing at 30 s, time-pos advancing ($CROSS_TRIALS trials)" "${P15_F[C:END]:-0}" "0"
+is "P15 C: the session record names t:live1 ($CROSS_TRIALS trials)" "${P15_F[C:RECORD]:-0}" "0"
+is "P15 C: never two players on the socket at any 50 ms sample ($CROSS_TRIALS trials)" "${P15_F[C:TWO]:-0}" "0"
+is "P15 C: no player card and no other notice ($CROSS_TRIALS trials)" "${P15_F[C:CARD]:-0}" "0"
+is "P15 the coredump journal did not move" "$(qa_delta "$j0" "$(crash_count)")" "0"
+ipc stop >/dev/null
+until_eq 0 15 player_count || true
+}
+
 cleanup() {
   [[ -n $SAMPLER_PID ]] && kill -TERM "$SAMPLER_PID" 2>/dev/null
   [[ -n $L5_PID ]] && kill -TERM "$L5_PID" 2>/dev/null
@@ -1086,6 +1717,17 @@ echo "== start the harness (detached, fixture server, player kept across restart
 "$RUN" --detach --serve --timeout 0 --playlist "$FIX/player.m3u" >>"$LOG" 2>&1
 wait_log 'service loaded' 20 || { bad "the harness did not start (see $LOG)"; exit 1; }
 until_eq 3 20 svc "d['channels']" || bad "the fixture playlist did not load"
+
+# --only P15: the harness start and P15 alone, held to P15's own floor (an
+# outcome, not an assertion: the floor below counts the column-0 checks).
+if [[ $ONLY == P15 ]]; then
+  p15_run
+  ran=$((checks + skipped))
+  if (( ran == P15_CHECKS )); then ok "the harness ran every check P15 has ($ran)"; else bad "the harness ran $ran of P15's $P15_CHECKS checks"; fi
+  printf '\n== summary: %d passed, %d failed, %d skipped, %d assertions executed\n' "$pass" "$fail" "$skipped" "$checks"
+  (( fail == 0 )) || exit 1
+  exit 0
+fi
 
 echo "== P1 cold start"
 ipc play "t:live1" >/dev/null
@@ -1463,6 +2105,8 @@ for again in 1 2; do
   is "P14 start $again still finds no record" "$(session_id)" "$QA_NO_SESSION"
 done
 
+p15_run
+
 echo "== L1 restart on adoption: a player v0.15.0's own helper launched, met by this tree's shell"
 # The decision's case (owner, 2026-10-31): the shell restarts over a player an
 # earlier release started. v0.15.0 put the user's mpvArgs ON the argv, so the
@@ -1471,23 +2115,7 @@ echo "== L1 restart on adoption: a player v0.15.0's own helper launched, met by 
 # once. The notification stub is the scenario's own, in front of PATH for the
 # shells the L segments start (run.sh harness_env puts $SCRATCH/bin first), so
 # "no card" is read off what the shell actually posted.
-mkdir -p "$SCRATCH/bin"
-cat >"$SCRATCH/bin/omarchy-notification-send" <<'STUB'
-#!/bin/bash
-# player-scenario's L segments: the host's notification wrapper, logged. One
-# line per post (tab-separated argv) into $SCRATCH/notify.log, and, as the
-# real wrapper does with -p, a server id on stdout.
-log="${0%/*}/../notify.log"
-umask 077
-n=$(( $(wc -l <"$log" 2>/dev/null || echo 0) + 1 ))
-line=""
-for a in "$@"; do line="$line"$'\t'"$a"; done
-printf '%s%s\t\n' "$n" "$line" >>"$log"
-for a in "$@"; do [[ $a == -p ]] && { echo "$n"; break; }; done
-exit 0
-STUB
-chmod 0700 "$SCRATCH/bin/omarchy-notification-send"
-: >"$SCRATCH/notify.log"
+l_notify_stub
 L_CACHE=$(ipc activeCache)
 ck "L1 premise: the shell names the active source's cache folder for the old helpers to resolve the channel in" '[[ $L_CACHE == /* && -d $L_CACHE ]]'
 l_stop_all
@@ -2122,7 +2750,10 @@ until_eq 0 8 player_count || true
 # the hold's end, nothing on the socket after the list, and no notice.
 # 200 -> 203 (lane-ply28fix, 2026-11-28, D-PLY-28): P13's slow, other and
 # old-verbs checks beside its dropped one.
-EXPECTED_CHECKS=203
+# 203 -> 223 (lane-d5cage, 2026-12-02, D-PLY-80's D5): P15's 20
+# (P15_CHECKS), the cross-shell race: three premises, arm A's four, arm B's
+# six, arm C's six and the coredump journal.
+EXPECTED_CHECKS=223
 ran=$((checks + skipped))
 is "the harness ran every check it has" "$ran" "$EXPECTED_CHECKS"
 

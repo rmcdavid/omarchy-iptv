@@ -1,0 +1,13 @@
+diff --git a/Service-player.js b/Service-player.js
+index dfec764..fbe00ce 100644
+--- a/Service-player.js
++++ b/Service-player.js
+@@ -1585,7 +1585,7 @@
+     var heldSeq = root.foreignHold !== null ? root.foreignHold.seq : -1
+     if (!root.stopping && root.nowPlaying === null && root.timedOutPlay === null) {
+       if (root.foreignHold !== null) past = root.foreignHold.past
+-      word = Model.probeForeignWord(probe, past)
++      word = null
+       if (word !== null && word.verb === "stop") {
+         root.endForeignHold()
+         root.settleOlderStop(word.seq)

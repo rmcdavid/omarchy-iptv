@@ -1,0 +1,45 @@
+private-bus.sh: bus pid 1804357 at unix:path=<p>/b/dbus-CvTlejF52d,guid=e05758a88b6b2eef856260d36b103884
+RIG: nested wayland-0 cage 1804369 child 1804372 runtime <p>/r harness <p>/h
+== scenario arm: tree <clone> (15078fe +local changes), sampler 1804386, loadavg 1.47 2.71 3.06
+== transcript <p>/h/transcripts/player-20261202-092557-1804405.out
+== plugin tree <clone>   scratch <p>/h
+== L helpers: v0.15.0 0.15.0 (11 parts), v0.16.0 0.16.0 (11 parts)
+== generating the test stream (ffmpeg, 120 s)
+== start the harness (detached, fixture server, player kept across restarts)
+== P15 D-PLY-80's D5: the shell restarts while its stop still waits for the player lock (the cross-shell race)
+   P15 A01: CARD (hold 4 s; P0 1805181, record 4; stop:stop@5 stopseen:0.05-4.04 stopgone:4.11 lock:stop p0gone:4.04 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +1, other notices +1)
+   P15 A01 probes: +2.58 s running:true record:4 launch:current pending:stop@5; +7.93 s running:false record:5 launch:- pending:none; +21.20 s running:false record:5 launch:- pending:none
+   P15 B01: CARD (hold 4 s; P0 1807274, record 8; stop:stop@9 stopseen:0.13-3.97 stopgone:4.03 lock:stop p0gone:4.03 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4673; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +1, other notices +1)
+   P15 B01 probes: +2.58 s running:true record:8 launch:current pending:stop@9
+   P15 C01: OK (hold 4 s; P0 1809570, record 13; stop:stop@14 stopseen:0.13-4.05 stopgone:4.12 lock:start p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4135; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C01 probes: +2.45 s running:true record:13 launch:current pending:stop@14
+   P15 H8301: CARD (reported, not gated; hold 4 s; shell 1's stop sent at +2469 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@19 stopseen:2.50-6.98 stopgone:7.04 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +1, other notices +1)
+   P15 H8301 shell 2's probes: +2.39 s running:false record:17 launch:- pending:start@18; +3.96 s running:false record:17 launch:- pending:start@18,stop@19; +9.35 s running:false record:19 launch:- pending:none; +22.58 s running:false record:19 launch:- pending:none
+   P15 each trial's readings, samples and console lines in <p>/h/transcripts/player-20261202-092557-1804405-p15; V8 and V8L (D-PLY-81), AS (D-PLY-80's order 1 with A's start pending) and H83 (D-PLY-83) above are reported, not gated
+PASS P15 premise: every trial was set up -- the shell before played t:live1 on one player, its start answered and its record was on disk -- and the lock was seen held from outside before the stop (3 trials of A, B and C)
+PASS P15 premise: the window was met in every trial: when the restarted shell's first probe answered, the kernel still sampled A's stop and P0
+PASS P15 the restarted shell's first probe listed A's stop in its census (pending) in every trial that met the window
+PASS P15 A: nothing played: no player but P0, never two, and P0 gone within 30 s of the stop (1 trials)
+PASS P15 A: the restarted shell named nothing at any reading in the 30 s (1 trials)
+PASS P15 A: the session record retired within the 30 s (1 trials)
+FAIL P15 A: no player card and no other notice (1 trials) (got '1', want '0')
+PASS P15 B: a play of t:live1 landed at the restarted shell's first probe answer (1 trials)
+PASS P15 B: t:live1 kept 2 s once A's stop had gone: attached, named and playing (1 trials)
+PASS P15 B: still attached, named and playing at 30 s, time-pos advancing (1 trials)
+PASS P15 B: the session record names t:live1 (1 trials)
+PASS P15 B: never two players on the socket at any 50 ms sample (1 trials)
+FAIL P15 B: no player card and no other notice (1 trials) (got '1', want '0')
+PASS P15 C: a play of t:live1 landed at the restarted shell's first IPC answer (1 trials)
+PASS P15 C: t:live1 kept 2 s once A's stop had gone: attached, named and playing (1 trials)
+PASS P15 C: still attached, named and playing at 30 s, time-pos advancing (1 trials)
+PASS P15 C: the session record names t:live1 (1 trials)
+PASS P15 C: never two players on the socket at any 50 ms sample (1 trials)
+PASS P15 C: no player card and no other notice (1 trials)
+PASS P15 the coredump journal did not move
+PASS the harness ran every check P15 has (20)
+
+== summary: 19 passed, 2 failed, 0 skipped, 20 assertions executed
+== player-scenario exited 1; loadavg 4.32 3.33 3.24
+RIG: scenario.sh exited 1
+RIG: cage gone
+RIG: notify stand-in lines 0, hyprctl stand-in lines 42

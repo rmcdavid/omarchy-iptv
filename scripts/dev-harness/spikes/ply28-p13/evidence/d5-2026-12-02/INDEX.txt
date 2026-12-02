@@ -1,0 +1,32 @@
+D-PLY-80's D5, lane-d5cage, 2026-12-02: the console of every caged run of
+player-scenario P15 (and of the scenario whole), as rig.sh's SCENARIO arm
+printed it: rig.sh's own lines, scenario.sh's tree and load lines, and the
+scenario's transcript whole. Paths are written <tree> (the d5cage
+worktree), <clone> (the scratch clone the mutants ran in), <p> (each run's
+private runtime, harness and work folders) and <scratch>. m1.diff.txt and
+m2.diff.txt are the one-line mutants M1 and M2 ran with.
+
+  smoke1   054d299 + the segment's draft       --only P15, 1 trial per arm
+  base1    --baseline 621937e (the draft)      --only P15, 5 per arm
+  smoke2   054d299 + the draft                 --only P15, V8, V8L, H83
+  main     18f4ae3                             --only P15, 12 per arm, 3 V8/V8L, 4 H83
+  m1       clone of 18f4ae3 + m1.diff.txt      --only P15, 2 per arm
+  m2       clone of 18f4ae3 + m2.diff.txt      --only P15, 2 per arm
+  smoke3   18f4ae3 + the AS arm                --only P15, 3 AS
+  base83   --baseline 75071e4 (afb8cb6)        --only P15, 6 H83 (no bridge)
+  base83b  --baseline 75071e4 (+ the bridge)   --only P15, 7 H83
+  tip83    afb8cb6 + the bridge                --only P15, 8 H83
+  whole    ef6e1a7                             the whole scenario, --race-trials 20
+  base1b   --baseline 621937e (ef6e1a7)        --only P15, 5 per arm, 4 AS
+
+Added by lane-d5fix (2026-12-02): three runs of the measure recheck of
+15078fe, from its own clone of d5cage (written <clone>), through the same
+rig, redacted the same way:
+
+  recheck-tip1     15078fe                       --only P15, 4 per arm, 1 V8/V8L
+  recheck-base1    --baseline 621937e (15078fe)  --only P15, 3 per arm
+  recheck-cardmut  15078fe + recheck-cardmut.diff.txt
+                                                 --only P15, 1 per arm, 1 H83
+
+docs/QA-RESULTS.md, "D-PLY-80's D5: the cross-shell race in a cage
+(lane-d5cage, 2026-12-02)", is the record; these are its evidence.
