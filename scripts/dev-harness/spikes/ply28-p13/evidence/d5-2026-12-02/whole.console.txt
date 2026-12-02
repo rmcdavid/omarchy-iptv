@@ -1,0 +1,358 @@
+private-bus.sh: bus pid 1532116 at unix:path=<p>/b/dbus-ptlfuwzRl3,guid=0feb9a03c4c89548326f13206b1021d9
+RIG: nested wayland-0 cage 1532131 child 1532134 runtime <p>/r harness <p>/h
+== scenario arm: tree <tree> (ef6e1a7d), sampler 1532148, loadavg 1.38 1.96 2.49
+== transcript <p>/h/transcripts/player-20261202-074913-1532156.out
+== plugin tree <tree>   scratch <p>/h
+== L helpers: v0.15.0 0.15.0 (11 parts), v0.16.0 0.16.0 (11 parts)
+== generating the test stream (ffmpeg, 120 s)
+== start the harness (detached, fixture server, player kept across restarts)
+== P1 cold start
+PASS P1 exactly one player process
+PASS P1 the service reports playing
+PASS P1 now-playing is the channel asked for
+FAIL P1 window class and title (got '', want 'omarchy-iptv|Harness Live One')
+FAIL P1 exactly one omarchy-iptv window (got '', want '1')
+== P2 S-03: nothing channel-specific on the player command line
+PASS P2 the player command line was actually read
+PASS P2 no URL on the command line but the relay pin
+PASS P2 no credential on the command line
+PASS P2 no token on the command line
+PASS P2 no header value on the command line
+PASS P2 no channel name on the command line
+PASS P2 the neutral launch options are there
+   P2 argv items read: #15 --gpu-sw=yes #16 --tls-verify=yes #43 --tls-verify=yes of 44 items
+PASS P2 the base section carries --gpu-sw=yes exactly once, before layer 1's --tls-verify=yes (D-PLY-27)
+PASS P2 pgrep answers on this box (positive control)
+PASS P2 no yt-dlp process
+== P3 the player is not a child of the shell
+PASS P3 the shell is up
+PASS P3 the player's parent is not the shell
+PASS P3 the player is not a child of the shell
+== P4 restart the shell while playing (the headline case)
+PASS P4 the player survived the shell going away
+PASS P4 the same player pid
+PASS P4 the new shell recovered now-playing
+PASS P4 it recovered the right channel
+PASS P4 it recovered the zap ring (launchedFrom, which no mpv property knows)
+PASS P4 still exactly one player
+PASS P4 still the same pid
+FAIL P4 still exactly one window (got '', want '1')
+PASS P4 the observer reattached to the surviving socket
+PASS P4 no restart line and no replaced line: this tree's own player is adopted, not replaced
+== P5 zap reuses the one window
+PASS P5 now-playing moved to the next channel
+PASS P5 no second player process
+PASS P5 the same pid
+FAIL P5 the window title followed the zap (got '', want 'omarchy-iptv|Harness Live Two')
+PASS P5 the player command line was actually read
+PASS P5 still nothing channel-specific on the command line
+== P8 a second service on the same runtime dir adopts the player
+PASS P8 still exactly one player with two shells up
+FAIL P8 still exactly one window (got '', want '1')
+PASS P8 the second shell adopted the same channel
+PASS P8 the second shell leaving did not stop the player
+== P6 stop is immediate in the UI and leaves nothing behind
+PASS P6 now-playing cleared at once
+PASS P6 no player process survives the ladder
+FAIL P6 no omarchy-iptv window survives (got '', want '0')
+PASS P6 the socket file was unlinked
+== P10 a stop that the lock record would supersede still ends the player
+PASS P10 another launcher pushed the lock sequence ahead
+PASS P10 it adopted rather than spawning
+PASS P10 the UI drops the channel at once
+PASS P10 the player is gone despite the superseded first stop
+PASS P10 the socket file was unlinked
+== P7 a dead stream is detected, named and marked
+PASS P7 the channel is marked failed for the session
+PASS P7 playback did not stay up
+PASS P7 a reason was recorded
+PASS P7 the reason carries no credential and no token
+PASS P7 no player left behind by the failure
+== P11 D-PLY-1 trigger A: the health verdict's ladder-and-respawn
+PASS P11 the player is wedged
+PASS P11 exactly one player after the respawn
+PASS P11 it is a NEW player
+PASS P11 the observer reattached to the new player
+PASS P11 the shell still wants the player (the retry timer stays armed)
+PASS P11 the interface is NOT idle while the player plays
+PASS P11 it still names the right channel
+PASS P11 the zap ring survived the respawn
+FAIL P11 still exactly one window (got '', want '1')
+PASS P11 the intent counter answered before the wedge (positive control)
+PASS P11 exactly ONE relaunch, not a second one at the healthy player
+PASS P11 and the player lock recorded exactly one intent for it
+   P11 journal observation only: "mpv unresponsive, restarting player" delta 1
+== P12 D-PLY-1 trigger B: the socket-unlink recovery
+PASS P12 exactly one player after the respawn
+PASS P12 the observer reattached to the new player
+PASS P12 the shell still wants the player
+PASS P12 the interface is NOT idle while the player plays
+PASS P12 it moved to the channel that was asked for
+FAIL P12 the window is the new player's, titled with the channel (got '', want 'omarchy-iptv|Harness Live Two')
+FAIL P12 still exactly one window (got '', want '1')
+== P13 D-PLY-4 / D-PLY-28: the startup race (ARCHITECTURE-PLAYER.md section 15)
+   P13 trial 1: OK (attempt 1, observed at 1649 ms, let go at - ms, kept 1)
+   P13 trial 2: OK (attempt 1, observed at 1624 ms, let go at - ms, kept 1)
+   P13 trial 3: OK (attempt 1, observed at 1725 ms, let go at - ms, kept 1)
+   P13 trial 4: OK (attempt 1, observed at 1650 ms, let go at - ms, kept 1)
+   P13 trial 5: OK (attempt 1, observed at 1624 ms, let go at - ms, kept 1)
+   P13 trial 6: OK (attempt 1, observed at 1669 ms, let go at - ms, kept 1)
+   P13 trial 7: OK (attempt 1, observed at 1700 ms, let go at - ms, kept 1)
+   P13 trial 8: OK (attempt 1, observed at 1330 ms, let go at - ms, kept 1)
+   P13 trial 9: OK (attempt 1, observed at 1650 ms, let go at - ms, kept 1)
+   P13 trial 10: OK (attempt 1, observed at 1645 ms, let go at - ms, kept 1)
+   P13 trial 11: OK (attempt 1, observed at 1673 ms, let go at - ms, kept 1)
+   P13 trial 12: OK (attempt 1, observed at 1651 ms, let go at - ms, kept 1)
+   P13 trial 13: OK (attempt 1, observed at 1668 ms, let go at - ms, kept 1)
+   P13 trial 14: OK (attempt 1, observed at 1666 ms, let go at - ms, kept 1)
+   P13 trial 15: OK (attempt 1, observed at 1631 ms, let go at - ms, kept 1)
+   P13 trial 16: OK (attempt 1, observed at 2037 ms, let go at - ms, kept 1)
+   P13 trial 17: OK (attempt 1, observed at 1623 ms, let go at - ms, kept 1)
+   P13 trial 18: OK (attempt 1, observed at 1778 ms, let go at - ms, kept 1)
+   P13 trial 19: OK (attempt 1, observed at 1792 ms, let go at - ms, kept 1)
+   P13 trial 20: OK (attempt 1, observed at 1883 ms, let go at - ms, kept 1)
+   P13 the play landed on attempt(s): 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1; each trial's readings and console lines in <p>/h/transcripts/player-20261202-074913-1532156-p13
+PASS P13 no play issued at shell start is dropped (20 trials)
+PASS P13 no play issued at shell start is slow: each one's player observed within 15 s (20 trials)
+PASS P13 no play issued at shell start ends any other way (20 trials)
+PASS P13 the old shell's player verbs had ended before each restart (20 trials)
+PASS P13 no play issued at shell start loses its session record (20 trials)
+PASS P13 and the record names the channel that is demonstrably playing
+== P14 D-PLY-3 / D-PLY-33: PO-3's record is retired, and the reattach marks nothing
+PASS P14 the play wrote a session record
+PASS P14 the record is retired once it has been consumed
+PASS P14 the channel that died unattended is NOT marked (D-PLY-33)
+PASS P14 start 1 the service is reachable (the fixture's 3 channels)
+PASS P14 start 1 raises no second mark for the same event
+PASS P14 start 1 still finds no record
+PASS P14 start 2 the service is reachable (the fixture's 3 channels)
+PASS P14 start 2 raises no second mark for the same event
+PASS P14 start 2 still finds no record
+== P15 D-PLY-80's D5: the shell restarts while its stop still waits for the player lock (the cross-shell race)
+   P15 A01: OK (hold 4 s; P0 1549265, record 10070; stop:stop@10071 stopseen:0.12-4.05 stopgone:4.12 lock:stop p0gone:4.05 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A01 probes: +2.74 s running:true record:10070 launch:current pending:stop@10071; +8.08 s running:false record:10071 launch:- pending:none; +21.35 s running:false record:10071 launch:- pending:none
+   P15 B01: OK (hold 4 s; P0 1551366, record 10074; stop:stop@10075 stopseen:0.12-4.03 stopgone:4.11 lock:stop p0gone:4.03 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4600; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B01 probes: +2.65 s running:true record:10074 launch:current pending:stop@10075
+   P15 C01: OK (hold 4 s; P0 1553648, record 10079; stop:stop@10080 stopseen:0.13-4.09 stopgone:4.15 lock:stop p0gone:4.09 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4488; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C01 probes: +2.38 s running:true record:10079 launch:current pending:stop@10080
+   P15 A02: OK (hold 4 s; P0 1555745, record 10084; stop:stop@10085 stopseen:0.12-4.01 stopgone:4.09 lock:stop p0gone:4.09 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A02 probes: +2.79 s running:true record:10084 launch:current pending:stop@10085; +8.15 s running:false record:10085 launch:- pending:none; +21.38 s running:false record:10085 launch:- pending:none
+   P15 B02: OK (hold 4 s; P0 1557847, record 10088; stop:stop@10089 stopseen:0.08-4.03 stopgone:4.11 lock:start p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4229; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B02 probes: +2.58 s running:true record:10088 launch:current pending:stop@10089
+   P15 C02: OK (hold 4 s; P0 1559991, record 10093; stop:stop@10094 stopseen:0.13-4.01 stopgone:4.08 lock:stop p0gone:4.08 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4642; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C02 probes: +2.50 s running:true record:10093 launch:current pending:stop@10094
+   P15 A03: OK (hold 4 s; P0 1562225, record 10098; stop:stop@10099 stopseen:0.13-4.05 stopgone:4.12 lock:stop p0gone:4.05 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A03 probes: +2.57 s running:true record:10098 launch:current pending:stop@10099; +8.09 s running:false record:10099 launch:- pending:none; +21.17 s running:false record:10099 launch:- pending:none
+   P15 B03: OK (hold 4 s; P0 1564303, record 10102; stop:stop@10103 stopseen:0.12-4.03 stopgone:4.09 lock:stop p0gone:4.03 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4498; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B03 probes: +2.78 s running:true record:10102 launch:current pending:stop@10103
+   P15 C03: OK (hold 4 s; P0 1566473, record 10107; stop:stop@10108 stopseen:0.12-4.07 stopgone:4.13 lock:stop p0gone:4.07 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 2; named in the window: yes; kept:1 at:4462; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C03 probes: +2.83 s running:true record:10107 launch:current pending:stop@10108
+   P15 A04: OK (hold 4 s; P0 1568564, record 10112; stop:stop@10113 stopseen:0.12-3.99 stopgone:4.06 lock:stop p0gone:4.06 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A04 probes: +2.56 s running:true record:10112 launch:current pending:stop@10113; +7.91 s running:false record:10113 launch:- pending:none; +21.18 s running:false record:10113 launch:- pending:none
+   P15 B04: OK (hold 4 s; P0 1570636, record 10116; stop:stop@10117 stopseen:0.13-4.04 stopgone:4.11 lock:stop p0gone:4.04 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4386; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B04 probes: +2.53 s running:true record:10116 launch:current pending:stop@10117
+   P15 C04: OK (hold 4 s; P0 1572830, record 10121; stop:stop@10122 stopseen:0.12-4.01 stopgone:4.10 lock:start p0gone:NONE others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4278; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C04 probes: +2.53 s running:true record:10121 launch:current pending:stop@10122
+   P15 A05: OK (hold 4 s; P0 1574867, record 10126; stop:stop@10127 stopseen:0.12-4.02 stopgone:4.09 lock:stop p0gone:4.02 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 A05 probes: +2.49 s running:true record:10126 launch:current pending:stop@10127; +7.85 s running:false record:10127 launch:- pending:none; +21.11 s running:false record:10127 launch:- pending:none
+   P15 B05: OK (hold 4 s; P0 1576948, record 10130; stop:stop@10131 stopseen:0.08-4.04 stopgone:4.11 lock:stop p0gone:4.04 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4579; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 B05 probes: +2.52 s running:true record:10130 launch:current pending:stop@10131
+   P15 C05: OK (hold 4 s; P0 1579121, record 10135; stop:stop@10136 stopseen:0.11-3.99 stopgone:4.06 lock:stop p0gone:4.06 others:1 max:1 win:yes; first probe listed A's stop: yes; play landed: 1; named in the window: yes; kept:1 at:4229; at 30 s: True t:live1 True, time-pos advancing; record t:live1; cards +0, other notices +0)
+   P15 C05 probes: +2.47 s running:true record:10135 launch:current pending:stop@10136
+   P15 V801: OK (hold 8 s; P0 1581182, record 10140; stop:stop@10141 stopseen:0.12-6.75 stopgone:6.82 lock:stop p0gone:8.84 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 V801 probes: +2.77 s running:true record:10140 launch:current pending:stop@10141; +8.28 s running:true record:10140 launch:current pending:none; +26.86 s running:false record:10143 launch:- pending:none
+   P15 V8L01: PLAYED,NAMED (hold 8 s; P0 1583242, record 10146; stop:stop@10147 stopseen:0.12-6.56 stopgone:6.62 lock:none p0gone:NONE others:0 max:1 win:no; first probe listed A's stop: no; play landed: -; named in the window: yes; kept:- at:-; at 30 s: True t:live1 True, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 V8L01 probes: +9.12 s running:true record:10146 launch:current pending:none
+   P15 V802: OK (hold 8 s; P0 1585079, record 10149; stop:stop@10150 stopseen:0.12-6.67 stopgone:6.74 lock:stop p0gone:8.94 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 V802 probes: +2.93 s running:true record:10149 launch:current pending:stop@10150; +8.43 s running:true record:10149 launch:current pending:none; +27.03 s running:false record:10152 launch:- pending:none
+   P15 V8L02: PLAYED,NAMED (hold 8 s; P0 1587124, record 10155; stop:stop@10156 stopseen:0.12-6.52 stopgone:6.59 lock:none p0gone:NONE others:0 max:1 win:no; first probe listed A's stop: no; play landed: -; named in the window: yes; kept:- at:-; at 30 s: True t:live1 True, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 V8L02 probes: +8.78 s running:true record:10155 launch:current pending:none
+   P15 V803: OK (hold 8 s; P0 1588966, record 10158; stop:stop@10159 stopseen:0.13-6.69 stopgone:6.76 lock:stop p0gone:8.82 others:0 max:1 win:yes; first probe listed A's stop: yes; play landed: -; named in the window: no; kept:- at:-; at 30 s: False None False, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 V803 probes: +2.78 s running:true record:10158 launch:current pending:stop@10159; +8.32 s running:true record:10158 launch:current pending:none; +26.92 s running:false record:10161 launch:- pending:none
+   P15 V8L03: PLAYED,NAMED (hold 8 s; P0 1591011, record 10164; stop:stop@10165 stopseen:0.12-6.67 stopgone:6.73 lock:none p0gone:NONE others:0 max:1 win:no; first probe listed A's stop: no; play landed: -; named in the window: yes; kept:- at:-; at 30 s: True t:live1 True, time-pos -; record NOSESSION; cards +0, other notices +0)
+   P15 V8L03 probes: +8.88 s running:true record:10164 launch:current pending:none
+   P15 AS01: OK (reported, not gated; hold 5 s; A's start listed at +110 ms, its stop sent then; stop:stop@10168 stopseen:0.26-6.00 stopgone:6.06 lock:start p0gone:NONE others:1 max:1 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS01 probes: +2.62 s running:false record:10166 launch:- pending:start@10167,stop@10168; +7.98 s running:false record:10168 launch:- pending:none; +21.22 s running:false record:10168 launch:- pending:none
+   P15 AS02: OK (reported, not gated; hold 5 s; A's start listed at +109 ms, its stop sent then; stop:stop@10172 stopseen:0.25-6.14 stopgone:6.20 lock:start p0gone:NONE others:1 max:1 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS02 probes: +2.55 s running:false record:10170 launch:- pending:start@10171,stop@10172; +7.89 s running:false record:10172 launch:- pending:none; +21.15 s running:false record:10172 launch:- pending:none
+   P15 AS03: OK (reported, not gated; hold 5 s; A's start listed at +113 ms, its stop sent then; stop:stop@10176 stopseen:0.25-4.95 stopgone:5.01 lock:none p0gone:NONE others:0 max:0 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS03 probes: +2.60 s running:false record:10174 launch:- pending:start@10175,stop@10176; +8.20 s running:false record:10176 launch:- pending:none; +21.20 s running:false record:10176 launch:- pending:none
+   P15 AS04: OK (reported, not gated; hold 5 s; A's start listed at +103 ms, its stop sent then; stop:stop@10180 stopseen:0.19-4.94 stopgone:5.00 lock:none p0gone:NONE others:0 max:0 win:no -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: no; at 30 s: False None False, players left: none; record NOSESSION; cards +0, other notices +0)
+   P15 AS04 probes: +2.61 s running:false record:10178 launch:- pending:start@10179,stop@10180; +8.19 s running:false record:10180 launch:- pending:none; +21.21 s running:false record:10180 launch:- pending:none
+   P15 H8301: OK (reported, not gated; hold 4 s; shell 1's stop sent at +2350 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@10184 stopseen:2.38-8.79 stopgone:8.88 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8301 shell 2's probes: +2.26 s running:false record:10182 launch:- pending:start@10183; +4.38 s running:false record:10182 launch:- pending:start@10183,stop@10184; +12.95 s running:true record:10183 launch:current pending:none
+   P15 H8302: OK (reported, not gated; hold 4 s; shell 1's stop sent at +2389 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@10189 stopseen:2.37-6.96 stopgone:7.04 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8302 shell 2's probes: +2.29 s running:false record:10187 launch:- pending:start@10188; +4.17 s running:false record:10187 launch:- pending:start@10188,stop@10189; +9.78 s running:false record:10189 launch:- pending:none; +22.79 s running:false record:10189 launch:- pending:none
+   P15 H8303: OK (reported, not gated; hold 4 s; shell 1's stop sent at +2344 ms; first after the hold: none seen, bridge none -- a start with a bridge is D-PLY-83's window; stop:stop@10193 stopseen:2.36-3.92 stopgone:3.99 lock:none p0gone:NONE others:0 max:0 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8303 shell 2's probes: +2.23 s running:false record:10191 launch:- pending:start@10192; +4.02 s running:false record:10191 launch:- pending:start@10192,stop@10193; +9.64 s running:false record:10193 launch:- pending:none; +22.62 s running:false record:10193 launch:- pending:none
+   P15 H8304: OK (reported, not gated; hold 4 s; shell 1's stop sent at +2435 ms; first after the hold: start, bridge 2 s -- a start with a bridge is D-PLY-83's window; stop:stop@10196 stopseen:2.42-6.99 stopgone:7.06 lock:start p0gone:NONE others:1 max:1 win:no; shell 2 named t:live1 in the window: no; at 30 s shell 2 reads False None False, players left: none; cards +0, other notices +0)
+   P15 H8304 shell 2's probes: +2.34 s running:false record:10194 launch:- pending:start@10195; +4.19 s running:false record:10194 launch:- pending:start@10195,stop@10196; +9.56 s running:false record:10196 launch:- pending:none; +22.82 s running:false record:10196 launch:- pending:none
+   P15 each trial's readings, samples and console lines in <p>/h/transcripts/player-20261202-074913-1532156-p15; V8 and V8L (D-PLY-81), AS (D-PLY-80's order 1 with A's start pending) and H83 (D-PLY-83) above are reported, not gated
+PASS P15 premise: every trial was set up -- the shell before played t:live1 on one player, its start answered and its record was on disk -- and the lock was seen held from outside before the stop (15 trials of A, B and C)
+PASS P15 premise: the window was met in every trial: when the restarted shell's first probe answered, the kernel still sampled A's stop and P0
+PASS P15 the restarted shell's first probe listed A's stop in its census (pending) in every trial that met the window
+PASS P15 A: nothing played: no player but P0, never two, and P0 gone within 30 s of the stop (5 trials)
+PASS P15 A: the restarted shell named nothing at any reading in the 30 s (5 trials)
+PASS P15 A: the session record retired within the 30 s (5 trials)
+PASS P15 A: no player card and no other notice (5 trials)
+PASS P15 B: a play of t:live1 landed at the restarted shell's first probe answer (5 trials)
+PASS P15 B: t:live1 kept 2 s once A's stop had gone: attached, named and playing (5 trials)
+PASS P15 B: still attached, named and playing at 30 s, time-pos advancing (5 trials)
+PASS P15 B: the session record names t:live1 (5 trials)
+PASS P15 B: never two players on the socket at any 50 ms sample (5 trials)
+PASS P15 B: no player card and no other notice (5 trials)
+PASS P15 C: a play of t:live1 landed at the restarted shell's first IPC answer (5 trials)
+PASS P15 C: t:live1 kept 2 s once A's stop had gone: attached, named and playing (5 trials)
+PASS P15 C: still attached, named and playing at 30 s, time-pos advancing (5 trials)
+PASS P15 C: the session record names t:live1 (5 trials)
+PASS P15 C: never two players on the socket at any 50 ms sample (5 trials)
+PASS P15 C: no player card and no other notice (5 trials)
+PASS P15 the coredump journal did not move
+== L1 restart on adoption: a player v0.15.0's own helper launched, met by this tree's shell
+PASS L1 premise: the shell names the active source's cache folder for the old helpers to resolve the channel in
+PASS L1 premise: v0.15.0's own helper launched one player P0 on the harness socket, its argv carrying the canary
+   L1 P0 1608573 argv vs this tree's builder: neither
+   L1 samples samples:104 max:1 p0:yes p1:yes end:END p0all:no; restart lines 1, helper replaced lines 1, P1 1608884
+PASS L1 P0, the player v0.15.0 launched, is gone
+PASS L1 one new player P1 holds the socket in its place
+PASS L1 never two players on the socket at any 50 ms sample, and both were seen
+PASS L1 P1's argv is this tree's own composed launch, byte for byte, build marker included (include)
+PASS L1 and the canary from v0.15.0's argv is on no command line holding the socket (holders: 1608884; with the canary: none)
+PASS L1 P1 dumps no core (its /proc limits)
+PASS L1 the private options file is gone once P1 answered
+PASS L1 the shell still plays the channel P0 was playing
+PASS L1 and P1's own stash names it
+PASS L1 P1 plays: time-pos advances
+PASS L1 exactly one restart line in the journal
+PASS L1 no player card was posted, by a shell whose notifier is the logging stub
+PASS L1 the coredump journal did not move
+SKIP L1 exactly one omarchy-iptv window: the target is a nested compositor and hyprctl lists only the session's own windows; one player process at every sample is what is observed here
+== L1b the replaced player's pause and volume come back (owner's answer 3)
+PASS L1b premise: P0 (v0.15.0's) is paused at volume 37
+PASS L1b P0 was replaced by P1
+PASS L1b P1 comes back paused, at volume 37
+PASS L1b and the shell knows it is paused
+== L2 the same with a player v0.16.0's own helper launched: no marker, so another build's
+PASS L2 premise: v0.16.0's own builder and this tree's compose different launch argvs
+PASS L2 premise: P0's argv is exactly what v0.16.0's own builder composes (include)
+   L2 samples samples:102 max:1 p0:yes p1:yes end:END p0all:no; P1 1609858
+PASS L2 P0, the player v0.16.0 launched, is gone
+PASS L2 one new player P1 holds the socket in its place
+PASS L2 never two players on the socket at any 50 ms sample, and both were seen
+PASS L2 P1's argv is this tree's own composed launch (include)
+PASS L2 P1 dumps no core
+PASS L2 P1 plays the same channel: time-pos advances
+PASS L2 exactly one restart line
+PASS L2 the coredump journal did not move
+== L3 the counter-case: this tree's own player across a shell stop and start is adopted, never restarted
+   L3 / M8: after `quickshell kill`: shell-exit:0.26 orphan-seen:0.10 orphan-gone:6.68 (seconds); the player alive
+PASS L3 premise: the dying shell spawned its orphan check and it ran out, so the player's survival is that check's answer (shell-exit:0.26 orphan-seen:0.10 orphan-gone:6.68)
+PASS L3 the player outlived its shell's orphan check (M8: the restart case, not orphan-stopped)
+PASS L3 premise: the player read before the stop is this tree's P1 of L2
+PASS L3 the same pid holds the socket, alone, at every sample
+PASS L3 the same process: /proc stat field 22 unchanged (67094756 -> 67094756)
+PASS L3 time-pos is continuous across the restart (3.37978 -> 16.4464 s, past the new shell's 5.61 s)
+PASS L3 no restart line and no replaced line
+PASS L3 the probe the shell runs reads it as this build's launch
+PASS L3 the shell adopted it and plays its channel
+== L7 decision 15: a player v0.15.0 launched, which the probe must migrate, stopped at the hold's end when its channel list lands only after it
+PASS L7 premise: v0.15.0's own helper launched one player P0 on the harness socket
+PASS L7 premise: P0's load-auto-profiles is mpv's auto, so the shell's probe has to migrate it
+PASS L7 premise: P0 carries no migration mark before a probe of this build reaches it
+PASS L7 premise: the active source's channel list is withheld
+PASS L7 premise, inside the hold: the shell adopted P0 and names its channel, with no channel list
+PASS L7 premise, inside the hold: the shell's probe migrated P0 in place (load-auto-profiles now reads false, mpv's no)
+PASS L7 premise, inside the hold: the probe left its migration mark on P0
+PASS L7 inside the hold (0.6 s after the shell named the channel): P0 holds the socket alone, no stop line and no restart line yet
+   L7 samples samples:304 max:1 p0:yes p1:no end:END p0all:no; P0 gone, last seen / first missed 15.07 15.13 s after the shell named its channel (loaded at 670969.468, named it at 670971.222)
+PASS L7 never two players on the socket at any 50 ms sample, and P0 was seen
+PASS L7 P0 was stopped at the hold's end: first missed 13-23 s after the shell named its channel (last seen, first missed: 15.07 15.13)
+PASS L7 once P0 is gone the shell names no channel, with one stop line and no restart line
+   L7 from the refresh: samples samples:161 max:0 p0:no p1:no end:END p0all:no
+PASS L7 the list landed: the fixture's 3 channels
+PASS L7 nothing held the socket at any 50 ms sample from the refresh until 8 s after the list landed
+PASS L7 and the late list started nothing: the shell names no channel, still one stop line and no restart line
+PASS L7 no player card, no other notice, and the coredump journal did not move
+== L8 decision 15: a player v0.16.0 launched, every pin but the relay's on its own argv, stopped at the hold's end the same way
+PASS L8 premise: v0.16.0's own helper launched one player P0 on the harness socket
+PASS L8 premise: P0's load-auto-profiles already reads false, from its own argv's pin
+PASS L8 premise: P0 carries no migration mark before a probe of this build reaches it
+PASS L8 premise: the active source's channel list is withheld
+PASS L8 premise, inside the hold: the shell adopted P0 and names its channel, with no channel list
+PASS L8 inside the hold: the probe marked P0 migrated though its own argv held every pre-relay pin (load-auto-profiles still false): the relay pin is what its read-back counts
+PASS L8 inside the hold (0.7 s after the shell named the channel): P0 holds the socket alone, no stop line and no restart line yet
+   L8 samples samples:300 max:1 p0:yes p1:no end:END p0all:no; P0 gone, last seen / first missed 15.28 15.34 s after the shell named its channel (loaded at 670999.347, named it at 671000.532)
+PASS L8 never two players on the socket at any 50 ms sample, and P0 was seen
+PASS L8 P0 was stopped at the hold's end: first missed 13-23 s after the shell named its channel (last seen, first missed: 15.28 15.34)
+PASS L8 once P0 is gone the shell names no channel, with one stop line and no restart line
+   L8 from the refresh: samples samples:161 max:0 p0:no p1:no end:END p0all:no
+PASS L8 the list landed: the fixture's 3 channels
+PASS L8 nothing held the socket at any 50 ms sample from the refresh until 8 s after the list landed
+PASS L8 and the late list started nothing: the shell names no channel, still one stop line and no restart line
+PASS L8 no player card, no other notice, and the coredump journal did not move
+== L9 D-PLY-61: this tree's own player started through a user's mpv wrapper that appends an option, across two zaps and a shell restart
+PASS L9 premise: the real mpv resolves outside the scenario's bin folder (/usr/bin/mpv)
+PASS L9 premise: P0 is this tree's own composed launch with the wrapper's --hwdec=no appended (include+token)
+   L9 samples samples:198 max:1 p0:yes p1:no end:END p0all:yes; after zap 1 1612837 t:live2, after zap 2 1612837 t:live1, after the restart 1612837 t:live1; start time 67102838 -> 67102838
+PASS L9 the first zap fed P0 itself: the same pid alone on the socket, now on t:live2
+PASS L9 the second zap fed P0 itself too, back on t:live1
+PASS L9 a shell restart kept P0: the same pid alone on the socket, the bar naming its channel
+PASS L9 the same process throughout: /proc stat field 22 unchanged (67102838 -> 67102838)
+PASS L9 P0 alone on the socket at every 50 ms sample, from before the first zap to after the restart
+PASS L9 no replaced line and no restart line
+PASS L9 the probe reads P0 as this build's launch
+PASS L9 P0 plays: time-pos advances
+PASS L9 no player card, and the coredump journal did not move
+== L10 decision 15 across a shell restart: a player v0.15.0 launched, migrated by one shell's probe, met by a SECOND shell before its channel list lands
+PASS L10 premise: v0.15.0's own helper launched one player P0 on the harness socket
+PASS L10 premise: P0's load-auto-profiles is mpv's auto, so the first shell's probe has to migrate it
+PASS L10 premise: P0 carries no migration mark before a probe of this build reaches it
+PASS L10 premise: the active source's channel list is withheld
+PASS L10 premise, inside the first shell's hold: it adopted P0 and its probe migrated it in place (load-auto-profiles now reads false)
+PASS L10 premise, inside the first shell's hold: its probe left the migration mark on P0
+PASS L10 premise: P0 outlived the first shell, which wrote no stop line and no restart line (the second shell named the channel 3.1 s after the first did)
+PASS L10 premise, inside the second shell's hold: it adopted P0 and names its channel, with no channel list
+PASS L10 premise, inside the second shell's hold: the migration mark still reads on P0
+PASS L10 inside the second shell's hold (0.6 s after it named the channel): P0 holds the socket alone, no stop line and no restart line yet
+   L10 samples samples:347 max:1 p0:yes p1:no end:END p0all:no; P0 gone, last seen / first missed 15.31 15.36 s after the second shell named its channel (it loaded at 671049.958, named it at 671051.125)
+PASS L10 never two players on the socket at any 50 ms sample, from before the first shell to P0's stop, and P0 was seen
+PASS L10 P0 was stopped at the SECOND shell's hold's end: first missed 13-23 s after that shell named its channel (last seen, first missed: 15.31 15.36)
+PASS L10 once P0 is gone the second shell names no channel, with one stop line and no restart line
+   L10 from the refresh: samples samples:161 max:0 p0:no p1:no end:END p0all:no
+PASS L10 the list landed: the fixture's 3 channels
+PASS L10 nothing held the socket at any 50 ms sample from the refresh until 8 s after the list landed
+PASS L10 and the late list started nothing: the shell names no channel, still one stop line and no restart line
+PASS L10 no player card, no other notice, and the coredump journal did not move
+== P9 the harness reaps a detached grandchild
+PASS P9 the reap pattern matches the running shell (positive control)
+PASS P9 reap killed the detached player
+PASS P9 reap stopped the shell
+== L4 the old QML after an update: v0.16.0's keepLoaded Service, this tree's helper on disk, then a zap
+PASS L5 premise: the logging server holds its port and is the process this scenario started
+PASS L4 premise: v0.16.0's own Service and helper launched P0, exactly v0.16.0's composed argv (include)
+PASS L4 premise: the helper on disk is now this tree's, byte for byte
+   L4 samples samples:74 max:1 p0:yes p1:yes end:END p0all:no; P0 last seen / first gone 671085.274 671085.328; helper replaced lines 1; P1 1615451
+PASS L4 the old Service ran throughout: the same shell process before the update and after the zap
+PASS L4 P0, v0.16.0's player, is gone
+PASS L4 one new player P1 holds the socket in its place
+PASS L4 never two players on the socket at any 50 ms sample, and both were seen
+PASS L4 P1's argv is this tree's own composed launch (include)
+PASS L4 P1 dumps no core
+PASS L4 the old Service plays B
+PASS L4 and P1 plays it: time-pos advances
+PASS L4 the helper journaled exactly one replacement
+PASS L4 no player card was posted, by a shell whose notifier is the logging stub
+PASS L4 the coredump journal did not move
+SKIP L4 exactly one omarchy-iptv window: the target is a nested compositor and hyprctl lists only the session's own windows; one player process at every sample is what is observed here
+== L5 never fed: B's URL and header reach the server only after P0 is gone
+   L5 requests:1 first:after header-before:0 header-all:1
+PASS L5 B was fetched at all, so a zero below is about P0 (requests:1 first:after header-before:0 header-all:1)
+PASS L5 B's provider header reached the server on some request, so the header count below can see one (requests:1 first:after header-before:0 header-all:1)
+PASS L5 every request for B's path follows P0's exit, and none carrying B's header came before it
+PASS the harness ran every check it has
+
+== summary: 213 passed, 9 failed, 2 skipped, 222 assertions executed
+== player-scenario exited 1; loadavg 3.73 3.55 3.60
+RIG: scenario.sh exited 1
+RIG: cage gone
+RIG: notify stand-in lines 3, hyprctl stand-in lines 489

@@ -32271,7 +32271,11 @@ the node runs and at the end.
   6.05.
 - [lane-ply28fix2] Orders 2 to 5, and D-PLY-80's two orders, in a cage:
   driven in node only (above), the older shell's start in
-  tests/player-world.js drawn, not measured.
+  tests/player-world.js drawn, not measured. [2026-12-02, lane-d5cage:
+  D-PLY-80's first order (lane-ply28r's order 4) was run in a cage as
+  player-scenario P15 ("D-PLY-80's D5: the cross-shell race in a cage
+  (lane-d5cage, 2026-12-02)" below); its second order, and orders 2, 3 and
+  5, were not.]
 - handlePlayerGone's stopping branch with a play queued behind a probe
   (above) is read, not driven.
 - F-HARNESS-138's cause is read in the scenario; it was seen once.
@@ -32732,7 +32736,16 @@ These are R2-R11 of the judge's synthesis; R1 is D-PLY-81.
 ### Not run, and UNVERIFIED
 
 - **The cross-shell race in a cage: UNVERIFIED, and the condition of the
-  release that ships this (D5).** The judge's plan for that later round, a
+  release that ships this (D5).** [2026-12-02, lane-d5cage: run, in the
+  judge's plan, as player-scenario P15 in a nested headless cage
+  ("D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage,
+  2026-12-02)" below): arm A nothing played 12 of 12 and arms B and C (a play at the first probe
+  answer and at the first IPC answer) played 12 of 12 each on 18f4ae3, the
+  census listing the waiting stop 36 of 36; red on 621937e (A named 5 of 5,
+  B lost 5 of 5) and on the census ignored in applyProbe; the 8 s variant
+  run as V8 (restart at once: nothing played, 3 of 3) and V8L (D-PLY-81's
+  reach: D-PLY-81 reproduced, 3 of 3). Whether D5 is met is the lead's to
+  settle.] The judge's plan for that later round, a
   new player-scenario segment:
   - it does not wait out the old shell's verbs;
   - each trial plays t:live1, holds the player lock for 4 s (under the stop's
@@ -33673,7 +33686,12 @@ all apply, 20 of 20, on cf4865f.
 - The cross-shell caged segment (D-PLY-80's D5) is UNVERIFIED and is the
   condition of the release that ships D-PLY-80, D-PLY-83 and D-PLY-84
   together (L4). Nothing here was watched on a real player; the world's
-  timings are drawn.
+  timings are drawn. [2026-12-02, lane-d5cage: the segment ran
+  ("D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage,
+  2026-12-02)" below). D-PLY-83's order was placed in it, two live shells
+  with the later stop waiting (H83): 75071e4 adopted and named the player
+  that stop laddered in the 4 trials of 7 that met the window, the tip named
+  nothing in 8 of 8; D-PLY-84's was not placed.]
 
 The counts: node 4260 -> 4270 (NODE_CHECKS_MIN raised), 0 failures; python
 3170 by discovery, unchanged, no helper file touched; the full gate on the
@@ -35685,3 +35703,552 @@ runs rather than reading its write sites, since a list of write sites
 cannot see a path built at run time (rule 14).
 
 Python count 3177 -> 3181. No shipped file changed.
+
+## D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)
+
+The lead's call D5 (2026-11-28, under the owner's standing authority of
+2026-11-09) made a caged run of the cross-shell race the condition of the
+release that ships D-PLY-80, and the lead's calls L4, L10 and P1-P14 carried
+that condition to the release that ships D-PLY-80, D-PLY-83, D-PLY-84,
+D-PLY-85, D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 together. This round
+holds the nested display only. Branch d5cage on 054d299:
+- 18f4ae3, the segment: player-scenario P15, the harness's probe answer
+  line, `--only P15`, and qa-lib-test's checks of P15's instruments;
+- afb8cb6, P15's AS arm (A's own start still pending beside its stop);
+- ef6e1a7, H83's bridge (below, "D-PLY-83's order across two live shells");
+- the records commit.
+
+Nothing shipped changed. Every run below is a nested headless cage started
+as spikes/ply28-p13/rig.sh starts it (cage on the headless backend with
+pixman and no input devices, inside scripts/dev-harness/private-bus.sh,
+DISPLAY, WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE and
+QT_QPA_PLATFORMTHEME unset, a private runtime folder, the player on run.sh's
+software-GPU lever, rig.sh's hyprctl stand-in, and the scenario's own
+notification stub, which P15 writes before its first restart as L1 does),
+through rig.sh's SCENARIO arm, under the heavy lock at nice 10, one run at a
+time. No
+real name was looked up: the fixture's channels are the scenario's own
+127.0.0.1 streams. Whether the release condition is met is the lead's to
+settle; this section records what each run observed.
+
+### The segment (player-scenario P15)
+
+Each trial of a gated arm:
+1. a quiet start: nothing playing, no verb of the shell before still alive
+   (qa_player_verbs);
+2. the shell before (A) plays t:live1; its start has answered, its player P0
+   is up, its record (t:live1) is on disk, and the lock record holds the
+   start's number R;
+3. the player lock is taken from outside with flock(1), as P13's
+   `--race-lock-hold` takes it, and seen held (/proc/locks names the holder)
+   before anything else;
+4. A stops (its `player stop` @R+1 goes out detached and waits for the
+   lock), and the shell restarts AT ONCE (`run.sh restart-shell`), without
+   waiting out A's verbs;
+5. the outside hold lets go at 4 s, under the stop's own 6.05 s wait;
+6. the restarted shell (B) is read every 0.2 s until 30 s after the stop.
+
+The gated arms:
+- **A**, nothing played. Within 30 s: no player but P0, never two at a 50 ms
+  sample, and P0 gone; B names nothing at any reading; the session record
+  retired; no player card and no other notice.
+- **B**, a play of t:live1 at B's first PROBE answer: the order D-PLY-80's
+  row names (before the fix that probe adopted P0, the play was "the row
+  already playing", and A's stop then laddered P0). The play lands; t:live1
+  is kept 2 s once A's stop has gone (attached, named, playing); it is still
+  so at 30 s with time-pos advancing; the record names t:live1; never two
+  players; no card, no notice.
+- **C**, the same with the play at B's first IPC answer (P13's instant; the
+  play is owed behind B's start-up probe). Arm C is beyond the judge's plan:
+  "a play at the first answer" reads either way, so both are run.
+
+Three premises, gated: every trial set up (step 2 and the hold seen); the
+window met, read off the kernel so that it holds on a tree whose probe lists
+nothing (when B's first probe answer landed, the 50 ms samples still held
+A's stop and P0); and B's first probe listing A's stop in its census
+(`pending`). And the coredump journal unmoved. P15_CHECKS 20;
+EXPECTED_CHECKS 203 -> 223.
+
+Reported, not gated:
+- **V8**, the judge's 8 s-hold variant for D-PLY-81, restart at once;
+- **V8L**, the 8 s hold with the restart only once A's stop has given up and
+  exited, which is D-PLY-81's reach (its row: "the shell then restarts more
+  slowly than the rest of that wait");
+- **AS**, A's own start still pending beside its stop (below);
+- **H83**, D-PLY-83's order across two live shells (below).
+
+The instruments:
+- shell.qml's `watchProbes`: every `player probe` answer the service reads,
+  one console line, `probe answer at <epoch ms> running:<..> record:<..>
+  launch:<..> pending:<verb@seq,...>` (harness-lib.js's probeAnswerLine:
+  words of a fixed list and numbers only; nothing of another process's argv,
+  no string of the reply). Read at the stdout collector's streamFinished,
+  which a collector with waitForEnd raises before the Process's `exited`:
+  the service's own exit handler can start the next verb on the same slot.
+  It watched 19 Processes in every shell of every run ("probe watch 19").
+- L_PY's `cross` sampler, every 50 ms: the socket's players, the lock's
+  holder from /proc/locks (read; no lock taken) and every helper `player
+  start|restart|stop|probe|orphan-check` on the socket, as `verb@seq:pid`.
+- `crossverdict` (A's stop, when it was last seen and first missed, which
+  verb took the lock after the hold, P0's end, the other players, the most
+  at once, the window) and `crosskept`.
+
+`--only P15` runs the harness start and P15 alone, held to P15's own floor;
+`--cross-trials` (1-12, default 5), `--cross-v8-trials` (0-12, default 3),
+`--cross-as-trials` and `--cross-h83-trials` (0-12, default 0). Each trial
+keeps its readings (.poll), its samples (.samples) and the shells' console
+lines (.log) in a 0700 folder beside the transcript.
+
+### Every run
+
+Transcripts are under each run's harness folder (its `transcripts/`), and
+each run's console, which holds the transcript whole beside rig.sh's lines,
+is kept redacted in
+scripts/dev-harness/spikes/ply28-p13/evidence/d5-2026-12-02/ (the paths
+written as <tree>, <clone> and <p>). Load is the 1, 5 and 15 minute averages
+scenario.sh printed at its start and end.
+
+| Run | Transcript | Tree | Options (all `--only P15` but the last) | Local time | Load | Result |
+|---|---|---|---|---|---|---|
+| smoke1 | player-20261202-052241-1082688 | 054d299 + the segment's draft | `--cross-trials 1 --cross-v8-trials 0` | 05:22-05:24 | 3.10 0.88 0.55 / 4.14 1.84 0.93 | 20 of 20 |
+| base1 | player-20261202-052514-1090365 | `--baseline 621937e` (harness of the draft) | `--cross-trials 5 --cross-v8-trials 0` | 05:25-05:36 | 2.31 1.63 0.89 / 3.19 1.99 1.41 | 15 of 20: 5 red (red first, below) |
+| smoke2 | player-20261202-053908-1129216 | 054d299 + the draft, V8, V8L, H83 | `--cross-trials 1 --cross-v8-trials 1 --cross-h83-trials 2` | 05:39-05:43 | 0.74 1.51 1.33 / 3.44 2.70 1.85 | 20 of 20 |
+| main | player-20261202-064216-1285436 | 18f4ae3 | `--cross-trials 12 --cross-v8-trials 3 --cross-h83-trials 4` | 06:42-07:08 | 0.73 0.76 0.89 / 2.72 3.16 2.87 | 20 of 20; 36 of 36 trials OK |
+| M1 | player-20261202-070907-1384087 | clone of 18f4ae3, the census ignored in applyProbe | `--cross-trials 2 --cross-v8-trials 0` | 07:09-07:13 | 1.59 2.83 2.77 / 2.87 2.38 2.56 | 16 of 20: 4 red |
+| M2 | player-20261202-071350-1399386 | clone of 18f4ae3, the owed start dropped | `--cross-trials 2 --cross-v8-trials 0` | 07:13-07:18 | 2.42 2.30 2.54 / 2.49 2.56 2.60 | 17 of 20: 3 red |
+| smoke3 | player-20261202-071847-1414760 | 18f4ae3 + the AS arm (afb8cb6's text) | `--cross-trials 1 --cross-v8-trials 0 --cross-as-trials 3` | 07:18-07:22 | 2.36 2.53 2.58 / 2.67 3.01 2.80 | 20 of 20 |
+| base83 | player-20261202-072654-1447634 | `--baseline 75071e4` (harness of afb8cb6) | `--cross-trials 1 --cross-v8-trials 0 --cross-h83-trials 6` | 07:26-07:31 | 1.32 2.22 2.54 / 2.45 2.84 2.78 | 20 of 20 |
+| base83b | player-20261202-073257-1468199 | `--baseline 75071e4` (harness of ef6e1a7's text) | `--cross-trials 1 --cross-v8-trials 0 --cross-h83-trials 7` | 07:32-07:38 | 1.62 2.51 2.67 / 3.71 3.26 2.94 | 20 of 20 |
+| tip83 | player-20261202-073842-1489052 | afb8cb6 + the bridge (ef6e1a7's text) | `--cross-trials 1 --cross-v8-trials 0 --cross-h83-trials 8` | 07:38-07:44 | 3.11 3.15 2.91 / 2.24 2.79 2.87 | 20 of 20 |
+| whole | player-20261202-074913-1532156 | ef6e1a7 | the whole scenario: `--race-trials 20 --cross-as-trials 4 --cross-h83-trials 4` | 07:49-08:12 | 1.38 1.96 2.49 / 3.73 3.55 3.60 | 213 passed, 9 failed, 2 skipped (below) |
+| base1b | player-20261202-081257-1616233 | `--baseline 621937e` (harness of ef6e1a7; the tree's local changes were docs only) | `--cross-trials 5 --cross-v8-trials 0 --cross-as-trials 4` | 08:12-08:25 | 2.29 3.19 3.48 / 2.68 3.28 3.38 | 14 of 20: 6 red (red first, below) |
+
+The smoke runs and base1 ran the segment's uncommitted draft (054d299 plus
+the change, which scenario.sh keeps as `tree.diff` beside each arm); their
+gated arms are the committed ones but for the poll file a trial falls back to
+when it has no folder of its own. base83 and base83b, M1 and M2 ran from a
+committed harness; base83b's and tip83's harness is ef6e1a7's text before
+that commit.
+
+### The main run, trial by trial (18f4ae3)
+
+The gated trials, A, B and C interleaved (A01, B01, C01, A02, ...). Times
+are seconds after A's stop went out. "A's stop seen to / gone" is the last
+sample holding A's stop and the first without it; "Other players" counts
+pids other than P0 that held the socket; "Kept" is when the 2 s of readings
+began (ms); "Record" is the session record on disk at 30 s.
+
+| Trial | Class | First probe (s) | Its pending | A's stop seen to / gone (s) | P0 gone (s) | Other players | Window | Named | Kept | At 30 s | Record |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A01 | OK | 2.57 | stop@5 | 4.03 / 4.11 | 4.03 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B01 | OK | 2.57 | stop@9 | 4.04 / 4.12 | 4.12 | 1 | yes | yes | 1 at 4671 ms | True t:live1 True, advancing | t:live1 |
+| C01 | OK | 2.66 | stop@14 | 4.03 / 4.10 | NONE | 0 | yes | yes | 1 at 4425 ms | True t:live1 True, advancing | t:live1 |
+| A02 | OK | 2.44 | stop@19 | 4.01 / 4.08 | 4.01 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B02 | OK | 2.50 | stop@23 | 4.05 / 4.12 | 4.05 | 1 | yes | yes | 1 at 4673 ms | True t:live1 True, advancing | t:live1 |
+| C02 | OK | 2.55 | stop@28 | 4.01 / 4.08 | 4.01 | 1 | yes | yes | 1 at 4482 ms | True t:live1 True, advancing | t:live1 |
+| A03 | OK | 2.38 | stop@33 | 3.98 / 4.05 | 4.05 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B03 | OK | 2.46 | stop@37 | 3.98 / 4.07 | NONE | 0 | yes | yes | 1 at 4262 ms | True t:live1 True, advancing | t:live1 |
+| C03 | OK | 2.44 | stop@42 | 4.07 / 4.15 | NONE | 0 | yes | yes | 1 at 4285 ms | True t:live1 True, advancing | t:live1 |
+| A04 | OK | 2.61 | stop@47 | 3.95 / 4.02 | 4.02 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B04 | OK | 2.37 | stop@51 | 4.02 / 4.08 | 4.02 | 1 | yes | yes | 1 at 4508 ms | True t:live1 True, advancing | t:live1 |
+| C04 | OK | 2.47 | stop@56 | 3.96 / 4.04 | NONE | 0 | yes | yes | 1 at 4113 ms | True t:live1 True, advancing | t:live1 |
+| A05 | OK | 2.41 | stop@61 | 3.99 / 4.05 | 4.05 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B05 | OK | 2.40 | stop@65 | 3.99 / 4.06 | 4.06 | 1 | yes | yes | 1 at 4165 ms | True t:live1 True, advancing | t:live1 |
+| C05 | OK | 2.36 | stop@70 | 3.95 / 4.01 | 4.01 | 1 | yes | yes | 1 at 4273 ms | True t:live1 True, advancing | t:live1 |
+| A06 | OK | 2.65 | stop@75 | 4.00 / 4.07 | 4.07 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B06 | OK | 2.41 | stop@79 | 4.00 / 4.09 | NONE | 0 | yes | yes | 1 at 4275 ms | True t:live1 True, advancing | t:live1 |
+| C06 | OK | 2.58 | stop@84 | 3.98 / 4.06 | NONE | 0 | yes | yes | 1 at 4270 ms | True t:live1 True, advancing | t:live1 |
+| A07 | OK | 2.90 | stop@89 | 3.99 / 4.07 | 4.07 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B07 | OK | 2.44 | stop@93 | 4.03 / 4.12 | NONE | 0 | yes | yes | 1 at 4318 ms | True t:live1 True, advancing | t:live1 |
+| C07 | OK | 2.60 | stop@98 | 4.05 / 4.12 | 4.05 | 1 | yes | yes | 1 at 4608 ms | True t:live1 True, advancing | t:live1 |
+| A08 | OK | 2.54 | stop@103 | 3.99 / 4.06 | 3.99 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B08 | OK | 2.35 | stop@107 | 3.99 / 4.06 | 4.06 | 1 | yes | yes | 1 at 4575 ms | True t:live1 True, advancing | t:live1 |
+| C08 | OK | 2.32 | stop@112 | 4.01 / 4.08 | NONE | 0 | yes | yes | 1 at 4306 ms | True t:live1 True, advancing | t:live1 |
+| A09 | OK | 2.57 | stop@117 | 4.02 / 4.08 | 4.08 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B09 | OK | 2.45 | stop@121 | 4.10 / 4.16 | 4.10 | 1 | yes | yes | 1 at 4557 ms | True t:live1 True, advancing | t:live1 |
+| C09 | OK | 2.30 | stop@126 | 4.01 / 4.08 | 4.08 | 1 | yes | yes | 1 at 4485 ms | True t:live1 True, advancing | t:live1 |
+| A10 | OK | 2.63 | stop@131 | 4.02 / 4.09 | 4.02 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B10 | OK | 2.35 | stop@135 | 4.02 / 4.09 | NONE | 0 | yes | yes | 1 at 4247 ms | True t:live1 True, advancing | t:live1 |
+| C10 | OK | 2.50 | stop@140 | 3.99 / 4.07 | NONE | 0 | yes | yes | 1 at 4288 ms | True t:live1 True, advancing | t:live1 |
+| A11 | OK | 2.48 | stop@145 | 3.94 / 4.01 | 4.01 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B11 | OK | 2.49 | stop@149 | 3.96 / 4.03 | NONE | 0 | yes | yes | 1 at 4373 ms | True t:live1 True, advancing | t:live1 |
+| C11 | OK | 2.59 | stop@154 | 3.99 / 4.07 | NONE | 0 | yes | yes | 1 at 4401 ms | True t:live1 True, advancing | t:live1 |
+| A12 | OK | 2.51 | stop@159 | 4.01 / 4.07 | 4.01 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B12 | OK | 2.91 | stop@163 | 4.08 / 4.16 | 4.08 | 1 | yes | yes | 1 at 4371 ms | True t:live1 True, advancing | t:live1 |
+| C12 | OK | 2.64 | stop@168 | 3.98 / 4.05 | 3.98 | 1 | yes | yes | 1 at 4370 ms | True t:live1 True, advancing | t:live1 |
+
+- Every gated trial met the window: B's first probe answered 2.30-2.91 s
+  after the stop, and A's stop was last sampled 3.94-4.10 s after it (it
+  took the lock as the 4 s hold let go). Every first probe listed A's stop,
+  `pending:stop@<R+1>`, and nothing else: the census, live, over a real
+  stop waiting on a real held lock.
+- A: B took the stop over and named nothing at any of 88-94 readings a
+  trial; P0 went 3.99-4.08 s after the stop (A's stop laddered it when it
+  took the lock); no other player came; the record read NOSESSION. Each A
+  trial's later probes are the take-over's look (+7.72-8.23 s) and backstop
+  (+20.96-21.48 s), both `running:false record:<R+1> pending:none`.
+- B and C: both orders at the lock were met. Where A's stop took it first,
+  P0 was laddered and B's start spawned a new player (others 1): B 7 of 12,
+  C 5 of 12. Where B's start took it first, it adopted P0 and A's stop was
+  superseded (P0 never gone, others 0): B 5 of 12, C 7 of 12. The order is
+  read from P0's fate; the "lock after the hold" reading, kept in each
+  trial's line, misses a hold shorter than a sample (50 ms), so it reads
+  `none`, or the later of two holders, in some trials. Kept from 4.11-4.67 s
+  after the stop; at 30 s every B and C trial was attached, named t:live1,
+  playing, time-pos advancing, its record t:live1.
+- No card and no other notice in any trial; the coredump journal read 89
+  before and after.
+
+### Red first (rule 11)
+
+On the tree before D-PLY-80's fix, 621937e (dev's tip just before the merge
+of ply80, 9659d2f), the segment runs whole: that tree's probe has no
+`pending`, so the census check reads `absent`, and the window premise, read
+off the kernel, still holds. And on scratch clones of 18f4ae3 carrying one
+decision each of the shipping shell:
+- **M1**, the census ignored in applyProbe (`word = null` where
+  `word = Model.probeForeignWord(probe, past)`, Service-player.js): the
+  shell decision the brief named;
+- **M2**, the owed start dropped in drainPendingPlay (`if (owed) return`
+  after `root.startOwed = false`): lane-ply28fix2's DROPPED mutant, for arm
+  C, which 621937e passes (its play is owed behind the start-up probe,
+  D-PLY-28's path, already on that tree).
+
+| Run | Tree | Checks red | Census listed | Window | A named | B lost (kept, at 30 s, record) | C lost |
+|---|---|---|---|---|---|---|---|
+| base1 | 621937e | 5 of 20 | absent 15 of 15 | 15 of 15 | 5 of 5 | 5 of 5 | 0 of 5 |
+| base1b | 621937e | 6 of 20 | absent 14 of 14 met | 14 of 15 | 5 of 5 | 4 of the 4 that met the window | 0 of 5 |
+| M1 | 18f4ae3, census ignored | 4 of 20 | 6 of 6 | 6 of 6 | 2 of 2 | 2 of 2 | 0 of 2 |
+| M2 | 18f4ae3, owed start dropped | 3 of 20 | 6 of 6 | 6 of 6 | 0 of 2 | 0 of 2 | 2 of 2 |
+| main | 18f4ae3 | 0 of 20 | 36 of 36 | 36 of 36 | 0 of 12 | 0 of 12 | 0 of 12 |
+
+- On 621937e, arm A: the restarted shell's first probe (+2.22-3.08 s) read
+  `running:true record:R launch:current pending:absent`; it adopted P0 and
+  named t:live1, attached 2.12-3.10 s after the stop, and when A's stop took
+  the lock at 4.0 s and laddered P0 it went idle (3.90-4.24 s). That is
+  D-PLY-80's order 1. It posted no card in any of the 10 arm-A trials (base1
+  and base1b), each attached before the ladder, where D-PLY-80's row says
+  "told 'stopped unexpectedly' when the observer was on it"; seen so here,
+  the reason not read.
+- Arm B on 621937e: the play at that first answer was "the row already
+  playing" (no verb went out), A's stop laddered P0, and nothing played at
+  30 s, the record retired: lost, the order D-PLY-80's row names.
+- base1b's B05 missed the window: its restart was slow (first probe at
+  +5.16 s; A's stop last sampled at 4.20 s), the shell found no player, and
+  its play went out as a start and played. The window premise counted it
+  (1 red) and its outcome counted nowhere else: the premise read red live.
+- AS on 621937e (base1b, 4 trials): OK in 4 of 4, as on the tip. With A's
+  start still waiting there is no player at the restarted shell's first
+  probe, so 621937e adopts nothing either; AS shows the census listing both
+  verbs, not a difference between the trees.
+- M1 shows that the shell's decision is what holds arms A and B: the helper
+  still listed the stop (6 of 6), and the shell that ignored it adopted and
+  named P0 (A) and lost the play (B), as 621937e does. M2 reds arm C alone.
+
+### The instruments, red first (qa-lib-test.sh, 895 -> 905)
+
+Ten checks in the section "player-scenario's P15 instruments (D-PLY-80's
+D5)": probeAnswerLine four ways from node, lockpid over a lock flock(1)
+holds, `cross` over stand-ins with a helper's argv shape (and one on another
+socket, one of another verb), crossverdict over written samples (A's stop,
+the lock's next holder, P0's end, two players at once, the window both ways),
+crosskept over written polls, P15's own floor against the column-0 checks
+inside p15_run, and the option refusals. On the tree: 10 of 10. On 054d299's
+scripts under this section: 9 of 10 red; the refusal check reads `2 0` there
+too, because that scenario refuses an unknown option with the same status,
+and is red on four mutants below. Fifteen one-decision mutants, each run over
+the section alone on a scratch copy, each 1 failure (re-run on ef6e1a7's
+final text):
+
+| Mutant | Red check |
+|---|---|
+| m1, probeAnswerLine prints any string verb | the unlisted entries print as ? |
+| m2, probeAnswerLine answers for any player verb | a run that is not a probe prints nothing |
+| m3, no `error` for a reply that is not ok | absent / none / unreadable / error |
+| m4, lockpid reads POSIX locks, not FLOCK | lockpid |
+| m5, `cross` lists verbs on any socket | cross |
+| m6, the window always yes | crossverdict |
+| m7, A's stop gone at its first missing sample after t0 | crossverdict |
+| m8, crosskept ignores where A's stop ended | crosskept |
+| m9, P15_CHECKS 19 | P15's own floor |
+| m10, `--only` refusal exits 0 | the option refusals |
+| m11, `--cross-trials` refusal exits 1 | the option refusals |
+| m12, the lock's next holder read from before the hold let go | crossverdict |
+| m13, at most one player counted | crossverdict |
+| m14, `--cross-h83-trials` refusal exits 1 | the option refusals |
+| m15, `--cross-as-trials` refusal exits 1 | the option refusals |
+
+The scenario's floor: EXPECTED_CHECKS 203 -> 223, checked by qa-lib-test's
+recount (top-level checks); P15_CHECKS 20, checked by the new floor check.
+
+### The 8 s holds, against D-PLY-81's row (reported, not gated)
+
+The main run's six trials (and smoke2's two, the same):
+
+| Trial | Class | First probe (s) | Its pending | A's stop seen to / gone (s) | Lock after the hold | P0 gone (s) | Other players | Most at once | Window | Named | Kept | At 30 s | Record |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| V801 | OK | 2.55 | stop@173 | 6.52 / 6.59 | stop | 8.54 | 0 | 1 | yes | no | - | False None False, time-pos - | NOSESSION |
+| V8L01 | PLAYED,NAMED | 8.81 | none | 6.55 / 6.62 | none | NONE | 0 | 1 | no | yes | - | True t:live1 True, time-pos - | NOSESSION |
+| V802 | OK | 2.49 | stop@182 | 6.79 / 6.85 | stop | 8.41 | 0 | 1 | yes | no | - | False None False, time-pos - | NOSESSION |
+| V8L02 | PLAYED,NAMED | 8.92 | none | 6.53 / 6.59 | none | NONE | 0 | 1 | no | yes | - | True t:live1 True, time-pos - | NOSESSION |
+| V803 | OK | 2.55 | stop@191 | 6.74 / 6.81 | stop | 8.54 | 0 | 1 | yes | no | - | False None False, time-pos - | NOSESSION |
+| V8L03 | PLAYED,NAMED | 8.91 | none | 6.59 / 6.66 | none | NONE | 0 | 1 | no | yes | - | True t:live1 True, time-pos - | NOSESSION |
+
+- **V8, the judge's variant (restart at once): nothing played, 3 of 3.** A's
+  stop was still listed at B's first probe (+2.49-2.55 s), so B took it
+  over; A's stop gave up on the lock and exited at 6.52-6.79 s; B's 5 s look
+  (+8.00 s in V801) then found P0 still playing, the record at R and nothing
+  listed, and stopped it with a stop of its own (D3's survivor rule), which
+  took the lock as the 8 s hold let go: P0 gone 8.41-8.54 s, nothing named,
+  the record retired, no card. With the restart at once this variant does
+  not reach D-PLY-81: the census lists the stop before it gives up.
+- **V8L, D-PLY-81's reach (the restart once A's stop has given up and
+  exited, at 6.53-6.59 s): D-PLY-81 reproduced, 3 of 3.** B's first probe
+  (+8.81-8.92 s) read `running:true record:R pending:none`: nothing listed,
+  so B adopted P0 and named t:live1, which played on to 30 s, attached and
+  named. That is the row's "the user's stop is lost, the player plays on and
+  is named". Two things the row does not say: the session record read
+  NOSESSION throughout (A's own stop() retired it before the restart), so a
+  later death of that player is one no record describes; and no card or
+  notice was posted. D-PLY-81 stays open; its row gets a dated bracket.
+
+### A's own start pending beside its stop (AS, reported, not gated)
+
+D-PLY-80's row tells order 1 with the stop waiting behind that shell's OWN
+start. The gated arms hold the lock from outside once A's start has
+answered, so A's stop is alone in the census (as the judge's plan holds the
+lock). AS (afb8cb6) takes the outside hold (5 s) before the play, so A's
+start waits for the lock too; A's stop goes out about 0.1 s after the start
+is listed, and the shell restarts at once. Seven trials on the tip (smoke3's
+3 on afb8cb6's text, the whole run's 4 on ef6e1a7):
+- the restarted shell's first probe (+2.50-2.62 s) read `running:false
+  record:R pending:start@R+1,stop@R+2`: no player yet, both of A's verbs
+  listed. It took the stop over (the highest word); its look (+7.87-8.20 s)
+  and backstop (+21.10-21.22 s) read `running:false record:R+2
+  pending:none`;
+- in 4 of 7 A's start took the lock first, spawned a player and A's stop
+  laddered it (one other player sampled); in 3 the stop came first and the
+  start was superseded (no player at all);
+- nothing named at any reading, no player left at 30 s, the record retired,
+  no card: 7 of 7.
+
+### D-PLY-83's order across two live shells (H83, reported, not gated)
+
+The order (D-PLY-83's row): a hold on another shell's start, and that
+shell's LATER stop, numbered past the hold, waiting for the lock. A cage
+places it with two live harness shells, as P8 runs them: shell 1 plays
+t:live1 while the lock is held from outside, so its start waits; shell 2
+(instance 2) starts, and its first probe lists that start (`pending:start@S`),
+so it holds; then shell 1 stops (`stop@S+1`). When the hold lets go, either
+the start runs first (a player comes up and the stop then ladders it) or the
+stop does (the start is superseded; no player comes up).
+
+As first built (18f4ae3 and afb8cb6) the arm did not reach D-PLY-83's
+window: on 75071e4, the tree before D-PLY-83's fix (run base83), 6 of 6 read
+OK. In the 5 trials where the start ran first, shell 2's polls read
+`pending:start@S` (+2.27-2.36 s), `pending:start@S,stop@S+1` (+4.12-4.21 s),
+`running:true record:S pending:start@S,stop@S+1` (+6.03-6.15 s, the start
+still holding the lock through its first load), then `running:false
+record:S+1 pending:none` (+7.39-7.50 s): the stop took the lock within its
+own 50 ms poll of the start's exit, so no poll of the hold, a second apart,
+ever landed between them. The main run's four H83 trials, on 18f4ae3 (the
+fix in), read OK because shell 2 took the stop over at the first poll that
+listed it (+4.00-4.58 s; +8.59 s in H8303, whose first probe came late, at
++4.92 s), before the start had run; they say nothing of the window either.
+
+ef6e1a7 gives the arm a bridge: once the start is seen holding the lock, a
+second outside holder, flock(1), which blocks, queues behind it, so the
+kernel hands it the lock as the start lets go, ahead of the stop's next
+poll, and it keeps it 2 s; the first hold is 4 s, so the stop (sent at
+about 2.4 s, its wait 6.05 s) outlasts the bridge.
+
+| Run | Tree | Trials | The start first, with the bridge (the window) | Shell 2 named t:live1 | The stop first | Players left at 30 s | Cards |
+|---|---|---|---|---|---|---|---|
+| base83b | 75071e4 | 7 | 4 (H8302, H8304, H8305, H8307) | 4 of those 4 | 3 | none | 0 |
+| tip83 | ef6e1a7's text | 8 | 8 | 0 | 0 | none | 0 |
+
+- On 75071e4, in each of the four, the hold's poll at +5.50-5.73 s read
+  `running:true record:S pending:stop@S+1`: the hold, asking only at or
+  below S, ended and adopted the player and named t:live1, and the stop
+  laddered it at 6.98-7.10 s. Shell 2 then read idle; no card was posted.
+  That is D-PLY-83's row, seen in a cage on the tree before its fix.
+- On the tip, shell 2's poll at +3.97-4.23 s read `pending:start@S,stop@S+1`
+  and took the stop over (the hold asks past the number it was opened past,
+  D-PLY-83's fix); its look (+9.47-9.83 s) and backstop (+22.56-22.85 s)
+  read `running:false record:S+1 pending:none`. Nothing named in 8 of 8.
+- Two live harness shells on one runtime folder are what the row's reach
+  names ("an instance still issuing after the hold opened: D-HOST-8's
+  surviving shell"); two Service objects in one process (D-PLY-64's) were
+  not run.
+
+### What a cage could not place (optional arms, not run)
+
+- **D-PLY-84**, a take-over's backstop landing while the other shell's later
+  start HOLDS the lock and has not spawned its player. The window is that
+  start's record write to its fork of the relay and mpv: milliseconds (the
+  row: "read, not measured: milliseconds to the relay's interpreter start"),
+  and the backstop's moment is fixed, 18.25 s after the take-over. An
+  outside holder can only make a start WAIT, which the census lists the
+  same way and which AS and H83 show the take-over waiting out or taking
+  over; it cannot make one hold the lock unspawned. Freezing the start
+  between its record write and its spawn would need a signal, timed to the
+  millisecond, to a helper found by its argv, which a 50 ms sampler cannot
+  time and this lane may not send (only pids it recorded itself). Not placed.
+- **The re-read window** (D-PLY-87, -89, -90 and -91): every order starts
+  from an ambiguous answer, a player of this build found idle or without a
+  stash with nothing listed, and then needs a second event inside that
+  answer's 500 ms. A player of this build is idle only between its spawn and
+  its first load, while the start that spawned it still holds the lock and
+  is listed; with nothing listed it is a start stopped by its own 58.25 s
+  watchdog whose spawn is still idle (D-PLY-35's probe), or a player this
+  build launched that a stand-in holds idle. A cage cannot place that pair
+  of events deterministically, and a stand-in idle player is the ground the
+  node census double already covers. Not placed.
+
+### The scenario whole
+
+player-scenario.sh whole in the cage on ef6e1a7, as lane-ply28m's SCENARIO
+arm ran it, with `--race-trials 20 --cross-as-trials 4 --cross-h83-trials 4`
+(P15 at its defaults: 5 trials per gated arm, 3 per 8 s variant): transcript
+player-20261202-074913-1532156, 07:49-08:12, load 1.38 1.96 2.49 at its start
+and 3.73 3.55 3.60 at its end. **213 passed, 9 failed, 2 skipped**, 222
+assertions, the floor (223 with the two skips) green.
+- The nine failures are the window checks a cage cannot answer, the nine
+  lane-ply28m listed: P1 two, P4, P5, P8, P6, P11, P12 two. The two skips
+  are L1's and L4's window checks under a nested compositor.
+- P13: 20 of 20 OK, every play landing at its first attempt, its six checks
+  green.
+- P15: 20 of 20; its 15 gated trials OK (the table below); V8 3 of 3
+  nothing played, V8L 3 of 3 D-PLY-81's shape, AS 4 of 4 OK, H83 4 of 4 OK
+  (3 with the bridge, so in the window).
+- L7, L8 and L10 read P0's last sample and first miss 15.07 / 15.13,
+  15.28 / 15.34 and 15.31 / 15.36 s after the shell named its channel,
+  inside 13-23 s: F-HARNESS-138's NONE did not recur, and L7 was green.
+- Notices. Before P15 the rig's own stand-in logged three: P7's "Stream
+  failed" (the dead channel P7 plays on purpose) and two "Bar setting
+  ignored", one of them P8's second shell, which starts fresh with
+  `--playlist`. From P15 on the scenario's stub logged eight "Bar setting
+  ignored" (four from H83's second shells; the rest not attributed: neither
+  stub stamps a time) and three "Playlist refreshed" (L7's, L8's and L10's
+  refreshes). No player card from P15.
+- The crash journal read 89 before and after.
+
+| Trial | Class | First probe (s) | Its pending | A's stop seen to / gone (s) | P0 gone (s) | Other players | Window | Named | Kept | At 30 s | Record |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| A01 | OK | 2.74 | stop@10071 | 4.05 / 4.12 | 4.05 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B01 | OK | 2.65 | stop@10075 | 4.03 / 4.11 | 4.03 | 1 | yes | yes | 1 at 4600 ms | True t:live1 True, advancing | t:live1 |
+| C01 | OK | 2.38 | stop@10080 | 4.09 / 4.15 | 4.09 | 1 | yes | yes | 1 at 4488 ms | True t:live1 True, advancing | t:live1 |
+| A02 | OK | 2.79 | stop@10085 | 4.01 / 4.09 | 4.09 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B02 | OK | 2.58 | stop@10089 | 4.03 / 4.11 | NONE | 0 | yes | yes | 1 at 4229 ms | True t:live1 True, advancing | t:live1 |
+| C02 | OK | 2.50 | stop@10094 | 4.01 / 4.08 | 4.08 | 1 | yes | yes | 1 at 4642 ms | True t:live1 True, advancing | t:live1 |
+| A03 | OK | 2.57 | stop@10099 | 4.05 / 4.12 | 4.05 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B03 | OK | 2.78 | stop@10103 | 4.03 / 4.09 | 4.03 | 1 | yes | yes | 1 at 4498 ms | True t:live1 True, advancing | t:live1 |
+| C03 | OK | 2.83 | stop@10108 | 4.07 / 4.13 | 4.07 | 1 | yes | yes | 1 at 4462 ms | True t:live1 True, advancing | t:live1 |
+| A04 | OK | 2.56 | stop@10113 | 3.99 / 4.06 | 4.06 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B04 | OK | 2.53 | stop@10117 | 4.04 / 4.11 | 4.04 | 1 | yes | yes | 1 at 4386 ms | True t:live1 True, advancing | t:live1 |
+| C04 | OK | 2.53 | stop@10122 | 4.01 / 4.10 | NONE | 0 | yes | yes | 1 at 4278 ms | True t:live1 True, advancing | t:live1 |
+| A05 | OK | 2.49 | stop@10127 | 4.02 / 4.09 | 4.02 | 0 | yes | no | - | False None False, - | NOSESSION |
+| B05 | OK | 2.52 | stop@10131 | 4.04 / 4.11 | 4.04 | 1 | yes | yes | 1 at 4579 ms | True t:live1 True, advancing | t:live1 |
+| C05 | OK | 2.47 | stop@10136 | 3.99 / 4.06 | 4.06 | 1 | yes | yes | 1 at 4229 ms | True t:live1 True, advancing | t:live1 |
+
+### Never seen red, and F-HARNESS-140
+
+Of P15's 20 checks, the window premise went red live once (base1b's B05,
+above). These went red in no run and on no mutant:
+- the set-up premise (every trial set up, the hold seen): its reading,
+  lockpid, is driven both ways in qa-lib-test;
+- arm A's no player, record and card; arm B's and C's play landing, two
+  players and card; the coredump journal. "No player" is crossverdict's
+  `others`, `max` and `p0gone`, driven both ways in qa-lib-test, and V8L
+  read PLAYED live; the card checks are the L segments' notify_cards and
+  notify_others, read here from the scenario's own stub, which posted no
+  player card in any run (every notice it logged was "Bar setting ignored",
+  one per H83 second shell, which starts fresh with `--playlist` as P8's
+  does).
+- **F-HARNESS-140** (filed, P4): arm A's record check read NOSESSION in
+  every arm-A trial of every run, on 621937e (where the restarted shell
+  adopted the player and the stop laddered it) and on M1 alike, so it never
+  told the restarted shell's take-over from the other writers of the same
+  retirement: the stopping shell's own stop() (noteSessionOutcome, before
+  the restart) and, on 621937e, the restarted shell's handling of the
+  adopted player's death. Which one wrote it is not read: the poll reads the
+  shell's state, not the record on disk at the restarted shell's first
+  answer. It holds against a restarted shell that writes a record (a play or
+  a respawn of t:live1) and is weak against one that retires nothing.
+  Proposed, not built: read the record on disk at each poll, and run arm A
+  with a stopping shell whose save cannot land (P14 ends its shell with
+  SIGKILL by its recorded pid).
+
+### Corrected in passing
+
+- D-PLY-80's row says the old order was "told 'stopped unexpectedly' when
+  the observer was on it". In a cage on 621937e the restarted shell, attached
+  to the player it had adopted, went idle in silence when the stop laddered
+  that player, 10 of 10 (red first, above). A dated bracket on the row says
+  so; why no card was posted was not read.
+- P15's H83 arm, as first committed, did not reach D-PLY-83's window
+  (ef6e1a7 gives it the bridge); the main run's four H83 trials were run
+  before that and say nothing of the window.
+
+### Searched (rule 15)
+
+- Every record of the D5 condition and its UNVERIFIED marks:
+  - docs/STATUS.md: D-PLY-80 (a bracket beside its UNVERIFIED sentence and
+    one at the end of its status), D-PLY-81, D-PLY-83, D-PLY-84, D-PLY-85,
+    D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91, each with a dated bracket
+    saying what the cage placed and what it did not, never that the
+    condition is met; F-HARNESS-137 and F-HARNESS-138, whose UNVERIFIED in a
+    cage the runs observed, bracketed; D-PLY-94 and D-PLY-96 name "a
+    cross-shell lock holder" in their reach, not D5, left as they are; the
+    rows that use "D5" for other rulings (an accessibility ruling, M5-01's
+    decisions, a Sources decision) cleared.
+  - docs/ARCHITECTURE-PLAYER.md: every paragraph naming D5 or the
+    cross-shell segment -- 4.5's D-PLY-80 bracket, the D-PLY-83 bracket,
+    lane-ply83fix's bullet, the five re-read brackets of 2026-11-29 to
+    2026-12-01, and 4.10's L2 bracket -- each given a dated bracket.
+  - docs/QA-RESULTS.md: D-PLY-80's "Not run, and UNVERIFIED", D-PLY-28's
+    UNVERIFIED list (D-PLY-80's orders in a cage) and the D-PLY-83 section's
+    "What stays open, and UNVERIFIED", each bracketed. The later rounds'
+    sentences that repeat "the cross-shell caged segment stays UNVERIFIED"
+    (the rechecks of 2026-11-29 to 2026-12-01) are records of their rounds
+    and are left as written; this section is the later record.
+  - docs/QA.md: names neither D5, D-PLY-80 nor the cross-shell segment;
+    unchanged.
+- The instruments' siblings, by shape: every flock taker in the scenarios
+  (P13's `--race-lock-hold`, P15's holders: all flock(1), blocking, by
+  their own recorded pids); the samplers (`sample`, `m8` and `cross` all take
+  one sample after their stop file, F-HARNESS-138's rule); every reader of
+  a probe's reply in the harness (none before shell.qml's watchProbes:
+  `playerTrace` reads the service's properties, not the reply).
+- Shell restarts right after a stop elsewhere in the scenarios: P13 waits
+  out the old shell's verbs since D-PLY-28 (lane-ply28r's search found it
+  the only one), and P15 is now the one segment that does not wait, on
+  purpose.
+
+### Not run, and UNVERIFIED
+
+- Two Service objects in one process (D-PLY-64's, U15 and the (ii)
+  combinations): the cage ran one shell process after another, and two at
+  once (H83).
+- A real older helper's verb; order 2 (k intents after the last record);
+  the busy and retries-spent routes; U10 (D-PLY-82); the judge's R3.
+- D-PLY-84's window and the re-read window (above): not placed.
+- F-HARNESS-140: which writer retired the record in arm A.
+- The order at the lock is read from P0's fate; the 50 ms sampler misses a
+  lock hold shorter than a sample.
+- Every run was under pixman with the player on the software-GPU lever, at
+  load 0.7-3.7; nothing was run on the owner's desktop or a real GPU.
+- Whether the release condition (D5) is met is the lead's to settle.
+
+The crash journal read 89 at this lane's start (05:02), after every run, and
+at the end. No Qt process was started outside a cage: every quickshell, mpv
+and helper ran inside rig.sh's cage, as committed.
+
+The counts: node 4307 and python 3181 by discovery (skipped 1), unchanged
+(no shipped file and no test under tests/ changed); qml spec 114,
+unchanged; qa-lib-test 895 -> 905 (its EXPECTED raised); player-scenario's
+EXPECTED_CHECKS 203 -> 223. The full gate ran green on the segment's tree
+before 18f4ae3 was made, after a first run whose one red was
+tests/test_epg.py's 2,000-channel fetch at 2.39 s against its 2.0 s bound
+(1.12 s alone, right after); the gate on the records commit is in this
+lane's result.

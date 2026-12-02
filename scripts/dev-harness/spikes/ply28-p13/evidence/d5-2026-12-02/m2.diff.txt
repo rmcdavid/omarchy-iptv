@@ -1,0 +1,12 @@
+diff --git a/Service-player.js b/Service-player.js
+index dfec764..01238ad 100644
+--- a/Service-player.js
++++ b/Service-player.js
+@@ -708,6 +708,7 @@
+     if (id === "") return
+     var owed = root.startOwed
+     root.startOwed = false
++    if (owed) return
+     if (root.userStopped || !root.nowPlaying) return
+     if (String(root.nowPlaying.id) !== String(id)) return
+     var fork = Model.playFork({ socketAttached: root.socketAttached(), playerPending: root.playerPending,
