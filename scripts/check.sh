@@ -1924,7 +1924,10 @@ MODEL_REGEX_LITERALS_MIN=${MODEL_REGEX_LITERALS_MIN:-60}
 # 2026-11-25, lane-l3fix (D-REL-16, the words recheck): 32 -> 34, the
 # Updating sentence and the Troubleshooting bullet quoting `Loaded
 # mid-update` once more each for a disable and an enable after an update.
-README_NOTICES_MIN=${README_NOTICES_MIN:-34}
+# 2026-12-02, lane-cut021 (the 0.21.0 cut): 34 -> 35, the count the tree
+# joins: the Updating paragraph's sentence on a shell still running 0.20.0
+# quotes `Updated` once more.
+README_NOTICES_MIN=${README_NOTICES_MIN:-35}
 # F-M3-20 (2026-10-24, lane-p23-docs): the SR register holds 40 rows, the
 # one count the gate reads from the checker's summary line (its citation
 # and file counts are printed, never floored, and the first version of

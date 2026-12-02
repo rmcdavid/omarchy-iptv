@@ -36503,3 +36503,37 @@ the end. The counts at the gate on this lane's commits are in its result.
   cage could not place; those rows ship held in node only, not seen live.
   D-PLY-83's order was placed by H83, reported and not gated. D-PLY-81 is
   open and reproduced (V8L).
+
+## The 0.21.0 cut (the lead, 2026-12-02)
+
+On the owner's word ("Start D5 and after that let's go ahead and move
+forward to cut a release. No reason to keep waiting on the maintainer.",
+about 05:00 CST), which lifted the hold on `main` at 0.20.0 (1321aff) until
+a maintainer actions #15671. Asked how to treat the marketplace, the owner
+chose a new [Verify] request for 0.21.0 with a one-line reply on #15671
+naming it, none of our requests closed, and no hold on `main` afterwards.
+D5 ran and was settled the same day: "D5 settled, and the second pass of
+cf49857 (the lead, 2026-12-02)", above.
+
+The cut's tree, built by lane-cut021 on the branch cut021 from dev 006b415:
+9e4d88e (the version 0.21.0 in manifest.json and `Model.PLUGIN_VERSION`;
+`build_stamps.py --cut` against the local `main` 1321aff, equal to
+origin's, stamping all 26 runtime files 0.21.0, 0.20.0 carrying none, with
+`--strict`, `split-model.mjs --check` and `release.py check` clean after it;
+the CHANGELOG's 0.21.0 section; the README's status and its Updating
+sentence on a shell still running 0.20.0), a3b6670 (CLAUDE.md and the
+Decisions log), and the commit holding this record and the README notice
+floor (34 -> 35).
+
+**key-scenario live** (the release step: `scripts/dev-harness/key-scenario.sh
+live` from the cut021 worktree at a3b6670, every runtime file stamped
+0.21.0, under the heavy lock at nice 10, `private-bus.sh`, the scenario's
+own nested headless cage, `env -u DISPLAY -u WAYLAND_DISPLAY -u
+HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME -u
+OMARCHY_IPTV_HARNESS_DIR`, short private XDG_RUNTIME_DIR and TMPDIR):
+**142 passed, 0 failed** (141 lettered checks and the floor line, "the
+scenario ran every check it has (141)"; B44, the `build` verb, `notice:none
+mixed:none files:26 off:none`), shell arm 592.9 s, 11:07:10 to 11:17:03
+CST, load 0.79 at the start and 1.94 at the end. Transcript
+`key-20261202-110710-2023743`. Crash journal 89 before and after; the
+checkout clean before and after.
