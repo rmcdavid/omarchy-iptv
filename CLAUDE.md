@@ -379,6 +379,9 @@ requests and raise the batch.
 3. The helper `bin/omarchy-iptv` is Python 3 stdlib only. No third-party
    imports, no new runtime dependency.
 4. No sudo, ever. No writes inside the plugin directory at runtime.
+   `tests/test_plugin_dir_untouched.py` runs the shipped helper's verbs from
+   a copy and reads the plugin folder after each (F-GATE-33, 2026-12-02); it
+   starts no player and sees nothing the QML writes.
 5. URLs are redacted to scheme and host at every sink: notifications,
    tooltips, guide text, console, IPC output, helper stdout and stderr, **and
    the accessibility bus**. Playlist URLs carry provider credentials.

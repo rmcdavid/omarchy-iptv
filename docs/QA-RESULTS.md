@@ -35626,3 +35626,62 @@ in the same file uses the same 0.5 s window and asserts pids and counts,
 which one pass answers.
 
 Python count unchanged. No shipped file changed.
+
+## F-GATE-33: the helper leaves the plugin folder as it found it (the daily run, 2026-12-02)
+
+Constraint 4 says the plugin writes nothing inside its own directory at
+runtime. Until today only the live pass looked, at the install, after the
+fact. `tests/test_plugin_dir_untouched.py` now asks it of the helper in
+the gate's python step.
+
+What it does. It copies the files a release ships (`ALLOWLIST` in
+scripts/release.py, imported, not copied out) into a scratch folder and
+starts that copy's helper the way the shell starts it: `python3 -I
+<plugin>/bin/omarchy-iptv <verb>`, a subprocess, never an import, with the
+plugin folder as the working directory so that a write to a relative path
+would land there. Before the first call and after every call it reads the
+whole folder: each entry's kind, mode, size, modification time and
+sha256, and each folder's own modification time, which moves when a file
+is made in it and removed again.
+
+Three arms, 28 calls each: the cache folder, the state folder and the
+socket named on the command line; the folders taken from the XDG
+variables; and the XDG variables unset, so everything falls back to HOME
+(the socket then sits under the scratch HOME's cache folder, read in
+01-core.py; no arm can reach the session's runtime folder). The verbs:
+`--version`, a usage error, `state` init, private, mode, show, favorite,
+clear-recents and source add and list, `playlist` and `epg` from local
+fixture files, `epg --now-only`, `logos` (the survey), `failed` mark,
+list and clear, `config shield`, `status`, `stop`, `player` probe, pause
+and stop against a socket nobody listens on, and `cache` migrate, prune,
+epg-clear, logos-clear and remove. Each arm asserts that channels.json,
+epg-now.json and state.json exist in the scratch folders afterwards and
+that no verb but the usage error ended with argparse's status 2, so a
+call that drove nothing cannot pass. A fourth test shows the reading
+itself: a file made beside the parts is seen, and after it is removed
+the parts folder's time still differs.
+
+Mutants of the shipping helper, each applied in the worktree and reverted
+(the three in a part sealed with split-helper.py first):
+
+| mutant | result |
+|---|---|
+| `main` makes and removes `x.tmp` beside the stub | red, 3 failures (`bin`'s time) |
+| `cache_dir` appends to a relative `debug.log` | red, 3 failures (the root's time and the new file) |
+| the stub byte-compiles itself after the shield | red, 3 failures (`bin/__pycache__`) |
+| `state_dir` rewrites manifest.json with its own bytes | red, 3 failures (the file's time) |
+
+The unmutated tree: 4 tests, OK, 25 s. The stub mutant was first run
+through `--seal`, which regenerates the stub's loader and removed the
+mutation, so that run read green; applied without the seal it is red as
+the table says.
+
+Not driven, and so not held: `player start` and `player restart` (they
+start a player and its relay), `play` with a player listening,
+`clipboard` (it runs wl-paste), `logos --fetch` and any fetch over the
+network, and what the shell's own QML writes. The lead's call under the
+owner's standing authority of 2026-11-09: the check observes the helper's
+runs rather than reading its write sites, since a list of write sites
+cannot see a path built at run time (rule 14).
+
+Python count 3177 -> 3181. No shipped file changed.
