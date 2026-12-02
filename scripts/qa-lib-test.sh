@@ -1589,6 +1589,11 @@ scen rewind "$TDIR/r18" 'echo "PASS R1 back 10"' \
   'printf "%s\n" "$QA_TRANSCRIPT" >"'"$TMP"'/path18"' >/dev/null 2>&1
 T18=$(cat "$TMP/path18" 2>/dev/null)
 ck "a transcript was written under the name rewind" '[[ -n $T18 && -f $T18 ]]'
+# F-HARNESS-141: the same race as section 1's F-HARNESS-8, one section on:
+# `tee` is a separate process, so the sweep below can read the transcript
+# before its PASS line lands, and qa_leak_scan answers 2 for a file with no
+# PASS or FAIL line (904 of 905 once, 2026-12-02). Bounded, as section 1's.
+qa_wait_file "$T18" '^PASS R1 back 10$' 60 || printf 'qa-lib-test: gave up waiting for the R18 transcript to be written\n' >&2
 qa_leak_scan 'PASS|FAIL' "$R18_LEAK" "$T18" >/dev/null 2>&1
 is "R18's own sweep reads it as CLEAN: the transcript's path is not a leak hit" "$?" "0"
 # And the counter-case, so the assertion above is not passing for want of a

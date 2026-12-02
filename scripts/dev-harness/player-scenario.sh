@@ -1444,7 +1444,7 @@ p15_trial() {
 # as the start lets go, ahead of the stop's next poll) keeps it 2 s more,
 # and the hold's 1 s poll lands inside. The hold is 4 s, so the stop (sent
 # at about 2.4 s, its wait 6.05 s) outlasts that bridge when the start lets
-# go within about a second (14 of the 15 bridged trials of 2026-12-02). A
+# go within about a second (14 of lane-d5cage's 15 bridged trials). A
 # start whose own hold runs long can leave the stop to give up while the
 # bridge holds the lock: the whole run's H8301 (the start held it 4.6 s),
 # where shell 2's look then stopped the survivor, which this line reads as

@@ -963,8 +963,11 @@ P15 in a nested headless cage (QA-RESULTS "D-PLY-80's D5: the cross-shell race i
   named, recorded and kept to 30 s (arms B and C, 12 of 12 each), on real
   players. With the shell's own start still pending beside the stop (AS),
   both were listed and it took the stop over and named nothing (7 of 7,
-  smoke3 and whole, reported and not gated; the same on 621937e, 4 of 4,
-  where no player was up at that first probe either) [2026-12-02,
+  smoke3 and whole, reported and not gated; on 621937e it named nothing
+  too, 4 of 4, with nothing listed, because that tree's probe has no
+  census, no take-over, and no player up at that first probe either
+  [corrected 2026-12-02, the lead, from the second records recheck of
+  cf49857: this said "the same on 621937e"]) [2026-12-02,
   lane-d5fix, from the records recheck of 15078fe: AS never placed the
   window, a live player while the stop waits, and no gated arm held the
   stop behind the shell's own start: they held it behind an outside
@@ -978,6 +981,17 @@ P15 in a nested headless cage (QA-RESULTS "D-PLY-80's D5: the cross-shell race i
   one process (D-PLY-64's), a real older helper's verb, and order 2 (k
   intents after the last record) were not run. Whether this meets the
   release's condition is the lead's to settle.]**
+
+**[2026-12-02, the lead's call under the owner's standing authority of
+2026-11-09: D5 is met as the judge planned it** (QA-RESULTS "D5 settled, and
+the second pass of cf49857 (the lead, 2026-12-02)"). The gated arms held the
+stop behind an outside flock(1), not behind the old shell's own start; the
+census lists this helper's live verbs from /proc whoever holds the lock
+(`pending_player_verbs`, read, not measured), so the holder does not enter
+the take-over's decision. Two Service objects in one process, a real older
+helper's verb, order 2, D-PLY-84's window and the re-read's orders stay
+UNVERIFIED; the brackets of this date in 4.10 and the re-read's brackets,
+which point here, ship held in node only.]**
 
 **[2026-11-29, lane-ply80fix3, on the second rechecks of e124a42: the same
 question inside a take-over, and one order a hold does not ask.**

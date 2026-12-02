@@ -35902,7 +35902,12 @@ began (ms); "Record" is the session record on disk at 30 s.
   an `ipc state` every 0.2 s, and it stalls under load. The largest gap
   between two readings of an arm-A trial in this section's runs was 1.77 s
   (base1b's A01; 1.58-1.64 s in four others), so a naming shorter than a
-  gap would not be seen. On 621937e the restarted shell named the player
+  gap would not be seen [2026-12-02, the lead, from the second measure
+  recheck of cf49857: every gap of 0.6 s or more in this section's runs
+  ends by 2.53 s after the stop, while the restarted shell is still coming
+  up and its first `ipc state` waits for it; once it answered, the largest
+  gap was 0.59 s (main's A04), and 1.89 s once in the measure recheck's
+  tip1 A03, after P0 was gone]. On 621937e the restarted shell named the player
   from its first named reading to its last for 0.43-1.72 s (2 to 5
   readings), and all 10 arm-A trials there saw it: a limit, not a wrong
   verdict. The record is read once, at 30 s (F-HARNESS-140).]
@@ -36069,7 +36074,12 @@ is listed, and the shell restarts at once. Seven trials on the tip (smoke3's
 [2026-12-02, lane-d5fix, from the records recheck of 15078fe: the stop
 waited behind A's own start in 4 of the 7 (smoke3's AS01 and AS03, whole's
 AS01 and AS02: `lock:start`, one other player sampled) and took the lock
-first in the other 3 (smoke3's AS02, whole's AS03 and AS04). No player was
+first in the other 3 (smoke3's AS02, whole's AS03 and AS04; their lines
+read `lock:none others:0 max:0`, and the order is read from what happened
+to the players, the section's method: no player was spawned, because a
+start is refused once the stop has written the record, and the stop left
+at 4.98-5.01 s against 6.02-6.20 s where the start came first; the lead,
+from the second records recheck of cf49857). No player was
 up at the restarted shell's first probe in any of the 7, so AS never placed
 D-PLY-80's window (a live player while the stop waits), and it read OK in 4
 of 4 on 621937e (base1b) alike: it tells the trees apart in the census's
@@ -36337,7 +36347,9 @@ above). These went red in no run and on no mutant:
   files only, and checked by no trial: that a B or C play landed inside the
   window (the premise asks when the first probe answered); that the `cross`
   sampler covered the 30 s; that P15's shells resolved the logging stub.
-  Arm A's readings can be 1.8 s apart. The stub's own log is kept by no
+  Arm A's readings can be 1.8 s apart while the restarted shell comes up,
+  and were 1.89 s apart once after it answered (the measure recheck's tip1
+  A03). The stub's own log is kept by no
   run. Each is a proposal to the lead in "The rechecks of 15078fe, settled"
   below.
 - Whether the release condition (D5) is met is the lead's to settle.
@@ -36442,3 +36454,52 @@ files before writing it.]**
 
 Crash journal: 89 at this lane's start, after the P15 section's run and at
 the end. The counts at the gate on this lane's commits are in its result.
+
+### D5 settled, and the second pass of cf49857 (the lead, 2026-12-02)
+
+- **The second pass.** The measure lens re-ran P15 once on cf49857 in its
+  own cage (`--only P15 --cross-trials 2 --cross-v8-trials 0`, 10:26-10:30,
+  transcript player-20261202-102653-1928043): 21 passed, 0 failed, A, B and
+  C 2 of 2 each, the stub's own log kept this time and empty over 7
+  restarts; its verdict was pushable, with two nits (the arm-A gap figures,
+  corrected in arm A's bracket above, and 4.5's AS sentence). The records
+  lens blocked on 4.5's AS sentence, which said "the same on 621937e" where
+  that tree lists nothing and takes nothing over; corrected in 4.5, with its
+  two nits (the stop-first basis of three AS trials, in the AS bracket
+  above, and the comment above p15_h83, which now counts lane-d5cage's
+  bridged trials, not the date's).
+- **F-HARNESS-141, filed and fixed.** The measure lens's qa-lib-test.sh run
+  on cf49857 read 904 of 905 once, R18's sweep answering 2 (no PASS or FAIL
+  line yet) for its own transcript, and 905 of 905 on a re-run. Section 6
+  greps a transcript straight back after the run with no barrier, the race
+  F-HARNESS-8 gave section 1 a `qa_wait_file` for; section 6 now waits the
+  same way. Not reproduced on demand, so not shown red: the same barrier as
+  F-HARNESS-8's, for the same read.
+- **F-HARNESS-142, filed open (P4).** Four readings P15's gated verdicts
+  rest on are asserted by no trial: that a B or C play landed inside the
+  window, that the `cross` sampler covered the 30 s, that the shells
+  resolved the logging stub, and the stub's log itself, which no run keeps.
+  The kept files meet each (margins of 0.82 s and more, every samples file
+  ending END over at least 30.2 s, PATH read live once, A:CARD and B:CARD
+  seen red on a one-line mutant), so it is not built before the release:
+  the lead's call under the owner's standing authority of 2026-11-09.
+- **D5 is met as the judge planned it**, the lead's call under the owner's
+  standing authority of 2026-11-09, and the owner asked on 2026-12-02 for
+  the release once D5 had run. The plan (the lead's, 2026-11-28) is a stop
+  held behind the player lock for 4 s and a restart at once, arm A nothing
+  played and arm B a play at the first answer, at least five trials each;
+  the main run gives 12 of 12 in A, B and C, the census listing the stop in
+  36 of 36, red on 621937e in both baseline runs and on two one-decision
+  mutants, and the second pass's re-run agrees. D-PLY-80's row words D5 as
+  the old shell's stop held behind ITS start, and the gated arms held it
+  behind an outside flock(1); the census that decides the take-over lists
+  this helper's live start, restart and stop verbs from /proc whoever holds
+  the lock (`pending_player_verbs`, read in the code, not measured), so the
+  holder does not enter the decision, and AS, with the shell's own start
+  pending, read right in 7 of 7 though it never placed a live player.
+  What stays UNVERIFIED, stated where each row says it: two Service
+  objects in one process, a real older helper's verb, order 2, D-PLY-84's
+  window and the re-read's orders (D-PLY-85, -87, -89, -90, -91), which a
+  cage could not place; those rows ship held in node only, not seen live.
+  D-PLY-83's order was placed by H83, reported and not gated. D-PLY-81 is
+  open and reproduced (V8L).
