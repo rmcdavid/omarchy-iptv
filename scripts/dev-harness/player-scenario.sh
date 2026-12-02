@@ -38,8 +38,9 @@
 #                         but P0, nothing named, the record retired, no card); B and
 #                         C play t:live1 at the new shell's first probe answer and
 #                         first IPC answer (kept 2 s, playing at 30 s, recorded, one
-#                         player, no card); V8 and V8L (an 8 s hold, D-PLY-81) and
-#                         H83 (D-PLY-83, two live shells) are reported, not gated.
+#                         player, no card); V8 and V8L (an 8 s hold, D-PLY-81), AS
+#                         (A's own start pending beside its stop) and H83 (D-PLY-83,
+#                         two live shells) are reported, not gated.
 #                         `--only P15` runs it alone
 #   P14 marked once       D-PLY-3: PO-3's record is retired when it is consumed,
 #                         so the next start does not raise the same mark again.
@@ -160,7 +161,8 @@
 #                         player lock held 17 s from each restart, D-PLY-28)
 #   ./scripts/dev-harness/player-scenario.sh --only P15 --cross-trials 12 --cross-v8-trials 3
 #                         (D-PLY-80's D5 alone: 12 trials of each gated arm, 3 of each 8 s variant;
-#                         --cross-h83-trials N adds D-PLY-83's two-shell order, reported)
+#                         --cross-as-trials N adds A's own start pending beside its stop and
+#                         --cross-h83-trials N D-PLY-83's two-shell order, both reported)
 #
 # Output: one PASS/FAIL line per check and a summary. No URL is ever printed.
 set -uo pipefail
@@ -191,12 +193,14 @@ RACE_TRIALS=5
 RACE_LOCK_HOLD=0
 # P15 (D-PLY-80's D5): `--only P15` runs the harness start and P15 alone, so
 # a trial loop costs minutes rather than the whole scenario; the trials per
-# gated arm (A, B and C), per 8 s variant (V8 and V8L, reported only) and of
-# D-PLY-83's two-shell order (H83, reported only; none unless asked).
+# gated arm (A, B and C), per 8 s variant (V8 and V8L, reported only), of
+# D-PLY-80's order 1 with A's own start still pending (AS, reported only;
+# none unless asked) and of D-PLY-83's two-shell order (H83, likewise).
 ONLY=""
 CROSS_TRIALS=5
 CROSS_V8_TRIALS=3
 CROSS_H83_TRIALS=0
+CROSS_AS_TRIALS=0
 pass=0
 fail=0
 # `pass`/`fail` count OUTCOMES; `checks` counts ASSERTIONS. A `|| bad` guard
@@ -232,6 +236,7 @@ while (($# > 0)); do
     --cross-trials) CROSS_TRIALS=$2; shift ;;
     --cross-v8-trials) CROSS_V8_TRIALS=$2; shift ;;
     --cross-h83-trials) CROSS_H83_TRIALS=$2; shift ;;
+    --cross-as-trials) CROSS_AS_TRIALS=$2; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -256,6 +261,9 @@ if [[ ! $CROSS_V8_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_V8_TRIALS > 12 )); then
 fi
 if [[ ! $CROSS_H83_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_H83_TRIALS > 12 )); then
   echo "--cross-h83-trials takes 0 to 12" >&2; exit 2
+fi
+if [[ ! $CROSS_AS_TRIALS =~ ^[0-9]+$ ]] || (( CROSS_AS_TRIALS > 12 )); then
+  echo "--cross-as-trials takes 0 to 12" >&2; exit 2
 fi
 if ! command -v flock >/dev/null 2>&1; then
   echo "SKIP player-scenario: P15 holds the player lock with flock, which is not on PATH" >&2; exit 77
@@ -1487,6 +1495,72 @@ p15_h83() {
   echo "   P15 $tag: ${class:-OK} (reported, not gated; hold 5 s; shell 1's stop sent at +$tstop ms; $verdict -- lock:start with others above 0 is D-PLY-83's order, lock:stop the other; shell 2 named t:live1 in the window: $([[ $named == 1 ]] && echo yes || echo no); at 30 s shell 2 reads $final, players left: ${left:-none}; cards +$cards, other notices +$notes)"
   echo "   P15 $tag shell 2's probes: $lines"
 }
+# p15_as <n>: D-PLY-80's order 1 as its row tells it, reported and not
+# gated: the shell's stop waits for the lock behind that shell's OWN start,
+# both still listed when the restarted shell first probes. The lock is
+# held from outside (5 s) before the play, so A's start waits for it too;
+# A's stop goes out after it, and the shell restarts at once. When the hold
+# lets go, either the start runs first (P0 comes up, and the stop ladders
+# it) or the stop does (the start is then superseded and nothing comes up);
+# the line says which. The restarted shell should name nothing, no player
+# should be left at 30 s, the record retired, and no card.
+p15_as() {
+  local n=$1 tag held t0 from probe1=NONE r el named=0 lines verdict cards0 notes0 cards notes final left sess class="" tplay
+  local poll="$SCRATCH/p15.poll" samples="$SCRATCH/p15.samples" log="$SCRATCH/p15.log"
+  tag=$(printf 'AS%02d' "$n")
+  if [[ -n $P15_DIR ]]; then poll="$P15_DIR/$tag.poll"; samples="$P15_DIR/$tag.samples"; log="$P15_DIR/$tag.log"; fi
+  ipc stop >/dev/null
+  until_eq 0 15 player_count || true
+  until_eq 0 30 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  from=$(stat -c %s "$SCRATCH/harness.log" 2>/dev/null || echo 0)
+  cards0=$(notify_cards)
+  notes0=$(notify_others)
+  rm -f -- "$samples" "$samples.stop" "$poll"
+  l_py cross "$SOCK" "$P15_LOCKF" "$samples" 80 >/dev/null 2>&1 &
+  SAMPLER_PID=$!
+  flock -x "$P15_LOCKF" sleep 5 >/dev/null 2>&1 &
+  held=$!
+  if ! until_eq "$held" 5 l_py lockpid "$P15_LOCKF"; then
+    echo "   P15 $tag: NOHOLD (the lock holder $held was never seen holding the lock)"
+    timeout 15 tail --pid="$held" -f /dev/null
+    wait "$held" 2>/dev/null
+    sampler_stop "$samples"
+    return 0
+  fi
+  t0=$EPOCHREALTIME
+  ipc play "t:live1" >/dev/null
+  until_eq 1 5 qa_player_verbs "$PLUGIN_ROOT/bin/omarchy-iptv" || true
+  tplay=$(p15_ms_since "$t0")
+  ipc stop >/dev/null
+  "$RUN" restart-shell >>"$LOG" 2>&1 || { bad "P15 $tag: restart-shell failed (see $LOG)"; exit 1; }
+  while :; do
+    el=$(p15_ms_since "$t0")
+    (( el < 30000 )) || break
+    r=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+    ( umask 077; printf '%d %s\n' "$el" "$r" >>"$poll" )
+    [[ $r == *" t:live1 "* ]] && named=1
+    sleep 0.2
+  done
+  final=$(svc "'%s %s %s' % (d['socketAttached'], (d['nowPlaying'] or {}).get('id'), d['playing'])")
+  left=$(l_py tokens "$SOCK")
+  sess=$(session_id)
+  cards=$(qa_delta "$cards0" "$(notify_cards)")
+  notes=$(qa_delta "$notes0" "$(notify_others)")
+  sampler_stop "$samples"
+  timeout 15 tail --pid="$held" -f /dev/null
+  wait "$held" 2>/dev/null
+  ( umask 077; tail -c +"$((from + 1))" "$SCRATCH/harness.log" >"$log" 2>/dev/null )
+  probe1=$(p15_first_probe "$log" 0 0)
+  verdict=$(l_py crossverdict "$samples" "$t0" 0 "$probe1" "$held")
+  lines=$(p15_probe_lines "$log" "$t0")
+  (( named == 0 )) || class="$class,NAMED"
+  [[ -z $left ]] || class="$class,PLAYED"
+  [[ $sess == "$QA_NO_SESSION" ]] || class="$class,RECORD"
+  [[ $cards == 0 && $notes == 0 ]] || class="$class,CARD"
+  class=${class#,}
+  echo "   P15 $tag: ${class:-OK} (reported, not gated; hold 5 s; A's start listed at +$tplay ms, its stop sent then; $verdict -- lock:start with others above 0: A's start ran first and its stop laddered that player; lock:stop: the stop ran first; named in the window: $([[ $named == 1 ]] && echo yes || echo no); at 30 s: $final, players left: ${left:-none}; record $sess; cards +$cards, other notices +$notes)"
+  echo "   P15 $tag probes: $lines"
+}
 # p15_run: the segment, run once in the whole scenario (after P14) and alone
 # under `--only P15`. Its checks sit at column 0, as P2's do: qa-lib-test.sh
 # recounts EXPECTED_CHECKS and P15_CHECKS from the lines that start with one.
@@ -1510,8 +1584,9 @@ done
 for ((n = 1; n <= CROSS_V8_TRIALS; n++)); do
   for arm in V8 V8L; do p15_trial "$arm" "$n" 8; done
 done
+for ((n = 1; n <= CROSS_AS_TRIALS; n++)); do p15_as "$n"; done
 for ((n = 1; n <= CROSS_H83_TRIALS; n++)); do p15_h83 "$n"; done
-echo "   P15 each trial's readings, samples and console lines in ${P15_DIR:-<none>}; V8 and V8L (D-PLY-81) and H83 (D-PLY-83) above are reported, not gated"
+echo "   P15 each trial's readings, samples and console lines in ${P15_DIR:-<none>}; V8 and V8L (D-PLY-81), AS (D-PLY-80's order 1 with A's start pending) and H83 (D-PLY-83) above are reported, not gated"
 is "P15 premise: every trial was set up -- the shell before played t:live1 on one player, its start answered and its record was on disk -- and the lock was seen held from outside before the stop ($((3 * CROSS_TRIALS)) trials of A, B and C)" "${P15_F[unready]:-0} ${P15_F[nohold]:-0}" "0 0"
 is "P15 premise: the window was met in every trial: when the restarted shell's first probe answered, the kernel still sampled A's stop and P0" "${P15_F[missed]:-0}" "0"
 is "P15 the restarted shell's first probe listed A's stop in its census (pending) in every trial that met the window" "${P15_F[unlisted]:-0}" "0"

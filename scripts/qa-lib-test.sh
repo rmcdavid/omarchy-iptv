@@ -4764,9 +4764,9 @@ is "crosskept: two seconds of attached, named, playing readings at or after A's 
 p15_declared=$(grep -oE '^P15_CHECKS=[0-9]+' "$PS" | head -1 | cut -d= -f2)
 p15_counted=$(awk '/^p15_run\(\) \{$/ { on = 1 } on && /^(is|ck) / { n++ } on && /^\}$/ { print n + 0; exit }' "$PS")
 is "P15's own floor (--only P15) matches the column-0 checks inside p15_run" "${p15_declared:-undeclared}" "${p15_counted:-no p15_run}"
-is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, --cross-v8-trials 13 and --cross-h83-trials 13 each refuse and write no transcript" \
-   "$(tr_refuse player-scenario.sh --only P9) $(tr_refuse player-scenario.sh --cross-trials 0) $(tr_refuse player-scenario.sh --cross-trials 13) $(tr_refuse player-scenario.sh --cross-v8-trials 13) $(tr_refuse player-scenario.sh --cross-h83-trials 13)" \
-   "2 0 2 0 2 0 2 0 2 0"
+is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials of V8, H83 or AS each refuse and write no transcript" \
+   "$(tr_refuse player-scenario.sh --only P9) $(tr_refuse player-scenario.sh --cross-trials 0) $(tr_refuse player-scenario.sh --cross-trials 13) $(tr_refuse player-scenario.sh --cross-v8-trials 13) $(tr_refuse player-scenario.sh --cross-h83-trials 13) $(tr_refuse player-scenario.sh --cross-as-trials 13)" \
+   "2 0 2 0 2 0 2 0 2 0 2 0"
 
 # CLAUDE.md rule 11, applied to this file: if a section stops executing, the
 # summary must say so rather than printing a smaller number nobody reads.
