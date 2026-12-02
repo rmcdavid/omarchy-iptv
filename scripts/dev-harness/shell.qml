@@ -130,6 +130,39 @@ ShellRoot {
     console.log("[harness] " + parts.join(" "))
   }
 
+  // D-PLY-80's D5 (lane-d5cage, 2026-12-02): every `player probe` answer
+  // the service reads, one console line each, stamped with the wall clock
+  // (`probe answer at <epoch ms> <HarnessLib.probeAnswerLine>`: verbs and
+  // numbers only), so player-scenario's P15 can print each probe's
+  // `pending` beside the kernel's samples. Each Process the service declares
+  // is watched; only a probe's answer prints. Read at the stdout
+  // collector's streamFinished, which a collector with waitForEnd raises
+  // before the Process's exited: the service's own exit handler can start
+  // the next verb on the same slot and replace its command. Read only:
+  // nothing here writes to the service or to a Process. Answers the number
+  // of Processes watched, which onLoaded logs, so a service whose slots this
+  // cannot see says so rather than printing nothing.
+  function watchProbes(s) {
+    var list = s && s.resources ? s.resources : null
+    var n = 0
+    var i
+    var p
+    if (!list) return 0
+    for (i = 0; i < list.length; i++) {
+      p = list[i]
+      if (!p || p.command === undefined || !p.stdout || typeof p.stdout.streamFinished !== "function") continue
+      harness.watchProbe(p)
+      n++
+    }
+    return n
+  }
+  function watchProbe(p) {
+    p.stdout.streamFinished.connect(function () {
+      var line = HarnessLib.probeAnswerLine(p.command, p.stdout ? p.stdout.text : "")
+      if (line !== "") harness.log("probe answer at", Date.now(), line)
+    })
+  }
+
   function record(name, payload) {
     var next = harness.signalLog.slice()
     next.push({ signal: name, at: Date.now(), payload: payload })
@@ -1112,6 +1145,7 @@ ShellRoot {
       item.shell = fakeShell
       item.manifest = harness.manifest
       harness.log("service loaded; helper", item.helperPath, "cache", item.cacheDir, "socket", item.socketPath)
+      harness.log("probe watch", harness.watchProbes(item))
     }
     onStatusChanged: if (status === Loader.Error) console.warn("[harness] Service.qml failed to load")
   }

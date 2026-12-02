@@ -513,9 +513,57 @@ function hostWidgetSettings(barConfig, sections, id) {
   return out
 }
 
+// D-PLY-80's D5 (lane-d5cage, 2026-12-02). One `player probe` answer the
+// service read, as player-scenario's P15 prints it beside the kernel's
+// samples: `running:<true|false|-> record:<n|-> launch:<word|-> pending:<..>`,
+// or "unreadable" / "error" for a reply that is not an ok probe answer, or ""
+// for a run that is not a probe at all. `command` is the Process's argv and
+// `text` its reply. `pending` (D-PLY-80's census) is `none` for [], `absent`
+// for a helper too old to say, and otherwise its entries in order as
+// `<verb>@<seq>`; an entry whose verb is not one of the three lock verbs, or
+// whose seq is not a whole number, prints as `?`. Words of this list and
+// numbers only, whatever the reply holds: nothing of another process's argv,
+// and no string of the reply, can reach the harness's console through it
+// (rule 5).
+var PROBE_PENDING_VERBS = ["start", "restart", "stop"]
+var PROBE_LAUNCH_WORDS = ["current", "older", "unknown"]
+function probeAnswerLine(command, text) {
+  var argv = []
+  try {
+    for (var i = 0; command && i < command.length; i++) argv.push(String(command[i]))
+  } catch (e) {
+    return ""
+  }
+  var at = argv.indexOf("player")
+  if (at < 0 || argv[at + 1] !== "probe") return ""
+  var d = null
+  try {
+    d = JSON.parse(text === undefined || text === null ? "" : String(text))
+  } catch (e) {
+    d = null
+  }
+  if (d === null || typeof d !== "object" || Array.isArray(d)) return "unreadable"
+  if (d.ok !== true) return "error"
+  var whole = function (v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v && v >= 0 }
+  var pending = "absent"
+  if (Array.isArray(d.pending)) {
+    var words = []
+    for (var j = 0; j < d.pending.length; j++) {
+      var e = d.pending[j]
+      var ok = e !== null && typeof e === "object" && PROBE_PENDING_VERBS.indexOf(e.verb) >= 0 && whole(e.seq)
+      words.push(ok ? e.verb + "@" + e.seq : "?")
+    }
+    pending = words.length > 0 ? words.join(",") : "none"
+  }
+  return "running:" + (d.running === true ? "true" : d.running === false ? "false" : "-")
+    + " record:" + (whole(d.seq) ? String(d.seq) : "-")
+    + " launch:" + (PROBE_LAUNCH_WORDS.indexOf(d.launch) >= 0 ? d.launch : "-")
+    + " pending:" + pending
+}
+
 if (typeof module !== "undefined") {
   module.exports = { entryKey: entryKey, entryKeyNames: entryKeyNames, pointerStateOf: pointerStateOf, POINTER_FIELDS: POINTER_FIELDS, storedOwnedValue: storedOwnedValue,
                      openDrawnSet: openDrawnSet, openDrawnSettle: openDrawnSettle, sourceKeysByUrl: sourceKeysByUrl, newKeyKind: newKeyKind,
                      hostSections: hostSections, hostUpdateEntry: hostUpdateEntry, hostLocate: hostLocate, hostEntryOf: hostEntryOf, hostSetBarWidget: hostSetBarWidget,
-                     hostWidgetSettings: hostWidgetSettings, seedBarEntry: seedBarEntry }
+                     hostWidgetSettings: hostWidgetSettings, seedBarEntry: seedBarEntry, probeAnswerLine: probeAnswerLine }
 }
