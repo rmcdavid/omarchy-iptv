@@ -36546,3 +36546,28 @@ mixed:none files:26 off:none`), shell arm 592.9 s, 11:07:10 to 11:17:03
 CST, load 0.79 at the start and 1.94 at the end. Transcript
 `key-20261202-110710-2023743`. Crash journal 89 before and after; the
 checkout clean before and after.
+
+**The cut itself.** The rechecks of 4c2f6a5 and their second pass on
+fcfb706 read pushable; the completeness lens's one open point, the
+replacement bar's words with no id, is filed as D-HOST-18 (0b3cd99, the
+Known bullet now names it). The mechanics recheck built a scratch `main`
+from 4c2f6a5 in its own clone and ran `key-scenario.sh live --tree` on that
+artifact itself: 142 passed, 0 failed, the same 141 lettered ids and
+outcomes as the run above, B44 `files:26` (transcript
+`key-20261202-122750-2194728`, 12:27:49 to 12:37:35 CST); no runtime file
+changed after it. The gate green on dev 0b3cd99 (node 4307, python 3181,
+spec 114, qa-lib 905; crash journal 89), the private-id scan 0 over
+718e4ec..0b3cd99 and over the artifact, local `main` equal to origin's
+1321aff and no v0.21.0 tag on either. `release.py build
+--gate-already-green` wrote `main` ba9306b (parent 1321aff, 47 files, each
+blob equal to dev's, 46 at 100644 and `bin/omarchy-iptv` at 100755, no
+agent-instruction file, no merge commit), with `omarchy plugin validate`
+inside the build. One atomic push: dev 006b415..0b3cd99, main
+1321aff..ba9306b, tag v0.21.0. The GitHub Release "Omarchy IPTV 0.21.0"
+(the CHANGELOG section) is marked Latest, `releases/latest` reading v0.21.0
+at 2026-12-02T19:57:48Z. `[Verify]` #16628 filed on the owner's word at
+19:58Z, in #15671's form with Target commit ba9306b: by 19:59:31Z its update
+validation passed (existing source, the exact plugin set, Quattro
+compatibility at ba9306b) and its automated security baseline passed with
+no findings and no capabilities. A one-line reply on #15671 names it. What
+is left is the maintainer's manual review; no hold on `main` follows.

@@ -6,7 +6,9 @@ favorites, source management, and mpv playback. One plugin id,
 `service`. It runs inside the single long-running `omarchy-shell`
 Quickshell process. Released through v0.21.0 (2026-12-02: D-REL-16's build stamps, which
 say `Updated` or `Loaded mid-update`, the service's code-behinds (D-REL-14), and the
-restart races D-PLY-28, D-PLY-80 and its follow-ons, D5 met; on the owner's word).
+restart races D-PLY-28, D-PLY-80 and its follow-ons, D5 met; `main` ba9306b, the GitHub
+Release marked Latest, `[Verify]` #16628 filed the same day, and a reply on #15671 naming
+it, on the owner's word).
 Before it, v0.20.0 (2026-11-22: D-SINK-102 and D-SINK-103, the
 marketplace maintainer's two findings on #14290, #13611 and #12636 against 0.19.1 -- the
 player's http, https and rtmps connections go through the plugin's relay, and state.json is
@@ -102,6 +104,12 @@ targets, not the comments, and the hold read as pending for six days
 (F-M3-28). 0.20.0 (`main` 1321aff) was cut on the owner's word with both
 fixed and its request filed as #15671; #15671, #14874, #14817, #14290,
 #13611 and #12636 stay open, as filed. Only #15671 targets our HEAD.]**
+**[2026-12-02: the owner lifted the hold for #15671, which had no finding
+on it, and 0.21.0 (`main` ba9306b) was cut on the owner's word, its
+request filed as #16628 and a reply posted on #15671 naming it; #16628,
+#15671, #14874, #14817, #14290, #13611 and #12636 stay open, as filed.
+Only #16628 targets our HEAD, and no hold follows it: `main` moves on the
+owner's word.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
@@ -166,8 +174,9 @@ Consequences you must respect:
   its stamp, and rewrites model/build.mjs's `BUILD_FILES` (D-REL-16:
   `release.py build` refuses a changed file that does not carry the version,
   `stale`, and one that differs from main only in its stamp, `needless`;
-  `build_stamps.py --strict` shows both by hand; the first stamped cut
-  restamps all 26 runtime files, because `main` at 0.20.0 has none), date
+  `build_stamps.py --strict` shows both by hand; the first stamped cut,
+  0.21.0, restamped all 26 runtime files, because `main` at 0.20.0 had
+  none), date
   the top `CHANGELOG.md` heading for the day of the cut,
   re-level the test floors in `scripts/check.sh` to the counts on the tree,
   green gate, run `scripts/dev-harness/key-scenario.sh live` (on the tree
@@ -306,8 +315,9 @@ Consequences you must respect:
   (F-M3-28).
   **This hold ended on 2026-12-02**, when the owner lifted it ("Start D5
   and after that let's go ahead and move forward to cut a release. No
-  reason to keep waiting on the maintainer."): 0.21.0 files its own
-  request, a reply on #15671 names it, we close none, and no hold follows.
+  reason to keep waiting on the maintainer."): 0.21.0 (`main` ba9306b)
+  filed its own request, #16628, a reply on #15671 names it, we close
+  none, and no hold follows.
 
 ## Standing authority (product owner, 2026-11-09)
 
