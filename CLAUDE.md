@@ -1330,7 +1330,7 @@ requests and raise the batch.
      reviewer happened to try.
    - **The relay** (D-SINK-102, 2026-11-14, the marketplace maintainer's
      finding on #14290 against 0.19.1; built on the `dsink102` branch,
-     merged into `dev` on 2026-11-16, unreleased, as this is written),
+     merged into `dev` on 2026-11-16, released in 0.20.0 (2026-11-22)),
      which is both the closure of the
      last open items of "Where provider data sends this machine" and a sink
      of its own. The player's http, https and rtmps connections go out
