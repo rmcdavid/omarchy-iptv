@@ -17,7 +17,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_CONTRAST = "0.20.0"
+var BUILD_STAMP_CONTRAST = "0.21.0"
 
 // M2-09 GS8. The opacity rung a row's secondary text carries, lifted out of
 // the two QML bindings that render it (engineering rule 12 (dev branch)) so a test can call

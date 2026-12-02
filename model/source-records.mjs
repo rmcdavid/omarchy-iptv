@@ -28,7 +28,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SOURCE_RECORDS = "0.20.0"
+var BUILD_STAMP_SOURCE_RECORDS = "0.21.0"
 
 // ---- state records and reducers (ARCHITECTURE-SOURCES 2.1, 3.5)
 

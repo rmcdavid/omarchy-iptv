@@ -3,7 +3,7 @@
 Live TV that feels like it shipped with Omarchy: one keystroke opens a
 theme-native channel guide, type to find a channel, Enter plays it in mpv.
 
-Status: v0.20.0. Shipped so far: the MVP guide, Sources, the detached player
+Status: v0.21.0. Shipped so far: the MVP guide, Sources, the detached player
 that keeps playing across a shell restart, channel numbers with numeric
 tuning, picture in picture, pausing live TV and winding it back a few
 minutes, a guide that remembers which
@@ -52,7 +52,11 @@ the plugin's own that checks each one as it is made, so a redirect, an HLS or DA
 server, or a server name that changes its answer can no longer take a
 channel from a playlist on the internet to this computer or your local
 network, and makes `state.json` private before every save rather than after
-it.
+it. 0.21.0 says in the bar and the guide when the shell is running another
+version of the plugin than the one on disk -- `Updated` until you restart
+after an update, `Loaded mid-update` when it loaded parts of two -- and
+keeps a Stop, or a channel you choose, around a shell restart from being
+lost or undone while a channel is still starting or stopping.
 `CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin
@@ -116,7 +120,9 @@ new version either. The guide's footer and the bar's tooltip say `Updated`,
 then `restart the shell to see the new version`, while that is the case;
 after a disable and an enable they say `Loaded mid-update` instead, with the
 QML cache's removal before the restart, and the restart alone is enough
-there. This matters for the logo update described under Settings: until
+there. A shell still running 0.20.0, as at the update to 0.21.0, has no
+such line in the bar: it says `Updated` only in the guide's footer, and
+only once you open the guide. This matters for the logo update described under Settings: until
 the shell restarts, the old service is the one talking to the new helper, so
 the cache sweep runs but the guide-side guard that keeps one source's logo
 list from being drawn against another source's files is not in place yet.

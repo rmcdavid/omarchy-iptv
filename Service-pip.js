@@ -7,7 +7,7 @@
   // changed it, written by build_stamps.py (dev branch) at the cut. The first
   // function here, because a move appends at the end; Service.qml reads it
   // through its forwarder.
-  function buildStampPip() { return "0.20.0" }
+  function buildStampPip() { return "0.21.0" }
 
   // The guide's `p` key (design section 5). Same answer shape as the IPC
   // verb, so both surfaces refuse for the same reasons in the same words.

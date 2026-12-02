@@ -7,7 +7,7 @@
   // changed it, written by build_stamps.py (dev branch) at the cut. The first
   // function here, because a move appends at the end; Service.qml reads it
   // through its forwarder.
-  function buildStampRewind() { return "0.20.0" }
+  function buildStampRewind() { return "0.21.0" }
 
   // The queue's own three fields, and what the service knows about the world
   // when an event reaches it (F-RWD-19). Every DECISION below is

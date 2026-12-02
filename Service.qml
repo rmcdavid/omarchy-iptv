@@ -79,7 +79,7 @@ Item {
   // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
   // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
   // names the code that is running, whichever file that unit was saved under.
-  readonly property string buildStamp: "0.20.0"
+  readonly property string buildStamp: "0.21.0"
   // Each code-behind's stamp, read through its forwarder: a code-behind holds
   // nothing but functions, and its qualifier is named nowhere else (D-REL-14).
   // A loose comment, so the inline view reads each stamp with its own.

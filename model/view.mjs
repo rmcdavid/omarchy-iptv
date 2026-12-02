@@ -41,7 +41,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_VIEW = "0.20.0"
+var BUILD_STAMP_VIEW = "0.21.0"
 
 // ------------------------------------------------------------ the build's words
 //
