@@ -4744,7 +4744,11 @@ p15_up() {   # every stand-in has exec'd its python: the argv the sampler reads
 for ((p15_i = 0; p15_i < 100; p15_i++)); do p15_up && break; sleep 0.05; done
 sm_py cross "$p15_sock" "$P15T/lock" "$P15T/samples" 0.3 >/dev/null 2>&1
 p15_want="players:${p15_pids[5]} lock:- verbs:$(printf '%s\n' "${p15_pids[0]} stop@7:${p15_pids[0]}" "${p15_pids[1]} start@8:${p15_pids[1]}" "${p15_pids[2]} probe@-:${p15_pids[2]}" | sort -n | cut -d' ' -f2 | paste -sd,)"
-for p15_p in "${p15_pids[@]}"; do kill -TERM "$p15_p" 2>/dev/null; wait "$p15_p" 2>/dev/null; done
+# Each stand-in signalled through its pidfd and only while its command line
+# still names the sleep it was started with (as PV_PIDS's above): bash reaps
+# a child that died early, and its pid may be someone else's by now.
+for p15_p in "${p15_pids[@]}"; do qa_signal_named TERM "import time; time.sleep(20)" "$p15_p"; done
+for p15_p in "${p15_pids[@]}"; do timeout 10 tail --pid="$p15_p" -f /dev/null; wait "$p15_p" 2>/dev/null; done
 is "cross: a sample names the socket's player, the lock's holder and the lock verbs and probes on that socket by pid, and nothing on another socket or of another verb" \
    "$(head -n 1 "$P15T/samples" | cut -d' ' -f2-) $(tail -n 1 "$P15T/samples")" "$p15_want DEADLINE"
 printf '%s\n' "999.850 players:100 lock:60 verbs:start@6:60" "999.900 players:100 lock:50 verbs:-" "1000.100 players:100 lock:50 verbs:stop@7:200" \
