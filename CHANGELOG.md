@@ -168,7 +168,7 @@ version.
   with the cache step under it, and the accessible name
   `IPTV, service not loaded`, where it was `IPTV, idle`. Nothing is wrong
   there, and neither step changes it: clicking the widget still opens the
-  guide, and playback works from the guide.
+  guide, and playback works from the guide. (D-HOST-18)
 - **The limitations listed under 0.20.0 still apply.**
 
 ## 0.20.0 (2026-11-22)
