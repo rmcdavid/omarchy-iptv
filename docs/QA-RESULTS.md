@@ -36523,8 +36523,16 @@ origin's, stamping all 26 runtime files 0.21.0, 0.20.0 carrying none, with
 the CHANGELOG's 0.21.0 section; the README's status and its Updating
 sentence on a shell still running 0.20.0), a3b6670 (CLAUDE.md and the
 Decisions log), e4dda4e (this record and the README notice floor,
-34 -> 35), and the commit after it, which rewords four passages of the
-CHANGELOG section and changes no runtime file.
+34 -> 35), 4c2f6a5, which rewords four passages of the CHANGELOG section,
+and the commit after it (lane-cut021fix), which answers the three rechecks
+of 4c2f6a5 in the CHANGELOG section and in three README passages: the
+headline and the README's status sentence scoped to the orders the notes
+list as fixed, the D-PLY-85 clause to a start whose command is running at
+the second look (D-PLY-95 beside it), a player 0.20.0 started that cannot
+be put back playing on, the footer's `Updated` hidden by a playing
+channel, and what a third-party replacement bar's widget now says with no
+service. Neither changes a runtime file, so the run below stands for the
+tree.
 
 **key-scenario live** (the release step: `scripts/dev-harness/key-scenario.sh
 live` from the cut021 worktree at a3b6670, every runtime file stamped

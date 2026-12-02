@@ -9,20 +9,25 @@ version lives in `manifest.json`.
 is on disk: `Updated` after an update until you restart the shell, and
 `Loaded mid-update` when the shell loaded parts of two versions, with how
 to clear it. And a Stop, or a channel you choose, around a shell restart
-now does what you asked, also while a channel is still starting or
-stopping.** What to do: **restart the shell** (`omarchy-restart-shell`).
-If a channel was playing when you updated, expect it to reopen once in a
-new player window, as after every update. If, after the restart, the
-guide's footer or the bar's tooltip says `Loaded mid-update`, or IPTV is
-missing from the bar, remove Quickshell's QML cache and restart:
+now does what you asked in the orders listed under Fixed, also while a
+channel is still starting or stopping; the orders still open are under
+Known limitations.** What to do: **restart the shell**
+(`omarchy-restart-shell`). If a channel was playing when you updated,
+expect it to reopen once in a new player window; if it cannot be put
+back, a player 0.20.0 started plays on in its own window until you change
+channel or stop it, and one an earlier version started is stopped. If,
+after the restart, the guide's footer or the bar's tooltip says
+`Loaded mid-update`, or IPTV is missing from the bar, remove Quickshell's
+QML cache and restart:
 `rm -rf ~/.cache/quickshell/qmlcache && omarchy-restart-shell` (the folder
 is under `$XDG_CACHE_HOME/quickshell/` instead when you set that
 variable). That goes for this update too, and 0.20.0 cannot warn you of
 it: a shell that starts while the update is still being written can load
 parts of both versions, or none at all, and Quickshell's cache can keep
 that mix through later restarts. A shell still running 0.20.0 when you
-update says `Updated` only in the guide's footer, and only once you open
-the guide; the bar's line is new in this version.
+update says `Updated` only in the guide's footer, only once you open the
+guide, and not while a channel is playing; the bar's line is new in this
+version.
 
 ### New
 
@@ -34,31 +39,35 @@ the guide; the bar's line is new in this version.
   guide's footer says it as before, and
   `omarchy-shell io.github.rmcdavid.iptv status` reports it, without the
   guide being opened first. (D-REL-16, D-HOST-16)
-- **`Loaded mid-update`.** Every file the plugin loads now carries the
-  version that last changed it, and the plugin checks them against each
-  other and against the version on disk. When the shell has loaded parts
-  of two versions -- because it started while an update was being written,
-  or because Quickshell's QML cache kept such a mix from an earlier start --
-  or a disable and an enable after an update brought the old version back
-  beside the new files, the guide's footer says
+- **`Loaded mid-update`.** Every file the shell loads for the plugin now
+  carries the version that last changed it, and the plugin checks them
+  against each other and against the version on disk. When the shell has
+  loaded parts of two versions -- because it started while an update was
+  being written, or because Quickshell's QML cache kept such a mix from an
+  earlier start -- or a disable and an enable after an update brought the
+  old version back beside the new files, the guide's footer says
   `Loaded mid-update · remove the QML cache, restart the shell`, the bar's
-  tooltip
-  `Loaded mid-update · remove ~/.cache/quickshell/qmlcache, then restart the shell`
-  (naming the folder your environment puts the cache in), and its
-  accessible name `loaded mid-update, remove the QML cache and restart the
-  shell`. Run `rm -rf ~/.cache/quickshell/qmlcache && omarchy-restart-shell`;
-  after a disable and an enable the restart alone is enough. Nothing is
-  posted as a notification. (D-REL-16)
+  tooltip `Loaded mid-update · remove ~/.cache/quickshell/qmlcache, then
+  restart the shell` (naming the folder your environment puts the cache
+  in), and its accessible name ends with
+  `loaded mid-update, remove the QML cache and restart the shell`. Run
+  `rm -rf ~/.cache/quickshell/qmlcache && omarchy-restart-shell`; after a
+  disable and an enable the restart alone is enough. Nothing is posted as
+  a notification. (D-REL-16)
 - **`omarchy-shell io.github.rmcdavid.iptv build`** prints the build check
   alone, as JSON -- the notice, the version running and the one on disk,
   and the files loaded from another version -- and answers when a mixed
-  load makes `status` fail. (D-REL-16)
+  load makes `status` fail. `status`'s own `build` object gains `notice`,
+  `loadedDisk` and `mixed`, and its `stale` is now true whenever `notice`
+  is not empty, a mixed load included. (D-REL-16)
 - **With no background service, the bar now says so to a screen reader
   too**: its accessible name is `IPTV, service not loaded` (it was
-  `IPTV, idle`), and the bar's tooltip and the guide add a second step after
-  the restart: `If that does not help, remove ~/.cache/quickshell/qmlcache
-  and restart again`. For the first half-second after the shell starts or
-  the plugin is enabled, while the bar is still looking for the service, it
+  `IPTV, idle`), and the bar's tooltip adds a second step after the
+  restart, `If that does not help, remove ~/.cache/quickshell/qmlcache and
+  restart again`. The guide adds the same step, naming the folder your
+  environment puts the cache in, and leaves it out when you turned the
+  cache off. For the first half-second after the shell starts or the
+  plugin is enabled, while the bar is still looking for the service, it
   says `IPTV · starting…` (to a screen reader, `IPTV, starting`) rather
   than that the service is not loaded. (D-A11Y-14, D-A11Y-15)
 
@@ -70,30 +79,33 @@ the guide; the bar's line is new in this version.
   not there yet, and on a busy machine it could be dropped without a word;
   it now starts as soon as that check answers. (D-PLY-28)
 - **A Stop that is still being carried out when the shell restarts now
-  holds** -- one waiting behind a channel that was still starting, say. The
-  restarted shell shows nothing playing at once and the player stops, with
-  no card. Before, the restarted shell picked that player up and named its
-  channel, and the Stop ended it a moment later, with a false "stopped
-  unexpectedly" message or with the name dropped without a word. Choosing
-  that channel again just after the restart now starts it fresh and it
-  keeps playing, where it was taken for the channel already playing and
-  ended with that player; and a channel you choose then is no longer lost
-  behind the Stop when you had changed channel in the old shell just before
-  stopping. (D-PLY-80)
-- **Rarer orders of the same race.** While the restarted shell finishes the
-  old shell's Stop or waits on its start, it now follows that shell's later
-  Stop or start too: it no longer names a channel that Stop is about to end,
-  leaves the channel that start plays under an idle bar, or stops a channel
-  that shell has just started (D-PLY-83, D-PLY-84). When the plugin finds a
-  player idle and looks again half a second later, a start another shell makes
-  in that half-second no longer has its player stopped as one the plugin
-  cannot identify (D-PLY-85); another check's answer in that half-second no
-  longer leaves that shell's channel playing under an idle bar (D-PLY-90), or
-  keeps a Stop pressed then from checking whether the player outlived it
-  (D-PLY-91); and the second look is spent where it ends, so a player found
-  idle later on is no longer stopped at once as if it were that second look,
-  and no second look goes out once something else has settled the player
-  (D-PLY-87, D-PLY-89).
+  holds** -- one waiting behind a channel that was still starting, say,
+  unless that start keeps the player busy for more than about 24 seconds
+  (see Known limitations). The restarted shell shows nothing playing at
+  once and the player stops, with no card. Before, the restarted shell
+  picked that player up and named its channel, and the Stop ended it a
+  moment later, with a false "stopped unexpectedly" message or with the
+  name dropped without a word. Choosing that channel again just after the
+  restart now starts it fresh and it keeps playing, where it was taken for
+  the channel already playing and ended with that player; and a channel
+  you choose then is no longer lost behind the Stop when you had changed
+  channel in the old shell just before stopping. (D-PLY-80)
+- **Rarer orders of the same race.** While the restarted shell finishes
+  the old shell's Stop or waits on its start, it now follows that shell's
+  later Stop or start too: it no longer names a channel that Stop is about
+  to end, leaves the channel that start plays under an idle bar, or stops
+  a channel that shell has just started (D-PLY-83, D-PLY-84). When the
+  plugin finds a player idle and looks again half a second later, a start
+  another shell makes in that half-second, if its command is already
+  running at the second look, no longer has its player stopped as one the
+  plugin cannot identify (D-PLY-85), though one whose command is not
+  running yet still can be (D-PLY-95); another check's answer in that
+  half-second no longer leaves that shell's channel playing under an idle
+  bar (D-PLY-90), or keeps a Stop pressed then from checking whether the
+  player outlived it (D-PLY-91); and the second look is spent where it
+  ends, so a player found idle later on is no longer stopped at once as if
+  it were that second look, and no second look goes out once something
+  else has settled the player (D-PLY-87, D-PLY-89).
 - **The plugin reads your bar settings from the moment the shell creates its
   service.** Omarchy 4.5.0 hands a new service its bar layout in a form the
   plugin did not read until Omarchy refreshed it, moments later, so the
@@ -148,6 +160,15 @@ the guide; the bar's line is new in this version.
   to say anything. Removing the QML cache and restarting has cleared every
   such case it was tried on. Restart the shell once the update has
   finished. (D-REL-16)
+- **On a third-party replacement bar, the widget says the service is not
+  loaded, and its tooltip now says to remove the QML cache.** Omarchy
+  hands a widget on a replacement bar no service, so after its first
+  half-second there the tooltip reads
+  `IPTV · service not loaded, run omarchy restart shell`, as before, now
+  with the cache step under it, and the accessible name
+  `IPTV, service not loaded`, where it was `IPTV, idle`. Nothing is wrong
+  there, and neither step changes it: clicking the widget still opens the
+  guide, and playback works from the guide.
 - **The limitations listed under 0.20.0 still apply.**
 
 ## 0.20.0 (2026-11-22)

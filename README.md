@@ -56,8 +56,9 @@ it. 0.21.0 says in the bar and the guide when the shell is running another
 version of the plugin than the one on disk -- `Updated` until you restart
 after an update, `Loaded mid-update` when it loaded parts of two -- and
 keeps a Stop, or a channel you choose, around a shell restart from being
-lost or undone while a channel is still starting or stopping.
-`CHANGELOG.md` has the release notes.
+lost or undone in the orders its release notes list as fixed, also while
+a channel is still starting or stopping; they list the orders still open
+too. `CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin
 add` clones is exactly what the plugin needs to run. The design documents,
@@ -120,9 +121,12 @@ new version either. The guide's footer and the bar's tooltip say `Updated`,
 then `restart the shell to see the new version`, while that is the case;
 after a disable and an enable they say `Loaded mid-update` instead, with the
 QML cache's removal before the restart, and the restart alone is enough
-there. A shell still running 0.20.0, as at the update to 0.21.0, has no
-such line in the bar: it says `Updated` only in the guide's footer, and
-only once you open the guide. This matters for the logo update described under Settings: until
+there. The guide's footer shows the playing channel in that place while
+one plays, so it says `Updated` only while nothing is playing. A shell still
+running 0.20.0, as at the update to 0.21.0, has no such line in the bar:
+it says `Updated` only in the guide's footer, only once you open the
+guide, and not while a channel is playing. This matters for the logo
+update described under Settings: until
 the shell restarts, the old service is the one talking to the new helper, so
 the cache sweep runs but the guide-side guard that keeps one source's logo
 list from being drawn against another source's files is not in place yet.
@@ -1856,8 +1860,11 @@ in the state directory and survive, so the guide comes back on the same
 playlist without being told the URL again.
 
 Third-party replacement bars: Omarchy hands widgets on a replacement bar a
-service-less facade, so there the widget shows the TV glyph only; clicking
-it still opens the guide and playback works from the guide.
+service-less facade, so there the widget shows the TV glyph only, and its
+tooltip and its accessible name say the service is not loaded, the tooltip
+with a second step to remove the QML cache. Nothing is wrong there, and
+neither step changes it: clicking the widget still opens the guide and
+playback works from the guide.
 
 ## Development
 
