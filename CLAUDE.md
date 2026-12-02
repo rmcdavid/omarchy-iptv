@@ -4,7 +4,10 @@ A native Omarchy shell plugin: a keyboard-first live TV guide with EPG,
 favorites, source management, and mpv playback. One plugin id,
 `io.github.rmcdavid.iptv`, with three kinds: `bar-widget`, `overlay`,
 `service`. It runs inside the single long-running `omarchy-shell`
-Quickshell process. Released through v0.20.0 (2026-11-22: D-SINK-102 and D-SINK-103, the
+Quickshell process. Released through v0.21.0 (2026-12-02: D-REL-16's build stamps, which
+say `Updated` or `Loaded mid-update`, the service's code-behinds (D-REL-14), and the
+restart races D-PLY-28, D-PLY-80 and its follow-ons, D5 met; on the owner's word).
+Before it, v0.20.0 (2026-11-22: D-SINK-102 and D-SINK-103, the
 marketplace maintainer's two findings on #14290, #13611 and #12636 against 0.19.1 -- the
 player's http, https and rtmps connections go through the plugin's relay, and state.json is
 made private before every save; `main` 1321aff, the GitHub Release marked Latest,
@@ -110,9 +113,9 @@ there, which is why the owner holds it.]**
 ## Branches: `dev` is the tree, `main` is the artifact
 
 You are on `dev`. Everything is here. `main` holds ONLY the install artifact:
-the files in `ALLOWLIST` in `scripts/release.py` (47 on `dev` since
+the files in `ALLOWLIST` in `scripts/release.py` (47 since
 D-REL-14's C4 added `Service-player.js` and `Service-pip.js`, 2026-11-24,
-unreleased; 45 since its C3 moved code into `Service-rewind.js` and
+released in 0.21.0; 45 since its C3 moved code into `Service-rewind.js` and
 `Service-sources.js`, 2026-11-23; 43 since D-SINK-102 added
 the relay's part, `bin/helper/12-relay.py`; 42 after D-REL-5 split the
 model into `Model.mjs` and `model/` and D-REL-7 split the helper into
@@ -301,6 +304,10 @@ Consequences you must respect:
   and released at once, on the owner's word, carrying what `dev` holds.
   Read #15671's comments, not its labels, whenever this hold is reported
   (F-M3-28).
+  **This hold ended on 2026-12-02**, when the owner lifted it ("Start D5
+  and after that let's go ahead and move forward to cut a release. No
+  reason to keep waiting on the maintainer."): 0.21.0 files its own
+  request, a reply on #15671 names it, we close none, and no hold follows.
 
 ## Standing authority (product owner, 2026-11-09)
 
@@ -1617,7 +1624,7 @@ needs the helper's FILES reads the list from the stub
 (`scripts/helper_files.py`, `qa_helper_parts`); a copy of the stub alone is
 a helper that cannot start.
 The service is going the same way (D-REL-14; C3 merged into `dev` on
-2026-11-23 and C4 on 2026-11-24, unreleased): `Service.qml` keeps a one-line forwarder for each
+2026-11-23 and C4 on 2026-11-24, released in 0.21.0): `Service.qml` keeps a one-line forwarder for each
 function moved into a code-behind, `Service-<domain>.js` imported as
 `Service<Domain>` (today `Service-player.js`, `Service-pip.js`,
 `Service-rewind.js` and `Service-sources.js`), and
@@ -1661,8 +1668,9 @@ never as a notification. The IPC `build` verb reports it where `status`
 throws. The first release that ships a code-behind waited for the caged
 arms that show the stamps surviving Qt's cache (the lead's call on
 lane-l3b's proposal, 2026-11-25); they ran and passed on 2026-11-25
-(QA-RESULTS "D-REL-16: L3's caged arms (lane-l3cage, 2026-11-25)"), so it
-waits for the owner's word, and its notes name the cache removal.
+(QA-RESULTS "D-REL-16: L3's caged arms (lane-l3cage, 2026-11-25)"), and
+it was released as 0.21.0 on the owner's word, its notes naming the cache
+removal.
 A rule implemented in both JavaScript and Python gets one
 shared JSON fixture that both implementations run.
 
