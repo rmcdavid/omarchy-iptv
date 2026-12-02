@@ -3,7 +3,7 @@
 Live TV that feels like it shipped with Omarchy: one keystroke opens a
 theme-native channel guide, type to find a channel, Enter plays it in mpv.
 
-Status: v0.20.0. Shipped so far: the MVP guide, Sources, the detached player
+Status: v0.21.0. Shipped so far: the MVP guide, Sources, the detached player
 that keeps playing across a shell restart, channel numbers with numeric
 tuning, picture in picture, pausing live TV and winding it back a few
 minutes, a guide that remembers which
@@ -52,8 +52,13 @@ the plugin's own that checks each one as it is made, so a redirect, an HLS or DA
 server, or a server name that changes its answer can no longer take a
 channel from a playlist on the internet to this computer or your local
 network, and makes `state.json` private before every save rather than after
-it.
-`CHANGELOG.md` has the release notes.
+it. 0.21.0 says in the bar and the guide when the shell is running another
+version of the plugin than the one on disk -- `Updated` until you restart
+after an update, `Loaded mid-update` when it loaded parts of two -- and
+keeps a Stop, or a channel you choose, around a shell restart from being
+lost or undone in the orders its release notes list as fixed, also while
+a channel is still starting or stopping; they list the orders still open
+too. `CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin
 add` clones is exactly what the plugin needs to run. The design documents,
@@ -110,9 +115,18 @@ all three are one plugin.
 **Updating.** `omarchy plugin update io.github.rmcdavid.iptv` fetches the new
 version, and then **restart the shell with `omarchy-restart-shell`**. The
 update rewrites the plugin's files on disk, but the running shell keeps the
-background service it already loaded until it is restarted, and the guide's
-footer says `Updated`, then `restart the shell to see the new version`, while
-that is the case. This matters for the logo update described under Settings: until
+plugin it already loaded — the background service, the guide and the bar —
+until it is restarted, and disabling and enabling the plugin does not load the
+new version either. The guide's footer and the bar's tooltip say `Updated`,
+then `restart the shell to see the new version`, while that is the case;
+after a disable and an enable they say `Loaded mid-update` instead, with the
+QML cache's removal before the restart, and the restart alone is enough
+there. The guide's footer shows the playing channel in that place while
+one plays, so it says `Updated` only while nothing is playing. A shell still
+running 0.20.0, as at the update to 0.21.0, has no such line in the bar:
+it says `Updated` only in the guide's footer, only once you open the
+guide, and not while a channel is playing. This matters for the logo
+update described under Settings: until
 the shell restarts, the old service is the one talking to the new helper, so
 the cache sweep runs but the guide-side guard that keeps one source's logo
 list from being drawn against another source's files is not in place yet.
@@ -664,6 +678,7 @@ omarchy-shell io.github.rmcdavid.iptv live                # back to live; JSON r
 omarchy-shell io.github.rmcdavid.iptv stop
 omarchy-shell io.github.rmcdavid.iptv refresh
 omarchy-shell io.github.rmcdavid.iptv status              # JSON
+omarchy-shell io.github.rmcdavid.iptv build               # JSON: the build check alone, which answers when status cannot
 ```
 
 ## Pause and rewind
@@ -1775,8 +1790,36 @@ Nothing inside the plugin directory is written at runtime.
   export OMARCHY_IPTV_URL`, run the command without `--url`, then
   `unset OMARCHY_IPTV_URL`. Or just use the guide, which is what it is for.
 - Shell console: `qs log -p /usr/share/omarchy/shell --tail 100`.
-- After editing `Service.qml` run `omarchy restart shell` (kept-loaded
-  services do not hot-reload).
+- After editing `Service.qml`, one of the code-behinds beside it that hold
+  most of its functions (`Service-pip.js`, `Service-player.js`,
+  `Service-rewind.js`, `Service-sources.js`), `Guide.qml`, `BarWidget.qml`
+  or the model, run `omarchy restart shell`. The running shell keeps the
+  code it loaded first: the shell's own plugin reload, a rescan and a
+  disable and an enable all bring back the same build, the kept-loaded
+  service and the guide and the bar alike.
+- **The guide's footer or the bar's tooltip says `Loaded mid-update`, or IPTV
+  is missing from the bar or misbehaves after an update, even though you
+  restarted the shell.** A shell that was starting while
+  `omarchy plugin update` was still writing the plugin's files can fail to
+  load the plugin at all, so the bar shows no IPTV and the guide does not
+  open, or can load part of the old version beside part of the new one; and
+  Quickshell keeps compiled copies of what it loaded in its QML cache, which
+  can carry such a mix into the next start. (The same words also appear
+  after an update followed by a disable and an enable, before any restart:
+  that brings the old version back beside the new files, and the restart
+  alone clears it.) Restart the shell once more
+  (`omarchy-restart-shell`), which loads a plugin that did not load; if the
+  footer or the tooltip still says `Loaded mid-update`, or IPTV still
+  misbehaves, remove Quickshell's QML cache and restart:
+  `rm -rf ~/.cache/quickshell/qmlcache && omarchy-restart-shell` (the folder
+  is under `$XDG_CACHE_HOME/quickshell/` instead when you set that variable).
+  The cache holds only compiled copies of QML and JavaScript files and is
+  rebuilt at the next start. Updating to the next version also clears it for
+  the files that version changes. While the service runs, the bar's
+  tooltip names the folder it reads from the shell's environment; when the
+  service is not loaded the guide does, and the tooltip names the default
+  one above. With no notice and no IPTV in the
+  bar, this paragraph is the only place that can say so.
 
 ## Uninstall
 
@@ -1817,8 +1860,11 @@ in the state directory and survive, so the guide comes back on the same
 playlist without being told the URL again.
 
 Third-party replacement bars: Omarchy hands widgets on a replacement bar a
-service-less facade, so there the widget shows the TV glyph only; clicking
-it still opens the guide and playback works from the guide.
+service-less facade, so there the widget shows the TV glyph only, and its
+tooltip and its accessible name say the service is not loaded, the tooltip
+with a second step to remove the QML cache. Nothing is wrong there, and
+neither step changes it: clicking the widget still opens the guide and
+playback works from the guide.
 
 ## Development
 

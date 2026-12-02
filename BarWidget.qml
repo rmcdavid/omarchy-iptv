@@ -24,6 +24,32 @@ BarWidget {
   property var service: null
   property int wheelAccumulator: 0
 
+  // D-REL-16. The version of the last cut that changed this file, written by
+  // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
+  // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
+  // names the code that is running, whichever file that unit was saved under.
+  readonly property string buildStamp: "0.21.0"
+  // D-REL-16 (the lead's call A1). This file reports its stamp to the service:
+  // at completion, when one is there already, and at every change of
+  // `service`, which this widget resolves itself (resolveService) once the
+  // host's bar hands it `bar` (Bar.qml's injectProps, read). The service's
+  // report is idempotent; guarded on the FUNCTION, because a service from
+  // before the stamps has none.
+  function reportBuild() {
+    if (root.service && typeof root.service.reportBuildStamp === "function") root.service.reportBuildStamp("BarWidget.qml", root.buildStamp)
+  }
+  onServiceChanged: {
+    if (root.service) root.serviceSeen = true
+    root.reportBuild()
+  }
+  // What the service says of the build (Model.serviceBuildNotice); a model
+  // without the reading beside this file is a mix, so a throw reads "cache".
+  readonly property string buildNotice: { try { return Model.serviceBuildNotice(root.service) } catch (e) { return "cache" } }
+  // The QML cache's folder as the service names it (it reads the
+  // environment; this file imports no Quickshell of its own), else null,
+  // and the words name the default.
+  readonly property var cacheFolder: root.service && typeof root.service.buildCacheFolder === "string" ? root.service.buildCacheFolder : null
+
   // ---- timing constants (UX.md 5.9)
   // D-A11Y-11: the two animation times are the host's answer for them, 0
   // while Omarchy's reduce motion is on (Model.motionMs).
@@ -45,6 +71,21 @@ BarWidget {
   readonly property bool showChannelNumber: Model.boolSetting(setting("barShowChannelNumber", true))
 
   readonly property bool serviceReady: service !== null
+  // D-A11Y-15. Until the resolve timer's first ask came back empty, a
+  // missing service is one this widget is still waiting for, and the tooltip
+  // and the accessible name say "starting" (Model.barTooltip and
+  // Model.barAccessibleName decide, from these two). `serviceSeen` stays
+  // true once any service was held, so one that goes away later is said to
+  // be missing at once; `resolveMisses` counts the timer's asks that found
+  // none, counted AFTER the ask so a service found on a tick is never
+  // announced as missing on its way in. For the same reason the two
+  // composers are handed `root.service === null` itself and not
+  // `!serviceReady`: `serviceSeen` turns true in onServiceChanged, which can
+  // run before serviceReady's binding has caught up, and the words would
+  // then read "missing, and seen" for that instant (observed offscreen,
+  // 2026-11-28: one "service not loaded" on the way in).
+  property bool serviceSeen: false
+  property int resolveMisses: 0
   readonly property bool playing: serviceReady && service.playing === true
   // F-SINK-14 (2026-10-29): the name as it is SHOWN -- through Model.sinkText,
   // the guide row's rule -- because the label, the tooltip and the
@@ -103,7 +144,8 @@ BarWidget {
   // M2-03 6.4: Model.barTooltip prepends the number to the playing line when
   // `chno` is non-empty, on vertical bars too, where the label is glyph-only.
   readonly property string tooltip: Model.barTooltip({
-    serviceMissing: !root.serviceReady,
+    serviceMissing: root.service === null,
+    serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
     configured: root.configured,
     playing: root.playing,
     name: root.nowPlayingName,
@@ -114,7 +156,9 @@ BarWidget {
     // M5-01 (2.5): one more LINE, like PiP's -- the state line from the
     // shared composer and the window from the last read, both composed by
     // Model.barTooltip from these two numbers. Nothing from the stream.
-    behindS: root.behindLiveS, historyS: root.historyS
+    behindS: root.behindLiveS, historyS: root.historyS,
+    // D-REL-16: one more line, last, for the build (UX 6.3).
+    buildNotice: root.buildNotice, cacheFolder: root.cacheFolder
   })
 
   Behavior on glyphColor {
@@ -171,9 +215,13 @@ BarWidget {
   // composer the tooltip and the footer read.
   // Spoken as units ("1 minute 32 seconds behind live"), which the composer
   // decides: "one thirty-two" is a time of day to a listener.
+  // D-A11Y-14: with no service it says so, as the tooltip does. D-REL-16: and
+  // the build's notice, spoken last.
   Accessible.name: Model.barAccessibleName({ playing: root.playing, name: root.nowPlayingName,
                                              chno: root.nowPlayingChno, error: root.hasError, paused: root.paused,
-                                             behindS: root.behindLiveS })
+                                             behindS: root.behindLiveS, serviceMissing: root.service === null,
+                                             serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
+                                             buildNotice: root.buildNotice, cacheFolder: root.cacheFolder })
 
   // Mirrors WidgetButton: registered click targets keep receiving clicks
   // while a bar popup (KeyboardPanel) is open.
@@ -192,6 +240,7 @@ BarWidget {
   Component.onCompleted: {
     root.syncClickRegistration()
     root.resolveService()
+    root.reportBuild()
   }
   Component.onDestruction: if (root.registeredBar && root.registeredBar.unregisterClickTarget) root.registeredBar.unregisterClickTarget(root)
 
@@ -209,6 +258,7 @@ BarWidget {
     onTriggered: {
       tries++
       root.resolveService()
+      if (!root.service) root.resolveMisses++
       if (root.service || tries >= root.resolveTries) resolveTimer.stop()
     }
   }
