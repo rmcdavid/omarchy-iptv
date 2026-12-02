@@ -36522,8 +36522,9 @@ origin's, stamping all 26 runtime files 0.21.0, 0.20.0 carrying none, with
 `--strict`, `split-model.mjs --check` and `release.py check` clean after it;
 the CHANGELOG's 0.21.0 section; the README's status and its Updating
 sentence on a shell still running 0.20.0), a3b6670 (CLAUDE.md and the
-Decisions log), and the commit holding this record and the README notice
-floor (34 -> 35).
+Decisions log), e4dda4e (this record and the README notice floor,
+34 -> 35), and the commit after it, which rewords four passages of the
+CHANGELOG section and changes no runtime file.
 
 **key-scenario live** (the release step: `scripts/dev-harness/key-scenario.sh
 live` from the cut021 worktree at a3b6670, every runtime file stamped

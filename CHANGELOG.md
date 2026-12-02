@@ -65,10 +65,10 @@ the guide; the bar's line is new in this version.
 ### Fixed
 
 - **A channel you choose the moment the shell has started or restarted is
-  no longer dropped.** While the plugin was still checking for a running player, the
-  channel went out as a change of channel to a player that was not there
-  yet, and on a busy machine it could be dropped without a word; it now
-  starts as soon as that check answers. (D-PLY-28)
+  no longer dropped.** While the plugin was still checking for a running
+  player, the channel went out as a change of channel to a player that was
+  not there yet, and on a busy machine it could be dropped without a word;
+  it now starts as soon as that check answers. (D-PLY-28)
 - **A Stop that is still being carried out when the shell restarts now
   holds** -- one waiting behind a channel that was still starting, say. The
   restarted shell shows nothing playing at once and the player stops, with
@@ -80,29 +80,29 @@ the guide; the bar's line is new in this version.
   ended with that player; and a channel you choose then is no longer lost
   behind the Stop when you had changed channel in the old shell just before
   stopping. (D-PLY-80)
-- **Rarer orders of the same race.** While the restarted shell waits on
-  the old shell's start, it now follows that shell's later Stop or start
-  too: it no longer names a channel that Stop is about to end, leaves the
-  channel that start plays under an idle bar, or stops a channel that shell
-  has just started (D-PLY-83, D-PLY-84). When the plugin finds a player
-  idle and looks again half a second later, a start another shell makes in
-  that half-second no longer has its player stopped as one the plugin
-  cannot identify (D-PLY-85); another check's answer in that half-second
-  no longer leaves that shell's channel playing under an idle bar
-  (D-PLY-90), or keeps a Stop pressed then from checking whether the player
-  outlived it (D-PLY-91); and the second look is spent where it ends, so a
-  player found idle later on is no longer stopped at once as if it were
-  that second look, and no second look goes out once something else has
-  settled the player (D-PLY-87, D-PLY-89).
-- **The plugin reads your bar settings from the moment the shell creates
-  its service.** Omarchy 4.5.0 hands a new service its bar layout in a form
-  the plugin did not read until Omarchy refreshed it a few milliseconds
-  later, so the service ran on default settings meanwhile. A saved-state
-  load in that moment would have kept only 10 recently watched channels
-  when you keep more, and could drop, rather than move, a playlist address
-  still waiting to move out of the bar's settings. In Omarchy's own start
-  order its bar widgets end that moment before the load, so this was seen
-  only in a test shell without them. (D-HOST-15)
+- **Rarer orders of the same race.** While the restarted shell finishes the
+  old shell's Stop or waits on its start, it now follows that shell's later
+  Stop or start too: it no longer names a channel that Stop is about to end,
+  leaves the channel that start plays under an idle bar, or stops a channel
+  that shell has just started (D-PLY-83, D-PLY-84). When the plugin finds a
+  player idle and looks again half a second later, a start another shell makes
+  in that half-second no longer has its player stopped as one the plugin
+  cannot identify (D-PLY-85); another check's answer in that half-second no
+  longer leaves that shell's channel playing under an idle bar (D-PLY-90), or
+  keeps a Stop pressed then from checking whether the player outlived it
+  (D-PLY-91); and the second look is spent where it ends, so a player found
+  idle later on is no longer stopped at once as if it were that second look,
+  and no second look goes out once something else has settled the player
+  (D-PLY-87, D-PLY-89).
+- **The plugin reads your bar settings from the moment the shell creates its
+  service.** Omarchy 4.5.0 hands a new service its bar layout in a form the
+  plugin did not read until Omarchy refreshed it, moments later, so the
+  service ran on default settings meanwhile. A saved-state load in that moment
+  would have kept only 10 recently watched channels when you keep more, and
+  could drop, rather than move, a playlist address still waiting to move out
+  of the bar's settings. In Omarchy's own start order its bar widgets end that
+  moment before the load, so this was seen only in a test shell without them.
+  (D-HOST-15)
 
 ### Changed
 
@@ -114,7 +114,7 @@ the guide; the bar's line is new in this version.
 
 ### Worth knowing
 
-- **After a restart that takes over or waits for the old shell's Stop or
+- **After a restart that finishes the old shell's Stop or waits for its
   start, the first channel you choose goes out as a full start**, which can
   wait a few seconds for the old shell's command to finish.
 - **The plugin's check for a running player now also lists its own player
