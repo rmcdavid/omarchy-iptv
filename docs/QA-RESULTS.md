@@ -36647,7 +36647,8 @@ The crash journal read 89 before and after.
 The investigation wf_bf15fa27-ba5 (three lanes, read-only on the repository)
 settled the cause; lane-a11y13 built the harness, the fix, the checks and
 this record on the a11y13 branch from `dev` 6ab3c63 (commits e74d941,
-426fcef, fe1d74e, e79675c and the records after them). The calls are the
+426fcef, fe1d74e and e79675c; the records 872514e; 8d8c3bf, the guard's
+test's docstring; and this record's closing runs after them). The calls are the
 lead's (B1 to B8), under the owner's standing authority of 2026-11-09.
 Every cage, probe, quickshell and scenario run below was in a nested
 headless cage (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`,
@@ -36792,6 +36793,34 @@ uniform rows came back the same either way.
 | P04 | 09:31:22-09:33:10 | a11y-probe.sh | the fix with the four delegate-root lines kept | 362 checks, 44 failing records, the same as P03; 51 node lists identical to P03's |
 | P05 | 09:35:46-09:37:38 | a11y-probe.sh, re-levelled | the fix | **380 checks, 0 failures, on baseline** |
 | P06-P13 | 09:37:38-09:52:07 | a11y-probe.sh over m1..m8 | the fix, one decision broken | the mutant table |
+| O1, O2 | 10:00:50-10:06:13 | open-scenario.sh live, its own cage | the clone of e79675c, and `--baseline 6ab3c63` | 36 passed, 0 failed, each (the costs, below) |
+| K1 | 10:06:13-10:16:00 | key-scenario.sh live, its own cage | the clone of e79675c | 142 passed, 0 failed |
+| T1-T3 | 10:16:01-10:16:33 | text-scenario.sh in a cage of this lane's | the clone of e79675c, `--baseline 2d3cee3`, `--baseline 6ab3c63` | 7 / 0, 4 / 3, 6 / 1 (below) |
+| Z1, Z2 | 10:16:33-10:17:42 | the switch-cost host (2 quickshell) | e79675c's and 6ab3c63's Guide.qml | the costs, below |
+| P14 | 10:19:39-10:21:28 | a11y-probe.sh on a clone of 872514e | the committed fix | **380 checks, 0 failures, on baseline**; its 51 node lists identical to P05's |
+| P15 | 10:48:46-10:50:39 | a11y-probe.sh, the committed harness | 6ab3c63's Guide.qml and model | 380 checks, 81 failing records (66 ids): 47 ceilings and the 19 of P02 (L2-WINDOW and L2-COLUMN-SHOWN pass there: the window is the harness's, and 6ab3c63 shows its column whole) |
+| P16 | 10:51:02-10:52:48 | a11y-probe.sh, the committed tree with 6ab3c63's tests/a11y/fidelity.py (the never-shown T5) | the fix | 380 checks, 22 failures: `L2-WINDOW` (all 47 scenarios' frames without `showing`) -- its red first -- the rvtracks and scale10k floors (the hidden window realises fewer nodes), the re-show checks that read `showing` (L2-RESHOW-01, -03..-05, -08..-10, -13..-15, -18..-20) and four of its stages' sizes |
+
+P15's first try ended before anything started (the lane's cage runner named a
+copy of private-bus.sh the lane had removed; `env` failed at once) and was
+run again. Every run above: crash journal 89 before and after.
+
+### The gate
+
+- On 872514e: red on one python test, `test_qml_stderr_logging`: the guard's
+  test named Qt's qml binary in its docstring, and F-HARNESS-101's scan reads
+  a binary path outside a `#` comment as a launch. Fixed in 8d8c3bf, which
+  says the same without the path; the test starts no Qt process.
+- On 8d8c3bf: all green -- node 4313 checks (and 4313 without the own-write
+  echo), python 3185 tests (1 skipped), qml spec 114, harness predicates 905,
+  player stub 48, a11y fidelity 35, relay scenario 123, the chno-entry (21),
+  chno (16), pip (41), id-rotate (14), logo (35), clip (7), open (19) and key
+  (12) preflights, the defect ledger and board staleness over 851 rows,
+  qmllint Guide.qml 0 errors, 375 warnings and 282 on Model members, the
+  release allowlist (47 files), and every guard.
+- The commit that carries this paragraph touches docs/ alone; the gate and
+  the probe were run on it again, and their results are in the lane's
+  return.
 
 ### The acceptance in the quickshell host (Q01 against Q02)
 
