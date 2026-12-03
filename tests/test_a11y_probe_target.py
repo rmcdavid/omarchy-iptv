@@ -14,7 +14,9 @@ signature, under /run/user/<uid> with the caller's signature, and under
 every qml it starts. Since the review of 8f48bdf (2026-12-03) <uid> is read
 with `id -u`, never bash's $UID, which an exported UID sets, and a target
 where no socket is is refused too, because Qt aborts on a display it cannot
-open.
+open. Since the review of 66a03fa it also asks under the folder the
+resolved target sits in, with each instance folder there, which needs no
+uid, so an `id` that lies cannot hide the desk either.
 
 These tests drive the guard ALONE, and no Qt is ever in reach:
   - every script child runs under a constructed environment whose PATH
@@ -191,11 +193,18 @@ class ProbeTargetGuard(Base):
 
     def test_the_unset_display_is_judged_as_qts_default(self):
         # With WAYLAND_DISPLAY unset Qt connects to wayland-0; a lock naming
-        # wayland-0 is the session's own, so that is refused too.
+        # wayland-0 is the session's own, so that is refused too. wayland-0
+        # is a socket here, and the sentence is the desk's, so the refusal
+        # is for whose socket it is: until the review of 66a03fa this case
+        # made no socket, and the no-socket refusal answered for a guard
+        # whose default name was wrong.
         with open(os.path.join(self.rt, "hypr", SIG, "hyprland.lock"), "w") as fh:
             fh.write("4242\nwayland-0\n")
+        os.mknod(os.path.join(self.rt, "wayland-0"), stat.S_IFSOCK | 0o600)
         r = self.guard(self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG))
-        self.assertEqual(r.returncode, REFUSED, r.stderr.decode("utf-8", "replace"))
+        err = r.stderr.decode("utf-8", "replace")
+        self.assertEqual(r.returncode, REFUSED, err)
+        self.assertIn("session's own", err)
 
     def test_the_script_refuses_before_it_builds_anything(self):
         r = self.script(self.env(WAYLAND_DISPLAY=SOCKET, HYPRLAND_INSTANCE_SIGNATURE=SIG))
@@ -296,6 +305,21 @@ class ProbeTargetDesk(Base):
                 with self.subTest(uid=uid, case=why):
                     self.assertRefusedEverywhere(env, "%s with UID=%s" % (why, uid))
 
+    def test_an_id_that_lies_does_not_hide_the_desk(self):
+        # The review of 66a03fa: an `id` on PATH that names another uid
+        # moved questions (ii) and (iii) to an empty folder, and (a), (b)
+        # and (c) passed. Question (iv) asks the folder the resolved target
+        # sits in and no uid, so they are refused whatever `id` says.
+        with open(os.path.join(self.stub, "id"), "w") as fh:
+            fh.write("#!/bin/sh\necho 1001\n")
+        os.chmod(os.path.join(self.stub, "id"), stat.S_IRWXU)
+        os.symlink(self.desk, os.path.join(self.rt, "wayland-9"))
+        for why, env in (("(a)", self.env(WAYLAND_DISPLAY=self.name, XDG_RUNTIME_DIR=REAL_RUNTIME)),
+                         ("(b)", self.env(WAYLAND_DISPLAY=self.desk)),
+                         ("(c)", self.env(WAYLAND_DISPLAY="wayland-9"))):
+            with self.subTest(case=why):
+                self.assertRefusedEverywhere(env, "%s with an id that says 1001" % why)
+
     def test_a_stray_wlroots_variable(self):
         # (d) the desk's own environment with a stray wlroots variable.
         for extra in ({"WLR_BACKENDS": "headless"}, {"WLR_RENDERER": "pixman"}):
@@ -318,8 +342,10 @@ class FakeProc(object):
 
 
 def _is_qt(argv):
-    first = argv[0] if isinstance(argv, (list, tuple)) and argv else argv
-    return os.path.basename(str(first)) in ("qml", "qml6", "quickshell", "qs", "qmlscene")
+    # Every item, not argv[0] alone: a qml behind `timeout` or `env` is Qt
+    # too (the review of 66a03fa, rule 10).
+    items = argv if isinstance(argv, (list, tuple)) else [argv]
+    return any(os.path.basename(str(a)) in ("qml", "qml6", "quickshell", "qs", "qmlscene") for a in items)
 
 
 class WalkAsksFirst(Base):

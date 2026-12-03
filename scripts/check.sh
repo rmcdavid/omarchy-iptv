@@ -1744,7 +1744,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
 # through walk.py; no socket, through both; an `id` that names no uid), red
 # 5 of 19 on 8f48bdf's script, 3 on a guard that reads $UID, 2 on one with
 # the socket test removed.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3200}
+# 3200 -> 3201 on 2026-12-03 (F-HARNESS-143, the lead's second settle, the
+# review of 66a03fa): the guard also asks under the folder the resolved
+# target sits in, which needs no uid; one test more (an `id` that lies),
+# red on 66a03fa's script and on the guard without that question. The
+# unset-display test is given a socket so it can go red for its own
+# decision (mutant mD), where the no-socket refusal had answered for it.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3201}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

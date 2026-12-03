@@ -30,7 +30,8 @@
 # script asks whether that compositor is the desk's, and when a question shows
 # it is, it says so in one sentence and exits 3, a status it gives for nothing
 # else; it refuses the same way WAYLAND_SOCKET set, realpath, sed or id
-# missing, and a target where no socket is. It does NOT refuse a compositor
+# missing, an `id` that names no uid, and a target where no socket is. It
+# does NOT refuse a compositor
 # it merely cannot place: the predicate reads one it finds no Hyprland lock
 # for as nested (what stays open, below). [Until the review of 8f48bdf
 # (2026-12-03) this paragraph said it refused "when it cannot tell" too; the
@@ -61,13 +62,22 @@
 #     no live Hyprland's lock names its socket.
 #   - Asked (i) under the caller's XDG_RUNTIME_DIR and signature; (ii) under
 #     /run/user/<uid> and the caller's signature; (iii) under /run/user/<uid>
-#     with each instance folder there (hypr/<sig>/) as the signature. Any
-#     answer "the session's own" refuses. (ii) is a belt: (iii) asks every
-#     live signature (ii) could name, and no test tells them apart (the
-#     review of 8f48bdf, its mutant m1ii); (ii) answers alone only where the
-#     hypr folder can be entered but not listed. The predicate resolves
-#     symlinks (realpath), so a link to the desk's socket in a scratch folder
-#     is the desk's socket.
+#     with each instance folder there (hypr/<sig>/) as the signature; and
+#     (iv), since the review of 66a03fa, under the folder the RESOLVED
+#     target sits in (`realpath -m`, its parent) with each instance folder
+#     there. (iv) asks no uid, so an `id` that lies, an exported function
+#     standing in for it, fakeroot or a user namespace -- each of which that
+#     review drove past (ii) and (iii) with a dropped signature, an absolute
+#     path or a link to the desk's socket -- cannot hide the desk's socket.
+#     Any answer "the session's own" refuses. (ii) and (iii) are a belt on
+#     this machine: they answer alone only for a desk whose socket sits
+#     outside its own runtime folder, which no test can build without
+#     writing under /run/user, so a guard without them (m1) or reading the
+#     folder from $UID (mU) passes every test (the settle of 66a03fa's
+#     reviews; (ii) alone was already a belt to (iii), the review of
+#     8f48bdf's m1ii). Without all three of (ii), (iii) and (iv) seven tests
+#     go red. The predicate resolves symlinks (realpath), so a link to the
+#     desk's socket in a scratch folder is the desk's socket.
 #   - Last, a target where no socket is (`-S`, which follows a link) is
 #     refused: Qt aborts on a display it cannot open, and outside a debugger
 #     that abort is a core dump and a crash card on the desk (the review of
@@ -80,8 +90,12 @@
 # tell -- an unreadable lock, a lock whose socket line falls outside
 # [A-Za-z0-9._/-], an instance folder whose name falls outside [A-Za-z0-9_]
 # -- all of which read as nested. None of the predicate's holds on this
-# machine, and a caller's environment cannot make one hold, because (ii) and
-# (iii) read the real lock. Run it as
+# machine, and no mistaken environment makes one hold, because (ii), (iii)
+# and (iv) read the real lock. A caller who REPLACES realpath, sed or id --
+# on PATH, or as an exported bash function -- can make the guard answer
+# what it likes; that is a deliberate act, not a mistaken call, and out of
+# its scope. [Until the review of 66a03fa this said a caller's environment
+# cannot make one hold; PATH and exported functions are environment.] Run it as
 # the child of a nested headless cage on a private D-Bus
 # (scripts/dev-harness/private-bus.sh; docs/QA-RESULTS.md holds the command
 # of every recorded run). Until the review of 56d0f57 the guard asked the
@@ -159,6 +173,18 @@ a11y_probe_target_refusal() {
     s=${d%/}; s=${s##*/}
     ( unset WLR_BACKENDS WLR_RENDERER; HYPRLAND_INSTANCE_SIGNATURE=$s qa_target_nested "$target" "$real" ) || own=1
   done
+  # (iv): the folder the RESOLVED target sits in, with each instance folder
+  # there. It asks no uid, so an `id` that lies, fakeroot or a user
+  # namespace cannot move it off the desk's runtime folder.
+  local tdir
+  tdir=$(realpath -m -- "$target" 2>/dev/null) && tdir=${tdir%/*} || tdir=
+  if [[ -n $tdir ]]; then
+    for d in "$tdir"/hypr/*/; do
+      [[ -d $d ]] || continue
+      s=${d%/}; s=${s##*/}
+      ( unset WLR_BACKENDS WLR_RENDERER; HYPRLAND_INSTANCE_SIGNATURE=$s qa_target_nested "$target" "$tdir" ) || own=1
+    done
+  fi
   if (( own )); then
     echo "a11y-probe: REFUSING: its window would map on the session's own compositor ($wl, $target); run it inside a nested headless cage (F-HARNESS-143)." >&2
     return 3

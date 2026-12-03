@@ -359,7 +359,7 @@ Read these before changing anything; they outrank your instincts.
 | `docs/ARCHITECTURE-PLAYER.md` | The detached player (M2-02). Section 12 is my rulings, section 13 is a binding amendment that withdraws part of section 9 |
 | `docs/SPIKE-QUICKSHELL-SOCKET.md` | Proof of how Quickshell's socket type really behaves. Read before writing socket code; a failed connect is permanent |
 | `docs/M2-03-CHANNEL-NUMBERS.md` | Channel numbers and numeric zap. Section 13 is my rulings CN1-CN14 |
-| `docs/ACCESSIBILITY-INVESTIGATION.md` | Why nothing the guide declares reaches a screen reader. Section 6 settles the cause with measurements; section 8 is what we change regardless; section 9 holds the upstream drafts |
+| `docs/ACCESSIBILITY-INVESTIGATION.md` | Why nothing the guide declares reaches a screen reader. Section 6 settles the cause with measurements; section 8 is what we change regardless; section 9 holds the upstream drafts; section 11 is why the bus shows a hidden item view's delegates (D-A11Y-13), read first when the bus shows something the guide does not |
 | `docs/STATUS.md` | Living board, defects, decisions log |
 | `docs/QA.md`, `docs/QA-SOURCES.md`, `docs/QA-RESULTS.md` | Test plans and evidence |
 | `docs/OMARCHY-PLUGIN-CONTRACT.md` | Verified facts about the Omarchy plugin API on this machine |
@@ -432,7 +432,8 @@ requests and raise the batch.
      its `Accessible.name`, and its `text` property never reaches the bus at
      all; `Accessible.Button` exposes no text interface. So **the exposure is
      confined to elements declared editable** -- both the form fields and the
-     search line at `Guide.qml:2088`, a plain `Text` carrying
+     search line in Guide.qml (line 3404 on 2026-12-03; 2088 when this was
+     written), a plain `Text` carrying
      `Accessible.role: Accessible.EditableText`. Masking
      `Accessible.description` protects none of them. An earlier version of this
      rule said any annotated item publishes its `text`; that was wrong, and an
@@ -463,8 +464,8 @@ requests and raise the batch.
      one `*` per character for everything else. Observed by
      `scripts/a11y-probe.sh` in a headless nested cage: L2-XT-05/06 pass,
      the undamaged pair L2-XT-08/09 stays green, and since 2026-11-12
-     L2-SRC-01..79 too (333 checks, 0 failures then; 380 since the probe's
-     window is shown, 2026-12-03). The text-event half is
+     L2-SRC-01..79 too (333 checks, 0 failures then; 337 from L2-BAR-08
+     on, and 380 since the probe's window is shown, 2026-12-03). The text-event half is
      read, not measured: the probe walks the tree and observes no events.]**
      **[2026-11-12, round 4 of the security review (D-SINK-97..99,
      D-A11Y-12), three lessons. A hidden Item stays in Qt's accessibility
@@ -474,8 +475,8 @@ requests and raise the batch.
      hidden view stays on the bus unless it is ignored itself: the hidden
      channel wall's tiles sat beside the list's rows as D-A11Y-10's
      duplicates, and every named node the guide may hide now carries
-     `Accessible.ignored: !visible` (D-A11Y-12; an item view's delegate
-     root defeats even that, D-A11Y-13, below). A delimiter can arrive encoded -- `%3A%2F%2F`,
+     `Accessible.ignored: !visible` (D-A11Y-12; the group column defeats
+     even that, D-A11Y-13). A delimiter can arrive encoded -- `%3A%2F%2F`,
      `&#64;`, `&colon;` -- so a shape test asks the text as a reader would
      decode it, once: 35 of 35 encoded credential URLs were heard whole
      until the label's fold decoded them. And a reading that names nothing
@@ -484,15 +485,21 @@ requests and raise the batch.
      for it named the segment after a `//`, a password, as the host
      (783e96f).]**
      **[2026-12-03, D-A11Y-13, D-A11Y-16, F-HARNESS-143: `Accessible.ignored`
-     does not hold on an item view's delegate ROOT. Qt 6.12's
+     does not hold on an item view's delegate ROOT, which corrects the
+     2026-11-12 bracket above: there "an Item a delegate makes ... stays on
+     the bus unless it is ignored itself" and "every named node the guide
+     may hide now carries `Accessible.ignored: !visible`" fail for the
+     delegate root, and its D-A11Y-10 duplicates were read through a probe
+     window that was never shown. Qt 6.12's
      `QQuickItemViewFxItem::setVisible` writes a ListView or GridView
      delegate root's accessibility bit from its geometry at every full
      layout of the view (a window polish, or positionViewAt* with pending
      changes) and emits nothing -- measured in a nested cage: a hardware
      watchpoint names that one store, and with it removed the hidden
      delegates leave the bus. So a hidden item view holds no delegate at all
-     (its model bound to its own `populated`, which follows its visibility)
-     and comes back where it stood (Guide.qml `viewVisibility`,
+     (its model bound to its own `populated`, which follows its visibility;
+     the delegate roots' own `ignored` lines are gone, since they could not
+     hold) and comes back where it stood (Guide.qml `viewVisibility`,
      `Model.viewMark`), and a shown view's delegates keep the culled state of
      its last full layout until the next one (D-A11Y-18, open). The probe
      missed most of this because its window was never shown, so Qt never
@@ -500,13 +507,16 @@ requests and raise the batch.
      baseline), and `scripts/a11y-probe.sh` refuses, before it starts
      anything, a target one of its questions SHOWS to be the desk's: the
      socket `WAYLAND_DISPLAY` names, made absolute and asked of
-     `qa_target_nested` under the caller's and the real runtime folder
-     (`id -u`, never `$UID`) and every live Hyprland signature with the
-     wlroots variables unset; `WAYLAND_SOCKET` set and a target where no
-     socket is are refused too, and tests/a11y/walk.py asks the same before
-     every qml it starts. It fails OPEN where the predicate cannot tell -- a
-     hard link or bind mount of the desk's socket, a desk compositor that is
-     not Hyprland -- so a run still belongs inside a nested cage. Observed
+     `qa_target_nested` with the wlroots variables unset, under the
+     caller's runtime folder, the real one (`id -u`, never `$UID`) with
+     every live Hyprland signature, and the folder the resolved target sits
+     in, which asks no uid. It also refuses `WAYLAND_SOCKET` set, realpath,
+     sed or id missing, an `id` that names no uid, and a target where no
+     socket is; tests/a11y/walk.py asks the same before every qml it
+     starts. It fails OPEN where the predicate cannot tell -- a hard link or
+     bind mount of the desk's socket, a desk compositor that is not
+     Hyprland, and the rest the script's header lists -- so a run still
+     belongs inside a nested cage. Observed
      in a shown plain window over a fake service; UNVERIFIED on the
      production PanelWindow, with the real Service.qml, and with a real
      screen reader. The lesson: a harness that never shows its window grades
@@ -674,7 +684,8 @@ requests and raise the batch.
      ever pressed the wall key. [Since 2026-12-03 (D-A11Y-16) a hidden wall
      holds no tile -- its model is `channelWall.populated ? root.rowCount :
      0` -- so no caption is laid out until the wall is shown; text-scenario
-     T2 asserts the hidden wall holds none while the list holds its page.
+     T2 asserts the hidden wall holds none while the list holds its page
+     (7 passed, 0 failed on e79675c, in a nested cage's floating window).
      The rule below is unchanged, and T4 holds the shown wall's captions to
      it.] Found by the marketplace maintainer on
      omacom/omarchy-plugin-marketplace#9628 against the shipped 0.9.2.

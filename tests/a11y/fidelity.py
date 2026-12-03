@@ -151,8 +151,10 @@ TRANSFORM_RULES = [
                "declared inside the host's hidden window takes that window "
                "as its transient parent and stays unmapped with it. A shown "
                "window MAPS on the compositor its environment names, so "
-               "scripts/a11y-probe.sh refuses to run unless that compositor "
-               "is a nested one. `color` and everything after it are "
+               "scripts/a11y-probe.sh refuses a compositor its questions show "
+               "to be the desk's, and fails open where they cannot tell (its "
+               "header, what stays open), so run it in a nested cage. "
+               "`color` and everything after it are "
                "untouched; the block ends before the closing braces so a line "
                "added to the window (L5's case) still matches.",
         "before": [

@@ -37158,14 +37158,17 @@ quickshell under gdb, the crash journal 89 before and after every run.
   their captions there), still drew every switch's logos some frames late:
   the code review's reading, that its wall appeared with its logos at once,
   is not what this host shows, and why its kept tiles' logos load again was
-  not measured. The fix's figures are within 7 ms of 6ab3c63's, one sample
-  each (its first switch, 128 ms, is 7 ms above 6ab3c63's 121). The first
+  not measured. The fix's figures are no more than 7 ms above 6ab3c63's,
+  one sample each (its first switch, 128 ms against 121; its warm switch is
+  15 ms below, 48 against 63). The first
   switch of a session is over 100 ms on both trees -- 6ab3c63's trace holds
   one frame of 99 ms (11 to 110 ms), the fix's one of 91 ms (26 to 117 ms),
   about the size of the switch-cost table's first list-to-wall figure --
-  and it is a proposal to the lead, not a change. [Until the review of
-  8f48bdf this said "within 6ab3c63's" and "one frame of about 90 ms" on
-  both.] R2, a
+  and it is a proposal to the lead, not a change [the lead's call at the
+  second settle: no change and no row, S12]. [Until the review of 8f48bdf
+  this said "within 6ab3c63's" and "one frame of about 90 ms" on both; until
+  the review of 66a03fa, "within 7 ms of 6ab3c63's", which the warm switch
+  is not.] R2, a
   first try on the fix alone with a 5 s idle, sampling after each swapped
   frame, showed every logo Ready at the first sample; sampling after the
   frame cannot tell what that frame drew, so R3 samples before it. Not
@@ -37224,7 +37227,7 @@ calls under the owner's standing authority of 2026-11-09), with no display.
   review's nine answered as C1 calls; `..`, `.`, trailing and doubled
   slashes, a relative, empty or linked runtime folder, `WAYLAND_SOCKET`,
   fake signatures, `/proc/self/root` and `/proc/self/cwd` were all refused.
-  It GOT PAST the guard with `UID` (or `EUID`) exported with a wrong value:
+  It GOT PAST the guard with `UID` exported with a wrong value:
   bash takes UID from its environment, the guard read `/run/user/$UID`, and
   with `UID=1001` (a), (b) and (c) answered 0 and the script reached
   python3, while walk.run and run_stages reached the recorder with (a) or
@@ -37252,9 +37255,10 @@ calls under the owner's standing authority of 2026-11-09), with no display.
   tool whose absence is refused. tests/test_a11y_probe_target.py gains five
   tests -- an exported `UID` (and `EUID`), 1001 and 0, against the live
   desk for (a), (b) and (c) through the guard, `--target-check` and the
-  whole script; the same through walk.py's run and run_stages for (a) and
-  (b); no socket (absent, `wayland-0` absent with the display unset, a
-  plain file) through both; an `id` that names no uid -- and its hermetic
+  whole script; `UID=1001` through walk.py's run and run_stages for (a)
+  and (b); no socket (absent, `wayland-0` absent with the display unset, a
+  plain file) through the guard, and an absent one through walk.py; an
+  `id` that names no uid -- and its hermetic
   sockets are bare socket inodes (mknod), which nothing binds or connects
   to. Green 19 of 19; on 8f48bdf's script 5 of 19 methods red (12 failures
   counting subtests); on a guard that reads `$UID` 3 (8); on one whose
@@ -37288,9 +37292,88 @@ calls under the owner's standing authority of 2026-11-09), with no display.
 - **S5 and S7.** The fix round's scratch, the reviews' and the settle's
   logs are kept with the session's workflow scripts
   (workflow-scripts/a11y13/evidence/fix/ and settle/), and so is the full
-  gate's log on the settle's commit (settle/gate.log). CLAUDE.md rule 5's
+  gate's log on the settle's commit (settle/gate.log: rc 0, 15:15:56 to
+  15:44:22, node 4313 checks, python 3200 (1 skipped), qml spec 114,
+  harness predicates 905, player stub 48, a11y fidelity 35, board 853 rows
+  with 0 disagreements, allowlist 47 with Guide.qml at 320341 bytes, the
+  crash journal 89 and 89). CLAUDE.md rule 5's
   accessibility paragraph gains a 2026-12-03 bracket and its D-TEXT-1
   sentence a dated note, in the same commit.
+
+### The reviews of 66a03fa and the second settle
+
+Two reviews read 66a03fa and blocked it on its records and one test; the
+guard held. The lead settled them (S8 to S13 in the decisions log, the
+lead's calls under the owner's standing authority of 2026-11-09), with no
+display.
+
+- **The code review (RAN; 1 of its 2 cage runs, the crash journal 89
+  throughout).** P1, the probe on 66a03fa as committed, in a nested
+  headless cage on private-bus.sh: 380 checks, 0 failures, on baseline;
+  its nodes.json byte-identical to K1's and its check ids and results equal
+  to K1's, so the settle's guard passes the cage's child (`id` is
+  /usr/bin/id on the inherited PATH and reads 1000; the socket is at the
+  scratch runtime's `wayland-0`). It drove the guard alone in 206
+  environments and walk.py in 15: every desk form with `UID` or `EUID`
+  exported as 0, 1000, 1001, garbage, empty or -5 refused with the desk's
+  sentence; nested controls with a stray `UID` passed; an `id` printing
+  garbage, nothing or two lines refused; `id` absent refused; a regular
+  file, a FIFO, a dangling link, a directory and an absent target refused
+  for having no socket; the desk refused before the socket question. What
+  passed (a), (b) and (c): an `id` on PATH that prints 1001 or 0, an
+  exported `BASH_FUNC_id%%`, and `fakeroot --` or `unshare -r` around (b),
+  under which `id -u` and `$UID` read 0 (the last two passed on 8f48bdf
+  too). Red-first on copies: 66a03fa 0 of 19 red, m1 6, m1iii 6, m2 2, m3
+  2, m4a 4, m4b 4, m1ii 0 (the belt), and mD, the guard's default display
+  name made wrong, 0 -- the unset-display test was masked by the socket
+  refusal. With the desk cases' runtime pointed at an empty folder the 7
+  desk tests skip and the 12 others pass. No test binds, listens on or
+  connects to a socket.
+- **The records review (RAN and READ, no display).** fidelity.py's T5 still
+  said the probe refuses unless its compositor is nested; C5's "within 7
+  ms" was false for the warm switch (48 against 63); CLAUDE.md's 2026-11-12
+  bracket had been rewritten in place and two more of its sentences were
+  false for a delegate root; the guard's two sides read differently from
+  place to place (CLAUDE.md shortest); the settle's descriptions of its own
+  tests and of the review's drive overstated them; and nits (F-HARNESS-145's
+  list, F-HARNESS-144's reason, the late-fill run in the wrong row, the gate
+  not yet recorded, two proposals with no call, CLAUDE.md's 333 that skips
+  337, its truth table without the investigation's section 11, a stale line
+  number).
+- **S8, the guard and its tests (RAN, no display).** A fourth question asks
+  `qa_target_nested` under the folder the resolved target sits in
+  (`realpath -m`, its parent), with each instance folder there, and no uid.
+  tests/test_a11y_probe_target.py: one test more, an `id` that says 1001
+  against (a), (b) and (c) through the guard, `--target-check` and the
+  whole script; the unset-display test given a socket at `wayland-0` and an
+  assertion on the desk's sentence; the Popen double judging every argv
+  item, not argv[0] alone. Green 20 of 20; red on 66a03fa's script 1 method
+  (3 failures, the lying `id`); on mD 1 (the unset-display test); on m5, the
+  fourth question removed, 1 (3 failures); on m1iv, the second, third and
+  fourth removed, 7 methods (14 failures); m2 2 (5); m3 2 (2). And m1, the
+  second and third removed, and mU, the folder read from `$UID`, now pass
+  every test: the fourth question answers every desk case a test can build,
+  so the real-runtime questions are a belt on this machine, answering alone
+  only for a desk whose socket sits outside its own runtime folder, which
+  no test builds without writing under /run/user. Logs and mutant
+  descriptions: workflow-scripts/a11y13/evidence/settle2/, outside the
+  repository.
+- **S9 to S13, the records.** The probe's header, its function comment,
+  walk.py's TargetRefused, tests/a11y/README.md, fidelity.py's T5, the
+  F-HARNESS-143 row and CLAUDE.md's new bracket state the guard alike: it
+  refuses what a question shows to be the desk's, `WAYLAND_SOCKET`,
+  missing tools, an `id` that names no uid and a target with no socket;
+  it fails open where the predicate cannot tell; a deliberate replacement
+  of realpath, sed or id is out of its scope. CLAUDE.md's 2026-11-12
+  bracket is back to its words and the 2026-12-03 bracket corrects it.
+  F-HARNESS-145 lists every judge of the desk the review found, among them
+  a refusal in the ply28-p13 spike that cannot fire; F-HARNESS-146 files
+  the probe's repeated records (380 records, 347 distinct ids, RAN by the
+  lead over R4's lane2.json). C5's first-switch proposal is left unchanged
+  with no row (S12).
+- The full gate on the commit that carries this section, and its log, are
+  kept with the round's evidence (settle2/gate.log), outside the
+  repository.
 
 ### Not run, and UNVERIFIED
 

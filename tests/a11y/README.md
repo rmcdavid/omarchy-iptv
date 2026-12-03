@@ -40,9 +40,11 @@ anything, a target one of its questions SHOWS to be the desk's (exit 3, one
 sentence): the socket `WAYLAND_DISPLAY` names, resolved to an absolute path,
 read by `qa_target_nested` as the session's own under the caller's runtime
 folder and signature, under `/run/user/<uid>` with the caller's signature,
-or under `/run/user/<uid>` with any live instance's signature, each asked
-with `WLR_BACKENDS` and `WLR_RENDERER` unset (`<uid>` from `id -u`, never
-bash's `$UID`, which an exported `UID` sets). It refuses the same way
+or under `/run/user/<uid>` with any live instance's signature, or under
+the folder the resolved target sits in with any instance there (which asks
+no uid, so an `id` that lies cannot hide the desk), each asked with
+`WLR_BACKENDS` and `WLR_RENDERER` unset (`<uid>` from `id -u`, never bash's
+`$UID`, which an exported `UID` sets). It refuses the same way
 `WAYLAND_SOCKET` set, `realpath`, `sed` or `id` missing or `id` naming no
 uid, and a target where no socket is (Qt aborts on a display it cannot
 open, a crash card outside a debugger). `a11y-probe.sh --target-check` asks
@@ -53,7 +55,9 @@ OPEN where the predicate cannot tell, and these read as nested: a hard link
 or a bind mount of the desk's socket (or a `/proc/<pid>/root` path into
 another mount namespace), a desk compositor that is not Hyprland, an
 unreadable lock, a lock whose socket line or an instance folder whose name
-falls outside the predicate's patterns. [Until the review of 8f48bdf
+falls outside the predicate's patterns; and a caller who replaces
+`realpath`, `sed` or `id` on purpose (on PATH or as an exported function).
+[Until the review of 8f48bdf
 (2026-12-03) this paragraph said it refused "a target it cannot show is not
 the desk's", which reads as failing closed; it never did.]
 
