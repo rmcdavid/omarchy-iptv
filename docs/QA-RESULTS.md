@@ -36723,7 +36723,11 @@ every run.
 
 - T5 shows the guide copy's window (`visible: true`, `transientParent:
   null`); `scripts/a11y-probe.sh` refuses, before it builds or starts
-  anything, a target it cannot show is not the desk's: one sentence, exit 3.
+  anything, a target one of its questions shows to be the desk's: one
+  sentence, exit 3. [Until the review of 8f48bdf this bullet said "a target
+  it cannot show is not the desk's", which reads as failing closed; the
+  guard fails open where the predicate cannot tell, as the settle below
+  states whole.]
   As this round committed it (to 56d0f57) the guard asked `qa_target_nested`
   once, about `WAYLAND_DISPLAY` (Qt's `wayland-0` when unset) under
   `XDG_RUNTIME_DIR`. tests/test_a11y_probe_target.py drove the guard alone,
@@ -36934,7 +36938,7 @@ description, text and states; 49 stages.
 | m5 | the column's re-reveal on show removed (the tracer's A2) | 2 records: L2-RESHOW-18 (`selected []`: G10 not in view after the wall) and the back4 floor |
 | m6 | the list's re-reveal on show removed | **survives: 380 checks, 0 failures.** Every path that shows the list or the wall reveals the cursor itself -- toggleWall calls scrollToCursor after the flip, leaveSources (and cancelForm through it) runs rebuildDisplay, whose Qt.callLater runs scrollToCursor, open() calls it, and close() from Sources leaves the mode for open() -- so the line repeats a call every reachable path already makes (read in Guide.qml; m6 green over the re-show scenario that drives the three). No check can tell it apart; kept as a deliberate belt (C2, the lead's call) |
 | m6w | the wall's re-reveal on show removed (lane-a11y13-fix, R1) | **survives: 380 checks, 0 failures**, on baseline |
-| m6s | the Sources list's re-reveal on show removed (lane-a11y13-fix, R1) | **survives: 380 checks, 0 failures**, on baseline |
+| m6s | the Sources list's re-reveal on show removed (lane-a11y13-fix, R1) | **survives: 380 checks, 0 failures**, on baseline -- but NOT as a belt: a form cancelled back over Sources after the sources changed behind it leaves this reveal the only positioner, and the probe's fixtures, fewer sources than a page, cannot see it (the reviews of 8f48bdf, READ; F-HARNESS-144, open) |
 | m7 | the column's place restore removed | 8 records: L2-RESHOW-06, -11, -16, -20, the back1..3 ceilings and the back4 floor |
 | m8 | the list's place restore removed | 6 records: L2-RESHOW-06, -11, -16, the back1 and back2 ceilings and the back3 floor |
 
@@ -37106,10 +37110,14 @@ quickshell under gdb, the crash journal 89 before and after every run.
   failing record's detail identical.
 - **C2, the list views' reveal on show.** RAN (R1): m6w (the wall's reveal
   made a no-op) and m6s (the Sources list's) each read 380 checks, 0
-  failures, on baseline: they survive, as m6 does. They stay as a deliberate
-  belt, and viewVisibility's comment says which reveal a check can tell
-  apart (the column's: m5), why the others cannot be told apart, and what
-  the probe's fixtures cannot see. Guide.qml changed in comments only:
+  failures, on baseline: they survive, as m6 does. They stay, and
+  viewVisibility's comment says which reveal a check can tell apart (the
+  column's: m5) and why the list's and the wall's cannot. [The Sources
+  list's is not a belt: the reviews of 8f48bdf READ the path that needs it,
+  a form cancelled back over Sources after the sources changed behind it,
+  where nothing else positions the list; m6s survives only because no
+  fixture holds more sources than a page (F-HARNESS-144, open). This bullet
+  and the comment called all three a belt until the settle.] Guide.qml changed in comments only:
   stripped of its comments (a tokenizer that ends a line's code at a `//`
   outside a string), it is identical to 56d0f57's.
 - **C4, the re-show scenario's scope move.** host_guide.qml asks
@@ -37150,10 +37158,14 @@ quickshell under gdb, the crash journal 89 before and after every run.
   their captions there), still drew every switch's logos some frames late:
   the code review's reading, that its wall appeared with its logos at once,
   is not what this host shows, and why its kept tiles' logos load again was
-  not measured. The fix's figures sit within 6ab3c63's. The first switch of
-  a session is over 100 ms on both trees -- both traces hold one frame of
-  about 90 ms, the size of the switch-cost table's first list-to-wall
-  figure -- and it is a proposal to the lead, not a change. R2, a
+  not measured. The fix's figures are within 7 ms of 6ab3c63's, one sample
+  each (its first switch, 128 ms, is 7 ms above 6ab3c63's 121). The first
+  switch of a session is over 100 ms on both trees -- 6ab3c63's trace holds
+  one frame of 99 ms (11 to 110 ms), the fix's one of 91 ms (26 to 117 ms),
+  about the size of the switch-cost table's first list-to-wall figure --
+  and it is a proposal to the lead, not a change. [Until the review of
+  8f48bdf this said "within 6ab3c63's" and "one frame of about 90 ms" on
+  both.] R2, a
   first try on the fix alone with a 5 s idle, sampling after each swapped
   frame, showed every logo Ready at the first sample; sampling after the
   frame cannot tell what that frame drew, so R3 samples before it. Not
@@ -37171,8 +37183,11 @@ quickshell under gdb, the crash journal 89 before and after every run.
   checks: MM1 (an item ending at the viewport's top counted as in view) 1;
   MM2 (the highest index marked) 2; MM3 (an index past the count kept) 1;
   MM4 (viewMarkY drops the offset) 2; MM5 (viewMark's offset negated) 4 --
-  the build round's counts. Each output is kept whole in the lane's
-  scratch evidence (mm/mm0.log to mm5.log), not in the repository.
+  the build round's counts. Each output is kept whole outside the
+  repository, with the session's workflow scripts
+  (workflow-scripts/a11y13/evidence/fix/lane-a11y13-fix/mm/mm0.log to
+  mm5.log; the lane's scratch, which a reboot wipes, was copied there by the
+  lead).
 
 | run | when | what | tree | verdict |
 |---|---|---|---|---|
@@ -37191,6 +37206,91 @@ spikes/open-mutations: all apply; the private-id scan from 6ab3c63
 prints 0; the python count by discovery is 3195, the floor raised to it
 (node 4313, unchanged). The full gate on the commit that carries this
 paragraph is in the lane's return, for the lead to add at the merge.
+[The lead, at the settle: the lane's return reads green, node 4313, python
+3195 (1 skipped), qml spec 114, harness predicates 905, board 851 rows with
+0 disagreements; its log was removed with its folder and not kept, so the
+record is the gate on the settle's commit, whose log is kept (below).]
+
+### The reviews of 8f48bdf and the lead's settle
+
+Two reviews read 8f48bdf (the fix round's rechecks) and blocked it; the
+lead settled what they raised (S1 to S7 in the decisions log, the lead's
+calls under the owner's standing authority of 2026-11-09), with no display.
+
+- **The code review (RAN; 3 of its 5 cage or Qt runs, the crash journal 89
+  throughout).** It drove the guard alone in 41 environments -- `env -i`
+  bash children, a `python3` stub first on PATH, walk.py behind a launch
+  recorder that raises and a Popen that refuses any Qt argv. The build
+  review's nine answered as C1 calls; `..`, `.`, trailing and doubled
+  slashes, a relative, empty or linked runtime folder, `WAYLAND_SOCKET`,
+  fake signatures, `/proc/self/root` and `/proc/self/cwd` were all refused.
+  It GOT PAST the guard with `UID` (or `EUID`) exported with a wrong value:
+  bash takes UID from its environment, the guard read `/run/user/$UID`, and
+  with `UID=1001` (a), (b) and (c) answered 0 and the script reached
+  python3, while walk.run and run_stages reached the recorder with (a) or
+  (b). K1, the probe on 8f48bdf: 380 checks, 0 failures, on baseline, its 51
+  node lists identical to P19's. K2, the C3 red arm: 81 failing records, 66
+  ids, P15's and R1's set. K3, qml under gdb (`handle all nopass`) in a
+  cage toward a Wayland socket that does not exist: `Failed to create
+  wl_display`, then SIGABRT from QMessageLogger::fatal in
+  QGuiApplicationPrivate::createPlatformIntegration, held by gdb -- outside
+  a debugger, a core dump and a crash card; the guard answered 0 for such a
+  target. Its mutant m1ii, question (ii) removed alone, survives.
+- **The records review (RAN and READ, no display).** Every finding of the
+  reviews of 56d0f57 answered, but the guard's records stated it the wrong
+  way round ("refuses a target it cannot show is not the desk's", where it
+  refuses one it shows to be the desk's and fails open where the predicate
+  cannot tell); D-A11Y-18 named all five differing stages as returns from
+  Sources adding rows 43 and 44; the Sources list's reveal was recorded as a
+  belt though a path needs it; and the open-mutations README said late-fill
+  was never re-run. Nits: two C5 phrases, D-A11Y-13's undated correction,
+  D-A11Y-17's geometry against the bus, the probe's baseline paragraph, the
+  lane's evidence kept in scratch only.
+- **S1, the guard (RAN, no display).** The uid is read with `id -u`, never
+  `$UID`, and refused when it is not a number; a target where no socket is
+  (`-S`) is refused after the questions; `id` joins realpath and sed as a
+  tool whose absence is refused. tests/test_a11y_probe_target.py gains five
+  tests -- an exported `UID` (and `EUID`), 1001 and 0, against the live
+  desk for (a), (b) and (c) through the guard, `--target-check` and the
+  whole script; the same through walk.py's run and run_stages for (a) and
+  (b); no socket (absent, `wayland-0` absent with the display unset, a
+  plain file) through both; an `id` that names no uid -- and its hermetic
+  sockets are bare socket inodes (mknod), which nothing binds or connects
+  to. Green 19 of 19; on 8f48bdf's script 5 of 19 methods red (12 failures
+  counting subtests); on a guard that reads `$UID` 3 (8); on one whose
+  socket test is removed 2 (4). The five earlier mutants' paths are
+  unchanged and were not re-run in the settle. Logs:
+  workflow-scripts/a11y13/evidence/settle/redfirst-*.log, outside the
+  repository.
+- **S2 to S4, the records.** The probe's header, tests/a11y/README.md,
+  walk.py's TargetRefused, the F-HARNESS-143 row and this file now say the
+  guard refuses what its questions SHOW to be the desk's, and name its open
+  side whole: a hard link, a bind mount or a `/proc/<pid>/root` path into
+  another mount namespace; a desk compositor that is not Hyprland; and the
+  predicate's own cannot-tell answers (an unreadable lock, a socket line or
+  an instance folder name outside its patterns). Question (ii) is recorded
+  as a belt (m1ii). The Sources list's reveal is recorded as needed on the
+  cancel-after-change path and unchecked (F-HARNESS-144, open), in
+  Guide.qml's comment (comments only), the mutant table, C2 and the
+  decisions log. D-A11Y-18's stages are named from the kept
+  accept-Q01-vs-Q02.txt (re-read by the lead): rows 43 and 44, with 45 and
+  46 not showing, after a return from Sources (scroll and scrollx plain2)
+  or the wall (scroll plain3); rows 14 and 15, with 16 not showing, after a
+  return from the wall (scrollx plain3) and the scope move after it
+  (scrollx scopedown). C5's long frames are 99 ms on 6ab3c63 (11 to 110)
+  and 91 ms on the fix (26 to 117), re-read by the lead in R3's kept logs.
+- **S6, a sibling filed, not built.** qa_screen_locked answers "not
+  locked" whenever qa_target_nested reads a target as nested, and run.sh's
+  target judgements ask the predicate once under the caller's runtime
+  folder and signature, so the calls the probe's guard closed still read
+  the desk as nested there (F-HARNESS-145, open; READ by lane-a11y13-fix
+  and the lead).
+- **S5 and S7.** The fix round's scratch, the reviews' and the settle's
+  logs are kept with the session's workflow scripts
+  (workflow-scripts/a11y13/evidence/fix/ and settle/), and so is the full
+  gate's log on the settle's commit (settle/gate.log). CLAUDE.md rule 5's
+  accessibility paragraph gains a 2026-12-03 bracket and its D-TEXT-1
+  sentence a dated note, in the same commit.
 
 ### Not run, and UNVERIFIED
 
@@ -37209,8 +37309,9 @@ paragraph is in the lane's return, for the lead to add at the merge.
   (the acceptance section).
 - The regenerated slow-delegate open-budget patch has not been run;
   late-fill's first run is the code review's R4.
-- m6, m6w and m6s survive (the mutant table); no check can tell them apart,
-  and they stay as a belt (C2).
+- m6, m6w and m6s survive (the mutant table); no check can tell them apart.
+  m6 and m6w stay as a belt (C2); m6s's reveal is needed on one path no
+  fixture reaches (F-HARNESS-144, open).
 - A screen reader's re-announce on a return: the focused row and the scope's
   entry are new accessible objects after each return, and whether an
   event-driven reader announces them again is UNVERIFIED.

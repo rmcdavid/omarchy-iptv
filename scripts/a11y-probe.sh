@@ -25,11 +25,17 @@
 # markup composes and publishes correctly in a shown plain window" and
 # nothing more.
 #
-# IT REFUSES ANY COMPOSITOR BUT A NESTED ONE. A shown window MAPS on the
-# compositor its environment names. So before it builds anything this script
-# asks whether that compositor is the desk's, and when it is, or when it
-# cannot tell, it says so in one sentence and exits 3, a status it gives for
-# nothing else. `--target-check` asks that alone and exits with the answer,
+# IT REFUSES A COMPOSITOR IT CAN SHOW TO BE THE DESK'S. A shown window MAPS
+# on the compositor its environment names. So before it builds anything this
+# script asks whether that compositor is the desk's, and when a question shows
+# it is, it says so in one sentence and exits 3, a status it gives for nothing
+# else; it refuses the same way WAYLAND_SOCKET set, realpath, sed or id
+# missing, and a target where no socket is. It does NOT refuse a compositor
+# it merely cannot place: the predicate reads one it finds no Hyprland lock
+# for as nested (what stays open, below). [Until the review of 8f48bdf
+# (2026-12-03) this paragraph said it refused "when it cannot tell" too; the
+# only such case it refused was realpath or sed missing.]
+# `--target-check` asks that alone and exits with the answer,
 # building and starting nothing; tests/a11y/walk.py asks it, with the exact
 # environment it hands Qt, before every qml it starts, so a direct
 # check_bus.py run (KEEP_TREE=1, the mutation runs) is asked too.
@@ -42,7 +48,12 @@
 #     where a descriptor leads.
 #   - The target is WAYLAND_DISPLAY (wayland-0, Qt's default, when unset or
 #     empty), joined to the caller's XDG_RUNTIME_DIR when it is relative
-#     (/run/user/<uid> when that is unset or not absolute).
+#     (/run/user/<uid> when that is unset or not absolute). <uid> is the
+#     process's own, read with `id -u`, never bash's $UID: bash takes UID
+#     from its environment when it is there, and the review of 8f48bdf
+#     (2026-12-03) drove an exported UID=1001 past the guard with a dropped
+#     signature, an absolute path and a link to the desk's socket, because
+#     the real-runtime questions then read /run/user/1001.
 #   - Each question is asked with WLR_BACKENDS and WLR_RENDERER unset, for the
 #     question only: the predicate reads either as "a cage's child", and a
 #     stray one in the desk's environment would pass the desk. The question
@@ -51,15 +62,29 @@
 #   - Asked (i) under the caller's XDG_RUNTIME_DIR and signature; (ii) under
 #     /run/user/<uid> and the caller's signature; (iii) under /run/user/<uid>
 #     with each instance folder there (hypr/<sig>/) as the signature. Any
-#     answer "the session's own" refuses. The predicate resolves symlinks
-#     (realpath), so a link to the desk's socket in a scratch folder is the
-#     desk's socket.
+#     answer "the session's own" refuses. (ii) is a belt: (iii) asks every
+#     live signature (ii) could name, and no test tells them apart (the
+#     review of 8f48bdf, its mutant m1ii); (ii) answers alone only where the
+#     hypr folder can be entered but not listed. The predicate resolves
+#     symlinks (realpath), so a link to the desk's socket in a scratch folder
+#     is the desk's socket.
+#   - Last, a target where no socket is (`-S`, which follows a link) is
+#     refused: Qt aborts on a display it cannot open, and outside a debugger
+#     that abort is a core dump and a crash card on the desk (the review of
+#     8f48bdf ran it under gdb in a cage, its K3). A cage's child has its
+#     socket.
 # What stays open, stated: a path to the desk's socket that realpath cannot
-# see through -- a hard link, a bind mount -- and a desk compositor that is
-# not Hyprland and writes no hyprland.lock; both read as nested. Run it as
+# see through -- a hard link, a bind mount, a /proc/<pid>/root path into
+# another mount namespace -- and a desk compositor that is not Hyprland and
+# writes no hyprland.lock; and the predicate's own answers when it cannot
+# tell -- an unreadable lock, a lock whose socket line falls outside
+# [A-Za-z0-9._/-], an instance folder whose name falls outside [A-Za-z0-9_]
+# -- all of which read as nested. None of the predicate's holds on this
+# machine, and a caller's environment cannot make one hold, because (ii) and
+# (iii) read the real lock. Run it as
 # the child of a nested headless cage on a private D-Bus
 # (scripts/dev-harness/private-bus.sh; docs/QA-RESULTS.md holds the command
-# of every recorded run). Until 2026-12-03's review the guard asked the
+# of every recorded run). Until the review of 56d0f57 the guard asked the
 # predicate once, with the caller's runtime folder and signature, so a
 # dropped signature, an absolute path or a link to the desk's socket, or a
 # stray WLR_ variable, passed the desk (F-HARNESS-143's row).
@@ -84,7 +109,10 @@
 # This header said "three checks fail" from the harness's first baseline
 # until then. On 2026-12-03 (F-HARNESS-143, D-A11Y-13, D-A11Y-16) the window
 # was shown, the floors and ceilings re-levelled by node-list diff, and the
-# set is empty again.
+# set is empty again. That round 4d reading rested on the never-shown window:
+# with it shown, 6ab3c63 reads D-A11Y-10's four red again (the hidden wall's
+# tiles on the bus; C3's red run, docs/QA-RESULTS.md), and they pass on the fix because a
+# hidden wall holds no tile (D-A11Y-16), not because of round 4d's lever.
 #
 # It did not always. 0.7.8 added one unguarded service call to Guide.open(),
 # the fake service here has no such method, open() threw, and every guide
@@ -97,23 +125,32 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=scripts/qa-lib.sh
 . "$ROOT/scripts/qa-lib.sh" || exit 2
 
-# a11y_probe_target_refusal: 0 when the compositor this run would map its
-# window on is not shown to be the desk's by any of the questions above;
-# otherwise one sentence on stderr and 3. Called before anything is built or
-# started. $UID is bash's own, so no command on PATH decides the folder.
+# a11y_probe_target_refusal: one sentence on stderr and 3 when WAYLAND_SOCKET
+# is set, when realpath, sed or id is missing or id names no uid, when any of
+# the questions above shows the target to be the session's own compositor, or
+# when no socket is at the target; otherwise 0. Called before anything is
+# built or started. The uid is the process's own (`id -u`), never bash's
+# $UID, which bash takes from the environment when it is there.
 a11y_probe_target_refusal() {
-  local wl=${WAYLAND_DISPLAY:-wayland-0} rt=${XDG_RUNTIME_DIR:-} real=/run/user/$UID target d s
+  local wl=${WAYLAND_DISPLAY:-wayland-0} rt=${XDG_RUNTIME_DIR:-} uid real target d s
   if [[ -n ${WAYLAND_SOCKET:-} ]]; then
     echo "a11y-probe: REFUSING: WAYLAND_SOCKET (${WAYLAND_SOCKET}) hands Qt an inherited connection whose compositor this guard cannot judge; unset it and run inside a nested headless cage (F-HARNESS-143)." >&2
     return 3
   fi
+  if ! command -v realpath >/dev/null 2>&1 || ! command -v sed >/dev/null 2>&1 \
+     || ! command -v id >/dev/null 2>&1; then
+    echo "a11y-probe: REFUSING: cannot judge where its window would map ($wl) without realpath, sed and id on PATH; run it inside a nested headless cage (F-HARNESS-143)." >&2
+    return 3
+  fi
+  uid=$(id -u 2>/dev/null)
+  if [[ ! $uid =~ ^[0-9]+$ ]]; then
+    echo "a11y-probe: REFUSING: cannot read its own uid, so cannot find the session's runtime folder to judge where its window would map ($wl); run it inside a nested headless cage (F-HARNESS-143)." >&2
+    return 3
+  fi
+  real=/run/user/$uid
   [[ $rt == /* ]] || rt=$real
   target=$wl
   [[ $target == /* ]] || target="$rt/$target"
-  if ! command -v realpath >/dev/null 2>&1 || ! command -v sed >/dev/null 2>&1; then
-    echo "a11y-probe: REFUSING: cannot judge where its window would map ($wl, $target) without realpath and sed on PATH; run it inside a nested headless cage (F-HARNESS-143)." >&2
-    return 3
-  fi
   local own=0
   ( unset WLR_BACKENDS WLR_RENDERER; qa_target_nested "$target" "$rt" ) || own=1
   ( unset WLR_BACKENDS WLR_RENDERER; qa_target_nested "$target" "$real" ) || own=1
@@ -122,9 +159,15 @@ a11y_probe_target_refusal() {
     s=${d%/}; s=${s##*/}
     ( unset WLR_BACKENDS WLR_RENDERER; HYPRLAND_INSTANCE_SIGNATURE=$s qa_target_nested "$target" "$real" ) || own=1
   done
-  (( own )) || return 0
-  echo "a11y-probe: REFUSING: its window would map on the session's own compositor ($wl, $target); run it inside a nested headless cage (F-HARNESS-143)." >&2
-  return 3
+  if (( own )); then
+    echo "a11y-probe: REFUSING: its window would map on the session's own compositor ($wl, $target); run it inside a nested headless cage (F-HARNESS-143)." >&2
+    return 3
+  fi
+  if [[ ! -S $target ]]; then
+    echo "a11y-probe: REFUSING: no socket at $target ($wl), and Qt aborts on a display it cannot open, which outside a debugger is a core dump and a crash card; run it inside a nested headless cage, whose child has its socket (F-HARNESS-143)." >&2
+    return 3
+  fi
+  return 0
 }
 
 # Sourced (tests/test_a11y_probe_target.py): define the guard and stop.

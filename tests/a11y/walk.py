@@ -33,7 +33,11 @@ TARGET_CHECK_S = 30.0
 
 
 class TargetRefused(RuntimeError):
-    """The compositor Qt would be handed is not shown to be a nested one."""
+    """scripts/a11y-probe.sh --target-check refused the target (or could not be
+    asked): a question showed it to be the session's own compositor, or
+    WAYLAND_SOCKET was set, or no socket is there. A compositor the guard
+    merely cannot place is NOT refused (the script's header, what stays
+    open)."""
 
 
 def refuse_unless_nested(env):

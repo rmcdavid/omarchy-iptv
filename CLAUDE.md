@@ -463,7 +463,8 @@ requests and raise the batch.
      one `*` per character for everything else. Observed by
      `scripts/a11y-probe.sh` in a headless nested cage: L2-XT-05/06 pass,
      the undamaged pair L2-XT-08/09 stays green, and since 2026-11-12
-     L2-SRC-01..79 too (333 checks, 0 failures). The text-event half is
+     L2-SRC-01..79 too (333 checks, 0 failures then; 380 since the probe's
+     window is shown, 2026-12-03). The text-event half is
      read, not measured: the probe walks the tree and observes no events.]**
      **[2026-11-12, round 4 of the security review (D-SINK-97..99,
      D-A11Y-12), three lessons. A hidden Item stays in Qt's accessibility
@@ -473,8 +474,8 @@ requests and raise the batch.
      hidden view stays on the bus unless it is ignored itself: the hidden
      channel wall's tiles sat beside the list's rows as D-A11Y-10's
      duplicates, and every named node the guide may hide now carries
-     `Accessible.ignored: !visible` (D-A11Y-12; the group column defeats
-     even that, D-A11Y-13). A delimiter can arrive encoded -- `%3A%2F%2F`,
+     `Accessible.ignored: !visible` (D-A11Y-12; an item view's delegate
+     root defeats even that, D-A11Y-13, below). A delimiter can arrive encoded -- `%3A%2F%2F`,
      `&#64;`, `&colon;` -- so a shape test asks the text as a reader would
      decode it, once: 35 of 35 encoded credential URLs were heard whole
      until the label's fold decoded them. And a reading that names nothing
@@ -482,6 +483,35 @@ requests and raise the batch.
      authority names no host of its own, and letting the raw reading answer
      for it named the segment after a `//`, a password, as the host
      (783e96f).]**
+     **[2026-12-03, D-A11Y-13, D-A11Y-16, F-HARNESS-143: `Accessible.ignored`
+     does not hold on an item view's delegate ROOT. Qt 6.12's
+     `QQuickItemViewFxItem::setVisible` writes a ListView or GridView
+     delegate root's accessibility bit from its geometry at every full
+     layout of the view (a window polish, or positionViewAt* with pending
+     changes) and emits nothing -- measured in a nested cage: a hardware
+     watchpoint names that one store, and with it removed the hidden
+     delegates leave the bus. So a hidden item view holds no delegate at all
+     (its model bound to its own `populated`, which follows its visibility)
+     and comes back where it stood (Guide.qml `viewVisibility`,
+     `Model.viewMark`), and a shown view's delegates keep the culled state of
+     its last full layout until the next one (D-A11Y-18, open). The probe
+     missed most of this because its window was never shown, so Qt never
+     polished it. It is shown now (380 checks, 0 failures, an empty
+     baseline), and `scripts/a11y-probe.sh` refuses, before it starts
+     anything, a target one of its questions SHOWS to be the desk's: the
+     socket `WAYLAND_DISPLAY` names, made absolute and asked of
+     `qa_target_nested` under the caller's and the real runtime folder
+     (`id -u`, never `$UID`) and every live Hyprland signature with the
+     wlroots variables unset; `WAYLAND_SOCKET` set and a target where no
+     socket is are refused too, and tests/a11y/walk.py asks the same before
+     every qml it starts. It fails OPEN where the predicate cannot tell -- a
+     hard link or bind mount of the desk's socket, a desk compositor that is
+     not Hyprland -- so a run still belongs inside a nested cage. Observed
+     in a shown plain window over a fake service; UNVERIFIED on the
+     production PanelWindow, with the real Service.qml, and with a real
+     screen reader. The lesson: a harness that never shows its window grades
+     a layout no screen makes; ask what the platform does to a SHOWN item
+     before trusting a check of a hidden one.]**
    - **Process argv**, which was missing from this list while the list itself
      said to add sinks to it (D-SINK-3). The helper used to be handed the
      composed playlist URL as an argument, so it sat in `/proc/<pid>/cmdline`
@@ -638,10 +668,15 @@ requests and raise the batch.
      channel-wall caption, the `Text` with `text: tile.name` inside
      `channelWall`, which declared no format while 42 other `Text`s declared
      PlainText; and the exposure was every guide open, not the wall:
-     `channelWall` has `visible: root.wallView` over a live
+     `channelWall` had `visible: root.wallView` over a live
      `model: root.rowCount`, and a GridView realises delegates by geometry,
-     so the first page of captions is laid out whether or not the user has
-     ever pressed the wall key. Found by the marketplace maintainer on
+     so the first page of captions was laid out whether or not the user had
+     ever pressed the wall key. [Since 2026-12-03 (D-A11Y-16) a hidden wall
+     holds no tile -- its model is `channelWall.populated ? root.rowCount :
+     0` -- so no caption is laid out until the wall is shown; text-scenario
+     T2 asserts the hidden wall holds none while the list holds its page.
+     The rule below is unchanged, and T4 holds the shown wall's captions to
+     it.] Found by the marketplace maintainer on
      omacom/omarchy-plugin-marketplace#9628 against the shipped 0.9.2.
      The rule, as the gate enforces it: EVERY shipped `Text` (and `Label`,
      a Text subclass with the same default) declares `textFormat`, and

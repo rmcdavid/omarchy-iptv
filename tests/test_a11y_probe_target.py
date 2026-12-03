@@ -11,7 +11,10 @@ WLR_RENDERER unset; and it is asked under the caller's runtime folder and
 signature, under /run/user/<uid> with the caller's signature, and under
 /run/user/<uid> with each live instance's signature. tests/a11y/walk.py asks
 `a11y-probe.sh --target-check` with the exact environment it hands Qt before
-every qml it starts.
+every qml it starts. Since the review of 8f48bdf (2026-12-03) <uid> is read
+with `id -u`, never bash's $UID, which an exported UID sets, and a target
+where no socket is is refused too, because Qt aborts on a display it cannot
+open.
 
 These tests drive the guard ALONE, and no Qt is ever in reach:
   - every script child runs under a constructed environment whose PATH
@@ -27,7 +30,8 @@ temporary runtime folder, which is all qa_target_nested reads. The desk
 cases read the live lock(s) under /run/user/<uid>/hypr/*/hyprland.lock READ
 ONLY and skip, saying why, when there is none; a desk case's link to the
 desk's socket is made only inside its own temporary folder. Nothing here
-connects to any socket: the predicate reads a file and resolves a path.
+listens on or connects to any socket: the predicate reads a file and
+resolves a path, and the hermetic sockets are bare socket inodes (mknod).
 """
 
 import glob
@@ -46,6 +50,8 @@ A11Y = os.path.join(ROOT, "tests", "a11y")
 BASH = shutil.which("bash") or "/usr/bin/bash"
 SIG = "fakesig_f143"
 SOCKET = "wayland-77"
+NESTED = "wayland-78"
+ABSENT = "wayland-79"
 REFUSED = 3
 REAL_RUNTIME = "/run/user/%d" % os.getuid()
 
@@ -83,6 +89,11 @@ class Base(unittest.TestCase):
         os.chmod(self.rt, 0o700)
         with open(os.path.join(self.rt, "hypr", SIG, "hyprland.lock"), "w") as fh:
             fh.write("4242\n%s\n" % SOCKET)
+        # Bare socket inodes for the fake desk's socket and a nested one, so
+        # a refusal is for whose socket it is, not for a missing one. mknod
+        # makes the inode; nothing binds, listens or connects.
+        for name in (SOCKET, NESTED):
+            os.mknod(os.path.join(self.rt, name), stat.S_IFSOCK | 0o600)
         # The stub: Qt is reached only through python3.
         self.stub = os.path.join(self.tmp, "stub")
         os.makedirs(self.stub)
@@ -209,6 +220,33 @@ class ProbeTargetGuard(Base):
         self.assertEqual(r.stdout, b"", "--target-check printed %r" % r.stdout)
         self.assertNoPython()
 
+    def test_a_target_with_no_socket_is_refused(self):
+        # Added 2026-12-03 (the review of 8f48bdf, its K3): Qt aborts on a
+        # display it cannot open, and outside a debugger that abort is a core
+        # dump and a crash card, so a target where no socket is is refused,
+        # nested-looking environment or not.
+        cases = {"absent": self.env(WAYLAND_DISPLAY=ABSENT, WLR_BACKENDS="headless"),
+                 "unset, no wayland-0": self.env(WLR_BACKENDS="headless")}
+        plain = os.path.join(self.rt, "wayland-80")
+        with open(plain, "w") as fh:
+            fh.write("not a socket\n")
+        cases["a plain file"] = self.env(WAYLAND_DISPLAY="wayland-80", WLR_BACKENDS="headless")
+        for why, env in cases.items():
+            with self.subTest(why):
+                self.assertRefusedEverywhere(env, why)
+                self.assertIn("no socket", self.guard(env).stderr.decode("utf-8", "replace"))
+
+    def test_an_id_that_names_no_uid_is_refused(self):
+        # The guard reads its uid with `id -u`; an answer that is not a
+        # number cannot name the runtime folder, so the guard refuses rather
+        # than ask about a folder it made up.
+        with open(os.path.join(self.stub, "id"), "w") as fh:
+            fh.write("#!/bin/sh\necho nobody\n")
+        os.chmod(os.path.join(self.stub, "id"), stat.S_IRWXU)
+        env = self.env(WAYLAND_DISPLAY=NESTED, WLR_BACKENDS="headless")
+        self.assertRefusedEverywhere(env, "id names no uid")
+        self.assertIn("uid", self.guard(env).stderr.decode("utf-8", "replace"))
+
 
 class ProbeTargetDesk(Base):
     """The mistaken calls the review of 56d0f57 drove alone, against the live
@@ -242,6 +280,21 @@ class ProbeTargetDesk(Base):
         # made only inside this test's own temporary folder.
         os.symlink(self.desk, os.path.join(self.rt, "wayland-9"))
         self.assertRefusedEverywhere(self.env(WAYLAND_DISPLAY="wayland-9"), "(c)")
+
+    def test_an_exported_uid_does_not_move_the_real_runtime(self):
+        # The review of 8f48bdf (2026-12-03): bash takes UID from its
+        # environment, so a guard that read /run/user/$UID asked an empty
+        # folder with UID exported as anything but the real uid, and (a),
+        # (b) and (c) passed again. The guard reads `id -u`.
+        os.symlink(self.desk, os.path.join(self.rt, "wayland-9"))
+        for uid in ("1001", "0"):
+            for why, env in (("(a)", self.env(WAYLAND_DISPLAY=self.name, XDG_RUNTIME_DIR=REAL_RUNTIME)),
+                             ("(b)", self.env(WAYLAND_DISPLAY=self.desk)),
+                             ("(c)", self.env(WAYLAND_DISPLAY="wayland-9"))):
+                env["UID"] = uid
+                env["EUID"] = uid
+                with self.subTest(uid=uid, case=why):
+                    self.assertRefusedEverywhere(env, "%s with UID=%s" % (why, uid))
 
     def test_a_stray_wlroots_variable(self):
         # (d) the desk's own environment with a stray wlroots variable.
@@ -335,8 +388,23 @@ class WalkAsksFirst(Base):
         # (b): a scratch runtime folder, the desk's socket by absolute path.
         self.assertRefusedNoLaunch(self.env(WAYLAND_DISPLAY=desk[1]), "(b)")
 
+    def test_run_and_run_stages_refuse_the_live_desk_with_an_exported_uid(self):
+        desk = live_desk()
+        if desk is None:
+            self.skipTest("no live Hyprland lock under %s/hypr/" % REAL_RUNTIME)
+        # The review of 8f48bdf: with UID=1001 exported both reached launch.
+        for why, env in (("(a)", self.env(WAYLAND_DISPLAY=os.path.basename(desk[1]),
+                                          XDG_RUNTIME_DIR=REAL_RUNTIME)),
+                         ("(b)", self.env(WAYLAND_DISPLAY=desk[1]))):
+            env["UID"] = "1001"
+            self.assertRefusedNoLaunch(env, why + " with UID=1001")
+
+    def test_run_and_run_stages_refuse_a_target_with_no_socket(self):
+        self.assertRefusedNoLaunch(self.env(WAYLAND_DISPLAY=ABSENT, WLR_BACKENDS="headless"),
+                                   "no socket")
+
     def test_run_and_run_stages_launch_on_a_nested_target(self):
-        env = self.env(WAYLAND_DISPLAY="wayland-78", WLR_BACKENDS="headless")
+        env = self.env(WAYLAND_DISPLAY=NESTED, WLR_BACKENDS="headless")
         for exc in self.both(env):
             self.assertIsInstance(exc, Reached, repr(exc))
         self.assertEqual(len(self.launched), 2, self.launched)
