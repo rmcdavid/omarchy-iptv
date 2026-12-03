@@ -36641,3 +36641,330 @@ Not measured: the repaired form beside a load, as F-PERF-3's was (0 red in
 The Qt runs were made under gdb with the fatal signals stopped and a decoy
 home, `prlimit --as=2500000000 --core=0`, no display in the environment.
 The crash journal read 89 before and after.
+
+## D-A11Y-13 and D-A11Y-16: item-view layout republishes hidden delegates (2026-12-03)
+
+The investigation wf_bf15fa27-ba5 (three lanes, read-only on the repository)
+settled the cause; lane-a11y13 built the harness, the fix, the checks and
+this record on the a11y13 branch from `dev` 6ab3c63 (commits e74d941,
+426fcef, fe1d74e, e79675c and the records after them). The calls are the
+lead's (B1 to B8), under the owner's standing authority of 2026-11-09.
+Every cage, probe, quickshell and scenario run below was in a nested
+headless cage (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`,
+`WLR_LIBINPUT_NO_DEVICES=1`) on `scripts/dev-harness/private-bus.sh`'s
+private D-Bus, with `DISPLAY`, `WAYLAND_DISPLAY`,
+`HYPRLAND_INSTANCE_SIGNATURE`, `QT_QPA_PLATFORMTHEME` and
+`OMARCHY_IPTV_HARNESS_DIR` unset and short `TMPDIR` and `XDG_RUNTIME_DIR`;
+every quickshell this lane started ran under gdb (`handle all nopass`), with
+fresh HOME, XDG folders and `QML_DISK_CACHE_PATH`; the crash journal
+(`MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1`) read 89 before and after
+every run.
+
+### The investigation, as its lanes said
+
+- **The source reader (READ, and RAN on the library; no Qt process).** Qt
+  6.12.0's `QQuickItemViewFxItem::setVisible(bool)`
+  (`src/quick/items/qquickitemviewfxitem.cpp`, from upstream 0d2f739 for
+  QTBUG-100866) does `isAccessible = visible` on a delegate root; it is
+  called by `QQuickListViewPrivate::layoutVisibleItems` and the grid's with a
+  geometric in-viewport argument at every full layout, reached from a
+  window polish and from positionViewAt* with pending changes;
+  `QQuickAccessibleAttached::ignored()` reads the same bit (READ, WebFetch of
+  v6.12.0 and dev). RAN: objdump of the installed libQt6Quick puts the store
+  at lib+0x511344 into bit 0x40 of byte 0xbb, the bit `ignored()` reads, and
+  every other store to that byte belongs to another bit or struct. The AT-SPI
+  bridge enumerates children live (READ), so a stale bridge does not explain
+  it; FxItem::setVisible posts no accessibility event (READ).
+- **The tracer (RAN, 24 runs).** R01: the probe on 6ab3c63, 337 checks, 0
+  failures, the column's six nodes on the bus in the 26 Sources and form
+  scenarios. R02: the shipping guide in quickshell (the harness
+  FloatingWindow, a fake service) has the column on the bus behind Sources
+  and the forms, and the siblings too. R03: breakpoints on the four writers
+  of the bit -- FXVIS vis=1 falls between each delegate's `made
+  ignored=true` and its `next ignored=false`, from positionViewAt* through
+  layout and layoutVisibleItems; one attached object per delegate and no
+  setIgnored(false), refuting the other ranks. R05b: a view never laid out
+  makes no delegate (view A), so round 4c's standalone probes were vacuous.
+  R12, R13: the probe window with `visible: true` stays unmapped (its hidden
+  host window is its transient parent); with `transientParent: null` it
+  maps, and 6ab3c63 reads 67 failures, every added node hidden but
+  rvtracks' three real rows. R16: the store's backtrace in quickshell runs
+  through polishItems.
+- **The skeptic (RAN, 12 runs).** R1: a hardware watchpoint on four
+  delegates' bit: every 0->1 flip at the instruction after lib+0x511344,
+  inside FxItem::setVisible, then 1->0 in ~QQuickItem at exit; nothing else
+  wrote it. R2: with those six bytes replaced by a no-op in the running
+  library (checked first as `88 81 bb 00 00 00`), the same five FXVIS calls
+  ran and the entries stayed off the bus. R3, R4: in quickshell, the hidden
+  column, tiles, rows and Sources rows on the bus with the store and none
+  without it. R9, R10: candidate A re-derived the column's place on a show
+  (G20..G39 where 6ab3c63 shows G21..G40 after a scope move and the wall).
+
+### The harness (F-HARNESS-143)
+
+- T5 shows the guide copy's window (`visible: true`, `transientParent:
+  null`); `scripts/a11y-probe.sh` refuses before it builds or starts
+  anything unless `qa_target_nested` reads `WAYLAND_DISPLAY` (Qt's
+  `wayland-0` when unset) under `XDG_RUNTIME_DIR` as nested: one sentence,
+  exit 3. tests/test_a11y_probe_target.py drives the guard alone, under `env
+  -i` with a `python3` stub first on PATH (the probe reaches Qt only through
+  python3), against a fake "session's own" lock file: green 4 of 4; red 4 of
+  4 on 6ab3c63's a11y-probe.sh (no guard to source, and the script runs on
+  to the stub); red 3 of 4 on a guard that always passes and 1 of 4 on a
+  script that never calls it. No Qt process started in any of them.
+- check_bus.py: `L2-WINDOW` (every guide scenario's frame carries
+  `showing`); `L2-COLUMN-HIDDEN` and `L2-COLUMN-SHOWN` (the tracer's, with the
+  skeptic's nits fixed: the list's name, the entries and the selected one
+  read from host_guide.qml's readback of the guide's own copy table and scope
+  list through the shipping composer, and SHOWN comparing the set of entries
+  and the selected one, not GetChildren order); `hidden_on_bus` gains one
+  clause, a channel row or tile not under a shown channel list (any behind
+  Sources or a form); the staged `reshow` scenario (2000 channels in 40
+  groups; opened on G35, the scope moved up one and the cursor down 40 and
+  up 12, so neither view sits where a position derived from its top would
+  put it; Sources and back, a form and back, the wall and back, the wall
+  with the scope moved to G10 there and back), walked at each stage by
+  `walk.run_stages` through a `stageack.txt` handshake, its checks
+  `L2-RESHOW-01` to `-20` grading what each view holds IN VIEW by its own
+  geometry (host_guide.qml `inView`, Qt's culling rule) -- not the bus's
+  `showing`, which Qt sets against the window and not the view's clip
+  (D-A11Y-18).
+- Which existing check pins which sibling, so only the structural clause was
+  added: tiles in list mode -- D-A11Y-10's four (L2-Q-04-LIT, L2-Q-06,
+  L2-SC-03-LIT, L2-SC-06) and L2-PANEL-01 to -03; channel rows and tiles
+  behind Sources and the forms -- L2-SRC-68; list rows on the wall --
+  L2-WALL-01 and L2-PANEL-04, by name only (a row whose name differs from
+  its tile's would pass), which is why the structural clause is added;
+  Sources rows in the plain guide -- L2-SRC-40 and -52 (the clause was
+  already in hidden_on_bus). Sources rows behind a form had no check:
+  L2-RESHOW-07 grades it.
+- The node dump (`A11Y_NODES_JSON`, the tracer's, committed): off by default,
+  0600 in a folder only its owner can enter, and a run asked to write it
+  elsewhere refuses before it starts.
+- Floors and ceilings re-levelled by node-list diff, the investigation's R01
+  (6ab3c63, never shown) against P03 (the fix, shown): the 26 Sources and
+  form scenarios with channels each lose the column's six nodes (`Groups`,
+  `Favorites, 1 channel`, `All, 3 channels`, `GROUPS`, `UK, 2 channels`,
+  `Sport, 1 channel`); firstrun, rvfrsrc, wall and wallhelp each lose the
+  empty `Groups` list; rvtracks gains three real, showing nodes (`Subtitles`,
+  `None reported`, `Off, subtitles, selected, 1 of 1`: the panel's four, where
+  the hidden window realised one); scale10k gains `Channel 10, row 11 of
+  10,000`, showing, and rows 12 and 13 of its cache buffer, on the bus and
+  not showing (D-A11Y-18); every other scenario is the same node for node.
+  Against P02 (the same harness, 6ab3c63's guide, shown) every scenario of
+  the fix differs only by hidden nodes removed, none added; the re-show
+  stages after a return differ in GetChildren order too (a view that made
+  its delegates again made them in another order).
+
+### The fix (D-A11Y-13, D-A11Y-16, D-A11Y-17)
+
+The column, the wall, the list and the Sources list each bind their model to
+their own `populated`, which Guide.qml's `viewVisibility` sets from the
+view's visibility; the view carries `Accessible.ignored: !visible`; hiding
+marks the view's place (`Model.viewMark`: the first delegate in view and the
+top's offset into it) and drops the model; showing brings it back, puts that
+delegate at the view's start and the offset after it (`viewMarkIndex`,
+`viewMarkY`), and then reveals the cursor or the scope's entry. A change to
+what a hidden view shows -- its count, or the column's groups -- drops the
+mark, as 6ab3c63's view, which kept its delegates, went to its top then. The
+delegate-root `Accessible.ignored: !visible` lines on tile, row, srow and
+trackRow are removed: P04, the fix with the four kept, gave 51 node lists
+identical node for node to P03 without them, and the same 44 failing records.
+
+**Which record restores exactly (Q03, measured).** The same fix with the
+bare contentY as the mark: in the scroll plan's plain2 and plain3 and the
+scrollx plan's plain3 and scopedown the column lost its top entry, G21,
+where 6ab3c63 and the index-and-offset mark show it (G22..G39 against
+G21..G39): a ListView whose model comes back estimates a far index from the
+delegates it has, and the heading is taller than the entries. The list's
+uniform rows came back the same either way.
+
+### Runs
+
+| run | when | what | tree | verdict |
+|---|---|---|---|---|
+| Q01 | 08:46:50-08:54:28 | quickshell host, the user, full, scroll, ext and scrollx plans (5 quickshell) | 6ab3c63 | every stage identical node for node, showing order included, to the tracer's R02, R06, R11 and the skeptic's R7, R9 |
+| P01 | 08:55:02-08:56:50 | a11y-probe.sh, the first harness | its Guide.qml 6ab3c63's | 374 checks, 84 failing records; superseded by P02 |
+| P02 | 09:14:47-09:16:39 | a11y-probe.sh, the harness before its re-level | Guide.qml and model 6ab3c63's | 362 checks, 72 failing records: 38 ceilings and L2-COLUMN-HIDDEN, L2-PANEL-01..04, L2-Q-04-LIT, L2-Q-06, L2-SC-03-LIT, L2-SC-06, L2-SRC-40, -41, -52, -68, L2-WALL-01, L2-RESHOW-02, -07, -12, -17, -18 |
+| P03 | 09:16:39-09:18:27 | a11y-probe.sh, the same harness | the fix | 362 checks, 44 failing records, all 30 floors and the rvtracks and scale10k ceilings: the re-level |
+| Q02 | 09:21:05-09:28:42 | quickshell host, the five plans (5 quickshell) | the fix | the acceptance, below |
+| Q03 | 09:28:42-09:31:22 | quickshell host, scroll and scrollx (2 quickshell) | the fix with a contentY mark | the column loses G21 (above) |
+| P04 | 09:31:22-09:33:10 | a11y-probe.sh | the fix with the four delegate-root lines kept | 362 checks, 44 failing records, the same as P03; 51 node lists identical to P03's |
+| P05 | 09:35:46-09:37:38 | a11y-probe.sh, re-levelled | the fix | **380 checks, 0 failures, on baseline** |
+| P06-P13 | 09:37:38-09:52:07 | a11y-probe.sh over m1..m8 | the fix, one decision broken | the mutant table |
+
+### The acceptance in the quickshell host (Q01 against Q02)
+
+The shipping Guide.qml, loaded by quickshell 0.3.2 through the harness's
+FloatingWindow path (`harnessFloatingWindow: true`) over a fake service
+shaped like host_guide.qml's, walked at every stage on its own private AT-SPI
+bus (the tracer's host and walker with the skeptic's two plans; scratch
+rigs, kept with this lane's evidence). Nodes keyed on depth, role, name,
+description, text and states; 49 stages.
+
+- **44 stages identical** in their showing nodes, order included, and the
+  only nodes that leave are hidden ones, none added: user's 7, full's 9, ext's
+  18, scroll's plain, deep, sources and wall, scrollx's plain, deep, sources,
+  srcrefresh, scopeup and wall. What leaves: the column's list and entries
+  wherever it is hidden (6 to 22 nodes); in the plain guide the hidden
+  wall's tiles (3 in the three-channel plans, 20 in the scroll plans) and the
+  hidden Sources rows (3); the channel rows and tiles behind Sources, the
+  forms and on the wall; and, in the scroll plans' plain and deep stages, one
+  column entry that is not showing, `Favorites, 1 channel` above the
+  viewport, which 6ab3c63's column made before it was positioned and kept on
+  the bus (the tracer's note on candidate A: culling keeps or drops it by
+  creation order; recorded, not a showing node).
+- **5 stages differ, and in two ways, both reported and not accepted
+  silently** (proposals): scroll's plain2 and plain3, scrollx's plain2, plain3
+  and scopedown -- each the first stage after a return in which the list
+  came back with new delegates.
+  1. The list publishes two rows more as showing (43 and 44 below a viewport
+     of 30 to 42, or 14 and 15 below 1 to 13) and one or two more not showing
+     (45, 46; 16): its cache buffer, made by the refill when the model came
+     back and not yet culled, because Qt culls only at a full layout
+     (D-A11Y-18); 6ab3c63's list, which kept its delegates, had been culled at
+     the full layout its width change caused. 6ab3c63 shows the same rows the
+     same way after its own refills: its deep stage publishes rows 29, 43 and
+     44 as showing around the same viewport. No showing node of 6ab3c63's is
+     missing in any of the five; what is in view is the same (the probe's
+     L2-RESHOW-06, -11 and -16 grade that by geometry).
+  2. GetChildren order: a view that made its delegates again made them in
+     another order (ascending from the marked one; 6ab3c63's are in the order
+     they were made since the open: G35..G39 then G34..G21). The order is the
+     delegates' creation order on both trees and is not something either
+     controls.
+- Whether a full layout forced after the restore (which Qt gives no call for
+  short of a geometry or model change) should be made to match 6ab3c63's
+  culled list exactly is a proposal for the lead; this lane did not hack one.
+
+### The mutants (P06-P13), each through the whole probe on the re-levelled harness
+
+| mutant | what it breaks | failing checks |
+|---|---|---|
+| m1 | the column's model gate removed (`model: groupModel`) | 52 records: L2-COLUMN-HIDDEN, L2-RESHOW-02, -07, -12, -17 and 35 ceilings (the 26 Sources and form scenarios, firstrun, rvfrsrc, wall, wallhelp, the re-show deep, sources, form, wall and wallscope stages) |
+| m2 | the wall's model gate removed | 66 records: L2-Q-04-LIT, L2-Q-06, L2-SC-03-LIT, L2-SC-06, L2-PANEL-01..03, L2-SRC-40, -41, -52, -68, L2-RESHOW-02, -07 and 40 ceilings |
+| m3 | the list's model gate removed | 53 records: L2-SRC-41, -68, L2-WALL-01, L2-PANEL-04, L2-RESHOW-02, -07, -12, -17, 32 ceilings and 3 floors (the re-show back1..3 stages) |
+| m4 | the Sources list's model gate removed | 49 records: L2-SRC-40, -52, L2-RESHOW-07, -12, -17 and 35 ceilings |
+| m5 | the column's re-reveal on show removed (the tracer's A2) | 2 records: L2-RESHOW-18 (`selected []`: G10 not in view after the wall) and the back4 floor |
+| m6 | the list's re-reveal on show removed | **survives: 380 checks, 0 failures.** Every path that shows the list or the wall reveals the cursor itself -- toggleWall calls scrollToCursor after the flip, leaveSources (and cancelForm through it) runs rebuildDisplay, whose Qt.callLater runs scrollToCursor, open() calls it, and close() from Sources leaves the mode for open() -- so the line repeats a call every reachable path already makes (read in Guide.qml; m6 green over the re-show scenario that drives the three). No check can tell it apart; proposal: keep it or remove it, the lead's call |
+| m7 | the column's place restore removed | 8 records: L2-RESHOW-06, -11, -16, -20, the back1..3 ceilings and the back4 floor |
+| m8 | the list's place restore removed | 6 records: L2-RESHOW-06, -11, -16, the back1 and back2 ceilings and the back3 floor |
+
+And the model's three functions: six node checks, each of five one-decision
+mutants of them red (an item ending at the top read as in view: 1; the
+highest index marked: 2; an index past the count kept: 1; the offset
+dropped: 2; the offset negated: 4); on 6ab3c63 the functions do not exist.
+
+### The lever's costs (B5), at 10,000 channels
+
+**Rule 7's open (O1, O2: `open-scenario.sh live` on the clone of e79675c
+and with `--baseline 6ab3c63`, 400 groups, 3 cold shells and 8 warm opens
+per view, the shader cache seeded).** "Realised" is the first frame whose
+presenting view's drawn delegates tile its visible area (the harness's own
+instrument); "warm" is a closed guide summoned again. Both runs 36 passed, 0
+failed.
+
+| view | 6ab3c63 warm median (n=24) | fix warm median (n=24) | 6ab3c63 cold median summon / realised (n=3) | fix cold median summon / realised (n=3) |
+|---|---|---|---|---|
+| list | 25 ms (24-45) | 26 ms (25-47) | 65 / 225 ms | 55 / 199 ms |
+| wall | 27 ms (24-44) | 26 ms (25-49) | 64 / 211 ms | 54 / 174 ms |
+
+The warm open is unchanged within its spread. The cold open is faster on the
+fix because the view that is not presenting no longer builds its page at the
+open (on 6ab3c63 the hidden wall built its 21 tiles beside the list's rows,
+and the hidden list its rows beside the wall's tiles); the cold figures are
+over 150 ms on both trees, as recorded since round 17, and are reported, not
+graded. Transcripts open-20261203-100051-3525733 and
+open-20261203-100332-3536869.
+
+**The new cost (Z1, Z2): the switches that now build a page.** A scratch
+quickshell host (kept with this lane's evidence) loads the shipping Guide.qml
+in the harness's FloatingWindow over a fake service of 10,000 channels in 400
+groups, opened on All, and times each switch with the harness's own
+instrument (`HarnessLib.openDrawnSet` and `openDrawnSettle`, as shell.qml's
+openFrame calls them): the clock starts before the call and stops at the
+first frame whose presenting view's drawn set tiles it. Eight of each, the
+first reported apart; quickshell under gdb, no AT-SPI bus (as open-scenario).
+
+| switch | 6ab3c63 warm median (n=7) | fix warm median (n=7) | the call itself, warm median, 6ab3c63 / fix | first |
+|---|---|---|---|---|
+| list to wall (`toggleWall`, what Ctrl+G calls) | 16 ms (15-16) | 24 ms (23-25) | 4 / 12 ms | 91 / 92 ms |
+| wall to list | 15 ms (15-16) | 28 ms (27-32) | 3 / 15 ms | 16 / 27 ms |
+| return from Sources (`leaveSources`, what Esc calls) | 20 ms (20-28) | 27 ms (25-35) | 5 / 14 ms | 22 / 26 ms |
+
+Each switch now builds the shown view's page (16 tiles or 13 rows), 8 to 13
+ms more, all under rule 7's 150 ms; no proposal follows. The first list-to-wall
+switch is about 90 ms on both trees, so it is not the delegates (6ab3c63's
+hidden wall already held them).
+
+### The scenarios on the committed tree (the clone of e79675c)
+
+- **text-scenario** (T1, T2, T3, in a cage of this lane's; the harness in a
+  floating window, as the scenario now starts it on a nested compositor):
+  the tree 7 passed, 0 failed -- T2 `resultList holds its page of 16
+  delegates, the HIDDEN channelWall holds no caption`, T4 through the real
+  Ctrl+G, 21 captions, 0 requests (transcript text-20261203-101601-3589414);
+  `--baseline 2d3cee3` 4 passed, 3 failed, red where it was: T3 (25 requests
+  for 25 names after the list open), T4 (25 after the wall), and T2 now with
+  them (`hiddenWall=25`) (text-20261203-101612-3590093); `--baseline
+  6ab3c63` 6 passed, 1 failed: T2 alone (`hiddenWall=25`), T3 and T4 green --
+  the new fact red first (text-20261203-101622-3590678).
+- **key-scenario live** (K1, its own cage): 142 passed, 0 failed, every check
+  it has (141), 586.6 s (key-20261203-100613-3547976).
+- open-scenario: above.
+
+### Searched (rule 15)
+
+- **The views.** Every ListView, GridView and Repeater in Guide.qml
+  (groupList, channelWall, resultList, sourceListView, trackList;
+  fieldsRepeater, the key map's mapSection and mapRow) and BarWidget.qml
+  (none). The four ListView and GridView views that can hide take the lever.
+  trackList is cleared by reading -- its model, root.trackRows, is `[]`
+  unless Tracks is open -- and by the shown probe, where no scenario but
+  rvtracks lists a track node and rvtracks lists its four. A Repeater has no
+  FxItem (the source reader's reading), and the shown probe adds none of
+  their nodes. Inner nodes' `Accessible.ignored` lines (the tile's caption,
+  the row's inner nodes, srow's Edit and Remove) stay: the store writes the
+  delegate root alone.
+- **The readers a hidden view's empty model could change**: the views' ids,
+  `liveView`, `itemAtIndex`, `.count`, `contentY`, `currentIndex` and
+  `realised` over Guide.qml (71 lines), scripts/dev-harness/shell.qml,
+  harness-lib.js, every *-scenario.sh and run.sh (61 lines), tests/,
+  scripts/qa-lib.sh and scripts/qa-lib-test.sh.
+  - Guide.qml: `listOverflows` reads liveView, and its one reader,
+    headerRight, shows the scope label only in the guide's own modes, where
+    liveView is the shown view (cleared); the list's edge scrims read
+    liveView inside the hidden list host (cleared); pageSize and
+    sourcePageSize read heights (cleared); scrollToCursor,
+    scrollToSourceCursor and positionColumn on a hidden view position a view
+    with no delegate, and reveal returns on its null itemAtIndex (cleared);
+    trackList's are unchanged.
+  - shell.qml: openMs's layoutView, openAsync's presentingView and openSample
+    read the presenting view (cleared: open-scenario 36 of 36 on both
+    trees); `realisedCount` behind `ipc realised` reads 0 for a hidden view
+    now, and its one reader, text-scenario T2, is amended.
+  - qa-lib.sh's qa_openms and qa-lib-test.sh parse openMs payloads (cleared);
+    key-scenario reads none of them (cleared, and its live run is green).
+  - spikes/open-mutations: late-fill.patch and slow-delegate.patch applied on
+    6ab3c63 and not on fe1d74e (the model lines they edit changed);
+    regenerated to make the same change, not re-run; opacity-fade.patch
+    applies unchanged. Every patch under spikes/key-mutations applies
+    (`git apply --check`).
+- **The delegate-root lines**, measured rather than reasoned: P04 against P03
+  above.
+
+### Not run, and UNVERIFIED
+
+- The production layer-shell PanelWindow on Hyprland: a nested headless cage
+  has no layer-shell, and the owner's desktop is not touched. The real
+  Service.qml: every quickshell stage walk is over a fake service (the
+  harness's key-, open- and text-scenario runs used the real one). A real
+  screen reader: every observation is a GetChildren walk; FxItem::setVisible
+  posts no accessibility event, so whether an event-driven reader hears a
+  delegate come or go is not known (read, not measured).
+- The quickshell stage walks ran over the fix before two comment-only edits
+  (the D-A11Y-17 and D-A11Y-18 notes in Guide.qml); the committed Guide.qml
+  differs from the walked one in comments alone.
+- The regenerated open-budget mutation patches were not re-run.
+- m6 survives (the mutant table); no check can tell it apart.
+- An upstream report to Qt waits for the owner's word.

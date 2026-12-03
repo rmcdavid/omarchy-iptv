@@ -2,8 +2,9 @@
 
 ## 1. What this is, and what it is not
 
-This harness instantiates the plugin's own QtQuick content inside a plain,
-hidden Qt window, lets Qt's AT-SPI bridge publish an accessibility tree for it
+This harness instantiates the plugin's own QtQuick content inside a plain Qt
+window -- hidden until 2026-12-03, SHOWN on a nested compositor since
+(F-HARNESS-143, below) -- lets Qt's AT-SPI bridge publish an accessibility tree for it
 on a private D-Bus, and walks that tree from a stdlib-only Python client,
 asserting roles, names, descriptions, values and declared states. **It proves
 that our markup becomes real accessibility nodes with the right words on them.
@@ -17,7 +18,13 @@ AT-SPI half needs a live graphical session. Read every green below as "the
 markup composes and publishes correctly in a window the user never sees" and
 nothing more. Three separate attack passes each broke shipping code and watched
 this harness report its exact documented baseline; section 6 lists every way
-that is still possible.
+that is still possible. **[2026-12-03: since Quickshell 0.3.2 (916a0dd) a
+Quickshell window publishes a tree (D-A11Y-1), so "none of it does" is history;
+since F-HARNESS-143 the probe's window is shown on a nested headless cage, so
+read a green as "the markup composes and publishes correctly in a shown plain
+window, laid out as a screen lays it out" -- still not the production
+PanelWindow, and still a walk of the tree that hears no event. The baseline
+is an empty set, graded by `scripts/a11y-probe.sh` itself.]**
 
 ## 2. Where it lives
 
@@ -336,6 +343,13 @@ Each was applied to shipping code and measured, not argued.
 
 Two of these (3, 4) share a root cause with the ghost nodes in section 7: the
 probe window is never mapped, so Qt never prunes invisible subtrees.
+**[2026-12-03, F-HARNESS-143: the probe's window is mapped since, on a
+nested compositor. Mapping prunes nothing either: a hidden Item stays in
+Qt's tree whatever its window (round 4c), and what a shown window adds is a
+polish, at which an item view lays its delegates out and writes each
+delegate root's accessibility from its geometry (D-A11Y-13). The never-shown
+window laid views out only where guide code forced it, so it graded
+delegates no screen holds and missed D-A11Y-16.]**
 
 ### 6.4 The bus mutants, 2026-11-12
 
@@ -354,13 +368,13 @@ the field to the mask".
 ## 7. What it still cannot verify, and why
 
 1. **Delivery.** Nothing this plugin declares reaches assistive technology on this desktop. A plain Qt 6.11.2 window publishes `ChildCount 1`; a Quickshell `PanelWindow` publishes 0, and so does a Quickshell `FloatingWindow` -- so it is not a layer-shell problem. Filed upstream as quickshell issue 1144 and tracked as D-GS-3. **The harness proves our side would be correct if the host were. It cannot prove a user can hear anything, and today a user cannot.**
-2. **Tree membership, not just states.** In a never-shown window exactly 1 of 54 nodes carries `SHOWING`/`VISIBLE`, and it is the `application` node. The walked tree is strictly *larger* than the tree a real client would traverse: six "Edit"/"Remove" buttons where at most two can be on screen, and a numeric-entry alert whose element is `visible: false`. Every existence assertion in this harness can pass on a ghost. This is the mechanism behind mutations 3 and 4 above.
+2. **Tree membership, not just states.** [2026-12-03, F-HARNESS-143: the window is shown since, on a nested compositor, and the guide's frame and every drawn node carry `showing` (`L2-WINDOW`); a hidden node still publishes with no `showing` (a hidden Item stays in the tree), and an item view's delegates are published from geometry at each layout (D-A11Y-13). The rest of this item is the reading of 2026-09-15.] In a never-shown window exactly 1 of 54 nodes carries `SHOWING`/`VISIBLE`, and it is the `application` node. The walked tree is strictly *larger* than the tree a real client would traverse: six "Edit"/"Remove" buttons where at most two can be on screen, and a numeric-entry alert whose element is `visible: false`. Every existence assertion in this harness can pass on a ghost. This is the mechanism behind mutations 3 and 4 above.
 3. **Rule 5's second sink is entirely unmeasured.** The client is method-call-only; `grep -rn AddMatch` across the whole probe finds nothing. It subscribes to **no** AT-SPI signal. Qt emits `object:text-changed:insert` carrying the inserted characters on every keystroke into a text input, and the Xtream server field is unmaskable -- so a remedy that masks the Value and leaves the insert payload alone would score green here, against the wrong sink.
 4. **Announcement.** `Accessible.announce()` has zero call sites in the product; nothing tests whether a state change is announced as opposed to merely readable on navigation.
 5. **Focus order, reading order, parent-child structure, uniqueness.** `depth` is collected and read by no assertion; "focus", "parent" and "order" do not appear in the checker. Two nodes simultaneously report `focused` in the query scenario and three in the Xtream one; nothing looks.
 6. **Type-derived publishing.** What a Controls `TextField` publishes of its own accord is observable only on the bus, and the kit copy is gated only from the CLI (open item 1).
 7. **Real key handling.** The form is driven through the shipping `setFieldValue`, not synthetic key events.
-8. **Headlessness.** `offscreen`, `minimal` and `vnc` publish no accessibility at all (20 s give-up, no Qt connection). No nested compositor is installed (Xvfb, weston, cage, sway, wayfire, labwc all absent). A headless route does not exist by switching platform plugins; a nested compositor is the route, and it would also restore the `showing` discriminator.
+8. **Headlessness.** `offscreen`, `minimal` and `vnc` publish no accessibility at all (20 s give-up, no Qt connection). No nested compositor is installed (Xvfb, weston, cage, sway, wayfire, labwc all absent). A headless route does not exist by switching platform plugins; a nested compositor is the route, and it would also restore the `showing` discriminator. [Since round 4 (2026-11-12) every probe run is in a nested headless cage on a private D-Bus, and since 2026-12-03 its window is shown there (F-HARNESS-143) and `scripts/a11y-probe.sh` refuses any target `qa_target_nested` does not read as nested. A cage has no layer-shell, so the production PanelWindow is still not what the probe grades.]
 9. **Deliberately revealed fields.** Out of scope by ruling until decision 8 is answered.
 10. **Geometry.** `SRC-A11Y-04` (hit targets) is deliberately still a grep: a token in the source is weak evidence about geometry, but it is evidence about something the source decides. `grep Accessible.` was evidence about nothing.
 
@@ -392,7 +406,7 @@ COMPOSED (10) / UNVERIFIED (15) markers.
 2. ~~Every self-oracled check needs a second, literal assertion~~ **CLOSED 2026-09-23.** `RULED` in `check_bus.py` holds the literal strings from docs/UX.md 7.1 and M2-03 8.1, and `check_ruled` fails three ways: the bus disagreeing with the table, the composer disagreeing with the table, or both. Six `-LIT` checks added beside the six self-oracled ones. **Proven on the exact mutations this document records as invisible:** the bar saying `nothing on` instead of `IPTV, idle`, the bar saying `tv broke` instead of `IPTV, playlist error`, and the thousands separator removed from the count each took the run from 3 failures to 5 -- the `-LIT` check and the new cardinality check, both red, where the measurement recorded on line 285 saw zero new failures. Owner: harness lane.
 3. ~~Assert name and value on the same node, plus cardinality~~ **CLOSED 2026-09-23.** `pick()` returned a list and every caller tested it for truthiness, so two nodes carrying one name passed exactly as one did -- and a reader hears a duplicated label as two things to choose between. `exactly_one()` and `check_one()` assert role, name, cardinality and, where the table rules one, the Value, on ONE node. Five added: `L2-BAR-04-{idle,playing,error}` (the ruled bar name on exactly one button), `L2-Q-06`, `L2-SC-05`, `L2-SC-06`. Owner: harness lane.
 4. Either subscribe to `object:text-changed`, or state plainly in the criteria that half of CLAUDE.md rule 5 is ungraded. A masking remedy will otherwise be certified green against the wrong sink. Owner: harness lane; scope question to the product owner.
-5. Record in the criteria and in `docs/UX.md` 7.1 that node presence in a never-shown window is insensitive to rendering and to pruning, so **no filed run may be read as evidence that a surface is reachable.** Owner: QA (this document + the criteria), with the nested-compositor question to the product owner.
+5. Record in the criteria and in `docs/UX.md` 7.1 that node presence in a never-shown window is insensitive to rendering and to pruning, so **no filed run may be read as evidence that a surface is reachable.** Owner: QA (this document + the criteria), with the nested-compositor question to the product owner. [2026-12-03, F-HARNESS-143: the window is shown on a nested compositor since, and the never-shown window proved to be worse than insensitive -- it hid D-A11Y-16, because Qt lays an item view out only at a polish of a shown window. A run is still not evidence that a screen reader hears a surface: the production PanelWindow is not what is graded, and the harness walks the tree and hears no event.]
 
 **Harness and guard gaps**
 

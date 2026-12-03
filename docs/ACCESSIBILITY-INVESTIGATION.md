@@ -868,3 +868,74 @@ observes no text-change events. So the claim that the drawn field's
 text events reach no EditableText object rests on two things: the Qt 6.12.0
 sources, and the absence of any EditableText ancestor in the shipped QML and the host kit
 it sits in.]
+
+## 11. Why the bus shows a hidden item view's delegates (2026-12-03)
+
+D-A11Y-13 and D-A11Y-16; the investigation wf_bf15fa27-ba5 (a source reader,
+a caged tracer and a skeptic, read-only on the repository) and lane-a11y13.
+Read this section first when the bus shows something the guide does not.
+
+**The mechanism.** Qt 6.12's `QQuickItemViewFxItem::setVisible(bool)`
+(qtdeclarative `src/quick/items/qquickitemviewfxitem.cpp`, from upstream
+0d2f739, "Make culled QQuickItemViewFxItems inaccessible", QTBUG-100866) does
+`isAccessible = visible` on a ListView or GridView delegate's ROOT item.
+`QQuickListViewPrivate::layoutVisibleItems` and the grid's call it for every
+delegate at every full layout of the view, with a purely geometric argument:
+whether the delegate lies in the viewport. A full layout runs at a polish of
+a shown window (`QQuickWindowPrivate::polishItems`) and from
+`positionViewAtIndex`/`positionViewAtBeginning` when changes are pending,
+whether or not the view is visible. The bit is the one
+`Accessible.ignored` reads and sets (`QQuickAccessibleAttached::ignored()`
+returns its inverse), the write emits no `ignoredChanged`, and nothing
+re-applies the delegate's own markup afterwards: a constant does not re-run,
+and a `!visible` binding does not either, because culling never changes
+`visible`. So **a delegate root's `Accessible.ignored` holds only until its
+view's next full layout**, and a hidden view's in-viewport delegates are
+published at every layout. The source reading is READ (WebFetch of v6.12.0
+and dev, both unconditional), and its store was located in the installed
+library by disassembly (RAN).
+
+**The evidence, RAN in a nested headless cage on a private D-Bus:**
+- a hardware watchpoint on the delegate's bit names that one store as the
+  only writer between the delegate's setIgnored and the false read-back (the
+  skeptic's R1);
+- with that one store replaced by a no-op in the running library, the
+  hidden delegates leave the bus in the probe and in the quickshell host, and
+  with it back they return (the skeptic's R2 to R4);
+- the store's backtraces run through `polishItems` in the quickshell host
+  (the tracer's R16) and through `positionViewAt*` in the probe (R03).
+
+**Where it showed.** The probe's window was never shown until 2026-12-03, so
+it was never polished: its views laid out only where guide code forced it,
+and only the group column -- the guide's one ListModel view, whose inserts
+positionColumn's positionViewAt* laid out in the same stack -- showed it
+(D-A11Y-13). Shown (F-HARNESS-143), and in the shipping guide under
+quickshell, every hidden item view's delegates were on the bus: the hidden
+wall's tiles beside the list's rows, the rows on the wall and behind Sources
+and the forms, the Sources rows in the plain guide (D-A11Y-16). The
+"standalone probes that stay off" of round 4c had views that were never laid
+out, with no delegate at all (the tracer's E2).
+
+**What the guide does about it (D-A11Y-13, D-A11Y-16, 2026-12-03).** A
+hidden item view holds no delegate: the column, the wall, the list and the
+Sources list bind their model to their own visibility (Guide.qml
+`viewVisibility`), carry `Accessible.ignored: !visible` on the view itself (a
+view is not a delegate, so no layout writes its bit), and keep their place
+across the hide and the show (`Model.viewMark`). The delegate-root
+`Accessible.ignored` lines are gone. Inner nodes of a delegate keep theirs:
+the store writes the root alone.
+
+**What it leaves.** (1) Qt culls a delegate off the bus only at a full
+layout, so a shown view's cache-buffer delegates made by a refill are on the
+bus, past its viewport, until the next one (D-A11Y-18, open). (2)
+`FxItem::setVisible` posts no accessibility event, so whether an
+event-driven screen reader is told a node came or went is not known (read,
+not measured); the probe walks GetChildren. (3) Observed in a nested
+headless cage, in the shown probe and in the quickshell host's FloatingWindow
+over a fake service; not on the production layer-shell PanelWindow on
+Hyprland, not with the real Service.qml, not with a screen reader.
+
+**Upstream.** A report to Qt -- that `FxItem::setVisible` overwrites an
+explicit `Accessible.ignored` and emits nothing -- waits for the owner's word.
+A web search of Qt's tracker by the lead on 2026-12-03 (one standard search,
+not exhaustive) found no report that matches.
