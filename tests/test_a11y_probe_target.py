@@ -12,8 +12,8 @@ directory, which is all qa_target_nested reads (it connects to nothing).
 And no Qt is in reach: every child runs under `env -i` with a PATH whose
 first directory holds a `python3` that records it was called and exits 97,
 so even a script whose guard is gone or broken builds nothing and starts no
-qml -- the probe reaches Qt only through python3 (tests/a11y/walk.py starts
-/usr/lib/qt6/bin/qml). Run against a11y-probe.sh before this guard, both
+Qt process -- the probe reaches Qt only through python3 (tests/a11y/walk.py
+starts Qt's qml tool). Run against a11y-probe.sh before this guard, both
 cases here are red (the script has no guard to source, and it runs on to
 the stub).
 """
