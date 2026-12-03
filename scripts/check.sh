@@ -1730,7 +1730,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
 # refusal of the session's own compositor alone, Qt out of reach (a stub
 # python3 first on PATH); red 4 of 4 on 6ab3c63's script, 3 and 1 on two
 # mutants of the guard.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3185}
+# 3185 -> 3195 on 2026-12-03 (F-HARNESS-143, lane-a11y13-fix, the code
+# review of 56d0f57): the guard asks the one predicate about the absolute
+# target from every side and walk.py asks it before every qml; ten more
+# tests in tests/test_a11y_probe_target.py (the amended wlroots case, the
+# four desk calls the review drove alone, the inherited socket,
+# --target-check, walk.py's three), red 11 of 14 on 56d0f57's script and
+# walk.py, and red on four one-decision mutants of the guard.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3195}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
