@@ -39,7 +39,35 @@ Window {
   readonly property string playlistUrl: "http://prov.example:8080/get.php?username=joe&password=PLAYTOKEN4"
 
   readonly property bool wantChannels: host.scenario !== "firstrun" && host.scenario !== "rvfrsrc"
-  readonly property int scaleCount: host.scenario === "scale10k" ? 10000 : 3
+  readonly property int scaleCount: host.scenario === "scale10k" ? 10000 : host.scenario === "reshow" ? 2000 : 3
+
+  // ---- D-A11Y-13 / D-A11Y-16 (2026-12-03): the re-show path ----
+  // `reshow` is the one STAGED scenario: 2000 channels in 40 groups (G00 to
+  // G39, 50 each), so the group column and the channel list are both longer
+  // than their viewports. It opens on G35 and moves to G30, and moves the
+  // cursor 40 rows down and 12 back up, so neither view sits where a
+  // position derived from its top would put it (a view rebuilt on its
+  // return and positioned afresh would show other entries and rows). Then it
+  // opens Sources and returns, opens a form and returns, opens the wall and
+  // returns, and opens the wall again, moves the scope to G10 there (as a
+  // channel number typed on the wall moves it, Model.numberJumpScope) and
+  // returns. After each step it prints a readback and `PROBE_STAGE <name>`,
+  // and waits until the walker has written <name> to stageack.txt
+  // (tests/a11y/walk.py run_stages), so every stage is walked before the
+  // next step moves the guide.
+  readonly property var reshowSteps: [
+    ["deep", function (g) { g.moveScopeBy(-5); g.moveCursorBy(40, false); g.moveCursorBy(-12, false) }],
+    ["sources", function (g) { g.openSources() }],
+    ["back1", function (g) { g.leaveSources() }],
+    ["form", function (g) { g.openSources(); g.openAddForm() }],
+    ["back2", function (g) { g.cancelForm(); g.leaveSources() }],
+    ["wall", function (g) { g.toggleWall() }],
+    ["back3", function (g) { g.toggleWall() }],
+    ["wallscope", function (g) { g.toggleWall(); g.setScope(Model.groupScopeId("G10")) }],
+    ["back4", function (g) { g.toggleWall() }]
+  ]
+  property int reshowStep: -1
+  readonly property string reshowGroup: "G35"
 
   // ---- D-SINK-97 / D-SINK-98 (the Sources scenarios) ----------------------
   // The fake credentials are spelled from `q` and `z` alone, so a run of two
@@ -149,9 +177,12 @@ Window {
       { id: "c3", name: "Sky Sports Main Event", group: "Sport", chno: 401, url: "http://prov.example/live/3" }
     ]
     var out = []
-    for (var i = 0; i < host.scaleCount; i++)
-      out.push({ id: "c" + i, name: "Channel " + i, group: "G" + (i % 40),
+    for (var i = 0; i < host.scaleCount; i++) {
+      var g = i % 40
+      out.push({ id: "c" + i, name: "Channel " + i,
+                 group: host.scenario === "reshow" ? "G" + (g < 10 ? "0" : "") + g : "G" + g,
                  chno: 100 + i, url: "http://prov.example/live/" + i })
+    }
     return out
   }
 
@@ -245,10 +276,14 @@ Window {
       item.manifest = { id: "io.github.rmcdavid.iptv" }
       item.shell = fakeShell
       item.service = fakeService
-      item.open(JSON.stringify({ scope: "all" }))
+      item.open(JSON.stringify(host.scenario === "reshow" ? { group: host.reshowGroup } : { scope: "all" }))
       host.drive(item)
       console.warn("PROBE_SCENARIO " + host.scenario)
       host.readback(item, "EARLY")
+      if (host.scenario === "reshow") {
+        stageTimer.start()
+        return
+      }
       // The LATE readback is the one that matters. A remedy that rebinds a
       // field's text to a masked rendering feeds that rendering back through
       // onTextChanged into the stored value; it looks clean on the bus and
@@ -269,8 +304,86 @@ Window {
     }
   }
 
+  // The object of the copy's tree that `match` accepts, through the three
+  // links a walk from the guide needs: a Loader's `item`, a window's
+  // `contentItem` and `children` (scripts/dev-harness/shell.qml findById).
+  function findBy(node, match, depth) {
+    if (!node || depth > 40) return null
+    try { if (match(node)) return node } catch (e) {}
+    var next = []
+    try { if (node.item) next.push(node.item) } catch (e) {}
+    try { if (node.contentItem) next.push(node.contentItem) } catch (e) {}
+    try {
+      var kids = node.children
+      if (kids) for (var i = 0; i < kids.length; i++) next.push(kids[i])
+    } catch (e) {}
+    for (var k = 0; k < next.length; k++) {
+      var hit = host.findBy(next[k], match, depth + 1)
+      if (hit) return hit
+    }
+    return null
+  }
+
+  // The delegates of `view` that its viewport holds, by Qt's own culling
+  // rule (QQuickListViewPrivate::layoutVisibleItems and the grid's: an item
+  // whose end reaches the top edge or whose start reaches the bottom one is
+  // in view), as [index, delegate] pairs in index order. Only an in-view
+  // delegate is on the accessibility bus once the view is laid out
+  // (QQuickItemViewFxItem::setVisible, D-A11Y-13).
+  function inView(view) {
+    var out = []
+    if (!view || !view.contentItem) return out
+    var top = view.contentY, bottom = view.contentY + view.height
+    var left = view.contentX, right = view.contentX + view.width
+    var kids = view.contentItem.children
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i]
+      if (!k || typeof k.index !== "number" || k.index < 0) continue
+      if (k.y + k.height >= top && k.y <= bottom && k.x + k.width >= left && k.x <= right) out.push([k.index, k])
+    }
+    out.sort(function (a, b) { return a[0] - b[0] })
+    return out
+  }
+
+  // The re-show readback: which column entries and which channel rows the
+  // views hold in view, composed by the shipping composers, the cursor and
+  // the scope, and how long each list is beside what its viewport holds.
+  function named(wanted) { return function (n) { return String(n.objectName) === wanted } }
+  // The group column's view carries no objectName: it is the item view one
+  // of whose delegates carries a `scopeId`. While it has no delegates it is
+  // not found, and holds nothing in view.
+  function isColumn(n) {
+    if (!n.contentItem || n.cacheBuffer === undefined) return false
+    var kids = n.contentItem.children
+    for (var i = 0; i < kids.length; i++) if (kids[i] && kids[i].scopeId !== undefined) return true
+    return false
+  }
+  function viewReadback(item) {
+    var col = host.findBy(item.hostWindow, host.isColumn, 0)
+    var wall = item.wallView
+    var chan = host.findBy(item.hostWindow, host.named(wall ? "channelWall" : "resultList"), 0)
+    var colShown = host.inView(col).map(function (p) {
+      return Model.scopeEntryAccessibleName({ label: p[1].label, count: p[1].count, kind: p[1].kind }) })
+    var rowShown = host.inView(chan).map(function (p) {
+      var c = item.currentRows[p[0]]
+      return [p[0], c ? String(c.name) : ""] })
+    var cursor = item.currentRows[item.cursorIndex]
+    return {
+      columnCount: item.scopeList.length,
+      columnShown: colShown,
+      view: wall ? "wall" : "list",
+      channelVisible: chan ? chan.visible === true : null,
+      rowShown: rowShown,
+      cursorIndex: item.cursorIndex,
+      cursorName: cursor ? String(cursor.name) : ""
+    }
+  }
+
   function readback(item, tag) {
     if (!item) return
+    var selected = ""
+    for (var s = 0; s < item.scopeList.length; s++)
+      if (item.scopeList[s].id === item.scopeId) selected = Model.scopeEntryAccessibleName(item.scopeList[s])
     var out = {
       tag: tag,
       scenario: host.scenario,
@@ -283,6 +396,17 @@ Window {
       firstRunHead: item.firstRunHead,
       formAccessibleName: item.formAccessibleName,
       footerStatusText: item.footerStatusText,
+      // D-A11Y-13: the column as the guide composes it -- the list's name
+      // from its copy table, every entry's name from the shipping composer
+      // over the guide's own scope list, and the selected one -- so a check
+      // reads them by a call, never from a list typed beside it.
+      groupsName: item.copy.accessibleGroups,
+      // D-A11Y-16: the channel views' names open with this, from the same
+      // table; a channel node whose parent is not such a list was
+      // re-parented there because its own view is off the bus (hidden).
+      channelsPrefix: item.copy.accessibleChannels,
+      columnEntries: item.scopeList.map(function (e) { return Model.scopeEntryAccessibleName(e) }),
+      selectedEntry: selected,
       // D-SINK-99: whether the label placeholder is the withheld token, and
       // whether it holds a run of the fixture credential -- flags, never the
       // text, as below.
@@ -332,7 +456,56 @@ Window {
       out.maskable[id] = item.fieldMaskable(id)
       out.masked[id] = item.fieldMasked(id)
     }
+    if (host.scenario === "reshow") out.views = host.viewReadback(item)
     console.warn("PROBE_READBACK " + JSON.stringify(out))
+  }
+
+  // The walker's acknowledgement of a stage, read the way scenario2.txt is.
+  function stageAcked(name) {
+    var xhr = new XMLHttpRequest()
+    xhr.open("GET", Qt.resolvedUrl("stageack.txt"), false)
+    xhr.send()
+    return (xhr.status === 200 || xhr.status === 0) && String(xhr.responseText).trim() === name
+  }
+
+  // One re-show step: run it, let the guide's layout and its Qt.callLater
+  // turns land (stageTimer), print the stage, and wait for the walker.
+  Timer {
+    id: stageTimer
+    interval: 700
+    onTriggered: {
+      var g = guideLoader.item
+      host.reshowStep = host.reshowStep + 1
+      if (host.reshowStep >= host.reshowSteps.length) {
+        console.warn("PROBE_READBACK_FINAL")
+        return
+      }
+      host.reshowSteps[host.reshowStep][1](g)
+      markTimer.restart()
+    }
+  }
+  Timer {
+    id: markTimer
+    interval: 700
+    onTriggered: {
+      var name = host.reshowSteps[host.reshowStep][0]
+      host.readback(guideLoader.item, name)
+      console.warn("PROBE_STAGE " + name)
+      ackTimer.waited = 0
+      ackTimer.restart()
+    }
+  }
+  Timer {
+    id: ackTimer
+    property int waited: 0
+    interval: 100
+    repeat: true
+    onTriggered: {
+      var name = host.reshowSteps[host.reshowStep][0]
+      if (host.stageAcked(name)) { ackTimer.stop(); stageTimer.restart(); return }
+      ackTimer.waited = ackTimer.waited + 1
+      if (ackTimer.waited > 200) { ackTimer.stop(); console.warn("PROBE_STAGE_GAVE_UP " + name) }
+    }
   }
 
   function drive(item) {
@@ -471,5 +644,5 @@ Window {
     // open() is not the state the user arrives in.
   }
 
-  Timer { running: true; interval: 25000; onTriggered: { console.warn("PROBE_TIMEBOX"); Qt.exit(0) } }
+  Timer { running: true; interval: host.scenario === "reshow" ? 90000 : 25000; onTriggered: { console.warn("PROBE_TIMEBOX"); Qt.exit(0) } }
 }

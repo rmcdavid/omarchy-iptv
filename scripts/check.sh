@@ -1721,7 +1721,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4307}
 # test_plugin_dir_untouched.py, four tests that run the shipped helper's
 # verbs from a copy and read the plugin folder after each; red on four
 # mutants that write there.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3181}
+# 3181 -> 3185 on 2026-12-03 (F-HARNESS-143, lane-a11y13): tests/
+# test_a11y_probe_target.py, four tests that drive scripts/a11y-probe.sh's
+# refusal of the session's own compositor alone, Qt out of reach (a stub
+# python3 first on PATH); red 4 of 4 on 6ab3c63's script, 3 and 1 on two
+# mutants of the guard.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3185}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

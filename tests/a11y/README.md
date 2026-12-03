@@ -21,11 +21,23 @@ survive the transform intact, the host UI kit must be the kit that ships except
 for a declared patch set, and any surface that declares accessibility and is
 graded by nobody is named on every run.
 
-**The bus half** (`check_bus.py` and everything it loads) starts a hidden Qt
-window, lets Qt's AT-SPI bridge publish a real accessibility tree, and walks it
-from a stdlib-only D-Bus client. It needs a graphical session, and **it is not
-in the gate** (PLAN-NEXT decision 9): its baseline on shipping code is
-deliberately RED, and those failures are real defects.
+**The bus half** (`check_bus.py` and everything it loads) starts a Qt window,
+SHOWN, lets Qt's AT-SPI bridge publish a real accessibility tree, and walks it
+from a stdlib-only D-Bus client. It needs a nested compositor -- a headless
+cage on a private D-Bus -- and **it is not in the gate** (PLAN-NEXT decision
+9). Its recorded baseline is a set, empty since round 4d (2026-11-12) and
+again since 2026-12-03.
+
+The window is shown since F-HARNESS-143 (2026-12-03). It used to be hidden,
+and Qt polishes only a shown window: an item view lays its delegates out at
+a polish, and that layout is where Qt 6.12 writes each delegate root's
+accessibility from its geometry (D-A11Y-13). So the hidden window graded
+delegates no screen holds -- it never saw the hidden wall's tiles and the
+Sources rows a shown guide published (D-A11Y-16) -- and realised one of the
+Tracks panel's four nodes. A shown window MAPS on the compositor its
+environment names, so `scripts/a11y-probe.sh` refuses, before it builds
+anything, unless `qa_target_nested` reads that compositor as nested (exit
+3, one sentence; tests/test_a11y_probe_target.py).
 
 ## Running it
 
@@ -33,19 +45,25 @@ deliberately RED, and those failures are real defects.
 ./scripts/a11y-probe.sh
 ```
 
-That builds the tree, refuses to measure if the copy has drifted, and walks the
-bus. **A red run is the expected result.** Compare against the baseline in
-`docs/QA-A11Y.md`, not against zero.
+That refuses any compositor but a nested one, builds the tree, refuses to
+measure if the copy has drifted, and walks the bus. It grades itself against
+`BASELINE` in `check_bus.py`: exit 0 means exactly the recorded failures.
+`A11Y_NODES_JSON=<file>` also writes every scenario's node list (each stage
+of a staged one under `<scenario>-<stage>`), 0600, into a folder only its
+owner can enter -- a run asked to write it anywhere else refuses before it
+starts -- which is how a floor or a ceiling is re-levelled by node-list diff.
 
 ## What a PASS here does and does not mean
 
-It means the markup composes and publishes correctly **in a window the user
-never sees**. It does *not* mean any of it reaches a screen reader. On this
-desktop none of it does: no window Quickshell creates publishes an
-accessibility tree at all (D-GS-3, quickshell issue 1144), so the shipping
-guide announces nothing to anything today. This harness proves our side would
-be correct if the host were. Those are different claims and nothing here may
-blur them.
+It means the markup composes and publishes correctly **in a shown plain Qt
+window on a nested compositor**, laid out as a screen lays it out. It does
+*not* mean any of it reaches a screen reader. The production window is a
+layer-shell PanelWindow, which a headless cage cannot map; this harness walks
+GetChildren and listens to no event, and Qt posts no event when an item
+view's layout puts a delegate on the bus or takes it off (read in the Qt 6.12
+sources). Since Quickshell 0.3.2 (916a0dd) a Quickshell window does publish a
+tree (D-A11Y-1); until then none did (D-GS-3, quickshell issue 1144). Those
+are different claims and nothing here may blur them.
 
 ## The pieces
 
@@ -55,7 +73,7 @@ blur them.
 | `make_hosts.py` | stage 2: the QML that drives each scenario, plus `BarWidget.qml` copied unedited |
 | `fidelity.py` | the guard. `guard_tree()` is the one call the harness gates itself on |
 | `check_bus.py` | the scenarios and their assertions |
-| `walk.py`, `atspi.py`, `dbusmin.py`, `settle.py` | the bus client and the bounded settle poll |
+| `walk.py`, `atspi.py`, `dbusmin.py`, `settle.py` | the bus client and the bounded settle poll; `walk.run_stages` walks a staged scenario (`reshow`) at each stage it prints, handshaking through `stageack.txt` |
 | `mutate_bus.py`, `mutate_guard.py` | break one thing on purpose and prove a check goes red (rule 11) |
 | `selftest_settle.py` | proves the settle poll settles rather than sleeping |
 

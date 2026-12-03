@@ -141,6 +141,76 @@ def run(qmlfile, import_path, out_json=None, log_path=None, wait_for=None):
         log.close()
 
 
+def run_stages(qmlfile, import_path, stages, log_path, ack_path, stage_budget_s=20.0):
+    """One QML program walked at each of its stages (D-A11Y-13, 2026-12-03).
+
+    The program prints `PROBE_STAGE <name>` when a stage is ready and then
+    waits until `ack_path` holds <name>; this walks the settled tree and
+    writes <name> there, so no step of the program moves the guide while a
+    walk is reading it. Returns ({name: nodes or None}, {name: report}),
+    where a report holds the marker's and the settle's findings. A stage
+    whose marker never comes is None, and every stage after it too: the
+    program waits for an acknowledgement that is never written.
+    """
+    bus_proc, addr = start_private_bus()
+    app = None
+    out = {}
+    reports = {}
+    open(ack_path, "w").write("")
+    log = open(log_path, "wb")
+    LAST.clear()
+    LAST["log_path"] = log_path
+    try:
+        env = dict(os.environ)
+        env["QT_FORCE_STDERR_LOGGING"] = "1"
+        env["QML_XHR_ALLOW_FILE_READ"] = "1"
+        env["QT_QPA_PLATFORM"] = "wayland"
+        env["AT_SPI_BUS_ADDRESS"] = addr
+        env.pop("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", None)
+        cmd = ["/usr/lib/qt6/bin/qml"]
+        if import_path:
+            cmd += ["-I", import_path]
+        cmd.append(qmlfile)
+        app = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT)
+        bus = dbusmin.Bus(addr)
+        conn = None
+        deadline = time.time() + BUDGET_S
+        while time.time() < deadline:
+            if app.poll() is not None:
+                print("QML EXITED EARLY rc=%s" % app.returncode)
+                break
+            conn = atspi.find_qt_connection(bus, app.pid)
+            if conn:
+                break
+            time.sleep(0.5)
+        if not conn:
+            print("GAVE UP: no Qt connection for pid %d" % app.pid)
+            return out, reports
+        for name in stages:
+            found, polls, secs = wait_for_marker(log_path, "PROBE_STAGE " + name, budget_s=stage_budget_s)
+            if not found:
+                print("GAVE UP waiting for stage %r after %.1fs" % (name, secs))
+                reports[name] = {"marker": False, "settled": False}
+                out[name] = None
+                break
+            nodes, report = settle.settled_walk(bus, conn["name"])
+            report["marker"] = True
+            reports[name] = report
+            out[name] = nodes
+            print("stage %s: %d nodes, settled %s after %d walks" % (name, len(nodes), report["settled"], report["polls"]))
+            tmp = ack_path + ".tmp"
+            open(tmp, "w").write(name + "\n")
+            os.replace(tmp, ack_path)
+        bus.close()
+        return out, reports
+    finally:
+        for p in (app, bus_proc):
+            if p is not None and p.poll() is None:
+                p.kill()          # by pid, never by pattern
+                p.wait(timeout=10)
+        log.close()
+
+
 if __name__ == "__main__":
     qmlfile = sys.argv[1]
     imp = sys.argv[2] if len(sys.argv) > 2 else None

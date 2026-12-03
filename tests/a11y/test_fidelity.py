@@ -280,7 +280,7 @@ class UndeclaredChange(unittest.TestCase):
 class HonestLimit(unittest.TestCase):
     """What the transform CANNOT carry across has to be red, not quietly
     regraded. An Accessible declaration on the PanelWindow is graded by this
-    harness as a plain Window that is never shown, which is a different
+    harness as a plain Window on a nested compositor, which is a different
     question from the one the shipping code asks."""
 
     def test_accessibility_on_the_rehosted_window_is_red(self):

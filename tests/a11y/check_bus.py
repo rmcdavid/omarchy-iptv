@@ -108,6 +108,31 @@ def _scenario(host_qml, scenario_file, name, wait_for):
     return _CACHE[(host_qml, name)]
 
 
+# D-A11Y-13 (2026-12-03): the one staged scenario, `reshow`, walked once per
+# stage: {name: ({stage: nodes}, readbacks)}.
+_STAGED = {}
+RESHOW_STAGES = ("deep", "sources", "back1", "form", "back2", "wall", "back3", "wallscope", "back4")
+
+
+def guide_staged(name, stages):
+    if name in _STAGED:
+        return _STAGED[name]
+    open(os.path.join(TREE, "scenario2.txt"), "w").write(name + "\n")
+    log = os.path.join(HERE, "lane2_%s.log" % name)
+    per, reports = walker.run_stages(os.path.join(TREE, "host2.qml"), TREE, stages, log,
+                                     os.path.join(TREE, "stageack.txt"))
+    check("L2-RUN-" + name, all((reports.get(st) or {}).get("settled") for st in stages),
+          "scenario %s: every stage's tree settles within the poll budget" % name,
+          "%r" % dict((st, (reports.get(st) or {}).get("settled")) for st in stages))
+    check("L2-MARK-" + name, all((reports.get(st) or {}).get("marker") for st in stages),
+          "scenario %s: the probe reported every stage" % name,
+          "%r" % dict((st, (reports.get(st) or {}).get("marker")) for st in stages))
+    for st in stages:
+        check_tree_size("%s-%s" % (name, st), per.get(st))
+    _STAGED[name] = (per, readbacks(log))
+    return _STAGED[name]
+
+
 def readbacks(log_path):
     """Everything the probe printed about its own state, by tag."""
     out = {}
@@ -227,6 +252,43 @@ TREE_FLOOR.update(TREE_CEIL_4E)
 # commit, never to make a run green.
 TREE_CEIL = dict(TREE_CEIL_4D)
 TREE_CEIL.update(TREE_CEIL_4E)
+
+# F-HARNESS-143, D-A11Y-13 and D-A11Y-16 (2026-12-03): the probe's guide window
+# is SHOWN, so Qt lays its item views out as a screen does, and the guide's
+# item views hold no delegate while hidden. Every guide scenario's floor and
+# its ceiling are re-levelled to the size measured that day in a nested
+# headless cage, by diffing each scenario's node list against the run on
+# 6ab3c63 with the never-shown window (the investigation's R01, 337 checks on
+# baseline):
+# - the group column leaves the bus wherever it is hidden: its `Groups` list,
+#   `Favorites, 1 channel`, `All, 3 channels`, the `GROUPS` heading, `UK, 2
+#   channels` and `Sport, 1 channel` in the 26 Sources and form scenarios with
+#   channels (each 6 fewer); the empty `Groups` list in firstrun, rvfrsrc,
+#   wall and wallhelp (each 1 fewer). A floor falls for those alone.
+# - the shown window realises what the hidden one did not: rvtracks' Tracks
+#   panel lists all four of its nodes, adding the `Subtitles` heading, `None
+#   reported` and `Off, subtitles, selected, 1 of 1`, each showing (21 -> 24);
+#   scale10k's list realises `Channel 10, row 11 of 10,000`, showing, and two
+#   rows of its cache buffer below the viewport, rows 12 and 13, on the bus
+#   and not showing, as Qt leaves a row its refill made until the view's next
+#   layout culls it (34 -> 37).
+# - every other scenario is the size it was, node for node.
+# Against the same harness on 6ab3c63's guide with the window shown, every
+# scenario differs only by hidden nodes removed, none added. The re-show
+# scenario's stages are new and enter at their first measured sizes.
+TREE_SHOWN_143 = {
+    "firstrun": 13, "banner": 18, "query": 15, "querynomatch": 15, "scale10k": 37, "xtream": 14,
+    "addtyped": 15, "editstored": 14, "sourcesrow": 12, "removelabel": 13, "srvtyped": 14, "srvpasted": 14,
+    "editlabel": 13, "labelrow": 12, "labelremove": 13, "probing": 15, "probefail": 15, "rbcolon": 14,
+    "rbpass": 14, "rbfeffrow": 13, "rbnbsp": 13, "rbfeffguide": 17, "rbdotted": 15, "rbdottedfail": 15,
+    "rvpaste": 14, "rvpaste2": 14, "rvparen": 13, "rvfrsrc": 12, "wall": 10,
+    "rvpct": 14, "rvpctrow": 13, "rvpctedit": 14, "rvcore": 13, "rvdslash": 13,
+    "rvhelp": 144, "rvtracks": 24, "rvdetail": 20, "wallhelp": 137,
+    "reshow-deep": 46, "reshow-sources": 12, "reshow-back1": 47, "reshow-form": 14, "reshow-back2": 47,
+    "reshow-wall": 32, "reshow-back3": 47, "reshow-wallscope": 26, "reshow-back4": 46,
+}
+TREE_FLOOR.update(TREE_SHOWN_143)
+TREE_CEIL.update(TREE_SHOWN_143)
 
 
 def check_tree_size(name, nodes):
@@ -1025,17 +1087,51 @@ HIDDEN_PANELS = ("Audio and subtitles", "Programme", "Keys")
 FORM_BUTTONS = ("Saved sources, 1", "Use Xtream login instead", "Cancel", "Save", "Load")
 
 
-def hidden_on_bus(nodes, label, form_open=False, sources_open=False):
+def parents(nodes):
+    """Each node's parent's index in the pre-order walk (-1 for a root)."""
+    out, stack = [], []
+    for i, n in enumerate(nodes):
+        while stack and nodes[stack[-1]]["depth"] >= n["depth"]:
+            stack.pop()
+        out.append(stack[-1] if stack else -1)
+        stack.append(i)
+    return out
+
+
+def hidden_on_bus(nodes, label, form_open=False, sources_open=False, rb=None, column_hidden=False):
     """E6: the nodes a reader is offered that the guide does not show. In
     the plain guide that is any dialog but the card, the Sources list and its
     rows, a row button, a form button, a closed panel's list or label, the
     channel-number alert, the empty banner, the empty screen title and the
     empty state; with the Sources view open and no form, a form button, a
     dialog but the card, the empty banner and result line, the empty state
-    and the search line the Sources title replaces."""
+    and the search line the Sources title replaces.
+
+    D-A11Y-16 (2026-12-03): and a channel row or tile that is not a child of
+    a channel list on the bus -- a hidden view is off the bus, so its
+    delegates were re-parented to the card: the wall's tiles in list mode,
+    the list's rows on the wall -- or any channel node at all behind Sources
+    or a form. With `rb` (the scenario's readback) the list's name is read
+    from the guide's copy table. With `column_hidden`, any node of the group
+    column (D-A11Y-13)."""
     out = []
-    for n in nodes:
+    rb = rb or {}
+    prefix = rb.get("channelsPrefix") or "Channels in "
+    up = parents(nodes)
+    column = set(rb.get("columnEntries") or [])
+    groups_name = rb.get("groupsName") or "Groups"
+    for i, n in enumerate(nodes):
         role, name = n["role"], n.get("name") or ""
+        if role == "list item" and CHANNEL_ROW_RE.search(name):
+            p = nodes[up[i]] if up[i] >= 0 else {}
+            under_list = p.get("role") == "list" and (p.get("name") or "").startswith(prefix)
+            if sources_open or form_open or not under_list:
+                out.append((role, name))
+                continue
+        if column_hidden and ((role == "list" and name == groups_name)
+                              or (role in ("list item", "heading") and name in column)):
+            out.append((role, name))
+            continue
         if role == "dialog" and name != "IPTV guide" and not form_open:
             out.append(("dialog", name))
         elif role == "push button" and name in FORM_BUTTONS and not form_open:
@@ -1371,9 +1467,271 @@ def check_sources_4e():
               "panel dialogs %d, channel nodes %r" % (len(panels), counts))
 
 
+# ------------------------------------- D-A11Y-13, D-A11Y-16, F-HARNESS-143
+
+# The scenarios in which the guide does not show its group column: behind
+# Sources and every form, the first-run form, and the wall. In every other
+# guide scenario the column is shown, and the three-channel ones fit it
+# whole.
+COLUMN_HIDDEN_SCENARIOS = (
+    "xtream", "addtyped", "editstored", "sourcesrow", "labelrow", "removelabel", "labelremove",
+    "srvtyped", "srvpasted", "editlabel", "probing", "probefail", "rbcolon", "rbpass", "rbfeffrow",
+    "rbnbsp", "rbdotted", "rbdottedfail", "rvpaste", "rvpaste2", "rvparen", "rvfrsrc", "rvpct",
+    "rvpctrow", "rvcore", "rvdslash", "rvpctedit", "firstrun", "wall", "wallhelp")
+COLUMN_SHOWN_SCENARIOS = ("query", "querynomatch", "banner", "rbfeffguide", "rvhelp", "rvtracks", "rvdetail")
+
+
+def late(rb):
+    return (rb or {}).get("LATE") or {}
+
+
+def cached(name):
+    """A guide scenario's (nodes, readbacks), walked once: from the cache
+    when an earlier check walked it, so its size is graded once."""
+    return _CACHE.get(("host2.qml", name)) or guide(name)
+
+
+def column_on_bus(nodes, rb):
+    """The group column's nodes: the list the guide's copy table names, and
+    every entry and heading the shipping composer names over the guide's own
+    scope list (both read from the scenario's readback, never typed here),
+    as (role, name, showing, selected)."""
+    groups_name = rb.get("groupsName")
+    entries = set(rb.get("columnEntries") or [])
+    out = []
+    for n in nodes or []:
+        role, name = n["role"], n.get("name") or ""
+        if (role == "list" and name == groups_name) or (role in ("list item", "heading") and name in entries):
+            states = n.get("state_names") or []
+            out.append((role, name, "showing" in states, "selected" in states))
+    return out
+
+
+def check_window():
+    # F-HARNESS-143: the probe's guide window is SHOWN -- the frame that holds
+    # the guide's tree carries `showing` -- so Qt polishes it and lays its item
+    # views out the way a screen does. A copy whose window is hidden again
+    # grades delegates no screen holds.
+    unshown = []
+    graded = 0
+    staged = [("%s-%s" % (name, st), nodes) for name, (per, _rb) in _STAGED.items() for st, nodes in per.items()]
+    for name, nodes in [(n, v[0]) for (h, n), v in sorted(_CACHE.items()) if h == "host2.qml"] + staged:
+        frames = [i for i, n in enumerate(nodes or []) if n["role"] == "frame"
+                  and i + 1 < len(nodes) and nodes[i + 1]["depth"] > n["depth"]]
+        graded += 1
+        if len(frames) != 1 or "showing" not in (nodes[frames[0]].get("state_names") or []):
+            unshown.append((name, [nodes[i].get("state_names") for i in frames]))
+    check("L2-WINDOW", graded >= 40 and not unshown,
+          "F-HARNESS-143: in every guide scenario the guide's window is shown (its frame carries `showing`), so its "
+          "item views are laid out as a screen lays them out",
+          "%d scenarios graded; not shown: %r" % (graded, unshown))
+
+
+def check_column():
+    # D-A11Y-13: the column -- its list, its entries and the GROUPS heading --
+    # is on the bus only while it is shown.
+    hidden = {}
+    graded = []
+    for (host, name), (nodes, rb) in sorted(_CACHE.items()):
+        if host != "host2.qml" or name not in COLUMN_HIDDEN_SCENARIOS:
+            continue
+        graded.append(name)
+        found = column_on_bus(nodes, late(rb))
+        if found:
+            hidden[name] = [(r, shown(n)) for r, n, _s, _x in found]
+    query_entries = late(cached("query")[1]).get("columnEntries") or []
+    check("L2-COLUMN-HIDDEN", query_entries and len(graded) >= 20 and not hidden,
+          "D-A11Y-13: the group column (the Groups list, its entries and the GROUPS heading) is off the bus while it "
+          "is hidden -- behind Sources and every form, with no channels and on the wall",
+          "%d scenarios graded; the plain guide's entries %r; on the bus: %r"
+          % (len(graded), [shown(e) for e in query_entries], hidden))
+    # And where it is shown and fits, it is whole: the list once, every entry
+    # the guide composes once, and the selected one the scope's.
+    wrong = {}
+    for name in COLUMN_SHOWN_SCENARIOS:
+        nodes, rb = cached(name)
+        lrb = late(rb)
+        entries = lrb.get("columnEntries") or []
+        found = column_on_bus(nodes, lrb)
+        names = sorted(n for _r, n, _s, _x in found)
+        want = sorted([lrb.get("groupsName")] + entries)
+        selected = [n for r, n, _s, sel in found if sel]
+        if not entries or names != want or selected != [lrb.get("selectedEntry")]:
+            wrong[name] = {"bus": [shown(n) for n in names], "guide": [shown(n) for n in want],
+                           "selected": [shown(n) for n in selected], "scope": shown(lrb.get("selectedEntry"))}
+    check("L2-COLUMN-SHOWN", not wrong,
+          "D-A11Y-13: where the column is shown and fits, the bus offers the list and every entry the guide composes, "
+          "each once, and the selected entry is the scope's",
+          "differs: %r" % wrong)
+
+
+RESHOW_HIDDEN = (("sources", "L2-RESHOW-02", {"sources_open": True}, "with Sources open"),
+                 ("form", "L2-RESHOW-07", {"form_open": True}, "with the add form open (over Sources, whose list it hides)"),
+                 ("wall", "L2-RESHOW-12", {}, "on the wall"),
+                 ("wallscope", "L2-RESHOW-17", {}, "on the wall, the scope moved"))
+RESHOW_BACK = (("back1", 3, "back from Sources", True), ("back2", 8, "back from the form", True),
+               ("back3", 13, "back from the wall", True), ("back4", 18, "back from the wall, the scope moved there", False))
+
+
+def reshow_view(nodes, rb):
+    """What the bus shows of the column and the channel view: the column
+    entries and the channel nodes under a channel list that carry `showing`,
+    as name -> count, and the selected entries and the focused rows.
+    `showing` is not "drawn": Qt's offscreen test is against the window, not
+    the view's clip, so a delegate the view made for its cache buffer since
+    its last layout reads showing too (D-A11Y-18; measured on 6ab3c63 in the
+    shown probe: rows 19, 33 and 34 beside the 13 in view)."""
+    up = parents(nodes or [])
+    prefix = rb.get("channelsPrefix") or ""
+    entries = set(rb.get("columnEntries") or [])
+    col, rows, selected, focused = {}, {}, [], []
+    for i, n in enumerate(nodes or []):
+        states = n.get("state_names") or []
+        name = n.get("name") or ""
+        if n["role"] == "list item" and name in entries and "showing" in states:
+            col[name] = col.get(name, 0) + 1
+            if "selected" in states:
+                selected.append(name)
+        p = nodes[up[i]] if up[i] >= 0 else {}
+        if (n["role"] == "list item" and CHANNEL_ROW_RE.search(name) and "showing" in states
+                and p.get("role") == "list" and (p.get("name") or "").startswith(prefix)):
+            rows[name] = rows.get(name, 0) + 1
+            if "focused" in states:
+                focused.append(name)
+    return {"col": col, "rows": rows, "selected": selected, "focused": focused}
+
+
+def reshow_in_view(rb):
+    """What the views hold in view by their own geometry (host_guide.qml's
+    inView, Qt's culling rule): the column entries by the shipping composer,
+    and the channel rows by Model.rowAccessibleName."""
+    v = rb.get("views") or {}
+    count = rb.get("rowCount", 0)
+    rows = v.get("rowShown") or []
+    names = model_try("[%s].join('\\n')" % ",".join(
+        "M.rowAccessibleName(%s)" % json.dumps({"name": nm, "rowIndex": i, "rowCount": count})
+        for i, nm in rows)) if rows else ""
+    return list(v.get("columnShown") or []), [x for x in (names or "").split("\n") if x]
+
+
+def check_reshow():
+    # D-A11Y-13 and D-A11Y-16: the re-show path. The column and the list are
+    # longer than their viewports and neither sits where a position derived
+    # from its top would put it; the guide leaves and returns four ways. A
+    # view that came back with new delegates must come back where it was.
+    per, rbs = guide_staged("reshow", RESHOW_STAGES)
+    deep_nodes = per.get("deep")
+    deep_rb = rbs.get("deep") or {}
+    deep_col, deep_rows = reshow_in_view(deep_rb)
+
+    def cursor_row(rb):
+        v = rb.get("views") or {}
+        return model_try("M.rowAccessibleName(%s)" % json.dumps(
+            {"name": v.get("cursorName", ""), "rowIndex": v.get("cursorIndex", -1), "rowCount": rb.get("rowCount", 0)}))
+
+    def whole(got, col, rows):
+        missing = [n for n in col if got["col"].get(n) != 1] + [n for n in rows if got["rows"].get(n) != 1]
+        return bool(col) and bool(rows) and not missing, missing
+
+    deep = reshow_view(deep_nodes, deep_rb)
+    want_row = cursor_row(deep_rb)
+    ok, missing = whole(deep, deep_col, deep_rows)
+    v = deep_rb.get("views") or {}
+    check("L2-RESHOW-01", deep_nodes is not None and ok and deep["selected"] == [deep_rb.get("selectedEntry")]
+          and deep["focused"] == [want_row] and want_row
+          and len(deep_col) < (v.get("columnCount") or 0) and len(deep_rows) < (deep_rb.get("rowCount") or 0),
+          "re-show: on a deep group with the cursor deep, the scope's entry is on the bus selected and showing, the "
+          "cursor row focused and showing, every entry and row in view is on the bus once, and both the column and "
+          "the list are longer than their viewports",
+          "selected %r (scope %r), focused %r (cursor row %r); not on the bus once: %r; column %d of %d in view, "
+          "list %d of %d in view"
+          % ([shown(x) for x in deep["selected"]], shown(deep_rb.get("selectedEntry")), deep["focused"], want_row,
+             [shown(x) for x in missing], len(deep_col), v.get("columnCount") or 0, len(deep_rows),
+             deep_rb.get("rowCount") or 0))
+    for stage, cid, flags, what in RESHOW_HIDDEN:
+        nodes, rb = per.get(stage), rbs.get(stage) or {}
+        found = hidden_on_bus(nodes or [], "Provider", rb=rb, column_hidden=True, **flags)
+        check(cid, nodes is not None and not found,
+              "re-show: %s, nothing the guide does not show is on the bus -- no column node, no channel row or tile "
+              "off its shown list" % what,
+              "hidden nodes on the bus: %r" % [(r, shown(n)) for r, n in found[:40]])
+    for stage, first, what, same_place in RESHOW_BACK:
+        nodes, rb = per.get(stage), rbs.get(stage) or {}
+        got = reshow_view(nodes, rb)
+        col, rows = reshow_in_view(rb)
+        row = cursor_row(rb)
+        check("L2-RESHOW-%02d" % first, nodes is not None and rb.get("selectedEntry")
+              and got["selected"] == [rb.get("selectedEntry")]
+              and (not same_place or rb.get("selectedEntry") == deep_rb.get("selectedEntry")),
+              "re-show, %s: the scope's entry is on the bus, selected and showing, once" % what,
+              "selected %r, scope %r" % ([shown(x) for x in got["selected"]], shown(rb.get("selectedEntry"))))
+        check("L2-RESHOW-%02d" % (first + 1), nodes is not None and row and got["focused"] == [row]
+              and (not same_place or row == want_row),
+              "re-show, %s: the cursor row is on the bus, focused and showing, once" % what,
+              "focused %r, the cursor row %r (before %r)" % (got["focused"], row, want_row))
+        ok, missing = whole(got, col, rows)
+        check("L2-RESHOW-%02d" % (first + 2), nodes is not None and ok,
+              "re-show, %s: the column and the list are whole as their viewports show them -- every entry and row in "
+              "view is on the bus, showing, once" % what,
+              "in view but not on the bus once: %r; in view %r / %r" % ([shown(x) for x in missing],
+                                                                       [shown(x) for x in col], rows))
+        if same_place:
+            check("L2-RESHOW-%02d" % (first + 3), nodes is not None and col == deep_col and rows == deep_rows,
+                  "re-show, %s: the column holds in view the entries and the list the rows it held before" % what,
+                  "entries %r -> %r; rows %r -> %r" % ([shown(x) for x in deep_col], [shown(x) for x in col],
+                                                        deep_rows, rows))
+
+
 # ---------------------------------------------------------------- main
 
+# The node dump (D-A11Y-13, 2026-12-03): with A11Y_NODES_JSON set, every
+# guide and bar scenario's node list -- each stage of a staged one under
+# "<scenario>-<stage>" -- for a node-list-by-node-list comparison of two
+# trees, which is how a floor or a ceiling is re-levelled. Off by default.
+# It is a SINK (CLAUDE.md rule 5; parallel rule 7): it holds what the bus
+# held, so it is written 0600 into a directory only its owner can enter, and
+# a run asked to write it anywhere else refuses before it starts anything.
+NODE_KEYS = ("depth", "role", "name", "description", "text", "state_names")
+
+
+def private_dir_problem(path):
+    d = os.path.dirname(os.path.abspath(path))
+    try:
+        st = os.stat(d)
+    except OSError as exc:
+        return "%s cannot be read (%s)" % (d, exc.strerror)
+    if st.st_uid != os.getuid() or st.st_mode & 0o077:
+        return "%s is %o, owned by uid %d: others can enter it" % (d, st.st_mode & 0o777, st.st_uid)
+    return ""
+
+
+def write_private(path, text):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        os.write(fd, text.encode("utf-8"))
+    finally:
+        os.close(fd)
+
+
+def node_dump():
+    out = {}
+    for (_host, sname), (snodes, _rb) in _CACHE.items():
+        out[sname] = [{k: n.get(k) for k in NODE_KEYS} for n in (snodes or [])]
+    for sname, (per, _rb) in _STAGED.items():
+        for st, snodes in per.items():
+            out["%s-%s" % (sname, st)] = [{k: n.get(k) for k in NODE_KEYS} for n in (snodes or [])]
+    return out
+
+
+nodes_json = os.environ.get("A11Y_NODES_JSON")
+
+
 def main():
+    if nodes_json and private_dir_problem(nodes_json):
+        print("REFUSING to run: the node dump would be written where others can read it: %s"
+              % private_dir_problem(nodes_json))
+        return 2
     # KEEP_TREE=1 means "a mutation is already applied to the throwaway tree,
     # do not rebuild it". It has to gate BOTH builders or a bar mutation is
     # silently undone before it is graded.
@@ -1408,7 +1766,8 @@ def main():
     for name, fn in (("bar", check_bar), ("firstrun", check_firstrun),
                      ("banner", check_banner), ("query", check_query),
                      ("scale", check_scale), ("xtream", check_xtream),
-                     ("sources", check_sources)):
+                     ("sources", check_sources), ("reshow", check_reshow),
+                     ("column", check_column), ("window", check_window)):
         if only and name not in only:
             continue
         fn()
@@ -1416,6 +1775,8 @@ def main():
     out_json = os.environ.get("LANE2_JSON")
     if out_json:
         open(out_json, "w").write(json.dumps(RESULTS, indent=1))
+    if nodes_json:
+        write_private(nodes_json, json.dumps(node_dump(), indent=0))
 
     failures = [r for r in RESULTS if not r["ok"]]
     print("%d checks, %d failures" % (len(RESULTS), len(failures)))

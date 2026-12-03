@@ -2,22 +2,50 @@
 # scripts/a11y-probe.sh -- the accessibility harness, end to end.
 #
 # WHAT THIS PROVES, AND WHAT IT DOES NOT. It instantiates the plugin's own
-# QtQuick content in a plain, hidden Qt window, lets Qt's AT-SPI bridge publish
-# a real accessibility tree for it, and walks that tree asserting roles, names,
-# descriptions and VALUES. So it proves our markup becomes real nodes carrying
-# the right words.
+# QtQuick content in a plain Qt window, SHOWN on the nested compositor it is
+# pointed at, lets Qt's AT-SPI bridge publish a real accessibility tree for
+# it, and walks that tree asserting roles, names, descriptions and VALUES. So
+# it proves our markup becomes real nodes carrying the right words, in a
+# window Qt lays out the way it lays out a window on a screen.
 #
-# It does NOT prove any of it reaches a screen reader, and on this desktop none
-# of it does: no window Quickshell creates publishes a tree at all (D-GS-3,
-# quickshell issue 1144), so the shipping guide announces nothing to anything
-# today. Read every PASS as "the markup composes and publishes correctly in a
-# window the user never sees" and nothing more.
+# The window is shown since F-HARNESS-143 (2026-12-03). Until then it was
+# never shown, and Qt polishes only a shown window: the guide's item views
+# laid their delegates out only where guide code forced a layout, and a
+# layout is where Qt 6.12 writes each delegate's accessibility from its
+# geometry (QQuickItemViewFxItem::setVisible, D-A11Y-13). So the hidden
+# window graded delegates no screen holds -- the hidden channel wall's tiles
+# and Sources rows read as off the bus while a shown guide published them
+# (D-A11Y-16) -- and realised one of the Tracks panel's four nodes.
+#
+# It does NOT prove any of it reaches a screen reader. The production window
+# is a layer-shell PanelWindow, which a nested headless cage cannot map, and
+# this harness walks GetChildren rather than listening to events; Qt posts
+# no event when an item view's layout puts a delegate on the bus or takes it
+# off (read in the Qt 6.12 sources, not measured). Read every PASS as "the
+# markup composes and publishes correctly in a shown plain window" and
+# nothing more.
+#
+# IT REFUSES ANY COMPOSITOR BUT A NESTED ONE. A shown window MAPS on the
+# compositor its environment names. So before it builds anything this script
+# asks qa_target_nested (scripts/qa-lib.sh, the predicate the dev harness
+# refuses the desk with) about WAYLAND_DISPLAY (wayland-0, Qt's default,
+# when unset) under XDG_RUNTIME_DIR, and when that is the session's own
+# Hyprland it says so in one sentence and exits 3, a status it gives for
+# nothing else. Run it as the child of a nested headless cage on a private
+# D-Bus (scripts/dev-harness/private-bus.sh; docs/QA-RESULTS.md holds the
+# command of every recorded run); the cage's child carries WLR_BACKENDS,
+# which the predicate reads as nested. The predicate's other side is open by
+# its own definition: a target not SHOWN to be the session's own -- no
+# HYPRLAND_INSTANCE_SIGNATURE, or one whose lock names another socket --
+# reads as nested, so a caller that drops the signature while naming the
+# desk's socket is not refused. tests/test_a11y_probe_target.py drives the
+# guard alone, with Qt out of reach.
 #
 # WHY IT IS NOT IN check.sh. PLAN-NEXT decision 9. Its baseline on shipping
 # code is deliberately RED -- those failures are real defects, not noise -- and
-# CLAUDE.md forbids committing a red check.sh. It also needs a graphical
-# session, which the rest of the gate does not. The FIDELITY half has no such
-# needs and IS in the gate; see tests/a11y/test_fidelity.py.
+# CLAUDE.md forbids committing a red check.sh. It also needs a nested
+# compositor, which the rest of the gate does not. The FIDELITY half has no
+# such needs and IS in the gate; see tests/a11y/test_fidelity.py.
 #
 # THE BASELINE IS A SET, NOT A COUNT, AND THIS SCRIPT GRADES AGAINST IT. It is
 # BASELINE in tests/a11y/check_bus.py, and every failure it ever held was a
@@ -28,7 +56,9 @@
 # (L2-Q-04-LIT, L2-Q-06, L2-SC-03-LIT, L2-SC-06), which were never in it and
 # read off it, pass since the hidden wall's tiles left the bus (round 4d).
 # This header said "three checks fail" from the harness's first baseline
-# until then.
+# until then. On 2026-12-03 (F-HARNESS-143, D-A11Y-13, D-A11Y-16) the window
+# was shown, the floors and ceilings re-levelled by node-list diff, and the
+# set is empty again.
 #
 # It did not always. 0.7.8 added one unguarded service call to Guide.open(),
 # the fake service here has no such method, open() threw, and every guide
@@ -37,8 +67,25 @@
 # docs/QA-A11Y.md" is a step a person performs and therefore a step a person
 # skips.
 set -uo pipefail
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-cd "$ROOT"
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=scripts/qa-lib.sh
+. "$ROOT/scripts/qa-lib.sh" || exit 2
+
+# a11y_probe_target_refusal: 0 when the compositor this run would map its
+# window on is a nested one by qa_target_nested's answer; otherwise one
+# sentence on stderr and 3. Called before anything is built or started.
+a11y_probe_target_refusal() {
+  local wl=${WAYLAND_DISPLAY:-wayland-0} rt=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+  qa_target_nested "$wl" "$rt" && return 0
+  echo "a11y-probe: REFUSING: its window would map on the session's own compositor ($wl); run it inside a nested headless cage (F-HARNESS-143)." >&2
+  return 3
+}
+
+# Sourced (tests/test_a11y_probe_target.py): define the guard and stop.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
+a11y_probe_target_refusal || exit 3
+cd "$ROOT" || exit 2
 
 # The tree is a BUILD ARTIFACT: a copy of the host UI kit plus a transformed
 # copy of Guide.qml, rebuilt every run. Never inside the repo, and never shared

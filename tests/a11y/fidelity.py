@@ -6,8 +6,8 @@ The problem
 No window Quickshell creates publishes an accessibility tree
 (docs/ACCESSIBILITY-INVESTIGATION.md section 6, upstream quickshell #1144), so
 the harness cannot grade `Guide.qml` as it ships. It grades a GENERATED COPY
-with the guide's content hoisted out of the `PanelWindow` into a plain hidden
-`QQuickWindow`. Everything the harness claims rests on that copy still being
+with the guide's content hoisted out of the `PanelWindow` into a plain
+`QQuickWindow`, shown on a nested compositor (T5; F-HARNESS-143). Everything the harness claims rests on that copy still being
 the shipping guide. Nothing checked that. A harness grading a drifted copy is
 a subtler version of the grep it was built to replace: green, and about the
 wrong file.
@@ -137,9 +137,19 @@ TRANSFORM_RULES = [
                "reparenting, and swaps only the window inside: so the copy "
                "still IS the guide, hosted the way production hosts it, with "
                "one type changed. Its geometry came from the layer-shell "
-               "anchors that go with it, so a fixed size replaces them, and "
-               "the window is never shown (visible: false) so nothing maps on "
-               "the compositor. `color` and everything after it are "
+               "anchors that go with it, so a fixed size replaces them. The "
+               "window is SHOWN (F-HARNESS-143, 2026-12-03): Qt polishes only "
+               "a shown window, and an item view lays its delegates out at a "
+               "polish, which is where Qt writes each delegate's "
+               "accessibility from its geometry (D-A11Y-13); the window this "
+               "copy used to leave hidden laid its views out only where guide "
+               "code forced it, so it graded delegates no screen holds and "
+               "hid the defect. `transientParent: null`, because a Window "
+               "declared inside the host's hidden window takes that window "
+               "as its transient parent and stays unmapped with it. A shown "
+               "window MAPS on the compositor its environment names, so "
+               "scripts/a11y-probe.sh refuses to run unless that compositor "
+               "is a nested one. `color` and everything after it are "
                "untouched; the block ends before the closing braces so a line "
                "added to the window (L5's case) still matches.",
         "before": [
@@ -158,7 +168,8 @@ TRANSFORM_RULES = [
             "  Component {",
             "    id: layerHost",
             "    Window {",
-            "      visible: false",
+            "      visible: true",
+            "      transientParent: null",
             "      width: 1920",
             "      height: 1080",
             # D-A11Y-7. A top-level Window sizes its contentItem from its own
@@ -404,7 +415,7 @@ def check_pair(source_text, generated_text, source_name="Guide.qml",
         failures.append(Failure(
             "L5", "%d accessibility declaration(s) sit on an element the "
                   "transform rehosts. This harness cannot grade them: the copy "
-                  "gives that element a different type and never shows it."
+                  "gives that element a different type and its own visibility."
                   % len(on_window),
             "\n".join("%s:%d  %s = %s" % (source_name, r["line"], r["prop"],
                                           r["value"]) for r in on_window)))
