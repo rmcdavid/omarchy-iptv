@@ -29,9 +29,10 @@
 # on the compositor its environment names. So before it builds anything this
 # script asks whether that compositor is the desk's, and when a question shows
 # it is, it says so in one sentence and exits 3, a status it gives for nothing
-# else; it refuses the same way WAYLAND_SOCKET set, realpath, sed or id
-# missing, an `id` that names no uid, a WAYLAND_DISPLAY that is a name while
-# XDG_RUNTIME_DIR is unset or not absolute, and a target where no socket is.
+# else; it refuses the same way WAYLAND_SOCKET set (empty included), a
+# WAYLAND_DISPLAY set and empty, realpath, sed or id missing, an `id` that
+# names no uid, a WAYLAND_DISPLAY that is a name while XDG_RUNTIME_DIR is
+# unset or not absolute, and a target where no socket is.
 # It does NOT refuse a compositor
 # it merely cannot place: the predicate reads one it finds no Hyprland lock
 # for as nested (what stays open, below). [Until the review of 8f48bdf
@@ -47,9 +48,13 @@
 # refuses the desk with), more than once:
 #   - WAYLAND_SOCKET set is refused outright: Qt's Wayland client takes the
 #     inherited descriptor it names before WAYLAND_DISPLAY, and no file names
-#     where a descriptor leads.
-#   - The target is WAYLAND_DISPLAY (wayland-0, Qt's default, when unset or
-#     empty), joined to the caller's XDG_RUNTIME_DIR when it is relative.
+#     where a descriptor leads. Set and empty too: libwayland parses it and
+#     does not fall back to WAYLAND_DISPLAY (READ by objdump of
+#     libwayland-client 1.26.0 by the review of b2e334b), so Qt would abort.
+#   - The target is WAYLAND_DISPLAY (wayland-0, libwayland's default, when
+#     unset; set and empty it is refused, because libwayland takes it as the
+#     name "" and Qt aborts -- the same reading; until the review of b2e334b
+#     this said "when unset or empty"), joined to the caller's XDG_RUNTIME_DIR when it is relative.
 #     A name with XDG_RUNTIME_DIR unset or not absolute is refused, because
 #     libwayland will not connect to one then and Qt aborts (READ in
 #     libwayland-client's strings, "XDG_RUNTIME_DIR is invalid or not set in
@@ -72,7 +77,16 @@
 #     questions list instance folders, because bash takes SHELLOPTS and
 #     BASHOPTS from its environment: an inherited noglob listed nothing and
 #     passed the desk, an inherited failglob refused a cage's child (the
-#     review of 1200764).
+#     review of 1200764). Putting it back only before (iv) passes every test
+#     too, the belt limit as for (ii) and (iii) (the review of b2e334b, its
+#     mutant mF_late).
+#   - tests/a11y/walk.py asks `--target-check` under `bash -p`. Bash honours
+#     an inherited SHELLOPTS before it reads a script, and with noexec it runs
+#     nothing, with onecmd one line, so a check asked under them answered 0
+#     unasked and walk.py reached qml (the review of b2e334b); privileged
+#     mode ignores an inherited SHELLOPTS, BASHOPTS, GLOBIGNORE and BASH_ENV
+#     and imports no function. A person running this script by hand under
+#     noexec or onecmd runs nothing at all, Qt included.
 #   - Asked (i) under the caller's XDG_RUNTIME_DIR and signature; (ii) under
 #     /run/user/<uid> and the caller's signature; (iii) under /run/user/<uid>
 #     with each instance folder there (hypr/<sig>/) as the signature; and
@@ -107,9 +121,11 @@
 # and (iv) read the real lock, and the guard sets the shell options its
 # questions need. A caller who replaces a tool the guard runs (realpath,
 # sed, dirname, bash) or runs code in its shell (an exported bash function,
-# BASH_ENV) can make it answer what it likes; that is a deliberate act, not
-# a mistaken call, and out of its scope. An `id` that lies no longer can:
-# (iv) asks no uid. [Until the review of 66a03fa this said a caller's
+# BASH_ENV, a PS4 that expands a command under an inherited xtrace) can make
+# it answer what it likes when it is run by hand; that is a deliberate act,
+# not a mistaken call, and out of its scope. walk.py's `bash -p` takes the
+# shell's half of that away there. An `id` that lies no longer can: (iv)
+# asks no uid. [Until the review of 66a03fa this said a caller's
 # environment cannot make one hold; PATH and exported functions are
 # environment. Until the review of 1200764 it named realpath, sed and id
 # alone, and an inherited SHELLOPTS=noglob passed the desk.] Run it as
@@ -157,7 +173,8 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 . "$ROOT/scripts/qa-lib.sh" || exit 2
 
 # a11y_probe_target_refusal: one sentence on stderr and 3 when WAYLAND_SOCKET
-# is set, when realpath, sed or id is missing or id names no uid, when
+# is set (empty included), when WAYLAND_DISPLAY is set and empty, when
+# realpath, sed or id is missing or id names no uid, when
 # WAYLAND_DISPLAY is a name and XDG_RUNTIME_DIR is unset or not absolute,
 # when any of the questions above shows the target to be the session's own
 # compositor, or when no socket is at the target; otherwise 0. Called before anything is
@@ -171,8 +188,12 @@ a11y_probe_target_refusal() {
   # child (the review of 1200764). Globbing is put back as the guard needs it.
   set +f
   shopt -u failglob nullglob
-  if [[ -n ${WAYLAND_SOCKET:-} ]]; then
-    echo "a11y-probe: REFUSING: WAYLAND_SOCKET (${WAYLAND_SOCKET}) hands Qt an inherited connection whose compositor this guard cannot judge; unset it and run inside a nested headless cage (F-HARNESS-143)." >&2
+  if [[ -v WAYLAND_SOCKET ]]; then
+    echo "a11y-probe: REFUSING: WAYLAND_SOCKET (${WAYLAND_SOCKET}) is set, and libwayland takes it before WAYLAND_DISPLAY -- an inherited connection whose compositor this guard cannot judge, or, empty, none at all; unset it and run inside a nested headless cage (F-HARNESS-143)." >&2
+    return 3
+  fi
+  if [[ -v WAYLAND_DISPLAY && -z $WAYLAND_DISPLAY ]]; then
+    echo "a11y-probe: REFUSING: WAYLAND_DISPLAY is set and empty, which libwayland takes as an empty name rather than wayland-0, so Qt aborts, which outside a debugger is a core dump and a crash card; unset it or name the cage's socket (F-HARNESS-143)." >&2
     return 3
   fi
   if ! command -v realpath >/dev/null 2>&1 || ! command -v sed >/dev/null 2>&1 \

@@ -1755,7 +1755,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
 # refuses a display name with no absolute runtime folder; three tests more
 # (an inherited noglob, an inherited failglob, a name with no runtime
 # folder), red on 1200764's script and on three one-decision mutants.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3204}
+# 3204 -> 3207 on 2026-12-03 (F-HARNESS-143, the lead's fourth settle, the
+# review of b2e334b): walk.py asks the guard under `bash -p`, and the guard
+# refuses an empty WAYLAND_DISPLAY and any set WAYLAND_SOCKET; three tests
+# more, red on b2e334b's script and walk.py and on three mutants.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3207}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

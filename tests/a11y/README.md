@@ -46,22 +46,30 @@ the folder the resolved target sits in with each instance folder there
 with
 `WLR_BACKENDS` and `WLR_RENDERER` unset (`<uid>` from `id -u`, never bash's
 `$UID`, which an exported `UID` sets). It refuses the same way
-`WAYLAND_SOCKET` set, `realpath`, `sed` or `id` missing or `id` naming no
+`WAYLAND_SOCKET` set (empty included), a `WAYLAND_DISPLAY` set and empty,
+`realpath`, `sed` or `id` missing or `id` naming no
 uid, a `WAYLAND_DISPLAY` that is a name while `XDG_RUNTIME_DIR` is unset or
 not absolute (libwayland will not connect then), and a target where no
 socket is (Qt aborts on a display it cannot open, a crash card outside a
 debugger). It puts globbing back before it lists instance folders, so an
-inherited `SHELLOPTS` or `BASHOPTS` does not change its answer. `a11y-probe.sh --target-check` asks
-only that, and `walk.py` asks it with the exact environment it hands Qt
-before every qml it starts, so a direct `check_bus.py` run (`KEEP_TREE=1`)
+inherited `SHELLOPTS` or `BASHOPTS` does not change the folders it lists.
+`a11y-probe.sh --target-check` asks only that, and `walk.py` asks it with
+the exact environment it hands Qt, under `bash -p`, before every qml it
+starts -- privileged mode ignores an inherited `SHELLOPTS`, `BASHOPTS`,
+`GLOBIGNORE` and `BASH_ENV` and imports no function, so an option that
+stops bash running the guard (noexec, onecmd) cannot answer for it there
+[until the review of b2e334b this paragraph said an inherited `SHELLOPTS`
+or `BASHOPTS` does not change the guard's answer; noexec and onecmd did,
+through walk.py] -- so a direct `check_bus.py` run (`KEEP_TREE=1`)
 is refused on the desk too (tests/test_a11y_probe_target.py). It fails
 OPEN where the predicate cannot tell, and these read as nested: a hard link
 or a bind mount of the desk's socket (or a `/proc/<pid>/root` path into
 another mount namespace), a desk compositor that is not Hyprland, an
 unreadable lock, a lock whose socket line or an instance folder whose name
 falls outside the predicate's patterns; and a caller who on purpose
-replaces a tool the guard runs (`realpath`, `sed`, `dirname`, `bash`) or
-runs code in its shell (an exported function, `BASH_ENV`).
+replaces a tool the guard runs (`realpath`, `sed`, `dirname`, `bash`) or,
+running the script by hand, runs code in its shell (an exported function,
+`BASH_ENV`, a `PS4` that expands a command under an inherited xtrace).
 [Until the review of 8f48bdf
 (2026-12-03) this paragraph said it refused "a target it cannot show is not
 the desk's", which reads as failing closed; it never did.]

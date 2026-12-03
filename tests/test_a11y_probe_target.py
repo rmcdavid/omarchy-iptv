@@ -21,6 +21,9 @@ uid, so an `id` that lies cannot hide the desk either. Since the review of
 inherited SHELLOPTS=noglob passed the desk, BASHOPTS=failglob refused a
 cage's child), and refuses a WAYLAND_DISPLAY that is a name while
 XDG_RUNTIME_DIR is unset or not absolute, which libwayland will not connect.
+Since the review of b2e334b walk.py asks it under `bash -p`, which ignores
+an inherited SHELLOPTS (noexec and onecmd had answered 0 unasked), and the
+guard refuses a set-but-empty WAYLAND_DISPLAY and any set WAYLAND_SOCKET.
 
 These tests drive the guard ALONE, and no Qt is ever in reach:
   - every script child runs under a constructed environment whose PATH
@@ -265,6 +268,39 @@ class ProbeTargetGuard(Base):
         self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
         self.assertNoPython()
 
+    def test_an_empty_display_or_socket_is_refused(self):
+        # libwayland takes a set WAYLAND_SOCKET before WAYLAND_DISPLAY, empty
+        # or not, and a set-but-empty WAYLAND_DISPLAY as the name "", not as
+        # wayland-0, so Qt would abort (the review of b2e334b, READ in
+        # libwayland-client by objdump). A cage-shaped runtime holds a
+        # wayland-0 socket here, so only the emptiness can refuse.
+        rt2 = os.path.join(self.tmp, "rt2")
+        os.makedirs(rt2)
+        os.chmod(rt2, 0o700)
+        os.mknod(os.path.join(rt2, "wayland-0"), stat.S_IFSOCK | 0o600)
+        for why, extra in (("WAYLAND_DISPLAY empty", {"WAYLAND_DISPLAY": ""}),
+                           ("WAYLAND_SOCKET empty", {"WAYLAND_SOCKET": ""})):
+            with self.subTest(why):
+                self.assertRefusedEverywhere(
+                    self.env(XDG_RUNTIME_DIR=rt2, WLR_BACKENDS="headless", **extra), why)
+
+    def test_an_absolute_display_needs_no_runtime_folder(self):
+        # libwayland connects to an absolute WAYLAND_DISPLAY whatever
+        # XDG_RUNTIME_DIR says, so the runtime refusal is for a NAME only: a
+        # nested socket by absolute path with the runtime folder unset or
+        # relative passes (it pins the refusal's scope; the review of
+        # b2e334b's mutant mR_rtonly, which refused every target, passed
+        # every other test).
+        sock = os.path.join(self.rt, NESTED)
+        for why, rt in (("unset", None), ("relative", "rt")):
+            with self.subTest(why):
+                env = self.env(WAYLAND_DISPLAY=sock, XDG_RUNTIME_DIR=rt, WLR_BACKENDS="headless")
+                r = self.guard(env)
+                self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+                r = self.script(env, "--target-check")
+                self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertNoPython()
+
     def test_a_name_with_no_runtime_folder_is_refused(self):
         # libwayland will not connect to a NAME when XDG_RUNTIME_DIR is unset
         # or not absolute, so Qt would abort (a crash card outside a
@@ -461,6 +497,17 @@ class WalkAsksFirst(Base):
             self.skipTest("no live Hyprland lock under %s/hypr/" % REAL_RUNTIME)
         # (b): a scratch runtime folder, the desk's socket by absolute path.
         self.assertRefusedNoLaunch(self.env(WAYLAND_DISPLAY=desk[1]), "(b)")
+
+    def test_run_and_run_stages_ignore_inherited_shell_options(self):
+        # The review of b2e334b: bash honours an inherited SHELLOPTS before it
+        # reads a script, so noexec ran nothing and onecmd one line, the
+        # check answered 0, and run() and run_stages() reached qml toward a
+        # desk. walk.py asks under `bash -p`, which ignores it.
+        for opts in ("noexec", "onecmd"):
+            with self.subTest(SHELLOPTS=opts):
+                self.assertRefusedNoLaunch(
+                    self.env(WAYLAND_DISPLAY=SOCKET, HYPRLAND_INSTANCE_SIGNATURE=SIG, SHELLOPTS=opts),
+                    "the fake desk with SHELLOPTS=%s" % opts)
 
     def test_run_and_run_stages_refuse_the_live_desk_with_an_exported_uid(self):
         desk = live_desk()

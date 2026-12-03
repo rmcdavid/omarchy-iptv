@@ -513,8 +513,10 @@ requests and raise the batch.
      target sits in, which asks no uid, with globbing put back first. It
      also refuses `WAYLAND_SOCKET` set, realpath, sed or id missing, an
      `id` that names no uid, and a display Qt could not connect to (no
-     socket at the target, or a name with no absolute XDG_RUNTIME_DIR);
-     tests/a11y/walk.py asks the same before every qml it starts. It fails OPEN where the predicate cannot tell -- a hard link or
+     socket at the target, an empty name, or a name with no absolute
+     XDG_RUNTIME_DIR); tests/a11y/walk.py asks the same, under `bash -p`
+     so that inherited shell options cannot skip it, before every qml it
+     starts. It fails OPEN where the predicate cannot tell -- a hard link or
      bind mount of the desk's socket, a desk compositor that is not
      Hyprland, and the rest the script's header lists -- so a run still
      belongs inside a nested cage. Observed

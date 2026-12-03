@@ -37440,6 +37440,63 @@ repository).
   kept with the round's evidence (settle3/gate.log), outside the
   repository.
 
+### The review of b2e334b and the fourth settle
+
+One review (no display) read b2e334b and blocked it on one false sentence;
+the lead settled it (S18 to S20 in the decisions log, the lead's calls
+under the owner's standing authority of 2026-11-09). The full gate on
+b2e334b was green (rc 0, 16:30:09 to 16:56:57, node 4313, python 3204, the
+crash journal 89 and 89; settle3/gate.log, outside the repository).
+
+- **The review (RAN, Qt behind a python3 stub, the test's own recorder and
+  an audit hook that saw 1589 Popen and 196 posix_spawn calls, all bash; the
+  crash journal 89 throughout).** Every finding of the review of 1200764
+  answered. tests/a11y/README.md said an inherited SHELLOPTS or BASHOPTS
+  does not change the guard's answer; bash honours an inherited SHELLOPTS
+  before it reads a script, so with noexec it runs nothing and with onecmd
+  one line, and `--target-check` answered 0 for the desk forms unasked,
+  while walk.py's run() and run_stages() reached their launch toward a fake
+  desk (2 each), on b2e334b and on 1200764 alike (pre-existing since C1).
+  It judged that a deliberate setting (an interactive bash records no `set
+  -n` in an exported SHELLOPTS) but the sentence false. Also: an empty
+  `WAYLAND_DISPLAY` or `WAYLAND_SOCKET` passed a cage-shaped runtime,
+  though libwayland defaults neither (READ by objdump: a set WAYLAND_SOCKET
+  is parsed with no fall-back, an empty WAYLAND_DISPLAY is the name ""), so
+  Qt would abort -- a crash card, not a window; nits: "live" left in
+  F-HARNESS-145's account of the guard, and two one-decision mutants that
+  passed every test (globbing put back only before (iv), mF_late, the belt
+  limit; and the runtime refusal widened to absolute displays, mR_rtonly).
+- **S18 (RAN, no display).** walk.py asks `--target-check` under `bash -p`
+  (privileged mode ignores an inherited SHELLOPTS, BASHOPTS, GLOBIGNORE and
+  BASH_ENV and imports no function), finding bash at /usr/bin/bash first;
+  the guard refuses any set WAYLAND_SOCKET and a set-but-empty
+  WAYLAND_DISPLAY. tests/test_a11y_probe_target.py: run() and run_stages()
+  toward the fake desk with SHELLOPTS=noexec and onecmd, refused with no
+  launch; an empty WAYLAND_DISPLAY and an empty WAYLAND_SOCKET in a runtime
+  holding a `wayland-0` socket, refused through the guard,
+  `--target-check` and the whole script; and a nested socket by absolute
+  path with XDG_RUNTIME_DIR unset or relative, passing (it pins the runtime
+  refusal to names). Green 26 of 26; on b2e334b's a11y-probe.sh and walk.py
+  2 methods red (4 failures); on walk.py without `-p` 1 (2); on the guard
+  without the empty-display refusal 1 (1); on a runtime refusal widened to
+  absolute displays 1 (2). Logs and mutant descriptions:
+  workflow-scripts/a11y13/evidence/settle4/. walk.py's `-p` is on the
+  probe's own path, so the lead ran the probe again in a nested headless
+  cage, as S15 did, on a `--no-local` clone of b2e334b with this settle's
+  diff applied (16:59:49 to 17:01:42): 380 checks, 0 failures, on
+  baseline, its nodes.json byte-identical to S15's, the crash journal 89
+  before and after (settle4/runs/L2, L2res).
+- **S19 and S20, the records.** The README, the probe's header, the test
+  docstring, the F-HARNESS-143 row and CLAUDE.md's bracket say what the
+  guard's own options cover (the folders it lists), what walk.py's `-p`
+  covers (the rest of the inherited shell), and that a by-hand run under
+  noexec or onecmd runs nothing; the header says wayland-0 is the default
+  when WAYLAND_DISPLAY is unset, not when it is empty; F-HARNESS-145 names
+  every question the guard asks.
+- The full gate on the commit that carries this section, and its log, are
+  kept with the round's evidence (settle4/gate.log), outside the
+  repository.
+
 ### Not run, and UNVERIFIED
 
 - The production layer-shell PanelWindow on Hyprland: a nested headless cage

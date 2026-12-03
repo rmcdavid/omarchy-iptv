@@ -47,10 +47,17 @@ def refuse_unless_nested(env):
     Raises TargetRefused unless it answers 0, and when it cannot be asked at
     all (no bash, no script, no answer in TARGET_CHECK_S): a guard that reads
     "could not ask" as "allowed" is the defect it exists to stop.
+
+    The guard runs under `bash -p`: privileged mode ignores an inherited
+    SHELLOPTS, BASHOPTS, GLOBIGNORE and BASH_ENV and imports no function, so
+    an option that stops bash running the guard at all (noexec, onecmd) or
+    runs code in it (xtrace with a PS4 that expands a command) cannot answer
+    0 for it (the review of b2e334b: SHELLOPTS=noexec or onecmd let run()
+    and run_stages() reach qml toward a fake desk).
     """
-    bash = shutil.which("bash") or "/usr/bin/bash"
+    bash = "/usr/bin/bash" if os.path.exists("/usr/bin/bash") else (shutil.which("bash") or "bash")
     try:
-        r = subprocess.run([bash, os.path.abspath(PROBE_SH), "--target-check"], env=env,
+        r = subprocess.run([bash, "-p", os.path.abspath(PROBE_SH), "--target-check"], env=env,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, timeout=TARGET_CHECK_S)
     except (OSError, subprocess.SubprocessError) as exc:
