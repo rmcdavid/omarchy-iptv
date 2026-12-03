@@ -37084,8 +37084,9 @@ quickshell under gdb, the crash journal 89 before and after every run.
   argv; the desk cases read the live lock, read only, and make their link in
   the test's own folder): green 14 of 14 on the tree; on 56d0f57's
   a11y-probe.sh and walk.py 11 of 14 red (the four desk cases, the amended
-  wlroots case, WAYLAND_SOCKET, `--target-check` and the three walk.py
-  cases); on one-decision mutants of the guard -- the `/run/user` questions
+  wlroots case, WAYLAND_SOCKET, `--target-check`, the nested case through
+  its `--target-check` half, and the three walk.py cases); on one-decision
+  mutants of the guard -- the `/run/user` questions
   removed 4 red ((a), (b), (c) and walk.py's (b)), the wlroots variables not
   unset 2 ((d) and the amended case), the WAYLAND_SOCKET clause removed 2,
   walk.py's call removed from run() 2 and from run_stages() 2. The case "the
@@ -37114,8 +37115,9 @@ quickshell under gdb, the crash journal 89 before and after every run.
 - **C4, the re-show scenario's scope move.** host_guide.qml asks
   `moveScopeBy(-1)` and says the scope moves one entry, G35 to G34 (it asked
   -5 and said G30; moveScopeBy steps one entry by the sign); its `inView`
-  comment says both edges, as the code and Qt's rule do. The re-show stages'
-  node lists on the final tip against P19's are in the closing runs below.
+  comment says both edges, as the code and Qt's rule do. RAN (R4, the
+  closing probe on 52292c9): all 51 node lists identical to P19's, order
+  included, the nine re-show stages among them.
 - **C5, the wall's logos on a switch.** READ in qtdeclarative v6.12.0
   `src/quick/util/qquickpixmapcache.cpp`: `#define CACHE_EXPIRE_TIME 30`,
   `#define CACHE_REMOVAL_FRACTION 4`, `static int cache_limit = 2048 *
@@ -37152,7 +37154,7 @@ quickshell under gdb, the crash journal 89 before and after every run.
   a session is over 100 ms on both trees -- both traces hold one frame of
   about 90 ms, the size of the switch-cost table's first list-to-wall
   figure -- and it is a proposal to the lead, not a change. R2, a
-  first try on the fix alone with a 5 s idle sampling after each swapped
+  first try on the fix alone with a 5 s idle, sampling after each swapped
   frame, showed every logo Ready at the first sample; sampling after the
   frame cannot tell what that frame drew, so R3 samples before it. Not
   measured: real provider logos (larger, other formats) and the real
@@ -37169,8 +37171,8 @@ quickshell under gdb, the crash journal 89 before and after every run.
   checks: MM1 (an item ending at the viewport's top counted as in view) 1;
   MM2 (the highest index marked) 2; MM3 (an index past the count kept) 1;
   MM4 (viewMarkY drops the offset) 2; MM5 (viewMark's offset negated) 4 --
-  the build round's counts. Each output is kept whole (the lane's
-  mm/mm0.log to mm5.log).
+  the build round's counts. Each output is kept whole in the lane's
+  scratch evidence (mm/mm0.log to mm5.log), not in the repository.
 
 | run | when | what | tree | verdict |
 |---|---|---|---|---|
@@ -37178,6 +37180,17 @@ quickshell under gdb, the crash journal 89 before and after every run.
 | R2 | 13:38:24-13:38:38 | the logo host, 5 s in list mode, sampled after each swapped frame (1 quickshell) | 1b63d97's Guide.qml | it carries logos (16 of 16 in-view tiles name one); every switch read all Ready at its first sample, which comes after the frame; superseded by R3 |
 | R3 | 13:39:22-13:50:42 | the logo host, 330 s in list mode, sampled at afterAnimating (2 quickshell) | 6ab3c63's Guide.qml (the red arm), then 1b63d97's | the C5 table |
 | MM | 13:50-14:06 | node suite (no display) | a clone of 1b63d97, and MM1 to MM5 | above |
+| R4 | 14:08:59-14:10:50 | a11y-probe.sh, the closing probe | a clone of 52292c9 | **380 checks, 0 failures, on baseline**; its 51 node lists identical to P19's, order included |
+
+The closing runs on the committed tip, after R4: the guard's tests again
+on 52292c9's files (no display; the stub and the recorder keep Qt out of
+reach): green 14 of 14, red 11 of 14 on 56d0f57's a11y-probe.sh and
+walk.py, and 4, 2, 2, 2 and 2 on the five mutants above; `git apply
+--check` over the 20 patches in spikes/key-mutations and the 3 in
+spikes/open-mutations: all apply; the private-id scan from 6ab3c63
+prints 0; the python count by discovery is 3195, the floor raised to it
+(node 4313, unchanged). The full gate on the commit that carries this
+paragraph is in the lane's return, for the lead to add at the merge.
 
 ### Not run, and UNVERIFIED
 
