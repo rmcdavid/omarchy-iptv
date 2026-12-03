@@ -1113,13 +1113,21 @@ def hidden_on_bus(nodes, label, form_open=False, sources_open=False, rb=None, co
     the list's rows on the wall -- or any channel node at all behind Sources
     or a form. With `rb` (the scenario's readback) the list's name is read
     from the guide's copy table. With `column_hidden`, any node of the group
-    column (D-A11Y-13)."""
+    column (D-A11Y-13).
+
+    Every caller passes `rb` since the review of 56d0f57 (2026-12-03): the
+    channel lists' and the column's names come from the guide's copy table
+    through it, never from a literal here, and a readback that lacks them is
+    itself a finding, so the check goes red rather than matching nothing."""
     out = []
     rb = rb or {}
-    prefix = rb.get("channelsPrefix") or "Channels in "
+    prefix = rb.get("channelsPrefix")
+    groups_name = rb.get("groupsName")
+    if not prefix or not groups_name:
+        out.append(("readback", "no channelsPrefix or groupsName: the guide's copy table was not read"))
+        prefix = prefix or "\0"
     up = parents(nodes)
     column = set(rb.get("columnEntries") or [])
-    groups_name = rb.get("groupsName") or "Groups"
     for i, n in enumerate(nodes):
         role, name = n["role"], n.get("name") or ""
         if role == "list item" and CHANNEL_ROW_RE.search(name):
@@ -1167,17 +1175,18 @@ def check_sources_4c():
     # button or closed panel, and Sources with no form offers no form button.
     nodes, rb = guide("query")
     if nodes:
-        found = hidden_on_bus(nodes, "Provider")
+        found = hidden_on_bus(nodes, "Provider", rb=rb.get("LATE"))
         check("L2-SRC-40", not found,
               "D-A11Y-12: the plain guide puts nothing it does not show on the bus -- no remove dialog, "
-              "form or form button, no Sources list or row, no closed panel, no channel-number alert",
+              "form or form button, no Sources list or row, no closed panel, no channel-number alert; and "
+              "(D-A11Y-16) no channel row or tile off its shown channel list, the hidden wall's tiles among them",
               "hidden nodes on the bus: %r" % [(r, shown(n)) for r, n in found])
     nodes, rb = guide("sourcesrow")
     if nodes:
-        found = hidden_on_bus(nodes, "cdn.test", sources_open=True)
+        found = hidden_on_bus(nodes, "cdn.test", sources_open=True, rb=rb.get("LATE"))
         check("L2-SRC-41", not found,
               "D-A11Y-12: the Sources view with no form open puts no form, form button or closed "
-              "dialog on the bus", "hidden nodes on the bus: %r" % [(r, shown(n)) for r, n in found])
+              "dialog on the bus; and (D-A11Y-16) no channel row or tile, which Sources hides", "hidden nodes on the bus: %r" % [(r, shown(n)) for r, n in found])
 
     # E1: the Label field through the key path (one Backspace on the `:` of
     # a typed `user:pass@host`) and the paste path (the range before
@@ -1233,11 +1242,11 @@ def check_sources_4c():
     # all, so nothing of the label reaches the bus however it reads.
     nodes, rb = guide("rbfeffguide")
     if nodes:
-        found = hidden_on_bus(nodes, "cdn.test")
+        found = hidden_on_bus(nodes, "cdn.test", rb=rb.get("LATE"))
         leaked = cred_leaks(nodes)
         check("L2-SRC-52", not found and not leaked,
               "D-A11Y-12 (round 4c, E6): the plain guide over a stored credentialed label holds no Sources "
-              "node and no piece of the label",
+              "node and no piece of the label; and (D-A11Y-16) no channel row or tile off its shown channel list",
               "hidden nodes %r; %s" % ([(r, shown(n)) for r, n in found], "; ".join(leaked)))
 
     # E4: a dotted username before a later `@`, submitted: the fetching
@@ -1338,7 +1347,7 @@ def check_sources_4d():
               "D-A11Y-12 (round 4d, F5): with Sources opened from the first-run form, the Sources view is on the bus "
               "and no field of the form behind it is",
               "Sources shown %r; form fields on the bus %r" % (shown_sources, [(shown(n["name"]), shown(n.get("text"))) for n in fields]))
-        found = hidden_on_bus(nodes, "Provider", sources_open=True)
+        found = hidden_on_bus(nodes, "Provider", sources_open=True, rb=late)
         leaked = cred_leaks(nodes)
         check("L2-SRC-67", not found and not leaked and all((late.get("intact") or {}).get(f) is True for f in ("playlist", "epg")),
               "D-A11Y-12 (round 4d, F5): nothing hidden and no piece of the form's credentials is on the bus, and the "
