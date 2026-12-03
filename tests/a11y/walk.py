@@ -36,7 +36,8 @@ class TargetRefused(RuntimeError):
     """scripts/a11y-probe.sh --target-check refused the target (or could not be
     asked): a question showed it to be the session's own compositor, or
     WAYLAND_SOCKET was set, or realpath, sed or id is missing, or `id` named
-    no uid, or no socket is there. A compositor the guard merely cannot
+    no uid, or WAYLAND_DISPLAY is a name with no absolute XDG_RUNTIME_DIR, or
+    no socket is there. A compositor the guard merely cannot
     place is NOT refused (the script's header, what stays open)."""
 
 

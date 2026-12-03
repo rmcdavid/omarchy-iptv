@@ -509,11 +509,12 @@ requests and raise the batch.
      socket `WAYLAND_DISPLAY` names, made absolute and asked of
      `qa_target_nested` with the wlroots variables unset, under the
      caller's runtime folder, the real one (`id -u`, never `$UID`) with
-     every live Hyprland signature, and the folder the resolved target sits
-     in, which asks no uid. It also refuses `WAYLAND_SOCKET` set, realpath,
-     sed or id missing, an `id` that names no uid, and a target where no
-     socket is; tests/a11y/walk.py asks the same before every qml it
-     starts. It fails OPEN where the predicate cannot tell -- a hard link or
+     each Hyprland instance folder there, and the folder the resolved
+     target sits in, which asks no uid, with globbing put back first. It
+     also refuses `WAYLAND_SOCKET` set, realpath, sed or id missing, an
+     `id` that names no uid, and a display Qt could not connect to (no
+     socket at the target, or a name with no absolute XDG_RUNTIME_DIR);
+     tests/a11y/walk.py asks the same before every qml it starts. It fails OPEN where the predicate cannot tell -- a hard link or
      bind mount of the desk's socket, a desk compositor that is not
      Hyprland, and the rest the script's header lists -- so a run still
      belongs inside a nested cage. Observed

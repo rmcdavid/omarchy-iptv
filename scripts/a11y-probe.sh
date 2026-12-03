@@ -30,8 +30,9 @@
 # script asks whether that compositor is the desk's, and when a question shows
 # it is, it says so in one sentence and exits 3, a status it gives for nothing
 # else; it refuses the same way WAYLAND_SOCKET set, realpath, sed or id
-# missing, an `id` that names no uid, and a target where no socket is. It
-# does NOT refuse a compositor
+# missing, an `id` that names no uid, a WAYLAND_DISPLAY that is a name while
+# XDG_RUNTIME_DIR is unset or not absolute, and a target where no socket is.
+# It does NOT refuse a compositor
 # it merely cannot place: the predicate reads one it finds no Hyprland lock
 # for as nested (what stays open, below). [Until the review of 8f48bdf
 # (2026-12-03) this paragraph said it refused "when it cannot tell" too; the
@@ -48,8 +49,14 @@
 #     inherited descriptor it names before WAYLAND_DISPLAY, and no file names
 #     where a descriptor leads.
 #   - The target is WAYLAND_DISPLAY (wayland-0, Qt's default, when unset or
-#     empty), joined to the caller's XDG_RUNTIME_DIR when it is relative
-#     (/run/user/<uid> when that is unset or not absolute). <uid> is the
+#     empty), joined to the caller's XDG_RUNTIME_DIR when it is relative.
+#     A name with XDG_RUNTIME_DIR unset or not absolute is refused, because
+#     libwayland will not connect to one then and Qt aborts (READ in
+#     libwayland-client's strings, "XDG_RUNTIME_DIR is invalid or not set in
+#     the environment", by the review of 1200764; not measured); until that
+#     review the guard judged such a name under /run/user/<uid> instead. An
+#     absolute WAYLAND_DISPLAY is judged with /run/user/<uid> standing in for
+#     a runtime folder that is unset or not absolute. <uid> is the
 #     process's own, read with `id -u`, never bash's $UID: bash takes UID
 #     from its environment when it is there, and the review of 8f48bdf
 #     (2026-12-03) drove an exported UID=1001 past the guard with a dropped
@@ -59,7 +66,13 @@
 #     question only: the predicate reads either as "a cage's child", and a
 #     stray one in the desk's environment would pass the desk. The question
 #     here is whether the SOCKET is the desk's; a cage's child passes because
-#     no live Hyprland's lock names its socket.
+#     no Hyprland lock in the folders asked names its socket (a stale lock
+#     left there that names it would refuse it, which fails closed).
+#   - Globbing is put back (`set +f`, failglob and nullglob off) before the
+#     questions list instance folders, because bash takes SHELLOPTS and
+#     BASHOPTS from its environment: an inherited noglob listed nothing and
+#     passed the desk, an inherited failglob refused a cage's child (the
+#     review of 1200764).
 #   - Asked (i) under the caller's XDG_RUNTIME_DIR and signature; (ii) under
 #     /run/user/<uid> and the caller's signature; (iii) under /run/user/<uid>
 #     with each instance folder there (hypr/<sig>/) as the signature; and
@@ -91,11 +104,15 @@
 # [A-Za-z0-9._/-], an instance folder whose name falls outside [A-Za-z0-9_]
 # -- all of which read as nested. None of the predicate's holds on this
 # machine, and no mistaken environment makes one hold, because (ii), (iii)
-# and (iv) read the real lock. A caller who REPLACES realpath, sed or id --
-# on PATH, or as an exported bash function -- can make the guard answer
-# what it likes; that is a deliberate act, not a mistaken call, and out of
-# its scope. [Until the review of 66a03fa this said a caller's environment
-# cannot make one hold; PATH and exported functions are environment.] Run it as
+# and (iv) read the real lock, and the guard sets the shell options its
+# questions need. A caller who replaces a tool the guard runs (realpath,
+# sed, dirname, bash) or runs code in its shell (an exported bash function,
+# BASH_ENV) can make it answer what it likes; that is a deliberate act, not
+# a mistaken call, and out of its scope. An `id` that lies no longer can:
+# (iv) asks no uid. [Until the review of 66a03fa this said a caller's
+# environment cannot make one hold; PATH and exported functions are
+# environment. Until the review of 1200764 it named realpath, sed and id
+# alone, and an inherited SHELLOPTS=noglob passed the desk.] Run it as
 # the child of a nested headless cage on a private D-Bus
 # (scripts/dev-harness/private-bus.sh; docs/QA-RESULTS.md holds the command
 # of every recorded run). Until the review of 56d0f57 the guard asked the
@@ -140,13 +157,20 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 . "$ROOT/scripts/qa-lib.sh" || exit 2
 
 # a11y_probe_target_refusal: one sentence on stderr and 3 when WAYLAND_SOCKET
-# is set, when realpath, sed or id is missing or id names no uid, when any of
-# the questions above shows the target to be the session's own compositor, or
-# when no socket is at the target; otherwise 0. Called before anything is
+# is set, when realpath, sed or id is missing or id names no uid, when
+# WAYLAND_DISPLAY is a name and XDG_RUNTIME_DIR is unset or not absolute,
+# when any of the questions above shows the target to be the session's own
+# compositor, or when no socket is at the target; otherwise 0. Called before anything is
 # built or started. The uid is the process's own (`id -u`), never bash's
 # $UID, which bash takes from the environment when it is there.
 a11y_probe_target_refusal() {
   local wl=${WAYLAND_DISPLAY:-wayland-0} rt=${XDG_RUNTIME_DIR:-} uid real target d s
+  # The questions below list instance folders with a glob, and bash takes
+  # SHELLOPTS and BASHOPTS from its environment: an inherited noglob emptied
+  # those lists and passed the desk, an inherited failglob refused a cage's
+  # child (the review of 1200764). Globbing is put back as the guard needs it.
+  set +f
+  shopt -u failglob nullglob
   if [[ -n ${WAYLAND_SOCKET:-} ]]; then
     echo "a11y-probe: REFUSING: WAYLAND_SOCKET (${WAYLAND_SOCKET}) hands Qt an inherited connection whose compositor this guard cannot judge; unset it and run inside a nested headless cage (F-HARNESS-143)." >&2
     return 3
@@ -162,6 +186,10 @@ a11y_probe_target_refusal() {
     return 3
   fi
   real=/run/user/$uid
+  if [[ $wl != /* && $rt != /* ]]; then
+    echo "a11y-probe: REFUSING: WAYLAND_DISPLAY ($wl) is a name and XDG_RUNTIME_DIR is unset or not absolute, so libwayland will not connect and Qt aborts, which outside a debugger is a core dump and a crash card; run it inside a nested headless cage (F-HARNESS-143)." >&2
+    return 3
+  fi
   [[ $rt == /* ]] || rt=$real
   target=$wl
   [[ $target == /* ]] || target="$rt/$target"

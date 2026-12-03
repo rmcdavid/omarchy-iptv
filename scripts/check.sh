@@ -1750,7 +1750,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
 # red on 66a03fa's script and on the guard without that question. The
 # unset-display test is given a socket so it can go red for its own
 # decision (mutant mD), where the no-socket refusal had answered for it.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3201}
+# 3201 -> 3204 on 2026-12-03 (F-HARNESS-143, the lead's third settle, the
+# review of 1200764): the guard puts globbing back before its questions and
+# refuses a display name with no absolute runtime folder; three tests more
+# (an inherited noglob, an inherited failglob, a name with no runtime
+# folder), red on 1200764's script and on three one-decision mutants.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3204}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -40,14 +40,18 @@ anything, a target one of its questions SHOWS to be the desk's (exit 3, one
 sentence): the socket `WAYLAND_DISPLAY` names, resolved to an absolute path,
 read by `qa_target_nested` as the session's own under the caller's runtime
 folder and signature, under `/run/user/<uid>` with the caller's signature,
-or under `/run/user/<uid>` with any live instance's signature, or under
-the folder the resolved target sits in with any instance there (which asks
-no uid, so an `id` that lies cannot hide the desk), each asked with
+or under `/run/user/<uid>` with each instance folder's signature, or under
+the folder the resolved target sits in with each instance folder there
+(which asks no uid, so an `id` that lies cannot hide the desk), each asked
+with
 `WLR_BACKENDS` and `WLR_RENDERER` unset (`<uid>` from `id -u`, never bash's
 `$UID`, which an exported `UID` sets). It refuses the same way
 `WAYLAND_SOCKET` set, `realpath`, `sed` or `id` missing or `id` naming no
-uid, and a target where no socket is (Qt aborts on a display it cannot
-open, a crash card outside a debugger). `a11y-probe.sh --target-check` asks
+uid, a `WAYLAND_DISPLAY` that is a name while `XDG_RUNTIME_DIR` is unset or
+not absolute (libwayland will not connect then), and a target where no
+socket is (Qt aborts on a display it cannot open, a crash card outside a
+debugger). It puts globbing back before it lists instance folders, so an
+inherited `SHELLOPTS` or `BASHOPTS` does not change its answer. `a11y-probe.sh --target-check` asks
 only that, and `walk.py` asks it with the exact environment it hands Qt
 before every qml it starts, so a direct `check_bus.py` run (`KEEP_TREE=1`)
 is refused on the desk too (tests/test_a11y_probe_target.py). It fails
@@ -55,8 +59,9 @@ OPEN where the predicate cannot tell, and these read as nested: a hard link
 or a bind mount of the desk's socket (or a `/proc/<pid>/root` path into
 another mount namespace), a desk compositor that is not Hyprland, an
 unreadable lock, a lock whose socket line or an instance folder whose name
-falls outside the predicate's patterns; and a caller who replaces
-`realpath`, `sed` or `id` on purpose (on PATH or as an exported function).
+falls outside the predicate's patterns; and a caller who on purpose
+replaces a tool the guard runs (`realpath`, `sed`, `dirname`, `bash`) or
+runs code in its shell (an exported function, `BASH_ENV`).
 [Until the review of 8f48bdf
 (2026-12-03) this paragraph said it refused "a target it cannot show is not
 the desk's", which reads as failing closed; it never did.]

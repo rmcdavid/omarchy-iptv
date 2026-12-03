@@ -37375,6 +37375,71 @@ display.
   kept with the round's evidence (settle2/gate.log), outside the
   repository.
 
+### The review of 1200764 and the third settle
+
+One review (no display) read 1200764 and blocked it; the lead settled it
+(S14 to S17 in the decisions log, the lead's calls under the owner's
+standing authority of 2026-11-09). The full gate on 1200764 was green
+(rc 0, 15:56:24 to 16:24:51, node 4313, python 3201, qml spec 114,
+predicates 905, stub 48, a11y fidelity 35, board 854 rows with 0
+disagreements, the crash journal 89 and 89; settle2/gate.log, outside the
+repository).
+
+- **The review (RAN, Qt behind a python3 stub, a launch recorder and an
+  audit hook that saw no Qt spawn; the crash journal 89 throughout).** Every
+  finding of the reviews of 66a03fa answered. The fourth question refused
+  (a), (b) and (c) with an `id` that lies (1001, 0, 1000 exiting 1),
+  `BASH_FUNC_id%%`, `fakeroot --` and `unshare -r`; nested targets passed in
+  a scratch runtime with no hypr/, beside a lock naming another socket, and
+  in a fake real runtime whose lock names another; its one-decision mutants
+  went red but one, (iv) without its wlroots unset (q4d), which (iii)
+  answered for. It got past the guard with `SHELLOPTS=noglob` (also
+  noglob:pipefail, noglob:errexit, or a `BASH_ENV` that runs `set -f`):
+  bash takes SHELLOPTS from its environment, the instance-folder loops
+  listed nothing, and (a), (b) and (c) answered 0 -- the (iii) half
+  pre-existing on 8f48bdf and 66a03fa -- while `BASHOPTS=failglob` made a
+  cage's child (no hypr/ folder) answer 1, new with (iv). Also: the
+  three repeated L2-BAR ids are two checks sharing an id, not guide()
+  repeats; a WAYLAND_DISPLAY name with XDG_RUNTIME_DIR unset or relative
+  was judged under /run/user/<uid>, where libwayland will not connect (READ
+  in its strings); nits on the carve-out's wording, "live" instance
+  folders, the ply28-p13 scenario.sh, and the m1iv mutant description kept
+  outside the repository (corrected there).
+- **S14 (RAN, no display).** The guard runs `set +f` and turns failglob and
+  nullglob off before its questions, and refuses a WAYLAND_DISPLAY that is
+  a name while XDG_RUNTIME_DIR is unset or not absolute.
+  tests/test_a11y_probe_target.py: an inherited `SHELLOPTS` (noglob, and
+  noglob:pipefail) against (a) through the guard, `--target-check` and the
+  whole script; an inherited `BASHOPTS=failglob` on a cage-shaped nested
+  target (a runtime with no hypr/); a name with XDG_RUNTIME_DIR unset or
+  relative, refused with the runtime sentence; and, in the lying-`id` test,
+  (a) with a stray WLR_BACKENDS. Green 23 of 23; red on 1200764's script 3
+  methods (5 failures); on a guard without the shell-option line 2 (3); on
+  one without the runtime refusal 1 (2); on (iv) without its unset 1 (1).
+  Logs and mutant descriptions: workflow-scripts/a11y13/evidence/settle3/.
+- **S15, the probe in a cage (RAN by the lead, 16:25:55 to 16:27:48).**
+  `scripts/a11y-probe.sh` on a `--no-local` clone of 1200764 with the third
+  settle's diff applied, in a nested headless cage (`WLR_BACKENDS=headless`,
+  `WLR_RENDERER=pixman`, `WLR_LIBINPUT_NO_DEVICES=1`) on private-bus.sh's
+  private D-Bus, `DISPLAY`, `WAYLAND_DISPLAY`, `WAYLAND_SOCKET`,
+  `HYPRLAND_INSTANCE_SIGNATURE`, `QT_QPA_PLATFORMTHEME` and
+  `OMARCHY_IPTV_HARNESS_DIR` unset, a short scratch `TMPDIR` and
+  `XDG_RUNTIME_DIR` (the cage's child: `wayland-0` there, `id` 1000), under
+  the heavy lock: 380 checks, 0 failures, on baseline; its nodes.json
+  byte-identical to the fix lane's R4 and to the review of 66a03fa's P1;
+  the crash journal 89 before and after. So the guard as it now stands
+  passes a cage's child. Kept: settle3/runs/.
+- **S16 and S17, the records.** F-HARNESS-146 separates the L2-BAR-04
+  collision (check_bus.py's check_one and check, about lines 472 and 486,
+  one id for two checks) from the guide() repeats; F-HARNESS-145 reads the
+  ply28-p13 scenario.sh as it is; the carve-out names realpath, sed,
+  dirname and bash, exported functions and BASH_ENV; "live" is dropped
+  from the instance folders the guard asks, which may be stale (a stale
+  lock naming a cage's socket refuses it, failing closed).
+- The full gate on the commit that carries this section, and its log, are
+  kept with the round's evidence (settle3/gate.log), outside the
+  repository.
+
 ### Not run, and UNVERIFIED
 
 - The production layer-shell PanelWindow on Hyprland: a nested headless cage

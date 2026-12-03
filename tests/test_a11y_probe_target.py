@@ -9,14 +9,18 @@ predicate more than once: WAYLAND_SOCKET is refused outright; the target is
 resolved to an absolute path; each question is asked with WLR_BACKENDS and
 WLR_RENDERER unset; and it is asked under the caller's runtime folder and
 signature, under /run/user/<uid> with the caller's signature, and under
-/run/user/<uid> with each live instance's signature. tests/a11y/walk.py asks
+/run/user/<uid> with each instance folder's signature. tests/a11y/walk.py asks
 `a11y-probe.sh --target-check` with the exact environment it hands Qt before
 every qml it starts. Since the review of 8f48bdf (2026-12-03) <uid> is read
 with `id -u`, never bash's $UID, which an exported UID sets, and a target
 where no socket is is refused too, because Qt aborts on a display it cannot
 open. Since the review of 66a03fa it also asks under the folder the
 resolved target sits in, with each instance folder there, which needs no
-uid, so an `id` that lies cannot hide the desk either.
+uid, so an `id` that lies cannot hide the desk either. Since the review of
+1200764 it puts globbing back before it lists instance folders (an
+inherited SHELLOPTS=noglob passed the desk, BASHOPTS=failglob refused a
+cage's child), and refuses a WAYLAND_DISPLAY that is a name while
+XDG_RUNTIME_DIR is unset or not absolute, which libwayland will not connect.
 
 These tests drive the guard ALONE, and no Qt is ever in reach:
   - every script child runs under a constructed environment whose PATH
@@ -245,6 +249,35 @@ class ProbeTargetGuard(Base):
                 self.assertRefusedEverywhere(env, why)
                 self.assertIn("no socket", self.guard(env).stderr.decode("utf-8", "replace"))
 
+    def test_an_inherited_failglob_does_not_refuse_a_nested_target(self):
+        # The review of 1200764: bash takes BASHOPTS from its environment,
+        # and with failglob a guard question whose glob matched nothing
+        # failed, so a cage's child (a runtime folder with no hypr/) was
+        # refused. The guard puts globbing back before it asks.
+        rt2 = os.path.join(self.tmp, "rt2")
+        os.makedirs(rt2)
+        os.chmod(rt2, 0o700)
+        os.mknod(os.path.join(rt2, "wayland-0"), stat.S_IFSOCK | 0o600)
+        env = self.env(XDG_RUNTIME_DIR=rt2, WLR_BACKENDS="headless", BASHOPTS="failglob")
+        r = self.guard(env)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        r = self.script(env, "--target-check")
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertNoPython()
+
+    def test_a_name_with_no_runtime_folder_is_refused(self):
+        # libwayland will not connect to a NAME when XDG_RUNTIME_DIR is unset
+        # or not absolute, so Qt would abort (a crash card outside a
+        # debugger); the guard used to judge such a name under
+        # /run/user/<uid> instead (the review of 1200764).
+        for why, env in (("unset", self.env(WAYLAND_DISPLAY=NESTED, XDG_RUNTIME_DIR=None,
+                                            WLR_BACKENDS="headless")),
+                         ("relative", self.env(WAYLAND_DISPLAY=NESTED, XDG_RUNTIME_DIR="rt",
+                                               WLR_BACKENDS="headless"))):
+            with self.subTest(why):
+                self.assertRefusedEverywhere(env, why)
+                self.assertIn("XDG_RUNTIME_DIR", self.guard(env).stderr.decode("utf-8", "replace"))
+
     def test_an_id_that_names_no_uid_is_refused(self):
         # The guard reads its uid with `id -u`; an answer that is not a
         # number cannot name the runtime folder, so the guard refuses rather
@@ -316,9 +349,24 @@ class ProbeTargetDesk(Base):
         os.symlink(self.desk, os.path.join(self.rt, "wayland-9"))
         for why, env in (("(a)", self.env(WAYLAND_DISPLAY=self.name, XDG_RUNTIME_DIR=REAL_RUNTIME)),
                          ("(b)", self.env(WAYLAND_DISPLAY=self.desk)),
-                         ("(c)", self.env(WAYLAND_DISPLAY="wayland-9"))):
+                         ("(c)", self.env(WAYLAND_DISPLAY="wayland-9")),
+                         # the fourth question unsets the wlroots variables
+                         # too (the review of 1200764, its mutant q4d)
+                         ("(a) with a stray WLR_BACKENDS",
+                          self.env(WAYLAND_DISPLAY=self.name, XDG_RUNTIME_DIR=REAL_RUNTIME,
+                                   WLR_BACKENDS="headless"))):
             with self.subTest(case=why):
                 self.assertRefusedEverywhere(env, "%s with an id that says 1001" % why)
+
+    def test_an_inherited_noglob_does_not_pass_the_desk(self):
+        # The review of 1200764: bash takes SHELLOPTS from its environment,
+        # and with noglob the instance-folder questions listed nothing, so
+        # (a) passed the live desk. The guard puts globbing back first.
+        for opts in ("noglob", "noglob:pipefail"):
+            with self.subTest(SHELLOPTS=opts):
+                self.assertRefusedEverywhere(
+                    self.env(WAYLAND_DISPLAY=self.name, XDG_RUNTIME_DIR=REAL_RUNTIME, SHELLOPTS=opts),
+                    "(a) with SHELLOPTS=%s" % opts)
 
     def test_a_stray_wlroots_variable(self):
         # (d) the desk's own environment with a stray wlroots variable.
