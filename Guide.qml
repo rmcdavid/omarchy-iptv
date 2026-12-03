@@ -1189,6 +1189,7 @@ Item {
       root.groupAxis = { count: 0, narrows: true, soleGroup: "" }
       root.groupNames = []
       groupModel.clear()
+      if (!groupList.populated) groupList.mark = null
       root.groupSignature = ""
       root.groupsDirty = true
       return
@@ -1222,6 +1223,7 @@ Item {
     if (signature === root.groupSignature) return
     root.groupSignature = signature
     groupModel.clear()
+    if (!groupList.populated) groupList.mark = null
     for (var j = 0; j < entries.length; j++) {
       groupModel.append({ scopeId: entries[j].id, label: entries[j].label, count: entries[j].count, kind: entries[j].kind })
     }
@@ -1345,6 +1347,71 @@ Item {
       originY: view.originY, contentHeight: view.contentHeight,
       peek: peek, index: index, count: count })
   }
+
+  // D-A11Y-13 and D-A11Y-16 (2026-12-03): an item view holds no delegate
+  // while it is hidden. Qt 6.12 writes each in-view delegate ROOT's
+  // accessibility from its geometry at every full layout of a ListView or
+  // GridView (QQuickItemViewFxItem::setVisible, `isAccessible = visible`,
+  // upstream 0d2f739 for QTBUG-100866). That is the bit `Accessible.ignored`
+  // reads and sets, the write emits nothing, and a view is laid out at every
+  // polish of a shown window and by positionViewAt*, hidden or not. So a
+  // delegate root's `Accessible.ignored` held only until its view's next
+  // layout, and a hidden view's delegates were on the bus: the group column
+  // behind Sources and the forms and on the wall (D-A11Y-13), the hidden
+  // wall's tiles beside the list's rows, the rows on the wall and behind
+  // Sources and the forms, and the Sources rows in the plain guide
+  // (D-A11Y-16). Measured in a nested headless cage: a hardware watchpoint
+  // names that one store as the only writer of the bit, and with the store
+  // removed the hidden delegates leave the bus (QA-RESULTS, 2026-12-03).
+  //
+  // So the column, the wall, the list and the Sources list each bind their
+  // model to their own `populated`, which follows their visibility here, and
+  // carry `Accessible.ignored: !visible` themselves: a view is no delegate,
+  // and its own bit holds. Hiding marks where the view stands
+  // (Model.viewMark) and drops the model, so the view has no delegate to
+  // publish. Showing brings the model back, which starts the view from its
+  // top, and puts it where it stood -- unless what it shows changed while it
+  // was hidden, which sent a view that kept its delegates to its top too
+  // (the mark is dropped then: onRowCountChanged, onSourceRowCountChanged
+  // and rebuildGroups) -- and then brings the cursor or the scope's entry
+  // into view (`reveal`): on the wall nothing positions the column, so a
+  // scope moved there came back out of view (D-A11Y-17). What this does not
+  // cover: an event-driven screen reader. FxItem::setVisible posts no
+  // accessibility event, so whether one heard these nodes come and go is not
+  // known (read in the Qt sources, not measured); the probe walks the tree.
+  // Nor the cache buffer of a view that is shown: rows a refill makes stay on
+  // the bus until the view's next full layout culls them (D-A11Y-18, open).
+  function viewVisibility(view, reveal) {
+    if (view.visible === view.populated) return
+    if (!view.visible) {
+      var items = []
+      var kids = view.contentItem.children
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i]
+        if (k && typeof k.index === "number") items.push({ index: k.index, y: k.y, height: k.height })
+      }
+      view.mark = Model.viewMark(items, view.contentY)
+      view.populated = false
+      return
+    }
+    view.populated = true
+    var mark = view.mark
+    view.mark = null
+    var at = Model.viewMarkIndex(mark, view.count)
+    if (at >= 0) {
+      view.positionViewAtIndex(at, ListView.Beginning)
+      var item = view.itemAtIndex(at)
+      if (item) view.contentY = Model.viewMarkY(mark, item.y)
+    }
+    Qt.callLater(reveal)
+  }
+
+  // A change to what a hidden view shows drops its mark (viewVisibility).
+  onRowCountChanged: {
+    if (!resultList.populated) resultList.mark = null
+    if (!channelWall.populated) channelWall.mark = null
+  }
+  onSourceRowCountChanged: if (!sourceListView.populated) sourceListView.mark = null
 
   function moveCursorBy(delta, wrap) {
     if (root.rowCount === 0) return
@@ -3437,13 +3504,21 @@ Item {
                 anchors.bottom: pinnedSeparator.top
                 anchors.bottomMargin: Style.space(6)
                 width: root.columnWidth
-                model: groupModel
+                // D-A11Y-13: no entry while the column is hidden -- behind
+                // Sources and the forms, on the wall, with no channels -- and
+                // the list itself off the bus then (root.viewVisibility).
+                property bool populated: false
+                property var mark: null
+                model: groupList.populated ? groupModel : null
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 cacheBuffer: root.groupEntryHeight * 4
+                Accessible.ignored: !visible
                 Accessible.role: Accessible.List
                 Accessible.name: root.copy.accessibleGroups
                 onHeightChanged: root.positionColumn()
+                onVisibleChanged: root.viewVisibility(groupList, root.positionColumn)
+                Component.onCompleted: root.viewVisibility(groupList, root.positionColumn)
 
                 delegate: Item {
                   id: groupRow
@@ -3461,14 +3536,12 @@ Item {
 
                   width: ListView.view.width
                   height: isHeader ? root.groupEntryHeight + Style.space(10) : root.groupEntryHeight
-                  // D-A11Y-12, round 4c: NOT taken off the bus while the column
-                  // is hidden (behind Sources and the forms), because the lever
-                  // does not hold here: measured in a nested cage, this
-                  // delegate's `Accessible.ignored`, even a constant `true`,
-                  // reads false again within 700 ms of the delegate being made,
-                  // and the entry stays on the bus; the same delegate shape in
-                  // a standalone probe stays off. The cause is not found, so
-                  // the column's list and entries are left as they were.
+                  // D-A11Y-13: no `Accessible.ignored` here. On a delegate
+                  // root it holds only until the view's next layout, which
+                  // writes the root's accessibility from its geometry
+                  // (root.viewVisibility); round 4c saw a constant `true` read
+                  // false again within 700 ms. The entries leave the bus
+                  // because a hidden column has none.
                   Accessible.role: isHeader ? Accessible.Heading : Accessible.ListItem
                   Accessible.name: Model.scopeEntryAccessibleName({ label: label, count: count, kind: kind })
                   Accessible.selected: selected
@@ -3706,7 +3779,11 @@ Item {
                 width: Math.min(parent.width, root.wallGeom.gridWidth)
                 height: parent.height
                 anchors.horizontalCenter: parent.horizontalCenter
-                model: root.rowCount
+                // D-A11Y-16: no tile while the wall is hidden (list mode,
+                // Sources and the forms; root.viewVisibility).
+                property bool populated: false
+                property var mark: null
+                model: channelWall.populated ? root.rowCount : 0
                 clip: true
                 cellWidth: root.wallGeom.cellWidth
                 cellHeight: root.wallGeom.cellHeight
@@ -3723,6 +3800,8 @@ Item {
                 // after open() returns. Without this the wall reopens with the
                 // cursor off screen.
                 onHeightChanged: root.scrollToCursor()
+                onVisibleChanged: root.viewVisibility(channelWall, root.scrollToCursor)
+                Component.onCompleted: root.viewVisibility(channelWall, root.scrollToCursor)
                 Accessible.role: Accessible.List
                 Accessible.name: root.copy.accessibleChannels + Model.scopeName(root.effectiveScope)
                 // Both views exist at all times and carry the SAME role and
@@ -3730,10 +3809,10 @@ Item {
                 // identical channel lists and the hidden one is indexed.
                 // This takes the hidden LIST off the bus and not its tiles:
                 // an ignored container's descendants are re-parented (measured
-                // in round 4c, D-A11Y-12's lever note at removeDialog), so
-                // each tile carries the lever itself (round 4d, below). Until
-                // then a hidden wall's tiles stayed, beside the list's rows,
-                // which is what D-A11Y-10's duplicate rows were.
+                // in round 4c, D-A11Y-12's lever note at removeDialog). Round
+                // 4d gave each tile the lever itself, which held only until
+                // the wall's next layout (D-A11Y-16); a hidden wall now has no
+                // tile at all (the model above).
                 Accessible.ignored: !visible
 
                 delegate: Item {
@@ -3925,13 +4004,10 @@ Item {
                     Accessible.ignored: true
                   }
 
-                  // D-A11Y-12, round 4d (the lead's call under the owner's
-                  // standing authority of 2026-11-09): a tile is on the bus
-                  // only while the wall shows it, the lever the list rows
-                  // carry. The wall's own ignored re-parents its tiles rather
-                  // than removing them (round 4c), so behind Sources and every
-                  // form, and in list mode, the hidden wall's tiles stayed.
-                  Accessible.ignored: !visible
+                  // D-A11Y-16: no `Accessible.ignored: !visible` on the tile
+                  // (round 4d's lever): on a delegate root it holds only until
+                  // the wall's next layout (root.viewVisibility). A hidden wall
+                  // has no tile.
                   Accessible.role: Accessible.ListItem
                   // The row's own composer, with the row's own arguments. The
                   // first build passed only the name, so a reader on the wall
@@ -3956,8 +4032,12 @@ Item {
                 anchors.fill: parent
                 // Integer model over root.currentRows: setting the count is
                 // O(1) for any scope size and only the visible delegates
-                // (plus cacheBuffer) are ever created (D-LIVE-01).
-                model: root.rowCount
+                // (plus cacheBuffer) are ever created (D-LIVE-01). D-A11Y-16:
+                // and none while the list is hidden -- on the wall, behind
+                // Sources and the forms (root.viewVisibility).
+                property bool populated: false
+                property var mark: null
+                model: resultList.populated ? root.rowCount : 0
                 clip: true
                 spacing: root.rowSpacing
                 boundsBehavior: Flickable.StopAtBounds
@@ -3966,6 +4046,8 @@ Item {
                 Accessible.name: root.copy.accessibleChannels + Model.scopeName(root.effectiveScope)
                 Accessible.ignored: !visible
                 onHeightChanged: root.scrollToCursor()
+                onVisibleChanged: root.viewVisibility(resultList, root.scrollToCursor)
+                Component.onCompleted: root.viewVisibility(resultList, root.scrollToCursor)
 
                 delegate: BorderSurface {
                   id: row
@@ -4080,7 +4162,9 @@ Item {
                     visible: row.hasCursor
                   }
 
-                  Accessible.ignored: !visible
+                  // D-A11Y-16: no `Accessible.ignored: !visible` here; on a
+                  // delegate root it holds only until the list's next layout
+                  // (root.viewVisibility). A hidden list has no row.
                   Accessible.role: Accessible.ListItem
                   // M2-09 D5 / GS5: the position is appended LAST, after the
                   // failure state, so someone stepping rows hears the name
@@ -4618,7 +4702,11 @@ Item {
             ListView {
               id: sourceListView
               anchors.fill: parent
-              model: root.sourceRowCount
+              // D-A11Y-16: no row while Sources is hidden -- the plain guide,
+              // behind a form (root.viewVisibility).
+              property bool populated: false
+              property var mark: null
+              model: sourceListView.populated ? root.sourceRowCount : 0
               clip: true
               spacing: root.rowSpacing
               boundsBehavior: Flickable.StopAtBounds
@@ -4627,6 +4715,8 @@ Item {
               Accessible.role: Accessible.List
               Accessible.name: root.copy.accessibleSources
               onHeightChanged: root.scrollToSourceCursor()
+              onVisibleChanged: root.viewVisibility(sourceListView, root.scrollToSourceCursor)
+              Component.onCompleted: root.viewVisibility(sourceListView, root.scrollToSourceCursor)
 
               delegate: Item {
                 id: srow
@@ -4653,7 +4743,11 @@ Item {
 
                 width: ListView.view.width
                 height: (srow.isSource ? root.detailRowHeight : root.singleRowHeight) + srow.separatorHeight
-                Accessible.ignored: !visible
+                // D-A11Y-16: no `Accessible.ignored: !visible` here; on a
+                // delegate root it holds only until the list's next layout
+                // (root.viewVisibility). Hidden, the list has no row; the Edit
+                // and Remove buttons below are no delegate root, and theirs
+                // hold.
                 Accessible.role: Accessible.ListItem
                 Accessible.name: srow.source ? Model.sourceAccessibleName(srow.source) : srow.label
                 Accessible.focused: srow.hasCursor
@@ -5478,7 +5572,10 @@ Item {
               readonly property bool current: choosable && index === root.trackCursor
               width: ListView.view.width
               height: isHeader ? root.groupEntryHeight + Style.space(6) : root.groupEntryHeight
-              Accessible.ignored: !visible
+              // D-A11Y-16: no `Accessible.ignored: !visible` here; on a
+              // delegate root it holds only until the list's next layout
+              // (root.viewVisibility). The list's model, root.trackRows, is
+              // empty unless Tracks is open, so a closed panel has no row.
               Accessible.role: isHeader ? Accessible.Heading : Accessible.ListItem
               Accessible.name: Model.trackAccessibleName(root.trackRows, index)
               Accessible.selected: current

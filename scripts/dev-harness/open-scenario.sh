@@ -92,8 +92,9 @@
 # PROVING IT CAN FAIL (rule 11), spikes/open-mutations/, through --tree over
 # a copy carrying the patch: slow-delegate.patch makes every channel
 # delegate spend 4 ms in its Component.onCompleted, and both the summon (a
-# cold summon builds delegates synchronously, the hidden view's among them)
-# and the realised time grow; late-fill.patch gives both channel views a
+# cold summon builds delegates synchronously -- the hidden view's among them
+# until D-A11Y-16, 2026-12-03, since when a hidden view holds none) and the
+# realised time grow; late-fill.patch gives both channel views a
 # model of 6 rows until 300 ms after open(), and the warm budget check (L6,
 # W6) goes red where R27f's instrument read that partial screen as the open.
 #

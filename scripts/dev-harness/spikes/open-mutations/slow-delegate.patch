@@ -1,6 +1,6 @@
 --- a/Guide.qml
 +++ b/Guide.qml
-@@ -3607,6 +3607,8 @@
+@@ -3814,6 +3814,8 @@
                  Accessible.ignored: !visible
  
                  delegate: Item {
@@ -9,8 +9,8 @@
                    id: tile
                    required property int index
                    readonly property var channel: tile.index < root.rowCount ? (root.currentRows[tile.index] || null) : null
-@@ -3828,6 +3830,8 @@
-                 onHeightChanged: root.scrollToCursor()
+@@ -4048,6 +4050,8 @@
+                 Component.onCompleted: root.viewVisibility(resultList, root.scrollToCursor)
  
                  delegate: BorderSurface {
 +                  // MUTATION (spikes/open-mutations/slow-delegate.patch): every channel delegate spends 4 ms being created
