@@ -61,11 +61,11 @@ export {
   rawScopeName, scopeName, scopeSurface, scopeEntries, channelsForScope,
   numberJumpScope, channelsInGroup, effectiveScope, moveScope, scopeIndex,
   columnAnchor, fallbackScope, requestedScope, initialScope, cursorFor,
-  revealOffset, scopeLabel, GUIDE_MODES, guideMode, guideState, copyGuide,
-  openTracks, closeTracks, withTrackCursor, withQuery, withScope, withMode,
-  withCursor, toggleMode, onEscape, moveCursor, launchScope, zapRing,
-  nextInGroup, rowIndexOfId, placeToRestore, placeMark, zapSkipNotice,
-  zapStep
+  revealOffset, viewMark, viewMarkIndex, viewMarkY, scopeLabel, GUIDE_MODES,
+  guideMode, guideState, copyGuide, openTracks, closeTracks, withTrackCursor,
+  withQuery, withScope, withMode, withCursor, toggleMode, onEscape,
+  moveCursor, launchScope, zapRing, nextInGroup, rowIndexOfId, placeToRestore,
+  placeMark, zapSkipNotice, zapStep
 } from "./model/browse.mjs"
 export {
   MAX_SAVED_SEARCHES, MAX_SAVED_TERMS, MAX_SAVED_QUERY, savedSearchTerms,

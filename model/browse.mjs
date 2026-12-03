@@ -567,6 +567,57 @@ function revealOffset(opts) {
   return contentY
 }
 
+// D-A11Y-13 / D-A11Y-16 (2026-12-03). The guide's item views drop their
+// delegates while hidden (Qt 6.12 writes a delegate root's accessibility from
+// its geometry at every layout of its view, so a hidden view's delegates were
+// published), and a view whose model comes back starts from its top. These
+// three keep its place across that: `viewMark` reads where the view stands
+// as it hides, `viewMarkIndex` and `viewMarkY` put it back as it shows.
+//
+// The mark is the first delegate in view -- the lowest index among those
+// whose bottom edge is below the viewport's top -- and how far the top sits
+// below that delegate's own top (negative inside the spacing before it).
+// Index and offset, not the bare contentY: a ListView whose model comes back
+// estimates where a far index lies from the delegates it has (the group
+// column's heading is taller than its entries), so a contentY put back can
+// land a few pixels off; a delegate positioned at the view's start and the
+// offset from its own top put every delegate after it exactly where it was.
+// `items` are the view's delegates as { index, y, height }; anything else is
+// skipped. null when no delegate is in view.
+function viewMark(items, contentY) {
+  var top = Number(contentY)
+  if (!isFinite(top)) return null
+  var list = asList(items)
+  var best = null
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i] || {}
+    var index = Number(it.index)
+    var y = Number(it.y)
+    var h = Number(it.height)
+    if (!isFinite(index) || index < 0 || Math.floor(index) !== index || !isFinite(y) || !isFinite(h)) continue
+    if (y + h <= top) continue
+    if (best === null || index < best.index) best = { index: index, y: y }
+  }
+  return best === null ? null : { index: best.index, offset: top - best.y }
+}
+
+// The index a view showing `count` delegates is put back at: the mark's, or
+// -1 when there is no mark or the view no longer holds that index.
+function viewMarkIndex(mark, count) {
+  if (!mark || typeof mark !== "object") return -1
+  var index = Number(mark.index)
+  var n = Math.floor(Number(count) || 0)
+  if (!isFinite(index) || index < 0 || Math.floor(index) !== index || index >= n) return -1
+  return index
+}
+
+// The contentY that puts the marked delegate, now at `itemY`, where it stood.
+function viewMarkY(mark, itemY) {
+  var y = Number(itemY) || 0
+  var offset = mark && typeof mark === "object" ? Number(mark.offset) : 0
+  return isFinite(offset) ? y + offset : y
+}
+
 // Header scope label (UX 6.1, amended by M2-09 D5 / GS4). When the list is
 // longer than the viewport -- the scrollbar condition, which is exactly when
 // the edge scrims are live -- the count becomes the cursor's position and the
@@ -874,9 +925,10 @@ export {
   rawScopeName, scopeName, countFavorites, countRecents, scopeSurface,
   scopeEntries, channelsForScope, numberJumpScope, channelsInGroup,
   effectiveScope, moveScope, scopeIndex, columnAnchor, fallbackScope,
-  requestedScope, initialScope, cursorFor, revealOffset, scopeLabel,
-  GUIDE_MODES, guideMode, guideState, copyGuide, openTracks, closeTracks,
-  withTrackCursor, withQuery, withScope, withMode, withCursor, toggleMode,
-  onEscape, moveCursor, launchScope, zapRing, nextInGroup, rowIndexOfId,
-  placeToRestore, placeMark, zapSkipNotice, zapStep
+  requestedScope, initialScope, cursorFor, revealOffset, viewMark,
+  viewMarkIndex, viewMarkY, scopeLabel, GUIDE_MODES, guideMode, guideState,
+  copyGuide, openTracks, closeTracks, withTrackCursor, withQuery, withScope,
+  withMode, withCursor, toggleMode, onEscape, moveCursor, launchScope,
+  zapRing, nextInGroup, rowIndexOfId, placeToRestore, placeMark,
+  zapSkipNotice, zapStep
 }

@@ -7471,6 +7471,52 @@ checkCall("revealOffset: an empty or out-of-range call returns the offset it was
   Model.revealOffset({ count: 5, index: -1, contentY: 77 }), Model.revealOffset(null)
 ] }, [77, 77, 77, 0])
 
+// ---- D-A11Y-13 / D-A11Y-16: an item view's place across a hide and a show ----
+// The guide's views drop their delegates while hidden and start from their top
+// when the model comes back; viewMark reads where a view stands as it hides,
+// viewMarkIndex and viewMarkY put it back. Rows 52 px apart (50 and a spacing
+// of 2), the viewport's top 30 px into row 4.
+const viewRows = (a, b, h, gap) => { const o = []; for (let i = a; i < b; i++) o.push({ index: i, y: i * ((h || 50) + (gap === undefined ? 2 : gap)), height: h || 50 }); return o }
+checkCall("viewMark: the first delegate in view is the lowest index whose bottom edge is below the viewport's top, with the top's offset into it", function () { return [
+  Model.viewMark(viewRows(0, 20), 4 * 52 + 30),
+  // the cacheBuffer's rows above the viewport (0 to 3) are not in view, in any order the children come
+  Model.viewMark(viewRows(0, 20).reverse(), 4 * 52 + 30),
+  // the top exactly at a row's bottom edge: that row is not in view, the next one is, at the spacing before it
+  Model.viewMark(viewRows(0, 20), 4 * 52 + 50),
+  // the top at a row's own top
+  Model.viewMark(viewRows(0, 20), 4 * 52)
+] }, [{ index: 4, offset: 30 }, { index: 4, offset: 30 }, { index: 5, offset: -2 }, { index: 4, offset: 0 }])
+checkCall("viewMark: a grid's tiles share a row's y, and the row's first tile marks it", function () {
+  const tiles = []
+  for (let i = 0; i < 40; i++) tiles.push({ index: i, y: Math.floor(i / 4) * 130, height: 130 })
+  return Model.viewMark(tiles, 3 * 130 + 12)
+}, { index: 12, offset: 12 })
+checkCall("viewMark: what is not a delegate in view is skipped, and none answers null", function () { return [
+  Model.viewMark([{ index: -1, y: 300, height: 50 }, { y: 300, height: 50 }, { index: "x", y: 300, height: 50 },
+                  { index: 2.5, y: 300, height: 50 }, { index: 7, y: NaN, height: 50 }, null, { index: 9, y: 300, height: 50 }], 280),
+  Model.viewMark([], 0), Model.viewMark(viewRows(0, 3), 1000), Model.viewMark(viewRows(0, 3), NaN), Model.viewMark(null, 0)
+] }, [{ index: 9, offset: -20 }, null, null, null, null])
+checkCall("viewMarkIndex: the mark's index while the view still holds it, else -1", function () { return [
+  Model.viewMarkIndex({ index: 4, offset: 30 }, 50), Model.viewMarkIndex({ index: 49, offset: 0 }, 50),
+  Model.viewMarkIndex({ index: 50, offset: 0 }, 50), Model.viewMarkIndex({ index: 0, offset: 0 }, 0),
+  Model.viewMarkIndex(null, 50), Model.viewMarkIndex({ index: -1 }, 50), Model.viewMarkIndex({ index: 1.5 }, 50),
+  Model.viewMarkIndex({}, 50)
+] }, [4, 49, -1, -1, -1, -1, -1, -1])
+checkCall("viewMarkY: the marked delegate's new y plus the mark's offset; a mark with no offset leaves it at its y", function () { return [
+  Model.viewMarkY({ index: 4, offset: 30 }, 208), Model.viewMarkY({ index: 5, offset: -2 }, -140),
+  Model.viewMarkY({ index: 4 }, 208), Model.viewMarkY(null, 208), Model.viewMarkY({ index: 4, offset: 30 }, undefined)
+] }, [238, -142, 208, 208, 30])
+checkCall("viewMark and viewMarkY round-trip: a view whose rows moved by the estimate's error after a reset is put back to show the same rows from the same pixel", function () {
+  const before = viewRows(0, 40), top = 17 * 52 + 11
+  const mark = Model.viewMark(before, top)
+  // after the reset the view estimated row 17 at y 900, not 884: every row after it is laid out from there
+  const shift = 900 - 17 * 52
+  const after = before.map(r => ({ index: r.index, y: r.y + shift, height: r.height }))
+  const y = Model.viewMarkY(mark, after[Model.viewMarkIndex(mark, 40)].y)
+  const inView = rows => rows.filter(r => r.y + r.height > (rows === before ? top : y) && r.y < (rows === before ? top : y) + 400).map(r => [r.index, r.y - (rows === before ? top : y)])
+  return [y, JSON.stringify(inView(after)) === JSON.stringify(inView(before))]
+}, [911, true])
+
 // ---- guide state machine ----
 let g = Model.guideState("favorites")
 check("guideState opens in search mode", [g.mode, g.query, g.scopeId, g.cursorIndex], ["search", "", "favorites", 0])

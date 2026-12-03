@@ -1017,7 +1017,11 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 2026-12-01, the lead, on the rechecks of e7c0ad4 (the lead's call P14):
 # 4306 -> 4307 -- D-PLY-96 pinned as it stands (red on 6ea092b by its timer
 # cell alone, red on m15).
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4307}
+# 2026-12-03, lane-a11y13 (D-A11Y-13, D-A11Y-16): 4307 -> 4313 -- six checks
+# of Model.viewMark, viewMarkIndex and viewMarkY, the place an item view is
+# put back at when its model comes back; each of five one-decision mutants
+# reddens one to four of them.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
