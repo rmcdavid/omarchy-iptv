@@ -36,8 +36,17 @@ delegates no screen holds -- it never saw the hidden wall's tiles and the
 Sources rows a shown guide published (D-A11Y-16) -- and realised one of the
 Tracks panel's four nodes. A shown window MAPS on the compositor its
 environment names, so `scripts/a11y-probe.sh` refuses, before it builds
-anything, unless `qa_target_nested` reads that compositor as nested (exit
-3, one sentence; tests/test_a11y_probe_target.py).
+anything, a target it cannot show is not the desk's (exit 3, one sentence):
+`WAYLAND_SOCKET` set; or the socket `WAYLAND_DISPLAY` names, resolved to an
+absolute path, read by `qa_target_nested` as the session's own under the
+caller's runtime folder and signature, under `/run/user/<uid>` with the
+caller's signature, or under `/run/user/<uid>` with any live instance's
+signature, each asked with `WLR_BACKENDS` and `WLR_RENDERER` unset.
+`a11y-probe.sh --target-check` asks only that, and `walk.py` asks it with the
+exact environment it hands Qt before every qml it starts, so a direct
+`check_bus.py` run (`KEEP_TREE=1`) is refused on the desk too
+(tests/test_a11y_probe_target.py). Open: a hard link or a bind mount of the
+desk's socket, and a desk compositor that is not Hyprland.
 
 ## Running it
 

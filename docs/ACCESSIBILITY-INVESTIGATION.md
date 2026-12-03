@@ -927,13 +927,21 @@ the store writes the root alone.
 
 **What it leaves.** (1) Qt culls a delegate off the bus only at a full
 layout, so a shown view's cache-buffer delegates made by a refill are on the
-bus, past its viewport, until the next one (D-A11Y-18, open). (2)
+bus, past its viewport, until the next one, and any delegate a contentY
+write scrolls in or out keeps the culled state the last full layout gave it
+-- the list's cache rows, the column's entry just scrolled out, the wall's
+tiles after a scope change there (D-A11Y-18, open; widened by the code
+review of 56d0f57, RAN in the quickshell host). (2)
 `FxItem::setVisible` posts no accessibility event, so whether an
 event-driven screen reader is told a node came or went is not known (read,
 not measured); the probe walks GetChildren. (3) Observed in a nested
 headless cage, in the shown probe and in the quickshell host's FloatingWindow
-over a fake service; not on the production layer-shell PanelWindow on
-Hyprland, not with the real Service.qml, not with a screen reader.
+over a fake service; UNVERIFIED on the production layer-shell PanelWindow on
+Hyprland, with the real Service.qml, and with a screen reader. (4) The
+column's reveal on a return from the wall also moves it one entry when the
+scope's entry is only partly cut off, so from that return it differs from
+6ab3c63's by one entry until 6ab3c63's next rebuild reveals the same
+(D-A11Y-17; the code review's brkscroll2, RAN).
 
 **Upstream.** A report to Qt -- that `FxItem::setVisible` overwrites an
 explicit `Accessible.ignored` and emits nothing -- waits for the owner's word.

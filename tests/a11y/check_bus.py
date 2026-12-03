@@ -273,9 +273,16 @@ TREE_CEIL.update(TREE_CEIL_4E)
 #   and not showing, as Qt leaves a row its refill made until the view's next
 #   layout culls it (34 -> 37).
 # - every other scenario is the size it was, node for node.
-# Against the same harness on 6ab3c63's guide with the window shown, every
-# scenario differs only by hidden nodes removed, none added. The re-show
-# scenario's stages are new and enter at their first measured sizes.
+# Against the same harness on 6ab3c63's guide with the window shown (P15
+# against P19, the kept node dumps compared as multisets), every scenario
+# but the re-show scenario's returns differs only by hidden nodes removed,
+# none added. Those returns add nodes: reshow-back1, -back2 and -back3 each
+# add D-A11Y-18's cache rows -- rows 41 and 42 showing, rows 43 and 44 not
+# showing -- which 6ab3c63's list, laid out again since, had culled; and
+# reshow-back4 is D-A11Y-17's reveal, the column holding G09 to G20 where
+# 6ab3c63's holds G28 to G39 (with G28 left on the bus, not showing,
+# D-A11Y-18). The re-show scenario's stages are new and enter at their
+# first measured sizes.
 TREE_SHOWN_143 = {
     "firstrun": 13, "banner": 18, "query": 15, "querynomatch": 15, "scale10k": 37, "xtream": 14,
     "addtyped": 15, "editstored": 14, "sourcesrow": 12, "removelabel": 13, "srvtyped": 14, "srvpasted": 14,
@@ -1589,7 +1596,9 @@ def reshow_view(nodes, rb):
     `showing` is not "drawn": Qt's offscreen test is against the window, not
     the view's clip, so a delegate the view made for its cache buffer since
     its last layout reads showing too (D-A11Y-18; measured on 6ab3c63 in the
-    shown probe: rows 19, 33 and 34 beside the 13 in view)."""
+    shown probe's deep stage: rows 28 to 42 showing, 13 of them in view by
+    the list's geometry, 28 to 40, and rows 43 and 44 on the bus not
+    showing)."""
     up = parents(nodes or [])
     prefix = rb.get("channelsPrefix") or ""
     entries = set(rb.get("columnEntries") or [])
@@ -1678,6 +1687,11 @@ def check_reshow():
               and (not same_place or row == want_row),
               "re-show, %s: the cursor row is on the bus, focused and showing, once" % what,
               "focused %r, the cursor row %r (before %r)" % (got["focused"], row, want_row))
+        # The "whole" checks (L2-RESHOW-05, -10, -15, -20) can go red for
+        # D-A11Y-18 as well as for a lost place: a delegate a contentY write
+        # scrolls in or out keeps the culled state of the view's last full
+        # layout, so an entry in view by geometry can be off the bus (m7's
+        # L2-RESHOW-20: the GROUPS heading) until the next one.
         ok, missing = whole(got, col, rows)
         check("L2-RESHOW-%02d" % (first + 2), nodes is not None and ok,
               "re-show, %s: the column and the list are whole as their viewports show them -- every entry and row in "

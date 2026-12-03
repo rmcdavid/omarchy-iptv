@@ -36648,9 +36648,12 @@ The investigation wf_bf15fa27-ba5 (three lanes, read-only on the repository)
 settled the cause; lane-a11y13 built the harness, the fix, the checks and
 this record on the a11y13 branch from `dev` 6ab3c63 (commits e74d941,
 426fcef, fe1d74e and e79675c; the records 872514e; 8d8c3bf, the guard's
-test's docstring; and this record's closing runs, 0884f3c and the one after
-it). The calls are the
-lead's (B1 to B8), under the owner's standing authority of 2026-11-09.
+test's docstring; and this record's closing runs, 0884f3c and 56d0f57). The
+calls are the lead's (B1 to B8), under the owner's standing authority of
+2026-11-09. Two reviews of 56d0f57 blocked it; lane-a11y13-fix answered every
+finding on the same branch, under the lead's calls C1 to C9 (the same
+authority), in the commits after 56d0f57, and its runs are in "The review of
+56d0f57 and its fixes" below.
 Every cage, probe, quickshell and scenario run below was in a nested
 headless cage (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`,
 `WLR_LIBINPUT_NO_DEVICES=1`) on `scripts/dev-harness/private-bus.sh`'s
@@ -36673,8 +36676,19 @@ every run.
   window polish and from positionViewAt* with pending changes;
   `QQuickAccessibleAttached::ignored()` reads the same bit (READ, WebFetch of
   v6.12.0 and dev). RAN: objdump of the installed libQt6Quick puts the store
-  at lib+0x511344 into bit 0x40 of byte 0xbb, the bit `ignored()` reads, and
-  every other store to that byte belongs to another bit or struct. The AT-SPI
+  at lib+0x511344 into bit 0x40 of byte 0xbb, the bit `ignored()` reads. The
+  other known writers of that bit, as the source reader's return names them
+  (RAN on the library): the attached object's constructor (an inlined
+  setAccessible, `orb $0x40,0xbb` at lib+0x13f108), setIgnored (its store at
+  lib+0x13e38a), QQuickItemPrivate::setAccessible (lib+0x17cbd0),
+  QQuickTextInputPrivate's inlined setAccessible for its own item
+  (lib+0x237046), and ~QQuickItem; the remaining stores to byte 0xbb belong
+  to other bits (polish 0x01, setCulled 0x80, setImplicitLayoutMirror 0x10
+  and 0x02) or to other structs. The skeptic's watchpoint (R1, below) showed
+  FxItem::setVisible's store as the only writer between a delegate's
+  setIgnored and the false read-back. [Until the records review of 56d0f57
+  this bullet said every other store to that byte belongs to another bit or
+  struct.] The AT-SPI
   bridge enumerates children live (READ), so a stale bridge does not explain
   it; FxItem::setVisible posts no accessibility event (READ).
 - **The tracer (RAN, 24 runs).** R01: the probe on 6ab3c63, 337 checks, 0
@@ -36689,8 +36703,11 @@ every run.
   makes no delegate (view A), so round 4c's standalone probes were vacuous.
   R12, R13: the probe window with `visible: true` stays unmapped (its hidden
   host window is its transient parent); with `transientParent: null` it
-  maps, and 6ab3c63 reads 67 failures, every added node hidden but
-  rvtracks' three real rows. R16: the store's backtrace in quickshell runs
+  maps, and 6ab3c63 reads 67 failures; the tracer read every added node as
+  hidden but rvtracks' three real rows, and scale10k's `Channel 10, row 11
+  of 10,000` is a real, showing row too (the re-level below names it; the
+  records review of 56d0f57, RAN over the tracer's kept R01 and R13 dumps).
+  R16: the store's backtrace in quickshell runs
   through polishItems.
 - **The skeptic (RAN, 12 runs).** R1: a hardware watchpoint on four
   delegates' bit: every 0->1 flip at the instruction after lib+0x511344,
@@ -36705,15 +36722,18 @@ every run.
 ### The harness (F-HARNESS-143)
 
 - T5 shows the guide copy's window (`visible: true`, `transientParent:
-  null`); `scripts/a11y-probe.sh` refuses before it builds or starts
-  anything unless `qa_target_nested` reads `WAYLAND_DISPLAY` (Qt's
-  `wayland-0` when unset) under `XDG_RUNTIME_DIR` as nested: one sentence,
-  exit 3. tests/test_a11y_probe_target.py drives the guard alone, under `env
-  -i` with a `python3` stub first on PATH (the probe reaches Qt only through
-  python3), against a fake "session's own" lock file: green 4 of 4; red 4 of
-  4 on 6ab3c63's a11y-probe.sh (no guard to source, and the script runs on
-  to the stub); red 3 of 4 on a guard that always passes and 1 of 4 on a
-  script that never calls it. No Qt process started in any of them.
+  null`); `scripts/a11y-probe.sh` refuses, before it builds or starts
+  anything, a target it cannot show is not the desk's: one sentence, exit 3.
+  As this round committed it (to 56d0f57) the guard asked `qa_target_nested`
+  once, about `WAYLAND_DISPLAY` (Qt's `wayland-0` when unset) under
+  `XDG_RUNTIME_DIR`. tests/test_a11y_probe_target.py drove the guard alone,
+  under `env -i` with a `python3` stub first on PATH (the probe reaches Qt
+  only through python3), against a fake "session's own" lock file: green 4
+  of 4; red 4 of 4 on 6ab3c63's a11y-probe.sh (no guard to source, and the
+  script runs on to the stub); red 3 of 4 on a guard that always passes and
+  1 of 4 on a script that never calls it. No Qt process started in any of
+  them. The code review of 56d0f57 drove that guard alone and found four
+  mistaken calls it let through; lane-a11y13-fix rebuilt it (C1, below).
 - check_bus.py: `L2-WINDOW` (every guide scenario's frame carries
   `showing`); `L2-COLUMN-HIDDEN` and `L2-COLUMN-SHOWN` (the tracer's, with the
   skeptic's nits fixed: the list's name, the entries and the selected one
@@ -36721,7 +36741,10 @@ every run.
   list through the shipping composer, and SHOWN comparing the set of entries
   and the selected one, not GetChildren order); `hidden_on_bus` gains one
   clause, a channel row or tile not under a shown channel list (any behind
-  Sources or a form); the staged `reshow` scenario (2000 channels in 40
+  Sources or a form), which changes what the older checks that call it
+  grade: L2-SRC-40, -41, -52 and -67 now also flag such a channel node (and
+  since the fix round they read the lists' names from the scenario's
+  readback, as the re-show checks do, C3); the staged `reshow` scenario (2000 channels in 40
   groups; opened on G35, the scope moved up one and the cursor down 40 and
   up 12, so neither view sits where a position derived from its top would
   put it; Sources and back, a form and back, the wall and back, the wall
@@ -36754,9 +36777,18 @@ every run.
   10,000`, showing, and rows 12 and 13 of its cache buffer, on the bus and
   not showing (D-A11Y-18); every other scenario is the same node for node.
   Against P02 (the same harness, 6ab3c63's guide, shown) every scenario of
-  the fix differs only by hidden nodes removed, none added; the re-show
-  stages after a return differ in GetChildren order too (a view that made
-  its delegates again made them in another order).
+  the fix but the re-show scenario's returns differs only by hidden nodes
+  removed, none added. The returns add nodes (RAN by the records review of
+  56d0f57 over the kept dumps compared as multisets, P02 against P03 and P15
+  against P19, and by lane-a11y13-fix, P15 against P19): reshow-back1,
+  -back2 and -back3 each add rows 41 and 42 showing and rows 43 and 44 not
+  showing, the cache rows D-A11Y-18 names, which 6ab3c63's list, laid out
+  again since, had culled; reshow-back4 is D-A11Y-17's reveal, the column
+  holding G09 to G20 (G10 selected) where 6ab3c63's holds G28 to G39, with
+  `G28, 50 channels` left on the bus not showing (D-A11Y-18); and the returns
+  differ in GetChildren order too (a view that made its delegates again made
+  them in another order). [Until that review this bullet said every scenario
+  differs only by hidden nodes removed, none added.]
 
 ### The fix (D-A11Y-13, D-A11Y-16, D-A11Y-17)
 
@@ -36800,10 +36832,12 @@ uniform rows came back the same either way.
 | Z1, Z2 | 10:16:33-10:17:42 | the switch-cost host (2 quickshell) | e79675c's and 6ab3c63's Guide.qml | the costs, below |
 | P14 | 10:19:39-10:21:28 | a11y-probe.sh on a clone of 872514e | the committed fix | **380 checks, 0 failures, on baseline**; its 51 node lists identical to P05's |
 | P15 | 10:48:46-10:50:39 | a11y-probe.sh, the committed harness | 6ab3c63's Guide.qml and model | 380 checks, 81 failing records (66 ids): 47 ceilings and the 19 of P02 (L2-WINDOW and L2-COLUMN-SHOWN pass there: the window is the harness's, and 6ab3c63 shows its column whole) |
-| P16 | 10:51:02-10:52:48 | a11y-probe.sh, the committed tree with 6ab3c63's tests/a11y/fidelity.py (the never-shown T5) | the fix | 380 checks, 22 failures: `L2-WINDOW` (all 47 scenarios' frames without `showing`) -- its red first -- the rvtracks and scale10k floors (the hidden window realises fewer nodes), the re-show checks that read `showing` (L2-RESHOW-01, -03..-05, -08..-10, -13..-15, -18..-20) and four of its stages' sizes |
-
+| P16 | 10:51:02-10:52:48 | a11y-probe.sh, the committed tree with 6ab3c63's tests/a11y/fidelity.py (the never-shown T5) | the fix | 380 checks, 22 failures: `L2-WINDOW` (all 47 scenarios' frames without `showing`) -- its red first -- the rvtracks and scale10k floors (the hidden window realises fewer nodes), the re-show checks that read `showing` (L2-RESHOW-01, -03..-05, -08..-10, -13..-15, -18..-20) and six of its stages' sizes (the reshow-wall and -wallscope ceilings, the back1 to back4 floors): 1 + 2 + 13 + 6 = 22 [it said "four" until the records review of 56d0f57] |
 | P17 | 11:19:55-11:21:44 | a11y-probe.sh on a clone of 0884f3c | the committed fix | 380 checks, 0 failures, on baseline; its 51 node lists identical to P14's |
 | P18 | 11:47:59-11:49:47 | a11y-probe.sh, m9: the column's model never set (`model: null`) | the fix, one decision broken | 380 checks, 29 failures: `L2-COLUMN-SHOWN` (`bus ['Groups']` against the six the guide composes) -- its red first, where every other mutant leaves it green -- with L2-SC-02, -02-LIT, -05, L2-RESHOW-01, -03, -05, -08, -10, -13, -15, -18, -20 and 13 floors |
+| P19 | 11:50:31-11:52:20 | a11y-probe.sh on a clone of 56d0f57 | the committed fix | **380 checks, 0 failures, on baseline** (the build lane's P19-tip3/res/probe.log) |
+| G4 | 11:52:40-12:18:17 | scripts/check.sh, the full gate | 56d0f57 | all green (the build lane's gate4-56d0f57.log): node 4313 checks, python 3185 tests (1 skipped), qml spec 114, board staleness 851 rows, 0 disagreements |
+| R4 (the code review's) | 13:01:14-13:04:08 | open-scenario.sh live --tree, its own cage | 56d0f57 with the regenerated spikes/open-mutations/late-fill.patch applied | 34 passed, 2 failed: L6 (warm median 343 ms) and W6 (341 ms) red, as the patch's README says -- the first run of the regenerated patch (transcript open-20261203-130115-3875733) |
 
 P15's first try ended before anything started (the lane's cage runner named a
 copy of private-bus.sh the lane had removed; `env` failed at once) and was
@@ -36824,9 +36858,11 @@ run again. Every run above: crash journal 89 before and after.
   release allowlist (47 files), and every guard.
 - On 0884f3c (docs only after 8d8c3bf): all green, the same counts; P17 the
   probe on it.
-- The commit that carries this line and P18 touches docs/ alone; the gate
-  and the probe were run on it again, and their results are in the lane's
-  return.
+- On 56d0f57 (docs only after 0884f3c; it carries P18): all green, the same
+  counts -- node 4313 checks, python 3185 tests (1 skipped), qml spec 114,
+  board staleness 851 rows with 0 disagreements (G4 above; READ by both
+  reviews of 56d0f57 in the kept log); P19 the probe on it, 380 checks, 0
+  failures, on baseline.
 
 ### The acceptance in the quickshell host (Q01 against Q02)
 
@@ -36871,6 +36907,21 @@ description, text and states; 49 stages.
 - Whether a full layout forced after the restore (which Qt gives no call for
   short of a geometry or model change) should be made to match 6ab3c63's
   culled list exactly is a proposal for the lead; this lane did not hack one.
+- **The code review's own plans (RAN by it on 56d0f57, the same host, R2
+  and R3).** brk3 (3 channels, 23 stages: a playlist refresh behind Sources,
+  a favourite changed behind a form, a source switch, a group hidden on the
+  wall and unhidden behind Sources, Sources and the wall each toggled twice
+  in one turn and at 60 ms steps, a search then Sources): every stage's
+  showing nodes identical to 6ab3c63's, order included, none added, the
+  selected entry and the focused row the same after every return.
+  brkscroll and brkscroll2 (2000 channels, the views' geometry printed at
+  every stage): the list's in-view rows and offset equal 6ab3c63's in every
+  stage and no hidden node is on the bus; where they differ -- D-A11Y-18's
+  cache rows, creation order, from back3 on the column moved one entry
+  (D-A11Y-17's reveal at a return from the wall with the scope's entry only
+  partly cut off, until 6ab3c63's next rebuild reveals the same at back7),
+  and tiles 10 and 11 showing after a scope change on the wall (D-A11Y-18,
+  widened).
 
 ### The mutants (P06-P13), each through the whole probe on the re-levelled harness
 
@@ -36881,7 +36932,9 @@ description, text and states; 49 stages.
 | m3 | the list's model gate removed | 53 records: L2-SRC-41, -68, L2-WALL-01, L2-PANEL-04, L2-RESHOW-02, -07, -12, -17, 32 ceilings and 3 floors (the re-show back1..3 stages) |
 | m4 | the Sources list's model gate removed | 49 records: L2-SRC-40, -52, L2-RESHOW-07, -12, -17 and 35 ceilings |
 | m5 | the column's re-reveal on show removed (the tracer's A2) | 2 records: L2-RESHOW-18 (`selected []`: G10 not in view after the wall) and the back4 floor |
-| m6 | the list's re-reveal on show removed | **survives: 380 checks, 0 failures.** Every path that shows the list or the wall reveals the cursor itself -- toggleWall calls scrollToCursor after the flip, leaveSources (and cancelForm through it) runs rebuildDisplay, whose Qt.callLater runs scrollToCursor, open() calls it, and close() from Sources leaves the mode for open() -- so the line repeats a call every reachable path already makes (read in Guide.qml; m6 green over the re-show scenario that drives the three). No check can tell it apart; proposal: keep it or remove it, the lead's call |
+| m6 | the list's re-reveal on show removed | **survives: 380 checks, 0 failures.** Every path that shows the list or the wall reveals the cursor itself -- toggleWall calls scrollToCursor after the flip, leaveSources (and cancelForm through it) runs rebuildDisplay, whose Qt.callLater runs scrollToCursor, open() calls it, and close() from Sources leaves the mode for open() -- so the line repeats a call every reachable path already makes (read in Guide.qml; m6 green over the re-show scenario that drives the three). No check can tell it apart; kept as a deliberate belt (C2, the lead's call) |
+| m6w | the wall's re-reveal on show removed (lane-a11y13-fix, R1) | **survives: 380 checks, 0 failures**, on baseline |
+| m6s | the Sources list's re-reveal on show removed (lane-a11y13-fix, R1) | **survives: 380 checks, 0 failures**, on baseline |
 | m7 | the column's place restore removed | 8 records: L2-RESHOW-06, -11, -16, -20, the back1..3 ceilings and the back4 floor |
 | m8 | the list's place restore removed | 6 records: L2-RESHOW-06, -11, -16, the back1 and back2 ceilings and the back3 floor |
 
@@ -36905,9 +36958,11 @@ failed.
 | wall | 27 ms (24-44) | 26 ms (25-49) | 64 / 211 ms | 54 / 174 ms |
 
 The warm open is unchanged within its spread. The cold open is faster on the
-fix because the view that is not presenting no longer builds its page at the
-open (on 6ab3c63 the hidden wall built its 21 tiles beside the list's rows,
-and the hidden list its rows beside the wall's tiles); the cold figures are
+fix; that it is so because the view that is not presenting no longer builds
+its page at the open (on 6ab3c63 the hidden wall built tiles beside the
+list's rows, and the hidden list its rows beside the wall's tiles) is an
+INFERENCE, not measured: open-scenario's `built` counts the presenting view
+alone (the records review of 56d0f57). The cold figures are
 over 150 ms on both trees, as recorded since round 17, and are reported, not
 graded. Transcripts open-20261203-100051-3525733 and
 open-20261203-100332-3536869.
@@ -36982,11 +37037,147 @@ hidden wall already held them).
     key-scenario reads none of them (cleared, and its live run is green).
   - spikes/open-mutations: late-fill.patch and slow-delegate.patch applied on
     6ab3c63 and not on fe1d74e (the model lines they edit changed);
-    regenerated to make the same change, not re-run; opacity-fade.patch
-    applies unchanged. Every patch under spikes/key-mutations applies
+    regenerated to make the same change -- readers B5 found must change,
+    under B8 (the lead's call under the owner's standing authority of
+    2026-11-09, recorded by lane-a11y13-fix, C6) -- and late-fill's first
+    run is the code review's R4 (the runs table: L6 and W6 red, as its
+    README says); slow-delegate has not been run; opacity-fade.patch applies
+    unchanged. Every patch under spikes/key-mutations applies
     (`git apply --check`).
 - **The delegate-root lines**, measured rather than reasoned: P04 against P03
   above.
+
+### The review of 56d0f57 and its fixes (lane-a11y13-fix)
+
+Two reviews read 56d0f57 and blocked it: the code review (it drove the
+probe's guard alone, ran the probe, four mutants and three quickshell plans of
+its own, and open-scenario with the regenerated late-fill patch: its R1 to
+R4) and the records review (it re-derived every count from the kept
+evidence). lane-a11y13-fix answered every finding under the lead's calls C1
+to C9 (the owner's standing authority of 2026-11-09), on the a11y13 branch
+after 56d0f57, in a nested headless cage on private-bus.sh as above, every
+quickshell under gdb, the crash journal 89 before and after every run.
+
+- **C1, the probe's target guard (the code review's blocker).** The review
+  drove the committed guard alone and found four mistaken calls it let
+  through, each of which would MAP the shown window on the desk: (a) the
+  signature dropped while `WAYLAND_DISPLAY` names the desk's socket under the
+  real runtime folder; (b) `WAYLAND_DISPLAY` an absolute path to it under a
+  scratch `XDG_RUNTIME_DIR`; (c) a link to it in a scratch runtime folder;
+  (d) a stray `WLR_BACKENDS` or `WLR_RENDERER`, which the predicate reads as
+  a cage's child whatever the socket. And the guard lived only in the shell
+  wrapper: tests/a11y/walk.py started qml with no check, so check_bus.py's
+  `KEEP_TREE=1` path mapped the window wherever its environment pointed. The
+  guard now asks the SAME predicate, `qa_target_nested`, more questions:
+  `WAYLAND_SOCKET` set is refused outright (Qt takes that descriptor first);
+  the target is `WAYLAND_DISPLAY` (`wayland-0` when unset) made absolute
+  under the caller's `XDG_RUNTIME_DIR` (`/run/user/<uid>` when unset or not
+  absolute); each question is asked with the wlroots variables unset; and it
+  is asked under the caller's runtime folder and signature, under
+  `/run/user/<uid>` with the caller's signature, and under `/run/user/<uid>`
+  with each live instance's signature. `a11y-probe.sh --target-check` asks
+  that alone; walk.py asks it with the exact environment it hands Qt before
+  every qml in run() and run_stages(), through one launch seam, and
+  run_private_bus.py asks it too. tests/test_a11y_probe_target.py, 14 tests,
+  RAN with Qt out of reach (a `python3` stub first on PATH; every walk.py case
+  behind a launch recorder that raises, and a Popen that refuses any Qt
+  argv; the desk cases read the live lock, read only, and make their link in
+  the test's own folder): green 14 of 14 on the tree; on 56d0f57's
+  a11y-probe.sh and walk.py 11 of 14 red (the four desk cases, the amended
+  wlroots case, WAYLAND_SOCKET, `--target-check` and the three walk.py
+  cases); on one-decision mutants of the guard -- the `/run/user` questions
+  removed 4 red ((a), (b), (c) and walk.py's (b)), the wlroots variables not
+  unset 2 ((d) and the amended case), the WAYLAND_SOCKET clause removed 2,
+  walk.py's call removed from run() 2 and from run_stages() 2. The case "the
+  lock's own socket with `WLR_BACKENDS=headless` passes" was amended: OLD
+  expectation 0, NEW 3; a nested case that passes stays (wlroots variables
+  set, a socket no lock names). Still open, stated in the script and on
+  F-HARNESS-143's row: a path to the desk's socket that `realpath` cannot
+  see through (a hard link, a bind mount), and a desk compositor that is not
+  Hyprland and writes no `hyprland.lock`.
+- **C3, hidden_on_bus's older calls.** L2-SRC-40, -41, -52 and -67 now pass
+  their scenario's LATE readback, so the channel lists' and the column's
+  names come from the guide's copy table; a readback without them is a
+  finding, not a fallback to a literal. The labels of -40, -41 and -52 name
+  the channel nodes they grade. RAN (R1): the committed harness over
+  6ab3c63's Guide.qml, Model.mjs, model/browse.mjs and model-parts.json reads
+  380 checks, 81 failing records, 66 ids -- the same set as P15, every
+  failing record's detail identical.
+- **C2, the list views' reveal on show.** RAN (R1): m6w (the wall's reveal
+  made a no-op) and m6s (the Sources list's) each read 380 checks, 0
+  failures, on baseline: they survive, as m6 does. They stay as a deliberate
+  belt, and viewVisibility's comment says which reveal a check can tell
+  apart (the column's: m5), why the others cannot be told apart, and what
+  the probe's fixtures cannot see. Guide.qml changed in comments only:
+  stripped of its comments (a tokenizer that ends a line's code at a `//`
+  outside a string), it is identical to 56d0f57's.
+- **C4, the re-show scenario's scope move.** host_guide.qml asks
+  `moveScopeBy(-1)` and says the scope moves one entry, G35 to G34 (it asked
+  -5 and said G30; moveScopeBy steps one entry by the sign); its `inView`
+  comment says both edges, as the code and Qt's rule do. The re-show stages'
+  node lists on the final tip against P19's are in the closing runs below.
+- **C5, the wall's logos on a switch.** READ in qtdeclarative v6.12.0
+  `src/quick/util/qquickpixmapcache.cpp`: `#define CACHE_EXPIRE_TIME 30`,
+  `#define CACHE_REMOVAL_FRACTION 4`, `static int cache_limit = 2048 *
+  1024;` -- an unreferenced picture stays in the store until the unreferenced
+  cost passes `cache_limit` (unreferencePixmap calls shrinkCache(-1), which
+  drops the oldest until it fits) or the store's timer, started at an
+  unreference and repeating every 30 s while anything is unreferenced, drops
+  the oldest quarter of the unreferenced cost (timerEvent:
+  `shrinkCache(m_unreferencedCost / CACHE_REMOVAL_FRACTION)`), at least one
+  picture a tick; so 22 equal pictures are all gone after nine ticks, within
+  300 s of the first unreference. A cache hit reuses the entry as it stands
+  (QQuickPixmap::load), and an entry's cost is its texture's byte count.
+  RAN (R2, R3): the build round's switch-cost host, copied, with each of the
+  10,000 channels carrying one of 30 https logo URLs, 30 distinct 256x256
+  PNGs written by Python's stdlib under Model.logoFile's names, and the fake
+  service announcing them as the service does (`showLogos` on,
+  `Model.logoHaveSet(names, dir)` for that folder); it contacts nothing. Each
+  list-to-wall switch is timed from the call until all 16 in-view tiles'
+  logo Images read `Image.Ready`, sampled at the window's afterAnimating
+  (what the next frame draws), with the frames in which an in-view tile's
+  logo was not Ready counted:
+
+  | switch | 6ab3c63 | the fix |
+  |---|---|---|
+  | the first of the session | 121 ms, 3 frames | 128 ms, 3 frames |
+  | again 1.5 s after leaving the wall | 63 ms, 5 frames | 48 ms, 3 frames |
+  | after 330 s in list mode | 59 ms, 5 frames | 61 ms, 4 frames |
+
+  6ab3c63's wall, whose hidden view kept its tiles (text-scenario T2 counts
+  their captions there), still drew every switch's logos some frames late:
+  the code review's reading, that its wall appeared with its logos at once,
+  is not what this host shows, and why its kept tiles' logos load again was
+  not measured. The fix's figures sit within 6ab3c63's. The first switch of
+  a session is over 100 ms on both trees -- both traces hold one frame of
+  about 90 ms, the size of the switch-cost table's first list-to-wall
+  figure -- and it is a proposal to the lead, not a change. R2, a
+  first try on the fix alone with a 5 s idle sampling after each swapped
+  frame, showed every logo Ready at the first sample; sampling after the
+  frame cannot tell what that frame drew, so R3 samples before it. Not
+  measured: real provider logos (larger, other formats) and the real
+  service's logo cache.
+- **C6, the records.** Every finding of both reviews is answered above and
+  on the board (D-A11Y-10, -12, -13, -16, -17, -18, F-HARNESS-143), in
+  check_bus.py, fidelity.py, QA-A11Y.md section 7, the investigation's
+  section 11, tests/a11y/README.md and a11y-probe.sh's header; the decisions
+  log carries B1 to B8 and C1 to C9.
+- **The model's view-mark functions, again (the records review found no log
+  of the build round's model mutants).** RAN (no display): the node suite on
+  a clone of 1b63d97, 4313 checks, 0 failures; and with one decision of
+  model/browse.mjs broken at a time, each red only on the six view-mark
+  checks: MM1 (an item ending at the viewport's top counted as in view) 1;
+  MM2 (the highest index marked) 2; MM3 (an index past the count kept) 1;
+  MM4 (viewMarkY drops the offset) 2; MM5 (viewMark's offset negated) 4 --
+  the build round's counts. Each output is kept whole (the lane's
+  mm/mm0.log to mm5.log).
+
+| run | when | what | tree | verdict |
+|---|---|---|---|---|
+| R1 | 13:27:08-13:32:39 | a11y-probe.sh three times in one cage: red, m6w, m6s | 04af204's harness over 6ab3c63's Guide.qml, Model.mjs, model/browse.mjs and model-parts.json; and 04af204 with the wall's (m6w) or the Sources list's (m6s) reveal a no-op | red: 380 checks, 81 failing records, 66 ids, P15's set with every detail identical; m6w and m6s: 380 checks, 0 failures, on baseline |
+| R2 | 13:38:24-13:38:38 | the logo host, 5 s in list mode, sampled after each swapped frame (1 quickshell) | 1b63d97's Guide.qml | it carries logos (16 of 16 in-view tiles name one); every switch read all Ready at its first sample, which comes after the frame; superseded by R3 |
+| R3 | 13:39:22-13:50:42 | the logo host, 330 s in list mode, sampled at afterAnimating (2 quickshell) | 6ab3c63's Guide.qml (the red arm), then 1b63d97's | the C5 table |
+| MM | 13:50-14:06 | node suite (no display) | a clone of 1b63d97, and MM1 to MM5 | above |
 
 ### Not run, and UNVERIFIED
 
@@ -36999,7 +37190,15 @@ hidden wall already held them).
   delegate come or go is not known (read, not measured).
 - The quickshell stage walks ran over the fix before two comment-only edits
   (the D-A11Y-17 and D-A11Y-18 notes in Guide.qml); the committed Guide.qml
-  differs from the walked one in comments alone.
-- The regenerated open-budget mutation patches were not re-run.
-- m6 survives (the mutant table); no check can tell it apart.
+  differs from the walked one in comments alone, by this lane's statement:
+  the walked file is not kept, so the records review of 56d0f57 could not
+  check it. The code review's own plans ran on 56d0f57's committed Guide.qml
+  (the acceptance section).
+- The regenerated slow-delegate open-budget patch has not been run;
+  late-fill's first run is the code review's R4.
+- m6, m6w and m6s survive (the mutant table); no check can tell them apart,
+  and they stay as a belt (C2).
+- A screen reader's re-announce on a return: the focused row and the scope's
+  entry are new accessible objects after each return, and whether an
+  event-driven reader announces them again is UNVERIFIED.
 - An upstream report to Qt waits for the owner's word.

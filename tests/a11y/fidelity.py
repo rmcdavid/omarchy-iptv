@@ -3,9 +3,12 @@ drift from the file that ships.
 
 The problem
 -----------
-No window Quickshell creates publishes an accessibility tree
-(docs/ACCESSIBILITY-INVESTIGATION.md section 6, upstream quickshell #1144), so
-the harness cannot grade `Guide.qml` as it ships. It grades a GENERATED COPY
+When this guard was written no window Quickshell created published an
+accessibility tree (docs/ACCESSIBILITY-INVESTIGATION.md section 6, upstream
+quickshell #1144); since Quickshell 0.3.2 (916a0dd) one does (D-A11Y-1), but
+the production window is a layer-shell PanelWindow that a nested headless
+cage cannot map, so the harness still does not grade `Guide.qml` as it
+ships. It grades a GENERATED COPY
 with the guide's content hoisted out of the `PanelWindow` into a plain
 `QQuickWindow`, shown on a nested compositor (T5; F-HARNESS-143). Everything the harness claims rests on that copy still being
 the shipping guide. Nothing checked that. A harness grading a drifted copy is
