@@ -36648,7 +36648,8 @@ The investigation wf_bf15fa27-ba5 (three lanes, read-only on the repository)
 settled the cause; lane-a11y13 built the harness, the fix, the checks and
 this record on the a11y13 branch from `dev` 6ab3c63 (commits e74d941,
 426fcef, fe1d74e and e79675c; the records 872514e; 8d8c3bf, the guard's
-test's docstring; and this record's closing runs after them). The calls are the
+test's docstring; and this record's closing runs, 0884f3c and the one after
+it). The calls are the
 lead's (B1 to B8), under the owner's standing authority of 2026-11-09.
 Every cage, probe, quickshell and scenario run below was in a nested
 headless cage (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`,
@@ -36801,6 +36802,9 @@ uniform rows came back the same either way.
 | P15 | 10:48:46-10:50:39 | a11y-probe.sh, the committed harness | 6ab3c63's Guide.qml and model | 380 checks, 81 failing records (66 ids): 47 ceilings and the 19 of P02 (L2-WINDOW and L2-COLUMN-SHOWN pass there: the window is the harness's, and 6ab3c63 shows its column whole) |
 | P16 | 10:51:02-10:52:48 | a11y-probe.sh, the committed tree with 6ab3c63's tests/a11y/fidelity.py (the never-shown T5) | the fix | 380 checks, 22 failures: `L2-WINDOW` (all 47 scenarios' frames without `showing`) -- its red first -- the rvtracks and scale10k floors (the hidden window realises fewer nodes), the re-show checks that read `showing` (L2-RESHOW-01, -03..-05, -08..-10, -13..-15, -18..-20) and four of its stages' sizes |
 
+| P17 | 11:19:55-11:21:44 | a11y-probe.sh on a clone of 0884f3c | the committed fix | 380 checks, 0 failures, on baseline; its 51 node lists identical to P14's |
+| P18 | 11:47:59-11:49:47 | a11y-probe.sh, m9: the column's model never set (`model: null`) | the fix, one decision broken | 380 checks, 29 failures: `L2-COLUMN-SHOWN` (`bus ['Groups']` against the six the guide composes) -- its red first, where every other mutant leaves it green -- with L2-SC-02, -02-LIT, -05, L2-RESHOW-01, -03, -05, -08, -10, -13, -15, -18, -20 and 13 floors |
+
 P15's first try ended before anything started (the lane's cage runner named a
 copy of private-bus.sh the lane had removed; `env` failed at once) and was
 run again. Every run above: crash journal 89 before and after.
@@ -36818,8 +36822,10 @@ run again. Every run above: crash journal 89 before and after.
   (12) preflights, the defect ledger and board staleness over 851 rows,
   qmllint Guide.qml 0 errors, 375 warnings and 282 on Model members, the
   release allowlist (47 files), and every guard.
-- The commit that carries this paragraph touches docs/ alone; the gate and
-  the probe were run on it again, and their results are in the lane's
+- On 0884f3c (docs only after 8d8c3bf): all green, the same counts; P17 the
+  probe on it.
+- The commit that carries this line and P18 touches docs/ alone; the gate
+  and the probe were run on it again, and their results are in the lane's
   return.
 
 ### The acceptance in the quickshell host (Q01 against Q02)
