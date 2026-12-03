@@ -36571,3 +36571,73 @@ validation passed (existing source, the exact plugin set, Quattro
 compatibility at ba9306b) and its automated security baseline passed with
 no findings and no capabilities. A one-line reply on #15671 names it. What
 is left is the maintainer's manual review; no hold on `main` follows.
+
+## F-PERF-4: the bounded cost checks take their times in turn (the nightly run, 2026-12-03)
+
+Two node checks of D-SINK-112 bound one wall-clock time by another:
+"the recheck of round 5's settle: over 10,000 rows of 2,000-unit paths
+..." (the column test over each of five long shapes, at most four or eight
+times its time over short rows, and 25 ms) and "the review of the column
+fix: over 10,000 distinct authorities ..." (the service's map over each of
+six shapes, at most its time over short authorities, and 25 ms). Each took
+the short time first, the best of three, once, and then each shape's best
+of three. In one gate run at `nice -n 10` on 2026-11-30 the first read
+"49.5 ms over 42.0" on its third shape, and green alone and on the next
+run.
+
+What changed, in tests/Model.test.js: each shape's time and the short one's
+are taken in turn, three pairs, the least of each kept; a shape that does
+not read within its bound is measured again, up to three rounds, and the
+round nearest its bound answers. The bounds are what they were. This is
+F-PERF-3's repair.
+
+Rule 15, the same shape elsewhere:
+
+- tests/Model.spec.qml, `test_logoColumnTailAfterHostInV4` and
+  `test_logoAuthorityBoundInV4`: the same two checks in Qt's engine, the
+  short time taken once before the shapes. Repaired with them. The first
+  takes its pairs as node does, and a shape past ten times its bound is
+  not asked again, so a model without the fix costs the case seconds, not
+  minutes. The second keeps its 200-row guard and its early stops, and a
+  shape past its bound and within twenty times it is measured again beside
+  the short ones, up to two more rounds.
+- tests/Model.test.js, four more checks compare two times taken one after
+  the other, once: "D-SINK-96 ... under eight times its cost" (two of
+  them), "F1: the absorbed test is linear" and "D-SINK-82: the first-entry
+  cut is linear". Left as they are: each asks whether a cost that is four
+  times for linear work stays under eight times, with a floor of 2 or 5 ms,
+  and none has a red read on record.
+- `test_logoColumnScanInV4` and "D-SINK-112: over 10,000 rows none of
+  whose logos counts": F-PERF-3's, already in this form.
+
+### Checks
+
+On the tree (24ceb14 with this change), this machine, idle:
+
+| run | answer |
+|---|---|
+| `node tests/Model.test.js` | 4307 checks, 0 failures |
+| qmltestrunner on tests/Model.spec.qml, under gdb, a decoy home | 114 passed, 0 failed |
+
+In Qt's engine the column test read 24 to 31 ms over the three long paths
+against bounds of 129 to 145 ms, 74 ms against 233 and 8 ms against 257;
+the map read 70 to 215 ms against 377.
+
+Each check is still red for the cost it guards. Mutants of
+model/logos.mjs, one at a time, the whole suite run on each:
+
+| mutant | node | Qt's engine |
+|---|---|---|
+| A1: `logoColumnShown` asks `logoTailPrintable(raw, tail)` of every row before it asks the map | red, 1 failure: the two shapes behind 10.0.0.1, "49.7 ms over 43.5" and "48.8 ms over 43.5"; the one label `cdn`, the long authority and the long scheme within their bounds | red, 1 failure: 1,000 ms over 169 and 991 ms over 161 on the same two shapes |
+| A2: it walks the whole address, `logoTailPrintable(raw, 0)`, before it asks the map | red, 1 failure: the same two shapes and the long authority, "73.5 ms over 63.7" | not run |
+| B: `logoAuthorityHost` without `logoAuthorityInBounds` | red, 4 failures, the map's check among them, on all six shapes: 701.8, 101.2, 573.7, 948.2, 572.1 and 1,136.6 ms over 53 to 55 | red, 1 failure: the 240-unit label read 774 and 788 ms over 359 and 373 when measured again; four shapes stopped at the 200-row guard |
+
+So the long scheme's bound is met by every mutant tried here, and the one
+label's by A1 and A2: those two cells are held by no mutant of this day.
+
+Not measured: the repaired form beside a load, as F-PERF-3's was (0 red in
+24 runs there). The record of the fault is one red read in one gate run.
+
+The Qt runs were made under gdb with the fatal signals stopped and a decoy
+home, `prlimit --as=2500000000 --core=0`, no display in the environment.
+The crash journal read 89 before and after.

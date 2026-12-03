@@ -3237,29 +3237,48 @@ checkCall("D-SINK-112, the recheck of round 5's settle: the column test answers 
 // 2,000-unit authority copied and looked up, is what it was.
 checkCall("D-SINK-112, the recheck of round 5's settle: over 10,000 rows of 2,000-unit paths behind an authority that names no host, the column test costs at most four times the short rows' and 25 ms, and over 10,000 rows of a 2,000-unit scheme or authority at most eight times and 25 ms, given the service's map", () => {
   const X = "x".repeat(2000)
-  const best = f => {
-    let least = Infinity
-    for (let k = 0; k < 3; k++) {
-      const t0 = process.hrtime.bigint()
-      f()
-      least = Math.min(least, Number(process.hrtime.bigint() - t0) / 1e6)
-    }
-    return least
+  // F-PERF-4 (2026-12-03): each shape's time and the short rows' are taken in
+  // turn, three pairs, the least of each kept, and a shape that does not read
+  // within its bound is measured again, up to three rounds, the round nearest
+  // its bound answering. It was the short rows' best of three once and then
+  // each shape's best of three, and a burst of load over one shape crossed
+  // the bound ("49.5 ms over 42.0" on the third shape in one gate run at
+  // nice 10, green alone and on the gate's next run). F-PERF-3's repair; the
+  // bounds are unchanged.
+  const once = f => {
+    const t0 = process.hrtime.bigint()
+    f()
+    return Number(process.hrtime.bigint() - t0) / 1e6
   }
-  const cost = make => {
+  const within = (shortRun, longRun, times) => {
+    let over = Infinity, said = ""
+    for (let round = 0; round < 3 && over > 0; round++) {
+      let s = Infinity, l = Infinity
+      for (let k = 0; k < 3; k++) {
+        s = Math.min(s, once(shortRun))
+        l = Math.min(l, once(longRun))
+      }
+      const bound = times * s + 25
+      if (l - bound < over) {
+        over = l - bound
+        said = l.toFixed(1) + " ms over " + bound.toFixed(1)
+      }
+    }
+    return over <= 0 ? true : said
+  }
+  const scanOf = make => {
     const rows = []
     for (let i = 0; i < 10000; i++) rows.push({ name: "c" + i, logo: make(i) })
     const hosts = Model.logoAuthorityHosts(rows)
-    return [best(() => Model.logoColumnShown(rows, true, "/c/logos", hosts)), Model.logoColumnShown(rows, true, "/c/logos", hosts)]
+    return () => Model.logoColumnShown(rows, true, "/c/logos", hosts)
   }
-  const short = cost(i => "https://10.0.0.1/a" + i + ".png")
+  const short = scanOf(i => "https://10.0.0.1/a" + i + ".png")
   const shapes = [[4, i => "https://10.0.0.1/" + X + i + ".png"], [4, i => "https://cdn/" + X + i + ".png"],
                   [4, i => "https://10.0.0.1/" + X + i + ".png" + String.fromCharCode(0x7f)],
                   [8, i => "https://" + X + (i % 10) + ".png"], [8, i => X + i + "://cdn.test/a.png"]]
-  return [short[1]].concat(shapes.map(([times, make]) => {
-    const [ms, answer] = cost(make)
-    const bound = times * short[0] + 25
-    return [answer, ms <= bound ? true : ms.toFixed(1) + " ms over " + bound.toFixed(1)]
+  return [short()].concat(shapes.map(([times, make]) => {
+    const scan = scanOf(make)
+    return [scan(), within(short, scan, times)]
   }))
 }, [false, [false, true], [false, true], [false, true], [false, true], [false, true]])
 
@@ -3289,25 +3308,39 @@ checkCall("D-SINK-112, the review of the column fix: over 10,000 distinct author
     for (let i = 0; i < 10000; i++) rows.push({ name: "c" + i, logo: make(i) })
     return rows
   }
-  const best = rows => {
-    let least = Infinity, keys = 0
-    for (let k = 0; k < 3; k++) {
-      const t0 = process.hrtime.bigint()
-      const map = Model.logoAuthorityHosts(rows)
-      least = Math.min(least, Number(process.hrtime.bigint() - t0) / 1e6)
-      keys = Object.keys(map).length
-    }
-    return [least, keys]
+  // F-PERF-4 (2026-12-03): each shape's time and the short authorities' are
+  // taken in turn, three pairs, the least of each kept, and a shape that does
+  // not read within the bound is measured again, up to three rounds, the
+  // round nearest the bound answering. It was the short ones' best of three
+  // once and then each shape's. F-PERF-3's repair; the bound is unchanged.
+  const once = rows => {
+    const t0 = process.hrtime.bigint()
+    const map = Model.logoAuthorityHosts(rows)
+    return [Number(process.hrtime.bigint() - t0) / 1e6, Object.keys(map).length]
   }
-  const short = best(rowsOf(i => "https://cdn" + i + ".test/a.png"))
-  const bound = short[0] + 25
+  const within = (shortRows, rows) => {
+    let over = Infinity, said = ""
+    for (let round = 0; round < 3 && over > 0; round++) {
+      let s = Infinity, l = Infinity
+      for (let k = 0; k < 3; k++) {
+        s = Math.min(s, once(shortRows)[0])
+        l = Math.min(l, once(rows)[0])
+      }
+      const bound = s + 25
+      if (l - bound < over) {
+        over = l - bound
+        said = l.toFixed(1) + " ms over " + bound.toFixed(1)
+      }
+    }
+    return over <= 0 ? true : said
+  }
+  const shortRows = rowsOf(i => "https://cdn" + i + ".test/a.png")
   const shapes = [i => "https://" + X + i + ".test/a.png", i => "https://" + Y + i + ".test/a.png",
                   i => "https://cdn" + i + ".test:" + P + "/a.png", i => "https://h" + i + "." + S7 + "test/a.png",
                   i => "https://[2606:4700::" + i.toString(16) + "]:" + P + "/a.png", i => "https://[" + i.toString(16) + L + "]/a.png"]
-  return [short[1]].concat(shapes.map(make => {
+  return [once(shortRows)[1]].concat(shapes.map(make => {
     const rows = rowsOf(make)
-    const [ms, keys] = best(rows)
-    return [keys, ms <= bound ? true : ms.toFixed(1) + " ms over " + bound.toFixed(1), Model.logoContactHost(rows[7].logo)]
+    return [once(rows)[1], within(shortRows, rows), Model.logoContactHost(rows[7].logo)]
   }))
 }, [10000, [10000, true, ""], [10000, true, ""], [10000, true, ""], [10000, true, ""], [10000, true, ""], [10000, true, ""]])
 
