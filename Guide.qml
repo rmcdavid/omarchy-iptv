@@ -1375,8 +1375,27 @@ Item {
   // (the mark is dropped then: onRowCountChanged, onSourceRowCountChanged
   // and rebuildGroups) -- and then brings the cursor or the scope's entry
   // into view (`reveal`): on the wall nothing positions the column, so a
-  // scope moved there came back out of view (D-A11Y-17). What this does not
-  // cover: an event-driven screen reader. FxItem::setVisible posts no
+  // scope moved there came back out of view (D-A11Y-17).
+  //
+  // Which reveal a check can tell apart (the review of 56d0f57,
+  // 2026-12-03): the column's alone. On a return from the wall nothing but
+  // its reveal positions the column, so without it a scope moved there comes
+  // back out of view -- m5, the column's reveal made a no-op, reddens
+  // L2-RESHOW-18. The list's, the wall's and the Sources list's reveals are
+  // a deliberate belt that no check can tell apart (m6, m6w and m6s, each
+  // made a no-op, leave the whole probe green), because every path that
+  // shows them today positions them itself: toggleWall scrolls to the cursor
+  // after the flip; leaveSources, and cancelForm through applyEscapeResult,
+  // rebuild the display, whose callLater scrolls; open() scrolls;
+  // openSources scrolls the Sources list to its cursor; and a form closed
+  // back over Sources finds the list's mark -- where the sources changed
+  // behind it the mark is dropped and the list starts at its top, which the
+  // probe's fixtures, fewer sources than a page, cannot tell from the
+  // cursor's place. They stay (the lead's call under the owner's standing
+  // authority of 2026-11-09) so that a path added later that shows one of
+  // these views after its mark was dropped does not leave it at its top
+  // with the cursor out of view. What this does not cover: an event-driven
+  // screen reader. FxItem::setVisible posts no
   // accessibility event, so whether one heard these nodes come and go is not
   // known (read in the Qt sources, not measured); the probe walks the tree.
   // Nor the cache buffer of a view that is shown: rows a refill makes stay on
