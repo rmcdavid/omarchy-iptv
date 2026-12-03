@@ -3,9 +3,19 @@
 No global setting is touched: the bridge is forced for this one child with
 AT_SPI_BUS_ADDRESS, and the bus it points at is a private dbus-daemon this
 script starts and kills. Everything is killed by pid, never by pattern.
+
+Since F-HARNESS-143 the probe's guide window is SHOWN, so a qml started here
+maps a window on whatever compositor its environment names. Every qml it
+starts is asked about first: refuse_unless_nested() runs
+`scripts/a11y-probe.sh --target-check` with exactly the environment Qt is
+about to be handed and raises unless it answers 0, so a direct check_bus.py
+run (KEEP_TREE=1, the mutation runs) is refused on the desk as the wrapper
+is. launch() is the one place a qml starts; tests/test_a11y_probe_target.py
+replaces it with a recorder that raises, so no test can start Qt.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -18,6 +28,36 @@ import settle
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUS_CONF = os.path.join(HERE, "bus.conf")
 BUDGET_S = 30.0
+PROBE_SH = os.path.join(HERE, "..", "..", "scripts", "a11y-probe.sh")
+TARGET_CHECK_S = 30.0
+
+
+class TargetRefused(RuntimeError):
+    """The compositor Qt would be handed is not shown to be a nested one."""
+
+
+def refuse_unless_nested(env):
+    """Ask scripts/a11y-probe.sh --target-check with exactly `env` (F-HARNESS-143).
+
+    Raises TargetRefused unless it answers 0, and when it cannot be asked at
+    all (no bash, no script, no answer in TARGET_CHECK_S): a guard that reads
+    "could not ask" as "allowed" is the defect it exists to stop.
+    """
+    bash = shutil.which("bash") or "/usr/bin/bash"
+    try:
+        r = subprocess.run([bash, os.path.abspath(PROBE_SH), "--target-check"], env=env,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=TARGET_CHECK_S)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise TargetRefused("could not ask scripts/a11y-probe.sh --target-check: %s" % exc)
+    if r.returncode != 0:
+        raise TargetRefused("scripts/a11y-probe.sh --target-check answered %d: %s"
+                            % (r.returncode, r.stderr.decode("utf-8", "replace").strip()))
+
+
+def launch(cmd, env, log):
+    """Start one qml process: the only place this module starts Qt."""
+    return subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT)
 
 # Lane 2: the last run's settle report and child-log path, so a caller using
 # the original run(qml, import_path, out_json) signature can still read them.
@@ -84,8 +124,8 @@ def run(qmlfile, import_path, out_json=None, log_path=None, wait_for=None):
         if import_path:
             cmd += ["-I", import_path]
         cmd.append(qmlfile)
-        app = subprocess.Popen(cmd, env=env, stdout=log,
-                               stderr=subprocess.STDOUT)
+        refuse_unless_nested(env)
+        app = launch(cmd, env, log)
         bus = dbusmin.Bus(addr)
         conn = None
         deadline = time.time() + BUDGET_S
@@ -156,7 +196,8 @@ def run_stages(qmlfile, import_path, stages, log_path, ack_path, stage_budget_s=
     app = None
     out = {}
     reports = {}
-    open(ack_path, "w").write("")
+    with open(ack_path, "w"):
+        pass
     log = open(log_path, "wb")
     LAST.clear()
     LAST["log_path"] = log_path
@@ -171,7 +212,8 @@ def run_stages(qmlfile, import_path, stages, log_path, ack_path, stage_budget_s=
         if import_path:
             cmd += ["-I", import_path]
         cmd.append(qmlfile)
-        app = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT)
+        refuse_unless_nested(env)
+        app = launch(cmd, env, log)
         bus = dbusmin.Bus(addr)
         conn = None
         deadline = time.time() + BUDGET_S
@@ -199,7 +241,8 @@ def run_stages(qmlfile, import_path, stages, log_path, ack_path, stage_budget_s=
             out[name] = nodes
             print("stage %s: %d nodes, settled %s after %d walks" % (name, len(nodes), report["settled"], report["polls"]))
             tmp = ack_path + ".tmp"
-            open(tmp, "w").write(name + "\n")
+            with open(tmp, "w") as fh:
+                fh.write(name + "\n")
             os.replace(tmp, ack_path)
         bus.close()
         return out, reports

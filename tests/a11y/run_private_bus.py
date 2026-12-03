@@ -1,6 +1,7 @@
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dbusmin, atspi
+import walk
 
 cfg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bus.conf")
 open(cfg, "w").write("""<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -28,6 +29,9 @@ try:
     env["QT_QPA_PLATFORM"] = "wayland"
     env["AT_SPI_BUS_ADDRESS"] = addr
     env.pop("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", None)
+    # F-HARNESS-143: a window this starts maps on the compositor env names;
+    # the probe's own question, asked as walk.py asks it, before Qt starts.
+    walk.refuse_unless_nested(env)
     qml_proc = subprocess.Popen(["/usr/lib/qt6/bin/qml", sys.argv[1]], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print("probe pid %d" % qml_proc.pid)
