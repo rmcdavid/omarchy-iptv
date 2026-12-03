@@ -752,7 +752,7 @@ what is deliberately absent because only a real compositor can answer it.
 
 ```bash
 scripts/dev-harness/text-scenario.sh                     # holds the display; ~35 s
-scripts/dev-harness/text-scenario.sh --baseline 2d3cee3  # the shipped tree: T3 and T4 go red
+scripts/dev-harness/text-scenario.sh --baseline 2d3cee3  # the shipped tree: T3 and T4 go red (and T2, since D-A11Y-16)
 ```
 
 The wall caption rendered provider text under Qt's AutoText default, so an
@@ -772,14 +772,21 @@ own; T6 reads the harness log.
 
 The control behind T2 is `ipc realised <view>`, which counts the delegates
 a named channel view holds right now without re-opening the guide (-1 for
-a name that is not a channel view). `channelWall` has `visible:
-root.wallView` with a live model, so its first page of captions is laid
-out on every open, wall showing or not; T2 asserts that on the LIST open
-`resultList` holds its rows AND the hidden `channelWall` already holds
-its captions, and T3's zero is measured against that count. The first
-draft read the counts from `openMs`, which re-opens the guide (doubling
-every request in the baseline's log) and reports 1 for a hidden wall, the
-number its own comment calls what an empty view looks like.
+a name that is not a channel view). Until D-A11Y-16 (2026-12-03)
+`channelWall` had `visible: root.wallView` over a live model, so its first
+page of captions was laid out on every open, wall showing or not, and T2
+asserted that on the LIST open `resultList` held its rows AND the hidden
+`channelWall` already held its captions, T3's zero measured against that
+count. Since D-A11Y-16 a hidden item view holds no delegate (its model is
+0 until it shows), so T2 asserts the new fact: the list holds its page
+and the hidden wall holds NO caption. T3's zero then says nothing about a
+caption's text format, and T4 is the check that does: the shown wall's
+captions, drawn, fetch nothing. On a nested compositor (a headless cage,
+which has no layer-shell) the scenario starts the harness with `--window
+floating`. The first draft read the counts from `openMs`, which re-opens
+the guide (doubling every request in the baseline's log) and reports 1 for
+a hidden wall, the number its own comment calls what an empty view looks
+like.
 
 Against 2d3cee3 on this screen: 4 passed, 2 failed -- after the LIST open
 `resultList` held 16 delegates and the hidden `channelWall` 25, and the
@@ -2363,7 +2370,10 @@ session scratch directory, copied 0600; load 1.7-3.0 unless stated):
   / 0; cold summon 93 -> 207 ms (list) and 91 -> 191 (wall), cold realised
   548 -> 673 and 534 -> 628, warm unchanged at 32. The cold summon grows
   because a cold summon builds delegates synchronously, the hidden view's
-  among them.
+  among them. [2026-12-03, D-A11Y-16: a hidden channel view now holds no
+  delegate, so a cold summon builds the presenting view's alone; the
+  patch was regenerated on that tree, unchanged in what it does, and not
+  re-run.]
 - R29e (lane-sweep-a3 at e5f6d4d, load 1.4-3.5): forward
   (`open-20261020-192446-2690236`) 33 / 0 -- list cold realised median 547
   ms (546-558), wall 547 (519-572); warm 34 (27-45) and 32 (29-39); drawn

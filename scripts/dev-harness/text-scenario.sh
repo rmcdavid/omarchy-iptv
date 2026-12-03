@@ -11,15 +11,18 @@
 #
 #   T1  the playlist loaded: the service holds exactly the channels this
 #       run generated (control: a guide over an empty list fetches nothing)
-#   T2  the guide opened in LIST view, resultList holds its delegates, the
-#       HIDDEN channelWall already holds a page of captions (the mechanism
-#       behind "every guide open"), and the cursor row's name still carries
-#       the probe tag (control: a name the parser had stripped would make
-#       every zero below vacuous)
+#   T2  the guide opened in LIST view, resultList holds its page of rows,
+#       the HIDDEN channelWall holds NO caption (D-A11Y-16, 2026-12-03: a
+#       hidden item view has no delegate; until then it held a page of
+#       captions, the mechanism behind "every guide open"), and the cursor
+#       row's name still carries the probe tag (control: a name the parser
+#       had stripped would make every zero below vacuous)
 #   T3  after the list open the server logged ZERO requests carrying this
 #       run's token                                            <- the fix
 #   T4  the WALL was reached through the real Ctrl+G key, channelWall
 #       holds a page of captions (control), and the server STILL logged zero
+#       -- the captions drawn as plain text, which since D-A11Y-16 is the one
+#       place the scenario sees them
 #   T5  the server is alive and logging: a request the scenario makes
 #       itself IS in the log, so T3/T4's zero is not a dead server
 #   T6  the harness log carries no "Error transferring" line and no probe
@@ -28,7 +31,9 @@
 #       a log check, not a discriminator between trees)
 #
 # Against the shipped tree the proof is the other way round: run with
-# --baseline 2d3cee3 and T3 and T4 MUST fail with request counts above zero.
+# --baseline 2d3cee3 and T3 and T4 MUST fail with request counts above zero
+# (and T2 with them since D-A11Y-16: 2d3cee3's hidden wall holds its page of
+# captions, which is how T3 fetched).
 # The summary line names the baseline so a red run there reads as evidence,
 # not as a broken script. Whether T3 is red (the captions fetch on the LIST
 # open, because channelWall has `visible: root.wallView` and a live model)
@@ -56,6 +61,11 @@
 # asserts both. Against 2d3cee3 on this screen: resultList 16, hidden wall
 # 25, and the server logged 25 requests for 25 names, one per hidden
 # caption; after the wall (21 shown) 26 for 26.
+#
+# On a nested compositor (qa_target_nested: a headless cage, which has no
+# layer-shell) it starts the harness with --window floating, since the
+# production layer window never maps there (F-HARNESS-143's lane, 2026-12-03,
+# ran it so). On the session's own it starts the layer window, as before.
 #
 # Holds the display (starts the harness, sends one real chord). Reaps
 # everything it starts and proves it at the end. The server's pid is read
@@ -210,7 +220,10 @@ SERVER_PID=$lpid
 
 # ---- the harness, guide closed; the opens below are the measurement
 "$RUN" reap >/dev/null 2>&1
-"$RUN" --detach --timeout 0 --playlist "$PLAYLIST" >/dev/null 2>&1 || { echo "harness did not start"; exit 2; }
+WINDOW_ARGS=()
+qa_target_nested "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" && WINDOW_ARGS=(--window floating)
+echo "info: harness window ${WINDOW_ARGS[*]:-layer (the default)}"
+"$RUN" --detach --timeout 0 --playlist "$PLAYLIST" "${WINDOW_ARGS[@]}" >/dev/null 2>&1 || { echo "harness did not start"; exit 2; }
 wait_sf 's["stateLoaded"] and s["cacheReady"]' true 80 || { fail "startup" "service never became ready: $(ipc state | head -c 300)"; exit 1; }
 wait_sf 's["channels"]' "$EXPECT_CHANNELS" 80
 channels=$(sf 's["channels"]')
@@ -224,8 +237,8 @@ echo "info: probe requests before the first open: $before_open"
 ipc open '{}' >/dev/null; sleep 1.5
 opened=$(gf 'g["opened"]'); wall=$(gf 'g["wallView"]'); rows=$(gf 'g["rows"]'); cname=$(gf 'g["cursorName"]')
 realised=$(ipc realised resultList); hidden_wall=$(ipc realised channelWall)
-if [[ $opened == true && $wall == false && ${realised:--1} -gt 0 && ${hidden_wall:--1} -gt 1 && $rows == "$EXPECT_CHANNELS" && $cname == *"<img src="* ]]; then
-  pass "T2 list view open: $rows rows, resultList holds $realised delegates, the HIDDEN channelWall already holds $hidden_wall captions, cursor name carries the probe tag"
+if [[ $opened == true && $wall == false && ${realised:--1} -gt 1 && ${hidden_wall:--1} -eq 0 && $rows == "$EXPECT_CHANNELS" && $cname == *"<img src="* ]]; then
+  pass "T2 list view open: $rows rows, resultList holds its page of $realised delegates, the HIDDEN channelWall holds no caption, cursor name carries the probe tag"
 else
   fail "T2" "opened=$opened wallView=$wall rows=$rows resultList=$realised hiddenWall=$hidden_wall cursorName=$(python3 -c 'import sys; print(sys.argv[1][:60])' "$cname")"
 fi
