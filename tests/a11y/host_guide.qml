@@ -44,8 +44,10 @@ Window {
   // ---- D-A11Y-13 / D-A11Y-16 (2026-12-03): the re-show path ----
   // `reshow` is the one STAGED scenario: 2000 channels in 40 groups (G00 to
   // G39, 50 each), so the group column and the channel list are both longer
-  // than their viewports. It opens on G35 and moves to G30, and moves the
-  // cursor 40 rows down and 12 back up, so neither view sits where a
+  // than their viewports. It opens on G35 and moves the scope one entry, to
+  // G34 (moveScopeBy, like Model.moveScope under it, steps one entry by the
+  // sign of its argument), and moves the cursor 40 rows down and 12 back
+  // up, so neither view sits where a
   // position derived from its top would put it (a view rebuilt on its
   // return and positioned afresh would show other entries and rows). Then it
   // opens Sources and returns, opens a form and returns, opens the wall and
@@ -56,7 +58,7 @@ Window {
   // (tests/a11y/walk.py run_stages), so every stage is walked before the
   // next step moves the guide.
   readonly property var reshowSteps: [
-    ["deep", function (g) { g.moveScopeBy(-5); g.moveCursorBy(40, false); g.moveCursorBy(-12, false) }],
+    ["deep", function (g) { g.moveScopeBy(-1); g.moveCursorBy(40, false); g.moveCursorBy(-12, false) }],
     ["sources", function (g) { g.openSources() }],
     ["back1", function (g) { g.leaveSources() }],
     ["form", function (g) { g.openSources(); g.openAddForm() }],
@@ -326,8 +328,9 @@ Window {
 
   // The delegates of `view` that its viewport holds, by Qt's own culling
   // rule (QQuickListViewPrivate::layoutVisibleItems and the grid's: an item
-  // whose end reaches the top edge or whose start reaches the bottom one is
-  // in view), as [index, delegate] pairs in index order. Only an in-view
+  // is in view when its end reaches the top edge AND its start reaches the
+  // bottom one, `endPosition() >= from && position() <= to`, here on both
+  // axes), as [index, delegate] pairs in index order. Only an in-view
   // delegate is on the accessibility bus once the view is laid out
   // (QQuickItemViewFxItem::setVisible, D-A11Y-13).
   function inView(view) {
