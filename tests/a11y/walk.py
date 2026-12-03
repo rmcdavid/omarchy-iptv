@@ -36,8 +36,8 @@ class TargetRefused(RuntimeError):
     """scripts/a11y-probe.sh --target-check refused the target (or could not be
     asked): a question showed it to be the session's own compositor, or
     WAYLAND_SOCKET was set, or realpath, sed or id is missing, or `id` named
-    no uid, or WAYLAND_DISPLAY is a name with no absolute XDG_RUNTIME_DIR, or
-    no socket is there. A compositor the guard merely cannot
+    no uid, or WAYLAND_DISPLAY is set and empty, or WAYLAND_DISPLAY is a name
+    with no absolute XDG_RUNTIME_DIR, or no socket is there. A compositor the guard merely cannot
     place is NOT refused (the script's header, what stays open)."""
 
 
@@ -53,9 +53,17 @@ def refuse_unless_nested(env):
     an option that stops bash running the guard at all (noexec, onecmd) or
     runs code in it (xtrace with a PS4 that expands a command) cannot answer
     0 for it (the review of b2e334b: SHELLOPTS=noexec or onecmd let run()
-    and run_stages() reach qml toward a fake desk).
+    and run_stages() reach qml toward a fake desk). The check is handed the
+    environment Qt is handed less BASH_SOURCE: bash imports that variable
+    even under -p, the probe takes its root from it, and an inherited one
+    made the guard source a qa-lib.sh the caller planted (the review of
+    b33005e; only a parent that is not bash can set it, on purpose). Qt
+    reads no BASH_SOURCE. -p does not stop a replaced tool or library (a
+    bash, realpath, sed or dirname of the caller's, LD_PRELOAD): that stays
+    the guard's stated, deliberate open side.
     """
     bash = "/usr/bin/bash" if os.path.exists("/usr/bin/bash") else (shutil.which("bash") or "bash")
+    env = {k: v for k, v in env.items() if k != "BASH_SOURCE"}
     try:
         r = subprocess.run([bash, "-p", os.path.abspath(PROBE_SH), "--target-check"], env=env,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,

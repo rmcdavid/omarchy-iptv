@@ -515,8 +515,8 @@ requests and raise the batch.
      `id` that names no uid, and a display Qt could not connect to (no
      socket at the target, an empty name, or a name with no absolute
      XDG_RUNTIME_DIR); tests/a11y/walk.py asks the same, under `bash -p`
-     so that inherited shell options cannot skip it, before every qml it
-     starts. It fails OPEN where the predicate cannot tell -- a hard link or
+     and without BASH_SOURCE so that an inherited shell cannot skip or
+     replace it, before every qml it starts. It fails OPEN where the predicate cannot tell -- a hard link or
      bind mount of the desk's socket, a desk compositor that is not
      Hyprland, and the rest the script's header lists -- so a run still
      belongs inside a nested cage. Observed

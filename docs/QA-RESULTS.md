@@ -37488,13 +37488,57 @@ crash journal 89 and 89; settle3/gate.log, outside the repository).
   before and after (settle4/runs/L2, L2res).
 - **S19 and S20, the records.** The README, the probe's header, the test
   docstring, the F-HARNESS-143 row and CLAUDE.md's bracket say what the
-  guard's own options cover (the folders it lists), what walk.py's `-p`
-  covers (the rest of the inherited shell), and that a by-hand run under
-  noexec or onecmd runs nothing; the header says wayland-0 is the default
+  guard's own options cover (the folders it lists) and that walk.py asks
+  under `-p`, and the header that a by-hand run under noexec or onecmd runs
+  nothing [until the review of b33005e this bullet said `-p` covers "the
+  rest of the inherited shell"; an inherited BASH_SOURCE was not covered,
+  S21]; the header says wayland-0 is the default
   when WAYLAND_DISPLAY is unset, not when it is empty; F-HARNESS-145 names
   every question the guard asks.
 - The full gate on the commit that carries this section, and its log, are
   kept with the round's evidence (settle4/gate.log), outside the
+  repository.
+
+### The review of b33005e and the fifth settle
+
+One review (no display) read b33005e and blocked it on a record; the lead
+settled it (S21 and S22 in the decisions log, the lead's calls under the
+owner's standing authority of 2026-11-09). The full gate on b33005e was
+green (rc 0, 17:02:01 to 17:28:28, node 4313, python 3207, the crash
+journal 89 and 89; settle4/gate.log, outside the repository).
+
+- **The review (RAN, no Qt; the crash journal 89 throughout).** Every
+  finding of the review of b2e334b answered. The records said walk.py's
+  `bash -p` takes away the shell's half of the deliberate carve-out; bash
+  5.3 imports a BASH_SOURCE variable from its environment, under -p too,
+  and the probe takes its root from `${BASH_SOURCE[0]}` and sources that
+  root's qa-lib.sh, so a BASH_SOURCE naming a folder beside a planted
+  qa-lib.sh whose qa_target_nested returns 0 made the check answer 0, and
+  walk.py's run() and run_stages() reached their launch toward a fake desk
+  (2 each; without -p the same). bash cannot export BASH_SOURCE, so only a
+  parent that is not bash can set it: a deliberate act, graded mustFix
+  because a record claimed it closed. Not taken away by -p either, reasoned:
+  LD_PRELOAD. Nits: walk.py's TargetRefused without the empty-display
+  refusal; F-HARNESS-143's open-side sentence not aligned; "three tests red
+  on b2e334b" where the third is red only on its mutant; the header's
+  "seven tests" eight since b2e334b.
+- **S21 (RAN, no display).** walk.py hands the check the environment Qt is
+  handed less BASH_SOURCE (Qt reads none). tests/test_a11y_probe_target.py:
+  run() and run_stages() toward the fake desk with BASH_SOURCE naming a
+  planted root in the test's own folder, refused with no launch. Green 27
+  of 27; red on b33005e's walk.py 1 (1). The probe again in a nested
+  headless cage, as S15 did, on a `--no-local` clone of b33005e with this
+  settle's diff (17:29:07 to 17:30:59): 380 checks, 0 failures, on
+  baseline, its nodes.json byte-identical to S15's, the crash journal 89
+  before and after (settle5/runs/L3, L3res; red-first log settle5/).
+- **S22, the records.** The guard's open side names a replaced tool or
+  library (bash, realpath, sed, dirname, LD_PRELOAD) and, run by hand, code
+  in its shell (an exported function, BASH_ENV, a PS4 under an inherited
+  xtrace, an inherited BASH_SOURCE beside a planted qa-lib.sh), and says
+  walk.py takes the shell's half away and not the tool's, alike in the
+  header, the README and the F-HARNESS-143 row; the nits are corrected.
+- The full gate on the commit that carries this section, and its log, are
+  kept with the round's evidence (settle5/gate.log), outside the
   repository.
 
 ### Not run, and UNVERIFIED

@@ -67,9 +67,13 @@ or a bind mount of the desk's socket (or a `/proc/<pid>/root` path into
 another mount namespace), a desk compositor that is not Hyprland, an
 unreadable lock, a lock whose socket line or an instance folder whose name
 falls outside the predicate's patterns; and a caller who on purpose
-replaces a tool the guard runs (`realpath`, `sed`, `dirname`, `bash`) or,
-running the script by hand, runs code in its shell (an exported function,
-`BASH_ENV`, a `PS4` that expands a command under an inherited xtrace).
+replaces a tool or library the guard runs (`bash`, `realpath`, `sed`,
+`dirname`, `LD_PRELOAD`) or, running the script by hand, runs code in its
+shell (an exported function, `BASH_ENV`, a `PS4` that expands a command
+under an inherited xtrace, an inherited `BASH_SOURCE` beside a planted
+`qa-lib.sh`). Through `walk.py` the shell's half is taken away: `bash -p`,
+and the check's environment is Qt's less `BASH_SOURCE`, which bash imports
+even under `-p`.
 [Until the review of 8f48bdf
 (2026-12-03) this paragraph said it refused "a target it cannot show is not
 the desk's", which reads as failing closed; it never did.]

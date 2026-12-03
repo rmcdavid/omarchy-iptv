@@ -1758,8 +1758,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
 # 3204 -> 3207 on 2026-12-03 (F-HARNESS-143, the lead's fourth settle, the
 # review of b2e334b): walk.py asks the guard under `bash -p`, and the guard
 # refuses an empty WAYLAND_DISPLAY and any set WAYLAND_SOCKET; three tests
-# more, red on b2e334b's script and walk.py and on three mutants.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3207}
+# more: two red on b2e334b's script and walk.py, and each red on one of
+# three mutants.
+# 3207 -> 3208 on 2026-12-03 (F-HARNESS-143, the lead's fifth settle, the
+# review of b33005e): walk.py hands the check Qt's environment less
+# BASH_SOURCE; one test more, red on b33005e's walk.py.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3208}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

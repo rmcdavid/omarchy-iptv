@@ -85,8 +85,12 @@
 #     nothing, with onecmd one line, so a check asked under them answered 0
 #     unasked and walk.py reached qml (the review of b2e334b); privileged
 #     mode ignores an inherited SHELLOPTS, BASHOPTS, GLOBIGNORE and BASH_ENV
-#     and imports no function. A person running this script by hand under
-#     noexec or onecmd runs nothing at all, Qt included.
+#     and imports no function, and it hands the check Qt's environment less
+#     BASH_SOURCE, which bash imports even under -p and from which this
+#     script takes its root: an inherited one made the guard source a
+#     qa-lib.sh the caller planted (the review of b33005e; only a parent
+#     that is not bash can set it). A person running this script by hand
+#     under noexec or onecmd runs nothing at all, Qt included.
 #   - Asked (i) under the caller's XDG_RUNTIME_DIR and signature; (ii) under
 #     /run/user/<uid> and the caller's signature; (iii) under /run/user/<uid>
 #     with each instance folder there (hypr/<sig>/) as the signature; and
@@ -102,8 +106,8 @@
 #     writing under /run/user, so a guard without them (m1) or reading the
 #     folder from $UID (mU) passes every test (the settle of 66a03fa's
 #     reviews; (ii) alone was already a belt to (iii), the review of
-#     8f48bdf's m1ii). Without all three of (ii), (iii) and (iv) seven tests
-#     go red. The predicate resolves symlinks (realpath), so a link to the
+#     8f48bdf's m1ii). Without all three of (ii), (iii) and (iv) eight tests
+#     go red (seven until the inherited-noglob test, b2e334b). The predicate resolves symlinks (realpath), so a link to the
 #     desk's socket in a scratch folder is the desk's socket.
 #   - Last, a target where no socket is (`-S`, which follows a link) is
 #     refused: Qt aborts on a display it cannot open, and outside a debugger
@@ -119,13 +123,18 @@
 # -- all of which read as nested. None of the predicate's holds on this
 # machine, and no mistaken environment makes one hold, because (ii), (iii)
 # and (iv) read the real lock, and the guard sets the shell options its
-# questions need. A caller who replaces a tool the guard runs (realpath,
-# sed, dirname, bash) or runs code in its shell (an exported bash function,
-# BASH_ENV, a PS4 that expands a command under an inherited xtrace) can make
-# it answer what it likes when it is run by hand; that is a deliberate act,
-# not a mistaken call, and out of its scope. walk.py's `bash -p` takes the
-# shell's half of that away there. An `id` that lies no longer can: (iv)
-# asks no uid. [Until the review of 66a03fa this said a caller's
+# questions need. A caller who replaces a tool or library the guard runs
+# (bash, realpath, sed, dirname, or code loaded with LD_PRELOAD) can make it
+# answer what it likes, and so can one who runs code in its shell when it
+# is run by hand (an exported bash function, BASH_ENV, a PS4 that expands a
+# command under an inherited xtrace, an inherited BASH_SOURCE beside a
+# planted qa-lib.sh); each is a deliberate act, not a mistaken call, and
+# out of its scope. Through walk.py, `bash -p` and the dropped BASH_SOURCE
+# take the shell's half away (an inherited SHELLOPTS, BASHOPTS, GLOBIGNORE,
+# CDPATH or BASH_ENV, exported functions, BASH_SOURCE); the tool and
+# library half stays. [Until the review of b33005e this said -p takes the
+# shell's half away; an inherited BASH_SOURCE still reached the guard.] An
+# `id` that lies no longer can: (iv) asks no uid. [Until the review of 66a03fa this said a caller's
 # environment cannot make one hold; PATH and exported functions are
 # environment. Until the review of 1200764 it named realpath, sed and id
 # alone, and an inherited SHELLOPTS=noglob passed the desk.] Run it as

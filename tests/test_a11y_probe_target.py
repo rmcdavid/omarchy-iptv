@@ -24,6 +24,9 @@ XDG_RUNTIME_DIR is unset or not absolute, which libwayland will not connect.
 Since the review of b2e334b walk.py asks it under `bash -p`, which ignores
 an inherited SHELLOPTS (noexec and onecmd had answered 0 unasked), and the
 guard refuses a set-but-empty WAYLAND_DISPLAY and any set WAYLAND_SOCKET.
+Since the review of b33005e walk.py hands the check Qt's environment less
+BASH_SOURCE, which bash imports even under -p and the probe takes its root
+from.
 
 These tests drive the guard ALONE, and no Qt is ever in reach:
   - every script child runs under a constructed environment whose PATH
@@ -508,6 +511,21 @@ class WalkAsksFirst(Base):
                 self.assertRefusedNoLaunch(
                     self.env(WAYLAND_DISPLAY=SOCKET, HYPRLAND_INSTANCE_SIGNATURE=SIG, SHELLOPTS=opts),
                     "the fake desk with SHELLOPTS=%s" % opts)
+
+    def test_run_and_run_stages_ignore_an_inherited_bash_source(self):
+        # The review of b33005e: bash imports BASH_SOURCE from its
+        # environment, even under -p, and the probe takes its root from it,
+        # so a planted root's qa-lib.sh answered for the guard and run() and
+        # run_stages() reached qml toward a desk. walk.py drops it from the
+        # check's environment. The planted file lives in this test's folder.
+        evil = os.path.join(self.tmp, "evil", "scripts")
+        os.makedirs(evil)
+        with open(os.path.join(evil, "qa-lib.sh"), "w") as fh:
+            fh.write("qa_target_nested() { return 0; }\n")
+        self.assertRefusedNoLaunch(
+            self.env(WAYLAND_DISPLAY=SOCKET, HYPRLAND_INSTANCE_SIGNATURE=SIG,
+                     BASH_SOURCE=os.path.join(evil, "a11y-probe.sh")),
+            "the fake desk with a planted BASH_SOURCE")
 
     def test_run_and_run_stages_refuse_the_live_desk_with_an_exported_uid(self):
         desk = live_desk()
