@@ -890,7 +890,10 @@
   // seq rule order after it. A start that went out with no stop settling
   // and over nothing it may ladder -- a cold start -- is the single stop's
   // case: the player its flight shows the observer is the one it spawns,
-  // which only the stop ladders, so that EOF still ends the settle. One
+  // which only the stop ladders, so that EOF still ends the settle.
+  // [2026-12-04, the lead's settle of lane-lookfix: but not while the
+  // take-over proper settles (D-PLY-92): that EOF is the observer's, and
+  // the settle runs on to its look and its backstop.] One
   // exception is left, read and not built (D-PLY-72's row): a cold start
   // whose arm could not reach a player that was already there -- a wedged
   // one of this build, which the start then ladders -- when a later connect
@@ -2568,8 +2571,10 @@
     // `timedOutCard` and told once that re-read answers (handlePlayerResult),
     // unless it adopts this channel -- the stopped start's own spawn, its
     // load late -- or before that at a play or a stop. The intent ends and
-    // the census guard opens here, as before; only the telling waits, about
-    // 500 ms at most.]
+    // the census guard opens here, as before; only the telling waits, until
+    // that re-read answers: about half a second in the orders driven, and no
+    // bound the code keeps (a busy fire restarts the timer; the lead's
+    // settle, 2026-12-04).]
     if (!root.userStopped && probeRetryTimer.running) root.timedOutCard = { intent: intent, reason: reason }
     else if (!root.userStopped) root.raiseLocalPlayFailure(intent, reason)
     else root.lastError = reason

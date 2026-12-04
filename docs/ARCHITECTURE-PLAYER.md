@@ -1404,7 +1404,9 @@ asks past (`probeRetryPast`, D-PLY-85) and the `playSeq` it was armed at
   reattach base). The single re-read deciding "unidentifiable" before
   another shell's start reaches the census is a stated design limitation
   (D-PLY-95).
-- **Filed** (the lead's calls P8 and P11; each P4, open, node only):
+- **Filed** (the lead's calls P8 and P11; each P4, open, node only)
+  [2026-12-04, the lead's settle of lane-lookfix: D-PLY-92, -93, -94 and
+  -96 are fixed since; 4.5's bracket of this date below]:
   D-PLY-92, a take-over that the observer's EOF ends while its player
   lives leaves that player unlooked (D-PLY-89's stray re-read was the only
   look); D-PLY-93, another probe's no-player or unreadable answer inside
@@ -1500,7 +1502,9 @@ the one new property is Service.qml's `timedOutCard`. Its six places:
   (handlePlayerResult, after applyProbe, with the timer stopped), unless
   that answer adopted the intent's own channel; or before that at a play,
   before play()'s resets, or at a stop. The intent ends and the census
-  guard opens as before; only the telling waits, about 500 ms at most. The
+  guard opens as before; only the telling waits, until that re-read
+  answers: about half a second in the orders driven (500-530 ms, BK-93H),
+  and no bound the code keeps (a busy fire restarts the timer). The
   judge's synthesis also told it at probeOverruled; no order reaches that
   once play() and stop() tell, so it was dropped (V5; QA-RESULTS). Read,
   not reached: a card held when stopUnadoptedPlayer stops the timer outside
@@ -1533,7 +1537,7 @@ the one new property is Service.qml's `timedOutCard`. Its six places:
   take-over. Each has its own look missing or its own question; none is
   one of the six exits.
 - P5 (clear `stopInherited` at stopSettleTimer's returns with a channel
-  named, 4.9's 2026-11-29 bullets) is withdrawn (V2): that flag is the owed
+  named, 4.10's 2026-11-29 bullets) is withdrawn (V2): that flag is the owed
   question D-PLY-86's look answers.
 - D-PLY-95 stays a stated limitation: LQ's 16 rows are unchanged, and the
   wider re-read was measured not clean (19 failing checks against 12).
@@ -2567,7 +2571,9 @@ probe's census (4.2's and 4.5's brackets).
     D-PLY-73) at 5 s rather than at the backstop's 18.25 s. While the stop is
     still listed under a lower record, it is waiting for the lock, and the
     look stops nothing, as for a stop of this instance's own (D-PLY-40's
-    case).
+    case). [2026-12-04, the lead's settle of lane-lookfix: that stop now
+    keeps the take-over (D-PLY-88): it re-arms `stopInherited`, and its
+    backstop yields to a later word of that instance's listed past it.]
   - *The later word is adopted.* Suppose the look or the backstop of a
     taken-over settle finds the record PAST the stop it took over, with a
     player running. That is the other instance's later word, which the census
@@ -2581,12 +2587,22 @@ probe's census (4.2's and 4.5's brackets).
     past the stop says. A verb writes its record as it TAKES the lock, so the
     census may still list it, holding the lock with the player not yet
     loaded; the settle ends and the census decides first (the bracket of this
-    date below, the lead's call C1).]
+    date below, the lead's call C1).] [2026-12-04, the lead's settle of
+    lane-lookfix: not when the record is this instance's own start's number
+    (D-PLY-97: a start of this shell's refused after it took the lock), and
+    not under the give-up stop (`!stopByShell`, D-PLY-88), whose backstop
+    yields only to a word LISTED past it.]
   - *A stop of this instance's own ends the take-over.* stop() and
     stopUnadoptedPlayer clear `stopInherited`, so a later number is read as
     it always was: the user's stop was superseded, and its player is stopped
     again. stop() also asks (its look and backstop look with nothing
     attached) while a take-over's settle runs or a hold is open.
+    [2026-12-04, the lead's settle of lane-lookfix: not the look's give-up
+    stop (D-PLY-88). That stop is stopUnadoptedPlayer's, and it re-arms
+    `stopInherited` after it, so its backstop asks the take-over's question
+    past it. stop() also asks now while `stopInherited` stands after the
+    settle, and for a player of this shell's up and not yet observed
+    (D-PLY-94); 4.5's bracket of this date.]
 - **The hold** (holdForForeign, when the last word is a start or a restart).
   A play made during it is a start: Model.playFork has a new input, `held`
   (a strict true answers "start"), which play() passes after it has ended
@@ -2888,7 +2904,11 @@ owner's standing authority of 2026-11-09: the take-over's give-up stop.**
   instance's stop on its behalf, and it ends the take-over (it clears
   `stopInherited`). [2026-12-04, lane-lookfix, D-PLY-88 fixed: it re-arms
   the flag after its stop now, so its backstop asks the take-over's
-  question past it; 4.5's bracket of this date.] When a later start of that instance's is listed at that
+  question past it; 4.5's bracket of this date. Its accepted end (V10): a
+  later start or restart of that instance's that never finishes is waited
+  out about 59 s, then the survivor is adopted and named, where it was
+  stopped @11 at 23 s -- L7's rule, as the take-over proper already ends
+  (C7).] When a later start of that instance's is listed at that
   stop's backstop with the player still up, this instance stops the
   survivor once more, past that start (L5 (c)'s rows with @9). L7's reason
   reads the other way: the other instance's last word was a start, which

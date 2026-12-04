@@ -3617,6 +3617,9 @@ Item {
     // Backstop for `stopping` (4.10): normally cleared by the socket EOF
     // that confirms the death. A stop issued with no player attached has no
     // EOF coming, so this releases it.
+    // [2026-12-04, the lead's settle of lane-lookfix: not the take-over
+    // proper's (D-PLY-92): its EOF is the observer's, so its settle runs on
+    // to its look and this backstop.]
     //
     // It is also where a stop that did NOT take is caught. `player stop` is
     // detached, so its reply is unobservable by construction, and it aborts

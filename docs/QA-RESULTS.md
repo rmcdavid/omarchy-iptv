@@ -33629,7 +33629,8 @@ L6).]
 [2026-11-29, lane-ply83bfix, on the records recheck of 955a8eb: every
 other end but stopSettleTimer's own early returns while a channel is named,
 which leave the flag set (Service.qml's body; read inert, lane-ply83b's P2
-to the lead).]
+to the lead).] [2026-12-04, the lead's settle of lane-lookfix: no longer
+inert since D-PLY-86's look; P5 withdrawn, the lead's call V2.]
 The seeded world's census (tests/player-world.js) was not changed (rule 10): it
 lists every verb from its issue until it has run, as the helper's census
 does. The key-mutation patches (scripts/dev-harness/spikes/key-mutations/)
@@ -34407,7 +34408,9 @@ process of its own. The full gate on the committed tree: this lane's
 result.
 
 What stays open: D-PLY-86 and D-PLY-87, both P4, open, not built; lane-ply83b's
-P2 (stopSettleTimer's own returns leave `stopInherited` set, read inert);
+P2 (stopSettleTimer's own returns leave `stopInherited` set, read inert
+[2026-12-04, the lead's settle of lane-lookfix: no longer inert since
+D-PLY-86's look; P5 withdrawn, the lead's call V2]);
 L5 (c)'s question above. Node only; nothing was watched on a real player;
 the cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
 condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
@@ -35627,7 +35630,9 @@ touches, on 12598a4 and on the fix (Service-player.js unless named):
     seq > stopSeq`; on the fix also `&& !stopByShell && seq !== sessionSeq`
     (D-PLY-88, D-PLY-97). The listed-word half is unchanged.
   - handlePlayerGone, the in-flight branch and the terminal path: on
-    12598a4 cleared at every EOF during a settle; on the fix not when the
+    12598a4 cleared at every EOF during a settle but a held-over one in the
+    in-flight branch (`if (!heldOver)`: D-PLY-69, D-PLY-72); on the fix not
+    when the
     take-over proper settles (`stopping && stopInherited && !stopByShell`,
     D-PLY-92), with the settle's `stopAt`, stopSettleTimer and
     stopLookTimer.
@@ -35903,8 +35908,8 @@ authority of 2026-11-09, P4, each driven in node only (not seen live):
   this shell's own start's lock record as the other shell's later word and
   adopted and named the survivor D3 would stop. Pre-existing inside the
   settle on 12598a4 ("rec own 8 X" at 3,000 ms: X named, 1 probe); the
-  fix stops X @10 at 3,000 and at 19,000 ms. The residual, read and not
-  driven: a tie, the other shell's later verb carrying this shell's start's
+  fix stops X @10 at 3,000 and at 19,000 ms. The residual, read here and
+  driven since by recheck-look-code (the settle below): a tie, the other shell's later verb carrying this shell's start's
   number, is read as this shell's own and D3 then stops its player. `>
   sessionSeq` was rejected (it stops Z under the other shell's @7 when this
   shell's start is @8). The real helper's lock record for a refusal after
@@ -35949,7 +35954,8 @@ authority of 2026-11-09, P4, each driven in node only (not seen live):
   playing unnamed, as on 12598a4 (held by "D-PLY-86 and D-PLY-88 (BK-H4)"
   row (b)). No id: D-PLY-86's look is limited to the take-over proper by
   the lead's call (V2, V9, the judge's (B)), and V12 names no id for it.
-  Proposed to the lead.
+  Proposed to the lead. [The lead's settle, 2026-12-04: filed as D-PLY-105
+  (V17).]
 - C2: D-PLY-101.
 - The BK-86x overlap: D-PLY-102.
 - BK-linger: D-PLY-103.
@@ -35958,7 +35964,8 @@ authority of 2026-11-09, P4, each driven in node only (not seen live):
   timer outside a probe answer, told at the next probe answer, play or
   stop: read, not reached; on D-PLY-93's row.
 - The probeOverruled tell: dropped (V5, above); on D-PLY-93's row.
-- A tie under (F): on D-PLY-97's row.
+- A tie under (F): on D-PLY-97's row; driven by recheck-look-code (the
+  settle below).
 - An unreadable answer to a D-PLY-86 look leaves the question pending until
   the next probe or intent (lookForWithdrawn's committed semantics): on
   D-PLY-98's row as its sibling.
@@ -36001,6 +36008,100 @@ authority of 2026-11-09, P4, each driven in node only (not seen live):
 - Evidence kept: the order and mutant tools, the k12 probe and the run
   summaries, under the session's workflow-scripts folder
   (look/evidence-fix/); the scratch runs themselves are deleted.
+
+#### The rechecks of ddfd6e4, settled (the lead, 2026-12-04)
+
+The build round wf_31234c53-5c3 returned lane-lookfix's one commit ddfd6e4
+with its full gate green (node 4,346 checks, python 3,218, qml spec 114,
+player stub 48, board 862 rows). recheck-look-code read it pushable, with
+one should-fix and four nits. recheck-look-records blocked it on four
+records, with four more should-fix findings and five nits. The lead's
+settle, under the owner's standing authority of 2026-11-09 (V15 to V20 in
+the decisions log), changes records and comments only: no behaviour, no
+check and no expectation moves, and the node and python counts are
+unchanged.
+
+##### The records recheck
+
+- D-PLY-92's row said k10 (the give-up stop included in the EOF rule)
+  moved none of this lane's rows. The lane's own mutant table, its run log
+  and the C2 pin's comment say k10 reddens D-PLY-101's C2 pin alone (stops
+  [8] -> [8, 11]), and the recheck rebuilt k10 and read the same. The row
+  now says so.
+- P5's withdrawal was bracketed at four of its records, not seven. The
+  other three now carry a dated bracket: D-PLY-84's row, lane-ply83bfix's
+  bracket and lane-ply83b's "What stays open".
+- ARCHITECTURE-PLAYER 4.10's take-over bullets each carry a dated bracket:
+  "The look reads the census" (the give-up stop keeps the take-over,
+  D-PLY-88), "The later word is adopted" (not this shell's own start's
+  number, D-PLY-97, and not under the give-up stop), and "A stop of this
+  instance's own ends the take-over" (not the give-up stop; stop() also
+  asks while `stopInherited` stands after the settle and for the start not
+  yet observed, D-PLY-94). The give-up bullet states V10's accepted end.
+- D-PLY-97's row marks its premise read, not measured: the census double
+  supplies the refused start's lock record by hand.
+- 4.5's "Filed" bullet is bracketed: D-PLY-92, -93, -94 and -96 are fixed
+  since.
+- The held card: "about 500 ms at most" (Service-player.js, 4.5, D-PLY-93's
+  row) now reads "until the re-read answers: about half a second in the
+  orders driven (500-530 ms, BK-93H)", with no bound claimed. A busy fire
+  restarts the timer, and a card held when stopUnadoptedPlayer stops the
+  timer waits for the next probe answer, play or stop (read, not reached).
+- 4.5's bracket said 4.9 for the L6, give-up and P5 bullets; they are
+  4.10's.
+- The writes table: on 12598a4 a held-over EOF in the in-flight branch
+  (`if (!heldOver)`) kept the flag; stated.
+- Two comments bracketed: stopSettleTimer's head (Service.qml) and
+  staleStartInFlight's cold-start EOF (Service-player.js), each naming the
+  take-over proper's exception.
+- D-PLY-100 and D-PLY-101 share a pin. D-PLY-100's row says so; D-PLY-101's
+  says the shared check's rows 2-3 are red on no one-decision mutant tried
+  and move only with a fix of two decisions.
+- The proposed CHANGELOG lines promised more than the tip does. They are
+  proposals and stay outside the repository; the lead rescopes them before
+  any cut: the D-PLY-92 and D-PLY-88 lines to the take-over proper and a
+  listed later start, the D-PLY-86 line without the give-up stop, the
+  D-PLY-93 line without "at most", and board ids in place of design-round
+  labels.
+
+##### The code recheck
+
+- A fourth exit of D-PLY-86's family: a start refused while the observer is
+  attached during a take-over goes to refusedWhilePlaying, arms none of the
+  three looks, and leaves the refused intent named over the players that
+  follow. Pre-existing (the same ends on 12598a4); filed as D-PLY-104 (V16)
+  with the recheck's ends (its my4.js, rows O6).
+- D-PLY-97's tie, which the lane's row called read, is driven (the
+  recheck's my1.js, rows T1): inside the settle Z is stopped @10 where
+  12598a4 named it; after the settle Z is stopped @10 where 12598a4 asked
+  nothing. Its ends are on D-PLY-97's row (V18).
+- A held card can outlive its window by reading: stopUnadoptedPlayer stops
+  the timer after the tell (reestablishAdopted's "stop" disposition, or
+  olderRestartTimer). Read, not reached; on D-PLY-93's row with the
+  half-second correction. Every order the recheck drove with a card held
+  ended with `timedOutCard` null and at most one card.
+- The shared pin's rows 2-3: as above.
+- The lane's gate log was not kept. The recheck's own node run agreed with
+  the lane's counts (4,346 checks, 0 failures; python 3,218 by discovery),
+  and the lead runs the full gate on the settle's commit before the merge.
+
+##### lane-lookfix's proposals
+
+1. H4 (b)'s shape (a play during the give-up stop's settle whose start
+   fails after that settle's backstop asks nothing): filed as D-PLY-105
+   (V17), the stated cost of (B).
+2. The dropped probeOverruled tell stays dropped (V19): the synthesis with
+   it equals the fix on all 268 service-block checks.
+3. F-PERF-5's repair, for whoever builds it: F-PERF-3's and F-PERF-4's,
+   with the measurement that failed printed (today the message prints the
+   first large time).
+4. The shared pin's rows 2-3: as above.
+
+The evidence the rechecks kept is under the session's workflow-scripts
+folder (look/evidence-b/). The settle is checked by one narrow records
+recheck before the merge (V20); the caged cross-shell segment (D-PLY-80's
+D5) stays UNVERIFIED over this change, and the release that ships it
+re-runs D5 first.
 
 ## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
 
