@@ -50,6 +50,17 @@
       return true
     }
     var nowSec = Math.floor(Date.now() / 1000)
+    // [2026-12-04, D-PLY-93 (lane-lookfix; the lead's call V5 under the
+    // owner's standing authority of 2026-11-09): a stopped start's card held
+    // for the re-read's answer (timedOutCard) is told here, before this
+    // play's own resets, where it was told before the hold existed -- so the
+    // channel this play names is not followed by a stale card, and lastError
+    // ends as this play leaves it (BK-H1).]
+    if (root.timedOutCard !== null) {
+      var heldAtPlay = root.timedOutCard
+      root.timedOutCard = null
+      root.raiseLocalPlayFailure(heldAtPlay.intent, heldAtPlay.reason)
+    }
     root.userStopped = false
     root.relaunchPending = false
     root.relaunched = false
@@ -195,6 +206,20 @@
   // A user stop never notifies. Issued unconditionally: `player stop`
   // against nothing is a cheap no-op that also tidies a stale socket.
   function stop() {
+    // [2026-12-04, D-PLY-93 (lane-lookfix, V5): and at a stop, as at a play:
+    // the card held for the re-read is told now, as it was before the hold.]
+    if (root.timedOutCard !== null) {
+      var heldAtStop = root.timedOutCard
+      root.timedOutCard = null
+      root.raiseLocalPlayFailure(heldAtStop.intent, heldAtStop.reason)
+    }
+    // [2026-12-04, D-PLY-94 (lane-lookfix; the lead's call V4 under the
+    // owner's standing authority of 2026-11-09): a player this shell knows
+    // is up -- a start's ok, an adoption -- that the observer has not
+    // reached, with no verb of this shell's in the slot to answer for it.
+    // Read here, before the writes below clear `playerPending`; `asking`
+    // reads it.]
+    var unobserved = root.playerPending && !root.socketAttached() && !playerProc.running
     root.pendingPlayId = ""
     root.startOwed = false
     root.wantFocus = false
@@ -261,10 +286,21 @@
     // flight; so `asking` reads the timer too. A play inside the window
     // spends the count and leaves the timer running, so a stop after that
     // play still looks (the guard against the rejected spend, PS3).]
+    // [2026-12-04, D-PLY-86 (lane-lookfix; the lead's call V2, the judge's
+    // (D), design-look-model's DL-E): `stopInherited` is read outside the
+    // `stopping` gate. A take-over's question a play left owed past its
+    // settle (D-PLY-86's look) is this stop's to ask, as inside it.
+    // D-PLY-94 (V4): and a player this shell knows is up that nothing
+    // observes (`unobserved`, read above). That opens the user's stop's own
+    // look in the window between a start's ok and the attach, and the
+    // committed intent guard ("D-PLY-84 (the intent guard)"; D-PLY-88's
+    // ruling, the user's own stop keeps its intent over a later word of the
+    // other shell's) then reads what it finds: H3, accepted.]
     var asking = root.stopConfirmPending || root.probeRetried || probeRetryTimer.running
       || (playerProc.running && root.playerKind === "probe")
-      || (root.stopping && (root.stopOlderStartOk || root.stopByShell || root.stopInherited))
+      || (root.stopping && (root.stopOlderStartOk || root.stopByShell)) || root.stopInherited
       || root.foreignHold !== null
+      || unobserved
     root.endForeignHold()
     root.stopInherited = false
     root.stopConfirmPending = false
@@ -873,6 +909,11 @@
   // (stopOlderStartOk), after it at once, as the backstop looks
   // (applyProbe's confirmation stops it if it is there). After the settle the
   // ok was read as the shell's own player to recover, adopted and named.
+  // [2026-12-04, lane-lookfix (D-PLY-86; the lead's call V2 under the
+  // owner's standing authority of 2026-11-09): and, unchanged, the one look
+  // a take-over a play left standing gets when that play's start fails with
+  // nothing named (the refusal tail, mpv_missing, settleTimedOutPlay); with
+  // `stopInherited` set, its answer is read by the take-over's rules.]
   function lookForWithdrawn() {
     if (root.stopping) {
       root.stopOlderStartOk = true
@@ -909,6 +950,17 @@
     root.playerTimedOut = false
     if (kind === "probe") {
       root.applyProbe(text)
+      // [2026-12-04, D-PLY-93 (lane-lookfix, V5): the re-read a stopped
+      // start's card was held for has answered (its timer stopped, whatever
+      // the answer: applyProbe spends it). The card is told now unless that
+      // answer adopted the intent's own channel, which is what the card
+      // would have denied.]
+      if (root.timedOutCard !== null && !probeRetryTimer.running) {
+        var card = root.timedOutCard
+        root.timedOutCard = null
+        if (!(root.nowPlaying && String(root.nowPlaying.id) === String(card.intent.id)))
+          root.raiseLocalPlayFailure(card.intent, card.reason)
+      }
       // A restart held because this slot was busy can be delivered now.
       root.reestablishAdopted()
       root.drainPendingPlay()
@@ -952,6 +1004,13 @@
         // this instance's already did; only a play leaves it standing
         // (play(), the lead's call), and stopSettleTimer's own returns are
         // Service.qml's (read inert, QA-RESULTS).]
+        // [2026-12-04, lane-lookfix (the lead's calls V2, V3 and V9 under the
+        // owner's standing authority of 2026-11-09): not the EOF any more,
+        // which ends no take-over proper's settle (D-PLY-92,
+        // handlePlayerGone); the flag a play left standing is read after the
+        // settle by D-PLY-86's look and cleared by a later start's ok below
+        // even then; the give-up stop re-arms it (D-PLY-88, applyProbe); and
+        // stopSettleTimer's returns are no longer inert -- P5 is withdrawn.]
         root.stopInherited = false
       } else if (root.stopping) {
         // The review of 9d604cf: a start issued before the stop. Its player
@@ -959,6 +1018,13 @@
         // start's own lock, the backstop looks (stopOlderStartOk).
         root.stopOlderStartOk = true
       }
+      // [2026-12-04, D-PLY-86 (lane-lookfix; the lead's call V2, the judge's
+      // (E), design-look-model's DL-G): and after that settle too. A take-over
+      // a play left standing (`stopInherited` past its settle) is the
+      // question that play owed its start; a start numbered past the taken-
+      // over stop that answered ok has answered it, so the flag goes with it
+      // and asks nothing later (D-PLY-86's look, a stop's `asking`).]
+      if (Number(status.seq) > root.stopSeq) root.stopInherited = false
       root.relaunchPending = false
       if (Number(status.seq) === root.previousPlayingSeq) root.previousPlaying = null
       // Restart on adoption: a start or a restart that answered ok has
@@ -1107,6 +1173,10 @@
       // is not installed. Leaving the record would spend that same event a
       // second time as a red row on the next reattach (PO-3).
       root.noteSessionOutcome("mpvMissing")
+      // [2026-12-04, D-PLY-86 (lane-lookfix; the lead's call V2 under the
+      // owner's standing authority of 2026-11-09): and a take-over a play
+      // left standing is asked, as at the refusal tail below.]
+      if (root.stopInherited && !root.stopByShell && !probeRetryTimer.running) root.lookForWithdrawn()
       return
     }
     if ((code === "busy" || code === "no_socket") && root.nowPlaying && !root.userStopped
@@ -1205,6 +1275,17 @@
     // when the play was theirs; when a stop overtook it, stop() already
     // retired the record. Neither leaves anything for a reattach to mark.
     root.noteSessionOutcome("failed")
+    // [2026-12-04, D-PLY-86 (lane-lookfix; the lead's call V2 under the
+    // owner's standing authority of 2026-11-09, the judge's synthesis): a
+    // take-over a play left standing (`stopInherited`: that play's start was
+    // the question's answer, and it failed with nothing named) is asked once,
+    // as a start a stop withdrew is (lookForWithdrawn): inside its settle by
+    // the backstop, after it by one probe now, its answer read by the
+    // take-over's confirmation rules (applyProbe). Only the take-over
+    // proper's (not D-PLY-88's give-up stop, `stopByShell`: the judge's (B),
+    // H4), and never while the re-read is owed (probeRetryTimer: the judge's
+    // (A), H6), whose own look this one's answer would be read as.]
+    if (root.stopInherited && !root.stopByShell && !probeRetryTimer.running) root.lookForWithdrawn()
   }
 
   // `player start` observed the first load fail on its own connection (F3,
@@ -1261,9 +1342,32 @@
     root.probeRetryPast = -1
     // [2026-12-01, D-PLY-89 (lane-rereadfix): and its timer, which every
     // place that spends the re-read stops but an intent's.]
-    probeRetryTimer.stop()
+    // [2026-12-04, D-PLY-96 (lane-lookfix; the lead's call V6 under the
+    // owner's standing authority of 2026-11-09): but not when an intent has
+    // moved the counter since the arm -- the timer's own test -- so that
+    // intent's window runs out to the fire whatever answer comes in it: a
+    // play's stale answer overruling the re-read left a stop pressed after it
+    // reading `asking` false. At the fire the timer has already stopped.]
+    if (root.playSeq === root.probeRetrySeq) probeRetryTimer.stop()
     // D-PLY-35: and a stopped start's, whose player the newer one adopts.
     root.timedOutPlay = null
+    // [2026-12-04, D-PLY-93 (lane-lookfix; the lead's call V5): a card held
+    // for the re-read (`timedOutCard`) is NOT told here. The judge's
+    // synthesis told it at this overrule; once play() and stop() tell it
+    // first, no order reaches this line with a card held. Driven with a card
+    // held (QA-RESULTS "The exits that leave a live player unlooked"):
+    // restartPlayer, relaunchTimer's restart and reestablishAdopted's
+    // restart inside the window each return before moving the counter (the
+    // intent ended, nothing named); another probe's answer that adopts
+    // spends the re-read and the card is told at that answer
+    // (handlePlayerResult); an overrule by another probe's stale or
+    // unreadable answer needs the counter moved, which only an intent does:
+    // play() and stop() tell first, the three restarts need a channel named,
+    // and stopUnadoptedPlayer stops the timer, so a card held then is told at
+    // the next probe answer, play or stop (the design round's open "(g)",
+    // read, not reached). So the hunk was dropped. No real order driven
+    // leaves the card held at its end; two built with the counter moved by
+    // hand, no intent, do, until the next probe answer, play or stop.]
   }
 
   // D-PLY-28: startPlayer's busy branch queued the intent's start behind the
@@ -1396,6 +1500,15 @@
     // confirmation pending, the look and the backstop arm one only with no
     // channel named, a play clears it, and every stop of this instance's
     // clears `stopInherited`.]
+    // [2026-12-04, lane-lookfix: two of those premises no longer hold, and
+    // the first was already short of the case. A start of this instance's
+    // own, refused after it took the lock past the taken-over stop, leaves
+    // the record at its own number with the survivor up, and the backstop
+    // read it here as the other instance's later word (D-PLY-97, on
+    // 12598a4 inside the settle); D-PLY-86's look now asks after the settle
+    // too; and the give-up stop re-arms `stopInherited` (D-PLY-88). So the
+    // record-past half below asks `!stopByShell` and a record that is not
+    // this instance's own start's (`sessionSeq`).]
     // [D-PLY-84 (the lead's call L2 under the owner's standing authority of
     // 2026-11-09): and that instance's later word decides whatever the
     // record says and whether or not a player runs. Every answer to the
@@ -1430,8 +1543,21 @@
     // owner's standing authority of 2026-11-09; its premise, that no verb of
     // this instance's own is read here as the other's, is driven in node
     // ("D-PLY-83 (L5 (a) and (b), RC-H)", "D-PLY-83 (L5 (c))").]
+    // [2026-12-04, D-PLY-88 (lane-lookfix; the lead's call V9 under the
+    // owner's standing authority of 2026-11-09): the look's give-up stop
+    // (`stopByShell` with the flag, re-armed below) yields to a later word of
+    // that instance's LISTED past it alone; a record past it with nothing
+    // listed is a superseded stop's, read below as before ("D-PLY-80: a stop
+    // of this shell's own ends the take-over ..."). D-PLY-97 (V11): and a
+    // record that is this instance's own start's number (`sessionSeq`: a
+    // start issued past the taken-over stop, refused after it took the lock,
+    // the survivor still up) is no later word of the other's: it is read
+    // below, where D3 stops the survivor. A tie -- the other instance's
+    // later verb carrying that same number -- is read as this instance's own
+    // too (read, not driven).]
     if (root.stopConfirmPending && root.stopInherited) word = Model.probeForeignWord(probe, root.stopSeq)
-    if (word !== null || (root.stopConfirmPending && root.stopInherited && probe.running && Number(probe.seq) > root.stopSeq)) {
+    if (word !== null || (root.stopConfirmPending && root.stopInherited && !root.stopByShell && probe.running && Number(probe.seq) > root.stopSeq
+        && Number(probe.seq) !== root.sessionSeq)) {
       root.stopConfirmPending = false
       root.stopConfirmLook = false
       root.stopInherited = false
@@ -1487,6 +1613,17 @@
             && !Model.probeListsVerb(probe, "stop", root.stopSeq)) {
           console.warn("omarchy-iptv: stopping a player another shell's stop gave up on")
           root.stopForeignPlayer()
+          // [2026-12-04, D-PLY-88 (lane-lookfix; the lead's call V9 under the
+          // owner's standing authority of 2026-11-09): this stop enacts the
+          // other instance's on its behalf, so its backstop asks the
+          // take-over's question past it: a later word of that instance's
+          // LISTED there is waited out or taken over, as at the take-over's
+          // own backstop (the rule above, `!stopByShell` keeping its unlisted
+          // record-past half to the take-over proper). The re-armed flag
+          // drives no D-PLY-86 look after this settle (the judge's (B)). A
+          // stuck later verb is waited out about 59 s and the survivor then
+          // adopted and named (L7's rule, V10: BK-88stuck).]
+          root.stopInherited = true
           return
         }
         // The early look (the review of 9d604cf): the lock record holds this
@@ -2424,9 +2561,23 @@
     root.playRetries = 0
     // D-PLY-41's gate, the refusal tail's: the intent was the user's unless
     // a stop took it back; a stop still settling from before it is no reason.
-    if (!root.userStopped) root.raiseLocalPlayFailure(intent, reason)
+    // [2026-12-04, D-PLY-93 (lane-lookfix; the lead's call V5 under the
+    // owner's standing authority of 2026-11-09): settled so by ANOTHER
+    // probe's answer while the re-read is still owed (probeRetryTimer: the
+    // health tick's relay probe, the hunt's last try), the card is held in
+    // `timedOutCard` and told once that re-read answers (handlePlayerResult),
+    // unless it adopts this channel -- the stopped start's own spawn, its
+    // load late -- or before that at a play or a stop. The intent ends and
+    // the census guard opens here, as before; only the telling waits, about
+    // 500 ms at most.]
+    if (!root.userStopped && probeRetryTimer.running) root.timedOutCard = { intent: intent, reason: reason }
+    else if (!root.userStopped) root.raiseLocalPlayFailure(intent, reason)
     else root.lastError = reason
     root.noteSessionOutcome("failed")
+    // [2026-12-04, D-PLY-86 (lane-lookfix, V2): a stopped start that left
+    // nothing, under a take-over a play left standing, looks as a refused
+    // one does (the refusal tail's bracket), on the same three conditions.]
+    if (root.stopInherited && !root.stopByShell && !probeRetryTimer.running) root.lookForWithdrawn()
   }
 
   // D-PLY-33 (owner, 2026-10-28): the player died and mpv never said the load
@@ -2544,7 +2695,15 @@
     // recover and adopt that player under it (staleStartInFlight).
     var heldOver = root.staleStartInFlight()
     if (root.stopping && (heldOver || (!root.userStopped && root.nowPlaying !== null))) {
-      if (!heldOver) {
+      // [2026-12-04, D-PLY-92 (lane-lookfix; the lead's call V3 under the
+      // owner's standing authority of 2026-11-09): nor does it end a stop
+      // taken over from another instance (the take-over proper,
+      // `stopInherited` without `stopByShell`): this EOF is the observer's,
+      // not that stop's confirmation, and the player may live on. The
+      // settle, its look and its backstop run on, below as here. The give-up
+      // stop (`stopByShell`) is not included: its EOF ends its settle as
+      // before (C2, D-PLY-101).]
+      if (!heldOver && !(root.stopInherited && !root.stopByShell)) {
         root.stopAt = 0
         stopSettleTimer.stop()
         stopLookTimer.stop()
@@ -2583,6 +2742,12 @@
     // D-PLY-33: Model.deathReport is endedReport plus what the death is
     // evidence of -- marked only for an end-file error on the channel's own
     // entry, which is why it takes the entry the player last started.
+    // [2026-12-04, D-PLY-92 (lane-lookfix, V3): an EOF while a take-over
+    // proper settles is the observer's, not that stop's confirmation: the
+    // settle, its look and its backstop run on (`takeOver`, read before the
+    // writes below). Where the EOF IS the player's death they cost two
+    // probes, each finding nothing ("landed after all").]
+    var takeOver = root.stopping && root.stopInherited && !root.stopByShell
     var report = Model.deathReport({
       lastEndFile: end,
       owners: root.entryOwners,
@@ -2609,11 +2774,15 @@
     root.playerIdle = false
     root.playerPending = false
     root.playerWanted = false
-    root.userStopped = false
+    if (!takeOver) root.userStopped = false
     root.relaunchPending = false
-    root.stopConfirmPending = false     // the EOF is the confirmation
-    root.stopConfirmLook = false
-    root.stopOlderStartOk = false
+    // [2026-12-04, D-PLY-92 (lane-lookfix): "the EOF is the confirmation"
+    // holds for every stop but a take-over proper's (`takeOver` above).]
+    if (!takeOver) {
+      root.stopConfirmPending = false     // the EOF is the confirmation
+      root.stopConfirmLook = false
+      root.stopOlderStartOk = false
+    }
     root.pendingPlayId = ""
     var retries = root.playRetries
     root.playRetries = 0
@@ -2628,11 +2797,16 @@
     // The death IS the end of the stop (4.10); the backstop (stopSettleMs,
     // the stop's own bound since D-PLY-40) is only for a stop that never had
     // a player to observe.
-    root.stopAt = 0
-    stopSettleTimer.stop()
-    stopLookTimer.stop()
-    // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
-    root.stopInherited = false
+    // [2026-12-04, D-PLY-92 (lane-lookfix): but not a take-over proper's,
+    // whose stop this EOF does not confirm (`takeOver`): its settle runs on
+    // to its look and backstop, which close it.]
+    if (!takeOver) {
+      root.stopAt = 0
+      stopSettleTimer.stop()
+      stopLookTimer.stop()
+      // [D-PLY-84 (L6, lane-ply83b): and a stop taken over ends here.]
+      root.stopInherited = false
+    }
     // M2-05 / PIP3. The window PiP was applied to is gone, so PiP is over -
     // including on a respawn, which brings back a different window with a
     // different pid. Nothing remembers an intent across a window's lifetime

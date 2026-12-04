@@ -1048,6 +1048,13 @@ Item {
   // -- so that stop's look and backstop ask it again. D-PLY-78: and such a
   // start refused or stopped by its watchdog, nothing named
   // (lookForWithdrawn).
+  // [2026-12-04, lane-lookfix (D-PLY-86, D-PLY-94; the lead's calls V2 and
+  // V4 under the owner's standing authority of 2026-11-09): and, set by
+  // stop(), a take-over a play left owed (`stopInherited`) whether or not
+  // its settle still runs, and a player this shell knows is up that nothing
+  // observes (a start's ok before the attach, an adoption with nothing
+  // attached); and, set by lookForWithdrawn inside a take-over's settle, a
+  // start of this shell's that failed with nothing named under it.]
   // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's call P4 under the
   // owner's standing authority of 2026-11-09): "a re-read owed
   // (`probeRetried`)" reads probeRetryTimer running as well: the observer's
@@ -1056,6 +1063,14 @@ Item {
   property bool stopOlderStartOk: false
   // D-PLY-80: the settle running is another instance's stop, taken over by
   // the reattach (settleOlderStop), not one this instance sent.
+  // [2026-12-04, lane-lookfix (the lead's calls V2 and V9 under the owner's
+  // standing authority of 2026-11-09): and two more readings of it. A play
+  // made during that settle leaves it standing past the settle, as the
+  // question that play's start owes, read by D-PLY-86's look when the start
+  // fails with nothing named and cleared by a start past the stop that
+  // answers ok; and the take-over's give-up stop (stopForeignPlayer at the
+  // look, `stopByShell`) re-arms it, so that stop's backstop yields to a
+  // later word listed past it (D-PLY-88).]
   property bool stopInherited: false
   // D-PLY-80: the reattach is waiting out another instance's start or
   // restart still to finish at the lock, { seq, verb, past, until }
@@ -1198,6 +1213,13 @@ Item {
   // channel it was for) while the reattach probe finds out what it left;
   // null otherwise. Settled by settleTimedOutPlay() on the probe's answer.
   property var timedOutPlay: null
+  // [2026-12-04, D-PLY-93 (lane-lookfix; the lead's call V5 under the
+  // owner's standing authority of 2026-11-09): a stopped start settled as
+  // not found by ANOTHER probe's answer while the re-read was owed
+  // ({intent, reason}); its card is told once that re-read answers, unless
+  // it adopts the intent's channel, or at a play or a stop before that.
+  // null otherwise.]
+  property var timedOutCard: null
   // Restart on adoption (owner, 2026-10-31 and 2026-11-01): the reattach
   // found a player ANOTHER build of this plugin launched (the probe's
   // `launch`), adopted it for a hold, and owes its replacement -- one

@@ -1021,7 +1021,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # of Model.viewMark, viewMarkIndex and viewMarkY, the place an item view is
 # put back at when its model comes back; each of five one-decision mutants
 # reddens one to four of them.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4313}
+# 2026-12-04, lane-lookfix (D-PLY-86, -88, -92, -93, -94, -96 and -97; the
+# lead's calls V1 to V14): 4313 -> 4346 -- 33 checks of the design round's
+# orders: 27 red on 12598a4 (D-PLY-103's pin among them, new with D-PLY-86's
+# look, and the accepted ends H3, BK-E4other, C1 and BK-88stuck), the guard
+# Q5 green there and red on m15, and five residuals pinned as they stand
+# (D-PLY-98 to D-PLY-102), equal on 12598a4 and each red on a one-decision
+# mutant; nine committed checks amended in place, red first.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

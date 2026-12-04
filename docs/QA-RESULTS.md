@@ -34026,7 +34026,9 @@ settleOlderStop opened runs, and every setter of `stopConfirmPending = true`.
   named -- the play's, which the lead's call leaves standing -- because that
   body is Service.qml's, outside this lane's files (only a forwarder or a
   property declaration). Read inert: the timers are spent there, and only a
-  settle's opener arms another confirmation. Proposed to the lead.
+  settle's opener arms another confirmation. Proposed to the lead. [2026-12-04,
+  lane-lookfix: no longer inert since D-PLY-86's look; the proposal (P5)
+  withdrawn, the lead's call V2.]
 - Not ends: the early look (the settle runs); an answer that cannot be read
   at the backstop (the confirmation stays pending, its own); a source
   switch, which ends no settle; endForeignHold's callers (a wait opens only
@@ -34239,7 +34241,8 @@ not committed; the committed scan (5 and 8, no restarts) reads 0.
   is pinned.
 - stopSettleTimer's own returns while a channel is named leave
   `stopInherited` set (Service.qml's body; read inert). Proposed to the
-  lead: clear it there, beside the early returns.
+  lead: clear it there, beside the early returns. [2026-12-04, lane-lookfix: the lead took it as P5 and withdrew it on
+  2026-12-03 (V2): D-PLY-86's look reads that flag after the settle.]
 - The census double is the checks' own; the seeded world's census
   (tests/player-world.js), read for rule 10 again, drops a TERMed slot verb
   at its signal, but it reads the census as the probe answers, 60 to 300
@@ -34441,6 +34444,12 @@ owner's standing authority of 2026-11-09:
 - P5: stopSettleTimer's own returns with a channel named, which leave
   `stopInherited` set (lane-ply83b's P2), stay unbuilt, read inert; the
   next change to that timer's body in Service.qml clears it there.
+  [2026-12-04, lane-lookfix: WITHDRAWN, the lead's call V2 (the design
+  round's Q11) under the owner's standing authority of 2026-11-09. That
+  flag is the owed question D-PLY-86's look now answers after the settle,
+  so it is no longer inert, and clearing it there would put D-PLY-86's rows
+  back to 12598a4's ends. "The exits that leave a live player unlooked
+  (lane-lookfix, 2026-12-04)".]
   D-PLY-86's and D-PLY-82's design calls stay open.
 - The cross-shell caged segment (D-PLY-80's D5) stays UNVERIFIED and is the
   condition of the release that ships D-PLY-80, D-PLY-83, D-PLY-84 and
@@ -35537,6 +35546,461 @@ unless an answer settles it first") and its D-PLY-96 sentence ("with
 nothing attached"); "the bullet directly above"; the Counts line's file
 order. The full gate ran green on 714ac11 (node 4307, python 3177) and runs
 again on the merged tree.]
+
+#### The exits that leave a live player unlooked (lane-lookfix, 2026-12-04)
+
+D-PLY-86, D-PLY-88, D-PLY-92, D-PLY-93, D-PLY-94 and D-PLY-96 built
+together as one item, with D-PLY-97: the exits where this shell ended a
+question about a player that may still live without looking at it. Branch
+`look`, from `dev` at 12598a4 (gate-green, pushed); unreleased; not seen
+live (node only). The design round ran on 2026-12-03 (wf_bf835d24-611):
+two designers (design-look-model, design-look-delta), a breaker on each,
+and a judge (judge-look), who recommended the delta candidate with six
+additions (A) to (F). This lane typed that synthesis in by hand, hunk by
+hunk, each with a dated bracket; the code (comment lines aside) equals the
+synthesis but for the one hunk V5 dropped (below). No new function, timer,
+verb, option, probe field, exit code or lock record; no code-behind move
+(`split-service.py --check`: 4 code-behinds, 167 forwarders, unchanged);
+the one new property is Service.qml's `timedOutCard`.
+
+##### The lead's calls (2026-12-03, under the owner's standing authority of 2026-11-09)
+
+Recorded as the lead's calls, not the owner's. They take the judge's
+recommendations; L1-L10, M1-M7, N1-N4, O1-O5 and P1-P13 stand except where
+these change them.
+- V1, the code: the judge's synthesis (judge-keep/synth2.diff), typed in,
+  every hunk bracketed with its row; no new function, timer or move.
+- V2 (the judge's Q1), D-PLY-86: the look is armed at the refusal tail, at
+  mpv_missing and at settleTimedOutPlay's not-found path, only while the
+  take-over proper stands (`stopInherited && !stopByShell`) and the re-read
+  is not owed (`!probeRetryTimer.running`, the judge's (A)), through
+  lookForWithdrawn unchanged; its answer read by the take-over's
+  confirmation rules, an unreadable one leaving the question pending; with
+  (D), stop()'s `asking` reading stopInherited outside the `stopping` gate,
+  and (E), an ok numbered past stopSeq clearing the flag after the settle
+  too. P5 (clear stopInherited at stopSettleTimer's returns with a channel
+  named) WITHDRAWN (the judge's Q11).
+- V3 (Q2), D-PLY-92: an EOF does not end the take-over proper's settle
+  (`stopping && stopInherited && !stopByShell`), in both of
+  handlePlayerGone's branches. The give-up stop is not included.
+- V4 (Q3), D-PLY-94: the mark is `playerPending && !socketAttached() &&
+  !playerProc.running`, read as stop() is entered. H3 and BK-E4other
+  ([8, 11] where 12598a4 gave [8]) ACCEPTED: the committed intent guard.
+- V5 (Q4), D-PLY-93: the card held in `timedOutCard`, told at the
+  re-read's answer (once the timer has stopped, unless it adopts the
+  intent's own channel), at play() before its resets and at stop() (the
+  judge's (C)). The probeOverruled tell (k12) kept only if an order reaches
+  it, else dropped with what was driven.
+- V6 (Q5), D-PLY-96: at applyProbe's two overrules, `if (playSeq ===
+  probeRetrySeq) probeRetryTimer.stop()`.
+- V7 (Q6): one rule, applied at six places, stated in
+  docs/ARCHITECTURE-PLAYER.md (in 4.5, at the end of its brackets, before
+  4.5.1).
+- V8 (Q7), D-PLY-95: stays a stated limitation.
+- V9 (Q8), D-PLY-88: the give-up stop re-arms stopInherited, and L2's
+  record-past disjunct takes `!stopByShell`; the re-armed flag drives no
+  D-PLY-86 look after its settle (the judge's (B)). "D-PLY-80: a stop of
+  this shell's own ends the take-over ..." unchanged and green.
+- V10 (Q9), BK-88stuck: ACCEPTED as L7's rule applied to the give-up stop.
+- V11 (Q10): D-PLY-97 filed and fixed here, the guard (F),
+  `Number(probe.seq) !== root.sessionSeq`.
+- V12: D-PLY-98 to D-PLY-103 filed (P4, open), each pinned; F-PERF-5 filed.
+- V13: the red-first set and the amendments below.
+- V14: the records; the caged cross-shell segment (D-PLY-80's D5) re-run
+  before the release that ships these rows.
+
+##### What the code does now, write by write
+
+Every write of `stopInherited`, `stopConfirmPending`, `timedOutPlay` and
+`timedOutCard`, and every probeRetryTimer control, that this change
+touches, on 12598a4 and on the fix (Service-player.js unless named):
+- `stopInherited`
+  - handlePlayerResult, a start's or a restart's ok AFTER the settle: on
+    12598a4 no write (only inside the settle, seq past stopSeq, L6's
+    clear); on the fix `if (seq > stopSeq) stopInherited = false` (the
+    judge's (E)).
+  - applyProbe, the take-over's give-up stop (the look's stopForeignPlayer,
+    which clears it in stopUnadoptedPlayer): on 12598a4 left false; on the
+    fix set back to true after that stop (D-PLY-88).
+  - applyProbe, L2's branch (the record-past disjunct, which clears it):
+    on 12598a4 `stopConfirmPending && stopInherited && probe.running &&
+    seq > stopSeq`; on the fix also `&& !stopByShell && seq !== sessionSeq`
+    (D-PLY-88, D-PLY-97). The listed-word half is unchanged.
+  - handlePlayerGone, the in-flight branch and the terminal path: on
+    12598a4 cleared at every EOF during a settle; on the fix not when the
+    take-over proper settles (`stopping && stopInherited && !stopByShell`,
+    D-PLY-92), with the settle's `stopAt`, stopSettleTimer and
+    stopLookTimer.
+  - unchanged: stop() (false), settleOlderStop (true), stopUnadoptedPlayer
+    (false), the adoption (false), "landed after all" (false), and L6's
+    clear inside the settle.
+  - read: stop()'s `asking` reads it outside the `stopping` gate (the
+    judge's (D)); the three D-PLY-86 exits read it with `!stopByShell`.
+- `stopConfirmPending`: handlePlayerGone's two clears ("the EOF is the
+  confirmation") are skipped under the take-over proper (D-PLY-92), with
+  `stopConfirmLook` and `stopOlderStartOk`; lookForWithdrawn's set is
+  unchanged and reached from the three D-PLY-86 exits.
+- `userStopped`: handlePlayerGone's terminal clear is skipped under the
+  take-over proper (D-PLY-92).
+- `timedOutPlay`: no write changed. settleTimedOutPlay still clears it at
+  once; the intent ends and the census guard opens as on 12598a4.
+- `timedOutCard` (new, Service.qml): set in settleTimedOutPlay's
+  not-found path when `!userStopped && probeRetryTimer.running` (where
+  12598a4 told the card at once); cleared and told in play() before its
+  resets, in stop() first thing, and in handlePlayerResult's probe branch
+  after applyProbe once the timer has stopped (told unless `nowPlaying`
+  is the intent's channel).
+- probeRetryTimer: probeOverruled's stop is guarded by `playSeq ===
+  probeRetrySeq` (D-PLY-96); the three D-PLY-86 exits and the card's tell
+  read `running`. No other control moved.
+- stop() reads `unobserved` (`playerPending && !socketAttached() &&
+  !playerProc.running`) before its writes, into `asking` (D-PLY-94).
+
+##### V5: the overrule's tell, driven and dropped
+
+The judge's synthesis told a held card at probeOverruled as well (k12
+removed that tell and reddened none of the judge's rows). V5 asked for a
+restart inside the window. Driven in scratch (k12probe.js, kept), with the
+card held by D-PLY-93's pin order ("no player" at +230 ms), on the fix and
+on the fix with the tell put back:
+- restartPlayer, relaunchTimer's restart (its Timer fired) and
+  reestablishAdopted inside the window: each returns before moving the
+  counter (the intent ended, nothing named); the card is told at the
+  re-read's answer, as with no intent.
+- another probe's answer that adopts X inside the window, then
+  restartPlayer: the adoption spends the re-read, and the card is told at
+  that answer (handlePlayerResult) before the restart.
+- an overrule by another probe's stale or unreadable answer: reached only
+  with the counter moved by hand (`playSeq += 1` in the probe's two rows,
+  no intent), which no intent does without telling first (play(), stop())
+  or stopping the timer (stopUnadoptedPlayer); the three restarts need a
+  channel named, and the intent ended with nothing named.
+No real order reaches the tell with a card held, and the synthesis with
+the tell (the `synth` code) gives every row of this lane's 33 new and 9
+amended checks and of the service block exactly as the fix does (268
+checks, 0 failures under the fix's expectations). So the hunk was dropped,
+and its bracket in probeOverruled says what was driven.
+
+Where a held card ends: an instrumented copy of the fix (each card held
+recorded with the check that held it) ran the service block with the 33 new
+checks, the world scans and the k12 probe: 1,064 cards held, and 2 left
+held at the end, both nothing named, both the k12 probe's hand-moved rows
+("stale probe overrule" and "unreadable probe overrule": the counter moved
+by hand, the timer left running by D-PLY-96, its fire overruled with no
+tell, the card then held until the next probe answer, play or stop). With
+the tell those two rows tell it at the fire. Every real order -- every
+committed check, every new one and every scan row -- ends with no card
+held. Proposed to the lead: keeping the tell costs no row and would cover
+a future intent that moves the counter without telling; V5 dropped it as
+unreached, and it is dropped.
+
+##### Committed checks amended, cell by cell (the judge's expectationsToAmend 1-10)
+
+Each was red on 12598a4 once amended, and green on the fix; the mutant
+that reddens each is in the table below.
+1. D-PLY-86, "D-PLY-83 (L5 (a) and (b), RC-H)" row 11 ("queued behind the
+   backstop's probe"): runs "probe,probe,probe,start,start,start,start" ->
+   "...,start,probe"; named null -> Z; stops [] and cards [74021]
+   unchanged.
+2. D-PLY-88, "D-PLY-83 (L5 (c))" row 0 ("the look's stop", no later word):
+   first [[8], false, 8] -> [[8], true, 8]; reads, named null and stops
+   [8, 9] unchanged.
+3. D-PLY-88, the same check, row 1 (@9 listed): first [[8], false, 8] ->
+   [[8], true, 8]; reads [[null, null, true, false, 11, [], false]] -> seven
+   times [null, ["start", 9, 4], false, false, 8, [], false]; named null;
+   stops [8, 11] -> [8]. The user's-stop rows 2 and 3 unchanged.
+4. D-PLY-92, "D-PLY-84 (L6)": row 3 "EOF, a play in flight" [false, false],
+   0 -> [true, true], 2; row 4 "EOF" [false, false], 0 -> [true, true], 2.
+   Its title drops "the EOF with a play's start in flight or with nothing
+   named" from the ends that clear stopInherited, and says the observer's
+   EOF ends no take-over's settle (D-PLY-92).
+5. D-PLY-92, "D-PLY-80 (U15, a later stop waiting behind the later start
+   that holds the lock)" row "attached": asked 1 -> 2; every end unchanged.
+6. D-PLY-92, the pin, retitled "D-PLY-92: the observer's EOF does not end a
+   take-over's settle while its player lives ...": row 0 probes 0 -> 2,
+   stops [] -> [7, 8]; rows 2 and 4 asking false -> true, probes 0 -> 2,
+   stops [7] -> [7, 8]. Each "eof true" row now equals its "eof false" twin.
+7. D-PLY-96, "D-PLY-89 (the timer stopped at an overrule)", retitled
+   "D-PLY-89 (the timer at an overrule): ... leaves its timer running to
+   the fire (D-PLY-96) ...", row 0: [false, -1, false, "-"] ->
+   [false, -1, true, "-"]; asking false -> true; probes 0 -> 2; stops [10]
+   unchanged.
+8. D-PLY-96, the pin, retitled "D-PLY-96: a play's stale answer that
+   overrules the re-read leaves its timer running to the fire ...", row 0:
+   timer false -> true, asking false -> true, probes 0 -> 2, stops [10] ->
+   [10, 11], runs "probe,start:t:y@7,probe,probe" -> "...,probe,probe".
+9. D-PLY-93, the pin, retitled "D-PLY-93: ... holds its card for the
+   re-read ...": rows 1 ("no player") and 2 ("unreadable") mid
+   [true, null, "[\"74021 ...\"]"] -> [true, null, "[]"] and cards
+   [74021] -> []; row 3 ("hunt garbage") mid [null, [74021], true] ->
+   [null, [], true] and cards [74021] -> []; Y named on both codes; row 0
+   unchanged.
+10. D-PLY-94, the pin, retitled "D-PLY-94: ... looks -- 2 probes ...", rows
+    "ok | idle" and "ok | z": trail [] -> ["5250:true", "18500:true"],
+    asking false -> true, probes 0 -> 2, stops [8] -> [8, 9]; the in-flight
+    rows unchanged.
+
+Not amended, green on the fix: "D-PLY-80: a stop of this shell's own ends
+the take-over ..." (red on k3; its comment gains a bracket: the look's stop
+re-arms the flag, and `!stopByShell` keeps the check) and "D-PLY-91
+(another probe's unreadable answer is no first read)".
+
+##### The new checks (33), and the red-first counts
+
+Each order file's checks are committed in a block of their own at the end
+of D-PLY-80's service block in tests/Model.test.js, the file's helpers
+scoped to it; each check returns its rows, pinned as the fix gives them.
+The red-first set as the judge's redFirstSet lists it, with the pins:
+- D-PLY-86: "D-PLY-86 (DL1-3)", "(DL2b)", "(DL-A)", "(DL-E)" (its busy row
+  the red one), "(DL-G)", "(C6)"; the guards "(BK-H6)" and "(BK-H6L)" (the
+  judge's (A)) and "D-PLY-86 and D-PLY-88 (BK-H4)" (rows (a) and (b) the
+  guard (B), row (c) the take-over proper naming Z).
+- D-PLY-88: "D-PLY-88 (DL4)", "(DL-B)", "(BK-E2own)", and the accepted
+  ends "(C1, the accepted end)" and "(BK-88stuck, the accepted end)".
+- D-PLY-92: "D-PLY-92 (DL5)", "(DL6)", "(DL-C)", "(C4)".
+- D-PLY-93: "D-PLY-93 (DL9-10)" and the guard "(BK-H1)" (the judge's (C)).
+- D-PLY-94: "D-PLY-94 (DL7-8)", "(DL-D)", and the accepted ends "(H3, the
+  accepted end)" and "(BK-E4other, the accepted end)".
+- D-PLY-96: "D-PLY-96 (D96B)" and the guard "(Q5, a guard)".
+- D-PLY-97: "D-PLY-97 (BK-E1own)" (its "rec own 8 X" rows the red ones).
+- The residuals, pinned as they stand: "D-PLY-98 (open, the residual
+  pinned)" (DL13), "D-PLY-99 (...)" (DL-F), "D-PLY-100 and D-PLY-101 (open,
+  the residuals pinned)" (BK-sib), "D-PLY-101 (open, the residual pinned;
+  C2)", "D-PLY-102 (...)" (BK-86x) and "D-PLY-103 (...)" (BK-linger,
+  deterministic on own83: the same rows on every run of the fix in this
+  lane, five through the fast driver and the whole suite).
+Folded as new checks, one per design-round check; the orders not named
+above that sat in the same files (DL11-12, BK-93H, BK-E2eof, BK-E3, BK-E3p,
+BK-93Y, c7.js, h4b.js) were not committed.
+
+Through the fast driver (the service block with the new checks, 268
+checks): 12598a4's Service-player.js and Service.qml under this lane's
+tests, 36 failures -- the nine amended checks and 27 of the 33 new ones;
+the six green there are the five residual pins (D-PLY-98 to D-PLY-102,
+the same end on 12598a4) and the guard Q5. The fix: 0 failures. The whole
+node suite: see "Counts" below.
+
+##### The mutants
+
+One decision each, rebuilt on this lane's code from the judge's
+definitions (judge-keep/mkk.py, mkmut.py), plus m15 and one for each
+residual pin (scratch mkmut.py, mkmut2.py). Each through the fast driver
+with the service block and every new row (268 checks); "reddens" lists the
+checks red there, the fix green throughout.
+- k1 (probeOverruled stops the timer at every overrule again): "D-PLY-89
+  (the timer at an overrule)", "D-PLY-96", "D-PLY-96 (D96B)".
+- k2 (the give-up stop's re-arm removed): "D-PLY-83 (L5 (c))", "D-PLY-88
+  (DL4)", "(DL-B)", "(C1)", "(BK-E2own)", "(BK-88stuck)", "D-PLY-86 and
+  D-PLY-88 (BK-H4)".
+- k3 (`!stopByShell` removed from L2's record-past half): "D-PLY-80: a stop
+  of this shell's own ends the take-over ...", "D-PLY-88 (BK-E2own)".
+- k4 (`unobserved` not read into `asking`) and k14 (`unobserved` false):
+  each "D-PLY-94", "(DL7-8)", "(DL-D)", "(H3)", "(BK-E4other)", "D-PLY-86
+  (DL-G)".
+- k5 (the refusal tail's look removed): "D-PLY-83 (L5 (a) and (b), RC-H)",
+  "D-PLY-86 (DL1-3)", "(DL-A)", "D-PLY-86 and D-PLY-88 (BK-H4)", "D-PLY-97
+  (BK-E1own)".
+- k6 (settleTimedOutPlay's look removed): "D-PLY-86 (DL1-3)", "(DL2b)",
+  "(DL-A)", "D-PLY-103".
+- k7 (mpv_missing's look removed): "D-PLY-86 (DL1-3)", "(C6)".
+- k8 (`takeOver` false: the EOF ends every settle again): "D-PLY-80 (U15,
+  a later stop waiting ...)", "D-PLY-84 (L6)", "D-PLY-92", "(DL5)", "(C4)".
+- k9 (the in-flight branch's clear put back): "D-PLY-84 (L6)", "D-PLY-92
+  (DL6)", "(DL-C)".
+- k10 (`takeOver` without `!stopByShell`, the give-up stop included):
+  "D-PLY-101 (open, the residual pinned; C2)" alone. The judge read k10 as
+  moving no row; C2's row, not in the judge's committed set, moves.
+- k11 (the card told at once, not held): "D-PLY-93", "(DL9-10)", "(BK-H1)",
+  "D-PLY-86 (BK-H6)", "(BK-H6L)".
+- k12: not a mutant of this code. The hunk it removes was dropped (V5);
+  the synthesis with that hunk is the `synth` code, which gives every row
+  of the 268 checks as the fix does.
+- k13 (told at the re-read's answer even when it adopts the intent's
+  channel): "D-PLY-93", "D-PLY-86 (BK-H6)", "(BK-H6L)".
+- mA (settleTimedOutPlay's look while the re-read is owed): "D-PLY-86
+  (BK-H6)", "(BK-H6L)", "D-PLY-102".
+- mB (the refusal tail's look under the give-up flag too): "D-PLY-86 and
+  D-PLY-88 (BK-H4)".
+- mC (no tell at play()): "D-PLY-93 (DL9-10)", "(BK-H1)".
+- mC2 (no tell at stop()): "D-PLY-93 (BK-H1)".
+- mD (`stopInherited` read only inside the `stopping` gate): "D-PLY-86
+  (DL-E)".
+- mE (the ok's clear after the settle removed): "D-PLY-86 (DL-G)".
+- mF (the `sessionSeq` guard removed): "D-PLY-97 (BK-E1own)".
+- m15 (probeOverruled never stops the timer): "D-PLY-96 (Q5, a guard)".
+- p98 (the backstop's unreadable answer clears the pending flag, as the
+  look's does): "D-PLY-98", and the committed "D-PLY-75: a stop pressed
+  while the stop before it is still asking ...".
+- p99 (D-PLY-35's no-player answer does not settle the stopped start): 16
+  checks, among them "D-PLY-99", "D-PLY-102", "D-PLY-103" and 13 committed
+  or new checks of D-PLY-35, -41, -85, -86, -90 and -93.
+- p100 (the backstop's return on `!socketAttached && !playerUp && !older`
+  removed): 17 checks, among them "D-PLY-100 and D-PLY-101 (open, the
+  residuals pinned)" (its row 1) and "D-PLY-96 (Q5)".
+- p101 (`takeOver` = `stopping`: every stop's EOF read as the take-over's):
+  "D-PLY-101 (...; C2)" and three committed checks of D-PLY-69 and
+  D-PLY-75. The BK-sib check's rows 2 and 3 (the user's stop's EOF) stay
+  green on it: with nothing attached after the EOF that settle's look and
+  backstop skip. Those two rows are red on no single-decision mutant tried;
+  the check is red on p100 by its row 1.
+Every mutant reddens at least one new or amended row. The whole node suite
+on k1, k2, k4, k5, k8, k11 and mF: "Counts" below.
+
+##### The world scans and the seeded worlds
+
+The judge's world scans (judge-keep/scan.list: the re-read round's 27
+insertion files with br, cgrid, rc-br, rc-ra and rc-so2), run on 12598a4
+and on the fix with this lane's tests/Model.test.js, filtered to the scans
+alone: 7,900 rows (the judge's 7,942 counted the 42 got-rows of the nine
+amended committed checks as well, failing there under 12598a4's
+expectations). 42 differ, exactly the judge's set: B2 3 of 6, BR 11 of 624,
+CGRID 16 of 7,020, PS0 3 of 12, PS4 2 of 4, SO 1 of 2, TO 2 of 3, TP 2 of 3
+and RC-E 2 of 4. V5's choice moves none: the synthesis with the overrule's
+tell gives every scan row the fix gives. The five RC-* recorders fail on
+both codes, as on every code (they record, with no expectation). LQ's 16
+D-PLY-95 rows are unchanged.
+
+Seeded worlds (the round-5 files, seeds 1211-1710):
+- WG, all 500 seeds, with the (F) guard (the judge ran 200 without it): 0
+  wrong ends in every one of its twelve arms (plain and with restarts;
+  hold, take-over, backstop; k = 3 and 5); open counts 7 to 41, as
+  recorded per arm in the kept log.
+- WGP: the check passes on both codes; its wrong-end sets (by its own
+  definition, which counts a card for a start held past its watchdog) are
+  the same on 12598a4 and the fix but one seed: take-over 145 -> 144, seed
+  1618 wrong on 12598a4 and right on the fix; hold 114 and backstop 145
+  unchanged. Garbled and relay-probe counts move by 0.2 % or less.
+- WGPT: the same wrong seeds on both codes (4, 8, 9); garbled counts move by
+  one.
+
+##### The accepted ends
+
+- V4, H3 and BK-E4other (D-PLY-94): this shell's start answers ok, nothing
+  attached yet; the user stops; the other shell's later start takes the
+  lock and brings its player up. The user's stop now looks in the hunt
+  window and the committed intent guard ("D-PLY-84 (the intent guard)";
+  D-PLY-88's ruling that the user's own stop keeps its intent over a later
+  word of the other shell's) stops that player: stops [8, 11] where
+  12598a4 gave [8] ("D-PLY-94 (H3, the accepted end)": the hunt-window
+  rows at loadAt 2,500, 6,000 and 30,000 ms, 2 probes; "D-PLY-94
+  (BK-E4other, the accepted end)": its three stop rows). The attached and
+  no-stop controls are unchanged.
+- V10, BK-88stuck and C1 (D-PLY-88): the give-up stop's backstop waits out
+  a stuck later start or restart of the other shell's about 59 s and then
+  adopts and names X, where 12598a4 stopped X @11 at about 23 s ("D-PLY-88
+  (BK-88stuck, the accepted end)": start@9 60 probes and restart@9 59, X
+  named at 82.3 and 81.3 s, stops [8]; a stuck stop@9 is taken over and X
+  stopped @11 at 41.6 s). C1: @9 listed throughout, or giving up at 30 s,
+  ends the same (60 reads, X named); @9 running at 30 s names its Z after 7
+  reads. L7's rule applied to the give-up stop; the take-over proper
+  already ends so (C7).
+
+##### The new ids
+
+All filed on the lead's calls V11 and V12 under the owner's standing
+authority of 2026-11-09, P4, each driven in node only (not seen live):
+- D-PLY-97, fixed here (the judge's (F)): L2's record-past disjunct read
+  this shell's own start's lock record as the other shell's later word and
+  adopted and named the survivor D3 would stop. Pre-existing inside the
+  settle on 12598a4 ("rec own 8 X" at 3,000 ms: X named, 1 probe); the
+  fix stops X @10 at 3,000 and at 19,000 ms. The residual, read and not
+  driven: a tie, the other shell's later verb carrying this shell's start's
+  number, is read as this shell's own and D3 then stops its player. `>
+  sessionSeq` was rejected (it stops Z under the other shell's @7 when this
+  shell's start is @8). The real helper's lock record for a refusal after
+  it took the lock is the census double's, not measured.
+- D-PLY-98, open: an unreadable answer to a stop's backstop leaves
+  stopConfirmPending with nothing to ask it again (DL13: stops [8], the
+  readable control [8, 9]); the same flag follows an unreadable answer to
+  D-PLY-86's look after the settle (read).
+- D-PLY-99, open: D-PLY-35's no-player answer, read while the other shell's
+  later start is listed and no take-over stands, skips the census (DL-F:
+  the card, 0 probes, Z unnamed).
+- D-PLY-100, open: the idle-twice stop's settle never looks with nothing
+  attached (BK-sib row 1: 1 probe, stops [7]).
+- D-PLY-101, open: an observer EOF ends the user's own stop's settle while
+  the player lives (BK-sib rows 2 and 3: 0 probes, stops [8]; without the
+  EOF [8, 9]), and the give-up stop's (C2); D-PLY-92's shape outside the
+  take-over proper.
+- D-PLY-102, open: the re-read's adoption ignores a standing take-over
+  (BK-86x: X adopted and named, where D3 would stop it); the fix equals
+  12598a4 there.
+- D-PLY-103, open (nit): D-PLY-86's look reads this shell's own TERMed
+  start, still listed by the census double at that instant, as the other
+  shell's later word (BK-linger at d0: X named; at d130 X stopped @9).
+  Deterministic on own83 and pinned; the real census's listing between
+  fork and exec is not measured.
+- F-PERF-5, open: "D-SINK-95, D-SINK-96: the reading and the credentials
+  are linear on every budget shape" read red under load in the judge's
+  whole-suite run ("a:b@ repeated 0.71 -> 2.90 ms", passing on the rerun),
+  and once before (2026-11-21, "0.66 -> 2.72 ms"). Its failure line prints
+  the first large time, not the second measurement that failed. F-PERF-4's
+  rule-15 search named "D-SINK-96 ... under eight times its cost (two of
+  them)" and left them for want of a red read on record; by title that is
+  the 400,000-character check beside this one, and this check had one.
+  Not fixed here.
+
+##### What stays open (the judge's open list, item by item)
+
+- D-PLY-95 stays a stated limitation (V8): LQ's 16 rows unchanged; its row
+  bracketed.
+- H4 (b)'s shape: a play during the give-up stop's settle whose start fails
+  after that settle's backstop leaves the give-up's question unasked, Z
+  playing unnamed, as on 12598a4 (held by "D-PLY-86 and D-PLY-88 (BK-H4)"
+  row (b)). No id: D-PLY-86's look is limited to the take-over proper by
+  the lead's call (V2, V9, the judge's (B)), and V12 names no id for it.
+  Proposed to the lead.
+- C2: D-PLY-101.
+- The BK-86x overlap: D-PLY-102.
+- BK-linger: D-PLY-103.
+- BK-88stuck: accepted (V10), on D-PLY-88's row.
+- The design round's "(g)", a card held when stopUnadoptedPlayer stops the
+  timer outside a probe answer, told at the next probe answer, play or
+  stop: read, not reached; on D-PLY-93's row.
+- The probeOverruled tell: dropped (V5, above); on D-PLY-93's row.
+- A tie under (F): on D-PLY-97's row.
+- An unreadable answer to a D-PLY-86 look leaves the question pending until
+  the next probe or intent (lookForWithdrawn's committed semantics): on
+  D-PLY-98's row as its sibling.
+- Read, not driven: the real helper's lock record for a refusal after it
+  took the lock (D-PLY-97's row); the real census's listing of a TERMed
+  start (D-PLY-103's row). mpv_missing inside a take-over's settle is
+  driven now ("D-PLY-86 (C6)" at 3 s: the backstop looks, Z named, as on
+  12598a4), and so is k10's scope (the mutant table).
+- WG: all 500 seeds with (F) (above).
+- Node only, nothing live: the caged cross-shell segment (D-PLY-80's D5)
+  was last run for 0.21.0 and has NOT been run over this change. It stays
+  UNVERIFIED, and the release that ships these rows re-runs it first (the
+  lead's call).
+- F-PERF-5 (above).
+
+##### Counts
+
+- Node, the whole suite (`node tests/Model.test.js` in a copy without
+  git, under the heavy lock): 12598a4's Service-player.js and Service.qml
+  under this lane's tests, 4,346 checks and 38 failures -- the 36 above and
+  the two D-REL-16 checks that a copy without git fails (they ask git); the
+  fix, 4,346 and 2, the same two. On the mutants: k1 5, k2 9, k4 8, k5 7, k8
+  7, k11 7 and mF 3, each the two D-REL-16 checks and exactly the fast
+  driver's set above. No wall-clock check failed in these runs. In the gate,
+  on the committed tree: this lane's result.
+- Floors: NODE_CHECKS_MIN 4313 -> 4346; python 3,218 by discovery,
+  unchanged (PY_TESTS_MIN 3208 unchanged). No python, helper, model or QML
+  view file changed; the qml spec and the player stub are the gate's to
+  report.
+- `split-service.py --check`: 4 code-behinds, 50 root functions, 167
+  forwarders, unchanged; `split-model.mjs --check` ok. `git apply --check`:
+  the key-mutation patches 20 of 20 and the open-mutation patches 3 of 3
+  apply, none stranded. The defect ledger: 862 rows, 862 ids. Board
+  staleness: 862 rows, 0 disagreements.
+- The crash journal read 89 at this lane's start, after every run and at
+  its end; no Qt process, cage, quickshell, player or compositor was
+  started.
+- The caged cross-shell segment (D-PLY-80's D5): not run, UNVERIFIED; the
+  release that ships these rows re-runs it first (the lead's call).
+- Evidence kept: the order and mutant tools, the k12 probe and the run
+  summaries, under the session's workflow-scripts folder
+  (look/evidence-fix/); the scratch runs themselves are deleted.
 
 ## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
 
