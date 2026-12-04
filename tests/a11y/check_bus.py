@@ -58,6 +58,22 @@ def check(cid, ok, label, detail=""):
     RESULTS.append({"id": cid, "ok": bool(ok), "label": label, "detail": detail})
 
 
+def id_collisions(results):
+    """The ids that name more than one check, each with the labels it carried.
+
+    F-HARNESS-146. The baseline is a set of ids, so an id two different
+    checks record cannot say which of them failed. A check graded more than
+    once under one id and one label (guide() called twice in a scenario) is
+    a repeat, not a collision: the same question asked again.
+    """
+    labels = {}
+    for r in results:
+        seen = labels.setdefault(r["id"], [])
+        if r["label"] not in seen:
+            seen.append(r["label"])
+    return sorted((cid, seen) for cid, seen in labels.items() if len(seen) > 1)
+
+
 def model_says(expr):
     """Ask the SHIPPING model (Model.mjs), so the check never mirrors its logic."""
     src = ('var M = require(%s); process.stdout.write(String(%s));'
@@ -469,7 +485,11 @@ def check_bar():
                     "bar (%s): and the words are the ones docs/UX.md 7.1 rules" % state)
         # Open item 3: one button, that name, on one node -- a duplicate label
         # is two things for a reader to choose between.
-        check_one("L2-BAR-04-" + state, nodes, "push button", RULED["bar." + state],
+        # F-HARNESS-146: this check was recorded as L2-BAR-04-<state>, the
+        # glyph check's id below, so a baseline of ids could not say which
+        # of the two had failed. The glyph check keeps the id, which
+        # docs/QA-A11Y.md's tables name for it; this one carries -ONE.
+        check_one("L2-BAR-04-" + state + "-ONE", nodes, "push button", RULED["bar." + state],
                   "bar (%s): exactly one node carries the ruled name" % state)
 
         # M2-03 8.1: the number is spoken as "channel 101", never a bare
@@ -1801,8 +1821,16 @@ def main():
     if nodes_json:
         write_private(nodes_json, json.dumps(node_dump(), indent=0))
 
-    failures = [r for r in RESULTS if not r["ok"]]
-    print("%d checks, %d failures" % (len(RESULTS), len(failures)))
+    return grade(RESULTS, BASELINE)
+
+
+def grade(results, baseline):
+    """Print the run's verdict and return its exit status."""
+    failures = [r for r in results if not r["ok"]]
+    # The first figure counts RECORDS, as every recorded run of this file
+    # does; a check a scenario grades twice is two of them (F-HARNESS-146).
+    print("%d checks, %d failures" % (len(results), len(failures)))
+    print("%d distinct ids" % len(set(r["id"] for r in results)))
     for r in failures:
         print("  FAIL %-16s %s" % (r["id"], r["label"]))
         if r["detail"]:
@@ -1819,13 +1847,24 @@ def main():
     # because nobody ran this, and because "compare against the baseline in
     # docs/QA-A11Y.md" is a step a person performs and therefore a step a
     # person skips. A machine does it now.
-    ids = sorted(r["id"] for r in failures)
-    if ids == sorted(BASELINE):
+    # F-HARNESS-146: an id that names two checks makes that set ambiguous, so
+    # the run is refused whatever its failures read, on a green run too.
+    collisions = id_collisions(results)
+    if collisions:
+        print("\nID COLLISION: an id names more than one check, so the baseline, "
+              "a set of ids, cannot say which of them failed.")
+        for cid, labels in collisions:
+            print("  %s" % cid)
+            for label in labels:
+                print("       %s" % label)
+        return 1
+    ids = sorted(set(r["id"] for r in failures))
+    if ids == sorted(baseline):
         print("\nbaseline: exactly the %d recorded failures, and nothing else."
-              % len(BASELINE))
+              % len(baseline))
         return 0
-    unexpected = [i for i in ids if i not in BASELINE]
-    fixed = [i for i in BASELINE if i not in ids]
+    unexpected = [i for i in ids if i not in baseline]
+    fixed = [i for i in baseline if i not in ids]
     print("\nOFF BASELINE.")
     if unexpected:
         print("  NEW failures, not in the recorded baseline: %s" % ", ".join(unexpected))
