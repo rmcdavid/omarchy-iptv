@@ -1503,8 +1503,8 @@ the one new property is Service.qml's `timedOutCard`. Its six places:
   that answer adopted the intent's own channel; or before that at a play,
   before play()'s resets, or at a stop. The intent ends and the census
   guard opens as before; only the telling waits, until that re-read
-  answers: about half a second in the orders driven (500-530 ms, BK-93H),
-  and no bound the code keeps (a busy fire restarts the timer). The
+  answers: about half a second in the orders driven (530 ms in BK-93H,
+  500 in BK-H1), and no bound the code keeps (a busy fire restarts the timer). The
   judge's synthesis also told it at probeOverruled; no order reaches that
   once play() and stop() tell, so it was dropped (V5; QA-RESULTS). Read,
   not reached: a card held when stopUnadoptedPlayer stops the timer outside
@@ -1526,7 +1526,7 @@ the one new property is Service.qml's `timedOutCard`. Its six places:
   after it took the lock and adopted the survivor) is no later word of the
   other instance's, so D3 stops the survivor where 12598a4 adopted and named
   it inside the settle, and D-PLY-86's look would have after it. The
-  residual, read and not driven: a tie, the other instance's later verb
+  residual, driven by recheck-look-code (D-PLY-97's row): a tie, the other instance's later verb
   carrying this shell's start's number, is read as this shell's own, and D3
   then stops that verb's player.
 - The rule does not reach D-PLY-98 to D-PLY-102 (filed open, each pinned as
@@ -2573,7 +2573,8 @@ probe's census (4.2's and 4.5's brackets).
     look stops nothing, as for a stop of this instance's own (D-PLY-40's
     case). [2026-12-04, the lead's settle of lane-lookfix: that stop now
     keeps the take-over (D-PLY-88): it re-arms `stopInherited`, and its
-    backstop yields to a later word of that instance's listed past it.]
+    backstop yields to a later word of that instance's listed past it,
+    unless an observer EOF ends that settle first (D-PLY-101, open).]
   - *The later word is adopted.* Suppose the look or the backstop of a
     taken-over settle finds the record PAST the stop it took over, with a
     player running. That is the other instance's later word, which the census
@@ -2600,7 +2601,8 @@ probe's census (4.2's and 4.5's brackets).
     [2026-12-04, the lead's settle of lane-lookfix: not the look's give-up
     stop (D-PLY-88). That stop is stopUnadoptedPlayer's, and it re-arms
     `stopInherited` after it, so its backstop asks the take-over's question
-    past it. stop() also asks now while `stopInherited` stands after the
+    past it, unless an observer EOF ends that settle first (D-PLY-101,
+    open). stop() also asks now while `stopInherited` stands after the
     settle, and for a player of this shell's up and not yet observed
     (D-PLY-94); 4.5's bracket of this date.]
 - **The hold** (holdForForeign, when the last word is a start or a restart).

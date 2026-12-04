@@ -1557,7 +1557,7 @@
     // the survivor still up) is no later word of the other's: it is read
     // below, where D3 stops the survivor. A tie -- the other instance's
     // later verb carrying that same number -- is read as this instance's own
-    // too (read, not driven).]
+    // too (driven by recheck-look-code: D-PLY-97's row).]
     if (root.stopConfirmPending && root.stopInherited) word = Model.probeForeignWord(probe, root.stopSeq)
     if (word !== null || (root.stopConfirmPending && root.stopInherited && !root.stopByShell && probe.running && Number(probe.seq) > root.stopSeq
         && Number(probe.seq) !== root.sessionSeq)) {

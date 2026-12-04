@@ -36015,7 +36015,7 @@ The build round wf_31234c53-5c3 returned lane-lookfix's one commit ddfd6e4
 with its full gate green (node 4,346 checks, python 3,218, qml spec 114,
 player stub 48, board 862 rows). recheck-look-code read it pushable, with
 one should-fix and four nits. recheck-look-records blocked it on four
-records, with four more should-fix findings and five nits. The lead's
+records, with three more should-fix findings and five nits. The lead's
 settle, under the owner's standing authority of 2026-11-09 (V15 to V20 in
 the decisions log), changes records and comments only: no behaviour, no
 check and no expectation moves, and the node and python counts are
@@ -36044,7 +36044,7 @@ unchanged.
   since.
 - The held card: "about 500 ms at most" (Service-player.js, 4.5, D-PLY-93's
   row) now reads "until the re-read answers: about half a second in the
-  orders driven (500-530 ms, BK-93H)", with no bound claimed. A busy fire
+  orders driven" (530 ms in BK-93H, 500 in BK-H1), with no bound claimed. A busy fire
   restarts the timer, and a card held when stopUnadoptedPlayer stops the
   timer waits for the next probe answer, play or stop (read, not reached).
 - 4.5's bracket said 4.9 for the L6, give-up and P5 bullets; they are
@@ -36102,6 +36102,33 @@ folder (look/evidence-b/). The settle is checked by one narrow records
 recheck before the merge (V20); the caged cross-shell segment (D-PLY-80's
 D5) stays UNVERIFIED over this change, and the release that ships it
 re-runs D5 first.
+
+##### The settle's recheck, and the second settle (the lead, 2026-12-04)
+
+recheck-look-settle (wf_ed444592-2c7) read 9423ec43 and blocked it on
+three records, with three nits; every other answer the settle gave it
+checked against the code and the kept logs, re-driving recheck-look-code's
+my4.js (rows O6, byte-identical on both codes) and C2 under k10 with a
+trace (the give-up EOF left the settle up; the backstop stopped the other
+shell's later start's player @11). The second settle (V21) corrects:
+- the tie, still called read in 4.5's D-PLY-97 bullet and in the code
+  comment above applyProbe's record-past rule: both now say driven, as
+  D-PLY-97's row does;
+- D-PLY-104's row named startPlayer as the function that routes the
+  refusal; it is handlePlayerResult, with the condition as it is written
+  there;
+- this subsection counted four more should-fix findings of the records
+  recheck; there were three (four blocking, three more should-fix, five
+  nits, twelve in all);
+- the nits: the held card's figure (530 ms in BK-93H, 500 in BK-H1, where
+  this settle had credited BK-93H with both); the two 4.10 brackets on the
+  give-up stop now say its backstop is reached only when no observer EOF
+  ends that settle first (D-PLY-101, open); and D-PLY-104's and D-PLY-105's
+  rows say "on the lead's call", as the others do.
+No behaviour, check or expectation moves. No further recheck (V21): the
+second settle moves six sentences, each in the recheck's own wording, and
+the full gate runs on its tree before the merge. The recheck's evidence is
+kept with the round's (look/evidence-b/).
 
 ## F-GATE-33: the glyphs are asked of the installed font (the daily run, 2026-11-30)
 
