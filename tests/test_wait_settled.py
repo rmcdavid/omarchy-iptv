@@ -17,10 +17,16 @@ standing authority of 2026-11-09):
   statePrivateRuns, and two facts it computes, cacheQueueLength and
   cacheJobBusy -- numbers and booleans only, never a job's arguments, which
   name source keys (the reply is a sink, CLAUDE.md rule 5);
+- wait_settled reads them, and its run and write counts must read the same
+  across the five reads.
 
 PointerStateFields drives the shipping pointerStateOf in node over fake
-services. No shell, Qt, quickshell, cage or real helper is in reach;
-nothing is signalled.
+services. WaitSettled takes wait_settled, and the reader it calls, out of
+key-scenario.sh's own text (anchors found within a bound, never a top
+level) beside qa_json_field from scripts/qa-lib.sh, and runs it under bash
+with `ipc`, `helper_jobs` and `sleep` replaced by stub functions that answer
+a scripted sequence and record each call. No shell, Qt, quickshell, cage or
+real helper is in reach; nothing is signalled.
 
 FH61_ROOT=<tree> runs these against another checkout (7d833a2f, or a tree
 with one decision broken); docs/QA-RESULTS.md "F-HARNESS-61: wait_settled
@@ -140,6 +146,218 @@ class PointerStateFields(unittest.TestCase):
                 self.assertIn("cacheQueueLength", d)
                 self.assertIsNone(d["cacheQueueLength"])
 
+
+
+def extract(path, start, end, most):
+    """The text of `path` from the first line matching `start` through the
+    first line after it matching `end`, refused unless both are found within
+    `most` lines: text taken out of a script to be RUN must never be its
+    whole top level (qa_extract's reason). None when `start` matches no
+    line, so an older tree without the reader runs its own wait_settled."""
+    with open(path) as fh:
+        lines = fh.read().split("\n")
+    for i, line in enumerate(lines):
+        if re.search(start, line):
+            for j in range(i, min(len(lines), i + most)):
+                if re.search(end, lines[j]):
+                    return "\n".join(lines[i:j + 1]) + "\n"
+            raise AssertionError("%s: no end %r within %d lines of %r" % (path, end, most, start))
+    return None
+
+
+def settle_text():
+    """wait_settled and what it calls, out of key-scenario.sh (and
+    qa_json_field, which the function before F-HARNESS-61 called, out of
+    qa-lib.sh): the SETTLE_ lines, settle_read and wait_settled."""
+    parts = [extract(QA_LIB, r"^qa_json_field\(\) \{$", r"^\}$", 30)]
+    with open(KEY_SCENARIO) as fh:
+        for line in fh.read().split("\n"):
+            if re.match(r"^SETTLE_[A-Z]+=", line):
+                parts.append(line + "\n")
+    parts.append(extract(KEY_SCENARIO, r"^settle_read\(\) \{$", r"^\}$", 60))
+    body = extract(KEY_SCENARIO, r"^wait_settled\(\) \{$", r"^\}$", 80)
+    if body is None:
+        raise AssertionError("key-scenario.sh holds no wait_settled")
+    parts.append(body)
+    return "".join(p for p in parts if p)
+
+
+# The stubs: `ipc pointerState` answers line N of the replies file at its
+# Nth call (the last line once they run out) and counts the call;
+# `helper_jobs` answers line N of the jobs file, N being the reads made so
+# far, so it answers the same whichever order a version calls the two in;
+# `sleep` only counts. Every call is recorded in calls.log.
+STUBS = r"""
+ipc() {
+  local n; n=$(( $(cat "$T/ipc.n") + 1 )); echo "$n" >"$T/ipc.n"
+  echo "ipc $*" >>"$T/calls.log"
+  local total; total=$(wc -l <"$T/replies")
+  (( n > total )) && n=$total
+  sed -n "${n}p" "$T/replies"
+}
+helper_jobs() {
+  local n; n=$(cat "$T/ipc.n"); (( n < 1 )) && n=1
+  echo "helper_jobs $*" >>"$T/calls.log"
+  local total; total=$(wc -l <"$T/jobs")
+  (( n > total )) && n=$total
+  sed -n "${n}p" "$T/jobs"
+}
+sleep() { echo "sleep $*" >>"$T/calls.log"; }
+"""
+
+DRIVER = r"""
+calls=${1:-1}
+for ((c = 0; c < calls; c++)); do
+  wait_settled; echo "rc=$?"
+done
+"""
+
+# A reply from a tree carrying every field, all clear.
+CLEAR = {"ok": True, "dirsReady": True, "stateSavePending": False, "stateSavesInFlight": 0,
+         "stateVerifyPending": False, "stateWriteWaiting": False, "statePrivatePending": False,
+         "statePrivateAbandoned": False, "stateModeRerun": False, "cacheQueueLength": 0,
+         "cacheJobBusy": False, "stateModeRuns": 2, "statePrivateRuns": 1, "stateWritesIssued": 3,
+         "pendingEntryKey": None, "stateLoaded": True}
+# Each condition W2 names and a value of its that holds the settle.
+HOLDS = {"dirsReady": False, "stateSavePending": True, "stateSavesInFlight": 1,
+         "stateVerifyPending": True, "stateWriteWaiting": True, "statePrivatePending": True,
+         "statePrivateAbandoned": True, "stateModeRerun": True, "cacheQueueLength": 2,
+         "cacheJobBusy": True}
+# The reply of a tree from before D-SRC-49 and the cache facts: the three
+# fields wait_settled asked until F-HARNESS-61, and nothing it asks since.
+OLDER = {"ok": True, "dirsReady": True, "stateSavePending": False, "stateSavesInFlight": 0,
+         "stateLoaded": True}
+
+
+def reply(**changes):
+    d = dict(CLEAR)
+    for k, v in changes.items():
+        if v is ABSENT:
+            d.pop(k, None)
+        else:
+            d[k] = v
+    return json.dumps(d)
+
+
+ABSENT = object()
+
+
+class WaitSettled(unittest.TestCase):
+    """W2: wait_settled taken out of key-scenario.sh and driven alone."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="fh61-")
+        os.chmod(self.tmp, 0o700)
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.prog = os.path.join(self.tmp, "settle.sh")
+        with open(self.prog, "w") as fh:
+            fh.write(settle_text() + STUBS + DRIVER)
+
+    def run_settle(self, replies, jobs=None, calls=1):
+        with open(os.path.join(self.tmp, "replies"), "w") as fh:
+            fh.write("\n".join(replies) + "\n")
+        with open(os.path.join(self.tmp, "jobs"), "w") as fh:
+            fh.write("\n".join(jobs if jobs else [""]) + "\n")
+        with open(os.path.join(self.tmp, "ipc.n"), "w") as fh:
+            fh.write("0\n")
+        open(os.path.join(self.tmp, "calls.log"), "w").close()
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.tmp, "LC_ALL": "C", "TMPDIR": self.tmp, "T": self.tmp}
+        r = subprocess.run([BASH, self.prog, str(calls)], env=env, cwd=self.tmp, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(self.tmp, "calls.log")) as fh:
+            log = fh.read().split("\n")
+        reads = sum(1 for line in log if line == "ipc pointerState")
+        return r.stdout, reads
+
+    def assertSettled(self, out, reads, want_reads):
+        self.assertIn("rc=0", out, out)
+        self.assertEqual(reads, want_reads, out)
+        self.assertIn("wait_settled: settled after %d reads" % want_reads, out)
+
+    def test_it_settles_once_all_clear_for_five_reads(self):
+        out, reads = self.run_settle([reply()])
+        self.assertSettled(out, reads, 5)
+        self.assertIn("held back by: nothing", out)
+
+    def test_it_does_not_settle_while_any_one_condition_holds(self):
+        for name, value in HOLDS.items():
+            with self.subTest(condition=name):
+                out, reads = self.run_settle([reply(**{name: value})] * 3 + [reply()])
+                self.assertSettled(out, reads, 8)
+                self.assertRegex(out, r"held back by: .*\b%s x3\b" % name)
+
+    def test_it_does_not_settle_while_the_shell_runs_a_helper_job(self):
+        for verb in ("cache", "mode", "private"):
+            with self.subTest(job=verb):
+                out, reads = self.run_settle([reply()], jobs=[verb] * 3 + [""])
+                self.assertSettled(out, reads, 8)
+                self.assertIn("jobs:%s x3" % verb, out)
+
+    def test_a_count_moving_inside_the_window_restarts_it(self):
+        for name in ("stateModeRuns", "statePrivateRuns", "stateWritesIssued"):
+            with self.subTest(count=name):
+                base = CLEAR[name]
+                seq = [reply(**{name: base})] * 3 + [reply(**{name: base + 1})]
+                out, reads = self.run_settle(seq)
+                # Reads 1..3 clear, read 4 moves: the window begins again at
+                # read 4 and closes at read 8.
+                self.assertSettled(out, reads, 8)
+                self.assertIn("counts-moved x1", out)
+
+    def test_an_older_trees_reply_falls_back_and_says_so_once(self):
+        out, reads = self.run_settle([json.dumps(OLDER)], calls=2)
+        self.assertEqual(out.count("rc=0"), 2, out)
+        self.assertEqual(reads, 10, out)
+        told = [line for line in out.split("\n") if "not reported by this tree, so not asked:" in line]
+        self.assertEqual(len(told), 1, out)
+        for name in list(HOLDS)[3:] + ["stateModeRuns", "statePrivateRuns", "stateWritesIssued"]:
+            self.assertRegex(told[0], r"not asked:.*\b%s\b" % name)
+        self.assertRegex(told[0], r"asks: dirsReady stateSavePending stateSavesInFlight;")
+
+    def test_a_full_trees_first_call_names_every_field_and_none_unasked(self):
+        out, _ = self.run_settle([reply()])
+        self.assertIn("wait_settled asks: dirsReady stateSavePending stateSavesInFlight stateVerifyPending "
+                      "stateWriteWaiting statePrivatePending statePrivateAbandoned stateModeRerun "
+                      "cacheQueueLength cacheJobBusy stateModeRuns statePrivateRuns stateWritesIssued; "
+                      "not reported by this tree, so not asked: -", out)
+
+    def test_a_present_null_holds_the_settle(self):
+        for name in ("stateModeRerun", "cacheQueueLength", "stateModeRuns", "dirsReady"):
+            with self.subTest(field=name):
+                out, reads = self.run_settle([reply(**{name: None})] * 3 + [reply()])
+                self.assertSettled(out, reads, 8)
+                self.assertIn("%s:null x3" % name, out)
+
+    def test_a_required_field_absent_holds_the_settle(self):
+        for name in ("dirsReady", "stateSavePending", "stateSavesInFlight"):
+            with self.subTest(field=name):
+                out, reads = self.run_settle([reply(**{name: ABSENT})] * 3 + [reply()])
+                self.assertSettled(out, reads, 8)
+
+    def test_a_reply_with_no_service_or_no_answer_holds_the_settle(self):
+        for bad in ('{"ok":false,"error":{"code":"no_service"}}', ""):
+            with self.subTest(reply=bad):
+                out, reads = self.run_settle([bad] * 3 + [reply()])
+                self.assertSettled(out, reads, 8)
+
+    def test_it_gives_up_at_its_bound_and_says_so(self):
+        out, reads = self.run_settle([reply(dirsReady=False)])
+        self.assertIn("rc=1", out, out)
+        self.assertEqual(reads, 150, out)
+        self.assertIn("gave up after 15 s waiting for the start to settle (helper jobs: []): "
+                      "wait_settled read 150 times; held back by: dirsReady x150", out)
+        with open(os.path.join(self.tmp, "calls.log")) as fh:
+            self.assertEqual(sum(1 for line in fh.read().split("\n") if line == "sleep 0.1"), 150)
+
+    def test_its_lines_carry_names_and_counts_only(self):
+        # The reply is a sink and so is the transcript: a key or a URL a
+        # reply carries in a field wait_settled does not ask never reaches
+        # its lines.
+        out, _ = self.run_settle([reply(pendingEntryKey="d00dfeed", activeSourceKey="k3y5ecr7",
+                                        stateSavePending=True)] * 2 + [reply()])
+        for secret in ("d00dfeed", "k3y5ecr7", "://"):
+            self.assertNotIn(secret, out)
 
 
 if __name__ == "__main__":

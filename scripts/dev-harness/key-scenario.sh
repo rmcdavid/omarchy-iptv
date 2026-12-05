@@ -1099,7 +1099,9 @@ JS
   # stand-ins under one parent, a `cache` job and a `state ... mode` run
   # through the helper path and a `cache` run of ANOTHER script, which must
   # not be named. The stand-ins are this shell's own children and that
-  # parent's, killed by the pids recorded here.
+  # parent's, killed by the pids recorded here. [2026-12-05, F-HARNESS-61:
+  # four, a `state ... private` run beside them, which helper_jobs names
+  # since lane-fh61.]
   local s4fake="$WORK/s4-helper.py" s4other="$WORK/s4-other.py" s4mine="$WORK/s4-mine/omarchy-iptv" s4theirs="$WORK/s4-theirs/omarchy-iptv"
   local s4a s4b s4c s4d s4got s4i s4sub s4kids="" s4jobs s4k
   printf 'import time\ntime.sleep(30)\n' >"$s4fake"; cp "$s4fake" "$s4other"
@@ -1113,21 +1115,22 @@ JS
   : >"$WORK/s4-kids"
   ( python3 -I "$s4fake" cache prune --args-from-env & echo $! >>"$WORK/s4-kids"
     python3 -I "$s4fake" state --state-dir "$s4mine" mode & echo $! >>"$WORK/s4-kids"
+    python3 -I "$s4fake" state --state-dir "$s4mine" private & echo $! >>"$WORK/s4-kids"
     python3 -I "$s4other" cache prune & echo $! >>"$WORK/s4-kids"
     wait ) & s4sub=$!
   for ((s4i = 0; s4i < 100; s4i++)); do
     s4kids=$(tr -s ' \n' ' ' <"$WORK/s4-kids" 2>/dev/null | sed 's/^ //; s/ $//')
     local s4n=0
     for s4k in $s4a $s4b $s4c $s4d $s4kids; do [[ $(tr '\0' ' ' <"/proc/$s4k/cmdline" 2>/dev/null) == *"s4-"*" "* ]] && s4n=$((s4n + 1)); done
-    (( s4n == 7 )) && break
+    (( s4n == 8 )) && break
     sleep 0.05
   done
   s4got=$(init_pids "$s4fake" "$s4mine" | tr ' ' '\n' | sort -n | tr '\n' ' ' | sed 's/ $//')
   s4jobs=$(helper_jobs "$s4sub" "$s4fake")
   for s4k in $s4kids; do qa_signal_named TERM "$WORK/s4-" "$s4k"; done
   kill -TERM "$s4a" "$s4b" "$s4c" "$s4d" 2>/dev/null; wait "$s4a" "$s4b" "$s4c" "$s4d" "$s4sub" 2>/dev/null
-  ck "S4 init_pids names this run's start-up init only (its own state folder), never another harness's over the same helper path, in both argv shapes (python3 and python3 -I); helper_jobs names the helper's cache and mode runs and no other script's" \
-     "$([[ $s4got == "$(printf '%s\n' "$s4a" "$s4c" | sort -n | tr '\n' ' ' | sed 's/ $//')" ]] && echo mine || echo "got:${s4got:-none} mine:$s4a/-I:$s4c theirs:$s4b/-I:$s4d") jobs:[$s4jobs]" "mine jobs:[cache mode]"
+  ck "S4 init_pids names this run's start-up init only (its own state folder), never another harness's over the same helper path, in both argv shapes (python3 and python3 -I); helper_jobs names the helper's cache, mode and private runs and no other script's" \
+     "$([[ $s4got == "$(printf '%s\n' "$s4a" "$s4c" | sort -n | tr '\n' ' ' | sed 's/ $//')" ]] && echo mine || echo "got:${s4got:-none} mine:$s4a/-I:$s4c theirs:$s4b/-I:$s4d") jobs:[$s4jobs]" "mine jobs:[cache mode private]"
   echo "== instrument arm done ($(elapsed) s)"
 }
 
@@ -1378,6 +1381,14 @@ wait_gone() {
 # by a pattern over a command line (parallel rule 3). Prints the verbs it
 # found ("cache", "mode"), nothing when there is none. $1 and $2 default to
 # the recorded shell and the tree's helper; S4 hands its own stand-ins in.
+# [2026-12-05, F-HARNESS-61 (lane-fh61's choice under the lead's call W2):
+# and `state ... private` ("private"), D-SINK-103's run before a write. The
+# service's statePrivatePending and statePrivateAbandoned cover that run's
+# life on a tree that has them, but this reader is the one witness that does
+# not rest on the service's own bookkeeping, and the run chmods state.json,
+# which B42 and B43 stage. A `state mode` run, by contrast, is seen ONLY
+# here: the service counts the runs it starts (stateModeRuns) and exposes
+# none of the ones still running.]
 helper_jobs() {
   python3 -c "$HELPER_ARGV_PY"'
 import sys
@@ -1404,6 +1415,8 @@ for kid in kids:
         found.append("cache")
     elif rest[0] == "state" and rest[-1] == "mode":
         found.append("mode")
+    elif rest[0] == "state" and rest[-1] == "private":
+        found.append("private")
 print(" ".join(sorted(found)))' "${1:-${SHELL_PID:-0}}" "${2:-${OMARCHY_IPTV_PLUGIN_ROOT:-$PLUGIN_ROOT}/bin/omarchy-iptv}" 2>/dev/null
 }
 # A start SETTLED: the dirs ready, no state save parked or in flight, and no
@@ -1413,18 +1426,122 @@ print(" ".join(sorted(found)))' "${1:-${SHELL_PID:-0}}" "${2:-${OMARCHY_IPTV_PLU
 # cacheReady, which is BEFORE the start-up init has made the dirs ready and
 # so before the prune has run and before the start's own save has landed
 # and been repaired. Bounded at 15 s, and says when it gave up (rule 3).
+# [2026-12-05, F-HARNESS-61 (lane-fh61; the lead's calls W1 and W2 under
+# the owner's standing authority of 2026-11-09): it reads the SERVICE'S OWN
+# accounting now, through pointerState (HarnessLib.pointerStateOf), where
+# it used to infer most of it from the shell's children in /proc. A read is
+# CLEAR when it meets every SETTLE_CLEAR condition -- the dirs ready, no save
+# parked, in flight, reading back (stateVerifyPending) or waiting for our
+# write (stateWriteWaiting), no `state private` out or abandoned with its
+# run alive, no `state mode` re-run owed, no cache job queued or running --
+# and helper_jobs finds nothing. The start is settled after five clear
+# reads in a row whose SETTLE_COUNTS -- the `state mode` and `state
+# private` runs started and the writes issued -- read the same: a read whose
+# counts moved begins a new window, because a run or a write that started
+# and ended between two reads is seen only so. helper_jobs stays, because a
+# `state mode` run in progress is seen only in /proc. A field the reply
+# does NOT carry (an older tree under --baseline: pointerStateOf omits what
+# a service lacks) is not asked, and the first call of a run says which
+# fields the tree reports; the three SETTLE_REQUIRED fields, which every
+# caller of this function has asked since F-HARNESS-49, hold the settle when
+# absent, as they did (lane-fh61's choice: a reply carrying none of them --
+# a shell whose service did not load answers ok:false -- must not read as
+# settled). A field present but null holds the settle too, a count's
+# included: a value that cannot be read as clear is no evidence of quiet
+# (lane-fh61's choice; every one of them is declared with an initializer,
+# so a real service never publishes a null there). Each call prints one
+# line: the reads it took and what held it back, by field name and count.]
+SETTLE_REQUIRED="dirsReady stateSavePending stateSavesInFlight"
+SETTLE_CLEAR="dirsReady=true stateSavePending=false stateSavesInFlight=0 stateVerifyPending=false stateWriteWaiting=false statePrivatePending=false statePrivateAbandoned=false stateModeRerun=false cacheQueueLength=0 cacheJobBusy=false"
+SETTLE_COUNTS="stateModeRuns statePrivateRuns stateWritesIssued"
+SETTLE_TOLD=0
+# settle_read <pointerState reply>: three words. What holds the settle in
+# this reply, comma-separated (`name` for a value that is not the clear one
+# or a count that is not a number, `name:null` for a present null,
+# `name:absent` for a required field missing, `no_service` for a reply that
+# is not ok, `nostate` for one that is not an object), or `-`; the counts,
+# `name=value` comma-separated, or `-`; and the fields the reply does not
+# carry, so not asked, or `-`. Names and numbers only: the reply is a sink
+# (CLAUDE.md rule 5) and so is the transcript this reaches.
+settle_read() {
+  python3 -c '
+import json, sys
+required = sys.argv[2].split()
+clear = [c.split("=", 1) for c in sys.argv[3].split()]
+counts = sys.argv[4].split()
+try:
+    d = json.loads(sys.argv[1])
+except Exception:
+    d = None
+if not isinstance(d, dict):
+    print("nostate - -")
+    raise SystemExit(0)
+if d.get("ok") is not True:
+    print("no_service - -")
+    raise SystemExit(0)
+held, got, unasked = [], [], []
+for name, want in clear:
+    if name not in d:
+        if name in required:
+            held.append(name + ":absent")
+        else:
+            unasked.append(name)
+    elif d[name] is None:
+        held.append(name + ":null")
+    elif json.dumps(d[name]) != want:
+        held.append(name)
+for name in counts:
+    if name not in d:
+        unasked.append(name)
+    elif d[name] is None:
+        held.append(name + ":null")
+    elif type(d[name]) is not int:
+        held.append(name)
+    else:
+        got.append("%s=%d" % (name, d[name]))
+print(" ".join(",".join(x) or "-" for x in (held, got, unasked)))' "$1" "$SETTLE_REQUIRED" "$SETTLE_CLEAR" "$SETTLE_COUNTS" 2>/dev/null \
+    || echo "nostate - -"
+}
 wait_settled() {
-  local i quiet=0 ps
+  local i reads=0 quiet=0 ps held counts unasked jobs last="" moved r f asked summary=""
+  local -a why order=()
+  local -A tally=()
   for ((i = 0; i < 150; i++)); do
-    ps=$(ipc pointerState)
-    if [[ $(qa_json_field "d['dirsReady'] and not d['stateSavePending'] and d['stateSavesInFlight'] == 0" "$ps") == true && -z $(helper_jobs) ]]; then
-      quiet=$((quiet + 1)); (( quiet >= 5 )) && return 0
+    ps=$(ipc pointerState); reads=$((reads + 1))
+    read -r held counts unasked <<<"$(settle_read "$ps")"
+    if (( ! SETTLE_TOLD )) && [[ $held != nostate && $held != no_service ]]; then
+      SETTLE_TOLD=1; asked=""
+      for f in $SETTLE_CLEAR $SETTLE_COUNTS; do
+        f=${f%%=*}; [[ ,$unasked, == *,"$f",* ]] || asked="$asked $f"
+      done
+      echo "   wait_settled asks:${asked:- nothing}; not reported by this tree, so not asked: ${unasked//,/ }"
+    fi
+    why=()
+    [[ $held != - ]] && why+=(${held//,/ })
+    jobs=$(helper_jobs)
+    for f in $jobs; do why+=("jobs:$f"); done
+    moved=0
+    [[ -n $last && $counts != "$last" ]] && moved=1
+    last=$counts
+    (( moved )) && why+=(counts-moved)
+    for r in "${why[@]}"; do
+      [[ -n ${tally[$r]:-} ]] || order+=("$r")
+      tally[$r]=$(( ${tally[$r]:-0} + 1 ))
+    done
+    if [[ $held == - && -z $jobs ]]; then
+      if (( moved )); then quiet=1; else quiet=$((quiet + 1)); fi
+      if (( quiet >= 5 )); then
+        for r in "${order[@]}"; do summary="$summary${summary:+, }$r x${tally[$r]}"; done
+        echo "   wait_settled: settled after $reads reads; held back by: ${summary:-nothing}"
+        return 0
+      fi
     else
       quiet=0
     fi
     sleep 0.1
   done
-  echo "   gave up after 15 s waiting for the start to settle (helper jobs: [$(helper_jobs)])"
+  for r in "${order[@]}"; do summary="$summary${summary:+, }$r x${tally[$r]}"; done
+  echo "   gave up after 15 s waiting for the start to settle (helper jobs: [$(helper_jobs)]): wait_settled read $reads times; held back by: ${summary:-nothing}"
   return 1
 }
 LOG="$SCRATCH/harness.log"
