@@ -336,7 +336,9 @@ class WaitSettled(unittest.TestCase):
                 self.assertSettled(out, reads, 8)
 
     def test_a_reply_with_no_service_or_no_answer_holds_the_settle(self):
-        for bad in ('{"ok":false,"error":{"code":"no_service"}}', ""):
+        # The third: every field clear, but the reply does not say ok --
+        # not the instrument's answer, so nothing in it is evidence.
+        for bad in ('{"ok":false,"error":{"code":"no_service"}}', "", reply(ok=False)):
             with self.subTest(reply=bad):
                 out, reads = self.run_settle([bad] * 3 + [reply()])
                 self.assertSettled(out, reads, 8)
