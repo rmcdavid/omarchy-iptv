@@ -1,0 +1,366 @@
+"""F-HARNESS-145: every judge of "is this target the desk" asks one form.
+
+The harness had several judges of whether the compositor it is pointed at
+is the desk -- the session's own Hyprland -- and each asked
+qa_target_nested (scripts/qa-lib.sh) ONCE, under the caller's runtime
+folder and signature. So each read the four mistaken calls the a11y probe's
+guard closed in five reviews (F-HARNESS-143) as nested: a dropped
+HYPRLAND_INSTANCE_SIGNATURE, an absolute path or a link to the desk's
+socket under a scratch runtime folder, and a stray WLR_BACKENDS or
+WLR_RENDERER. The worst was qa_screen_locked, which answered "not locked"
+on that answer before it asked the host whether the session is locked, so
+qa_unlocked let a scenario type whatever the lock said.
+
+Since 2026-12-05 the probe guard's questions are ONE function,
+qa_desk_verdict (with qa_off_desk, its one-line form), and every judge asks
+it. These tests drive that function alone, then each judge through its own
+code: qa_screen_locked and qa_unlocked, qa_key_skippable, run.sh's
+harness_env, its key guard and its `shot`, m3-scenario's shot wrapper,
+text-scenario's window choice, player-scenario's L_NESTED, rewind-scenario's
+cage_start, id-rotate-scenario's display_guard and the ply28-p13 spike's
+refusals.
+
+No compositor, Qt, player, wtype, grim or hyprctl is in reach:
+  - every child runs under a constructed environment whose PATH starts with
+    recorders for hyprctl, grim, wtype, qs, quickshell, qml, qml6, mpv,
+    cage, wl-copy and wl-paste that log their argv and exit 97, and with
+    OMARCHY_PATH naming an empty tree; a case that needs one to answer
+    (qs's focus reply, hyprctl's monitors, the host's lock query) puts a
+    responder there instead, which never reaches a display;
+  - the host's lock query, omarchy-hyprland-session-locked, is never run
+    for real: a case that reaches it reaches the responder, and the cases
+    that must not reach it assert its log is empty.
+The hermetic cases fake the "session's own Hyprland" as a lock file in a
+temporary runtime folder, which is all qa_target_nested reads, with bare
+socket inodes made by mknod: nothing binds, listens or connects. The live
+cases read the desk's lock(s) under /run/user/<uid>/hypr/*/hyprland.lock
+READ ONLY and skip, saying why, when there is none; a link to the desk's
+socket is made only inside the test's own temporary folder.
+
+Rule 11: FH145_ROOT=<tree> runs these against another checkout (an export
+of 719637c, or a tree with one decision of the shared form broken); the
+records (docs/QA-RESULTS.md "F-HARNESS-145") give each red count.
+"""
+
+import glob
+import os
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+
+ROOT = os.path.abspath(os.environ.get("FH145_ROOT")
+                       or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+QA_LIB = os.path.join(ROOT, "scripts", "qa-lib.sh")
+HARNESS = os.path.join(ROOT, "scripts", "dev-harness")
+RUN_SH = os.path.join(HARNESS, "run.sh")
+BASH = "/usr/bin/bash" if os.path.exists("/usr/bin/bash") else (shutil.which("bash") or "bash")
+SIG = "fakesig_f145"
+SOCKET = "wayland-77"
+NESTED = "wayland-78"
+REAL_RUNTIME = "/run/user/%d" % os.getuid()
+RECORDERS = ("hyprctl", "grim", "wtype", "qs", "quickshell", "qml", "qml6", "mpv", "cage",
+             "wl-copy", "wl-paste")
+LOCK_QUERY = "omarchy-hyprland-session-locked"
+OFF, DESK, REFUSED = 0, 1, 2
+
+
+def live_desk():
+    """(signature, the desk socket's absolute path) from a live lock, or None.
+
+    Read only: line 2 of /run/user/<uid>/hypr/<sig>/hyprland.lock names the
+    socket.
+    """
+    for lock in sorted(glob.glob(os.path.join(REAL_RUNTIME, "hypr", "*", "hyprland.lock"))):
+        try:
+            with open(lock) as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            continue
+        if len(lines) < 2 or not lines[1].strip():
+            continue
+        sock = lines[1].strip()
+        if not sock.startswith("/"):
+            sock = os.path.join(REAL_RUNTIME, sock)
+        return os.path.basename(os.path.dirname(lock)), sock
+    return None
+
+
+def mirror_without(dest, tool):
+    """A PATH folder holding a link to every program in /usr/bin but `tool`."""
+    os.makedirs(dest)
+    for name in os.listdir("/usr/bin"):
+        if name != tool:
+            os.symlink(os.path.join("/usr/bin", name), os.path.join(dest, name))
+    return dest
+
+
+def script(path, text):
+    with open(path, "w") as fh:
+        fh.write(text)
+    os.chmod(path, stat.S_IRWXU)
+
+
+class Base(unittest.TestCase):
+    """A fake desk (rt: a lock naming SOCKET under hypr/SIG, and the socket
+    inodes SOCKET and NESTED), a scratch runtime folder holding no lock
+    (rt2, with a wayland-0 socket inode), and the recorders first on PATH."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="fh145-")
+        os.chmod(self.tmp, 0o700)
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.rt = os.path.join(self.tmp, "rt")
+        os.makedirs(os.path.join(self.rt, "hypr", SIG))
+        with open(os.path.join(self.rt, "hypr", SIG, "hyprland.lock"), "w") as fh:
+            fh.write("4242\n%s\n" % SOCKET)
+        for name in (SOCKET, NESTED):
+            os.mknod(os.path.join(self.rt, name), stat.S_IFSOCK | 0o600)
+        self.rt2 = os.path.join(self.tmp, "rt2")
+        os.makedirs(self.rt2)
+        os.mknod(os.path.join(self.rt2, "wayland-0"), stat.S_IFSOCK | 0o600)
+        for d in (self.rt, self.rt2):
+            os.chmod(d, 0o700)
+        self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp, "calls.log")
+        for name in RECORDERS:
+            self.recorder(name)
+        self.omarchy = os.path.join(self.tmp, "omarchy")
+        os.makedirs(os.path.join(self.omarchy, "bin"))
+        self.home = os.path.join(self.tmp, "home")
+        os.makedirs(self.home)
+        self.scratch = os.path.join(self.tmp, "t")
+        os.makedirs(self.scratch)
+
+    def recorder(self, name):
+        """`name` logs its argv to calls.log and exits 97: a launch the test
+        did not expect is a line there, and nothing is started."""
+        script(os.path.join(self.bin, name),
+               "#!/bin/sh\nprintf '%%s\\n' \"%s $*\" >> '%s'\nexit 97\n" % (name, self.calls))
+
+    def calls_made(self):
+        try:
+            with open(self.calls) as fh:
+                return fh.read().splitlines()
+        except FileNotFoundError:
+            return []
+
+    def env(self, **extra):
+        env = {"PATH": self.bin + ":/usr/bin:/bin", "HOME": self.home, "TMPDIR": self.scratch,
+               "LC_ALL": "C", "OMARCHY_PATH": self.omarchy, "XDG_RUNTIME_DIR": self.rt}
+        for key, value in extra.items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
+        return env
+
+    def bash(self, body, env, *args, timeout=60):
+        """`body` run by bash with qa-lib.sh sourced; returns the result."""
+        return subprocess.run([BASH, "-c", '. "$1" || exit 90\nshift\n' + body, "fh145", QA_LIB] + list(args),
+                              env=env, cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, timeout=timeout)
+
+    def verdict(self, env, wl, rt):
+        r = self.bash('qa_desk_verdict "$1" "$2"', env, wl, rt)
+        self.assertNotEqual(r.returncode, 90, "qa-lib.sh did not source: %s" % r.stderr)
+        self.assertEqual(r.stderr, "", "the verdict wrote to stderr: %r" % r.stderr)
+        return r.returncode, r.stdout
+
+    def assertVerdict(self, env, wl, rt, want, why):
+        rc, out = self.verdict(env, wl, rt)
+        self.assertEqual(rc, want, "%s: status %d, stdout %r" % (why, rc, out))
+        if want == OFF:
+            self.assertEqual(out, "", "%s: a 0 printed %r" % (why, out))
+        else:
+            self.assertEqual(len(out.splitlines()), 1, "%s: not one line: %r" % (why, out))
+        self.assertEqual(self.calls_made(), [], "%s: a recorder was called" % why)
+        return out
+
+    def link_to(self, target, folder=None, name="wayland-9"):
+        path = os.path.join(folder or self.rt2, name)
+        if os.path.lexists(path):
+            os.unlink(path)
+        os.symlink(target, path)
+        return path
+
+    def hermetic_calls(self):
+        """The four mistaken calls against the fake desk, as (why, env, wl, rt):
+        what each judge used to read as nested."""
+        link = self.link_to(os.path.join(self.rt, SOCKET))
+        return [
+            ("(a) a dropped signature", self.env(), SOCKET, self.rt),
+            ("(b) an absolute path under a scratch runtime", self.env(XDG_RUNTIME_DIR=self.rt2),
+             os.path.join(self.rt, SOCKET), self.rt2),
+            ("(b) with the signature", self.env(XDG_RUNTIME_DIR=self.rt2, HYPRLAND_INSTANCE_SIGNATURE=SIG),
+             os.path.join(self.rt, SOCKET), self.rt2),
+            ("(c) a link under a scratch runtime", self.env(XDG_RUNTIME_DIR=self.rt2), os.path.basename(link),
+             self.rt2),
+            ("(d) a stray WLR_BACKENDS", self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG, WLR_BACKENDS="headless"),
+             SOCKET, self.rt),
+            ("(d) a stray WLR_RENDERER", self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG, WLR_RENDERER="pixman"),
+             SOCKET, self.rt),
+        ]
+
+    def nested_calls(self):
+        """Controls: what is off the desk, as (why, env, wl, rt)."""
+        return [
+            ("a cage's child: its wlroots variables, a socket no lock names",
+             self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG, WLR_BACKENDS="headless", WLR_RENDERER="pixman"),
+             NESTED, self.rt),
+            ("a scratch runtime folder's own socket, no signature", self.env(XDG_RUNTIME_DIR=self.rt2),
+             "wayland-0", self.rt2),
+        ]
+
+    def live_calls(self):
+        """The four mistaken calls against the LIVE desk, read only; skips
+        without one. As (why, env, wl, rt)."""
+        desk = live_desk()
+        if desk is None:
+            self.skipTest("no live Hyprland lock under %s/hypr/: no desk to judge here" % REAL_RUNTIME)
+        sig, sock = desk
+        if os.path.dirname(sock) != REAL_RUNTIME:
+            self.skipTest("the live lock names a socket outside %s: %s" % (REAL_RUNTIME, sock))
+        name = os.path.basename(sock)
+        link = self.link_to(sock, name="wayland-9")
+        return [
+            ("(a) a dropped signature", self.env(XDG_RUNTIME_DIR=REAL_RUNTIME), name, REAL_RUNTIME),
+            ("(b) an absolute path under a scratch runtime", self.env(XDG_RUNTIME_DIR=self.rt2), sock, self.rt2),
+            ("(b) with the signature", self.env(XDG_RUNTIME_DIR=self.rt2, HYPRLAND_INSTANCE_SIGNATURE=sig),
+             sock, self.rt2),
+            ("(c) a link under a scratch runtime", self.env(XDG_RUNTIME_DIR=self.rt2), os.path.basename(link),
+             self.rt2),
+            ("(d) a stray WLR_BACKENDS",
+             self.env(XDG_RUNTIME_DIR=REAL_RUNTIME, HYPRLAND_INSTANCE_SIGNATURE=sig, WLR_BACKENDS="headless"),
+             name, REAL_RUNTIME),
+            ("(d) a stray WLR_RENDERER",
+             self.env(XDG_RUNTIME_DIR=REAL_RUNTIME, HYPRLAND_INSTANCE_SIGNATURE=sig, WLR_RENDERER="pixman"),
+             name, REAL_RUNTIME),
+        ]
+
+
+class DeskVerdict(Base):
+    """qa_desk_verdict alone, against the fake desk."""
+
+    def test_the_desk_with_its_signature_is_the_desk(self):
+        out = self.assertVerdict(self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG), SOCKET, self.rt, DESK, "the desk")
+        self.assertIn("session's own", out)
+        self.assertIn(os.path.join(self.rt, SOCKET), out)
+
+    def test_the_four_mistaken_calls_are_the_desk(self):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                self.assertVerdict(env, wl, rt, DESK, why)
+
+    def test_what_is_off_the_desk_stays_off_it(self):
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                self.assertVerdict(env, wl, rt, OFF, why)
+
+    def test_a_target_with_no_socket_is_not_refused_here(self):
+        # The no-socket refusal is the probe's own (Qt aborts on it); the
+        # shared form judges whose socket a path is, and a harness judge may
+        # be asked about a display that does not exist yet.
+        self.assertVerdict(self.env(XDG_RUNTIME_DIR=self.rt2), "wayland-5", self.rt2, OFF, "no socket")
+
+    def test_an_absolute_display_needs_no_runtime_folder(self):
+        for why, rt in (("empty", ""), ("relative", "rt")):
+            with self.subTest(why):
+                self.assertVerdict(self.env(XDG_RUNTIME_DIR=None), os.path.join(self.rt2, "wayland-0"), rt, OFF,
+                                   why)
+                self.assertVerdict(self.env(XDG_RUNTIME_DIR=None), os.path.join(self.rt, SOCKET), rt, DESK,
+                                   why + ", the desk's socket")
+
+    def test_an_id_that_lies_does_not_hide_the_desk(self):
+        script(os.path.join(self.bin, "id"), "#!/bin/sh\necho 1001\n")
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                self.assertVerdict(env, wl, rt, DESK, why + " with an id that says 1001")
+
+    def test_inherited_shell_options_do_not_pass_the_desk_or_refuse_a_cage(self):
+        for opts in ("noglob", "noglob:pipefail"):
+            with self.subTest(SHELLOPTS=opts):
+                self.assertVerdict(self.env(SHELLOPTS=opts), SOCKET, self.rt, DESK, "(a) with " + opts)
+        for opts in ("failglob", "nullglob"):
+            with self.subTest(BASHOPTS=opts):
+                self.assertVerdict(self.env(XDG_RUNTIME_DIR=self.rt2, BASHOPTS=opts), "wayland-0", self.rt2, OFF,
+                                   "a scratch runtime's socket with " + opts)
+                self.assertVerdict(self.env(BASHOPTS=opts), SOCKET, self.rt, DESK, "(a) with " + opts)
+
+    def test_the_callers_options_and_variables_are_its_own_after(self):
+        r = self.bash('set -f; shopt -s nullglob; export WLR_BACKENDS=x\n'
+                      'qa_desk_verdict "$1" "$2"; rc=$?\n'
+                      'printf "%s %s %s %s\\n" "$rc" "$([[ $- == *f* ]] && echo noglob)" '
+                      '"$(shopt -q nullglob && echo nullglob)" "${WLR_BACKENDS-unset}"',
+                      self.env(), SOCKET, self.rt)
+        self.assertEqual(r.stdout.splitlines()[-1], "1 noglob nullglob x", r.stdout + r.stderr)
+
+    def test_what_it_cannot_judge_is_refused(self):
+        nested = self.env(XDG_RUNTIME_DIR=self.rt2)
+        cases = [("WAYLAND_SOCKET set", self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_SOCKET="3"), "wayland-0",
+                  self.rt2, "WAYLAND_SOCKET"),
+                 ("WAYLAND_SOCKET set and empty", self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_SOCKET=""),
+                  "wayland-0", self.rt2, "WAYLAND_SOCKET"),
+                 ("an empty display", nested, "", self.rt2, "empty"),
+                 ("a name with no runtime folder", nested, "wayland-0", "", "XDG_RUNTIME_DIR"),
+                 ("a name with a relative runtime folder", nested, "wayland-0", "rt2", "XDG_RUNTIME_DIR")]
+        for why, env, wl, rt, word in cases:
+            with self.subTest(why):
+                out = self.assertVerdict(env, wl, rt, REFUSED, why)
+                self.assertIn(word, out)
+        script(os.path.join(self.bin, "id"), "#!/bin/sh\necho nobody\n")
+        out = self.assertVerdict(nested, "wayland-0", self.rt2, REFUSED, "an id that names no uid")
+        self.assertIn("uid", out)
+
+    def test_a_missing_tool_is_refused(self):
+        for tool in ("realpath", "sed", "id"):
+            with self.subTest(tool):
+                path = mirror_without(os.path.join(self.tmp, "no-" + tool), tool)
+                out = self.assertVerdict(self.env(XDG_RUNTIME_DIR=self.rt2, PATH=self.bin + ":" + path),
+                                         "wayland-0", self.rt2, REFUSED, tool + " missing")
+                self.assertIn("realpath, sed and id", out)
+
+    def test_qa_off_desk_is_true_only_off_the_desk_and_prints_nothing(self):
+        cases = [(self.env(XDG_RUNTIME_DIR=self.rt2), "wayland-0", self.rt2, "yes"),
+                 (self.env(), SOCKET, self.rt, "no"),
+                 (self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_SOCKET="3"), "wayland-0", self.rt2, "no")]
+        for env, wl, rt, want in cases:
+            with self.subTest(wl=wl, want=want):
+                r = self.bash('qa_off_desk "$1" "$2" && echo yes || echo no', env, wl, rt)
+                self.assertEqual((r.stdout, r.stderr), (want + "\n", ""))
+
+
+class DeskVerdictLive(Base):
+    """qa_desk_verdict against the LIVE desk's lock, read only."""
+
+    def test_the_four_mistaken_calls_are_the_desk(self):
+        for why, env, wl, rt in self.live_calls():
+            with self.subTest(why):
+                self.assertVerdict(env, wl, rt, DESK, why)
+
+    def test_an_exported_uid_does_not_move_the_real_runtime(self):
+        for uid in ("1001", "0"):
+            for why, env, wl, rt in self.live_calls()[:4]:
+                env["UID"] = uid
+                env["EUID"] = uid
+                with self.subTest(uid=uid, case=why):
+                    self.assertVerdict(env, wl, rt, DESK, "%s with UID=%s" % (why, uid))
+
+    def test_an_id_that_lies_does_not_hide_the_desk(self):
+        script(os.path.join(self.bin, "id"), "#!/bin/sh\necho 1001\n")
+        for why, env, wl, rt in self.live_calls():
+            with self.subTest(why):
+                self.assertVerdict(env, wl, rt, DESK, why + " with an id that says 1001")
+
+    def test_an_inherited_noglob_does_not_pass_the_desk(self):
+        why, env, wl, rt = self.live_calls()[0]
+        for opts in ("noglob", "noglob:pipefail"):
+            env["SHELLOPTS"] = opts
+            with self.subTest(SHELLOPTS=opts):
+                self.assertVerdict(env, wl, rt, DESK, "%s with SHELLOPTS=%s" % (why, opts))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1321,6 +1321,12 @@ qa_harness_real_home() {
 #        includes no signature, a signature naming no instance, a lock that
 #        cannot be read, and a target that is not the socket the lock names.
 #   It reads one small file and connects to nothing.
+#   [2026-12-05, F-HARNESS-145: no judge of the desk asks this bare any
+#   more. Asked once, under the caller's runtime folder and signature, it
+#   read a dropped signature, an absolute path or a link to the desk's socket
+#   under a scratch runtime folder, and a stray WLR_ variable as nested, so
+#   every judge now asks qa_desk_verdict below, which asks this predicate
+#   the four ways the a11y probe's guard learned to (F-HARNESS-143).]
 qa_target_nested() {
   local wl=${1-} rt=${2-} sig=${HYPRLAND_INSTANCE_SIGNATURE:-} lock sock a b
   [[ -n ${WLR_BACKENDS:-}${WLR_RENDERER:-} ]] && return 0
@@ -1335,6 +1341,153 @@ qa_target_nested() {
   [[ -n $a && $a == "$b" ]] && return 1
   return 0
 }
+
+# qa_desk_verdict <wayland-display> <runtime-dir>
+#   May the compositor a harness is pointed at be the DESK -- the session's
+#   own Hyprland? F-HARNESS-145 (2026-12-05): ONE form, for every judge of
+#   the desk in the harness. It asks exactly what scripts/a11y-probe.sh's
+#   guard asked after five reviews (F-HARNESS-143, docs/QA-RESULTS.md
+#   "D-A11Y-13 and D-A11Y-16"); the probe's guard is now a caller of it.
+#   Until this day each judge asked qa_target_nested once, under the
+#   caller's runtime folder and signature, and so read four mistaken calls
+#   as nested: a dropped HYPRLAND_INSTANCE_SIGNATURE, an absolute path or a
+#   link to the desk's socket under a scratch runtime folder, and a stray
+#   WLR_BACKENDS or WLR_RENDERER. The worst was qa_screen_locked, which
+#   answered "not locked" on that answer before it asked the host.
+#
+#   <wayland-display>  the display the caller's clients will connect to, as
+#       WAYLAND_DISPLAY names it: a name, or an absolute path. A caller that
+#       hands its clients WAYLAND_DISPLAY unchanged passes
+#       "${WAYLAND_DISPLAY-wayland-0}" (libwayland's default), so a set and
+#       empty one arrives empty; the harness passes the target it exports
+#       ("${WAYLAND_DISPLAY:-wayland-1}", run.sh's harness_env).
+#   <runtime-dir>  the folder a name is joined to: the caller's
+#       XDG_RUNTIME_DIR, or REAL_RUNTIME, which the harness reads from it.
+#
+#   Its answer is its status, and its reason one line on stdout:
+#     0  nothing printed: no question shows the target to be the session's
+#        own. Off the desk, or not shown to be on it (what stays open, below).
+#     1  a question shows the target is the session's own compositor.
+#     2  it cannot judge, and refuses outright: WAYLAND_SOCKET set (empty
+#        included: libwayland takes the descriptor it names before
+#        WAYLAND_DISPLAY, and no file names where a descriptor leads); an
+#        empty <wayland-display> (libwayland takes a set and empty
+#        WAYLAND_DISPLAY as the name "", not wayland-0); realpath, sed or id
+#        missing; an `id` that names no uid; a <wayland-display> that is a
+#        name while <runtime-dir> is empty or not absolute (libwayland
+#        connects to a name nowhere else).
+#   A caller acts as off the desk ONLY on 0 (qa_off_desk, below): 1 and 2
+#   take the branch the caller takes for the desk.
+#
+#   The questions, each of the one predicate, qa_target_nested, about the
+#   ABSOLUTE target (<wayland-display>, joined to <runtime-dir> when it is a
+#   name; /run/user/<uid> stands in for a runtime folder that is not
+#   absolute beside an absolute display):
+#     (i)   under <runtime-dir>, with the caller's signature;
+#     (ii)  under /run/user/<uid>, with the caller's signature;
+#     (iii) under /run/user/<uid>, with each instance folder there
+#           (hypr/<sig>/) as the signature;
+#     (iv)  under the folder the RESOLVED target sits in (`realpath -m`, its
+#           parent), with each instance folder there.
+#   Any answer "the session's own" is the desk. <uid> is the process's own,
+#   read with `id -u`, never bash's $UID, which bash takes from the
+#   environment when it is there (an exported UID moved (ii) and (iii) to an
+#   empty folder). (iv) asks no uid, so an `id` that lies, fakeroot or a
+#   user namespace cannot move it off the desk's runtime folder; (ii) and
+#   (iii) are a belt on this machine, answering alone only for a desk whose
+#   socket sits outside its own runtime folder, which no test can build
+#   without writing under /run/user. The predicate resolves symlinks
+#   (realpath), so a link to the desk's socket is the desk's socket.
+#   Every question is asked with WLR_BACKENDS and WLR_RENDERER unset: the
+#   predicate reads either as "a cage's child", and a stray one in the
+#   desk's environment passed the desk. The question is whether the SOCKET
+#   is the desk's; a cage's child is off the desk because no Hyprland lock
+#   in the folders asked names its socket (a stale lock that names it reads
+#   as the desk, which fails closed). Globbing is put back first (`set +f`,
+#   failglob and nullglob off), because bash takes SHELLOPTS and BASHOPTS
+#   from its environment: an inherited noglob listed no instance folder and
+#   passed the desk, an inherited failglob read a cage's child as the desk.
+#   An inherited GLOBIGNORE is no lever: bash imports its value and does not
+#   apply it (measured 2026-12-05, bash 5.3.20). The body runs in a
+#   subshell, so none of this reaches the caller: its options and its
+#   wlroots variables are its own after the call.
+#
+#   What stays open, stated, for every caller: a path to the desk's socket
+#   that realpath cannot see through -- a hard link, a bind mount, a
+#   /proc/<pid>/root path into another mount namespace -- and a desk
+#   compositor that is not Hyprland and writes no hyprland.lock; and the
+#   predicate's own answers when it cannot tell -- an unreadable lock, a
+#   lock whose socket line falls outside [A-Za-z0-9._/-], an instance folder
+#   whose name falls outside [A-Za-z0-9_] -- all of which read as off the
+#   desk. None of the predicate's holds on this machine, and no mistaken
+#   environment makes one hold, because (ii), (iii) and (iv) read the real
+#   lock. A caller who replaces a tool or library this runs (bash, realpath,
+#   sed, id, or code loaded with LD_PRELOAD), or runs code in the caller's
+#   shell (an exported bash function, BASH_ENV, a PS4 that expands a command
+#   under an inherited xtrace, an inherited BASH_SOURCE beside a planted
+#   qa-lib.sh), can make it answer what it likes: a deliberate act, not a
+#   mistaken call, and out of its scope. tests/test_desk_judges.py drives it
+#   alone, and every judge that asks it, with no compositor, Qt, player,
+#   wtype, grim or hyprctl in reach.
+qa_desk_verdict() (
+  qd_wl=${1-} qd_rt=${2-}
+  set +f
+  shopt -u failglob nullglob
+  unset WLR_BACKENDS WLR_RENDERER
+  if [[ -v WAYLAND_SOCKET ]]; then
+    printf '%s\n' "WAYLAND_SOCKET (${WAYLAND_SOCKET}) is set, and libwayland takes it before WAYLAND_DISPLAY: an inherited connection whose compositor cannot be judged, or, empty, none at all"
+    exit 2
+  fi
+  if [[ -z $qd_wl ]]; then
+    printf '%s\n' "the display is empty (WAYLAND_DISPLAY set and empty), which libwayland takes as the name \"\" rather than wayland-0, so no client connects, and a Qt client aborts, which outside a debugger is a core dump and a crash card"
+    exit 2
+  fi
+  if ! command -v realpath >/dev/null 2>&1 || ! command -v sed >/dev/null 2>&1 \
+     || ! command -v id >/dev/null 2>&1; then
+    printf '%s\n' "cannot judge where $qd_wl leads without realpath, sed and id on PATH"
+    exit 2
+  fi
+  qd_uid=$(id -u 2>/dev/null)
+  if [[ ! $qd_uid =~ ^[0-9]+$ ]]; then
+    printf '%s\n' "cannot read its own uid, so cannot find the session's runtime folder to judge where $qd_wl leads"
+    exit 2
+  fi
+  qd_real=/run/user/$qd_uid
+  if [[ $qd_wl != /* && $qd_rt != /* ]]; then
+    printf '%s\n' "$qd_wl is a name and the runtime folder (XDG_RUNTIME_DIR) is unset or not absolute, so libwayland will not connect to it, and a Qt client aborts, which outside a debugger is a core dump and a crash card"
+    exit 2
+  fi
+  [[ $qd_rt == /* ]] || qd_rt=$qd_real
+  qd_target=$qd_wl
+  [[ $qd_target == /* ]] || qd_target="$qd_rt/$qd_target"
+  qd_own=0
+  qa_target_nested "$qd_target" "$qd_rt" || qd_own=1
+  qa_target_nested "$qd_target" "$qd_real" || qd_own=1
+  for qd_d in "$qd_real"/hypr/*/; do
+    [[ -d $qd_d ]] || continue
+    qd_s=${qd_d%/}; qd_s=${qd_s##*/}
+    HYPRLAND_INSTANCE_SIGNATURE=$qd_s qa_target_nested "$qd_target" "$qd_real" || qd_own=1
+  done
+  qd_tdir=$(realpath -m -- "$qd_target" 2>/dev/null) && qd_tdir=${qd_tdir%/*} || qd_tdir=
+  if [[ -n $qd_tdir ]]; then
+    for qd_d in "$qd_tdir"/hypr/*/; do
+      [[ -d $qd_d ]] || continue
+      qd_s=${qd_d%/}; qd_s=${qd_s##*/}
+      HYPRLAND_INSTANCE_SIGNATURE=$qd_s qa_target_nested "$qd_target" "$qd_tdir" || qd_own=1
+    done
+  fi
+  if (( qd_own )); then
+    printf '%s\n' "$qd_wl ($qd_target) is the session's own compositor"
+    exit 1
+  fi
+  exit 0
+)
+
+# qa_off_desk <wayland-display> <runtime-dir>
+#   True only when qa_desk_verdict answers 0: no question shows the target
+#   to be the session's own and nothing was refused. Prints nothing. The
+#   one-line form every judge of the desk asks (F-HARNESS-145).
+qa_off_desk() { qa_desk_verdict "$@" >/dev/null; }
 
 # qa_screen_locked <wayland-display> <real-runtime-dir>
 #   Is the screen a keystroke would land on LOCKED? F-HARNESS-85 (2026-11-16).
