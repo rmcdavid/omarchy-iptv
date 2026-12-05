@@ -46,6 +46,16 @@
 # The question, since the review of 56d0f57 (2026-12-03), is asked of ONE
 # predicate, qa_target_nested (scripts/qa-lib.sh, the one the dev harness
 # refuses the desk with), more than once:
+#   [2026-12-05, F-HARNESS-145: the questions and refusals below, all but
+#   the last, are scripts/qa-lib.sh's qa_desk_verdict now, unchanged, which
+#   every judge of the desk in the harness asks; until then each other
+#   judge asked the predicate once and read the four mistaken calls this
+#   guard closed as nested. This guard calls it with WAYLAND_DISPLAY as
+#   libwayland reads it ("${WAYLAND_DISPLAY-wayland-0}", so set and empty
+#   arrives empty) and XDG_RUNTIME_DIR, and keeps only the refusal that is
+#   the probe's own, a target where no socket is. Its options are the shared
+#   form's to put back, in the subshell it runs in. The open side below is
+#   stated in qa_desk_verdict's header too, for every caller.]
 #   - WAYLAND_SOCKET set is refused outright: Qt's Wayland client takes the
 #     inherited descriptor it names before WAYLAND_DISPLAY, and no file names
 #     where a descriptor leads. Set and empty too: libwayland parses it and
@@ -181,72 +191,27 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=scripts/qa-lib.sh
 . "$ROOT/scripts/qa-lib.sh" || exit 2
 
-# a11y_probe_target_refusal: one sentence on stderr and 3 when WAYLAND_SOCKET
-# is set (empty included), when WAYLAND_DISPLAY is set and empty, when
-# realpath, sed or id is missing or id names no uid, when
-# WAYLAND_DISPLAY is a name and XDG_RUNTIME_DIR is unset or not absolute,
-# when any of the questions above shows the target to be the session's own
-# compositor, or when no socket is at the target; otherwise 0. Called before anything is
-# built or started. The uid is the process's own (`id -u`), never bash's
-# $UID, which bash takes from the environment when it is there.
+# a11y_probe_target_refusal: one sentence on stderr and 3 when
+# qa_desk_verdict (scripts/qa-lib.sh) does not show the target off the desk
+# -- a question shows it to be the session's own compositor, or it will not
+# judge: WAYLAND_SOCKET set (empty included), WAYLAND_DISPLAY set and empty,
+# realpath, sed or id missing or an `id` that names no uid, WAYLAND_DISPLAY
+# a name while XDG_RUNTIME_DIR is unset or not absolute -- or when no socket
+# is at the target; otherwise 0. Called before anything is built or
+# started. [Until 2026-12-05 (F-HARNESS-145) the questions and refusals were
+# this function's own; they are the shared form's now, asked the same way,
+# and tests/test_a11y_probe_target.py holds them here unchanged.]
 a11y_probe_target_refusal() {
-  local wl=${WAYLAND_DISPLAY:-wayland-0} rt=${XDG_RUNTIME_DIR:-} uid real target d s
-  # The questions below list instance folders with a glob, and bash takes
-  # SHELLOPTS and BASHOPTS from its environment: an inherited noglob emptied
-  # those lists and passed the desk, an inherited failglob refused a cage's
-  # child (the review of 1200764). Globbing is put back as the guard needs it.
-  set +f
-  shopt -u failglob nullglob
-  if [[ -v WAYLAND_SOCKET ]]; then
-    echo "a11y-probe: REFUSING: WAYLAND_SOCKET (${WAYLAND_SOCKET}) is set, and libwayland takes it before WAYLAND_DISPLAY -- an inherited connection whose compositor this guard cannot judge, or, empty, none at all; unset it and run inside a nested headless cage (F-HARNESS-143)." >&2
+  local wl=${WAYLAND_DISPLAY-wayland-0} why rc=0 target
+  why=$(qa_desk_verdict "$wl" "${XDG_RUNTIME_DIR-}") || rc=$?
+  if (( rc )); then
+    echo "a11y-probe: REFUSING to map its window: ${why:-qa_desk_verdict answered $rc}; run it inside a nested headless cage (F-HARNESS-143)." >&2
     return 3
   fi
-  if [[ -v WAYLAND_DISPLAY && -z $WAYLAND_DISPLAY ]]; then
-    echo "a11y-probe: REFUSING: WAYLAND_DISPLAY is set and empty, which libwayland takes as an empty name rather than wayland-0, so Qt aborts, which outside a debugger is a core dump and a crash card; unset it or name the cage's socket (F-HARNESS-143)." >&2
-    return 3
-  fi
-  if ! command -v realpath >/dev/null 2>&1 || ! command -v sed >/dev/null 2>&1 \
-     || ! command -v id >/dev/null 2>&1; then
-    echo "a11y-probe: REFUSING: cannot judge where its window would map ($wl) without realpath, sed and id on PATH; run it inside a nested headless cage (F-HARNESS-143)." >&2
-    return 3
-  fi
-  uid=$(id -u 2>/dev/null)
-  if [[ ! $uid =~ ^[0-9]+$ ]]; then
-    echo "a11y-probe: REFUSING: cannot read its own uid, so cannot find the session's runtime folder to judge where its window would map ($wl); run it inside a nested headless cage (F-HARNESS-143)." >&2
-    return 3
-  fi
-  real=/run/user/$uid
-  if [[ $wl != /* && $rt != /* ]]; then
-    echo "a11y-probe: REFUSING: WAYLAND_DISPLAY ($wl) is a name and XDG_RUNTIME_DIR is unset or not absolute, so libwayland will not connect and Qt aborts, which outside a debugger is a core dump and a crash card; run it inside a nested headless cage (F-HARNESS-143)." >&2
-    return 3
-  fi
-  [[ $rt == /* ]] || rt=$real
+  # The shared form refuses a name with no absolute runtime folder, so the
+  # target is the display itself or the display under XDG_RUNTIME_DIR.
   target=$wl
-  [[ $target == /* ]] || target="$rt/$target"
-  local own=0
-  ( unset WLR_BACKENDS WLR_RENDERER; qa_target_nested "$target" "$rt" ) || own=1
-  ( unset WLR_BACKENDS WLR_RENDERER; qa_target_nested "$target" "$real" ) || own=1
-  for d in "$real"/hypr/*/; do
-    [[ -d $d ]] || continue
-    s=${d%/}; s=${s##*/}
-    ( unset WLR_BACKENDS WLR_RENDERER; HYPRLAND_INSTANCE_SIGNATURE=$s qa_target_nested "$target" "$real" ) || own=1
-  done
-  # (iv): the folder the RESOLVED target sits in, with each instance folder
-  # there. It asks no uid, so an `id` that lies, fakeroot or a user
-  # namespace cannot move it off the desk's runtime folder.
-  local tdir
-  tdir=$(realpath -m -- "$target" 2>/dev/null) && tdir=${tdir%/*} || tdir=
-  if [[ -n $tdir ]]; then
-    for d in "$tdir"/hypr/*/; do
-      [[ -d $d ]] || continue
-      s=${d%/}; s=${s##*/}
-      ( unset WLR_BACKENDS WLR_RENDERER; HYPRLAND_INSTANCE_SIGNATURE=$s qa_target_nested "$target" "$tdir" ) || own=1
-    done
-  fi
-  if (( own )); then
-    echo "a11y-probe: REFUSING: its window would map on the session's own compositor ($wl, $target); run it inside a nested headless cage (F-HARNESS-143)." >&2
-    return 3
-  fi
+  [[ $target == /* ]] || target="$XDG_RUNTIME_DIR/$target"
   if [[ ! -S $target ]]; then
     echo "a11y-probe: REFUSING: no socket at $target ($wl), and Qt aborts on a display it cannot open, which outside a debugger is a core dump and a crash card; run it inside a nested headless cage, whose child has its socket (F-HARNESS-143)." >&2
     return 3
