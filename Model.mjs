@@ -148,16 +148,17 @@ export {
   MPV_HANDOFF_TEXT, MPV_DISK_WARN, MPV_DISK_TEXT, mpvOptionBase,
   mpvHandoffName, mpvDiskName, mpvArgWarning, mpvArgWarnings,
   MPV_REFUSED_TEXT, MPV_REFUSED_JUNK_TEXT, MPV_ARGS_ENV_BUDGET,
-  mpvRefusedWarnings, splitMpvArgs, mpvArgEnvCost, demuxerNamesTls,
-  mpvRejectedLine, mpvRejectedName, headerArgs, MPV_RAW_PREFIX,
-  mpvWindowTitle, playerDirs, dirnameOf, PLAYER_BUILD_KEY, mpvBuildMarker,
-  buildMpvArgv, mpvRelayPin, mpvPinBlock, helperArgv, HELPER_ARGS_ENV,
-  HELPER_ARGS_FLAG, helperSpawn, cacheRunArgv, playlistFetchArgv,
-  fetchStateDir, playlistProbeArgv, epgFetchArgv, FETCH_URL_ENV,
-  fetchEnvironment, failedArgv, logoFetchArgv, playerTracksArgv, trackChoice,
-  parseTracks, trackLanguage, trackLabel, trackDetail, trackRows,
-  trackCursorHome, moveTrackCursor, TRACKS_RECOVERY_MAX, shouldRefreshTracks,
-  trackPanelMessage, trackAccessibleName
+  mpvRefusedWarnings, mpvIgnoredNote, mpvIgnoredWarnings, splitMpvArgs,
+  mpvArgEnvCost, demuxerNamesTls, mpvRejectedLine, mpvRejectedName,
+  headerArgs, MPV_RAW_PREFIX, mpvWindowTitle, playerDirs, dirnameOf,
+  PLAYER_BUILD_KEY, mpvBuildMarker, buildMpvArgv, mpvRelayPin, mpvPinBlock,
+  helperArgv, HELPER_ARGS_ENV, HELPER_ARGS_FLAG, helperSpawn, cacheRunArgv,
+  playlistFetchArgv, fetchStateDir, playlistProbeArgv, epgFetchArgv,
+  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv,
+  playerTracksArgv, trackChoice, parseTracks, trackLanguage, trackLabel,
+  trackDetail, trackRows, trackCursorHome, moveTrackCursor,
+  TRACKS_RECOVERY_MAX, shouldRefreshTracks, trackPanelMessage,
+  trackAccessibleName
 } from "./model/mpv.mjs"
 export {
   SEEK_FLOOR_MARGIN_S, SEEK_EDGE_MARGIN_S, SEEK_MOVED_THRESHOLD_S, SEEK_MAX_S,

@@ -1265,7 +1265,17 @@ Item {
   // helper's warning list - it is derived from the setting itself, so it
   // appears the moment the option is in force and goes the moment it is
   // removed, with no play required to notice it.
-  readonly property var playerArgWarnings: Model.labelWarnings(Model.splitMpvArgs(root.mpvArgs).warnings, "player")
+  // [D-PLY-48: and, after them, the options the player's own mpv said it
+  // did not apply when it last started (playerIgnoredArgs, the start
+  // reply's `ignoredArgs`), shown while the setting still reads as it did
+  // for that start.]
+  readonly property var playerArgWarnings: Model.labelWarnings(Model.splitMpvArgs(root.mpvArgs).warnings.concat(Model.mpvIgnoredWarnings(root.playerIgnoredArgs, root.mpvArgs)), "player")
+  // D-PLY-48: Model.mpvIgnoredNote of the last start reply that launched a
+  // player, and the setting's text that start was issued with
+  // (issuePlayerSession). Memory only: a shell that adopts a running player
+  // has no note until a start of its own launches one.
+  property var playerIgnoredArgs: null
+  property string sessionMpvArgs: ""
   // What the guide's one warning line reads (Guide.qml warningText). The
   // player's line comes first: it is about where the user's credentials go,
   // and a playlist parse warning that outranked it would hide it for good on

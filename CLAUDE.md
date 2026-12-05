@@ -1468,6 +1468,21 @@ requests and raise the batch.
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.
+   - **The player's own stdout** (D-PLY-48, 2026-12-05), which is a sink
+     the plugin READS. mpv 0.41.0 writes its messages there, and they hold
+     the user's `mpvArgs` values in shapes nobody can list (measured: `The
+     volume option must be ...: <value>`, `Option vf-add: '<value>' isn't
+     supported.`, `Unknown profile '<value>'.`, `<file>:<n>: setting option
+     <name>='<value>' failed.`); a value can be a header or a proxy with
+     credentials. So nothing of that stream is kept as text. The helper
+     reads it for the launch window only, on a pipe of its own, never
+     stderr's, whose lines ARE quoted, and keeps of mpv's own `Error parsing
+     option <name> (<phrase>)` line the option's name, when one of the
+     user's kept tokens carries it, and a word looked up from the phrase
+     (`drain_launch_stdout`, `ignored_mpv_args`). The pipe is closed before
+     a channel is loaded. Anything more from that stream, a failed start's
+     reason among it, needs a line shape read the same way, never a scrub
+     of the text.
    When you add a sink, add it here.
 6. Files the plugin writes: cache under `~/.cache/omarchy-iptv/sources/<key>/`,
    state at `~/.local/state/omarchy-iptv/state.json`, socket (and, since

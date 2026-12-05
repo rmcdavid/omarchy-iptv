@@ -2021,8 +2021,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     binds a socket is still reapable by the helper that created it), reports
     an exec failure over a CLOEXEC pipe (restoring the error
     Quickshell.execDetached throws away - it returns void), keeps its stderr
-    on a pipe for the launch window only (PO-6), puts /dev/null on stdin and
-    stdout and closes every other inherited descriptor before execvp - which
+    on a pipe for the launch window only (PO-6) and, since D-PLY-48, its
+    stdout on another, puts /dev/null on stdin and closes every other inherited descriptor before execvp - which
     is what guarantees mpv never holds a Quickshell StdioCollector pipe for
     hours and dies of BrokenPipeError at the restart it exists to survive.
 
@@ -2075,7 +2075,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     relay; after the second G kills M first. The player and the relay start
     in parallel, so the relay's interpreter is off the launch path; a
     connection the player makes before the relay accepts waits in the
-    listener's backlog. -> pid (M's) and stderrFd. The relay's pid is not
+    listener's backlog. -> pid (M's), stderrFd and stdoutFd (D-PLY-48: the
+    player's stdout, for the launch window, as stderr is). The relay's pid is not
     returned: the helper learns it only from the relay's own answer on its
     control socket (SO_PEERCRED, relay_register), never off M's ancestry."""
     opened: list[int] = []
@@ -2092,6 +2093,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
         opened += [err_r, err_w]
         log_r, log_w = os.pipe()
         opened += [log_r, log_w]
+        out_r, out_w = os.pipe()
+        opened += [out_r, out_w]
         child = os.fork()
     except OSError as error:
         for fd in opened:
@@ -2120,8 +2123,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
             # Every descriptor this needs, moved above the two fixed numbers
             # first, so handing the listeners to 3 and 4 cannot land on one.
             held = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10)
-                    for fd in (pid_w, err_w, log_w, proxy_fd, control_fd)]
-            pid_w, err_w, log_w, proxy_high, control_high = held
+                    for fd in (pid_w, err_w, log_w, out_w, proxy_fd, control_fd)]
+            pid_w, err_w, log_w, out_w, proxy_high, control_high = held
             devnull = fcntl.fcntl(os.open(os.devnull, os.O_RDWR | os.O_CLOEXEC), fcntl.F_DUPFD_CLOEXEC, 10)
             held.append(devnull)
             os.dup2(devnull, 0)
@@ -2160,6 +2163,10 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
                     os._exit(127)
                 os.close(3)
                 os.close(4)
+                # D-PLY-48: the player's stdout, on a pipe of its own for
+                # the launch window (drain_launch_stdout says what is read
+                # from it). Only the player's: the relay keeps /dev/null.
+                os.dup2(out_w, 1)
                 os.write(pid_w, str(os.getpid()).encode("ascii"))
                 os.close(pid_w)
                 # D-SINK-39: the player is the one child that holds the
@@ -2194,6 +2201,7 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     os.close(pid_w)
     os.close(err_w)
     os.close(log_w)
+    os.close(out_w)
     try:
         os.waitpid(child, 0)                              # the intermediate child, never a zombie
     except OSError:
@@ -2205,6 +2213,7 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     pid = int(pid_text) if pid_text.isdigit() else 0
     if failure:
         os.close(log_r)
+        os.close(out_r)
         stage, digits = failure[:1], failure[1:]
         number = int(digits) if digits.isdigit() else 0
         if stage == "r":
@@ -2214,9 +2223,11 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
         raise HelperError("spawn_failed", "could not start mpv: %s" % (os.strerror(number) if number else "exec failed"))
     if pid <= 0:
         os.close(log_r)
+        os.close(out_r)
         raise HelperError("spawn_failed", "the player did not report a pid")
     os.set_blocking(log_r, False)
-    return {"pid": pid, "stderrFd": log_r}
+    os.set_blocking(out_r, False)
+    return {"pid": pid, "stderrFd": log_r, "stdoutFd": out_r}
 
 
 # The un-redacted tail of a partial line, per fd, between calls to
@@ -2276,6 +2287,125 @@ def drain_launch_stderr(fd: int, buffer: list[str]) -> None:
         _LAUNCH_TAIL[fd] = pending
 
 
+# D-PLY-48 (2026-12-05): which of the user's mpvArgs mpv did not accept.
+#
+# mpv 0.41.0 writes its messages to STDOUT, which the spawn sent to
+# /dev/null, and since D-SINK-47 the user's tokens are lines of an options
+# file, where mpv skips a line it cannot apply and starts all the same
+# (measured): a mistyped option, or a value mpv cannot read, was applied as
+# nothing and said nowhere. mpv's stdout holds the user's VALUES, though,
+# in shapes nobody can list -- measured on 0.41.0, among others:
+#
+#   The volume option must be a floating point number ...: <value>
+#   Option vf-add: '<value>' isn't supported.
+#   Unknown profile '<value>'.
+#   <options file>:<n>: setting option <name>='<value>' failed.
+#
+# and a value can be a secret (a header, a proxy with credentials). So
+# NOTHING of that stream is kept as text. One line shape is read, mpv's own
+# `Error parsing option %.*s (%s)`, whose two fields are the option's name
+# as the user wrote it and one of mpv's fixed phrases; the name is kept only
+# when it is spelled as an option name is (the charset MPV_ARG_RE gives a
+# name), and the phrase is never kept, only looked up. Every other line is
+# read and dropped, and a line longer than LAUNCH_STDOUT_LINE_MAX is dropped
+# whole, its tail included. ignored_mpv_args then keeps only names the user's
+# own kept tokens carry, so what reaches the reply is an option name the
+# user typed -- what "dropped mpvArg --x" already prints -- and one of three
+# fixed words. The rule 5 entry "nothing provider-controlled" is not in play:
+# a channel is loaded only after the launch window, and the pipe is closed
+# before the load.
+LAUNCH_STDOUT_LINE_MAX = 4096
+LAUNCH_IGNORED_MAX = 64
+MPV_OPTION_ERROR_RE = re.compile(r"(?:\[[^\]\n]{0,64}\] ?){0,4}Error parsing option ([a-z0-9][a-z0-9-]{0,127}) \(([a-z' ]{1,64})\)")
+# mpv's m_option_strerror, read in the installed 0.41.0's strings. "unknown":
+# mpv has no option of that name. "value": it has, and could not apply what
+# the user gave it. Any other phrase (`parser error`, a later mpv's) reads
+# "other".
+MPV_OPTION_ERROR_WHY = {
+    "option not found": "unknown",
+    "option requires parameter": "value",
+    "option parameter could not be parsed": "value",
+    "parameter is outside values allowed for option": "value",
+    "option doesn't take a parameter": "value",
+}
+# Per fd, between calls: the unterminated tail of the last read, and whether
+# the line being read has already run past the bound (then it is skipped to
+# its newline, so its tail is never read as a line of its own).
+_LAUNCH_OUT_TAIL: dict[int, tuple[str, bool]] = {}
+
+
+def mpv_option_error(line: str) -> tuple[str, str] | None:
+    """(name, why) for mpv's own option-error line, else None. The name is
+    returned without its dashes, as mpv prints it."""
+    match = MPV_OPTION_ERROR_RE.fullmatch(str(line).rstrip("\r"))
+    if match is None:
+        return None
+    return match.group(1), MPV_OPTION_ERROR_WHY.get(match.group(2), "other")
+
+
+def drain_launch_stdout(fd: int, found: list[tuple[str, str]]) -> None:
+    """D-PLY-48: read what the player wrote to stdout while starting, and
+    keep only (name, why) of mpv's option-error lines -- never a line's
+    text. Kept drained for the same reason stderr is."""
+    def note(line: str) -> None:
+        entry = mpv_option_error(line)
+        if entry is not None and entry not in found and len(found) < LAUNCH_IGNORED_MAX:
+            found.append(entry)
+
+    pending, skipping = _LAUNCH_OUT_TAIL.pop(fd, ("", False))
+    while True:
+        try:
+            chunk = os.read(fd, 4096)
+        except (BlockingIOError, OSError):
+            break
+        if not chunk:
+            if pending and not skipping:
+                note(pending)
+            return
+        parts = chunk.decode("utf-8", "replace").split("\n")
+        for index, part in enumerate(parts):
+            last = index == len(parts) - 1
+            if not skipping:
+                pending += part
+                if len(pending) > LAUNCH_STDOUT_LINE_MAX:
+                    pending, skipping = "", True
+            if last:
+                break
+            # A newline ended this line.
+            if not skipping:
+                note(pending)
+            pending, skipping = "", False
+    if pending or skipping:
+        _LAUNCH_OUT_TAIL[fd] = (pending, skipping)
+
+
+def ignored_mpv_args(found: list[tuple[str, str]], tokens: list[str]) -> list[dict[str, str]]:
+    """The user's own kept tokens mpv named as not applied, in the order mpv
+    named them: [{"name": "--volumee", "why": "unknown"}]. A name mpv printed
+    that no kept token carries -- an option of the launch argv's own, or
+    anything a line was made to look like -- is not reported."""
+    names = {str(token).split("=", 1)[0] for token in tokens or [] if MPV_ARG_RE.match(str(token))}
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for name, why in found or []:
+        option = "--" + name
+        if option in names and option not in seen:
+            seen.add(option)
+            out.append({"name": option, "why": why})
+    return out
+
+
+IGNORED_ARG_TEXT = {"unknown": " ignored: mpv has no such option",
+                    "value": " ignored: mpv could not read its value",
+                    "other": " ignored: mpv did not accept it"}
+
+
+def ignored_arg_warnings(ignored: list[dict[str, str]]) -> list[str]:
+    """Mirror of Model.mpvIgnoredWarnings: one line per ignored option, for
+    the CLI and the log."""
+    return ["mpvArg " + entry["name"] + IGNORED_ARG_TEXT.get(entry["why"], IGNORED_ARG_TEXT["other"]) for entry in ignored or []]
+
+
 # D-PLY-29: a line that only warns is not the reason. Model.playerLogWarning
 # is the same pattern (exact cases on purpose: the two languages fold case
 # differently outside ASCII); the shared fixture player-endings.json (dev
@@ -2318,11 +2448,14 @@ def probe_client(sock_path: str, ipc_timeout: float) -> MpvIpc | None:
 
 
 def wait_for_socket(sock_path: str, timeout: float, ipc_timeout: float,
-                    stderr_fd: int = -1, stderr_buffer: list[str] | None = None) -> MpvIpc | None:
+                    stderr_fd: int = -1, stderr_buffer: list[str] | None = None,
+                    stdout_fd: int = -1, stdout_found: list[tuple[str, str]] | None = None) -> MpvIpc | None:
     deadline = time.monotonic() + max(0.0, timeout)
     while True:
         if stderr_fd >= 0 and stderr_buffer is not None:
             drain_launch_stderr(stderr_fd, stderr_buffer)
+        if stdout_fd >= 0 and stdout_found is not None:
+            drain_launch_stdout(stdout_fd, stdout_found)
         try:
             client = probe_client(sock_path, ipc_timeout)
         except HelperError:

@@ -834,6 +834,8 @@
   // D-PLY-64).
   function issuePlayerSession(verb, channel, fromRung) {
     var extra = Model.splitMpvArgs(root.mpvArgs)
+    // D-PLY-48: the setting as this start reads it, for the reply's note.
+    root.sessionMpvArgs = root.mpvArgs
     // D-SINK-24: option names only, redacted -- never the refused token whole.
     var rejectedLine = Model.mpvRejectedLine(extra.rejected)
     if (rejectedLine !== "") console.warn(rejectedLine)
@@ -1075,6 +1077,10 @@
       // player this start reports.
       if (status.spawned === true && root.sessionSocket && root.playerSocket === root.sessionSocket)
         root.releasePlayerSocket()
+      // D-PLY-48: a start that launched a player says which of the user's
+      // mpvArgs its mpv did not apply; an adoption says nothing, and leaves
+      // the note of the start that launched the player it adopted.
+      if (status.spawned === true) root.playerIgnoredArgs = Model.mpvIgnoredNote(status.ignoredArgs, root.sessionMpvArgs)
       // The helper has just reported a live player of this shell's making,
       // so the observer belongs on it. Doing nothing here is the second
       // half of the reported P1: `wanted` false leaves the 250 ms retry

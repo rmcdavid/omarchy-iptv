@@ -1,0 +1,233 @@
+{
+ "about": "D-PLY-48: what mpv says on stdout of an option it does not apply, and what the plugin keeps of it. `transcript` is mpv 0.41.0's own stdout for the options file `tokens` make, measured headless on 2026-12-05 (the options file's path and the values replaced; every value holds the word SECRET), `ignored` is `player start`'s reply field for it and `warnings` the lines both the helper (ignored_arg_warnings) and the model (Model.mpvIgnoredWarnings) make of that. `lines` is one stdout line each and what mpv_option_error reads from it: [name, why], or null for a line nothing is kept of. Run by tests/test_mpv_ignored_args.py and tests/Model.test.js.",
+ "tokens": [
+  "--volumee=50",
+  "--volume=abcSECRET",
+  "--http-header-fields=Authorization: SECRET",
+  "--osd-level=1",
+  "--no-such",
+  "--profile=nopeSECRET",
+  "--vf-add=bogusSECRET",
+  "--ytdl=yes",
+  "--fs=maybeSECRET",
+  "--audio-delay",
+  "--fullscreeen",
+  "--volumee=SECRET"
+ ],
+ "transcript": [
+  "Error parsing option volumee (option not found)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:1: setting option volumee='50' failed.",
+  "The volume option must be a floating point number or a ratio (numerator[:/]denominator): abcSECRET",
+  "Error parsing option volume (option parameter could not be parsed)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:2: setting option volume='abcSECRET' failed.",
+  "Error parsing option no-such (option not found)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:5: setting option no-such='' failed.",
+  "Unknown profile 'nopeSECRET'.",
+  "Error parsing option profile (option parameter could not be parsed)",
+  "Option vf-add: 'bogusSECRET' isn't supported.",
+  "Error parsing option vf-add (option parameter could not be parsed)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:7: setting option vf-add='bogusSECRET' failed.",
+  "Invalid parameter for fs flag: maybeSECRET",
+  "Valid values are:",
+  "Error parsing option fs (option parameter could not be parsed)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:9: setting option fs='maybeSECRET' failed.",
+  "Error parsing option audio-delay (option requires parameter)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:10: setting option audio-delay='' failed.",
+  "Error parsing option fullscreeen (option not found)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:11: setting option fullscreeen='' failed.",
+  "Error parsing option volumee (option not found)",
+  "/run/user/1000/omarchy-iptv/mpv-args.conf:12: setting option volumee='SECRET' failed."
+ ],
+ "ignored": [
+  {
+   "name": "--volumee",
+   "why": "unknown"
+  },
+  {
+   "name": "--volume",
+   "why": "value"
+  },
+  {
+   "name": "--no-such",
+   "why": "unknown"
+  },
+  {
+   "name": "--profile",
+   "why": "value"
+  },
+  {
+   "name": "--vf-add",
+   "why": "value"
+  },
+  {
+   "name": "--fs",
+   "why": "value"
+  },
+  {
+   "name": "--audio-delay",
+   "why": "value"
+  },
+  {
+   "name": "--fullscreeen",
+   "why": "unknown"
+  }
+ ],
+ "warnings": [
+  "mpvArg --volumee ignored: mpv has no such option",
+  "mpvArg --volume ignored: mpv could not read its value",
+  "mpvArg --no-such ignored: mpv has no such option",
+  "mpvArg --profile ignored: mpv could not read its value",
+  "mpvArg --vf-add ignored: mpv could not read its value",
+  "mpvArg --fs ignored: mpv could not read its value",
+  "mpvArg --audio-delay ignored: mpv could not read its value",
+  "mpvArg --fullscreeen ignored: mpv has no such option"
+ ],
+ "lines": [
+  [
+   "Error parsing option volumee (option not found)",
+   [
+    "volumee",
+    "unknown"
+   ]
+  ],
+  [
+   "Error parsing option volume (option parameter could not be parsed)",
+   [
+    "volume",
+    "value"
+   ]
+  ],
+  [
+   "Error parsing option volume (parameter is outside values allowed for option)",
+   [
+    "volume",
+    "value"
+   ]
+  ],
+  [
+   "Error parsing option volume (option requires parameter)",
+   [
+    "volume",
+    "value"
+   ]
+  ],
+  [
+   "Error parsing option fs (option doesn't take a parameter)",
+   [
+    "fs",
+    "value"
+   ]
+  ],
+  [
+   "Error parsing option volume (parser error)",
+   [
+    "volume",
+    "other"
+   ]
+  ],
+  [
+   "Error parsing option volume (some later phrase)",
+   [
+    "volume",
+    "other"
+   ]
+  ],
+  [
+   "[cplayer] Error parsing option volumee (option not found)",
+   [
+    "volumee",
+    "unknown"
+   ]
+  ],
+  [
+   "[   0.012][e][cplayer] Error parsing option volumee (option not found)",
+   [
+    "volumee",
+    "unknown"
+   ]
+  ],
+  [
+   "Error parsing option volumee (option not found)\r",
+   [
+    "volumee",
+    "unknown"
+   ]
+  ],
+  [
+   "Error parsing option volumee (option not found) ",
+   null
+  ],
+  [
+   " Error parsing option volumee (option not found)",
+   null
+  ],
+  [
+   "x Error parsing option volumee (option not found)",
+   null
+  ],
+  [
+   "Error parsing option Volume (option not found)",
+   null
+  ],
+  [
+   "Error parsing option vol_ume (option not found)",
+   null
+  ],
+  [
+   "Error parsing option -volume (option not found)",
+   null
+  ],
+  [
+   "Error parsing option u:pw@h (option not found)",
+   null
+  ],
+  [
+   "Error parsing option volume=SECRET (option not found)",
+   null
+  ],
+  [
+   "Error parsing option volume (option not found: SECRET)",
+   null
+  ],
+  [
+   "Error parsing option volume (Option Not Found)",
+   null
+  ],
+  [
+   "Error parsing option volume ()",
+   null
+  ],
+  [
+   "Error parsing option volume",
+   null
+  ],
+  [
+   "Error parsing option (option not found)",
+   null
+  ],
+  [
+   "Error parsing option aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (option not found)",
+   null
+  ],
+  [
+   "/run/user/1000/omarchy-iptv/mpv-args.conf:1: setting option volumee='50' failed.",
+   null
+  ],
+  [
+   "The volume option must be a floating point number or a ratio (numerator[:/]denominator): SECRET",
+   null
+  ],
+  [
+   "Setting commandline option --volume=SECRET failed.",
+   null
+  ],
+  [
+   "Unknown profile 'SECRET'.",
+   null
+  ],
+  [
+   "",
+   null
+  ]
+ ]
+}

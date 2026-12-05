@@ -547,6 +547,14 @@ plugin`) ahead of any warning about the options it keeps, which that line
 then counts (`+1 more`) rather than names -- by name only, never with the
 value you gave it. The shell's log names every refused option.
 
+An option that mpv itself does not accept is another case: a mistyped name,
+or a value mpv cannot read. mpv skips such an option and starts anyway, so
+it would simply do nothing. Once a player has started, the same footer line
+names it (`mpvArg --volumee ignored: mpv has no such option`, or `mpv could
+not read its value`), by name only, for as long as the setting stays as it
+was for that start. A shell that picks up a player which was already
+running shows nothing until it starts one itself.
+
 If a player is already running when you update, the plugin does not keep
 feeding it: a player that an earlier version started is replaced by one this
 version starts. When the new shell picks it up, the old player plays on while

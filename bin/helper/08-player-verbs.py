@@ -1676,7 +1676,9 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
             launched = spawn_player(mpv_launch_argv(sock_path, mpv_args, where, relay_port=proxy.getsockname()[1]),
                                     where["cwd"], proxy.fileno(), control.fileno())
             errors: list[str] = []
-            client = wait_for_socket(sock_path, spawn_timeout, ipc_timeout, launched["stderrFd"], errors)
+            said: list[tuple[str, str]] = []
+            client = wait_for_socket(sock_path, spawn_timeout, ipc_timeout, launched["stderrFd"], errors,
+                                     launched["stdoutFd"], said)
         finally:
             remove_mpv_args(options)
     finally:
@@ -1686,12 +1688,22 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
     if client is None:
         drain_launch_stderr(launched["stderrFd"], errors)
         os.close(launched["stderrFd"])
+        _LAUNCH_OUT_TAIL.pop(launched["stdoutFd"], None)
+        os.close(launched["stdoutFd"])
         stop_ladder(sock_path, [{"pid": launched["pid"], "startTime": proc_start_time(launched["pid"])}], "term", ipc_timeout)
         settle_socket(sock_path)
         detail = launch_reason(errors)
         raise HelperError("no_socket", "the player did not open its socket" + (": %s" % detail if detail else ""))
     drain_launch_stderr(launched["stderrFd"], errors)
     os.close(launched["stderrFd"])
+    # D-PLY-48: mpv binds its socket only after it has read its whole command
+    # line, the options file with it, so every option it did not accept has
+    # been said by now. Read once more and closed BEFORE anything of a
+    # channel reaches the player; what it writes afterwards goes nowhere (the
+    # spawn left SIGPIPE ignored).
+    drain_launch_stdout(launched["stdoutFd"], said)
+    _LAUNCH_OUT_TAIL.pop(launched["stdoutFd"], None)
+    os.close(launched["stdoutFd"])
     # D-SINK-102: the relay answers as this player's, or the player goes --
     # as an ancestor of the pid the spawn reported or of the process the
     # socket reaches, which under a wrapper that backgrounds the real player
@@ -1717,7 +1729,8 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
     if carry:
         apply_carry(client, carry, ipc_timeout)
     return {"spawned": True, "client": client, "pid": launched["pid"], "launchErrors": errors,
-            "vouched": launched["pid"], "replaced": replaced, "carry": carry}
+            "vouched": launched["pid"], "replaced": replaced, "carry": carry,
+            "ignoredArgs": ignored_mpv_args(said, mpv_args)}
 
 
 def bind_relay_listeners(sock_path: str) -> tuple[Any, Any]:
@@ -1980,6 +1993,14 @@ def player_start(args: argparse.Namespace, verb: str = "start") -> int:
     # Restart on adoption, additive (the frozen interface): how many processes
     # another build launched this start stopped before it spawned, and
     # whether it re-applied their pause. Present only when they say so.
+    # D-PLY-48, additive: on a start that launched a player, which of the
+    # user's mpvArgs that player's mpv did not accept (ignored_mpv_args: an
+    # option name the user typed and one of three fixed words, never a
+    # value). Present, and possibly empty, on every such reply, so the shell
+    # can tell "none" from "an adopted player, not asked".
+    if outcome["spawned"]:
+        reply["ignoredArgs"] = outcome.get("ignoredArgs") or []
+        warnings.extend(ignored_arg_warnings(reply["ignoredArgs"]))
     if outcome["replaced"]:
         reply["replaced"] = int(outcome["replaced"])
     if paused and newer is None:

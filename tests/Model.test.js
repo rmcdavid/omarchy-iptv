@@ -32400,6 +32400,85 @@ checkCall("F-UX-7: through Service.playerArgWarnings -- the footer list the guid
   return [h.root.playerArgWarnings, h.compileErrors]
 }, [["Player warning: mpvArg --tls-verify" + Model.MPV_REFUSED_TEXT, "Player warning: mpvArg --ytdl" + Model.MPV_HANDOFF_TEXT], []])
 
+// ---- D-PLY-48: the options the player's own mpv did not apply are named in the footer ----
+// mpv skips a line of its options file that it cannot apply and starts all
+// the same, so a mistyped mpvArgs option did nothing and nothing said so.
+// `player start` now lists them (`ignoredArgs`: the option's name and one of
+// three words; tests/test_mpv_ignored_args.py holds the helper to keeping
+// nothing else of mpv's stdout), and the service shows them after the
+// setting's own warnings while the setting reads as it did for that start.
+{
+  const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/mpv-ignored-args.json"), "utf8"))
+  const TEXT = FIX.tokens.join(" ")
+  const keptNames = Model.splitMpvArgs(TEXT).args.map(t => t.split("=")[0])
+  const wanted = FIX.ignored.map((e, i) => [e, FIX.warnings[i]]).filter(p => keptNames.indexOf(p[0].name) !== -1)
+  checkCall("D-PLY-48: the model's lines for the helper's reply are the helper's own lines (the shared fixture, mpv 0.41.0's measured stdout), for every option the setting keeps, and hold no value", () => {
+    const note = Model.mpvIgnoredNote(FIX.ignored, TEXT)
+    const lines = Model.mpvIgnoredWarnings(note, TEXT)
+    return [lines, note.list, wanted.length >= 6, JSON.stringify([note.list, lines]).indexOf("SECRET")]
+  }, [wanted.map(p => p[1]), wanted.map(p => p[0]), true, -1])
+  checkCall("D-PLY-48: the reply's list is read as untrusted -- a name that is not spelled as an option name, a name no kept token carries (a reserved option's, a stranger's), a repeat, a non-object and a list past the bound are dropped, and a `why` outside the table reads as the plain sentence", () => {
+    const text = "--volumee=50 --osd-level=1 --tls-verify=no"
+    const note = Model.mpvIgnoredNote([
+      { name: "--volumee", why: "unknown" }, { name: "--volumee", why: "value" }, { name: "--osd-level", why: "__proto__" },
+      { name: "--tls-verify", why: "value" }, { name: "--volume", why: "value" }, { name: "--volumee=SECRET", why: "unknown" },
+      { name: "volumee", why: "unknown" }, { name: "--Volumee", why: "unknown" }, { name: 7, why: "unknown" }, { why: "unknown" },
+      null, "--volumee", ["--volumee"], { name: "--osd-level\n", why: "value" }], text)
+    const many = []
+    let longText = ""
+    for (let i = 0; i < 200; i++) { many.push({ name: "--o" + i, why: "unknown" }); longText += "--o" + i + " " }
+    return [note.list, Model.mpvIgnoredWarnings(note, text), Model.mpvIgnoredNote(many, longText).list.length,
+            Model.mpvIgnoredNote(null, text).list, Model.mpvIgnoredNote("x", null), Model.mpvIgnoredWarnings(null, text), Model.mpvIgnoredWarnings({ args: text }, text)]
+  }, [[{ name: "--volumee", why: "unknown" }, { name: "--osd-level", why: "other" }],
+      ["mpvArg --volumee ignored: mpv has no such option", "mpvArg --osd-level ignored: mpv did not accept it"], 64,
+      [], { args: "", list: [] }, [], []])
+  checkCall("D-PLY-48: the lines are shown only while the setting reads as it did for the start that was told -- a corrected value under the same name, a removed option, even a changed space, shows none", () => {
+    const text = "--volume=abc --volumee=50"
+    const note = Model.mpvIgnoredNote([{ name: "--volume", why: "value" }, { name: "--volumee", why: "unknown" }], text)
+    return [Model.mpvIgnoredWarnings(note, text).length, Model.mpvIgnoredWarnings(note, "--volume=50 --volumee=50"), Model.mpvIgnoredWarnings(note, "--volume=abc"),
+            Model.mpvIgnoredWarnings(note, text + " "), Model.mpvIgnoredWarnings(note, ""), Model.mpvIgnoredWarnings(note, undefined)]
+  }, [2, [], [], [], [], []])
+  checkCall("D-PLY-48: through the service -- a start that launched a player puts what its mpv ignored in the footer's list, after the refused and the kept options' lines; an adoption leaves it; a changed setting hides it and the same setting shows it again; a later launch that ignored nothing clears it", () => {
+    const H = require("./service-harness.js")
+    const svcSet = serviceReader.serviceSet(process.env.IPTV_SERVICE_QML || path.join(__dirname, "../Service.qml"))
+    const ARGS = "--volumee=50 --tls-verify=no --ytdl=yes"
+    const h = H.bootService(svcSet, Model, { entry: { sourceKey: "", showLogos: false, mpvArgs: ARGS }, stateText: "", host: "lag" })
+    const before = h.root.playerArgWarnings.slice()
+    const reply = (extra) => JSON.stringify(Object.assign({ ok: true, kind: "player.start", pid: 4242, id: "t:x", name: "X", entryId: 1, seq: 1,
+                                                            firstLoad: { state: "playing", reason: "" }, warnings: [], applied: true, playing: null }, extra))
+    const start = (extra) => {
+      h.root.nowPlaying = { id: "t:x", name: "X", group: "", launchedFrom: "", since: 1 }
+      h.ids.playerProc.running = false
+      h.root.issuePlayerSession("start", { id: "t:x", name: "X" }, "")
+      h.ids.playerProc.running = false
+      h.root.handlePlayerResult(reply(extra))
+      h.drain()
+    }
+    start({ spawned: true, ignoredArgs: [{ name: "--volumee", why: "unknown" }, { name: "--tls-verify", why: "value" }, { name: "--stranger", why: "unknown" }] })
+    const told = h.root.playerArgWarnings.slice()
+    const footer = Model.footerWarning(h.root.playlistWarnings, [])
+    start({ spawned: false })
+    const adopted = h.root.playerArgWarnings.slice()
+    h.host.externalSet("mpvArgs", "--volume=50 --tls-verify=no --ytdl=yes")
+    h.drain()
+    const changed = h.root.playerArgWarnings.slice()
+    h.host.externalSet("mpvArgs", ARGS)
+    h.drain()
+    const back = h.root.playerArgWarnings.slice()
+    start({ spawned: true, ignoredArgs: [] })
+    const cleared = h.root.playerArgWarnings.slice()
+    start({ spawned: true, ignoredArgs: [{ name: "--volumee", why: "unknown" }] })
+    start({ spawned: true })
+    return { before, told, footer, adopted, changed, back, cleared, older: h.root.playerArgWarnings.slice(), compileErrors: h.compileErrors }
+  }, (() => {
+    const refused = "Player warning: mpvArg --tls-verify" + Model.MPV_REFUSED_TEXT
+    const kept = "Player warning: mpvArg --ytdl" + Model.MPV_HANDOFF_TEXT
+    const ignored = "Player warning: mpvArg --volumee ignored: mpv has no such option"
+    return { before: [refused, kept], told: [refused, kept, ignored], footer: refused + " (+2 more)", adopted: [refused, kept, ignored],
+             changed: [refused, kept], back: [refused, kept, ignored], cleared: [refused, kept], older: [refused, kept], compileErrors: [] }
+  })())
+}
+
 // ---- D-LOGO-19: a cached logo Qt cannot decode is tried once, not on every realisation ----
 // The shell is the only place that knows a file failed the decoder, and it
 // threw that away: both Image slots in Guide.qml bound on Image.Ready and

@@ -4,7 +4,7 @@ import {
   MPV_PIN_BLOCK, MPV_GPU_SW
 } from "./build.mjs"
 import {
-  str, asList
+  str, asList, keyedMap, hasOwnKey, ownKeyValue
 } from "./text.mjs"
 import {
   cleanName
@@ -259,6 +259,62 @@ function mpvRefusedWarnings(rejected) {
     if (seen[line] === true) continue
     seen[line] = true
     out.push(line)
+  }
+  return out
+}
+
+// D-PLY-48 (2026-12-05). What the player's own mpv said of the user's kept
+// tokens when it started: `player start`'s reply lists, as `ignoredArgs`,
+// each option mpv did not apply -- its name as the user typed it and one of
+// three words, never a value (the helper's ignored_mpv_args says why not).
+// mpv skips such a line of its options file and starts all the same, so
+// until now a mistyped option did nothing and nothing said so. The note
+// keeps the setting's text the start was issued with, and the lines are
+// shown only while the setting still reads so: an option the user has since
+// corrected or removed is not named, and the next start that launches a
+// player writes a new note. Mirrors of the helper's wording
+// (IGNORED_ARG_TEXT), held to it by the shared fixture mpv-ignored-args.json.
+var MPV_IGNORED_TEXT = {
+  unknown: " ignored: mpv has no such option",
+  value: " ignored: mpv could not read its value",
+  other: " ignored: mpv did not accept it"
+}
+var MPV_IGNORED_MAX = 64
+
+// The reply's list, read as untrusted: an entry is kept only when its name
+// is spelled as an option name and is the name of a token the setting keeps,
+// once each, at most MPV_IGNORED_MAX; a `why` outside the table reads
+// "other". -> { args: <the setting's text>, list: [{ name, why }] }.
+function mpvIgnoredNote(ignored, argsText) {
+  var text = str(argsText)
+  var kept = splitMpvArgs(text).args
+  var names = keyedMap()
+  for (var k = 0; k < kept.length; k++) {
+    var token = kept[k]
+    names[token.indexOf("=") === -1 ? token : token.substring(0, token.indexOf("="))] = true
+  }
+  var list = asList(ignored)
+  var seen = keyedMap()
+  var out = []
+  for (var i = 0; i < list.length && out.length < MPV_IGNORED_MAX; i++) {
+    var entry = list[i]
+    if (entry === null || typeof entry !== "object") continue
+    var name = typeof entry.name === "string" ? entry.name : ""
+    if (!/^--[a-z0-9][a-z0-9-]{0,127}$/.test(name) || names[name] !== true || seen[name] === true) continue
+    seen[name] = true
+    var why = typeof entry.why === "string" && hasOwnKey(MPV_IGNORED_TEXT, entry.why) ? entry.why : "other"
+    out.push({ name: name, why: why })
+  }
+  return { args: text, list: out }
+}
+
+// The footer's lines for a note, [] once the setting reads otherwise.
+function mpvIgnoredWarnings(note, argsText) {
+  if (note === null || typeof note !== "object" || note.args !== str(argsText)) return []
+  var list = asList(note.list)
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    out.push("mpvArg " + list[i].name + (ownKeyValue(MPV_IGNORED_TEXT, list[i].why) || MPV_IGNORED_TEXT.other))
   }
   return out
 }
@@ -1140,17 +1196,19 @@ export {
   MPV_SCRIPT_OPTS_WORDS, mpvOptionBase, mpvHandoffName, mpvDiskName,
   mpvListenName, demuxerOpensPorts, rtspTransportQuiet, mpvArgWarning,
   mpvArgWarningLines, mpvArgWarnings, MPV_REFUSED_TEXT, MPV_REFUSED_JUNK_TEXT,
-  MPV_ARGS_ENV_BUDGET, mpvRefusedWarning, mpvRefusedWarnings, splitMpvArgs,
-  mpvArgEnvCost, mpvArgsTooLongWarning, mpvTokenWritable, demuxerNamesTls,
-  scriptOptsRefused, mpvRejectedLine, mpvRejectedName, headerArgs,
-  MPV_RAW_PREFIX, mpvWindowTitle, playerDirs, dirnameOf, PLAYER_BUILD_KEY,
-  PLAYER_BUILD_PATTERN, PLAYER_BUILD_UNKNOWN, mpvBuildMarker, buildMpvArgv,
-  mpvRelayPin, mpvPinBlock, helperArgv, HELPER_ARGS_ENV, HELPER_ARGS_FLAG,
-  HELPER_PRIVATE_VALUE, HELPER_PRIVATE_LIST, HELPER_PRIVATE_ATTACHED,
-  helperSpawn, cacheRunArgv, playlistFetchArgv, fetchStateDir,
-  playlistProbeArgv, epgFetchArgv, FETCH_URL_ENV, fetchEnvironment,
-  failedArgv, logoFetchArgv, playerTracksArgv, trackChoice, parseTracks,
-  LANG_NAMES, trackLanguage, trackLabel, trackDetail, trackRows,
-  trackCursorHome, moveTrackCursor, TRACKS_RECOVERY_MAX, shouldRefreshTracks,
-  trackPanelMessage, trackAccessibleName
+  MPV_ARGS_ENV_BUDGET, mpvRefusedWarning, mpvRefusedWarnings,
+  MPV_IGNORED_TEXT, MPV_IGNORED_MAX, mpvIgnoredNote, mpvIgnoredWarnings,
+  splitMpvArgs, mpvArgEnvCost, mpvArgsTooLongWarning, mpvTokenWritable,
+  demuxerNamesTls, scriptOptsRefused, mpvRejectedLine, mpvRejectedName,
+  headerArgs, MPV_RAW_PREFIX, mpvWindowTitle, playerDirs, dirnameOf,
+  PLAYER_BUILD_KEY, PLAYER_BUILD_PATTERN, PLAYER_BUILD_UNKNOWN,
+  mpvBuildMarker, buildMpvArgv, mpvRelayPin, mpvPinBlock, helperArgv,
+  HELPER_ARGS_ENV, HELPER_ARGS_FLAG, HELPER_PRIVATE_VALUE,
+  HELPER_PRIVATE_LIST, HELPER_PRIVATE_ATTACHED, helperSpawn, cacheRunArgv,
+  playlistFetchArgv, fetchStateDir, playlistProbeArgv, epgFetchArgv,
+  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv,
+  playerTracksArgv, trackChoice, parseTracks, LANG_NAMES, trackLanguage,
+  trackLabel, trackDetail, trackRows, trackCursorHome, moveTrackCursor,
+  TRACKS_RECOVERY_MAX, shouldRefreshTracks, trackPanelMessage,
+  trackAccessibleName
 }

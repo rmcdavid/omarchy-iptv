@@ -149,6 +149,14 @@ if os.environ.get("STUB_MPV_SHOT", ""):
             shot_dir = arg.split("=", 1)[1]
     with open(os.path.join(shot_dir, "mpv-shot0001.jpg"), "wb") as handle:
         handle.write(b"\\xff\\xd8\\xff")
+# D-PLY-48: mpv 0.41 writes its messages to stdout, and says there, before
+# it binds its socket, which options it did not apply (measured). The stub
+# says what the file STUB_MPV_STDOUT names holds, byte for byte, at the same
+# moment; a test hands it mpv's own measured lines (the fixture
+# mpv-ignored-args.json).
+if os.environ.get("STUB_MPV_STDOUT", ""):
+    with open(os.environ["STUB_MPV_STDOUT"], "rb") as handle:
+        os.write(1, handle.read())
 mode = os.environ.get("STUB_MPV_MODE", "serve")
 load = os.environ.get("STUB_MPV_LOAD", "ok")
 if mode == "nosocket":

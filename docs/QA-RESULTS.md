@@ -38213,3 +38213,109 @@ is not measured under load: one design run and one review are the whole
 record of the fault, and the form is F-PERF-3's, which was (F-PERF-4's
 call, taken again). The full gate runs on the committed tree before the
 push. The crash journal read 89 before and after; nothing but node ran.
+
+## D-PLY-48: the options mpv ignored are named (the daily run, 2026-12-05)
+
+**What was wrong.** Since D-SINK-47 the user's `mpvArgs` tokens are lines of
+an options file. mpv skips a line it cannot apply and starts all the same,
+and it says so only on stdout, which the spawn sent to /dev/null. So a
+mistyped option, or a value mpv could not read, did nothing and nothing
+said so.
+
+**Measured first, on mpv 0.41.0, headless** (`--no-config --load-scripts=no
+--vo=null --ao=null`, no display variables, a scratch folder; exit 0 or 1,
+nothing crashed). For an options file holding an unknown option, a value it
+cannot read, a missing value, an unknown filter and an unknown profile, mpv
+wrote nothing to stderr and these shapes to stdout:
+
+| Line | Holds the value |
+|---|---|
+| `Error parsing option <name> (<phrase>)` | no |
+| `<options file>:<n>: setting option <name>='<value>' failed.` | yes |
+| `The volume option must be a floating point number ...: <value>` | yes |
+| `Option vf-add: '<value>' isn't supported.` | yes |
+| `Unknown profile '<value>'.` | yes |
+| `Invalid parameter for fs flag: <value>` | yes |
+
+The phrases are mpv's fixed ones (read in the installed library's strings):
+`option not found`, `option requires parameter`, `option parameter could not
+be parsed`, `parameter is outside values allowed for option`, `option
+doesn't take a parameter`, `parser error`. The name is printed as the user
+wrote it (`no-such`, `vf-add`). An option given on the command line fails
+the start instead (exit 1); the user's tokens are never there. A
+`--volume=500` drew no line.
+
+**The change.** The player's stdout is on a pipe of its own for the launch
+window (`spawn_player`; the relay keeps /dev/null). `drain_launch_stdout`
+reads it while the helper waits for the socket and once more when the
+socket answers, then the pipe is closed, before anything of a channel
+reaches the player. It keeps `(name, why)` of the first shape alone:
+`mpv_option_error` matches the whole line, a name of the charset an option
+name has, and looks the phrase up (`unknown`, `value`, else `other`); a line
+past 4,096 characters is dropped with its tail, and at most 64 entries are
+kept. `ignored_mpv_args` keeps the names the user's kept tokens carry.
+`player start` answers them as `ignoredArgs` on a start that launched a
+player and as `mpvArg --x ignored: ...` lines in `warnings`. In the shell,
+`Model.mpvIgnoredNote` reads the list as untrusted and
+`Model.mpvIgnoredWarnings` makes the footer's lines, which
+`Service.playerArgWarnings` appends while the setting's text is the one the
+start was issued with (`sessionMpvArgs`).
+
+**Through the shipping code against a real mpv.** `spawn_player` with a
+headless argv and an options file written by `write_mpv_args` from seven
+tokens, `wait_for_socket` and `drain_launch_stdout`:
+
+```
+said     [('volumee','unknown'), ('volume','value'), ('vf-add','value'), ('fullscreeen','unknown')]
+warnings mpvArg --volumee ignored: mpv has no such option
+         mpvArg --volume ignored: mpv could not read its value
+         mpvArg --vf-add ignored: mpv could not read its value
+         mpvArg --fullscreeen ignored: mpv has no such option
+```
+
+With the pipe closed, `print-text` made that mpv write to stdout again; it
+answered `get_property pid` afterwards and quit on request (the spawn
+leaves SIGPIPE ignored, which was already so for stderr).
+
+**Tests, each red first.**
+
+- `tests/test_mpv_ignored_args.py`, 16 tests. The line cases and the
+  measured transcript come from `tests/fixtures/mpv-ignored-args.json`,
+  whose every value holds the word SECRET; no output may. The transcript is
+  drained from a real pipe at every chunk size from 1 to 79 bytes. Four
+  tests run the shipping `player start` over the stub mpv, which writes the
+  transcript to its stdout before it binds (`STUB_MPV_STDOUT`).
+  Against the helper before the change: 2 failures and 41 errors. Red on
+  each of eleven mutants: the line searched instead of matched whole; any
+  name reported; an over-long line's tail read as a line; no bound on the
+  list; stdout left on /dev/null; the field on an adoption; the phrase kept
+  in place of the word; no read after the socket answers; stdout on
+  stderr's pipe; any name charset; no read while waiting (the stub then
+  blocks past 64 KiB and never binds).
+- Four node checks under "D-PLY-48", red on eight mutants of the model and
+  the service (any name kept; the setting's text not compared; an adoption
+  writing the note; the start's text not recorded; the lines not appended;
+  no bound; a repeat kept; the word not looked up): the model's lines are the fixture's
+  for every option the setting keeps; the reply's list read as untrusted;
+  the lines shown only while the setting's text is unchanged; and through
+  the service harness (a launch, an adoption, a changed setting, the same
+  setting again, a launch that ignored nothing, a launch with no field).
+
+**Rule 15.** The other place the helper keeps a child's words is the launch
+window's stderr (`drain_launch_stderr`, redacted for URLs, D-SINK-12); it is
+unchanged, and stdout was kept off its pipe on purpose (a mutant that
+shares the pipe is red), because stderr's lines are quoted and stdout's
+must not be. `read_clipboard` keeps wl-paste's stdout as the paste itself.
+The relay's stdout and stderr are /dev/null.
+
+**The cost, stated.** After the launch window the player's stdout is a pipe
+nobody reads, as its stderr has been since PO-6, where it used to be
+/dev/null. mpv goes on when a write there fails (measured above). A user's
+own `mpv` wrapper that writes to its stdout after the helper has answered
+now gets a failed write where it got none; a wrapper that only starts mpv
+is unaffected.
+
+**Not done.** A failed start's reason (the row's other half) still quotes
+stderr only. Nothing was run in a cage or drawn on a display. Whether a
+later mpv keeps this line shape is not known; a shape it does not match
+reads as nothing ignored.

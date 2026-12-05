@@ -354,6 +354,11 @@ REVIEWED = [
     (r"^--[a-z0-9][a-z0-9-]*(=.*)?$", "user",
      "linear: anchored; the name run cannot hold '=', and .* stops at a line break and backs off "
      "at most once to $ (MPV_ARG_RE, the user's own mpvArgs)"),
+    (r"(?:\[[^\]\n]{0,64}\] ?){0,4}Error parsing option ([a-z0-9][a-z0-9-]{0,127}) \(([a-z' ]{1,64})\)", "user",
+     "linear: every quantifier has a fixed upper bound and fullmatch() tries one start; a bracketed "
+     "prefix ends at its own ']', the name run cannot hold the space that ends it, the phrase run "
+     "cannot hold ')'; the line is at most 4,096 characters (MPV_OPTION_ERROR_RE, D-PLY-48: one line "
+     "of the player's stdout in the launch window, which holds the user's own mpvArgs values)"),
     (r"-(add|append|set|pre|clr|del|remove|toggle)$", "user",
      "linear: literal prefix '-', a fixed set of words then $ at each one (MPV_LIST_SUFFIX_RE)"),
     (r"-[0-9a-f]{8}\Z", "own",
