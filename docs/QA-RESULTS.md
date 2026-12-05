@@ -38667,3 +38667,306 @@ recorded in the decisions log.
   nodes byte-identical to the lane's C1; text-scenario passed 7 of 7; and
   rewind's cage_start answered 0. This is reasoned, not run, on the settle
   tree.
+
+## F-HARNESS-114 and F-HARNESS-148: the cage child named, and the tools handed the judged display (lane-h148, 2026-12-05)
+
+**What was wrong.** Two harness-safety gaps, base d2aa137 (`dev`).
+
+- **F-HARNESS-114's open half.** clip-, key-, logo- and open-scenario.sh
+  and spikes/first-open/run.sh started a nested headless cage whose child
+  wrote its display and its own pid, then exec'd a bare `sleep`. Their
+  `cage_stop`, and again their EXIT `cleanup`, TERMed that pid unchecked,
+  and most KILLed cage's own pid unchecked. The pid was one the child
+  REPORTED, and `sleep`'s command line named nothing of the run, so a child
+  that had died and whose pid was reused handed the TERM to whatever held
+  it. open-scenario.sh and the spike kept no verdict at all.
+  rewind-scenario.sh had the fixed form.
+- **F-HARNESS-148.** run.sh's `key` judged `${WAYLAND_DISPLAY:-wayland-1}`
+  under REAL_RUNTIME (the lock guard, the focus guard), then exec'd wtype,
+  and its Shift primer, with the caller's own environment. libwayland
+  connected wtype where its own order leads: WAYLAND_SOCKET's descriptor
+  when that is set, wayland-0 when WAYLAND_DISPLAY is unset, nothing when
+  XDG_RUNTIME_DIR is unset. `type` sends its keys through `key`. `shot`
+  judged the same display, then ran grim (on the desk's branch,
+  `hyprctl monitors -j` and `grim -o`) with the caller's own environment.
+
+### The calls (the lead's, under the owner's standing authority of 2026-11-09)
+
+- **Y1, the cage child.** Option (b): the child's script, its start and the
+  stop's signals are ONE pair in scripts/qa-lib.sh, `qa_cage_up` and
+  `qa_cage_down`, and all six scripts' `cage_start` and `cage_stop` call it
+  (rewind included). The six differed only in their extras, which each
+  keeps: its SKIP and refusal wording, clip's held `wtype -s` keyboard,
+  rewind's `qa_off_desk` check, first-open's pid record, each one's verdict
+  variable. The child runs `sleep` as `$WORK/cage-child` (`exec -a`), and
+  every signal goes through `qa_signal_named` against that needle. The five
+  cleanups go through their own `cage_stop`. A pid that will not take the
+  named signal (`qa_signal_named` 1 or 2, or a reported pid that is not a
+  number) is not signalled and is counted `left: child(...)`, never gone; a
+  pid that holds no live process before the stop is gone already, nothing
+  to signal. Cage's own pid (`$!`, `timeout`) is not killed directly: after
+  its 5 s wait it is counted `left: cage(...)` and KILLed through
+  `qa_signal_named` too, whose needle its command line carries
+  (`$WORK/cage-child.sh`). open-scenario.sh and the spike now print the
+  verdict (`== cage stop ...`) without counting it as a check, so their
+  check counts do not move.
+- **Y2, the display.** ONE function decides it: `qa_harness_target` in
+  scripts/qa-lib.sh, `${WAYLAND_DISPLAY:-wayland-1}` joined to REAL_RUNTIME
+  when it is a name, as harness_env made it. It sits in qa-lib.sh and not
+  run.sh because four test files take harness_env out of run.sh alone and
+  source qa-lib.sh; a run.sh helper broke the two of them this lane ran
+  (35 failing cases), and amending four drivers was the larger change. harness_env's
+  export, the lock guard and the focus guard ask it. key's primer and its
+  wtype, and shot's grim (both branches), are handed it as WAYLAND_DISPLAY,
+  with WAYLAND_SOCKET unset as a second layer. key, type and shot refuse a
+  set WAYLAND_SOCKET (empty included), and a display that is not an
+  absolute path, with exit 3 and a reason, before the lock guard, the
+  focus guard or any keystroke or capture. `--to-compositor` and
+  `--any-surface` skip the focus guard only.
+  **What hyprctl reads**, READ in hyprctl 0.56.2's own strings (XDG_RUNTIME_DIR,
+  HYPRLAND_INSTANCE_SIGNATURE, `/run/user/`, `/.socket.sock`) and its
+  `--instance` help, not run: no Wayland display at all. It connects to
+  `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock`, or the
+  instance `--instance` names, with `/run/user/<uid>` for an unset
+  XDG_RUNTIME_DIR. So it needs something handed: the caller's own signature
+  could name another instance than the display the guards judged, or none
+  when it was dropped (one of the four mistaken calls). It is handed the
+  instance `qa_desk_instance` names -- the signature and runtime folder of
+  the first of qa_desk_verdict's questions that showed the target to be the
+  desk, through a third argument, `instance`, that changes only what a 1
+  prints. A target the shared form will not judge names no monitor and
+  captures nothing (exit 3).
+  **libwayland's order**, READ (its documented `wl_display_connect` order;
+  the strings WAYLAND_SOCKET, WAYLAND_DISPLAY, XDG_RUNTIME_DIR and
+  "XDG_RUNTIME_DIR is invalid or not set" are in this machine's
+  libwayland-client 1.26.0): WAYLAND_SOCKET first, then WAYLAND_DISPLAY or
+  `wayland-0`, an absolute path taken as it is and a name joined to an
+  absolute XDG_RUNTIME_DIR. RAN: harness_env has handed the shell an
+  absolute WAYLAND_DISPLAY in every caged run, and C1 and C6 below typed
+  through key's wtype handed the absolute path.
+- **Y3, rule 15.** Below. Fixed in this lane's files, each with a test:
+  key-scenario's slow listener, rewind-scenario's fixture server,
+  qa_offer_listed, player-scenario's window counts, and the cage tools
+  qa_cage_up's WAYLAND_SOCKET refusal covers. Filed: F-HARNESS-149 (P4), two
+  spikes outside the lane's files.
+- **Y4, tests driven alone.** tests/test_desk_judges.py's RunTools and
+  PlayerWindowCounts, and tests/test_cage_stop.py, below. Every stand-in a
+  test signals or expects signalled is one it started with
+  `subprocess.Popen`, recorded and reaped through that object in a cleanup;
+  no test signals a pid read from /proc, a file or ancestry. Every run was
+  inside the code recheck of 5ed4e05's sandbox (a user and mount namespace
+  whose wtype, grim, hyprctl, Hyprland, quickshell, qml, qmltestrunner,
+  cage, mpv, wl-copy, wl-paste, slurp and the host's lock query are
+  bind-shadowed by a recorder, and the desk's Wayland and Hyprland sockets by
+  a plain file), with the tests' own recorders first on PATH: every audit
+  log read 0 lines.
+- **Y5, live.** Six cage runs, below.
+- **Y6, records.** This section, docs/STATUS.md (F-HARNESS-114 and
+  F-HARNESS-148 fixed on dev, F-HARNESS-149 filed, the decisions log), and
+  scripts/dev-harness/README.md ("The display `key`, `type` and `shot` hand
+  their tools" and "A nested cage's start and teardown").
+- **Y7, scope.** Harness and tests only. No file on release.py's ALLOWLIST
+  changed; `release.py check` reads 47 files.
+- **Y8, order.** Y2 and its tests (68bcb7a), Y1 and its tests (b9b9340),
+  Y3's fixes and their tests (04c6df8), the cage runs on 04c6df8, then
+  the records and the gate.
+- **Y9, safety.** Above (Y4), and run.sh key, type and shot were never run
+  outside a cage but with wtype, grim and hyprctl recorders first on PATH,
+  inside the sandbox.
+
+### Each site, before and after
+
+| site | file | before (d2aa137) | after |
+|---|---|---|---|
+| the cage's child and the stop's signals | clip-, key-, logo-, open-scenario.sh, spikes/first-open/run.sh | the child exec'd a bare `sleep`; cage_stop TERMed its reported pid unchecked and KILLed cage's pid unchecked; open and first-open kept no verdict | `cage_start`/`cage_stop` call qa_cage_up/qa_cage_down: the child is `$WORK/cage-child`, every signal named; a refusal is `left`; open and first-open print their verdict |
+| the EXIT cleanups | the same five | TERMed the reported pid unchecked again | `[[ -n $CAGE_PID ... ]] && cage_stop` |
+| the cage pair | rewind-scenario.sh | the named form, its own copy; a refused child TERM was not counted | the shared pair; a refused TERM is `left` |
+| the cage's tools | qa_cage_up (clip's keyboard, wl-copy, wl-paste and qml probes; first-open's probe quickshells) | a set WAYLAND_SOCKET was inherited by every tool handed `WAYLAND_DISPLAY=$NESTED` | qa_cage_up refuses it before anything starts |
+| the display | run.sh (harness_env, screen_locked, require_guide_focus, key, type, shot) | the expression repeated; tools ran with the caller's environment | `qa_harness_target`; tools handed its path; WAYLAND_SOCKET and a relative target refused first (exit 3) |
+| key's primer and wtype | run.sh | the caller's environment | `env -u WAYLAND_SOCKET WAYLAND_DISPLAY=<target>` |
+| shot's grim, both branches | run.sh | the caller's environment | the same |
+| shot's hyprctl | run.sh | the caller's signature and runtime folder | qa_desk_instance's, or no capture |
+| the slow listener | key-scenario.sh (cleanup, Q, B37) | TERMed by the pid the LISTENER names, unchecked (kill_pid, a bare kill) | kill_slow: qa_signal_named against `$WORK/slow` |
+| the fixture server | rewind-scenario.sh (cleanup) | `kill` of the pid the LISTENER names, behind SERVER_OWNED | qa_signal_named against `$FIX`, behind SERVER_OWNED |
+| wl-paste's display | qa_offer_listed (qa-lib.sh) | `WAYLAND_DISPLAY=<display>` beside the caller's WAYLAND_SOCKET | WAYLAND_SOCKET unset |
+| the window counts | player-scenario.sh (window_of, windows_named) | hyprctl with the caller's signature after L_NESTED judged another display | desk_hyprctl: qa_desk_instance's instance, or nothing asked off the desk |
+
+### Tests (RAN, in the sandbox above)
+
+| class | file | tests | what | red on d2aa137 |
+|---|---|---|---|---|
+| RunTools | tests/test_desk_judges.py | 7 | key (with and without --to-compositor), type and shot (with and without --any-surface) hand wtype and grim the judged absolute path under WAYLAND_DISPLAY unset, XDG_RUNTIME_DIR unset, a name, an absolute path and an empty WAYLAND_DISPLAY; shot on the fake desk hands hyprctl the desk's instance under its own, a dropped and another instance's signature, and on the live desk's lock (read only, a responder hyprctl); WAYLAND_SOCKET "3" and "" and a relative runtime folder refused with exit 3 and nothing reached, qs not asked, the lock not asked | 7 of 7 (40 cases) |
+| PlayerWindowCounts | tests/test_desk_judges.py | 2 | window_of and windows_named, taken out of player-scenario.sh: hyprctl handed the fake desk's instance for the four mistaken calls and another instance's signature; not asked off the desk | 2 of 2 |
+| CageDown | tests/test_cage_stop.py | 6 | qa_cage_down alone: a stranger at the child's pid survives and reads `left: child(...)`; the named child is TERMed (-15) and reads gone; a non-numeric pid is left; a stranger at cage's pid survives the 5 s wait and reads `left: cage(...)`; a named cage that ignores TERM is KILLed (-9) and counted; a socket left at the display is counted | 6 of 6 (the pair did not exist) |
+| CageUpDown | tests/test_cage_stop.py | 2 | qa_cage_up and qa_cage_down end to end over a stand-in cage that runs the child script and exits when it does: argv0 is `$WORK/cage-child`, the verdict gone, the child gone; WAYLAND_SOCKET "3" and "" start nothing | 2 of 2 |
+| ScriptStops | tests/test_cage_stop.py | 3 | each of the six scripts' own cage_stop and (but rewind's, which calls cage_stop) cleanup, taken out of its text: a stranger at the child's pid survives and the verdict does not read gone; the named child is TERMed; each script's own cage_start makes a named child and stops gone | 2 of 3 (11 + 6 cases; the named-child control holds, as the old stop TERMed it too) |
+| ListenerStops | tests/test_cage_stop.py | 2 | key-scenario's cleanup and kill_slow, and rewind's server stop, against a stranger (survives) and a named stand-in (TERMed); rewind's over a real loopback listener the test starts, read off `ss` | 2 of 2 |
+| OfferListed | tests/test_cage_stop.py | 1 | qa_offer_listed hands wl-paste its display with WAYLAND_SOCKET unset ("3" and "") | 1 of 1 |
+
+Red on d2aa137: 22 of 23 tests, 79 failing cases, on the final test text
+(RAN in the sandbox, H148_ROOT and FH145_ROOT naming an export of
+d2aa137). On 04c6df8 every class is green (62 tests across the two files), and the three affected files beside them (test_harness_display,
+test_a11y_probe_target, test_harness_cage_player) are green too;
+test_harness_home is green outside the sandbox, where its real mpv runs
+(inside it, mpv is a recorder and its one probe of mpv's paths reads
+nothing, as expected).
+
+Amended committed checks: none of their expectations. qa-lib-test.sh's
+`core-cage` stand-in (the clip-scenario check-tree case) now runs the child
+script it is handed, as a real cage does, instead of writing the display
+and pid itself and exec'ing a bare `sleep 20`; its expectation
+`0|2|1|0` is unchanged, and with the old stand-in the new cleanup would
+leave the bare sleep alone for its own 20 s (old and new beside each in
+its comment). qa-lib-test.sh 905 passed, 0 failed (RAN on b9b9340's tree,
+and in the gate).
+
+### The mutant table (each one decision broken; both test files run, in the sandbox)
+
+| mutant | decision broken | red tests | failing cases |
+|---|---|---|---|
+| mNEEDLE | qa_cage_down's child TERM is a bare kill | 2 (CageDown, ScriptStops) | 12 |
+| mKILL | qa_cage_down's cage KILL is a bare kill | 1 (CageDown) | 1 |
+| mEXECA | qa_cage_up's child execs a bare `sleep` | 4 (CageUpDown, ScriptStops, RewindCageStart) | 12 |
+| mGONE | a refusal (1) counted as gone | 2 (CageDown, ScriptStops) | 7 |
+| mUPSOCK | qa_cage_up's WAYLAND_SOCKET refusal dropped | 1 (CageUpDown) | 2 |
+| mCLIPCLEAN | clip's cleanup TERMs the reported pid bare again | 1 (ScriptStops) | 1 |
+| mOPENSTOP | open's cage_stop TERMs the reported pid bare first | 1 (ScriptStops) | 2 |
+| mKEYENV | key's wtype handed the caller's environment again | 2 (RunTools) | 12 |
+| mPRIMER | key's primer handed the caller's environment again | 2 (RunTools) | 8 |
+| mGRIM | shot's grim (off the desk) handed it again | 1 (RunTools) | 8 |
+| mGRIMO | shot's `grim -o` (the desk) handed it again | 1 (RunTools) | 3 |
+| mHYPR | shot's hyprctl handed the caller's signature again | 2 (RunTools) | 6 |
+| mSOCK | the WAYLAND_SOCKET refusal dropped | 1 (RunTools) | 6 |
+| mREL | the relative-target refusal dropped | 1 (RunTools) | 5 |
+| mFIRSTHIT | qa_desk_instance reports the caller's signature, not the answering question's | 3 (RunTools, PlayerWindowCounts) | 10 |
+| mSLOW | kill_slow is a bare kill | 1 (ListenerStops) | 2 |
+| mLPID | rewind's server stop is a bare kill | 1 (ListenerStops) | 1 |
+| mOFFER | qa_offer_listed keeps WAYLAND_SOCKET | 1 (OfferListed) | 2 |
+| mPHYPR | desk_hyprctl asks hyprctl with the caller's environment off the desk | 1 (PlayerWindowCounts) | 2 |
+
+19 of 19 red. mSOCK's 6 cases are the --to-compositor and --any-surface
+verbs and the lock question: without the refusal, key and type's focus
+guard still refused through harness_env's own refusal of a 2, so those
+verbs exit 3 either way and the test also asks that the lock was not
+asked. Kept: scratchpad/lane-h148/mutate.py (every mutant regenerates from
+a tree) and logs/<mutant>.log.
+
+### The cage runs (RAN, the clone of 04c6df8)
+
+Each under the heavy lock on scripts/dev-harness/private-bus.sh's private
+D-Bus, DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE,
+QT_QPA_PLATFORMTHEME and OMARCHY_IPTV_HARNESS_DIR unset, a short scratch
+TMPDIR and XDG_RUNTIME_DIR; every cage nested and headless
+(`WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`).
+The scenarios C1-C5 start their own cage through qa_cage_up (pbrun.sh, the
+reference rig's c3.sh with my paths); C6 runs as the child of a cage the rig
+starts (cagerun.sh, the reference's). The crash journal read 89 before and
+after every run; after each, `pgrep -x cage` listed nothing, `pgrep -x
+quickshell` only the owner's shell (the same pid before and after), and no
+`sleep`, `python3` or `cage-child` naming the run's folder was left.
+
+| run | when | what | verdict |
+|---|---|---|---|
+| C1 | 12:10:38-12:11:17 | clip-scenario.sh live | **20 passed, 0 failed**: P6 and L13, the two stops' verdicts, `gone`; its L keys through run.sh key, wtype handed the absolute path (transcript clip-20261205-121038-3505312) |
+| C2 | 12:11:32-12:21:30 | key-scenario.sh live | **142 passed, 0 failed**: T1 `gone`; Q1, Q2 and B37 with the slow listener started and stopped through kill_slow, none left (transcript key-20261205-121132-3509518) |
+| C3 | 12:21:44-12:21:55 | logo-scenario.sh live (its W segment is the cage) | **42 passed, 0 failed**: W7 `gone` (transcript logo-20261205-122144-3567338) |
+| C4 | 12:22:23-12:25:20 | open-scenario.sh live | **36 passed, 0 failed**; its cage stop, printed since this round, `gone` (transcript open-20261205-122223-3569028) |
+| C5 | 12:25:25-12:26:14 | spikes/first-open/run.sh --arm harness --reps 1 | runs as written, a rig that grades nothing: its cage on wayland-0, four harness shells (10,000 channels, kept, 40, empty) through run.sh, each settled, eight opens reported; its cage stop, printed since this round, `gone`; every pid by record (transcript first-open-20261205-122526-3587564). Kept, not retired |
+| C6 | 12:26:39-12:26:51 | text-scenario.sh as the cage's child | **7 passed, 0 failed**: the floating window, T2 the hidden wall holds no caption, T4 through the real Ctrl+G typed through qa_unlocked and run.sh key (its primer ran; wtype handed the absolute path), no key refused (transcript text-20261205-122639-3592556) |
+
+The transcripts and each run's meta are kept beside the runs
+(scratchpad/lane-h148/runs/C1-C6).
+
+### Searched (rule 15)
+
+**A signal to a pid the run did not record itself** -- read off a file, a
+child's report, /proc, `pgrep -P`, a listener or ancestry -- without
+qa_signal_named or a pidfd: every `kill`, `os.kill`, `killpg`,
+`pidfd_send_signal`, `pkill` and `killall` in scripts/ and tests/, each pid
+traced to where it came from.
+
+- Fixed: the five cage stops and cleanups (Y1); key-scenario's slow
+  listener and rewind-scenario's fixture server, each read off `ss`. The
+  F-HARNESS-114 sweep had cleared those two as "ownership established
+  before the signal" (the port was this run's); this round's criterion is
+  whether the run recorded the pid itself, and a listener that died could
+  leave its pid to anything, so each moved, with a test a stranger at the
+  pid makes red.
+- Filed: F-HARNESS-149 (P4). spikes/barconfig-window and
+  spikes/codebehind-reload signal their cage's self-reported child through
+  qa_signal_named with the needle `sleep`, which names nothing of the run
+  (a stranger's `sleep` at a reused pid would be TERMed). Outside this
+  lane's files.
+- Cleared, the caller's own `$!` or Popen, not yet collected: argv's and
+  rewind's sweeps, the chno, chno-entry, id-rotate and sources scenarios'
+  harness, sources' silent listener, key-scenario's s4 children and its
+  observer, player-scenario's samplers, rewind's streams, private-bus.sh's
+  bus, the barconfig-window and codebehind-reload spikes' gdb and cage
+  (`$!`), the filewatch spike's shell and burners, the state-private
+  spike's observers, clip-scenario's keyboard, producer, probes and
+  sampler, test_proto_v4's probe, the live-rewind spike's players,
+  release.py's process group; and qa-sources-scenarios.sh's harness_stop,
+  whose run.pid is written from `$!` by harness_start in the same
+  invocation, every harness_stop following a harness_start there.
+- Cleared, checked by command line and then signalled by pid (the
+  F-HARNESS-114 row's stated criterion): qa_reap_players,
+  qa-player-scenarios' signal_scratch_player, key-scenario's init_pids
+  reaps, player-scenario's P11 SIGSTOP, run.sh's stop_recorded_server, the
+  text-autotext-img spike's server (its parent checked), and the text,
+  tls and sources scenarios' servers (`ours`). Not moved to
+  qa_signal_named: the check already refuses a stranger, so a pidfd would
+  close only a race between the read and the signal, which no test can
+  make red first -- not the two-line change with a test the lead's call
+  asks for -- and qa_signal_named sends no STOP.
+- Already through a pidfd: run.sh's detached shell and inner quickshell,
+  key-scenario's kill_orphan, qa-sources-scenarios' belt loops, the
+  ply28-p13 rig, player-scenario's P14, and the tests' rigs (relay_rig,
+  tls_pins_rig, test_player, test_relay, test_relay_player,
+  test_player_census, test_clipboard, test_release).
+
+**A guard judges one display and a tool then connects with the caller's
+own environment** -- every wtype, grim, wl-copy, wl-paste, hyprctl, qs,
+quickshell and slurp start in scripts/ and tests/, and every
+`WAYLAND_DISPLAY=` handed to one.
+
+- Fixed: run.sh key, type and shot (Y2); qa_offer_listed; player-scenario's
+  window counts; and, through qa_cage_up's refusal of a set WAYLAND_SOCKET,
+  every tool the caged scripts hand `WAYLAND_DISPLAY=$NESTED` themselves
+  (clip's keyboard, wl-copy, wl-paste and qml probes; first-open's probe
+  quickshells and their `qs ipc`).
+- Filed: F-HARNESS-149. The barconfig-window and codebehind-reload spikes
+  refuse an inherited DISPLAY, WAYLAND_DISPLAY and signature but not
+  WAYLAND_SOCKET, then start quickshell with `WAYLAND_DISPLAY="$NESTED"`.
+- Cleared: every scenario's `h()` and other run.sh call with
+  `WAYLAND_DISPLAY=$NESTED` (rewind's cage arm and the ply28-p13 rig
+  included): run.sh's harness_env refuses a set WAYLAND_SOCKET (qa_desk_verdict's
+  2) and key, type and shot now refuse it first; qa-sources-scenarios.sh's
+  wl-copy steps, which write the user's clipboard on purpose, after saying
+  so, and judge no display; qa-live.sh, qa-coverage.py,
+  qa-player-scenarios.sh and the live-rewind spike's design_pass.py, desk
+  tools by design, run by the display holder, judging no display; the
+  tests, whose tools are recorders and whose Qt runs offscreen. No caller of
+  slurp exists. player-scenario's P1-P12 window counts ran hyprctl with no
+  judge at all before; they now share window_of's rule, so off the desk
+  they print nothing (in a cage, where hyprctl could only list the desk's
+  windows or none).
+
+### Not run, and what stays open
+
+- The probe arm of the first-open spike was not run: it starts quickshell
+  itself, outside run.sh and outside gdb, which this lane's Qt rule does not
+  allow. C5 ran its harness arm, which starts its shells through run.sh, and
+  every cage start and stop the spike makes; the probe arm stays
+  UNVERIFIED on this tree.
+- hyprctl's reading of XDG_RUNTIME_DIR and HYPRLAND_INSTANCE_SIGNATURE is
+  READ in its strings and help, not run: no hyprctl toward the desk. The
+  desk branch of `shot` was not run on a desk.
+- libwayland's order is READ; C1 and C6 show wtype handed an absolute
+  path typing into a cage.
+- F-HARNESS-149 is filed, not built.
+- The checked-then-signalled sites above keep their race between the read
+  and the signal.
+- The pair's KILL of cage's pid (`timeout`) after the 5 s wait leaves cage
+  itself running if it is still up (`timeout`'s child is reparented); that
+  is the shape every script had, and the verdict says `left: cage(...)`.
+  Not changed.

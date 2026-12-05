@@ -1775,7 +1775,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # without a re-level; and tests/test_desk_judges.py's 38, every judge of the
 # desk driven alone, red on 719637c (32 of 38) and on 15 of 17 one-decision
 # mutants (docs/QA-RESULTS.md "F-HARNESS-145").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3273}
+# 3273 -> 3296 on 2026-12-05 (F-HARNESS-114's open half and F-HARNESS-148,
+# lane-h148): tests/test_desk_judges.py's RunTools (7) and
+# PlayerWindowCounts (2), and tests/test_cage_stop.py (14): the tools handed
+# the judged display, the cage's child named and every stop's signal
+# checked, the two listener stops and qa_offer_listed. Red on d2aa137 (22
+# of 23; the named-child control holds) and on 19 of 19 one-decision
+# mutants (docs/QA-RESULTS.md "F-HARNESS-114 and F-HARNESS-148").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3296}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

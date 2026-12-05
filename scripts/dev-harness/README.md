@@ -485,6 +485,43 @@ route a second instance with `OMARCHY_IPTV_HARNESS_INSTANCE=2`, because a flag
 after `key` is argv for `wtype` to type. The decision table is driven in
 `scripts/qa-lib-test.sh` against a stubbed transport.
 
+### The display `key`, `type` and `shot` hand their tools (F-HARNESS-148)
+
+Since 2026-12-05 the display the guards judge is the display the tools
+connect to. `qa_harness_target` (`scripts/qa-lib.sh`) makes ONE absolute
+socket path -- `WAYLAND_DISPLAY`, `wayland-1` when it is unset or empty,
+joined to the caller's `XDG_RUNTIME_DIR` (or `/run/user/<uid>`) when it is a
+name -- and `harness_env`, the lock guard and the focus guard ask it. `key`'s
+Shift primer and its `wtype`, and `shot`'s `grim`, are handed that path as
+`WAYLAND_DISPLAY`; libwayland takes an absolute path as it is, with no
+`XDG_RUNTIME_DIR` beside it. Until then each tool ran with the caller's own
+environment, so libwayland connected it where its own order leads: a set
+`WAYLAND_SOCKET`'s descriptor first, `wayland-0` when `WAYLAND_DISPLAY` is
+unset, nothing when `XDG_RUNTIME_DIR` is unset -- while the guards had asked
+about `wayland-1` under the runtime folder.
+
+`key`, `type` and `shot` refuse, with **exit 3** and before the lock guard,
+the focus guard or any keystroke or capture:
+
+* a set `WAYLAND_SOCKET`, empty included: libwayland takes the descriptor it
+  names before any display, and nothing can judge where a descriptor leads;
+* a display that is not an absolute path (a name under an `XDG_RUNTIME_DIR`
+  that is not absolute).
+
+`--to-compositor` and `--any-surface` skip the focus guard only, never these.
+`shot`'s desk branch names the focused monitor with `hyprctl`, which reads no
+Wayland display at all: it connects to
+`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock` (READ in
+hyprctl 0.56.2's own strings and `--instance` help, not run). So it is handed
+the instance `qa_desk_instance` names -- the signature and runtime folder of
+the lock that showed the target to be the desk -- never the caller's own
+signature, which could name another instance or none; a target the shared
+form will not judge names no monitor and captures nothing.
+`tests/test_desk_judges.py`'s `RunTools` drives all three verbs with
+recorders for `wtype`, `grim` and `hyprctl` first on PATH that write what
+they were handed; `PlayerWindowCounts` holds player-scenario's window counts
+to the same instance rule.
+
 ### Keys under a nested cage (F-M3-24)
 
 A real key reaches the guide only when the compositor gives the guide's
@@ -2475,6 +2512,44 @@ mid-run stranded the shell, the cage, the server and the work directory
 (measured on clip-scenario, the first to carry them). The qa-lib-test pin is
 the shape; the proof is a display lane's TERM at N s and INT leaving nothing
 behind, recorded per scenario in docs/QA-RESULTS.md.
+
+### A nested cage's start and teardown (F-HARNESS-114)
+
+Six scripts start a nested headless cage of their own: clip-, key-, logo-,
+open- and rewind-scenario.sh and spikes/first-open/run.sh. Since 2026-12-05
+each one's `cage_start` and `cage_stop` call ONE pair in `scripts/qa-lib.sh`,
+`qa_cage_up` and `qa_cage_down`, and keep only their own extras (the SKIP
+and refusal wording, clip's held `wtype -s` keyboard, rewind's `qa_off_desk`
+check, first-open's pid record, each one's verdict variable); each EXIT
+cleanup goes through its own `cage_stop`.
+
+* `qa_cage_up <work> <secs> <cage>` writes `<work>/cage-child.sh`, starts the
+  cage on it (headless, pixman, no input devices; DISPLAY, WAYLAND_DISPLAY
+  and WAYLAND_SOCKET unset) under `timeout -k 5 <secs>+10`, and waits 10 s
+  for the child to write `<work>/display` and `<work>/child.pid`. The child
+  then runs `sleep <secs>` **as `<work>/cage-child`** (`exec -a`), so its
+  command line names the run. It sets the caller's `CAGE_PID` (bash's `$!`,
+  `timeout`, whose command line names `<work>/cage-child.sh`), `NESTED` and
+  `CAGE_CHILD`. Status 1 is the caller's SKIP; 2 refuses before anything
+  starts, a set `WAYLAND_SOCKET` among it, because every tool a scenario
+  hands `WAYLAND_DISPLAY=$NESTED` would connect to that descriptor first.
+* `qa_cage_down <work> <runtime>` TERMs the child, waits 5 s for the cage
+  and KILLs it if it is still up, then waits 2 s for the socket -- every
+  signal through `qa_signal_named` against `<work>/cage-child`, so a pid
+  that does not name this run is never signalled. Its verdict,
+  `QA_CAGE_VERDICT`, is `gone` or `left:` and what survived; a pid that will
+  not take the named signal is counted `left: child(...)`, never gone, and a
+  pid that holds no live process is gone already.
+
+Until then five of the six TERMed the pid the child had REPORTED (a file it
+wrote) unchecked, in `cage_stop` and again in the cleanup, and KILLed cage's
+own pid unchecked; the child exec'd a bare `sleep`, whose command line named
+nothing of the run, so a child that had died and whose pid was reused handed
+the TERM to whatever held it then. rewind-scenario.sh had the named form,
+which is the pair. open-scenario.sh and the first-open spike kept no verdict
+and now print it. `tests/test_cage_stop.py` drives the pair alone and each
+script's own `cage_stop`, cleanup and `cage_start`, taken out of its text,
+with stand-ins the test starts, records and reaps itself.
 
 ### A player under a nested cage (F-HARNESS-45)
 
