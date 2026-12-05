@@ -316,8 +316,18 @@ h12() {
   note "session bus, because omarchy-shell notifications showHistory returns"
   note "'ok' and opens a panel - it cannot be counted with wc -l."
   start_harness || return 1
-  sh_step "start a notification counter on the session bus" \
-    "dbus-monitor --session \"interface='org.freedesktop.Notifications',member='Notify'\" > $SCRATCH/notify.txt 2>&1 & echo \$! > $SCRATCH/notify.pid; sleep 1"
+  # [2026-12-05, F-HARNESS-150 (a), the lead's call Z2 under the owner's
+  # standing authority of 2026-11-09: the counter ran as a bare
+  # `dbus-monitor` whose pid the step's `bash -c` wrote and then left, and
+  # "stop the counter" TERMed `$(cat notify.pid)` unchecked, so a monitor
+  # that had died and whose pid was reused handed the TERM to whatever held
+  # it. The monitor now runs as $SCRATCH/notify-monitor (`exec -a` in a
+  # subshell, so `$!` is dbus-monitor's own pid), and the stop sources
+  # qa-lib.sh and signals only through qa_signal_named against that name,
+  # in a subshell, so a human typing the printed step by hand gets the same
+  # and their own shell keeps none of qa-lib.sh's names.]
+  sh_step "start a notification counter on the session bus, running as $SCRATCH/notify-monitor" \
+    "(exec -a $SCRATCH/notify-monitor dbus-monitor --session \"interface='org.freedesktop.Notifications',member='Notify'\" > $SCRATCH/notify.txt 2>&1) & echo \$! > $SCRATCH/notify.pid; sleep 1"
   sh_step "count before" "grep -c 'member=Notify' $SCRATCH/notify.txt"
   sh_step "play the dead credentialed fixture channel and restart inside 3 s" \
     "'$RUN' ipc play t:qa.sentinel-dead >/dev/null; sleep 1; '$RUN' restart-shell; sleep 6"
@@ -329,7 +339,9 @@ h12() {
   sh_step "no needle reached any notification body" \
     "grep -cE 'qa-user|qa-secret|qa-token-XYZ|qa-ua-SENTINEL|://' $SCRATCH/notify.txt"
   expect "0"
-  sh_step "stop the counter" "kill \$(cat $SCRATCH/notify.pid) 2>/dev/null; rm -f $SCRATCH/notify.pid"
+  sh_step "stop the counter, through a pidfd and only while its command line names $SCRATCH/notify-monitor" \
+    "( . '$ROOT/scripts/qa-lib.sh' && { qa_signal_named TERM $SCRATCH/notify-monitor \"\$(cat $SCRATCH/notify.pid 2>/dev/null)\"; echo \"counter stop: \$?\"; } ); rm -f $SCRATCH/notify.pid"
+  expect "counter stop: 0 (TERMed); 1 is a pid that does not name the monitor, left alone; 2 is gone already"
   sh_step "reap" "'$RUN' reap"
   note "failedAt is session-only (Service.qml:230), so the mark does NOT survive"
   note "the restart when a live shell already saw and toasted the failure. Only"

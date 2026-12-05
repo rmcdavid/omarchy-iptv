@@ -439,5 +439,68 @@ class SpikeOtherNeedles(Base):
                         self.assertIn(self.ended(p), (-15, -9), "%s's end_gdb did not end %s" % (name, case))
 
 
+# ------------------------------------------------------------- F-HARNESS-150
+
+MONITOR_C = "#include <unistd.h>\nint main(void) { sleep(15); return 0; }\n"
+
+
+class PlyH12Counter(Base):
+    """PLY-H12's two counter steps, taken out of qa-player-scenarios.sh and
+    run as --apply runs them (its own sh_step, APPLY=1), with the C stand-in
+    for dbus-monitor first on PATH."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cdir = tempfile.mkdtemp(prefix="h150-cc-")
+        if CC is None:
+            return
+        src = os.path.join(cls.cdir, "monitor.c")
+        with open(src, "w") as fh:
+            fh.write(MONITOR_C)
+        subprocess.run([CC, "-O0", "-o", os.path.join(cls.cdir, "dbus-monitor"), src], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.cdir, ignore_errors=True)
+
+    def setUp(self):
+        super().setUp()
+        if CC is None:
+            self.skipTest("no C compiler for the dbus-monitor stand-in")
+        text = extract(PLAYER, r"^sh_step\(\) \{", None, 1)
+        text += "start_counter() {\n" + extract_step(PLAYER, r'^  sh_step "start a notification counter') + "}\n"
+        text += "stop_counter() {\n" + extract_step(PLAYER, r'^  sh_step "stop the counter') + "}\n"
+        self.piece = os.path.join(self.tmp, "h12.sh")
+        with open(self.piece, "w") as fh:
+            fh.write(text)
+        self.scratch = os.path.join(self.tmp, "scratch")
+        os.makedirs(self.scratch)
+
+    def drive(self, body):
+        return self.reaped('export PATH="$4:$PATH"\nAPPLY=1 SCRATCH=$2 ROOT=$3 RUN=/bin/false\n. "$1"\n' + body,
+                           self.piece, self.scratch, ROOT, self.cdir)
+
+    def test_the_stop_leaves_a_stranger_alone(self):
+        s = self.start([SLEEP, "60"])
+        with open(os.path.join(self.scratch, "notify.pid"), "w") as fh:
+            fh.write("%d\n" % s.pid)
+        out, err, report = self.drive("stop_counter\n")
+        time.sleep(0.2)
+        self.assertTrue(self.alive(s), "the counter's stop signalled a pid read off notify.pid that is not the "
+                        "monitor: " + out + err)
+
+    def test_the_stop_terms_the_named_monitor(self):
+        out, err, report = self.drive('start_counter >/dev/null\ncp "$SCRATCH/notify.pid" "$SCRATCH/monitor.pid"\n'
+                                      'stop_counter\n')
+        with open(os.path.join(self.scratch, "monitor.pid")) as fh:
+            monitor = fh.read().strip()
+        self.assertFalse(report["left"], report)
+        # `$!` is the monitor's own pid, and it ended by the stop's TERM, not
+        # by running out its 15 s.
+        self.assertEqual(report["reaped"].get(monitor), -15, "notify.pid %s; reaped %s; %s"
+                         % (monitor, report["reaped"], out + err))
+
+
 if __name__ == "__main__":
     unittest.main()
