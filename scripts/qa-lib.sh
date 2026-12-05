@@ -1782,6 +1782,125 @@ qa_cage_runtime_fits() {
   qa_sock_fits cage XDG_RUNTIME_DIR "$rt" "$QA_SOCK_CAGE"
 }
 
+# ------------------------------------------------------------ the nested cage
+#
+# F-HARNESS-114's open half (2026-12-05, the lead's call Y1 under the owner's
+# standing authority of 2026-11-09). The caged scenarios -- clip-, key-,
+# logo-, open- and rewind-scenario.sh and spikes/first-open/run.sh -- start a
+# nested headless cage whose child writes the display cage gave it and its
+# own pid, then sleeps under a bound; cage exits when its child does, so the
+# teardown is "TERM the child" (SIGTERM to cage itself is ignored for 10 s
+# and leaves a stale socket: docs/SPIKE-CAGE-HEADLESS.md). Five of the six
+# TERMed that pid unchecked, and KILLed cage's own pid unchecked: the child
+# REPORTED its pid (a file it wrote) and then exec'd `sleep`, whose command
+# line named nothing of the run, so a child that had died and whose pid was
+# reused handed the TERM to whatever held it then. rewind-scenario.sh had
+# the fixed form; this pair is that form, lifted, and each script's own
+# cage_start and cage_stop call it and keep their own extras (the SKIP and
+# refusal wording, clip's held keyboard, rewind's qa_off_desk check,
+# first-open's pid record, each one's verdict variable).
+#
+# qa_cage_up <work> <secs> <cage-bin>
+#   Starts <cage-bin> (headless, pixman, no input devices, DISPLAY,
+#   WAYLAND_DISPLAY and WAYLAND_SOCKET unset) under `timeout -k 5 <secs>+10`
+#   over <work>/cage-child.sh, whose child writes <work>/display and
+#   <work>/child.pid and then runs `sleep <secs>` AS <work>/cage-child
+#   (`exec -a`), so every signal qa_cage_down sends goes through a pidfd
+#   whose process still names this run (qa_signal_named). Sets the caller's
+#   CAGE_PID (the pid bash handed it, `timeout`, whose command line names
+#   <work>/cage-child.sh), NESTED (the display the child reports) and
+#   CAGE_CHILD (the pid the child reports). Run it in the caller's own shell,
+#   never in $(...): CAGE_PID must be the caller's child.
+#     0  the child reported both within 10 s
+#     1  it did not (the caller SKIPs; CAGE_PID is set, so qa_cage_down ends
+#        what started)
+#     2  refused, nothing started, the reason on stderr: an argument that is
+#        unusable, or WAYLAND_SOCKET set -- the tools a scenario hands
+#        WAYLAND_DISPLAY=$NESTED would connect to the descriptor it names
+#        before the cage's display (libwayland's order; F-HARNESS-148's
+#        sibling, found by this round's rule-15 search)
+qa_cage_up() {
+  local work=${1-} secs=${2-} bin=${3-} i
+  CAGE_PID="" CAGE_CHILD="" NESTED=""
+  if [[ $work != /* || ! -d $work || ! $secs =~ ^[1-9][0-9]{0,5}$ || -z $bin ]]; then
+    printf 'REFUSING to start cage: qa_cage_up takes an absolute work folder, a bound in seconds and a cage\n' >&2
+    return 2
+  fi
+  if [[ -v WAYLAND_SOCKET ]]; then
+    printf 'REFUSING to start cage: WAYLAND_SOCKET is set (%s), and libwayland would connect every tool handed the cage'"'"'s display to the descriptor it names instead (F-HARNESS-148); unset it\n' "${WAYLAND_SOCKET:-empty}" >&2
+    return 2
+  fi
+  rm -f "$work/display" "$work/child.pid"
+  {
+    printf '#!/bin/bash\n'
+    printf 'echo "$WAYLAND_DISPLAY" >%q\n' "$work/display"
+    printf 'echo $$ >%q\n' "$work/child.pid"
+    printf 'exec -a %q sleep %d\n' "$work/cage-child" "$secs"
+  } >"$work/cage-child.sh" || return 2
+  chmod 0700 "$work/cage-child.sh" || return 2
+  env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY \
+    WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+    timeout -k 5 $((secs + 10)) "$bin" -- "$work/cage-child.sh" >"$work/cage.log" 2>&1 &
+  CAGE_PID=$!
+  for ((i = 0; i < 100; i++)); do [[ -s $work/display && -s $work/child.pid ]] && break; sleep 0.1; done
+  NESTED=$(cat "$work/display" 2>/dev/null)
+  CAGE_CHILD=$(cat "$work/child.pid" 2>/dev/null)
+  [[ -n $NESTED && -n $CAGE_CHILD ]]
+}
+
+# qa_cage_down <work> <runtime-dir>
+#   Ends what qa_cage_up started and judges it, in QA_CAGE_VERDICT: "gone"
+#   when the child, cage and the nested socket are all gone within the
+#   bound, else "left:" and what survived. Every signal goes through
+#   qa_signal_named against <work>/cage-child, so a pid that does not name
+#   this run is never signalled:
+#   - the child: TERMed when a live process holds its pid. A pid that holds
+#     no live process (or a zombie) is gone already, nothing to signal. One
+#     that qa_signal_named will not signal -- it does not name the run (1),
+#     or it went or could not be read or signalled (2), or the reported pid
+#     is not a number -- is counted `left: child(...)`, never gone.
+#   - cage's pid (CAGE_PID, `timeout`, the caller's own `$!`): waited on for
+#     5 s; if it is still up it is counted `left: cage(...)` and KILLed
+#     through qa_signal_named (its command line names <work>/cage-child.sh).
+#   - the socket NESTED names under <runtime-dir> (a name) or as it is (a
+#     path): waited 2 s, then counted `left: socket(...)`.
+#   Clears CAGE_PID and CAGE_CHILD; NESTED stays (a caller's later lines
+#   still name it). Run it in the caller's own shell: `wait` collects
+#   CAGE_PID only there.
+qa_cage_down() {
+  local work=${1-} rt=${2-} i left="" rc sock
+  QA_CAGE_VERDICT=""
+  if [[ -n ${CAGE_CHILD:-} ]]; then
+    if [[ ! $CAGE_CHILD =~ ^[1-9][0-9]*$ || -z $work ]]; then
+      left="$left child($CAGE_CHILD: not signalled)"
+    elif qa_pid_live "$CAGE_CHILD"; then
+      rc=0; qa_signal_named TERM "$work/cage-child" "$CAGE_CHILD" || rc=$?
+      case $rc in
+        0) ;;
+        1) left="$left child($CAGE_CHILD: does not name this run; not signalled)" ;;
+        *) left="$left child($CAGE_CHILD: not signalled)" ;;
+      esac
+    fi
+  fi
+  if [[ -n ${CAGE_PID:-} ]]; then
+    for ((i = 0; i < 50; i++)); do qa_pid_live "$CAGE_PID" || break; sleep 0.1; done
+    if qa_pid_live "$CAGE_PID"; then
+      left="$left cage($CAGE_PID)"
+      [[ -n $work ]] && qa_signal_named KILL "$work/cage-child" "$CAGE_PID"
+    fi
+    wait "$CAGE_PID" 2>/dev/null
+  fi
+  CAGE_PID=""; CAGE_CHILD=""
+  if [[ -n ${NESTED:-} ]]; then
+    sock=$NESTED
+    [[ $sock == /* ]] || sock="$rt/$sock"
+    for ((i = 0; i < 20; i++)); do [[ -e $sock ]] || break; sleep 0.1; done
+    [[ -e $sock ]] && left="$left socket($NESTED)"
+  fi
+  if [[ -z $left ]]; then QA_CAGE_VERDICT=gone; else QA_CAGE_VERDICT="left:$left"; fi
+  return 0
+}
+
 # ------------------------------------------------------------ transcripts
 
 # F-M3-1, half (b). One live run of m3-scenario.sh answered "17 passed, 14

@@ -3934,14 +3934,21 @@ fh_case "clip-scenario.sh live: refused above its transcript" \
 # caller's display as its own, which the scenario refuses before it drives
 # anything (exit 2); its cleanup kills the stand-in by the pid it wrote. Run
 # with the soft limit raised to the hard one, so a 0 is the scenario's own.
+# [Amended 2026-12-05, F-HARNESS-114's open half: the expectation is
+# unchanged. OLD stand-in: it wrote the display and its own pid itself, in
+# the folder of the child script it was handed, and exec'd a bare
+# `sleep 20`. NEW: it runs the child script it is handed under the display
+# it reports, as a real cage runs it and as the rcage stand-in below does,
+# so the child becomes `$WORK/cage-child` and the cleanup's named TERM
+# reaches it; the bare sleep named nothing of the run, and the cleanup now
+# leaves such a process alone, so the old stand-in outlived the case by
+# its own 20 s.]
 CORE_CAGE="$SP/core-cage"
 cat >"$CORE_CAGE" <<CORE
 #!/bin/bash
 ulimit -S -c >"$SP/core-soft"
-d=\${2%/*}
-echo wayland-1 >"\$d/display"
-echo \$\$ >"\$d/child.pid"
-exec sleep 20
+[[ \${1-} == -- ]] && shift
+WAYLAND_DISPLAY=wayland-1 exec "\$@"
 CORE
 chmod 0755 "$CORE_CAGE"
 is "the precondition: this run can raise its soft core limit above 0" \

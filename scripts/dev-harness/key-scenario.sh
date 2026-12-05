@@ -996,8 +996,10 @@ cleanup() {
   local p; for p in $ORPHANS; do kill_orphan "$p"; done
   # Q's slow listener, by the pid its LISTENER names (never a pattern)
   [[ -n ${SLOW_PID:-} ]] && kill -TERM "$SLOW_PID" 2>/dev/null
-  [[ -n $CAGE_CHILD ]] && kill -TERM "$CAGE_CHILD" 2>/dev/null
-  kill_pid "$CAGE_PID"
+  # [2026-12-05, F-HARNESS-114: the cage goes through cage_stop, whose
+  # signals are qa_cage_down's (named, through a pidfd); this TERMed the
+  # child's reported pid unchecked.]
+  [[ -n $CAGE_PID || -n $CAGE_CHILD ]] && cage_stop
   # F takes `w` off the state directory under the running shell and gives
   # it back inside the segment; a signal in between left it 0500, and an
   # `rm -rf` of the harness directory then stopped on state.json (round-4
@@ -1447,26 +1449,22 @@ stop_shell() { h shell-stop >/dev/null 2>&1; local i; for ((i = 0; i < 50; i++))
 # The nested compositor, as clip-scenario.sh starts and stops it (the spike
 # measured that SIGTERM to cage itself is ignored for 10 s and leaves a stale
 # socket; its child's exit is what ends it).
+# [2026-12-05, F-HARNESS-114's open half (the lead's call Y1): the child's
+# script, its start and the stop's signals are qa_cage_up and qa_cage_down
+# (scripts/qa-lib.sh), rewind-scenario.sh's form lifted there. The child
+# runs as `$WORK/cage-child`, so the stop signals it, and cage's own pid,
+# only through a pidfd whose process still names this run; until then this
+# TERMed the pid the child reported, and KILLed cage's, unchecked. What
+# stays here is this scenario's: the SKIP, the refusal and STOP_VERDICT.]
 cage_start() {
-  local secs=$1 i
-  rm -f "$WORK/display" "$WORK/child.pid"
-  cat >"$WORK/child.sh" <<CHILD
-#!/bin/bash
-echo "\$WAYLAND_DISPLAY" >"$WORK/display"
-echo \$\$ >"$WORK/child.pid"
-exec sleep $secs
-CHILD
-  chmod 0700 "$WORK/child.sh"
-  env -u WAYLAND_DISPLAY -u DISPLAY WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
-    timeout -k 5 $((secs + 10)) "$CAGE_BIN" -- "$WORK/child.sh" >"$WORK/cage.log" 2>&1 &
-  CAGE_PID=$!
-  for ((i = 0; i < 100; i++)); do [[ -s $WORK/display && -s $WORK/child.pid ]] && break; sleep 0.1; done
-  NESTED=$(cat "$WORK/display" 2>/dev/null)
-  CAGE_CHILD=$(cat "$WORK/child.pid" 2>/dev/null)
-  if [[ -z $NESTED || -z $CAGE_CHILD ]]; then
-    echo "SKIP key-scenario: cage did not bring up a nested display within 10 s ($(tr '\n' ' ' <"$WORK/cage.log" | head -c 300))" >&2
-    exit $SKIP
-  fi
+  local secs=$1 rc=0
+  qa_cage_up "$WORK" "$secs" "$CAGE_BIN" || rc=$?
+  case $rc in
+    0) ;;
+    1) echo "SKIP key-scenario: cage did not bring up a nested display within 10 s ($(tr '\n' ' ' <"$WORK/cage.log" | head -c 300))" >&2
+       exit $SKIP ;;
+    *) exit 2 ;;
+  esac
   if [[ $NESTED == "$LIVE_DISPLAY" || $NESTED == wayland-1 ]]; then
     echo "REFUSING: cage's child reports display '$NESTED', which is the live session; nothing will be driven" >&2
     exit 2
@@ -1474,14 +1472,8 @@ CHILD
 }
 STOP_VERDICT=""
 cage_stop() {
-  local i left=""
-  [[ -n $CAGE_CHILD ]] && kill -TERM "$CAGE_CHILD" 2>/dev/null
-  for ((i = 0; i < 50; i++)); do kill -0 "$CAGE_PID" 2>/dev/null || break; sleep 0.1; done
-  if kill -0 "$CAGE_PID" 2>/dev/null; then left="$left cage($CAGE_PID)"; kill -KILL "$CAGE_PID" 2>/dev/null; fi
-  wait "$CAGE_PID" 2>/dev/null; CAGE_PID=""; CAGE_CHILD=""
-  for ((i = 0; i < 20; i++)); do [[ -e $REAL_RUNTIME/$NESTED ]] || break; sleep 0.1; done
-  [[ -e $REAL_RUNTIME/$NESTED ]] && left="$left socket($NESTED)"
-  [[ -z $left ]] && STOP_VERDICT=gone || STOP_VERDICT="left:$left"
+  qa_cage_down "$WORK" "$REAL_RUNTIME"
+  STOP_VERDICT=$QA_CAGE_VERDICT
 }
 
 # A source record for the seeded state file: fetched, so a start over it

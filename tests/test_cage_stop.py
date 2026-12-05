@@ -1,0 +1,329 @@
+"""F-HARNESS-114's open half: the nested cage's child names the run, and every
+signal a caged scenario's stop sends is checked against it.
+
+The caged scripts -- clip-, key-, logo-, open- and rewind-scenario.sh and
+spikes/first-open/run.sh -- start a nested headless cage whose child writes
+its display and its own pid, then sleeps; ending the child ends the cage.
+Until 2026-12-05 five of the six TERMed the pid the child REPORTED unchecked,
+in their cage_stop and again in their EXIT cleanup, and KILLed cage's own pid
+unchecked; the child exec'd a bare `sleep`, whose command line named nothing
+of the run, so a child that had died and whose pid was reused handed the TERM
+to whatever held it. rewind-scenario.sh had the fixed form, and it is now
+qa_cage_up and qa_cage_down in scripts/qa-lib.sh, which all six call (the
+lead's call Y1 under the owner's standing authority of 2026-11-09).
+
+These tests drive qa_cage_down and qa_cage_up alone, then each script's own
+cage_stop and EXIT cleanup, taken out of its text (start and end anchors
+found within a bound, never a top level).
+
+Every process a test signals or expects signalled is a stand-in the test
+started itself (subprocess.Popen), recorded by that object's pid and reaped
+through it in a cleanup; no test signals a pid it read from /proc, a file or
+ancestry. A "stranger" is a stand-in whose command line does not name the
+run; a "named" one carries an argv item beginning with the run's needle.
+The one end-to-end case starts its processes through qa_cage_up over a
+stand-in cage (a shell script that runs the child script, as cage does) with
+a 15 s bound, so anything a broken stop left ends by itself within 30 s.
+No compositor, Qt, player or Wayland client is in reach.
+
+H148_ROOT=<tree> runs these against another checkout (d2aa137, or a tree with
+one decision broken); docs/QA-RESULTS.md "F-HARNESS-114 and F-HARNESS-148"
+gives each red count.
+"""
+
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = os.path.abspath(os.environ.get("H148_ROOT")
+                       or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+QA_LIB = os.path.join(ROOT, "scripts", "qa-lib.sh")
+HARNESS = os.path.join(ROOT, "scripts", "dev-harness")
+BASH = "/usr/bin/bash" if os.path.exists("/usr/bin/bash") else (shutil.which("bash") or "bash")
+SLEEP = shutil.which("sleep", path="/usr/bin:/bin") or "/usr/bin/sleep"
+SCRIPTS = {
+    "clip": os.path.join(HARNESS, "clip-scenario.sh"),
+    "key": os.path.join(HARNESS, "key-scenario.sh"),
+    "logo": os.path.join(HARNESS, "logo-scenario.sh"),
+    "open": os.path.join(HARNESS, "open-scenario.sh"),
+    "rewind": os.path.join(HARNESS, "rewind-scenario.sh"),
+    "first-open": os.path.join(HARNESS, "spikes", "first-open", "run.sh"),
+}
+
+
+def extract(path, start, end, most):
+    """The text of `path` from the first line matching `start` through the
+    first line after it matching `end` (one line when `end` is None), refused
+    unless both are found within `most` lines: text taken out of a script to
+    be RUN must never be its whole top level (qa_extract's reason)."""
+    with open(path) as fh:
+        lines = fh.read().split("\n")
+    for i, line in enumerate(lines):
+        if re.search(start, line):
+            if end is None:
+                return line + "\n"
+            for j in range(i, min(len(lines), i + most)):
+                if re.search(end, lines[j]):
+                    return "\n".join(lines[i:j + 1]) + "\n"
+            raise AssertionError("%s: no end %r within %d lines of %r" % (path, end, most, start))
+    raise AssertionError("%s: no line matches %r" % (path, start))
+
+
+def script(path, text):
+    with open(path, "w") as fh:
+        fh.write(text)
+    os.chmod(path, stat.S_IRWXU)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="h148-")
+        os.chmod(self.tmp, 0o700)
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.work = os.path.join(self.tmp, "w")
+        os.makedirs(self.work)
+        self.rt = os.path.join(self.tmp, "rt")
+        os.makedirs(self.rt, mode=0o700)
+        self.procs = []
+
+    def start(self, argv, executable=None, ignore_term=False):
+        """A stand-in this test starts, records and reaps."""
+        if ignore_term:
+            argv = [sys.executable, "-c",
+                    "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(60)"] + argv
+        proc = subprocess.Popen(argv, executable=executable, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(proc)
+        self.addCleanup(self.reap, proc)
+        # Popen returns once the child has exec'd (its error pipe closes on
+        # exec), so the command line the stop will read is already the
+        # stand-in's own.
+        return proc
+
+    @staticmethod
+    def reap(proc):
+        # Only the Popen object's own process, which this test started.
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=10)
+
+    def stranger(self):
+        """A process that names nothing of the run: `sleep 60`."""
+        return self.start([SLEEP, "60"])
+
+    def named_child(self):
+        """A `sleep` running as <work>/cage-child, as qa_cage_up's child does."""
+        return self.start([os.path.join(self.work, "cage-child"), "60"], executable=SLEEP)
+
+    def alive(self, proc):
+        return proc.poll() is None
+
+    def bash(self, body, *args, env=None, timeout=60):
+        e = {"PATH": "/usr/bin:/bin", "HOME": self.tmp, "LC_ALL": "C", "TMPDIR": self.tmp,
+             "XDG_RUNTIME_DIR": self.rt}
+        if env:
+            e.update(env)
+        return subprocess.run([BASH, "-c", '. "$1" || exit 90\nshift\n' + body, "h148", QA_LIB] + list(args),
+                              env=e, cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              timeout=timeout)
+
+
+DOWN = r'''
+CAGE_PID=$1 CAGE_CHILD=$2 NESTED=$3
+qa_cage_down "$4" "$5"
+printf '%s\n' "$QA_CAGE_VERDICT"
+'''
+
+
+class CageDown(Base):
+    """qa_cage_down alone: a pid that does not name the run is never
+    signalled and never counted gone."""
+
+    def down(self, cage_pid="", child="", nested="wayland-h148-none"):
+        r = self.bash(DOWN, str(cage_pid), str(child), nested, self.work, self.rt)
+        self.assertNotEqual(r.returncode, 90, r.stderr)
+        return r.stdout.strip()
+
+    def test_a_stranger_holding_the_childs_pid_is_left_alone(self):
+        s = self.stranger()
+        verdict = self.down(child=s.pid)
+        time.sleep(0.3)
+        self.assertTrue(self.alive(s), "the stranger was signalled")
+        self.assertTrue(verdict.startswith("left:"), verdict)
+        self.assertIn("child(%d: does not name this run" % s.pid, verdict)
+
+    def test_the_named_child_is_termed(self):
+        c = self.named_child()
+        verdict = self.down(child=c.pid)
+        self.assertEqual(c.wait(timeout=10), -15, "the named child was not TERMed")
+        self.assertEqual(verdict, "gone")
+
+    def test_a_reported_pid_that_is_not_a_number_is_left(self):
+        verdict = self.down(child="12ab")
+        self.assertEqual(verdict, "left: child(12ab: not signalled)")
+
+    def test_a_stranger_holding_cages_pid_is_counted_and_left_alone(self):
+        s = self.stranger()
+        t = time.monotonic()
+        verdict = self.down(cage_pid=s.pid)
+        self.assertGreaterEqual(time.monotonic() - t, 4.5, "the stop did not wait for the cage")
+        time.sleep(0.3)
+        self.assertTrue(self.alive(s), "the stranger was signalled")
+        self.assertEqual(verdict, "left: cage(%d)" % s.pid)
+
+    def test_a_named_cage_that_outlives_the_wait_is_killed_and_counted(self):
+        # cage's pid is `timeout`, whose command line names the child script.
+        c = self.start([os.path.join(self.work, "cage-child.sh")], ignore_term=True)
+        verdict = self.down(cage_pid=c.pid)
+        self.assertEqual(c.wait(timeout=10), -9, "the named cage was not KILLed")
+        self.assertEqual(verdict, "left: cage(%d)" % c.pid)
+
+    def test_a_socket_left_at_the_display_is_counted(self):
+        os.mknod(os.path.join(self.rt, "wayland-h148"), stat.S_IFSOCK | 0o600)
+        self.assertEqual(self.down(nested="wayland-h148"), "left: socket(wayland-h148)")
+        self.assertEqual(self.down(nested="wayland-h148-none"), "gone")
+
+
+UP_DOWN = r'''
+export PATH="$4:$PATH"
+CAGE_PID="" CAGE_CHILD="" NESTED=""
+rc=0; qa_cage_up "$1" 15 standin-cage || rc=$?
+printf 'up=%s\nnested=%s\n' "$rc" "$NESTED"
+if [[ -n $CAGE_CHILD ]]; then
+  printf 'argv0=%s\n' "$(tr '\0' '\n' <"/proc/$CAGE_CHILD/cmdline" | head -n 1)"
+fi
+child=$CAGE_CHILD
+qa_cage_down "$1" "$2"
+printf 'verdict=%s\n' "$QA_CAGE_VERDICT"
+[[ -n $child ]] && kill -0 "$child" 2>/dev/null && echo "child=left" || echo "child=gone"
+'''
+
+
+class CageUpDown(Base):
+    """qa_cage_up and qa_cage_down end to end over a stand-in cage that runs
+    the child script under the display it reports and exits when it does
+    (cage's own behaviour, docs/SPIKE-CAGE-HEADLESS.md)."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.bin)
+        self.ran = os.path.join(self.tmp, "ran")
+        script(os.path.join(self.bin, "standin-cage"),
+               "#!/bin/bash\necho ran >> '%s'\n[[ ${1-} == -- ]] && shift\n"
+               "WAYLAND_DISPLAY=wayland-h148 \"$@\"\n" % self.ran)
+
+    def test_the_child_runs_named_and_the_stop_ends_it(self):
+        r = self.bash(UP_DOWN, self.work, self.rt, "", self.bin, timeout=60)
+        out = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+        self.assertEqual(out.get("up"), "0", r.stdout + r.stderr)
+        self.assertEqual(out.get("nested"), "wayland-h148")
+        self.assertEqual(out.get("argv0"), os.path.join(self.work, "cage-child"))
+        self.assertEqual((out.get("verdict"), out.get("child")), ("gone", "gone"), r.stdout + r.stderr)
+
+    def test_a_set_wayland_socket_starts_nothing(self):
+        for value in ("3", ""):
+            with self.subTest(WAYLAND_SOCKET=value):
+                r = self.bash(UP_DOWN, self.work, self.rt, "", self.bin, env={"WAYLAND_SOCKET": value})
+                self.assertIn("up=2\nnested=\n", r.stdout, r.stdout + r.stderr)
+                self.assertIn("WAYLAND_SOCKET", r.stderr)
+                self.assertFalse(os.path.exists(self.ran), "a cage was started")
+
+
+class ScriptStops(Base):
+    """Each caged script's own cage_stop and EXIT cleanup, taken out of its
+    text and run with the child's pid held by a stranger, then by the named
+    child: the stranger survives and the verdict does not read gone; the named
+    child is TERMed."""
+
+    def pieces(self, name):
+        path = SCRIPTS[name]
+        text = extract(path, r"^cage_stop\(\) \{$", r"^\}$", 20)
+        if name != "rewind":
+            text += extract(path, r"^cleanup\(\) \{$", r"^\}$", 80)
+        for helper in (r"^kill_pid\(\) \{", r"^kill_slow\(\) \{"):
+            try:
+                text += extract(path, helper, None, 1)
+            except AssertionError:
+                pass
+        piece = os.path.join(self.tmp, name + ".sh")
+        with open(piece, "w") as fh:
+            fh.write(text)
+        return piece
+
+    def drive(self, name, call, child):
+        """Run `call` (cage_stop or cleanup) of script `name` with CAGE_CHILD
+        `child`; returns the verdict variables it left."""
+        piece = self.pieces(name)
+        work = self.work
+        pids = os.path.join(self.tmp, "pids")
+        open(pids, "w").close()
+        body = ('WORK=$2 REAL_RUNTIME=$3 CAGE_PID="" CAGE_CHILD=$4 NESTED=wayland-h148-none\n'
+                'SHELL_STARTED=0 SHELL_PID="" WTYPE_PID="" PROBE_PID="" PRODUCER_PID="" SAMPLER_PID=""\n'
+                'ORPHANS="" SLOW_PID="" OWN_WORK=1 EXPORT_DIR="" RUN=/bin/false PIDS=$5\n'
+                'STOP_VERDICT="" CAGE_VERDICT=""\n'
+                '. "$1"\n' + call + '\n'
+                'printf "verdict=%s%s\\n" "$STOP_VERDICT" "$CAGE_VERDICT"\n')
+        r = self.bash(body, piece, work, self.rt, str(child), pids)
+        self.assertNotEqual(r.returncode, 90, r.stderr)
+        os.makedirs(self.work, exist_ok=True)   # a cleanup removes $WORK
+        return r.stdout, r.stderr
+
+    def each(self, calls):
+        for name in SCRIPTS:
+            for call in calls:
+                if call == "cleanup" and name == "rewind":
+                    continue   # rewind's cleanup calls cage_stop, driven above
+                yield name, call
+
+    def test_a_stranger_holding_the_childs_pid_survives(self):
+        for name, call in self.each(("cage_stop", "cleanup")):
+            with self.subTest(script=name, call=call):
+                s = self.stranger()
+                out, err = self.drive(name, call, s.pid)
+                time.sleep(0.2)
+                self.assertTrue(self.alive(s), "%s's %s signalled a stranger: %s" % (name, call, out + err))
+                if call == "cage_stop":
+                    self.assertIn("verdict=left:", out, "%s's verdict read the stranger as gone" % name)
+
+    def test_the_named_child_is_termed(self):
+        for name, call in self.each(("cage_stop", "cleanup")):
+            with self.subTest(script=name, call=call):
+                c = self.named_child()
+                out, err = self.drive(name, call, c.pid)
+                self.assertEqual(c.wait(timeout=10), -15, "%s's %s did not TERM the child: %s" % (name, call, out + err))
+                if call == "cage_stop" and name not in ("open", "first-open"):
+                    self.assertIn("verdict=gone", out)
+
+    def test_each_script_starts_its_cage_through_the_shared_form(self):
+        # The child is named only if the script's cage_start goes through
+        # qa_cage_up: the stop's needle would find nothing to signal otherwise.
+        for name, path in SCRIPTS.items():
+            with self.subTest(script=name):
+                text = extract(path, r"^cage_start\(\) \{$", r"^\}$", 40)
+                piece = os.path.join(self.tmp, name + "-start.sh")
+                with open(piece, "w") as fh:
+                    fh.write(text)
+                bin_ = os.path.join(self.tmp, "bin-" + name)
+                os.makedirs(bin_, exist_ok=True)
+                script(os.path.join(bin_, "cage"),
+                       "#!/bin/bash\n[[ ${1-} == -- ]] && shift\nWAYLAND_DISPLAY=wayland-h148 \"$@\"\n")
+                body = ('export PATH="$4:$PATH"\nWORK=$2 REAL_RUNTIME=$3 CAGE_BIN=cage SKIP=77 LIVE_DISPLAY=wayland-0\n'
+                        'CALLER_SIGNATURE="" CAGE_PID="" CAGE_CHILD="" NESTED="" WTYPE_PID=""\n'
+                        'record_pid() { :; }; wtype() { :; }\n'
+                        '. "$1"\ncage_start 15 >/dev/null\n'
+                        'printf "argv0=%s\\n" "$(tr "\\0" "\\n" <"/proc/$CAGE_CHILD/cmdline" | head -n 1)"\n'
+                        'qa_cage_down "$WORK" "$REAL_RUNTIME"\nprintf "verdict=%s\\n" "$QA_CAGE_VERDICT"\n')
+                r = self.bash(body, piece, self.work, self.rt, bin_, timeout=60)
+                self.assertIn("argv0=%s\n" % os.path.join(self.work, "cage-child"), r.stdout, r.stdout + r.stderr)
+                self.assertIn("verdict=gone", r.stdout, r.stdout + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

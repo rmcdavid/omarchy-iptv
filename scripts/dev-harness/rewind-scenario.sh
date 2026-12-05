@@ -467,26 +467,20 @@ trap 'exit 143' TERM
 # whose process still names this run (qa_signal_named): the child's pid is
 # one it reported itself, and cage's is the `timeout` bash started, whose
 # command line names the child's script.
+# [2026-12-05, F-HARNESS-114's open half (the lead's call Y1): the child's
+# script, its start and the stop's signals are qa_cage_up and qa_cage_down
+# (scripts/qa-lib.sh) -- this function's own form, lifted there so the five
+# other caged scripts share it. What stays here is this scenario's: the SKIP,
+# the refusal below and CAGE_VERDICT.]
 cage_start() {
-  local secs=$1 i
-  rm -f "$WORK/display" "$WORK/child.pid"
-  cat >"$WORK/cage-child.sh" <<CHILD
-#!/bin/bash
-echo "\$WAYLAND_DISPLAY" >"$WORK/display"
-echo \$\$ >"$WORK/child.pid"
-exec -a "$WORK/cage-child" sleep $secs
-CHILD
-  chmod 0700 "$WORK/cage-child.sh"
-  env -u WAYLAND_DISPLAY -u DISPLAY WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
-    timeout -k 5 $((secs + 10)) cage -- "$WORK/cage-child.sh" >"$WORK/cage.log" 2>&1 &
-  CAGE_PID=$!
-  for ((i = 0; i < 100; i++)); do [[ -s $WORK/display && -s $WORK/child.pid ]] && break; sleep 0.1; done
-  NESTED=$(cat "$WORK/display" 2>/dev/null)
-  CAGE_CHILD=$(cat "$WORK/child.pid" 2>/dev/null)
-  if [[ -z $NESTED || -z $CAGE_CHILD ]]; then
-    echo "SKIP rewind-scenario: cage did not bring up a nested display within 10 s ($(tr '\n' ' ' <"$WORK/cage.log" | head -c 300))" >&2
-    exit 77
-  fi
+  local secs=$1 rc=0
+  qa_cage_up "$WORK" "$secs" cage || rc=$?
+  case $rc in
+    0) ;;
+    1) echo "SKIP rewind-scenario: cage did not bring up a nested display within 10 s ($(tr '\n' ' ' <"$WORK/cage.log" | head -c 300))" >&2
+       exit 77 ;;
+    *) exit 2 ;;
+  esac
   # The caller's own display, by name or by the session's own lock file
   # (qa_target_nested, asked with the signature the caller had): refused.
   # [2026-12-05, F-HARNESS-145: the lock file half is qa_off_desk's answer,
@@ -500,18 +494,8 @@ CHILD
   fi
 }
 cage_stop() {
-  local i left=""
-  [[ -n $CAGE_CHILD ]] && qa_signal_named TERM "$WORK/cage-child" "$CAGE_CHILD"
-  for ((i = 0; i < 50; i++)); do kill -0 "$CAGE_PID" 2>/dev/null || break; sleep 0.1; done
-  if kill -0 "$CAGE_PID" 2>/dev/null; then
-    left="$left cage($CAGE_PID)"
-    qa_signal_named KILL "$WORK/cage-child" "$CAGE_PID"
-  fi
-  wait "$CAGE_PID" 2>/dev/null
-  CAGE_PID=""; CAGE_CHILD=""
-  for ((i = 0; i < 20; i++)); do [[ -e $REAL_RUNTIME/$NESTED ]] || break; sleep 0.1; done
-  [[ -e $REAL_RUNTIME/$NESTED ]] && left="$left socket($NESTED)"
-  if [[ -z $left ]]; then CAGE_VERDICT=gone; else CAGE_VERDICT="left:$left"; fi
+  qa_cage_down "$WORK" "$REAL_RUNTIME"
+  CAGE_VERDICT=$QA_CAGE_VERDICT
 }
 
 # ---- preflight. The desk arm asks the desk's lock, since R13's keys go to
