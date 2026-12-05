@@ -5845,20 +5845,39 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       "credential across URLs repeated": function (n) { return ("q:z" + String.fromCharCode(0xe9) + "//z@h ").repeat(Math.floor(n / 9)) },
       "one credential across many URLs": function (n) { return "q:" + ("a" + Z + "//b\t").repeat(Math.floor(n / 6)) + "@h" }
     }
-    const best = function (s, k) {
-      let b = Infinity
-      for (let i = 0; i < k; i++) {
-        const t0 = process.hrtime.bigint()
-        Model.redactUrls(s)
-        b = Math.min(b, Number(process.hrtime.bigint() - t0) / 1e6)
-      }
-      return b
+    // F-PERF-5 (2026-12-04): each shape's two sizes are timed in turn, five
+    // pairs, the least of each kept, and a shape that does not read within
+    // its bound is measured again, up to three rounds, the round nearest the
+    // bound answering; a failure prints that round's two times and its bound.
+    // It was the large size's best of three, the small size's best of five,
+    // then the large size's best of five again, each taken once after the
+    // other, and the second large time decided while the first was printed:
+    // "a:b@ repeated 0.71 -> 2.90 ms" failed under load on 2026-12-03 (its
+    // bound 5.68 ms) and "0.66 -> 2.72 ms" on 2026-11-21, each green on its
+    // rerun. F-PERF-4's repair. The bounds are unchanged: the large size
+    // under 100 ms and under eight times the small one, with a 5 ms floor.
+    const once = function (s) {
+      const t0 = process.hrtime.bigint()
+      Model.redactUrls(s)
+      return Number(process.hrtime.bigint() - t0) / 1e6
     }
     const slow = []
     Object.keys(shapes).forEach(function (name) {
-      const large = best(shapes[name](40000), 3)
-      const small = best(shapes[name](10000), 5)
-      if (large >= 100 || best(shapes[name](40000), 5) >= Math.max(8 * small, 5)) slow.push(name + " " + small.toFixed(2) + " -> " + large.toFixed(2) + " ms")
+      const smallText = shapes[name](10000), largeText = shapes[name](40000)
+      let over = Infinity, said = ""
+      for (let round = 0; round < 3 && over >= 0; round++) {
+        let small = Infinity, large = Infinity
+        for (let k = 0; k < 5; k++) {
+          small = Math.min(small, once(smallText))
+          large = Math.min(large, once(largeText))
+        }
+        const bound = Math.min(100, Math.max(8 * small, 5))
+        if (large - bound < over) {
+          over = large - bound
+          said = name + " " + small.toFixed(2) + " -> " + large.toFixed(2) + " ms, bound " + bound.toFixed(2)
+        }
+      }
+      if (over >= 0) slow.push(said)
     })
     return slow
   }, [])
@@ -5873,19 +5892,35 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       "ZW //a TAB repeated, then :": function (n) { return (Z + "//a\t").repeat(n / 5) + ":" },
       "a://b c:d repeated, then @": function (n) { return "a://b c:d ".repeat(n / 10) + "@" }
     }
-    const best = function (s) {
-      let b = Infinity
-      for (let i = 0; i < 3; i++) {
-        const t0 = process.hrtime.bigint()
-        Model.redactUrls(s)
-        b = Math.min(b, Number(process.hrtime.bigint() - t0) / 1e6)
-      }
-      return b
+    // F-PERF-5 (2026-12-04), rule 15 from the check above, which has its
+    // shape: the two sizes, each the best of three taken once after the
+    // other, are now timed in turn, three pairs, re-measured up to three
+    // rounds, and a failure prints its times and bound. The bound is
+    // unchanged.
+    const once = function (s) {
+      const t0 = process.hrtime.bigint()
+      Model.redactUrls(s)
+      return Number(process.hrtime.bigint() - t0) / 1e6
     }
-    return Object.keys(shapes).filter(function (name) {
-      const small = best(shapes[name](100000)), large = best(shapes[name](400000))
-      return large >= Math.max(8 * small, 5)
+    const slow = []
+    Object.keys(shapes).forEach(function (name) {
+      const smallText = shapes[name](100000), largeText = shapes[name](400000)
+      let over = Infinity, said = ""
+      for (let round = 0; round < 3 && over >= 0; round++) {
+        let small = Infinity, large = Infinity
+        for (let k = 0; k < 3; k++) {
+          small = Math.min(small, once(smallText))
+          large = Math.min(large, once(largeText))
+        }
+        const bound = Math.max(8 * small, 5)
+        if (large - bound < over) {
+          over = large - bound
+          said = name + " " + small.toFixed(2) + " -> " + large.toFixed(2) + " ms, bound " + bound.toFixed(2)
+        }
+      }
+      if (over >= 0) slow.push(said)
     })
+    return slow
   }, [])
 })()
 

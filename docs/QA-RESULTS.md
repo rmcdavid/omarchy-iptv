@@ -38157,3 +38157,59 @@ journal 89 and 89; settle4/gate.log, outside the repository).
   entry are new accessible objects after each return, and whether an
   event-driven reader announces them again is UNVERIFIED.
 - An upstream report to Qt waits for the owner's word.
+
+## F-PERF-5: the linearity checks take their two sizes in turn (the lead, 2026-12-04)
+
+"D-SINK-95, D-SINK-96: the reading and the credentials are linear on every
+budget shape" (tests/Model.test.js) times `Model.redactUrls` over fifteen
+shapes. It took the 40,000-character size's best of three, then the
+10,000-character size's best of five, then the large size's best of five
+again, each once, one after the other, and failed a shape whose first
+large time reached 100 ms or whose second reached eight times the small
+one (with a 5 ms floor). It read red under load twice and green on each
+rerun: "a:b@ repeated 0.71 -> 2.90 ms" in the look round's design run
+(2026-12-03; the printed 2.90 is under its 5.68 ms bound, so the second
+measurement that failed went unprinted), and "0.66 -> 2.72 ms" in the
+review of b2d5a6f (2026-11-21).
+
+What changed, in tests/Model.test.js: each shape's two sizes are timed in
+turn, five pairs, the least of each kept, and a shape that does not read
+within its bound (the large size under 100 ms and under eight times the
+small one, 5 ms at least) is measured again, up to three rounds, the round
+nearest its bound answering. A failure prints that round's two times and
+its bound. The bounds are what they were. This is F-PERF-3's and
+F-PERF-4's repair.
+
+Rule 15, the same shape elsewhere:
+
+- "D-SINK-96: the credentials search for the next `:` and `@` once across
+  all the tokens of one string -- at 400,000 characters ...", beside it:
+  its two sizes were each the best of three, taken once after the other.
+  Repaired with it, three pairs a round (the lead's call under the owner's
+  standing authority of 2026-11-09). By its title it is one of F-PERF-4's
+  "D-SINK-96 ... under eight times its cost (two of them)"; the check this
+  section repairs is the other.
+- "F1: the absorbed test is linear" and "D-SINK-82: the first-entry cut is
+  linear": left as F-PERF-4 left them, with no red read on record.
+- tests/Model.spec.qml: no check times `Model.redactUrls`; its timed tests
+  are F-PERF-3's and F-PERF-4's, already in this form, and a parseState
+  bound over fifty sources that compares one time with a constant.
+
+### Checks
+
+The whole node suite, `node tests/Model.test.js` under the heavy lock at
+`nice -n 10`, in three copies of 69a8f146 with this change (copies
+without git, so the two D-REL-16 checks that ask git fail in each):
+
+| Tree | Checks | Failures beyond the two D-REL-16 checks |
+|---|---|---|
+| the fix | 4,346 | none |
+| m1: the scheme walk without its `dead` bound (`dead = low` where the walk found no scheme) | 4,346 | "D-SINK-95, D-SINK-96 ...": "a, then ZW division slash twice TAB repeated 205.57 -> 3377.10 ms, bound 100.00", the fullwidth-solidus LF shape (203.94 -> 3364.13), the TAB-first shape (204.31 -> 3359.04), "ZW division slash repeated 410.25 -> 6867.89 ms, bound 100.00" |
+| m2: the credentials' `@` searched again for every token (`if (at !== -1)` for `if (at !== -1 && at <= colon)`) | 4,346 | "D-SINK-96 ... at 400,000 characters ...": "a://b c:d repeated, then @ 20.81 -> 307.64 ms, bound 166.47" |
+
+Each mutant reddens the check that guards its cost, and only that check,
+and the line it prints is the measurement that failed. The repaired form
+is not measured under load: one design run and one review are the whole
+record of the fault, and the form is F-PERF-3's, which was (F-PERF-4's
+call, taken again). The full gate runs on the committed tree before the
+push. The crash journal read 89 before and after; nothing but node ran.
