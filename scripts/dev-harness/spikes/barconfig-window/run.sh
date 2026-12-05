@@ -109,6 +109,11 @@
 # signal names the run: the burners carry `$WORK` in their code, the state
 # watch is asked by its own `$H/snaps.jsonl`, and end_gdb's TERM and KILL go
 # through qa_signal_named against `$ROOTDIR/shell` (lane-h150).]
+# [2026-12-05, the lead's settle (Z16): of the above, the cage through the
+# shared pair, the refusal and the named needles are the lead's call Z1;
+# the refusal's place (the first statement after `set -u`), the
+# `cage_start` function and each other needle's form are lane-h150's own
+# choices, ratified by the lead under the same authority.]
 set -u
 # Before anything starts, bash's builtins only (F-HARNESS-149).
 if [[ -v WAYLAND_SOCKET ]]; then

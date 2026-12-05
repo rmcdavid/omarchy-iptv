@@ -2541,14 +2541,18 @@ filewatch spike start theirs their own way] [2026-12-05, F-HARNESS-149
 (lane-h150, the lead's call Z1): spikes/barconfig-window and
 spikes/codebehind-reload now start and stop theirs through the pair too,
 eight scripts in all, and refuse a set WAYLAND_SOCKET as their first
-statement; the ply28-p13 rig and the filewatch spike still start theirs
+statement [the first after `set -u`: the lead's settle, Z16]; the ply28-p13 rig and the filewatch spike still start theirs
 their own way (filewatch's cage runs in the foreground and is signalled by
 nothing; ply28-p13's, F-HARNESS-151)]. Since 2026-12-05
 each one's `cage_start` and `cage_stop` call ONE pair in `scripts/qa-lib.sh`,
 `qa_cage_up` and `qa_cage_down`, and keep only their own extras (the SKIP
 and refusal wording, clip's held `wtype -s` keyboard, rewind's `qa_off_desk`
 check, first-open's pid record, each one's verdict variable); each EXIT
-cleanup goes through its own `cage_stop`.
+cleanup goes through its own `cage_stop`. [2026-12-05, the lead's settle of
+the h150 branch (Z16): the two spikes call theirs `cage_start` and
+`stop_cage`. The filewatch spike's cage is handed a set WAYLAND_SOCKET
+(F-HARNESS-151 (4)); the ply28-p13 rig's driver goes through run.sh, which
+refuses one.]
 
 * `qa_cage_up <work> <secs> <cage>` writes `<work>/cage-child.sh`, starts the
   cage on it (headless, pixman, no input devices; DISPLAY, WAYLAND_DISPLAY

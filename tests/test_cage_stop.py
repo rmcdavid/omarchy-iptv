@@ -425,15 +425,34 @@ class ListenerStops(Base):
         bin_ = os.path.join(self.tmp, "bin-ss")
         os.makedirs(bin_)
         port = 47123
+        # [2026-12-05, the lead's settle (Z10), on the code recheck's
+        # finding: the stand-ins' arguments are the script's own start line's,
+        # expanded for this run's WORK and for another run's, so a start that
+        # stops carrying what the stop asks for is red here (the recheck's
+        # mutant oRWSTART, which dropped `"$WORK/fixture-server"` from the
+        # start, passed every test while the arguments were written by hand).
+        # "another run on the same harness folder" is that run's own start
+        # line: `$FIX` shared, its `$WORK` not.]
+        other_work = os.path.join(self.tmp, "w-other")
+        os.makedirs(other_work)
+
+        def server_argv(work):
+            line = extract(SCRIPTS["rewind"], r"^python3 - \"\$PORT\" ", None, 1)
+            m = re.match(r"^python3 - (.*?) >/dev/null 2>&1 <<'PY' &$", line.rstrip("\n"))
+            self.assertIsNotNone(m, "rewind-scenario.sh's fixture-server start line changed shape: %r" % line)
+            values = {"PORT": str(port), "FIX": fix, "WORK": work}
+            words = re.findall(r'"([^"]*)"', m.group(1))
+            self.assertEqual(" ".join('"%s"' % w for w in words), m.group(1),
+                             "the start line's arguments are not all double-quoted words: %r" % line)
+            return [sys.executable, "-c", "import time; time.sleep(60)"] + [
+                re.sub(r"\$(\w+)", lambda v: values[v.group(1)], w) for w in words]
+
         for case in ("a stranger", "the run's server", "a stranger listed first, then the run's server",
                      "another run on the same harness folder"):
             with self.subTest(case):
                 stranger = self.stranger() if "stranger" in case else None
-                server = (self.start([sys.executable, "-c", "import time; time.sleep(60)", fix,
-                                      os.path.join(self.work, "fixture-server")])
-                          if "server" in case else None)
-                other = (self.start([sys.executable, "-c", "import time; time.sleep(60)", fix])
-                         if "another run" in case else None)
+                server = self.start(server_argv(self.work)) if "server" in case else None
+                other = self.start(server_argv(other_work)) if "another run" in case else None
                 rows = []
                 if stranger:
                     rows.append("127.0.0.3:%d" % port + " 0.0.0.0:* users:((\"sleep\",pid=%d,fd=3))" % stranger.pid)

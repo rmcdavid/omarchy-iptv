@@ -127,6 +127,10 @@ refuse_real_dirs() {
 # The one place this script is allowed to signal anything. A pid whose
 # --input-ipc-server is not under the scratch tree is the USER'S player (or
 # somebody else's) and is never touched, whatever the caller asked for.
+# [2026-12-05, the lead's settle of the h150 branch (Z16): no longer the
+# one. PLY-H12's printed "stop the counter" signals its notification
+# counter too, only through qa_signal_named against
+# $SCRATCH/notify-monitor (F-HARNESS-150 (a)).]
 scratch_player_pids() {
   local p cmd
   for p in /proc/[0-9]*; do
@@ -326,6 +330,9 @@ h12() {
   # qa-lib.sh and signals only through qa_signal_named against that name,
   # in a subshell, so a human typing the printed step by hand gets the same
   # and their own shell keeps none of qa-lib.sh's names.]
+  # [2026-12-05, the lead's settle (Z16): the name and the named stop are
+  # the lead's call Z2; the stop's subshell and its printed status are
+  # lane-h150's own choices, ratified by the lead under the same authority.]
   sh_step "start a notification counter on the session bus, running as $SCRATCH/notify-monitor" \
     "(exec -a $SCRATCH/notify-monitor dbus-monitor --session \"interface='org.freedesktop.Notifications',member='Notify'\" > $SCRATCH/notify.txt 2>&1) & echo \$! > $SCRATCH/notify.pid; sleep 1"
   sh_step "count before" "grep -c 'member=Notify' $SCRATCH/notify.txt"

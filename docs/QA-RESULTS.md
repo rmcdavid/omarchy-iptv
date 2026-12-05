@@ -38971,6 +38971,17 @@ traced to where it came from.
   release.py's process group; and qa-sources-scenarios.sh's harness_stop,
   whose run.pid is written from `$!` by harness_start in the same
   invocation, every harness_stop following a harness_start there.
+  [2026-12-05, the lead's settle of the h150 branch (Z11), on its records
+  recheck: two of these no longer hold as written. The barconfig-window
+  and codebehind-reload spikes' cage and gdb are the shared pair's and
+  qa_signal_named's now (F-HARNESS-149), and lane-h150 moved end_gdb off a
+  bare kill because bash reaps a child that has ended, so the pid `$!`
+  recorded can be another process's by the time it is signalled: "not yet
+  collected" holds only while the child lives. And qa-sources-scenarios.sh's
+  `stop` verb runs harness_stop in a later invocation, off run.pid, with no
+  harness_start before it (F-HARNESS-150's rule-15 search, fixed on that
+  branch). The rest of this list -- a bare kill of a recorded `$!` whose
+  process may have ended -- is filed as F-HARNESS-152 (P4), not cleared.]
 - Cleared, checked by command line [2026-12-05, the lead's settle: or by
   parent, for the text-autotext-img spike's server and the text, tls and
   sources scenarios' `ours`] and then signalled by pid (the
@@ -39236,7 +39247,9 @@ The lead's calls Z1-Z9 of 2026-12-05, each the lead's and not the owner's:
 - the spikes' refusal of a set WAYLAND_SOCKET as each script's FIRST
   statement (bash's builtins only), above the `dirname` and `git` that ran
   before any refusal, rather than beside the inner pass's display refusal,
-  which runs only after private-bus.sh has started a bus;
+  which runs only after private-bus.sh has started a bus [2026-12-05, the
+  lead's settle (Z16): the first statement after `set -u`, which starts
+  nothing];
 - a `cage_start <secs>` function in each spike (the start was top-level
   code), calling stop_cage on a start that brought up no display, where the
   old start exited and left the cage to its 5100 s bound;
@@ -39260,7 +39273,7 @@ The lead's calls Z1-Z9 of 2026-12-05, each the lead's and not the owner's:
 | site | file | before (efb126f5) | after |
 |---|---|---|---|
 | the cage's child and its stop | spikes/barconfig-window/run.sh, spikes/codebehind-reload/run.sh | the child exec'd a bare `sleep 5000` under `timeout -k 5 5100`; stop_cage TERMed the reported pid against `sleep` and KILLed cage's pid bare; no verdict | `cage_start 5000` and stop_cage call qa_cage_up and qa_cage_down: `sleep 5000` as `$WORK/cage-child` under `timeout -k 5 5010`, every signal named, the verdict printed; each keeps its `-S` socket check |
-| a set WAYLAND_SOCKET | the same two | not refused; quickshell handed `WAYLAND_DISPLAY="$NESTED"` | refused (status 2) as the first statement, nothing started; qa_cage_up refuses it too |
+| a set WAYLAND_SOCKET | the same two | not refused; quickshell handed `WAYLAND_DISPLAY="$NESTED"` | refused (status 2) as the first statement [after `set -u`: the lead's settle, Z16], nothing started; qa_cage_up refuses it too |
 | the burners | barconfig-window | needle: the burner's code, which names the spike only | the code ends with `$WORK` |
 | the state watch | barconfig-window | needle `$HERE/snap.py`, the spike's folder | `$H/snaps.jsonl`, recorded at the start |
 | the write and open watches | codebehind-reload | needle `$HERE/watch.py`, which both watches and any run of the spike carry | `$H/watch.log`, `$H/open.log`, recorded at each start |
@@ -39348,7 +39361,13 @@ reads its stub.
 and logs/<mutant>.log. The qa-lib-test.sh needle changes have no mutant of
 their own: they are the suite's own stops, and its run below shows them
 still ending their stand-ins (`qa_player_verbs: and 0 once they have
-ended`, and the cross sampler's check after its stop).
+ended`, and the cross sampler's check after its stop). [2026-12-05, the
+lead's settle (Z15), on the code recheck: that run does not show it. The
+recheck RAN the PV section alone with its needle changed to `$PV/nomatch`,
+which matches nothing, and it passed all the same, in 31 s: the stand-ins
+sleep 30 s and end by themselves within the predicate's bounds, and the P15
+cross check reads only its samples file. The new needles are READ, not
+shown working by a predicate.]
 
 qa-lib-test.sh on 453d6c2, gate-like (DISPLAY, WAYLAND_DISPLAY and the
 Hyprland signature unset, a short TMPDIR and XDG_RUNTIME_DIR, under the
@@ -39382,11 +39401,17 @@ after C1. The two spike arms are the smallest documented: a-cold-F is one
 cold start, and a w arm does nothing after the update (codebehind's header).
 
 The gate's own clip-scenario check-tree also starts a cage through the pair;
-it is the fourth run, in the gate below.
+it is the fourth run, in the gate below. [2026-12-05, the lead's settle
+(Z16): READ in clip-scenario.sh, whose probe arm calls `cage_start 60`; the
+gate's log prints only the preflight's count.]
 
 ### The gate
 
-Run on the records' commit, the lane's return carries it.
+Run on the records' commit, the lane's return carries it. [2026-12-05, the
+lead's settle: on 33fa21a0, `check.sh: all green`, node 4350 checks, python
+3313 (OK, skipped=1), qml spec 114, harness predicates 905, player stub 48,
+board 869 rows, release 47 files (evidence-d/lane-h150/logs/final-gate-33fa21a.log,
+READ by both rechecks).]
 
 ### Searched (rule 15)
 
@@ -39396,7 +39421,9 @@ shape):
 1. Every `qa_signal_named` and `qa_stop_named` call:
    `grep -rn -E 'qa_(signal|stop)_named ' scripts tests`, 48 call lines in
    shell scripts on efb126f5 (a 49th match is a RESULT text), each needle
-   classified.
+   classified. [2026-12-05, the lead's settle (Z16): the grep returns 63
+   lines on efb126f5, the 48 call lines, 14 comment lines and one RESULT
+   text; the records recheck RAN it.]
 2. A signal to a pid read off a file or escaped inside a string:
    `grep -rn -E 'kill[^"']*\\\$|kill.*\$\((cat|<)|kill.*\\\$\(|kill \$\$'`,
    and `kill` inside a `bash -c` or `sh -c` string.
@@ -39445,6 +39472,10 @@ fixes; a harness folder holds one harness at a time, so a needle that names
 the run would need run.sh to put a token of each start's own on those
 command lines. (3) docs/QA-PLAYER.md 9.12 prints `kill "$(cat
 $E/httpd.pid)"` and a `pkill -f` pattern for a manual pass. All READ.
+[2026-12-05, the lead's settle (Z11, Z12, Z14): (2) is cleared by design;
+(4), the filewatch spike's WAYLAND_SOCKET, is added; and the bare kill of a
+recorded `$!` whose process may have ended, the premise of end_gdb's
+change, which this search did not take as a class, is F-HARNESS-152.]
 
 ### Not run, and what stays open
 
@@ -39458,4 +39489,135 @@ $E/httpd.pid)"` and a `pkill -f` pattern for a manual pass. All READ.
   reuse, so the tests hold that case.
 - The spikes carry no README of their own; their headers carry the dated
   brackets.
-- F-HARNESS-151 is open.
+- F-HARNESS-151 is open. [2026-12-05, the lead's settle: (1), (3) and (4);
+  (2) cleared (Z14). F-HARNESS-152 is open too (Z11).]
+
+### The rechecks of 33fa21a0, settled (the lead, 2026-12-05)
+
+The code recheck passed the lane's tip, 33fa21a0, as pushable, with two
+should-fix findings and two nits; the records recheck BLOCKED it on one
+must-fix finding and eight more. The lead settled both on the branch with
+the calls below, Z10-Z16, under the owner's standing authority of
+2026-11-09. Each is the lead's call, not the owner's. The round's evidence
+is kept with the lead's workflow scripts (evidence-d: the lane's scratchpad
+as lane-h150/, both rechecks' notes and runs, the result, the journal, and
+the settle's own trees and logs as settle/). The logs/, runs/ and bin/ this
+section names are the lane's, under evidence-d/lane-h150; until this settle
+they were only in the lane's scratchpad under /tmp, which a reboot wipes.
+
+**Z10, the fixture server's start held by a test (the code recheck).**
+test_rewind_fixture_server wrote the server stand-in's arguments by hand,
+so the recheck's mutant oRWSTART, which drops `"$WORK/fixture-server"` from
+rewind-scenario.sh's start line and keeps the stop, passed all 29 tests:
+the run's own server would then outlive its stop and hold the port. That
+is a refusal, not a signal to a stranger, and the tip is right: the
+recheck's caged run R2 read the live server's argv carrying the item, and
+the port free afterwards. The test now takes the arguments from the
+script's own start line, expanded for this run's `$WORK` and, for "another
+run on the same harness folder", for another run's: `$FIX` shared, `$WORK`
+not. RAN in the lane's sandbox (its own user, mount, pid and net
+namespaces, every launcher shadowed by a recorder), every audit log 0
+lines:
+
+| tree | result |
+|---|---|
+| the tip, with the amended test | the test OK; both files, 29 tests, OK |
+| efb126f5's scripts | red, 1 case: "another run on the same harness folder" TERMed (that start line carries `$FIX` alone, and the old stop asked for it) |
+| oRWSTART | red, 2 cases: the run's server not TERMed within 10 s, alone and with a stranger listed first |
+| mRWFIX, the stop asking for `$FIX` again | red, 1 case: the other run's server TERMed |
+
+A test amended, not added, so PY_TESTS_MIN stays 3313.
+
+**Z11, the caller's own `$!` once its process has ended (both rechecks;
+the records recheck's must-fix).** lane-h150 moved the spikes' end_gdb off
+a bare kill because bash reaps a child that has ended. That is true: the
+records recheck RAN a short background `sleep` and found its /proc entry
+gone before any `wait`, and the code recheck that `wait` still returns 0.
+It is also beyond F-HARNESS-114's criterion, which cleared "the caller's
+own `$!` or Popen, not yet collected": that holds only while the child
+lives. So two of the h148 section's clearances no longer hold as written,
+the spikes' gdb and cage (F-HARNESS-149) and qa-sources' harness_stop,
+which the `stop` verb runs in a later invocation off run.pid; both are
+bracketed there. The rest of the class is filed, not cleared:
+**F-HARNESS-152 (P4)**, a bare kill of a pid recorded from `$!` whose
+process may have ended. The code recheck's grep, `grep -rn -E
+'\bkill +(-[A-Z0-9]+ +)?"?\$' scripts --include=*.sh` with `kill -0` and
+comments left out, lists 55 lines: among them rewind's STREAM_PIDS TERM
+and KILL (ffmpeg under `-t 780`, usually alive at a green run's end), the
+filewatch spike's, the sources, chno, chno-entry and id-rotate scenarios'
+HARNESS_PID, private-bus.sh's BUS_PID and player-scenario's. A reuse needs
+the kernel's pid counter to come round to that number again between the
+child's end and the kill (pid_max reads 4194304 here). READ, not measured.
+end_gdb's change is lane-h150's, ratified.
+
+**Z12, the filewatch spike's WAYLAND_SOCKET (the records recheck).**
+spikes/filewatch/measure.sh starts private-bus.sh and its cage with `env -u
+WAYLAND_DISPLAY -u DISPLAY` only, and private-bus.sh drops no
+WAYLAND_SOCKET, so a set one reaches the cage child's `quickshell -p`:
+F-HARNESS-149's other half. READ, not run. Filed as F-HARNESS-151 (4), not
+fixed here, because a fix wants its own red-first test and the spike is
+outside this branch's files. The ply28-p13 rig's driver goes through
+run.sh, which refuses one.
+
+**Z13, the two printed-step names and harness_stop's run.pid (the code
+recheck's nit).** `$SCRATCH/notify-monitor` and `$SCRATCH/logs/harness-run`
+name the harness folder, as the lead's example for Z2 meant: only another
+run on the same folder carries them, and that run shares notify.pid and
+run.pid already. Neither reaches a stranger, where a program name would
+have matched any dbus-monitor. harness_stop removes run.pid whether or not
+the stop named the pid; one it did not name is no longer the harness's, or
+is a harness started before this change under the old name, which is then
+left running with no pid file. That is transitional and is stated in a
+comment beside the removal. The usage line said "kill ... (by recorded
+pid)"; it now says how the stop is made.
+
+**Z14, F-HARNESS-151 graded.** (2), the harness's own shell and players
+asked by the harness folder, is cleared by design: a harness folder holds
+one harness at a time and run.sh's start ends any shell under it, so a
+process whose command line carries that folder is this harness's or an
+earlier one's on the same folder, which a second run's start ends anyway;
+a token per start would tell apart nothing a needle could reach. (1), (3)
+and (4) stay open, P4.
+
+**Z15, qa-lib-test.sh's new needles (the code recheck's nit).** The lane
+wrote that the suite's run shows its two stand-in stops still ending their
+stand-ins. The code recheck RAN the PV section alone with the needle
+changed to `$PV/nomatch`, which matches nothing, and it passed all the
+same, in 31 s: the stand-ins sleep 30 s and end by themselves within the
+predicate's bounds, and the P15 cross check reads only its samples file. So
+the needles are READ -- every PV stand-in carries an item under `$PV/`,
+five P15 stand-ins one under `$P15T/` and the sixth
+`--input-ipc-server=$p15_sock` -- not shown working by a predicate.
+Bracketed above; the predicates are unchanged.
+
+**Z16, the wording, and the lane's own choices (the records recheck's
+nits).**
+- `set -u` comes first in both spikes; the refusal is the first statement
+  after it, and nothing starts before it. Bracketed where "the first
+  statement" is said: the board's F-HARNESS-149 row, this section, the
+  dev-harness README and the spikes' headers.
+- The rule-15 grep returns 63 lines on efb126f5, not 49: the 48 call
+  lines, 14 comment lines and one RESULT text.
+- check.sh's floor comment credited all 17 mutants to test_named_stops.py's
+  12; mRWFIX reddens only test_cage_stop's amended case.
+- F-HARNESS-150's row said rewind's `$WORK` is "never under the harness
+  folder"; it is a fresh mktemp folder under the caller's TMPDIR, so that
+  holds only while TMPDIR is not inside the harness folder.
+- The dev-harness README named the spikes' stop `cage_stop`; theirs is
+  `stop_cage`. qa-lib.sh's pair header listed six callers; there are eight.
+- The spikes' and qa-player's header brackets gave every choice to Z1 or
+  Z2; a bracket beside each now separates the lane's (the refusal's place,
+  the `cage_start` function, each other needle's form, the stop's
+  subshell).
+- qa-player-scenarios.sh's "The one place this script is allowed to signal
+  anything" is bracketed: PLY-H12's printed stop signals too.
+- "The gate's own clip-scenario check-tree also starts a cage" is READ in
+  clip-scenario.sh, marked so above.
+- lane-h150's own choices, listed under its calls above and in the board's
+  decisions row, are ratified as the lead's calls under the owner's
+  standing authority of 2026-11-09, so the owner can find and overturn
+  them where the decision lives.
+
+CLAUDE.md's parallel rules 3 and 6b carry dated brackets for this branch.
+The gate ran on this settle's tree before its commit; its log is
+evidence-d/settle/gate.log.

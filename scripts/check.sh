@@ -1794,6 +1794,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # on efb126f5 (10 of 12; the two named controls hold, as the old stops
 # TERMed them too) and on 17 of 17 one-decision mutants (docs/QA-RESULTS.md
 # "F-HARNESS-149 and F-HARNESS-150").
+# [2026-12-05, the lead's settle (Z16): the 17 are the 12's and
+# test_cage_stop.py's amended rewind case's together; mRWFIX reddens only
+# the latter. The settle (Z10) takes that case's server arguments from
+# rewind-scenario.sh's own start line: a test amended, not added, so the
+# floor stays.]
 PY_TESTS_MIN=${PY_TESTS_MIN:-3313}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}

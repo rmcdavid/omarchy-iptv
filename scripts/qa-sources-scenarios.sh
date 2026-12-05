@@ -11,7 +11,7 @@
 #   qa-sources-scenarios.sh seed [--apply] [--fresh]      copy fixtures into the scratch tree, seed the v1 state + legacy cache
 #   qa-sources-scenarios.sh check-harness                 which Lane 2 harness verbs / helper verbs are present
 #   qa-sources-scenarios.sh key <url-or-path>             fnv1a32 source key of a URL (same algorithm as Model.js / helper)
-#   qa-sources-scenarios.sh stop                          kill a harness started by `run` (by recorded pid)
+#   qa-sources-scenarios.sh stop                          stop a harness started by `run` (its recorded pid, only while it is named as the harness)
 #
 # Everything lives under $OMARCHY_IPTV_HARNESS_DIR (default
 # $XDG_RUNTIME_DIR/omarchy-iptv-qa-sources): the harness scratch tree
@@ -172,6 +172,10 @@ harness_stop() {
     # command line still names $SCRATCH/logs/harness-run; one that does not
     # is left alone and named on stderr (qa_stop_named's 3).
     qa_stop_named "$pid" "$SCRATCH/$HARNESS_NAME_SUFFIX" 3 harness
+    # Removed whether or not the stop named the pid [2026-12-05, the lead's
+    # settle (Z13)]: one it did not name is no longer the harness's, or is a
+    # harness started before 2026-12-05 under the old name, which this
+    # leaves running with no pid file; stop that one by hand.
     rm -f "$SCRATCH/logs/run.pid"
   fi
   # Belt and braces, scoped to THIS scratch dir (see run.sh cleanup). Found

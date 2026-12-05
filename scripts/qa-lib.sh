@@ -1838,6 +1838,10 @@ qa_cage_runtime_fits() {
 # cage_start and cage_stop call it and keep their own extras (the SKIP and
 # refusal wording, clip's held keyboard, rewind's qa_off_desk check,
 # first-open's pid record, each one's verdict variable).
+# [2026-12-05, F-HARNESS-149 (lane-h150, the lead's call Z1 under the
+# owner's standing authority of 2026-11-09): the barconfig-window and
+# codebehind-reload spikes call the pair too, from their `cage_start` and
+# `stop_cage`, eight scripts in all.]
 #
 # qa_cage_up <work> <secs> <cage-bin>
 #   Starts <cage-bin> (headless, pixman, no input devices, DISPLAY,

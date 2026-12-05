@@ -1807,6 +1807,23 @@ This project is built by role lanes running in separate git worktrees.
    F-HARNESS-150 are open. A test that drives such a stop on an old tree or
    a mutant hands `ss` a stub naming its own stand-ins: the real one can
    name another listener of this account on the same port number.]**
+   **[2026-12-05, F-HARNESS-149 and F-HARNESS-150 (lane-h150 and the
+   lead's settle; the lead's calls Z1-Z4 and Z10-Z16 under the owner's
+   standing authority of 2026-11-09), fixed on dev (branch h150),
+   unreleased: the barconfig-window and codebehind-reload spikes start and
+   stop their cage through `qa_cage_up` and `qa_cage_down`;
+   qa-player-scenarios.sh's PLY-H12 counter runs as
+   `$SCRATCH/notify-monitor` and its printed stop signals only through
+   `qa_signal_named`; rewind-scenario's fixture-server stop asks for
+   `$WORK/fixture-server`, an item of the run's own mktemp folder, not the
+   harness folder's `$FIX`; and qa-sources-scenarios.sh's harness runs as
+   `$SCRATCH/logs/harness-run` and stops through `qa_stop_named`. And "kill
+   by pid" above holds only while the process lives: bash reaps a
+   background child that ends, so a pid recorded from `$!` is free for
+   reuse from then on, and a bare kill of it can reach another process
+   (F-HARNESS-152, open). F-HARNESS-151 is open for the ply28-p13 spike's
+   needles, docs/QA-PLAYER.md 9.12's printed kill and the filewatch spike's
+   WAYLAND_SOCKET.]**
    Never build a sleep from `read -t` over a process substitution or a
    pipe. A lane waited with `read -t 10 < <(:; exec cat /dev/zero)` under
    `timeout`, and when timeout's SIGTERM landed bash segfaulted in its own
@@ -1942,6 +1959,13 @@ This project is built by role lanes running in separate git worktrees.
    connect to that descriptor first. Four other rigs start a cage their own
    way (the barconfig-window and codebehind-reload spikes, F-HARNESS-149;
    the ply28-p13 rig; the filewatch spike).]
+   [2026-12-05, F-HARNESS-149 (lane-h150, the lead's call Z1 under the
+   owner's standing authority of 2026-11-09): the barconfig-window and
+   codebehind-reload spikes start theirs through `qa_cage_up` too, eight
+   scripts in all, and refuse a set WAYLAND_SOCKET, empty included, before
+   anything starts. Two rigs still start a cage their own way: the
+   ply28-p13 rig, whose driver goes through run.sh and so refuses one, and
+   the filewatch spike, which hands it on (F-HARNESS-151 (4)).]
    A nested cage that will host the PLAYER runs it through run.sh's
    software-GPU lever -- `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1` beside
    `WAYLAND_DISPLAY=$NESTED`, or a scenario run inside the cage's child,
