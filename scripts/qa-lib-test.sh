@@ -2829,7 +2829,12 @@ section "qa_key: which refusal a scenario may SKIP (F-M3-24)"
 # set. With FGQK_HIS the runtime is the hermetic one qa_target_nested's
 # section built (F-HARNESS-47), and the keys go to FGQK_WL: wayland-tn, the
 # socket that signature's lock names (the desk), unless the case says
-# otherwise.
+# otherwise. [2026-12-05, F-HARNESS-145: without FGQK_HIS the keys go to
+# wayland-cage in that same runtime, a socket no lock names, as a cage rig's
+# do. Until then that branch kept the caller's own display and runtime with
+# the signature dropped, which is one of the mistaken calls qa_off_desk now
+# reads as the desk: run from the desk's terminal those cases asked about
+# the desk itself, and passed only because the bare predicate misread it.]
 fg_qa_key() {   # [FGQK_HIS=<sig>] [FGQK_WL=<display>] fg_qa_key <opt-in 0|1> <wtype args...>
   local opt=$1; shift
   rm -f "$FG"/h/primed*; : >"$FG/wtype.log"
@@ -2838,6 +2843,7 @@ fg_qa_key() {   # [FGQK_HIS=<sig>] [FGQK_WL=<display>] fg_qa_key <opt-in 0|1> <w
       export HYPRLAND_INSTANCE_SIGNATURE=$FGQK_HIS XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=${FGQK_WL:-wayland-tn}
     else
       unset HYPRLAND_INSTANCE_SIGNATURE
+      export XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=${FGQK_WL:-wayland-cage}
     fi
     export WTYPE_LOG=$FG/wtype.log PATH="$FG/bin:$PATH" OMARCHY_IPTV_HARNESS_DIR=$FG/h
     # Not $( ): the counters must move in THIS shell, not in a copy of it.
@@ -2869,7 +2875,7 @@ is "and its line is the FAIL line" "$(sed -n 2p <<<"$QK" | cut -c1-34)" "FAIL ru
 QK=$(FGQK_HIS=tnsig FGQK_WL=wayland-cage fg_qa_key 1 x)
 is "opted in, a signature INHERITED but the keys aimed at a cage: a SKIP, not a desk FAIL" "$(sed -n 1p <<<"$QK")" "3 skips=1 refusals=0 wtype=0"
 ck "the predicate m3's shot wrapper calls says the same: skippable off the desk, not on it" \
-   '( QA_KEY_SKIP_INACTIVE=1; unset HYPRLAND_INSTANCE_SIGNATURE; qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" ) && ( QA_KEY_SKIP_INACTIVE=1; HYPRLAND_INSTANCE_SIGNATURE=tnsig XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-tn; ! qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" ) && ( QA_KEY_SKIP_INACTIVE=1; HYPRLAND_INSTANCE_SIGNATURE=tnsig XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-cage; qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" )'
+   '( QA_KEY_SKIP_INACTIVE=1; unset HYPRLAND_INSTANCE_SIGNATURE; XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-cage; qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" ) && ( QA_KEY_SKIP_INACTIVE=1; HYPRLAND_INSTANCE_SIGNATURE=tnsig XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-tn; ! qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" ) && ( QA_KEY_SKIP_INACTIVE=1; HYPRLAND_INSTANCE_SIGNATURE=tnsig XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-cage; qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" )'
 fg_stub "${FG_OPEN/\"open\":true/\"open\":false}" "" 0
 is "opted in, a CLOSED guide is still a FAIL: only the window class may skip" "$(fg_qa_key 1 x | sed -n 1p)" "3 skips=0 refusals=1 wtype=0"
 fg_stub "${FG_OPEN/,\"windowActive\":true/}" "" 0

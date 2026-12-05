@@ -1500,6 +1500,14 @@ qa_off_desk() { qa_desk_verdict "$@" >/dev/null; }
 #     1  not locked: neither of those, on a host whose answer can be read; or
 #        the target is nested (qa_target_nested), where the desk's lock takes
 #        no key from a harness and only hyprlock is asked.
+#        [2026-12-05, F-HARNESS-145: "nested" is qa_off_desk's answer now,
+#        true only when qa_desk_verdict shows the target off the desk. Its
+#        bare predicate read a dropped signature, an absolute path or a link
+#        to the desk's socket under a scratch runtime folder, and a stray
+#        WLR_ variable as nested and answered 1 here without asking the
+#        host, so qa_unlocked let a scenario type whatever the lock said.
+#        The desk, and anything the shared form refuses to judge, now fall
+#        through to the host's query below, as the desk always did.]
 #     2  cannot tell: the target is the session's own and the host's query is
 #        absent on a host with no hyprlock either, or it answered anything but
 #        0 or 1 (its own 2, "undetermined", included), or it did not answer
@@ -1513,7 +1521,7 @@ qa_off_desk() { qa_desk_verdict "$@" >/dev/null; }
 qa_screen_locked() {
   local wl=${1-} rt=${2-} q rc
   pgrep -x hyprlock >/dev/null 2>&1 && return 0
-  qa_target_nested "$wl" "$rt" && return 1
+  qa_off_desk "$wl" "$rt" && return 1
   q=$(command -v omarchy-hyprland-session-locked 2>/dev/null) \
     || q="${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-hyprland-session-locked"
   if [[ ! -x $q ]]; then
@@ -1930,6 +1938,12 @@ qa_transcript_start() {
 #   the very socket the keys go to), and so is a cage rig that unsets the
 #   signature. One predicate, qa_key_skippable, so m3's `shot` wrapper asks
 #   the same question by a call.
+#   [2026-12-05, F-HARNESS-145: "which compositor the keys go to" is
+#   qa_off_desk's answer now, and a refusal is skippable only when it shows
+#   the target off the desk. The bare predicate read a dropped signature, an
+#   absolute path or a link to the desk's socket under a scratch runtime
+#   folder, and a stray WLR_ variable as nested, which turned a desk FAIL
+#   into a SKIP.]
 QA_KEY_REFUSALS=0
 QA_KEY_SKIPS=0
 QA_KEY_SKIP_REASON=""
@@ -1938,7 +1952,7 @@ QA_KEY_WINDOW_INACTIVE="window-inactive"
 # class a caller may report as SKIP (see above), 1 otherwise.
 qa_key_skippable() {
   [[ ${QA_KEY_SKIP_INACTIVE:-0} == 1 && $1 == 3 && $2 == *"($QA_KEY_WINDOW_INACTIVE)"* ]] \
-    && qa_target_nested "${WAYLAND_DISPLAY:-wayland-1}" "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    && qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 }
 qa_key() {
   local run=$1; shift

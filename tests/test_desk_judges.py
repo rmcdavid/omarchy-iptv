@@ -125,7 +125,7 @@ class Base(unittest.TestCase):
         self.bin = os.path.join(self.tmp, "bin")
         os.makedirs(self.bin)
         self.calls = os.path.join(self.tmp, "calls.log")
-        for name in RECORDERS:
+        for name in RECORDERS + (LOCK_QUERY,):
             self.recorder(name)
         self.omarchy = os.path.join(self.tmp, "omarchy")
         os.makedirs(os.path.join(self.omarchy, "bin"))
@@ -227,6 +227,7 @@ class Base(unittest.TestCase):
         link = self.link_to(sock, name="wayland-9")
         return [
             ("(a) a dropped signature", self.env(XDG_RUNTIME_DIR=REAL_RUNTIME), name, REAL_RUNTIME),
+            # (ordered: the first four are (a), (b), (b) and (c))
             ("(b) an absolute path under a scratch runtime", self.env(XDG_RUNTIME_DIR=self.rt2), sock, self.rt2),
             ("(b) with the signature", self.env(XDG_RUNTIME_DIR=self.rt2, HYPRLAND_INSTANCE_SIGNATURE=sig),
              sock, self.rt2),
@@ -239,6 +240,13 @@ class Base(unittest.TestCase):
              self.env(XDG_RUNTIME_DIR=REAL_RUNTIME, HYPRLAND_INSTANCE_SIGNATURE=sig, WLR_RENDERER="pixman"),
              name, REAL_RUNTIME),
         ]
+
+
+def with_display(env, wl):
+    """env with WAYLAND_DISPLAY set to wl, for a judge that reads it there."""
+    env = dict(env)
+    env["WAYLAND_DISPLAY"] = wl
+    return env
 
 
 class DeskVerdict(Base):
@@ -360,6 +368,112 @@ class DeskVerdictLive(Base):
             env["SHELLOPTS"] = opts
             with self.subTest(SHELLOPTS=opts):
                 self.assertVerdict(env, wl, rt, DESK, "%s with SHELLOPTS=%s" % (why, opts))
+
+
+class LockBase(Base):
+    def answer(self, rc):
+        """The host's lock query, as a responder first on PATH answering rc;
+        the real one is on neither PATH nor OMARCHY_PATH here."""
+        self.asked = os.path.join(self.tmp, "lock.asked")
+        script(os.path.join(self.bin, LOCK_QUERY),
+               "#!/bin/sh\necho asked >> '%s'\nexit %d\n" % (self.asked, rc))
+
+    def no_answer(self):
+        """No host query anywhere: PATH is the recorders and a mirror of
+        /usr/bin without it (the real one is there)."""
+        self.asked = os.path.join(self.tmp, "lock.asked")
+        os.unlink(os.path.join(self.bin, LOCK_QUERY))
+        return self.bin + ":" + mirror_without(os.path.join(self.tmp, "no-query"), LOCK_QUERY)
+
+    def lock(self, env, wl, rt):
+        """'<qa_screen_locked's status> <qa_unlocked: yes|no> <asked: 0|1>'."""
+        if os.path.exists(self.asked):
+            os.unlink(self.asked)
+        r = self.bash('q=$(command -v %s); [[ -z $q || $q == "$1/%s" ]] || { echo "the real query is reachable: $q"; exit 91; }\n'
+                      'shift\nqa_screen_locked "$1" "$2"; s=$?\nqa_unlocked "$1" "$2" && u=yes || u=no\necho "$s $u"'
+                      % (LOCK_QUERY, LOCK_QUERY), env, self.bin, wl, rt)
+        self.assertNotEqual(r.returncode, 91, r.stdout)
+        self.assertEqual(self.calls_made(), [], "a recorder was called")
+        return "%s %d" % (r.stdout.strip(), 1 if os.path.exists(self.asked) else 0)
+
+
+class LockGuard(LockBase):
+    """qa_screen_locked and qa_unlocked (H2): the four mistaken calls reach
+    the host's lock query, and its "locked", "cannot tell" or absence refuses."""
+
+    def setUp(self):
+        super().setUp()
+        self.answer(1)
+
+    def test_the_four_mistaken_calls_ask_the_host(self):
+        for rc, want in ((1, "1 yes 1"), (0, "0 no 1"), (2, "2 no 1"), (7, "2 no 1")):
+            self.answer(rc)
+            for why, env, wl, rt in self.hermetic_calls():
+                with self.subTest(case=why, host=rc):
+                    self.assertEqual(self.lock(env, wl, rt), want, why)
+
+    def test_no_host_query_refuses_the_four_mistaken_calls(self):
+        if shutil.which("hyprlock", path="/usr/bin:/bin"):
+            self.skipTest("hyprlock is installed here: a host before Omarchy 4 reads as unlocked")
+        path = self.no_answer()
+        for why, env, wl, rt in self.hermetic_calls():
+            env["PATH"] = path
+            with self.subTest(why):
+                self.assertEqual(self.lock(env, wl, rt), "2 no 0", why)
+
+    def test_what_it_cannot_judge_asks_the_host(self):
+        for why, env, wl in (("WAYLAND_SOCKET set", self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_SOCKET="3"),
+                              "wayland-0"),
+                             ("an empty display", self.env(XDG_RUNTIME_DIR=self.rt2), "")):
+            for rc, want in ((0, "0 no 1"), (1, "1 yes 1")):
+                self.answer(rc)
+                with self.subTest(case=why, host=rc):
+                    self.assertEqual(self.lock(env, wl, self.rt2), want, why)
+
+    def test_off_the_desk_the_host_is_not_asked(self):
+        # The desk's lock takes no key from a harness off the desk, so a
+        # cage is unlocked whatever the host would say.
+        self.answer(0)
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                self.assertEqual(self.lock(env, wl, rt), "1 yes 0", why)
+
+
+class LockGuardLive(LockBase):
+    """The same, toward the LIVE desk's socket: the host's query is still the
+    responder, so nothing asks the real desk whether it is locked."""
+
+    def test_the_four_mistaken_calls_ask_the_host(self):
+        calls = self.live_calls()
+        for rc, want in ((0, "0 no 1"), (2, "2 no 1"), (1, "1 yes 1")):
+            self.answer(rc)
+            for why, env, wl, rt in calls:
+                with self.subTest(case=why, host=rc):
+                    self.assertEqual(self.lock(env, wl, rt), want, why)
+
+
+class KeySkippable(Base):
+    """qa_key_skippable: a window-inactive refusal is a SKIP only off the desk."""
+
+    def skippable(self, env):
+        r = self.bash('QA_KEY_SKIP_INACTIVE=1\n'
+                      'qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" && echo skip || echo fail', env)
+        return r.stdout.strip()
+
+    def test_the_four_mistaken_calls_stay_a_fail(self):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                self.assertEqual(self.skippable(with_display(env, wl)), "fail", why)
+
+    def test_off_the_desk_it_is_a_skip(self):
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                self.assertEqual(self.skippable(with_display(env, wl)), "skip", why)
+
+    def test_the_live_desk_stays_a_fail(self):
+        for why, env, wl, rt in self.live_calls():
+            with self.subTest(why):
+                self.assertEqual(self.skippable(with_display(env, wl)), "fail", why)
 
 
 if __name__ == "__main__":
