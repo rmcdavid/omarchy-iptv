@@ -933,6 +933,60 @@ class ScenarioJudges(RunBase):
         self.each(judge, "fail=1 skip=0", "fail=0 skip=1")
 
 
+class PlayerWindowCounts(RunBase):
+    """player-scenario.sh's window counts (F-HARNESS-148's shape, this
+    round's rule-15 search): hyprctl is handed the instance the display
+    run.sh drives was judged to be, never the caller's own signature, and is
+    not asked at all off the desk. Red on d2aa137's scenario."""
+
+    def setUp(self):
+        super().setUp()
+        self.hypr = os.path.join(self.tmp, "hyprctl.log")
+        script(os.path.join(self.bin, "hyprctl"),
+               "#!/bin/sh\nprintf '%%s|%%s|%%s\\n' \"${HYPRLAND_INSTANCE_SIGNATURE-<unset>}\" "
+               "\"${XDG_RUNTIME_DIR-<unset>}\" \"$*\" >> '%s'\n"
+               "echo '[{\"class\":\"omarchy-iptv\",\"title\":\"T\",\"pid\":4242}]'\n" % self.hypr)
+        path = scenario("player-scenario.sh")
+        self.text = extract(path, r"^REAL_RUNTIME=", None, 1)
+        for start in (r"^desk_hyprctl\(\) \{$", r"^window_of\(\) \{$", r"^windows_named\(\) \{$"):
+            try:
+                self.text += extract(path, start, r"^\}$", 15)
+            except AssertionError:
+                if "desk_hyprctl" not in start:
+                    raise
+
+    def counts(self, env):
+        if os.path.exists(self.hypr):
+            os.unlink(self.hypr)
+        piece = os.path.join(self.tmp, "windows.sh")
+        with open(piece, "w") as fh:
+            fh.write(self.text)
+        r = subprocess.run([BASH, "-c", '. "$1" || exit 90\n. "$2"\necho "n=$(windows_named) w=$(window_of 4242)"',
+                            "h148", QA_LIB, piece], env=env, cwd=self.tmp, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 90, r.stderr)
+        return r.stdout.strip(), read_lines(self.hypr)
+
+    def test_the_desk_is_counted_on_the_instance_it_is(self):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                out, hypr = self.counts(with_display(env, wl))
+                self.assertEqual(out, "n=1 w=omarchy-iptv|T", why)
+                self.assertEqual(hypr, ["%s|%s|clients -j" % (SIG, self.rt)] * 2, why)
+        other = os.path.join(self.rt, "hypr", "othersig_h148")
+        os.makedirs(other)
+        with open(os.path.join(other, "hyprland.lock"), "w") as fh:
+            fh.write("4343\nwayland-79\n")
+        out, hypr = self.counts(with_display(self.env(HYPRLAND_INSTANCE_SIGNATURE="othersig_h148"), SOCKET))
+        self.assertEqual(hypr, ["%s|%s|clients -j" % (SIG, self.rt)] * 2, "another instance's signature")
+
+    def test_off_the_desk_hyprctl_is_not_asked(self):
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                out, hypr = self.counts(with_display(env, wl))
+                self.assertEqual((out, hypr), ("n= w=", []), why)
+
+
 REWIND_DRIVER = r'''
 set -u
 . "$1" || exit 90

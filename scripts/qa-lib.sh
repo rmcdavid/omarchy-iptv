@@ -2258,6 +2258,10 @@ qa_rss_settled() {
 #   types reads no data. Under cage it does map a surface for an instant
 #   (clip-scenario.sh's focus nudge rests on that), so a caller asks only
 #   where a change of keyboard focus is harmless.
+#   [2026-12-05, F-HARNESS-148's shape, found by its rule-15 search: wl-paste
+#   is asked about <display> with WAYLAND_SOCKET unset. libwayland takes a
+#   set WAYLAND_SOCKET's descriptor before WAYLAND_DISPLAY, so it asked
+#   whatever compositor the caller inherited, not the display it was handed.]
 qa_offer_listed() {
   local display=${1-} type=${2-} secs=${3:-10} producer=${4-} end out
   [[ -n $display && -n $type && $secs =~ ^[0-9]+$ ]] || return 2
@@ -2265,7 +2269,7 @@ qa_offer_listed() {
   secs=$((10#$secs))
   end=$(( ${EPOCHREALTIME/[.,]/} + secs * 1000000 ))
   while :; do
-    out=$(WAYLAND_DISPLAY=$display timeout 2 wl-paste --list-types 2>/dev/null)
+    out=$(env -u WAYLAND_SOCKET WAYLAND_DISPLAY="$display" timeout 2 wl-paste --list-types 2>/dev/null)
     [[ $'\n'$out$'\n' == *$'\n'"$type"$'\n'* ]] && return 0
     if [[ -n $producer ]] && ! kill -0 "$producer" 2>/dev/null; then return 3; fi
     (( ${EPOCHREALTIME/[.,]/} < end )) || return 1

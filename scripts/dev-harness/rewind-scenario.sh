@@ -435,7 +435,12 @@ cleanup() {
   local lpid
   if (( SERVER_OWNED )); then
     lpid=$(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
-    [[ -n $lpid ]] && kill "$lpid" 2>/dev/null
+    # [2026-12-05, F-HARNESS-114's shape, found by its open half's rule-15
+    # search: the pid the LISTENER names is not one this run recorded, and a
+    # server of ours that died could leave the port to another process. It
+    # is TERMed only through a pidfd whose process still names this run's
+    # fixture folder, $FIX, the server's last argument (qa_signal_named).]
+    [[ -n $lpid ]] && qa_signal_named TERM "$FIX" "$lpid"
   fi
   rm -rf "$FIX"
   # R16 restarted the harness against the slow-helper tree under $WORK, so

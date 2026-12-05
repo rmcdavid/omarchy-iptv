@@ -388,8 +388,22 @@ print(v)') || return 1
     "$ref" "$ver" "$DPLY27_CODE"
 }
 ppid_of()      { ps -o ppid= -p "$1" 2>/dev/null | tr -d ' '; }
+# hyprctl is handed the instance the display run.sh drives was judged to be
+# (qa_desk_instance, scripts/qa-lib.sh): its signature and runtime folder,
+# never the caller's own. hyprctl reads no Wayland display, so with the
+# caller's own signature it listed whatever instance that named -- the
+# desk's windows under a nested target, or none with the signature dropped
+# -- beside L_NESTED's judgement of another display. Off the desk, or where
+# the shared form will not judge, nothing is asked and nothing is printed.
+# F-HARNESS-148's shape, found by its rule-15 search (2026-12-05).
+desk_hyprctl() {
+  local inst
+  inst=$(qa_desk_instance "$(qa_harness_target "$REAL_RUNTIME")" "$REAL_RUNTIME")
+  (( $? == 1 )) || return 1
+  env -u WAYLAND_SOCKET XDG_RUNTIME_DIR="${inst#*$'\n'}" HYPRLAND_INSTANCE_SIGNATURE="${inst%%$'\n'*}" hyprctl "$@"
+}
 window_of() {
-  hyprctl clients -j 2>/dev/null | python3 -c '
+  desk_hyprctl clients -j 2>/dev/null | python3 -c '
 import json, sys
 pid = int(sys.argv[1])
 for c in json.load(sys.stdin):
@@ -399,7 +413,7 @@ for c in json.load(sys.stdin):
 ' "$1" 2>/dev/null
 }
 windows_named() {
-  hyprctl clients -j 2>/dev/null | python3 -c '
+  desk_hyprctl clients -j 2>/dev/null | python3 -c '
 import json, sys
 print(len([c for c in json.load(sys.stdin) if c.get("class") == "omarchy-iptv"]))' 2>/dev/null
 }

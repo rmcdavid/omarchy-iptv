@@ -952,6 +952,14 @@ elapsed() { python3 -c 'import sys; print("%.1f" % (float(sys.argv[1]) - float(s
 # found by a pattern that could match this shell.
 CAGE_PID=""; CAGE_CHILD=""; SHELL_STARTED=0; SHELL_PID=""; NESTED=""; ORPHANS=""; SLOW_PID=""
 kill_pid() { [[ -n ${1:-} ]] && kill -0 "$1" 2>/dev/null && { kill -TERM "$1" 2>/dev/null; wait "$1" 2>/dev/null; }; return 0; }
+# The slow listener of the Q and B37 segments, by the pid its LISTENER names
+# (ss), which this run did not record: TERMed only through a pidfd whose
+# process still names this run's port file, `$WORK/slow.port` or
+# `$WORK/slow2.port` (qa_signal_named). F-HARNESS-114's shape, found by its
+# open half's rule-15 search (2026-12-05): kill_pid and the cleanup TERMed
+# that pid unchecked, so a listener that had died and whose pid was reused
+# handed the TERM to whatever held it.
+kill_slow() { [[ -n ${1:-} ]] && qa_signal_named TERM "$WORK/slow" "$1" && wait "$1" 2>/dev/null; return 0; }
 # A helper the shell started, found among its children: SIGKILL through a
 # pidfd (qa_signal_named), only while its command line runs this run's
 # helper -- the tree under test's, or a slow tree staged under $WORK.
@@ -995,7 +1003,7 @@ cleanup() {
   # (D-SINK-102's conformance review).
   local p; for p in $ORPHANS; do kill_orphan "$p"; done
   # Q's slow listener, by the pid its LISTENER names (never a pattern)
-  [[ -n ${SLOW_PID:-} ]] && kill -TERM "$SLOW_PID" 2>/dev/null
+  kill_slow "${SLOW_PID:-}"
   # [2026-12-05, F-HARNESS-114: the cage goes through cage_stop, whose
   # signals are qa_cage_down's (named, through a pidfd); this TERMed the
   # child's reported pid unchecked.]
@@ -2522,6 +2530,8 @@ print("notice:%s mixed:%s files:%d off:%s" % (b.get("notice") or "none", ",".joi
   # both, and the CLI value is reported once and on no record.
   # The server is this scenario's own: its pid is read from the LISTENER
   # (never `$!`), recorded for cleanup(), and killed by that pid.
+  # [2026-12-05: TERMed through kill_slow, a pidfd whose process still
+  # names this run's port file (F-HARNESS-114's shape).]
   python3 - "$WORK/slow.port" "$D" >"$WORK/slow.log" 2>&1 <<'SLOW' &
 import http.server, sys, time
 body = open(sys.argv[2], "rb").read()
@@ -2566,7 +2576,7 @@ SLOW
   ck "Q2 CLI first: refused (reported once), then the add form: the form's guide URL stands on the new record, the CLI value nowhere" \
      "ok:$(qa_json_field "d['ok']" "$res") active:$(svc "['activeSourceKey']") on:$(rec_epg "$QKS") reports:$(reports) file:$(infile) epgUrl:$(stored_has epgUrl)" \
      "ok:true active:$QKS on:F reports:epgUrl:retired file:no epgUrl:no"
-  kill_pid "$SLOW_PID"; SLOW_PID=""
+  kill_slow "$SLOW_PID"; SLOW_PID=""
 
   echo "== V: the EDIT form -- a guide URL typed in the app after a refused CLI value stands at the switch (R21b; R19c's rig, the round-8 data-loss lens's P2) ($(elapsed) s)"
   # Lifted from the lens's aba-child.sh T=edit. With no source active the
@@ -3629,7 +3639,7 @@ json.dump(d, open(sys.argv[1], "w"))' "$STATE"; chmod 0600 "$STATE"
      "add:$(okf "$res") helper:$hrc probe:$(qa_json_field "'ok' if d.get('ok') else d.get('reason', '?')" "$probe") on-disk:$(sj "len(d['sources'])") d:$(sj "'$D' in [s['url'] for s in d['sources']]") slow:$(sj "'$SLOW2' in [s['url'] for s in d['sources']]") restart:$(qa_json_field 'len(d)' "$(ipc sources)")" \
      "add:true helper:0 probe:$(node -e 'const M = require(process.argv[1]); process.stdout.write(M.sourceErrorMessage("too_many"))' "$(qa_model_files "$PLUGIN_ROOT" | head -n 1)") on-disk:50 d:true slow:false restart:50"
   stop_shell
-  kill_pid "$SLOW_PID"; SLOW_PID=""
+  kill_slow "$SLOW_PID"; SLOW_PID=""
   fi   # --only: end of B20 .. B40
 
   echo "== P: the console sink, then teardown ($(elapsed) s)"

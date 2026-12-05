@@ -14,7 +14,11 @@ lead's call Y1 under the owner's standing authority of 2026-11-09).
 
 These tests drive qa_cage_down and qa_cage_up alone, then each script's own
 cage_stop and EXIT cleanup, taken out of its text (start and end anchors
-found within a bound, never a top level).
+found within a bound, never a top level), and the two listener stops this
+round's rule-15 search found with the same shape: key-scenario's slow
+listener and rewind-scenario's fixture server, each signalled by the pid the
+LISTENER names. And qa_offer_listed, which handed wl-paste the caller's own
+WAYLAND_SOCKET beside the display it was asked about (F-HARNESS-148's shape).
 
 Every process a test signals or expects signalled is a stand-in the test
 started itself (subprocess.Popen), recorded by that object's pid and reaped
@@ -34,6 +38,7 @@ gives each red count.
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -323,6 +328,91 @@ class ScriptStops(Base):
                 r = self.bash(body, piece, self.work, self.rt, bin_, timeout=60)
                 self.assertIn("argv0=%s\n" % os.path.join(self.work, "cage-child"), r.stdout, r.stdout + r.stderr)
                 self.assertIn("verdict=gone", r.stdout, r.stdout + r.stderr)
+
+
+class ListenerStops(Base):
+    """The two listener stops of this round's rule-15 search: a pid read off
+    the LISTENER (ss), never recorded, used to be signalled as read."""
+
+    def listener(self, argv_tail):
+        """A loopback listener this test starts; its command line ends with
+        argv_tail. Returns (proc, port)."""
+        code = ("import socket, sys, time\ns = socket.socket()\ns.bind(('127.0.0.1', 0))\ns.listen(1)\n"
+                "open(sys.argv[1], 'w').write(str(s.getsockname()[1]))\ntime.sleep(60)\n")
+        portfile = os.path.join(self.tmp, "port-%d" % len(self.procs))
+        proc = self.start([sys.executable, "-c", code, portfile] + argv_tail)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and not (os.path.exists(portfile) and os.path.getsize(portfile)):
+            time.sleep(0.05)
+        with open(portfile) as fh:
+            return proc, int(fh.read())
+
+    def test_key_scenario_slow_listener(self):
+        path = SCRIPTS["key"]
+        text = extract(path, r"^cleanup\(\) \{$", r"^\}$", 80)
+        try:
+            text += extract(path, r"^kill_slow\(\) \{", None, 1)
+        except AssertionError:
+            pass   # a tree from before it: the cleanup's own line is driven alone
+        piece = os.path.join(self.tmp, "key-slow.sh")
+        with open(piece, "w") as fh:
+            fh.write(text)
+        for call in ("cleanup", 'kill_slow "$SLOW_PID"'):
+            for named, want_alive in ((False, True), (True, False)):
+                with self.subTest(call=call, named=named):
+                    if call.startswith("kill_slow"):
+                        self.assertIn("kill_slow() {", text, "key-scenario.sh defines no kill_slow")
+                    proc = self.start([SLEEP, "60"] if not named else
+                                      [sys.executable, "-c", "import time; time.sleep(60)",
+                                       os.path.join(self.work, "slow.port")])
+                    body = ('WORK=$2 REAL_RUNTIME=$3 CAGE_PID="" CAGE_CHILD="" NESTED="" SHELL_STARTED=0\n'
+                            'SHELL_PID="" ORPHANS="" SLOW_PID=$4 EXPORT_DIR="" RUN=/bin/false\n'
+                            'kill_pid() { :; }\n. "$1"\n' + call + '\n')
+                    r = self.bash(body, piece, self.work, self.rt, str(proc.pid))
+                    os.makedirs(self.work, exist_ok=True)
+                    if want_alive:
+                        time.sleep(0.2)
+                        self.assertTrue(self.alive(proc), "a stranger was signalled: " + r.stderr)
+                    else:
+                        self.assertEqual(proc.wait(timeout=10), -15, "the slow listener was not TERMed: " + r.stderr)
+
+    def test_rewind_fixture_server(self):
+        text = extract(SCRIPTS["rewind"], r"^  if \(\( SERVER_OWNED \)\); then$", r"^  fi$", 12)
+        piece = os.path.join(self.tmp, "rewind-server.sh")
+        with open(piece, "w") as fh:
+            fh.write("stop_server() {\n  local lpid\n" + text + "}\n")
+        fix = os.path.join(self.tmp, "fixtures", "rewind")
+        for named, want_alive in ((False, True), (True, False)):
+            with self.subTest(named=named):
+                proc, port = self.listener([fix] if named else [])
+                r = self.bash('SERVER_OWNED=1 PORT=$2 FIX=$3\n. "$1"\nstop_server\n', piece, str(port), fix)
+                if want_alive:
+                    time.sleep(0.2)
+                    self.assertTrue(self.alive(proc), "a listener that is not the run's server was signalled")
+                else:
+                    self.assertEqual(proc.wait(timeout=10), -15, "the run's fixture server was not TERMed: " + r.stderr)
+
+
+class OfferListed(Base):
+    """qa_offer_listed asks wl-paste about the display it is handed, never
+    the descriptor an inherited WAYLAND_SOCKET names (F-HARNESS-148's shape)."""
+
+    def test_wl_paste_is_handed_the_display_alone(self):
+        bin_ = os.path.join(self.tmp, "bin")
+        os.makedirs(bin_)
+        log = os.path.join(self.tmp, "wl-paste.log")
+        script(os.path.join(bin_, "wl-paste"),
+               "#!/bin/sh\nprintf '%%s|%%s\\n' \"${WAYLAND_DISPLAY-<unset>}\" \"${WAYLAND_SOCKET-<unset>}\" >> '%s'\n"
+               "echo text/plain\n" % log)
+        for sock in ("3", ""):
+            with self.subTest(WAYLAND_SOCKET=sock):
+                if os.path.exists(log):
+                    os.unlink(log)
+                r = self.bash('export PATH="$1:$PATH"\nqa_offer_listed wayland-h148 text/plain 2; echo "rc=$?"\n',
+                              bin_, env={"WAYLAND_SOCKET": sock, "WAYLAND_DISPLAY": "wayland-caller"})
+                self.assertIn("rc=0", r.stdout, r.stderr)
+                with open(log) as fh:
+                    self.assertEqual(fh.read().splitlines(), ["wayland-h148|<unset>"])
 
 
 if __name__ == "__main__":
