@@ -25,10 +25,18 @@ started itself (subprocess.Popen), recorded by that object's pid and reaped
 through it in a cleanup; no test signals a pid it read from /proc, a file or
 ancestry. A "stranger" is a stand-in whose command line does not name the
 run; a "named" one carries an argv item beginning with the run's needle.
-The one end-to-end case starts its processes through qa_cage_up over a
-stand-in cage (a shell script that runs the child script, as cage does) with
-a 15 s bound, so anything a broken stop left ends by itself within 30 s.
-No compositor, Qt, player or Wayland client is in reach.
+Two end-to-end cases -- CageUpDown.test_the_child_runs_named_and_the_stop_ends_it
+and ScriptStops.test_each_script_starts_its_cage_through_the_shared_form --
+start their processes through qa_cage_up over a stand-in cage (a shell
+script that runs the child script, as cage does) with a 15 s bound, so
+anything a broken stop left ends by itself within 30 s; the child there is
+not a Popen of the test's, it is signalled by the shipping stop through
+qa_signal_named, and on a mutant whose stop TERMs it bare it is still alive
+by construction (its sleep has 15 s to run), so its pid cannot have been
+reused. [2026-12-05, the lead's settle: this said "The one end-to-end case"
+while there were two, the records recheck's finding.]
+No compositor, Qt, player or Wayland client is in reach, and `ss` is a stub
+naming this test's own stand-ins (the lead's settle Y12).
 
 H148_ROOT=<tree> runs these against another checkout (d2aa137, or a tree with
 one decision broken); docs/QA-RESULTS.md "F-HARNESS-114 and F-HARNESS-148"
@@ -38,7 +46,6 @@ gives each red count.
 import os
 import re
 import shutil
-import socket
 import stat
 import subprocess
 import sys
@@ -172,6 +179,36 @@ class CageDown(Base):
     def test_a_reported_pid_that_is_not_a_number_is_left(self):
         verdict = self.down(child="12ab")
         self.assertEqual(verdict, "left: child(12ab: not signalled)")
+
+    # [2026-12-05, the lead's settle (Y11), on the code recheck's mutants
+    # rRC2GONE and rDOWNLIVE, which passed every test the lane committed.]
+    def test_a_named_child_the_signal_cannot_reach_is_left(self):
+        # qa_signal_named's 2 (gone, unreadable or unsignalled), made by a
+        # python3 first on PATH that exits 2: the live named child is left
+        # alone and counted, never read as gone.
+        bin_ = os.path.join(self.tmp, "bin2")
+        os.makedirs(bin_)
+        script(os.path.join(bin_, "python3"), "#!/bin/sh\nexit 2\n")
+        c = self.named_child()
+        r = self.bash(DOWN, "", str(c.pid), "wayland-h148-none", self.work, self.rt,
+                      env={"PATH": bin_ + ":/usr/bin:/bin"})
+        self.assertNotEqual(r.returncode, 90, r.stderr)
+        time.sleep(0.2)
+        self.assertTrue(self.alive(c), "the child was signalled past a refusal")
+        self.assertEqual(r.stdout.strip(), "left: child(%d: not signalled)" % c.pid)
+
+    def test_a_child_already_gone_reads_gone_unsignalled(self):
+        # A stand-in this test started and has already collected: no process
+        # holds the pid (unless it was reused, when the named check refuses
+        # it), so the stop has nothing to signal and the child is gone.
+        c = self.start([SLEEP, "0"])
+        c.wait(timeout=10)
+        self.assertEqual(self.down(child=c.pid), "gone")
+
+    def test_a_reported_pid_past_the_kernels_ceiling_is_left(self):
+        for child in ("4194305", "99999999", "99999999999999999999"):
+            with self.subTest(child=child):
+                self.assertEqual(self.down(child=child), "left: child(%s: not signalled)" % child)
 
     def test_a_stranger_holding_cages_pid_is_counted_and_left_alone(self):
         s = self.stranger()
@@ -334,19 +371,6 @@ class ListenerStops(Base):
     """The two listener stops of this round's rule-15 search: a pid read off
     the LISTENER (ss), never recorded, used to be signalled as read."""
 
-    def listener(self, argv_tail):
-        """A loopback listener this test starts; its command line ends with
-        argv_tail. Returns (proc, port)."""
-        code = ("import socket, sys, time\ns = socket.socket()\ns.bind(('127.0.0.1', 0))\ns.listen(1)\n"
-                "open(sys.argv[1], 'w').write(str(s.getsockname()[1]))\ntime.sleep(60)\n")
-        portfile = os.path.join(self.tmp, "port-%d" % len(self.procs))
-        proc = self.start([sys.executable, "-c", code, portfile] + argv_tail)
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline and not (os.path.exists(portfile) and os.path.getsize(portfile)):
-            time.sleep(0.05)
-        with open(portfile) as fh:
-            return proc, int(fh.read())
-
     def test_key_scenario_slow_listener(self):
         path = SCRIPTS["key"]
         text = extract(path, r"^cleanup\(\) \{$", r"^\}$", 80)
@@ -377,20 +401,45 @@ class ListenerStops(Base):
                         self.assertEqual(proc.wait(timeout=10), -15, "the slow listener was not TERMed: " + r.stderr)
 
     def test_rewind_fixture_server(self):
-        text = extract(SCRIPTS["rewind"], r"^  if \(\( SERVER_OWNED \)\); then$", r"^  fi$", 12)
+        # [2026-12-05, the lead's settle (Y12), on the code recheck's
+        # must-fix: `ss` is a stub first on PATH that names only this test's
+        # own stand-ins. The lane's version read the host's real ss, so its
+        # red-first run on d2aa137 and its mutant mLPID, which TERM the first
+        # pid ss names for the port bare, could reach another listener of
+        # this account holding the same port number at another address (the
+        # recheck RAN that in a sandbox of its own: 2 runs in 6 listed the
+        # stranger first). And the stop now asks every pid ss names, so a
+        # stranger listed first no longer hides the run's own server.]
+        text = extract(SCRIPTS["rewind"], r"^  if \(\( SERVER_OWNED \)\); then$", r"^  fi$", 20)
         piece = os.path.join(self.tmp, "rewind-server.sh")
         with open(piece, "w") as fh:
             fh.write("stop_server() {\n  local lpid\n" + text + "}\n")
         fix = os.path.join(self.tmp, "fixtures", "rewind")
-        for named, want_alive in ((False, True), (True, False)):
-            with self.subTest(named=named):
-                proc, port = self.listener([fix] if named else [])
-                r = self.bash('SERVER_OWNED=1 PORT=$2 FIX=$3\n. "$1"\nstop_server\n', piece, str(port), fix)
-                if want_alive:
+        bin_ = os.path.join(self.tmp, "bin-ss")
+        os.makedirs(bin_)
+        port = 47123
+        for case in ("a stranger", "the run's server", "a stranger listed first, then the run's server"):
+            with self.subTest(case):
+                stranger = self.stranger() if "stranger" in case else None
+                server = (self.start([sys.executable, "-c", "import time; time.sleep(60)", fix])
+                          if "server" in case else None)
+                rows = []
+                if stranger:
+                    rows.append("127.0.0.3:%d" % port + " 0.0.0.0:* users:((\"sleep\",pid=%d,fd=3))" % stranger.pid)
+                if server:
+                    rows.append("127.0.0.1:%d" % port + " 0.0.0.0:* users:((\"python3\",pid=%d,fd=3))" % server.pid)
+                script(os.path.join(bin_, "ss"),
+                       "#!/bin/sh\necho 'State Recv-Q Send-Q Local Address:Port Peer Address:Port Process'\n"
+                       + "".join("echo 'LISTEN 0 1 %s'\n" % row for row in rows))
+                r = self.bash('SERVER_OWNED=1 PORT=$2 FIX=$3\n. "$1"\nstop_server\n', piece, str(port), fix,
+                              env={"PATH": bin_ + ":/usr/bin:/bin"})
+                if server:
+                    self.assertEqual(server.wait(timeout=10), -15,
+                                     "%s: the run's fixture server was not TERMed: %s" % (case, r.stderr))
+                if stranger:
                     time.sleep(0.2)
-                    self.assertTrue(self.alive(proc), "a listener that is not the run's server was signalled")
-                else:
-                    self.assertEqual(proc.wait(timeout=10), -15, "the run's fixture server was not TERMed: " + r.stderr)
+                    self.assertTrue(self.alive(stranger), "%s: a listener that is not the run's server was "
+                                    "signalled" % case)
 
 
 class OfferListed(Base):

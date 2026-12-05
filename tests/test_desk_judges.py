@@ -433,14 +433,57 @@ class LockGuard(LockBase):
             with self.subTest(why):
                 self.assertEqual(self.lock(env, wl, rt), "2 no 0", why)
 
-    def test_what_it_cannot_judge_asks_the_host(self):
+    def test_what_it_cannot_judge_is_cannot_tell_and_asks_nothing(self):
+        # [2026-12-05, the lead's settle of F-HARNESS-148 (Y10): this was
+        # test_what_it_cannot_judge_asks_the_host, F-HARNESS-145's contract,
+        # and it expected the host's answer ("0 no 1", "1 yes 1"). The host
+        # was asked with the caller's own instance, which is the defect Y10
+        # closes, and with no instance found there is none to hand it.]
         for why, env, wl in (("WAYLAND_SOCKET set", self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_SOCKET="3"),
                               "wayland-0"),
                              ("an empty display", self.env(XDG_RUNTIME_DIR=self.rt2), "")):
-            for rc, want in ((0, "0 no 1"), (1, "1 yes 1")):
+            for rc in (0, 1):
                 self.answer(rc)
                 with self.subTest(case=why, host=rc):
-                    self.assertEqual(self.lock(env, wl, self.rt2), want, why)
+                    self.assertEqual(self.lock(env, wl, self.rt2), "2 no 0", why)
+
+    def test_the_host_is_asked_about_the_instance_the_target_is(self):
+        # Y10 (2026-12-05): the host's query is `hyprctl -j monitors`, which
+        # asks the instance XDG_RUNTIME_DIR and HYPRLAND_INSTANCE_SIGNATURE
+        # name, not a display. So it is handed the instance whose lock names
+        # the judged socket, whatever the caller's own say: here its own
+        # signature, none, another instance's, and a scratch runtime folder.
+        other = os.path.join(self.rt, "hypr", "othersig_h148")
+        os.makedirs(other)
+        with open(os.path.join(other, "hyprland.lock"), "w") as fh:
+            fh.write("4343\nwayland-79\n")
+        os.mknod(os.path.join(self.rt, "wayland-79"), stat.S_IFSOCK | 0o600)
+        self.asked = os.path.join(self.tmp, "lock.asked")
+        script(os.path.join(self.bin, LOCK_QUERY),
+               "#!/bin/sh\nprintf '%%s|%%s|%%s\\n' \"${HYPRLAND_INSTANCE_SIGNATURE-<unset>}\" "
+               "\"${XDG_RUNTIME_DIR-<unset>}\" \"${WAYLAND_SOCKET-<unset>}\" >> '%s'\nexit 1\n" % self.asked)
+        sock = os.path.join(self.rt, SOCKET)
+        for why, env, wl, rt in (
+                ("its own signature", self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG), SOCKET, self.rt),
+                ("a dropped signature", self.env(), SOCKET, self.rt),
+                ("another instance's signature", self.env(HYPRLAND_INSTANCE_SIGNATURE="othersig_h148"),
+                 SOCKET, self.rt),
+                ("another instance's, the path absolute", self.env(HYPRLAND_INSTANCE_SIGNATURE="othersig_h148"),
+                 sock, self.rt),
+                ("a scratch runtime folder", self.env(XDG_RUNTIME_DIR=self.rt2), sock, self.rt2),
+                ("a scratch one with another signature",
+                 self.env(XDG_RUNTIME_DIR=self.rt2, HYPRLAND_INSTANCE_SIGNATURE="othersig_h148"), sock, self.rt2)):
+            with self.subTest(why):
+                if os.path.exists(self.asked):
+                    os.unlink(self.asked)
+                self.assertEqual(self.lock(env, wl, rt), "1 yes 1", why)
+                # qa_screen_locked and qa_unlocked each asked once.
+                self.assertEqual(read_lines(self.asked), ["%s|%s|<unset>" % (SIG, self.rt)] * 2, why)
+        # The control: the other instance's own socket asks the other.
+        with self.subTest("the other instance's own socket"):
+            os.unlink(self.asked)
+            self.assertEqual(self.lock(self.env(), "wayland-79", self.rt), "1 yes 1")
+            self.assertEqual(read_lines(self.asked), ["othersig_h148|%s|<unset>" % self.rt] * 2)
 
     def test_off_the_desk_the_host_is_not_asked(self):
         # The desk's lock takes no key from a harness off the desk, so a
@@ -681,7 +724,12 @@ class RunTools(RunBase):
     WAYLAND_SOCKET (empty included) or a display that is not an absolute path
     before anything is asked, sent or captured, with exit 3. Each tool is a
     recorder first on PATH that writes what it was handed and reaches nothing.
-    Red on d2aa137's run.sh (FH145_ROOT names another tree)."""
+    Red on d2aa137's run.sh (FH145_ROOT names another tree).
+    [2026-12-05, the lead's settle: the function is qa_harness_target; and
+    "environment" means the display, since each tool gets the caller's
+    environment with WAYLAND_DISPLAY replaced and WAYLAND_SOCKET removed, or,
+    for hyprctl, XDG_RUNTIME_DIR and the signature replaced. The lock guard's
+    host query is handed that instance too (Y10).]"""
 
     def setUp(self):
         super().setUp()
@@ -786,6 +834,29 @@ class RunTools(RunBase):
                 self.assertEqual((rc, tools), (0, ["hyprctl|%s|%s|monitors -j" % (sig, REAL_RUNTIME),
                                                    "grim|%s|<unset>|-o STUB-OUT %s/shots/s.png"
                                                    % (sock, self.harness)]), "%s: %s" % (why, err))
+
+    def test_key_asks_the_lock_of_the_instance_the_display_is(self):
+        # Y10 (2026-12-05, the lead's settle): the lock guard's query is
+        # hyprctl's, so it is handed the instance whose lock names the judged
+        # socket, as shot's hyprctl is -- never the caller's own signature or
+        # runtime folder. Red on the lane's tip 5c8c2b5: it got the caller's.
+        other = os.path.join(self.rt, "hypr", "othersig_h148")
+        os.makedirs(other)
+        with open(os.path.join(other, "hyprland.lock"), "w") as fh:
+            fh.write("4343\nwayland-79\n")
+        script(os.path.join(self.bin, LOCK_QUERY),
+               "#!/bin/sh\nprintf '%%s|%%s\\n' \"${HYPRLAND_INSTANCE_SIGNATURE-<unset>}\" "
+               "\"${XDG_RUNTIME_DIR-<unset>}\" >> '%s'\nexit 1\n" % self.asked)
+        want = os.path.join(self.rt, SOCKET)
+        for why, env in (("another instance's signature", self.env(HYPRLAND_INSTANCE_SIGNATURE="othersig_h148")),
+                         ("a dropped signature", self.env()),
+                         ("a scratch runtime folder", self.env(XDG_RUNTIME_DIR=self.rt2))):
+            for verb in (("key", "--to-compositor", "j"), ("key", "j")):
+                with self.subTest(why, verb=verb):
+                    rc, tools, qs, asked, err = self.verb(dict(env, WAYLAND_DISPLAY=want), *verb)
+                    self.assertEqual(rc, 0, "%s: %s" % (why, err))
+                    self.assertEqual(read_lines(self.asked), ["%s|%s" % (SIG, self.rt)], why)
+                    self.assertEqual(tools[-1], "wtype|%s|<unset>|j" % want, why)
 
     VERBS = (("key", "j"), ("key", "--to-compositor", "j"), ("type", "j"), ("shot", "s"),
              ("shot", "--any-surface", "s"))

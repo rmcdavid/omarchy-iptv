@@ -1782,7 +1782,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # checked, the two listener stops and qa_offer_listed. Red on d2aa137 (22
 # of 23; the named-child control holds) and on 19 of 19 one-decision
 # mutants (docs/QA-RESULTS.md "F-HARNESS-114 and F-HARNESS-148").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3296}
+# 3296 -> 3301 the same day (the lead's settle of both rechecks of 5c8c2b5):
+# test_desk_judges' LockGuard and RunTools gain one each, the lock's host
+# query handed the judged instance (Y10), and tests/test_cage_stop.py's
+# CageDown three (Y11), red on 5c8c2b5 and on the mutants the recheck found
+# surviving (docs/QA-RESULTS.md "The rechecks of 5c8c2b5, settled").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3301}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

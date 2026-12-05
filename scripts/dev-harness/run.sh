@@ -1080,7 +1080,7 @@ refuse_if_locked() {
   case $rc in
     1) return 0 ;;
     0) echo "[run.sh] $1 REFUSED: the screen is LOCKED (hyprlock is running, or the host reports a session lock). A keystroke now registers as a FAILED UNLOCK ATTEMPT (CLAUDE.md parallel rule 6), so this refusal has no escape hatch." >&2 ;;
-    *) echo "[run.sh] $1 REFUSED: I cannot tell whether the screen is locked (the host's omarchy-hyprland-session-locked is missing, undetermined or silent), and a key typed at a lock prompt is a FAILED UNLOCK ATTEMPT (CLAUDE.md parallel rule 6). This refusal has no escape hatch." >&2 ;;
+    *) echo "[run.sh] $1 REFUSED: I cannot tell whether the screen is locked (the host's omarchy-hyprland-session-locked is missing, undetermined or silent, or the shared form cannot judge which compositor the display is, so there is no instance to ask), and a key typed at a lock prompt is a FAILED UNLOCK ATTEMPT (CLAUDE.md parallel rule 6). This refusal has no escape hatch." >&2 ;;
   esac
   return 1
 }

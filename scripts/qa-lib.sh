@@ -749,6 +749,20 @@ qa_pid_live() {
   [[ $st != Z && $st != X ]]
 }
 
+# qa_pid_present <pid>: 0 while /proc holds a process at <pid> that is not
+# a zombie, whatever account owns it -- qa_pid_live without its `kill -0`,
+# which fails with EPERM for another account's process. For a judge that
+# must not read a pid it cannot signal as gone (qa_cage_down's child, the
+# lead's settle Y11 of F-HARNESS-114, 2026-12-05).
+qa_pid_present() {
+  local st
+  [[ ${1-} =~ ^[1-9][0-9]*$ ]] || return 1
+  st=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  st=${st##*) }
+  st=${st%% *}
+  [[ -n $st && $st != Z && $st != X ]]
+}
+
 # qa_collect_child <pid>: collect a finished child's status if it is ours;
 # for a pid that is not our child bash says so and we say nothing. Only
 # called once qa_pid_live says the process is gone or a zombie, so this
@@ -1393,6 +1407,8 @@ qa_target_nested() {
 #       "${WAYLAND_DISPLAY-wayland-0}" (libwayland's default), so a set and
 #       empty one arrives empty; the harness passes the target it exports
 #       ("${WAYLAND_DISPLAY:-wayland-1}", run.sh's harness_env).
+#       [2026-12-05, F-HARNESS-148: run.sh passes qa_harness_target's
+#       absolute path, the same display made absolute.]
 #   <runtime-dir>  the folder a name is joined to: the caller's
 #       XDG_RUNTIME_DIR, or REAL_RUNTIME, which the harness reads from it.
 #
@@ -1586,22 +1602,45 @@ qa_off_desk() { qa_desk_verdict "$@" >/dev/null; }
 #        0 or 1 (its own 2, "undetermined", included), or it did not answer
 #        within 5 s. A caller treats 2 as locked: a guard that reads "I could
 #        not ask" as "unlocked" is the defect this replaces.
+#        [2026-12-05, Y10 below: and a target qa_desk_verdict will not judge
+#        (its 2), without asking the host.]
 #   The host's query is `omarchy-hyprland-session-locked` (Omarchy 4: exit 0
 #   locked, 1 unlocked, 2 undetermined; it reads `hyprctl -j monitors` and
 #   writes nothing), found on PATH or under ${OMARCHY_PATH:-/usr/share/omarchy}.
 #   `-x` on the pgrep is load-bearing: `-f` matched an ancestor shell whose
 #   command line held the word and refused every key with nothing locked.
+#   [2026-12-05, the lead's settle of F-HARNESS-148 (call Y10, under the
+#   owner's standing authority of 2026-11-09), on the code recheck's
+#   finding: the host's query is `hyprctl -j monitors`, and hyprctl reads no
+#   Wayland display -- it asks the instance $XDG_RUNTIME_DIR and
+#   $HYPRLAND_INSTANCE_SIGNATURE name (READ in the query and in hyprctl
+#   0.56.2's strings). It ran with the caller's own, so with two Hyprland
+#   instances of this uid and the caller's signature naming the unlocked
+#   one, a guard that judged the locked one read "unlocked". The query is
+#   now handed the instance qa_desk_instance found the target to be, as
+#   run.sh `shot` hands its hyprctl. And what the shared form will not judge
+#   (its 2) is "cannot tell" (2) here, asking nothing: there is no instance
+#   to hand, and until now it asked the host with the caller's own, which is
+#   this defect again. F-HARNESS-145's contract said such a target asks the
+#   host; this replaces that half of it.]
 qa_screen_locked() {
-  local wl=${1-} rt=${2-} q rc
+  local wl=${1-} rt=${2-} q rc inst irc=0 isig irt
   pgrep -x hyprlock >/dev/null 2>&1 && return 0
-  qa_off_desk "$wl" "$rt" && return 1
+  inst=$(qa_desk_instance "$wl" "$rt") || irc=$?
+  case $irc in
+    0) return 1 ;;
+    1) ;;
+    *) return 2 ;;
+  esac
+  isig=${inst%%$'\n'*} irt=${inst#*$'\n'}
   q=$(command -v omarchy-hyprland-session-locked 2>/dev/null) \
     || q="${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-hyprland-session-locked"
   if [[ ! -x $q ]]; then
     command -v hyprlock >/dev/null 2>&1 && return 1
     return 2
   fi
-  timeout 5 "$q" >/dev/null 2>&1; rc=$?
+  env -u WAYLAND_SOCKET XDG_RUNTIME_DIR="$irt" HYPRLAND_INSTANCE_SIGNATURE="$isig" \
+    timeout 5 "$q" >/dev/null 2>&1; rc=$?
   case $rc in
     0) return 0 ;;
     1) return 1 ;;
@@ -1859,6 +1898,9 @@ qa_cage_up() {
 #     that qa_signal_named will not signal -- it does not name the run (1),
 #     or it went or could not be read or signalled (2), or the reported pid
 #     is not a number -- is counted `left: child(...)`, never gone.
+#     [2026-12-05, the lead's settle (Y11): "a live process" is one /proc
+#     holds (qa_pid_present), another account's included, and a number past
+#     the kernel's pid ceiling is counted as a non-number is.]
 #   - cage's pid (CAGE_PID, `timeout`, the caller's own `$!`): waited on for
 #     5 s; if it is still up it is counted `left: cage(...)` and KILLed
 #     through qa_signal_named (its command line names <work>/cage-child.sh).
@@ -1871,9 +1913,15 @@ qa_cage_down() {
   local work=${1-} rt=${2-} i left="" rc sock
   QA_CAGE_VERDICT=""
   if [[ -n ${CAGE_CHILD:-} ]]; then
-    if [[ ! $CAGE_CHILD =~ ^[1-9][0-9]*$ || -z $work ]]; then
+    # [2026-12-05, the lead's settle (Y11): a reported pid past the kernel's
+    # ceiling (2^22) is "not signalled", as a non-number is; and whether a
+    # process holds the pid is read off /proc, not `kill -0`, which fails for
+    # another account's process (EPERM) and read it as gone. Such a pid now
+    # reaches qa_signal_named, which refuses it (its command line names
+    # nothing of the run), so it is counted left.]
+    if [[ ! $CAGE_CHILD =~ ^[1-9][0-9]{0,6}$ || -z $work ]] || (( CAGE_CHILD > 4194304 )); then
       left="$left child($CAGE_CHILD: not signalled)"
-    elif qa_pid_live "$CAGE_CHILD"; then
+    elif qa_pid_present "$CAGE_CHILD"; then
       rc=0; qa_signal_named TERM "$work/cage-child" "$CAGE_CHILD" || rc=$?
       case $rc in
         0) ;;
