@@ -236,7 +236,27 @@ only, and is refused against a nested compositor), and drops
 the socket named on line 2 of that signature's own
 `$XDG_RUNTIME_DIR/hypr/<signature>/hyprland.lock`, or any process carrying a
 cage's `WLR_BACKENDS` / `WLR_RENDERER` (`qa_target_nested` in
-`scripts/qa-lib.sh`, which `qa_key_skippable` asks too). A nested target can
+`scripts/qa-lib.sh`, which `qa_key_skippable` asks too). [2026-12-05,
+F-HARNESS-145: "nested" is `qa_off_desk`'s answer now, true only when
+`qa_desk_verdict` (`scripts/qa-lib.sh`) shows the target off the desk. That
+is the a11y probe's guard (F-HARNESS-143) made one function: the predicate
+asked about the absolute target under the caller's runtime folder and
+signature, under `/run/user/<uid>` with the caller's signature and with each
+instance folder's, and under the folder the resolved target sits in with
+each instance folder there, every time with `WLR_BACKENDS` and
+`WLR_RENDERER` unset and globbing put back; and `WAYLAND_SOCKET` set, an
+empty display, `realpath`, `sed` or `id` missing, an `id` naming no uid, and
+a name with no absolute runtime folder refused as "cannot judge", which
+every judge treats as the desk. Asked once under the caller's runtime and
+signature, the bare predicate read a dropped signature, an absolute path or
+a link to the desk's socket under a scratch runtime folder, and a stray
+`WLR_` variable as nested; every judge in the harness asks the shared form
+now -- `harness_env`, the key guard and `shot` here, `qa_screen_locked`,
+`qa_key_skippable`, text-, player- and rewind-scenario, id-rotate-scenario's
+headless-only guard (F-HARNESS-147) and the ply28-p13 spike -- and
+`tests/test_desk_judges.py` drives each alone. What stays open is in the
+function's header: a hard link or bind mount of the desk's socket, a desk
+that is not Hyprland, an unreadable lock, and deliberate acts.] A nested target can
 be handed a stand-in instead, `OMARCHY_IPTV_HARNESS_SIGNATURE=<word>`
 (D-PIP-8: the service reads an unset signature as no Hyprland session and
 hides PiP, so pip-scenario.sh hands it `harness`); it is refused when the
@@ -387,7 +407,11 @@ found, rather than typing into an unknown surface. Two refusals:
   `pgrep -x hyprlock` -- `-x`, the process *name*, because `-f` matched an
   ancestor shell whose command line merely contained the word and refused
   every keystroke with nothing locked. Then, when the keys go to the session's
-  own Hyprland, the host's `omarchy-hyprland-session-locked`: Omarchy 4 has no
+  own Hyprland [since 2026-12-05, F-HARNESS-145: unless `qa_off_desk` shows
+  them off the desk -- until then a dropped signature, an absolute path or a
+  link to the desk's socket under a scratch runtime folder, or a stray
+  `WLR_` variable read as nested and answered "not locked" unasked], the
+  host's `omarchy-hyprland-session-locked`: Omarchy 4 has no
   hyprlock and locks with the shell itself, so the name alone could never
   refuse there (F-HARNESS-85). An answer that is neither "locked" nor
   "unlocked" -- the host's own "undetermined", a query that is missing on a
@@ -495,6 +519,8 @@ So under a cage:
   guide window there is the guide failing to take the keyboard -- which m3
   grades on the desk -- and it stays a FAIL (`qa_key_skippable` in
   `scripts/qa-lib.sh`). "The session's own" is `qa_target_nested`'s answer
+  [since 2026-12-05 anything `qa_off_desk` does not show off the desk,
+  F-HARNESS-145]
   for the keys' `WAYLAND_DISPLAY` (F-HARNESS-47): until 2026-10-26 it was
   "the signature is set", so a cage rig that inherited the owner's
   signature read its cage keys as desk FAILs. The refusal's own words follow

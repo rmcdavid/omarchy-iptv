@@ -1770,7 +1770,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # 3207 -> 3208 on 2026-12-03 (F-HARNESS-143, the lead's fifth settle, the
 # review of b33005e): walk.py hands the check Qt's environment less
 # BASH_SOURCE; one test more, red on b33005e's walk.py.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3208}
+# 3208 -> 3272 on 2026-12-05 (F-HARNESS-145, lane-fh145): re-levelled to the
+# tree. 3234 at 719637c, 26 of them added by the runs since 2026-12-03
+# without a re-level; and tests/test_desk_judges.py's 38, every judge of the
+# desk driven alone, red on 719637c (32 of 38) and on 15 of 17 one-decision
+# mutants (docs/QA-RESULTS.md "F-HARNESS-145").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3272}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

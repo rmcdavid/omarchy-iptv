@@ -37,7 +37,13 @@ Sources rows a shown guide published (D-A11Y-16) -- and realised one of the
 Tracks panel's four nodes. A shown window MAPS on the compositor its
 environment names, so `scripts/a11y-probe.sh` refuses, before it builds
 anything, a target one of its questions SHOWS to be the desk's (exit 3, one
-sentence): the socket `WAYLAND_DISPLAY` names, resolved to an absolute path,
+sentence). [2026-12-05, F-HARNESS-145: the questions and every refusal
+below but the last are `qa_desk_verdict` in `scripts/qa-lib.sh` now, asked
+the same way, which every judge of the desk in the harness asks; the probe
+calls it with `WAYLAND_DISPLAY` as libwayland reads it and keeps its own
+no-socket refusal. `walk.py` still asks `a11y-probe.sh --target-check`, and
+`tests/test_a11y_probe_target.py` holds the guard with its assertions
+unchanged.] The questions: the socket `WAYLAND_DISPLAY` names, resolved to an absolute path,
 read by `qa_target_nested` as the session's own under the caller's runtime
 folder and signature, under `/run/user/<uid>` with the caller's signature,
 or under `/run/user/<uid>` with each instance folder's signature, or under

@@ -23,13 +23,16 @@ refusals.
 No compositor, Qt, player, wtype, grim or hyprctl is in reach:
   - every child runs under a constructed environment whose PATH starts with
     recorders for hyprctl, grim, wtype, qs, quickshell, qml, qml6, mpv,
-    cage, wl-copy and wl-paste that log their argv and exit 97, and with
-    OMARCHY_PATH naming an empty tree; a case that needs one to answer
-    (qs's focus reply, hyprctl's monitors, the host's lock query) puts a
-    responder there instead, which never reaches a display;
+    cage, wl-copy, wl-paste and the host's lock query that log their argv
+    and exit 97, and with OMARCHY_PATH naming an empty tree; a case that
+    needs one to answer (qs's focus reply, hyprctl's monitors, the host's
+    lock query, a stand-in cage that runs its child) puts a responder there
+    instead, which never reaches a display;
   - the host's lock query, omarchy-hyprland-session-locked, is never run
-    for real: a case that reaches it reaches the responder, and the cases
-    that must not reach it assert its log is empty.
+    for real: a case that reaches it reaches the recorder or a responder,
+    a case that needs it absent runs over a mirror of /usr/bin without it
+    (the real one is there), and each lock case first checks that the
+    query its PATH finds is the test's own.
 The hermetic cases fake the "session's own Hyprland" as a lock file in a
 temporary runtime folder, which is all qa_target_nested reads, with bare
 socket inodes made by mknod: nothing binds, listens or connects. The live

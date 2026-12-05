@@ -38319,3 +38319,255 @@ is unaffected.
 stderr only. Nothing was run in a cage or drawn on a display. Whether a
 later mpv keeps this line shape is not known; a shape it does not match
 reads as nothing ignored.
+
+## F-HARNESS-145: one form for every judge of the desk (lane-fh145, 2026-12-05)
+
+**What was wrong.** The harness had several judges of whether the compositor
+it is pointed at is the desk -- the session's own Hyprland -- and each asked
+`qa_target_nested` (scripts/qa-lib.sh) once, under the caller's runtime
+folder and signature. So each read the four mistaken calls the a11y probe's
+guard closed in five reviews (F-HARNESS-143, "D-A11Y-13 and D-A11Y-16" above)
+as nested: (a) a dropped HYPRLAND_INSTANCE_SIGNATURE, (b) an absolute path
+or (c) a link to the desk's socket under a scratch runtime folder, and (d) a
+stray WLR_BACKENDS or WLR_RENDERER. The worst was `qa_screen_locked`, which
+answered "not locked" on that answer before it asked the host, so
+`qa_unlocked` let a scenario type whatever the lock said. Base 719637c.
+
+### The calls (the lead's, under the owner's standing authority of 2026-11-09)
+
+- **H1, one form.** Done as `qa_desk_verdict` with `qa_off_desk` (below);
+  scripts/a11y-probe.sh's guard calls it and keeps only the no-socket
+  refusal; tests/test_a11y_probe_target.py is green with every assertion
+  unchanged (27 of 27; no message text the tests read had to change). The
+  open side is in the function's header.
+- **H2, the lock guard.** `qa_screen_locked` takes its nested shortcut only
+  when `qa_off_desk` is true; the desk and anything the form will not judge
+  fall through to the host's query, whose "cannot tell" refuses as before.
+  `qa_unlocked` follows. No test runs the host's query: a recorder or a
+  responder stands first on PATH, a mirror of /usr/bin without it where a
+  case needs it absent, and each case checks the real one is not reachable.
+- **H3, every judge.** Each caller asks `qa_off_desk` (table below), keeping
+  its own layer: run.sh key's focus check, rewind's name check, `shot`'s
+  `--any-surface`, trials.sh's signature requirement. The ply28-p13 spike is
+  **kept and fixed, not retired**: its files still run as written (the
+  RESULT file of 2026-11-28 records them), and the shared form makes trials.sh's
+  refusal able to fire, where the bare predicate could not once the next
+  line's requirement held. No caller was left on the bare predicate.
+- **H4, tests driven alone.** tests/test_desk_judges.py (below), with the
+  floors re-levelled: PY_TESTS_MIN 3208 -> 3272 (the tree's count: 3234 at
+  719637c, 26 of them added by runs since 2026-12-03 without a re-level, and
+  this file's 38); qa-lib-test.sh's 905 unchanged (its three amendments add
+  no check).
+- **H5, live.** Three cage runs, below; nothing that ran before is refused.
+- **H6, rule 15.** Below; F-HARNESS-147 found and fixed, F-HARNESS-148 filed.
+- **H7, records.** This section, docs/STATUS.md (F-HARNESS-145 fixed on dev,
+  F-HARNESS-147, F-HARNESS-148, a bracket on F-HARNESS-143, the decisions
+  log), scripts/dev-harness/README.md and tests/a11y/README.md.
+- **H8, scope.** Harness and tests only: no file on release.py's ALLOWLIST
+  changed, and `release.py check` reads 47 files.
+- **H9, order.** The form and its tests (36e73b3), the qa-lib callers
+  (ce82bfa), the probe (40278c4), run.sh (8e4c0a8), the scenarios and the
+  spike (f5caf3d), the cage runs on f5caf3d, then the records and the gate.
+
+### The shared form's contract
+
+`qa_desk_verdict <wayland-display> <runtime-dir>`. `<wayland-display>` is
+the display the caller's clients will connect to, as WAYLAND_DISPLAY names
+it; a caller that hands its clients WAYLAND_DISPLAY unchanged passes
+`"${WAYLAND_DISPLAY-wayland-0}"` (the probe), the harness passes the target
+it exports, `"${WAYLAND_DISPLAY:-wayland-1}"`. `<runtime-dir>` is the folder
+a name is joined to (XDG_RUNTIME_DIR, or the harness's REAL_RUNTIME). Its
+status is its answer and its reason one line on stdout:
+
+| status | stdout | meaning |
+|---|---|---|
+| 0 | nothing | no question shows the target to be the session's own |
+| 1 | `<display> (<target>) is the session's own compositor` | a question shows it is |
+| 2 | why it will not judge | WAYLAND_SOCKET set (empty included), an empty display, realpath, sed or id missing, an `id` naming no uid, a name with a runtime folder that is empty or not absolute |
+
+The questions are the probe guard's, unchanged: the predicate about the
+absolute target (i) under `<runtime-dir>` and the caller's signature, (ii)
+under `/run/user/<uid>` and the caller's signature, (iii) under
+`/run/user/<uid>` with each instance folder there, (iv) under the folder the
+resolved target sits in with each instance folder there; `<uid>` from
+`id -u`; every question with WLR_BACKENDS and WLR_RENDERER unset and
+globbing put back. The body runs in a subshell, so the caller's options and
+wlroots variables are its own after the call (a test holds it). An
+inherited GLOBIGNORE is no lever: bash 5.3.20 imports its value and does not
+apply it (RAN 2026-12-05: `env GLOBIGNORE='*' bash -c 'for d in "$1"/hypr/*/'`
+listed the folder; set inside the shell, it hid it). `qa_off_desk` is
+`qa_desk_verdict "$@" >/dev/null`, true only on 0. A judge acts as nested
+only on 0.
+
+### Each judge, before and after
+
+| judge | file | before (719637c) | after |
+|---|---|---|---|
+| the probe's guard | scripts/a11y-probe.sh | the questions, its own copy | calls qa_desk_verdict; keeps the no-socket refusal |
+| qa_screen_locked, qa_unlocked | scripts/qa-lib.sh | nested by the bare predicate: "not locked", the host unasked | nested only by qa_off_desk; else the host's query |
+| qa_key_skippable | scripts/qa-lib.sh | a window-inactive refusal skippable on the bare predicate | only on qa_off_desk |
+| harness_env | scripts/dev-harness/run.sh | the bare predicate: the stand-in signature and the refused DISPLAY opt-in | qa_off_desk |
+| require_guide_focus (key, type, shot) | scripts/dev-harness/run.sh | the bare predicate: the cage's wording, no settle | qa_off_desk |
+| shot's monitor | scripts/dev-harness/run.sh | the bare predicate: a misjudged desk captured whole | qa_off_desk |
+| m3's shot wrapper, key_sent | scripts/dev-harness/m3-scenario.sh | through qa_key_skippable, qa_unlocked | the same calls, now the shared form |
+| the window choice | scripts/dev-harness/text-scenario.sh | the bare predicate: a floating window on a misjudged desk | qa_off_desk |
+| L_NESTED | scripts/dev-harness/player-scenario.sh | the bare predicate about `${WAYLAND_DISPLAY:-}`: an unset display read as nested while run.sh drove wayland-1 | qa_off_desk about `${WAYLAND_DISPLAY:-wayland-1}` |
+| cage_start | scripts/dev-harness/rewind-scenario.sh | the name check and the bare predicate with the caller's signature | the name check and qa_off_desk with it |
+| display_guard (F-HARNESS-147) | scripts/dev-harness/id-rotate-scenario.sh | the name wayland-1 alone | the name, or anything qa_off_desk does not show off the desk |
+| the refusals | spikes/ply28-p13/trials.sh, scenario.sh | the bare predicate; trials.sh's could not fire with its next line's requirement met | qa_off_desk |
+| qa_unlocked's callers | argv-, tls-, text-, rewind- (desk arm), m3-scenario | through qa_screen_locked | the same call, now the shared form (READ; the call is driven through qa_screen_locked) |
+
+### Tests (RAN)
+
+tests/test_desk_judges.py, 38 tests in 10 classes, each run with recorders
+for hyprctl, grim, wtype, qs, quickshell, qml, qml6, mpv, cage, wl-copy,
+wl-paste and the host's lock query first on PATH (each logs and exits 97; a
+case that needs an answer puts a responder there that never reaches a
+display) and OMARCHY_PATH an empty tree. The fake desk is a lock file in a
+temporary runtime folder with mknod socket inodes; the live cases read the
+desk's lock read only and skip without one. A scenario's own judgement is
+taken out of its text with anchors and run (qa_extract's rule: start and end
+found within a bound, never a top level), and rewind's cage_start beside a
+stand-in cage, qa-lib-test.sh's rcg shape.
+
+| class | tests | what |
+|---|---|---|
+| DeskVerdict | 11 | the four calls, the cage controls, refusals, missing tools, an `id` that lies, inherited options, the caller's options kept, qa_off_desk |
+| DeskVerdictLive | 4 | the four calls, an exported UID/EUID (1001, 0), an `id` that lies, an inherited noglob, against the live lock |
+| LockGuard | 4 | the four calls reach the host (answers 1, 0, 2, 7), no host query refuses, refusals reach the host, a cage does not ask |
+| LockGuardLive | 1 | the four calls against the live lock reach the host (a responder) |
+| KeySkippable | 3 | the four calls and the live desk stay a FAIL; a cage is a SKIP |
+| RunHarnessEnv | 3 | no stand-in signature and the DISPLAY opt-in honoured for the four calls and the live desk; a cage the nested branch |
+| RunKey | 2 | run.sh key: the four calls ask the lock and are worded as the desk; a cage gets the cage hint, no lock question |
+| RunShot | 2 | run.sh shot: the four calls ask hyprctl and name the monitor; a cage is captured whole |
+| ScenarioJudges | 6 | text-scenario's window, player-scenario's L_NESTED (and an unset display), id-rotate's guard (and the display lane), ply28 trials.sh and scenario.sh, m3's shot wrapper |
+| RewindCageStart | 2 | the four calls refused, two cages driven |
+
+Amended committed checks, old and new expectation in each one's comment:
+tests/test_harness_display.py `test_a_cage_child_is_nested_whatever_socket_it_names`
+(now `..._by_its_socket_not_by_its_wlroots_variables`: the desk's socket with
+WLR_ set was ("<unset>", "<unset>"), is ("<unset>", SIG); the cage half
+kept) and `test_a_signature_naming_no_instance_is_dropped_against_any_target`
+(now `..._off_the_desk`: toward the desk's socket ("<unset>", "<unset>"), now
+the signature as given; the cage half kept) -- both red on 719637c (RAN,
+FH47_ROOT); qa-lib-test.sh's rewind control "a nested display none of those
+names is driven, with no signature" (`0|0|gone|accepted`, now the
+dropped-signature case `2|1|gone|refused`), and two cases made hermetic
+(fg_qa_key without a signature, and the first half of the "m3's shot wrapper
+calls says the same" check), which kept the runner's own display and runtime
+with the signature dropped: from the desk's terminal they asked about the
+desk itself. qa-lib-test.sh 905 passed, 0 failed (RAN gate-like, three times
+over the round).
+
+| tree | red tests of 38 | subtest failures |
+|---|---|---|
+| f5caf3d (the tip) | 0 | 0 |
+| 719637c | 32 (the six cage controls hold) | 209 |
+| f5caf3d with the scenario and spike files at 719637c | 6 (text, player, id-rotate, both ply28, rewind) | 52 |
+
+### The mutant table (each one decision broken, the whole file run)
+
+| mutant | decision broken | red tests | subtest failures |
+|---|---|---|---|
+| mR_ii_iii | questions (ii) and (iii) dropped (the real-runtime question) | 0 | 0 -- survives |
+| mR_iii | question (iii) dropped | 0 | 0 -- survives |
+| mIV | question (iv) dropped (the resolved-folder question) | 20 | 83 |
+| mWLR | the wlroots unset dropped | 20 | 56 |
+| mGLOB | the glob restore dropped | 3 | 6 |
+| mSOCK | the WAYLAND_SOCKET refusal dropped | 3 | 5 |
+| mEMPTY | the empty-display refusal dropped | 3 | 4 |
+| mRTNAME | the name-without-runtime refusal dropped | 1 | 2 |
+| mUID | `$UID` for `id -u` | 1 | 1 |
+| mIDNUM | the uid check dropped | 1 | 1 |
+| mTOOLS | the tool check dropped | 1 | 3 |
+| mSUB | the body not in a subshell (its options leak) | 1 | 1 |
+| mLOCK | qa_screen_locked's old shortcut restored | 5 | 58 |
+| mSKIP | qa_key_skippable's old predicate restored | 3 | 24 |
+| mENV | harness_env's old predicate restored | 2 | 12 |
+| mFOCUS | require_guide_focus's old predicate restored | 1 | 6 |
+| mSHOT | shot's old predicate restored | 1 | 6 |
+
+mR_ii_iii and mR_iii survive, as the probe's records say of its own m1 and
+mU: (ii) and (iii) answer alone only for a desk whose socket sits outside
+its own runtime folder, which no test can build without writing under
+/run/user, and (iv) answers every case the tests can build. Through the
+probe's own test file the same mutants read: mIV 1 red, mWLR 3, mGLOB 2,
+mSOCK 3, mRTNAME 1, mUID 1, mIDNUM 1, and mEMPTY 0 -- the probe's
+no-socket refusal is a second layer for an empty display, which the shared
+form's own tests pin (mEMPTY 3 red here). Kept: the mutant script and every
+log, scratchpad/lane-fh145/ (mutate.py, logs/T-*.log).
+
+### The cage runs (RAN, the committed tip f5caf3d, a clone)
+
+Each run as the reference's rig ran it: a nested headless cage
+(`WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`) on
+scripts/dev-harness/private-bus.sh's private D-Bus, with DISPLAY,
+WAYLAND_DISPLAY, WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE,
+QT_QPA_PLATFORMTHEME and OMARCHY_IPTV_HARNESS_DIR unset and a scratch
+TMPDIR and XDG_RUNTIME_DIR, under the heavy lock; the crash journal 89
+before and after every run.
+
+| run | when | what | verdict |
+|---|---|---|---|
+| C1 | 08:28:27-08:30:21 | scripts/a11y-probe.sh as the cage's child (the reference's cagerun.sh and probe.sh, paths mine) | **380 checks, 0 failures, on baseline**; its node lists byte-identical to the fifth settle's L3, the fourth's L2 and the third's L1 |
+| C2 | 08:30:43-08:30:56 | text-scenario.sh as the cage's child | **7 passed, 0 failed**: the harness in a floating window, T2 "resultList holds its page of 16 delegates, the HIDDEN channelWall holds no caption", T4 through the real Ctrl+G typed through qa_unlocked and run.sh key (transcript text-20261205-083043-2281144) |
+| C3 | 08:31:44-08:32:26 | clip-scenario.sh live, its own cage, on a private bus | **20 passed, 0 failed**, its keys through run.sh key toward its own cage, every check it has (19) (transcript clip-20261205-083144-2282664) |
+
+C3 is the case the cage's child does not cover: the scenario's own
+environment carries no wlroots variable, so its keys are judged off the desk
+by their socket alone. The transcripts are kept beside the runs
+(scratchpad/lane-fh145/runs/C2, C3).
+
+### Searched (rule 15)
+
+- **Every caller of `qa_target_nested`**, by name and by shape (a judge that
+  reads a lock, a signature or a display to decide): all moved, and nothing
+  asks it bare but the shared form itself, qa-lib-test.sh's own section on
+  the predicate, and tests/test_a11y_probe_target.py's planted stand-in.
+- **Reads of WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE or
+  XDG_RUNTIME_DIR that judge a target.** Found and fixed:
+  id-rotate-scenario's display_guard (F-HARNESS-147). Cleared: the
+  cage_start name checks of clip-, key-, logo- and open-scenario,
+  spikes/first-open and the ply28-p13 rig, which judge the display their
+  own cage reported -- a cage binds a free name in its own runtime folder,
+  taking its lock first, so what it reports is its own socket whatever the
+  caller's environment says; and the barconfig-window, codebehind-reload
+  and ply28-p13 rigs, which refuse any inherited DISPLAY, WAYLAND_DISPLAY or
+  signature before they start their own cage.
+- **`hyprctl` and `grim`.** run.sh's `shot` (moved) and player-scenario's
+  window counts (behind L_NESTED, moved). Cleared: qa-live.sh,
+  qa-coverage.py, qa-player-scenarios.sh and spikes/live-rewind's
+  design_pass.py are desk tools by design, run by the display holder, and
+  judge nothing; every scenario that starts a shell puts stub-hyprctl.py
+  first on its PATH.
+- **The keystroke paths.** run.sh key and type (moved); qa_key, m3's
+  key_sent, text-scenario and rewind's desk arm (through run.sh key and
+  qa_unlocked); qa-sources-scenarios.sh's `keys` (run.sh key, behind its own
+  guide-open check); clip-scenario's virtual keyboard
+  (`WAYLAND_DISPLAY=$NESTED wtype -s`, toward its own cage after its name
+  check). Found and filed: run.sh key's wtype connects where libwayland's
+  own order leads -- WAYLAND_SOCKET, then WAYLAND_DISPLAY or wayland-0 --
+  not to the display its guards judged (F-HARNESS-148, P4, READ).
+- **Python under tests/ that starts Qt.** host_v4.py,
+  test_bar_shown_names.py, test_host_load_patch.py, test_logo_chunks.py and
+  test_proto_v4.py set QT_QPA_PLATFORM=offscreen in the environment they
+  build, so no window maps; tests/a11y/walk.py and run_private_bus.py ask
+  the probe's guard, now the shared form; fidelity.py starts nothing.
+
+### Not run, and what stays open
+
+- The real host lock query and the desk's own lock were never asked: every
+  case that reaches the query reaches a responder.
+- (ii) and (iii) stay a belt that no test can make load-bearing (above).
+- The open side is the shared form's header, for every caller: a hard link,
+  a bind mount or another mount namespace's path to the desk's socket, a
+  desk that is not Hyprland, the predicate's unreadable-lock answers, and
+  deliberate acts (a replaced bash, realpath, sed, id or library; code run
+  in the caller's shell). READ, not driven here.
+- harness_env takes the desk's branch for anything the form will not judge,
+  so a cage's child that also inherits WAYLAND_SOCKET keeps an inherited
+  signature; the scratch runtime holds no `hypr/` (F-HARNESS-48), so it
+  reaches no compositor. READ.
+- argv- and tls-scenario's qa_unlocked lines were not driven from their own
+  text; they call the function LockGuard drives.
+- F-HARNESS-148 is filed, not built.
