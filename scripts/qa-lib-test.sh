@@ -2063,8 +2063,15 @@ console.log([H.newKeyKind(M, other, url), H.newKeyKind(M, hash, " " + url + " ")
 # own, its pid read from the LISTENER (ss -ltnp on its port, never `$!`, the
 # rule the round-2 live pass learned), and cleanup() kills that pid on every
 # exit. R27c (2026-10-20) adds B37's, the same shape: 1 -> 2 readers.
+# [Amended 2026-12-05, F-HARNESS-114's rule-15 sibling (lane-h148): the
+# expectation "2 1" is unchanged. OLD: cleanup's line was counted as
+# `kill -TERM "$SLOW_PID"`, which TERMed the pid the listener names
+# unchecked. NEW: it is counted as `kill_slow "${SLOW_PID:-}"`, which TERMs
+# it only through qa_signal_named against `$WORK/slow`; tests/test_cage_stop.py
+# (ListenerStops) drives kill_slow and the cleanup against a stranger and a
+# named stand-in.]
 is "key-scenario's Q and B37 read their slow listener's pid from ss -ltnp and cleanup kills that pid" \
-   "$(qa_count '^  SLOW_PID=""; for \(\(i = 0; i < 50; i\+\+\)\); do SLOW_PID=\$\(ss -ltnp 2>/dev/null \| grep ":\$SLOW_PORT "' "$KS") $(awk '/^cleanup\(\) \{/,/^\}/' "$KS" | grep -cE 'kill -TERM "\$SLOW_PID"')" "2 1"
+   "$(qa_count '^  SLOW_PID=""; for \(\(i = 0; i < 50; i\+\+\)\); do SLOW_PID=\$\(ss -ltnp 2>/dev/null \| grep ":\$SLOW_PORT "' "$KS") $(awk '/^cleanup\(\) \{/,/^\}/' "$KS" | grep -cE 'kill_slow "\$\{SLOW_PID:-\}"')" "2 1"
 # The two one-decision mutations the round-4 checks were seen red against
 # are PATCH FILES under spikes/key-mutations/ (the lead's ruling: never a
 # branch that can be merged by accident). Each must still APPLY to this

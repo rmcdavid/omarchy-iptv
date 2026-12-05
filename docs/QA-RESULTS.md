@@ -38817,8 +38817,14 @@ script it is handed, as a real cage does, instead of writing the display
 and pid itself and exec'ing a bare `sleep 20`; its expectation
 `0|2|1|0` is unchanged, and with the old stand-in the new cleanup would
 leave the bare sleep alone for its own 20 s (old and new beside each in
-its comment). qa-lib-test.sh 905 passed, 0 failed (RAN on b9b9340's tree,
-and in the gate).
+its comment). And qa-lib-test.sh's count "key-scenario's Q and B37 read
+their slow listener's pid from ss -ltnp and cleanup kills that pid": its
+expectation `2 1` is unchanged; the cleanup's line is counted as
+`kill_slow "${SLOW_PID:-}"` where it was `kill -TERM "$SLOW_PID"`, the
+unchecked TERM this round moved (old and new beside each in its comment).
+The first gate on 5278057 found it (904 passed, 1 failed: `2 0`, want
+`2 1`); this lane's qa-lib-test run on b9b9340 predated the Y3 change.
+qa-lib-test.sh otherwise 905 passed, 0 failed (RAN on b9b9340's tree).
 
 ### The mutant table (each one decision broken; both test files run, in the sandbox)
 
