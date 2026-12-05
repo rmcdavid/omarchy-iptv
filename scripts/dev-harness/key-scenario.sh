@@ -3403,7 +3403,13 @@ print(json.dumps(d))' "$1" "$KA" "$2" "$3"
     for ((i = 0; i < 30; i++)); do [[ $(pf "['stateSavesInFlight']") == 0 && $(pf "['stateSavePending']") == false ]] && break; sleep 0.1; done
     sleep 0.3
   }
-  r26_start() { start_shell --playlist none --source-key "$KA" || true; wait_for true 20 pf "['dirsReady']" >/dev/null || true; sleep 0.5; }
+  # [2026-12-05, F-HARNESS-61's rule-15 search (lane-fh61): r26_start took
+  # a start as settled 0.5 s after dirsReady, the shape wait_settled
+  # replaced -- B30's own comment already said that 0.5 s outlasted the
+  # start's `state mode` at idle and nothing bounded it under load, and
+  # B23..B29 and B31 stage on the file and its links straight after it. It
+  # waits for the settled start now, as A, B19, B30, B41 and PRIVATE do.]
+  r26_start() { start_shell --playlist none --source-key "$KA" || true; wait_for true 20 pf "['dirsReady']" >/dev/null || true; wait_settled || true; }
   okf() { qa_json_field "d['ok']" "$1"; }
 
   # B23..B25: S29 -- the link REPLACED at the path, three ways, each carrying
@@ -3742,7 +3748,10 @@ SLOW
 d = json.load(open(sys.argv[1])); d["sources"] = d["sources"][:49]; d["entryMigrated"] = True
 json.dump(d, open(sys.argv[1], "w"))' "$STATE"; chmod 0600 "$STATE"
   start_shell --playlist none --source-key "$KA" || true
-  wait_for true 20 pf "['dirsReady']" >/dev/null || true; sleep 0.5
+  # [2026-12-05, F-HARNESS-61's rule-15 search (lane-fh61): the add waits
+  # for the settled start, as A's adds do, where it waited 0.5 s after
+  # dirsReady.]
+  wait_for true 20 pf "['dirsReady']" >/dev/null || true; wait_settled || true
   res=$(ipc addSource "$SLOW2" "" "")
   sleep 1.0
   python3 "$PLUGIN_ROOT/bin/omarchy-iptv" state --state-dir "$SDIR" source add --url "$D" >/dev/null 2>&1; hrc=$?
