@@ -12,6 +12,10 @@
 # key, and ends every process by the pid it recorded (printed under
 # "== pids"): the cage, its child, each probe quickshell, each harness shell
 # (through run.sh's own pid file). Nothing is matched by pattern.
+# [2026-12-05, the lead's settle of F-HARNESS-114: the cage's child's pid is
+# one the child REPORTED, not one recorded, and the cage and its child are
+# signalled only through qa_signal_named against $WORK/cage-child, the name
+# qa_cage_up runs the child under (scripts/qa-lib.sh qa_cage_down).]
 #
 # Two arms:
 #   probe    floor.qml beside this file, a bare Quickshell config: a window's

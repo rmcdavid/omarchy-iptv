@@ -1791,6 +1791,22 @@ This project is built by role lanes running in separate git worktrees.
    names the pid that holds the port; kill that. Wait on a pid, a file, or a marker the watched process writes; kill
    by pid. If a pattern is unavoidable, anchor it and exclude your own pid,
    and say in a comment why the anchor is load-bearing.
+   **[2026-12-05, F-HARNESS-114's open half (lane-h148, and the lead's
+   settle; the lead's calls Y1, Y3 and Y12 under the owner's standing
+   authority of 2026-11-09): a pid the LISTENER names, or one a child
+   reports about itself, is not one this run recorded, so "kill that" above
+   means through `qa_signal_named` (`scripts/qa-lib.sh`: a pidfd, and a
+   signal only while the process's command line carries an item beginning
+   with the needle the caller passes, which must name this run). A process
+   that names nothing of the run is given a name first: `qa_cage_up` runs a
+   nested cage's child as `$WORK/cage-child` (`exec -a`), and
+   `qa_cage_down`, key-scenario's `kill_slow` and rewind-scenario's
+   fixture-server stop (which asks every pid `ss` names for its port) signal
+   through it. Sites that check the command line or the parent and then
+   signal by pid remain (F-HARNESS-114's row), and F-HARNESS-149 and
+   F-HARNESS-150 are open. A test that drives such a stop on an old tree or
+   a mutant hands `ss` a stub naming its own stand-ins: the real one can
+   name another listener of this account on the same port number.]**
    Never build a sleep from `read -t` over a process substitution or a
    pipe. A lane waited with `read -t 10 < <(:; exec cat /dev/zero)` under
    `timeout`, and when timeout's SIGTERM landed bash segfaulted in its own
@@ -1855,6 +1871,14 @@ This project is built by role lanes running in separate git worktrees.
    desk, and anything the function will not judge, ask the host, and every
    other judge of the desk in the harness asks the same function. Held by
    tests/test_desk_judges.py, which never runs the host's query.]**
+   **[2026-12-05, F-HARNESS-148 (the lead's settle, call Y10): the host's
+   query is `hyprctl -j monitors`, which asks the Hyprland instance its
+   `XDG_RUNTIME_DIR` and `HYPRLAND_INSTANCE_SIGNATURE` name, not a display,
+   and it ran with the caller's own. So with two instances of this account
+   it could answer for one about the other's display. It is handed the
+   instance `qa_desk_instance` found the target to be, and anything the
+   shared form will not judge is now "cannot tell" without asking the host,
+   not "ask the host" as the bracket above says.]**
    The harness checks this for you now:
    `run.sh key` and `run.sh type` refuse with exit 3 if hyprlock is running,
    and that refusal has no escape hatch. They also refuse unless the GUIDE
@@ -1862,6 +1886,22 @@ This project is built by role lanes running in separate git worktrees.
    compositor cannot be asked, because `hyprctl layers` carries no
    keyboard-focus field and `hyprctl activewindow` names the foreground
    toplevel while the overlay is receiving keys (measured 2026-10-06).
+   **[2026-12-05, F-HARNESS-148 (lane-h148 and the lead's settle; the lead's
+   calls Y2 and Y10 under the owner's standing authority of 2026-11-09):
+   `key`'s and `type`'s two questions, and `shot`'s focus question, are
+   asked about one display, `qa_harness_target`'s absolute path
+   (`scripts/qa-lib.sh`: `WAYLAND_DISPLAY`, `wayland-1` when it is unset or
+   empty, joined to the caller's runtime folder when it is a name). `key`'s
+   wtype and Shift primer and `shot`'s grim are handed that path as
+   `WAYLAND_DISPLAY` with `WAYLAND_SOCKET` removed, never the caller's own
+   display; `shot`'s hyprctl and the lock question's host query, which read
+   no display, are handed the Hyprland instance that display was found to
+   be. `key`, `type` and `shot` refuse with exit 3, before any question, a
+   set `WAYLAND_SOCKET` (empty included) and a display that is not an
+   absolute path; `--to-compositor` and `--any-surface` skip the focus
+   question only. Until then libwayland connected the tools where its own
+   order led: `WAYLAND_SOCKET`'s descriptor first, `wayland-0` when
+   `WAYLAND_DISPLAY` was unset.]**
 6b. A nested cage gets a PRIVATE D-Bus: a `dbus-daemon` started from a config
    with NO service directories (the shape `tests/a11y/run_private_bus.py`
    uses), never plain `dbus-run-session`. Its standard service directories let
@@ -1894,6 +1934,14 @@ This project is built by role lanes running in separate git worktrees.
    stays, because it is the ONLY layer for what a rig or a scenario driver
    starts itself, outside run.sh (F-HARNESS-55: player-scenario's P10
    starts a player from the driver's environment).
+   [2026-12-05, F-HARNESS-114 (lane-h148): clip-, key-, logo-, open- and
+   rewind-scenario.sh and the first-open spike start their cage through
+   `qa_cage_up`, which unsets DISPLAY, WAYLAND_DISPLAY and WAYLAND_SOCKET
+   for the cage and refuses a set WAYLAND_SOCKET before it starts anything,
+   because every tool a scenario hands `WAYLAND_DISPLAY=$NESTED` would
+   connect to that descriptor first. Four other rigs start a cage their own
+   way (the barconfig-window and codebehind-reload spikes, F-HARNESS-149;
+   the ply28-p13 rig; the filewatch spike).]
    A nested cage that will host the PLAYER runs it through run.sh's
    software-GPU lever -- `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1` beside
    `WAYLAND_DISPLAY=$NESTED`, or a scenario run inside the cage's child,

@@ -332,6 +332,7 @@ elapsed() { python3 -c 'import sys; print("%.1f" % (float(sys.argv[1]) - float(s
 # direct child: no wrapper, nothing setsid'd by us, so `$!` IS the process),
 # or by the pid the process wrote itself (cage's child). Nothing here is
 # found by pattern.
+# [2026-12-05, the lead's settle of F-HARNESS-114: the child's pid is one it REPORTED, and it is signalled only through qa_signal_named against $WORK/cage-child, the name qa_cage_up runs it under (scripts/qa-lib.sh qa_cage_down).]
 CAGE_PID=""; CAGE_CHILD=""; WTYPE_PID=""; PRODUCER_PID=""; PROBE_PID=""; SAMPLER_PID=""; SHELL_STARTED=0
 NESTED=""; T_OFFER=""; KEY_RC=0
 kill_pid() { [[ -n ${1:-} ]] && kill -0 "$1" 2>/dev/null && { kill -TERM "$1" 2>/dev/null; wait "$1" 2>/dev/null; }; return 0; }

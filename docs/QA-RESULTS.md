@@ -38692,6 +38692,16 @@ recorded in the decisions log.
 
 ### The calls (the lead's, under the owner's standing authority of 2026-11-09)
 
+[2026-12-05, the lead's settle (Y13), on the records recheck: within the
+calls below, these were lane-h148's own choices, not the lead's, and are
+ratified as the lead's call Y13 under the same authority: option (b) in Y1;
+`qa_harness_target` in qa-lib.sh rather than run.sh, and
+`qa_desk_verdict`'s third argument `instance` with `qa_desk_instance`, a
+change to F-HARNESS-145's shared form, in Y2; a dead child's pid read as
+gone, and `qa_cage_up`'s refusal of a set WAYLAND_SOCKET, in Y1; moving the
+two listener stops the earlier sweep had cleared, in Y3; and keeping the
+first-open spike rather than retiring it, in Y5.]
+
 - **Y1, the cage child.** Option (b): the child's script, its start and the
   stop's signals are ONE pair in scripts/qa-lib.sh, `qa_cage_up` and
   `qa_cage_down`, and all six scripts' `cage_start` and `cage_stop` call it
@@ -38728,7 +38738,9 @@ recorded in the decisions log.
   `--instance` help, not run: no Wayland display at all. It connects to
   `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock`, or the
   instance `--instance` names, with `/run/user/<uid>` for an unset
-  XDG_RUNTIME_DIR. So it needs something handed: the caller's own signature
+  XDG_RUNTIME_DIR [2026-12-05, the lead's settle: that fallback is
+  uncertain -- the same strings hold "can't send: no XDG_RUNTIME_DIR" -- and
+  moot here, since every caller hands XDG_RUNTIME_DIR]. So it needs something handed: the caller's own signature
   could name another instance than the display the guards judged, or none
   when it was dropped (one of the four mistaken calls). It is handed the
   instance `qa_desk_instance` names -- the signature and runtime folder of
@@ -38759,7 +38771,19 @@ recorded in the decisions log.
   cage, mpv, wl-copy, wl-paste, slurp and the host's lock query are
   bind-shadowed by a recorder, and the desk's Wayland and Hyprland sockets by
   a plain file), with the tests' own recorders first on PATH: every audit
-  log read 0 lines.
+  log read 0 lines. [2026-12-05, the lead's settle, on the records recheck:
+  two statements here are false as written. Two tests' stand-ins are not
+  the test's Popen: CageUpDown.test_the_child_runs_named_and_the_stop_ends_it
+  and ScriptStops.test_each_script_starts_its_cage_through_the_shared_form
+  start their child through the shipping qa_cage_up, bounded by its own
+  15 s, and the shipping stop signals it through qa_signal_named. And not
+  every audit log read 0 lines: djtip2's held one, test_harness_home's
+  probe of the shadowed mpv, and t0's two, the sandbox's self-test of its
+  shadowed wtype and hyprctl; nothing real was reached. Worse, the sandbox
+  had no network namespace, and test_rewind_fixture_server read the host's
+  real `ss`, so its red-first run on d2aa137 and the mutant mLPID could
+  have TERMed another listener of this account on the same port number;
+  see "The rechecks of 5c8c2b5, settled".]
 - **Y5, live.** Seven cage runs, below: the five the call names, text-scenario's T4, and rewind's cage arm, whose cage_stop changed too.
 - **Y6, records.** This section, docs/STATUS.md (F-HARNESS-114 and
   F-HARNESS-148 fixed on dev, F-HARNESS-149 filed, the decisions log), and
@@ -38801,13 +38825,16 @@ recorded in the decisions log.
 | CageDown | tests/test_cage_stop.py | 6 | qa_cage_down alone: a stranger at the child's pid survives and reads `left: child(...)`; the named child is TERMed (-15) and reads gone; a non-numeric pid is left; a stranger at cage's pid survives the 5 s wait and reads `left: cage(...)`; a named cage that ignores TERM is KILLed (-9) and counted; a socket left at the display is counted | 6 of 6 (the pair did not exist) |
 | CageUpDown | tests/test_cage_stop.py | 2 | qa_cage_up and qa_cage_down end to end over a stand-in cage that runs the child script and exits when it does: argv0 is `$WORK/cage-child`, the verdict gone, the child gone; WAYLAND_SOCKET "3" and "" start nothing | 2 of 2 |
 | ScriptStops | tests/test_cage_stop.py | 3 | each of the six scripts' own cage_stop and (but rewind's, which calls cage_stop) cleanup, taken out of its text: a stranger at the child's pid survives and the verdict does not read gone; the named child is TERMed; each script's own cage_start makes a named child and stops gone | 2 of 3 (11 + 6 cases; the named-child control holds, as the old stop TERMed it too) |
-| ListenerStops | tests/test_cage_stop.py | 2 | key-scenario's cleanup and kill_slow, and rewind's server stop, against a stranger (survives) and a named stand-in (TERMed); rewind's over a real loopback listener the test starts, read off `ss` | 2 of 2 |
+| ListenerStops | tests/test_cage_stop.py | 2 | key-scenario's cleanup and kill_slow, and rewind's server stop, against a stranger (survives) and a named stand-in (TERMed); rewind's over a real loopback listener the test starts, read off `ss` [the lead's settle: a stub `ss` naming the test's own stand-ins since, Y12] | 2 of 2 |
 | OfferListed | tests/test_cage_stop.py | 1 | qa_offer_listed hands wl-paste its display with WAYLAND_SOCKET unset ("3" and "") | 1 of 1 |
 
 Red on d2aa137: 22 of 23 tests, 79 failing cases, on the final test text
 (RAN in the sandbox, H148_ROOT and FH145_ROOT naming an export of
 d2aa137). On 04c6df8 every class is green (62 tests across the two files), and the three affected files beside them (test_harness_display,
-test_a11y_probe_target, test_harness_cage_player) are green too;
+test_a11y_probe_target, test_harness_cage_player) are green too
+[2026-12-05, the lead's settle: the only kept run of those three, djtip2,
+is on the Y2 stage's tree, before 68bcb7a; the final gate covers them on
+the tip];
 test_harness_home is green outside the sandbox, where its real mpv runs
 (inside it, mpv is a recorder and its one probe of mpv's paths reads
 nothing, as expected).
@@ -38871,6 +38898,12 @@ rig starts (cagerun.sh, the reference's). The crash journal read 89 before and
 after every run; after each, `pgrep -x cage` listed nothing, `pgrep -x
 quickshell` only the owner's shell (the same pid before and after), and no
 `sleep`, `python3` or `cage-child` naming the run's folder was left.
+[2026-12-05, the lead's settle, on the records recheck: pbrun.sh records
+`pgrep -x` of cage and quickshell only, and C6's cagerun.sh neither; the
+rest of that sentence, C2's "none left" among it, is from the lane's own
+session and is not kept. C1's and C6's "wtype handed the absolute path" and
+C6's "its primer ran" are read off the code: the transcripts show the keys
+arriving (L3, L7, T4), not what wtype was handed.]
 
 | run | when | what | verdict |
 |---|---|---|---|
@@ -38898,7 +38931,11 @@ this round does not touch; run alone afterwards it passed 3 times in 3.
 Every other step was ok, among them clip-scenario's check-tree, whose cage
 starts and stops through the pair (7 checks), node 4350, qml spec 114,
 player stub 48, the board 867 rows. The final gate on the tip is the lane's
-return.
+return. [2026-12-05, the lead's settle: that first gate's log was removed,
+so its figures and the three solo test_epg passes are quoted from the
+lane's session. The lane's final gate on 5c8c2b5 exited 0, "check.sh: all
+green": python 3296, node 4350, qml spec 114, harness predicates 905, the
+board 867 rows, release 47 files (kept, scratchpad/lane-h148/logs/final-gate.log).]
 
 ### Searched (rule 15)
 
@@ -38915,6 +38952,9 @@ traced to where it came from.
   whether the run recorded the pid itself, and a listener that died could
   leave its pid to anything, so each moved, with a test a stranger at the
   pid makes red.
+- [2026-12-05, the lead's settle: missed, qa-player-scenarios.sh's PLY-H12,
+  which TERMs `$(cat $SCRATCH/notify.pid)` from inside a step string; the
+  search looked for `kill` of a pid variable. Filed as F-HARNESS-150 (a).]
 - Filed: F-HARNESS-149 (P4). spikes/barconfig-window and
   spikes/codebehind-reload signal their cage's self-reported child through
   qa_signal_named with the needle `sleep`, which names nothing of the run
@@ -38931,7 +38971,9 @@ traced to where it came from.
   release.py's process group; and qa-sources-scenarios.sh's harness_stop,
   whose run.pid is written from `$!` by harness_start in the same
   invocation, every harness_stop following a harness_start there.
-- Cleared, checked by command line and then signalled by pid (the
+- Cleared, checked by command line [2026-12-05, the lead's settle: or by
+  parent, for the text-autotext-img spike's server and the text, tls and
+  sources scenarios' `ours`] and then signalled by pid (the
   F-HARNESS-114 row's stated criterion): qa_reap_players,
   qa-player-scenarios' signal_scratch_player, key-scenario's init_pids
   reaps, player-scenario's P11 SIGSTOP, run.sh's stop_recorded_server, the
@@ -38952,7 +38994,9 @@ own environment** -- every wtype, grim, wl-copy, wl-paste, hyprctl, qs,
 quickshell and slurp start in scripts/ and tests/, and every
 `WAYLAND_DISPLAY=` handed to one.
 
-- Fixed: run.sh key, type and shot (Y2); qa_offer_listed; player-scenario's
+- Fixed: run.sh key, type and shot (Y2) [2026-12-05, the lead's settle:
+  not their lock question, whose host query ran with the caller's own
+  Hyprland instance; Y10]; qa_offer_listed; player-scenario's
   window counts; and, through qa_cage_up's refusal of a set WAYLAND_SOCKET,
   every tool the caged scripts hand `WAYLAND_DISPLAY=$NESTED` themselves
   (clip's keyboard, wl-copy, wl-paste and qml probes; first-open's probe
@@ -38993,3 +39037,155 @@ quickshell and slurp start in scripts/ and tests/, and every
   itself running if it is still up (`timeout`'s child is reparented); that
   is the shape every script had, and the verdict says `left: cage(...)`.
   Not changed.
+
+### The rechecks of 5c8c2b5, settled (the lead, 2026-12-05)
+
+Both rechecks BLOCKED the lane's tip, 5c8c2b5: the code recheck on two
+must-fix findings, the records recheck on five. The lead settled them on the
+branch with the calls below, Y10-Y13, under the owner's standing authority
+of 2026-11-09. Each is the lead's call, not the owner's. The evidence of the
+round is kept with the lead's workflow scripts (evidence-c: the lane's
+scratchpad, both rechecks' notes, the result and the journal).
+
+**Y10, the lock question asks the instance it judged (the code recheck,
+must-fix).** `qa_screen_locked` judged the target through the shared form
+and then ran the host's `omarchy-hyprland-session-locked`, which is
+`hyprctl -j monitors`, with the caller's own `XDG_RUNTIME_DIR` and
+`HYPRLAND_INSTANCE_SIGNATURE`. hyprctl reads no Wayland display (READ in the
+query and in hyprctl 0.56.2's strings, as Y2 read it for `shot`). So with two
+Hyprland instances of this account and the caller's signature naming the
+unlocked one, a guard that judged the locked one's display read "unlocked",
+and `key` and `type` would type into its lock prompt (CLAUDE.md parallel
+rule 6), and so would every scenario's `qa_unlocked`. The recheck RAN it
+with responders. It is the exact shape Y2 fixed for `shot`'s hyprctl, and
+it was already so on d2aa137. The query is now handed `qa_desk_instance`'s
+signature and runtime folder. A target the shared form will not judge (its
+2) is "cannot tell" without asking the host: there is no instance to hand,
+and asking with the caller's own is this defect again. That changes
+F-HARNESS-145's lock contract, `LockGuard.test_what_it_cannot_judge_asks_the_host`,
+which is now `test_what_it_cannot_judge_is_cannot_tell_and_asks_nothing`;
+`run.sh`'s harness_env already refused a 2 (H10), so only a scenario's
+direct `qa_unlocked` meets it, and there it refuses to type.
+
+**Y11, qa_cage_down's two unheld decisions, and what it cannot see (the
+code recheck, should-fix and a nit).** Two of the recheck's mutants passed
+every test the lane committed: rRC2GONE (a refusal of 2 not counted) and
+rDOWNLIVE (the stop signalling without asking whether a process holds the
+pid). Each now has a CageDown case: a `python3` first on PATH that exits 2
+beside a live named child (the child survives and reads `left: child(N: not
+signalled)`), and a stand-in the test has already collected (`gone`, nothing
+to signal). And whether a process holds the child's pid is now read off
+/proc (`qa_pid_present`), not `kill -0`, which fails with EPERM for another
+account's process and read such a pid as gone; it now reaches
+`qa_signal_named`, which refuses it, and is counted left (READ: no test
+starts another account's process). A reported pid past the kernel's pid
+ceiling (2^22) is counted `not signalled`, as a non-number is (mCEIL).
+
+**Y12, the fixture-server test reached the host's `ss` (the code recheck,
+must-fix).** `ListenerStops.test_rewind_fixture_server` ran rewind's own stop
+text, which reads the pid off `ss -ltnp | grep ":$PORT "`, with the host's
+real `ss`. On d2aa137 and on the lane's mutant mLPID that pid gets a bare
+TERM, and both are runs this round required (red-first, the mutant table).
+The first line `ss` prints for the port need not be the test's own
+listener: a listener of this account with the same port number on another
+address can come first. The recheck RAN that in a sandbox with its own pid
+and net namespaces: 2 runs in 6 listed the stranger first, and d2aa137's
+stop TERMed it. The lane ran base and mLPID in a sandbox with no network
+namespace. Nothing is known to have been reached: the lane's listeners bound
+ephemeral ports on 127.0.0.1, and the two other listeners of this account
+the recheck saw (on 127.0.0.1, which the test's own bind excludes, and on
+port 5900, below the ephemeral range) could not have shared one. The test
+now puts a stub `ss` first on PATH that lists only its own stand-ins:
+a stranger, the run's server, and a stranger listed first, then the
+server. And rewind's stop asks every pid `ss` names for the port, each
+still by name, not the first alone, so a stranger listed first no longer
+hides the run's own server (the recheck's nit, which RAN that hiding on the
+tip).
+
+**Y13, the lane's own choices (the records recheck).** The QA section and
+the decisions log recorded everything in the round as the lead's calls.
+Within Y1, Y2, Y3 and Y5 these were lane-h148's own:
+- option (b);
+- `qa_harness_target` in qa-lib.sh;
+- `qa_desk_verdict`'s `instance` argument and `qa_desk_instance`;
+- a dead child's pid read as gone;
+- `qa_cage_up`'s WAYLAND_SOCKET refusal;
+- moving the two listener stops;
+- keeping the first-open spike.
+
+The lead ratifies each as its call Y13, and the brackets above name them so
+the owner can find and overturn any one.
+
+**Filed: F-HARNESS-150 (P4).** (a) qa-player-scenarios.sh's PLY-H12 TERMs
+`$(cat $SCRATCH/notify.pid)` from inside a step string, the pid of a
+dbus-monitor that a `bash -c` started and left: F-HARNESS-114's shape, missed
+by the lane's search for `kill` of a pid variable. (b) rewind's
+fixture-server needle, `$FIX`, names the harness folder, not the run. Both
+READ.
+
+**The records' other findings**, each answered by a dated bracket where the
+sentence stands:
+- the decisions log's "six runs" (seven);
+- the README's "six scripts start a cage of their own" (ten do; six through
+  the pair);
+- "every stand-in a test signals is its own Popen's" (two are not);
+- "every audit log read 0 lines" (djtip2's one, t0's two, all shadowed);
+- the cage runs' "nothing left" and "wtype handed the absolute path" (not
+  all recorded, and read off the code);
+- the first gate's log (removed) and the final gate's figures (now
+  recorded);
+- "checked by command line" (or by parent);
+- hyprctl's `/run/user/<uid>` fallback (uncertain).
+
+The stale comments got brackets too:
+- `qa_desk_verdict`'s header;
+- RunTools' docstring;
+- the first-open spike's header;
+- the ownership headers of clip-, key- and logo-scenario.sh;
+- the README's Q listener and its refusals paragraph;
+- docs/SPIKE-CAGE-HEADLESS.md's "recorded by the child itself".
+
+The lane's three proposed CLAUDE.md brackets were not true of the tip as
+worded (the records recheck); the lead wrote its own, below.
+
+**Tests (RAN on the host, every launcher a recorder or responder first on
+PATH, `ss` a stub; no compositor, Qt, player or host query reached).**
+
+| test | file | red on 5c8c2b5 | red on d2aa137 | green on the settle |
+|---|---|---|---|---|
+| LockGuard.test_the_host_is_asked_about_the_instance_the_target_is (new) | test_desk_judges.py | 6 of 7 cases (its own signature holds) | -- | yes |
+| LockGuard.test_what_it_cannot_judge_is_cannot_tell_and_asks_nothing (rewritten) | test_desk_judges.py | 4 of 4 | -- | yes |
+| RunTools.test_key_asks_the_lock_of_the_instance_the_display_is (new) | test_desk_judges.py | 6 of 6 | -- | yes |
+| CageDown.test_a_named_child_the_signal_cannot_reach_is_left (new) | test_cage_stop.py | green (the lane's code was right) | red | yes |
+| CageDown.test_a_child_already_gone_reads_gone_unsignalled (new) | test_cage_stop.py | green (likewise) | red | yes |
+| CageDown.test_a_reported_pid_past_the_kernels_ceiling_is_left (new) | test_cage_stop.py | 3 of 3 | red | yes |
+| ListenerStops.test_rewind_fixture_server (rewritten, stub `ss`) | test_cage_stop.py | 1 of 3 (the stranger listed first) | 2 of 3 | yes |
+
+LockGuard and the RunTools case: 7 tests run on 5c8c2b5, 3 red with 16
+cases (log red-y10); all 7 OK on the settle. test_cage_stop.py: 17 tests,
+OK on the settle; on 5c8c2b5 2 tests red with 4 cases; on d2aa137 38 cases.
+
+**Mutants of the settle (each one decision broken):**
+
+| mutant | decision broken | red |
+|---|---|---|
+| mY10ENV | the lock query handed the caller's own instance again | 2 tests, 12 cases |
+| mY10TWO | a target the form will not judge falls through to the host | 1 test, 4 cases |
+| mRC2GONE | qa_signal_named's 2 not counted left | 1 test, 1 case |
+| mDOWNLIVE | the stop signals without asking whether a process holds the pid | 1 test, 1 case |
+| mCEIL | a pid past the ceiling read as an ordinary pid | 1 test, 3 cases |
+| mY12HEAD | rewind's stop asks only the first pid `ss` names | 1 test, 1 case |
+
+6 of 6 red.
+
+**What stays open:**
+- another account's process at the child's pid is READ, not run;
+- F-HARNESS-149 and F-HARNESS-150 are open;
+- the lane's own "Not run" list above stands unchanged.
+
+No cage run was made for the settle. Y10 changes no answer on this
+machine's single desk instance: the instance handed is the one the
+caller's signature named whenever that signature was right. Y11 and Y12
+change no path a cage run takes: the child is always alive and named
+there, and `ss` lists one listener on the fixture port. Every gate figure
+for the settle is in the commit that records it.

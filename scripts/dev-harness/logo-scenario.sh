@@ -360,6 +360,7 @@ OWN_WORK=1
 # Every process the W segment starts, by the pid bash handed it or the pid
 # the process wrote itself (cage's child, run.sh's qs.pid). Nothing is found
 # by a pattern that could match this shell (parallel rule 3).
+# [2026-12-05, the lead's settle of F-HARNESS-114: the child's pid is one it REPORTED, and it is signalled only through qa_signal_named against $WORK/cage-child, the name qa_cage_up runs it under (scripts/qa-lib.sh qa_cage_down).]
 CAGE_PID=""; CAGE_CHILD=""; SHELL_STARTED=0; SHELL_PID=""; NESTED=""
 cleanup() {
   (( OWN_WORK )) || return

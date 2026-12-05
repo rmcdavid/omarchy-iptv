@@ -55,6 +55,11 @@ not.
 - Stop cage by killing its CHILD (recorded by the child itself); cage then
   exits in 0.2 s and removes its socket. `SIGTERM` to cage was ignored for
   10 s and left a stale `wayland-0` behind.
+  [2026-12-05, F-HARNESS-114: a pid the child reports about itself is not
+  one the run recorded, and one reused after the child died is someone
+  else's. The harness's caged scripts now run the child under a name of the
+  run and signal it only through `qa_signal_named` against that name
+  (`qa_cage_up` and `qa_cage_down` in scripts/qa-lib.sh).]
 - Pass `WAYLAND_DISPLAY=<nested>` into every `run.sh` call; `harness_env`
   defaults an unset value to `wayland-1`, the live session.
 - The service probes `hyprctl` at startup; stub it or it reads the live

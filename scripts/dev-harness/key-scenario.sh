@@ -950,6 +950,7 @@ elapsed() { python3 -c 'import sys; print("%.1f" % (float(sys.argv[1]) - float(s
 # Every process this scenario starts, by the pid bash handed it or the pid
 # the process wrote itself (cage's child, run.sh's qs.pid). Nothing here is
 # found by a pattern that could match this shell.
+# [2026-12-05, the lead's settle of F-HARNESS-114: the child's pid is one it REPORTED, and it is signalled only through qa_signal_named against $WORK/cage-child, the name qa_cage_up runs it under (scripts/qa-lib.sh qa_cage_down).]
 CAGE_PID=""; CAGE_CHILD=""; SHELL_STARTED=0; SHELL_PID=""; NESTED=""; ORPHANS=""; SLOW_PID=""
 kill_pid() { [[ -n ${1:-} ]] && kill -0 "$1" 2>/dev/null && { kill -TERM "$1" 2>/dev/null; wait "$1" 2>/dev/null; }; return 0; }
 # The slow listener of the Q and B37 segments, by the pid its LISTENER names

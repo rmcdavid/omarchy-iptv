@@ -399,7 +399,10 @@ where every keystroke registers as a failed unlock attempt. Neither failure is
 visible in a scenario's own assertions: a key that landed elsewhere reads
 exactly like a guide that did not react, and `sky` arriving as `ky` still
 filters 20 rows to 3. So both verbs ask first and **exit 3** naming what they
-found, rather than typing into an unknown surface. Two refusals:
+found, rather than typing into an unknown surface. Two refusals [since
+2026-12-05, F-HARNESS-148: after two that come first, for `shot` too -- a
+set `WAYLAND_SOCKET` and a display that is not an absolute path; "The
+display `key`, `type` and `shot` hand their tools" below]:
 
 * **The screen is locked, or the lock cannot be asked.** Never escapable, no
   flag. One predicate, `qa_screen_locked` in `scripts/qa-lib.sh`, which the
@@ -418,7 +421,14 @@ found, rather than typing into an unknown surface. Two refusals:
   "unlocked" -- the host's own "undetermined", a query that is missing on a
   host with no hyprlock, one that does not answer in 5 s -- is refused as
   "cannot tell". Toward a nested compositor only hyprlock is asked: the desk's
-  lock takes no key from a cage.
+  lock takes no key from a cage. [Since 2026-12-05 (the lead's settle of
+  F-HARNESS-148, Y10): the host's query is `hyprctl -j monitors`, which
+  asks the Hyprland instance its `XDG_RUNTIME_DIR` and
+  `HYPRLAND_INSTANCE_SIGNATURE` name, not a display, so it is handed the
+  instance `qa_desk_instance` found the target to be, never the caller's
+  own; and a target the shared form will not judge is "cannot tell" without
+  asking the host. Until then the query ran with the caller's own, so with
+  two instances of this account it could answer for the wrong one.]
 * **The guide has not got the keyboard.** Asked over `ipc focusState`, which
   walks the guide for the deepest `activeFocus` item; `activeFocus`, not
   `focus`, because a window that loses activation keeps `focus` true while the
@@ -488,7 +498,8 @@ after `key` is argv for `wtype` to type. The decision table is driven in
 ### The display `key`, `type` and `shot` hand their tools (F-HARNESS-148)
 
 Since 2026-12-05 the display the guards judge is the display the tools
-connect to. `qa_harness_target` (`scripts/qa-lib.sh`) makes ONE absolute
+connect to [and, since the lead's settle the same day (Y10), the Hyprland
+instance the lock question asks is the one that display was found to be]. `qa_harness_target` (`scripts/qa-lib.sh`) makes ONE absolute
 socket path -- `WAYLAND_DISPLAY`, `wayland-1` when it is unset or empty,
 joined to the caller's `XDG_RUNTIME_DIR` (or `/run/user/<uid>`) when it is a
 name -- and `harness_env`, the lock guard and the focus guard ask it. `key`'s
@@ -1560,7 +1571,9 @@ the harness seed's in-place empty `playlistUrl` / `epgUrl` the first
 restore differs by those two keys and Y1/Y3 were green on the tree that
 has the defect (measured). Q lifts `race-child.sh`: the probe is held open
 by a local listener that answers after 4 s, its pid read from the listener
-(`ss -ltnp`) and killed by that pid, in both orders. V lifts `T=edit`. H is
+(`ss -ltnp`) and killed by that pid, in both orders [since 2026-12-05,
+F-HARNESS-114: through `kill_slow`, `qa_signal_named` against
+`$WORK/slow`, never a bare kill]. V lifts `T=edit`. H is
 D-SRC-18 at the sink, with F's lever (the state directory 0500 under the
 running shell). U, K and A now read `held:` from state.json: R19b holds a
 guide URL with no source to land on there and takes it off the entry.
@@ -2516,7 +2529,11 @@ behind, recorded per scenario in docs/QA-RESULTS.md.
 ### A nested cage's start and teardown (F-HARNESS-114)
 
 Six scripts start a nested headless cage of their own: clip-, key-, logo-,
-open- and rewind-scenario.sh and spikes/first-open/run.sh. Since 2026-12-05
+open- and rewind-scenario.sh and spikes/first-open/run.sh [2026-12-05, the
+lead's settle, on the records recheck: more do. These six start and stop it
+through the pair below; spikes/barconfig-window and
+spikes/codebehind-reload (F-HARNESS-149), the ply28-p13 rig and the
+filewatch spike start theirs their own way]. Since 2026-12-05
 each one's `cage_start` and `cage_stop` call ONE pair in `scripts/qa-lib.sh`,
 `qa_cage_up` and `qa_cage_down`, and keep only their own extras (the SKIP
 and refusal wording, clip's held `wtype -s` keyboard, rewind's `qa_off_desk`
@@ -2539,7 +2556,10 @@ cleanup goes through its own `cage_stop`.
   that does not name this run is never signalled. Its verdict,
   `QA_CAGE_VERDICT`, is `gone` or `left:` and what survived; a pid that will
   not take the named signal is counted `left: child(...)`, never gone, and a
-  pid that holds no live process is gone already.
+  pid that holds no live process is gone already. [Since the lead's settle
+  the same day (Y11): "holds a process" is read off /proc, another
+  account's process included, which `kill -0` read as gone; and a reported
+  pid past the kernel's ceiling is counted as a non-number is.]
 
 Until then five of the six TERMed the pid the child had REPORTED (a file it
 wrote) unchecked, in `cage_stop` and again in the cleanup, and KILLed cage's
@@ -2549,7 +2569,10 @@ the TERM to whatever held it then. rewind-scenario.sh had the named form,
 which is the pair. open-scenario.sh and the first-open spike kept no verdict
 and now print it. `tests/test_cage_stop.py` drives the pair alone and each
 script's own `cage_stop`, cleanup and `cage_start`, taken out of its text,
-with stand-ins the test starts, records and reaps itself.
+with stand-ins the test starts, records and reaps itself [but for its two
+cage-start cases, whose child the shipping `qa_cage_up` starts with a 15 s
+bound and the shipping stop signals by name; and `ss` there is a stub that
+names the test's own stand-ins (the lead's settle, Y12)].
 
 ### A player under a nested cage (F-HARNESS-45)
 
