@@ -610,8 +610,17 @@ harness_env() {
   # rigs both. With this function dropping both for a nested target those
   # are no longer the containment, and they stay as a second layer.
   # tests/test_harness_display.py drives this function and reads both.
+  #
+  # [2026-12-05, F-HARNESS-145: "nested" is qa_off_desk's answer
+  # (scripts/qa-lib.sh), true only when qa_desk_verdict shows the target off
+  # the desk. The bare predicate, asked once under the caller's runtime and
+  # signature, read a dropped signature, an absolute path or a link to the
+  # desk's socket under a scratch runtime folder, and a stray WLR_ variable
+  # as nested, which let a stand-in signature and a refused DISPLAY opt-in
+  # be judged against the desk as if it were a cage. The desk, and anything
+  # the shared form will not judge, take the desk's branch here.]
   local nested=0
-  qa_target_nested "$wl" "$REAL_RUNTIME" && nested=1
+  qa_off_desk "$wl" "$REAL_RUNTIME" && nested=1
   (( nested )) && unset HYPRLAND_INSTANCE_SIGNATURE
   # D-PIP-8 (2026-11-27): a stand-in signature, for a NESTED target only.
   # The service reads an unset signature as no Hyprland session and hides
@@ -901,7 +910,10 @@ require_guide_focus() {
   # asked again until the bound is over, and the LAST reply is judged below
   # as a single one always was. Never under a nested compositor: there the
   # layer window cannot map, the reading never changes, and it is the SKIP.
-  qa_target_nested "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" || target=desk
+  # [2026-12-05, F-HARNESS-145: nested is qa_off_desk's answer, so the four
+  # mistaken calls the bare predicate misread are the desk here, worded as
+  # the desk's refusal, and wait as the desk waits.]
+  qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" || target=desk
   start=${EPOCHREALTIME/[.,]/}
   while :; do
     reply=$(timeout "$FOCUS_TIMEOUT" "$0" ipc focusState 2>"$errfile")
@@ -1083,8 +1095,10 @@ case $cmd in
     # predicate harness_env acts on). Toward a nested compositor the answer
     # named a monitor of the owner's desk, asked with whatever signature the
     # caller inherited; a nested target is captured whole instead, with no
-    # output name and no hyprctl.
-    if qa_target_nested "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME"; then
+    # output name and no hyprctl. [2026-12-05, F-HARNESS-145: "nested" is
+    # qa_off_desk's answer; the bare predicate captured a misjudged desk
+    # whole, still behind the focus check unless --any-surface.]
+    if qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME"; then
       grim "$SCRATCH/shots/$name.png" && echo "$SCRATCH/shots/$name.png"
     else
       out=$(hyprctl monitors -j | python3 -c 'import json,sys; ms=json.load(sys.stdin); print(next((m["name"] for m in ms if m.get("focused")), ms[0]["name"]))')

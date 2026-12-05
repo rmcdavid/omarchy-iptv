@@ -476,5 +476,163 @@ class KeySkippable(Base):
                 self.assertEqual(self.skippable(with_display(env, wl)), "fail", why)
 
 
+HARNESS_ENV_DRIVER = r'''
+set -u
+QA_LIB=$1 RUN_SH=$2 SCRATCH=$3 REAL_RUNTIME=$4
+INSTANCE=""
+. "$QA_LIB"
+die() { printf 'die: %s\n' "$*" >&2; exit 97; }
+eval "$(sed -n '/^harness_env() {/,/^}/p' "$RUN_SH")"
+declare -F harness_env >/dev/null || { echo "run.sh defines no harness_env" >&2; exit 96; }
+harness_env
+printf 'DISPLAY=%s\nSIG=%s\n' "${DISPLAY-<unset>}" "${HYPRLAND_INSTANCE_SIGNATURE-<unset>}"
+'''
+
+
+class RunBase(Base):
+    def setUp(self):
+        super().setUp()
+        # run.sh's scratch: short enough for its sun_path check (61 bytes).
+        h = tempfile.mkdtemp(prefix="fh145h-")
+        if len(h) > 40 and os.path.isdir("/tmp"):
+            shutil.rmtree(h, ignore_errors=True)
+            h = tempfile.mkdtemp(prefix="fh145h-", dir="/tmp")
+        self.addCleanup(shutil.rmtree, h, ignore_errors=True)
+        self.harness = os.path.join(h, "h")
+        os.makedirs(os.path.join(self.harness, "root"))
+        open(os.path.join(self.harness, "root", "shell.qml"), "w").close()
+        self.qs_log = os.path.join(self.tmp, "qs.log")
+
+    def qs_answers(self, reply):
+        """qs answers every call with `reply` (the harness's focusState)."""
+        script(os.path.join(self.bin, "qs"),
+               "#!/bin/sh\nprintf '%%s\\n' \"$*\" >> '%s'\ncat <<'QS_EOF'\n%s\nQS_EOF\n" % (self.qs_log, reply))
+
+    def run_sh(self, env, *verb, timeout=60):
+        env = dict(env)
+        env["OMARCHY_IPTV_HARNESS_DIR"] = self.harness
+        return subprocess.run([BASH, RUN_SH] + list(verb), env=env, cwd=self.tmp, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, timeout=timeout)
+
+    def lock_answers(self, rc):
+        self.asked = os.path.join(self.tmp, "lock.asked")
+        script(os.path.join(self.bin, LOCK_QUERY),
+               "#!/bin/sh\necho asked >> '%s'\nexit %d\n" % (self.asked, rc))
+
+
+class RunHarnessEnv(RunBase):
+    """run.sh's harness_env (H3): a stand-in signature and the DISPLAY opt-in
+    are judged by the shared form, so the four mistaken calls take the desk's
+    branch -- no stand-in, the opt-in honoured -- and a cage the nested one."""
+
+    def drive(self, env, rt, **extra):
+        env = dict(env, DISPLAY=":99", **extra)
+        r = subprocess.run([BASH, "-c", HARNESS_ENV_DRIVER, "fh145", QA_LIB, RUN_SH, self.harness, rt],
+                           env=dict(env, OMARCHY_IPTV_HARNESS_DIR=self.harness), cwd=self.tmp,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 96, r.stderr)
+        out = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+        return r.returncode, out
+
+    def assertDeskBranch(self, why, env, wl, rt):
+        env = with_display(env, wl)
+        rc, out = self.drive(env, rt, OMARCHY_IPTV_HARNESS_SIGNATURE="standin")
+        self.assertEqual(rc, 0, why)
+        self.assertNotEqual(out.get("SIG"), "standin", "%s: a stand-in signature reached the desk" % why)
+        self.assertEqual(out.get("SIG"), env.get("HYPRLAND_INSTANCE_SIGNATURE", "<unset>"), why)
+        rc, out = self.drive(env, rt, OMARCHY_IPTV_HARNESS_KEEP_DISPLAY="1")
+        self.assertEqual((rc, out.get("DISPLAY")), (0, ":99"), "%s: the desk's opt-in was refused" % why)
+
+    def test_the_four_mistaken_calls_take_the_desks_branch(self):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                self.assertDeskBranch(why, env, wl, rt)
+
+    def test_a_cage_takes_the_nested_branch(self):
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                env = with_display(env, wl)
+                rc, out = self.drive(env, rt, OMARCHY_IPTV_HARNESS_SIGNATURE="standin")
+                self.assertEqual((rc, out.get("SIG"), out.get("DISPLAY")), (0, "standin", "<unset>"), why)
+                rc, out = self.drive(env, rt, OMARCHY_IPTV_HARNESS_KEEP_DISPLAY="1")
+                self.assertEqual(rc, 97, "%s: the opt-in was not refused off the desk" % why)
+
+    def test_the_live_desk_takes_the_desks_branch(self):
+        for why, env, wl, rt in self.live_calls():
+            with self.subTest(why):
+                self.assertDeskBranch(why, env, wl, rt)
+
+
+FOCUS = ('{"ok":true,"error":"","open":true,"keyboard":true,"role":"catcher","item":"PanelKeyCatcher",'
+         '"blocked":false,"window":"layer","scanned":326,"exhausted":false,"windowActive":%s,"windowVisible":true}')
+
+
+class RunKey(RunBase):
+    """run.sh key (H3): the lock is asked and the refusal of an inactive layer
+    window is worded as the desk's for the four mistaken calls; a cage's is
+    the cage hint, and its lock is not asked. wtype is never reached."""
+
+    def key(self, env, wl):
+        self.qs_answers(FOCUS % "false")
+        self.lock_answers(1)
+        if os.path.exists(self.asked):
+            os.unlink(self.asked)
+        r = self.run_sh(dict(with_display(env, wl), OMARCHY_IPTV_FOCUS_SETTLE_TENTHS="2"), "key", "j")
+        self.assertEqual([c for c in self.calls_made() if c.startswith("wtype")], [], "wtype was reached")
+        return r.returncode, os.path.exists(self.asked), r.stderr
+
+    def test_the_four_mistaken_calls_are_judged_as_the_desk(self):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                rc, asked, err = self.key(env, wl)
+                self.assertEqual((rc, asked), (3, True), "%s: %s" % (why, err))
+                self.assertIn("This is the session's own compositor", err, why)
+                self.assertNotIn("--window floating", err, why)
+
+    def test_a_cage_gets_the_cage_hint_and_no_lock_question(self):
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                rc, asked, err = self.key(env, wl)
+                self.assertEqual((rc, asked), (3, False), "%s: %s" % (why, err))
+                self.assertIn("start the harness with --window floating there", err, why)
+
+
+class RunShot(RunBase):
+    """run.sh shot (H3): the four mistaken calls are captured as the desk is,
+    the focused monitor asked of hyprctl and named to grim; a cage whole."""
+
+    def setUp(self):
+        super().setUp()
+        self.grim_log = os.path.join(self.tmp, "grim.log")
+        self.hypr_log = os.path.join(self.tmp, "hyprctl.log")
+        script(os.path.join(self.bin, "grim"),
+               "#!/bin/bash\nprintf '%%s\\n' \"$*\" >> '%s'\n: > \"${@: -1}\"\n" % self.grim_log)
+        script(os.path.join(self.bin, "hyprctl"),
+               "#!/bin/sh\nprintf '%%s\\n' \"$*\" >> '%s'\n"
+               "echo '[{\"name\":\"STUB-OUT\",\"focused\":true}]'\n" % self.hypr_log)
+        self.qs_answers(FOCUS % "true")
+
+    def shot(self, env, wl):
+        for f in (self.grim_log, self.hypr_log):
+            if os.path.exists(f):
+                os.unlink(f)
+        r = self.run_sh(with_display(env, wl), "shot", "s")
+        read = lambda f: open(f).read().splitlines() if os.path.exists(f) else []
+        return r.returncode, read(self.hypr_log), read(self.grim_log), r.stderr
+
+    def test_the_four_mistaken_calls_are_captured_as_the_desk(self):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(why):
+                rc, hypr, grim, err = self.shot(env, wl)
+                self.assertEqual((rc, hypr), (0, ["monitors -j"]), "%s: %s" % (why, err))
+                self.assertEqual(grim, ["-o STUB-OUT %s/shots/s.png" % self.harness], why)
+
+    def test_a_cage_is_captured_whole_without_hyprctl(self):
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(why):
+                rc, hypr, grim, err = self.shot(env, wl)
+                self.assertEqual((rc, hypr, grim), (0, [], ["%s/shots/s.png" % self.harness]), "%s: %s" % (why, err))
+
+
 if __name__ == "__main__":
     unittest.main()

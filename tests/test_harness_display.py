@@ -167,19 +167,36 @@ class HarnessDisplay(unittest.TestCase):
         self.assertIn("F-HARNESS-47", r.stderr)
         self.assertNotIn("DISPLAY", out)
 
-    def test_a_cage_child_is_nested_whatever_socket_it_names(self):
-        # Inside a cage's child the wlroots variables are inherited from the
-        # cage; no Hyprland session carries them.
-        r, out = self.drive(target=DESK, WLR_BACKENDS="headless", WLR_RENDERER="pixman")
+    def test_a_cage_child_is_nested_by_its_socket_not_by_its_wlroots_variables(self):
+        # Amended 2026-12-05 (F-HARNESS-145). Its name was "a cage child is
+        # nested whatever socket it names", and its OLD expectation: the
+        # desk's own socket with WLR_BACKENDS and WLR_RENDERER set drops the
+        # signature, ("<unset>", "<unset>"), because the predicate read either
+        # variable as a cage's child. NEW: harness_env asks qa_off_desk, which
+        # asks with both unset, so a stray one in the desk's environment is the
+        # desk and the signature stays, ("<unset>", SIG); a cage's child is
+        # nested by its own socket, which no lock names.
+        r, out = self.drive(target=CAGE, WLR_BACKENDS="headless", WLR_RENDERER="pixman")
         self.assertEqual((out["DISPLAY"], out["SIG"]), ("<unset>", "<unset>"))
+        r, out = self.drive(target=DESK, WLR_BACKENDS="headless", WLR_RENDERER="pixman")
+        self.assertEqual((out["DISPLAY"], out["SIG"]), ("<unset>", SIG))
 
     def test_without_a_signature_display_is_still_dropped(self):
         r, out = self.drive(target=DESK, HYPRLAND_INSTANCE_SIGNATURE=None)
         self.assertEqual((out["DISPLAY"], out["SIG"]), ("<unset>", "<unset>"))
 
-    def test_a_signature_naming_no_instance_is_dropped_against_any_target(self):
-        r, out = self.drive(target=DESK, HYPRLAND_INSTANCE_SIGNATURE="nosuchinstance")
+    def test_a_signature_naming_no_instance_is_dropped_off_the_desk(self):
+        # Amended 2026-12-05 (F-HARNESS-145). Its name ended "against any
+        # target", and its OLD expectation: toward the desk's own socket a
+        # signature naming no instance is dropped, ("<unset>", "<unset>"),
+        # because the predicate asked only that signature's lock. NEW: the
+        # shared form also asks each instance folder beside the socket, which
+        # names it, so that target is the desk and the caller's signature
+        # stays as it was given; toward a cage it is dropped, as before.
+        r, out = self.drive(target=CAGE, HYPRLAND_INSTANCE_SIGNATURE="nosuchinstance")
         self.assertEqual((out["DISPLAY"], out["SIG"]), ("<unset>", "<unset>"))
+        r, out = self.drive(target=DESK, HYPRLAND_INSTANCE_SIGNATURE="nosuchinstance")
+        self.assertEqual((out["DISPLAY"], out["SIG"]), ("<unset>", "nosuchinstance"))
 
     # -- the stand-in signature (D-PIP-8, 2026-11-27)
 
