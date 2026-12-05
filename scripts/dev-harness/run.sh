@@ -571,11 +571,39 @@ present_stored_entry() {
   return 0
 }
 
+# The display this harness drives is qa_harness_target's (scripts/qa-lib.sh):
+# ONE absolute socket path, asked by every guard and handed to every tool
+# below (F-HARNESS-148, 2026-12-05; the function's header says why).
+
+# refuse_inherited_socket <verb>: 1, with the refusal on stderr, when
+# WAYLAND_SOCKET is set (empty included). libwayland takes the descriptor it
+# names before WAYLAND_DISPLAY and unsets it, so a tool started with it set
+# connects to whatever compositor handed that descriptor down, which no
+# guard here can judge (F-HARNESS-148). Asked first by key, type and shot,
+# before the lock guard, the focus guard and any keystroke or capture.
+refuse_inherited_socket() {
+  [[ -v WAYLAND_SOCKET ]] || return 0
+  echo "[run.sh] $1 REFUSED: WAYLAND_SOCKET is set (${WAYLAND_SOCKET:-empty}), and libwayland would connect the tool to the descriptor it names before any display this harness judges; nothing was sent or captured. Unset it (F-HARNESS-148)." >&2
+  return 1
+}
+
+# refuse_relative_target <verb>: 1, with the refusal on stderr, when
+# qa_harness_target cannot make the display an absolute path. Nothing is
+# handed a display this script did not judge as it will be connected to.
+refuse_relative_target() {
+  local t
+  t=$(qa_harness_target "$REAL_RUNTIME") && return 0
+  echo "[run.sh] $1 REFUSED: the display $t is not an absolute path (WAYLAND_DISPLAY is a name and XDG_RUNTIME_DIR is not absolute), so no guard can judge where a tool would connect; nothing was sent or captured (F-HARNESS-148)." >&2
+  return 1
+}
+
 harness_env() {
   # The scratch runtime dir replaces XDG_RUNTIME_DIR, so hand libwayland the
   # absolute socket path (it accepts one) and keep the real DBus address.
-  local wl=${WAYLAND_DISPLAY:-wayland-1}
-  [[ $wl == /* ]] || wl="$REAL_RUNTIME/$wl"
+  # [2026-12-05, F-HARNESS-148: the path is qa_harness_target's, the one
+  # every guard and tool in this script asks.]
+  local wl
+  wl=$(qa_harness_target "$REAL_RUNTIME")
   # F-HARNESS-47 and -48 (2026-10-26). Nothing this script starts -- the
   # shell, the helper the service spawns, the player the helper forks -- may
   # inherit a display or a compositor IPC that is not the harness's own
@@ -858,7 +886,8 @@ start_server() {
 # (scripts/qa-lib.sh): hyprlock by name, and, when the keys go to the
 # session's own Hyprland, the host's own `omarchy-hyprland-session-locked`.
 # Its three answers are kept apart so the refusal can say which it was.
-screen_locked() { qa_screen_locked "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME"; }
+# [2026-12-05, F-HARNESS-148: the display is qa_harness_target's.]
+screen_locked() { qa_screen_locked "$(qa_harness_target "$REAL_RUNTIME")" "$REAL_RUNTIME"; }
 
 # How long to wait for the harness to say where the keyboard is. BOUNDED,
 # because an unbounded wait is a bug and not patience (rule 3): `qs ipc`
@@ -928,7 +957,8 @@ require_guide_focus() {
   # [2026-12-05, F-HARNESS-145: nested is qa_off_desk's answer, so the four
   # mistaken calls the bare predicate misread are the desk here, worded as
   # the desk's refusal, and wait as the desk waits.]
-  qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" || target=desk
+  # [2026-12-05, F-HARNESS-148: the display is qa_harness_target's.]
+  qa_off_desk "$(qa_harness_target "$REAL_RUNTIME")" "$REAL_RUNTIME" || target=desk
   start=${EPOCHREALTIME/[.,]/}
   while :; do
     reply=$(timeout "$FOCUS_TIMEOUT" "$0" ipc focusState 2>"$errfile")
@@ -1099,6 +1129,11 @@ case $cmd in
     ANY_SURFACE=0
     while (( $# > 0 )) && [[ $1 == --any-surface ]]; do ANY_SURFACE=1; shift; done
     name=${1:-guide}
+    # F-HARNESS-148 (2026-12-05): first, and --any-surface skips neither. The
+    # display grim captures is qa_harness_target's, the one the guards judge.
+    refuse_inherited_socket shot || exit 3
+    refuse_relative_target shot || exit 3
+    target=$(qa_harness_target "$REAL_RUNTIME")
     if (( ANY_SURFACE )); then
       echo "[run.sh] shot --any-surface: focus guard SKIPPED; this captures whatever is on the focused output, guide or not" >&2
     else
@@ -1113,11 +1148,22 @@ case $cmd in
     # output name and no hyprctl. [2026-12-05, F-HARNESS-145: "nested" is
     # qa_off_desk's answer; the bare predicate captured a misjudged desk
     # whole, still behind the focus check unless --any-surface.]
-    if qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME"; then
-      grim "$SCRATCH/shots/$name.png" && echo "$SCRATCH/shots/$name.png"
+    # [2026-12-05, F-HARNESS-148: grim is handed the judged display as
+    # WAYLAND_DISPLAY, and hyprctl the instance qa_desk_instance found that
+    # display to be (its signature and runtime folder), never the caller's
+    # own; a target the shared form will not judge (its 2) names no monitor
+    # and captures nothing.]
+    if qa_off_desk "$target" "$REAL_RUNTIME"; then
+      env -u WAYLAND_SOCKET WAYLAND_DISPLAY="$target" grim "$SCRATCH/shots/$name.png" && echo "$SCRATCH/shots/$name.png"
     else
-      out=$(hyprctl monitors -j | python3 -c 'import json,sys; ms=json.load(sys.stdin); print(next((m["name"] for m in ms if m.get("focused")), ms[0]["name"]))')
-      grim -o "$out" "$SCRATCH/shots/$name.png" && echo "$SCRATCH/shots/$name.png"
+      inst=$(qa_desk_instance "$target" "$REAL_RUNTIME"); irc=$?
+      if (( irc != 1 )); then
+        echo "[run.sh] shot REFUSED: cannot name the Hyprland instance whose display $target is (${inst:-qa_desk_instance answered $irc}), so no monitor is named and nothing was captured (F-HARNESS-148)" >&2
+        exit 3
+      fi
+      isig=${inst%%$'\n'*} irt=${inst#*$'\n'}
+      out=$(env -u WAYLAND_SOCKET XDG_RUNTIME_DIR="$irt" HYPRLAND_INSTANCE_SIGNATURE="$isig" hyprctl monitors -j | python3 -c 'import json,sys; ms=json.load(sys.stdin); print(next((m["name"] for m in ms if m.get("focused")), ms[0]["name"]))')
+      env -u WAYLAND_SOCKET WAYLAND_DISPLAY="$target" grim -o "$out" "$SCRATCH/shots/$name.png" && echo "$SCRATCH/shots/$name.png"
     fi
     ;;
   key)
@@ -1128,6 +1174,13 @@ case $cmd in
     TO_COMPOSITOR=0
     while (( $# > 0 )) && [[ $1 == --to-compositor ]]; do TO_COMPOSITOR=1; shift; done
     (( $# > 0 )) || die "key needs at least one wtype argument (e.g. key j, key -k Escape)"
+    # (0) F-HARNESS-148 (2026-12-05): the display. A set WAYLAND_SOCKET, or a
+    # display that is not an absolute path, is refused before anything is
+    # asked or sent, and --to-compositor skips neither; wtype below is handed
+    # qa_harness_target's path, the display both guards judge.
+    refuse_inherited_socket key || exit 3
+    refuse_relative_target key || exit 3
+    target=$(qa_harness_target "$REAL_RUNTIME")
     # (1) The lock prompt, first and not escapable.
     refuse_if_locked key || exit 3
     # (2) Where the keyboard is. This runs BEFORE the shift primer below,
@@ -1165,10 +1218,10 @@ case $cmd in
     primed="$SCRATCH/primed$INSTANCE"
     if (( ! TO_COMPOSITOR )) \
        && [[ ! -f $primed || $(cat "$primed" 2>/dev/null) != $(cat "$(qs_pidfile)" 2>/dev/null) ]]; then
-      wtype -M shift -m shift 2>/dev/null || true
+      env -u WAYLAND_SOCKET WAYLAND_DISPLAY="$target" wtype -M shift -m shift 2>/dev/null || true
       cat "$(qs_pidfile)" 2>/dev/null >"$primed" || true
     fi
-    exec wtype "$@"
+    exec env -u WAYLAND_SOCKET WAYLAND_DISPLAY="$target" wtype "$@"
     ;;
   type)
     # F-HARNESS-1, the other half. Types TEXT and then proves it arrived, by
@@ -1199,6 +1252,10 @@ case $cmd in
     # a 0.25 s wait does not give the keyboard back, and a second refusal only
     # buries the first. Nothing was typed either way, which is what exit 3
     # means here.
+    # F-HARNESS-148 (2026-12-05): the display refusals come first here too;
+    # each attempt's inner `key` asks them again and hands wtype the display.
+    refuse_inherited_socket type || exit 3
+    refuse_relative_target type || exit 3
     refuse_if_locked type || exit 3
     require_guide_focus type || exit 3
     for attempt in 1 2; do

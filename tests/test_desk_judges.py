@@ -670,6 +670,147 @@ class RunShot(RunBase):
                 self.assertEqual((rc, hypr, grim), (0, [], ["%s/shots/s.png" % self.harness]), "%s: %s" % (why, err))
 
 
+TYPED = FOCUS[:-1] + ',"queryLive":"j"}'
+
+
+class RunTools(RunBase):
+    """F-HARNESS-148 (2026-12-05, the lead's call Y2): key, type and shot hand
+    wtype, grim and hyprctl the display their guards judged -- harness_target's
+    absolute path as WAYLAND_DISPLAY, and to hyprctl the instance that display
+    was found to be -- never the caller's own environment, and refuse a set
+    WAYLAND_SOCKET (empty included) or a display that is not an absolute path
+    before anything is asked, sent or captured, with exit 3. Each tool is a
+    recorder first on PATH that writes what it was handed and reaches nothing.
+    Red on d2aa137's run.sh (FH145_ROOT names another tree)."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools = os.path.join(self.tmp, "tools.log")
+        line = ("printf '%%s|%%s|%%s|%%s\\n' %s \"${WAYLAND_DISPLAY-<unset>}\" \"${WAYLAND_SOCKET-<unset>}\" "
+                "\"$*\" >> '%s'\n")
+        script(os.path.join(self.bin, "wtype"), "#!/bin/sh\n" + line % ("wtype", self.tools))
+        script(os.path.join(self.bin, "grim"), "#!/bin/bash\n" + line % ("grim", self.tools)
+               + ': > "${@: -1}"\n')
+        script(os.path.join(self.bin, "hyprctl"),
+               "#!/bin/sh\nprintf '%%s|%%s|%%s|%%s\\n' hyprctl \"${HYPRLAND_INSTANCE_SIGNATURE-<unset>}\" "
+               "\"${XDG_RUNTIME_DIR-<unset>}\" \"$*\" >> '%s'\n"
+               "echo '[{\"name\":\"STUB-OUT\",\"focused\":true}]'\n" % self.tools)
+        self.qs_answers(TYPED % "true")
+        self.lock_answers(1)
+
+    def verb(self, env, *verb):
+        """(status, the tools' lines, what qs was asked, whether the lock was
+        asked, stderr) for one run.sh verb from a fresh state."""
+        for f in (self.tools, self.qs_log, self.asked, os.path.join(self.harness, "primed")):
+            if os.path.exists(f):
+                os.unlink(f)
+        r = self.run_sh(dict(env, OMARCHY_IPTV_FOCUS_SETTLE_TENTHS="2"), *verb)
+        self.assertEqual(self.calls_made(), [], "a recorder that should not be reached was")
+        return (r.returncode, read_lines(self.tools), read_lines(self.qs_log), os.path.exists(self.asked),
+                r.stderr)
+
+    def displays(self):
+        """(why, env, the absolute path the guards judge) for each way a
+        caller can name the display."""
+        none = "wayland-h148-none"
+        self.assertFalse(os.path.lexists(os.path.join(REAL_RUNTIME, none)))
+        return [
+            ("WAYLAND_DISPLAY unset", self.env(XDG_RUNTIME_DIR=self.rt2), os.path.join(self.rt2, "wayland-1")),
+            ("XDG_RUNTIME_DIR unset", self.env(XDG_RUNTIME_DIR=None, WAYLAND_DISPLAY=none),
+             os.path.join(REAL_RUNTIME, none)),
+            ("a name", self.env(HYPRLAND_INSTANCE_SIGNATURE=SIG, WAYLAND_DISPLAY=NESTED),
+             os.path.join(self.rt, NESTED)),
+            ("an absolute path", self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_DISPLAY=os.path.join(self.rt, NESTED)),
+             os.path.join(self.rt, NESTED)),
+            ("WAYLAND_DISPLAY set and empty", self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_DISPLAY=""),
+             os.path.join(self.rt2, "wayland-1")),
+        ]
+
+    def test_key_hands_wtype_the_judged_display(self):
+        for why, env, want in self.displays():
+            with self.subTest(why):
+                rc, tools, qs, asked, err = self.verb(env, "key", "j")
+                self.assertEqual(rc, 0, "%s: %s" % (why, err))
+                self.assertEqual(tools, ["wtype|%s|<unset>|-M shift -m shift" % want, "wtype|%s|<unset>|j" % want],
+                                 why)
+            with self.subTest(why, flag="--to-compositor"):
+                rc, tools, qs, asked, err = self.verb(env, "key", "--to-compositor", "j")
+                self.assertEqual((rc, tools, qs), (0, ["wtype|%s|<unset>|j" % want], []), "%s: %s" % (why, err))
+
+    def test_type_hands_wtype_the_judged_display(self):
+        for why, env, want in self.displays():
+            with self.subTest(why):
+                rc, tools, qs, asked, err = self.verb(env, "type", "j")
+                self.assertEqual(rc, 0, "%s: %s" % (why, err))
+                self.assertEqual(tools, ["wtype|%s|<unset>|-M shift -m shift" % want,
+                                         "wtype|%s|<unset>|-- j" % want], why)
+
+    def test_shot_hands_grim_the_judged_display(self):
+        for why, env, want in self.displays():
+            for flags in ((), ("--any-surface",)):
+                with self.subTest(why, flags=flags):
+                    rc, tools, qs, asked, err = self.verb(env, "shot", *(flags + ("s",)))
+                    self.assertEqual((rc, tools), (0, ["grim|%s|<unset>|%s/shots/s.png" % (want, self.harness)]),
+                                     "%s: %s" % (why, err))
+
+    def test_shot_on_the_desk_asks_the_instance_the_display_is(self):
+        # The fake desk under three callers' signatures: its own, none, and
+        # one naming another instance. hyprctl reads no Wayland display, so
+        # it is handed the instance whose lock names the judged socket.
+        other = os.path.join(self.rt, "hypr", "othersig_h148")
+        os.makedirs(other)
+        with open(os.path.join(other, "hyprland.lock"), "w") as fh:
+            fh.write("4343\nwayland-79\n")
+        want = os.path.join(self.rt, SOCKET)
+        for why, sig in (("its own signature", SIG), ("a dropped signature", None),
+                         ("another instance's signature", "othersig_h148")):
+            for wl in (SOCKET, want):
+                with self.subTest(why, display=wl):
+                    rc, tools, qs, asked, err = self.verb(self.env(HYPRLAND_INSTANCE_SIGNATURE=sig, WAYLAND_DISPLAY=wl),
+                                                          "shot", "--any-surface", "s")
+                    self.assertEqual((rc, tools), (0, ["hyprctl|%s|%s|monitors -j" % (SIG, self.rt),
+                                                       "grim|%s|<unset>|-o STUB-OUT %s/shots/s.png"
+                                                       % (want, self.harness)]), "%s: %s" % (why, err))
+
+    def test_shot_on_the_live_desk_asks_its_instance(self):
+        desk = live_desk()
+        if desk is None:
+            self.skipTest("no live Hyprland lock under %s/hypr/" % REAL_RUNTIME)
+        sig, sock = desk
+        if os.path.dirname(sock) != REAL_RUNTIME:
+            self.skipTest("the live lock names a socket outside %s: %s" % (REAL_RUNTIME, sock))
+        for why, env in (("a dropped signature", self.env(XDG_RUNTIME_DIR=REAL_RUNTIME)),
+                         ("an absolute path under a scratch runtime", self.env(XDG_RUNTIME_DIR=self.rt2))):
+            with self.subTest(why):
+                rc, tools, qs, asked, err = self.verb(dict(env, WAYLAND_DISPLAY=sock), "shot", "--any-surface", "s")
+                self.assertEqual((rc, tools), (0, ["hyprctl|%s|%s|monitors -j" % (sig, REAL_RUNTIME),
+                                                   "grim|%s|<unset>|-o STUB-OUT %s/shots/s.png"
+                                                   % (sock, self.harness)]), "%s: %s" % (why, err))
+
+    VERBS = (("key", "j"), ("key", "--to-compositor", "j"), ("type", "j"), ("shot", "s"),
+             ("shot", "--any-surface", "s"))
+
+    def test_a_set_wayland_socket_is_refused_before_anything(self):
+        for sock in ("3", ""):
+            for verb in self.VERBS:
+                with self.subTest(WAYLAND_SOCKET=sock, verb=verb):
+                    env = self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_DISPLAY="wayland-0", WAYLAND_SOCKET=sock)
+                    rc, tools, qs, asked, err = self.verb(env, *verb)
+                    self.assertEqual((rc, tools, qs, asked), (3, [], [], False), err)
+                    self.assertIn("WAYLAND_SOCKET", err)
+                    self.assertIn("REFUSED", err)
+
+    def test_a_display_that_is_not_absolute_is_refused_before_anything(self):
+        # A name under a relative XDG_RUNTIME_DIR: libwayland would connect
+        # nowhere a guard judged.
+        for verb in self.VERBS:
+            with self.subTest(verb=verb):
+                env = self.env(XDG_RUNTIME_DIR="rt2", WAYLAND_DISPLAY="wayland-0")
+                rc, tools, qs, asked, err = self.verb(env, *verb)
+                self.assertEqual((rc, tools, qs, asked), (3, [], [], False), err)
+                self.assertIn("not an absolute path", err)
+
+
 def extract(path, start, end, most):
     """The text of `path` from the first line matching `start` through the
     first line after it matching `end` (one line when `end` is None), refused

@@ -1304,6 +1304,38 @@ qa_harness_real_home() {
 
 # ---------------------------------------------------------- harness target
 
+# qa_harness_target <runtime-dir>
+#   The display scripts/dev-harness/run.sh drives, as ONE absolute socket
+#   path: WAYLAND_DISPLAY (wayland-1 when it is unset or empty) as it is
+#   when it is a path, else joined to <runtime-dir> (run.sh's REAL_RUNTIME,
+#   the caller's XDG_RUNTIME_DIR or /run/user/<uid>). Printed on stdout;
+#   status 1 when the display is a name and <runtime-dir> is not absolute.
+#   F-HARNESS-148 (2026-12-05, the lead's call Y2 under the owner's standing
+#   authority of 2026-11-09): every guard and every tool in run.sh asks this
+#   function for the display and none repeats the expression: harness_env's
+#   export, the lock guard and the focus guard ask it, and key's primer and
+#   wtype and shot's grim are handed it as WAYLAND_DISPLAY (shot's hyprctl,
+#   which reads no display, the instance it is: qa_desk_instance). Until
+#   then `key` judged `${WAYLAND_DISPLAY:-wayland-1}` under REAL_RUNTIME and
+#   then exec'd wtype with the caller's own environment, and `shot` ran grim
+#   the same way, so libwayland connected each where its own order leads:
+#   WAYLAND_SOCKET's descriptor when that is set, wayland-0 when
+#   WAYLAND_DISPLAY is unset, and nothing when XDG_RUNTIME_DIR is unset.
+#   libwayland takes an absolute
+#   WAYLAND_DISPLAY as it is and needs no XDG_RUNTIME_DIR beside it (READ in
+#   its documented order; RAN as harness_env's export in every caged run).
+#   In qa-lib.sh, not run.sh, because the tests that drive harness_env take
+#   it out of run.sh alone and source this file.
+qa_harness_target() {
+  local wl=${WAYLAND_DISPLAY:-wayland-1} rt=${1-}
+  if [[ $wl == /* ]]; then
+    printf '%s\n' "$wl"
+    return 0
+  fi
+  printf '%s\n' "$rt/$wl"
+  [[ $rt == /* ]]
+}
+
 # qa_target_nested <wayland-display> <real-runtime-dir>
 #   Is the compositor a harness is pointed at NESTED -- anything other than
 #   the session's own Hyprland? F-HARNESS-47 and -48 (2026-10-26). One
@@ -1378,6 +1410,10 @@ qa_target_nested() {
 #        connects to a name nowhere else).
 #   A caller acts as off the desk ONLY on 0 (qa_off_desk, below): 1 and 2
 #   take the branch the caller takes for the desk.
+#   [2026-12-05, F-HARNESS-148: a third argument, `instance`, changes what a
+#   1 prints and nothing else: the signature and runtime folder of the
+#   instance the first answering question found, in place of the reason
+#   (qa_desk_instance, below).]
 #
 #   The questions, each of the one predicate, qa_target_nested, about the
 #   ABSOLUTE target (<wayland-display>, joined to <runtime-dir> when it is a
@@ -1472,28 +1508,53 @@ qa_desk_verdict() (
   [[ $qd_rt == /* ]] || qd_rt=$qd_real
   qd_target=$qd_wl
   [[ $qd_target == /* ]] || qd_target="$qd_rt/$qd_target"
-  qd_own=0
-  qa_target_nested "$qd_target" "$qd_rt" || qd_own=1
-  qa_target_nested "$qd_target" "$qd_real" || qd_own=1
+  qd_own=0 qd_isig= qd_irt=
+  # qd_hit <signature> <runtime-folder>: a question answered "the session's
+  # own"; the first one's instance is kept for qa_desk_instance.
+  qd_hit() { (( qd_own )) || { qd_isig=$1 qd_irt=$2; }; qd_own=1; }
+  qa_target_nested "$qd_target" "$qd_rt" || qd_hit "${HYPRLAND_INSTANCE_SIGNATURE-}" "$qd_rt"
+  qa_target_nested "$qd_target" "$qd_real" || qd_hit "${HYPRLAND_INSTANCE_SIGNATURE-}" "$qd_real"
   for qd_d in "$qd_real"/hypr/*/; do
     [[ -d $qd_d ]] || continue
     qd_s=${qd_d%/}; qd_s=${qd_s##*/}
-    HYPRLAND_INSTANCE_SIGNATURE=$qd_s qa_target_nested "$qd_target" "$qd_real" || qd_own=1
+    HYPRLAND_INSTANCE_SIGNATURE=$qd_s qa_target_nested "$qd_target" "$qd_real" || qd_hit "$qd_s" "$qd_real"
   done
   qd_tdir=$(realpath -m -- "$qd_target" 2>/dev/null) && qd_tdir=${qd_tdir%/*} || qd_tdir=
   if [[ -n $qd_tdir ]]; then
     for qd_d in "$qd_tdir"/hypr/*/; do
       [[ -d $qd_d ]] || continue
       qd_s=${qd_d%/}; qd_s=${qd_s##*/}
-      HYPRLAND_INSTANCE_SIGNATURE=$qd_s qa_target_nested "$qd_target" "$qd_tdir" || qd_own=1
+      HYPRLAND_INSTANCE_SIGNATURE=$qd_s qa_target_nested "$qd_target" "$qd_tdir" || qd_hit "$qd_s" "$qd_tdir"
     done
   fi
   if (( qd_own )); then
-    printf '%s\n' "$qd_wl ($qd_target) is the session's own compositor"
+    if [[ ${3-} == instance ]]; then
+      printf '%s\n%s\n' "$qd_isig" "$qd_irt"
+    else
+      printf '%s\n' "$qd_wl ($qd_target) is the session's own compositor"
+    fi
     exit 1
   fi
   exit 0
 )
+
+# qa_desk_instance <wayland-display> <runtime-dir>
+#   WHICH Hyprland instance qa_desk_verdict found the target to be: its
+#   status, with, on 1, two things on stdout in place of the reason -- the
+#   instance's signature on the first line (a word of [A-Za-z0-9_], which
+#   the predicate requires) and, from the second line on, the runtime folder
+#   whose hypr/<signature>/hyprland.lock names the target -- for the first
+#   question that answered, in the questions' order. On 0 nothing is
+#   printed; on 2 the reason, as qa_desk_verdict prints it.
+#   F-HARNESS-148 (2026-12-05): run.sh `shot` names the focused monitor of
+#   the desk with hyprctl, and hyprctl reads no Wayland display: it connects
+#   to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock (or
+#   the instance `--instance` names), /run/user/<uid> standing in for an
+#   unset XDG_RUNTIME_DIR (READ in hyprctl 0.56.2's own strings and help).
+#   So the caller's own signature asked whatever instance that names, or
+#   none when it was dropped, beside a capture of the display the guards
+#   judged. `shot` hands hyprctl this instance instead.
+qa_desk_instance() { qa_desk_verdict "${1-}" "${2-}" instance; }
 
 # qa_off_desk <wayland-display> <runtime-dir>
 #   True only when qa_desk_verdict answers 0: no question shows the target
