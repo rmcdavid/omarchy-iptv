@@ -110,7 +110,24 @@
 # process wrote itself, through a pidfd and after a command-line check
 # (qa_signal_named). Reads the crash journal before and after every shell
 # and stops at once if it moves.
+# [2026-12-05, F-HARNESS-149, the lead's call Z1 under the owner's standing
+# authority of 2026-11-09: until then the cage's child exec'd a bare `sleep`
+# and stop_cage TERMed the pid it reported against the needle `sleep`, which
+# names nothing of the run, and a set WAYLAND_SOCKET was not refused while
+# quickshell was handed `WAYLAND_DISPLAY="$NESTED"`, which libwayland passes
+# over for that descriptor. The cage now starts and stops through
+# qa_cage_up and qa_cage_down (scripts/qa-lib.sh), its child running as
+# `$WORK/cage-child`, the stop's verdict printed; a set WAYLAND_SOCKET,
+# empty included, is refused below before anything starts; and every other
+# signal names the run: the two watches are asked by their own log items
+# under `$H`, and end_gdb's TERM and KILL go through qa_signal_named against
+# `$ROOTDIR/shell` (lane-h150).]
 set -u
+# Before anything starts, bash's builtins only (F-HARNESS-149).
+if [[ -v WAYLAND_SOCKET ]]; then
+  echo "run.sh: refused: WAYLAND_SOCKET is set (${WAYLAND_SOCKET:-empty}), and libwayland would connect quickshell to the descriptor it names before the cage's display (F-HARNESS-149); unset it" >&2
+  exit 2
+fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 HARNESS=$(cd "$HERE/../.." && pwd)
 REPO=$(git -C "$HERE" rev-parse --show-toplevel)
@@ -176,30 +193,36 @@ chmod 700 "$WORK/bin/hyprctl" "$WORK/bin/omarchy-notification-send"
 
 # The nested compositor, as key-scenario.sh starts and stops it: its child
 # records the display and its own pid, and ending the child ends cage.
-CAGE_PID="" CAGE_CHILD="" NESTED=""
+# Through the shared pair (F-HARNESS-149): qa_cage_up starts it under
+# `timeout -k 5 <secs>+10`, its child running `sleep <secs>` as
+# `$WORK/cage-child`, and qa_cage_down ends it, every signal through
+# qa_signal_named against that name. Until 2026-12-05 this spike wrote its
+# own child script, which exec'd a bare `sleep 5000` under
+# `timeout -k 5 5100`, and stop_cage TERMed the child's reported pid against
+# the needle `sleep` and KILLed cage's own pid bare.
+CAGE_PID="" CAGE_CHILD="" NESTED="" CAGE_VERDICT=""
+stop_cage() {
+  [[ -n $CAGE_PID || -n $CAGE_CHILD ]] || return 0
+  qa_cage_down "$WORK" "$RT"
+  CAGE_VERDICT=$QA_CAGE_VERDICT
+  echo "cage stop (the compositor, its child and the nested socket): $CAGE_VERDICT"
+}
+cage_start() {   # cage_start <secs>
+  local rc=0
+  qa_cage_up "$WORK" "$1" cage || rc=$?
+  (( rc == 2 )) && exit 2   # refused, nothing started; the reason is on stderr
+  if (( rc != 0 )) || [[ ! -S $RT/$NESTED ]]; then
+    echo "run.sh: cage brought up no display" >&2
+    stop_cage
+    exit 2
+  fi
+  echo "nested display $NESTED (cage $CAGE_PID)"
+}
 qa_cage_runtime_fits || exit 2
-cat >"$WORK/child.sh" <<CHILD
-#!/bin/bash
-echo "\$WAYLAND_DISPLAY" >"$WORK/display"
-echo \$\$ >"$WORK/child.pid"
-exec sleep 5000
-CHILD
-chmod 700 "$WORK/child.sh"
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
-  timeout -k 5 5100 cage -- "$WORK/child.sh" >"$WORK/cage.log" 2>&1 &
-CAGE_PID=$!
-for ((i = 0; i < 100; i++)); do [[ -s $WORK/display && -s $WORK/child.pid ]] && break; sleep 0.1; done
-NESTED=$(cat "$WORK/display" 2>/dev/null); CAGE_CHILD=$(cat "$WORK/child.pid" 2>/dev/null)
-[[ -n $NESTED && -n $CAGE_CHILD && -S $RT/$NESTED ]] || { echo "run.sh: cage brought up no display" >&2; exit 2; }
-echo "nested display $NESTED (cage $CAGE_PID)"
+cage_start 5000
 
 GDB_PID="" QS="" WATCH_PID="" OPEN_PID="" RACE_PID="" WATCHER="" ARM="" H="" ROOTDIR="" PLUGINS="" DIR=""
-stop_cage() {
-  [[ -n $CAGE_CHILD ]] && qa_signal_named TERM sleep "$CAGE_CHILD"
-  timeout 10 tail --pid="$CAGE_PID" -f /dev/null 2>/dev/null
-  qa_pid_live "$CAGE_PID" && kill -KILL "$CAGE_PID" 2>/dev/null
-  wait "$CAGE_PID" 2>/dev/null
-}
+WATCH_NEEDLE="" OPEN_NEEDLE=""
 cleanup() {
   stop_race
   stop_watch
@@ -243,11 +266,16 @@ check_journal() {
 # pid (env and nice exec in place), a child this shell started and has not
 # reaped, so the pid is still ours: TERM makes timeout end gdb, which ends
 # what it started, and timeout's own -k 5 KILLs what is left.
+# [2026-12-05, F-HARNESS-149's rule-15 search: "the pid is still ours" holds
+# only while the child runs, because bash reaps a child that ended; both
+# signals now go through a pidfd once timeout's command line still ends with
+# this start's root, `$ROOTDIR/shell` (qa_signal_named). They were bare
+# kills of the recorded pid.]
 end_gdb() {
   [[ -n $GDB_PID ]] || return 0
-  kill -TERM "$GDB_PID" 2>/dev/null
+  qa_signal_named TERM "$ROOTDIR/shell" "$GDB_PID"
   timeout 15 tail --pid="$GDB_PID" -f /dev/null 2>/dev/null
-  qa_pid_live "$GDB_PID" && kill -KILL "$GDB_PID" 2>/dev/null
+  qa_pid_live "$GDB_PID" && qa_signal_named KILL "$ROOTDIR/shell" "$GDB_PID"
   wait "$GDB_PID" 2>/dev/null
   note "shell start abandoned, gdb $GDB_PID ended"
   GDB_PID="" QS=""
@@ -307,17 +335,21 @@ stop_qs() {
   GDB_PID="" QS="" WATCHER=""
   check_journal
 }
+# Each watch is asked by its own log item under `$H`, which names this arm
+# [2026-12-05, F-HARNESS-149's rule-15 search: both were asked by
+# `$HERE/watch.py` until then, the spike's folder, which another run of it
+# shares and both watches carry].
 start_watch() {
   rm -f "$H/watch.ready"
   python3 -I "$HERE/watch.py" "$PLUGINS" "$H/watch.log" "$H/watch.ready" writes &
-  WATCH_PID=$!
+  WATCH_PID=$! WATCH_NEEDLE=$H/watch.log
   local i
   for ((i = 0; i < 100; i++)); do [[ -e $H/watch.ready ]] && return 0; sleep 0.1; done
   echo "run.sh: $ARM: the write watch was not listening within 10 s" >&2
 }
 stop_watch() {
   [[ -n $WATCH_PID ]] || return 0
-  qa_stop_named "$WATCH_PID" "$HERE/watch.py" 5 watch.py >/dev/null
+  qa_stop_named "$WATCH_PID" "$WATCH_NEEDLE" 5 watch.py >/dev/null
   wait "$WATCH_PID" 2>/dev/null
   WATCH_PID=""
 }
@@ -325,14 +357,14 @@ stop_watch() {
 start_open_watch() {
   rm -f "$H/open.ready"
   python3 -I "$HERE/watch.py" "$PLUGINS" "$H/open.log" "$H/open.ready" opens &
-  OPEN_PID=$!
+  OPEN_PID=$! OPEN_NEEDLE=$H/open.log
   local i
   for ((i = 0; i < 100; i++)); do [[ -e $H/open.ready ]] && return 0; sleep 0.1; done
   echo "run.sh: $ARM: the open watch was not listening within 10 s" >&2
 }
 stop_open_watch() {
   [[ -n $OPEN_PID ]] || return 0
-  qa_stop_named "$OPEN_PID" "$HERE/watch.py" 5 watch.py >/dev/null
+  qa_stop_named "$OPEN_PID" "$OPEN_NEEDLE" 5 watch.py >/dev/null
   wait "$OPEN_PID" 2>/dev/null
   OPEN_PID=""
 }

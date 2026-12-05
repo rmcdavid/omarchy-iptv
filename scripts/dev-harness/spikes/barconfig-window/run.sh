@@ -97,7 +97,24 @@
 # this script started or that the process wrote itself, through a pidfd and
 # after a command-line check (qa_signal_named). Reads the crash journal
 # before and after every shell and stops at once if it moves.
+# [2026-12-05, F-HARNESS-149, the lead's call Z1 under the owner's standing
+# authority of 2026-11-09: until then the cage's child exec'd a bare `sleep`
+# and stop_cage TERMed the pid it reported against the needle `sleep`, which
+# names nothing of the run, and a set WAYLAND_SOCKET was not refused while
+# quickshell was handed `WAYLAND_DISPLAY="$NESTED"`, which libwayland passes
+# over for that descriptor. The cage now starts and stops through
+# qa_cage_up and qa_cage_down (scripts/qa-lib.sh), its child running as
+# `$WORK/cage-child`, the stop's verdict printed; a set WAYLAND_SOCKET,
+# empty included, is refused below before anything starts; and every other
+# signal names the run: the burners carry `$WORK` in their code, the state
+# watch is asked by its own `$H/snaps.jsonl`, and end_gdb's TERM and KILL go
+# through qa_signal_named against `$ROOTDIR/shell` (lane-h150).]
 set -u
+# Before anything starts, bash's builtins only (F-HARNESS-149).
+if [[ -v WAYLAND_SOCKET ]]; then
+  echo "run.sh: refused: WAYLAND_SOCKET is set (${WAYLAND_SOCKET:-empty}), and libwayland would connect quickshell to the descriptor it names before the cage's display (F-HARNESS-149); unset it" >&2
+  exit 2
+fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 HARNESS=$(cd "$HERE/../.." && pwd)
 RIG=$(cd "$HERE/../codebehind-reload" && pwd)
@@ -170,41 +187,47 @@ ln -s "$WORK/bin/.standin" "$WORK/bin/hyprctl"
 : >"$WORK/standin.log"
 echo "stand-ins first on PATH: $(find "$WORK/bin" -type l | wc -l)"
 
-# The nested compositor, as ../codebehind-reload/run.sh starts and stops it.
-CAGE_PID="" CAGE_CHILD="" NESTED=""
+# The nested compositor, through the shared pair (F-HARNESS-149): qa_cage_up
+# starts it under `timeout -k 5 <secs>+10`, its child running
+# `sleep <secs>` as `$WORK/cage-child`, and qa_cage_down ends it, every
+# signal through qa_signal_named against that name. Until 2026-12-05 this
+# spike wrote its own child script, which exec'd a bare `sleep 5000` under
+# `timeout -k 5 5100`, and stop_cage TERMed the child's reported pid against
+# the needle `sleep` and KILLed cage's own pid bare.
+CAGE_PID="" CAGE_CHILD="" NESTED="" CAGE_VERDICT=""
+stop_cage() {
+  [[ -n $CAGE_PID || -n $CAGE_CHILD ]] || return 0
+  qa_cage_down "$WORK" "$RT"
+  CAGE_VERDICT=$QA_CAGE_VERDICT
+  echo "cage stop (the compositor, its child and the nested socket): $CAGE_VERDICT"
+}
+cage_start() {   # cage_start <secs>
+  local rc=0
+  qa_cage_up "$WORK" "$1" cage || rc=$?
+  (( rc == 2 )) && exit 2   # refused, nothing started; the reason is on stderr
+  if (( rc != 0 )) || [[ ! -S $RT/$NESTED ]]; then
+    echo "run.sh: cage brought up no display" >&2
+    stop_cage
+    exit 2
+  fi
+  echo "nested display $NESTED (cage $CAGE_PID)"
+}
 qa_cage_runtime_fits || exit 2
-cat >"$WORK/child.sh" <<CHILD
-#!/bin/bash
-echo "\$WAYLAND_DISPLAY" >"$WORK/display"
-echo \$\$ >"$WORK/child.pid"
-exec sleep 5000
-CHILD
-chmod 700 "$WORK/child.sh"
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
-  timeout -k 5 5100 cage -- "$WORK/child.sh" >"$WORK/cage.log" 2>&1 &
-CAGE_PID=$!
-for ((i = 0; i < 100; i++)); do [[ -s $WORK/display && -s $WORK/child.pid ]] && break; sleep 0.1; done
-NESTED=$(cat "$WORK/display" 2>/dev/null); CAGE_CHILD=$(cat "$WORK/child.pid" 2>/dev/null)
-[[ -n $NESTED && -n $CAGE_CHILD && -S $RT/$NESTED ]] || { echo "run.sh: cage brought up no display" >&2; exit 2; }
-echo "nested display $NESTED (cage $CAGE_PID)"
+cage_start 5000
 
 GDB_PID="" QS="" SNAP_PID="" WATCHER="" ARM="" H="" ROOTDIR="" PLUGINS="" DIR=""
 BURNERS=()
-BURN='import time
-while True: pass  # barconfig-window burner'
+BURN="import time
+while True: pass  # barconfig-window burner $WORK"
 # qa_signal_named holds a pid to an argv item that STARTS with the needle,
 # so the needle is the burner's whole -c text (a needle from inside it left
 # every burner running after its run: lane-dh15m's L runs, 2026-11-27).
+# [2026-12-05, F-HARNESS-149's rule-15 search: the text ends with this run's
+# $WORK, so the needle names the run; it named only the spike before.]
 stop_burners() {
   local b
   for b in "${BURNERS[@]}"; do qa_stop_named "$b" "$BURN" 5 burner >/dev/null || echo "run.sh: burner $b was not stopped" >&2; done
   BURNERS=()
-}
-stop_cage() {
-  [[ -n $CAGE_CHILD ]] && qa_signal_named TERM sleep "$CAGE_CHILD"
-  timeout 10 tail --pid="$CAGE_PID" -f /dev/null 2>/dev/null
-  qa_pid_live "$CAGE_PID" && kill -KILL "$CAGE_PID" 2>/dev/null
-  wait "$CAGE_PID" 2>/dev/null
 }
 cleanup() {
   stop_burners
@@ -227,11 +250,16 @@ check_journal() {
     exit 3
   fi
 }
+# GDB_PID is `timeout`'s own pid (env and nice exec in place), whose command
+# line ends with this start's root, `$ROOTDIR/shell`: both signals go through
+# a pidfd once it still names it [2026-12-05, F-HARNESS-149's rule-15
+# search: they were bare kills of the recorded pid, and bash reaps a child
+# that ended, so the pid could be another process's by then].
 end_gdb() {
   [[ -n $GDB_PID ]] || return 0
-  kill -TERM "$GDB_PID" 2>/dev/null
+  qa_signal_named TERM "$ROOTDIR/shell" "$GDB_PID"
   timeout 15 tail --pid="$GDB_PID" -f /dev/null 2>/dev/null
-  qa_pid_live "$GDB_PID" && kill -KILL "$GDB_PID" 2>/dev/null
+  qa_pid_live "$GDB_PID" && qa_signal_named KILL "$ROOTDIR/shell" "$GDB_PID"
   wait "$GDB_PID" 2>/dev/null
   note "shell start abandoned, gdb $GDB_PID ended"
   GDB_PID="" QS=""
@@ -281,17 +309,21 @@ stop_qs() {
   GDB_PID="" QS="" WATCHER=""
   check_journal
 }
+# The state watch is asked by its own `$H/snaps.jsonl` item, which names
+# this start [2026-12-05, F-HARNESS-149's rule-15 search: by `$HERE/snap.py`
+# until then, the spike's folder, which another run of it shares].
+SNAP_NEEDLE=""
 start_snap() {
   rm -f "$H/snap.ready"
   python3 -I "$HERE/snap.py" "$H/home/.local/state/omarchy-iptv" "$H/snaps.jsonl" "$H/snap.ready" "$H/play.m3u" &
-  SNAP_PID=$!
+  SNAP_PID=$! SNAP_NEEDLE=$H/snaps.jsonl
   local i
   for ((i = 0; i < 100; i++)); do [[ -e $H/snap.ready ]] && return 0; sleep 0.1; done
   echo "run.sh: $ARM: the state watch was not listening within 10 s" >&2
 }
 stop_snap() {
   [[ -n $SNAP_PID ]] || return 0
-  qa_stop_named "$SNAP_PID" "$HERE/snap.py" 5 snap.py >/dev/null
+  qa_stop_named "$SNAP_PID" "$SNAP_NEEDLE" 5 snap.py >/dev/null
   wait "$SNAP_PID" 2>/dev/null
   SNAP_PID=""
 }
