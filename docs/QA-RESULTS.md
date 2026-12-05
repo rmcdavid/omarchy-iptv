@@ -38760,7 +38760,7 @@ recorded in the decisions log.
   bind-shadowed by a recorder, and the desk's Wayland and Hyprland sockets by
   a plain file), with the tests' own recorders first on PATH: every audit
   log read 0 lines.
-- **Y5, live.** Six cage runs, below.
+- **Y5, live.** Seven cage runs, below: the five the call names, text-scenario's T4, and rewind's cage arm, whose cage_stop changed too.
 - **Y6, records.** This section, docs/STATUS.md (F-HARNESS-114 and
   F-HARNESS-148 fixed on dev, F-HARNESS-149 filed, the decisions log), and
   scripts/dev-harness/README.md ("The display `key`, `type` and `shot` hand
@@ -38768,8 +38768,9 @@ recorded in the decisions log.
 - **Y7, scope.** Harness and tests only. No file on release.py's ALLOWLIST
   changed; `release.py check` reads 47 files.
 - **Y8, order.** Y2 and its tests (68bcb7a), Y1 and its tests (b9b9340),
-  Y3's fixes and their tests (04c6df8), the cage runs on 04c6df8, then
-  the records and the gate.
+  Y3's fixes and their tests (04c6df8), the cage runs C1-C6 on 04c6df8,
+  the records (5278057), the predicate the first gate found (f5c8d35),
+  C7 on a clone whose scripts are the tip's, then the gate.
 - **Y9, safety.** Above (Y4), and run.sh key, type and shot were never run
   outside a cage but with wtype, grim and hyprctl recorders first on PATH,
   inside the sandbox.
@@ -38864,9 +38865,9 @@ D-Bus, DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE,
 QT_QPA_PLATFORMTHEME and OMARCHY_IPTV_HARNESS_DIR unset, a short scratch
 TMPDIR and XDG_RUNTIME_DIR; every cage nested and headless
 (`WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`).
-The scenarios C1-C5 start their own cage through qa_cage_up (pbrun.sh, the
-reference rig's c3.sh with my paths); C6 runs as the child of a cage the rig
-starts (cagerun.sh, the reference's). The crash journal read 89 before and
+The scenarios C1-C5 and C7 start their own cage through qa_cage_up (pbrun.sh,
+the reference rig's c3.sh with my paths); C6 runs as the child of a cage the
+rig starts (cagerun.sh, the reference's). The crash journal read 89 before and
 after every run; after each, `pgrep -x cage` listed nothing, `pgrep -x
 quickshell` only the owner's shell (the same pid before and after), and no
 `sleep`, `python3` or `cage-child` naming the run's folder was left.
@@ -38879,9 +38880,25 @@ quickshell` only the owner's shell (the same pid before and after), and no
 | C4 | 12:22:23-12:25:20 | open-scenario.sh live | **36 passed, 0 failed**; its cage stop, printed since this round, `gone` (transcript open-20261205-122223-3569028) |
 | C5 | 12:25:25-12:26:14 | spikes/first-open/run.sh --arm harness --reps 1 | runs as written, a rig that grades nothing: its cage on wayland-0, four harness shells (10,000 channels, kept, 40, empty) through run.sh, each settled, eight opens reported; its cage stop, printed since this round, `gone`; every pid by record (transcript first-open-20261205-122526-3587564). Kept, not retired |
 | C6 | 12:26:39-12:26:51 | text-scenario.sh as the cage's child | **7 passed, 0 failed**: the floating window, T2 the hidden wall holds no caption, T4 through the real Ctrl+G typed through qa_unlocked and run.sh key (its primer ran; wtype handed the absolute path), no key refused (transcript text-20261205-122639-3592556) |
+| C7 | 13:01:25-13:06:34 | rewind-scenario.sh --cage (after the records' first gate; its scripts are the tip's) | **113 passed, 0 failed, R15 skipped** as in every cage run (its 300 ms budget is printed as a SKIP there); `== cage arm: the compositor, its child and the nested socket: gone`; the players on run.sh's software-GPU lever, none left (transcript rewind-20261205-130126-3700898) |
 
 The transcripts and each run's meta are kept beside the runs
-(scratchpad/lane-h148/runs/C1-C6).
+(scratchpad/lane-h148/runs/C1-C7).
+
+### The gate
+
+The first full gate, on 5278057 (gate-like: DISPLAY, WAYLAND_DISPLAY and
+HYPRLAND_INSTANCE_SIGNATURE unset, a short TMPDIR and XDG_RUNTIME_DIR, under
+the heavy lock), was red on two steps. qa-lib-test.sh read 904 passed, 1
+failed: the slow-listener count above, amended in f5c8d35 (905 passed, 0
+failed after). And the python suite read 3296 tests, 1 failure:
+tests/test_epg.py's test_fetch_2000_channels_streams_quickly took 2127 ms
+against its 2000 ms bound, a timing check of the helper's EPG fetch, which
+this round does not touch; run alone afterwards it passed 3 times in 3.
+Every other step was ok, among them clip-scenario's check-tree, whose cage
+starts and stops through the pair (7 checks), node 4350, qml spec 114,
+player stub 48, the board 867 rows. The final gate on the tip is the lane's
+return.
 
 ### Searched (rule 15)
 
