@@ -242,6 +242,14 @@ function storedOwnedValue(entry, name) {
 // load, how many were skipped for a write in flight, how many re-reads a
 // liftable no-write mode was given, how many saves were deferred to a turn
 // of their own, and the slowest read in ms. Booleans and numbers only.
+// F-HARNESS-61 (2026-12-05, lane-fh61; the lead's call W1): the helper runs
+// a save sets off -- `stateModeRuns` and `stateModeRerun` (D-SRC-49's
+// repair after a landed save), `statePrivatePending`,
+// `statePrivateAbandoned` and `statePrivateRuns` (D-SINK-103's `state
+// private` before a write) -- and, computed by cacheStateOf, the cache
+// queue's length and whether a cache job runs (`cacheQueueLength`,
+// `cacheJobBusy`), never the jobs, whose arguments name source keys.
+// key-scenario's wait_settled reads them all. Numbers and booleans only.
 var POINTER_FIELDS = ["stateLoaded", "reconciled", "dirsReady", "stateSavePending", "pendingEntryKey", "configured",
                       "activeSourceKey", "stateSavesInFlight", "stateSaveFailed", "stateInitOk", "stateReloadsIgnored",
                       "stateReloadsByReason", "entryInputReports", "stateWriteBlocked", "stateLoadKind", "stateInitFound",
@@ -252,7 +260,33 @@ var POINTER_FIELDS = ["stateLoaded", "reconciled", "dirsReady", "stateSavePendin
                       // read and R28a's silences, re-reads and stall notices, and their
                       // four counters with them.)
                       "stateWriteWaiting", "stateSavesWaited", "stateWriteWaits",
-                      "stateWriteWaitTimeouts", "stateWritesIssued", "stateWriteWaitMsMax", "migrationHeldFull", "migrationFullTold"]
+                      "stateWriteWaitTimeouts", "stateWritesIssued", "stateWriteWaitMsMax", "migrationHeldFull", "migrationFullTold",
+                      // F-HARNESS-61 (2026-12-05, lane-fh61; the lead's call W1):
+                      // the service's own accounting of the helper runs that
+                      // follow a save, so key-scenario's wait_settled reads
+                      // them rather than inferring them from /proc alone.
+                      // `stateModeRuns`: D-SRC-49's `state mode` runs started
+                      // (the repair after a landed save); `stateModeRerun`: a
+                      // run asked while one ran, owed at its exit.
+                      // `statePrivatePending`: D-SINK-103's `state private`
+                      // is out and the write waits for its reply;
+                      // `statePrivateAbandoned`: its watchdog failed the save
+                      // and the run, TERMed, may still be running;
+                      // `statePrivateRuns`: those runs started. A number or a
+                      // boolean each, never a key, a path or a URL.
+                      "stateModeRuns", "stateModeRerun", "statePrivatePending", "statePrivateAbandoned", "statePrivateRuns"]
+// F-HARNESS-61 (2026-12-05, W1): two facts the instrument COMPUTES, because
+// what the service holds carries source keys (rule 5): `cacheQueueLength`,
+// the number of jobs waiting in `cacheQueue` (each job's `args` names the
+// keys it removes), and `cacheJobBusy`, whether a cache job runs
+// (`cacheJob` is not null; its args are the job's own). Each is reported
+// only when the service HAS the property, so an older tree omits it as it
+// omits every field above; a queue that is not a list reads null.
+function cacheStateOf(s, out) {
+  var q = s.cacheQueue
+  if (q !== undefined) out.cacheQueueLength = q !== null && typeof q === "object" && typeof q.length === "number" ? q.length : null
+  if (s.cacheJob !== undefined) out.cacheJobBusy = s.cacheJob !== null
+}
 function pointerStateOf(s) {
   if (!s) return { ok: false, error: { code: "no_service" } }
   var out = { ok: true }
@@ -260,6 +294,7 @@ function pointerStateOf(s) {
     var v = s[POINTER_FIELDS[i]]
     if (v !== undefined) out[POINTER_FIELDS[i]] = v
   }
+  cacheStateOf(s, out)
   var st = s.userState
   if (st && st.activeKey !== undefined) out.memoryActiveKey = String(st.activeKey)
   if (st && st.sources) out.sourceCount = st.sources.length
