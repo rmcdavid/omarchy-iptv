@@ -131,11 +131,22 @@ shot() { step "screenshot $1" "$H" shot "$1"; }
 # harness, printing empty output under each EXPECT line exactly as a good run
 # prints its answers. Call sites now say `|| return 1`, and a SETUP FAILED
 # banner makes the abandonment visible in the transcript.
+# [2026-12-05, F-HARNESS-150's rule-15 search (lane-h150, under the lead's
+# call Z2): the harness ran as `run.sh`, whose command line names nothing of
+# the scratch folder, and harness_stop -- the EXIT trap, and `stop` in a
+# later invocation -- TERMed and then KILLed the pid read off run.pid
+# unchecked, and printed that as the step to type. The harness now runs as
+# $SCRATCH/logs/harness-run (`exec -a` over bash, in a subshell, so `$!` is
+# the harness's own pid), and the stop goes through qa_stop_named against
+# that name, printed the same way.]
+HARNESS_NAME_SUFFIX=logs/harness-run
 harness_start() {   # harness_start <run.sh args>
   mkdir -p "$SCRATCH/logs"
-  printf '# start the harness in the background (log: %s)\n$ %q %s > %q 2>&1 &\n' "$SCRATCH/logs/run.log" "$H" "$(printf '%q ' "$@")" "$SCRATCH/logs/run.log"
+  printf '# start the harness in the background as %s (log: %s)\n$ (exec -a %q bash %q %s) > %q 2>&1 & echo $! > %q\n' \
+    "$SCRATCH/$HARNESS_NAME_SUFFIX" "$SCRATCH/logs/run.log" "$SCRATCH/$HARNESS_NAME_SUFFIX" "$H" "$(printf '%q ' "$@")" \
+    "$SCRATCH/logs/run.log" "$SCRATCH/logs/run.pid"
   (( APPLY )) || return 0
-  "$H" "$@" > "$SCRATCH/logs/run.log" 2>&1 &
+  (exec -a "$SCRATCH/$HARNESS_NAME_SUFFIX" bash "$H" "$@") > "$SCRATCH/logs/run.log" 2>&1 &
   echo $! > "$SCRATCH/logs/run.pid"
   local i
   for i in $(seq 1 60); do
@@ -152,13 +163,15 @@ harness_start() {   # harness_start <run.sh args>
 }
 
 harness_stop() {
-  printf '# stop the harness\n$ kill "$(cat %q)"\n' "$SCRATCH/logs/run.pid"
+  printf '# stop the harness, through a pidfd and only while its command line names %s\n$ ( . %q && qa_stop_named "$(cat %q)" %q 3 harness )\n' \
+    "$SCRATCH/$HARNESS_NAME_SUFFIX" "$ROOT/scripts/qa-lib.sh" "$SCRATCH/logs/run.pid" "$SCRATCH/$HARNESS_NAME_SUFFIX"
   (( APPLY )) || return 0
   if [[ -f $SCRATCH/logs/run.pid ]]; then
     local pid; pid=$(cat "$SCRATCH/logs/run.pid")
-    kill "$pid" 2>/dev/null
-    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.3; done
-    kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
+    # TERM, 3 s, KILL, as before, each signal through a pidfd once its
+    # command line still names $SCRATCH/logs/harness-run; one that does not
+    # is left alone and named on stderr (qa_stop_named's 3).
+    qa_stop_named "$pid" "$SCRATCH/$HARNESS_NAME_SUFFIX" 3 harness
     rm -f "$SCRATCH/logs/run.pid"
   fi
   # Belt and braces, scoped to THIS scratch dir (see run.sh cleanup). Found

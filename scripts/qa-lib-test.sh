@@ -4656,7 +4656,10 @@ is "qa_player_verbs: a start through a link to the helper and a restart are coun
 pv_start "$PV/other/bin/omarchy-iptv" player stop --seq 9
 is "qa_player_verbs: another tree's helper is not this one" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "3"
 is "qa_player_verbs: and is counted as its own" "$(qa_player_verbs "$PV/other/bin/omarchy-iptv")" "1"
-for pid in "${PV_PIDS[@]}"; do qa_signal_named TERM "import time; time.sleep(30)" "$pid"; done
+# [2026-12-05, F-HARNESS-150's rule-15 search (lane-h150): the needle was the
+# stand-ins' code, `import time; time.sleep(30)`, which names nothing of this
+# run; every stand-in carries an item under $PV, this run's folder.]
+for pid in "${PV_PIDS[@]}"; do qa_signal_named TERM "$PV/" "$pid"; done
 for pid in "${PV_PIDS[@]}"; do timeout 10 tail --pid="$pid" -f /dev/null; wait "$pid" 2>/dev/null; done
 is "qa_player_verbs: and 0 once they have ended" "$(qa_player_verbs "$PV/bin/omarchy-iptv")" "0"
 is "qa_player_verbs: no helper named answers 0, not every process" "$(qa_player_verbs "")" "0"
@@ -4784,7 +4787,12 @@ p15_want="players:${p15_pids[5]} lock:- verbs:$(printf '%s\n' "${p15_pids[0]} st
 # Each stand-in signalled through its pidfd and only while its command line
 # still names the sleep it was started with (as PV_PIDS's above): bash reaps
 # a child that died early, and its pid may be someone else's by now.
-for p15_p in "${p15_pids[@]}"; do qa_signal_named TERM "import time; time.sleep(20)" "$p15_p"; done
+# [2026-12-05, F-HARNESS-150's rule-15 search (lane-h150): "the sleep it was
+# started with", `import time; time.sleep(20)`, names nothing of this run.
+# The first five carry their socket under $P15T, this run's folder, and the
+# sixth `--input-ipc-server=$p15_sock`; each is asked by that.]
+for p15_p in "${p15_pids[@]:0:5}"; do qa_signal_named TERM "$P15T/" "$p15_p"; done
+qa_signal_named TERM "--input-ipc-server=$p15_sock" "${p15_pids[5]}"
 for p15_p in "${p15_pids[@]}"; do timeout 10 tail --pid="$p15_p" -f /dev/null; wait "$p15_p" 2>/dev/null; done
 is "cross: a sample names the socket's player, the lock's holder and the lock verbs and probes on that socket by pid, and nothing on another socket or of another verb" \
    "$(head -n 1 "$P15T/samples" | cut -d' ' -f2-) $(tail -n 1 "$P15T/samples")" "$p15_want DEADLINE"

@@ -1787,7 +1787,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # query handed the judged instance (Y10), and tests/test_cage_stop.py's
 # CageDown three (Y11), red on 5c8c2b5 and on the mutants the recheck found
 # surviving (docs/QA-RESULTS.md "The rechecks of 5c8c2b5, settled").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3301}
+# 3301 -> 3313 on 2026-12-05 (F-HARNESS-149 and F-HARNESS-150, lane-h150):
+# tests/test_named_stops.py's 12, the two spikes' cage stop, start, refusal
+# of a set WAYLAND_SOCKET and other needles, PLY-H12's counter and
+# qa-sources' harness stop, taken out of their scripts and driven alone. Red
+# on efb126f5 (10 of 12; the two named controls hold, as the old stops
+# TERMed them too) and on 17 of 17 one-decision mutants (docs/QA-RESULTS.md
+# "F-HARNESS-149 and F-HARNESS-150").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3313}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

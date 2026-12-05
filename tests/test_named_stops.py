@@ -502,5 +502,71 @@ class PlyH12Counter(Base):
                          % (monitor, report["reaped"], out + err))
 
 
+HARNESS_STUB = r'''#!/bin/bash
+[[ ${1-} == ipc ]] && exit 0
+enable -f /usr/lib/bash/sleep sleep || exit 96
+sleep 15
+'''
+
+
+class SourcesHarnessStop(Base):
+    """qa-sources-scenarios.sh's harness_start and harness_stop, taken out of
+    its text and run as --apply runs them, over a stand-in run.sh that stays
+    bash (a loadable `sleep` builtin, no child) as the real one does: the
+    stop leaves a stranger written into run.pid alone, and ends the harness
+    the start recorded."""
+
+    def setUp(self):
+        super().setUp()
+        if not os.path.exists(BASH_SLEEP):
+            self.skipTest("no loadable bash sleep for the run.sh stand-in")
+        text = ""
+        try:
+            text += extract(SOURCES, r"^HARNESS_NAME_SUFFIX=", None, 1)
+        except AssertionError:
+            pass   # a tree from before it
+        text += extract(SOURCES, r"^harness_start\(\) \{", r"^\}$", 30)
+        text += extract(SOURCES, r"^harness_stop\(\) \{", r"^\}$", 40)
+        self.piece = os.path.join(self.tmp, "harness.sh")
+        with open(self.piece, "w") as fh:
+            fh.write(text)
+        self.scratch = os.path.join(self.tmp, "scratch")
+        os.makedirs(os.path.join(self.scratch, "logs"))
+        self.h = os.path.join(self.tmp, "run.sh")
+        script(self.h, HARNESS_STUB)
+        # harness_stop's belt and braces asks pgrep; here it lists nothing.
+        self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.bin)
+        script(os.path.join(self.bin, "pgrep"), "#!/bin/sh\nexit 1\n")
+
+    def drive(self, body):
+        return self.reaped('export PATH="$4:$PATH"\nAPPLY=1 SCRATCH=$2 H=$3 ROOT=$5 setup_failed=0\n. "$1"\n' + body,
+                           self.piece, self.scratch, self.h, self.bin, ROOT)
+
+    def test_the_stop_leaves_a_stranger_alone(self):
+        s = self.start([SLEEP, "60"])
+        with open(os.path.join(self.scratch, "logs", "run.pid"), "w") as fh:
+            fh.write("%d\n" % s.pid)
+        out, err, report = self.drive("harness_stop >/dev/null\n")
+        time.sleep(0.2)
+        self.assertTrue(self.alive(s), "harness_stop signalled a pid read off run.pid that is not the harness: "
+                        + out + err)
+
+    def test_the_stop_ends_the_harness_the_start_recorded(self):
+        # The start runs in a subshell, so the harness it leaves is collected
+        # by the reaper, which reads how it ended; --apply runs both in one
+        # shell, where qa_stop_named's own `wait` collects it and its status
+        # is lost. The signals are the same either way.
+        out, err, report = self.drive('( harness_start --playlist none >/dev/null ) || exit 3\n'
+                                      'cp "$SCRATCH/logs/run.pid" "$SCRATCH/harness.pid"\n'
+                                      'harness_stop >/dev/null\n')
+        with open(os.path.join(self.scratch, "harness.pid")) as fh:
+            harness = fh.read().strip()
+        self.assertEqual(report["driver"], 0, out + err)
+        self.assertFalse(report["left"], report)
+        self.assertEqual(report["reaped"].get(harness), -15, "run.pid %s; reaped %s; %s"
+                         % (harness, report["reaped"], out + err))
+
+
 if __name__ == "__main__":
     unittest.main()
