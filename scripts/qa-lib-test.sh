@@ -2874,6 +2874,12 @@ is "and its line is the FAIL line" "$(sed -n 2p <<<"$QK" | cut -c1-34)" "FAIL ru
 # qa-lib.sh, which asked only "is the signature set", it read as a desk FAIL.
 QK=$(FGQK_HIS=tnsig FGQK_WL=wayland-cage fg_qa_key 1 x)
 is "opted in, a signature INHERITED but the keys aimed at a cage: a SKIP, not a desk FAIL" "$(sed -n 1p <<<"$QK")" "3 skips=1 refusals=0 wtype=0"
+# [2026-12-05, F-HARNESS-145 (lane-fh145; this bracket is the lead's settle):
+# the first subshell below targets wayland-cage in the suite's runtime folder
+# ($TN) with the signature unset. It used to unset only the signature and
+# inherit the runner's display, so run from the desk's terminal it asked
+# about the desk with the signature dropped, one of the four mistaken calls.
+# Its expectation is unchanged.]
 ck "the predicate m3's shot wrapper calls says the same: skippable off the desk, not on it" \
    '( QA_KEY_SKIP_INACTIVE=1; unset HYPRLAND_INSTANCE_SIGNATURE; XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-cage; qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" ) && ( QA_KEY_SKIP_INACTIVE=1; HYPRLAND_INSTANCE_SIGNATURE=tnsig XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-tn; ! qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" ) && ( QA_KEY_SKIP_INACTIVE=1; HYPRLAND_INSTANCE_SIGNATURE=tnsig XDG_RUNTIME_DIR=$TN WAYLAND_DISPLAY=wayland-cage; qa_key_skippable 3 "x ($QA_KEY_WINDOW_INACTIVE) y" )'
 fg_stub "${FG_OPEN/\"open\":true/\"open\":false}" "" 0

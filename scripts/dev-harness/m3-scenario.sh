@@ -38,7 +38,8 @@
 # reason and the keyed checks (H6, T5, P1 and the refusal count) read SKIP;
 # the run then exits 77. Everything graded over IPC is unaffected. On the
 # session's own Hyprland (qa_target_nested: the socket its signature's lock
-# names, F-HARNESS-47) the same refusal is a FAIL: there the compositor has
+# names, F-HARNESS-47) [2026-12-05, F-HARNESS-145: anything qa_off_desk does
+# not show off the desk, refusals included] the same refusal is a FAIL: there the compositor has
 # layer-shell, and a guide window without the keyboard is a defect, not the
 # display.
 set -uo pipefail
@@ -97,7 +98,8 @@ skip() { SKIP=$((SKIP+1)); echo "SKIP $1${2:+ -- $2}"; }
 # and FAIL; the run then exits 77, never 0. That refusal exists only when
 # Qt reports the window inactive, so a run where the guide holds the
 # keyboard cannot SKIP; and it is a SKIP only when the keys go to a nested
-# compositor, never to the session's own Hyprland (qa_target_nested): on the
+# compositor, never to the session's own Hyprland (qa_target_nested) [2026-12-05,
+# F-HARNESS-145: anything qa_off_desk does not show off the desk]: on the
 # desk an inactive guide window is the guide failing to take the keyboard,
 # which this scenario grades, so it stays a FAIL (qa_key_skippable). Every other
 # refusal is still a FAIL. And the five

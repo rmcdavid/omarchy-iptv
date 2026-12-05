@@ -519,7 +519,19 @@ requests and raise the batch.
      replace it, before every qml it starts. It fails OPEN where the predicate cannot tell -- a hard link or
      bind mount of the desk's socket, a desk compositor that is not
      Hyprland, and the rest the script's header lists -- so a run still
-     belongs inside a nested cage. Observed
+     belongs inside a nested cage. [2026-12-05, F-HARNESS-145: those
+     questions, and every refusal but the no-socket one, are
+     `qa_desk_verdict` in `scripts/qa-lib.sh` now, asked the same way. The
+     probe's guard calls it and keeps its own no-socket refusal, and every
+     other judge of the desk in the harness asks it too: the lock guard, the
+     key SKIP, run.sh's harness_env, key guard and `shot`, text-, player- and
+     rewind-scenario, id-rotate-scenario's headless-only guard and the
+     ply28-p13 spike. Each had asked `qa_target_nested` once and read the
+     four mistaken calls as nested; id-rotate's guard had known the desk
+     only by the name wayland-1. A caller acts as off the desk only on the
+     answer 0. harness_env refuses a 2 outright, because its desk branch is
+     the permissive one. The open side is stated in the function's header,
+     for every caller.] Observed
      in a shown plain window over a fake service; UNVERIFIED on the
      production PanelWindow, with the real Service.qml, and with a real
      screen reader. The lesson: a harness that never shows its window grades
@@ -1831,6 +1843,18 @@ This project is built by role lanes running in separate git worktrees.
    `qa_unlocked`, never a bare `pgrep`. It has not been watched against a
    really locked desk (F-HARNESS-110), so a desk session still starts from
    an unlocked screen the owner can see.]**
+   **[2026-12-05, F-HARNESS-145: "toward the session's own Hyprland" is
+   anything `qa_off_desk` (`scripts/qa-lib.sh`) does not show off the desk.
+   Until then `qa_screen_locked` asked `qa_target_nested` once, under the
+   caller's runtime folder and signature. For a dropped signature, an
+   absolute path or a link to the desk's socket under a scratch runtime
+   folder, or a stray `WLR_` variable, it answered "not locked" without
+   asking the host, so `qa_unlocked` let a scenario type whatever the lock
+   said. Its shortcut now needs `qa_desk_verdict` (the a11y probe's guard,
+   F-HARNESS-143, made one function) to show the target off the desk. The
+   desk, and anything the function will not judge, ask the host, and every
+   other judge of the desk in the harness asks the same function. Held by
+   tests/test_desk_judges.py, which never runs the host's query.]**
    The harness checks this for you now:
    `run.sh key` and `run.sh type` refuse with exit 3 if hyprlock is running,
    and that refusal has no escape hatch. They also refuse unless the GUIDE
@@ -1861,7 +1885,10 @@ This project is built by role lanes running in separate git worktrees.
    run.sh starts -- DISPLAY always (`OMARCHY_IPTV_HARNESS_KEEP_DISPLAY=1`
    keeps it on the desk only, and is refused toward a nested target), the
    signature whenever `qa_target_nested` says the target is not the
-   socket the signature's own `hyprland.lock` names -- and the scratch
+   socket the signature's own `hyprland.lock` names [since 2026-12-05
+   whenever `qa_off_desk` shows the target off the desk; a target that
+   `qa_desk_verdict` cannot judge is refused before anything starts,
+   F-HARNESS-145] -- and the scratch
    runtime no longer links `hypr/` (F-HARNESS-48: that link kept nothing
    out; only `sun_path`'s 108 bytes did, by accident). The rig's own `-u`
    stays, because it is the ONLY layer for what a rig or a scenario driver

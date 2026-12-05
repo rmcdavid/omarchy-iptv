@@ -38461,7 +38461,7 @@ over the round).
 
 | tree | red tests of 38 | subtest failures |
 |---|---|---|
-| f5caf3d (the tip) | 0 | 0 |
+| f5caf3d (the tip) [the lead's settle: the code tip; the branch tip was 5ed4e05, which changed only how the tests read their files, and the lane's logs read the same there: 38 OK, 719637c 32 red with 209 subtest failures, mSHOT 1] | 0 | 0 |
 | 719637c | 32 (the six cage controls hold) | 209 |
 | f5caf3d with the scenario and spike files at 719637c | 6 (text, player, id-rotate, both ply28, rewind) | 52 |
 
@@ -38480,7 +38480,7 @@ over the round).
 | mUID | `$UID` for `id -u` | 1 | 1 |
 | mIDNUM | the uid check dropped | 1 | 1 |
 | mTOOLS | the tool check dropped | 1 | 3 |
-| mSUB | the body not in a subshell (its options leak) | 1 | 1 |
+| mSUB | the body not in a subshell (its options leak) [the settle: mutate.py keeps the subshell and leaks the options after it; the decision broken is the leak] | 1 | 1 |
 | mLOCK | qa_screen_locked's old shortcut restored | 5 | 58 |
 | mSKIP | qa_key_skippable's old predicate restored | 3 | 24 |
 | mENV | harness_env's old predicate restored | 2 | 12 |
@@ -38557,7 +38557,12 @@ by their socket alone. The transcripts are kept beside the runs
 ### Not run, and what stays open
 
 - The real host lock query and the desk's own lock were never asked: every
-  case that reaches the query reaches a responder.
+  case that reaches the query reaches a responder. [The lead's settle: the
+  desk's SESSION lock -- the host's query -- was never asked; its
+  `hyprland.lock` was read, read only, by DeskVerdictLive, LockGuardLive,
+  KeySkippable and RunHarnessEnv. And no guard has been watched against a
+  really locked desk (F-HARNESS-110 stands): every lock case ran against a
+  stand-in.]
 - (ii) and (iii) stay a belt that no test can make load-bearing (above).
 - The open side is the shared form's header, for every caller: a hard link,
   a bind mount or another mount namespace's path to the desk's socket, a
@@ -38567,7 +38572,98 @@ by their socket alone. The transcripts are kept beside the runs
 - harness_env takes the desk's branch for anything the form will not judge,
   so a cage's child that also inherits WAYLAND_SOCKET keeps an inherited
   signature; the scratch runtime holds no `hypr/` (F-HARNESS-48), so it
-  reaches no compositor. READ.
+  reaches no compositor. READ. [The lead's settle: no longer. The code
+  recheck drove that branch: with WAYLAND_SOCKET set, a relative runtime
+  folder or realpath missing it also honoured OMARCHY_IPTV_HARNESS_KEEP_DISPLAY,
+  which F-HARNESS-47 refuses off the desk. harness_env now refuses a 2
+  outright; see the settle below.]
 - argv- and tls-scenario's qa_unlocked lines were not driven from their own
   text; they call the function LockGuard drives.
 - F-HARNESS-148 is filed, not built.
+
+### The rechecks of 5ed4e05, settled (the lead, 2026-12-05)
+
+Both rechecks came back BLOCKED. Code: one must-fix, two should-fix and two
+nits. Records: two must-fix, two should-fix and six nits. The evidence is
+kept with the session's workflow scripts (fh145/evidence-b/: result.json,
+journal.jsonl, and each agent's scratch). The settle's calls are H10-H13,
+the lead's calls under the owner's standing authority of 2026-11-09,
+recorded in the decisions log.
+
+- **H10, harness_env (the code recheck's must-fix).** A 2 took the desk's
+  branch. That holds for every other judge, whose desk branch is the strict
+  one, but harness_env's desk branch is the PERMISSIVE one: it honours
+  OMARCHY_IPTV_HARNESS_KEEP_DISPLAY and keeps the caller's signature. The
+  recheck RAN harness_env's own text with DISPLAY=:99, the opt-in, and a
+  target no lock names, in three environments: WAYLAND_SOCKET=3, a relative
+  XDG_RUNTIME_DIR, and realpath missing. 5ed4e05 printed DISPLAY=:99 in all
+  three, and with WAYLAND_SOCKET it also kept the signature; 719637c refused
+  all three. harness_env now acts on qa_desk_verdict's status: 0 takes the
+  cage's branch, 1 the desk's, and 2 dies with the form's reason before
+  anything starts. A refusal stops only the verbs that call harness_env
+  (start, restart-shell, ipc, plugin-ipc), never shell-stop, reap or clean.
+  RunHarnessEnv.test_what_the_form_cannot_judge_starts_nothing drives the
+  three environments, each bare, under the opt-in and under a stand-in
+  signature. Red on 5ed4e05: 1 test, 9 subtests. Green on the settle.
+- **H11, player-scenario's default (should-fix).** The unset-display case
+  answered 0 whether an unset display was judged as wayland-1 (the desk) or
+  as "" (refused), so nothing held the lane's new default. The recheck's
+  mutant xPLAYERDEF survived it. Added: under a runtime folder whose
+  wayland-1 no lock names, an unset display gives L_NESTED=1. Red on
+  xPLAYERDEF (5ed4e05 with the default reverted): 1 test, beside H10's.
+- **H12, two lane choices, ratified.** player-scenario judging an unset
+  WAYLAND_DISPLAY as wayland-1, and fixing F-HARNESS-147 in this round, were
+  lane-fh145's choices under H3 and H6. The lead ratifies both here; the
+  decisions log row says so.
+- **H13, the nits on the shared form.** A realpath that is present but cannot
+  do `-m` reads every question as off the desk. The recheck measured 0, with
+  the host left unasked. This is declined: coreutils' realpath is this
+  machine's, and a replaced tool is out of scope by the form's header, which
+  now names this case. Question (i) is a belt like (ii) and (iii). The
+  recheck's mutant xI (i dropped) leaves every test green; the header and
+  this section say so.
+- **The records.**
+  - F-HARNESS-148's row claimed that every scenario sets WAYLAND_DISPLAY.
+    That is false: text- and m3-scenario read it and do not set it.
+    Bracketed.
+  - The row also gains the recheck's rule-15 sibling: run.sh `shot` judges
+    one display and runs grim (and, on the desk's branch, hyprctl) with the
+    caller's own environment, and `type` goes through `key`. One round fixes
+    all three.
+  - trials.sh's comment narrated a run toward the desk that never happened
+    ("went on to start players"). It now says "would".
+  - m3-scenario's two comments that define the desk by the bare predicate are
+    bracketed, and so is run.sh's D-PIP-8 comment.
+  - qa-lib-test.sh's second hermetic case carries its bracket.
+  - The decisions log's "refusals made able to fire" names trials.sh's.
+  - This section's tip label, its mSUB label and its lock wording are
+    bracketed above.
+  - The dev-harness README's lock sentence now says the query is asked
+    whenever qa_off_desk does NOT show the target off the desk.
+  - CLAUDE.md: rule 6's F-HARNESS-85 paragraph, rule 5's 2026-12-03 bracket
+    and rule 6b's harness_env sentence each get a dated bracket. The records
+    recheck held rule 6b's to be required, because the branch made the old
+    sentence false. Rule 5's bracket is reworded per its nit: id-rotate's
+    guard asked no predicate.
+  - Not fixable without rewriting the branch: commit f5caf3d's message says
+    trials.sh's refusal "could not fire at all". It could fire for the desk
+    with its own signature, where the next line refuses too.
+- **A reviewer's deviation.** The code recheck ran `hyprctl version` once
+  (about 09:52), to read Hyprland's version. That reached the owner's running
+  Hyprland, a read-only query, against its brief's "never hyprctl toward the
+  owner's desktop". Nothing else touched the desk, and the crash journal read
+  89 throughout.
+- **What the settle ran** (gate-like: DISPLAY, WAYLAND_DISPLAY,
+  HYPRLAND_INSTANCE_SIGNATURE and WAYLAND_SOCKET unset, a short TMPDIR):
+  - tests/test_desk_judges.py: 39 OK on the settle tree; red on 5ed4e05
+    (1 test, 9 subtests) and on xPLAYERDEF (2 tests, 10 subtests);
+  - tests/test_harness_display.py: 15 OK, with ResourceWarning as an error;
+  - tests/test_a11y_probe_target.py: 27 OK, with ResourceWarning as an error;
+  - then the full gate.
+- **Not re-run in a cage.** The settle changes harness_env only for a 2. Every
+  cage run reads 0, because its rig unsets WAYLAND_SOCKET and exports an
+  absolute runtime folder. The code recheck's own cage runs (R1-R3, on
+  5ed4e05) are the latest: the probe read 380 checks with 0 failures, its
+  nodes byte-identical to the lane's C1; text-scenario passed 7 of 7; and
+  rewind's cage_start answered 0. This is reasoned, not run, on the settle
+  tree.

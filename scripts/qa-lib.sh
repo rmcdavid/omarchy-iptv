@@ -1396,7 +1396,12 @@ qa_target_nested() {
 #   user namespace cannot move it off the desk's runtime folder; (ii) and
 #   (iii) are a belt on this machine, answering alone only for a desk whose
 #   socket sits outside its own runtime folder, which no test can build
-#   without writing under /run/user. The predicate resolves symlinks
+#   without writing under /run/user. [The lead's settle, 2026-12-05, on the
+#   code recheck: (i) is a belt too. It answers alone only where the lock
+#   names an absolute socket, or the desk's own socket path is itself a
+#   symlink elsewhere, and Hyprland does neither; dropping it leaves every
+#   test green. (iv) is the one question load-bearing in every environment
+#   the suite builds.] The predicate resolves symlinks
 #   (realpath), so a link to the desk's socket is the desk's socket.
 #   Every question is asked with WLR_BACKENDS and WLR_RENDERER unset: the
 #   predicate reads either as "a cage's child", and a stray one in the
@@ -1426,7 +1431,14 @@ qa_target_nested() {
 #   shell (an exported bash function, BASH_ENV, a PS4 that expands a command
 #   under an inherited xtrace, an inherited BASH_SOURCE beside a planted
 #   qa-lib.sh), can make it answer what it likes: a deliberate act, not a
-#   mistaken call, and out of its scope. tests/test_desk_judges.py drives it
+#   mistaken call, and out of its scope. [The lead's settle, 2026-12-05: so
+#   is a realpath that is present but cannot do `-m` (busybox's, or one that
+#   fails). Every question then reads as off the desk, because the
+#   predicate takes an empty resolution as nested. Measured by the code
+#   recheck of 5ed4e05 with a stand-in realpath first on PATH: 0, and
+#   qa_screen_locked did not ask the host. coreutils' realpath is this
+#   machine's; the form refuses a MISSING one, not a broken one.]
+#   tests/test_desk_judges.py drives it
 #   alone, and every judge that asks it, with no compositor, Qt, player,
 #   wtype, grim or hyprctl in reach.
 qa_desk_verdict() (

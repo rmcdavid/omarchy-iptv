@@ -407,8 +407,9 @@ found, rather than typing into an unknown surface. Two refusals:
   `pgrep -x hyprlock` -- `-x`, the process *name*, because `-f` matched an
   ancestor shell whose command line merely contained the word and refused
   every keystroke with nothing locked. Then, when the keys go to the session's
-  own Hyprland [since 2026-12-05, F-HARNESS-145: unless `qa_off_desk` shows
-  them off the desk -- until then a dropped signature, an absolute path or a
+  own Hyprland [since 2026-12-05, F-HARNESS-145: whenever `qa_off_desk` does
+  NOT show them off the desk, the desk and every refusal of the shared form
+  alike -- until then a dropped signature, an absolute path or a
   link to the desk's socket under a scratch runtime folder, or a stray
   `WLR_` variable read as nested and answered "not locked" unasked], the
   host's `omarchy-hyprland-session-locked`: Omarchy 4 has no

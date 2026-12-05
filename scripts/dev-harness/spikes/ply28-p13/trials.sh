@@ -83,7 +83,10 @@ qa_safe_path "$SCRATCH" && qa_safe_path "$OUT" || { echo "unsafe path" >&2; exit
 # folder too. The bare predicate asked only the caller's signature, and the
 # next line requires that signature unset, so this refusal could never fire
 # when that one passed (WAYLAND_DISPLAY=wayland-1 under /run/user/1000 with
-# no signature answered 0 and 0, and the rig went on to start players).
+# no signature answered 0 and 0, and the rig would go on to start players:
+# read in the code and run on those two lines alone, never run whole toward
+# the desk [the lead's settle, 2026-12-05: this said "went on", narrating a
+# run that never happened]).
 qa_off_desk "${WAYLAND_DISPLAY:-}" "$REAL_RUNTIME" \
   || { echo "REFUSING: the target is the session's own compositor; this rig runs in a nested cage only" >&2; exit 2; }
 [[ -n ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] \
