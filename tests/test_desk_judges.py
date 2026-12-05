@@ -543,6 +543,7 @@ class RunHarnessEnv(RunBase):
                            env=dict(env, OMARCHY_IPTV_HARNESS_DIR=self.harness), cwd=self.tmp,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
         self.assertNotEqual(r.returncode, 96, r.stderr)
+        self.last_stderr = r.stderr
         out = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
         return r.returncode, out
 
@@ -573,6 +574,30 @@ class RunHarnessEnv(RunBase):
         for why, env, wl, rt in self.live_calls():
             with self.subTest(why):
                 self.assertDeskBranch(why, env, wl, rt)
+
+    def test_what_the_form_cannot_judge_starts_nothing(self):
+        # The lead's settle (2026-12-05), on the code recheck of 5ed4e05: a 2
+        # took the desk's branch, which in harness_env is the permissive one,
+        # so the DISPLAY opt-in was honoured (and, with WAYLAND_SOCKET, the
+        # caller's signature kept) toward a target nobody had judged. Red on
+        # 5ed4e05: each case printed DISPLAY=:99 under the opt-in.
+        no_realpath = mirror_without(os.path.join(self.tmp, "no-realpath"), "realpath")
+        cases = [("WAYLAND_SOCKET set",
+                  self.env(XDG_RUNTIME_DIR=self.rt2, WAYLAND_SOCKET="3", HYPRLAND_INSTANCE_SIGNATURE=SIG),
+                  "wayland-0", self.rt2, "WAYLAND_SOCKET"),
+                 ("a relative runtime folder", self.env(XDG_RUNTIME_DIR="rt2"), "wayland-0", "rt2",
+                  "XDG_RUNTIME_DIR"),
+                 ("realpath missing", self.env(XDG_RUNTIME_DIR=self.rt2, PATH=self.bin + ":" + no_realpath),
+                  "wayland-0", self.rt2, "realpath")]
+        for why, env, wl, rt, word in cases:
+            for extra in ({}, {"OMARCHY_IPTV_HARNESS_KEEP_DISPLAY": "1"},
+                          {"OMARCHY_IPTV_HARNESS_SIGNATURE": "standin"}):
+                with self.subTest(why, **extra):
+                    rc, out = self.drive(with_display(env, wl), rt, **extra)
+                    self.assertEqual((rc, out), (97, {}), "%s: harness_env went on: %r" % (why, out))
+                    self.assertIn("cannot judge", self.last_stderr)
+                    self.assertIn(word, self.last_stderr)
+                    self.assertEqual(self.calls_made(), [], "%s: a recorder was called" % why)
 
 
 FOCUS = ('{"ok":true,"error":"","open":true,"keyboard":true,"role":"catcher","item":"PanelKeyCatcher",'
@@ -713,6 +738,13 @@ class ScenarioJudges(RunBase):
         with open(os.path.join(self.rt, "hypr", SIG, "hyprland.lock"), "w") as fh:
             fh.write("4242\nwayland-1\n")
         self.assertEqual(judge(self.env()), "0", "an unset display")
+        # The lead's settle (2026-12-05), on the code recheck of 5ed4e05: the
+        # case above is 0 whether an unset display is judged as wayland-1 (the
+        # desk) or as "" (refused), so nothing held the new default. Under a
+        # runtime folder whose wayland-1 no lock names, an unset display is
+        # off the desk; judged as "" it is refused, and L_NESTED stays 0.
+        os.mknod(os.path.join(self.rt2, "wayland-1"), stat.S_IFSOCK | 0o600)
+        self.assertEqual(judge(self.env(XDG_RUNTIME_DIR=self.rt2)), "1", "an unset display off the desk")
 
     def test_id_rotate_refuses_the_desk_by_any_name_when_headless_only(self):
         path = scenario("id-rotate-scenario.sh")

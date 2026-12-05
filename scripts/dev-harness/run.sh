@@ -619,8 +619,21 @@ harness_env() {
   # as nested, which let a stand-in signature and a refused DISPLAY opt-in
   # be judged against the desk as if it were a cage. The desk, and anything
   # the shared form will not judge, take the desk's branch here.]
-  local nested=0
-  qa_off_desk "$wl" "$REAL_RUNTIME" && nested=1
+  # [2026-12-05, the lead's settle of F-HARNESS-145, on the code recheck's
+  # finding: not "anything the shared form will not judge". Here the desk's
+  # branch is the PERMISSIVE one -- it keeps the caller's signature and
+  # honours OMARCHY_IPTV_HARNESS_KEEP_DISPLAY -- so a 2 (WAYLAND_SOCKET set,
+  # a runtime folder that is not absolute, a missing tool) honoured the
+  # opt-in toward a target nobody had judged, which F-HARNESS-47 refuses.
+  # A 2 now refuses outright, before anything starts; 0 is the cage's
+  # branch and 1 the desk's.]
+  local nested=0 verdict=0 why
+  why=$(qa_desk_verdict "$wl" "$REAL_RUNTIME") || verdict=$?
+  case $verdict in
+    0) nested=1 ;;
+    1) ;;
+    *) die "cannot judge whether the target $wl is the session's own compositor (${why:-qa_desk_verdict answered $verdict}), so nothing is started toward it (F-HARNESS-145)" ;;
+  esac
   (( nested )) && unset HYPRLAND_INSTANCE_SIGNATURE
   # D-PIP-8 (2026-11-27): a stand-in signature, for a NESTED target only.
   # The service reads an unset signature as no Hyprland session and hides
@@ -636,7 +649,9 @@ harness_env() {
   # Hyprland module find no socket under it whatever it names, and the stub
   # hyprctl pip-scenario puts in front. Where qa_target_nested finds the
   # caller's own session (the desk) it is ignored: that session's signature
-  # stays, because there the target IS that instance.
+  # stays, because there the target IS that instance. [2026-12-05,
+  # F-HARNESS-145: where qa_desk_verdict answers 1, the desk; a 2 has
+  # already refused above.]
   local stand_in=${OMARCHY_IPTV_HARNESS_SIGNATURE-}
   if (( nested )) && [[ -n $stand_in ]]; then
     [[ $stand_in =~ ^[A-Za-z0-9_-]+$ ]] \
