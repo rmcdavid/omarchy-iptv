@@ -99,6 +99,15 @@ def mirror_without(dest, tool):
     return dest
 
 
+def read_lines(path):
+    """A file's lines, or [] when it is not there."""
+    try:
+        with open(path) as fh:
+            return fh.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
 def script(path, text):
     with open(path, "w") as fh:
         fh.write(text)
@@ -620,8 +629,7 @@ class RunShot(RunBase):
             if os.path.exists(f):
                 os.unlink(f)
         r = self.run_sh(with_display(env, wl), "shot", "s")
-        read = lambda f: open(f).read().splitlines() if os.path.exists(f) else []
-        return r.returncode, read(self.hypr_log), read(self.grim_log), r.stderr
+        return r.returncode, read_lines(self.hypr_log), read_lines(self.grim_log), r.stderr
 
     def test_the_four_mistaken_calls_are_captured_as_the_desk(self):
         for why, env, wl, rt in self.hermetic_calls():
@@ -791,8 +799,7 @@ class RewindCageStart(Base):
                             "wayland-3", sig], env=env, cwd=self.tmp, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, text=True, timeout=90)
         self.assertNotEqual(r.returncode, 90, r.stderr)
-        verdict = open(os.path.join(work, "verdict")).read().strip() if os.path.exists(
-            os.path.join(work, "verdict")) else "unread"
+        verdict = "\n".join(read_lines(os.path.join(work, "verdict"))).strip() or "unread"
         took = "accepted" if os.path.exists(os.path.join(work, "accepted")) else "refused"
         refusing = "REFUSING: cage's child reports display" in r.stderr
         self.assertEqual(refusing, took == "refused", r.stderr)
