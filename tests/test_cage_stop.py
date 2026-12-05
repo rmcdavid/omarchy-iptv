@@ -414,25 +414,42 @@ class ListenerStops(Base):
         piece = os.path.join(self.tmp, "rewind-server.sh")
         with open(piece, "w") as fh:
             fh.write("stop_server() {\n  local lpid\n" + text + "}\n")
+        # [2026-12-05, F-HARNESS-150 (b), the lead's call Z3: the server
+        # carries `$WORK/fixture-server`, an item of this run's own mktemp
+        # folder, and the stop asks for it; `$FIX`, the harness folder's, is
+        # carried by another rewind run on the same folder too. Until then
+        # the run's server stand-in carried `fix` alone and was TERMed;
+        # "another run on the same harness folder" is new, and red on
+        # efb126f5, whose stop TERMed it.]
         fix = os.path.join(self.tmp, "fixtures", "rewind")
         bin_ = os.path.join(self.tmp, "bin-ss")
         os.makedirs(bin_)
         port = 47123
-        for case in ("a stranger", "the run's server", "a stranger listed first, then the run's server"):
+        for case in ("a stranger", "the run's server", "a stranger listed first, then the run's server",
+                     "another run on the same harness folder"):
             with self.subTest(case):
                 stranger = self.stranger() if "stranger" in case else None
-                server = (self.start([sys.executable, "-c", "import time; time.sleep(60)", fix])
+                server = (self.start([sys.executable, "-c", "import time; time.sleep(60)", fix,
+                                      os.path.join(self.work, "fixture-server")])
                           if "server" in case else None)
+                other = (self.start([sys.executable, "-c", "import time; time.sleep(60)", fix])
+                         if "another run" in case else None)
                 rows = []
                 if stranger:
                     rows.append("127.0.0.3:%d" % port + " 0.0.0.0:* users:((\"sleep\",pid=%d,fd=3))" % stranger.pid)
                 if server:
                     rows.append("127.0.0.1:%d" % port + " 0.0.0.0:* users:((\"python3\",pid=%d,fd=3))" % server.pid)
+                if other:
+                    rows.append("127.0.0.1:%d" % port + " 0.0.0.0:* users:((\"python3\",pid=%d,fd=3))" % other.pid)
                 script(os.path.join(bin_, "ss"),
                        "#!/bin/sh\necho 'State Recv-Q Send-Q Local Address:Port Peer Address:Port Process'\n"
                        + "".join("echo 'LISTEN 0 1 %s'\n" % row for row in rows))
-                r = self.bash('SERVER_OWNED=1 PORT=$2 FIX=$3\n. "$1"\nstop_server\n', piece, str(port), fix,
-                              env={"PATH": bin_ + ":/usr/bin:/bin"})
+                r = self.bash('SERVER_OWNED=1 PORT=$2 FIX=$3 WORK=$4\n. "$1"\nstop_server\n', piece, str(port), fix,
+                              self.work, env={"PATH": bin_ + ":/usr/bin:/bin"})
+                if other:
+                    time.sleep(0.2)
+                    self.assertTrue(self.alive(other), "%s: a server that names the harness folder but not this "
+                                    "run was signalled" % case)
                 if server:
                     self.assertEqual(server.wait(timeout=10), -15,
                                      "%s: the run's fixture server was not TERMed: %s" % (case, r.stderr))

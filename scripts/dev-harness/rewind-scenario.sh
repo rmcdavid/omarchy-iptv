@@ -443,8 +443,10 @@ cleanup() {
     # pid ss names for the port, not the first: a listener of another
     # address on the same port number, listed first, was refused and the
     # run's own server never reached. Each is still asked by name.]
+    # [2026-12-05, F-HARNESS-150 (b): asked by `$WORK/fixture-server`, this
+    # run's own item, not `$FIX`; the server's start says why.]
     for lpid in $(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
-      qa_signal_named TERM "$FIX" "$lpid"
+      [[ -n $WORK ]] && qa_signal_named TERM "$WORK/fixture-server" "$lpid"
     done
   fi
   rm -rf "$FIX"
@@ -599,7 +601,16 @@ fi
 # round 4, DQ-B14). Cleared here, before anything writes into it.
 rm -rf "$FIX"
 mkdir -p "$FIX/a" "$FIX/b"
-python3 - "$PORT" "$FIX" >/dev/null 2>&1 <<'PY' &
+# Its last argument names this run, and the stop in cleanup() asks for it
+# [2026-12-05, F-HARNESS-150 (b), the lead's call Z3 under the owner's
+# standing authority of 2026-11-09: the stop asked for `$FIX`, which is
+# `$SCRATCH/fixtures/rewind`, the harness folder's, carried by another
+# rewind run on the same folder too, and by this run's own ffmpeg streams
+# (their outputs are under it). `$WORK` is this run's own mktemp folder in
+# every mode -- the desk, --cage, and a caller's OMARCHY_IPTV_HARNESS_DIR --
+# and no ffmpeg of the run carries `$WORK/fixture-server`; none listens on
+# the port either]. The server reads only the first two.
+python3 - "$PORT" "$FIX" "$WORK/fixture-server" >/dev/null 2>&1 <<'PY' &
 import functools, http.server, sys
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
