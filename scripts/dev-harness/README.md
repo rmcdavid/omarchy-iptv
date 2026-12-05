@@ -1056,6 +1056,10 @@ key `b` through the harness; the plan with every check named is
 `docs/QA-REWIND.md`. The stream is two HLS playlists with a sliding window
 (ffmpeg `-re` from lavfi, 6 x 2 s segments, a burned-in clock in the
 picture) served from the scenario's own loopback server on `127.0.0.1:8771`
+[2026-12-05, F-HARNESS-150 (b): the server carries `$WORK/fixture-server`,
+an item of the run's own mktemp folder, and cleanup's stop asks for it
+through `qa_signal_named`; it asked for `$FIX`, the harness folder's, which
+another run on the same folder and the run's own ffmpeg streams carry too]
 (8765 is `--serve`, 8766 `argv-scenario.sh`, 8767 `text-scenario.sh`, 8773 and
 8774 `tls-scenario.sh`). mpv reads it as it reads a provider's channel --
 `seekable` false,
@@ -2533,7 +2537,13 @@ open- and rewind-scenario.sh and spikes/first-open/run.sh [2026-12-05, the
 lead's settle, on the records recheck: more do. These six start and stop it
 through the pair below; spikes/barconfig-window and
 spikes/codebehind-reload (F-HARNESS-149), the ply28-p13 rig and the
-filewatch spike start theirs their own way]. Since 2026-12-05
+filewatch spike start theirs their own way] [2026-12-05, F-HARNESS-149
+(lane-h150, the lead's call Z1): spikes/barconfig-window and
+spikes/codebehind-reload now start and stop theirs through the pair too,
+eight scripts in all, and refuse a set WAYLAND_SOCKET as their first
+statement; the ply28-p13 rig and the filewatch spike still start theirs
+their own way (filewatch's cage runs in the foreground and is signalled by
+nothing; ply28-p13's, F-HARNESS-151)]. Since 2026-12-05
 each one's `cage_start` and `cage_stop` call ONE pair in `scripts/qa-lib.sh`,
 `qa_cage_up` and `qa_cage_down`, and keep only their own extras (the SKIP
 and refusal wording, clip's held `wtype -s` keyboard, rewind's `qa_off_desk`

@@ -39189,3 +39189,273 @@ caller's signature named whenever that signature was right. Y11 and Y12
 change no path a cage run takes: the child is always alive and named
 there, and `ss` lists one listener on the fixture port. Every gate figure
 for the settle is in the commit that records it.
+
+## F-HARNESS-149 and F-HARNESS-150: the last cage children and listeners named (lane-h150, 2026-12-05)
+
+**What was wrong.** Harness signal safety, base efb126f5 (`dev`), both P4,
+both READ by the rechecks of the h148 branch.
+
+- **F-HARNESS-149.** scripts/dev-harness/spikes/barconfig-window/run.sh and
+  spikes/codebehind-reload/run.sh started a nested cage whose child wrote its
+  own pid and exec'd a bare `sleep 5000`. Their stop_cage TERMed that
+  self-reported pid through qa_signal_named with the needle `sleep`, which
+  names nothing of the run, and KILLed cage's own pid bare. Both refused an
+  inherited DISPLAY, WAYLAND_DISPLAY and Hyprland signature but not
+  WAYLAND_SOCKET, then handed quickshell `WAYLAND_DISPLAY="$NESTED"`.
+- **F-HARNESS-150.** (a) qa-player-scenarios.sh's PLY-H12, under --apply,
+  started dbus-monitor from a `bash -c` that wrote `$!` to notify.pid and
+  exited, and a later step TERMed `$(cat notify.pid)` unchecked. (b)
+  rewind-scenario.sh's fixture-server stop asked qa_signal_named for `$FIX`,
+  `$SCRATCH/fixtures/rewind`, the harness folder's.
+
+### The calls (the lead's, under the owner's standing authority of 2026-11-09)
+
+The lead's calls Z1-Z9 of 2026-12-05, each the lead's and not the owner's:
+
+- Z1, F-HARNESS-149: both spikes start and stop their cage through
+  qa_cage_up and qa_cage_down, keeping their own extras; the bound stated;
+  an early refusal of a set WAYLAND_SOCKET, empty included, before anything
+  starts; the stop's verdict printed; every other signal of the two read and
+  listed with its needle, and fixed where it does not name the run.
+- Z2, F-HARNESS-150 (a): PLY-H12's counter under a name of the run, its
+  `$!` dbus-monitor's own pid; its stop only through qa_signal_named; the
+  printed step working typed by hand; every other printed step of
+  qa-player-scenarios.sh and qa-sources-scenarios.sh read for the shape;
+  neither run with --apply.
+- Z3, F-HARNESS-150 (b): the server carries an argv item naming THIS run and
+  its stop asks for it; whether `$WORK` is per run in every mode, and whether
+  the run's ffmpeg streams carry the needle.
+- Z4, rule 15 over scripts/ and tests/: the exact shape fixed in the lane's
+  files, anything else filed (F-HARNESS-151).
+- Z5, tests driven alone, red-first, with the mutant table; Y9's rules with
+  the settle's.
+- Z6, at most five runs in nested headless cages.
+- Z7, these records; Z8, harness and tests only; Z9, the order.
+
+**lane-h150's own choices within them (not the lead's):**
+- the spikes' refusal of a set WAYLAND_SOCKET as each script's FIRST
+  statement (bash's builtins only), above the `dirname` and `git` that ran
+  before any refusal, rather than beside the inner pass's display refusal,
+  which runs only after private-bus.sh has started a bus;
+- a `cage_start <secs>` function in each spike (the start was top-level
+  code), calling stop_cage on a start that brought up no display, where the
+  old start exited and left the cage to its 5100 s bound;
+- how the spikes' other needles name the run: the burners' code ends with
+  `$WORK`; each watch is asked by its own log item under `$H`, recorded at
+  its start; end_gdb's TERM and KILL go through qa_signal_named against
+  `$ROOTDIR/shell`;
+- PLY-H12's stop in a subshell, so the typist's shell keeps none of
+  qa-lib.sh's names, and printing its status;
+- reading the lead's example `$SCRATCH/notify-monitor` as written: a name
+  under the harness folder, which a second run on the same folder shares, as
+  it shares notify.pid and notify.txt;
+- the Z4 fixes' form: qa-sources' harness as `$SCRATCH/logs/harness-run`,
+  qa-lib-test's needles `$PV/`, `$P15T/` and `--input-ipc-server=$p15_sock`;
+- the C stand-in for dbus-monitor and the subreaper the tests run under;
+- filing F-HARNESS-151's (2) and (3) rather than clearing them;
+- the arms run: a-cold-F and a-12-w-c4.
+
+### Each site, before and after
+
+| site | file | before (efb126f5) | after |
+|---|---|---|---|
+| the cage's child and its stop | spikes/barconfig-window/run.sh, spikes/codebehind-reload/run.sh | the child exec'd a bare `sleep 5000` under `timeout -k 5 5100`; stop_cage TERMed the reported pid against `sleep` and KILLed cage's pid bare; no verdict | `cage_start 5000` and stop_cage call qa_cage_up and qa_cage_down: `sleep 5000` as `$WORK/cage-child` under `timeout -k 5 5010`, every signal named, the verdict printed; each keeps its `-S` socket check |
+| a set WAYLAND_SOCKET | the same two | not refused; quickshell handed `WAYLAND_DISPLAY="$NESTED"` | refused (status 2) as the first statement, nothing started; qa_cage_up refuses it too |
+| the burners | barconfig-window | needle: the burner's code, which names the spike only | the code ends with `$WORK` |
+| the state watch | barconfig-window | needle `$HERE/snap.py`, the spike's folder | `$H/snaps.jsonl`, recorded at the start |
+| the write and open watches | codebehind-reload | needle `$HERE/watch.py`, which both watches and any run of the spike carry | `$H/watch.log`, `$H/open.log`, recorded at each start |
+| end_gdb | both spikes | bare `kill -TERM` and `kill -KILL` of the recorded pid | qa_signal_named against `$ROOTDIR/shell`, timeout's last argument |
+| the shell's KILL, the host watcher's stop | both spikes | `$ROOTDIR/shell`, `$PLUGINS`: under the run's own mktemp folder | unchanged (they named the run) |
+| PLY-H12's counter | qa-player-scenarios.sh | `dbus-monitor ... & echo $! > notify.pid` in the step's `bash -c`; stop `kill $(cat notify.pid)` | `(exec -a $SCRATCH/notify-monitor dbus-monitor ...) &`; stop `( . qa-lib.sh && { qa_signal_named TERM $SCRATCH/notify-monitor "$(cat notify.pid)"; echo "counter stop: $?"; } )` |
+| the fixture server | rewind-scenario.sh | argv `python3 - PORT $FIX`; stop asks for `$FIX` | argv adds `$WORK/fixture-server`; stop asks for it |
+| the harness and its stop | qa-sources-scenarios.sh | `"$H" "$@" &`, its pid in run.pid; harness_stop (the EXIT trap, and `stop` in a later invocation) TERMed and KILLed that pid unchecked, and printed `kill "$(cat run.pid)"` | `(exec -a $SCRATCH/logs/harness-run bash "$H" "$@") &`; qa_stop_named against it (TERM, 3 s, KILL), printed the same way |
+| two stand-in stops | qa-lib-test.sh | needles `import time; time.sleep(30)` and `(20)`, the stand-ins' code | `$PV/`; `$P15T/` for five and `--input-ipc-server=$p15_sock` for the sixth, items under the suite's own temporary folder |
+
+The bound: the old child slept 5000 s under `timeout -k 5 5100`; qa_cage_up
+gives `sleep 5000` under `timeout -k 5 5010` (its `<secs>+10`), and both
+spikes run inside their own private-bus.sh's 5400 s. A cage that outlives
+its child is now ended by qa_cage_down after 5 s rather than waited on for
+10 s and KILLed bare.
+
+Whether `$WORK` is per run in rewind (Z3): READ in rewind-scenario.sh, it is
+`mktemp -d "${TMPDIR:-/tmp}/omarchy-iptv-rewind-XXXXXX"` on every path, the
+desk's, `--cage`'s and a caller's OMARCHY_IPTV_HARNESS_DIR alike (the
+harness folder is SCRATCH, a different variable), made before the server
+starts. The run's two ffmpeg streams carry `$FIX/a/...` and `$FIX/b/...`
+items, which the old needle matched; none carries `$WORK/fixture-server`,
+and none listens on 8771, so the stop, which asks only the pids `ss` names
+for the port, reaches them neither way.
+
+### Tests (RAN, in the sandbox: its own user, mount, pid and net namespaces, every real launcher shadowed by a recorder, dbus-monitor, dbus-daemon and gdb among them)
+
+| class | file | tests | what | red on efb126f5 |
+|---|---|---|---|---|
+| SpikeCageStops | tests/test_named_stops.py | 3 | each spike's stop_cage, taken out of its text: a stranger at the child's pid, a `sleep` whose argv[0] is `sleep` as the old child's was, survives and the verdict reads `left: child(N: does not name this run ...)`; the named child is TERMed (-15) and reads gone; cage_start over a stand-in cage that makes the display's socket makes a child whose argv[0] is `$WORK/cage-child` and stops gone | 3 of 3 (6 cases) |
+| SpikeRefusals | tests/test_named_stops.py | 1 | each spike run whole with WAYLAND_SOCKET "3" and "" and PATH holding only recorders: status 2, the refusal named, no recorder called | 1 of 1 (4 cases: `dirname` and `git` recorded) |
+| SpikeOtherNeedles | tests/test_named_stops.py | 4 | barconfig's state watch and codebehind's two watches, started and stopped by the spike's own functions over a stand-in script (ended within the bound), then the stop with a pid another run's watch holds (survives); the burners (a `sleep` carrying the old code survives, one carrying the run's is TERMed); end_gdb in each spike (a stranger survives, a stand-in carrying `$ROOTDIR/shell` is ended), `timeout` a stand-in that returns at once | 4 of 4 (6 cases) |
+| PlyH12Counter | tests/test_named_stops.py | 2 | PLY-H12's two steps taken out of the script and run through its own sh_step with APPLY=1, a C program first on PATH as dbus-monitor (sleeps 15 s, connects to nothing), under a subreaper that collects what the step leaves: the stop leaves a stranger written into notify.pid alone; the stop TERMs the monitor, whose pid is the one `$!` wrote (-15) | 1 of 2 (the stranger; the named monitor holds, as the old stop TERMed it too) |
+| SourcesHarnessStop | tests/test_named_stops.py | 2 | harness_start and harness_stop taken out of qa-sources-scenarios.sh, run with APPLY=1 over a run.sh stand-in that stays bash (a loadable `sleep` builtin, no child) and a pgrep that lists nothing: the stop leaves a stranger written into run.pid alone; it ends the harness the start recorded (-15) | 1 of 2 (the stranger; likewise) |
+| ListenerStops.test_rewind_fixture_server (amended) | tests/test_cage_stop.py | 1 | a stub `ss` naming only the test's stand-ins; the run's server stand-in now carries `$WORK/fixture-server`; new case: a stand-in carrying `$FIX` alone, another run on the same harness folder, survives | 1 of 1 (that case) |
+
+On efb126f5's scripts (an export, H150_ROOT and H148_ROOT naming it): 11 of
+the 13 new or amended tests red, 19 failing cases (logs/base2.log); the
+other 16 tests of test_cage_stop.py green, as on its tip. On the committed
+tip 453d6c2 (a clone): 29 tests, OK (logs/tip453.log). The sandbox's audit
+log of every test run -- base, base2, tip, tip1, tip2, tip453 and the
+seventeen mutants -- read 0 lines: no shadowed launcher was called
+(logs/audit-<run>.log). The one other audit log, audit-sanity.log, holds one
+line: the sandbox's own check before the runs, whose `dbus-monitor --help`
+reached the recorder in the real one's place.
+
+Amended committed check: ListenerStops.test_rewind_fixture_server. Old: the
+run's server stand-in carried `fix` alone and the stop TERMed it, three
+cases. New: it carries `fix` and `$WORK/fixture-server`, the stop is driven
+with WORK set, and a fourth case, another run on the same harness folder
+(`fix` alone), must survive; the bracket in the test says so.
+
+Each stand-in a test signals is its own Popen's, reaped in a cleanup. Those
+the shipping code starts -- the spikes' cage child (through qa_cage_up, 15
+s), the watches' stand-in script (15 s), PLY-H12's monitor (15 s) and the
+qa-sources harness stand-in (15 s) -- are bounded by their own sleep, alive
+by construction while the stop runs, and collected by the driver or, for
+what a `bash -c` leaves behind, by the reaper, which only waits. No code
+under test in test_named_stops.py reads `ss`; test_cage_stop's rewind case
+reads its stub.
+
+### The mutant table (each one decision broken; both files run, in the sandbox)
+
+| mutant | decision broken | red tests | failing cases |
+|---|---|---|---|
+| mDOWNSLEEP | qa_cage_down's child TERM asks for `sleep` again | 7 (SpikeCageStops 3, and CageDown, CageUpDown, ScriptStops 2) | 25 |
+| mEXECA | qa_cage_up's child execs a bare `sleep` | 3 (SpikeCageStops' start, CageUpDown, ScriptStops' start) | 9 |
+| mBCWSTOP | barconfig's stop_cage is its old one again | 3 (SpikeCageStops) | 3 |
+| mCBRSTOP | codebehind's stop_cage is its old one again | 3 (SpikeCageStops) | 3 |
+| mBCWSOCK | barconfig's WAYLAND_SOCKET refusal dropped | 1 (SpikeRefusals) | 2 |
+| mCBRSOCK | codebehind's WAYLAND_SOCKET refusal dropped | 1 (SpikeRefusals) | 2 |
+| mBCWSNAP | barconfig's state watch asked by `$HERE/snap.py` again | 1 | 1 |
+| mCBRWATCH | codebehind's write watch asked by `$HERE/watch.py` again | 1 | 1 |
+| mCBROPEN | codebehind's open watch asked by `$HERE/watch.py` again | 1 | 1 |
+| mBCWBURN | the burners' code without `$WORK` | 1 | 1 |
+| mBCWGDB | barconfig's end_gdb TERM a bare kill | 1 | 1 |
+| mCBRGDB | codebehind's end_gdb TERM a bare kill | 1 | 1 |
+| mH12KILL | PLY-H12's stop a bare `kill $(cat notify.pid)` again | 1 (PlyH12Counter's stranger) | 1 |
+| mH12EXECA | PLY-H12's `exec -a` dropped | 1 (PlyH12Counter's monitor: reaped after its 15 s, status 0) | 1 |
+| mRWFIX | rewind's stop asks for `$FIX` again | 1 (ListenerStops) | 1 |
+| mSRCKILL | qa-sources' stop a bare `kill "$pid"` | 1 (SourcesHarnessStop's stranger) | 1 |
+| mSRCEXECA | qa-sources' `exec -a` dropped | 1 (SourcesHarnessStop's harness: status 0 after its 15 s) | 1 |
+
+17 of 17 red. Kept: bin/mutate.py (every mutant regenerates from a tree)
+and logs/<mutant>.log. The qa-lib-test.sh needle changes have no mutant of
+their own: they are the suite's own stops, and its run below shows them
+still ending their stand-ins (`qa_player_verbs: and 0 once they have
+ended`, and the cross sampler's check after its stop).
+
+qa-lib-test.sh on 453d6c2, gate-like (DISPLAY, WAYLAND_DISPLAY and the
+Hyprland signature unset, a short TMPDIR and XDG_RUNTIME_DIR, under the
+heavy lock): **905 passed, 0 failed**, among them the F-HARNESS-132 check,
+which takes codebehind's start_qs and end_gdb out and runs them under the
+real gdb (logs/qa-lib-test-453d6c2.log).
+
+### The cage runs (RAN, a clone of 453d6c2)
+
+Each under the heavy lock, from bin/crun.sh: DISPLAY, WAYLAND_DISPLAY,
+WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE, QT_QPA_PLATFORMTHEME and
+OMARCHY_IPTV_HARNESS_DIR unset, a short scratch TMPDIR and XDG_RUNTIME_DIR;
+C1 on private-bus.sh's private D-Bus, C2 and C3 on the one each spike starts
+for itself; every cage nested and headless (qa_cage_up's
+`WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`). The
+rig recorded, before and 3 s after each run, the crash journal and `pgrep
+-x` of cage, quickshell, gdb and sleep (runs/C*/meta), and `ss -ltn`
+(runs/C*/ss-*.txt).
+
+| run | when | what | verdict |
+|---|---|---|---|
+| C1 | 15:45:23-15:50:36 | rewind-scenario.sh --cage | **113 passed, 0 failed, 1 skipped (R15)**, 111 assertions executed, as in every cage run; `== cage arm: the compositor, its child and the nested socket: gone`; port 8771 in neither `ss -ltn` (transcript rewind-20261205-154523-14088.out, kept in runs/C1) |
+| C2 | 15:51:09-15:51:37 | spikes/barconfig-window/run.sh a-cold-F, RIGW_DEV=27e2a84 (the commit service-log.patch is pinned to) | the arm's readout and verdict line (`verdict a-cold-F.1 service 1: handed fresh, window open, ...`); `cage stop (the compositor, its child and the nested socket): gone`; `crash journal after: 89` |
+| C3 | 15:51:42-15:52:12 | spikes/codebehind-reload/run.sh a-12-w-c4, RIG_DEV=6fb53e4, RIG_C0=1321aff (a pair the spike's own record ran) | the arm's marks and cache readout; `cage stop (the compositor, its child and the nested socket): gone`; `crash journal after: 89` |
+
+For each: the crash journal read 89 before and after; `pgrep -x cage`, `gdb`
+and `sleep` listed nothing after; `pgrep -x quickshell` listed only the
+owner's shell, the same pid before and after; the rig's scratch runtime
+folder was empty after C2 and C3 and held only rewind's own harness folder
+after C1. The two spike arms are the smallest documented: a-cold-F is one
+cold start, and a w arm does nothing after the update (codebehind's header).
+
+The gate's own clip-scenario check-tree also starts a cage through the pair;
+it is the fourth run, in the gate below.
+
+### The gate
+
+Run on the records' commit, the lane's return carries it.
+
+### Searched (rule 15)
+
+What was searched, over scripts/ and tests/ (and docs/QA*.md for the second
+shape):
+
+1. Every `qa_signal_named` and `qa_stop_named` call:
+   `grep -rn -E 'qa_(signal|stop)_named ' scripts tests`, 48 call lines in
+   shell scripts on efb126f5 (a 49th match is a RESULT text), each needle
+   classified.
+2. A signal to a pid read off a file or escaped inside a string:
+   `grep -rn -E 'kill[^"']*\\\$|kill.*\$\((cat|<)|kill.*\\\$\(|kill \$\$'`,
+   and `kill` inside a `bash -c` or `sh -c` string.
+3. Python signals: `os.kill`, `os.killpg`, `pidfd_send_signal`,
+   `.send_signal(`.
+4. Every script that starts a cage: `cage ... --`, `"$CAGE_BIN" --` and
+   `qa_cage_up`.
+5. In qa-player-scenarios.sh and qa-sources-scenarios.sh, every `kill`,
+   `.pid`, `$!`, `pkill`, `qa_signal_named` and `qa_stop_named`, and every
+   printed step.
+
+Fixed (the lane's files): the two spikes' `sleep`, `$HERE/snap.py`,
+`$HERE/watch.py` (twice), the burner's code and end_gdb's two bare kills;
+rewind's `$FIX`; PLY-H12; qa-sources' harness_start and harness_stop and
+their printed steps; qa-lib-test.sh's two code needles.
+
+Cleared, each needle naming the run: argv-scenario's `$WORK/slow.py`,
+key-scenario's `$WORK/slow` and `$WORK/s4-` (`$WORK` a mktemp folder of the
+run); the spikes' `$ROOTDIR/shell` and `$PLUGINS` (under the run's own
+mktemp folder); qa_cage_down's `$work/cage-child`; ply28-p13's rig's
+`$W/cage-child`; qa-lib-test.sh's `$lo_dir`, `$TMP/sp-orphan` and
+`$sn_mark...`, the suite's own folder (the last its tests of
+qa_signal_named itself). key-scenario's kill_orphan asks first for
+`${PLUGIN_ROOT}/`, the tree under test, which another session's helper over
+the same tree also carries; that residual is stated in its cleanup comment
+and was the lead's call of 2026-11-16, so it is cleared here, not filed.
+qa-lib-test.sh's `kill -0` probes (lines 4087, 4325) send nothing. Its PIN
+sleepers (line 254) are checked by command line and then signalled by pid,
+the F-HARNESS-114 sweep's cleared criterion; not qa_signal_named, and not
+the shape searched. rewind-, player- and tls-scenario's `player_pids`, a
+`pgrep -f`, feeds counts and reads there; player-scenario's P14 also KILLs
+what it lists, by the scratch socket's token (filed below).
+Every python signal in tests/ goes to a Popen's own pid or through a pidfd
+opened before the command line is read (F-HARNESS-114's sweep; re-read:
+test_proto_v4's is its own Popen's). The filewatch spike's cage runs in the
+foreground under private-bus.sh and is signalled by nothing; a11y-probe.sh
+and tests/a11y signal only Popen objects of their own.
+
+Filed: **F-HARNESS-151 (P4)**. (1) The ply28-p13 spike asks for `timeout`,
+a program name, for its cage's timeout and its load loops, and for
+`$HERE/sampler.py`, the spike's folder, for its sampler, outside the lane's
+files. (2) The harness's own shell and players asked by the harness folder:
+run.sh's two stops, key- and player-scenario's KILL of the recorded shell,
+player-scenario's players and qa-sources' belt and braces, F-HARNESS-114's
+fixes; a harness folder holds one harness at a time, so a needle that names
+the run would need run.sh to put a token of each start's own on those
+command lines. (3) docs/QA-PLAYER.md 9.12 prints `kill "$(cat
+$E/httpd.pid)"` and a `pkill -f` pattern for a manual pass. All READ.
+
+### Not run, and what stays open
+
+- qa-player-scenarios.sh and qa-sources-scenarios.sh were not run with
+  --apply (Z2): no real dbus-monitor ran as `$SCRATCH/notify-monitor` and no
+  real run.sh as `$SCRATCH/logs/harness-run`. That dbus-monitor behaves as
+  before under another argv[0] is READ (its binary's strings show argv[0]
+  only in its `Usage: %s` line), not observed; bash under another argv[0]
+  ran in SourcesHarnessStop over the stand-in.
+- A stranger at a child's pid in a live run is READ: no run can arrange the
+  reuse, so the tests hold that case.
+- The spikes carry no README of their own; their headers carry the dated
+  brackets.
+- F-HARNESS-151 is open.
