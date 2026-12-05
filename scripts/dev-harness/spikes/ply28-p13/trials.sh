@@ -79,7 +79,12 @@ REAL_RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 # shellcheck source=scripts/qa-lib.sh
 . "$ROOT/scripts/qa-lib.sh"
 qa_safe_path "$SCRATCH" && qa_safe_path "$OUT" || { echo "unsafe path" >&2; exit 2; }
-qa_target_nested "${WAYLAND_DISPLAY:-}" "$REAL_RUNTIME" \
+# F-HARNESS-145 (2026-12-05): the shared form, which asks every instance
+# folder too. The bare predicate asked only the caller's signature, and the
+# next line requires that signature unset, so this refusal could never fire
+# when that one passed (WAYLAND_DISPLAY=wayland-1 under /run/user/1000 with
+# no signature answered 0 and 0, and the rig went on to start players).
+qa_off_desk "${WAYLAND_DISPLAY:-}" "$REAL_RUNTIME" \
   || { echo "REFUSING: the target is the session's own compositor; this rig runs in a nested cage only" >&2; exit 2; }
 [[ -n ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] \
   || { echo "REFUSING: run with a nested WAYLAND_DISPLAY and no DISPLAY or HYPRLAND_INSTANCE_SIGNATURE" >&2; exit 2; }

@@ -27,7 +27,10 @@ shift || { echo "usage: scenario.sh OUT [player-scenario options]" >&2; exit 2; 
 # shellcheck source=scripts/qa-lib.sh
 . "$ROOT/scripts/qa-lib.sh"
 REAL_RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
-qa_target_nested "${WAYLAND_DISPLAY:-}" "$REAL_RUNTIME" \
+# F-HARNESS-145 (2026-12-05): the shared form, so a dropped signature, an
+# absolute path or a link to the desk's socket, a stray WLR_ variable and an
+# unset WAYLAND_DISPLAY (run.sh then drives wayland-1) are refused too.
+qa_off_desk "${WAYLAND_DISPLAY:-}" "$REAL_RUNTIME" \
   || { echo "REFUSING: the target is the session's own compositor" >&2; exit 2; }
 SCRATCH=$OMARCHY_IPTV_HARNESS_DIR
 mkdir -m 700 -p "$OUT" "$SCRATCH" || exit 2

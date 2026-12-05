@@ -1685,7 +1685,13 @@ echo "== plugin tree $PLUGIN_ROOT   scratch $SCRATCH"
 L15_DIR=$(l_export v0.15.0) || bad "L the v0.15.0 tag could not be exported whole (git archive, then qa_helper_parts)"
 L16_DIR=$(l_export v0.16.0) || bad "L the v0.16.0 tag could not be exported whole (git archive, then qa_helper_parts)"
 echo "== L helpers: v0.15.0 $(qa_json_field "d['version']" "$(cat "$L15_DIR/manifest.json" 2>/dev/null)") ($(qa_helper_parts "$L15_DIR" | wc -l) parts), v0.16.0 $(qa_json_field "d['version']" "$(cat "$L16_DIR/manifest.json" 2>/dev/null)") ($(qa_helper_parts "$L16_DIR" | wc -l) parts)"
-qa_target_nested "${WAYLAND_DISPLAY:-}" "$REAL_RUNTIME" && L_NESTED=1
+# F-HARNESS-145 (2026-12-05): nested only when the shared form shows the
+# target off the desk, and the target is the one run.sh starts the shell on,
+# wayland-1 when WAYLAND_DISPLAY is unset. Until then the bare predicate was
+# asked about "${WAYLAND_DISPLAY:-}", which read an unset display (and the
+# four mistaken calls) as nested while run.sh drove wayland-1, and skipped
+# the window counts there.
+qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" && L_NESTED=1
 
 # ---- fixtures: two playable channels (so a zap keeps the window alive) and
 # one dead channel whose URL carries credentials and a token, with headers.

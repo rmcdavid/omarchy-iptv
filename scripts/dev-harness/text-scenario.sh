@@ -66,6 +66,11 @@
 # layer-shell) it starts the harness with --window floating, since the
 # production layer window never maps there (F-HARNESS-143's lane, 2026-12-03,
 # ran it so). On the session's own it starts the layer window, as before.
+# [2026-12-05, F-HARNESS-145: "nested" is qa_off_desk's answer, true only
+# when the shared form shows the target off the desk; the bare predicate
+# read a dropped signature, an absolute path or a link to the desk's socket
+# under a scratch runtime folder, and a stray WLR_ variable as nested, and
+# so opened a floating guide window on the desk.]
 #
 # Holds the display (starts the harness, sends one real chord). Reaps
 # everything it starts and proves it at the end. The server's pid is read
@@ -221,7 +226,7 @@ SERVER_PID=$lpid
 # ---- the harness, guide closed; the opens below are the measurement
 "$RUN" reap >/dev/null 2>&1
 WINDOW_ARGS=()
-qa_target_nested "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" && WINDOW_ARGS=(--window floating)
+qa_off_desk "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" && WINDOW_ARGS=(--window floating)
 echo "info: harness window ${WINDOW_ARGS[*]:-layer (the default)}"
 "$RUN" --detach --timeout 0 --playlist "$PLAYLIST" "${WINDOW_ARGS[@]}" >/dev/null 2>&1 || { echo "harness did not start"; exit 2; }
 wait_sf 's["stateLoaded"] and s["cacheReady"]' true 80 || { fail "startup" "service never became ready: $(ipc state | head -c 300)"; exit 1; }

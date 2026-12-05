@@ -111,10 +111,16 @@ check() { checks=$((checks + 1)); if eval "$2"; then ok "$1"; else bad "$1"; fi;
 # when it is the live session and the caller said headless-only. A lane
 # without the display sets OMARCHY_IPTV_HEADLESS_ONLY=1 and runs under cage;
 # the display lane leaves it unset and this prints and proceeds.
+# F-HARNESS-147 (2026-12-05): "the live session" was the NAME wayland-1
+# alone, so the desk by any other name -- a link to its socket in a scratch
+# runtime folder, its path through a link, a desk on wayland-0 -- passed a
+# headless-only run. It is also anything qa_off_desk does not show off the
+# desk now (scripts/qa-lib.sh, F-HARNESS-145); the name stays as a belt.
 display_guard() {
   local wl=${WAYLAND_DISPLAY:-wayland-1}
   printf '[id-rotate-scenario] WAYLAND_DISPLAY=%s\n' "$wl" >>"$LOG"
-  if [[ ${OMARCHY_IPTV_HEADLESS_ONLY:-0} == 1 && ( $wl == wayland-1 || $wl == */wayland-1 ) ]]; then
+  if [[ ${OMARCHY_IPTV_HEADLESS_ONLY:-0} == 1 ]] \
+     && { [[ $wl == wayland-1 || $wl == */wayland-1 ]] || ! qa_off_desk "$wl" "$REAL_RUNTIME"; }; then
     echo "[id-rotate-scenario] refusing: WAYLAND_DISPLAY=$wl is the live session and OMARCHY_IPTV_HEADLESS_ONLY=1" >&2
     exit 2
   fi

@@ -489,8 +489,12 @@ CHILD
   fi
   # The caller's own display, by name or by the session's own lock file
   # (qa_target_nested, asked with the signature the caller had): refused.
+  # [2026-12-05, F-HARNESS-145: the lock file half is qa_off_desk's answer,
+  # which also asks every instance folder under the real runtime and beside
+  # the resolved socket, so a caller with no signature, an absolute path or
+  # a link to the desk's socket, or a stray WLR_ variable is refused too.]
   if [[ $NESTED == "$LIVE_DISPLAY" || $NESTED == wayland-1 ]] \
-     || ! HYPRLAND_INSTANCE_SIGNATURE=$CALLER_SIGNATURE qa_target_nested "$NESTED" "$REAL_RUNTIME"; then
+     || ! HYPRLAND_INSTANCE_SIGNATURE=$CALLER_SIGNATURE qa_off_desk "$NESTED" "$REAL_RUNTIME"; then
     echo "REFUSING: cage's child reports display '$NESTED', which is the live session; nothing will be driven" >&2
     exit 2
   fi
@@ -512,7 +516,8 @@ cage_stop() {
 
 # ---- preflight. The desk arm asks the desk's lock, since R13's keys go to
 # the desk; the cage arm's target is a nested display it has not started
-# yet, where qa_screen_locked asks hyprlock alone (qa_target_nested), and it
+# yet, where qa_screen_locked asks hyprlock alone (qa_off_desk since
+# F-HARNESS-145, the bare qa_target_nested before), and it
 # sends no key anywhere, so it asks nothing. wtype is the desk arm's alone.
 if (( ! CAGE )); then
   qa_unlocked "${WAYLAND_DISPLAY:-wayland-1}" "$REAL_RUNTIME" || { echo "screen is locked, or its lock cannot be asked (qa_screen_locked)" >&2; exit 2; }

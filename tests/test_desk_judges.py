@@ -634,5 +634,185 @@ class RunShot(RunBase):
                 self.assertEqual((rc, hypr, grim), (0, [], ["%s/shots/s.png" % self.harness]), "%s: %s" % (why, err))
 
 
+def extract(path, start, end, most):
+    """The text of `path` from the first line matching `start` through the
+    first line after it matching `end` (one line when `end` is None), refused
+    unless both are found within `most` lines: text taken out of a script to
+    be RUN must never be its whole top level (qa_extract's reason)."""
+    import re
+    with open(path) as fh:
+        lines = fh.read().split("\n")
+    for i, line in enumerate(lines):
+        if re.search(start, line):
+            if end is None:
+                return line + "\n"
+            for j in range(i, min(len(lines), i + most)):
+                if re.search(end, lines[j]):
+                    return "\n".join(lines[i:j + 1]) + "\n"
+            raise AssertionError("%s: no end %r within %d lines of %r" % (path, end, most, start))
+    raise AssertionError("%s: no line matches %r" % (path, start))
+
+
+def scenario(name):
+    return os.path.join(HARNESS, name)
+
+
+class ScenarioJudges(RunBase):
+    """The scenarios' and the spike's own judgements (H3), each run from its
+    own text: the four mistaken calls take the desk's side, a cage the
+    nested one."""
+
+    def run_text(self, env, text, tail):
+        path = os.path.join(self.tmp, "piece.sh")
+        with open(path, "w") as fh:
+            fh.write(text)
+        r = subprocess.run([BASH, "-c", 'set -u\n. "$1" || exit 90\n. "$2"\n' + tail, "fh145", QA_LIB, path],
+                           env=env, cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           timeout=60)
+        self.assertNotEqual(r.returncode, 90, r.stderr)
+        self.assertEqual(self.calls_made(), [], "a recorder was called")
+        return r
+
+    def each(self, judge, desk_want, cage_want, live=True):
+        for why, env, wl, rt in self.hermetic_calls():
+            with self.subTest(case=why):
+                self.assertEqual(judge(with_display(env, wl)), desk_want, why)
+        for why, env, wl, rt in self.nested_calls():
+            with self.subTest(case=why):
+                self.assertEqual(judge(with_display(env, wl)), cage_want, why)
+        if live and live_desk() is not None:
+            for why, env, wl, rt in self.live_calls():
+                with self.subTest(case="live " + why):
+                    self.assertEqual(judge(with_display(env, wl)), desk_want, why)
+
+    def test_text_scenario_opens_a_floating_window_only_off_the_desk(self):
+        path = scenario("text-scenario.sh")
+        text = (extract(path, r"^REAL_RUNTIME=", None, 1)
+                + extract(path, r"^WINDOW_ARGS=\(\)$", r'^echo "info: harness window', 3))
+        judge = lambda env: self.run_text(env, text, "").stdout.strip()
+        self.each(judge, "info: harness window layer (the default)", "info: harness window --window floating")
+
+    def test_player_scenario_skips_the_window_counts_only_off_the_desk(self):
+        path = scenario("player-scenario.sh")
+        text = extract(path, r"^REAL_RUNTIME=", None, 1) + extract(path, r"&& L_NESTED=1$", None, 1)
+        judge = lambda env: self.run_text(env, text, 'echo "${L_NESTED:-0}"').stdout.strip()
+        self.each(judge, "0", "1")
+        # An unset WAYLAND_DISPLAY is the target run.sh drives, wayland-1:
+        # under the fake desk's runtime folder, whose lock names it, the desk.
+        with open(os.path.join(self.rt, "hypr", SIG, "hyprland.lock"), "w") as fh:
+            fh.write("4242\nwayland-1\n")
+        self.assertEqual(judge(self.env()), "0", "an unset display")
+
+    def test_id_rotate_refuses_the_desk_by_any_name_when_headless_only(self):
+        path = scenario("id-rotate-scenario.sh")
+        text = (extract(path, r"^REAL_RUNTIME=", None, 1)
+                + extract(path, r"^display_guard\(\) \{$", r"^\}$", 15))
+        tail = 'LOG=%s/id.log\ndisplay_guard 2>/dev/null\necho passed' % self.tmp
+        judge = lambda env: self.run_text(dict(env, OMARCHY_IPTV_HEADLESS_ONLY="1"), text, tail).stdout.strip()
+        self.each(judge, "", "passed")
+        # The display lane (headless-only unset) is told and goes on, desk or not.
+        for why, env, wl, rt in self.hermetic_calls()[:1]:
+            self.assertEqual(self.run_text(with_display(env, wl), text, tail).stdout.strip(), "passed", why)
+
+    def ply28(self, name, end):
+        path = scenario(os.path.join("spikes", "ply28-p13", name))
+        text = (extract(path, r"^REAL_RUNTIME=", None, 1)
+                + extract(path, r'^qa_(off_desk|target_nested) "\$\{WAYLAND_DISPLAY:-\}" "\$REAL_RUNTIME" \\$',
+                          end, 4))
+        return lambda env: self.run_text(env, text, "echo passed").stdout.strip()
+
+    def test_ply28_trials_refuses_the_desk_with_no_signature(self):
+        judge = self.ply28("trials.sh", r"REFUSING: run with a nested WAYLAND_DISPLAY")
+        # trials.sh then requires the signature unset, so only the calls
+        # without one can reach its first refusal alone.
+        for why, env, wl, rt in self.hermetic_calls():
+            if "HYPRLAND_INSTANCE_SIGNATURE" in env:
+                continue
+            with self.subTest(case=why):
+                self.assertEqual(judge(with_display(env, wl)), "", why)
+        why, env, wl, rt = self.nested_calls()[1]
+        self.assertEqual(judge(with_display(env, wl)), "passed", why)
+
+    def test_ply28_scenario_refuses_the_desk(self):
+        judge = self.ply28("scenario.sh", r"REFUSING: the target is the session's own compositor")
+        self.each(judge, "", "passed")
+        self.assertEqual(judge(self.env()), "", "an unset WAYLAND_DISPLAY")
+
+    def test_m3_shot_wrapper_keeps_a_desk_refusal_a_fail(self):
+        text = extract(scenario("m3-scenario.sh"), r"^shot\(\) \{$", r"^\}$", 15)
+        tail = ('PASS=0 FAIL=0 SKIP=0 SHOTS=1 QA_KEY_SKIP_INACTIVE=1 RUN=%s\n'
+                'pass() { PASS=$((PASS+1)); }; fail() { FAIL=$((FAIL+1)); }; skip() { SKIP=$((SKIP+1)); }\n'
+                'shot m3-test >/dev/null 2>&1\necho "fail=$FAIL skip=$SKIP"' % RUN_SH)
+        self.qs_answers(FOCUS % "false")
+        judge = lambda env: self.run_text(dict(env, OMARCHY_IPTV_HARNESS_DIR=self.harness,
+                                               OMARCHY_IPTV_FOCUS_SETTLE_TENTHS="2"), text, tail).stdout.strip()
+        self.each(judge, "fail=1 skip=0", "fail=0 skip=1")
+
+
+REWIND_DRIVER = r'''
+set -u
+. "$1" || exit 90
+WORK=$4 REAL_RUNTIME=$5 LIVE_DISPLAY=$6 CALLER_SIGNATURE=$7
+CAGE_PID="" CAGE_CHILD="" NESTED="" CAGE_VERDICT=""
+. "$2"; . "$3"
+trap 'cage_stop; printf "%s\n" "$CAGE_VERDICT" >"$WORK/verdict"' EXIT
+cage_start 30
+: >"$WORK/accepted"
+'''
+
+
+class RewindCageStart(Base):
+    """rewind-scenario.sh's cage_start (H3), taken out whole and run beside a
+    stand-in cage that runs the child script itself under the display it is
+    told to report (qa-lib-test.sh's rcg shape): the child is a `sleep`
+    renamed to the work folder's name, ended by cage_stop by its own pid."""
+
+    def setUp(self):
+        super().setUp()
+        path = scenario("rewind-scenario.sh")
+        self.start = os.path.join(self.tmp, "start.sh")
+        self.stop = os.path.join(self.tmp, "stop.sh")
+        with open(self.start, "w") as fh:
+            fh.write(extract(path, r"^cage_start\(\) \{$", r"^\}$", 60))
+        with open(self.stop, "w") as fh:
+            fh.write(extract(path, r"^cage_stop\(\) \{$", r"^\}$", 60))
+        script(os.path.join(self.bin, "cage"),
+               '#!/bin/bash\n[[ ${1-} == -- ]] && shift\nWAYLAND_DISPLAY=$RCG_SHOWN exec "$@"\n')
+
+    def cage(self, shown, rt, sig, **extra):
+        """'refused|accepted <cage_stop verdict>' for a cage reporting `shown`."""
+        work = tempfile.mkdtemp(prefix="w", dir=self.tmp)
+        env = self.env(RCG_SHOWN=shown, **extra)
+        env.pop("WAYLAND_DISPLAY", None)
+        r = subprocess.run([BASH, "-c", REWIND_DRIVER, "fh145", QA_LIB, self.start, self.stop, work, rt,
+                            "wayland-3", sig], env=env, cwd=self.tmp, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, text=True, timeout=90)
+        self.assertNotEqual(r.returncode, 90, r.stderr)
+        verdict = open(os.path.join(work, "verdict")).read().strip() if os.path.exists(
+            os.path.join(work, "verdict")) else "unread"
+        took = "accepted" if os.path.exists(os.path.join(work, "accepted")) else "refused"
+        refusing = "REFUSING: cage's child reports display" in r.stderr
+        self.assertEqual(refusing, took == "refused", r.stderr)
+        # cage_stop's verdict names a socket left at the display too; this
+        # fixture's socket inodes are its own and stay, so only a process
+        # left behind (the stand-in, or its child) counts here.
+        self.assertTrue(verdict == "gone" or verdict.startswith("left: socket("), verdict)
+        return "%s %d" % (took, r.returncode)
+
+    def test_the_four_mistaken_calls_are_refused(self):
+        link = self.link_to(os.path.join(self.rt, SOCKET))
+        cases = [("(a) a dropped signature", SOCKET, self.rt, "", {}),
+                 ("(b) an absolute path under a scratch runtime", os.path.join(self.rt, SOCKET), self.rt2, SIG, {}),
+                 ("(c) a link under a scratch runtime", os.path.basename(link), self.rt2, "", {}),
+                 ("(d) a stray WLR_BACKENDS", SOCKET, self.rt, SIG, {"WLR_BACKENDS": "headless"})]
+        for why, shown, rt, sig, extra in cases:
+            with self.subTest(why):
+                self.assertEqual(self.cage(shown, rt, sig, **extra), "refused 2", why)
+
+    def test_a_cage_is_driven(self):
+        self.assertEqual(self.cage(NESTED, self.rt, SIG), "accepted 0", "a socket the lock does not name")
+        self.assertEqual(self.cage("wayland-0", self.rt2, ""), "accepted 0", "a scratch runtime's own")
+
+
 if __name__ == "__main__":
     unittest.main()

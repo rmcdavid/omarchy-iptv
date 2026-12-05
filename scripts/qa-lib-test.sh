@@ -4012,8 +4012,14 @@ is "rewind --cage refuses a nested display named wayland-1, whatever the caller'
 is "and the caller's own display, by name" "$(rcg wayland-5 wayland-5 '')" "2|1|gone|refused"
 is "and the socket the caller's own Hyprland names in its lock (qa_target_nested, asked with the caller's signature)" \
    "$(rcg wayland-7 wayland-3 qasig)" "2|1|gone|refused"
-is "control: a nested display none of those names is driven, with no signature" "$(rcg wayland-7 wayland-3 '')" "0|0|gone|accepted"
-is "control: and with a signature whose lock names another socket" "$(rcg wayland-8 wayland-3 qasig)" "0|0|gone|accepted"
+# [Amended 2026-12-05, F-HARNESS-145. OLD: the display the stand-in
+# signature's lock names, asked with no signature, was "a nested display
+# none of those names" and was driven, "0|0|gone|accepted". That is the
+# dropped-signature call: the socket qasig's lock names under this runtime is
+# the session's own whoever asks, and qa_off_desk, which cage_start asks now,
+# reads every instance folder beside it. NEW: refused, as with the signature.]
+is "a dropped signature: the socket the session's own lock names is refused with no signature too" "$(rcg wayland-7 wayland-3 '')" "2|1|gone|refused"
+is "control: a nested display no lock names is driven, the signature inherited" "$(rcg wayland-8 wayland-3 qasig)" "0|0|gone|accepted"
 # The signature has to be read where the scenario still has it: the cage arm
 # unsets HYPRLAND_INSTANCE_SIGNATURE for everything it starts, and the bare
 # variable is all cage_start would see below that line. So the scenario's own
