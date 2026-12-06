@@ -1358,7 +1358,12 @@ this directory had to move with it.
   reported as null (`HarnessLib.pointerStateOf` in `harness-lib.js`, which
   `qa-lib-test.sh` drives), so the reader answers NOFIELD for it; before,
   a pre-change tree published a present null and was indistinguishable
-  from a service holding nothing.
+  from a service holding nothing. [2026-12-05, F-HARNESS-61: it also
+  reports `stateModeRuns`, `stateModeRerun`, `statePrivatePending`,
+  `statePrivateAbandoned` and `statePrivateRuns`, and computes
+  `cacheQueueLength` and `cacheJobBusy` -- never the queue's jobs, whose
+  arguments name source keys; `wait_settled` reads them all (the
+  subsection "F-HARNESS-61" below).]
 * **The scenarios (R7).** The live arm runs the real `Service.qml` under a
   nested cage, IPC only, over ten seeded starts, each from its own
   `state.json`, caches and entry so a red is attributable to one ruling:
@@ -2215,7 +2220,10 @@ state folder's chmods by inotify:
   changed)", the in-app save landed, and B19 read `held:false merged:0`.
   The repair is the product's design, so the test changed: `wait_settled`
   (dirs ready, nothing saved in flight or parked, no `cache` or `state
-  mode` child of the shell, five reads in a row) before the chmod, and the
+  mode` child of the shell, five reads in a row [2026-12-05, F-HARNESS-61:
+  and the service's own state-mode, state-private and cache-queue
+  accounting, with its run and write counts holding still across the five;
+  see "F-HARNESS-61" below]) before the chmod, and the
   hold is B19's PREMISE -- `held:true folder:500 repaired:+0`, printed as
   `B19 premise:` and checked before the merge is graded, or `FAIL ...
   PREMISE NOT ESTABLISHED`. B30 takes `w` the same way and got the same
@@ -2324,6 +2332,54 @@ The span is how long the file held the credential at 0644 on the real
 Service.qml: one helper run, about a quarter of a second. The writer's own
 temporary, linked under a name for microseconds before its rename, is seen
 by gdb in `spikes/state-private/` and not by this observer.
+
+#### F-HARNESS-61 (2026-12-05): the settle reads the service's own accounting
+
+`wait_settled` judged a start settled from three `pointerState` fields
+(`dirsReady`, `stateSavePending`, `stateSavesInFlight`), the shell's helper
+children in /proc (`helper_jobs`) and five quiet reads 0.1 s apart. The
+service's own record of the work a save sets off reached no reader, so a
+`state mode` re-run owed at an exit, a `state private` before a write, a
+queued or running cache job, or a run that started and ended between two
+reads was seen only if /proc caught it. Since lane-fh61 (the lead's calls
+W1 and W2 under the owner's standing authority of 2026-11-09):
+
+- `pointerState` (`HarnessLib.pointerStateOf`) also reports
+  `stateModeRuns`, `stateModeRerun`, `statePrivatePending`,
+  `statePrivateAbandoned` and `statePrivateRuns`, and two facts it
+  computes, `cacheQueueLength` and `cacheJobBusy`. The queue's jobs carry
+  source keys in their arguments, so the reply carries only the number and
+  the boolean. Each is omitted where the service lacks the property, as
+  every field is, and a queue that is not a list reads null.
+- A read is clear when the dirs are ready; no save is parked, in flight,
+  reading back (`stateVerifyPending`) or waiting for our write
+  (`stateWriteWaiting`); no `state private` is out or abandoned; no
+  `state mode` re-run is owed; no cache job is queued or running; and
+  `helper_jobs` finds no `cache`, `state ... mode` or (since this round)
+  `state ... private` child of the shell. The start is settled after five
+  clear reads whose counts -- `stateModeRuns`, `statePrivateRuns`,
+  `stateWritesIssued` -- read the same; a read whose counts moved begins
+  the window again.
+- A field the tree does not report (an older tree under `--baseline`) is
+  not asked. The first call of a run prints `wait_settled asks: ...; not
+  reported by this tree, so not asked: ...`, so a transcript shows when
+  the fallback was taken. The three fields asked since F-HARNESS-49 still
+  hold the settle when absent, and a present null holds it (lane-fh61's
+  choices).
+- Every call prints one line, `wait_settled: settled after N reads; held
+  back by: <field> xK, jobs:<verb> xK, counts-moved xK` (names and counts
+  only), or the give-up line, bounded as before at 150 reads with 0.1 s
+  between them, which now ends `wait_settled read N times; held back by:
+  ...`.
+- `r26_start` (B23..B31) and B37's start wait for the settled start too;
+  each waited 0.5 s after `dirsReady`.
+
+tests/test_wait_settled.py drives `pointerStateOf` in node and takes
+`wait_settled` out of this script, with stub `ipc`, `helper_jobs` and
+`sleep`. S4 in `check-tree` drives `helper_jobs` over a `state ... private`
+stand-in beside the others. The live runs, the red counts and the mutant
+table are in `docs/QA-RESULTS.md`, "F-HARNESS-61: wait_settled reads the
+service's own accounting (lane-fh61, 2026-12-05)".
 
 ### The open, measured with its delegates (D-PERF-1, R27f; R28d)
 

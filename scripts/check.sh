@@ -1799,7 +1799,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # the latter. The settle (Z10) takes that case's server arguments from
 # rewind-scenario.sh's own start line: a test amended, not added, so the
 # floor stays.]
-PY_TESTS_MIN=${PY_TESTS_MIN:-3313}
+# 3313 -> 3330 on 2026-12-05 (F-HARNESS-61, lane-fh61): tests/test_wait_settled.py's
+# 17, pointerState's state-mode, state-private and cache-queue fields driven
+# in node (6) and key-scenario's wait_settled taken out of the script and
+# driven with stub ipc, helper_jobs and sleep (11). Red on 7d833a2f (15 of
+# 17; two controls hold) and on every one-decision mutant
+# (docs/QA-RESULTS.md "F-HARNESS-61: wait_settled reads the service's own
+# accounting").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3330}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

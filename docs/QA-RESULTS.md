@@ -39621,3 +39621,404 @@ nits).**
 CLAUDE.md's parallel rules 3 and 6b carry dated brackets for this branch.
 The gate ran on this settle's tree before its commit; its log is
 evidence-d/settle/gate.log.
+
+## F-HARNESS-61: wait_settled reads the service's own accounting (lane-fh61, 2026-12-05)
+
+F-HARNESS-61 (P3, harness, found 2026-10-27 by lane-fh49): key-scenario's
+`wait_settled` decided that a start had SETTLED from three `pointerState`
+fields (`dirsReady`, `stateSavePending`, `stateSavesInFlight`), from
+`helper_jobs` (the recorded shell's children in /proc, by exact argv, for a
+`cache` or a `state ... mode` run), and from a quiet window of five reads
+0.1 s apart. The service's own accounting -- D-SRC-49's `stateModeRuns` and
+`stateModeRerun`, the cache queue's length and whether a cache job runs --
+reached no harness reader, and a `Qt.callLater`'d `requestStateMode` that
+had not started its process yet was covered only by the quiet window. The
+branch is fh61, from `dev` at 7d833a2f.
+
+### The calls, and lane-fh61's own choices
+
+The lead's calls W1-W9, 2026-12-05, under the owner's standing authority of
+2026-11-09 (each is the lead's call, not the owner's): W1 the instrument;
+W2 wait_settled; W3 read how the deferred request is delivered; W4 tests
+driven alone, red-first, with a mutant table; W5 rule 15 over scripts/ and
+tests/, the exact shape fixed in key-scenario.sh and the rest filed; W6 at
+most three runs in nested headless cages; W7 the records; W8 harness and
+tests only, no shipped file; W9 the order.
+
+lane-fh61's own choices within them, not the lead's:
+
+- **C1, the fields added beyond W1's list.** `statePrivateAbandoned` and
+  `statePrivateRuns` are reported, and wait_settled also asks the two that
+  were already reported and never asked, `stateVerifyPending` and
+  `stateWriteWaiting`, and counts `stateWritesIssued`. The table below
+  gives the reason for each property read.
+- **C2, `helper_jobs` names `state ... private` too.** The service's
+  `statePrivatePending` and `statePrivateAbandoned` cover that run's life
+  (the first until its exit or its watchdog, the second from the watchdog
+  to the exit: Service.qml's `statePrivateWatchdog` TERMs it and calls
+  `finishStatePrivate`, READ), but the /proc reader is the one witness that
+  does not rest on the service's own bookkeeping, and the run chmods
+  state.json, which B42 and B43 stage. A `state mode` run is seen ONLY in
+  /proc: the service counts the runs it starts and exposes none still
+  running, so helper_jobs stays (W2).
+- **C3, the three fields asked since F-HARNESS-49 hold the settle when
+  ABSENT** (`dirsReady`, `stateSavePending`, `stateSavesInFlight`, the
+  SETTLE_REQUIRED list), as the old reader did through qa_json_field's
+  NOFIELD. W2's fallback (an absent field is not asked) applies to every
+  other field. A reply carrying none of them -- a shell whose service did
+  not load answers `{"ok":false,"error":{"code":"no_service"}}` -- must not
+  read as settled, and a reply that does not say `ok:true` holds the settle
+  whatever else it carries.
+- **C4, a present null holds the settle**, a count's included: a value that
+  cannot be read as clear is no evidence of quiet. The service declares
+  every one of these with an initializer (`property bool ...: false`,
+  `property int ...: 0`, `property var cacheJob: null`, `property var
+  cacheQueue: []`), so a real service never publishes a null there; the
+  instrument publishes `cacheQueueLength` null only for a queue that is not
+  a list.
+- **C5, the count rule's form.** A read whose counts differ from the read
+  before it begins a new window AT that read (quiet 1 when its flags are
+  clear), so the five reads of a settled window carry equal counts; the
+  first read of a call has no read before it and moves nothing.
+- **C6, the give-up bound** stays 150 reads with `sleep 0.1` between them,
+  as before; its line keeps its old opening ("gave up after 15 s waiting
+  for the start to settle (helper jobs: [...])") and adds the reads and
+  what held them. The 15 s is the sleeps' sum, not the wall time: each read
+  also starts a `qs ipc` client and two python3 runs.
+- **C7, W5's fix in key-scenario.sh**: `r26_start` (B23..B31) and B37's
+  start wait for the settled start where each waited 0.5 s after
+  `dirsReady`. B16, which stages right at `dirsReady`, is left as it is
+  (below).
+- The mutants' names and the tests' form are the lane's.
+
+### The fields, before and after (W1)
+
+`HarnessLib.pointerStateOf` (scripts/dev-harness/harness-lib.js), which
+shell.qml's `pointerState()` returns as JSON. Before: no state-mode,
+state-private or cache field. After:
+
+| field | from | value | why wait_settled reads it |
+|---|---|---|---|
+| `stateModeRuns` | POINTER_FIELDS | a number | D-SRC-49's `state mode` runs started; a count that must hold still across the window |
+| `stateModeRerun` | POINTER_FIELDS | a boolean | a run asked while one ran, owed at its exit |
+| `statePrivatePending` | POINTER_FIELDS | a boolean | D-SINK-103's `state private` is out; the write waits for it. `blockStateWrites` clears `stateSavePending` while it may be out |
+| `statePrivateAbandoned` | POINTER_FIELDS | a boolean | the watchdog failed the save and TERMed the run, which may still be running |
+| `statePrivateRuns` | POINTER_FIELDS | a number | those runs started; a count |
+| `cacheQueueLength` | computed (`cacheStateOf`) | a number, or null for a queue that is not a list | jobs queued for cacheProc; each job's `args` names source keys, so the queue is never reported |
+| `cacheJobBusy` | computed | a boolean | `cacheJob` is not null: a cache job runs |
+
+Every other Service property read for a pending helper job or save step,
+and whether it was added or asked:
+
+| property | outcome | why |
+|---|---|---|
+| `stateVerifyPending`, `stateWriteWaiting` | already reported; now ASKED (C1) | a save reading back, or held for our write; both set `stateSavePending` with them, but `blockStateWrites` clears that while either is out |
+| `stateWritesIssued` | already reported; now COUNTED (C1) | a write that issued and landed between two reads shows in no flag; its landing queues `requestStateMode` from a turn of its own (W3) |
+| `statePrivateDone`, `stateVerifyDone`, `stateWriteTurn`, `stateInHandler` | not added | true only inside one synchronous call (`finishStatePrivate` -> `saveState`, `finishStateVerify` -> `saveState`, a handler's depth), never across a turn, so no IPC read can see them set |
+| `statePrivateCreated` | not added | set by `finishStatePrivate` with the write it issues and cleared at that write's report, so it is never set without `stateSavesInFlight` |
+| `statePrivateRefusals`, `statePrivateEchoes`, `stateWriteWaitExpired` | not added | outcomes and a flag the next save reads, not work pending |
+| `pendingEntryKey` | already reported; not asked | the entry mirror waits for a state save, whose own flags hold the settle while it is out; the mirror itself is a host-entry write, not a helper job or a step of the state save |
+| `entryMirrorOwed` | not added | a host-entry write owed to the next landed save; can stay set with nothing running; not a helper job |
+| `configShieldRerun`, `pendingPersist` | not added | the `config shield` run checks the host's config file, which no wait_settled caller stages |
+| `probeHeld`, `probingKey`, `probeDirKey`, `sourceProbeSeq` | not added | a source probe starts from an in-app add or edit, never from a start; every caller waits before its own add |
+| `playlistRerun`, `epgRerun`, `epgPending`, `logoPending`, the player's | not added | fetches and the player; none chmods the state folder or removes a cache folder, and no caller stages on what they write |
+
+### wait_settled, before and after (W2)
+
+Before (7d833a2f): one condition per read,
+`d['dirsReady'] and not d['stateSavePending'] and d['stateSavesInFlight'] == 0`
+through qa_json_field, and `-z $(helper_jobs)` asked only when it held;
+five such reads in a row settled; 150 reads gave up with `gave up after 15
+s waiting for the start to settle (helper jobs: [...])`. Nothing printed on
+a settle.
+
+After: `settle_read` reads each reply once (python, names and numbers
+only) against three lists, and `wait_settled` keeps the window:
+
+- SETTLE_CLEAR, the value each field must hold: `dirsReady=true
+  stateSavePending=false stateSavesInFlight=0 stateVerifyPending=false
+  stateWriteWaiting=false statePrivatePending=false
+  statePrivateAbandoned=false stateModeRerun=false cacheQueueLength=0
+  cacheJobBusy=false`;
+- SETTLE_COUNTS, which must read the same across the window:
+  `stateModeRuns statePrivateRuns stateWritesIssued`;
+- SETTLE_REQUIRED, held when absent (C3): `dirsReady stateSavePending
+  stateSavesInFlight`.
+
+A read is clear when no condition holds and `helper_jobs` (now `cache`,
+`mode` or `private`) finds nothing; five clear reads whose counts equal the
+read before each settle. A NULL holds (C4); an absent field outside
+SETTLE_REQUIRED is not asked. The first call of a run prints `wait_settled
+asks: <fields>; not reported by this tree, so not asked: <fields or ->`,
+once; every call prints `wait_settled: settled after N reads; held back by:
+<field> xK, jobs:<verb> xK, counts-moved xK` or the give-up line
+`... wait_settled read N times; held back by: ...`.
+
+### The tests (W4), RAN
+
+tests/test_wait_settled.py, 17 tests (PY_TESTS_MIN 3313 -> 3330).
+PointerStateFields (6) runs node over the shipping harness-lib.js;
+WaitSettled (11) takes `qa_json_field` out of scripts/qa-lib.sh and the
+`SETTLE_` lines, `settle_read` and `wait_settled` out of key-scenario.sh
+(start and end anchors found within a bound, never a top level; on a tree
+without `settle_read` its own `wait_settled` runs alone) and drives them
+under bash with stub `ipc`, `helper_jobs` and `sleep` that answer a
+scripted sequence and record each call; nothing else is in reach.
+`FH61_ROOT=<tree>` points them at another tree.
+
+| test | what | tip | 7d833a2f's scripts |
+|---|---|---|---|
+| each_new_field_is_reported_with_its_value | the seven fields, value and type | green | red |
+| an_idle_service_reads_zero_false_and_an_empty_queue | 0, false, 0 | green | red |
+| the_cache_queue_and_job_reach_the_reply_only_as_a_number_and_a_boolean | jobs whose args carry `k3y5ecr7`, `d00dfeed`, `abcd1234-7`: none of them, nor `args`, `remove`, `prune`, `onDone`, `seq`, in the reply | green | red (error: no such field) |
+| a_service_lacking_each_property_reports_nothing_for_it | seven subcases, one property deleted each | green | red, 7 of 7 |
+| a_bare_service_still_answers_ok_and_nothing_else | `{}` reads `{"ok":true}` | green | green (control) |
+| a_cache_queue_that_is_not_a_list_reads_null_not_zero | null, `{length:'x'}`, 7 | green | red, 3 of 3 |
+| it_settles_once_all_clear_for_five_reads | 5 reads, `held back by: nothing` | green | red (no settle line) |
+| it_does_not_settle_while_any_one_condition_holds | ten subcases, each held 3 reads: 8 reads and `<field> x3` | green | red, 10 of 10 (7 by behaviour -- the old reader settled at 5 -- and the three old fields by the missing line) |
+| it_does_not_settle_while_the_shell_runs_a_helper_job | `cache`, `mode`, `private` from the stub | green | red, 3 of 3 (the missing line; the old reader held on any stub output) |
+| a_count_moving_inside_the_window_restarts_it | each count moving at read 4: 8 reads | green | red, 3 of 3 (settled at 5) |
+| an_older_trees_reply_falls_back_and_says_so_once | the three old fields only, two calls: 10 reads, one "not asked" line naming the ten others | green | red |
+| a_full_trees_first_call_names_every_field_and_none_unasked | the asks line in full | green | red |
+| a_present_null_holds_the_settle | four subcases | green | red, 4 of 4 (three by behaviour) |
+| a_required_field_absent_holds_the_settle | three subcases | green | red, 3 of 3 (the missing line) |
+| a_reply_with_no_service_or_no_answer_holds_the_settle | no_service, an empty answer, every field clear with `ok:false` | green | red, 3 of 3 (the missing line; by behaviour for the third, which the old reader settled on at 5) |
+| it_gives_up_at_its_bound_and_says_so | 150 reads, 150 `sleep 0.1`, the give-up line | green | red (the line) |
+| its_lines_carry_names_and_counts_only | a key and a key-shaped value in unasked fields reach no line | green | green (control) |
+
+On 7d833a2f's scripts 15 of 17 red (42 failing subcases and one error);
+the two controls hold. Kept: runs/base-run.log, runs/tip-run.log.
+S4 (key-scenario `check-tree`, the gate's preflight) drives `helper_jobs`
+over a fourth stand-in, `state --state-dir <mine> private`: 12 passed on the
+tip; with helper_jobs' `private` match removed, 11 passed and 1 failed, S4
+`got [mine jobs:[cache mode]], want [mine jobs:[cache mode private]]`
+(runs/s4-tip.log, runs/s4-mut.log). The preflight's count is unchanged.
+
+### The mutant table (W4), RAN
+
+scratchpad/lane-fh61/mutants.py: a tree's key-scenario.sh, harness-lib.js
+and qa-lib.sh copied, ONE edit made, and that tree's test file run with
+FH61_ROOT at the copy. The first pass, over the worktree at b15785e5, found
+33 of 34 red: ok-not-asked survived (0 of 17 tests red), because every case
+reached the `ok` refusal through the required fields too. The test gained
+a third subcase, a reply with every field clear and `ok:false` (cfb76e34).
+The final pass, over a clone of the tip ae9f254, reads **34 of 34 red**
+(mutants-final.log); every row below is that pass's, and differs from the
+first only in ok-not-asked.
+
+| mutant | the one edit | red tests |
+|---|---|---|
+| drop-<each of the ten SETTLE_CLEAR fields> | the field taken out of SETTLE_CLEAR | 3 to 6 each: dirsReady 6, stateSavePending 4, stateSavesInFlight 4, stateVerifyPending 3, stateWriteWaiting 3, statePrivatePending 3, statePrivateAbandoned 3, stateModeRerun 4, cacheQueueLength 4, cacheJobBusy 3 (always any_one_condition, the asks line and the fallback line) |
+| drop-jobs | `jobs=""` in place of `$(helper_jobs)` | 1 (helper_job) |
+| drop-count-rule | the moved test removed | 1 (count_moving) |
+| drop-count-<each count> | the count taken out of SETTLE_COUNTS | stateModeRuns 4, statePrivateRuns 3, stateWritesIssued 3 |
+| absent-blocks | an absent field holds, inverted fallback | 1 (older_trees) |
+| required-falls-back | an absent required field is not asked | 1 (required_field_absent) |
+| null-is-clear | a present null is clear | 1 (present_null) |
+| ok-not-asked | the `ok` refusal removed | 1 (no_service; 0 before the third subcase) |
+| told-every-call | the asks line on every call | 1 (older_trees) |
+| bound-200 | 200 reads | 1 (gives_up) |
+| window-4 | four reads settle | 8 |
+| ps-drop-<each of the five POINTER_FIELDS> | the name misspelt in the list | 3 each |
+| ps-drop-cacheQueueLength | never computed | 5 |
+| ps-drop-cacheJobBusy | never computed | 4 |
+| ps-queue-itself | the queue reported in place of its length | 3 (the key reached the reply) |
+| ps-job-itself | the job reported in place of the boolean | 3 (the key reached the reply) |
+| ps-nonlist-zero | a queue that is not a list reads 0 | 1 |
+| ps-lacking-reported | cacheJobBusy reported for a service without cacheJob | 2 |
+
+Kept: mutants.py, mutants.log (the first pass), mutants-final.log.
+
+### The rule-15 search (W5), READ
+
+Searched by shape over scripts/ and tests/: readers of /proc children
+(`grep -rn children` with `proc` or `task`), settle and quiet windows
+(`wait_settled`, `quiet`), a start followed by a fixed sleep or by nothing
+(`start_shell`, `--detach`, `wait_for true .* dirsReady`, `stateLoaded`),
+fixed sleeps before a read (`^ *sleep`, `; sleep`) in the scenarios that
+drive the harness shell, and waits on a log line (`log_since`, `wait_log`).
+
+Fixed, inside key-scenario.sh (ae9f2543, C7): `r26_start`, the start of
+B23..B31, and B37's start each took a start as settled 0.5 s after
+`dirsReady` and then staged on the file, its links or an add; both wait for
+the settled start now. Cleared inside key-scenario.sh: the `wait_for true
+.. dirsReady` lines followed by an assertion about the start-up window
+itself (before D2, N1, W2 and W6) or by the guide's open (B44) rather than
+by staging; before B20 and B21, an in-app save made at `dirsReady` and
+waited for through `stateSavesInFlight`, the service's own field; B16
+(about line 3074), which adds through the hand-run helper right at
+`dirsReady` because the watch re-armed after the start-up init is what it
+tests; the two `wait_for 1 10 log_since 'updateEntryInline'`
+lines, which wait for the fake host's own write, which no service field
+reports; and B19's `log_since 'mode was repaired after a save'`, the
+premise's evidence of a repair's OUTCOME, which no field reports either.
+
+Filed as **F-HARNESS-153 (P4)**: id-rotate-scenario.sh's own
+`wait_settled`, a quiet window over state.json's mtime that the service's
+fields would answer for two of the file's three writers (the helper writes
+it too); logo-scenario.sh's start_shell, which returns at stateLoaded and
+cacheReady with no settle before its W segment; argv-scenario.sh's and
+qa-player-scenarios.sh's adds straight after a start, the second reading
+the probe after a fixed `sleep 4` (D-SRC-69's named siblings); and five of
+sources-scenario.sh's fixed sleeps before a read. Cleared there:
+sources-scenario's sleeps at about lines 279 and 398, which bound "at
+once" for D-LIVE-20 and D-LIVE-21; tests/test_player_census.py and
+tests/tls_pins_rig.py, which read the /proc children of processes the test
+started; player-scenario.sh's quiet start through `qa_player_verbs`, a
+/proc count across shells that no one service answers (D-PLY-80);
+rewind-scenario.sh's `sleep 8`, before a quiet window that is itself the
+measurement.
+
+### W3: how the deferred request reaches the loop, READ
+
+Not measured. What was read, and where:
+
+- **Qt.callLater.** The installed private header
+  `/usr/include/qt6/QtQml/6.12.0/QtQml/private/qqmldelayedcallqueue_p.h`
+  (qt6-declarative 6.12.0-2): `QQmlDelayedCallQueue` keeps the pending
+  calls in `m_delayedFunctionCalls`, a `QMetaMethod m_tickedMethod` for its
+  slot `ticked()`, and a flag `m_callbackOutstanding`. That is the shape of
+  a queued invocation of `ticked()` -- a `QMetaCallEvent` posted to the
+  engine's thread, delivered on a later turn of its event loop -- which is
+  how qqmldelayedcallqueue.cpp does it upstream (`m_tickedMethod.invoke(this,
+  Qt::QueuedConnection)` when no tick is outstanding). The .cpp is not
+  installed, so that line is the upstream source as the lane knows it, NOT
+  read on this machine. The tree's own record (F-HARNESS-130's row, measured
+  on Qt 6.12.0) agrees: a call queued while a batch runs goes to the next
+  batch.
+- **The loop.** libQt6Core.so.6 (qt6-base 6.12.0-3) links libglib-2.0 and
+  exports QEventDispatcherGlib (`ldd`, `nm -D`), and the installed
+  `qeventdispatcher_glib_p.h` holds one GSource each for posted events,
+  socket notifiers, timers and idle timers.
+- **What wakes the service.** `stateModeProc` is a Quickshell Process over
+  QProcess, whose private header (`qprocess_p.h`) holds a `stateNotifier`
+  QSocketNotifier and a `forkfd`: the run's exit reaches the loop as a
+  socket notifier, and `handleStateModeExit`, which queues the re-run with
+  `Qt.callLater(root.requestStateMode)`, runs from it.
+- **What answers the read.** `qs ipc ... call harness pointerState` (run.sh's
+  `ipc` verb) is a client connection to the instance; /usr/bin/quickshell
+  (0.3.2.r7.g2b4501a-1) imports QLocalServer and QLocalSocket (`nm -D`, 25
+  symbols), so the request reaches the shell as a socket notifier too, and
+  pointerState is answered from that dispatch.
+
+So, READ: **yes, a deferred requestStateMode can still be pending when a
+pointerState read is answered.** A Process exit and an IPC request are both
+socket notifiers, dispatched by one GSource, so in one loop iteration the
+exit handler can queue the tick and the IPC request be answered after it,
+before the posted event is delivered. Whether the `saved` signal behind
+onSaved's `Qt.callLater(root.requestStateMode)` arrives the same way is not
+read. How far the tick can trail is not read either: the posted-event
+source is checked on every iteration, so the lane expects the tick before
+the next IPC request is answered, but the order in which glib dispatches
+two ready sources of one priority was not read.
+
+What covers it, whatever the answer (W3's last point):
+
+- **The unchanged-count rule** covers a write issued and landed, or a
+  `state mode` or `state private` run started and ended, between two reads
+  -- work no flag shows by the next read -- and with it the deferred
+  request such a landing or exit leaves behind. The request is queued only
+  by a landed last save (`onSaved`) or by the exit of a run that owed a
+  re-run (`handleStateModeExit`). At the read before, the save was in flight
+  (`stateSavesInFlight` 1) or the run was alive (`helper_jobs` mode) or
+  owed (`stateModeRerun`), which holds that read; or it started after that
+  read, and then `stateWritesIssued` or `stateModeRuns` moved, which
+  restarts the window. Either way the read that sees the request pending is
+  at most the FIRST of a window, and the request, once delivered, moves
+  `stateModeRuns` at once (requestStateMode counts the run before it starts
+  it), sets `stateModeRerun`, or does nothing because writes are blocked.
+- **The quiet window** covers the rest: work started from a turn of its own
+  that no flag or count names, and a tick that trails a read by more than
+  one read -- four more reads, each a separate `qs ipc` client the loop must
+  answer, before a window closes.
+
+### The live runs (W6), RAN
+
+Each under the heavy lock, through scratchpad/lane-fh61/bin/pbrun.sh
+(lane-h148's rig with this lane's paths): scripts/dev-harness/private-bus.sh's
+private D-Bus; DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET,
+HYPRLAND_INSTANCE_SIGNATURE, QT_QPA_PLATFORMTHEME and OMARCHY_IPTV_HARNESS_DIR
+unset; a short scratch TMPDIR and XDG_RUNTIME_DIR; the scenario's own nested
+headless cage, from a clone of the tip (`git clone --no-local --branch
+fh61`, ae9f254). Two of the three runs this lane was allowed.
+
+| run | when | command | verdict |
+|---|---|---|---|
+| L1 | 18:00:15-18:10:35 | `key-scenario.sh live` | **142 passed, 0 failed** (141 lettered checks and the floor line), 619.4 s; C2 read 142 / 0 in about 598 s of wall time on the clone of 04c6df8 (transcript key-20261205-180016-433538) |
+| L2 | 18:11:16-18:11:55 | `key-scenario.sh live --only A,B19,PRIVATE --baseline 7c1784c` | **18 passed, 2 failed**, PARTIAL, 37.6 s: B42 and B43 red as their own footer records for 0.19.1's save path (`exposed:2 final:600 span:223.4 0/state.json:644` and `span:228.1`), the D-SINK-103 finding the baseline predates; A1, A2, B19 (premise `held:true folder:500 repaired:+0`), the instrument arm, P1, P2 and T1 green (transcript key-20261205-181117-494432) |
+
+Why L2 (lane-fh61's choice): every field is reported on the tip, so L1
+cannot reach W2's fallback; 7c1784c (0.19.1) has every settle field but
+D-SINK-103's three, so it shows the fallback live. A run of 7d833a2f's own
+scenario would have printed no settle line at all (its wait_settled is
+silent on a settle) over the same Service.qml, since this branch changes
+no shipped file, and `--baseline 7d833a2f` would run that same product
+under this harness, which is L1 again.
+
+The crash journal read 89 before and after each run. After both, `pgrep
+-x` found no cage, gdb or sleep, and quickshell only the owner's shell,
+the same pid as before L1 (runs/leftovers.txt); each run's meta records
+the journal and the cage and quickshell pids before and after.
+
+**L1's settle lines**, every one in the transcript: one `wait_settled
+asks:` line naming all thirteen fields with `not asked: -`, then 20 calls,
+all settled, none gave up, 141 reads in all (5 to 10 a call):
+
+| # | between | reads | held back by |
+|---|---|---|---|
+| 1 | Z3 and B41 (PRUNE, after the commit) | 8 | stateSavePending x1, statePrivatePending x1, cacheQueueLength x1, cacheJobBusy x3, jobs:cache x3, jobs:private x1, jobs:mode x2, counts-moved x1 |
+| 2, 4 | B41 and B42, B42 and B43 (PRIVATE's starts) | 7 each | stateSavePending x1, statePrivatePending x1, cacheJobBusy x1, jobs:cache x1, jobs:private x1, jobs:mode x1, counts-moved x1 |
+| 3, 5 | the same (PRIVATE, after the credential landed) | 6 each | jobs:mode x1 |
+| 6, 7 | B44 and A1, A1 and A2 (A's starts) | 8, 7 | dirsReady x1, cacheQueueLength x1, cacheJobBusy x2 / x1, jobs:cache x1 / x2 |
+| 8 | B18 and B19 | 10 | dirsReady x1, stateSavePending x3, cacheQueueLength x1, statePrivatePending x2, cacheJobBusy x3, jobs:cache x2, jobs:private x2, counts-moved x2, jobs:mode x2 |
+| 9-16, 18, 19 | before B23 .. B31 (r26_start, new this round) | 7 each | stateSavePending x1, statePrivatePending x1, cacheJobBusy x1, jobs:private x1, jobs:mode x1, counts-moved x1, and jobs:cache x1 in eight of the ten |
+| 17 | B29 and B30 (B30's own call, after r26_start's) | 5 | nothing |
+| 20 | B40 and B37 (B37's start, new this round) | 7 | stateSavePending x1, statePrivatePending x1, cacheJobBusy x1, jobs:cache x1, jobs:private x1, jobs:mode x1, counts-moved x1 |
+
+What the lines show, and what they do not: the conditions this round added
+held starts live -- `statePrivatePending` in 15 calls, `cacheJobBusy` in
+17, `cacheQueueLength` in 4, a `state private` child in /proc in 15, and
+counts that moved inside a window in 15 (each counted over the 20 lines)
+-- and calls 3 and 5 were held by a `state mode` run seen only in /proc,
+the case W2 kept helper_jobs for.
+`stateModeRerun`, `stateVerifyPending`, `stateWriteWaiting`,
+`statePrivateAbandoned` and `stateSavesInFlight` held no read in either
+run. The line tallies each condition over the call; it does not say which conditions held one read
+together, so it does not show whether any read was held by a new
+condition ALONE, where the old reader would have counted it quiet. For the
+R26 starts and B37's, the holds are what remained at `dirsReady`, where the
+call now starts; whether the 0.5 s they waited before would have outlasted
+them on this run is not measured.
+
+**L2's settle lines**: the asks line once, `wait_settled asks: dirsReady
+stateSavePending stateSavesInFlight stateVerifyPending stateWriteWaiting
+stateModeRerun cacheQueueLength cacheJobBusy stateModeRuns
+stateWritesIssued; not reported by this tree, so not asked:
+statePrivatePending statePrivateAbandoned statePrivateRuns`; then 7 calls,
+all settled, none gave up: 5 reads (nothing), 6 (jobs:mode x1), 6
+(cacheJobBusy x1), 6 (jobs:mode x1), 7 and 7 (dirsReady x1,
+cacheQueueLength x1, cacheJobBusy x1, jobs:cache x1), 7 (dirsReady x1,
+stateSavePending x1, cacheQueueLength x1, cacheJobBusy x1, jobs:cache x1,
+jobs:mode x1, counts-moved x1). The third is the one call in either run
+whose line names a single condition the old reader did not ask:
+`cacheJobBusy x1` over six reads, so one read was held by the service's
+cache job alone, with no live `cache` child in /proc at that read (the
+service holds `cacheJob` from before the spawn until it handles the exit;
+which side of the process this read fell on is not known); the reader
+before this round would have counted that read quiet.
+
+Kept: runs/L1 and runs/L2 (meta, out.log and the transcript each).
+
+### What stays open
+
+- W3 is read, not measured, and its two unread links are stated above.
+- No count of cache jobs exists on the service, so a cache job that starts
+  and ends between two reads is seen by no flag; it is done by then, and
+  the start-up prune, the one a start queues, waits behind `dirsReady`.
+- A `state mode` run in progress is still seen only in /proc.
+- The per-call line tallies each condition over the call, not per read, so
+  in L1 it cannot show a read held by a new condition alone (L2's third
+  call shows one); a per-read trace would.
+- F-HARNESS-153 (P4), the siblings outside key-scenario.sh.
+- CLAUDE.md's "its 11-check preflight" sentence: the preflight still has 11
+  checks (S4 gained a stand-in, not a check); nothing to bracket there.
