@@ -10,6 +10,9 @@ import {
 import {
   isUrlSpaceAt, stripSpace, sinkText
 } from "./privacy.mjs"
+import {
+  isHostInvisibleCode
+} from "./sources.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -93,9 +96,51 @@ function helperGroupFold(src) {
 }
 
 // A channel name is never a URL (D-QA-02): an empty or URL-shaped name
-// falls back to tvg-name, then to a positional label.
+// falls back to tvg-name, then to a positional label. D-QA-20: the shape is
+// asked past any leading run of the reader's whitespace and of code points
+// that draw as nothing (isHostInvisibleCode: Cf, the default-ignorables,
+// stringprep's B.1), so a URL behind a zero-width space is still a URL. The
+// test sat at the text's first character, and such a name was shown as its
+// redacted host in place of the tvg-name. An index walk, linear; a name
+// that opens with a visible ASCII character costs one read.
+function nameShapeStart(s) {
+  var i = 0
+  var n = s.length
+  while (i < n) {
+    var c = s.charCodeAt(i)
+    if (c > 0x20 && c < 0x85) break
+    if (isUrlSpaceAt(s, i)) { i++; continue }
+    var point = s.codePointAt(i)
+    if (!isHostInvisibleCode(point)) break
+    i += point > 0xffff ? 2 : 1
+  }
+  return i
+}
+
 function looksLikeUrl(text) {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(str(text)) || /^(rtp|udp|rtsp|mms):/i.test(str(text))
+  var s = str(text)
+  var a = nameShapeStart(s)
+  if (a > 0) s = s.substring(a)
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(rtp|udp|rtsp|mms):/i.test(s)
+}
+
+// D-QA-20: whether a name holds a web address past its start, `Watch
+// http://...`: a `://` whose run of scheme characters holds an ASCII letter.
+// Such a name is not refused, because the text before the address may be
+// the only name the channel has; it gives way to a tvg-name that holds
+// none (displayName). indexOf and a walk back over each mark's own scheme
+// run, which no other mark's run shares, so linear.
+function holdsUrlMark(s) {
+  var at = s.indexOf("://")
+  while (at !== -1) {
+    for (var j = at - 1; j >= 0; j--) {
+      var c = s.charCodeAt(j)
+      if ((c >= 97 && c <= 122) || (c >= 65 && c <= 90)) return true
+      if (!((c >= 48 && c <= 57) || c === 43 || c === 45 || c === 46)) break
+    }
+    at = s.indexOf("://", at + 3)
+  }
+  return false
 }
 
 // A rendered name never starts with "-" (S-04): it is handed to
@@ -132,10 +177,16 @@ function cleanName(text) {
 }
 
 function displayName(channel, position) {
+  // D-QA-20: a candidate that holds an address past its start is the
+  // second choice, behind one that holds none, and ahead of the word.
   var name = cleanName(channel && channel.name)
-  if (name !== "" && !looksLikeUrl(name)) return name
+  var nameOk = name !== "" && !looksLikeUrl(name)
+  if (nameOk && !holdsUrlMark(name)) return name
   var tvg = cleanName(channel && channel.tvgName)
-  if (tvg !== "" && !looksLikeUrl(tvg)) return tvg
+  var tvgOk = tvg !== "" && !looksLikeUrl(tvg)
+  if (tvgOk && !holdsUrlMark(tvg)) return tvg
+  if (nameOk) return name
+  if (tvgOk) return tvg
   return GENERATED_NAME_WORD + " " + (Number(position) > 0 ? Math.floor(Number(position)) : "?")
 }
 
@@ -867,14 +918,15 @@ function chnoStatus(kind, label, name, matches, ordinal, committed) {
 }
 export {
   BUILD_STAMP_CHANNELS, primaryGroup, rowGroup, groupSearchText,
-  helperGroupFold, looksLikeUrl, cleanName, displayName, prepareChannels,
-  CHNO_NONE, CHNO_NO_MATCH, CHNO_NO_NUMBERS_TEXT, chnoFail, chnoRawOf,
-  isAsciiDigit, parseChno, isChnoSpace, chnoOf, buildChnoIndex, chnoIdAt,
-  chnoEntryKey, resolveChno, chnoUnambiguous, channelByNumber, channelOrderOf,
-  orderChannels, NUMERIC_QUERY_RE, isNumericQuery, isNumberEntryKey,
-  numberEntry, normalizeNumberEntry, pushNumberKey, popNumberKey,
-  cancelNumberEntry, closeNumberEntry, numberKeyStep, numberPopStep,
-  chnoCommitLabel, numberCommitStep, chnoColumnUnits, QT_SHIFT_MODIFIER,
-  QT_CONTROL_MODIFIER, QT_ALT_MODIFIER, QT_META_MODIFIER, QT_KEYPAD_MODIFIER,
-  CHNO_CHORD_MASK, numberKeyAction, chnoCommitPlan, chnoStatus
+  helperGroupFold, nameShapeStart, looksLikeUrl, holdsUrlMark, cleanName,
+  displayName, prepareChannels, CHNO_NONE, CHNO_NO_MATCH,
+  CHNO_NO_NUMBERS_TEXT, chnoFail, chnoRawOf, isAsciiDigit, parseChno,
+  isChnoSpace, chnoOf, buildChnoIndex, chnoIdAt, chnoEntryKey, resolveChno,
+  chnoUnambiguous, channelByNumber, channelOrderOf, orderChannels,
+  NUMERIC_QUERY_RE, isNumericQuery, isNumberEntryKey, numberEntry,
+  normalizeNumberEntry, pushNumberKey, popNumberKey, cancelNumberEntry,
+  closeNumberEntry, numberKeyStep, numberPopStep, chnoCommitLabel,
+  numberCommitStep, chnoColumnUnits, QT_SHIFT_MODIFIER, QT_CONTROL_MODIFIER,
+  QT_ALT_MODIFIER, QT_META_MODIFIER, QT_KEYPAD_MODIFIER, CHNO_CHORD_MASK,
+  numberKeyAction, chnoCommitPlan, chnoStatus
 }

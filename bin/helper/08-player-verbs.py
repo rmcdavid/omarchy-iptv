@@ -22,6 +22,42 @@ def fallback_channel_name(url: str, default: str) -> str:
 _NAME_URL_SHAPE = re.compile(r"[a-z][a-z0-9+.-]*://|(?:rtp|udp|rtsp|mms):", re.I | re.A)
 
 
+# D-QA-20: what may stand before a URL-shaped name's scheme and still leave
+# it URL-shaped -- the reader's whitespace and the code points that draw as
+# nothing (Model.nameShapeStart: isUrlSpaceAt and isHostInvisibleCode).
+_NAME_LEAD_SKIP = frozenset(URL_SPACE_CHARS).union(
+    chr(code) for first, last in HOST_INVISIBLE_RANGES for code in range(first, last + 1))
+_NAME_SCHEME_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+_NAME_SCHEME_REST = frozenset("0123456789+-.")
+
+
+def name_url_shaped(text: str) -> bool:
+    """Model.looksLikeUrl (D-QA-02, D-QA-20): a scheme and `://`, or one of
+    the four slash-less schemes, at the first character past any leading
+    whitespace and invisible code points."""
+    start = 0
+    while start < len(text) and text[start] in _NAME_LEAD_SKIP:
+        start += 1
+    return _NAME_URL_SHAPE.match(text, start) is not None
+
+
+def name_holds_url(text: str) -> bool:
+    """Model.holdsUrlMark (D-QA-20): a `://` anywhere whose run of scheme
+    characters holds an ASCII letter. find and a walk back over each mark's
+    own run, so linear."""
+    at = text.find("://")
+    while at != -1:
+        back = at - 1
+        while back >= 0:
+            if text[back] in _NAME_SCHEME_LETTERS:
+                return True
+            if text[back] not in _NAME_SCHEME_REST:
+                break
+            back -= 1
+        at = text.find("://", at + 3)
+    return False
+
+
 def shown_name(channel: dict[str, Any], position: int) -> str:
     """The name the guide row shows for a cached channel: Model.displayName's
     mirror (D-PLY-63), run with it over one shared fixture (display-names,
@@ -32,11 +68,19 @@ def shown_name(channel: dict[str, Any], position: int) -> str:
     that to the word and the row's position. The player's title, the stash
     a reattaching shell labels the bar from, and the reply's `name` all take
     this, so a name of U+FEFF alone no longer titles the player with
-    nothing beside a row that reads its tvg-name."""
+    nothing beside a row that reads its tvg-name. D-QA-20: a candidate that
+    holds an address past its start is the second choice, behind one that
+    holds none and ahead of the word."""
+    second = ""
     for key in ("name", "tvgName"):
         text = str(channel.get(key) or "").lstrip(URL_SPACE_CHARS + "-").rstrip(URL_SPACE_CHARS)
-        if text and not _NAME_URL_SHAPE.match(text):
+        if not text or name_url_shaped(text):
+            continue
+        if not name_holds_url(text):
             return text
+        second = second or text
+    if second:
+        return second
     return GENERATED_NAME_FORMAT % position if position > 0 else GENERATED_NAME_WORD + " ?"
 
 

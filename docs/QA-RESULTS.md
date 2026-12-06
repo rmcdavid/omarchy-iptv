@@ -40206,3 +40206,59 @@ changed: key-scenario.sh gained comments, harness-lib.js a comment. The
 recheck's own caged run R1, on 3045d73f, read 142 passed, 0 failed (20
 settle lines, 5 to 8 reads, none gave up; evidence-e/recheck-fh61-code/
 runs/R1).
+
+## D-QA-20 (2026-12-06): a URL behind a prefix is no longer the shown name (the daily run)
+
+Base d157c4f3. Changed: `model/channels.mjs` (`nameShapeStart`,
+`looksLikeUrl`, `holdsUrlMark`, `displayName`), `bin/helper/08-player-verbs.py`
+(`name_url_shaped`, `name_holds_url`, `shown_name`), the stub's part table
+(sealed), `tests/fixtures/display-names.json` (21 cases to 38).
+
+The rule, as both mirrors now read it:
+
+- A candidate (the name, then the tvg-name) has the reader's whitespace and
+  leading dashes taken off, as before.
+- It is URL-shaped, and never shown, when a scheme and `://`, or `rtp:`,
+  `udp:`, `rtsp:` or `mms:`, stands at its first character past any leading
+  run of the reader's whitespace and of the code points the host rule reads
+  as invisible. Before, the test sat at the first character.
+- It holds an address past its start when some `://` has an ASCII letter in
+  the run of scheme characters directly before it. Such a candidate is the
+  second choice: behind a candidate that holds none, ahead of the word and
+  the position.
+
+Red first. The fixture's new cases, run through `Model.displayName` of
+d157c4f3 (the main checkout, by a probe that imports its Model.mjs): 38
+cases, 9 red. Through the helper of d157c4f3 (its part 08 and stub put back
+in the worktree, then restored and `split-helper.py --check` ok):
+`test_shown_name_is_the_fixture_s_shown_name` failed. On the new tree: 38
+cases, 0 red; DisplayNamesTest 3 tests ok; `node tests/Model.test.js` 4350
+checks, 0 failures.
+
+One older case changed with the rule and is recorded here: `rt<U+017F>p://x`
+with a tvg-name `T` answered the name, and holds the address `p://x` past
+its start, so it now answers `T`. The case keeps its purpose (U+017F is no
+ASCII letter, so no scheme stands at the start) without the tvg-name, and a
+new case holds the tvg-name's answer.
+
+Mutants, each run against the fixture alone (a copy of the tree, the helper
+sealed after each): 11 of the model, 10 of the helper, 21 killed. Model: no
+skip at the start; no whitespace in the skip; one unit a step past a code
+point outside the basic plane; no mark ever; digits read as letters; the
+first mark only; a sign ends a scheme run; no second choice for the name;
+none for the tvg-name; the tvg-name's mark not asked; the tvg-name's second
+choice ahead of the name's. Helper: the same decisions, with the whitespace
+and the invisible table each left out of the skip, and the last second
+choice taken in place of the first. Two first-draft cases let a mutant live
+(the astral step, the signs) and were rewritten until each was killed.
+
+Siblings (rule 15), searched as `^[a-z][a-z0-9+.-]*://` in model/, the QML
+files and the code-behinds, and as the same run in bin/helper/: the two
+other hits (`model/sources.mjs` hostPortOf's authority reader and the
+helper's twin in part 02) read a URL the caller already holds, not a name.
+Cleared. No other reading of a NAME's shape exists in either mirror.
+
+Not done, by decision: the four slash-less schemes past a visible prefix
+(`PT RTP: Internacional` stays a name). Filed: D-QA-21, a name of only
+invisible code points. Not caged: nothing here draws; both readings are
+pure functions.

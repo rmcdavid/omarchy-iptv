@@ -127,13 +127,21 @@
       "shown": "\u212aodi://film"
     },
     {
-      "why": "LATIN SMALL LETTER LONG S is no ASCII letter",
+      "why": "LATIN SMALL LETTER LONG S is no ASCII letter, so this is no scheme at the start",
+      "channel": {
+        "name": "rt\u017fp://x"
+      },
+      "position": 1,
+      "shown": "rt\u017fp://x"
+    },
+    {
+      "why": "D-QA-20: the ASCII letters behind a letter outside ASCII are a scheme run past the start",
       "channel": {
         "name": "rt\u017fp://x",
         "tvgName": "T"
       },
       "position": 1,
-      "shown": "rt\u017fp://x"
+      "shown": "T"
     },
     {
       "why": "mms behind a long s is no mms",
@@ -174,6 +182,145 @@
       },
       "position": 9,
       "shown": "Channel 9"
+    },
+    {
+      "why": "D-QA-20: a URL behind a zero-width space gives way to the tvg-name",
+      "channel": {
+        "name": "\u200bhttp://u5er:S3CRET@cdn.test/live/1.ts",
+        "tvgName": "Cinema One"
+      },
+      "position": 1,
+      "shown": "Cinema One"
+    },
+    {
+      "why": "D-QA-20: a URL behind a zero-width space with no tvg-name is the word and the position",
+      "channel": {
+        "name": "\u200bhttp://cdn.test/x"
+      },
+      "position": 4,
+      "shown": "Channel 4"
+    },
+    {
+      "why": "D-QA-20: a slash-less scheme behind a soft hyphen, a space and a word joiner",
+      "channel": {
+        "name": "\u00ad \u2060udp:239.0.0.1:1234"
+      },
+      "position": 6,
+      "shown": "Channel 6"
+    },
+    {
+      "why": "D-QA-20: a URL behind an invisible code point outside the basic plane",
+      "channel": {
+        "name": "\udb40\udc01HTTPS://cdn.test/x"
+      },
+      "position": 5,
+      "shown": "Channel 5"
+    },
+    {
+      "why": "D-QA-20: a URL-shaped tvg-name behind invisible code points is refused too",
+      "channel": {
+        "name": "\ufeff",
+        "tvgName": "\u2060\ufeffrtsp://cam.test/1"
+      },
+      "position": 9,
+      "shown": "Channel 9"
+    },
+    {
+      "why": "D-QA-20: a name that holds an address past its start gives way to a tvg-name that holds none",
+      "channel": {
+        "name": "Watch http://u5er:S3CRET@cdn.test/x",
+        "tvgName": "News One"
+      },
+      "position": 1,
+      "shown": "News One"
+    },
+    {
+      "why": "D-QA-20: a name that holds an address past its start is kept when it is the only name",
+      "channel": {
+        "name": "Watch http://cdn.test/x"
+      },
+      "position": 1,
+      "shown": "Watch http://cdn.test/x"
+    },
+    {
+      "why": "D-QA-20: both hold an address past the start: the name, not the word",
+      "channel": {
+        "name": "Watch http://cdn.test/x",
+        "tvgName": "Also rtsp://cam.test/1"
+      },
+      "position": 2,
+      "shown": "Watch http://cdn.test/x"
+    },
+    {
+      "why": "D-QA-20: a name that holds an address is kept over a URL-shaped tvg-name",
+      "channel": {
+        "name": "Kids http://cdn.test/k",
+        "tvgName": "http://cdn.test/t"
+      },
+      "position": 1,
+      "shown": "Kids http://cdn.test/k"
+    },
+    {
+      "why": "D-QA-20: a URL-shaped name gives way to a tvg-name that holds an address past its start",
+      "channel": {
+        "name": "http://cdn.test/a",
+        "tvgName": "Late rtmp://cdn.test/b"
+      },
+      "position": 3,
+      "shown": "Late rtmp://cdn.test/b"
+    },
+    {
+      "why": "D-QA-20: a visible letter outside ASCII before an address is a name's own text",
+      "channel": {
+        "name": "\u00c9 http://cdn.test/x"
+      },
+      "position": 1,
+      "shown": "\u00c9 http://cdn.test/x"
+    },
+    {
+      "why": "D-QA-20: a mark whose scheme run holds no letter is no address",
+      "channel": {
+        "name": "24/7://Live",
+        "tvgName": "Other"
+      },
+      "position": 1,
+      "shown": "24/7://Live"
+    },
+    {
+      "why": "D-QA-20: a letter behind signs and a digit in a mark's scheme run makes it an address",
+      "channel": {
+        "name": "Go a+.-1://x",
+        "tvgName": "Plain"
+      },
+      "position": 1,
+      "shown": "Plain"
+    },
+    {
+      "why": "D-QA-20: a second mark is read when the first is no address",
+      "channel": {
+        "name": "1://a then b://c",
+        "tvgName": "Plain"
+      },
+      "position": 1,
+      "shown": "Plain"
+    },
+    {
+      "why": "D-QA-20: a slash-less scheme past the start is no address",
+      "channel": {
+        "name": "PT RTP: Internacional",
+        "tvgName": "RTP Int"
+      },
+      "position": 1,
+      "shown": "PT RTP: Internacional"
+    },
+    {
+      "why": "D-QA-20: a visible character before a slash-less scheme keeps the name",
+      "channel": {
+        "name": "[udp:239.0.0.1:1234]",
+        "tvgName": "Multicast"
+      },
+      "position": 1,
+      "shown": "[udp:239.0.0.1:1234]"
     }
   ]
 }
