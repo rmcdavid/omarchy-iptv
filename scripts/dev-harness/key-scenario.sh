@@ -3407,8 +3407,9 @@ print(json.dumps(d))' "$1" "$KA" "$2" "$3"
   # a start as settled 0.5 s after dirsReady, the shape wait_settled
   # replaced -- B30's own comment already said that 0.5 s outlasted the
   # start's `state mode` at idle and nothing bounded it under load, and
-  # B23..B29 and B31 stage on the file and its links straight after it. It
-  # waits for the settled start now, as A, B19, B30, B41 and PRIVATE do.]
+  # B23..B29, B31 and B33 stage on the file, its links or the save counters
+  # straight after it. It waits for the settled start now, as A, B19, B30,
+  # B41 and PRIVATE do.]
   r26_start() { start_shell --playlist none --source-key "$KA" || true; wait_for true 20 pf "['dirsReady']" >/dev/null || true; wait_settled || true; }
   okf() { qa_json_field "d['ok']" "$1"; }
 

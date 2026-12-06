@@ -2371,7 +2371,7 @@ W1 and W2 under the owner's standing authority of 2026-11-09):
   only), or the give-up line, bounded as before at 150 reads with 0.1 s
   between them, which now ends `wait_settled read N times; held back by:
   ...`.
-- `r26_start` (B23..B31) and B37's start wait for the settled start too;
+- `r26_start` (B23..B31 and B33) and B37's start wait for the settled start too;
   each waited 0.5 s after `dirsReady`.
 
 tests/test_wait_settled.py drives `pointerStateOf` in node and takes

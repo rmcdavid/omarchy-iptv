@@ -39685,7 +39685,7 @@ lane-fh61's own choices within them, not the lead's:
   for the start to settle (helper jobs: [...])") and adds the reads and
   what held them. The 15 s is the sleeps' sum, not the wall time: each read
   also starts a `qs ipc` client and two python3 runs.
-- **C7, W5's fix in key-scenario.sh**: `r26_start` (B23..B31) and B37's
+- **C7, W5's fix in key-scenario.sh**: `r26_start` (B23..B31 and B33) and B37's
   start wait for the settled start where each waited 0.5 s after
   `dirsReady`. B16, which stages right at `dirsReady`, is left as it is
   (below).
@@ -39839,7 +39839,7 @@ fixed sleeps before a read (`^ *sleep`, `; sleep`) in the scenarios that
 drive the harness shell, and waits on a log line (`log_since`, `wait_log`).
 
 Fixed, inside key-scenario.sh (ae9f2543, C7): `r26_start`, the start of
-B23..B31, and B37's start each took a start as settled 0.5 s after
+B23..B31 and B33, and B37's start each took a start as settled 0.5 s after
 `dirsReady` and then staged on the file, its links or an add; both wait for
 the settled start now. Cleared inside key-scenario.sh: the `wait_for true
 .. dirsReady` lines followed by an assertion about the start-up window
@@ -39971,7 +39971,7 @@ all settled, none gave up, 141 reads in all (5 to 10 a call):
 | 3, 5 | the same (PRIVATE, after the credential landed) | 6 each | jobs:mode x1 |
 | 6, 7 | B44 and A1, A1 and A2 (A's starts) | 8, 7 | dirsReady x1, cacheQueueLength x1, cacheJobBusy x2 / x1, jobs:cache x1 / x2 |
 | 8 | B18 and B19 | 10 | dirsReady x1, stateSavePending x3, cacheQueueLength x1, statePrivatePending x2, cacheJobBusy x3, jobs:cache x2, jobs:private x2, counts-moved x2, jobs:mode x2 |
-| 9-16, 18, 19 | before B23 .. B31 (r26_start, new this round) | 7 each | stateSavePending x1, statePrivatePending x1, cacheJobBusy x1, jobs:private x1, jobs:mode x1, counts-moved x1, and jobs:cache x1 in eight of the ten |
+| 9-16, 18, 19 | before B23 .. B31 and B33 (r26_start, new this round) | 7 each | stateSavePending x1, statePrivatePending x1, cacheJobBusy x1, jobs:private x1, jobs:mode x1, counts-moved x1, and jobs:cache x1 in eight of the ten |
 | 17 | B29 and B30 (B30's own call, after r26_start's) | 5 | nothing |
 | 20 | B40 and B37 (B37's start, new this round) | 7 | stateSavePending x1, statePrivatePending x1, cacheJobBusy x1, jobs:cache x1, jobs:private x1, jobs:mode x1, counts-moved x1 |
 
@@ -40008,6 +40008,19 @@ which side of the process this read fell on is not known); the reader
 before this round would have counted that read quiet.
 
 Kept: runs/L1 and runs/L2 (meta, out.log and the transcript each).
+
+### The gate, RAN
+
+`scripts/check.sh` on 0d91d3e7 (the records' first commit), under the heavy
+lock with a short TMPDIR and XDG_RUNTIME_DIR: exit 0, `check.sh: all
+green`; node 4350 checks (twice, the own-write echo's arm included), python
+3330 tests (one skipped), qml spec 114, harness predicates 905, player stub
+48, key preflight 12 (11 checks and its own line), board 871 rows, 6 bare
+open, 0 disagreements, release allowlist 47 files (runs/gate-0d91d3e7.log).
+The commit after it names B33 among r26_start's callers, in a comment in
+key-scenario.sh and in these records, and changes no code; the lane's
+return gives the gate on the final tip. L1 and L2 ran on ae9f254, the tree
+before both records commits.
 
 ### What stays open
 
