@@ -1806,7 +1806,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # 17; two controls hold) and on every one-decision mutant
 # (docs/QA-RESULTS.md "F-HARNESS-61: wait_settled reads the service's own
 # accounting").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3330}
+# 3330 -> 3332 the same day (the lead's settle of lane-fh61, W10 and W13):
+# a held read inside a clear run starts the window again, and the asks
+# line waits for a reply that says ok -- the two the recheck's mutants
+# O7 and O3 survived; each red on its mutant and on 7d833a2f.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3332}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

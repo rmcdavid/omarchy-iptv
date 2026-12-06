@@ -242,7 +242,9 @@ function storedOwnedValue(entry, name) {
 // load, how many were skipped for a write in flight, how many re-reads a
 // liftable no-write mode was given, how many saves were deferred to a turn
 // of their own, and the slowest read in ms. Booleans and numbers only.
-// F-HARNESS-61 (2026-12-05, lane-fh61; the lead's call W1): the helper runs
+// F-HARNESS-61 (2026-12-05, lane-fh61; the lead's call W1 -- and, for
+// `statePrivateAbandoned` and `statePrivateRuns`, lane-fh61's own choice C1,
+// ratified by the lead at the settle, W14): the helper runs
 // a save sets off -- `stateModeRuns` and `stateModeRerun` (D-SRC-49's
 // repair after a landed save), `statePrivatePending`,
 // `statePrivateAbandoned` and `statePrivateRuns` (D-SINK-103's `state
@@ -281,7 +283,10 @@ var POINTER_FIELDS = ["stateLoaded", "reconciled", "dirsReady", "stateSavePendin
 // keys it removes), and `cacheJobBusy`, whether a cache job runs
 // (`cacheJob` is not null; its args are the job's own). Each is reported
 // only when the service HAS the property, so an older tree omits it as it
-// omits every field above; a queue that is not a list reads null.
+// omits every field above; a queue whose `length` is not a number reads
+// null [the settle of lane-fh61, W15: this said "a queue that is not a
+// list", and an array-like object reads its length; a real service's
+// queue is always a list].
 function cacheStateOf(s, out) {
   var q = s.cacheQueue
   if (q !== undefined) out.cacheQueueLength = q !== null && typeof q === "object" && typeof q.length === "number" ? q.length : null

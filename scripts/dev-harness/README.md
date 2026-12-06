@@ -2339,10 +2339,18 @@ by gdb in `spikes/state-private/` and not by this observer.
 (`dirsReady`, `stateSavePending`, `stateSavesInFlight`), the shell's helper
 children in /proc (`helper_jobs`) and five quiet reads 0.1 s apart. The
 service's own record of the work a save sets off reached no reader, so a
-`state mode` re-run owed at an exit, a `state private` before a write, a
-queued or running cache job, or a run that started and ended between two
-reads was seen only if /proc caught it. Since lane-fh61 (the lead's calls
-W1 and W2 under the owner's standing authority of 2026-11-09):
+`state mode` re-run owed at an exit, a `state private` while
+`blockStateWrites` had cleared `stateSavePending`, a queued cache job, or a
+run that started and ended between two reads was seen by no reader, or
+only through /proc [the settle of lane-fh61, W15: this said every one was
+"seen only if /proc caught it"; helper_jobs named no `state private`
+before this round, the old reader saw that run through
+`stateSavePending` except while writes were blocked, and a queued job is
+no process]. Since lane-fh61 (the lead's calls W1 and W2 under the
+owner's standing authority of 2026-11-09; lane-fh61's own choices C1, C2
+and C7 -- the fields beyond W1's list, helper_jobs naming `state
+private`, and the two starts below -- ratified by the lead at the
+settle, W14):
 
 - `pointerState` (`HarnessLib.pointerStateOf`) also reports
   `stateModeRuns`, `stateModeRerun`, `statePrivatePending`,
@@ -2350,7 +2358,7 @@ W1 and W2 under the owner's standing authority of 2026-11-09):
   computes, `cacheQueueLength` and `cacheJobBusy`. The queue's jobs carry
   source keys in their arguments, so the reply carries only the number and
   the boolean. Each is omitted where the service lacks the property, as
-  every field is, and a queue that is not a list reads null.
+  every field is, and a queue whose `length` is not a number reads null.
 - A read is clear when the dirs are ready; no save is parked, in flight,
   reading back (`stateVerifyPending`) or waiting for our write
   (`stateWriteWaiting`); no `state private` is out or abandoned; no
@@ -2375,8 +2383,9 @@ W1 and W2 under the owner's standing authority of 2026-11-09):
   each waited 0.5 s after `dirsReady`.
 
 tests/test_wait_settled.py drives `pointerStateOf` in node and takes
-`wait_settled` out of this script, with stub `ipc`, `helper_jobs` and
-`sleep`. S4 in `check-tree` drives `helper_jobs` over a `state ... private`
+`wait_settled` out of this script, under the script's own `set` line,
+with stub `ipc`, `helper_jobs` and `sleep`, and holds wait_settled's
+`helper_jobs` call to no argument (the settle, W11 and W12). S4 in `check-tree` drives `helper_jobs` over a `state ... private`
 stand-in beside the others. The live runs, the red counts and the mutant
 table are in `docs/QA-RESULTS.md`, "F-HARNESS-61: wait_settled reads the
 service's own accounting (lane-fh61, 2026-12-05)".

@@ -168,12 +168,21 @@ def extract(path, start, end, most):
 def settle_text():
     """wait_settled and what it calls, out of key-scenario.sh (and
     qa_json_field, which the function before F-HARNESS-61 called, out of
-    qa-lib.sh): the SETTLE_ lines, settle_read and wait_settled."""
-    parts = [extract(QA_LIB, r"^qa_json_field\(\) \{$", r"^\}$", 30)]
+    qa-lib.sh): the script's own top-level `set` line first, then the
+    SETTLE_ lines, settle_read and wait_settled.
+
+    [The settle of lane-fh61 (W12): the `set` line, because the script runs
+    under `set -uo pipefail` and a harness that runs its text without them
+    forgives an unbound variable the script aborts on (rule 10).]"""
     with open(KEY_SCENARIO) as fh:
-        for line in fh.read().split("\n"):
-            if re.match(r"^SETTLE_[A-Z]+=", line):
-                parts.append(line + "\n")
+        text = fh.read().split("\n")
+    sets = [line for line in text if re.match(r"^set -[a-z]+( [a-z]+)*$", line)]
+    if not sets:
+        raise AssertionError("key-scenario.sh holds no top-level set line")
+    parts = [sets[0] + "\n", extract(QA_LIB, r"^qa_json_field\(\) \{$", r"^\}$", 30)]
+    for line in text:
+        if re.match(r"^SETTLE_[A-Z]+=", line):
+            parts.append(line + "\n")
     parts.append(extract(KEY_SCENARIO, r"^settle_read\(\) \{$", r"^\}$", 60))
     body = extract(KEY_SCENARIO, r"^wait_settled\(\) \{$", r"^\}$", 80)
     if body is None:
@@ -268,6 +277,12 @@ class WaitSettled(unittest.TestCase):
         with open(os.path.join(self.tmp, "calls.log")) as fh:
             log = fh.read().split("\n")
         reads = sum(1 for line in log if line == "ipc pointerState")
+        # [The settle of lane-fh61 (W11): the stub answers whatever it is
+        # passed, so wait_settled's call is held to its real target here --
+        # no argument, so helper_jobs reads the recorded shell's children
+        # (`${1:-$SHELL_PID}`), never another process's (rule 10).]
+        aimed = [line for line in log if line.startswith("helper_jobs") and line != "helper_jobs "]
+        self.assertEqual(aimed, [], "wait_settled handed helper_jobs a target of its own")
         return r.stdout, reads
 
     def assertSettled(self, out, reads, want_reads):
@@ -293,6 +308,35 @@ class WaitSettled(unittest.TestCase):
                 out, reads = self.run_settle([reply()], jobs=[verb] * 3 + [""])
                 self.assertSettled(out, reads, 8)
                 self.assertIn("jobs:%s x3" % verb, out)
+
+    def test_a_held_read_inside_a_clear_run_starts_the_window_again(self):
+        # [The settle of lane-fh61 (W10): five clear reads IN A ROW. Three
+        # clear, one held, then clear: the held read 4 empties the window,
+        # which closes at read 9, never at read 6.]
+        for case in ("flag", "job"):
+            with self.subTest(held=case):
+                if case == "flag":
+                    out, reads = self.run_settle([reply()] * 3 + [reply(statePrivatePending=True)] + [reply()])
+                    self.assertSettled(out, reads, 9)
+                    self.assertIn("held back by: statePrivatePending x1", out)
+                else:
+                    out, reads = self.run_settle([reply()], jobs=["", "", "", "mode", ""])
+                    self.assertSettled(out, reads, 9)
+                    self.assertIn("held back by: jobs:mode x1", out)
+
+    def test_the_asks_line_waits_for_a_reply_that_says_ok(self):
+        # [The settle of lane-fh61 (W13): a first read that is no answer, or
+        # not ok, names no field; the line comes from the first reply that
+        # is, so an older tree's fallback is told as it is.]
+        for first in ("", '{"ok":false,"error":{"code":"no_service"}}'):
+            with self.subTest(first=first or "empty"):
+                out, reads = self.run_settle([first, json.dumps(OLDER)])
+                self.assertSettled(out, reads, 6)
+                told = [line for line in out.split("\n") if "wait_settled asks:" in line]
+                self.assertEqual(len(told), 1, out)
+                self.assertRegex(told[0], r"asks: dirsReady stateSavePending stateSavesInFlight;")
+                for name in list(HOLDS)[3:] + ["stateModeRuns", "statePrivateRuns", "stateWritesIssued"]:
+                    self.assertRegex(told[0], r"not asked:.*\b%s\b" % name)
 
     def test_a_count_moving_inside_the_window_restarts_it(self):
         for name in ("stateModeRuns", "statePrivateRuns", "stateWritesIssued"):

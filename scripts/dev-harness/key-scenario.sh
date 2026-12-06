@@ -1427,7 +1427,10 @@ print(" ".join(sorted(found)))' "${1:-${SHELL_PID:-0}}" "${2:-${OMARCHY_IPTV_PLU
 # so before the prune has run and before the start's own save has landed
 # and been repaired. Bounded at 15 s, and says when it gave up (rule 3).
 # [2026-12-05, F-HARNESS-61 (lane-fh61; the lead's calls W1 and W2 under
-# the owner's standing authority of 2026-11-09): it reads the SERVICE'S OWN
+# the owner's standing authority of 2026-11-09, and lane-fh61's own
+# choices C1 -- asking stateVerifyPending and stateWriteWaiting, counting
+# stateWritesIssued and the state-private fields -- and C2, ratified by
+# the lead at the settle, W14): it reads the SERVICE'S OWN
 # accounting now, through pointerState (HarnessLib.pointerStateOf), where
 # it used to infer most of it from the shell's children in /proc. A read is
 # CLEAR when it meets every SETTLE_CLEAR condition -- the dirs ready, no save
@@ -3513,6 +3516,9 @@ print(json.dumps(d))' "$1" "$KA" "$2" "$3"
   # shell, the same D-SRC-49 repair able to undo it. r26_start's 0.5 s after
   # dirsReady outlasted the start's `state mode` at idle; nothing bounded
   # it under load. So: settled first, and the hold is the premise.
+  # [2026-12-05, F-HARNESS-61: r26_start settles itself now, so this call
+  # is the second; it read 5 times, held by nothing, in L1 (the settle of
+  # lane-fh61, W15).]
   seed_r26 dir; r26_start
   wait_settled || true
   repairs0=$(log_since 'mode was repaired after a save')

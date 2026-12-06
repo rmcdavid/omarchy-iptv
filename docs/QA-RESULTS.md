@@ -39673,9 +39673,10 @@ lane-fh61's own choices within them, not the lead's:
   cannot be read as clear is no evidence of quiet. The service declares
   every one of these with an initializer (`property bool ...: false`,
   `property int ...: 0`, `property var cacheJob: null`, `property var
-  cacheQueue: []`), so a real service never publishes a null there; the
-  instrument publishes `cacheQueueLength` null only for a queue that is not
-  a list.
+  cacheQueue: []`), so a real service never publishes a null there (READ,
+  Service.qml's declarations, not measured); the instrument publishes
+  `cacheQueueLength` null only for a queue whose `length` is not a number
+  [the settle, W15: this said "a queue that is not a list"].
 - **C5, the count rule's form.** A read whose counts differ from the read
   before it begins a new window AT that read (quiet 1 when its flags are
   clear), so the five reads of a settled window carry equal counts; the
@@ -39693,6 +39694,13 @@ lane-fh61's own choices within them, not the lead's:
 
 ### The fields, before and after (W1)
 
+[The settle, W15: what this subsection says Service.qml does -- the
+flags that live only inside one synchronous call, `statePrivateCreated`
+never set without `stateSavesInFlight` (which also rests on the plan
+`finishStatePrivate` reaches being "write", Model.stateSavePlan),
+`blockStateWrites` clearing `stateSavePending` -- is READ (Service.qml,
+Service-sources.js, model/state.mjs), not measured.]
+
 `HarnessLib.pointerStateOf` (scripts/dev-harness/harness-lib.js), which
 shell.qml's `pointerState()` returns as JSON. Before: no state-mode,
 state-private or cache field. After:
@@ -39704,7 +39712,7 @@ state-private or cache field. After:
 | `statePrivatePending` | POINTER_FIELDS | a boolean | D-SINK-103's `state private` is out; the write waits for it. `blockStateWrites` clears `stateSavePending` while it may be out |
 | `statePrivateAbandoned` | POINTER_FIELDS | a boolean | the watchdog failed the save and TERMed the run, which may still be running |
 | `statePrivateRuns` | POINTER_FIELDS | a number | those runs started; a count |
-| `cacheQueueLength` | computed (`cacheStateOf`) | a number, or null for a queue that is not a list | jobs queued for cacheProc; each job's `args` names source keys, so the queue is never reported |
+| `cacheQueueLength` | computed (`cacheStateOf`) | a number, or null for a queue whose `length` is not a number (the settle, W15) | jobs queued for cacheProc; each job's `args` names source keys, so the queue is never reported |
 | `cacheJobBusy` | computed | a boolean | `cacheJob` is not null: a cache job runs |
 
 Every other Service property read for a pending helper job or save step,
@@ -39720,7 +39728,7 @@ and whether it was added or asked:
 | `pendingEntryKey` | already reported; not asked | the entry mirror waits for a state save, whose own flags hold the settle while it is out; the mirror itself is a host-entry write, not a helper job or a step of the state save |
 | `entryMirrorOwed` | not added | a host-entry write owed to the next landed save; can stay set with nothing running; not a helper job |
 | `configShieldRerun`, `pendingPersist` | not added | the `config shield` run checks the host's config file, which no wait_settled caller stages |
-| `probeHeld`, `probingKey`, `probeDirKey`, `sourceProbeSeq` | not added | a source probe starts from an in-app add or edit, never from a start; every caller waits before its own add |
+| `probeHeld`, `probingKey`, `probeDirKey`, `sourceProbeSeq` | not added | a source probe starts from an in-app add or edit, never from a start; every caller but B41 waits before its own add, and B41's add commits (`active_is D`) before its wait_settled (the settle, W15) |
 | `playlistRerun`, `epgRerun`, `epgPending`, `logoPending`, the player's | not added | fetches and the player; none chmods the state folder or removes a cache folder, and no caller stages on what they write |
 
 ### wait_settled, before and after (W2)
@@ -39746,8 +39754,10 @@ only) against three lists, and `wait_settled` keeps the window:
   stateSavesInFlight`.
 
 A read is clear when no condition holds and `helper_jobs` (now `cache`,
-`mode` or `private`) finds nothing; five clear reads whose counts equal the
-read before each settle. A NULL holds (C4); an absent field outside
+`mode` or `private`) finds nothing; five clear reads in a row settle, and
+they carry equal counts (C5: the first of them may be the read whose
+counts moved) [the settle, W15: this said each of the five equals the
+read before]. A NULL holds (C4); an absent field outside
 SETTLE_REQUIRED is not asked. The first call of a run prints `wait_settled
 asks: <fields>; not reported by this tree, so not asked: <fields or ->`,
 once; every call prints `wait_settled: settled after N reads; held back by:
@@ -39756,7 +39766,9 @@ once; every call prints `wait_settled: settled after N reads; held back by:
 
 ### The tests (W4), RAN
 
-tests/test_wait_settled.py, 17 tests (PY_TESTS_MIN 3313 -> 3330).
+tests/test_wait_settled.py, 17 tests (PY_TESTS_MIN 3313 -> 3330) [19
+since the settle, W10-W13, PY_TESTS_MIN 3332: "The rechecks of
+3045d73f, settled" below].
 PointerStateFields (6) runs node over the shipping harness-lib.js;
 WaitSettled (11) takes `qa_json_field` out of scripts/qa-lib.sh and the
 `SETTLE_` lines, `settle_read` and `wait_settled` out of key-scenario.sh
@@ -39792,18 +39804,21 @@ S4 (key-scenario `check-tree`, the gate's preflight) drives `helper_jobs`
 over a fourth stand-in, `state --state-dir <mine> private`: 12 passed on the
 tip; with helper_jobs' `private` match removed, 11 passed and 1 failed, S4
 `got [mine jobs:[cache mode]], want [mine jobs:[cache mode private]]`
-(runs/s4-tip.log, runs/s4-mut.log). The preflight's count is unchanged.
+(runs/s4-tip.log, runs/s4-mut.log) [the settle, W15: s4-tip.log was
+taken at b15785e5; S4's code is the same at the tip, whose gate prints
+key preflight 12]. The preflight's count is unchanged.
 
 ### The mutant table (W4), RAN
 
 scratchpad/lane-fh61/mutants.py: a tree's key-scenario.sh, harness-lib.js
 and qa-lib.sh copied, ONE edit made, and that tree's test file run with
 FH61_ROOT at the copy. The first pass, over the worktree at b15785e5, found
-33 of 34 red: ok-not-asked survived (0 of 17 tests red), because every case
+32 of 33 red: ok-not-asked survived (0 of 17 tests red), because every case
 reached the `ok` refusal through the required fields too. The test gained
 a third subcase, a reply with every field clear and `ok:false` (cfb76e34).
-The final pass, over a clone of the tip ae9f254, reads **34 of 34 red**
-(mutants-final.log); every row below is that pass's, and differs from the
+The final pass, over a clone of the tip ae9f254, reads **33 of 33 red**
+(mutants-final.log) [the settle, W15: these said 33 of 34 and 34 of 34;
+mutants.py defines 33 and both logs have 33 rows]; every row below is that pass's, and differs from the
 first only in ok-not-asked.
 
 | mutant | the one edit | red tests |
@@ -39852,6 +39867,10 @@ tests; the two `wait_for 1 10 log_since 'updateEntryInline'`
 lines, which wait for the fake host's own write, which no service field
 reports; and B19's `log_since 'mode was repaired after a save'`, the
 premise's evidence of a repair's OUTCOME, which no field reports either.
+[The settle, W16: twelve more sites in key-scenario.sh, a start followed
+by a fixed sleep and then a read, were not named here; eight are cleared
+and four filed as F-HARNESS-154 in "The rechecks of 3045d73f, settled"
+below, with clip- and tls-scenario's /proc reads.]
 
 Filed as **F-HARNESS-153 (P4)**: id-rotate-scenario.sh's own
 `wait_settled`, a quiet window over state.json's mtime that the service's
@@ -39978,7 +39997,9 @@ all settled, none gave up, 141 reads in all (5 to 10 a call):
 What the lines show, and what they do not: the conditions this round added
 held starts live -- `statePrivatePending` in 15 calls, `cacheJobBusy` in
 17, `cacheQueueLength` in 4, a `state private` child in /proc in 15, and
-counts that moved inside a window in 15 (each counted over the 20 lines)
+counts that moved between two reads in 15 (each counted over the 20
+lines; the settle, W15: this said "inside a window", which the per-call
+tally cannot show)
 -- and calls 3 and 5 were held by a `state mode` run seen only in /proc,
 the case W2 kept helper_jobs for.
 `stateModeRerun`, `stateVerifyPending`, `stateWriteWaiting`,
@@ -40035,3 +40056,153 @@ before both records commits.
 - F-HARNESS-153 (P4), the siblings outside key-scenario.sh.
 - CLAUDE.md's "its 11-check preflight" sentence: the preflight still has 11
   checks (S4 gained a stand-in, not a check); nothing to bracket there.
+- F-HARNESS-154 (P4), key-scenario's own four starts followed by a fixed
+  sleep and an absence or survival check (the settle, W16).
+
+### The rechecks of 3045d73f, settled (the lead, 2026-12-05)
+
+The code recheck passed the lane's tip, 3045d73f, as pushable, with four
+should-fix findings and two nits. The records recheck BLOCKED it on four
+must-fix findings and seven more. The lead settled both on the branch with
+the calls below, W10-W17, under the owner's standing authority of
+2026-11-09. Each is the lead's call, not the owner's. The round's evidence
+is kept with the lead's workflow scripts (evidence-e): the lane's
+scratchpad as lane-fh61/, both rechecks' notes and runs, the result, the
+journal, and the settle's own logs and scripts as settle/. The runs/,
+mutants.py and bin/ this section names are the lane's, under
+evidence-e/lane-fh61. Until this settle they were only in the lane's
+scratchpad under /tmp, which a reboot wipes (W17).
+
+**W10, five clear reads IN A ROW (the code recheck).** The recheck's mutant
+O7 keeps the window through a held read (`quiet=0` replaced by `:`), and
+all 17 tests passed it. Every sequence held its reads BEFORE the clear
+ones, where the window is empty anyway. The new test
+`a_held_read_inside_a_clear_run_starts_the_window_again` reads three clear,
+one held (a flag, then a `state mode` child), then clear, and wants 9
+reads. O7 settles at 6.
+
+**W11, wait_settled's `helper_jobs` call held to its target (the code
+recheck).** The stub answered whatever it was passed, so the mutant O1,
+`$(helper_jobs 1)`, which reads pid 1's children rather than the recorded
+shell's, passed all 17 (rule 10). Every WaitSettled run now asserts that
+each `helper_jobs` call in its log carries no argument. The function's
+default, `${1:-$SHELL_PID}`, is what aims it at the recorded shell.
+
+**W12, the script's own options (the code recheck).** key-scenario.sh runs
+under `set -uo pipefail`, and the tests ran its text without them, so the
+recheck's O8 (`summary` declared with no value) passed. The tests now put
+the script's first top-level `set` line first, taken from its text, and
+refuse a script that has none (O9).
+
+**W13, the asks line waits for an answer (the code recheck).** The mutant
+O3 drops the guard that keeps a failed or not-ok first reply from printing
+the asks line, and it passed all 17. The new test
+`the_asks_line_waits_for_a_reply_that_says_ok` sends an empty reply, then a
+`no_service` one, first, then an older tree's. It wants one asks line
+naming the three old fields and the ten not reported. Under O3 the line
+names all thirteen and "not asked: -". The control
+`its_lines_carry_names_and_counts_only` was never shown red. The recheck's
+O4, which appends the reply to the asks line, turns it red. The row is
+below.
+
+RAN in the lead's sandbox (its own user, mount, pid and net namespaces,
+every launcher shadowed by a recorder; settle/bin/sbx.sh, a copy of the
+recheck's). The audit log has 0 lines. Each mutant copies the tip's three
+script files and makes ONE edit; the settled tests are then run with
+FH61_ROOT at the copy (settle/bin/smut.py, settle/logs/mutants.log):
+
+| tree | result |
+|---|---|
+| the tip, settled | 19 tests OK |
+| O1, `$(helper_jobs 1)` | red, 13 tests (every WaitSettled run asserts the call) |
+| O3, the asks-line guard dropped | red, 1: the_asks_line_waits_for_a_reply_that_says_ok |
+| O4, the asks line carries the reply | red, 1: its_lines_carry_names_and_counts_only |
+| O7, a held read keeps the window | red, 1: a_held_read_inside_a_clear_run_starts_the_window_again |
+| O8, `summary` unbound | red, 10 (the script's `set -u` aborts the call) |
+| O9, the script's `set` line removed | red, 13 (the tests refuse a script with none) |
+| 7d833a2f's scripts | 17 of 19 red, failures 46 and one error (settle/logs/base-run.log); both new tests red; the two controls hold |
+
+Two tests added: PY_TESTS_MIN 3330 -> 3332.
+
+**W14, lane-fh61's own choices ratified (the records recheck).** The
+QA-RESULTS section and the lane's decisions row attributed C1-C7 to the
+lane. The board row, the README subsection, harness-lib.js's comment and
+wait_settled's header bracket put C1, C2 and C7 under "the lead's calls W1
+and W2". The lead ratifies them as its own calls at this settle, as the
+h150 settle did, and those four places now say so.
+
+**W15, the records (the records recheck, and the code recheck's nits).**
+
+- The mutant count is 33, not 34. mutants.py defines 33, and both logs
+  have 33 rows. The first pass was 32 of 33 red and the final 33 of 33. The
+  section and the board row are corrected. The message of 0d91d3e7 says 34
+  and stays as written.
+- "The fields, before and after (W1)" and C4 state Service.qml's behaviour
+  as read from the source: which flags live only inside one synchronous
+  call, that `statePrivateCreated` is never set without
+  `stateSavesInFlight`, that `blockStateWrites` clears `stateSavePending`,
+  and that every initializer is non-null. All of that is READ (Service.qml,
+  Service-sources.js, model/state.mjs), not measured, and is now marked.
+  `statePrivateCreated`'s "never" also rests on an inference: the plan
+  `finishStatePrivate` reaches is always "write" (Model.stateSavePlan).
+- The probe fields' reason said "every caller waits before its own add".
+  B41 (PRUNE) adds straight after its start. Its add commits (`active_is
+  D`) before its wait_settled, so leaving the probe fields out still holds.
+- The README's "seen only if /proc caught it" was false for `state
+  private`. helper_jobs named no such run before this round, and the old
+  reader saw it through `stateSavePending`, except while
+  `blockStateWrites` had cleared that. A queued cache job is no process at
+  all. b15785e5's message says the same and stays as written.
+- "counts that moved inside a window": the per-call tally shows counts that
+  moved between two reads, not that a move restarted a window.
+- The W2 subsection said each of the five reads' counts equal the read
+  before. Under C5 the first of them may be the read whose counts moved.
+- "A queue that is not a list reads null": an array-like object reads its
+  length. The rule is "a queue whose `length` is not a number". A real
+  service's queue is always a list.
+- B30's comment described r26_start's old 0.5 s as current. It now says
+  r26_start settles itself, and that B30's own call is the second (5 reads,
+  held by nothing, in L1).
+- S4's "on the tip" log was taken at b15785e5. S4's code is unchanged from
+  there to the tip, whose gate prints key preflight 12.
+
+**W16, key-scenario's own starts followed by a fixed sleep (the code
+recheck).** The lane's rule-15 write-up named r26_start, B37's start and the
+`dirsReady` waits. It did not name these twelve sites, where `start_shell`
+(which returns at stateLoaded and cacheReady, before `dirsReady`) is
+followed by a fixed sleep and then a read. READ, line numbers the tip's:
+
+- Cleared, because the values they read are decided by the load, which
+  start_shell waits for: B2 (about line 2826, sleep 0.5) and B4 (2838, 0.5),
+  which read the records and the active key; and the restarts in B19 (3228,
+  0.5), B20 (3270, 0.5) and B37 (3764, 0.5), which read `ipc sources` and a
+  file the start does not change.
+- Cleared, because they then wait, bounded, for their own outcome: B35
+  (3630, sleep 3, then a wait of up to 10 s for the entry's strip) and B38's
+  two starts (3677 and 3684, sleep 3, then a switch, or a wait for the
+  strip).
+- Filed as **F-HARNESS-154 (P4)**: R5 (1913, sleep 1.0), Z2 (2296, 1.0), B1
+  (2820, 1.0) and B3 (2831, 1.0). Each asserts an absence or a survival --
+  stays unconfigured, resurrects nothing, nothing reported, both records
+  survive -- that the start's later work (the prune, the migration, the
+  start's own save and its repair) could still change after the sleep. A
+  `wait_settled || true` would bound them. B1's `mode:600` and B3's
+  `dir:700` would then have to be read BEFORE the settle, because the
+  after-save `state mode` repair restores modes too (B19's premise is that
+  it repairs the folder). Read after it, they no longer show the init's own
+  restore. None is known to have read red. Changing them changes what B1
+  and B3 measure and needs a caged run, so it is filed rather than done in
+  this settle.
+
+The records recheck's rule-15 note: clip-scenario.sh's `clip_children`
+(`pgrep -P` counts for L9 and L11) and tls-scenario.sh's /proc reads are
+outcome assertions, the D-CLIP-1 measurement and the pin checks
+themselves, not a settle. Cleared.
+
+**W17, the evidence**, kept as above.
+
+Not run at the settle: a caged run. No script line the scenario executes
+changed: key-scenario.sh gained comments, harness-lib.js a comment. The
+recheck's own caged run R1, on 3045d73f, read 142 passed, 0 failed (20
+settle lines, 5 to 8 reads, none gave up; evidence-e/recheck-fh61-code/
+runs/R1).
