@@ -179,11 +179,13 @@ function cleanName(text) {
 function displayName(channel, position) {
   // D-QA-20: a candidate that holds an address past its start is the
   // second choice, behind one that holds none, and ahead of the word.
+  // D-QA-21: a candidate with nothing past that leading run draws as
+  // nothing, a blank row, so it is read as empty, as a lone U+FEFF is.
   var name = cleanName(channel && channel.name)
-  var nameOk = name !== "" && !looksLikeUrl(name)
+  var nameOk = nameShapeStart(name) < name.length && !looksLikeUrl(name)
   if (nameOk && !holdsUrlMark(name)) return name
   var tvg = cleanName(channel && channel.tvgName)
-  var tvgOk = tvg !== "" && !looksLikeUrl(tvg)
+  var tvgOk = nameShapeStart(tvg) < tvg.length && !looksLikeUrl(tvg)
   if (tvgOk && !holdsUrlMark(tvg)) return tvg
   if (nameOk) return name
   if (tvgOk) return tvg

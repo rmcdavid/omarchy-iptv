@@ -40262,3 +40262,29 @@ Not done, by decision: the four slash-less schemes past a visible prefix
 (`PT RTP: Internacional` stays a name). Filed: D-QA-21, a name of only
 invisible code points. Not caged: nothing here draws; both readings are
 pure functions.
+
+## D-QA-21 (2026-12-06): a name of only invisible code points is read as empty (the daily run)
+
+Base 1603778c. Changed: `model/channels.mjs` (`displayName` asks
+`nameShapeStart(text) < text.length` where it asked `text !== ""`),
+`bin/helper/08-player-verbs.py` (`name_shape_start`, which
+`name_url_shaped` now calls, and `shown_name`), the stub's part table
+(sealed), `tests/fixtures/display-names.json` (38 cases to 46).
+
+Red first. The fixture through `Model.displayName` of 1603778c (the main
+checkout): 46 cases, 6 red. Through the helper of 1603778c (part 08 and the
+stub put back in the worktree, then restored, `split-helper.py --check`
+ok): DisplayNamesTest failed. On the new tree: 46 cases, 0 red, and
+DisplayNamesTest ok.
+
+Mutants, against the fixture alone: 4 of the model (the name's test back to
+"not empty"; the tvg-name's; each read as empty whenever the run is longer
+than zero) and 3 of the helper (back to "not empty"; empty whenever the run
+is longer than zero; the name alone asked), 7 killed. The first draft let
+"the tvg-name is empty whenever its run is longer than zero" live; a case
+with a tvg-name of U+2060 and `B` kills it.
+
+Siblings (rule 15): the two candidates in each mirror are the only places a
+name is chosen for display (D-QA-20's search). Track titles have their own
+reader (`a track titled only U+FEFF is named by its language`), which was
+not changed and not measured for other invisible code points.

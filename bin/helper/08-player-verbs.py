@@ -31,14 +31,21 @@ _NAME_SCHEME_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST
 _NAME_SCHEME_REST = frozenset("0123456789+-.")
 
 
+def name_shape_start(text: str) -> int:
+    """Model.nameShapeStart: the index past a leading run of whitespace and
+    invisible code points. D-QA-21: a candidate that is nothing but that run
+    draws as nothing and is read as empty (shown_name)."""
+    start = 0
+    while start < len(text) and text[start] in _NAME_LEAD_SKIP:
+        start += 1
+    return start
+
+
 def name_url_shaped(text: str) -> bool:
     """Model.looksLikeUrl (D-QA-02, D-QA-20): a scheme and `://`, or one of
     the four slash-less schemes, at the first character past any leading
     whitespace and invisible code points."""
-    start = 0
-    while start < len(text) and text[start] in _NAME_LEAD_SKIP:
-        start += 1
-    return _NAME_URL_SHAPE.match(text, start) is not None
+    return _NAME_URL_SHAPE.match(text, name_shape_start(text)) is not None
 
 
 def name_holds_url(text: str) -> bool:
@@ -70,11 +77,12 @@ def shown_name(channel: dict[str, Any], position: int) -> str:
     this, so a name of U+FEFF alone no longer titles the player with
     nothing beside a row that reads its tvg-name. D-QA-20: a candidate that
     holds an address past its start is the second choice, behind one that
-    holds none and ahead of the word."""
+    holds none and ahead of the word. D-QA-21: a candidate of only
+    whitespace and invisible code points is read as empty."""
     second = ""
     for key in ("name", "tvgName"):
         text = str(channel.get(key) or "").lstrip(URL_SPACE_CHARS + "-").rstrip(URL_SPACE_CHARS)
-        if not text or name_url_shaped(text):
+        if name_shape_start(text) == len(text) or name_url_shaped(text):
             continue
         if not name_holds_url(text):
             return text

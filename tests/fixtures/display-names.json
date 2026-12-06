@@ -321,6 +321,78 @@
       },
       "position": 1,
       "shown": "[udp:239.0.0.1:1234]"
+    },
+    {
+      "why": "D-QA-21: a name of a zero-width space alone gives way to the tvg-name",
+      "channel": {
+        "name": "\u200b",
+        "tvgName": "Fallback TV"
+      },
+      "position": 1,
+      "shown": "Fallback TV"
+    },
+    {
+      "why": "D-QA-21: a name of invisible code points and whitespace gives way to the tvg-name",
+      "channel": {
+        "name": "\u2060 \u00ad\udb40\udc01\u200b",
+        "tvgName": "Fallback TV"
+      },
+      "position": 1,
+      "shown": "Fallback TV"
+    },
+    {
+      "why": "D-QA-21: a name and a tvg-name of invisible code points alone: the word and the position",
+      "channel": {
+        "name": "\u200b\u2060",
+        "tvgName": "\u00ad"
+      },
+      "position": 8,
+      "shown": "Channel 8"
+    },
+    {
+      "why": "D-QA-21: an invisible tvg-name behind a URL-shaped name: the word and the position",
+      "channel": {
+        "name": "http://cdn.test/x",
+        "tvgName": "\u200b"
+      },
+      "position": 3,
+      "shown": "Channel 3"
+    },
+    {
+      "why": "D-QA-21: an invisible tvg-name is not the second choice behind a name that holds an address",
+      "channel": {
+        "name": "Watch http://cdn.test/x",
+        "tvgName": "\u2060"
+      },
+      "position": 1,
+      "shown": "Watch http://cdn.test/x"
+    },
+    {
+      "why": "D-QA-21: a visible character behind invisible ones is a name",
+      "channel": {
+        "name": "\u200bA",
+        "tvgName": "Other"
+      },
+      "position": 1,
+      "shown": "\u200bA"
+    },
+    {
+      "why": "D-QA-21: a visible character before invisible ones is a name",
+      "channel": {
+        "name": "A\u200b\u2060",
+        "tvgName": "Other"
+      },
+      "position": 1,
+      "shown": "A\u200b\u2060"
+    },
+    {
+      "why": "D-QA-21: a tvg-name with a visible character behind invisible ones is a name",
+      "channel": {
+        "name": "\u200b",
+        "tvgName": "\u2060B"
+      },
+      "position": 1,
+      "shown": "\u2060B"
     }
   ]
 }
