@@ -463,6 +463,30 @@
    "name": "shell.qml",
    "reading": "host:shell/shell.qml",
    "why": "the host's shell, which make-root.py cuts the rig's roots from"
+  },
+  {
+   "doc": "Service.qml",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml: a shipped comment cites no line of the harness's copy"
+  },
+  {
+   "doc": "Service-sources.js",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml: a shipped comment cites no line of the harness's copy"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml: a shipped comment cites no line of the harness's copy"
+  },
+  {
+   "doc": "model/source-records.mjs",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml: a shipped comment cites no line of the harness's copy"
   }
  ],
  "citations": [
@@ -4777,6 +4801,118 @@
    "lines": "1107",
    "path": "shell/shell.qml",
    "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "Guide.qml",
+   "cite": "Menu.qml:131-133",
+   "count": 1,
+   "lines": "131-133",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "\\A[^\\n]*How much of the first hidden row[\\s\\S]*rowPeek: Math\\.round\\(baseRowHeight \\* 0\\.55\\)"
+  },
+  {
+   "doc": "Guide.qml",
+   "cite": "Menu.qml:788",
+   "count": 1,
+   "lines": "788",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "function revealCursor\\(\\)"
+  },
+  {
+   "doc": "model/browse.mjs",
+   "cite": "Menu.qml:788",
+   "count": 1,
+   "lines": "788",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "function revealCursor\\(\\)"
+  },
+  {
+   "doc": "Service.qml",
+   "cite": "shell.qml:75",
+   "count": 1,
+   "lines": "75",
+   "path": "shell/shell.qml",
+   "expect": "onShellConfigChanged: \\{"
+  },
+  {
+   "doc": "Service.qml",
+   "cite": "shell.qml:129",
+   "count": 1,
+   "lines": "129",
+   "path": "shell/shell.qml",
+   "expect": "readonly property var barConfig:"
+  },
+  {
+   "doc": "Service-sources.js",
+   "cite": "shell.qml:1143",
+   "count": 1,
+   "lines": "1143",
+   "path": "shell/shell.qml",
+   "expect": "if \\(!dirty\\) return false"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "cite": "shell.qml:1088",
+   "count": 1,
+   "lines": "1088",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "cite": "shell.qml:958",
+   "count": 1,
+   "lines": "958",
+   "path": "shell/shell.qml",
+   "expect": "inst\\.shell = shell\\.pluginShellFor\\(manifest\\)"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "cite": "shell.qml:602-638",
+   "count": 1,
+   "lines": "602-638",
+   "path": "shell/shell.qml",
+   "expect": "\\A[^\\n]*function createScopedPluginShell\\([\\s\\S]*barConfig: shell\\.publicBarConfig\\(\\),\\s*\\Z"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "cite": "shell.qml:904",
+   "count": 1,
+   "lines": "904",
+   "path": "shell/shell.qml",
+   "expect": "shellApi\\.barConfig = shell\\.publicBarConfig\\(\\)"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "cite": "shell.qml:341",
+   "count": 1,
+   "lines": "341",
+   "path": "shell/shell.qml",
+   "expect": "return JSON\\.parse\\(JSON\\.stringify\\(shell\\.barConfig"
+  },
+  {
+   "doc": "model/settings.mjs",
+   "cite": "shell.qml:75",
+   "count": 1,
+   "lines": "75",
+   "path": "shell/shell.qml",
+   "expect": "onShellConfigChanged: \\{"
+  },
+  {
+   "doc": "model/source-records.mjs",
+   "cite": "shell.qml:1121-1122",
+   "count": 1,
+   "lines": "1121-1122",
+   "path": "shell/shell.qml",
+   "expect": "\\A[^\\n]*var next = \\{ id: stripped \\}\\n[^\\n]*for \\(var k in settings\\) if \\(k !== \\\"id\\\"\\) next\\[k\\] = settings\\[k\\]"
+  },
+  {
+   "doc": "bin/helper/01-core.py",
+   "cite": "/usr/share/omarchy/shell/shell.qml:37",
+   "count": 1,
+   "lines": "37",
+   "path": "shell/shell.qml",
+   "expect": "userConfigPath: home \\+ \\\"/\\.config/omarchy/shell\\.json\\\""
   }
  ],
  "prose": [
@@ -5535,6 +5671,12 @@
    "text": "line 1",
    "count": 1,
    "reason": "a line of an example or test input: a made-up file's line in a test"
+  },
+  {
+   "doc": "bin/helper/01-core.py",
+   "text": "Line 1",
+   "count": 1,
+   "reason": "a line of this plugin's own programme-window file, the helper's private cache"
   }
  ]
 }

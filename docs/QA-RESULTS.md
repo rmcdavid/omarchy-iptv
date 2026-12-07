@@ -41169,3 +41169,72 @@ entries: 271 `expect` (33 deferred, 1 `broad`), 104 `readOn`, 175 `own`,
 6 `quoted`; 126 `prose` entries for 198 numbers; 74 readings, each used;
 50 tests (41 of the test's own and test_doc_host_mode's 9), green.
 
+
+## D-DOC-45: shipped comments' host lines are pinned (the daily run, 2026-12-07)
+
+Base ef11b052, branch dd45, omarchy 4.5.0-3. D-DOC-33's scan read docs/,
+scripts/, tests/, README.md and CLAUDE.md; of the 47 files a release ships
+it read README.md alone, and CHANGELOG.md is a record. The other 45 hold
+comments that cite the host as a document does.
+
+**What changed.** tests/test_host_citations.py reads the ALLOWLIST of the
+scanned tree's scripts/release.py as a literal (`shipped_files`) and counts
+each file on it as living. The scanner, run over the 45 (RUN), reads 12
+citations and the net 2 numbers:
+
+| File and line | Was | Is, on 4.5.0-3 (READ) | Entry |
+|---|---|---|---|
+| Guide.qml 473 | Menu.qml 104-106 | `Menu.qml:131-133`, the fold comment and `rowPeek` | pinned |
+| Guide.qml 1331 | Menu.qml 640 | `Menu.qml:788`, `revealCursor` | pinned |
+| model/browse.mjs 535 | Menu.qml 640 | `Menu.qml:788` | pinned |
+| Service.qml 236 | shell.qml 66 | `shell.qml:75`, `onShellConfigChanged` | pinned |
+| Service.qml 237 | shell.qml 109 | `shell.qml:129`, the `barConfig` binding | pinned |
+| Service-sources.js 1272 | shell.qml 1114 | `shell.qml:1143`, `if (!dirty) return false` | pinned |
+| model/settings.mjs 612 | shell.qml 1088, dated 4.0.6 | unchanged | `readOn` 4.0.6-1 |
+| model/settings.mjs 631 | "shell.qml 958" | `shell.qml:958`, the same line | pinned |
+| model/settings.mjs 632 | "createScopedPluginShell, 602-638" | `shell.qml:602-638`, the same lines | pinned, anchored on both ends |
+| model/settings.mjs 635 | "(904)", a net hit | `shell.qml:904`, the same line | pinned |
+| model/settings.mjs 666 | "shell.qml 341" | `shell.qml:341`, the same line | pinned |
+| model/settings.mjs 857 | shell.qml 66 | `shell.qml:75` | pinned |
+| model/source-records.mjs 1094 | shell.qml 1092-1093 | `shell.qml:1121-1122`, `next` built | pinned |
+| bin/helper/01-core.py 1965 | shell.qml 32 | `shell.qml:37`, `userConfigPath` | pinned |
+| bin/helper/01-core.py 397 | "Line 1", a net hit | unchanged | `prose`: the helper's own programme-window file |
+
+Nine numbers were stale, as D-DOC-45's row counted. The "602-638" was read
+by neither the scanner nor the net (a number after a function name,
+D-DOC-43's shape) and is a citation now. Each edit stays on its own line:
+`git diff --stat` shows equal insertions and deletions for the seven
+shipped sources, and bin/omarchy-iptv changes by the resealed entry for
+01-core.py alone.
+
+**Red first (RUN).**
+
+- The extended test with ef11b052's manifest, on the corrected comments:
+  2 of 43 red (the join: 14 citations unread or unaccounted; the net: 1).
+- The extended test with the new manifest, on ef11b052's comments
+  (`OMARCHY_IPTV_DOC_ROOT` at that checkout): 2 of 43 red (11 unaccounted,
+  13 entries unreached, 1 near-miss).
+- On this tree: 43 tests, green (41 before; with test_doc_host_mode's 9,
+  52).
+
+**Mutants (RUN), the two new tests and the living-set assertion.**
+
+| Mutant | Red |
+|---|---|
+| `living()` no longer asks the shipped set | the shipped-file case and the living-set assertion |
+| the shipped set is every top-level tracked file, not the ALLOWLIST | the same two (an unshipped file is scanned) |
+| a non-literal ALLOWLIST raises instead of shipping nothing | the no-allowlist case (an error) |
+
+The 13 new pins are held by the shift check the suite already runs: each
+goes red with its file moved two lines down and two lines up; none is
+`broad`.
+
+**The manifest now.** 570 entries: 284 `expect` (33 deferred, 1 `broad`),
+105 `readOn`, 175 `own`, 6 `quoted`; 127 `prose` entries for 199 numbers;
+78 readings, each used.
+
+**Not done, and whose.** `video/out/x11_common.c:679` (bin/helper/07-player.py
+and model/build.mjs) and `hl.meta.lua`'s two ranges (model/pip.mjs) are
+lines of other packages: D-DOC-41. A host number in a shape the net does
+not read is unchecked in a shipped comment as in a document: D-DOC-43.
+Nothing was run in a cage; nothing shipped changes but comments.

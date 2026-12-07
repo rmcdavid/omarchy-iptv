@@ -1604,8 +1604,10 @@ requests and raise the batch.
    the net does not read -- a number after a function name, "at N",
    "N on <version>", and the rest D-DOC-43 lists -- are unchecked, so never
    write a host line in one. Not scanned: the records the manifest lists
-   with a reason each, its two excluded files, and every shipped file but
-   README.md (D-DOC-45).]**
+   with a reason each and its two excluded files. Since D-DOC-45
+   (2026-12-07, on dev, unreleased) every file a release ships is scanned
+   too, read from `ALLOWLIST`, so a host line in a shipped comment is
+   written `path:N` and given its entry.]**
 14. An acceptance criterion may not be a grep for the string the
    implementation was written to contain. Verify by calling the shipping logic
    or by observing the real sink. A rule that can be verified by neither is

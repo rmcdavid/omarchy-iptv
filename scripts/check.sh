@@ -1830,7 +1830,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # 3371 -> 3373 on 2026-12-07 (D-DOC-33, the lead's settle of round 2,
 # DS10): a case for the fence join in paragraph_spans and one for a prose
 # entry's context, each red on its own one-decision mutant.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3373}
+# 3373 -> 3375 the same day (D-DOC-45, the daily run): the files a release
+# ships are scanned as living documents; a shipped file is read and an
+# unshipped one is not, and a tree with no literal ALLOWLIST ships nothing,
+# each red on its own one-decision mutant.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3375}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

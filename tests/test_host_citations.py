@@ -16,7 +16,10 @@ authority of 2026-11-09, HC23):
   (`colon`, `path:N`; `space`, `name N`; `line`, `name line N`), LINE_OF
   (`line N of name`) and CONT (a bare `:N` continuing the nearest `name:N`
   on its own line), over every tracked file under docs/, scripts/ and
-  tests/, README.md and CLAUDE.md, except the manifest's `records` (a map,
+  tests/, README.md and CLAUDE.md, and every file a release ships (the
+  ALLOWLIST of the scanned tree's scripts/release.py, read as a literal:
+  a comment in a shipped file cites the host as a document does, D-DOC-45),
+  except the manifest's `records` (a map,
   file -> reason: a dated record says what was read that day, and rewriting
   its citations would rewrite history), its `recordPatterns` (a map, pattern
   -> reason, for files named by shape) and its `excluded` data files (a map,
@@ -126,6 +129,24 @@ def tree_files(root):
         for f in filenames:
             found.append(os.path.relpath(os.path.join(dirpath, f), root).replace(os.sep, "/"))
     return sorted(found)
+
+
+def shipped_files(root):
+    """The files a release of the tree under `root` ships: the ALLOWLIST of
+    its scripts/release.py, read as a literal (as release.py's own
+    allowlist_of reads it), or [] for a tree that has none."""
+    path = os.path.join(root, "scripts", "release.py")
+    try:
+        tree = ast.parse(read(path), path)
+    except (IOError, OSError, SyntaxError):
+        return []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(x, ast.Name) and x.id == "ALLOWLIST" for x in node.targets):
+            try:
+                return [p for p in ast.literal_eval(node.value) if isinstance(p, str)]
+            except (ValueError, TypeError):
+                return []
+    return []
 
 
 def history_basenames(root):
@@ -349,6 +370,7 @@ class Context(object):
                             if not bare_name_allowed(os.path.basename(p)) and "/" in p)
         self.scanner = Scanner(self.names, self.prefixed)
         self.files = tree_files(self.root)
+        self.shipped = set(shipped_files(self.root))
         self.repo_files = tree_files(self.repo)
         hist = history_basenames(self.repo)
         self.repo_names = (set(os.path.basename(p) for p in self.repo_files) | (hist or set())
@@ -366,7 +388,7 @@ class Context(object):
     def living(self):
         out = []
         for rel in self.files:
-            if not (rel.startswith(LIVING_TOPS) or rel in LIVING_FILES):
+            if not (rel.startswith(LIVING_TOPS) or rel in LIVING_FILES or rel in self.shipped):
                 continue
             if self.is_record(rel) or rel in self.manifest["excluded"]:
                 continue
@@ -1039,6 +1061,9 @@ class DocumentJoinCase(unittest.TestCase):
         living = s.ctx.living()
         self.assertIn("docs/OMARCHY-PLUGIN-CONTRACT.md", living)
         self.assertIn("README.md", living)
+        for shipped in ("Service.qml", "Guide.qml", "model/settings.mjs", "bin/helper/01-core.py"):
+            self.assertIn(shipped, living, "a shipped file's comments are not scanned (D-DOC-45)")
+        self.assertNotIn("CHANGELOG.md", living)
         self.assertNotIn("docs/QA-RESULTS.md", living)
         self.assertGreater(len([x for x in s.sites if x[5] == "host"]), 200,
                            "the scanner reads far fewer host citations than the documents hold")
@@ -1199,6 +1224,31 @@ class SyntheticJoinCase(unittest.TestCase):
                         records={"docs/X.md": "dated"})
         self.assertEqual([], ctx.living())
         self.assertEqual([], match_entries(ctx, ctx.sites())[0])
+
+    def test_a_shipped_file_is_scanned_and_an_unshipped_one_is_not(self):
+        # D-DOC-45: a comment in a file the release ships cites the host as
+        # a document does. The list is the tree's own ALLOWLIST.
+        ctx = self.make("Nothing here.\n", self.HOST, [])
+        os.makedirs(os.path.join(ctx.root, "scripts"))
+        for name in ("Shipped.qml", "Loose.qml"):
+            with io.open(os.path.join(ctx.root, name), "w", encoding="utf-8") as fh:
+                fh.write("// It does it (PluginRegistry.qml:2-3).\n")
+        with io.open(os.path.join(ctx.root, "scripts", "release.py"), "w", encoding="utf-8") as fh:
+            fh.write("ALLOWLIST = (\n    'Shipped.qml',\n)\n")
+        ctx = Context(root=ctx.root, host_root=ctx.host_root, manifest=ctx.manifest)
+        self.assertIn("Shipped.qml", ctx.living())
+        self.assertNotIn("Loose.qml", ctx.living())
+        problems, _ = match_entries(ctx, ctx.sites())
+        self.assertEqual(1, len([p for p in problems if p.startswith("unaccounted: Shipped.qml:1")]), problems)
+        self.assertEqual([], [p for p in problems if "Loose.qml" in p], problems)
+
+    def test_a_tree_with_no_allowlist_ships_nothing(self):
+        ctx = self.make("Nothing here.\n", self.HOST, [])
+        self.assertEqual(set(), ctx.shipped)
+        os.makedirs(os.path.join(ctx.root, "scripts"))
+        with io.open(os.path.join(ctx.root, "scripts", "release.py"), "w", encoding="utf-8") as fh:
+            fh.write("ALLOWLIST = make()\n")
+        self.assertEqual([], shipped_files(ctx.root))
 
     def test_a_continuation_on_a_later_line_is_refused(self):
         ctx = self.make("It does it (`PluginRegistry.qml:2`),\nand then (`:5`).\n", self.HOST,

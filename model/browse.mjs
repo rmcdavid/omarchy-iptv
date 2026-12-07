@@ -532,7 +532,7 @@ function cursorFor(rows, playingId) {
 // M2-09 D5, the fold affordance. `ListView.Contain` alone parks the cursor
 // row flush with the viewport edge, hiding the neighbour entirely and losing
 // any sign that more exists -- the defect Omarchy's own picker names in the
-// comment above `Menu.qml:640` and repairs there, and which this guide has in
+// comment above `Menu.qml:788` and repairs there, and which this guide has in
 // two places (`scrollToCursor` and the `Contain` branch of `positionColumn`).
 //
 // This is that algorithm as arithmetic rather than as fifteen copied lines of

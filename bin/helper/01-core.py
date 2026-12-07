@@ -1962,7 +1962,7 @@ def host_config_path() -> str:
     HOST does. The first version of this used config_home() and its docstring
     said "$XDG_CONFIG_HOME is honoured because the host honours it", which is
     the opposite of the truth and was the lead's own instruction. Measured on
-    this machine: /usr/share/omarchy/shell/shell.qml:32 reads
+    this machine: /usr/share/omarchy/shell/shell.qml:37 reads
 
         readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
 

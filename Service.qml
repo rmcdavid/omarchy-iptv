@@ -233,8 +233,8 @@ Item {
   // after `omarchy bar set io.github.rmcdavid.iptv <key> <value>`.
   //
   // D-LIVE-20 / D-LIVE-21: that refresh is one shellConfig write behind. The
-  // host publishes barConfig from `onShellConfigChanged` (shell.qml:66),
-  // which runs before the `barConfig` binding it reads (shell.qml:109) has
+  // host publishes barConfig from `onShellConfigChanged` (shell.qml:75),
+  // which runs before the `barConfig` binding it reads (shell.qml:129) has
   // re-evaluated, so every plugin gets the previous bar. An external write
   // is flushed by the write after it (the user config FileView re-reads the
   // foreign change and assigns shellConfig again); the plugin's own write is
