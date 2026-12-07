@@ -40879,11 +40879,11 @@ manifest: the omarchy package alone 163 of 222 pins red, 56 of them in a
 file the package lacks; with omarchy-settings-4.0.6-1's `usr/share/omarchy`
 laid into the same tree, 156 red and 40 with no file, so the settings
 package resolves 16 of the 56 (7 of them then hold, 9 are red on their
-lines); the 40 left are files new in 4.5.0. The tip's manifest on that tree:
-201 of 276 red, 41 with no file.
+lines); the 40 left are files new in 4.5.0. 478f3ec6's manifest on that
+tree: 201 of 276 red, 41 with no file.
 
-**Counts on the tip** (RUN): 554 citation entries, 276 `expect` (33
-deferred to test_doc_host_mode, 1 `broad`), 97 `readOn`, 175 `own`, 6
+**Counts on the tip** (RUN): 554 citation entries, 273 `expect` (33
+deferred to test_doc_host_mode, 1 `broad`), 100 `readOn`, 175 `own`, 6
 `quoted`; 126 `prose` entries for 198 numbers; 74 readings, each used;
 48 tests in tests.test_host_citations and tests.test_doc_host_mode (39 and
 9), all green.
@@ -40917,16 +40917,26 @@ line skipped again, stays green because reading the comment marker as blank
 alone reads the line, and with both layers broken the case is red; 2 more
 red on the whole file (RUN; the logs are kept with the lane's return).
 
-**Corrections, round 2 (HC19).** 100 rows in 18 files, generated from `git
+**Corrections, round 2 (HC19).** 102 rows in 18 files, generated from `git
 diff --word-diff=porcelain 042f08af HEAD` over every touched document
 (RUN), so each word-diff hunk is a row and the table matched it by
 construction; the last column names the entry each new citation holds: 66
-citations pinned and 60 dated, and 10 rows of prose (a version named, a
-bracket). Five of round 1's corrections are put back to their record's
+citations pinned and 63 dated, and 11 rows of prose (a version named, a
+bracket). Seven of round 1's corrections are put back to their record's
 version: `Bar.qml:354-357` -> `Bar.qml:234-237`, `omarchy-bar:453` -> `:361`,
 R2's `services/PluginRegistry.qml:558` -> `:526`,
-`omarchy-capture-webcam-resize:146-151` -> `:143-149`, and `titlebars.so:26`
--> `default/hypr/workspace-modes.lua:26`.
+`omarchy-capture-webcam-resize:146-151` -> `:143-149`, and decision D9's
+`Ui/KeyboardPanel.qml:142`, `plugins/panels/network/Panel.qml:2012-2036` and
+`Ui/TextField.qml:19` -> `:98`, `:1841-1870` and `:18`; and its
+`titlebars.so:26` is `default/hypr/workspace-modes.lua:26` again.
+
+The decision cells that hold host lines, read one by one (HC11):
+ARCHITECTURE's decisions 1, 2, 3 and 7 and ARCHITECTURE-SOURCES' D1, R2 and
+D9 say why a decision was taken on 2026-09-12 or 2026-09-13, so each is a
+record, dated to omarchy 4.0.3 in all its host numbers and naming that
+version; SR33 and SR35 are rulings that say how the host behaves, and stay
+pinned. No cell mixes a dated number with a pinned one (RUN, over every
+table row of both files).
 
 | document | was | now | how it was read |
 |---|---|---|---|
@@ -40938,6 +40948,8 @@ R2's `services/PluginRegistry.qml:558` -> `:526`,
 | docs/ARCHITECTURE-SOURCES.md | (1053-1058), (879) | (`shell.qml:1053-1058`), (`shell.qml:879`) | shell.qml:1053-1058 dated: readOn 4.0.3; shell.qml:879 dated: readOn 4.0.3 |
 | docs/ARCHITECTURE-SOURCES.md | (`omarchy-bar:453` 1654-1663 | (`omarchy-bar:361` `shell.qml:1654-1663` | omarchy-bar:361 dated: readOn 4.0.3; shell.qml:1654-1663 dated: readOn 4.0.3 |
 | docs/ARCHITECTURE-SOURCES.md | 162-166 | `shell.qml:162-166` | shell.qml:162-166 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | shell: | shell (omarchy 4.0.3's lines, read 2026-09-13): | prose (a version or a bracket) |
+| docs/ARCHITECTURE-SOURCES.md | (`Ui/KeyboardPanel.qml:142`, `plugins/panels/network/Panel.qml:2012-2036`) `Ui/TextField.qml:19` | (`Ui/KeyboardPanel.qml:98`, `plugins/panels/network/Panel.qml:1841-1870`) `Ui/TextField.qml:18` | Ui/KeyboardPanel.qml:98 dated: readOn 4.0.3; plugins/panels/network/Panel.qml:1841-1870 dated: readOn 4.0.3; Ui/TextField.qml:18 dated: readOn 4.0.3 |
 | docs/ARCHITECTURE-SOURCES.md | (1093-1098): | (`shell.qml:1121-1122`): | shell.qml:1121-1122 pinned: /var next = \{ id: stripped \}\n\s*for \(var k in settings\) if \(k !== "id"\)/ |
 | docs/ARCHITECTURE-SOURCES.md | cases. (lines 109-114) | cases (the line numbers in this row are omarchy 4.0.3's, read 2026-09-13). (`shell.qml:109-114`) | shell.qml:109-114 dated: readOn 4.0.3 |
 | docs/ARCHITECTURE-SOURCES.md | 1093; | `shell.qml:1093`; | shell.qml:1093 dated: readOn 4.0.3 |

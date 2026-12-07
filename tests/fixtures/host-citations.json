@@ -826,30 +826,6 @@
   },
   {
    "doc": "docs/ARCHITECTURE-SOURCES.md",
-   "cite": "Ui/KeyboardPanel.qml:142",
-   "count": 1,
-   "lines": "142",
-   "path": "shell/Ui/KeyboardPanel.qml",
-   "expect": "WlrLayershell\\.keyboardFocus: open"
-  },
-  {
-   "doc": "docs/ARCHITECTURE-SOURCES.md",
-   "cite": "plugins/panels/network/Panel.qml:2012-2036",
-   "count": 1,
-   "lines": "2012-2036",
-   "path": "shell/plugins/panels/network/Panel.qml",
-   "expect": "\\A(?=.*?(?:TextField \\{))"
-  },
-  {
-   "doc": "docs/ARCHITECTURE-SOURCES.md",
-   "cite": "Ui/TextField.qml:19",
-   "count": 1,
-   "lines": "19",
-   "path": "shell/Ui/TextField.qml",
-   "expect": "^TextField \\{"
-  },
-  {
-   "doc": "docs/ARCHITECTURE-SOURCES.md",
    "cite": "Service.qml:422-430",
    "count": 1,
    "lines": "422-430",
@@ -4767,6 +4743,30 @@
    "lines": "37",
    "path": "shell/shell.qml",
    "expect": "userConfigPath: home \\+ \"/\\.config/omarchy/shell\\.json\""
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Ui/KeyboardPanel.qml:98",
+   "count": 1,
+   "lines": "98",
+   "path": "shell/Ui/KeyboardPanel.qml",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "plugins/panels/network/Panel.qml:1841-1870",
+   "count": 1,
+   "lines": "1841-1870",
+   "path": "shell/plugins/panels/network/Panel.qml",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Ui/TextField.qml:18",
+   "count": 1,
+   "lines": "18",
+   "path": "shell/Ui/TextField.qml",
+   "readOn": "4.0.3"
   }
  ],
  "prose": [
