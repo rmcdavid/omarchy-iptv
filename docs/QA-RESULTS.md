@@ -40385,7 +40385,7 @@ authority of 2026-11-09:
    not searched for (no older package on this machine).
 8. M2-05 and SPIKE-QUICKSHELL-SOCKET are dated `4.0.3`, from the contract's
    own record of 2026-09-14 (`Omarchy | 4.0.3`, c4d4075f), the day after the
-   spike and the day M2-05 was written; nothing read those lines on 4.0.3.
+   spike and the day M2-05 was written; this lane did not re-read those lines on 4.0.3, whose package is not on this machine [2026-12-06, round 2: this said "nothing read those lines on 4.0.3", which a readOn entry contradicts; the version is the one /var/log/pacman.log shows installed on the day `git blame` gives].
 9. The manifest and the test file are excluded as data (the manifest holds
    every citation as written; the test's cases cite a host made in a
    temporary folder).
@@ -40535,8 +40535,8 @@ a citation) and 14 sentences dated. Nothing else in those files changed
 | OMARCHY-PLUGIN-CONTRACT.md | `next` at 1121-1122, at 1131, at 1143, (1114) | `shell.qml:1121-1122`, `shell.qml:1131`, `shell.qml:1143`, `shell.qml:1114` | prose in the 4.5.0-3 bracket rewritten; re-read: `var next = \{ id: stripped \}`, `if \(!foundInLayout\)`, `if \(!dirty\) return false`, `var sections = Util\.barSections` |
 | OMARCHY-PLUGIN-CONTRACT.md | at 397, at 558 | `services/PluginRegistry.qml:397`, `services/PluginRegistry.qml:558` | re-read on 4.5.0-3: `entry\[String\(key\)\] = value` in shell/services/PluginRegistry.qml |
 | OMARCHY-PLUGIN-CONTRACT.md | `services/PluginRegistry.qml:342-380` | `services/PluginRegistry.qml:360-402` | re-read on 4.5.0-3: `entry\[String\(key\)\] = value` in shell/services/PluginRegistry.qml |
-| OMARCHY-PLUGIN-CONTRACT.md | `-` | `shell.qml:326-328, shell.qml:329-331` | dated: the sentence now names 4.0.4-1 |
-| OMARCHY-PLUGIN-CONTRACT.md | `-` | `services/PluginRegistry.qml:526` | dated: the sentence now names 4.0.4-1 |
+| OMARCHY-PLUGIN-CONTRACT.md | `shell.qml` 326-328 | `shell.qml:326-328, shell.qml:329-331` | dated: the sentence now names 4.0.4-1 |
+| OMARCHY-PLUGIN-CONTRACT.md | `PluginRegistry.qml 526` | `services/PluginRegistry.qml:526` | dated: the sentence now names 4.0.4-1 |
 | OMARCHY-PLUGIN-CONTRACT.md | `shell.qml 1406-1408` | `shell.qml:1406-1408, shell.qml:1409-1411` | dated: the sentence now names 4.0.4-1 |
 | OMARCHY-PLUGIN-CONTRACT.md | `:13-26` | `default/hypr/workspace-modes.lua:13-26` | re-read on 4.5.0-3: `floating` in default/hypr/workspace-modes.lua |
 | OMARCHY-PLUGIN-CONTRACT.md | `:26` | `titlebars.so:26` | rewritten as a citation the scanner reads |
@@ -40552,7 +40552,7 @@ a citation) and 14 sentences dated. Nothing else in those files changed
 | ARCHITECTURE-SOURCES.md | `services/PluginRegistry.qml:526` | `services/PluginRegistry.qml:558` | re-read on 4.5.0-3: `var entry = \{ id: key \}` in shell/services/PluginRegistry.qml |
 | ARCHITECTURE-SOURCES.md | `shell.qml:1114` | `shell.qml:1143` | re-read on 4.5.0-3: `if \(!dirty\) return false` in shell/shell.qml |
 | ARCHITECTURE-SOURCES.md | `services/PluginRegistry.qml:342-380` | `services/PluginRegistry.qml:360-402` | re-read on 4.5.0-3: `entry\[String\(key\)\] = value` in shell/services/PluginRegistry.qml |
-| ARCHITECTURE-SOURCES.md | `-` | `/usr/share/omarchy/shell/shell.qml:326-328` | dated: the sentence now names 4.0.4-1 |
+| ARCHITECTURE-SOURCES.md | `shell.qml` 326-328 | `/usr/share/omarchy/shell/shell.qml:326-328` | dated: the sentence now names 4.0.4-1 |
 | ARCHITECTURE-SOURCES.md | `PluginRegistry.qml 526` | `services/PluginRegistry.qml:526` | dated: the sentence now names 4.0.4-1 |
 | ARCHITECTURE-SOURCES.md | `shell.qml 1406-1408` | `shell.qml:1406-1408` | dated: the sentence now names 4.0.4-1 |
 | ARCHITECTURE.md | `Bar.qml:234-237` | `Bar.qml:354-357` | re-read on 4.5.0-3: `root\.shell\.pluginShellForId\(moduleName\)` in shell/plugins/bar/Bar.qml |
@@ -40599,10 +40599,11 @@ a citation) and 14 sentences dated. Nothing else in those files changed
 | M2-05-PICTURE-IN-PICTURE.md | `default/hypr/windows.lua:6,25`, `apps/system.lua:40-51` | (unchanged) | dated: the sentence now names omarchy 4.0.3; its claim no longer holds on 4.5.0-3 (D-DOC-42) |
 | OMARCHY-PLUGIN-CONTRACT.md | `shell.qml:1081` | (unchanged) | dated: the sentence now names 4.0.6-1; the 4.5.0-3 bracket after it carries the pin |
 | OMARCHY-PLUGIN-CONTRACT.md | `shell.qml:1092-1093`, `shell.qml:1102`, `services/PluginRegistry.qml:526`, `shell.qml:1114` (bullet C) | (unchanged) | dated: each sentence now names 4.0.4-1, the record's own version |
-| ARCHITECTURE.md | the nine citations of the 2026-10-11 grep (`plugins/panels/network/Panel.qml:1841` to `plugins/polkit/PolkitAgent.qml:323`) | (unchanged) | dated: the sentence now names omarchy 4.0.4-1 (each is one line above its 4.0.6-1 place, read in that package) |
-
+| ARCHITECTURE.md | the nine citations of the 2026-10-11 grep (`plugins/panels/network/Panel.qml:1841` to `plugins/polkit/PolkitAgent.qml:323`) | (unchanged) | dated: the sentence now names omarchy 4.0.4-1 (read in that package: [2026-12-06, round 2, HC24: seven of the nine files hold the field one line above its 4.0.6-1 place, but `plugins/panels/clock/Panel.qml:381` and `:404` are three above, 384 and 407 there; this said each was one above]) |
 | OMARCHY-PLUGIN-CONTRACT.md | at 1143, at 118 | `shell.qml:1143`, `shell.qml:118` | prose in the 4.5.0-3 bracket rewritten; re-read: `if \(!dirty\) return false`, `function persistShellConfig\(` |
 | scripts/dev-harness/spikes/barconfig-window/rig.qml.in | (602-609), (764-769), (1081-1092) | `shell.qml:602-609`, `shell.qml:764-769`, `shell.qml:1081-1092` | prose rewritten; re-read: `function createScopedPluginShell\(`, `shell\.createScopedPluginShell\(manifest, key, true,`, `shell\.syncPluginApis\(\)` |
+| ARCHITECTURE.md | `shell.qml:1349` (the component diagram, line 57) | `shell.qml:1414` | re-read on 4.5.0-3: `if \("service" in item\) item\.service = shell\.serviceFor\(`; [2026-12-06, round 2: this row was missing (records F1); decision 1's row, which says the same on 4.0.3, is dated to 4.0.3 in round 2] |
+| OMARCHY-PLUGIN-CONTRACT.md | this machine | 4.5.0-3; 1097 and 1110 on 4.0.6-1 | prose, the reading's version named; [2026-12-06, round 2: this row was missing (records F13); 1097 and 1110 READ in the 4.0.6-1 package, the two `JSON.stringify` comparisons] |
 | tests/Model.spec.qml, tests/Model.test.js | (904) | `shell.qml:904` | prose rewritten; re-read: `shellApi\.barConfig = shell\.publicBarConfig\(\)` |
 
 The claim behind two of the dated M2-05 sentences no longer holds on
@@ -40618,7 +40619,7 @@ summarised here from the files, never a tail):
 |---|---|---|
 | the tip, installed omarchy 4.5.0-3 | 0 | -- |
 | OMARCHY_IPTV_DOC_ROOT = `git archive 55d03a6a` (before the corrections and rewrites) | 4 | the join: 58 citations unaccounted for, 103 entries found a different number of times than they say (99 never); 20 dated sentences that name no version; 30 later-line continuations of a host citation; the manifest's two excluded files absent from that tree |
-| OMARCHY_HOST_ROOT = the omarchy-4.0.6-1 package's usr/share/omarchy (bsdtar from the pacman cache) | 1 | 163 of the 222 `expect` pins: 56 cited ranges in files the package lacks (new in 4.5.0, or under default/, which the omarchy-settings package ships), 96 whose lines read otherwise, 23 past the file's end |
+| OMARCHY_HOST_ROOT = the omarchy-4.0.6-1 package's usr/share/omarchy (bsdtar from the pacman cache) | 1 | 163 of the 222 `expect` pins: 56 pins in files the package lacks (new in 4.5.0, or under default/, which the omarchy-settings package ships), 96 whose lines read otherwise, 23 past the file's end |
 | OMARCHY_HOST_ROOT = a copy of the installed tree with `shell/Ui/NumberField.qml:81` changed to `readOnly: false` | 1 | that pin alone: "lines 81-81 now read 'readOnly: false', expected /readOnly: !spin\.editable/" |
 
 The manifest's first draft also held 11 patterns that matched the whole of
@@ -40696,4 +40697,345 @@ Cleared: the test files' own synthetic names (`X.qml:3`,
 - Removed host files: only those the 4.0.6-1 tree held were searched for
   (choice 7).
 - Nothing here ran Qt, a cage or the owner's shell: every host fact above is
-  READ off the installed files.
+  READ off the installed files, except choice 7 and the 2026-10-11 row, read off the
+  omarchy-4.0.6-1 package.
+
+### Round 2 (lane-dd33b, 2026-12-06): the rechecks of 042f08af answered
+
+Both rechecks of round 1 blocked 042f08af: about forty host line numbers in
+living documents the check did not see, nineteen of them wrong on 4.5.0-3
+(the code recheck's F1); `readOn` dating sentences that state current
+behaviour (F2); a rewrite that changed a sentence (F3); a pin a moved file
+left green (F4); and false records (the records recheck's F1-F8). Round 2
+answers them under the lead's calls HC11-HC27, under the owner's standing
+authority of 2026-11-09. HC1-HC10 stand except where a later call changes
+them: HC2's "the scanner reads the joined forms" is now backed by the net
+below, and HC4's three kinds are four, `quoted` ratified as the lead's call
+(HC27). Every host fact here was READ off the installed omarchy 4.5.0-3
+tree, except the 4.0.6-1 rows, read off that package (bsdtar from the
+pacman cache, `usr/share/omarchy` only, deleted after). Every version a
+`readOn` names is the one `/var/log/pacman.log` shows installed on the day
+`git blame` gives for its line (READ): omarchy 4.0.3-1 from 2026-09-12,
+4.0.4-1 from 2026-09-16, 4.0.6-1 from 2026-10-31, 4.5.0-3 from 2026-11-06.
+
+**The calls** (each the lead's call under the owner's standing authority of
+2026-11-09; the choices marked "lane" are lane-dd33b's own, with the reason):
+
+| call | state | what shows it |
+|---|---|---|
+| HC11 every host line number a `path:N` citation | done for every number the net and the rechecks named; D-DOC-43 narrowed to shapes the net does not read | the corrections below; the net green on the tip and catching all 73 numbers on 57 named lines at 042f08af (RUN) |
+| HC12 the net | done: eleven shapes, a `prose` map of 126 entries for 198 numbers | `NetShapesCase`, the tip's `test_no_line_number_near_a_host_name_goes_unaccounted`, the recall and mutant runs below |
+| HC13 readOn's kind | done: 44 entries re-read, 6 re-pinned, the contract:284 pattern accepted | the list below |
+| HC14 titlebars | done: `default/hypr/workspace-modes.lua:26`, pinned /`TITLEBARS = .*titlebars\.so`/ | the corrections table; D-DOC-41's count |
+| HC15 the shift check | done: one `broad` entry | `shift_problems`; red on 042f08af's manifest (58 pins) |
+| HC16 omarchy-notification-send | done: four citations written out and pinned; D-DOC-41 corrected | the corrections table |
+| HC17 the mutants' cases | done: R-A, R-B, R-C, R-D, R-E, R-G, R-H each red | the mutant table |
+| HC18 counts and readings | done: the seven count-shaped `own` entries keep `own` and gain a `context` naming the count (lane: a NOT_A_LINE shape for "17 + 8" or "24 and" would also skip a real `name N and M`); a reading nothing uses is refused | `test_every_reading_is_used`, `test_a_reading_nothing_uses_is_refused` |
+| HC19 the corrections table | done: round 1's two missing rows added; counts as rows and citations | below |
+| HC20 M2-05's two readings | done: the sentences keep "on omarchy 4.0.3" and the pointer; the 4.5.0-3 readings are dated brackets | the corrections table |
+| HC21 window-pop | done: the row dated to 4.0.3; D-DOC-44 filed | the board |
+| HC22 shipped files | done: 12 host and 3 other-package line citations listed; D-DOC-45 filed | below |
+| HC23 `recordPatterns` | done: a {pattern: reason} map, checked like the others | `test_the_record_patterns_are_a_map_with_reasons` |
+| HC24 the nine re-read | done | below |
+| HC25 wording | done: the docstring, the rows, the nits | the test file; this section's round-1 rows |
+| HC26 the contract's bracket | done | OMARCHY-PLUGIN-CONTRACT.md, after "A moved line stays green" |
+| HC27 round 1's proposals | done: `quoted` documented; the SPIKE files stay living; the 4.0.6-1 red re-run with omarchy-settings | below |
+
+**The net (HC12).** `net_hits` reads every living file (a comment's marker,
+`#`, `//` or a leading `*`, read as blank outside Markdown) for a number
+shaped like a line near a host file's name -- a backticked or bare host
+path or name, an ambiguous one only when the document's reading does not
+make it this plugin's own, a path that names no host file (`~/.config/...`)
+never -- and refuses each one that is no citation the scanner read, unless
+the manifest's `prose` map, keyed by (document, the matched text, an
+optional context) with a count, says what it is. A reason opens with one of
+`PROSE_CLASSES`: a size, a count, a mode, a version, a time, an id, an
+address, a list item, a measure, a line of this plugin's own file, a line
+of another package's source, a line of an example or test input. Never a
+host line. The shapes, each kept because a host line in the rechecks' lists
+had it (RUN):
+
+| shape | example it catches | why in |
+|---|---|---|
+| `colon` | a bare `:N`, backticked or not, at a line's start included | the contract's notification continuations, UX-GUIDE-AT-SCALE's wrapped `:640-661` |
+| `line` | `line N`, `lines N-M` | ARCHITECTURE's decision rows, the contract's 4.0.6-1 paragraph |
+| `paren` | `(N)`, `(N-M)`, `(N, M)` after a name (or at a line's start, the name ending the line before) | `barConfigFor` (330-333), `(379)` |
+| `its` | `its N`, `its line N` | the rigs' "its line 1939", "its 119-147" |
+| `anchor` | `#LN` | the lead's list; none on the tip |
+| `sed` | `sed -n 'N,Mp'` | Appendix B, G-13; skipped when the same line carries `path:N-M` |
+| `cell` | a table cell `\| N \|` | the contract's 4.0.6-1 table |
+| `slash` | a number continuing a `//` comment mid-line | the lead's list |
+| `version` | a number after a version, "4.5.0 1107-1146" | harness-lib.js, the harness shell.qml |
+| `after` | a number right after a host name past a comma or a space, not a redirection | SERVICE-SPLIT's "`PluginRegistry.qml`, 708-715" |
+| `lead` | a number at a line's start when the line before ends with a host name or opens a parenthesis it closes | Model.spec.qml's `// 17)`, Model.test.js's `// 602-638)` |
+
+Near is the same sentence, within `NET_NEAR_LINES` (2) lines, or the same
+table row; for `colon`, `line`, `sed`, `anchor` and `version`, which read as a
+line whatever their neighbours, and a `paren` of three digits or more, the
+same paragraph (a fenced block joining the paragraph before it). Out, and
+why: a bare number after a function name ("`ensureService` 930") and "at N",
+because they read every "about 60" and "at 2 s"; a date, a slice `[:16]` and
+a `2>` redirection. The tuning, from the data (RUN): with every ambiguous
+name an anchor and code calls `f(1)` read as a paren, the first draft found
+392 hits; requiring a space before a paren, the documents' readings, and no
+anchor for a path that names no host file brought it to 242; the paragraph
+rule for the strong shapes added the contract's 4.0.6-1 paragraph and 20
+more, the three-digit paren rule `syncPluginApis's (886)` and 17 more, the
+line-start paren the contract's wrapped `(379)`, the fence rule the quoted
+grep under its heading.
+
+Recall (RUN, the tip's test code on `git archive 042f08af`): every one of 73
+host numbers on the 57 lines that code F1's (a)-(n), the contract's table
+and its two paragraphs, records F1's decision 1 and D-DOC-43's 22 name is
+found by the net or the later-line refusal. Of the code recheck's loose
+lists (loose.json, 530; loose2.json, 454; RUN), what the net did not find
+at its tuning before the line-start paren and the fence rule was read: 235 sit by a name that is no host anchor (this plugin's own by
+the document's reading, a user path, or not a host file), 172 have no host
+name within two lines, and of the 355 left, 166 carry a line-like number;
+each was read and none is a host line in prose but tests/test_doc_host_mode.py's
+own EXPECT tuples and docstring (that file's own pins, and a dated history
+this round does not change) and make-root.py's KEEP/REAPER/BAR code tuples
+(host lines in code, held by the tool's sha256 PINS of both host files).
+
+The prose map on the tip, 198 numbers in 126 entries, by reason (RUN): a
+count 86, a measure 39 (PLAN's and PLAN-M2's risk scores), a list item 18,
+a line of an example or test input 15, a line of this plugin's own file 13,
+an id 13 (notification replace ids, pids, rule numbers), a time 5, an
+address 4, a size 3, a line of another package's source 2 (ARCHITECTURE's
+Qt `qquicktextinput.cpp` line 3009, D-DOC-41's class).
+
+The later-line refusal (code F7) now reads a comment line past its marker
+and takes a backticked host name with no number as what a later `:N`
+continues; a `:N` the prose map names is let through (CLAUDE.md's X display
+`:1`). On 042f08af's documents it is red 8 times (RUN).
+
+**The D-DOC-41 search, verbatim (HC10, records F11).** Round 1's
+lane-dd33/tools/hc10.py, kept in the lead's evidence folder, reads every
+tracked file under docs/, scripts/ and tests/, README.md, CLAUDE.md and
+CHANGELOG.md, split living and record by the test's `living()`, with
+
+```
+(?<![\w./~-])((?:/|~/)?(?:[\w.+-]+/)*[\w.+-]*\w\.(?:c|cc|cpp|cxx|h|hh|hpp|py|lua|js|qml|mjs|so|in|pyx|S|inc|rs|go))`?(?::|,? lines? )(\d+(?:-\d+)?(?:,\s?\d+)*)
+```
+
+drops a name the host or this repository holds (or a path under scripts/,
+tests/, bin/, model/, docs/), and sorts the rest by path and name into Qt,
+Quickshell, FFmpeg, mpv, CPython, libpng, `/usr/lib` and `/usr/include`, and
+other; the 76 backticked `:N` with no file before them were read by hand.
+The net above is the kept check behind "every" for prose about the host;
+this search stays a one-off for the other packages until D-DOC-41's check
+is written.
+
+**The shift check (HC15).** `shift_problems` moves each `expect` entry's file
+two lines down (two blank lines put in above line 1) and two up (the first
+two taken out), in memory, and refuses a pin still green either way unless
+it carries `broad` with a reason; a `broad` pin that goes red is refused
+too. On 042f08af's manifest it is red for 58 pins (RUN), the workspace-modes
+`floating` pin among them. 54 range pins were anchored on the line their
+sentence names, a `\A(?:.*\n){k}(?=...)` prefix that holds the attributed
+text at its line in the range; the storePut pin now names
+`if (row.transient)`; `default/hypr/workspace-modes.lua:13-26` holds its
+"second tag" comment line; the notification intervals are
+`interval: 60000` and `interval: 900`. The `broad` set is one entry: the
+contract's `omarchy-bar:250`, deferred to test_doc_host_mode's EXPECT,
+whose pattern also matches the rollback commit at 252; that file is not
+this lane's to change.
+
+**readOn's kind (HC13).** Round 1's 44 entries (47 sites; the code recheck's
+readon.txt, READ again): 37 date history (38 sites) -- the 4.0.4-1 measure
+in ARCHITECTURE-SOURCES (3) and the contract (10 entries, 11 sites, with its
+4.0.6-1 pairs),
+ARCHITECTURE's 2026-10-11 grep (11), M2-05's opacity premise (3,
+D-DOC-42), the contract's Bar.qml tooltip, NotificationCard and the 4.0.6
+notification server (4), the socket spike (3), and the harness's three
+4.0.x halves of dated pairs; 6 stated current behaviour and are pinned on
+4.5.0-3 now (Model.test.js `shell.qml:1095`, `:69`, `:118`, `:1117` ->
+1121, 75, 129, 1143; test_config_shield.py `shell.qml:25` and `:34`, two
+sites each -> 28 and 37); 1, the contract's `shell.qml:1081` on 4.0.6-1 at
+284, is a dated sentence followed directly by a bracket that pins today's
+line, the pattern the lead accepts (HC13, the lead's call).
+
+**Shipped files (HC22; rule 15).** The test's own Scanner over the 47
+ALLOWLIST files (RUN) reads 12 host line citations. Stale on 4.5.0-3
+(READ): `Guide.qml:473` `Menu.qml:104-106` (the row peek is `rowPeek` at
+`Menu.qml:133`), `Guide.qml:1331` and `model/browse.mjs:535` `Menu.qml:640`
+(`revealCursor` at 788), `Service-sources.js:1272` `shell.qml:1114`
+(`!dirty` at 1143), `Service.qml:236` `shell.qml:66` (75), `Service.qml:237`
+`shell.qml:109` (129), `model/settings.mjs:857` `shell.qml:66` (75),
+`model/source-records.mjs:1094` `shell.qml:1092-1093` (1121-1122) and
+`bin/helper/01-core.py:1965` `shell.qml:32` (37). Holding:
+`model/settings.mjs:612` (dated 4.0.6; `var sections` at 1088 in that
+package), `:631` `shell.qml 958` and `:666` `shell.qml 341`. And three of
+other packages: `bin/helper/07-player.py:382` and `model/build.mjs:686`
+(mpv's `video/out/x11_common.c:679`), `model/pip.mjs:76`
+(`/usr/share/hypr/stubs/hl.meta.lua:908-931`, where the window dispatcher
+namespace begins). HC8 stands: no shipped file changes; D-DOC-45 holds them.
+
+**The 4.0.6-1 package (HC24, HC27).** ARCHITECTURE's 2026-10-11 grep, read
+in the omarchy-4.0.6-1 package (RUN): nine of its eleven citations are one
+line above the 4.0.6-1 place, `plugins/panels/clock/Panel.qml:381` and
+`:404` three above (384 and 407). The 4.0.6-1 red, re-run on round 1's
+manifest: the omarchy package alone 163 of 222 pins red, 56 of them in a
+file the package lacks; with omarchy-settings-4.0.6-1's `usr/share/omarchy`
+laid into the same tree, 156 red and 40 with no file, so the settings
+package resolves 16 of the 56 (7 of them then hold, 9 are red on their
+lines); the 40 left are files new in 4.5.0. The tip's manifest on that tree:
+201 of 276 red, 41 with no file.
+
+**Counts on the tip** (RUN): 554 citation entries, 276 `expect` (33
+deferred to test_doc_host_mode, 1 `broad`), 97 `readOn`, 175 `own`, 6
+`quoted`; 126 `prose` entries for 198 numbers; 74 readings, each used;
+48 tests in tests.test_host_citations and tests.test_doc_host_mode (39 and
+9), all green.
+
+**Red first and mutants** (RUN; the mutants one decision each, made in the
+worktree's test file and put back, its sha256 checked equal after).
+
+| check | red on | count |
+|---|---|---|
+| the net | 042f08af's documents, this manifest | 91 near-misses |
+| the later-line refusal | 042f08af's documents | 8 |
+| the join | 042f08af's documents | 135 problems |
+| the shift check | 042f08af's manifest | 58 pins |
+
+| mutant | red |
+|---|---|
+| each of the nine NET_SHAPES dropped; NET_AFTER and NET_LEAD dropped; the comment marker kept | `test_each_shape_is_found` (and `test_a_comment_line_is_read_past_its_marker` for `colon`) |
+| a scanner citation not skipped; a `sed` beside its citation not skipped | `test_a_citation_and_a_far_number_are_not_found` |
+| the prose count, the prose class not checked | `test_the_prose_map_accounts_for_a_hit_both_ways` |
+| the paragraph rule dropped | the tip's net (whole file) |
+| the shift check, the `broad` re-judgement dropped | `test_a_pin_that_survives_a_moved_file_is_refused` |
+| an unused reading allowed | `test_a_reading_nothing_uses_is_refused` |
+| `recordPatterns`' reason not checked | `test_the_record_patterns_are_a_map_with_reasons` |
+| the backticked name not an anchor | `test_a_continuation_of_a_backticked_name_is_refused` |
+| a `#` line skipped AND its marker kept (each alone stays green: either reading reads the line) | `test_a_continuation_in_a_comment_is_refused` |
+| the prose map not consulted for a continuation | the tip's later-line refusal (whole file) |
+| R-A, R-B, R-C, R-D, R-E, R-G, R-H (the code recheck's anchors) | one synthetic case each |
+
+28 of 29 one-decision mutants red on the synthetic classes; the 29th, a 
+line skipped again, stays green because reading the comment marker as blank
+alone reads the line, and with both layers broken the case is red; 2 more
+red on the whole file (RUN; the logs are kept with the lane's return).
+
+**Corrections, round 2 (HC19).** 100 rows in 18 files, generated from `git
+diff --word-diff=porcelain 042f08af HEAD` over every touched document
+(RUN), so each word-diff hunk is a row and the table matched it by
+construction; the last column names the entry each new citation holds: 66
+citations pinned and 60 dated, and 10 rows of prose (a version named, a
+bracket). Five of round 1's corrections are put back to their record's
+version: `Bar.qml:354-357` -> `Bar.qml:234-237`, `omarchy-bar:453` -> `:361`,
+R2's `services/PluginRegistry.qml:558` -> `:526`,
+`omarchy-capture-webcam-resize:146-151` -> `:143-149`, and `titlebars.so:26`
+-> `default/hypr/workspace-modes.lua:26`.
+
+| document | was | now | how it was read |
+|---|---|---|---|
+| docs/ACCESSIBILITY-INVESTIGATION.md | (:88, :91, :108) | (`Ui/ConfirmDialog.qml:89,92,109`) | Ui/ConfirmDialog.qml:89,92,109 pinned: /^\s*Repeater \{$ \| ^\s*BorderSurface \{$ \| ^\s*Text \{$/ |
+| docs/ACCESSIBILITY-INVESTIGATION.md | (lines 88, 91, 108) | (`Ui/ConfirmDialog.qml:89,92,109`) | Ui/ConfirmDialog.qml:89,92,109 pinned: /^\s*Repeater \{$ \| ^\s*BorderSurface \{$ \| ^\s*Text \{$/ |
+| docs/ARCHITECTURE-PLAYER.md | (`shell.qml serviceKeepLoaded` / lines 1024-1050 | (`serviceKeepLoaded` at `shell.qml:1053` and at `shell.qml:1062` | shell.qml:1053 pinned: /function serviceKeepLoaded\(/; shell.qml:1062 pinned: /function unloadPluginServices\(\)/ |
+| docs/ARCHITECTURE-SOURCES.md | line 112) | `shell.qml:121`) | shell.qml:121 pinned: /^\s*shellConfig = payload$/ |
+| docs/ARCHITECTURE-SOURCES.md | (lines 1078-1112, 109-114, 134-141). (67-71) | (`shell.qml:1078-1112`, `shell.qml:109-114`, `shell.qml:134-141`; these line numbers are omarchy 4.0.3's, read 2026-09-13). (`shell.qml:67-71`) | shell.qml:1078-1112 dated: readOn 4.0.3; shell.qml:109-114 dated: readOn 4.0.3; shell.qml:134-141 dated: readOn 4.0.3; shell.qml:67-71 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | (1053-1058), (879) | (`shell.qml:1053-1058`), (`shell.qml:879`) | shell.qml:1053-1058 dated: readOn 4.0.3; shell.qml:879 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | (`omarchy-bar:453` 1654-1663 | (`omarchy-bar:361` `shell.qml:1654-1663` | omarchy-bar:361 dated: readOn 4.0.3; shell.qml:1654-1663 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | 162-166 | `shell.qml:162-166` | shell.qml:162-166 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | (1093-1098): | (`shell.qml:1121-1122`): | shell.qml:1121-1122 pinned: /var next = \{ id: stripped \}\n\s*for \(var k in settings\) if \(k !== "id"\)/ |
+| docs/ARCHITECTURE-SOURCES.md | cases. (lines 109-114) | cases (the line numbers in this row are omarchy 4.0.3's, read 2026-09-13). (`shell.qml:109-114`) | shell.qml:109-114 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | 1093; | `shell.qml:1093`; | shell.qml:1093 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | `services/PluginRegistry.qml:558`, | `services/PluginRegistry.qml:526`, | services/PluginRegistry.qml:526 dated: readOn 4.0.4-1 |
+| docs/ARCHITECTURE-SOURCES.md | (654-656). | (`shell.qml:654-656`). | shell.qml:654-656 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE-SOURCES.md | 109,114p | (line numbers re-read on omarchy 4.5.0-3, 2026-12-06, D-DOC-33) 118,127p | prose (a version or a bracket) |
+| docs/ARCHITECTURE-SOURCES.md | (nothing) | shell.qml:118-127 | shell.qml:118-127 pinned: /\A\s*function persistShellConfig\(/ |
+| docs/ARCHITECTURE-SOURCES.md | 1078,1112p | 1107,1146p | prose (a version or a bracket) |
+| docs/ARCHITECTURE-SOURCES.md | (nothing) | shell.qml:1107-1146 | shell.qml:1107-1146 pinned: /\A\s*function updateEntryInline\(/ |
+| docs/ARCHITECTURE-SOURCES.md | 1654,1663p | 1849,1858p | prose (a version or a bracket) |
+| docs/ARCHITECTURE-SOURCES.md | (nothing) | shell.qml:1849-1858 | shell.qml:1849-1858 pinned: /\A\s*function setBarWidget\(id: string/ |
+| docs/ARCHITECTURE-SOURCES.md | 55,140p | 60,62p | prose (a version or a bracket) |
+| docs/ARCHITECTURE-SOURCES.md | commit(): mv + | omarchy-shell-config:60-62 commit()'s mv; its refresh_shell_config then runs | omarchy-shell-config:60-62 pinned: /@test_doc_host_mode/ |
+| docs/ARCHITECTURE-SOURCES.md | lines 32-33, 42: | omarchy-refresh-config:32-33,42: | omarchy-refresh-config:32-33,42 pinned: /@test_doc_host_mode/ |
+| docs/ARCHITECTURE-SOURCES.md | (330-333) `plugins/bar/BarModel.js` (10-17) | (`shell.qml:330-333`) (`plugins/bar/BarModel.js:10-17`) On 4.0.4-1 | shell.qml:330-333 dated: readOn 4.0.4-1; plugins/bar/BarModel.js:10-17 dated: readOn 4.0.4-1 |
+| docs/ARCHITECTURE-SOURCES.md | `/usr/share/omarchy/bin/omarchy-bar` (333-361) `services/PluginRegistry.qml` (342-379) | `/usr/share/omarchy/bin/omarchy-bar:333-361` `services/PluginRegistry.qml:342-379` | /usr/share/omarchy/bin/omarchy-bar:333-361 dated: readOn 4.0.4-1; services/PluginRegistry.qml:342-379 dated: readOn 4.0.4-1 |
+| docs/ARCHITECTURE-SOURCES.md | (379). | (`services/PluginRegistry.qml:379`). | services/PluginRegistry.qml:379 dated: readOn 4.0.4-1 |
+| docs/ARCHITECTURE.md | lines 901-951), | `shell.qml:901-951`), | shell.qml:901-951 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | line 1349) | `shell.qml:1349`) | shell.qml:1349 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | `Bar.qml:354-357` | `Bar.qml:234-237` | Bar.qml:234-237 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | (lines 676-681, 739-744) | (`shell.qml:676-681,739-744`) | shell.qml:676-681,739-744 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | (lines 391-394, 608-610). | (`shell.qml:391-394,608-610`). The line numbers in this row are omarchy 4.0.3's, read 2026-09-12. | shell.qml:391-394,608-610 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | lines 1033-1050). | `shell.qml:1033-1050`, omarchy 4.0.3's lines, read 2026-09-12). | shell.qml:1033-1050 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | (lines 1138-1150), | (`shell.qml:1138-1150`; this row's line numbers are omarchy 4.0.3's, read 2026-09-12), | shell.qml:1138-1150 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | (lines 1152-1225, 1322-1366). | (`shell.qml:1152-1225,1322-1366`). | shell.qml:1152-1225,1322-1366 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | (lines 385-389, 638-642). | (`shell.qml:385-389,638-642`). | shell.qml:385-389,638-642 dated: readOn 4.0.3 |
+| docs/ARCHITECTURE.md | lines 875-881, lines 67-71), | `shell.qml:875-881`, `shell.qml:67-71`; omarchy 4.0.3's lines, read 2026-09-12), | shell.qml:875-881 dated: readOn 4.0.3; shell.qml:67-71 dated: readOn 4.0.3 |
+| docs/M2-05-PICTURE-IN-PICTURE.md | (line 12) | (`omarchy-hyprland-window-pop:12`) | omarchy-hyprland-window-pop:12 pinned: /jq "\.pinned"/ |
+| docs/M2-05-PICTURE-IN-PICTURE.md | not. Lines 29, 32 and 34 | not, on omarchy 4.0.3 (read 2026-09-14; D-DOC-44: no longer so on 4.5.0-3, where each is addressed by window). `omarchy-hyprland-window-pop:29,32,34` | omarchy-hyprland-window-pop:29,32,34 dated: readOn 4.0.3 |
+| docs/M2-05-PICTURE-IN-PICTURE.md | (line 11). | (`omarchy-hyprland-window-pop:11`). | omarchy-hyprland-window-pop:11 dated: readOn 4.0.3 |
+| docs/M2-05-PICTURE-IN-PICTURE.md | `omarchy-capture-webcam-resize:146-151` | `omarchy-capture-webcam-resize:143-149` | omarchy-capture-webcam-resize:143-149 dated: readOn 4.0.3 |
+| docs/M2-05-PICTURE-IN-PICTURE.md | '36,80p' | '41,88p' | prose (a version or a bracket) |
+| docs/M2-05-PICTURE-IN-PICTURE.md | :38-44 | (`Ui/PanelKeyCatcher.qml:41-88`) `Ui/PanelKeyCatcher.qml:43-44` | Ui/PanelKeyCatcher.qml:41-88 pinned: /\A\s*signal moveRequested\(/; Ui/PanelKeyCatcher.qml:43-44 pinned: /signal activateRequested\(\)\n\s*signal returnRequested\(\)/ |
+| docs/M2-05-PICTURE-IN-PICTURE.md | :71 | `Ui/PanelKeyCatcher.qml:86-88` | Ui/PanelKeyCatcher.qml:86-88 pinned: /returnRequested\(\)\n\s*activateRequested\(\); event\.accepted = true/ |
+| docs/M2-05-PICTURE-IN-PICTURE.md | (4.5.0-3 registers no default opacity, D-DOC-42), | (D-DOC-42), | prose (a version or a bracket) |
+| docs/M2-05-PICTURE-IN-PICTURE.md | (nothing) | [2026-12-06, D-DOC-42, READ: on omarchy 4.5.0-3 `default/hypr/windows.lua` registers no default opacity; it opts terminals, a few apps and the `transparent` tag in, so the premise above is 4.0.3's. Whether the player is translucent on 4.5.0-3 at all is unmeasured.] | prose (a version or a bracket) |
+| docs/M2-05-PICTURE-IN-PICTURE.md | 4.0.3; D-DOC-42). This is an inference; gate G-11 settles it. | 4.0.3, D-DOC-42). This is an inference; gate G-11 settles it.    [2026-12-06, D-DOC-42, READ: omarchy so this question rests on a premise of 4.0.3.] | prose (a version or a bracket) |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (line 1117). | (`shell.qml:1117` on 4.0.6-1). | shell.qml:1117 dated: readOn 4.0.6-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (line 111), | (`shell.qml:118`), | shell.qml:118 pinned: /function persistShellConfig\(/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (line 69) | (`shell.qml:75`) | shell.qml:75 pinned: /^\s*onShellConfigChanged: \{/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (line 1055) (line 864), | (`shell.qml:1081`) (`shell.qml:886`), | shell.qml:1081 dated: readOn 4.0.6-1; shell.qml:886 pinned: /function syncPluginApis\(\)/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (line 329), | (`shell.qml:340`), | shell.qml:340 pinned: /function publicBarConfig\(\)/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | line 118. 2026-10-31 | `shell.qml:129`. 4.5.0-3 on 2026-12-06 (D-DOC-33). On omarchy re-read 2026-10-31, they were `shell.qml:111`, `shell.qml:69`, `shell.qml:1055`, `shell.qml:864`, `shell.qml:329` and `shell.qml:118`, | shell.qml:129 pinned: /readonly property var barConfig: shellConfig/; shell.qml:111 dated: readOn 4.0.6-1; shell.qml:69 dated: readOn 4.0.6-1; shell.qml:1055 dated: readOn 4.0.6-1; shell.qml:864 dated: readOn 4.0.6-1; shell.qml:329 dated: readOn 4.0.6-1; shell.qml:118 pinned: /function persistShe... |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (nothing) | [2026-12-06, D-DOC-33 (branch dd33, on dev, unreleased): no longer so. `tests/test_host_citations.py` pins each line number in the table below to the declaration its row names, so a moved line turns the gate red as a re-measurement request; `tests/test_host_text_format.py` still judges the declar... | prose (a version or a bracket) |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | `:54-55`, `:202-206`) | `omarchy-notification-send:54-55`, `omarchy-notification-send:202-206`) | omarchy-notification-send:54-55 pinned: /\A\s*--transient\)\n\s*transient=1/; omarchy-notification-send:202-206 pinned: /\A# The freedesktop transient hint/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (`:118`) | (`omarchy-notification-send:118`) | omarchy-notification-send:118 pinned: /--transient \\| --exec \\| --action\) return 0/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (`:280-281`, | (`omarchy-notification-send:280-281`, | omarchy-notification-send:280-281 pinned: /\A\s*out=\$\("\$\{notify_cmd\[@\]\}"\)\n\s*printf .*"\$\{out##\* \}"/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | line 25: | shell.qml:28: | shell.qml:28 pinned: /property string home: Quickshell\.env\("HOME"\)/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | line 34: | shell.qml:37: | shell.qml:37 pinned: /userConfigPath: home \+ "/\.config/omarchy/shell\.json"/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (nothing) | [2026-12-06, D-DOC-33: `grep -Hn` output re-read on omarchy 4.5.0-3. On 2026-10-09, on omarchy 4.0.4-1, the same two lines were `shell.qml:25` and `shell.qml:34`.] | shell.qml:25 dated: readOn 4.0.4-1; shell.qml:34 dated: readOn 4.0.4-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | \| line \|---\|---\|---\| \| `plugins/panels/network/Panel.qml` 1842, 1866 | and line, on omarchy 4.0.6-1 \|---\|---\| `plugins/panels/network/Panel.qml:1842,1866` on 4.0.6-1 | plugins/panels/network/Panel.qml:1842,1866 dated: readOn 4.0.6-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | `plugins/panels/clock/Panel.qml` \| 384, 407 `plugins/panels/weather/Panel.qml` \| 616 `plugins/panels/tailscale/Panel.qml` \| 602 `Ui/MultiSelect.qml` \| 408 `Ui/SearchableDropdown.qml` \| 206 `plugins/dev-gallery/GalleryPanel.qml` \| 1338, 1359 `plugins/lock/LockView.qml` \| 147 | `plugins/panels/clock/Panel.qml:384,407` on 4.0.6-1 `plugins/panels/weather/Panel.qml:616` on 4.0.6-1 `plugins/panels/tailscale/Panel.qml:602` on 4.0.6-1 `Ui/MultiSelect.qml:408` on 4.0.6-1 `Ui/SearchableDropdown.qml:206` on 4.0.6-1 `plugins/dev-gallery/GalleryPanel.qml:1338,1359` on 4.0.6-1 `plu... | plugins/panels/clock/Panel.qml:384,407 dated: readOn 4.0.6-1; plugins/panels/weather/Panel.qml:616 dated: readOn 4.0.6-1; plugins/panels/tailscale/Panel.qml:602 dated: readOn 4.0.6-1; Ui/MultiSelect.qml:408 dated: readOn 4.0.6-1; Ui/SearchableDropdown.qml:206 dated: readOn 4.0.6-1; plugins/dev-ga... |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | `plugins/polkit/PolkitAgent.qml` \| 324 | `plugins/polkit/PolkitAgent.qml:324` on 4.0.6-1 | plugins/polkit/PolkitAgent.qml:324 dated: readOn 4.0.6-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (nothing) | [2026-12-06, D-DOC-33, READ on omarchy 4.5.0-3: the same grep finds sixteen `TextField {` declarations outside `Ui/TextField.qml` and four `readOnly` lines. Beside the table's files, `plugins/agents/Panel.qml` declares three, `plugins/panels/elsewhen/CityRow.qml` and `CitySearch.qml` one each, th... | prose (a version or a bracket) |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (nothing) | (`shell.qml:1078-1117`) | shell.qml:1078-1117 dated: readOn 4.0.4-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | line 1117): | `shell.qml:1117`): | shell.qml:1117 dated: readOn 4.0.6-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | 1107,1146p`.] | 1107,1146p` (`shell.qml:1107-1146`).] | shell.qml:1107-1146 pinned: /\A(?=.*?(?:function updateEntryInline\(moduleName, settings\)))/ |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | 1081,1120p`.] | 1081,1120p` (`shell.qml:1081-1120`).] | shell.qml:1081-1120 dated: readOn 4.0.6-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (330-333; 333-336 `plugins/bar/BarModel.js` (10-17) | (`shell.qml:330-333`; `shell.qml:333-336` (`plugins/bar/BarModel.js:10-17`) On 4.0.4-1 | shell.qml:330-333 dated: readOn 4.0.4-1; shell.qml:333-336 dated: readOn 4.0.6-1; plugins/bar/BarModel.js:10-17 dated: readOn 4.0.4-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | `/usr/share/omarchy/bin/omarchy-bar` (333-361) `services/PluginRegistry.qml` (342-379) | `/usr/share/omarchy/bin/omarchy-bar:333-361` `services/PluginRegistry.qml:342-379` | /usr/share/omarchy/bin/omarchy-bar:333-361 dated: readOn 4.0.4-1; services/PluginRegistry.qml:342-379 dated: readOn 4.0.4-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (379). | (`services/PluginRegistry.qml:379`). | services/PluginRegistry.qml:379 dated: readOn 4.0.4-1 |
+| docs/OMARCHY-PLUGIN-CONTRACT.md | (`titlebars.so:26`). | (the plugin `default/hypr/workspace-modes.lua:26` names and   loads). | default/hypr/workspace-modes.lua:26 pinned: /TITLEBARS = .*titlebars\.so/ |
+| docs/SERVICE-SPLIT.md | `services/PluginRegistry.qml`, 708-715 | `services/PluginRegistry.qml:708-715` | services/PluginRegistry.qml:708-715 pinned: /\A\s*watcherReaper\.command = \["bash", "-c",/ |
+| docs/UX-GUIDE-AT-SCALE.md | (`/usr/share/omarchy/shell/plugins/menu/Menu.qml`    :640-661) | (`revealCursor`,    `/usr/share/omarchy/shell/plugins/menu/Menu.qml:788`) | /usr/share/omarchy/shell/plugins/menu/Menu.qml:788 pinned: /function revealCursor\(\)/ |
+| scripts/dev-harness/harness-lib.js | (4.0.6 :1081-1120, 4.5.0 :1107-1146), | (shell.qml:1081-1120 on 4.0.6, // shell.qml:1107-1146 on 4.5.0), | shell.qml:1081-1120 dated: readOn 4.0.6-1; shell.qml:1107-1146 pinned: /\A\s*function updateEntryInline\(/ |
+| scripts/dev-harness/harness-lib.js | (:1084-1085) | (shell.qml:1084-1085 there) | shell.qml:1084-1085 dated: readOn 4.0.6-1 |
+| scripts/dev-harness/shell.qml | order: 59 66 | order (omarchy 4.5.0-3's lines, re-read 2026-12-06, D-DOC-33):   //   shell.qml:63 shell.qml:75 | shell.qml:63 pinned: /^\s*property var shellConfig: builtinShellConfig/; shell.qml:75 pinned: /^\s*onShellConfigChanged: \{/ |
+| scripts/dev-harness/shell.qml | (1052) (861) | (shell.qml:1081) (shell.qml:886) | shell.qml:1081 pinned: /^\s*Connections \{$/; shell.qml:886 pinned: /function syncPluginApis\(\)/ |
+| scripts/dev-harness/shell.qml | (326 109 | (shell.qml:340 shell.qml:129 | shell.qml:340 pinned: /function publicBarConfig\(\)/; shell.qml:129 pinned: /readonly property var barConfig: shellConfig/ |
+| scripts/dev-harness/shell.qml | (109-114): | (shell.qml:118-127): | shell.qml:118-127 pinned: /\A\s*function persistShellConfig\(/ |
+| scripts/dev-harness/shell.qml | (861-881): | (shell.qml:886-909): | shell.qml:886-909 pinned: /\A\s*function syncPluginApis\(\)/ |
+| scripts/dev-harness/shell.qml | (76-89) | (shell.qml:81-98) | shell.qml:81-98 pinned: /\A\s*function applyShellConfig\(\)/ |
+| scripts/dev-harness/shell.qml | (4.0.6 1081-1120, 4.5.0 1107-1146) | (shell.qml:1081-1120 on 4.0.6,     // shell.qml:1107-1146 on 4.5.0) | shell.qml:1081-1120 dated: readOn 4.0.6-1; shell.qml:1107-1146 pinned: /\A\s*function updateEntryInline\(/ |
+| scripts/dev-harness/spikes/barconfig-window/rig.qml.in | (its line 1939). | (the last of shell.qml:1938-1939). | shell.qml:1938-1939 pinned: /\A  \}\n\}\Z/ |
+| scripts/dev-harness/spikes/barconfig-window/run.sh | its 119-147) its (its 149) | omarchy-plugin-add:119-147) its (omarchy-plugin-add:150) | omarchy-plugin-add:119-147 pinned: /\Astage="\$PLUGINS_DIR/\.add\.tmp/; omarchy-plugin-add:150 pinned: /omarchy-shell shell rescanPlugins/ |
+| scripts/dev-harness/spikes/barconfig-window/run.sh | (its 119-147): | (omarchy-plugin-add:119-147): | omarchy-plugin-add:119-147 pinned: /\Astage="\$PLUGINS_DIR/\.add\.tmp/ |
+| scripts/dev-harness/spikes/codebehind-reload/make-root.py | lines 1-13 | shell.qml:1-13 | shell.qml:1-13 pinned: /\A//@ pragma OmarchyLoadPatch/ |
+| scripts/dev-harness/spikes/codebehind-reload/make-root.py | 1-23 | shell.qml:1-23 | shell.qml:1-23 pinned: /\A//@ pragma OmarchyLoadPatch/ |
+| scripts/dev-harness/spikes/codebehind-reload/make-root.py | line 1939, brace | brace, the last of            shell.qml:1938-1939 | shell.qml:1938-1939 pinned: /\A  \}\n\}\Z/ |
+| scripts/dev-harness/spikes/codebehind-reload/make-root.py | (886) | (shell.qml:886) | shell.qml:886 pinned: /function syncPluginApis\(\)/ |
+| scripts/dev-harness/spikes/codebehind-reload/rig.qml.in | (its line 1939). | (the last of   // shell.qml:1938-1939). | shell.qml:1938-1939 pinned: /\A  \}\n\}\Z/ |
+| scripts/dev-harness/spikes/codebehind-reload/rig.qml.in | WidgetHost's (Bar.qml 2709-2850): | WidgetHost (Bar.qml:2709)'s (Bar.qml:2801): | Bar.qml:2709 pinned: /component WidgetHost: Item \{/; Bar.qml:2801 pinned: /id: registryLoader/ |
+| scripts/dev-harness/spikes/codebehind-reload/rig.qml.in | (2832-2843) | (Bar.qml:2830) | Bar.qml:2830 pinned: /function injectProps\(\)/ |
+| scripts/dev-harness/spikes/codebehind-reload/rig.qml.in | (349-397) | (Bar.qml:349) | Bar.qml:349 pinned: /function pluginBarApiFor\(/ |
+| scripts/dev-harness/spikes/codebehind-reload/run.sh | (its 11-12, 119-147): | (omarchy-plugin-add:11-12,119-147): | omarchy-plugin-add:11-12,119-147 pinned: /\Aexport GIT_TERMINAL_PROMPT=0\nexport GIT_SSH_COMMAND \| \Astage="\$PLUGINS_DIR/\.add\.tmp/ |
+| tests/Model.spec.qml | (services/PluginShellApi.qml 17), | (services/PluginShellApi.qml:17), | services/PluginShellApi.qml:17 pinned: /property var barConfig: \(\{\}\)/ |
+| tests/Model.test.js | (shell.qml:1095 on omarchy 4.0.6-1) | (shell.qml:1121) | shell.qml:1121 pinned: /var next = \{ id: stripped \}/ |
+| tests/Model.test.js | (shell.qml:69 on omarchy 4.0.6-1) (shell.qml:118), | (shell.qml:75) (shell.qml:129), | shell.qml:75 pinned: /^\s*onShellConfigChanged: \{/; shell.qml:129 pinned: /readonly property var barConfig: shellConfig/ |
+| tests/Model.test.js | (shell.qml:1117 on omarchy 4.0.6-1), | (shell.qml:1143), | shell.qml:1143 pinned: /if \(!dirty\) return false/ |
+| tests/Model.test.js | 602-638), | shell.qml:602-638), | shell.qml:602-638 pinned: /\A\s*function createScopedPluginShell\(/ |
+| tests/test_config_shield.py | (shell.qml:25 :34 on omarchy 4.0.6-1, | (shell.qml:28 :37, | shell.qml:28 pinned: /property string home: Quickshell\.env\("HOME"\)/; :37 pinned: /userConfigPath: home \+ "/\.config/omarchy/shell\.json"/ |
+| tests/test_config_shield.py | (shell.qml:25 :34 on         omarchy 4.0.6-1, | (shell.qml:28 :37, | shell.qml:28 pinned: /property string home: Quickshell\.env\("HOME"\)/; :37 pinned: /userConfigPath: home \+ "/\.config/omarchy/shell\.json"/ |
+
+**What stays open.** D-DOC-41 (other packages' lines; corrected),
+D-DOC-42, D-DOC-43 (narrowed to the shapes the net does not read),
+D-DOC-44 (window-pop, to be re-measured), D-DOC-45 (shipped comments).
+UNVERIFIED: the 4.0.3 numbers dated here (no 4.0.3 package is on this
+machine; the version is pacman.log's for the day, the numbers the
+documents' own); the loose lists' 166 line-like misses were read once, by
+this lane.
+
