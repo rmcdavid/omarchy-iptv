@@ -158,7 +158,7 @@ webcam overlay:
   user is not focused on. This is our template.
 - `/usr/share/omarchy/bin/omarchy-hyprland-window-pop` is the apply/put-back
   precedent: float, resize, move-or-center, pin, alter_zorder top, tag; and on
-  the way out it **reads `.pinned` first** (line 12) and branches, rather than
+  the way out it **reads `.pinned` first** (`omarchy-hyprland-window-pop:12`) and branches, rather than
   blind-toggling. We copy that discipline. We do **not** copy its verbs (2.5).
 
 Every window dispatcher in 0.56.2 takes an optional `window` selector - the
@@ -194,7 +194,7 @@ copy must say "stays with you", never "always on top".
 
 | Claim seen in the raw notes | Why it is wrong | What to do instead |
 |---|---|---|
-| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not. Lines 29, 32 and 34 are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (line 11). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. | Take the legacy spelling from `omarchy-capture-webcam-resize:146-151` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
+| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not, on omarchy 4.0.3 (read 2026-09-14; no longer so on 4.5.0-3, where each is addressed by window). `omarchy-hyprland-window-pop:29,32,34` are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (`omarchy-hyprland-window-pop:11`). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. | Take the legacy spelling from `omarchy-capture-webcam-resize:143-149` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
 | "`hyprctl getprop <w> float` returns `prop not found`, therefore a rule cannot touch a mapped window" | The inference is invalid: the same probe returns `prop not found` for `tile`, `maximize`, `pseudo`, `no_initial_focus` (all real rule effects) and for `ontop`, `alwaysontop`, `above` (not anything at all). `getprop` only reports absence from the setprop table. | We do not use rules anyway. Where the question does bite - a user's pasted float rule re-applying on a commit or a title change - it is gate G-5, not a settled fact. |
 | "`docs/UX.md` and `docs/M2-03-CHANNEL-NUMBERS.md` disagree on the key" | They do not. `docs/M2-03-CHANNEL-NUMBERS.md:329-330` reads "`p` stays free for M2-05 picture in picture, and `Shift+Enter` stays reserved for it (UX.md 3.1)". | No ruling needed on the conflict. A ruling **is** needed on `Shift+Enter`, for a different reason: it is unreachable (open question 1). |
 | "mpv `--ontop` might work; book display time to find out" | It cannot. No stacking request in xdg-shell, no layer shell in the mpv binary, no Wayland stay-on-top code. | Gate G-9 exists only to confirm the negative cheaply, not to discover an option. |
@@ -242,7 +242,7 @@ Setup for every item that needs a window: one channel playing, then
 | G-10 | `reserved` is `[left, top, right, bottom]` and a top-corner PiP clears the bar | `hyprctl -j monitors \| python3 -c 'import json,sys;m=json.load(sys.stdin)[0];print(m["reserved"],m["scale"],m["transform"])'` and `hyprctl -j layers \| grep -B5 omarchy-bar` | `[0, 26, 0, 0]` with the bar at the top, level 2, 1366x26 - i.e. 26 is in slot 2 | If the order is different, `Model.pipGeometry`'s fixture changes and its unit test changes with it. The arithmetic is pure and fixture-driven precisely so this is a one-line correction |
 | G-11 | Whether the player window is translucent under the Omarchy defaults (inference only, never observed) | With a channel playing: `hyprctl -j clients \| python3 -c 'import json,sys;[print(c["class"],c["tags"]) for c in json.load(sys.stdin)]'`; look for `default-opacity` | Records the fact either way | If it is tagged, `README.md` gains one sentence pointing at `contrib/windows.lua:7`, and open question 5 is answered from evidence rather than reasoning |
 | G-12 | A theme switch does not disturb PiP | In PiP: `omarchy theme set <another theme>`; re-read `at`, `size`, `floating`, `pinned` | Unchanged | If it does, the design is wrong about dispatched state living on the window; stop and redesign |
-| G-13 | `Shift+Enter` is unreachable in list mode (already established by reading, kept here so the ruling has a citation) | `sed -n '36,80p' /usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml` | Signals at :38-44 carry no modifier; the `Qt.Key_Return` branch at :71 emits `returnRequested()` + `activateRequested()` and sets `event.accepted = true` | Already failed. `Shift+Enter` is dropped for v0.3.0 (open question 1) |
+| G-13 | `Shift+Enter` is unreachable in list mode (already established by reading, kept here so the ruling has a citation) | `sed -n '41,88p' /usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml` (`Ui/PanelKeyCatcher.qml:41-88`) | Signals at `Ui/PanelKeyCatcher.qml:43-44` carry no modifier; the `Qt.Key_Return` branch at `Ui/PanelKeyCatcher.qml:86-88` emits `returnRequested()` + `activateRequested()` and sets `event.accepted = true` | Already failed. `Shift+Enter` is dropped for v0.3.0 (open question 1) |
 
 G-1, G-2, G-3, G-4, G-5, G-11 and G-12 need the display and a playing channel.
 G-6 is headless and opens no window. G-7 needs the display. G-8, G-9, G-10 and
@@ -651,9 +651,13 @@ o.window("omarchy-iptv", { tag = "-default-opacity" })
 
 Two caveats to carry into the README: the paste target (`looknfeel.lua` is
 required at `hyprland.lua:22`, **after** `default.hypr.windows` has already
-registered `opacity = "0.985 0.96"` at `default/hypr/windows.lua:25` on omarchy 4.0.3 (4.5.0-3 registers no default opacity, D-DOC-42), whereas Omarchy's own files always
+registered `opacity = "0.985 0.96"` at `default/hypr/windows.lua:25` on omarchy 4.0.3 (D-DOC-42), whereas Omarchy's own files always
 strip the tag earlier) - whether the late paste wins has never been tested here,
 and it is not PiP's job to settle it; and the float line plus gate G-5.
+[2026-12-06, D-DOC-42, READ: on omarchy 4.5.0-3 `default/hypr/windows.lua`
+registers no default opacity; it opts terminals, a few apps and the
+`transparent` tag in, so the premise above is 4.0.3's. Whether the player is
+translucent on 4.5.0-3 at all is unmeasured.]
 
 `contrib/bindings.lua` gains one commented optional line:
 
@@ -878,7 +882,9 @@ Each is a ruling to be appended as PIP1..PIP9 in section 13.
 5. **The opacity fix: contrib paste or runtime `setprop`?** The player is
    probably rendered at `0.985 / 0.96` because `default/hypr/windows.lua:6,25`
    tags every window and the anchored media-opacity rules at `apps/system.lua:40-51`
-   do not match `omarchy-iptv` (read on omarchy 4.0.3; on 4.5.0-3 a window is opaque unless it opts in, D-DOC-42). This is an inference; gate G-11 settles it. The
+   do not match `omarchy-iptv` (read on omarchy 4.0.3, D-DOC-42). This is an inference; gate G-11 settles it.
+   [2026-12-06, D-DOC-42, READ: on omarchy 4.5.0-3 a window is opaque unless it
+   opts in, so this question rests on a premise of 4.0.3.] The
    runtime alternative is `hyprctl setprop address:0x.. opaque true` as part of
    PiP-on - `opaque` is a real dynamic property on this build.
    **Recommendation:** keep it a contrib paste with the `size` syntax fixed;

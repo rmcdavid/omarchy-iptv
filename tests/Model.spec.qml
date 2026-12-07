@@ -3779,8 +3779,8 @@ TestCase {
   // V4's own wrappers. The host makes that object with
   // `pluginShellApiComponent.createObject(null, { ..., barConfig:
   // shell.publicBarConfig() })` (shell.qml 633-638) over a QtObject whose
-  // `property var barConfig: ({})` is this one's (services/PluginShellApi.qml
-  // 17), and until its next syncPluginApis assigns a parsed copy from script
+  // `property var barConfig: ({})` is this one's
+  // (services/PluginShellApi.qml:17), and until its next syncPluginApis assigns a parsed copy from script
   // (shell.qml:904) the service reads Qt's wrappers back: each section a V4Sequence
   // that Array.isArray refuses (measured in the host's own shell.qml by
   // lane-dh15m, 2026-11-27). The premise is asserted here too, so a Qt that

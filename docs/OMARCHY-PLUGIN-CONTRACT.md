@@ -283,7 +283,7 @@ this.
 
 `shell.updateEntryInline(id, settings)` (`shell.qml:1081` on 4.0.6-1) compares the proposed
 entry with the stored one and returns `false` WITHOUT persisting when nothing
-changed (line 1117). A `false` return therefore means "already stored", not
+changed (`shell.qml:1117` on 4.0.6-1). A `false` return therefore means "already stored", not
 "the write failed". Treating it as a failure produces a spurious error.
 [2026-11-06, omarchy 4.5.0-3, READ: the function is at `shell.qml:1107-1146`,
 its `return false` at `shell.qml:1143` and `persistShellConfig` at `shell.qml:118`; it now walks
@@ -291,12 +291,15 @@ its `return false` at `shell.qml:1143` and `persistShellConfig` at `shell.qml:11
 right; `publicBarConfig()` still reads `shell.barConfig` (`shell.qml:340`), so 4.5.0
 does not carry the upstream echo fix and is still one write behind.]
 
-On a real change it calls `persistShellConfig` (line 111), which assigns
-`shellConfig` and writes the file. `onShellConfigChanged` (line 69) emits
-`pluginsChanged()`, a `Connections` block (line 1055) calls `syncPluginApis()`
-(line 864), and that assigns every plugin's `shellApi.barConfig` from
-`publicBarConfig()` (line 329), which reads the `barConfig` binding declared at
-line 118. [Line numbers re-read 2026-10-31 on omarchy 4.0.6-1, where each is
+On a real change it calls `persistShellConfig` (`shell.qml:118`), which assigns
+`shellConfig` and writes the file. `onShellConfigChanged` (`shell.qml:75`) emits
+`pluginsChanged()`, a `Connections` block (`shell.qml:1081`) calls `syncPluginApis()`
+(`shell.qml:886`), and that assigns every plugin's `shellApi.barConfig` from
+`publicBarConfig()` (`shell.qml:340`), which reads the `barConfig` binding declared at
+`shell.qml:129`. [Line numbers re-read on omarchy 4.5.0-3 on 2026-12-06
+(D-DOC-33). On omarchy 4.0.6-1, re-read 2026-10-31, they were
+`shell.qml:111`, `shell.qml:69`, `shell.qml:1055`, `shell.qml:864`, `shell.qml:329` and
+`shell.qml:118`, where each is
 two or three further down than on 4.0.4-1 and every function named is
 unchanged: the three hunks between the two `shell.qml`s are a
 `//@ pragma OmarchyLoadPatch` and an `import qs.Commons as Commons` at the
@@ -483,7 +486,12 @@ property that binds the plugin's string -- and which also RUNS the toast's
 markup grammar below in Qt's own engine over the installed files
 (`tests/host_v4.py`) and holds every link opener under
 `plugins/notifications/` to a census. A moved line stays green: the line
-numbers below are for the reader, not the test. A red there is a
+numbers below are for the reader, not the test. [2026-12-06, D-DOC-33
+(branch dd33, on dev, unreleased): no longer so. `tests/test_host_citations.py`
+pins each line number in the table below to the declaration its row names,
+so a moved line turns the gate red as a re-measurement request;
+`tests/test_host_text_format.py` still judges the declaration wherever it
+sits.] A red there is a
 re-measurement, not a failure of this plugin:
 
 | string | host file (omarchy 4.5.0-3) | format |
@@ -636,16 +644,16 @@ three files (`Service.qml:1179-1190`).
 
 **`omarchy-notification-send` (READ, the 4.5.0-3 package's `/usr/bin`,
 2026-11-06).** It is not byte-identical to 4.0.6's (211 lines then, 284
-now): it adds `--transient` (the `transient` hint above, `:54-55`,
-`:202-206`) and `--action <label> <program> [words...]` with `--with
+now): it adds `--transient` (the `transient` hint above,
+`omarchy-notification-send:54-55`, `omarchy-notification-send:202-206`) and `--action <label> <program> [words...]` with `--with
 <args...>` (up to three buttons, the `omarchy-actions` hint, which
 `Security.parseExecActions` holds to the click's argv rules), and its
-`known_flag` (`:118`) covers them. The plugin uses none of them; a body
+`known_flag` (`omarchy-notification-send:118`) covers them. The plugin uses none of them; a body
 that carries a name is always quoted, so it can never be read as a flag.
 **[2026-11-11, D-HOST-7: what the plugin needs of it is pinned by a test
 on the `dev` branch that runs the wrapper with the plugin's own argv over a
 stub `busctl`: it must take `-p`, exit 0, and print the id the server
-returned alone on one line (`:280-281`, `${out##* }`), and hand the title
+returned alone on one line (`omarchy-notification-send:280-281`, `${out##* }`), and hand the title
 and the body to `Notify` as the summary and the body, unchanged. Without
 `-p` the wrapper exits 1 with an empty stdout and the notice is lost.]**
 
@@ -801,9 +809,13 @@ D-HOST-3.
 `/usr/share/omarchy/shell/shell.qml`:
 
 ```
-line 25:  property string home: Quickshell.env("HOME")
-line 34:  readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
+shell.qml:28:  property string home: Quickshell.env("HOME")
+shell.qml:37:  readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
 ```
+
+[2026-12-06, D-DOC-33: `grep -Hn` output re-read on omarchy 4.5.0-3. On
+2026-10-09, on omarchy 4.0.4-1, the same two lines were `shell.qml:25` and
+`shell.qml:34`.]
 
 The file contains no other reference to `XDG_CONFIG_HOME`. So the host writes
 `$HOME/.config/omarchy/shell.json` and nothing else, whatever the XDG variable
@@ -897,17 +909,26 @@ host itself declares (a grep over shape, `TextField {` and `readOnly`,
 declarations and the same three `readOnly` lines, the numbers below now
 4.0.6-1's; which of them exist while their panel is closed is UNVERIFIED):
 
-| host file | line | field |
-|---|---|---|
-| `plugins/panels/network/Panel.qml` | 1842, 1866 | the passphrase prompts (the precedent D9 cited) |
-| `plugins/panels/clock/Panel.qml` | 384, 407 | two fields |
-| `plugins/panels/weather/Panel.qml` | 616 | one field |
-| `plugins/panels/tailscale/Panel.qml` | 602 | one field |
-| `Ui/MultiSelect.qml` | 408 | the filter field |
-| `Ui/SearchableDropdown.qml` | 206 | the filter field |
-| `plugins/dev-gallery/GalleryPanel.qml` | 1338, 1359 | demo fields |
-| `plugins/lock/LockView.qml` | 147 | `readOnly: root.authenticatingPassword` -- editable while LOCKED |
-| `plugins/polkit/PolkitAgent.qml` | 324 | `readOnly: root.submitted \|\| root.errorFlash` |
+| host file and line, on omarchy 4.0.6-1 | field |
+|---|---|
+| `plugins/panels/network/Panel.qml:1842,1866` on 4.0.6-1 | the passphrase prompts (the precedent D9 cited) |
+| `plugins/panels/clock/Panel.qml:384,407` on 4.0.6-1 | two fields |
+| `plugins/panels/weather/Panel.qml:616` on 4.0.6-1 | one field |
+| `plugins/panels/tailscale/Panel.qml:602` on 4.0.6-1 | one field |
+| `Ui/MultiSelect.qml:408` on 4.0.6-1 | the filter field |
+| `Ui/SearchableDropdown.qml:206` on 4.0.6-1 | the filter field |
+| `plugins/dev-gallery/GalleryPanel.qml:1338,1359` on 4.0.6-1 | demo fields |
+| `plugins/lock/LockView.qml:147` on 4.0.6-1 | `readOnly: root.authenticatingPassword` -- editable while LOCKED |
+| `plugins/polkit/PolkitAgent.qml:324` on 4.0.6-1 | `readOnly: root.submitted \|\| root.errorFlash` |
+
+[2026-12-06, D-DOC-33, READ on omarchy 4.5.0-3: the same grep finds sixteen
+`TextField {` declarations outside `Ui/TextField.qml` and four `readOnly`
+lines. Beside the table's files, `plugins/agents/Panel.qml` declares three,
+`plugins/panels/elsewhen/CityRow.qml` and `CitySearch.qml` one each, the
+tailscale panel a second, and `plugins/menu/Menu.qml` adds
+`readOnly: root.deleteConfirmOpen`. The table's lines are 4.0.6-1's; the
+plugin's own rule, that its fields are never editable, does not depend on
+them.]
 
 The plugin cannot change any of these; the draft report to Omarchy is the
 first quoted block in `docs/ARCHITECTURE.md` section 6's D-CLIP-1 entry.
@@ -987,8 +1008,8 @@ sha256 prefix `4a4b7694e5b9e0bd`) copied by line range into node with stubs
 for `Util.canonicalWidgetId`, `Util.isPlainObject` and `persistShellConfig`,
 over three stored configurations (the script, `host-undeclared-key.js`, and
 its output sit in the docs lane's scratch; re-run it with
-`sed -n 1078,1117p /usr/share/omarchy/shell/shell.qml > host-updateEntryInline.js && node host-undeclared-key.js`
-after checking the function still ends at line 1117):
+`sed -n 1078,1117p /usr/share/omarchy/shell/shell.qml > host-updateEntryInline.js && node host-undeclared-key.js` (`shell.qml:1078-1117`)
+after checking the function still ends at `shell.qml:1117`):
 
 - **A. The entry is in `bar.layout` only** (the shape `omarchy plugin enable`
   writes). Handed `{id, sourceKey, showLogos, refreshMinutes}` over a stored
@@ -1014,13 +1035,13 @@ after checking the function still ends at line 1117):
   function walks `Util.barSections` (`shell.qml:1114`), so an entry in centerBegin,
   centerEnd or tray is found and written by the host; `setBarWidget` is at
   `services/PluginRegistry.qml:360-402` with `entry[String(key)] = value` at
-  `services/PluginRegistry.qml:397`, and `var entry = { id: key }` at `services/PluginRegistry.qml:558`. Re-run with `sed -n 1107,1146p`.]
+  `services/PluginRegistry.qml:397`, and `var entry = { id: key }` at `services/PluginRegistry.qml:558`. Re-run with `sed -n 1107,1146p` (`shell.qml:1107-1146`).]
 
 [2026-10-31: the line numbers in this record are 4.0.4-1's, where it was
 measured. On omarchy 4.0.6-1 (sha256 prefix `1c390bb1703a8372`) the function
 is unchanged and every line is three further down: `shell.qml:1081-1120`,
 `next` at 1095-1096, `if (!foundInLayout)` at 1105, `if (!dirty) return
-false` at 1117; re-run with `sed -n 1081,1120p`.]
+false` at 1117; re-run with `sed -n 1081,1120p` (`shell.qml:1081-1120`).]
 
 Two neighbouring facts, read rather than run:
 
@@ -1045,12 +1066,13 @@ Two neighbouring facts, read rather than run:
   4.0.6-1), `function
   publicBarConfig() { return JSON.parse(JSON.stringify(shell.barConfig ||
   {})) }`, a deep clone filtered by nothing, handed out by `barConfigFor`
-  (330-333; 333-336 on 4.0.6-1), and `plugins/bar/BarModel.js` `entrySettings` (10-17) copies
-  every key but `id`. `omarchy bar set` stores an undeclared key: `cmd_set` in
-  `/usr/share/omarchy/bin/omarchy-bar` (333-361) passes it to `omarchy-shell
-  shell setBarWidget`, and `services/PluginRegistry.qml` (342-379) checks the
+  (`shell.qml:330-333`; `shell.qml:333-336` on 4.0.6-1), and `entrySettings`
+  (`plugins/bar/BarModel.js:10-17`) copies every key but `id`. On 4.0.4-1
+  `omarchy bar set` stores an undeclared key: `cmd_set` in
+  `/usr/share/omarchy/bin/omarchy-bar:333-361` passes it to `omarchy-shell
+  shell setBarWidget`, and `services/PluginRegistry.qml:342-379` checks the
   location and that the entry is an object, then `entry[String(key)] = value`
-  (379). The manifest's `defaults` never reach an entry (a put entry is `{
+  (`services/PluginRegistry.qml:379`). The manifest's `defaults` never reach an entry (a put entry is `{
   id: key }`, `services/PluginRegistry.qml:526` on 4.0.4-1), and the only host reads of `schema` and
   `defaults` are the registration at `shell.qml:1406-1408` (`shell.qml:1409-1411` on
   4.0.6-1, and still the only ones). `sourceKey`, which
@@ -1542,7 +1564,8 @@ in memory that day, so none of these was observed on a running 4.5.0 shell.
   (new in 4.5.0) floats and tags every window on a floating workspace
   (`default/hypr/workspace-modes.lua:13-26`), and the `omarchy-hyprland-titlebars` 0.2.2-2 package, installed
   by migration `1791403310.sh`, draws a titlebar over each such window with
-  its WINDOW TITLE (`titlebars.so:26`). For the player that title is the
+  its WINDOW TITLE (the plugin `default/hypr/workspace-modes.lua:26` names and
+  loads). For the player that title is the
   channel name, by design (CLAUDE.md rule 5, the MPRIS entry). It is drawn
   by the compositor plugin, which imports no Pango (`nm -D`), so it cannot
   fetch anything; whether it reads markup in a title is UNVERIFIED, and

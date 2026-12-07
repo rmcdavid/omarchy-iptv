@@ -29,8 +29,8 @@ what read well.
 
 1. **The single best idea in the whole batch is not an addition.** All four
    designs, independently, arrived at porting `revealCursor` from Omarchy's
-   own canonical picker (`/usr/share/omarchy/shell/plugins/menu/Menu.qml`
-   :640-661) into the guide's `scrollToCursor` (`Guide.qml:652-654`). Nine
+   own canonical picker (`revealCursor`,
+   `/usr/share/omarchy/shell/plugins/menu/Menu.qml:788`) into the guide's `scrollToCursor` (`Guide.qml:652-654`). Nine
    of twelve judgements named it "bestIdea" or "graft unconditionally". It
    is fifteen lines, zero pixels, zero budget, house code, with the defect
    named verbatim in the house comment: *"Contain alone parks the cursor row

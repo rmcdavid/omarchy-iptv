@@ -1818,7 +1818,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # with one cited line changed (1, that pin alone) and on 13 of 13
 # one-decision mutants (docs/QA-RESULTS.md "D-DOC-33: every living host
 # citation is pinned or dated").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3351}
+# 3351 -> 3371 the same day (D-DOC-33 round 2, lane-dd33b): the net (a
+# number shaped like a line near a host file's name, refused unless the
+# manifest's prose map says what it is), the shift check, the unused
+# reading, and one case for each refusal the code recheck's mutants left
+# green. Red on 042f08af's documents (91 near-misses, 8 continuations) and
+# manifest (58 pins a moved file leaves green), and on 28 of 29 one-decision
+# mutants (the 29th a layer whose twin reads the same line; both broken,
+# red) (docs/QA-RESULTS.md "Round 2 (lane-dd33b, 2026-12-06)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3371}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -60,9 +60,9 @@
 #            `{id}` and its settings are gone (PluginRegistry.qml 588, 557)
 #   install  the shell started with the entry in shell.json and no plugin
 #            installed; then omarchy-plugin-add's install (a clone into a
-#            hidden staging folder, validated, moved into place: its
-#            119-147) under the host's live watcher, and its
-#            `rescanPlugins` straight after (its 149)
+#            hidden staging folder, validated, moved into place:
+#            omarchy-plugin-add:119-147) under the host's live watcher, and
+#            its `rescanPlugins` straight after (omarchy-plugin-add:150)
 #   enableh  the shell started with the plugin disabled the host's way (no
 #            entry: fixture.py), then enablePlugin '{}'
 #   enablel  the shell started with the entry present and the id in
@@ -351,7 +351,7 @@ wait_service() {
   note "no service within $1 s"
   return 1
 }
-# omarchy-plugin-add's install (its 119-147): a clone into a hidden staging
+# omarchy-plugin-add's install (omarchy-plugin-add:119-147): a clone into a hidden staging
 # folder, validated, patched (this rig's console lines; RIGW_PATCH=0 skips
 # it), moved into place.
 install_plugin() {

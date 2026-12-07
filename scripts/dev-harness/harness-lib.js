@@ -440,7 +440,8 @@ function hostPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value)
 }
 
-// shell.qml updateEntryInline (4.0.6 :1081-1120, 4.5.0 :1107-1146), over
+// shell.qml updateEntryInline (shell.qml:1081-1120 on 4.0.6,
+// shell.qml:1107-1146 on 4.5.0), over
 // `sections`: every OBJECT entry in those sections whose id is `id` becomes
 // { id, ...settings } (a bare-string entry has no `.id` and is never
 // matched); when none is found there, a top-level `plugins[]` entry with
@@ -451,7 +452,7 @@ function hostUpdateEntry(shellConfig, sections, id, settings) {
   var key = String(id || "")
   var copy = JSON.parse(JSON.stringify(shellConfig || {}))
   // A missing bar or layout is seeded in 4.5.0's shape, `{ layout: {} }`;
-  // 4.0.6 (:1084-1085) seeds three empty arrays. No walker here or in the
+  // 4.0.6 (shell.qml:1084-1085 there) seeds three empty arrays. No walker here or in the
   // plugin can tell the two apart.
   if (!hostPlainObject(copy.bar)) copy.bar = { layout: {} }
   if (!hostPlainObject(copy.bar.layout)) copy.bar.layout = {}

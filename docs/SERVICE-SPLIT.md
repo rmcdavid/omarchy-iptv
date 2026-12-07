@@ -487,7 +487,7 @@ QA-RESULTS "D-REL-14: call (d), a version change with code-behinds
 cut from its `shell.qml` (Omarchy 4.5.0-3, sha256 pinned) by line range,
 byte for byte, with two adaptations named in its output (`firstPartyDir`
 points at an empty folder, so no first-party plugin or service starts; the
-orphan reaper's `pgrep -f` is `true`) **[2026-11-24, lane-settle-c5d: the reaper's adaptation is in the copied `services/PluginRegistry.qml`, 708-715 (make-root.py's `REAPER`), not in `shell.qml`]**. The folder watcher
+orphan reaper's `pgrep -f` is `true`) **[2026-11-24, lane-settle-c5d: the reaper's adaptation is in the copied `services/PluginRegistry.qml:708-715` (make-root.py's `REAPER`), not in `shell.qml`]**. The folder watcher
 (`PluginRegistry.qml` 726-745) and its 150 ms debounce are the host's,
 unchanged, and the shell starts the way the live launcher starts it
 (`QS_DISABLE_FILE_WATCHER=1`). It ran in one nested headless cage on

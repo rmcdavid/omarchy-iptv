@@ -211,7 +211,7 @@ There are no implicit roles to fall back on either: the UI kit is hand-built
 from Rectangles and MouseAreas. Of 33 components in `Ui/`, only `TextField.qml`
 (a QtQuick Controls `TextField`) and `PanelToolTip.qml` inherit a Controls
 default role. `Ui/ConfirmDialog.qml` builds both of its buttons in a Repeater as
-bare `BorderSurface` with a `Text` inside (:88, :91, :108) and sets no
+bare `BorderSurface` with a `Text` inside (`Ui/ConfirmDialog.qml:89,92,109`) and sets no
 accessibility properties, which is why the two Buttons that
 docs/UX-SOURCES.md 7.1 requires on the remove-source confirmation cannot be
 delivered by annotating the host's component.
@@ -596,7 +596,7 @@ supports out of the box via the `Accessible` attached property.
 inherit a Qt Quick Controls type that supplies a default role; `Ui/Button.qml`
 is a `BorderSurface` (a Rectangle) plus a MouseArea, so clickable things are not
 buttons to AT. `Ui/ConfirmDialog.qml` builds its Cancel and confirm buttons as
-bare `BorderSurface` with a `Text` (lines 88, 91, 108) and no accessibility
+bare `BorderSurface` with a `Text` (`Ui/ConfirmDialog.qml:89,92,109`) and no accessibility
 properties, so a third-party plugin cannot annotate them from outside either.
 
 **Why it is worth fixing at the source.** A plugin can label its own surfaces

@@ -932,12 +932,13 @@ ShellRoot {
 
   // ---- fake host config plumbing, in the real host's SHAPE AND ORDER
   //
-  // /usr/share/omarchy/shell/shell.qml declares, in this order:
-  //   59  property var shellConfig
-  //   66  onShellConfigChanged: ... pluginRegistry.pluginsChanged()
-  //       -> Connections (1052) -> syncPluginApis() (861)
-  //       -> shellApi.barConfig = publicBarConfig() (326 -> shell.barConfig)
-  //   109 readonly property var barConfig: shellConfig.bar
+  // /usr/share/omarchy/shell/shell.qml declares, in this order (omarchy
+  // 4.5.0-3's lines, re-read 2026-12-06, D-DOC-33):
+  //   shell.qml:63  property var shellConfig
+  //   shell.qml:75  onShellConfigChanged: ... pluginRegistry.pluginsChanged()
+  //       -> Connections (shell.qml:1081) -> syncPluginApis() (shell.qml:886)
+  //       -> shellApi.barConfig = publicBarConfig() (shell.qml:340 -> shell.barConfig)
+  //   shell.qml:129 readonly property var barConfig: shellConfig.bar
   // A QML change handler runs BEFORE the bindings that depend on the same
   // property are re-evaluated, so `publicBarConfig()` publishes the bar of
   // the PREVIOUS shellConfig: a plugin sees shell.json one write late. An
@@ -960,12 +961,12 @@ ShellRoot {
     onBarConfigChanged: harness.syncBarWidget()
   }
 
-  // shell.qml persistShellConfig (109-114): a deep copy becomes shellConfig.
+  // shell.qml persistShellConfig (shell.qml:118-127): a deep copy becomes shellConfig.
   function persistShellConfig(nextConfig) {
     fakeHost.shellConfig = JSON.parse(JSON.stringify(nextConfig))
   }
 
-  // shell.qml syncPluginApis (861-881): every plugin api is handed a fresh
+  // shell.qml syncPluginApis (shell.qml:886-909): every plugin api is handed a fresh
   // deep copy of whatever `shell.barConfig` currently reads as.
   function syncPluginApis() {
     // The lagging host reads the `barConfig` binding, which inside
@@ -1002,7 +1003,7 @@ ShellRoot {
     return HarnessLib.entryKey(Model, HarnessLib.hostEntryOf(barConfig, harness.hostSections, harness.pluginId))
   }
 
-  // shell.qml applyShellConfig (76-89) driven by the user config FileView:
+  // shell.qml applyShellConfig (shell.qml:81-98) driven by the user config FileView:
   // a FOREIGN change to shell.json is re-read and assigned a second time.
   // The host's own FileView.setText does not re-trigger its watcher, which
   // is why only external writes get this second assignment.
@@ -1068,7 +1069,8 @@ ShellRoot {
     }
     function toggle(id, payloadJson) { return isPluginOpen(id) ? hide(id) : summon(id, payloadJson) }
     function isPluginOpen(id) { return guideLoader.item ? guideLoader.item.opened === true : false }
-    // shell.qml updateEntryInline (4.0.6 1081-1120, 4.5.0 1107-1146)
+    // shell.qml updateEntryInline (shell.qml:1081-1120 on 4.0.6,
+    // shell.qml:1107-1146 on 4.5.0)
     // exactly, as HarnessLib.hostUpdateEntry (F-HARNESS-100; held to the
     // installed host's own text by tests/Model.test.js): rewrite every
     // object entry with our id in the host's sections in a clone (a

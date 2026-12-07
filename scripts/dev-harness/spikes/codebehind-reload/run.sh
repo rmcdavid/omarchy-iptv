@@ -592,7 +592,7 @@ run_arm() {
     '{version: 1, bar: {layout: {left: [], centerBegin: [], center: [], centerEnd: [], right: [{id: $id, playlistUrl: $pl, refreshMinutes: 120}]}}, plugins: []}' \
     >"$H/home/.config/omarchy/shell.json"
   [[ $git == g4 ]] && printf '[checkout]\n\tworkers = 4\n\tthresholdForParallelism = 1\n' >"$H/home/.gitconfig"
-  # omarchy-plugin-add's install (its 11-12, 119-147): a clone into a hidden
+  # omarchy-plugin-add's install (omarchy-plugin-add:11-12,119-147): a clone into a hidden
   # staging folder, validated, moved into place.
   publish "$from"
   ( export GIT_TERMINAL_PROMPT=0 HOME="$H/home" XDG_CONFIG_HOME="$H/home/.config"

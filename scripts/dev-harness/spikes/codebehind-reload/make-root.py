@@ -7,14 +7,15 @@ quickshell roots, built from the HOST'S OWN TEXT.
 Copies /usr/share/omarchy/shell to OUT/a/shell and OUT/b/shell and writes, as
 each copy's shell.qml, the host's shell.qml cut to the parts that load, reload,
 disable and enable a plugin, with the rig's own block (RIG_BLOCK, rig.qml.in)
-before its closing brace. Root a is the host's lines 1-13 byte for byte, the
+before its closing brace. Root a is the host's shell.qml:1-13 byte for byte, the
 `//@ pragma OmarchyLoadPatch` first among them; root b is the same without
 that one line, which is the root an unpatched Quickshell runs. Nothing is run
 here. The host files are pinned by sha256 (omarchy 4.5.0-3): an update to
 any of them refuses until this list is read against it again.
 
 KEPT, byte for byte, from /usr/share/omarchy/shell/shell.qml:
-   1-23    the header (imports, pragma) through ShellRoot's two registries
+  shell.qml:1-23 the header (imports, pragma) through ShellRoot's two
+           registries
   27-241   config: home, paths, shell.json FileViews and their loaders,
            Component.onCompleted (one line adapted, below), the bar ids
  279-1093  services: serviceHost, the plugin API types and factories
@@ -29,7 +30,8 @@ KEPT, byte for byte, from /usr/share/omarchy/shell/shell.qml:
 1747-1939  the `shell` ShellIpc target: rescanPlugins 1796,
            setPluginEnabled 1815 (omarchy-plugin-disable's call), enablePlugin
            1819 (omarchy-plugin-enable's call), summon, listPlugins; the rig's
-           block goes in before line 1939, the root's closing brace
+           block goes in before the root's closing brace, the last of
+           shell.qml:1938-1939
 LEFT OUT: 24-26 (AppLibrary, BrightnessKeys, BackgroundIntro: launchers,
   brightness keys, the boot intro), 242-278 (the bar itself: Bar.qml and the
   bar-option Loaders, the session's bar), 1094-1101 (the AppLibrary
@@ -72,7 +74,7 @@ none the output is the same, byte for byte, as without this paragraph.
                host's API cache (_pluginShellApis and its descriptors) as
                createScopedPluginShell is about to, and logs it. The block
                must define rigwBeforeApi.
-  --hold-sync  THE RED CONTROL: inserts, as syncPluginApis's (886) first
+  --hold-sync  THE RED CONTROL: inserts, as syncPluginApis's (shell.qml:886) first
                statement, a return while the block's rigHoldSync is true, so
                a service's API keeps the barConfig createObject's property
                map gave it until the block releases it. The block must

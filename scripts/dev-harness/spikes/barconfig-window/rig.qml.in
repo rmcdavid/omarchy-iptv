@@ -2,7 +2,7 @@
   // ===================================================================
   // RIG (barconfig-window, D-HOST-15), not the host's: inserted by
   // ../codebehind-reload/make-root.py before the host shell.qml's closing
-  // brace (its line 1939). It READS the host's state and logs it; it changes
+  // brace (the last of shell.qml:1938-1939). It READS the host's state and logs it; it changes
   // nothing the host does, but for rigHoldSync, which only --hold-sync's
   // inserted line reads (the red control).
   //
