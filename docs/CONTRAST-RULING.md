@@ -149,7 +149,7 @@ The cursor fill is `menu.text` at alpha 0.08 and measures **1.115 to 1.230:1**
 against the row fill in 23 of 23 themes, against WCAG 1.4.11's 3:1 for a state
 indicator. There is no border: the generated `shell.toml` ships
 `menu.selected-border` but no width, and both `Guide.qml:231` and the host's
-`Menu.qml:95` pass a fallback width of 0. So the accent ink is, today, the only
+`Menu.qml:122` pass a fallback width of 0. So the accent ink is, today, the only
 thing that says which row is selected. Raising the fill is counterproductive
 and monotonically so: the failing count goes 8 -> 19 at alpha 0.25 -> 23 at
 0.50, because the fill moves toward the foreground and the accent sits between.
@@ -174,7 +174,7 @@ Four amendments before merge, all from the review and all confirmed here:
 1. **`Guide.qml:2050` passes `selectedText: root.selectedText` to the host's
    `ConfirmDialog`,** whose selected non-destructive button draws
    `selected ? root.selectedText : root.foreground` over `root.selectedBackground`
-   (`ConfirmDialog.qml:101,112`) -- the identical surface pair, failing in the
+   (`ConfirmDialog.qml:102,113`) -- the identical surface pair, failing in the
    identical eight themes, one keypress from the remove-source dialog. The
    design's gate asserts "zero surviving `hasCursor ? root.selectedText`" and
    reports clean over it. Pass `cursorInk` there and add the fifth counter.
@@ -315,7 +315,7 @@ maximum of the design's own per-theme alphas -- and leaves a step of 6.43 median
 twofold. Its rejection still stands on the corrected numbers, 6.4 against 24.1.
 And the carve-out, the one thing called shippable today, is costed against the
 wrong surface: the numeric-zap chip carries its own fill
-(`Style.normalFillFor`, foreground at alpha 0.04, `Style.qml:82,154`), so the
+(`Style.normalFillFor`, foreground at alpha 0.04, `Style.qml:84,156`), so the
 true range is **2.29-5.69 at 0.52 and 6.29-19.78 at full**, not 2.24-5.66 and
 6.66-21.00. That is the wrong-surface error class this lane exists to catch,
 committed inside the lane that names it.
@@ -516,7 +516,7 @@ board row closes as accepted, with the accepted risk named.
 
 ## What none of this fixes
 
-- **F-HOST-1 -- Omarchy's own desktop.** `Menu.qml:1242,1284,1326` and `Clipboard.qml:508`
+- **F-HOST-1 -- Omarchy's own desktop.** `Menu.qml:1520,1562,1605` and `Clipboard.qml:510`
   draw the identical `hasCursor ? Color.menu.selectedText : foreground` over the
   identical fill and fail in the identical eight themes. The launcher and the
   clipboard picker stay as they are. The guide either diverges or waits; this
@@ -527,7 +527,7 @@ board row closes as accepted, with the accepted risk named.
 - **F-RUNG-8 -- The selected fill is still not a state indicator** at 1.115-1.230:1 against
   3:1, in 23 of 23 themes, with no border in any of them. Only the mark
   (decision 3) changes that, and only on the guide's own rows.
-- **D-RUNG-9 -- The host's section headers.** `Ui/PanelSectionHeader.qml:18` is
+- **D-RUNG-9 -- The host's section headers.** `Ui/PanelSectionHeader.qml:19` is
   `Qt.darker(foreground, 1.4)`, instantiated at `Guide.qml:2230` (the GROUPS
   header) and `3173` (Sources form labels): under 4.5:1 in 3 of 23 (everforest
   3.80, gruvbox 4.25, tokyo-night 4.28) and bolder-or-tied than body text in the

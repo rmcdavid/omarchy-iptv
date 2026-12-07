@@ -1,0 +1,3884 @@
+{
+ "comment": "D-DOC-33: every living citation of a host line, pinned or dated. tests/test_host_citations.py reads this; its docstring says what each field means.",
+ "host": "4.5.0-3",
+ "records": {
+  "docs/QA-RESULTS.md": "dated evidence: each section says what was read or measured on its own date",
+  "docs/STATUS.md": "the board and the decisions log: each row and entry carries its own date",
+  "docs/SECURITY-REVIEW.md": "the security review of 2026-10-29 and its rounds, each dated",
+  "docs/CLEANUP-PLAN.md": "a dated plan whose citations are what its readings found that day",
+  "docs/QA-HEADLESS-2026-09-21.md": "one dated pass",
+  "CHANGELOG.md": "release notes, each section dated by its cut"
+ },
+ "recordPatterns": [
+  "scripts/dev-harness/spikes/[^/]+/RESULT[^/]*"
+ ],
+ "excluded": {
+  "tests/fixtures/host-citations.json": "this manifest: it holds every citation as written, as data",
+  "tests/test_host_citations.py": "this check: its cases cite a host made in a temporary folder, as data"
+ },
+ "removedOwnFiles": {
+  "Model.js": "this plugin's model before D-REL-5 (2026-10-12) split it into Model.mjs and model/"
+ },
+ "readings": [
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "name": "README.md",
+   "reading": "own:README.md",
+   "why": "this plugin's README"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "docs/HELPER-SPLIT.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "Detect.js",
+   "reading": "host:shell/plugins/notifications/Detect.js",
+   "why": "the host's notifications Detect.js; tests/fixtures/notify-hosts holds a byte copy"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "Markup.js",
+   "reading": "host:shell/plugins/notifications/Markup.js",
+   "why": "the host's notifications Markup.js; tests/fixtures/notify-hosts holds a byte copy"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "Security.js",
+   "reading": "host:shell/plugins/notifications/Security.js",
+   "why": "the host's notifications Security.js; tests/fixtures/notify-hosts holds a byte copy"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "Service.qml",
+   "reading": "host:shell/plugins/notifications/Service.qml",
+   "why": "the notification sections: the host's plugins/notifications/Service.qml"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "Store.js",
+   "reading": "host:shell/plugins/notifications/Store.js",
+   "why": "the host's notifications Store.js; tests/fixtures/notify-hosts holds a byte copy"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "docs/PLAN-M2.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/QA-A11Y.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/QA-PHASE3.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/QA-PLAYER.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/QA-SOURCES.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/QA-SOURCES.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/QA.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/SERVICE-SPLIT.md",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "docs/SERVICE-SPLIT.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/SPIKE-LIVE-REWIND.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/SPIKE-LIVE-REWIND.md",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "docs/UX.md",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "scripts/check-model-members.py",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "scripts/check-model-members.py",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "scripts/check-model-members.py",
+   "name": "shell.qml",
+   "reading": "own:scripts/dev-harness/shell.qml",
+   "why": "the harness's shell.qml (a count of its Model references)"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "name": "README.md",
+   "reading": "own:README.md",
+   "why": "this plugin's README"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "scripts/dev-harness/README.md",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/config-mode-scenario.sh",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/harness-lib.js",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/shell.qml",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/sources-scenario.sh",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/analyze.py",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/run.sh",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/config-mode/stub-config-verb.py",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/qa-lib-test.sh",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "scripts/qa-player-scenarios.sh",
+   "name": "Service.qml",
+   "reading": "own:Service.qml",
+   "why": "this plugin's service; the host's Service.qml files are cited with their plugins/ prefix"
+  },
+  {
+   "doc": "tests/Model.spec.qml",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "tests/a11y/check_bus.py",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "tests/a11y/host_bar.qml",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "tests/a11y/host_guide.qml",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "tests/fixtures/qa-gs2/verify.js",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "name": "README.md",
+   "reading": "own:README.md",
+   "why": "this plugin's README"
+  },
+  {
+   "doc": "tests/test_config_shield.py",
+   "name": "shell.qml",
+   "reading": "host:shell/shell.qml",
+   "why": "the host's shell/shell.qml; the harness's is cited as scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "tests/test_defect_ledger.py",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "tests/test_fixture_gs2.py",
+   "name": "Model.js",
+   "reading": "own:Model.js",
+   "why": "this plugin's model before D-REL-5; no document here cites a host panel's Model.js bare"
+  },
+  {
+   "doc": "tests/test_model_members.py",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  },
+  {
+   "doc": "tests/test_release.py",
+   "name": "README.md",
+   "reading": "own:README.md",
+   "why": "this plugin's README"
+  },
+  {
+   "doc": "tests/test_theme_names.py",
+   "name": "BarWidget.qml",
+   "reading": "own:BarWidget.qml",
+   "why": "this plugin's bar widget"
+  }
+ ],
+ "citations": [
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "/usr/share/omarchy/default/hypr/envs.lua:14",
+   "count": 1,
+   "lines": "14",
+   "path": "default/hypr/envs.lua",
+   "expect": "hl\\.env\\(\"QT_QPA_PLATFORMTHEME\", \"gtk3\"\\)"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/BorderSurface.qml:7",
+   "count": 1,
+   "lines": "7",
+   "path": "shell/Ui/BorderSurface.qml",
+   "expect": "^Rectangle \\{"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/ConfirmDialog.qml:5",
+   "count": 1,
+   "lines": "5",
+   "path": "shell/Ui/ConfirmDialog.qml",
+   "expect": "^Item \\{"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/PanelActionButton.qml:28",
+   "count": 1,
+   "lines": "28",
+   "path": "shell/Ui/PanelActionButton.qml",
+   "expect": "^BorderSurface \\{"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/Button.qml:21",
+   "count": 1,
+   "lines": "21",
+   "path": "shell/Ui/Button.qml",
+   "expect": "^BorderSurface \\{"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/BarWidget.qml:16",
+   "count": 1,
+   "lines": "16",
+   "path": "shell/Ui/BarWidget.qml",
+   "expect": "^Item \\{"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/TextField.qml:19",
+   "count": 1,
+   "lines": "19",
+   "path": "shell/Ui/TextField.qml",
+   "expect": "^TextField \\{"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Model.js:5555-5561",
+   "count": 1,
+   "lines": "5555-5561",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Model.js:4771",
+   "count": 1,
+   "lines": "4771",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Ui/TextField.qml:40",
+   "count": 1,
+   "lines": "40",
+   "path": "shell/Ui/TextField.qml",
+   "expect": "echoMode: password \\? TextInput\\.Password"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Model.js:4112-4131",
+   "count": 1,
+   "lines": "4112-4131",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "Model.js:5496",
+   "count": 1,
+   "lines": "5496",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:1876-1889",
+   "count": 1,
+   "lines": "1876-1889",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": ":1877",
+   "count": 1,
+   "lines": "1877",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "README.md:150-152",
+   "count": 3,
+   "lines": "150-152",
+   "own": "README.md"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1277-1278",
+   "count": 1,
+   "lines": "1277-1278",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1224-1240",
+   "count": 1,
+   "lines": "1224-1240",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:796",
+   "count": 1,
+   "lines": "796",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1223",
+   "count": 2,
+   "lines": "1223",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:34-35",
+   "count": 1,
+   "lines": "34-35",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1014",
+   "count": 1,
+   "lines": "1014",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:272-318",
+   "count": 1,
+   "lines": "272-318",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:839-840",
+   "count": 1,
+   "lines": "839-840",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:1476",
+   "count": 1,
+   "lines": "1476",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:719-725",
+   "count": 1,
+   "lines": "719-725",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:141",
+   "count": 1,
+   "lines": "141",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:902-909",
+   "count": 1,
+   "lines": "902-909",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:911-951",
+   "count": 1,
+   "lines": "911-951",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1295",
+   "count": 1,
+   "lines": "1295",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:345-355",
+   "count": 1,
+   "lines": "345-355",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "README.md:145-157",
+   "count": 1,
+   "lines": "145-157",
+   "own": "README.md"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1061",
+   "count": 1,
+   "lines": "1061",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1283",
+   "count": 1,
+   "lines": "1283",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1246-1250",
+   "count": 1,
+   "lines": "1246-1250",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1207",
+   "count": 1,
+   "lines": "1207",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1270-1273",
+   "count": 2,
+   "lines": "1270-1273",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:804-819",
+   "count": 1,
+   "lines": "804-819",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:314-318",
+   "count": 1,
+   "lines": "314-318",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "BarWidget.qml:38-39",
+   "count": 1,
+   "lines": "38-39",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:1257-1281",
+   "count": 1,
+   "lines": "1257-1281",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:245-251",
+   "count": 1,
+   "lines": "245-251",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Model.js:759",
+   "count": 1,
+   "lines": "759",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "Service.qml:948",
+   "count": 1,
+   "lines": "948",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:56",
+   "count": 1,
+   "lines": "56",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "omarchy-bar:453",
+   "count": 1,
+   "lines": "453",
+   "path": "bin/omarchy-bar",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:199-201",
+   "count": 1,
+   "lines": "199-201",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:247",
+   "count": 1,
+   "lines": "247",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:933-953",
+   "count": 1,
+   "lines": "933-953",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:53-68",
+   "count": 1,
+   "lines": "53-68",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Model.js:194-229",
+   "count": 1,
+   "lines": "194-229",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:710-755",
+   "count": 1,
+   "lines": "710-755",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Ui/KeyboardPanel.qml:142",
+   "count": 1,
+   "lines": "142",
+   "path": "shell/Ui/KeyboardPanel.qml",
+   "expect": "WlrLayershell\\.keyboardFocus: open"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "plugins/panels/network/Panel.qml:2012-2036",
+   "count": 1,
+   "lines": "2012-2036",
+   "path": "shell/plugins/panels/network/Panel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Ui/TextField.qml:19",
+   "count": 1,
+   "lines": "19",
+   "path": "shell/Ui/TextField.qml",
+   "expect": "^TextField \\{"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:422-430",
+   "count": 1,
+   "lines": "422-430",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Model.js:749-796",
+   "count": 1,
+   "lines": "749-796",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:926",
+   "count": 1,
+   "lines": "926",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:436, 448, 453, 224, 532, 896",
+   "count": 1,
+   "lines": "436, 448, 453, 224, 532, 896",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Model.js:1138-1165",
+   "count": 1,
+   "lines": "1138-1165",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "services/PluginShellApi.qml:62-64",
+   "count": 1,
+   "lines": "62-64",
+   "path": "shell/services/PluginShellApi.qml",
+   "expect": "function updateEntryInline\\(id, settings\\)"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "shell.qml:673-678",
+   "count": 1,
+   "lines": "673-678",
+   "path": "shell/shell.qml",
+   "expect": "_updateSettings: function\\(requestedId, settings\\)"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:671-678",
+   "count": 1,
+   "lines": "671-678",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:965-977, 833-846",
+   "count": 1,
+   "lines": "965-977, 833-846",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Ui/TextField.qml:25",
+   "count": 1,
+   "lines": "25",
+   "path": "shell/Ui/TextField.qml",
+   "expect": "property bool password"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "plugins/panels/network/Panel.qml:1120-1127",
+   "count": 1,
+   "lines": "1120-1127",
+   "path": "shell/plugins/panels/network/Panel.qml",
+   "expect": "PanelKeyCatcher \\{"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "services/PluginRegistry.qml:558",
+   "count": 1,
+   "lines": "558",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "var entry = \\{ id: key \\}"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml:757-766",
+   "count": 1,
+   "lines": "757-766",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "shell.qml:1143",
+   "count": 1,
+   "lines": "1143",
+   "path": "shell/shell.qml",
+   "expect": "if \\(!dirty\\) return false"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "services/PluginRegistry.qml:360-402",
+   "count": 1,
+   "lines": "360-402",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "entry\\[String\\(key\\)\\] = value"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Model.js 6",
+   "count": 1,
+   "lines": "6",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "Service.qml 6",
+   "count": 1,
+   "lines": "6",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "/usr/share/omarchy/shell/shell.qml:326-328",
+   "count": 1,
+   "lines": "326-328",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "services/PluginRegistry.qml:526",
+   "count": 1,
+   "lines": "526",
+   "path": "shell/services/PluginRegistry.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "shell.qml:1406-1408",
+   "count": 1,
+   "lines": "1406-1408",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Bar.qml:354-357",
+   "count": 1,
+   "lines": "354-357",
+   "path": "shell/plugins/bar/Bar.qml",
+   "expect": "root\\.shell\\.pluginShellForId\\(moduleName\\)"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "shell.qml:1414",
+   "count": 1,
+   "lines": "1414",
+   "path": "shell/shell.qml",
+   "expect": "if \\(\"service\" in item\\) item\\.service = shell\\.serviceFor\\("
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "services/PluginRegistry.qml:360-402",
+   "count": 1,
+   "lines": "360-402",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "entry\\[String\\(key\\)\\] = value"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "shell.qml:151",
+   "count": 1,
+   "lines": "151",
+   "path": "shell/shell.qml",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-refresh-config:42",
+   "count": 1,
+   "lines": "42",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-refresh-config:33",
+   "count": 1,
+   "lines": "33",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-reinstall-configs:19",
+   "count": 1,
+   "lines": "19",
+   "path": "bin/omarchy-reinstall-configs",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-upgrade-to-quattro:1794,1797,1798,1802",
+   "count": 1,
+   "lines": "1794,1797,1798,1802",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-upgrade-to-quattro:2454",
+   "count": 1,
+   "lines": "2454",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-shell-config:60-62",
+   "count": 1,
+   "lines": "60-62",
+   "path": "bin/omarchy-shell-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-refresh-config:32",
+   "count": 1,
+   "lines": "32",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-refresh-config:36",
+   "count": 1,
+   "lines": "36",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-upgrade-to-quattro:1721",
+   "count": 1,
+   "lines": "1721",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "omarchy-upgrade-to-quattro:391",
+   "count": 1,
+   "lines": "391",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:199-201",
+   "count": 1,
+   "lines": "199-201",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:247",
+   "count": 1,
+   "lines": "247",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:170",
+   "count": 1,
+   "lines": "170",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:4005",
+   "count": 1,
+   "lines": "4005",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:4832",
+   "count": 1,
+   "lines": "4832",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Model.js:10484",
+   "count": 1,
+   "lines": "10484",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": ":10500",
+   "count": 1,
+   "lines": "10500",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Model.js:10399",
+   "count": 1,
+   "lines": "10399",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Model.js:10411",
+   "count": 1,
+   "lines": "10411",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:1856",
+   "count": 1,
+   "lines": "1856",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Model.js:10329",
+   "count": 1,
+   "lines": "10329",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Model.js:10348",
+   "count": 1,
+   "lines": "10348",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Service.qml:5208",
+   "count": 1,
+   "lines": "5208",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/panels/network/Panel.qml:1841",
+   "count": 1,
+   "lines": "1841",
+   "path": "shell/plugins/panels/network/Panel.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/panels/network/Panel.qml:1865",
+   "count": 1,
+   "lines": "1865",
+   "path": "shell/plugins/panels/network/Panel.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/panels/clock/Panel.qml:381",
+   "count": 1,
+   "lines": "381",
+   "path": "shell/plugins/panels/clock/Panel.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/panels/clock/Panel.qml:404",
+   "count": 1,
+   "lines": "404",
+   "path": "shell/plugins/panels/clock/Panel.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/panels/weather/Panel.qml:615",
+   "count": 1,
+   "lines": "615",
+   "path": "shell/plugins/panels/weather/Panel.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/panels/tailscale/Panel.qml:601",
+   "count": 1,
+   "lines": "601",
+   "path": "shell/plugins/panels/tailscale/Panel.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Ui/MultiSelect.qml:407",
+   "count": 1,
+   "lines": "407",
+   "path": "shell/Ui/MultiSelect.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Ui/SearchableDropdown.qml:205",
+   "count": 1,
+   "lines": "205",
+   "path": "shell/Ui/SearchableDropdown.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Ui/NumberField.qml:80",
+   "count": 1,
+   "lines": "80",
+   "path": "shell/Ui/NumberField.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/lock/LockView.qml:146",
+   "count": 1,
+   "lines": "146",
+   "path": "shell/plugins/lock/LockView.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "plugins/polkit/PolkitAgent.qml:323",
+   "count": 1,
+   "lines": "323",
+   "path": "shell/plugins/polkit/PolkitAgent.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE.md",
+   "cite": "Bar.qml:358-362",
+   "count": 1,
+   "lines": "358-362",
+   "path": "shell/plugins/bar/Bar.qml",
+   "expect": "service-less entry facade"
+  },
+  {
+   "doc": "docs/CONTRAST-RULING.md",
+   "cite": "Menu.qml:122",
+   "count": 1,
+   "lines": "122",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "Border\\.surfaceSpec\\(\"menu\", \"selected-border\", selectedBorder, 0\\)"
+  },
+  {
+   "doc": "docs/CONTRAST-RULING.md",
+   "cite": "ConfirmDialog.qml:102,113",
+   "count": 1,
+   "lines": "102,113",
+   "path": "shell/Ui/ConfirmDialog.qml",
+   "expect": [
+    "root\\.selectedBackground",
+    "selected \\? root\\.selectedText : root\\.foreground"
+   ]
+  },
+  {
+   "doc": "docs/CONTRAST-RULING.md",
+   "cite": "Style.qml:84,156",
+   "count": 1,
+   "lines": "84,156",
+   "path": "shell/Commons/Style.qml",
+   "expect": [
+    "\"normal-fill-alpha\", 0\\.04",
+    "function normalFillFor\\("
+   ]
+  },
+  {
+   "doc": "docs/CONTRAST-RULING.md",
+   "cite": "Menu.qml:1520,1562,1605",
+   "count": 1,
+   "lines": "1520,1562,1605",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "hasCursor \\? root\\.selectedText : root\\.foreground"
+  },
+  {
+   "doc": "docs/CONTRAST-RULING.md",
+   "cite": "Clipboard.qml:510",
+   "count": 1,
+   "lines": "510",
+   "path": "shell/plugins/clipboard/Clipboard.qml",
+   "expect": "hasCursor \\? root\\.selectedText : root\\.foreground"
+  },
+  {
+   "doc": "docs/CONTRAST-RULING.md",
+   "cite": "Ui/PanelSectionHeader.qml:19",
+   "count": 1,
+   "lines": "19",
+   "path": "shell/Ui/PanelSectionHeader.qml",
+   "expect": "Qt\\.darker\\(foreground, 1\\.4\\)"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:51-54",
+   "count": 1,
+   "lines": "51-54",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:313-314",
+   "count": 2,
+   "lines": "313-314",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:651",
+   "count": 1,
+   "lines": "651",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:481-503",
+   "count": 1,
+   "lines": "481-503",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1549",
+   "count": 1,
+   "lines": "1549",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:306-333",
+   "count": 1,
+   "lines": "306-333",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:253-261",
+   "count": 1,
+   "lines": "253-261",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:646-661",
+   "count": 1,
+   "lines": "646-661",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:645-657",
+   "count": 1,
+   "lines": "645-657",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:659-661",
+   "count": 1,
+   "lines": "659-661",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:1309-1323",
+   "count": 1,
+   "lines": "1309-1323",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:145-149",
+   "count": 1,
+   "lines": "145-149",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:25",
+   "count": 1,
+   "lines": "25",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "PanelKeyCatcher.qml:96-98",
+   "count": 2,
+   "lines": "96-98",
+   "path": "shell/Ui/PanelKeyCatcher.qml",
+   "expect": "textKey\\(event\\.text, event\\.modifiers\\)"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:682",
+   "count": 1,
+   "lines": "682",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:1830-1854",
+   "count": 1,
+   "lines": "1830-1854",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:1841-1846",
+   "count": 1,
+   "lines": "1841-1846",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:292-298",
+   "count": 1,
+   "lines": "292-298",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "BarWidget.qml:100",
+   "count": 1,
+   "lines": "100",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:407-424",
+   "count": 1,
+   "lines": "407-424",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1428",
+   "count": 1,
+   "lines": "1428",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1207-1226",
+   "count": 1,
+   "lines": "1207-1226",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:79-83",
+   "count": 1,
+   "lines": "79-83",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": ":1090-1100",
+   "count": 1,
+   "lines": "1090-1100",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1108",
+   "count": 1,
+   "lines": "1108",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:79",
+   "count": 1,
+   "lines": "79",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1103-1113",
+   "count": 1,
+   "lines": "1103-1113",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Service.qml:56-63",
+   "count": 1,
+   "lines": "56-63",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "BarWidget.qml:35",
+   "count": 1,
+   "lines": "35",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1370",
+   "count": 1,
+   "lines": "1370",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:1413-1418",
+   "count": 1,
+   "lines": "1413-1418",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:2864-3094",
+   "count": 1,
+   "lines": "2864-3094",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "Model.js:907-914",
+   "count": 1,
+   "lines": "907-914",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-03-CHANNEL-NUMBERS.md",
+   "cite": "PanelKeyCatcher.qml:53-99",
+   "count": 1,
+   "lines": "53-99",
+   "path": "shell/Ui/PanelKeyCatcher.qml",
+   "expect": "Keys\\.onPressed: function\\(event\\)"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "/usr/share/omarchy/default/hypr/toggles.lua:4-17",
+   "count": 1,
+   "lines": "4-17",
+   "path": "default/hypr/toggles.lua",
+   "expect": "\"/omarchy/toggles/hypr\""
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "/usr/share/omarchy/bin/omarchy-capture-webcam-resize:31-57,143-149",
+   "count": 1,
+   "lines": "31-57,143-149",
+   "path": "bin/omarchy-capture-webcam-resize",
+   "expect": [
+    "hyprctl clients -j",
+    "window=\"address:\\$address\""
+   ]
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "omarchy-capture-webcam-resize:146-151",
+   "count": 1,
+   "lines": "146-151",
+   "path": "bin/omarchy-capture-webcam-resize",
+   "expect": "resizewindowpixel \"exact "
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "contrib/windows.lua:7",
+   "count": 1,
+   "lines": "7",
+   "own": "contrib/windows.lua"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:2713-2728",
+   "count": 1,
+   "lines": "2713-2728",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:1905-1925",
+   "count": 1,
+   "lines": "1905-1925",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Service.qml:1659-1663",
+   "count": 1,
+   "lines": "1659-1663",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": ":1667-1676",
+   "count": 1,
+   "lines": "1667-1676",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:2403",
+   "count": 1,
+   "lines": "2403",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Service.qml:2799-2806",
+   "count": 1,
+   "lines": "2799-2806",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": ":2900-2910",
+   "count": 1,
+   "lines": "2900-2910",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Service.qml:2953-2985",
+   "count": 1,
+   "lines": "2953-2985",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "omarchy-hyprland-window-pop:24-25",
+   "count": 1,
+   "lines": "24-25",
+   "path": "bin/omarchy-hyprland-window-pop",
+   "expect": "hl\\.dsp\\.window\\.pin[^\\n]*\\n[^\\n]*hl\\.dsp\\.window\\.float"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "omarchy-capture-webcam-resize:46-57,137-141",
+   "count": 1,
+   "lines": "46-57,137-141",
+   "path": "bin/omarchy-capture-webcam-resize",
+   "expect": [
+    "monitor_width",
+    "target_x=\\$\\(\\(anchor_x"
+   ]
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "pip.lua:9",
+   "count": 1,
+   "lines": "9",
+   "path": "default/hypr/apps/pip.lua",
+   "expect": "monitor_h\\*0\\.04"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:142-162",
+   "count": 1,
+   "lines": "142-162",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Service.qml:1660",
+   "count": 1,
+   "lines": "1660",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:3412",
+   "count": 1,
+   "lines": "3412",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:3315",
+   "count": 1,
+   "lines": "3315",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": ":3685",
+   "count": 1,
+   "lines": "3685",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88",
+   "count": 2,
+   "lines": "86-88",
+   "path": "shell/Ui/PanelKeyCatcher.qml",
+   "expect": "returnRequested\\(\\)\\n\\s*activateRequested\\(\\); event\\.accepted = true"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Ui/PanelKeyCatcher.qml:43-44",
+   "count": 2,
+   "lines": "43-44",
+   "path": "shell/Ui/PanelKeyCatcher.qml",
+   "expect": "signal activateRequested\\(\\)\\n\\s*signal returnRequested\\(\\)"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "apps/pip.lua:6",
+   "count": 1,
+   "lines": "6",
+   "path": "default/hypr/apps/pip.lua",
+   "expect": "size = \\{ 600, 338 \\}"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "apps/webcam-overlay.lua:4",
+   "count": 1,
+   "lines": "4",
+   "path": "default/hypr/apps/webcam-overlay.lua",
+   "expect": "size = \\{ \""
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "apps/system.lua:4",
+   "count": 1,
+   "lines": "4",
+   "path": "default/hypr/apps/system.lua",
+   "expect": "size = \\{ 875, 600 \\}"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": ":28",
+   "count": 1,
+   "lines": "28",
+   "path": "default/hypr/apps/system.lua",
+   "expect": "size = \\{ 920, 480 \\}"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "hyprland.lua:22",
+   "count": 1,
+   "lines": "22",
+   "path": "config/hypr/hyprland.lua",
+   "expect": "require\\(\"hypr\\.looknfeel\"\\)"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "default/hypr/windows.lua:25",
+   "count": 1,
+   "lines": "25",
+   "path": "default/hypr/windows.lua",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "PluginBarApi.qml:97-99",
+   "count": 1,
+   "lines": "97-99",
+   "path": "shell/Ui/PluginBarApi.qml",
+   "expect": "function run\\(command\\)"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Bar.qml:1038-1042",
+   "count": 1,
+   "lines": "1038-1042",
+   "path": "shell/plugins/bar/Bar.qml",
+   "expect": "Util\\.execDetached\\(command\\)"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Util.qml:68-70",
+   "count": 1,
+   "lines": "68-70",
+   "path": "shell/Commons/Util.qml",
+   "expect": "Quickshell\\.execDetached\\(\\[\"bash\", \"-lc\", command\\]\\)"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "default/hypr/windows.lua:6,25",
+   "count": 1,
+   "lines": "6,25",
+   "path": "default/hypr/windows.lua",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "apps/system.lua:40-51",
+   "count": 1,
+   "lines": "40-51",
+   "path": "default/hypr/apps/system.lua",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "Model.js:2945-2947",
+   "count": 1,
+   "lines": "2945-2947",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-reinstall-configs:19",
+   "count": 2,
+   "lines": "19",
+   "path": "bin/omarchy-reinstall-configs",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-plugin-enable:85",
+   "count": 2,
+   "lines": "85",
+   "path": "bin/omarchy-plugin-enable",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-refresh-config:42",
+   "count": 1,
+   "lines": "42",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-refresh-config:33",
+   "count": 1,
+   "lines": "33",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-upgrade-to-quattro:1798,1802",
+   "count": 1,
+   "lines": "1798,1802",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-upgrade-to-quattro:1819",
+   "count": 1,
+   "lines": "1819",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-shell-config:60-62",
+   "count": 1,
+   "lines": "60-62",
+   "path": "bin/omarchy-shell-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-bar:164,166,188,218",
+   "count": 1,
+   "lines": "164,166,188,218",
+   "path": "bin/omarchy-bar",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-bar:250",
+   "count": 1,
+   "lines": "250",
+   "path": "bin/omarchy-bar",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-bar:252",
+   "count": 1,
+   "lines": "252",
+   "path": "bin/omarchy-bar",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-dock:10",
+   "count": 1,
+   "lines": "10",
+   "path": "bin/omarchy-dock",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-dock:41,65,79,94,102",
+   "count": 1,
+   "lines": "41,65,79,94,102",
+   "path": "bin/omarchy-dock",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-refresh-shell:9",
+   "count": 1,
+   "lines": "9",
+   "path": "bin/omarchy-refresh-shell",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-upgrade-to-quattro:2454",
+   "count": 1,
+   "lines": "2454",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:149-151",
+   "count": 1,
+   "lines": "149-151",
+   "path": "shell/shell.qml",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-bar:453",
+   "count": 1,
+   "lines": "453",
+   "path": "bin/omarchy-bar",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "utilities.lua:120",
+   "count": 1,
+   "lines": "120",
+   "path": "default/hypr/bindings/utilities.lua",
+   "expect": "\"SUPER \\+ SHIFT \\+ T\", \"Activity\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "utilities.lua:17",
+   "count": 1,
+   "lines": "17",
+   "path": "default/hypr/bindings/utilities.lua",
+   "expect": "\"SUPER \\+ CTRL \\+ T\", \"Theme menu\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "input-method.lua:20",
+   "count": 1,
+   "lines": "20",
+   "path": "default/hypr/bindings/input-method.lua",
+   "expect": "\"SUPER \\+ SHIFT \\+ I\", \"Switch input language back\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "applications.lua:14",
+   "count": 1,
+   "lines": "14",
+   "path": "default/hypr/bindings/applications.lua",
+   "expect": "\"SUPER \\+ SHIFT \\+ Q\", \"Calculator\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "default/hypr/helpers.lua:138",
+   "count": 1,
+   "lines": "138",
+   "path": "default/hypr/helpers.lua",
+   "expect": "^function o\\.bind\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":154",
+   "count": 1,
+   "lines": "154",
+   "path": "default/hypr/helpers.lua",
+   "expect": "^function o\\.rebind\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "tiling.lua:58,60",
+   "count": 1,
+   "lines": "58,60",
+   "path": "default/hypr/bindings/tiling.lua",
+   "expect": "^o\\.bind\\(\"ALT \\+ TAB\","
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "helpers.lua:106-108",
+   "count": 1,
+   "lines": "106-108",
+   "path": "default/hypr/helpers.lua",
+   "expect": "value\\.ipc:match\\(\"\\^\\(\\[\\^\\.\\]\\+\\)%\\."
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Commons/Util.qml:179",
+   "count": 2,
+   "lines": "179",
+   "path": "shell/Commons/Util.qml",
+   "expect": "barSections: \\[\"left\", \"centerBegin\", \"center\", \"centerEnd\", \"right\", \"tray\"\\]"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "services/PluginRegistry.qml:75",
+   "count": 2,
+   "lines": "75",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "Util\\.barSections\\.indexOf\\(defaultSection\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "services/PluginRegistry.qml:194-200",
+   "count": 1,
+   "lines": "194-200",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "section !== \"center\" \\? section : \"centerEnd\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1081",
+   "count": 1,
+   "lines": "1081",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1107-1146",
+   "count": 2,
+   "lines": "1107-1146",
+   "path": "shell/shell.qml",
+   "expect": "function updateEntryInline\\(moduleName, settings\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1143",
+   "count": 2,
+   "lines": "1143",
+   "path": "shell/shell.qml",
+   "expect": "if \\(!dirty\\) return false"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:118",
+   "count": 1,
+   "lines": "118",
+   "path": "shell/shell.qml",
+   "expect": "function persistShellConfig\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1114",
+   "count": 3,
+   "lines": "1114",
+   "path": "shell/shell.qml",
+   "expect": "var sections = Util\\.barSections"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:340",
+   "count": 1,
+   "lines": "340",
+   "path": "shell/shell.qml",
+   "expect": "function publicBarConfig\\(\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1123",
+   "count": 1,
+   "lines": "1123",
+   "path": "shell/shell.qml",
+   "expect": "if \\(JSON\\.stringify\\(arr\\[i\\]\\) !== JSON\\.stringify\\(next\\)\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1136",
+   "count": 1,
+   "lines": "1136",
+   "path": "shell/shell.qml",
+   "expect": "if \\(JSON\\.stringify\\(copy\\.plugins\\[j\\]\\) !== JSON\\.stringify\\(pnext\\)\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Bar.qml:1352",
+   "count": 1,
+   "lines": "1352",
+   "path": "shell/plugins/bar/Bar.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Bar.qml:1922",
+   "count": 1,
+   "lines": "1922",
+   "path": "shell/plugins/bar/Bar.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/PanelSectionHeader.qml:18",
+   "count": 1,
+   "lines": "18",
+   "path": "shell/Ui/PanelSectionHeader.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/ConfirmDialog.qml:73",
+   "count": 1,
+   "lines": "73",
+   "path": "shell/Ui/ConfirmDialog.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":110",
+   "count": 1,
+   "lines": "110",
+   "path": "shell/Ui/ConfirmDialog.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/bar/Bar.qml:1922",
+   "count": 1,
+   "lines": "1922",
+   "path": "shell/plugins/bar/Bar.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/bar/widgets/ActiveWindow.qml:33",
+   "count": 1,
+   "lines": "33",
+   "path": "shell/plugins/bar/widgets/ActiveWindow.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/notifications/Toast.qml:390",
+   "count": 1,
+   "lines": "390",
+   "path": "shell/plugins/notifications/Toast.qml",
+   "expect": "textFormat: Text\\.PlainText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":397",
+   "count": 1,
+   "lines": "397",
+   "path": "shell/plugins/notifications/Toast.qml",
+   "expect": "text: .*card\\.row\\.summary"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/notifications/Toast.qml:506",
+   "count": 1,
+   "lines": "506",
+   "path": "shell/plugins/notifications/Toast.qml",
+   "expect": "textFormat: Text\\.StyledText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":507",
+   "count": 1,
+   "lines": "507",
+   "path": "shell/plugins/notifications/Toast.qml",
+   "expect": "text: .*card\\.row\\.bodyRich"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Store.js:120",
+   "count": 2,
+   "lines": "120",
+   "path": "shell/plugins/notifications/Store.js",
+   "expect": "bodyRich = Markup\\.render\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/notifications/components/NotificationCard.qml:167",
+   "count": 1,
+   "lines": "167",
+   "path": "shell/plugins/notifications/components/NotificationCard.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":185",
+   "count": 1,
+   "lines": "185",
+   "path": "shell/plugins/notifications/components/NotificationCard.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Markup.js:13-37",
+   "count": 1,
+   "lines": "13-37",
+   "path": "shell/plugins/notifications/Markup.js",
+   "expect": "function decodeEntities\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Markup.js:8",
+   "count": 1,
+   "lines": "8",
+   "path": "shell/plugins/notifications/Markup.js",
+   "expect": "ENTITIES = .*amp.*lt.*gt.*quot.*apos.*nbsp"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Markup.js:39-44",
+   "count": 1,
+   "lines": "39-44",
+   "path": "shell/plugins/notifications/Markup.js",
+   "expect": "function escapeAll\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Markup.js:48-65",
+   "count": 1,
+   "lines": "48-65",
+   "path": "shell/plugins/notifications/Markup.js",
+   "expect": "function unescapeAllowed\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":6",
+   "count": 1,
+   "lines": "6",
+   "path": "shell/plugins/notifications/Markup.js",
+   "expect": "ALLOWED = "
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Markup.js:87-92",
+   "count": 1,
+   "lines": "87-92",
+   "path": "shell/plugins/notifications/Markup.js",
+   "expect": "function linkify\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Security.js:40",
+   "count": 1,
+   "lines": "40",
+   "path": "shell/plugins/notifications/Security.js",
+   "expect": "function safeExternalUrl\\(raw\\) \\{ return /\\^mailto:/i\\.test\\(raw\\) \\? safeMailtoUrl\\(raw\\) : safeHttpUrl\\(raw\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Security.js:33-39",
+   "count": 1,
+   "lines": "33-39",
+   "path": "shell/plugins/notifications/Security.js",
+   "expect": "function safeMailtoUrl\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Security.js:19-32",
+   "count": 1,
+   "lines": "19-32",
+   "path": "shell/plugins/notifications/Security.js",
+   "expect": "function safeHttpUrl\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Toast.qml:516",
+   "count": 1,
+   "lines": "516",
+   "path": "shell/plugins/notifications/Toast.qml",
+   "expect": "onLinkActivated: .*Security\\.openExternalUrl\\(url\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Security.js:45-48",
+   "count": 1,
+   "lines": "45-48",
+   "path": "shell/plugins/notifications/Security.js",
+   "expect": "Qt\\.openUrlExternally\\(safe\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1071-1094",
+   "count": 1,
+   "lines": "1071-1094",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "function activate\\(key, instant\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:78-89",
+   "count": 1,
+   "lines": "78-89",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "safeHttpUrl"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:859-869",
+   "count": 1,
+   "lines": "859-869",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "function actOnNewest\\(\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1358-1359",
+   "count": 1,
+   "lines": "1358-1359",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "bodyHyperlinksSupported: true"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/notifications/Service.qml:936",
+   "count": 1,
+   "lines": "936",
+   "path": "shell/plugins/notifications/Service.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:93-102",
+   "count": 1,
+   "lines": "93-102",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "function scan\\(summary, body\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:8",
+   "count": 1,
+   "lines": "8",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "var CODE_WORDS = "
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:18-19",
+   "count": 1,
+   "lines": "18-19",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "NEAR_AFTER"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:11",
+   "count": 1,
+   "lines": "11",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "var CODE_SHAPE = "
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":14",
+   "count": 1,
+   "lines": "14",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "var CODE_ALNUM = "
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:63",
+   "count": 1,
+   "lines": "63",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "// a year"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Detect.js:23-29",
+   "count": 1,
+   "lines": "23-29",
+   "path": "shell/plugins/notifications/Detect.js",
+   "expect": "function isProductName\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Delivery.js:45-50",
+   "count": 1,
+   "lines": "45-50",
+   "path": "shell/plugins/notifications/Delivery.js",
+   "expect": "function quietReason\\(row, doNotDisturb\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "1792648436.sh:14",
+   "count": 1,
+   "lines": "14",
+   "path": "migrations/1792648436.sh",
+   "expect": "\"codesBypassQuiet\":true"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Delivery.js:21-33",
+   "count": 1,
+   "lines": "21-33",
+   "path": "shell/plugins/notifications/Delivery.js",
+   "expect": "function deeds\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:866",
+   "count": 1,
+   "lines": "866",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "runDeed\\(key, 0\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1112-1118",
+   "count": 1,
+   "lines": "1112-1118",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "wl-copy.*--sensitive|--sensitive"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1121-1137",
+   "count": 1,
+   "lines": "1121-1137",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "60"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":1151-1153",
+   "count": 1,
+   "lines": "1151-1153",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "900"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Store.js:289-307",
+   "count": 1,
+   "lines": "289-307",
+   "path": "shell/plugins/notifications/Store.js",
+   "expect": "function sanitiseForPersistence\\("
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1163-1170",
+   "count": 1,
+   "lines": "1163-1170",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "quiet\\.json"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1284-1330",
+   "count": 1,
+   "lines": "1284-1330",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "atomicWrites: true"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Store.js:149-151",
+   "count": 1,
+   "lines": "149-151",
+   "path": "shell/plugins/notifications/Store.js",
+   "expect": "var RETENTION_HOURS = 24"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Store.js:154-155",
+   "count": 1,
+   "lines": "154-155",
+   "path": "shell/plugins/notifications/Store.js",
+   "expect": "16384"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":126-138",
+   "count": 1,
+   "lines": "126-138",
+   "path": "shell/plugins/notifications/Store.js",
+   "expect": "function restored\\(entry\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:1179-1190",
+   "count": 1,
+   "lines": "1179-1190",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "transient"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-refresh-config:22,32",
+   "count": 1,
+   "lines": "22,32",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-refresh-config:36",
+   "count": 1,
+   "lines": "36",
+   "path": "bin/omarchy-refresh-config",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-upgrade-to-quattro:1721",
+   "count": 1,
+   "lines": "1721",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "omarchy-upgrade-to-quattro:391",
+   "count": 1,
+   "lines": "391",
+   "path": "bin/omarchy-upgrade-to-quattro",
+   "expect": "@test_doc_host_mode"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/FilterInput.qml:6",
+   "count": 3,
+   "lines": "6",
+   "path": "shell/Ui/FilterInput.qml",
+   "expect": "^TextInput \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/menu/manifest.json:12",
+   "count": 1,
+   "lines": "12",
+   "path": "shell/plugins/menu/manifest.json",
+   "expect": "\"keepLoaded\": true"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/menu/Menu.qml:1273",
+   "count": 1,
+   "lines": "1273",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "OverlayWindow \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":1403",
+   "count": 1,
+   "lines": "1403",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "FilterInput \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/menu/Menu.qml:1410",
+   "count": 1,
+   "lines": "1410",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "readOnly: root\\.deleteConfirmOpen"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/agents/Panel.qml:1262, 1330, 1887",
+   "count": 1,
+   "lines": "1262, 1330, 1887",
+   "path": "shell/plugins/agents/Panel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/dev-gallery/GalleryPanel.qml:1338, 1359",
+   "count": 1,
+   "lines": "1338, 1359",
+   "path": "shell/plugins/dev-gallery/GalleryPanel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/lock/LockView.qml:152",
+   "count": 1,
+   "lines": "152",
+   "path": "shell/plugins/lock/LockView.qml",
+   "expect": "TextInput \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/lock/LockView.qml:166",
+   "count": 1,
+   "lines": "166",
+   "path": "shell/plugins/lock/LockView.qml",
+   "expect": "readOnly: root\\.authenticatingPassword"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/menu/Menu.qml:1403",
+   "count": 2,
+   "lines": "1403",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "FilterInput \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/panels/clock/Panel.qml:402, 426",
+   "count": 1,
+   "lines": "402, 426",
+   "path": "shell/plugins/panels/clock/Panel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/panels/elsewhen/CityRow.qml:254",
+   "count": 1,
+   "lines": "254",
+   "path": "shell/plugins/panels/elsewhen/CityRow.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/panels/elsewhen/CitySearch.qml:102",
+   "count": 1,
+   "lines": "102",
+   "path": "shell/plugins/panels/elsewhen/CitySearch.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/panels/network/Panel.qml:2012, 2036",
+   "count": 1,
+   "lines": "2012, 2036",
+   "path": "shell/plugins/panels/network/Panel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/panels/tailscale/Panel.qml:736, 825",
+   "count": 1,
+   "lines": "736, 825",
+   "path": "shell/plugins/panels/tailscale/Panel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/panels/weather/Panel.qml:671",
+   "count": 1,
+   "lines": "671",
+   "path": "shell/plugins/panels/weather/Panel.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/polkit/PolkitAgent.qml:314",
+   "count": 1,
+   "lines": "314",
+   "path": "shell/plugins/polkit/PolkitAgent.qml",
+   "expect": "TextInput \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":328",
+   "count": 1,
+   "lines": "328",
+   "path": "shell/plugins/polkit/PolkitAgent.qml",
+   "expect": "readOnly: root\\.submitted \\|\\| root\\.errorFlash"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/MultiSelect.qml:418",
+   "count": 1,
+   "lines": "418",
+   "path": "shell/Ui/MultiSelect.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/SearchableDropdown.qml:210",
+   "count": 1,
+   "lines": "210",
+   "path": "shell/Ui/SearchableDropdown.qml",
+   "expect": "TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/TextField.qml:19",
+   "count": 1,
+   "lines": "19",
+   "path": "shell/Ui/TextField.qml",
+   "expect": "^TextField \\{"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "input-method.lua:19-20",
+   "count": 1,
+   "lines": "19-20",
+   "path": "default/hypr/bindings/input-method.lua",
+   "expect": "\"SUPER \\+ I\", \"Switch input language\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "NumberField.qml:81",
+   "count": 1,
+   "lines": "81",
+   "path": "shell/Ui/NumberField.qml",
+   "expect": "readOnly: !spin\\.editable"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1078-1117",
+   "count": 1,
+   "lines": "1078-1117",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1092-1093",
+   "count": 1,
+   "lines": "1092-1093",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1102",
+   "count": 1,
+   "lines": "1102",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "services/PluginRegistry.qml:526",
+   "count": 2,
+   "lines": "526",
+   "path": "shell/services/PluginRegistry.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1114",
+   "context": "one-write-behind section above",
+   "count": 1,
+   "lines": "1114",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1121-1122",
+   "count": 1,
+   "lines": "1121-1122",
+   "path": "shell/shell.qml",
+   "expect": "var next = \\{ id: stripped \\}"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1131",
+   "count": 1,
+   "lines": "1131",
+   "path": "shell/shell.qml",
+   "expect": "if \\(!foundInLayout\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "services/PluginRegistry.qml:360-402",
+   "count": 2,
+   "lines": "360-402",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "entry\\[String\\(key\\)\\] = value"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "services/PluginRegistry.qml:397",
+   "count": 1,
+   "lines": "397",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "entry\\[String\\(key\\)\\] = value"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "services/PluginRegistry.qml:558",
+   "count": 1,
+   "lines": "558",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "var entry = \\{ id: key \\}"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1081-1120",
+   "count": 1,
+   "lines": "1081-1120",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:326-328",
+   "count": 1,
+   "lines": "326-328",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:329-331",
+   "count": 1,
+   "lines": "329-331",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1406-1408",
+   "count": 1,
+   "lines": "1406-1408",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "shell.qml:1409-1411",
+   "count": 1,
+   "lines": "1409-1411",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": ":200",
+   "count": 1,
+   "lines": "200",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "section !== \"center\" \\? section : \"centerEnd\""
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "default/hypr/workspace-modes.lua:13-26",
+   "count": 1,
+   "lines": "13-26",
+   "path": "default/hypr/workspace-modes.lua",
+   "expect": "floating"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "plugins/dock/Dock.qml:63-74",
+   "count": 1,
+   "lines": "63-74",
+   "path": "shell/plugins/dock/Dock.qml",
+   "expect": "toplevel\\.appId"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Ui/ConfirmDialog.qml:10-11",
+   "count": 1,
+   "lines": "10-11",
+   "path": "shell/Ui/ConfirmDialog.qml",
+   "expect": "property string cancelText"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Commons/Style.qml:363-367",
+   "count": 1,
+   "lines": "363-367",
+   "path": "shell/Commons/Style.qml",
+   "expect": "function duration\\(ms\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Commons/Style.qml:477-490",
+   "count": 1,
+   "lines": "477-490",
+   "path": "shell/Commons/Style.qml",
+   "expect": "animations:enabled"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Commons/Style.qml:494-499",
+   "count": 1,
+   "lines": "494-499",
+   "path": "shell/Commons/Style.qml",
+   "expect": "configreloaded"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "BarWidget.qml 1",
+   "count": 1,
+   "lines": "1",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "docs/PLAN-M2.md",
+   "cite": "Model.js:1169",
+   "count": 1,
+   "lines": "1169",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/PLAN-M2.md",
+   "cite": "Model.js:1195",
+   "count": 1,
+   "lines": "1195",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/QA-A11Y.md",
+   "cite": "Model.js:4198-4217",
+   "count": 1,
+   "lines": "4198-4217",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/QA-A11Y.md",
+   "cite": "Model.js:4213-4215",
+   "count": 1,
+   "lines": "4213-4215",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/QA-PHASE3.md",
+   "cite": "Service.qml:3758",
+   "count": 1,
+   "lines": "3758",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA-PLAYER.md",
+   "cite": "Service.qml:230",
+   "count": 2,
+   "lines": "230",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA-PLAYER.md",
+   "cite": "Service.qml 511",
+   "count": 1,
+   "lines": "511",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA-PLAYER.md",
+   "cite": "Service.qml 499",
+   "count": 1,
+   "lines": "499",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA-PLAYER.md",
+   "cite": "Service.qml:510",
+   "count": 1,
+   "lines": "510",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA-PLAYER.md",
+   "cite": "Service.qml:2486",
+   "count": 1,
+   "lines": "2486",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA-SOURCES.md",
+   "cite": "Model.js 6",
+   "count": 1,
+   "lines": "6",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/QA-SOURCES.md",
+   "cite": "Service.qml 6",
+   "count": 1,
+   "lines": "6",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/QA.md",
+   "cite": "Model.js 114",
+   "count": 1,
+   "lines": "114",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/QA.md",
+   "cite": "Model.js 47",
+   "count": 1,
+   "lines": "47",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "cite": "BarWidget.qml:72",
+   "count": 1,
+   "lines": "72",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "cite": "pip.lua:2",
+   "count": 1,
+   "lines": "2",
+   "path": "default/hypr/apps/pip.lua",
+   "expect": "title = \"\\(Picture\\.\\?in\\.\\?\\[Pp\\]icture\\)\" \\}, \\{ tag = \"\\+pip\""
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "cite": "Service.qml:272",
+   "count": 1,
+   "lines": "272",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/ROADMAP-PROPOSED.md",
+   "cite": "Model.js:160",
+   "count": 1,
+   "lines": "160",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/SERVICE-SPLIT.md",
+   "cite": "PluginRegistry.qml 726-745",
+   "count": 1,
+   "lines": "726-745",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "inotifywait"
+  },
+  {
+   "doc": "docs/SERVICE-SPLIT.md",
+   "cite": "/BarWidget.qml:5",
+   "count": 1,
+   "lines": "5",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "docs/SPIKE-LIVE-REWIND.md",
+   "cite": "Model.js:4430",
+   "count": 1,
+   "lines": "4430",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/SPIKE-LIVE-REWIND.md",
+   "cite": "Service.qml:350",
+   "count": 2,
+   "lines": "350",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/SPIKE-LIVE-REWIND.md",
+   "cite": "Model.js:4430-4432",
+   "count": 1,
+   "lines": "4430-4432",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/SPIKE-LIVE-REWIND.md",
+   "cite": "Service.qml:79",
+   "count": 1,
+   "lines": "79",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "docs/SPIKE-QUICKSHELL-SOCKET.md",
+   "cite": "plugins/bar/Bar.qml:1087",
+   "count": 1,
+   "lines": "1087",
+   "path": "shell/plugins/bar/Bar.qml",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/SPIKE-QUICKSHELL-SOCKET.md",
+   "cite": "plugins/menu/Menu.qml:887",
+   "count": 1,
+   "lines": "887",
+   "path": "shell/plugins/menu/Menu.qml",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/SPIKE-QUICKSHELL-SOCKET.md",
+   "cite": "plugins/clipboard/Clipboard.qml:287",
+   "count": 1,
+   "lines": "287",
+   "path": "shell/plugins/clipboard/Clipboard.qml",
+   "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:3871-3884",
+   "count": 1,
+   "lines": "3871-3884",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:1325-1337",
+   "count": 2,
+   "lines": "1325-1337",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:3889-3897",
+   "count": 1,
+   "lines": "3889-3897",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:1128-1140",
+   "count": 1,
+   "lines": "1128-1140",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:4096-4099",
+   "count": 1,
+   "lines": "4096-4099",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:1188",
+   "count": 1,
+   "lines": "1188",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Menu.qml:133",
+   "count": 2,
+   "lines": "133",
+   "path": "shell/plugins/menu/Menu.qml",
+   "expect": "Math\\.round\\(.*\\* 0\\.55\\)"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:4050",
+   "count": 1,
+   "lines": "4050",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:4037-4057",
+   "count": 1,
+   "lines": "4037-4057",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX-GUIDE-AT-SCALE.md",
+   "cite": "Model.js:3732",
+   "count": 1,
+   "lines": "3732",
+   "own": "Model.js"
+  },
+  {
+   "doc": "docs/UX.md",
+   "cite": "Model.js:4213-4215",
+   "count": 1,
+   "lines": "4213-4215",
+   "own": "Model.js"
+  },
+  {
+   "doc": "scripts/check-model-members.py",
+   "cite": "BarWidget.qml:86",
+   "count": 1,
+   "lines": "86",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "scripts/check-model-members.py",
+   "cite": "BarWidget.qml 10",
+   "count": 1,
+   "lines": "10",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "scripts/check-model-members.py",
+   "cite": "Service.qml 368",
+   "count": 1,
+   "lines": "368",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": "BarWidget.qml 17",
+   "count": 1,
+   "lines": "17",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": "README.md:767",
+   "count": 2,
+   "lines": "767",
+   "own": "README.md"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": ":776",
+   "count": 2,
+   "lines": "776",
+   "own": "README.md"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": "BarWidget.qml 4",
+   "count": 1,
+   "lines": "4",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": "Service.qml 1",
+   "count": 1,
+   "lines": "1",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": "BarWidget.qml 7",
+   "count": 1,
+   "lines": "7",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "scripts/check.sh",
+   "cite": "BarWidget.qml:86",
+   "count": 1,
+   "lines": "86",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/README.md",
+   "cite": "/usr/share/omarchy/shell/shell.qml:75",
+   "count": 1,
+   "lines": "75",
+   "path": "shell/shell.qml",
+   "expect": "onShellConfigChanged: \\{"
+  },
+  {
+   "doc": "scripts/dev-harness/README.md",
+   "cite": "shell.qml:129",
+   "count": 1,
+   "lines": "129",
+   "path": "shell/shell.qml",
+   "expect": "readonly property var barConfig: "
+  },
+  {
+   "doc": "scripts/dev-harness/config-mode-scenario.sh",
+   "cite": "scripts/dev-harness/shell.qml:655",
+   "count": 1,
+   "lines": "655",
+   "own": "scripts/dev-harness/shell.qml"
+  },
+  {
+   "doc": "scripts/dev-harness/config-mode-scenario.sh",
+   "cite": "shell.qml:28",
+   "count": 1,
+   "lines": "28",
+   "path": "shell/shell.qml",
+   "expect": "property string home: Quickshell\\.env\\(\"HOME\"\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/config-mode-scenario.sh",
+   "cite": ":37",
+   "count": 1,
+   "lines": "37",
+   "path": "shell/shell.qml",
+   "expect": "home \\+ \"/\\.config/omarchy/shell\\.json\""
+  },
+  {
+   "doc": "scripts/dev-harness/harness-lib.js",
+   "cite": "shell.qml:1088",
+   "count": 1,
+   "lines": "1088",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "scripts/dev-harness/shell.qml",
+   "cite": "shell.qml:130-133",
+   "count": 1,
+   "lines": "130-133",
+   "path": "shell/shell.qml",
+   "expect": "bar\\.barConfig = shell\\.barConfigFor\\("
+  },
+  {
+   "doc": "scripts/dev-harness/shell.qml",
+   "cite": ":119-122",
+   "count": 1,
+   "lines": "119-122",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "scripts/dev-harness/shell.qml",
+   "cite": "shell.qml:1326-1361",
+   "count": 1,
+   "lines": "1326-1361",
+   "path": "shell/shell.qml",
+   "expect": "ListModel \\{ id: panelEntryModel \\}"
+  },
+  {
+   "doc": "scripts/dev-harness/shell.qml",
+   "cite": "shell.qml:1322",
+   "count": 1,
+   "lines": "1322",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "scripts/dev-harness/sources-scenario.sh",
+   "cite": "shell.qml:75",
+   "count": 1,
+   "lines": "75",
+   "path": "shell/shell.qml",
+   "expect": "onShellConfigChanged: \\{"
+  },
+  {
+   "doc": "scripts/dev-harness/sources-scenario.sh",
+   "cite": "shell.qml:129",
+   "count": 1,
+   "lines": "129",
+   "path": "shell/shell.qml",
+   "expect": "readonly property var barConfig: "
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/analyze.py",
+   "cite": "shell.qml 904",
+   "count": 1,
+   "lines": "904",
+   "path": "shell/shell.qml",
+   "expect": "shellApi\\.barConfig = shell\\.publicBarConfig\\(\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/fixture.py",
+   "cite": "PluginRegistry.qml 588",
+   "count": 1,
+   "lines": "588",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "config\\.bar\\.layout\\[location\\.section\\]\\.splice\\(location\\.index, 1\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/fixture.py",
+   "cite": "PluginRegistry.qml 160, 166-169",
+   "count": 1,
+   "lines": "160, 166-169",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "isDisabled\\(config"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "cite": "shell.qml 958",
+   "count": 1,
+   "lines": "958",
+   "path": "shell/shell.qml",
+   "expect": "inst\\.shell = shell\\.pluginShellFor\\(manifest\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "cite": "shell.qml:1005",
+   "count": 1,
+   "lines": "1005",
+   "path": "shell/shell.qml",
+   "expect": "kept\\.shell = shell\\.pluginShellFor\\(m\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "cite": "shell.qml:602-609",
+   "count": 1,
+   "lines": "602-609",
+   "path": "shell/shell.qml",
+   "expect": "function createScopedPluginShell\\("
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "cite": "shell.qml:764-769",
+   "count": 1,
+   "lines": "764-769",
+   "path": "shell/shell.qml",
+   "expect": "shell\\.createScopedPluginShell\\(manifest, key, true,"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "cite": "shell.qml:1081-1092",
+   "count": 1,
+   "lines": "1081-1092",
+   "path": "shell/shell.qml",
+   "expect": "shell\\.syncPluginApis\\(\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/rig.qml.in",
+   "cite": "Bar.qml 349-397",
+   "count": 1,
+   "lines": "349-397",
+   "path": "shell/plugins/bar/Bar.qml",
+   "expect": "function pluginBarApiFor\\(pluginId, moduleName, registered\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/run.sh",
+   "cite": "PluginRegistry.qml 588, 557",
+   "count": 1,
+   "lines": "588, 557",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": [
+    "config\\.bar\\.layout\\[location\\.section\\]\\.splice\\(location\\.index, 1\\)",
+    "removeDisabled\\(config, key\\)"
+   ]
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/run.sh",
+   "cite": "shell.qml 958",
+   "count": 1,
+   "lines": "958",
+   "path": "shell/shell.qml",
+   "expect": "inst\\.shell = shell\\.pluginShellFor\\(manifest\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/barconfig-window/run.sh",
+   "cite": "shell.qml:1005",
+   "count": 1,
+   "lines": "1005",
+   "path": "shell/shell.qml",
+   "expect": "kept\\.shell = shell\\.pluginShellFor\\(m\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "shell.qml 165",
+   "count": 4,
+   "lines": "165",
+   "path": "shell/shell.qml",
+   "expect": "firstPartyDir = shell\\.firstPartyPluginsDir"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "services/PluginRegistry.qml 708-715",
+   "count": 1,
+   "lines": "708-715",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "watcherReaper\\.command = "
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "shell.qml 958",
+   "count": 2,
+   "lines": "958",
+   "path": "shell/shell.qml",
+   "expect": "inst\\.shell = shell\\.pluginShellFor\\(manifest\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "PluginRegistry.qml 708-715",
+   "count": 1,
+   "lines": "708-715",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": "watcherReaper\\.command = "
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "shell.qml 1005",
+   "count": 1,
+   "lines": "1005",
+   "path": "shell/shell.qml",
+   "expect": "kept\\.shell = shell\\.pluginShellFor\\(m\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "shell.qml 886",
+   "count": 1,
+   "lines": "886",
+   "path": "shell/shell.qml",
+   "expect": "function syncPluginApis\\(\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/make-root.py",
+   "cite": "shell.qml 134-145",
+   "count": 1,
+   "lines": "134-145",
+   "path": "shell/shell.qml",
+   "expect": "id: defaultsFile"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/run.sh",
+   "cite": "/usr/share/omarchy/bin/omarchy-plugin-update 9-10, 43-75",
+   "count": 1,
+   "lines": "9-10, 43-75",
+   "path": "bin/omarchy-plugin-update",
+   "expect": [
+    "^export GIT_TERMINAL_PROMPT=0",
+    "fetch --quiet origin HEAD"
+   ]
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/run.sh",
+   "cite": "PluginRegistry.qml 694-699, 719-720",
+   "count": 1,
+   "lines": "694-699, 719-720",
+   "path": "shell/services/PluginRegistry.qml",
+   "expect": [
+    "any plugin watcher whose parent is no longer a shell",
+    "A graceful stop takes the watcher with it"
+   ]
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/run.sh",
+   "cite": "omarchy-plugin-update 9-10, 43-75",
+   "count": 1,
+   "lines": "9-10, 43-75",
+   "path": "bin/omarchy-plugin-update",
+   "expect": [
+    "^export GIT_TERMINAL_PROMPT=0",
+    "fetch --quiet origin HEAD"
+   ]
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/codebehind-reload/run.sh",
+   "cite": "omarchy-plugin-update:131",
+   "count": 1,
+   "lines": "131",
+   "path": "bin/omarchy-plugin-update",
+   "expect": "omarchy-shell shell rescanPlugins"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/config-mode/stub-config-verb.py",
+   "cite": "shell.qml:28",
+   "count": 1,
+   "lines": "28",
+   "path": "shell/shell.qml",
+   "expect": "property string home: Quickshell\\.env\\(\"HOME\"\\)"
+  },
+  {
+   "doc": "scripts/dev-harness/spikes/config-mode/stub-config-verb.py",
+   "cite": ":37",
+   "count": 1,
+   "lines": "37",
+   "path": "shell/shell.qml",
+   "expect": "home \\+ \"/\\.config/omarchy/shell\\.json\""
+  },
+  {
+   "doc": "scripts/qa-player-scenarios.sh",
+   "cite": "Service.qml:230",
+   "count": 1,
+   "lines": "230",
+   "own": "Service.qml"
+  },
+  {
+   "doc": "tests/Model.spec.qml",
+   "cite": "shell.qml:75",
+   "count": 1,
+   "lines": "75",
+   "path": "shell/shell.qml",
+   "expect": "onShellConfigChanged: \\{"
+  },
+  {
+   "doc": "tests/Model.spec.qml",
+   "cite": "shell.qml:129",
+   "count": 1,
+   "lines": "129",
+   "path": "shell/shell.qml",
+   "expect": "readonly property var barConfig: "
+  },
+  {
+   "doc": "tests/Model.spec.qml",
+   "cite": "shell.qml 633-638",
+   "count": 1,
+   "lines": "633-638",
+   "path": "shell/shell.qml",
+   "expect": "pluginShellApiComponent\\.createObject\\(null, \\{"
+  },
+  {
+   "doc": "tests/Model.spec.qml",
+   "cite": "shell.qml:904",
+   "count": 1,
+   "lines": "904",
+   "path": "shell/shell.qml",
+   "expect": "shellApi\\.barConfig = shell\\.publicBarConfig\\(\\)"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "Color.qml:105",
+   "count": 1,
+   "lines": "105",
+   "path": "shell/Commons/Color.qml",
+   "expect": "selectedBackground: .*root\\.foreground, 0\\.08\\)"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "shell.qml:1095",
+   "count": 1,
+   "lines": "1095",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "shell.qml:69",
+   "count": 1,
+   "lines": "69",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "shell.qml:118",
+   "count": 1,
+   "lines": "118",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "shell.qml:1117",
+   "count": 1,
+   "lines": "1117",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "shell.qml 958",
+   "count": 1,
+   "lines": "958",
+   "path": "shell/shell.qml",
+   "expect": "inst\\.shell = shell\\.pluginShellFor\\(manifest\\)"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "shell.qml:904",
+   "count": 1,
+   "lines": "904",
+   "path": "shell/shell.qml",
+   "expect": "shellApi\\.barConfig = shell\\.publicBarConfig\\(\\)"
+  },
+  {
+   "doc": "tests/a11y/check_bus.py",
+   "cite": "Model.js:4491",
+   "count": 1,
+   "lines": "4491",
+   "own": "Model.js"
+  },
+  {
+   "doc": "tests/a11y/host_bar.qml",
+   "cite": "BarWidget.qml:12-17",
+   "count": 1,
+   "lines": "12-17",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "tests/a11y/host_guide.qml",
+   "cite": "Model.js:4491",
+   "count": 1,
+   "lines": "4491",
+   "own": "Model.js"
+  },
+  {
+   "doc": "tests/fixtures/qa-gs2/verify.js",
+   "cite": "Model.js:1415",
+   "count": 1,
+   "lines": "1415",
+   "own": "Model.js"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "shell.qml 958",
+   "count": 1,
+   "lines": "958",
+   "path": "shell/shell.qml",
+   "expect": "inst\\.shell = shell\\.pluginShellFor\\(manifest\\)"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "/qs/shell.qml:1816",
+   "count": 1,
+   "lines": "1816",
+   "path": "shell/shell.qml",
+   "quoted": "lane-dh15m's caged runs, 2026-11-27: a stack frame printed by the rig's adapted copy of the 4.5.0-3 shell, as the docstring says"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "/qs/shell.qml:648",
+   "count": 1,
+   "lines": "648",
+   "path": "shell/shell.qml",
+   "quoted": "lane-dh15m's caged runs, 2026-11-27: a stack frame printed by the rig's adapted copy of the 4.5.0-3 shell, as the docstring says"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "/qs/shell.qml:728",
+   "count": 1,
+   "lines": "728",
+   "path": "shell/shell.qml",
+   "quoted": "lane-dh15m's caged runs, 2026-11-27: a stack frame printed by the rig's adapted copy of the 4.5.0-3 shell, as the docstring says"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "/qs/shell.qml:919",
+   "count": 1,
+   "lines": "919",
+   "path": "shell/shell.qml",
+   "quoted": "lane-dh15m's caged runs, 2026-11-27: a stack frame printed by the rig's adapted copy of the 4.5.0-3 shell, as the docstring says"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "/qs/shell.qml:939",
+   "count": 1,
+   "lines": "939",
+   "path": "shell/shell.qml",
+   "quoted": "lane-dh15m's caged runs, 2026-11-27: a stack frame printed by the rig's adapted copy of the 4.5.0-3 shell, as the docstring says"
+  },
+  {
+   "doc": "tests/test_barconfig_window.py",
+   "cite": "/qs/services/PluginRegistry.qml:680",
+   "count": 1,
+   "lines": "680",
+   "path": "shell/services/PluginRegistry.qml",
+   "quoted": "lane-dh15m's caged runs, 2026-11-27: a stack frame printed by the rig's adapted copy of the 4.5.0-3 shell, as the docstring says"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "cite": "README.md:767",
+   "count": 1,
+   "lines": "767",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "cite": "README.md:776",
+   "count": 1,
+   "lines": "776",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "cite": "README.md:5",
+   "count": 2,
+   "lines": "5",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "cite": "README.md:3",
+   "count": 1,
+   "lines": "3",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "cite": "README.md:9",
+   "count": 1,
+   "lines": "9",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_check_readme_notices.py",
+   "cite": "README.md:4",
+   "count": 2,
+   "lines": "4",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_config_shield.py",
+   "cite": "shell.qml:25",
+   "count": 2,
+   "lines": "25",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "tests/test_config_shield.py",
+   "cite": ":34",
+   "count": 2,
+   "lines": "34",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.6-1"
+  },
+  {
+   "doc": "tests/test_defect_ledger.py",
+   "cite": "Model.js:120",
+   "count": 1,
+   "lines": "120",
+   "own": "Model.js"
+  },
+  {
+   "doc": "tests/test_fixture_gs2.py",
+   "cite": "Model.js:4056",
+   "count": 1,
+   "lines": "4056",
+   "own": "Model.js"
+  },
+  {
+   "doc": "tests/test_model_members.py",
+   "cite": "BarWidget.qml:86",
+   "count": 1,
+   "lines": "86",
+   "own": "BarWidget.qml"
+  },
+  {
+   "doc": "tests/test_release.py",
+   "cite": "README.md:1",
+   "count": 1,
+   "lines": "1",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_release.py",
+   "cite": "README.md:164",
+   "count": 1,
+   "lines": "164",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_release.py",
+   "cite": "README.md:100",
+   "count": 1,
+   "lines": "100",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_release.py",
+   "cite": "README.md:6",
+   "count": 1,
+   "lines": "6",
+   "own": "README.md"
+  },
+  {
+   "doc": "tests/test_theme_names.py",
+   "cite": "BarWidget.qml 1",
+   "count": 1,
+   "lines": "1",
+   "own": "BarWidget.qml"
+  }
+ ]
+}

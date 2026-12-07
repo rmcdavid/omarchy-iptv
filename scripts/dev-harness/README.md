@@ -2534,9 +2534,9 @@ the production layer-shell surface on Hyprland is UNVERIFIED.
 
 `shell.qml` here reproduces the real host's config plumbing in its shape
 **and its declaration order**: `shellConfig`, then the change handler that
-republishes every plugin api (`/usr/share/omarchy/shell/shell.qml:66` ->
+republishes every plugin api (`/usr/share/omarchy/shell/shell.qml:75` ->
 `pluginsChanged` -> `syncPluginApis` -> `publicBarConfig`), then the
-`barConfig` binding that handler reads (shell.qml:109). A QML change handler
+`barConfig` binding that handler reads (shell.qml:129). A QML change handler
 runs before the bindings that depend on the same property are re-evaluated,
 so what a plugin is handed is the **previous** bar. An external write gets a
 second assignment when the user-config FileView re-reads the changed file

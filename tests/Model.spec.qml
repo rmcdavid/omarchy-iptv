@@ -1859,8 +1859,8 @@ TestCase {
   }
 
   // D-LIVE-20 / D-LIVE-21. The host publishes `barConfig` to a plugin from
-  // its `shellConfig` change handler (shell.qml:66) and reads it out of a
-  // binding declared further down (shell.qml:109). This proves the QML fact
+  // its `shellConfig` change handler (shell.qml:75) and reads it out of a
+  // binding declared further down (shell.qml:129). This proves the QML fact
   // that makes that lag inevitable -- a change handler runs BEFORE the
   // bindings that depend on the same property are re-evaluated, whichever
   // order they are declared in -- so a plugin can never rely on the echo of
@@ -3781,7 +3781,7 @@ TestCase {
   // shell.publicBarConfig() })` (shell.qml 633-638) over a QtObject whose
   // `property var barConfig: ({})` is this one's (services/PluginShellApi.qml
   // 17), and until its next syncPluginApis assigns a parsed copy from script
-  // (904) the service reads Qt's wrappers back: each section a V4Sequence
+  // (shell.qml:904) the service reads Qt's wrappers back: each section a V4Sequence
   // that Array.isArray refuses (measured in the host's own shell.qml by
   // lane-dh15m, 2026-11-27). The premise is asserted here too, so a Qt that
   // stops making the sequence turns this red and the reading is re-measured.

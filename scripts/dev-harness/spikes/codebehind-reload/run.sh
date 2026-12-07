@@ -466,7 +466,7 @@ leftovers() {
 }
 publish() { git -C "$UPSTREAM" update-ref refs/heads/main "${BUILD[$1]}"; note "published C$1"; }
 # omarchy-plugin-update's update_one, its git lines by argv with its own
-# exports (omarchy-plugin-update 9-10, 43-75; its rescan, 131, is run.sh's next step).
+# exports (omarchy-plugin-update 9-10, 43-75; its rescan, omarchy-plugin-update:131, is run.sh's next step).
 update_step() {
   local -a g=(git)
   [[ $1 == c4 ]] && g=(git -c checkout.workers=4 -c checkout.thresholdForParallelism=1)

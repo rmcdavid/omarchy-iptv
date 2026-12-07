@@ -194,7 +194,7 @@ copy must say "stays with you", never "always on top".
 
 | Claim seen in the raw notes | Why it is wrong | What to do instead |
 |---|---|---|
-| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not. Lines 29, 32 and 34 are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (line 11). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. | Take the legacy spelling from `omarchy-capture-webcam-resize:143-149` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
+| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not. Lines 29, 32 and 34 are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (line 11). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. | Take the legacy spelling from `omarchy-capture-webcam-resize:146-151` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
 | "`hyprctl getprop <w> float` returns `prop not found`, therefore a rule cannot touch a mapped window" | The inference is invalid: the same probe returns `prop not found` for `tile`, `maximize`, `pseudo`, `no_initial_focus` (all real rule effects) and for `ontop`, `alwaysontop`, `above` (not anything at all). `getprop` only reports absence from the setprop table. | We do not use rules anyway. Where the question does bite - a user's pasted float rule re-applying on a commit or a title change - it is gate G-5, not a settled fact. |
 | "`docs/UX.md` and `docs/M2-03-CHANNEL-NUMBERS.md` disagree on the key" | They do not. `docs/M2-03-CHANNEL-NUMBERS.md:329-330` reads "`p` stays free for M2-05 picture in picture, and `Shift+Enter` stays reserved for it (UX.md 3.1)". | No ruling needed on the conflict. A ruling **is** needed on `Shift+Enter`, for a different reason: it is unreachable (open question 1). |
 | "mpv `--ontop` might work; book display time to find out" | It cannot. No stacking request in xdg-shell, no layer shell in the mpv binary, no Wayland stay-on-top code. | Gate G-9 exists only to confirm the negative cheaply, not to discover an option. |
@@ -351,7 +351,7 @@ works on hardware we cannot test on:
    `bottom-right` -> `(x1 - w, y1 - h)`, `bottom-left` -> `(x0, y1 - h)`.
 
 Two notes. The bar's reserved strip is **not** automatic for a
-dispatch-placed window - Omarchy's own `pip.lua:11` dodges it with a
+dispatch-placed window - Omarchy's own `pip.lua:9` dodges it with a
 `monitor_h*0.04` inset that is 30 px against a 26 px strip on this display, four
 pixels of luck. We subtract `reserved` explicitly. And the box is 16:9 by
 convention: a 4:3 channel letterboxes inside it, which is correct and expected,
@@ -537,9 +537,9 @@ else if (t === "p" || t === "P") root.togglePip()
 `p` is free: `docs/M2-03-CHANNEL-NUMBERS.md:329-330` reserved it, and the digit
 machine returns early for digits before letters are dispatched.
 
-`Shift+Enter` is **not** implemented. `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:71`
+`Shift+Enter` is **not** implemented. `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88`
 handles `Qt.Key_Return`, emits `returnRequested()` and `activateRequested()`
-with no modifier argument (signals at `:38-44`), and sets
+with no modifier argument (signals at `Ui/PanelKeyCatcher.qml:43-44`), and sets
 `event.accepted = true` with `Keys.priority: Keys.BeforeItem` - so the guide
 never sees the modifier in list mode. See open question 1.
 
@@ -628,7 +628,7 @@ o.window("omarchy-iptv", { tag = "-default-opacity" })
 ```
 
 `size` as a **string** matches nothing in Omarchy's own vocabulary - every rule
-uses a two-element table (`apps/pip.lua:7` `size = { 600, 338 }`,
+uses a two-element table (`apps/pip.lua:6` `size = { 600, 338 }`,
 `apps/webcam-overlay.lua:4`, `apps/system.lua:4` and `:28`) - and the installed
 type stub cannot catch it (`HL.WindowRuleSpec` at
 `/usr/share/hypr/stubs/hl.meta.lua:597-601` declares only `enabled`, `match` and
@@ -651,7 +651,7 @@ o.window("omarchy-iptv", { tag = "-default-opacity" })
 
 Two caveats to carry into the README: the paste target (`looknfeel.lua` is
 required at `hyprland.lua:22`, **after** `default.hypr.windows` has already
-registered `opacity = "0.985 0.96"` at `:25`, whereas Omarchy's own files always
+registered `opacity = "0.985 0.96"` at `default/hypr/windows.lua:25` on omarchy 4.0.3 (4.5.0-3 registers no default opacity, D-DOC-42), whereas Omarchy's own files always
 strip the tag earlier) - whether the late paste wins has never been tested here,
 and it is not PiP's job to settle it; and the float line plus gate G-5.
 
@@ -680,7 +680,7 @@ them is rejected, not negotiated.
 | No stream address on any command line | req 9, section 6 | PiP argv contains a window address, integers and constants. Section 4.11 makes that a rule with a regex, twice |
 | The user's own mpv key bindings stay live | `docs/ARCHITECTURE-PLAYER.md` 5 req 10 amendment, PO-11 | PiP writes two mpv properties (`auto-window-resize`, one `user-data` key). No `--no-config`, no input-conf change, no binding touched. `Alt+0/1/2`, `f` and `T` keep working, and read-then-act means using them cannot desynchronise us |
 | Settings are declared in the manifest schema | `docs/ARCHITECTURE.md` 6 | Three keys, section 6, clamped in `Model.js` |
-| No sudo; argv vectors only, never a shell | CLAUDE.md 2 and 4 | One `Process` with a `command` array. Never `bar.run()` (`PluginBarApi.qml:84-86` -> `Bar.qml:841-845` -> `Util.qml:53-55` is `bash -lc`), never `Util.execArgv` (also `bash -lc`, just data-safe) |
+| No sudo; argv vectors only, never a shell | CLAUDE.md 2 and 4 | One `Process` with a `command` array. Never `bar.run()` (`PluginBarApi.qml:97-99` -> `Bar.qml:1038-1042` -> `Util.qml:68-70` is `bash -lc`), never `Util.execArgv` (also `bash -lc`, just data-safe) |
 | The plugin writes only its three paths | CLAUDE.md 6 | PiP writes **no file at all**. Not `~/.config`, not `~/.local/state`, not `~/.cache`, not `/usr/share/omarchy` |
 | Guide opens in under 150 ms on the 10k cache | CLAUDE.md 7, MR9 | PiP does no work at load time and nothing per channel row |
 | URL redaction at every sink | CLAUDE.md 5, MR10 | The footer line and the IPC reply are constants plus booleans. Privacy sweep in the same commit |
@@ -850,9 +850,9 @@ limitations in the README, pinned to a version exactly as Quickshell already is
 Each is a ruling to be appended as PIP1..PIP9 in section 13.
 
 1. **`Shift+Enter` is unreachable in list mode.**
-   `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:71` swallows Return, emits
+   `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88` swallows Return, emits
    two signals with no modifier, and accepts the event before the guide's own
-   handler can see it (signals at `:38-44`). `docs/UX.md:275` reserves
+   handler can see it (signals at `Ui/PanelKeyCatcher.qml:43-44`). `docs/UX.md:275` reserves
    `Shift+Enter` for "play in a floating picture-in-picture window".
    **Recommendation:** drop `Shift+Enter` for v0.3.0, ship `p` alone, and amend
    `docs/UX.md:275` to say the reservation was released because the host key
@@ -878,7 +878,7 @@ Each is a ruling to be appended as PIP1..PIP9 in section 13.
 5. **The opacity fix: contrib paste or runtime `setprop`?** The player is
    probably rendered at `0.985 / 0.96` because `default/hypr/windows.lua:6,25`
    tags every window and the anchored media-opacity rules at `apps/system.lua:40-51`
-   do not match `omarchy-iptv`. This is an inference; gate G-11 settles it. The
+   do not match `omarchy-iptv` (read on omarchy 4.0.3; on 4.5.0-3 a window is opaque unless it opts in, D-DOC-42). This is an inference; gate G-11 settles it. The
    runtime alternative is `hyprctl setprop address:0x.. opaque true` as part of
    PiP-on - `opaque` is a real dynamic property on this build.
    **Recommendation:** keep it a contrib paste with the `size` syntax fixed;

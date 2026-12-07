@@ -2054,7 +2054,7 @@ checkCall("D-RUNG-4: the QML seam returns a usable colour string", function () {
 }, [true, true])
 // D-RUNG-13. The double above hands cursorInkHex three OPAQUE colours and a
 // fill that is ALREADY composited. The host hands it neither, and that gap is
-// the whole defect: Color.qml:99 defines menu.selectedBackground as
+// the whole defect: Color.qml:105 defines menu.selectedBackground as
 // Util.alpha(foreground, 0.08) -- a QColor whose r, g and b are the
 // FOREGROUND'S and whose alpha is 0.08, never composited. So every D-RUNG-4
 // figure above is computed against a surface that has never painted.
@@ -33287,7 +33287,7 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
 // The host hands the service a PluginShellApi it makes fresh at every
 // creation (ensureService, shell.qml 958, through createScopedPluginShell,
 // 602-638), with barConfig set in createObject's property map, and until its
-// next syncPluginApis assigns a parsed copy from script (904) the service
+// next syncPluginApis assigns a parsed copy from script (shell.qml:904) the service
 // reads that map back as Qt's own wrappers. Measured by lane-dh15m in the
 // host's own shell.qml (omarchy 4.5.0-3, Qt 6.12.0, a nested headless cage,
 // 2026-11-27; QA-RESULTS "D-HOST-15: the barConfig window on the host's own

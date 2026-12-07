@@ -94,7 +94,7 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   default), and `SUPER + T` toggles floating. `o.bind` does not unbind first
   (`default/hypr/helpers.lua:138`; `o.rebind` does, `:154`), so a chord stock also
   binds is registered twice, and stock itself binds `ALT + TAB` twice
-  (`tiling.lua:56-59`) on the premise that one press runs every bind on a chord
+  (`tiling.lua:58,60`) on the premise that one press runs every bind on a chord
   (READ; not pressed here). The SUPER + SHIFT letters stock leaves free on
   4.5.0-3 are H J K L R U V Z (4.0.6: H I J K L Q R T U V Z), and `SUPER + ALT + T`
   is free on 4.0.4, 4.0.6 and 4.5.0. `tests/test_host_bindings.py` parses every
@@ -127,7 +127,7 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   `defaultSection` (left|center|right on 4.0.x; on 4.5.0-3 any of
   `Util.barSections`, `Commons/Util.qml:179`, the six sections left, centerBegin,
   center, centerEnd, right, tray, `services/PluginRegistry.qml:75`, and a
-  manifest's `center` lands in centerEnd, beside the clock, `:194-200`; READ),
+  manifest's `center` lands in centerEnd, beside the clock, `services/PluginRegistry.qml:194-200`; READ),
   `defaults: {key: value}`, and
   `schema: [{key, type: string|integer|boolean, label, min, max, step, defaultValue}]`.
   Values are edited with `omarchy bar set <id> <key> <value> [--json]` and land inline
@@ -281,14 +281,14 @@ Found the hard way in v0.2.0 and confirmed on the live shell (defects
 D-LIVE-20 and D-LIVE-21). Any plugin that writes its own settings must know
 this.
 
-`shell.updateEntryInline(id, settings)` (shell.qml:1081) compares the proposed
+`shell.updateEntryInline(id, settings)` (`shell.qml:1081` on 4.0.6-1) compares the proposed
 entry with the stored one and returns `false` WITHOUT persisting when nothing
 changed (line 1117). A `false` return therefore means "already stored", not
 "the write failed". Treating it as a failure produces a spurious error.
 [2026-11-06, omarchy 4.5.0-3, READ: the function is at `shell.qml:1107-1146`,
-its `return false` at 1143 and `persistShellConfig` at 118; it now walks
+its `return false` at `shell.qml:1143` and `persistShellConfig` at `shell.qml:118`; it now walks
 `Util.barSections`, the six sections (`shell.qml:1114`), not left, center and
-right; `publicBarConfig()` still reads `shell.barConfig` (`:340`), so 4.5.0
+right; `publicBarConfig()` still reads `shell.barConfig` (`shell.qml:340`), so 4.5.0
 does not carry the upstream echo fix and is still one write behind.]
 
 On a real change it calls `persistShellConfig` (line 111), which assigns
@@ -393,9 +393,9 @@ not a wait for the echo. The funnel estimates what the host STORES from
 its own record of its last write while the publish has not moved, and from
 the publish once it has (`entryWriteNeeded` in model/settings.mjs, deleted
 2026-10-13 by R22e after R19a withdrew the skip; the host's own
-`JSON.stringify` comparison at `shell.qml:1097` for a layout entry and
-`:1110` for a plugins entry, read on this machine; 1094 and 1107 on
-4.0.4-1), makes no write the host would answer `false` to, and re-records its own write only when the record
+`JSON.stringify` comparison at `shell.qml:1123` for a layout entry and
+`shell.qml:1136` for a plugins entry, read on 4.5.0-3; 1097 and 1110 on
+4.0.6-1, 1094 and 1107 on 4.0.4-1), makes no write the host would answer `false` to, and re-records its own write only when the record
 differs (`Model.sameOwnWrite`). On the echoing host the estimate is the
 echo itself, so the same code settles there after one reconcile; the echo
 path stays idempotent. **[Round 9 (R19a, 2026-10-12): the estimate is
@@ -475,7 +475,7 @@ rendered by a host file the plugin cannot change. Read on omarchy 4.0.4 on
 2026-10-02 during D-TEXT-1, re-read on 4.0.6-1 on 2026-10-31, and re-read on
 4.5.0-3 on 2026-11-06 (F-GATE-21), which replaced the notification engine:
 four rows keep their declaration (the tooltip moved from `Bar.qml:1352` to
-`:1922`), and the toast is a different file with a different renderer in
+`Bar.qml:1922`), and the toast is a different file with a different renderer in
 front of it. Pinned by `tests/test_host_text_format.py`, which goes red on
 this machine when a host update changes or removes the declaration on one
 of these elements -- each pin is anchored on the element, by id or by the
@@ -516,22 +516,22 @@ and MEASURED in Qt 6.12.0's engine over the installed files by
 
 - `decodeEntities` (`Markup.js:13-37`) DECODES before anything is escaped:
   up to three passes of `&#N;`, `&#xH;` and the six names of `ENTITIES`
-  (`:8`: `amp lt gt quot apos nbsp`, `nbsp` to a plain space). A sender's
+  (`Markup.js:8`: `amp lt gt quot apos nbsp`, `nbsp` to a plain space). A sender's
   own escaping is undone: `&amp;amp;lt;` decodes to `<`, a fourth level
   stays `&lt;`, and `&copy;` and `&#0;` stay as written.
-- `escapeAll` (`:39-44`) then escapes `& < >`, and `unescapeAllowed`
-  (`:48-65`) puts back `b i u s em strong` (`ALLOWED`, `:6`; `render` draws
+- `escapeAll` (`Markup.js:39-44`) then escapes `& < >`, and `unescapeAllowed`
+  (`Markup.js:48-65`) puts back `b i u s em strong` (`ALLOWED`, `:6`; `render` draws
   `em` as `i`), `br`, and an `<a href="...">` whose href
   `Security.safeExternalUrl` accepts; a refused anchor keeps its label and
   loses its click. Nothing else survives: `<img>`, `<font>` and `<script>`
   draw as text, so no host renderer fetches an image out of a plugin string.
-- `linkify` (`:87-92`) makes every bare `https?://` run a link when the body
+- `linkify` (`Markup.js:87-92`) makes every bare `https?://` run a link when the body
   has no anchor of its own, gated on `Security.safeHttpUrl` of its DECODED
   form, so `http&#58;//h.example/p` becomes a live link to
   `http://h.example/p`.
 - `Security.safeExternalUrl` (`Security.js:40`) is `safeMailtoUrl` for a
-  `mailto:` (one address, no query, `:33-39`) and `safeHttpUrl` otherwise
-  (`:19-32`): http or https, no userinfo, no control character, quote or
+  `mailto:` (one address, no query, `Security.js:33-39`) and `safeHttpUrl` otherwise
+  (`Security.js:19-32`): http or https, no userinfo, no control character, quote or
   angle bracket, no `%00-%1f`, `%7f`, `%25` or `%5c`, and a dotted host
   whose last label is not numeric (so no IP literal and no `localhost`).
 - A click on a link in the body opens it: `onLinkActivated: function(url)
@@ -595,18 +595,18 @@ code (`Detect.scan`, `Detect.js:93-102`, summary and body joined). A code
 word (`CODE_WORDS`, `Detect.js:8`: code, otp, one-time, verification,
 verify, passcode, pin, 2fa, two-factor, security key, confirm,
 confirmation) within 24 characters before or 72 after (`NEAR_BEFORE`,
-`NEAR_AFTER`, `:18-19`) a run of 4 to 8 digits, a two-part `24 365`, or an
-uppercase alphanumeric such as `S01E02` (`:11`, `:14`) makes the card a
-verification card; a year (`:63`) and a capitalised product name before
-`Code` ("Claude Code", `:23-29`) do not. Such a card passes Do Not Disturb
+`NEAR_AFTER`, `Detect.js:18-19`) a run of 4 to 8 digits, a two-part `24 365`, or an
+uppercase alphanumeric such as `S01E02` (`Detect.js:11`, `:14`) makes the card a
+verification card; a year (`Detect.js:63`) and a capitalised product name before
+`Code` ("Claude Code", `Detect.js:23-29`) do not. Such a card passes Do Not Disturb
 (`Delivery.quietReason`, `Delivery.js:45-50`, an unconditional clause:
 migration `1792648436.sh:14` writes `"codesBypassQuiet":true` into
 `quiet.json` when it carries 4.0's DND over, and no file of the 4.5.0 shell
-reads that key, grep), gains a Copy code deed (`Delivery.deeds`, `:21-33`);
+reads that key, grep), gains a Copy code deed (`Delivery.deeds`, `Delivery.js:21-33`);
 `notifications.act` (SUPER + comma) with that one deed and no click target
 runs it (`Service.qml:866`), copying the digits with `wl-copy --sensitive`
-(`:1112-1118`, cleared after 60 s when the clipboard still holds them,
-`:1121-1137`) and closing the card 0.9 s later (`:1151-1153`); and its
+(`Service.qml:1112-1118`, cleared after 60 s when the clipboard still holds them,
+`Service.qml:1121-1137`) and closing the card 0.9 s later (`:1151-1153`); and its
 stored live and history rows read `Verification notification` /
 `[redacted]` with every other string field, the app name included, blanked
 (`Store.sanitiseForPersistence`, `Store.js:289-307`). So the plugin's own
@@ -628,7 +628,7 @@ makes the directory 0700 and each file 0600 before anything writes it, and
 the FileViews write atomically, keeping that mode (`Service.qml:1284-1330`).
 History keeps at most 100 rows and 24 hours (`HISTORY_LIMIT`,
 `RETENTION_HOURS`, `Store.js:149-151`), a history row cut to 4,096
-characters and a live row to 16,384 (`:154-155`). A row is stored as SENT
+characters and a live row to 16,384 (`Store.js:154-155`). A row is stored as SENT
 (summary, body and the raw body), and a restore re-renders it through the
 grammar above (`Store.js:120`, `:126-138`), so a stored body draws its links
 again. A card sent with the freedesktop `transient` hint is kept out of all
@@ -860,17 +860,17 @@ whatever it says.
 **[2026-11-06, omarchy 4.5.0-3, READ: the premise "no editable `TextInput`
 exists in the shell while the plugin's form is open" is no longer one the
 plugin can make true.** 4.5.0 adds `Ui/FilterInput.qml`, a raw `TextInput`
-(`:6`) with no `readOnly`, and the keepLoaded menu (`plugins/menu/manifest.json:12`)
+(`Ui/FilterInput.qml:6`) with no `readOnly`, and the keepLoaded menu (`plugins/menu/manifest.json:12`)
 declares one inside its `OverlayWindow` with no Loader around it
 (`plugins/menu/Menu.qml:1273`, `:1403`), read-only only while a delete is being
-confirmed (`:1410`). So the read below happens in the shell from its start,
+confirmed (`plugins/menu/Menu.qml:1410`). So the read below happens in the shell from its start,
 whether or not this plugin is installed; the plugin's own fields stay
 read-only and its behaviour is unchanged. NOT measured: it needs a real
 Wayland clipboard offer. The table below is 4.0.6-1's; the fresh grep over
 the same shape on 4.5.0-3 (`TextField {`, `TextInput {`, `FilterInput {`)
 finds twenty-one declarations: `plugins/agents/Panel.qml:1262, 1330, 1887`,
 `plugins/dev-gallery/GalleryPanel.qml:1338, 1359`, `plugins/lock/LockView.qml:152`
-(`readOnly: root.authenticatingPassword`, `:166`), `plugins/menu/Menu.qml:1403`,
+(`readOnly: root.authenticatingPassword`, `plugins/lock/LockView.qml:166`), `plugins/menu/Menu.qml:1403`,
 `plugins/panels/clock/Panel.qml:402, 426`, `plugins/panels/elsewhen/CityRow.qml:254`,
 `plugins/panels/elsewhen/CitySearch.qml:102`, `plugins/panels/network/Panel.qml:2012, 2036`,
 `plugins/panels/tailscale/Panel.qml:736, 825`, `plugins/panels/weather/Panel.qml:671`,
@@ -996,25 +996,25 @@ after checking the function still ends at line 1117):
   `{id, sourceKey, showLogos, refreshMinutes}`: the undeclared key is kept, and
   the key NOT handed over (`playlistUrl`) is GONE rather than emptied. The
   code is `var next = { id: stripped }; for (var k in settings) if (k !== "id")
-  next[k] = settings[k]` (`shell.qml:1092-1093`); no schema is consulted. This
+  next[k] = settings[k]` (`shell.qml:1092-1093` on 4.0.4-1); no schema is consulted. This
   is what lets `Model.entryWith` remove the retired URL keys by omission.
 - **B. The same id is ALSO in the top-level `plugins[]` list.** Only the
   `bar.layout` copy is rewritten -- the `plugins[]` loop runs only `if
-  (!foundInLayout)` (`shell.qml:1102`) -- and a `plugins[]` copy keeps whatever
+  (!foundInLayout)` (`shell.qml:1102` on 4.0.4-1) -- and a `plugins[]` copy keeps whatever
   it had, `playlistUrl` included. The plugin never READS that copy (`barConfig`
   is built from `bar`), but no write of ours would remove a credential from
   it. On this machine `plugins` is `[]`, and `omarchy plugin enable` writes
-  `{id}` objects into `bar.layout` (`services/PluginRegistry.qml:526`). Whether
+  `{id}` objects into `bar.layout` (`services/PluginRegistry.qml:526` on 4.0.4-1). Whether
   any supported command fills `plugins[]` is UNVERIFIED.
 - **C. Handing back exactly what is stored** returns `false` and persists
-  nothing (the one-write-behind section above; `shell.qml:1114`).
+  nothing (the one-write-behind section above; `shell.qml:1114` on 4.0.4-1).
   [2026-11-06, 4.5.0-3, READ, sha256 prefix `d6d99af10ca020ca`: the same
-  three facts at `shell.qml:1107-1146`, `next` at 1121-1122, `if
-  (!foundInLayout)` at 1131, `if (!dirty) return false` at 1143; the
-  function walks `Util.barSections` (1114), so an entry in centerBegin,
+  three facts at `shell.qml:1107-1146`, `next` at `shell.qml:1121-1122`, `if
+  (!foundInLayout)` at `shell.qml:1131`, `if (!dirty) return false` at `shell.qml:1143`; the
+  function walks `Util.barSections` (`shell.qml:1114`), so an entry in centerBegin,
   centerEnd or tray is found and written by the host; `setBarWidget` is at
   `services/PluginRegistry.qml:360-402` with `entry[String(key)] = value` at
-  397, and `var entry = { id: key }` at 558. Re-run with `sed -n 1107,1146p`.]
+  `services/PluginRegistry.qml:397`, and `var entry = { id: key }` at `services/PluginRegistry.qml:558`. Re-run with `sed -n 1107,1146p`.]
 
 [2026-10-31: the line numbers in this record are 4.0.4-1's, where it was
 measured. On omarchy 4.0.6-1 (sha256 prefix `1c390bb1703a8372`) the function
@@ -1025,7 +1025,7 @@ false` at 1117; re-run with `sed -n 1081,1120p`.]
 Two neighbouring facts, read rather than run:
 
 - `omarchy bar set <id> <key> <value>` writes ANY key. `setBarWidget`
-  (`services/PluginRegistry.qml:342-380`) finds the entry and does
+  (`services/PluginRegistry.qml:360-402`) finds the entry and does
   `entry[String(key)] = value`; nothing checks the key against the manifest
   schema, so a user can set `sourceKey` by hand (the plugin ignores a value
   naming none of their records, and consults it at all only when `state.json`
@@ -1041,7 +1041,7 @@ Two neighbouring facts, read rather than run:
   2026-10-13, measured by lane A on omarchy 4.0.4-1 and re-read by the
   documents lane on 2026-10-14; nothing changed. "Offers" is generous: no host
   file RENDERS `schema` today. An undeclared key on a bar entry still reaches
-  a third-party plugin's `barConfig` -- `shell.qml` 326-328 (329-331 on
+  a third-party plugin's `barConfig` -- `shell.qml:326-328` on 4.0.4-1 (`shell.qml:329-331` on
   4.0.6-1), `function
   publicBarConfig() { return JSON.parse(JSON.stringify(shell.barConfig ||
   {})) }`, a deep clone filtered by nothing, handed out by `barConfigFor`
@@ -1051,8 +1051,8 @@ Two neighbouring facts, read rather than run:
   shell setBarWidget`, and `services/PluginRegistry.qml` (342-379) checks the
   location and that the entry is an object, then `entry[String(key)] = value`
   (379). The manifest's `defaults` never reach an entry (a put entry is `{
-  id: key }`, PluginRegistry.qml 526), and the only host reads of `schema` and
-  `defaults` are the registration at shell.qml 1406-1408 (1409-1411 on
+  id: key }`, `services/PluginRegistry.qml:526` on 4.0.4-1), and the only host reads of `schema` and
+  `defaults` are the registration at `shell.qml:1406-1408` (`shell.qml:1409-1411` on
   4.0.6-1, and still the only ones). `sourceKey`, which
   the manifest does not declare, is written and read back through `barConfig`
   today. So the migration does not depend on the manifest declaring
@@ -1540,9 +1540,9 @@ in memory that day, so none of these was observed on a running 4.5.0 shell.
   lane's).
 - **Titlebars on floating workspaces** (READ). `default/hypr/workspace-modes.lua`
   (new in 4.5.0) floats and tags every window on a floating workspace
-  (`:13-26`), and the `omarchy-hyprland-titlebars` 0.2.2-2 package, installed
+  (`default/hypr/workspace-modes.lua:13-26`), and the `omarchy-hyprland-titlebars` 0.2.2-2 package, installed
   by migration `1791403310.sh`, draws a titlebar over each such window with
-  its WINDOW TITLE (`titlebars.so`, `:26`). For the player that title is the
+  its WINDOW TITLE (`titlebars.so:26`). For the player that title is the
   channel name, by design (CLAUDE.md rule 5, the MPRIS entry). It is drawn
   by the compositor plugin, which imports no Pango (`nm -D`), so it cannot
   fetch anything; whether it reads markup in a title is UNVERIFIED, and
@@ -1583,8 +1583,8 @@ in memory that day, so none of these was observed on a running 4.5.0 shell.
   `plugins/menu/Menu.qml:1403`, with no Loader around it; see the TextField
   section below for what that does to D-CLIP-1's premise.
 - **`Style.reduceMotion` and `Style.duration(ms)`** (READ). `Commons/Style.qml:363-367`;
-  set from `hyprctl -j getoption animations:enabled` (`:477-490`) and
-  refreshed on Hyprland's `configreloaded` event (`:494-499`). Neither
+  set from `hyprctl -j getoption animations:enabled` (`Commons/Style.qml:477-490`) and
+  refreshed on Hyprland's `configreloaded` event (`Commons/Style.qml:494-499`). Neither
   exists on 4.0.6, where `Style.duration` is undefined.
   **[2026-11-14, D-A11Y-11: the plugin now calls it, through
   `Model.motionMs(Style, ms)`, for its four animation times, and keeps its

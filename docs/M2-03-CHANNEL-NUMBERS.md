@@ -317,7 +317,7 @@ and the exhaustive binding table of `Guide.qml`:
 
 | Key | PanelKeyCatcher | UX.md 3.1 (list) | UX.md 3.2 (search) | UX-SOURCES 2.2 | Verdict |
 |---|---|---|---|---|---|
-| `0`-`9` | fallback `textKey` only, **event not accepted** (`PanelKeyCatcher.qml:81-83`) | reserved for M2, ignored (`Guide.qml:749`) | literal query text | ignored | free; this is the reservation being cashed in |
+| `0`-`9` | fallback `textKey` only, **event not accepted** (`PanelKeyCatcher.qml:96-98`) | reserved for M2, ignored (`Guide.qml:749`) | literal query text | ignored | free; this is the reservation being cashed in |
 | `.` | fallback `textKey`, not accepted | unbound | literal query text | ignored | free |
 | `,` | fallback `textKey`, not accepted | unbound | literal query text | ignored | free |
 | `Backspace` | not handled at all | unbound | `Util.editsFilter` owns it (search only) | forms only | free in list mode |
@@ -503,7 +503,7 @@ ranker put it.
 ### 2.9 Key routing (exact, because the order is not obvious)
 
 `PanelKeyCatcher` is a child of `keyHost` and sees keys first, but its printable
-fallback (`PanelKeyCatcher.qml:81-83`) emits `textKey(text)` **without setting
+fallback (`PanelKeyCatcher.qml:96-98`) emits `textKey(text)` **without setting
 `event.accepted`**, so the event also reaches `keyHost.Keys.onPressed` ->
 `handleSharedKey`. Digits therefore arrive twice today. The routing must be:
 
@@ -1573,7 +1573,7 @@ hunting for them.
 
 | # | Assumption | How it gets settled |
 |---|---|---|
-| A1 | Matching digits on `event.text` (not `Qt.Key_0`..`Qt.Key_9`) makes the numpad and shifted AZERTY digits work. Derived from reading `PanelKeyCatcher.qml:48-84` and Qt's key handling, not from typing on a live layout. | N15, then live item 4 |
+| A1 | Matching digits on `event.text` (not `Qt.Key_0`..`Qt.Key_9`) makes the numpad and shifted AZERTY digits work. Derived from reading `PanelKeyCatcher.qml:53-99` and Qt's key handling, not from typing on a live layout. | N15, then live item 4 |
 | A2 | `buildChnoIndex` costs 10-15 ms at 10k. Extrapolated from the measured `indexById` 3-6 ms and `prepareChannels` 10-32 ms (ARCHITECTURE-SOURCES.md appendix B), not measured for this code, which does not exist yet. | 10.4 |
 | A3 | `positionViewAtIndex` is O(1) on this `ListView` because row heights are uniform. Read from the delegate's `height: root.rowHeight` binding; not profiled. | N23, live item 6 |
 | A4 | The chip at `Style.space(34)` tall with `Style.font.heading` digits is legible over the list without a border. Token arithmetic, not a screenshot. | N1 screenshot, live item 2 |

@@ -29,7 +29,7 @@ with `splitMarker`). What was missing was any evidence it behaves: a fresh
 hits for both `Socket` and `SocketServer`. `SplitParser` is exercised -- 17
 hits across 11 files -- but only ever as a `Process` `stdout`/`stderr` reader
 (`plugins/bar/Bar.qml:1087`, `plugins/menu/Menu.qml:887`,
-`plugins/clipboard/Clipboard.qml:287`, and fourteen more) -- never behind a
+`plugins/clipboard/Clipboard.qml:287`, and fourteen more, on omarchy 4.0.3) -- never behind a
 `Socket`.
 
 Method: ten standalone Quickshell configs driven against a purpose-built

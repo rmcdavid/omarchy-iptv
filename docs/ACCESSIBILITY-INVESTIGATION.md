@@ -284,9 +284,9 @@ through a proxy is not the break.
 
 Placement is correct everywhere. All 24 `Accessible.role` sites in Guide.qml and
 the 1 in BarWidget.qml attach to QQuickItem subclasses - verified against the
-host bases: `Ui/BorderSurface.qml:7` is a `Rectangle`, `Ui/ConfirmDialog.qml:4`
-an `Item`, `Ui/PanelActionButton.qml:27` and `Ui/Button.qml:20` are
-BorderSurfaces, `Ui/BarWidget.qml:12` an `Item`, `Ui/TextField.qml:18` a
+host bases: `Ui/BorderSurface.qml:7` is a `Rectangle`, `Ui/ConfirmDialog.qml:5`
+an `Item`, `Ui/PanelActionButton.qml:28` and `Ui/Button.qml:21` are
+BorderSurfaces, `Ui/BarWidget.qml:16` an `Item`, `Ui/TextField.qml:19` a
 Controls `TextField`. Nothing is attached to a Window or a non-Item, so Qt's
 refusal path is never triggered. The shape the plugin builds, reproduced in a
 plain QQuickWindow on this exact Qt, yields a fully populated 20-node tree.
@@ -317,7 +317,7 @@ SRC-A11Y-05 (docs/QA-SOURCES.md:243) "verifies" this rule by grepping for
 give.** `qquickaccessibleattached_p.h:91-96`: `QString name() const { if
 (m_state.passwordEdit) return QString(); ... }` - verified here by reading the
 installed header. The state bit is set both by Guide.qml:3173 and by the
-control itself from `echoMode` (Guide.qml:3154 `password:`, `Ui/TextField.qml:39`).
+control itself from `echoMode` (Guide.qml:3154 `password:`, `Ui/TextField.qml:40`).
 Either way, the shipping field publishes `name=""`, while
 docs/UX-SOURCES.md:1192 mandates the name "Password" **and**
 `Accessible.passwordEdit: true` on the same field. Observed once, disputed:

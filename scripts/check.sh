@@ -1810,7 +1810,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # a held read inside a clear run starts the window again, and the asks
 # line waits for a reply that says ok -- the two the recheck's mutants
 # O7 and O3 survived; each red on its mutant and on 7d833a2f.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3332}
+# 3332 -> 3351 on 2026-12-06 (D-DOC-33, lane-dd33): tests/test_host_citations.py's
+# 19, every living citation of a host line joined to
+# tests/fixtures/host-citations.json both ways and each `expect` pin held
+# to the installed Omarchy's cited lines. Red on 55d03a6a's documents (4 of
+# 19), on the 4.0.6-1 package's tree (1), on a copy of the installed tree
+# with one cited line changed (1, that pin alone) and on 13 of 13
+# one-decision mutants (docs/QA-RESULTS.md "D-DOC-33: every living host
+# citation is pinned or dated").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3351}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

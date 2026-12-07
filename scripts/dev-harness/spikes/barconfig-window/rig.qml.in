@@ -43,12 +43,12 @@
     return out.join(",")
   }
 
-  // --probe's line above shell.qml 958 and 1005: the host's own API cache as
-  // createScopedPluginShell (602-609) is about to read it for this key, and
+  // --probe's line above shell.qml 958 and shell.qml:1005: the host's own API cache as
+  // createScopedPluginShell (shell.qml:602-609) is about to read it for this key, and
   // so whether the call that follows returns the object it holds ("cached")
   // or makes a new one with barConfig in createObject's property map
   // ("fresh"). The profile is computed with the host's own function and the
-  // arguments pluginShellFor (764-769) passes.
+  // arguments pluginShellFor (shell.qml:764-769) passes.
   function rigwBeforeApi(key, manifest, where) {
     var k = String(key)
     if (k !== shell.rigwId) return
@@ -107,7 +107,7 @@
     }
   }
 
-  // The two signals syncPluginApis answers (1081-1092). The rig's handlers
+  // The two signals syncPluginApis answers (shell.qml:1081-1092). The rig's handlers
   // run BEFORE the host's for the same emission, measured (lane-dh15fix2,
   // 2026-11-27, from the kept logs): a `pluginsChanged` line is followed by
   // the `syncPluginApis held` line the host's own syncPluginApis prints

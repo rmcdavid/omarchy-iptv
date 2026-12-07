@@ -71,7 +71,7 @@
 #
 # WHAT IT READS. The roots are ../codebehind-reload/make-root.py's cut of the
 # host's shell.qml (pinned by sha256 there), always with --probe (a logging
-# line above shell.qml 958 and 1005 that reads the host's own API cache as
+# line above shell.qml 958 and shell.qml:1005 that reads the host's own API cache as
 # createScopedPluginShell is about to: "fresh" or "cached") and with
 # rig.qml.in as the block (the host's cache, its services, syncPluginApis's
 # assignments to this plugin's API, the bar's API, every registry signal,
