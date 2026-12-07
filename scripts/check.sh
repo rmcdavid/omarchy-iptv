@@ -1822,7 +1822,7 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # number shaped like a line near a host file's name, refused unless the
 # manifest's prose map says what it is), the shift check, the unused
 # reading, and one case for each refusal the code recheck's mutants left
-# green. Red on 042f08af's documents (91 near-misses, 8 continuations) and
+# green. Red on 042f08af's documents (93 near-misses, 8 continuations) and
 # manifest (58 pins a moved file leaves green), and on 28 of 29 one-decision
 # mutants (the 29th a layer whose twin reads the same line; both broken,
 # red) (docs/QA-RESULTS.md "Round 2 (lane-dd33b, 2026-12-06)").

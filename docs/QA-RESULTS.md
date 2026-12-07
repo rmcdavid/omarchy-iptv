@@ -40893,9 +40893,9 @@ worktree's test file and put back, its sha256 checked equal after).
 
 | check | red on | count |
 |---|---|---|
-| the net | 042f08af's documents, this manifest | 91 near-misses |
+| the net | 042f08af's documents, dc5c03d2's test and manifest | 93 near-misses |
 | the later-line refusal | 042f08af's documents | 8 |
-| the join | 042f08af's documents | 135 problems |
+| the join | 042f08af's documents, dc5c03d2's manifest | 141 problems |
 | the shift check | 042f08af's manifest | 58 pins |
 
 | mutant | red |
