@@ -10,7 +10,9 @@ rest, from one manifest, tests/fixtures/host-citations.json, which holds
 every decision this file reads (the lead's call under the owner's standing
 authority of 2026-11-09, HC23):
 
-- the scanner reads every citation form the living documents use: FORMS
+- the scanner reads the citation forms below (the net and the later-line
+  refusal hold the shapes it does not read; D-DOC-43 names the shapes
+  none of the three reads, the lead's call DS4 of 2026-12-07): FORMS
   (`colon`, `path:N`; `space`, `name N`; `line`, `name line N`), LINE_OF
   (`line N of name`) and CONT (a bare `:N` continuing the nearest `name:N`
   on its own line), over every tracked file under docs/, scripts/ and
@@ -1393,6 +1395,33 @@ class NetShapesCase(unittest.TestCase):
         ctx.manifest["prose"][0]["count"] = 1
         ctx.manifest["prose"][0]["reason"] = "a host line"
         self.assertTrue(any(p.startswith("prose:") for p in manifest_problems(ctx, {})))
+
+    def test_a_fenced_block_is_read_with_the_paragraph_before_it(self):
+        # The code recheck of 6891ea69 (its F6): the fence join in
+        # paragraph_spans had no red case. Quoted grep output under the
+        # sentence that names its file is read as that file's lines; the
+        # same lines in a paragraph of their own are not.
+        fenced = ("The registry `services/PluginRegistry.qml` was grepped for it:\n\n"
+                  "```\n$ grep -n check\nfirst\nsecond\nline 25: the check\n```\n")
+        self.assertIn(("line", "line 25"), self.kinds(fenced))
+        plain = fenced.replace("```\n$", "Then:\n$").replace("check\n```\n", "check\n")
+        self.assertEqual([], self.kinds(plain))
+
+    def test_a_prose_context_picks_its_occurrence(self):
+        # The code recheck of 6891ea69 (its F6): no case used a prose
+        # entry's `context`, the line text that tells two equal matches in
+        # one document apart.
+        doc = ("In `PluginRegistry.qml` the cap is at line 379.\n"
+               "In `PluginRegistry.qml` the floor is at line 379 too.\n")
+        ctx = self.ctx(doc)
+        cap = {"doc": "docs/X.md", "text": "line 379", "count": 1, "context": "the cap",
+               "reason": "a count: a cap"}
+        ctx.manifest["prose"] = [cap]
+        self.assertEqual(1, len(net_problems(ctx, net_hits(ctx))), net_problems(ctx, net_hits(ctx)))
+        ctx.manifest["prose"] = [cap, dict(cap, context="the floor", reason="a count: a floor")]
+        self.assertEqual([], net_problems(ctx, net_hits(ctx)))
+        ctx.manifest["prose"] = [cap, dict(cap, context="the ceiling", reason="a count: a ceiling")]
+        self.assertEqual(2, len(net_problems(ctx, net_hits(ctx))), net_problems(ctx, net_hits(ctx)))
 
 
 if __name__ == "__main__":

@@ -152,7 +152,7 @@ two examples of them driving a window the caller did not spawn.
 Addressed dispatchers, read-then-act, the same shape Omarchy uses for its own
 webcam overlay:
 
-- `/usr/share/omarchy/bin/omarchy-capture-webcam-resize:31-57,143-149` resolves
+- `/usr/share/omarchy/bin/omarchy-capture-webcam-resize:31-57,143-149` (omarchy 4.0.3's lines, read 2026-09-14; D-DOC-44) resolves
   a window out of `hyprctl clients -j`, does the scale/transform arithmetic by
   hand, and dispatches `resize`/`move` against `address:0x..` for a window the
   user is not focused on. This is our template.
@@ -194,7 +194,7 @@ copy must say "stays with you", never "always on top".
 
 | Claim seen in the raw notes | Why it is wrong | What to do instead |
 |---|---|---|
-| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not, on omarchy 4.0.3 (read 2026-09-14; D-DOC-44: no longer so on 4.5.0-3, where each is addressed by window). `omarchy-hyprland-window-pop:29,32,34` are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (`omarchy-hyprland-window-pop:11`). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. | Take the legacy spelling from `omarchy-capture-webcam-resize:143-149` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
+| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not, on omarchy 4.0.3 (read 2026-09-14; D-DOC-44). `omarchy-hyprland-window-pop:29,32,34` are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (`omarchy-hyprland-window-pop:11`). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. [2026-12-07, D-DOC-44, READ: on omarchy 4.5.0-3 its resize, move and center dispatches are each handed the window by address, so this row's premise is 4.0.3's.] | Take the legacy spelling from `omarchy-capture-webcam-resize:143-149` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
 | "`hyprctl getprop <w> float` returns `prop not found`, therefore a rule cannot touch a mapped window" | The inference is invalid: the same probe returns `prop not found` for `tile`, `maximize`, `pseudo`, `no_initial_focus` (all real rule effects) and for `ontop`, `alwaysontop`, `above` (not anything at all). `getprop` only reports absence from the setprop table. | We do not use rules anyway. Where the question does bite - a user's pasted float rule re-applying on a commit or a title change - it is gate G-5, not a settled fact. |
 | "`docs/UX.md` and `docs/M2-03-CHANNEL-NUMBERS.md` disagree on the key" | They do not. `docs/M2-03-CHANNEL-NUMBERS.md:329-330` reads "`p` stays free for M2-05 picture in picture, and `Shift+Enter` stays reserved for it (UX.md 3.1)". | No ruling needed on the conflict. A ruling **is** needed on `Shift+Enter`, for a different reason: it is unreachable (open question 1). |
 | "mpv `--ontop` might work; book display time to find out" | It cannot. No stacking request in xdg-shell, no layer shell in the mpv binary, no Wayland stay-on-top code. | Gate G-9 exists only to confirm the negative cheaply, not to discover an option. |
@@ -334,7 +334,7 @@ Model.pipGeometry(monitor, opts) -> { x, y, w, h }
 
 `monitor` is one entry of `hyprctl -j monitors`; `opts` is
 `{ corner, sizePercent, margin }` after clamping. The arithmetic, copied from
-`omarchy-capture-webcam-resize:46-57,137-141` because that is the code that
+`omarchy-capture-webcam-resize:46-57,137-141` (omarchy 4.0.3's lines, read 2026-09-14; D-DOC-44) because that is the code that
 works on hardware we cannot test on:
 
 1. Logical size: `lw = round(width / scale)`, `lh = round(height / scale)`.

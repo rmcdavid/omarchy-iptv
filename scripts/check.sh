@@ -1823,10 +1823,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4346}
 # manifest's prose map says what it is), the shift check, the unused
 # reading, and one case for each refusal the code recheck's mutants left
 # green. Red on 042f08af's documents (93 near-misses, 8 continuations) and
-# manifest (58 pins a moved file leaves green), and on 28 of 29 one-decision
-# mutants (the 29th a layer whose twin reads the same line; both broken,
-# red) (docs/QA-RESULTS.md "Round 2 (lane-dd33b, 2026-12-06)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3371}
+# manifest (58 pins a moved file leaves green), and on 30 of 32 one-decision
+# mutants (two layers each green alone because its twin reads the same
+# line; both broken, red) (docs/QA-RESULTS.md "Round 2 (lane-dd33b,
+# 2026-12-06)").
+# 3371 -> 3373 on 2026-12-07 (D-DOC-33, the lead's settle of round 2,
+# DS10): a case for the fence join in paragraph_spans and one for a prose
+# entry's context, each red on its own one-decision mutant.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3373}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -1565,10 +1565,7 @@
    "count": 1,
    "lines": "31-57,143-149",
    "path": "bin/omarchy-capture-webcam-resize",
-   "expect": [
-    "\\A(?:.*\\n){3}(?=.*?(?:hyprctl clients -j))",
-    "\\A(?:.*\\n){3}(?=.*?(?:window=\"address:\\$address\"))"
-   ]
+   "readOn": "4.0.3"
   },
   {
    "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
@@ -1647,10 +1644,7 @@
    "count": 1,
    "lines": "46-57,137-141",
    "path": "bin/omarchy-capture-webcam-resize",
-   "expect": [
-    "\\A(?:.*\\n){3}(?=.*?(?:monitor_width))",
-    "\\A(?:.*\\n){3}(?=.*?(?:target_x=\\$\\(\\(anchor_x))"
-   ]
+   "readOn": "4.0.3"
   },
   {
    "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
@@ -4767,6 +4761,22 @@
    "lines": "18",
    "path": "shell/Ui/TextField.qml",
    "readOn": "4.0.3"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "shell.qml:1094",
+   "count": 2,
+   "lines": "1094",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "shell.qml:1107",
+   "count": 2,
+   "lines": "1107",
+   "path": "shell/shell.qml",
+   "readOn": "4.0.4-1"
   }
  ],
  "prose": [
@@ -5056,7 +5066,7 @@
    "doc": "docs/QA-PHASE3.md",
    "text": ":780",
    "count": 1,
-   "reason": "a line of this plugin's own docs/STATUS.md"
+   "reason": "a line of this plugin's own bin/omarchy-iptv (the one-file helper of then), continuing `bin/omarchy-iptv:768`"
   },
   {
    "doc": "docs/QA-PLAYER.md",

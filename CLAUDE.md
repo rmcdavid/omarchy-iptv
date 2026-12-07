@@ -745,6 +745,13 @@ requests and raise the batch.
      a host update changes or removes the declaration on one of those
      elements; a moved line stays green, so the line numbers in the
      contract's table are for the reader, not the test.
+     **[2026-12-07, D-DOC-33 (on dev, unreleased): no longer so.
+     `tests/test_host_citations.py` pins each line number in that table to
+     the declaration its row names, on the installed host, and each of
+     those pins goes red when its file moves by one line either way, so a
+     moved line turns the gate red as a re-measurement request;
+     `tests/test_host_text_format.py` still judges the declaration
+     wherever it sits.]**
      `scripts/check-text-format.py`, run by `scripts/check.sh` under the
      banner "text format guard", enforces the declaration;
      `scripts/dev-harness/text-scenario.sh` observes the sink itself, checks
@@ -1579,6 +1586,26 @@ requests and raise the batch.
    buried in a script. Do not route around the check by dropping the bold
    title; an untitled item is a remark, and a finding written as a remark is
    the same defect with worse odds.
+   **[2026-12-07, D-DOC-33 (on dev, unreleased): a living document's
+   citation of a line of a file under /usr/share/omarchy is such a join,
+   and `tests/test_host_citations.py` makes it a call. Write it `path:N`
+   (or `path:N-M`, `path:N,M`) and give it an entry in
+   `tests/fixtures/host-citations.json`: `expect`, what the sentence says
+   the line carries, anchored so that its file moved two lines either way
+   turns it red (`broad`, with its reason, is the one exemption; a short
+   range can survive a one-line move); `readOn`, the older omarchy version
+   a dated sentence names; `own`, where the name is also this plugin's
+   file; or `quoted`, a line copied from a dated source. A bare `:N` that
+   continues a host file named earlier in its paragraph is refused: write
+   it as `path:N`. A number in one of the net's eleven line shapes near a
+   host file's name ("line N", "(N)" after a name, "its N", a
+   `sed -n 'N,Mp'`, a table cell, a wrapped number) is refused unless the
+   manifest's `prose` map says what it is, never a host line. The shapes
+   the net does not read -- a number after a function name, "at N",
+   "N on <version>", and the rest D-DOC-43 lists -- are unchecked, so never
+   write a host line in one. Not scanned: the records the manifest lists
+   with a reason each, its two excluded files, and every shipped file but
+   README.md (D-DOC-45).]**
 14. An acceptance criterion may not be a grep for the string the
    implementation was written to contain. Verify by calling the shipping logic
    or by observing the real sink. A rule that can be verified by neither is
