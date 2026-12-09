@@ -41238,3 +41238,130 @@ and model/build.mjs) and `hl.meta.lua`'s two ranges (model/pip.mjs) are
 lines of other packages: D-DOC-41. A host number in a shape the net does
 not read is unchecked in a shipped comment as in a document: D-DOC-43.
 Nothing was run in a cage; nothing shipped changes but comments.
+
+## D-SINK-120: mpv 0.42's libcurl backend (the daily run, 2026-12-08)
+
+The system update of 2026-12-07 installed mpv 0.42.0 (D-HOST-19). Its manual
+("Network backend (libcurl)") says http, https, ftp and ftps URLs are served
+by an internal libcurl backend instead of FFmpeg when mpv is built with
+libcurl, `--curl-enabled` defaulting to yes; `ldd /usr/bin/mpv` names
+libcurl.so.4.
+
+**Red first, on a2bc10aa.** The gate's relay scenario
+(`scripts/dev-harness/relay-scenario.sh check-tree`, the shipping helper and
+the real mpv inside `unshare -rn`): 120 passed, 2 failed, both R10 --
+`no_proxy=*` and `http_proxy` in the session, a provider that answers 302 to
+this machine: the trap logged `GET /r10/admin`, and the start answered ok
+where it must answer `local_address`. The spawn's environment held no
+lowercase `http_proxy` or `no_proxy` (R10's own check passed); it holds the
+uppercase copies the spawn makes, which libcurl reads and FFmpeg does not.
+
+**The switch, measured** on mpv 0.42.0, headless (`--no-config --vo=null
+--ao=null --idle=yes --load-scripts=no`, a scratch HOME and runtime folder,
+no display variable, core limit 0), over its IPC socket against a local
+server that logs request headers:
+
+| step | answer |
+|---|---|
+| `get_property curl-enabled` | True |
+| `get_property` of a name mpv lacks | error `property not found` |
+| `option-info/curl-enabled/set-from-commandline` | False, before and after a set |
+| load, backend on | `Accept-Encoding: deflate, gzip, br, zstd`, no `Connection` header |
+| `set_property curl-enabled false`, then load | no `Accept-Encoding`, `Connection: close` (FFmpeg's request) |
+| `set_property curl-enabled true`, then load | libcurl's request again |
+
+**Green with the fix** (the host46 branch): the same scenario answers 122
+passed, 0 failed after R17's change below; R10's five lines pass (the trap
+logged nothing, the start answered `local_address`, uproxy logged nothing).
+Crash journal 6 before and after each run (the journal was rotated since
+2026-12-07's 89).
+
+**R17 (D-PLY-106).** With the backend off the keep-alive provider served 7
+requests over 7 connections; in the red-first run above, backend on, 7 over
+1. R17's first check now reads "at least one request for each connection"
+and a NOTE says which player it met.
+
+**The option fixture.** `scripts/check-mpv-options.py` against 0.42.0: 37
+options not classified, 7 whose type moved (`--audio-delay`, `--sub-delay`,
+`--secondary-sub-delay` Float to Double; `--demuxer-lavf-buffersize` and
+`-probesize` Integer to ByteSize; `--hwdec-extra-frames` Integer to Choices;
+`--target-gamut` Choices to String). Classified: `--curl-enabled` and
+`--playlist-inherit-options` reserved, the other 35 allowed (`--bluray-key-file`,
+`--dvda-device`, `--wayland-session`, `--input-builtin-drag-and-drop` and the
+six other `--curl-*` with a reason each). 936 options: allowed 856, reserved
+41, pinned 26, warned 5, base 8. FFmpeg's TLS keys read the same 16 on n9.1.
+
+**Mutants** (each restored, the helper resealed): the set removed from
+`secure_player`; the reader answering 0; the reader left out of the sum; any
+failed read read as 0; a backend still on read as safe; the profiles not
+asked -- each red in tests/test_stub_mpv_pins.py; the helper's reserved entry
+removed, red in tests/test_mpv_options.py; the model's, red in three node
+checks. Node 4,351 checks, 0 failures.
+
+**Not done.** The full gate is red on this machine for D-HOST-19's other
+causes, so this is not merged. Not measured: a libcurl transfer key by key
+against the FFmpeg pins; mpv 0.41 itself (not installed: its answer for an
+unknown property is the fakes', recorded on 0.41.0 earlier); a caged or desk
+run. Not re-read: FFmpeg n9.1's sources where n9.0.2's were read.
+
+## D-HOST-19: the solo parts, and the two cage runs (the daily run, 2026-12-09)
+
+The second night of the host round, on the host46 branch (the first night's
+commit there is c871999c; both nights were merged into dev as one commit on
+2026-12-09, once the full gate ran green on that tree). The installed host: omarchy and omarchy-settings
+4.6.0-1, Qt 6.12.1, quickshell 0.3.2.r7.g2b4501a-15, at-spi2-core 2.62.2-1,
+mpv 0.42.0. The crash journal read 6 before and after every run below.
+
+### What was red, and what each now reads
+
+Sixteen python tests were red on the branch at the start (eight modules;
+the log is kept with the run).
+
+| part | what was red | what changed | now |
+|---|---|---|---|
+| (2) the accessibility premise | test_a11y_premise's platform tripwire | re-measured, see below; the premise file's `platform` and `measuredIn` | green |
+| (3) the clipboard rig | clip-scenario's P3 | a new control and a pin, see below | 8 passed, 0 failed, twice |
+| (4) the host kit | four test_bar_shown_names tests (make_tree refused two new files), test_theme_names' pinned set | make_tree's COMMONS: `InputMethodProfile.js` copied, `WatchedFile.qml` transformed (its two FileViews removed, its text empty); the block patterns read `readonly property` and a block named through `root.`; fidelity.KIT_PATCHED declares it; the pinned set gains `WatchedFile` | green; the theme name guard reads 55 host-kit names, none shadowed |
+| (5) the notification host | test_notify_hosts (Detect.js and Store.js changed), test_host_notify_codes' window | the four copies are 4.6.0-1's under tests/fixtures/notify-hosts/4.6.0 (Markup.js and Security.js keep their sha256); the window probes are 69 in and 70 out, and a code that starts inside is read whole | green; node 4351 checks, 0 failures over the new copies |
+| (6) the stock bindings | test_host_bindings, five unread binds | the parser reads `keyboard.key("NAME")` as NAME and the `code:NN` keyboard.lua gives it, and a chord taken from a table by `for _, key in ipairs(keys)` | green; a new test over a made-up bindings folder, three mutants killed (the code dropped, `table.insert` unread, the list form refused) |
+| (7) the citations | test_host_citations (83 lines of 59 entries), test_doc_host_mode's three passages | 27 entries moved by a line map with test_doc_host_mode's own pins (40 pins rewritten, two patterns changed, two added); 32 re-read against the old and the new text | green: 52 tests |
+
+### The cage runs
+
+Both as the reference runs of 2026-12-05 were made: DISPLAY, WAYLAND_DISPLAY,
+WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE, QT_QPA_PLATFORMTHEME and
+OMARCHY_IPTV_HARNESS_DIR unset, a short scratch TMPDIR and XDG_RUNTIME_DIR,
+under the heavy lock.
+
+| run | when | what | verdict |
+|---|---|---|---|
+| A1 | 03:19:36-03:21:22 | scripts/a11y-probe.sh as the child of a nested headless cage (`WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`) on scripts/dev-harness/private-bus.sh's bus | **380 checks, 0 failures, on baseline** (350 distinct ids), the Xtream field checks among them |
+| C1, C2 | 03:22 | clip-scenario.sh check-tree, its own cage, twice | 8 passed, 0 failed each: readonly +3 and +3 MB, editable +5 and +4, no field +3 and +3, pasting +78 and +72 MB on a 25 MB offer (3.1 and 2.9 times the payload) |
+| C3 | 03:23 | the same with `CLIP_QTPATHS_BIN` a stub that answers 6.12.0 | red at P7 alone: got reads-nothing, want reads-everything |
+
+So on Qt 6.12.1 an editable field no longer reads a foreign clipboard offer
+by itself (D-CLIP-1's read, upstream's c82ef988), which is what upstream's
+removal 7d0a433a would give; that 6.12.1 carries that commit was not checked
+in its source. A field that pastes still reads the whole offer in its own
+process, which is the read the helper's bounded `clipboard` verb exists to
+keep out of the shell. The middle-click paste and a running shell were not
+measured.
+
+### Searched (rule 15)
+
+- **Every `expect` entry that misses on the installed host**: none is left
+  (reanchor.py's dry run over the tree reads 0 stuck).
+- **Dated labels beside moved numbers** ("re-read on omarchy 4.5.0-3" next
+  to a 4.6.0 line): four found and re-dated (the contract's Config path
+  block and barConfig paragraph, ARCHITECTURE.md's residual 2,
+  ARCHITECTURE-SOURCES' appendix B with its `sed -n` ranges, the harness
+  shell's comment). Left as dated readings of 4.5.0-3, on purpose: the
+  contract's census of text inputs (a 4.6.0 line added beside it), the free
+  SUPER + SHIFT letters, and D-DOC-42's window rules.
+- **A part of a multi-part citation left on a line that still matches**:
+  one, the two `ALT + TAB` binds (`60,60`, now `60,62`), which the shift
+  check caught. The first night's tool keeps a part whose old number still
+  carries its pattern; no other entry holds two parts with one pattern on
+  neighbouring lines (the shift check is green).
+- **Not searched**: FFmpeg n9.1's sources where n9.0.2's were read, and the
+  host files no document cites.

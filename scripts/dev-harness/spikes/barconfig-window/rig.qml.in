@@ -2,7 +2,7 @@
   // ===================================================================
   // RIG (barconfig-window, D-HOST-15), not the host's: inserted by
   // ../codebehind-reload/make-root.py before the host shell.qml's closing
-  // brace (the last of shell.qml:1938-1939). It READS the host's state and logs it; it changes
+  // brace (the last of shell.qml:2181-2182). It READS the host's state and logs it; it changes
   // nothing the host does, but for rigHoldSync, which only --hold-sync's
   // inserted line reads (the red control).
   //
@@ -43,12 +43,12 @@
     return out.join(",")
   }
 
-  // --probe's line above shell.qml 958 and shell.qml:1005: the host's own API cache as
-  // createScopedPluginShell (shell.qml:602-609) is about to read it for this key, and
+  // --probe's line above shell.qml 1005 and shell.qml:1071: the host's own API cache as
+  // createScopedPluginShell (shell.qml:620-627) is about to read it for this key, and
   // so whether the call that follows returns the object it holds ("cached")
   // or makes a new one with barConfig in createObject's property map
   // ("fresh"). The profile is computed with the host's own function and the
-  // arguments pluginShellFor (shell.qml:764-769) passes.
+  // arguments pluginShellFor (shell.qml:784-789) passes.
   function rigwBeforeApi(key, manifest, where) {
     var k = String(key)
     if (k !== shell.rigwId) return
@@ -107,7 +107,7 @@
     }
   }
 
-  // The two signals syncPluginApis answers (shell.qml:1081-1092). The rig's handlers
+  // The two signals syncPluginApis answers (shell.qml:1171-1185). The rig's handlers
   // run BEFORE the host's for the same emission, measured (lane-dh15fix2,
   // 2026-11-27, from the kept logs): a `pluginsChanged` line is followed by
   // the `syncPluginApis held` line the host's own syncPluginApis prints
@@ -133,7 +133,7 @@
                  + " ours=" + (shell.barWidgetRegistry.widgets[shell.rigwId] ? "yes" : "no"))
     }
   }
-  // The bar's own API for this plugin's widget (Bar.qml 349-397): made the
+  // The bar's own API for this plugin's widget (Bar.qml 393-442): made the
   // first time its widget host injects the widget, after asking the host
   // for the widget's shell (pluginShellForId).
   Connections {

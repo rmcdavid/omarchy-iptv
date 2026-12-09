@@ -123,9 +123,17 @@ class StubAgainstTheShippingReadBack(unittest.TestCase):
 
     def test_a_player_this_plugin_starts_is_safe_as_it_comes(self):
         stub = self.player(argv=launch_argv())
+        # D-SINK-120: all but one pin. The stub is an mpv 0.42, whose libcurl
+        # backend is on until the helper turns it off over IPC: the launch
+        # argv cannot name the option, which an older mpv would refuse to
+        # start over. The assertion every load runs first turns it off, and
+        # from then on the player reads safe and a probe changes nothing.
+        self.assertEqual(helper.read_tls_state(stub.client, RELAY_PORT), (True, 0, 1))
+        self.assertEqual(helper.read_curl_backend(stub.client), 1)
+        helper.assert_tls_verification(stub.client, "test", RELAY_PORT)      # raises when it refuses
+        self.assertEqual(helper.read_curl_backend(stub.client), 0)
         self.assertEqual(helper.read_tls_state(stub.client, RELAY_PORT), (True, 0, 0))
         self.assertFalse(helper.migrate_tls(stub.client, RELAY_PORT)["migrated"])
-        helper.assert_tls_verification(stub.client, "test", RELAY_PORT)      # raises when it refuses
         # D-SINK-102: held to its OWN relay's port, which no other port is.
         self.assertEqual(helper.read_tls_state(stub.client, RELAY_PORT + 1), (True, 0, 1))
 
@@ -136,7 +144,9 @@ class StubAgainstTheShippingReadBack(unittest.TestCase):
         # lane-p1c (2026-10-29), the format list (D-SINK-62); and since
         # D-SINK-102 the relay pin, which no migration sets: such a player is
         # replaced, never fed.
-        self.assertEqual(helper.read_tls_state(stub.client), (True, 0, 4))
+        # D-SINK-120: and a fifth on this stub, an mpv 0.42: its libcurl
+        # backend, which the migration turns off.
+        self.assertEqual(helper.read_tls_state(stub.client), (True, 0, 5))
         result = helper.migrate_tls(stub.client)
         self.assertEqual((result["migrated"], result["verify"], result["optionCount"], result["unpinned"]),
                          (True, True, 0, 1))
@@ -152,7 +162,55 @@ class StubAgainstTheShippingReadBack(unittest.TestCase):
 
     def test_the_same_profile_is_harmless_to_a_pinned_player(self):
         stub = self.player(argv=launch_argv(), profiles=HTTPS_PROFILE)
+        helper.secure_player(stub.client)                 # D-SINK-120: the backend off, as before a load
         self.assertEqual(helper.read_tls_state(stub.client, RELAY_PORT), (True, 0, 0))
+
+    def test_a_per_file_profile_that_names_the_curl_backend_is_refused_on_a_pinned_player(self):
+        """D-SINK-120: no launch sets curl-enabled on the command line, so a
+        per-file profile of the user's that names it, or one that includes a
+        file, would turn the backend back on at the load, after the
+        read-back. Counted on a player of this build too, and the load is
+        refused; a profile that names another option is not counted."""
+        for profiles, counted in (([{"name": "protocol.https", "options": [{"key": "curl-enabled", "value": "yes"}]}], 1),
+                                  ([{"name": "extension.ts", "options": [{"key": "include", "value": "/x"}]}], 1),
+                                  ([{"name": "protocol.http", "options": [{"key": "profile", "value": "net"}]},
+                                    {"name": "net", "options": [{"key": "curl-enabled", "value": "no"}]}], 1),
+                                  ([{"name": "protocol.http", "options": [{"key": "curl-buffer-size", "value": "1MiB"}]}], 0),
+                                  ([{"name": "net", "options": [{"key": "curl-enabled", "value": "yes"}]}], 0)):
+            with self.subTest(profiles=profiles):
+                stub = self.player(argv=launch_argv(), profiles=profiles)
+                helper.secure_player(stub.client)
+                self.assertEqual(helper.read_curl_backend(stub.client), counted)
+                self.assertEqual(helper.read_tls_state(stub.client, RELAY_PORT), (True, 0, counted))
+                if counted:
+                    with self.assertRaises(helper.HelperError) as caught:
+                        helper.assert_tls_verification(stub.client, "test", RELAY_PORT)
+                    self.assertEqual(caught.exception.code, "tls_unverified")
+                else:
+                    helper.assert_tls_verification(stub.client, "test", RELAY_PORT)
+
+    def test_a_backend_that_cannot_be_read_or_turned_off_is_not_safe(self):
+        """D-SINK-120: the three answers of the read. An mpv with no such
+        property has no backend (0); one that still reads on after the set
+        counts one; any other failed read is unknown, which is refused."""
+        stub = self.player(argv=launch_argv())
+        send = stub.client.request
+        for error, data, want in (("property not found", None, 0), ("property unavailable", None, None),
+                                  ("success", True, 1), ("success", "yes", None), ("success", None, None)):
+            with self.subTest(error=error, data=data):
+                def request(command, allow_close=False, error=error, data=data):
+                    if command[:2] == ["get_property", helper.MPV_CURL_PROP]:
+                        reply = {"error": error}
+                        if error == "success":
+                            reply["data"] = data
+                        return reply
+                    return send(command, allow_close)
+                stub.client.request = request
+                self.assertEqual(helper.read_curl_backend(stub.client), want)
+                state = helper.read_tls_state(stub.client, RELAY_PORT)
+                self.assertEqual(state[2], None if want is None else want)
+                self.assertEqual(helper.tls_properties_safe(*state), want == 0)
+        stub.client.request = send
 
     def test_a_profile_named_on_a_loose_player_s_argv_is_read_and_migrated(self):
         """F-HARNESS-76: the stub applied no `--profile=<name>` token, so a
@@ -162,7 +220,7 @@ class StubAgainstTheShippingReadBack(unittest.TestCase):
         player holds -- verification off and a stream option -- and the
         migration makes it safe, as it does any loose player."""
         stub = self.player(argv=launch_argv(pins=False) + ["--profile=loose"], profiles=LOOSE_PROFILE)
-        self.assertEqual(helper.read_tls_state(stub.client), (False, 1, 4))
+        self.assertEqual(helper.read_tls_state(stub.client), (False, 1, 5))     # D-SINK-120: and the backend
         result = helper.migrate_tls(stub.client)
         self.assertEqual((result["migrated"], result["verify"], result["optionCount"], result["unpinned"]),
                          (True, True, 0, 1))
@@ -173,6 +231,7 @@ class StubAgainstTheShippingReadBack(unittest.TestCase):
         cut = len(helper.mpv_pin_block(dirs))
         argv = launch_argv()
         stub = self.player(argv=argv[:len(argv) - cut] + ["--profile=loose"] + argv[len(argv) - cut:], profiles=LOOSE_PROFILE)
+        helper.secure_player(stub.client)                 # D-SINK-120: the backend off, as before a load
         self.assertEqual(helper.read_tls_state(stub.client, RELAY_PORT), (True, 0, 0))
 
 

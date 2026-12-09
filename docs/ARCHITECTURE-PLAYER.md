@@ -113,8 +113,8 @@ plan in section 9 starts at lane PA. Any lane told to check out
 
 Two further corrections, same class: `ARCHITECTURE.md` decision 2 and decision 8
 and `README.md:150-152` already state correctly that a plugin rescan does **not**
-tear the service down (`serviceKeepLoaded` at `shell.qml:1053` and
-`unloadPluginServices` at `shell.qml:1062` confirm it), and `scripts/dev-harness/run.sh:72` already reaps
+tear the service down (`serviceKeepLoaded` at `shell.qml:1137` and
+`unloadPluginServices` at `shell.qml:1146` confirm it), and `scripts/dev-harness/run.sh:72` already reaps
 by cmdline pattern (`pkill -f "input-ipc-server=$SCRATCH/..."`), which works
 unchanged on a detached grandchild. No docs edit is budgeted for either.
 

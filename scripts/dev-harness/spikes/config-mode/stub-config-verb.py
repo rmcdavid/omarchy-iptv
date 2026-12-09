@@ -42,7 +42,7 @@ MUTATION = os.environ.get("STUB_MUTATION", "none")
 
 # The one path this verb is allowed to touch, relative to the HOME the host
 # reads. Derived from $HOME and NOT from $XDG_CONFIG_HOME, because the HOST
-# does: shell.qml:28 takes `home` from Quickshell.env("HOME") and :37 appends
+# does: shell.qml:30 takes `home` from Quickshell.env("HOME") and :39 appends
 # a literal "/.config/omarchy/shell.json", with no mention of the XDG variable
 # anywhere in the file. This stub followed the XDG rule while the real verb
 # was repaired to follow the host, which left the whole mutation table failing

@@ -481,7 +481,11 @@ KIT_PATCHED = {
     "Commons/I18n.qml":
         "the four FileView blocks that read the language and its catalogs "
         "(t() then answers the caller's fallback or the key) and "
-        "Quickshell.env",
+        "Quickshell.env; on 4.6.0 the four are WatchedFile objects, which "
+        "stay, and only Quickshell.env is patched",
+    "Commons/WatchedFile.qml":
+        "on 4.6.0, the two FileView blocks that read and watch the file: "
+        "its text reads as empty, as I18n's removed FileViews did",
     "Commons/AudioNodes.qml":
         "the FileView that reads the platform audio hints, and the "
         "Quickshell Singleton root",

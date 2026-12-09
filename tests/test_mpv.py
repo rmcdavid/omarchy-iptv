@@ -87,6 +87,9 @@ PINNED_OPTIONS = ("demuxer-lavf-o", "demuxer-lavf-propagate-opts", "drag-and-dro
 TLS_PRELUDE_PRE_PIN = [
     ["set_property", "tls-verify", True],
     ["set_property", "stream-lavf-o", {}],
+    # D-SINK-120: the libcurl backend's switch, which this fake, an mpv
+    # 0.41, does not have: refused here, and its read-back says so below.
+    ["set_property", "curl-enabled", False],
     ["get_property", "demuxer-lavf-o"],
     ["change-list", "demuxer-lavf-o", "append", "protocol_whitelist=" + WHITELIST],
     ["change-list", "demuxer-lavf-o", "append", "format_whitelist=" + FORMATS],
@@ -101,6 +104,8 @@ TLS_PRELUDE_PRE_PIN = [
     ["get_property", "profile-list"],
     # D-SINK-102: the relay pin, read back and never set (read_tls_state).
     ["get_property", "http-proxy"],
+    # D-SINK-120: `property not found` on this fake, so nothing follows it.
+    ["get_property", "curl-enabled"],
 ]
 # The options the pin block sets from the command line: a FakeMpv given these
 # as `cmdline` (and the pinned values as `props`) is a player launched by this
@@ -449,6 +454,12 @@ class FakeMpv:
             # own write is more forgiving than mpv in exactly the direction
             # D-SINK-16's fix depends on (rule 10). A name in `missing` stays
             # unreadable: that is the wedged / too-old player.
+            if name == "curl-enabled" and name not in self.props:
+                # D-SINK-120: mpv 0.41 has no such property and refuses the
+                # write (0.42 measured: it has one, True by default; a fake
+                # given it in `props` is that mpv). Storing it here would
+                # make an old player read as one whose backend was turned off.
+                return {"error": "property not found", "request_id": request_id}
             if name not in self.missing:
                 value = command[2]
                 mapping = self.CHOICE_BOOLEANS.get(name)

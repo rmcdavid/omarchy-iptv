@@ -84,9 +84,11 @@ green):
        handshake while the rig reads the token off the player
   R16  the relay SIGKILLed during play: the player is gone within 2 s, and
        no server logs a request after it
-  R17  a keep-alive HLS stream: the provider served more requests than it
-       accepted connections, and every connection it accepted is one the
-       relay made (the relay's upstream count)
+  R17  a keep-alive HLS stream: the provider served at least one request
+       for each connection it accepted (whether the player reuses one is
+       the player's choice, D-PLY-106, printed as a NOTE), and every
+       connection it accepted is one the relay made (the relay's upstream
+       count)
   R18  a loadfile from another IPC client (no token): the provider logs
        nothing
   R19  a zap from a public channel to a local playlist's channel: the old
@@ -1098,8 +1100,19 @@ def cases(rig: Rig, playlists: dict) -> None:
     _, status = rig.relay_status()
     up = (status or {}).get("upstream", -1) - up_before if status and up_before >= 0 else -1
     got_acc, got_req = accepts("ka") - acc_before, len(hits("ka", "", since))
-    rig.check("R17: ka served more requests than it accepted connections (%d over %d)" % (got_req, got_acc),
-              0 < got_acc < got_req)
+    # D-PLY-106 (2026-12-08): whether the PLAYER reuses a connection is the
+    # player's own choice. mpv 0.41.0 over FFmpeg n9.0.2 did (7 requests over
+    # 1 connection); mpv 0.42.0 over FFmpeg n9.1 with its libcurl backend off
+    # (D-SINK-120) opens one connection for each request (7 over 7, measured),
+    # and with the backend on reuses again (7 over 1). So this holds only
+    # what the relay owes either player, no connection without a request,
+    # and says which it met; the relay's own reuse of a kept-alive
+    # connection is held in tests/test_relay.py (KeepAliveTest).
+    rig.check("R17: ka served at least one request for each connection it accepted (%d over %d)" % (got_req, got_acc),
+              0 < got_acc <= got_req)
+    print("NOTE R17: this player %s (%d requests over %d connections)"
+          % ("reused a connection" if got_acc < got_req else "opened a connection for each request", got_req, got_acc),
+          flush=True)
     rig.check("R17: every connection ka accepted is one the relay made (relay upstream +%d)" % up, up == got_acc,
               "relay upstream +%d, ka accepted %d" % (up, got_acc))
 

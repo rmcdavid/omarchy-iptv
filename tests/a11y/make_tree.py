@@ -104,11 +104,18 @@ COMMONS = {
     "InputDevices.qml": "transform",
     "InputMethodState.qml": "transform",
     "IpcRegistry.qml": "transform",
+    # omarchy 4.6.0: I18n and Translations read their files through this
+    # plain type, whose two FileViews are its whole body. Transformed, its
+    # text reads as empty, which is what the FileView blocks the transform
+    # removed from 4.5.0's I18n read as, so t() still answers the caller's
+    # fallback or the key.
+    "WatchedFile.qml": "transform",
+    "InputMethodProfile.js": "copy",
     "UntypedInput.qml": "stub",
 }
 
 QS_BLOCKS = ("Process", "FileView", "Connections", "IpcHandler")
-BLOCK_STARTS = [r"^\s*property (?:%s) \w+\s*:" % "|".join(QS_BLOCKS),
+BLOCK_STARTS = [r"^\s*(?:readonly )?property (?:%s) \w+\s*:" % "|".join(QS_BLOCKS),
                 r"^\s*(?:%s)\s*\{" % "|".join(QS_BLOCKS)]
 # Quickshell-only names that must not survive a transform in code.
 QS_ONLY = r"\b(?:Quickshell|Singleton|Process|FileView|Connections|IpcHandler|SplitParser|StdioCollector|Pipewire|PwNode|Hyprland)\b"
@@ -139,7 +146,7 @@ def transform_commons(name, text):
     text, removed, blocks = strip_blocks(text, BLOCK_STARTS)
     gone = []
     for block in blocks:
-        m = re.match(r"^\s*property \w+ (\w+)\s*:", block)
+        m = re.match(r"^\s*(?:readonly )?property \w+ (\w+)\s*:", block)
         if m:
             gone.append(m.group(1))
         gone.extend(re.findall(r"^\s*id:\s*(\w+)", block, re.M))
@@ -154,10 +161,12 @@ def transform_commons(name, text):
     # file one read reads as empty, one that ran reads as not running, and
     # one passed as a value is null. Any other use stops the build.
     for dead in gone:
-        text = re.sub(r"\b%s\.(?:running|command)\s*=\s*[^\n;}]+" % dead, "void(0)", text)
-        text = re.sub(r"\b%s\.text\(\)" % dead, '""', text)
-        text = re.sub(r"\b%s\.(?:reload|restart|start|write)\([^()\n]*\)" % dead, "void(0)", text)
-        text = re.sub(r"\b%s\.running\b" % dead, "false", text)
+        # A removed block may be named through the root's id (4.6.0's
+        # WatchedFile: `root.reader.reload()`), which reads the same.
+        text = re.sub(r"\b(?:root\.)?%s\.(?:running|command)\s*=\s*[^\n;}]+" % dead, "void(0)", text)
+        text = re.sub(r"\b(?:root\.)?%s\.text\(\)" % dead, '""', text)
+        text = re.sub(r"\b(?:root\.)?%s\.(?:reload|restart|start|write)\([^()\n]*\)" % dead, "void(0)", text)
+        text = re.sub(r"\b(?:root\.)?%s\.running\b" % dead, "false", text)
         text = re.sub(r"\(%s\)" % dead, "(null)", text)
         if re.search(r"\b%s\b" % dead, code_only(text)):
             raise SystemExit("make_tree: Commons/%s still names %s, a block the transform removed; "

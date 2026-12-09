@@ -21,7 +21,7 @@ property map leaves: not an Array, a length, indexable) -- the API object
 createScopedPluginShell made fresh, which the service then reads its
 settings from (Model.findBarEntry answers `{}`, `entry=[]`); CLOSED at the
 first assignment of that object's barConfig from script (syncPluginApis,
-shell.qml 904: `apiBarConfig` with every section an `array`), or at once
+shell.qml 924: `apiBarConfig` with every section an `array`), or at once
 when the object was already so (`cached`, or a fresh one whose sections
 read `array`). A state load whose readout still reads `seq` fell INSIDE it;
 one that reads every section an `array` fell AFTER it; one whose readout

@@ -79,8 +79,13 @@
 #   P2  a consumer on that display reads the whole offer (wl-paste byte count
 #       equals the payload): the producer serves what it offers. It reads
 #       once the offer is listed there, inside OFFER_WAIT_S (F-HARNESS-124)
-#   P3  the editable probe grew by at least OFFER_MB    <- reads everything;
+#   P3  the pasting probe grew by at least OFFER_MB     <- reads everything;
 #                                                          the rig's control
+#       (until D-HOST-19, 2026-12-09, the editable probe was the control; on
+#       Qt 6.12.1 it reads nothing by itself, so a field that pastes as soon
+#       as it may, spikes/clip-offer/pasting.qml, stands where it stood)
+#   P7  the editable probe, left alone, does what the installed Qt is
+#       recorded to do: reads everything before 6.12.1, nothing from it on
 #   P4  the read-only probe grew by less than PROBE_BAND_MB   <- reads nothing
 #   P5  the no-field probe grew by less than PROBE_BAND_MB    <- nothing below
 #                                                          the control reads
@@ -249,7 +254,7 @@ HERE=${BASH_SOURCE[0]%/*}
 HERE=$(cd "$HERE" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 SPIKE="$HERE/spikes/clip-offer"
-for f in editable.qml readonly.qml nofield.qml; do
+for f in editable.qml readonly.qml nofield.qml pasting.qml; do
   [[ -f $SPIKE/$f ]] || { echo "$SPIKE/$f is missing" >&2; exit 2; }
 done
 # shellcheck source=scripts/qa-lib.sh
@@ -601,6 +606,20 @@ warm_start() {
   fi
   kill_pid "$PROBE_PID"; PROBE_PID=""
 }
+# D-HOST-19: whether the installed Qt reads a foreign offer into an editable
+# field by itself. 6.11.2 added the read (upstream c82ef988) and every
+# release up to 6.12.0 carried it; 6.12.1 does not (measured 2026-12-09,
+# +4 MB on 25 MB, which is what upstream's removal 7d0a433a would give; that
+# 6.12.1 carries that commit was not checked in its source). A version this
+# cannot read counts as one that reads, the older and louder answer.
+QT_VERSION=$("${CLIP_QTPATHS_BIN:-/usr/lib/qt6/bin/qtpaths6}" --qt-version 2>/dev/null || true)
+[[ $QT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || QT_VERSION=unknown
+qt_reads_offers() {
+  local a b c
+  [[ $QT_VERSION == unknown ]] && return 0
+  IFS=. read -r a b c <<<"$QT_VERSION"
+  (( a < 6 || (a == 6 && b < 12) || (a == 6 && b == 12 && c < 1) ))
+}
 # What a probe that must read nothing answers: its growth under the band,
 # and a probe that was not measured is not under it.
 reads_nothing() {
@@ -610,7 +629,7 @@ reads_nothing() {
 
 # ------------------------------------------------------------- the probe arm
 probes() {
-  local r rd ed nf verdict
+  local r rd ed nf ps verdict want
   echo "== probe arm: the lead's three probes under cage ($(elapsed) s)"
   cage_start 60
   ck "P1 the nested display is cage's own (caller: $LIVE_DISPLAY)" "$([[ -n $NESTED && $NESTED != "$LIVE_DISPLAY" ]] && echo nested || echo "$NESTED")" "nested"
@@ -619,15 +638,28 @@ probes() {
   probe readonly; rd=$PROBE_RESULT; echo "   readonly.qml  before/peak/growth MB: $rd"
   probe editable; ed=$PROBE_RESULT; echo "   editable.qml  before/peak/growth MB: $ed"
   probe nofield;  nf=$PROBE_RESULT; echo "   nofield.qml   before/peak/growth MB: $nf"
+  probe pasting;  ps=$PROBE_RESULT; echo "   pasting.qml   before/peak/growth MB: $ps"
   ck "P2 a consumer on the nested display reads the whole offer (bytes)" "$CONSUMER_BYTES" "$((OFFER_MB * 1024 * 1024))"
-  r=${ed##* }
+  r=${ps##* }
   if [[ $r =~ ^-?[0-9]+$ ]] && (( r >= OFFER_MB )); then verdict="reads-everything (+$r MB, $(python3 -c 'import sys; print("%.1f" % (float(sys.argv[1]) / float(sys.argv[2])))' "$r" "$OFFER_MB" 2>/dev/null || true)x the payload)"; elif [[ $r =~ ^-?[0-9]+$ ]]; then verdict="grew-only-+${r}-MB-on-${OFFER_MB}-MB"; else verdict="not-measured:$r"; fi
-  ck "P3 the editable probe reads everything (the rig's control: offers are delivered)" "${verdict%% *}" "reads-everything"
+  ck "P3 the pasting probe reads everything (the rig's control: offers reach the focused client)" "${verdict%% *}" "reads-everything"
   [[ ${verdict%% *} == reads-everything ]] && echo "   P3 detail: $verdict"
   r=${rd##* }
   ck "P4 the read-only probe reads nothing (grew less than ${PROBE_BAND_MB} MB)" "$(reads_nothing "$r")" "reads-nothing"
   r=${nf##* }
   ck "P5 the no-field probe reads nothing (grew less than ${PROBE_BAND_MB} MB)" "$(reads_nothing "$r")" "reads-nothing"
+  # D-HOST-19: what an editable field does BY ITSELF is the platform's, and
+  # it changed. Qt 6.11.2 to 6.12.0 read the whole offer (the finding); on
+  # 6.12.1 it reads nothing, measured here on 2026-12-09. So this is a pin
+  # on the installed Qt, not the rig's control (that is P3): a Qt at or past
+  # 6.12.1 that reads again is red, and so is an older one that does not.
+  r=${ed##* }
+  if qt_reads_offers; then want=reads-everything; else want=reads-nothing; fi
+  if [[ ! $r =~ ^-?[0-9]+$ ]]; then verdict="not-measured:$r"
+  elif (( r >= OFFER_MB )); then verdict=reads-everything
+  elif (( r < PROBE_BAND_MB )); then verdict=reads-nothing
+  else verdict="grew-+${r}-MB-on-${OFFER_MB}-MB"; fi
+  ck "P7 the editable probe, left alone, does what Qt $QT_VERSION is recorded to do with a foreign offer" "$verdict" "$want"
   cage_stop
   ck "P6 probes, producer, keyboard and compositor gone, socket removed" "$STOP_VERDICT" "gone"
   echo "== probe arm done ($(elapsed) s)"
@@ -862,9 +894,9 @@ probes
 # check-tree number plus one (this line), and scripts/qa-lib-test.sh asserts
 # every join.
 if [[ $MODE == check-tree ]]; then
-  EXPECTED_CHECKS=6
+  EXPECTED_CHECKS=7
 else
-  EXPECTED_CHECKS=19
+  EXPECTED_CHECKS=20
   [[ -n $BASELINE ]] && EXPECTED_CHECKS=$((EXPECTED_CHECKS - 1))
 fi
 ran=$((PASS + FAIL))

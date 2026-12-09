@@ -158,7 +158,7 @@ webcam overlay:
   user is not focused on. This is our template.
 - `/usr/share/omarchy/bin/omarchy-hyprland-window-pop` is the apply/put-back
   precedent: float, resize, move-or-center, pin, alter_zorder top, tag; and on
-  the way out it **reads `.pinned` first** (`omarchy-hyprland-window-pop:12`) and branches, rather than
+  the way out it **reads `.pinned` first** (`omarchy-hyprland-window-pop:11`) and branches, rather than
   blind-toggling. We copy that discipline. We do **not** copy its verbs (2.5).
 
 Every window dispatcher in 0.56.2 takes an optional `window` selector - the
@@ -242,7 +242,7 @@ Setup for every item that needs a window: one channel playing, then
 | G-10 | `reserved` is `[left, top, right, bottom]` and a top-corner PiP clears the bar | `hyprctl -j monitors \| python3 -c 'import json,sys;m=json.load(sys.stdin)[0];print(m["reserved"],m["scale"],m["transform"])'` and `hyprctl -j layers \| grep -B5 omarchy-bar` | `[0, 26, 0, 0]` with the bar at the top, level 2, 1366x26 - i.e. 26 is in slot 2 | If the order is different, `Model.pipGeometry`'s fixture changes and its unit test changes with it. The arithmetic is pure and fixture-driven precisely so this is a one-line correction |
 | G-11 | Whether the player window is translucent under the Omarchy defaults (inference only, never observed) | With a channel playing: `hyprctl -j clients \| python3 -c 'import json,sys;[print(c["class"],c["tags"]) for c in json.load(sys.stdin)]'`; look for `default-opacity` | Records the fact either way | If it is tagged, `README.md` gains one sentence pointing at `contrib/windows.lua:7`, and open question 5 is answered from evidence rather than reasoning |
 | G-12 | A theme switch does not disturb PiP | In PiP: `omarchy theme set <another theme>`; re-read `at`, `size`, `floating`, `pinned` | Unchanged | If it does, the design is wrong about dispatched state living on the window; stop and redesign |
-| G-13 | `Shift+Enter` is unreachable in list mode (already established by reading, kept here so the ruling has a citation) | `sed -n '41,88p' /usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml` (`Ui/PanelKeyCatcher.qml:41-88`) | Signals at `Ui/PanelKeyCatcher.qml:43-44` carry no modifier; the `Qt.Key_Return` branch at `Ui/PanelKeyCatcher.qml:86-88` emits `returnRequested()` + `activateRequested()` and sets `event.accepted = true` | Already failed. `Shift+Enter` is dropped for v0.3.0 (open question 1) |
+| G-13 | `Shift+Enter` is unreachable in list mode (already established by reading, kept here so the ruling has a citation) | `sed -n '41,88p' /usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml` on omarchy 4.5.0-3 (`Ui/PanelKeyCatcher.qml:41-88`) | On omarchy 4.5.0-3, signals at `Ui/PanelKeyCatcher.qml:43-44` carry no modifier; the `Qt.Key_Return` branch at `Ui/PanelKeyCatcher.qml:86-88` emits `returnRequested()` + `activateRequested()` and sets `event.accepted = true` | Already failed on omarchy 4.5.0-3 and before. `Shift+Enter` is dropped for v0.3.0 (open question 1). Omarchy 4.6.0-1 passes the held modifiers (D-PIP-9) |
 
 G-1, G-2, G-3, G-4, G-5, G-11 and G-12 need the display and a playing channel.
 G-6 is headless and opens no window. G-7 needs the display. G-8, G-9, G-10 and
@@ -313,7 +313,7 @@ array through one `Process`, one vector at a time, with a bounded watchdog.
 | 3' | `snapshot.floating !== true && live.floating === true` | `hl.dsp.window.float({ window = "address:A", action = "toggle" })` |
 
 Order matters: unpin before unfloat, because `pin` applies to floating windows.
-This is the order `omarchy-hyprland-window-pop:24-25` uses.
+This is the order `omarchy-hyprland-window-pop:44-45` uses.
 
 Every conditional above reads `live`, which is re-read from
 `hyprctl -j clients` immediately before the plan is built - never from a
@@ -537,11 +537,16 @@ else if (t === "p" || t === "P") root.togglePip()
 `p` is free: `docs/M2-03-CHANNEL-NUMBERS.md:329-330` reserved it, and the digit
 machine returns early for digits before letters are dispatched.
 
-`Shift+Enter` is **not** implemented. `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88`
+`Shift+Enter` is **not** implemented. On omarchy 4.5.0-3 and before, `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88`
 handles `Qt.Key_Return`, emits `returnRequested()` and `activateRequested()`
 with no modifier argument (signals at `Ui/PanelKeyCatcher.qml:43-44`), and sets
 `event.accepted = true` with `Keys.priority: Keys.BeforeItem` - so the guide
 never sees the modifier in list mode. See open question 1.
+**[2026-12-09, D-HOST-19 and D-PIP-9: omarchy 4.6.0-1's key catcher declares
+`activateRequested(int modifiers)` and passes the held modifiers on Return
+and on Space (READ, not pressed), so on that host the guide could tell
+`Shift+Enter` from `Enter`. The plugin still ships `p` alone; taking the
+reservation back is D-PIP-9's open call.]**
 
 **Footer copy** (UX.md section 6 style, ASCII stand-ins as usual):
 
@@ -650,7 +655,7 @@ o.window("omarchy-iptv", { tag = "-default-opacity" })
 ```
 
 Two caveats to carry into the README: the paste target (`looknfeel.lua` is
-required at `hyprland.lua:22`, **after** `default.hypr.windows` has already
+required at `hyprland.lua:25`, **after** `default.hypr.windows` has already
 registered `opacity = "0.985 0.96"` at `default/hypr/windows.lua:25` on omarchy 4.0.3 (D-DOC-42), whereas Omarchy's own files always
 strip the tag earlier) - whether the late paste wins has never been tested here,
 and it is not PiP's job to settle it; and the float line plus gate G-5.
@@ -684,7 +689,7 @@ them is rejected, not negotiated.
 | No stream address on any command line | req 9, section 6 | PiP argv contains a window address, integers and constants. Section 4.11 makes that a rule with a regex, twice |
 | The user's own mpv key bindings stay live | `docs/ARCHITECTURE-PLAYER.md` 5 req 10 amendment, PO-11 | PiP writes two mpv properties (`auto-window-resize`, one `user-data` key). No `--no-config`, no input-conf change, no binding touched. `Alt+0/1/2`, `f` and `T` keep working, and read-then-act means using them cannot desynchronise us |
 | Settings are declared in the manifest schema | `docs/ARCHITECTURE.md` 6 | Three keys, section 6, clamped in `Model.js` |
-| No sudo; argv vectors only, never a shell | CLAUDE.md 2 and 4 | One `Process` with a `command` array. Never `bar.run()` (`PluginBarApi.qml:97-99` -> `Bar.qml:1038-1042` -> `Util.qml:68-70` is `bash -lc`), never `Util.execArgv` (also `bash -lc`, just data-safe) |
+| No sudo; argv vectors only, never a shell | CLAUDE.md 2 and 4 | One `Process` with a `command` array. Never `bar.run()` (`PluginBarApi.qml:91-93` -> `Bar.qml:1051-1055` -> `Util.qml:95-97` is `bash -lc`), never `Util.execArgv` (also `bash -lc`, just data-safe) |
 | The plugin writes only its three paths | CLAUDE.md 6 | PiP writes **no file at all**. Not `~/.config`, not `~/.local/state`, not `~/.cache`, not `/usr/share/omarchy` |
 | Guide opens in under 150 ms on the 10k cache | CLAUDE.md 7, MR9 | PiP does no work at load time and nothing per channel row |
 | URL redaction at every sink | CLAUDE.md 5, MR10 | The footer line and the IPC reply are constants plus booleans. Privacy sweep in the same commit |
@@ -854,14 +859,15 @@ limitations in the README, pinned to a version exactly as Quickshell already is
 Each is a ruling to be appended as PIP1..PIP9 in section 13.
 
 1. **`Shift+Enter` is unreachable in list mode.**
-   `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88` swallows Return, emits
+   On omarchy 4.5.0-3 and before, `/usr/share/omarchy/shell/Ui/PanelKeyCatcher.qml:86-88` swallows Return, emits
    two signals with no modifier, and accepts the event before the guide's own
    handler can see it (signals at `Ui/PanelKeyCatcher.qml:43-44`). `docs/UX.md:275` reserves
    `Shift+Enter` for "play in a floating picture-in-picture window".
    **Recommendation:** drop `Shift+Enter` for v0.3.0, ship `p` alone, and amend
    `docs/UX.md:275` to say the reservation was released because the host key
    catcher cannot deliver it. Revisit only if Omarchy adds modifiers to those
-   signals.
+   signals. **[2026-12-09: omarchy 4.6.0-1 added them to `activateRequested`
+   (READ, D-HOST-19); the revisit is D-PIP-9, open.]**
 
 2. **How the bar exposes PiP.** `docs/PLAN-M2.md:118` says "the bar exposes the
    same action", but left click opens the guide, right click stops, middle click

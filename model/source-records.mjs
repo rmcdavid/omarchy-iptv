@@ -1091,7 +1091,7 @@ function activeSourceSummary(state, activeKey, nowSec) {
 // retired URL keys, `patch` applied, `id` forced.
 //
 // D-SINK-19. The host builds the stored entry as `{id} + everything in what
-// we hand it` (shell.qml:1121-1122), so a key we leave out is a key that is
+// we hand it` (shell.qml:1218-1219), so a key we leave out is a key that is
 // GONE from the file -- which is how the credential actually leaves, rather
 // than being overwritten with an empty string that still says what shape the
 // old entry had. A `patch` may name a retired key explicitly and that value

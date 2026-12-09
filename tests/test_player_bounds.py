@@ -410,6 +410,9 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
                            "script-opts": {helper.MPV_OSC_TITLE_KEY: helper.MPV_OSC_TITLE_VALUE},
                            # D-SINK-102: and the relay pin, at the walk's port.
                            "http-proxy": "http://127.0.0.1:%d" % walk_port,
+                           # D-SINK-120: an mpv that has the libcurl backend
+                           # (0.42), the longer path: off, and no profiles.
+                           helper.MPV_CURL_PROP: False, "profile-list": [],
                            # D-PLY-39: the handshake's version and the
                            # carry's values, so a player that answers every
                            # request slowly answers them as one of this build.

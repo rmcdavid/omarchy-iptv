@@ -1098,6 +1098,16 @@ requests and raise the batch.
      stated loss: input-method composition (dead keys, CJK) does not reach
      a read-only field, so accents cannot be TYPED into the name field;
      ASCII typing and any paste are unaffected.
+     **[2026-12-09, D-HOST-19 (on dev, unreleased): on Qt 6.12.1
+     an editable field no longer reads a foreign offer by itself -- measured
+     in clip-scenario's cage, +4 and +5 MB on a 25 MB offer where 6.12.0
+     read all of it, which is what upstream's removal would give (not
+     checked in 6.12.1's source). The rule does not change: the plugin's
+     fields stay read-only on every Qt, because older Qt is in the field and
+     a paste still reads the whole offer in the process that asks (the
+     rig's new control, a field that pastes as soon as it may: +72 and +78
+     MB). The rig pins what the installed Qt does (P7), so a Qt that reads
+     again is red.]**
      The lesson, which is D-LOGO-11's again one layer up: the host kit's
      `qs.Ui.TextField` is exposed in every host form too, and a Qt
      subscription made at construction is a sink opened by an object's

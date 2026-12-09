@@ -2054,7 +2054,7 @@ checkCall("D-RUNG-4: the QML seam returns a usable colour string", function () {
 }, [true, true])
 // D-RUNG-13. The double above hands cursorInkHex three OPAQUE colours and a
 // fill that is ALREADY composited. The host hands it neither, and that gap is
-// the whole defect: Color.qml:105 defines menu.selectedBackground as
+// the whole defect: Color.qml:119 defines menu.selectedBackground as
 // Util.alpha(foreground, 0.08) -- a QColor whose r, g and b are the
 // FOREGROUND'S and whose alpha is 0.08, never composited. So every D-RUNG-4
 // figure above is computed against a surface that has never painted.
@@ -3801,7 +3801,7 @@ checkCall("D-SINK-19: no owned write can put a URL in the host's file, and the g
     Model.RETIRED_SETTINGS.filter(function (k) { return keyPatch[k] !== undefined }).length,
     Model.RETIRED_SETTINGS.filter(function (k) { return logoPatch[k] !== undefined }).length,
     // the entry handed to updateEntryInline has them REMOVED, not emptied:
-    // the host stores exactly what we pass (shell.qml:1121)
+    // the host stores exactly what we pass (shell.qml:1218)
     Object.prototype.hasOwnProperty.call(entry, "playlistUrl"),
     Object.prototype.hasOwnProperty.call(entry, "epgUrl"),
     text.indexOf("s3cret"), text.indexOf("http"),
@@ -7000,10 +7000,10 @@ function redactUrlsBeforeDSink23(text) {
   let Security, Detect, Markup, Store, Old
   function hosts() {
     if (Store) return
-    Security = library("4.5.0/Security.js", { Qt: Qt })
-    Detect = library("4.5.0/Detect.js", { Security: Security })
-    Markup = library("4.5.0/Markup.js", { Security: Security })
-    Store = library("4.5.0/Store.js", { Security: Security, Markup: Markup, Detect: Detect })
+    Security = library("4.6.0/Security.js", { Qt: Qt })
+    Detect = library("4.6.0/Detect.js", { Security: Security })
+    Markup = library("4.6.0/Markup.js", { Security: Security })
+    Store = library("4.6.0/Store.js", { Security: Security, Markup: Markup, Detect: Detect })
     Old = library("4.0.6/nonascii/NotificationLogic.js", {})
   }
   const URGENCY = { Low: 0, Normal: 1, Critical: 2 }
@@ -8654,7 +8654,13 @@ const RESERVED_ADDED = ["--log-file", "--dump-stats", "--stream-record", "--save
 // --load-console with mpv's alias --load-osd-console (D-SINK-61), pinned off.
 // 59 the same day (lane-p2a): --load-stats-overlay (D-SINK-67), pinned off.
 // 60 since D-SINK-102 (2026-11-14): --http-proxy, pinned to the relay.
-check("MPV_RESERVED holds exactly 60 entries", Object.keys(Model.MPV_RESERVED).length, 60)
+// 62 since D-SINK-120 (2026-12-08), mpv 0.42's two: --curl-enabled, which
+// the helper sets off over IPC before every load, and
+// --playlist-inherit-options.
+check("MPV_RESERVED holds exactly 62 entries", Object.keys(Model.MPV_RESERVED).length, 62)
+check("D-SINK-120: a --curl-enabled token is refused in every spelling, and its sibling options are kept",
+  Model.splitMpvArgs("--curl-enabled=yes --no-curl-enabled --curl-enabled --playlist-inherit-options=yes --curl-max-redirects=3 --volume=40").args,
+  ["--curl-max-redirects=3", "--volume=40"])
 // D-SINK-52 (owner, 2026-10-29: pin and refuse): a --script-opts token that
 // sets an OSC command or carries ${ is refused, by text, in this mirror as in
 // the helper; every other key, and PO-10's ytdl warning, stand.
@@ -14476,8 +14482,8 @@ check("EPG warnings: a playlist warning still outranks an EPG one in the same fo
 
 // ---- D-LIVE-20 / D-LIVE-21: a plugin's own settings write, applied locally ----
 // The host hands a plugin `barConfig` from a `shellConfig` change handler
-// (shell.qml:75) that runs before the `barConfig` binding
-// it reads (shell.qml:129), so what a plugin sees is one shell.json write
+// (shell.qml:87) that runs before the `barConfig` binding
+// it reads (shell.qml:146), so what a plugin sees is one shell.json write
 // behind: a plugin's own write, being the last one, never comes back at all.
 // The plugin lays its own successful write over the host's value until the host
 // reports something else, so its UI is right at once and the echo, when it
@@ -14508,7 +14514,7 @@ check("own write: reconcile treats the echo of our own value as no change at all
 
 // A `false` return from updateEntryInline is only a failure when the entry
 // cannot be rewritten at all; with a writable entry it is the host's
-// `!dirty` branch (shell.qml:1143), i.e. the value is
+// `!dirty` branch (shell.qml:1240), i.e. the value is
 // already stored.
 const layoutOf = (entry) => ({ layout: { left: [], center: [], right: [{ id: "omarchy.clock" }, entry] } })
 check("persist: an object entry with our id is writable", Model.barEntryWritable(layoutOf({ id: "io.github.rmcdavid.iptv", playlistUrl: "http://h.test/a.m3u" }), "io.github.rmcdavid.iptv"), true)
@@ -33285,9 +33291,9 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
 // ---- D-HOST-15 (P2): the bar entry in the form a FRESH PluginShellApi carries it ----
 //
 // The host hands the service a PluginShellApi it makes fresh at every
-// creation (ensureService, shell.qml 958, through createScopedPluginShell,
-// shell.qml:602-638), with barConfig set in createObject's property map, and until its
-// next syncPluginApis assigns a parsed copy from script (shell.qml:904) the service
+// creation (ensureService, shell.qml 1005, through createScopedPluginShell,
+// shell.qml:620-656), with barConfig set in createObject's property map, and until its
+// next syncPluginApis assigns a parsed copy from script (shell.qml:924) the service
 // reads that map back as Qt's own wrappers. Measured by lane-dh15m in the
 // host's own shell.qml (omarchy 4.5.0-3, Qt 6.12.0, a nested headless cage,
 // 2026-11-27; QA-RESULTS "D-HOST-15: the barConfig window on the host's own

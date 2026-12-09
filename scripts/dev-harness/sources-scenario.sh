@@ -270,8 +270,8 @@ check "active is K2 with $CHANNELS_10K channels after the last switch" '[[ "$(sv
 
 echo "== D-LIVE-20 the plugin applies its own write, it never waits for the echo"
 # The host publishes barConfig from its shellConfig change handler
-# (shell.qml:75), which runs before the barConfig binding it reads
-# (shell.qml:129), so what a plugin is handed is one write behind. An
+# (shell.qml:87), which runs before the barConfig binding it reads
+# (shell.qml:146), so what a plugin is handed is one write behind. An
 # external write is flushed by the assignment after it; a plugin's OWN write
 # is the last assignment there is, so its echo never arrives. A switch must
 # therefore take effect from the plugin's own apply.

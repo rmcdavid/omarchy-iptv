@@ -27,9 +27,10 @@ bounded reply and never the offer. The scenario that observes both is
 | `editable.qml` | the lead's probe: one `QtQuick.Controls` `TextField` (the base type the host's `qs.Ui.TextField` inherits), `readOnly: false`, `maximumLength: 2048`, in a 320x120 window that quits itself after 9 s |
 | `readonly.qml` | the same with `readOnly: true` |
 | `nofield.qml` | the same window with a `Rectangle` and no field at all |
+| `pasting.qml` | NOT the lead's: added on 2026-12-09 (D-HOST-19). The editable field again, with `onCanPasteChanged: if (canPaste) paste()`. On Qt 6.12.1 an editable field no longer reads a foreign offer by itself, so the scenario lost the control that showed an offer reaches the focused client; this one reads the offer on any Qt |
 | `gdb.cmds` | the catchpoint on `pipe2` (the offer read creates its pipe there) with an 18-frame backtrace at every hit, which is how the read was attributed rather than inferred |
 
-All four are byte-for-byte the lead's rig (sha256 in the commit that added
+The first three and `gdb.cmds` are byte-for-byte the lead's rig (sha256 in the commit that added
 them). They are not edited to run faster: the scenario kills each probe by
 its pid once its window has been sampled, so the 9 s timer is never reached.
 

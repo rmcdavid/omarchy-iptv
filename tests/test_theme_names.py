@@ -94,9 +94,12 @@ class ThemeNameGuard(unittest.TestCase):
         # (the guard reads 51 host-kit names, all clear). A tripwire: the next
         # host that adds or drops a Commons name is red here, and is a
         # re-measurement of the guard, not a plugin defect.
+        # omarchy 4.6.0-1 (2026-12-07, D-HOST-19) added the plain type
+        # WatchedFile; no Qt or Quickshell module the shipped files import
+        # exports that name (the theme name guard is green with it read).
         self.assertEqual({n: "qs.Commons" for n in (
             "AudioNodes", "Border", "Color", "I18n", "InputDevices", "InputMethodState", "IpcRegistry",
-            "ShellIpc", "Style", "Translations", "UntypedInput", "Util")},
+            "ShellIpc", "Style", "Translations", "UntypedInput", "Util", "WatchedFile")},
             {n: m for n, m in self.kit.items() if m == "qs.Commons"})
         self.assertIn("BarWidget", self.kit)
         quick = guard.module_names("QtQuick", None, QML_DIR)

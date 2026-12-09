@@ -18,8 +18,12 @@ host's), which rule 13 says nothing verifies unless something calls it.
 This parses every `o.bind`, `o.rebind`, `o.bind_toggle` and `o.bind_hold`
 chord in the stock bindings directory -- including the ones behind
 `o.preinstalled_bindings_enabled()`, which is on by default, and the
-`code:NN` chords built in a `for` loop -- normalising modifier order, and
-refuses any stock call whose chord it cannot read rather than skipping it.
+`code:NN` chords built in a `for` loop, and since omarchy-settings 4.6.0
+(D-HOST-19) the keys `keyboard.key("SLASH")` chooses by layout (read as
+BOTH the keysym and the `code:NN` the host's keyboard.lua gives it) and a
+chord taken from a table by `for _, key in ipairs(keys)` (every string the
+table is given, at its `local` and by `table.insert`) -- normalising modifier
+order, and refuses any stock call whose chord it cannot read rather than skipping it.
 It then fails when a chord the plugin
   - binds or suggests (every `o.bind`/`o.rebind` string in
     contrib/bindings.lua, commented out or not),
@@ -93,12 +97,49 @@ def first_argument(text, start):
     raise ValueError("no end to the argument at %d" % start)
 
 
+def layout_codes(directory):
+    """{"SLASH": "code:61", ...}: the key the host's keyboard.lua binds in
+    place of a keysym on the layouts that type it only with Shift (its
+    `needs_shift` table, beside the bindings directory)."""
+    path = os.path.join(os.path.dirname(os.path.normpath(directory)), "keyboard.lua")
+    if not os.path.isfile(path):
+        return {}
+    m = re.search(r"^local needs_shift = \{\n(.*?)^\}", read(path), re.M | re.S)
+    if m is None:
+        raise ValueError("keyboard.lua has no needs_shift table to read keyboard.key's codes from")
+    return {name: "code:" + code for name, code in re.findall(r"^\s*(\w+) = \{ code = (\d+),", m.group(1), re.M)}
+
+
+def table_strings(text, name, pos):
+    """Every string a table is given before pos: the literals of its
+    `local name = { ... }` and of each `table.insert(name, "...")`."""
+    opened = None
+    for m in re.finditer(r"^\s*local %s = \{([^{}\n]*)\}" % re.escape(name), text[:pos], re.M):
+        opened = m
+    if opened is None:
+        raise ValueError("the table %s is opened nowhere before %d" % (name, pos))
+    body = opened.group(1)
+    if STRING_RE.sub("", body).replace(",", "").strip():
+        raise ValueError("the table %s holds more than string literals" % name)
+    out = STRING_RE.findall(body)
+    for m in re.finditer(r"\btable\.insert\(%s,\s*([^\n]*)\)\s*$" % re.escape(name), text[opened.end():pos], re.M):
+        lit = re.fullmatch(STRING_RE.pattern, m.group(1).strip())
+        if lit is None:
+            raise ValueError("the table %s is given %r, not a string literal" % (name, m.group(1)))
+        out.append(lit.group(1))
+    return out
+
+
 def binding(text, name, pos):
-    """The nearest `local name = <expr>` or `for name = a, b do` before pos:
-    ("local", expr) or ("for", range)."""
+    """The nearest `local name = <expr>`, `for name = a, b do` or
+    `for _, name in ipairs(table) do` before pos: ("local", expr),
+    ("for", range) or ("list", strings)."""
     best = None
+    for m in re.finditer(r"\bfor _, %s in ipairs\((\w+)\) do\b" % re.escape(name), text[:pos]):
+        best = (m.start(), ("list", table_strings(text, m.group(1), m.start())))
     for m in re.finditer(r"^\s*local %s = (.+)$" % re.escape(name), text[:pos], re.M):
-        best = (m.start(), ("local", m.group(1).strip()))
+        if best is None or m.start() > best[0]:
+            best = (m.start(), ("local", m.group(1).strip()))
     for m in re.finditer(r"\bfor %s = (\d+), (\d+) do\b" % re.escape(name), text[:pos]):
         if best is None or m.start() > best[0]:
             best = (m.start(), ("for", range(int(m.group(1)), int(m.group(2)) + 1)))
@@ -107,16 +148,27 @@ def binding(text, name, pos):
     return best[1]
 
 
-def evaluate(expr, text, pos):
+def evaluate(expr, text, pos, codes=None):
     """Every string a Lua chord expression takes: literals joined by `..`,
-    names bound by a `local` or a numeric `for`, and `tostring(name [+-] n)`.
+    names bound by a `local`, a numeric `for` or an `ipairs` loop over a
+    table of strings, `tostring(name [+-] n)`, and `keyboard.key("NAME")`,
+    which is NAME and, where the host's table gives NAME a key code, that
+    `code:NN` too (the layout decides at run time, so both are stock).
     Anything else raises, so a stock bind this cannot read is a red, never a
     silent miss."""
+    codes = codes or {}
     values = [""]
     for part in (p.strip() for p in expr.split("..")):
         m = re.fullmatch(STRING_RE.pattern, part)
         if m:
             values = [v + m.group(1) for v in values]
+            continue
+        m = re.fullmatch(r'keyboard\.key\("(\w+)"\)', part)
+        if m:
+            inner = [m.group(1)] + ([codes[m.group(1)]] if m.group(1) in codes else [])
+            if len(values) != 1 and len(inner) != 1:
+                raise ValueError("two choices in one chord: %r" % expr)
+            values = [v + i for v in values for i in inner]
             continue
         m = re.fullmatch(r"tostring\((\w+)\s*(?:([+-])\s*(\d+))?\)", part)
         name, offset = (m.group(1), int(m.group(3) or 0) * (-1 if m.group(2) == "-" else 1)) if m else (part, 0)
@@ -125,10 +177,12 @@ def evaluate(expr, text, pos):
         kind, bound = binding(text, name, pos)
         if kind == "for":
             inner = [str(n + offset) for n in bound]
+        elif kind == "list" and not (offset or m):
+            inner = list(bound)
         elif offset or m:
             raise ValueError("arithmetic on a local: %r" % part)
         else:
-            inner = evaluate(bound, text, pos)
+            inner = evaluate(bound, text, pos, codes)
         if len(values) != 1 and len(inner) != 1:
             raise ValueError("two loops in one chord: %r" % expr)
         values = [v + i for v in values for i in inner]
@@ -139,13 +193,14 @@ def stock_chords(directory):
     """{chord: [file:line description, ...]} for every stock bind, and the
     calls it could not read."""
     found, unread = {}, []
+    codes = layout_codes(directory)
     for path in sorted(glob.glob(os.path.join(directory, "*.lua"))):
         text = read(path)
         for m in CALL_RE.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
             where = "%s:%d" % (os.path.basename(path), line)
             try:
-                for value in evaluate(first_argument(text, m.end()).strip(), text, m.start()):
+                for value in evaluate(first_argument(text, m.end()).strip(), text, m.start(), codes):
                     c = chord(value)
                     if c is None:
                         unread.append("%s %r" % (where, value))
@@ -245,6 +300,39 @@ class StockBindingsCase(unittest.TestCase):
         got = [c for c, _ in readme_chords("on `SUPER + SHIFT + H` / `L` / `R`; an earlier copy suggested\n"
                                            "`SUPER + SHIFT + P`, which stock Omarchy already uses for X.")]
         self.assertEqual([(("SHIFT", "SUPER"), "H"), (("SHIFT", "SUPER"), "L"), (("SHIFT", "SUPER"), "R")], got)
+
+    def test_a_layout_chosen_key_and_a_table_of_chords_are_read(self):
+        """D-HOST-19 (omarchy-settings 4.6.0): `keyboard.key("SLASH")` is the
+        keysym on most layouts and a key code on the ones that type it with
+        Shift, so stock binds BOTH; a hold bound once per entry of a table is
+        bound on every string the table was given before the loop."""
+        import shutil
+        import tempfile
+        top = tempfile.mkdtemp(prefix="binds.")
+        self.addCleanup(shutil.rmtree, top, True)
+        os.mkdir(os.path.join(top, "bindings"))
+        with io.open(os.path.join(top, "keyboard.lua"), "w", encoding="utf-8") as fh:
+            fh.write('local needs_shift = {\n  SLASH = { code = 61, layouts = " de " },\n'
+                     '  PERIOD = { code = 60, layouts = " fr " },\n}\n')
+        with io.open(os.path.join(top, "bindings", "a.lua"), "w", encoding="utf-8") as fh:
+            fh.write('o.bind("SUPER + SHIFT + " .. keyboard.key("SLASH"), "x", "y")\n'
+                     'local dot = keyboard.key("PERIOD")\n'
+                     'o.bind("SUPER + " .. dot, "x", "y")\n'
+                     'o.bind("SUPER + " .. keyboard.key("COMMA"), "x", "y")\n'
+                     'local keys = { "ALT + Alt_R" }\n'
+                     'if x then\n  table.insert(keys, "ISO_Level3_Shift")\nend\n'
+                     'for _, key in ipairs(keys) do\n  o.bind_hold(key, "a", "b", "c", "d", hold)\nend\n')
+        found, unread = stock_chords(os.path.join(top, "bindings"))
+        self.assertEqual([], unread)
+        self.assertEqual({(("SHIFT", "SUPER"), "SLASH"): ["a.lua:1"], (("SHIFT", "SUPER"), "CODE:61"): ["a.lua:1"],
+                          (("SUPER",), "PERIOD"): ["a.lua:3"], (("SUPER",), "CODE:60"): ["a.lua:3"],
+                          (("SUPER",), "COMMA"): ["a.lua:4"],
+                          (("ALT",), "ALT_R"): ["a.lua:10"], ((), "ISO_LEVEL3_SHIFT"): ["a.lua:10"]}, found)
+        # what it still refuses: a table given anything but a string literal
+        with io.open(os.path.join(top, "bindings", "a.lua"), "w", encoding="utf-8") as fh:
+            fh.write('local keys = { "A" }\ntable.insert(keys, other)\n'
+                     'for _, key in ipairs(keys) do\n  o.bind_hold(key, "a", "b", "c", "d")\nend\n')
+        self.assertEqual(1, len(stock_chords(os.path.join(top, "bindings"))[1]))
 
     def test_no_chord_the_plugin_documents_is_stock_bound(self):
         """D-DOC-35: a standing tripwire on the stock bindings (see the module

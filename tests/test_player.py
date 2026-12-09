@@ -385,6 +385,10 @@ def _handle(conn):
             elif name == "set_property" and command[1].startswith("user-data/"):
                 state["user_data"][command[1].split("/", 1)[1]] = command[2]
                 reply = {"error": "success", "request_id": rid}
+            elif name == "set_property" and command[1] == "curl-enabled" and command[1] not in state["props"]:
+                # D-SINK-120: this stub is an mpv 0.41, which has no such
+                # property and refuses the write.
+                reply = {"error": "property not found", "request_id": rid}
             elif name == "set_property":
                 # Real mpv remembers what it was told; a double that forgets
                 # cannot show which of two writers landed last.
@@ -1972,8 +1976,11 @@ class IdempotenceTest(PlayerTestCase):
         self.assertIn(["keybind", "ctrl+v", "ignore"], server.commands)
         self.assertNotIn("change-list", [c[0] for c in server.commands])
         sets = sets[3:]
-        self.assertEqual(sets[:7], [["set_property", "tls-verify"],
+        # D-SINK-120: and the libcurl backend's switch, which this stub, an
+        # mpv 0.41, refuses as a name it does not have.
+        self.assertEqual(sets[:8], [["set_property", "tls-verify"],
                                     ["set_property", "stream-lavf-o"],
+                                    ["set_property", "curl-enabled"],
                                     ["set_property", "pause"],
                                     ["set_property", "aid"],
                                     ["set_property", "sid"],
@@ -3917,7 +3924,10 @@ class ParityTest(unittest.TestCase):
         # --load-console with mpv's alias --load-osd-console (D-SINK-61).
         # 59 the same day (lane-p2a): --load-stats-overlay (D-SINK-67).
         # 60 since D-SINK-102 (2026-11-14): --http-proxy, pinned to the relay.
-        self.assertEqual(len(names), 60)
+        # 62 since D-SINK-120 (2026-12-08), mpv 0.42's two: --curl-enabled,
+        # set off over IPC before every load, and --playlist-inherit-options.
+        self.assertEqual(len(names), 62)
+        self.assertIn("--curl-enabled", names)
         self.assertIn("--load-stats-overlay", names)
         self.assertIn("--include", names)
         self.assertIn("--load-scripts", names)

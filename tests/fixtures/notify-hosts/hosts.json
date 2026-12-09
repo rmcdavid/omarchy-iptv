@@ -12,22 +12,28 @@
     "the changed file, re-pin it, and see whether tests/fixtures/notify-hosts/cases.js still draws as",
     "written on it.",
     "4.0.6's NotificationLogic.js carries em dashes in its comments, so its copy sits under a directory",
-    "named nonascii, the ASCII gate's one exemption by tree; the 4.5.0 files are ASCII."
+    "named nonascii, the ASCII gate's one exemption by tree; the 4.6.0 files are ASCII.",
+    "D-HOST-19 (2026-12-09): the installed host is 4.6.0-1, and its four files replace 4.5.0-3's copies.",
+    "Markup.js and Security.js are byte for byte 4.5.0-3's (the same sha256 as the pins they replace), so",
+    "what reads a notification body is unchanged and every 4.5.0 measurement of D-SINK-85 stands for both;",
+    "Detect.js counts a code that STARTS inside a code word's window where 4.5.0 wanted it whole inside,",
+    "and Store.js gained a sticky role and a two-second duplicate rule. The tests' own text still says",
+    "4.5.0 where it names the reader that release introduced."
   ],
   "hosts": [
     {
-      "version": "4.5.0",
-      "package": "omarchy-4.5.0-3-x86_64.pkg.tar.zst",
+      "version": "4.6.0",
+      "package": "omarchy-4.6.0-1-x86_64.pkg.tar.zst",
       "installed": true,
       "files": [
-        { "copy": "4.5.0/Security.js", "source": "usr/share/omarchy/shell/plugins/notifications/Security.js",
+        { "copy": "4.6.0/Security.js", "source": "usr/share/omarchy/shell/plugins/notifications/Security.js",
           "sha256": "a36017c79810820a985dad06e38a2c9e547e8e650dec413b2f2cbecd063e5c95" },
-        { "copy": "4.5.0/Detect.js", "source": "usr/share/omarchy/shell/plugins/notifications/Detect.js",
-          "sha256": "42343e92c35c34b9421eb0d641b218188aff4512b0f1aa02439bdc09e3f419c6" },
-        { "copy": "4.5.0/Markup.js", "source": "usr/share/omarchy/shell/plugins/notifications/Markup.js",
+        { "copy": "4.6.0/Detect.js", "source": "usr/share/omarchy/shell/plugins/notifications/Detect.js",
+          "sha256": "5a1a8deff025aac1de2a7efca6c2ed1ff774f2c9f13abc6b194fea759fe3868c" },
+        { "copy": "4.6.0/Markup.js", "source": "usr/share/omarchy/shell/plugins/notifications/Markup.js",
           "sha256": "97e37eb6e188a59df744aa135814c8cbb0257b01fa8c0ecb929f7c557aa77951" },
-        { "copy": "4.5.0/Store.js", "source": "usr/share/omarchy/shell/plugins/notifications/Store.js",
-          "sha256": "187240713ae27ee52f23d7b5516fb194456da9040845dc58c8a0434030c931a8" }
+        { "copy": "4.6.0/Store.js", "source": "usr/share/omarchy/shell/plugins/notifications/Store.js",
+          "sha256": "5bcf36c458c54884cc1c1fedbee1b297c2731b5bc98300af64d96faea60732d5" }
       ]
     },
     {

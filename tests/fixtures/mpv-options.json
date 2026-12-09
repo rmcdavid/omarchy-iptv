@@ -11,13 +11,14 @@
   "`why` is required for every string-shaped option (String, String list,",
   "Key/value list, Object settings list, [file]) and for aliases; flags and numbers",
   "in bulk carry none. An alias takes its target's class. ASCII only.",
-  "D-SINK-102 (2026-11-14): --http-proxy moves from warned to pinned, its pin the relay pin `--http-proxy=http://127.0.0.1:{relayPort}` beside the resume folder at the head of the pin block, {relayPort} the port of the listener the helper's spawn bound; --demuxer-lavf-o no longer warns."
+  "D-SINK-102 (2026-11-14): --http-proxy moves from warned to pinned, its pin the relay pin `--http-proxy=http://127.0.0.1:{relayPort}` beside the resume folder at the head of the pin block, {relayPort} the port of the listener the helper's spawn bound; --demuxer-lavf-o no longer warns.",
+  "D-SINK-120 (2026-12-08): re-read against mpv 0.42.0. --curl-enabled and --playlist-inherit-options are reserved; --curl-enabled is not in the pin block (an older mpv refuses an option it lacks on its command line): the helper sets it off over IPC before every load and reads it back."
  ],
  "mpv": {
-  "version": "mpv v0.41.0",
-  "ffmpeg": "n9.0.1",
-  "listed": 899,
-  "source": "mpv --no-config --list-options, windowless, 2026-10-29"
+  "version": "mpv v0.42.0",
+  "ffmpeg": "n9.1",
+  "listed": 936,
+  "source": "mpv --no-config --list-options, windowless, 2026-12-08; 0.41.0 (2026-10-29) for the options 0.42.0 no longer lists"
  },
  "classes": {
   "allowed": "a user token passes the filter and lands after the base argv",
@@ -27,10 +28,10 @@
   "base": "set by the plugin BEFORE the user's tokens; a user token may override it"
  },
  "counts": {
-  "allowed": 821,
+  "allowed": 856,
   "base": 8,
   "pinned": 26,
-  "reserved": 39,
+  "reserved": 41,
   "warned": 5
  },
  "pinBlock": [
@@ -123,6 +124,12 @@
   }
  },
  "options": {
+  "--V": {
+   "type": "Print",
+   "cliOnly": true,
+   "class": "allowed",
+   "why": "prints and exits"
+  },
   "--ab-loop-a": {
    "type": "Time",
    "class": "allowed"
@@ -318,7 +325,7 @@
    "why": "the audio server client name"
   },
   "--audio-delay": {
-   "type": "Float",
+   "type": "Double",
    "class": "allowed"
   },
   "--audio-demuxer": {
@@ -503,6 +510,24 @@
    "file": true,
    "class": "allowed",
    "why": "a local device path"
+  },
+  "--bluray-key-file": {
+   "type": "String",
+   "file": "1",
+   "class": "allowed",
+   "why": "a local key database path, read by libbluray for a disc"
+  },
+  "--bluray-min-title-length": {
+   "type": "Integer",
+   "class": "allowed"
+  },
+  "--bluray-region": {
+   "type": "Choices",
+   "class": "allowed"
+  },
+  "--bluray-uo-restriction": {
+   "type": "Choices",
+   "class": "allowed"
   },
   "--border": {
    "type": "Flag",
@@ -728,6 +753,41 @@
    "type": "Choices",
    "class": "allowed"
   },
+  "--curl-buffer-size": {
+   "type": "ByteSize",
+   "class": "allowed",
+   "why": "read only by mpv's libcurl network backend, which the helper turns off before every load (D-SINK-120)"
+  },
+  "--curl-connect-timeout": {
+   "type": "Double",
+   "class": "allowed",
+   "why": "read only by mpv's libcurl network backend, which the helper turns off before every load (D-SINK-120)"
+  },
+  "--curl-enabled": {
+   "type": "Flag",
+   "class": "reserved",
+   "why": "D-SINK-120 (2026-12-08): mpv 0.42's libcurl backend takes http and https, HLS and DASH segment opens included, out of FFmpeg, where the relay pin, the TLS pins and the protocol list were measured; libcurl reads NO_PROXY in either case, and a redirect went past the relay (measured). Not pinned on the argv, where an older mpv would refuse to start: set off over IPC before every load and read back, on a spawn and on adoption"
+  },
+  "--curl-http-version": {
+   "type": "Choices",
+   "class": "allowed",
+   "why": "read only by mpv's libcurl network backend, which the helper turns off before every load (D-SINK-120)"
+  },
+  "--curl-max-redirects": {
+   "type": "Integer",
+   "class": "allowed",
+   "why": "read only by mpv's libcurl network backend, which the helper turns off before every load (D-SINK-120)"
+  },
+  "--curl-max-request-size": {
+   "type": "ByteSize",
+   "class": "allowed",
+   "why": "read only by mpv's libcurl network backend, which the helper turns off before every load (D-SINK-120)"
+  },
+  "--curl-max-retries": {
+   "type": "Integer",
+   "class": "allowed",
+   "why": "read only by mpv's libcurl network backend, which the helper turns off before every load (D-SINK-120)"
+  },
   "--cursor-autohide": {
    "type": "Choices",
    "class": "allowed"
@@ -792,6 +852,10 @@
    "type": "Flag",
    "class": "allowed"
   },
+  "--demuxer-hysteresis-bytes": {
+   "type": "ByteSize",
+   "class": "allowed"
+  },
   "--demuxer-hysteresis-secs": {
    "type": "Double",
    "class": "allowed"
@@ -805,7 +869,7 @@
    "class": "allowed"
   },
   "--demuxer-lavf-buffersize": {
-   "type": "Integer",
+   "type": "ByteSize",
    "class": "allowed"
   },
   "--demuxer-lavf-format": {
@@ -838,7 +902,7 @@
    "class": "allowed"
   },
   "--demuxer-lavf-probesize": {
-   "type": "Integer",
+   "type": "ByteSize",
    "class": "allowed"
   },
   "--demuxer-lavf-propagate-opts": {
@@ -943,6 +1007,10 @@
   },
   "--directory-mode": {
    "type": "Choices",
+   "class": "allowed"
+  },
+  "--disc-menu": {
+   "type": "Flag",
    "class": "allowed"
   },
   "--display-fps-override": {
@@ -1095,7 +1163,21 @@
    "class": "allowed",
    "why": "a local device path"
   },
+  "--dvd-region": {
+   "type": "Choices",
+   "class": "allowed"
+  },
   "--dvd-speed": {
+   "type": "Integer",
+   "class": "allowed"
+  },
+  "--dvda-device": {
+   "type": "String",
+   "file": "1",
+   "class": "allowed",
+   "why": "a local device path"
+  },
+  "--dvda-page": {
    "type": "Integer",
    "class": "allowed"
   },
@@ -1140,6 +1222,10 @@
    "type": "String",
    "class": "allowed",
    "why": "render format"
+  },
+  "--flatten-editions": {
+   "type": "Flag",
+   "class": "allowed"
   },
   "--focus-on": {
    "type": "Choices",
@@ -1318,6 +1404,14 @@
    "type": "Float",
    "class": "allowed"
   },
+  "--hdr-film-strength": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--hdr-mastering-clip": {
+   "type": "Float",
+   "class": "allowed"
+  },
   "--hdr-peak-decay-rate": {
    "type": "Float",
    "class": "allowed"
@@ -1390,7 +1484,7 @@
    "why": "hardware decoding codecs"
   },
   "--hwdec-extra-frames": {
-   "type": "Integer",
+   "type": "Choices",
    "class": "allowed"
   },
   "--hwdec-image-format": {
@@ -1504,6 +1598,11 @@
    "type": "Flag",
    "class": "allowed",
    "why": "turning bindings off only removes actions"
+  },
+  "--input-builtin-drag-and-drop": {
+   "type": "Flag",
+   "class": "allowed",
+   "why": "the built-in handler --drag-and-drop configures; the pin --drag-and-drop=no turns every drop off whatever this reads"
   },
   "--input-builtin-dragging": {
    "type": "Flag",
@@ -2118,6 +2217,10 @@
    "type": "Integer",
    "class": "allowed"
   },
+  "--osd-margin-y-offset": {
+   "type": "Integer",
+   "class": "allowed"
+  },
   "--osd-msg1": {
    "type": "String",
    "class": "reserved",
@@ -2276,6 +2379,11 @@
    "type": "String list",
    "class": "allowed",
    "why": "extensions for local directory expansion"
+  },
+  "--playlist-inherit-options": {
+   "type": "Choices",
+   "class": "reserved",
+   "why": "yes hands a playlist file's per-file options, the channel's provider headers among them, to every entry that file names; mpv's default is no"
   },
   "--playlist-start": {
    "type": "Choices",
@@ -2580,10 +2688,14 @@
    "class": "allowed"
   },
   "--secondary-sub-delay": {
-   "type": "Float",
+   "type": "Double",
    "class": "allowed"
   },
   "--secondary-sub-pos": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--secondary-sub-scale": {
    "type": "Float",
    "class": "allowed"
   },
@@ -2593,6 +2705,10 @@
   },
   "--sharpen": {
    "type": "Float",
+   "class": "allowed"
+  },
+  "--show-dependent-tracks": {
+   "type": "Flag",
    "class": "allowed"
   },
   "--show-in-taskbar": {
@@ -2841,7 +2957,7 @@
    "class": "allowed"
   },
   "--sub-delay": {
-   "type": "Float",
+   "type": "Double",
    "class": "allowed"
   },
   "--sub-demuxer": {
@@ -2983,6 +3099,10 @@
    "class": "allowed"
   },
   "--sub-margin-y": {
+   "type": "Integer",
+   "class": "allowed"
+  },
+  "--sub-margin-y-offset": {
    "type": "Integer",
    "class": "allowed"
   },
@@ -3133,8 +3253,9 @@
    "class": "allowed"
   },
   "--target-gamut": {
-   "type": "Choices",
-   "class": "allowed"
+   "type": "String",
+   "class": "allowed",
+   "why": "a gamut name for the display's colour volume (a String since mpv 0.42)"
   },
   "--target-lut": {
    "type": "String",
@@ -3249,11 +3370,55 @@
    "class": "allowed",
    "why": "removed by mpv: inert"
   },
+  "--tone-mapping-exposure": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-knee-adaptation": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-knee-default": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-knee-maximum": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-knee-minimum": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-knee-offset": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-linear-knee": {
+   "type": "Float",
+   "class": "allowed"
+  },
   "--tone-mapping-max-boost": {
    "type": "Float",
    "class": "allowed"
   },
   "--tone-mapping-param": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-reinhard-contrast": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-slope-offset": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-slope-tuning": {
+   "type": "Float",
+   "class": "allowed"
+  },
+  "--tone-mapping-spline-contrast": {
    "type": "Float",
    "class": "allowed"
   },
@@ -3335,12 +3500,6 @@
    "type": "Flag",
    "cliOnly": true,
    "class": "allowed"
-  },
-  "--V": {
-   "type": "Print",
-   "cliOnly": true,
-   "class": "allowed",
-   "why": "prints and exits"
   },
   "--vaapi-device": {
    "type": "String",
@@ -3937,6 +4096,11 @@
   "--wayland-present": {
    "type": "Flag",
    "class": "allowed"
+  },
+  "--wayland-session": {
+   "type": "String",
+   "class": "allowed",
+   "why": "a session name the compositor restores the window's place by; it names nothing of the stream"
   },
   "--wid": {
    "type": "Integer64",

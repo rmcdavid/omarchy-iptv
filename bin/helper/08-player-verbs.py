@@ -607,6 +607,49 @@ def read_profile_threats(client: MpvIpc) -> int | None:
 
 # D-SINK-102: mpv's name for the relay pin, as a property.
 MPV_HTTP_PROXY_PROP = "http-proxy"
+# D-SINK-120: mpv 0.42's switch for its libcurl network backend, as a
+# property, and the error an mpv without the backend answers a read with.
+MPV_CURL_PROP = "curl-enabled"
+MPV_NO_PROPERTY = "property not found"
+
+
+def read_curl_backend(client: MpvIpc) -> int | None:
+    """D-SINK-120: 0 when this player's http and https loads go through
+    FFmpeg, 1 when they would go through mpv's own libcurl backend, None when
+    that cannot be established.
+
+    mpv 0.42 serves http, https, ftp and ftps through libcurl unless
+    `curl-enabled` is off, HLS and DASH segment opens included. libcurl
+    reads the environment's proxy names in both cases (FFmpeg reads the
+    lowercase ones only, which the spawn removes), so an uppercase NO_PROXY
+    sent a redirect past the relay (measured on 0.42.0: the relay rig's R10),
+    and nothing FFmpeg is configured with -- the protocol list, the
+    demuxer's TLS keys -- reaches a libcurl transfer. So the backend is
+    turned off before every load (secure_player) and read back here, as
+    D-SINK-16's readings are. Measured on 0.42.0 over IPC: the set takes
+    effect at the next load, the property reads back False, and
+    `option-info/curl-enabled/set-from-commandline` stays False after it.
+
+    An mpv that has no such property (0.41 and older, or a build without
+    libcurl) answers MPV_NO_PROPERTY and reads 0: it has no backend to turn
+    off. Any other failed read is None, which the caller refuses.
+
+    No launch of this build sets the option on the command line (it is not
+    in the pin block, and a user's token for it is refused), so it is always
+    one a per-file profile of the user's may replace at the load, after this
+    read: such a profile that names it, or an `include`, is counted
+    (per_file_profile_threats), and the option's set-from-commandline flag
+    is not asked."""
+    reply = client.request(["get_property", MPV_CURL_PROP])
+    error = reply.get("error")
+    if error == MPV_NO_PROPERTY:
+        return 0
+    if error != "success" or not isinstance(reply.get("data"), bool):
+        return None
+    if reply.get("data") is not False:
+        return 1
+    ok, profiles = client.try_command("get_property", "profile-list")
+    return per_file_profile_threats(profiles if ok else None, [MPV_CURL_PROP])
 
 
 def relay_proxy_held(value: Any, relay_port: Any) -> bool:
@@ -672,6 +715,10 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None) -> tuple[Any, 
     arrives. A player launched without the pin, every release through
     0.19.x, reads one here and is replaced rather than fed. No value is
     logged or returned: the per-file form carries a token.
+
+    D-SINK-120 (2026-12-08): and a sixth, mpv 0.42's libcurl network backend
+    still on, or a per-file profile that could turn it back on
+    (read_curl_backend); an mpv without the backend reads 0.
     """
     ok, verify = client.try_command("get_property", MPV_TLS_VERIFY_PROP)
     verify = verify if ok and isinstance(verify, bool) else None
@@ -704,7 +751,8 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None) -> tuple[Any, 
     threats = read_profile_threats(client)
     ok, proxy = client.try_command("get_property", MPV_HTTP_PROXY_PROP)
     proxy_off = (0 if relay_proxy_held(proxy, relay_port) else 1) if ok and isinstance(proxy, str) else None
-    parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off)
+    # D-SINK-120: and a sixth, mpv 0.42's libcurl backend (read_curl_backend).
+    parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off, read_curl_backend(client))
     unpinned = None if any(part is None for part in parts) else sum(parts)
     return verify, count, unpinned
 
@@ -724,6 +772,10 @@ def secure_player(client: MpvIpc) -> None:
     this weakens the pins of a player that already holds them."""
     client.try_command("set_property", MPV_TLS_VERIFY_PROP, True)
     client.try_command("set_property", MPV_STREAM_OPTS_PROP, {})
+    # D-SINK-120: FFmpeg's network stack, the one every pin was measured on.
+    # An mpv without the libcurl backend refuses the name, which is the same
+    # outcome; read_curl_backend is the judge.
+    client.try_command("set_property", MPV_CURL_PROP, False)
     ok, options = client.try_command("get_property", MPV_DEMUXER_OPTS_PROP)
     if ok and isinstance(options, dict):
         for key, value in options.items():

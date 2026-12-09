@@ -236,6 +236,11 @@ OPTIONS = {
     "load-console": ("flag", True),
     # D-SINK-67: mpv 0.41.0 loads the stats overlay by default (measured).
     "load-stats-overlay": ("flag", True),
+    # D-SINK-120: mpv 0.42.0's libcurl network backend, on by default, a flag
+    # a runtime set turns off for the next load, with set-from-commandline
+    # staying False after it (measured on 0.42.0 over IPC, 2026-12-08; the
+    # transcripts in the stub's fixture are 0.41.0's, which has no such name).
+    "curl-enabled": ("flag", True),
     # D-SINK-102: the relay pin's option, "" by default and the pin verbatim
     # when the argv names one (measured, the transcripts relay-pin and
     # relay-none); an idle runtime set persists and reads back. A loadfile's

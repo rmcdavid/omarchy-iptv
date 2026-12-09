@@ -4154,7 +4154,7 @@ is "the gate's clip step is where this reads it" "$(printf '%s\n' "$CB" | head -
 mkdir -p "$SP/ct"; : >"$SP/ran"
 env -u CLIP_CAGE_BIN -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
   XDG_RUNTIME_DIR="$D97" OMARCHY_IPTV_HARNESS_DIR="$FHD-gate" PATH="$FB:$PATH" CLIP_PREFLIGHT_SKIP_OK=1 \
-  timeout -k 5 120 bash -c 'ROOT=$1 CHECK_TMP=$2 CLIP_PREFLIGHT_MIN=7 fail=0
+  timeout -k 5 120 bash -c 'ROOT=$1 CHECK_TMP=$2 CLIP_PREFLIGHT_MIN=8 fail=0
 ok()  { printf "ok   %s\n" "$*"; }
 bad() { printf "FAIL %s\n" "$*"; fail=1; }
 eval "$3"

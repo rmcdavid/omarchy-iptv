@@ -175,8 +175,10 @@ and it would look exactly the same whether the plugin set every property
 correctly or none at all.
 
 GTK is in the process because of the platform theme:
-`/usr/share/omarchy/default/hypr/envs.lua:14` sets
-`hl.env("QT_QPA_PLATFORMTHEME", "gtk3")`, confirmed live in
+`/usr/share/omarchy/default/hypr/envs.lua:14` set
+`hl.env("QT_QPA_PLATFORMTHEME", "gtk3")` on omarchy-settings 4.5.0-3 and
+before (4.6.0-1 sets `"qtengine"` on that line, READ 2026-12-09; what that
+platform theme loads was not measured, D-HOST-19), confirmed live then in
 `/proc/2488126/environ`; `libqgtk3.so` links libgtk-3, libatk-1.0 and
 libatk-bridge-2.0, and all four are mapped in `/proc/2488126/maps`.
 
@@ -286,7 +288,7 @@ Placement is correct everywhere. All 24 `Accessible.role` sites in Guide.qml and
 the 1 in BarWidget.qml attach to QQuickItem subclasses - verified against the
 host bases: `Ui/BorderSurface.qml:7` is a `Rectangle`, `Ui/ConfirmDialog.qml:5`
 an `Item`, `Ui/PanelActionButton.qml:28` and `Ui/Button.qml:21` are
-BorderSurfaces, `Ui/BarWidget.qml:16` an `Item`, `Ui/TextField.qml:19` a
+BorderSurfaces, `Ui/BarWidget.qml:20` an `Item`, `Ui/TextField.qml:19` a
 Controls `TextField`. Nothing is attached to a Window or a non-Item, so Qt's
 refusal path is never triggered. The shape the plugin builds, reproduced in a
 plain QQuickWindow on this exact Qt, yields a fully populated 20-node tree.
@@ -317,7 +319,7 @@ SRC-A11Y-05 (docs/QA-SOURCES.md:243) "verifies" this rule by grepping for
 give.** `qquickaccessibleattached_p.h:91-96`: `QString name() const { if
 (m_state.passwordEdit) return QString(); ... }` - verified here by reading the
 installed header. The state bit is set both by Guide.qml:3173 and by the
-control itself from `echoMode` (Guide.qml:3154 `password:`, `Ui/TextField.qml:40`).
+control itself from `echoMode` (Guide.qml:3154 `password:`, `Ui/TextField.qml:48`).
 Either way, the shipping field publishes `name=""`, while
 docs/UX-SOURCES.md:1192 mandates the name "Password" **and**
 `Accessible.passwordEdit: true` on the same field. Observed once, disputed:

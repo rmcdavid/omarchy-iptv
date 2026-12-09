@@ -50,31 +50,34 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   (`/usr/share/omarchy/config/omarchy/shell.json` and
   `/etc/skel/.config/omarchy/shell.json`, both 0644 root, byte-identical);
   created under the user's umask by `omarchy-refresh-config` on a missing
-  file (`omarchy-refresh-config:42`, `cp -f`: 0644
+  file (`omarchy-refresh-config:47`, `cp -f`: 0644
   under 022, 0600 under 077; onto an existing file,
-  `omarchy-refresh-config:33`, the file's own
+  `omarchy-refresh-config:38`, the file's own
   mode and inode are kept) and by the Omarchy 4 upgrade's `cp -P`
-  (`omarchy-upgrade-to-quattro:1798,1802`, `rm -f` then the copy;
-  `omarchy-upgrade-to-quattro:1819` for a
+  (`omarchy-upgrade-to-quattro:1832,1836`, `rm -f` then the copy;
+  `omarchy-upgrade-to-quattro:1853` for a
   missing file), so usually 0644; reset to 0644 IN PLACE by
   `omarchy-reinstall-configs` (`omarchy-reinstall-configs:19`,
   `cp -af /etc/skel/. ~/`: a 0600 file becomes 0644 on the same inode under
   either umask, with skel's contents); left 0600 by `omarchy-shell-config`'s
-  `commit()` (`omarchy-shell-config:60-62`, `mktemp` then `mv`: 0600 whatever
-  the start mode or umask), which is what `omarchy bar defaults` and the
-  layout commands (`omarchy-bar:164,166,188,218`), `omarchy bar background`
+  `commit()` (`omarchy-shell-config:68-70`, `mktemp` then `mv`: 0600 whatever
+  the start mode or umask; since omarchy 4.6.0-1 the temporary is made beside
+  the file `shell.json` resolves to and moved onto that file, so a linked
+  `shell.json` stays a link, READ 2026-12-09, the mode not re-measured
+  there), which is what `omarchy bar defaults` and the
+  layout commands (`omarchy-bar:172,174,196,226`), `omarchy bar background`
   and `omarchy bar transparent`, which since 4.5.0 calls it
-  (`omarchy-bar:250`, and `omarchy-bar:252` putting the previous background
+  (`omarchy-bar:258`, and `omarchy-bar:260` putting the previous background
   back when the blur sync fails), `omarchy dock` (new in 4.5.0, which
-  sources it at `omarchy-dock:10` and commits at
-  `omarchy-dock:41,65,79,94,102`), `omarchy-refresh-shell:9` and the
-  upgrade's last step (`omarchy-upgrade-to-quattro:2454`) run, by the 4.5.0
+  sources it at `omarchy-dock:16` and commits at
+  `omarchy-dock:57,83,99,114,122,163,170`, seven since 4.6.0-1), `omarchy-refresh-shell:9` and the
+  upgrade's last step (`omarchy-upgrade-to-quattro:2488`) run, by the 4.5.0
   layout migrations 1790528634, 1791968925 and 1791969355 (each `mktemp`,
   then `mv` over the file, READ; 0600 under umask 022 and 077 measured by the
   host-round map on scratch files), and by this plugin's `config
-  shield`. The shell's FileView writer (`shell.qml:149-151`, `atomicWrites:
+  shield`. The shell's FileView writer (`shell.qml:166-168`, `atomicWrites:
   true`), the one behind plugin settings, `omarchy bar set`
-  (`omarchy-bar:453` -> `omarchy-shell shell setBarWidget`) and
+  (`omarchy-bar:461` -> `omarchy-shell shell setBarWidget`) and
   `omarchy-plugin-enable:85`, keeps whatever mode it finds (D-SINK-18,
   measured 2026-10-09; omacom/omarchy#14748). `tests/test_doc_host_mode.py`
   pins each script citation above to the command at that line on this
@@ -87,14 +90,14 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   Existing overlay bindings for reference: `SUPER CTRL + V` clipboard, `SUPER CTRL + E` emojis.
   READ on omarchy-settings 4.5.0-3 (2026-11-06, D-DOC-35), in
   `/usr/share/omarchy/default/hypr/bindings/`: `SUPER + SHIFT + T` is stock
-  "Activity" (`utilities.lua:120`; on 4.0.6 Activity was `SUPER + CTRL + T`, which
-  is now "Theme menu", `utilities.lua:17`), `SUPER + SHIFT + I` is "Switch input
+  "Activity" (`utilities.lua:127`; on 4.0.6 Activity was `SUPER + CTRL + T`, which
+  is now "Theme menu", `utilities.lua:19`), `SUPER + SHIFT + I` is "Switch input
   language back" (`input-method.lua:20`), `SUPER + SHIFT + Q` is "Calculator"
-  (`applications.lua:14`, inside `o.preinstalled_bindings_enabled()`, on by
+  (`applications.lua:16`, inside `o.preinstalled_bindings_enabled()`, on by
   default), and `SUPER + T` toggles floating. `o.bind` does not unbind first
-  (`default/hypr/helpers.lua:138`; `o.rebind` does, `:154`), so a chord stock also
+  (`default/hypr/helpers.lua:179`; `o.rebind` does, `:195`), so a chord stock also
   binds is registered twice, and stock itself binds `ALT + TAB` twice
-  (`tiling.lua:58,60`) on the premise that one press runs every bind on a chord
+  (`tiling.lua:60,62`) on the premise that one press runs every bind on a chord
   (READ; not pressed here). The SUPER + SHIFT letters stock leaves free on
   4.5.0-3 are H J K L R U V Z (4.0.6: H I J K L Q R T U V Z), and `SUPER + ALT + T`
   is free on 4.0.4, 4.0.6 and 4.5.0. `tests/test_host_bindings.py` parses every
@@ -103,8 +106,10 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   suggests or calls free, or `README.md` names for the plugin, is stock-bound.
   MEASURED with a read-only `hyprctl -j binds` on 2026-11-06: two binds on
   `SUPER + SHIFT + T`, stock Activity and the owner's own IPTV line. 4.5.0 also
-  adds a `{ ipc = "target.method" }` dispatcher form (`helpers.lua:106-108`)
-  that splits at the FIRST dot, so it cannot name `io.github.rmcdavid.iptv`; the
+  adds a `{ ipc = "target.method" }` dispatcher form (`helpers.lua:122-124`).
+  On 4.5.0-3 it split at the FIRST dot, so it could not name
+  `io.github.rmcdavid.iptv`; since omarchy-settings 4.6.0-1 it splits at the
+  LAST (READ 2026-12-09, not tried with this plugin's id). The
   `omarchy-shell` string form above is unaffected (READ).
   Check conflicts with `omarchy menu keybindings --print` (format is `SUPER CTRL + X`).
 - Installed third-party examples to copy patterns from:
@@ -125,9 +130,9 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   (keeps an overlay/service mounted between summons and across hot-reload).
 - `barWidget` block: `displayName`, `description`, `category`, `allowMultiple`,
   `defaultSection` (left|center|right on 4.0.x; on 4.5.0-3 any of
-  `Util.barSections`, `Commons/Util.qml:179`, the six sections left, centerBegin,
-  center, centerEnd, right, tray, `services/PluginRegistry.qml:75`, and a
-  manifest's `center` lands in centerEnd, beside the clock, `services/PluginRegistry.qml:194-200`; READ),
+  `Util.barSections`, `Commons/Util.qml:208`, the six sections left, centerBegin,
+  center, centerEnd, right, tray, `services/PluginRegistry.qml:79`, and a
+  manifest's `center` lands in centerEnd, beside the clock, `services/PluginRegistry.qml:198-204`; READ),
   `defaults: {key: value}`, and
   `schema: [{key, type: string|integer|boolean, label, min, max, step, defaultValue}]`.
   Values are edited with `omarchy bar set <id> <key> <value> [--json]` and land inline
@@ -285,19 +290,20 @@ this.
 entry with the stored one and returns `false` WITHOUT persisting when nothing
 changed (`shell.qml:1117` on 4.0.6-1). A `false` return therefore means "already stored", not
 "the write failed". Treating it as a failure produces a spurious error.
-[2026-11-06, omarchy 4.5.0-3, READ: the function is at `shell.qml:1107-1146`,
-its `return false` at `shell.qml:1143` and `persistShellConfig` at `shell.qml:118`; it now walks
-`Util.barSections`, the six sections (`shell.qml:1114`), not left, center and
-right; `publicBarConfig()` still reads `shell.barConfig` (`shell.qml:340`), so 4.5.0
+[2026-11-06, omarchy 4.5.0-3, READ: the function is at `shell.qml:1204-1243`,
+its `return false` at `shell.qml:1240` and `persistShellConfig` at `shell.qml:130`; it now walks
+`Util.barSections`, the six sections (`shell.qml:1211`), not left, center and
+right; `publicBarConfig()` still reads `shell.barConfig` (`shell.qml:358`), so 4.5.0
 does not carry the upstream echo fix and is still one write behind.]
 
-On a real change it calls `persistShellConfig` (`shell.qml:118`), which assigns
-`shellConfig` and writes the file. `onShellConfigChanged` (`shell.qml:75`) emits
-`pluginsChanged()`, a `Connections` block (`shell.qml:1081`) calls `syncPluginApis()`
-(`shell.qml:886`), and that assigns every plugin's `shellApi.barConfig` from
-`publicBarConfig()` (`shell.qml:340`), which reads the `barConfig` binding declared at
-`shell.qml:129`. [Line numbers re-read on omarchy 4.5.0-3 on 2026-12-06
-(D-DOC-33). On omarchy 4.0.6-1, re-read 2026-10-31, they were
+On a real change it calls `persistShellConfig` (`shell.qml:130`), which assigns
+`shellConfig` and writes the file. `onShellConfigChanged` (`shell.qml:87`) emits
+`pluginsChanged()`, a `Connections` block (`shell.qml:1171`) calls `syncPluginApis()`
+(`shell.qml:906`), and that assigns every plugin's `shellApi.barConfig` from
+`publicBarConfig()` (`shell.qml:358`), which reads the `barConfig` binding declared at
+`shell.qml:146`. [Line numbers re-read on omarchy 4.6.0-1 on 2026-12-09
+(D-HOST-19; the binding now reads `effectiveBarConfig()`, a function that
+holds the expression the binding held on 4.5.0-3). On omarchy 4.0.6-1, re-read 2026-10-31, they were
 `shell.qml:111`, `shell.qml:69`, `shell.qml:1055`, `shell.qml:864`, `shell.qml:329` and
 `shell.qml:118`, where each is
 two or three further down than on 4.0.4-1 and every function named is
@@ -396,8 +402,8 @@ not a wait for the echo. The funnel estimates what the host STORES from
 its own record of its last write while the publish has not moved, and from
 the publish once it has (`entryWriteNeeded` in model/settings.mjs, deleted
 2026-10-13 by R22e after R19a withdrew the skip; the host's own
-`JSON.stringify` comparison at `shell.qml:1123` for a layout entry and
-`shell.qml:1136` for a plugins entry, read on 4.5.0-3; 1097 and 1110 on
+`JSON.stringify` comparison at `shell.qml:1220` for a layout entry and
+`shell.qml:1233` for a plugins entry, read on 4.5.0-3; 1097 and 1110 on
 4.0.6-1, 1094 and 1107 on 4.0.4-1), makes no write the host would answer `false` to, and re-records its own write only when the record
 differs (`Model.sameOwnWrite`). On the echoing host the estimate is the
 echo itself, so the same code settles there after one reconcile; the echo
@@ -478,7 +484,7 @@ rendered by a host file the plugin cannot change. Read on omarchy 4.0.4 on
 2026-10-02 during D-TEXT-1, re-read on 4.0.6-1 on 2026-10-31, and re-read on
 4.5.0-3 on 2026-11-06 (F-GATE-21), which replaced the notification engine:
 four rows keep their declaration (the tooltip moved from `Bar.qml:1352` to
-`Bar.qml:1922`), and the toast is a different file with a different renderer in
+`Bar.qml:2256`), and the toast is a different file with a different renderer in
 front of it. Pinned by `tests/test_host_text_format.py`, which goes red on
 this machine when a host update changes or removes the declaration on one
 of these elements -- each pin is anchored on the element, by id or by the
@@ -498,10 +504,10 @@ re-measurement, not a failure of this plugin:
 |---|---|---|
 | group names, field labels, mpv track titles (`PanelSectionHeader`) | `Ui/PanelSectionHeader.qml:18` | `Text.PlainText` |
 | confirm-dialog message, and its button labels (`ConfirmDialog`) | `Ui/ConfirmDialog.qml:73` (message), `:110` (labels) | `Text.PlainText` |
-| the bar widget's tooltip | `plugins/bar/Bar.qml:1922` | `Text.PlainText` |
+| the bar widget's tooltip | `plugins/bar/Bar.qml:2256` | `Text.PlainText` |
 | mpv's window title, the channel name after the first zap | `plugins/bar/widgets/ActiveWindow.qml:33` | `Text.PlainText` |
-| a toast's summary (the plugin's titles are literals) | `plugins/notifications/Toast.qml:390`, `text:` at `:397` from `card.row.summary` | `Text.PlainText`; nothing decodes the summary |
-| a toast's body | `plugins/notifications/Toast.qml:506`, `text:` at `:507` from `card.row.bodyRich`, which `Store.js:120` sets to `Markup.render(body)` | `Text.StyledText`, AFTER the host's own markup grammar below |
+| a toast's summary (the plugin's titles are literals) | `plugins/notifications/Toast.qml:429`, `text:` at `:436` from `card.row.summary` | `Text.PlainText`; nothing decodes the summary |
+| a toast's body | `plugins/notifications/Toast.qml:557`, `text:` at `:558` from `card.row.bodyRich`, which `Store.js:140` sets to `Markup.render(body)` | `Text.StyledText`, AFTER the host's own markup grammar below |
 
 The body is the one markup-capable Text under `plugins/notifications/`
 (MEASURED 2026-11-06 by calling the plugin's own text-format guard,
@@ -543,19 +549,23 @@ and MEASURED in Qt 6.12.0's engine over the installed files by
   angle bracket, no `%00-%1f`, `%7f`, `%25` or `%5c`, and a dotted host
   whose last label is not numeric (so no IP literal and no `localhost`).
 - A click on a link in the body opens it: `onLinkActivated: function(url)
-  { card.linkOpened(); Security.openExternalUrl(url) }` (`Toast.qml:516`),
+  { card.linkOpened(); Security.openExternalUrl(url) }` (`Toast.qml:567`),
   and `openExternalUrl` calls `Qt.openUrlExternally` only for what
   `safeExternalUrl` returns (`Security.js:45-48`).
-- A click on the CARD runs `activate` (`Service.qml:1071-1094`): the sender's
+- A click on the CARD runs `activate` (`Service.qml:1163-1189`): the sender's
   own default action, else its window, else the source's site, else
   `row.link`, the first URL `Detect.links` finds in the summary and the body
   that `safeHttpUrl` accepts (`Detect.js:78-89`, taken by `Store.snapshot`),
-  else it focuses the app by name. `notifications.act` (SUPER + comma) runs
-  that click when it is the card's one offer (`Service.qml:859-869`). The
+  else it focuses the app by name (since omarchy 4.6.0-1 through
+  `omarchy-hyprland-focus-app`, which matches the name against window
+  classes without regard to case, so a click on one of this plugin's cards,
+  app `IPTV`, focuses the player's `omarchy-iptv` window when one is open:
+  READ 2026-12-09, not clicked). `notifications.act` (SUPER + comma) runs
+  that click when it is the card's one offer (`Service.qml:918-928`). The
   plugin posts as app `IPTV`, which is no dotted host, so its cards have no
   source site (`Markup.hostname("IPTV")` is empty, measured).
 - The server still advertises `bodyMarkupSupported` and
-  `bodyHyperlinksSupported` (`Service.qml:1358-1359`).
+  `bodyHyperlinksSupported` (`Service.qml:1452-1453`).
 
 So on 4.5.0 escaping a body's entities no longer neutralises its markup.
 The host-round map measured it (Qt 6.12.0 offscreen, 45 adversarial bodies
@@ -603,21 +613,26 @@ code (`Detect.scan`, `Detect.js:93-102`, summary and body joined). A code
 word (`CODE_WORDS`, `Detect.js:8`: code, otp, one-time, verification,
 verify, passcode, pin, 2fa, two-factor, security key, confirm,
 confirmation) within 24 characters before or 72 after (`NEAR_BEFORE`,
-`NEAR_AFTER`, `Detect.js:18-19`) a run of 4 to 8 digits, a two-part `24 365`, or an
+`NEAR_AFTER`, `Detect.js:18-19`; since omarchy 4.6.0-1 the run need only
+START inside that window and is read to its own end, where 4.5.0-3 wanted it
+whole inside, measured by `tests/test_host_notify_codes.py`) a run of 4 to 8 digits, a two-part `24 365`, or an
 uppercase alphanumeric such as `S01E02` (`Detect.js:11`, `:14`) makes the card a
-verification card; a year (`Detect.js:63`) and a capitalised product name before
+verification card; a year (`Detect.js:66`) and a capitalised product name before
 `Code` ("Claude Code", `Detect.js:23-29`) do not. Such a card passes Do Not Disturb
-(`Delivery.quietReason`, `Delivery.js:45-50`, an unconditional clause:
+(`Delivery.quietReason`, `Delivery.js:46-51`, an unconditional clause; since
+omarchy 4.6.0-1 the same function also quiets an ordinary card while a real
+fullscreen window is on the display the card would show on, D-HOST-20, which
+a code passes too:
 migration `1792648436.sh:14` writes `"codesBypassQuiet":true` into
 `quiet.json` when it carries 4.0's DND over, and no file of the 4.5.0 shell
 reads that key, grep), gains a Copy code deed (`Delivery.deeds`, `Delivery.js:21-33`);
 `notifications.act` (SUPER + comma) with that one deed and no click target
-runs it (`Service.qml:866`), copying the digits with `wl-copy --sensitive`
-(`Service.qml:1112-1118`, cleared after 60 s when the clipboard still holds them,
-`Service.qml:1121-1137`) and closing the card 0.9 s later (`:1151-1153`); and its
+runs it (`Service.qml:925`), copying the digits with `wl-copy --sensitive`
+(`Service.qml:1206-1212`, cleared after 60 s when the clipboard still holds them,
+`Service.qml:1215-1231`) and closing the card 0.9 s later (`:1245-1247`); and its
 stored live and history rows read `Verification notification` /
 `[redacted]` with every other string field, the app name included, blanked
-(`Store.sanitiseForPersistence`, `Store.js:289-307`). So the plugin's own
+(`Store.sanitiseForPersistence`, `Store.js:326-344`). So the plugin's own
 Stream failed card for a channel named `PIN 1234 Adult`, `Confirm 4567`,
 `2FA News 123456`, `Code Black S01E02` or `Pin Up Kids 24 365` behaves that
 way (ten names measured caught, seven left alone, among them `Code Black
@@ -631,29 +646,29 @@ reopens the question.
 **Persistence (READ, 2026-11-06).** The host keeps three files in
 `~/.local/state/omarchy/notifications/`: `live.json` (the cards on screen,
 restored after a restart), `history.json` (closed cards, newest first) and
-`quiet.json` (Do Not Disturb), `Service.qml:1163-1170`. A once-only step
+`quiet.json` (Do Not Disturb), `Service.qml:1257-1264`. A once-only step
 makes the directory 0700 and each file 0600 before anything writes it, and
-the FileViews write atomically, keeping that mode (`Service.qml:1284-1330`).
+the FileViews write atomically, keeping that mode (`Service.qml:1378-1424`).
 History keeps at most 100 rows and 24 hours (`HISTORY_LIMIT`,
-`RETENTION_HOURS`, `Store.js:149-151`), a history row cut to 4,096
-characters and a live row to 16,384 (`Store.js:154-155`). A row is stored as SENT
+`RETENTION_HOURS`, `Store.js:170-172`), a history row cut to 4,096
+characters and a live row to 16,384 (`Store.js:175-176`). A row is stored as SENT
 (summary, body and the raw body), and a restore re-renders it through the
-grammar above (`Store.js:120`, `:126-138`), so a stored body draws its links
+grammar above (`Store.js:140`, `:146-159`), so a stored body draws its links
 again. A card sent with the freedesktop `transient` hint is kept out of all
-three files (`Service.qml:1179-1190`).
+three files (`Service.qml:1273-1284`).
 
 **`omarchy-notification-send` (READ, the 4.5.0-3 package's `/usr/bin`,
 2026-11-06).** It is not byte-identical to 4.0.6's (211 lines then, 284
 now): it adds `--transient` (the `transient` hint above,
-`omarchy-notification-send:54-55`, `omarchy-notification-send:202-206`) and `--action <label> <program> [words...]` with `--with
+`omarchy-notification-send:55-56`, `omarchy-notification-send:213-217`) and `--action <label> <program> [words...]` with `--with
 <args...>` (up to three buttons, the `omarchy-actions` hint, which
 `Security.parseExecActions` holds to the click's argv rules), and its
-`known_flag` (`omarchy-notification-send:118`) covers them. The plugin uses none of them; a body
+`known_flag` (`omarchy-notification-send:129`) covers them, and since 4.6.0-1 a `--sticky` flag beside them (a card that waits like a critical one). The plugin uses none of them; a body
 that carries a name is always quoted, so it can never be read as a flag.
 **[2026-11-11, D-HOST-7: what the plugin needs of it is pinned by a test
 on the `dev` branch that runs the wrapper with the plugin's own argv over a
 stub `busctl`: it must take `-p`, exit 0, and print the id the server
-returned alone on one line (`omarchy-notification-send:280-281`, `${out##* }`), and hand the title
+returned alone on one line (`omarchy-notification-send:304-305`, `${out##* }`), and hand the title
 and the body to `Notify` as the summary and the body, unchanged. Without
 `-p` the wrapper exits 1 with an empty stdout and the notice is lost.]**
 
@@ -753,11 +768,11 @@ plugin came back reporting its channels and EPG, with no second restart.
 **It also leaves a copy of the old file beside the new one, and so does the
 Omarchy 4 upgrade (verified 2026-10-22, D-SINK-37).** `omarchy-refresh-config`
 copies the existing file to `shell.json.bak.<epoch>` before replacing it
-(`omarchy-refresh-config:22,32`, `cp -f`; removed again,
-`omarchy-refresh-config:36`, only when the file was already the default),
+(`omarchy-refresh-config:27,37`, `cp -f`; removed again,
+`omarchy-refresh-config:41`, only when the file was already the default),
 and the upgrade's `backup_config_file`
 copies it to `shell.json.omarchy-upgrade-to-quattro.<suffix>.bak`
-(`omarchy-upgrade-to-quattro:1721`, `cp -af`; the suffix is a `date
+(`omarchy-upgrade-to-quattro:1755`, `cp -af`; the suffix is a `date
 +%Y%m%d%H%M%S` set at `omarchy-upgrade-to-quattro:391`; 1654 and 390 on
 4.0.6-1) before `rm -f` and
 `cp -P`. Each holds the
@@ -809,11 +824,11 @@ D-HOST-3.
 `/usr/share/omarchy/shell/shell.qml`:
 
 ```
-shell.qml:28:  property string home: Quickshell.env("HOME")
-shell.qml:37:  readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
+shell.qml:30:  property string home: Quickshell.env("HOME")
+shell.qml:39:  readonly property string userConfigPath: home + "/.config/omarchy/shell.json"
 ```
 
-[2026-12-06, D-DOC-33: `grep -Hn` output re-read on omarchy 4.5.0-3. On
+[2026-12-09, D-HOST-19: `grep -Hn` output re-read on omarchy 4.6.0-1. On
 2026-10-09, on omarchy 4.0.4-1, the same two lines were `shell.qml:25` and
 `shell.qml:34`.]
 
@@ -874,20 +889,20 @@ exists in the shell while the plugin's form is open" is no longer one the
 plugin can make true.** 4.5.0 adds `Ui/FilterInput.qml`, a raw `TextInput`
 (`Ui/FilterInput.qml:6`) with no `readOnly`, and the keepLoaded menu (`plugins/menu/manifest.json:12`)
 declares one inside its `OverlayWindow` with no Loader around it
-(`plugins/menu/Menu.qml:1273`, `:1403`), read-only only while a delete is being
-confirmed (`plugins/menu/Menu.qml:1410`). So the read below happens in the shell from its start,
+(`plugins/menu/Menu.qml:1469`, `:1629`), read-only only while a delete is being
+confirmed (`plugins/menu/Menu.qml:1637`). So the read below happens in the shell from its start,
 whether or not this plugin is installed; the plugin's own fields stay
 read-only and its behaviour is unchanged. NOT measured: it needs a real
 Wayland clipboard offer. The table below is 4.0.6-1's; the fresh grep over
-the same shape on 4.5.0-3 (`TextField {`, `TextInput {`, `FilterInput {`)
-finds twenty-one declarations: `plugins/agents/Panel.qml:1262, 1330, 1887`,
-`plugins/dev-gallery/GalleryPanel.qml:1338, 1359`, `plugins/lock/LockView.qml:152`
-(`readOnly: root.authenticatingPassword`, `plugins/lock/LockView.qml:166`), `plugins/menu/Menu.qml:1403`,
-`plugins/panels/clock/Panel.qml:402, 426`, `plugins/panels/elsewhen/CityRow.qml:254`,
-`plugins/panels/elsewhen/CitySearch.qml:102`, `plugins/panels/network/Panel.qml:2012, 2036`,
-`plugins/panels/tailscale/Panel.qml:736, 825`, `plugins/panels/weather/Panel.qml:671`,
-`plugins/polkit/PolkitAgent.qml:314` (`:328`), `Ui/MultiSelect.qml:418`,
-`Ui/SearchableDropdown.qml:210`, and the kit's own `Ui/FilterInput.qml:6` and
+the same shape on 4.6.0-1, re-read 2026-12-09 (`TextField {`, `TextInput {`, `FilterInput {`)
+finds twenty-two declarations, one more than 4.5.0-3's twenty-one (tailscale's third): `plugins/agents/Panel.qml:2803, 2953, 3220`,
+`plugins/dev-gallery/GalleryPanel.qml:1338, 1359`, `plugins/lock/LockView.qml:184`
+(`readOnly: root.authenticatingPassword`, `plugins/lock/LockView.qml:198`), `plugins/menu/Menu.qml:1629`,
+`plugins/panels/clock/Panel.qml:393, 417`, `plugins/panels/elsewhen/CityRow.qml:254`,
+`plugins/panels/elsewhen/CitySearch.qml:102`, `plugins/panels/network/Panel.qml:2226, 2250`,
+`plugins/panels/tailscale/Panel.qml:766, 855, 1222`, `plugins/panels/weather/Panel.qml:690`,
+`plugins/polkit/PolkitAgent.qml:536` (`:551`), `Ui/MultiSelect.qml:466`,
+`Ui/SearchableDropdown.qml:216`, and the kit's own `Ui/FilterInput.qml:6` and
 `Ui/TextField.qml:19`. Also new since 4.5.0: CJK input-method engines
 (fcitx5-mozc, -hangul, -chinese-addons and -chewing; fcitx5 itself, with
 `QT_IM_MODULE=fcitx`, has been the session's compose service since
@@ -928,7 +943,8 @@ lines. Beside the table's files, `plugins/agents/Panel.qml` declares three,
 tailscale panel a second, and `plugins/menu/Menu.qml` adds
 `readOnly: root.deleteConfirmOpen`. The table's lines are 4.0.6-1's; the
 plugin's own rule, that its fields are never editable, does not depend on
-them.]
+them. On omarchy 4.6.0-1, read 2026-12-09, the tailscale panel declares a
+third, seventeen in all.]
 
 The plugin cannot change any of these; the draft report to Omarchy is the
 first quoted block in `docs/ARCHITECTURE.md` section 6's D-CLIP-1 entry.
@@ -1030,12 +1046,12 @@ after checking the function still ends at `shell.qml:1117`):
 - **C. Handing back exactly what is stored** returns `false` and persists
   nothing (the one-write-behind section above; `shell.qml:1114` on 4.0.4-1).
   [2026-11-06, 4.5.0-3, READ, sha256 prefix `d6d99af10ca020ca`: the same
-  three facts at `shell.qml:1107-1146`, `next` at `shell.qml:1121-1122`, `if
-  (!foundInLayout)` at `shell.qml:1131`, `if (!dirty) return false` at `shell.qml:1143`; the
-  function walks `Util.barSections` (`shell.qml:1114`), so an entry in centerBegin,
+  three facts at `shell.qml:1204-1243`, `next` at `shell.qml:1218-1219`, `if
+  (!foundInLayout)` at `shell.qml:1228`, `if (!dirty) return false` at `shell.qml:1240`; the
+  function walks `Util.barSections` (`shell.qml:1211`), so an entry in centerBegin,
   centerEnd or tray is found and written by the host; `setBarWidget` is at
-  `services/PluginRegistry.qml:360-402` with `entry[String(key)] = value` at
-  `services/PluginRegistry.qml:397`, and `var entry = { id: key }` at `services/PluginRegistry.qml:558`. Re-run with `sed -n 1107,1146p` (`shell.qml:1107-1146`).]
+  `services/PluginRegistry.qml:364-406` with `entry[String(key)] = value` at
+  `services/PluginRegistry.qml:401`, and `var entry = { id: key }` at `services/PluginRegistry.qml:562`. Re-run with `sed -n 1204,1243p` (`shell.qml:1204-1243`).]
 
 [2026-10-31: the line numbers in this record are 4.0.4-1's, where it was
 measured. On omarchy 4.0.6-1 (sha256 prefix `1c390bb1703a8372`) the function
@@ -1046,7 +1062,7 @@ false` at 1117; re-run with `sed -n 1081,1120p` (`shell.qml:1081-1120`).]
 Two neighbouring facts, read rather than run:
 
 - `omarchy bar set <id> <key> <value>` writes ANY key. `setBarWidget`
-  (`services/PluginRegistry.qml:360-402`) finds the entry and does
+  (`services/PluginRegistry.qml:364-406`) finds the entry and does
   `entry[String(key)] = value`; nothing checks the key against the manifest
   schema, so a user can set `sourceKey` by hand (the plugin ignores a value
   naming none of their records, and consults it at all only when `state.json`
@@ -1549,10 +1565,10 @@ Read on the installed files (byte-identical to the 4.5.0-3 package
 extraction) unless marked MEASURED; the live shell was still the 4.0.6 one
 in memory that day, so none of these was observed on a running 4.5.0 shell.
 
-- **Six bar sections** (READ). `Commons/Util.qml:179`: `barSections` is
+- **Six bar sections** (READ). `Commons/Util.qml:208`: `barSections` is
   left, centerBegin, center, centerEnd, right, tray. The host enables, draws
-  and writes a widget in any of them (`shell.qml:1114`, `updateEntryInline`;
-  `services/PluginRegistry.qml:75` and `:200`; `omarchy bar` validates all
+  and writes a widget in any of them (`shell.qml:1211`, `updateEntryInline`;
+  `services/PluginRegistry.qml:79` and `:204`; `omarchy bar` validates all
   six and `omarchy plugin add` offers them), and migration
   `1791969355.sh` (run on this machine on 2026-11-06 06:28:45) splits the old
   center section around its `centerAnchor`, moving widgets before the clock
@@ -1564,13 +1580,13 @@ in memory that day, so none of these was observed on a running 4.5.0 shell.
   (new in 4.5.0) floats and tags every window on a floating workspace
   (`default/hypr/workspace-modes.lua:13-26`), and the `omarchy-hyprland-titlebars` 0.2.2-2 package, installed
   by migration `1791403310.sh`, draws a titlebar over each such window with
-  its WINDOW TITLE (the plugin `default/hypr/workspace-modes.lua:26` names and
+  its WINDOW TITLE (the plugin `default/hypr/workspace-modes.lua:29` names and
   loads). For the player that title is the
   channel name, by design (CLAUDE.md rule 5, the MPRIS entry). It is drawn
   by the compositor plugin, which imports no Pango (`nm -D`), so it cannot
   fetch anything; whether it reads markup in a title is UNVERIFIED, and
   picture in picture on such a workspace is unmeasured.
-- **The dock keys windows by `appId`** (READ). `plugins/dock/Dock.qml:63-74`
+- **The dock keys windows by `appId`** (READ). `plugins/dock/Dock.qml:98-109`
   (a new service plugin) groups toplevels by their Wayland `appId` and never
   draws a window title, so the player shows as `omarchy-iptv`; every Text it
   declares is PlainText (the critic's parse).
@@ -1603,11 +1619,11 @@ in memory that day, so none of these was observed on a running 4.5.0 shell.
   on `Quickshell.Services.Pipewire`.
 - **The menu's filter is an always-present editable `TextInput`** (READ):
   `Ui/FilterInput.qml:6`, used by the keepLoaded menu at
-  `plugins/menu/Menu.qml:1403`, with no Loader around it; see the TextField
+  `plugins/menu/Menu.qml:1629`, with no Loader around it; see the TextField
   section below for what that does to D-CLIP-1's premise.
-- **`Style.reduceMotion` and `Style.duration(ms)`** (READ). `Commons/Style.qml:363-367`;
-  set from `hyprctl -j getoption animations:enabled` (`Commons/Style.qml:477-490`) and
-  refreshed on Hyprland's `configreloaded` event (`Commons/Style.qml:494-499`). Neither
+- **`Style.reduceMotion` and `Style.duration(ms)`** (READ). `Commons/Style.qml:375-379`;
+  set from `hyprctl -j getoption animations:enabled` (`Commons/Style.qml:507-513`, one batched call with the gaps and rounding since 4.6.0-1) and
+  refreshed on Hyprland's `configreloaded` event (`Commons/Style.qml:524-529`). Neither
   exists on 4.0.6, where `Style.duration` is undefined.
   **[2026-11-14, D-A11Y-11: the plugin now calls it, through
   `Model.motionMs(Style, ms)`, for its four animation times, and keeps its

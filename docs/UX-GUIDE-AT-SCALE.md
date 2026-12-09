@@ -30,7 +30,7 @@ what read well.
 1. **The single best idea in the whole batch is not an addition.** All four
    designs, independently, arrived at porting `revealCursor` from Omarchy's
    own canonical picker (`revealCursor`,
-   `/usr/share/omarchy/shell/plugins/menu/Menu.qml:788`) into the guide's `scrollToCursor` (`Guide.qml:652-654`). Nine
+   `/usr/share/omarchy/shell/plugins/menu/Menu.qml:841`) into the guide's `scrollToCursor` (`Guide.qml:652-654`). Nine
    of twelve judgements named it "bestIdea" or "graft unconditionally". It
    is fifteen lines, zero pixels, zero budget, house code, with the defect
    named verbatim in the house comment: *"Contain alone parks the cursor row
@@ -299,7 +299,7 @@ this repo's rule, the copy would be).
 Contain)` as today, then assign `Model.revealOffset(...)`. `peek` is
 `Math.round(rowHeight * 0.55)` for the list -- 21 px at 38 px rows, 29 px at
 52 -- and `Math.round(groupEntryHeight * 0.55)` = 18 px for the column,
-matching `Menu.qml:133`. Unconditional: every playlist shape, both lists.
+matching `Menu.qml:145`. Unconditional: every playlist shape, both lists.
 The `positionViewAtBeginning()` branch for pinned scopes is untouched.
 
 It lands exactly right against `pageSize()`: at 38 px rows `pageSize()` is
@@ -577,7 +577,7 @@ specifies.
 | Row heights | `detailRowHeight` 52 / `singleRowHeight` 38 / `rowSpacing` 4 | -- | Unchanged tokens; the predicate choosing between them changes |
 | Column | `columnWidth` `Style.space(200)`, `groupEntryHeight` 32 | -- | Unchanged |
 | Scroll edge fades | `Style.space(28)`, `Color.menu.background` to transparent | opacity tracks hidden distance | Unchanged |
-| Cursor peek | `Math.round(rowHeight * 0.55)`, `Math.round(groupEntryHeight * 0.55)` | -- | Derived from existing tokens, matching `Menu.qml:133` |
+| Cursor peek | `Math.round(rowHeight * 0.55)`, `Math.round(groupEntryHeight * 0.55)` | -- | Derived from existing tokens, matching `Menu.qml:145` |
 | Footer status / hints | `Style.font.caption` | 0.45, keys 0.7 | Unchanged |
 
 Every new string is `textFormat: Text.PlainText`. The one `StyledText` in

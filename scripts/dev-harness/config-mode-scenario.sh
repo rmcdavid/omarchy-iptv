@@ -223,7 +223,7 @@ mkcfg() {
   # as the real cause. Cost this scenario one run to find.
   local name=$1 mode=$2
   # D-SINK-18 repair: the helper derives the path from $HOME, because the HOST
-  # does (shell.qml:28 and :37, pinned by the host-config-path test). This
+  # does (shell.qml:30 and :39, pinned by the host-config-path test). This
   # fixture built an XDG_CONFIG_HOME layout and the scenario passed
   # XDG_CONFIG_HOME to the verb, which after the repair the verb IGNORES -- so
   # every check aimed at the developer's own ~/.config/omarchy/shell.json and

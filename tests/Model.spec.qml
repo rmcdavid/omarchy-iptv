@@ -5,7 +5,7 @@ import "fixtures/chno-cases.js" as ChnoCases
 import "fixtures/pip-cases.js" as PipCases
 import "fixtures/form-edit.js" as FormEdit
 import "fixtures/notify-hosts/cases.js" as NotifyHosts
-import "fixtures/notify-hosts/4.5.0/Store.js" as HostStore
+import "fixtures/notify-hosts/4.6.0/Store.js" as HostStore
 import "fixtures/notify-hosts/4.0.6/nonascii/NotificationLogic.js" as HostLogic406
 
 // Proves the model -- Model.mjs and the parts under model/ it re-exports, ES
@@ -1859,8 +1859,8 @@ TestCase {
   }
 
   // D-LIVE-20 / D-LIVE-21. The host publishes `barConfig` to a plugin from
-  // its `shellConfig` change handler (shell.qml:75) and reads it out of a
-  // binding declared further down (shell.qml:129). This proves the QML fact
+  // its `shellConfig` change handler (shell.qml:87) and reads it out of a
+  // binding declared further down (shell.qml:146). This proves the QML fact
   // that makes that lag inevitable -- a change handler runs BEFORE the
   // bindings that depend on the same property are re-evaluated, whichever
   // order they are declared in -- so a plugin can never rely on the echo of
@@ -3778,10 +3778,10 @@ TestCase {
   // D-HOST-15 (P2): the bar config as a FRESH PluginShellApi carries it, on
   // V4's own wrappers. The host makes that object with
   // `pluginShellApiComponent.createObject(null, { ..., barConfig:
-  // shell.publicBarConfig() })` (shell.qml 633-638) over a QtObject whose
+  // shell.publicBarConfig() })` (shell.qml 651-656) over a QtObject whose
   // `property var barConfig: ({})` is this one's
   // (services/PluginShellApi.qml:17), and until its next syncPluginApis assigns a parsed copy from script
-  // (shell.qml:904) the service reads Qt's wrappers back: each section a V4Sequence
+  // (shell.qml:924) the service reads Qt's wrappers back: each section a V4Sequence
   // that Array.isArray refuses (measured in the host's own shell.qml by
   // lane-dh15m, 2026-11-27). The premise is asserted here too, so a Qt that
   // stops making the sequence turns this red and the reading is re-measured.

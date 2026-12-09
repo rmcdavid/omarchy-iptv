@@ -193,6 +193,18 @@ MPV_RESERVED = frozenset((
     # D-PLY-46 (lead, 2026-10-29): PINNED off. mpv's default `auto` loads a
     # URL dropped on the player window as a new entry, which no gate saw.
     "--drag-and-drop",
+    # D-SINK-120 (2026-12-08): mpv 0.42 serves http and https through its own
+    # libcurl backend unless this is off, and every measurement the relay,
+    # the TLS pins and the protocol list rest on was taken on FFmpeg's.
+    # Not on the launch argv, where an mpv that lacks the option would refuse
+    # to start: the helper sets it off over IPC before every load and reads
+    # it back (secure_player, read_curl_backend), and this entry is the
+    # honest half, a pasted `--curl-enabled=yes` reported dropped. Its
+    # sibling options stay the user's: with the backend off nothing reads
+    # them. `--playlist-inherit-options` beside it: `yes` hands a playlist
+    # file's per-file options, the channel's provider headers among them, to
+    # every entry that file names.
+    "--curl-enabled", "--playlist-inherit-options",
     # D-SINK-63 (lane-p1c, 2026-10-29): PINNED off. With it on, mpv opens the
     # next playlist entry while the playing file's per-file options are still
     # in force, so an entry the helper did not load was sent the channel's

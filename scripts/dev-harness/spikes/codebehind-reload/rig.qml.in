@@ -2,15 +2,15 @@
   // ===================================================================
   // RIG (codebehind-reload), not the host's: inserted by make-root.py
   // before the host shell.qml's closing brace (the last of
-  // shell.qml:1938-1939).
+  // shell.qml:2181-2182).
   //
   // The bar's widget host, reduced. The host's Bar.qml (plugins/bar) shows a
-  // registered widget through WidgetHost (Bar.qml:2709)'s registryLoader
-  // (Bar.qml:2801): a Loader on barWidgetRegistry.widgets[id].component, which
-  // follows the registry, and injectProps (Bar.qml:2830) hands the item `bar`,
+  // registered widget through WidgetHost (Bar.qml:3026)'s registryLoader
+  // (Bar.qml:3126): a Loader on barWidgetRegistry.widgets[id].component, which
+  // follows the registry, and injectProps (Bar.qml:3157) hands the item `bar`,
   // `moduleName` and `settings`. The bar is not run here (it is the
   // session's), so this Loader does that much: the `bar` is the host's own
-  // Ui/PluginBarApi.qml, made as pluginBarApiFor (Bar.qml:349) makes it for a
+  // Ui/PluginBarApi.qml, made as pluginBarApiFor (Bar.qml:393) makes it for a
   // registered widget, with the shell from pluginShellForId and no-op
   // tooltips; `settings` is the layout entry without its id
   // (BarModel.entrySettings).

@@ -23,10 +23,10 @@ PATH (where the entry is, for the path run.sh drives):
   cold, toggle, install   the entry in the layout's right section
   enableh                 no entry anywhere: the plugin disabled the host's
                           way (setPluginEnabled false splices the entry out,
-                          PluginRegistry.qml 588), so the host's enable
+                          PluginRegistry.qml 592), so the host's enable
                           inserts `{id}` alone and the settings are gone
   enablel                 the entry in the layout AND the id in
-                          `disabledPlugins` (PluginRegistry.qml 160, 166-169,
+                          `disabledPlugins` (PluginRegistry.qml 164, 170-173,
                           a hand-edited shell.json: the host writes that list
                           only for first-party plugins and clones), so the
                           enable keeps the entry and its settings

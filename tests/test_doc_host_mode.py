@@ -30,7 +30,16 @@ and omarchy-bar's two `transparent` commits, 213 and 216, are gone:
 and rollback are 250 and 252; omarchy-dock, new in 4.5.0, is a fifth
 `commit()` caller. 4.0.6-1 from 2026-10-31 and 4.0.4-1 before, when
 shell.qml's pins sat at 136-138; each EXPECT row below was proven red
-against the 4.0.6-1 package's own scripts and shell, the tree it replaced),
+against the 4.0.6-1 package's own scripts and shell, the tree it replaced;
+omarchy 4.6.0-1 since 2026-12-07, D-HOST-19: every pin but
+omarchy-reinstall-configs', omarchy-refresh-shell's, omarchy-plugin-enable's
+and the upgrade's backup-suffix line moved -- omarchy-bar by 8, omarchy-refresh-config
+by 5, omarchy-upgrade-to-quattro by 34, shell.qml's FileView by 17 -- and two
+commands changed: omarchy-shell-config's `commit()` makes its temporary
+beside the file the config resolves to, `mktemp "$target.XXXXXX"`, and moves
+it onto that file, so a linked shell.json stays a link; omarchy-dock's
+`autohide` commit is `visibility`'s, and it gained `background` and
+`defaults`, seven commits in all),
 not a plugin defect.
 """
 import io
@@ -47,59 +56,64 @@ HOST_SHELL = os.environ.get("OMARCHY_SHELL_DIR", "/usr/share/omarchy/shell")
 # citation the documents make that is not here fails as unknown, so a new
 # line number in a sentence needs a pin beside it.
 EXPECT = {
-    ("omarchy-refresh-config", 22): r'backup_config_file="\$user_config_file\.bak\.\$\(date \+%s\)"',
-    ("omarchy-refresh-config", 32): r'cp -f "\$user_config_file" "\$backup_config_file"',
-    ("omarchy-refresh-config", 33): r'cp -f "\$default_config_file" "\$user_config_file"',
-    ("omarchy-refresh-config", 36): r'rm "\$backup_config_file"',
-    ("omarchy-refresh-config", 42): r'cp -f "\$default_config_file" "\$user_config_file"',
+    ("omarchy-refresh-config", 27): r'backup_config_file="\$user_config_file\.bak\.\$\(date \+%s\)"',
+    ("omarchy-refresh-config", 37): r'cp -f "\$user_config_file" "\$backup_config_file"',
+    ("omarchy-refresh-config", 38): r'cp -f "\$default_config_file" "\$user_config_file"',
+    ("omarchy-refresh-config", 41): r'rm "\$backup_config_file"',
+    ("omarchy-refresh-config", 47): r'cp -f "\$default_config_file" "\$user_config_file"',
     ("omarchy-reinstall-configs", 19): r"^cp -af /etc/skel/\. ~/$",
     ("omarchy-upgrade-to-quattro", 391): r"backup_suffix=\$\(date \+%Y%m%d%H%M%S\)",
-    ("omarchy-upgrade-to-quattro", 1721): r'cp -af "\$file" "\$file\.omarchy-upgrade-to-quattro\.\$BACKUP_SUFFIX\.bak"',
-    ("omarchy-upgrade-to-quattro", 1794): r'cmp -s "\$source" "\$target"',
-    ("omarchy-upgrade-to-quattro", 1797): r'backup_config_file "\$target"',
-    ("omarchy-upgrade-to-quattro", 1798): r'rm -f "\$target"',
-    ("omarchy-upgrade-to-quattro", 1802): r'cp -P "\$source" "\$target"',
-    ("omarchy-upgrade-to-quattro", 1819): r'cp -P "\$source_path" "\$target_path"',
-    ("omarchy-upgrade-to-quattro", 2454): r"run_as_user_omarchy omarchy-bar defaults",
-    ("omarchy-shell-config", 60): r"_SHELL_CONFIG_TMP=\$\(mktemp\)",
-    ("omarchy-shell-config", 61): r"jq .* >\"\$_SHELL_CONFIG_TMP\"",
-    ("omarchy-shell-config", 62): r'mv "\$_SHELL_CONFIG_TMP" "\$CONFIG_FILE"',
-    ("omarchy-bar", 164): r"^\s*commit ",
-    ("omarchy-bar", 166): r"^\s*commit ",
-    ("omarchy-bar", 188): r"^\s*commit ",
-    ("omarchy-bar", 218): r"^\s*commit ",
+    ("omarchy-upgrade-to-quattro", 1755): r'cp -af "\$file" "\$file\.omarchy-upgrade-to-quattro\.\$BACKUP_SUFFIX\.bak"',
+    ("omarchy-upgrade-to-quattro", 1828): r'cmp -s "\$source" "\$target"',
+    ("omarchy-upgrade-to-quattro", 1831): r'backup_config_file "\$target"',
+    ("omarchy-upgrade-to-quattro", 1832): r'rm -f "\$target"',
+    ("omarchy-upgrade-to-quattro", 1836): r'cp -P "\$source" "\$target"',
+    ("omarchy-upgrade-to-quattro", 1853): r'cp -P "\$source_path" "\$target_path"',
+    ("omarchy-upgrade-to-quattro", 2488): r"run_as_user_omarchy omarchy-bar defaults",
+    # 4.6.0: the temporary is made beside the file the config resolves to
+    # (a linked shell.json is written where it points), and moved onto it.
+    ("omarchy-shell-config", 68): r'_SHELL_CONFIG_TMP=\$\(mktemp "\$target\.XXXXXX"\)',
+    ("omarchy-shell-config", 69): r"jq .* >\"\$_SHELL_CONFIG_TMP\"",
+    ("omarchy-shell-config", 70): r'mv "\$_SHELL_CONFIG_TMP" "\$target"',
+    ("omarchy-bar", 172): r"^\s*commit ",
+    ("omarchy-bar", 174): r"^\s*commit ",
+    ("omarchy-bar", 196): r"^\s*commit ",
+    ("omarchy-bar", 226): r"^\s*commit ",
     # `background` (4.5.0), which `transparent` now wraps: the commit, then
     # the rollback when the blur sync fails.
-    ("omarchy-bar", 250): r"^\s*commit .*\.bar\.background = ",
-    ("omarchy-bar", 252): r"^\s*commit .*\.bar\.background = .*--arg background \"\$previous\"",
-    ("omarchy-bar", 453): r"omarchy-shell shell setBarWidget",
-    ("omarchy-dock", 10): r"^source omarchy-shell-config$",
-    ("omarchy-dock", 41): r"^\s*commit ",
-    ("omarchy-dock", 65): r"^\s*commit ",
-    ("omarchy-dock", 79): r"^\s*commit ",
-    ("omarchy-dock", 94): r"^\s*commit ",
-    ("omarchy-dock", 102): r"^\s*commit ",
+    ("omarchy-bar", 258): r"^\s*commit .*\.bar\.background = ",
+    ("omarchy-bar", 260): r"^\s*commit .*\.bar\.background = .*--arg background \"\$previous\"",
+    ("omarchy-bar", 461): r"omarchy-shell shell setBarWidget",
+    ("omarchy-dock", 16): r"^source omarchy-shell-config$",
+    ("omarchy-dock", 57): r"^\s*commit ",
+    ("omarchy-dock", 83): r"^\s*commit ",
+    ("omarchy-dock", 99): r"^\s*commit ",
+    ("omarchy-dock", 114): r"^\s*commit ",
+    ("omarchy-dock", 122): r"^\s*commit ",
+    # 4.6.0: `background` and `defaults`, two more callers.
+    ("omarchy-dock", 163): r"^\s*commit .*\.dock\.background = ",
+    ("omarchy-dock", 170): r"^\s*commit .*\.dock = \\\$defaults",
     ("omarchy-refresh-shell", 9): r"^omarchy-bar defaults$",
     ("omarchy-plugin-enable", 85): r"omarchy-shell shell enablePlugin",
-    ("shell.qml", 149): r"path: shell\.userConfigPath",
-    ("shell.qml", 150): r"watchChanges: true",
-    ("shell.qml", 151): r"atomicWrites: true",
+    ("shell.qml", 166): r"path: shell\.userConfigPath",
+    ("shell.qml", 167): r"watchChanges: true",
+    ("shell.qml", 168): r"atomicWrites: true",
 }
 
 # Citations the Config line must make, whatever else it says: the four
 # paths that leave a 0644 file, the CLI writer, and the FileView route.
 REQUIRED_CONFIG_CITATIONS = {
-    ("omarchy-refresh-config", 42),
+    ("omarchy-refresh-config", 47),
     ("omarchy-reinstall-configs", 19),
-    ("omarchy-upgrade-to-quattro", 1802),
-    ("omarchy-shell-config", 60),
-    ("omarchy-shell-config", 62),
-    ("omarchy-bar", 453),
-    ("shell.qml", 151),
+    ("omarchy-upgrade-to-quattro", 1836),
+    ("omarchy-shell-config", 68),
+    ("omarchy-shell-config", 70),
+    ("omarchy-bar", 461),
+    ("shell.qml", 168),
 }
 REQUIRED_BACKUP_CITATIONS = {
-    ("omarchy-refresh-config", 32),
-    ("omarchy-upgrade-to-quattro", 1721),
+    ("omarchy-refresh-config", 37),
+    ("omarchy-upgrade-to-quattro", 1755),
 }
 
 SCRIPTS = sorted(set(name for name, _ in EXPECT))
@@ -193,7 +207,7 @@ class HostCitationCase(unittest.TestCase):
         text = passage(doc("docs/ARCHITECTURE.md"),
                        "2. *Loosened after a write.*", "**The siblings, asked before closing (engineering rule 15).** What else does",
                        "ARCHITECTURE.md D-SINK-18 residuals 2-4")
-        self.check_passage(text, REQUIRED_BACKUP_CITATIONS | {("omarchy-reinstall-configs", 19), ("omarchy-shell-config", 60)},
+        self.check_passage(text, REQUIRED_BACKUP_CITATIONS | {("omarchy-reinstall-configs", 19), ("omarchy-shell-config", 68)},
                            "ARCHITECTURE.md D-SINK-18 residuals 2-4")
 
 

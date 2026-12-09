@@ -628,11 +628,11 @@ var BAR_SECTIONS = ["left", "center", "right"]
 // D-HOST-15 (P2). The list a section is read from: a real Array, or the
 // SEQUENCE Qt makes of one that crossed createObject's property map --
 // nothing else. The host hands the service a PluginShellApi it makes fresh
-// at every creation (ensureService, shell.qml:958, through
-// createScopedPluginShell, shell.qml:602-638: fresh in 238 of 238 creations on every
+// at every creation (ensureService, shell.qml:1005, through
+// createScopedPluginShell, shell.qml:620-656: fresh in 238 of 238 creations on every
 // path the host takes, lane-dh15m in the host's own shell.qml, omarchy
 // 4.5.0-3, Qt 6.12.0, 2026-11-27), whose barConfig is set in that map. Until
-// the host's next syncPluginApis assigns it a parsed copy from script (shell.qml:904),
+// the host's next syncPluginApis assigns it a parsed copy from script (shell.qml:924),
 // the service reads it back as Qt's wrappers: the barConfig and its layout a
 // V4ReferenceObject, every section a V4Sequence, every entry in one a
 // V4ReferenceObject. Array.isArray refuses a V4Sequence, so in that window
@@ -663,7 +663,7 @@ function hostList(value) {
 // D-HOST-15. An item of a sequence that is an object is a V4ReferenceObject,
 // and it is read here the way the host itself reads the bar config it hands
 // over a moment later: JSON.parse(JSON.stringify(...)), publicBarConfig's
-// own reading (shell.qml:341). JSON.stringify is what the host's process was
+// own reading (shell.qml:359). JSON.stringify is what the host's process was
 // seen to answer over the wrapper (lane-dh15m logged the section's JSON
 // text, the entry's fields in it); it reads the wrapper's OWN fields and
 // nothing it inherits, and the copy is a plain object of plain values -- a
@@ -854,7 +854,7 @@ function sameEntryInput(name, a, b) {
 // ---- our own settings write, applied locally (D-LIVE-20 / D-LIVE-21)
 //
 // The host publishes `barConfig` to a plugin from a `shellConfig` change
-// handler (shell.qml:75 -> pluginsChanged -> syncPluginApis -> publicBarConfig),
+// handler (shell.qml:87 -> pluginsChanged -> syncPluginApis -> publicBarConfig),
 // and a QML change handler runs before the bindings that depend on the same
 // property are re-evaluated. So `shell.barConfig` reaches a plugin one
 // shellConfig write late: an external write is flushed by the next one (the

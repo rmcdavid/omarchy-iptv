@@ -1932,7 +1932,7 @@ LOGO_PREFLIGHT_MIN=${LOGO_PREFLIGHT_MIN:-35}
 # wl-paste's whole output before the cut) is the live mode's, for a human.
 # scripts/qa-lib-test.sh asserts this number is the scenario's check-tree
 # EXPECTED_CHECKS plus one.
-CLIP_PREFLIGHT_MIN=${CLIP_PREFLIGHT_MIN:-7}
+CLIP_PREFLIGHT_MIN=${CLIP_PREFLIGHT_MIN:-8}
 # The D-SINK-19 key preflight (scripts/dev-harness/key-scenario.sh
 # check-tree): 10 checks over the harness's own instrument -- entryKey in
 # harness-lib.js, driven from node with the tree's Model.js (lead ruling R6:

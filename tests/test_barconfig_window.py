@@ -4,7 +4,7 @@ console.trace() and service-log.patch write them.
 
 The verdicts the lane records rest on three decisions of this reader, so
 each is held here: which API object the service was handed (the --probe
-line above shell.qml 958), whether the window was open (the service's
+line above shell.qml 1005), whether the window was open (the service's
 onShellChanged read its layout's sections as sequences) and when it closed
 (the first barConfig assignment to that object whose sections are Arrays),
 and whether the state load fell inside it. The lines below are copies of

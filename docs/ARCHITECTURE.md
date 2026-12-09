@@ -54,7 +54,7 @@ library (`json`, `re`, `urllib`, `gzip`, `socket`, `xml.etree`).
  +------------------------------ omarchy-shell (Quickshell) --------------------------+
  |                                                                                    |
  |  BarWidget.qml (1 per monitor)      Guide.qml (overlay, keepLoaded)                |
- |    bar.shell.serviceFor(id) ----+     service (injected, shell.qml:1414)           |
+ |    bar.shell.serviceFor(id) ----+     service (injected, shell.qml:1512)           |
  |    label = service.nowPlaying   |       filter -> Model.filterChannels(<=300 rows) |
  |    click/scroll -> service.*    |       Enter  -> service.playId(id)               |
  |                                 v                                                  |
@@ -855,7 +855,7 @@ bar entry, read by the service through `shell.barConfig`.
 |---|---|---|---|
 | `playlistUrl` | string | `""` | trimmed; the helper accepts `http(s)://`, `file://` or an absolute path and refuses everything else. **Amended 2026-10-11 (D-SINK-19): an INPUT, not a stored setting.** A value here that this service has not consumed -- the first reconcile of a service, or a value different from the one it last saw -- is validated and adopted through `Model.reconcileSources` exactly as a CLI value always was (SR8; SR37 in `ARCHITECTURE-SOURCES.md` as amended), the adopted record becomes the active one, and the plugin then rewrites the entry WITHOUT this key (`Model.RETIRED_SETTINGS`, dropped by `Model.entryWith`), so reading the entry back does not show it. A refused value is reported (D16, narrowed by `Model.invalidInputBlocks` to the case with no active source to show instead) and stripped too. An empty value is a no-op: it is the steady state after the plugin's own strip, not a command. The plugin itself never writes a URL here any more **Overturned 2026-10-13 (D-SINK-19 round 11, R21; the owner's decision): NOT a setting and NOT an input any more, except once.** The value here is read only by the migration of a 0.13.x install, while the LANDED state lacks `entryMigrated` (R21a); once that marker has landed, a value found here is REFUSED -- never adopted, whatever it is -- reported once (`Model.entryInputNotice`, a notification and the console, never the value) and stripped by the next owned write (R21b). It stays declared in `manifest.json` (that file is outside the documents lane; raised to the lead). Everything above is the record of rounds 1-10. |
 | `epgUrl` | string | `""` | same rules. Input-only on the same terms: a fresh non-empty value is attached to the ACTIVE record on any reconcile that sees it (an `ignore` plan included) and stripped from the entry by the same owned write; an empty value is a no-op, and the CLI clear lever is withdrawn -- the Sources screen or `state source update` clears a guide URL (D-SINK-19 round 2, R4). "Empty disables EPG" is now a statement about the RECORD's `epgUrl`, not about this key. **Round 3 (R12, 2026-10-12): never stripped unadopted.** A value set while NO source is active stays on this key (the guide reads it as its fallback) until a source exists and the reconcile that brings it attaches the value to that source; only then is it taken off the entry. Round 2 stripped it in the same write with no copy anywhere. **Round 7 (R17, 2026-10-12): "until a source becomes active", by any route, and enforced at the sink.** Every owned write leaves this key on the entry unless the ACTIVE record holds the value or the service already consumed it (`Model.retiredInputsToKeep`, handed to `Model.entryWith` by the one funnel); a switch or an in-app add that makes a record active lands a pending value on it in the same turn (`adoptPendingEpg`), replacing a guide URL the record had. Until round 7 the logo toggle's heal, and on the echoing host the key mirror's heal after a switch, stripped it with no copy anywhere (the sixth review's P1). **Round 8 (R18, 2026-10-12): compared the way adoption compares, and an add form's own guide URL wins.** The value is read through `Model.entryInputForm` everywhere it is compared, so surrounding whitespace (which `omarchy bar set` stores as typed) does not make it a different value, and a value of whitespace or control characters alone is no input -- it never empties a record's guide URL. A pending value meets an in-app add whose form carries a guide URL of its own (typed, or an Xtream add's `xmltv.php`): the form's wins, and the pending value is superseded and stripped by that commit (R18d). **Round 9 (R19, 2026-10-12): held in the state, and the input set last wins.** A value set while NO source is active no longer waits on this key: it is held in `state.json` as `pendingEpg { url, seenAt }` and taken off the entry by the same R13-gated owned write that strips every consumed input (R19b, overturning R12's on-entry pending state; a refused one is reported and stripped). R18d's form-wins rule is overturned too (R19c): every record carries `epgSetAt`, set by the add form at SUBMIT, by the edit form when it changes the guide URL, or by adoption with the input's `seenAt`, and at the move that makes a record active the held value lands iff it was seen LATER than the record's own was set (`epgByTime`, `applyPendingEpg`); either way it is cleared. Records written before R19 read as 0 **Overturned 2026-10-13 (round 11, R21), on the same terms as `playlistUrl`.** At the migration a value is attached to the source that becomes active, or, with no source to attach it to, reported (`no-source`) and stripped, never held (R21c); after the marker it is refused, reported once and stripped. **Round 19 (R29d, 2026-10-20): not when it came with an unusable playlist.** A value set beside a `playlistUrl` that does not validate is attached to no source -- until R29d it replaced the active record's own guide URL -- and is reported WITH the playlist in one notice (`Bar setting removed`, reason `invalid-pair`) and stripped with it (`Model.adoptActiveSource`'s `epgWithInvalid`; `ARCHITECTURE-SOURCES.md`, round 19). A record's guide URL is set and cleared only in the Sources forms (or the helper's `state source` verbs). R12, R17b, R18d, R19b, R19c and R20b, recorded above, are overturned. |
-| `sourceKey` | string | `""` | D-SINK-19. Written by the plugin, never derived from user input: `Model.activeKeyText` of the active source's key, 8 lowercase hex with D4's suffix rule, mirrored into the entry by every owned write (`Model.OWNED_SETTINGS` is `["sourceKey", "showLogos"]`). NOT the authority -- `state.json`'s `activeKey` is -- and consulted only when the state names no record (`Model.adoptActiveSource` step 3); a value naming none of the user's records reads as absent. Deliberately NOT declared in `manifest.json` (`barWidget.defaults` and `schema` do not name it): declaring it would offer the mirror as a user setting with help text. The host keeps an undeclared key through its own rewrite -- MEASURED on 2026-10-11 (the host's `updateEntryInline` run in node over its own source, `OMARCHY-PLUGIN-CONTRACT.md`) -- and `omarchy bar set` writes any key without a schema check -- READ, not run: `setBarWidget` at `services/PluginRegistry.qml:360-402` ends `entry[String(key)] = value` with no schema lookup (the contract's "read rather than run" list). The recovery path rests on both; a round-2 sentence here called both measured and the contract entry it cited said otherwise for the second. Not a credential: SR36 states what it is (a 32-bit confirmation of a guessed URL) |
+| `sourceKey` | string | `""` | D-SINK-19. Written by the plugin, never derived from user input: `Model.activeKeyText` of the active source's key, 8 lowercase hex with D4's suffix rule, mirrored into the entry by every owned write (`Model.OWNED_SETTINGS` is `["sourceKey", "showLogos"]`). NOT the authority -- `state.json`'s `activeKey` is -- and consulted only when the state names no record (`Model.adoptActiveSource` step 3); a value naming none of the user's records reads as absent. Deliberately NOT declared in `manifest.json` (`barWidget.defaults` and `schema` do not name it): declaring it would offer the mirror as a user setting with help text. The host keeps an undeclared key through its own rewrite -- MEASURED on 2026-10-11 (the host's `updateEntryInline` run in node over its own source, `OMARCHY-PLUGIN-CONTRACT.md`) -- and `omarchy bar set` writes any key without a schema check -- READ, not run: `setBarWidget` at `services/PluginRegistry.qml:364-406` ends `entry[String(key)] = value` with no schema lookup (the contract's "read rather than run" list). The recovery path rests on both; a round-2 sentence here called both measured and the contract entry it cited said otherwise for the second. Not a credential: SR36 states what it is (a 32-bit confirmation of a guessed URL) |
 | `refreshMinutes` | integer | 60 | `clampInt(5..1440)` |
 | `mpvArgs` | string | `""` | whitespace-split; each token must match `^--[a-z0-9][a-z0-9-]*(=.*)?$`; reserved names (`--input-ipc-server`, `--wayland-app-id`, `--title`, `--force-media-title`, `--idle`, `--script(s)`, `--config-dir`, `--load-scripts`, `--tls-verify`, `--stream-lavf-o`, and their `--no-` forms) are dropped with a console warning. This list is the M1 set plus the three later entries worth naming here; `MPV_RESERVED` in the model and its python mirror are the current list and `ARCHITECTURE-PLAYER.md` 4.12 is the register of why each name is on it. The two TLS entries are opposites and 4.15 is where that is specified: `--tls-verify` is the one entry the reserved list does not make safe by itself (D-SINK-13), and `--stream-lavf-o` is the one the reserved list is the only way to close (D-SINK-15). A single string was chosen over a JSON array because `omarchy bar set` writes strings by default and users copy examples from the README. **[2026-10-29, lane-p2a, D-SINK-47: the kept tokens reach the player through a 0600 options file named by `--include`, and the helper through the environment; no command line carries one.]** |
 | `showChannelName` | boolean | true | widget-only, `!== false` |
@@ -1626,7 +1626,7 @@ is 0644, and `omarchy-refresh-config` copies it with `cp -f`: reproduced into
 a scratch directory, reading the real source read-only, a fresh copy is 644
 under umask 022 and 600 under umask 077, while a copy onto an EXISTING file
 keeps that file's mode. A purpose-built Quickshell `FileView` probe with
-`atomicWrites: true`, the setting `shell.qml:151` uses (140 on omarchy
+`atomicWrites: true`, the setting `shell.qml:168` uses (140 on omarchy
 4.0.6-1, 138 on 4.0.4-1, when this was measured), left a 0644 file at
 0644 and a 0600 file at 0600, with the content changed both times: the atomic
 rename neither resets the mode to the writer's umask nor tightens it. On this
@@ -1771,18 +1771,18 @@ measurement this lane could take:
    and `cp -a` of skel gives 0644 under both umasks (the home itself is 0700
    by `HOME_MODE` in `/etc/login.defs`, read);
    `omarchy-refresh-config omarchy/shell.json` on a MISSING file
-   (`omarchy-refresh-config:42` -- every script here is under
+   (`omarchy-refresh-config:47` -- every script here is under
    `/usr/share/omarchy/bin` -- `cp -f`, the umask:
    0644 under 022, 0600 under 077; onto an EXISTING file
-   (`omarchy-refresh-config:33`) it keeps
+   (`omarchy-refresh-config:38`) it keeps
    that file's mode and inode, 0600 stays 0600); `omarchy-reinstall-configs`
    (`omarchy-reinstall-configs:19`, `cp -af /etc/skel/. ~/`), the one path
    that LOOSENS an existing file IN PLACE -- a 0600 file becomes 0644 on the
    same inode under either umask, because `-a` carries skel's mode -- with
    skel's contents; and the Omarchy 4 upgrade's `copy_config_default`
-   (`omarchy-upgrade-to-quattro:1794,1797,1798,1802`: `cmp`, a backup,
+   (`omarchy-upgrade-to-quattro:1828,1831,1832,1836`: `cmp`, a backup,
    `rm -f`, then `cp -P` at the umask, 0644 under 022), which then ends with
-   `omarchy-bar defaults` (`omarchy-upgrade-to-quattro:2454`), so its 0644 is
+   `omarchy-bar defaults` (`omarchy-upgrade-to-quattro:2488`), so its 0644 is
    an intermediate state and the upgrade ends at 0600 when that step
    succeeds -- as does `omarchy-refresh-shell`, which is refresh-config then
    `omarchy-bar defaults`; the paths that END at 0644 are the skel seed,
@@ -1790,15 +1790,17 @@ measurement this lane could take:
    omarchy/shell.json`. What remains
    is a mode changed by
    hand. The host's OTHER writer closes the loop from the other side:
-   `omarchy-shell-config commit()` (`omarchy-shell-config:60-62`, `mktemp`
+   `omarchy-shell-config commit()` (`omarchy-shell-config:68-70`, `mktemp`
    then `mv`) rewrites the file 0600 whatever it was and whatever the umask
    (measured, 0644 -> 0600 under 022 and 077, the temp file 0600 at
-   creation), and it is what `omarchy bar defaults|use|reset|position|
+   creation; on omarchy 4.6.0-1 the temporary is made beside the file
+   `shell.json` resolves to rather than in the temporary folder, and moved
+   onto that file, READ 2026-12-09 and not measured again), and it is what `omarchy bar defaults|use|reset|position|
    background` (and `transparent`, a wrapper over `background` since omarchy
    4.5.0-3), `omarchy dock` (new in 4.5.0), `omarchy-refresh-shell` and the
    upgrade's last step run, as do 4.5.0's layout migrations with their own
    `mktemp` and `mv` (the script lines are cited in
-   docs/OMARCHY-PLUGIN-CONTRACT.md's Config line, re-read on 4.5.0-3); so
+   docs/OMARCHY-PLUGIN-CONTRACT.md's Config line, re-read on 4.6.0-1); so
    "the host's writer keeps whatever mode it finds" is true of the shell's
    FileView writer alone (plugin settings, `omarchy bar set`, plugin enable),
    which is the writer that carries a URL. The
@@ -1831,12 +1833,12 @@ measurement this lane could take:
    review; the owner's decision the same day: document, do not shield).
    Two of the reset paths in residual 2 copy the OLD file beside the new one
    before replacing it: `omarchy-refresh-config` writes
-   `shell.json.bak.<epoch>` (`omarchy-refresh-config:32`, `cp -f`, kept
-   unless the file was already the default: `omarchy-refresh-config:36`,
+   `shell.json.bak.<epoch>` (`omarchy-refresh-config:37`, `cp -f`, kept
+   unless the file was already the default: `omarchy-refresh-config:41`,
    `rm` after a `cmp -s`), and the Omarchy 4
    upgrade's `backup_config_file` writes
    `shell.json.omarchy-upgrade-to-quattro.<suffix>.bak`
-   (`omarchy-upgrade-to-quattro:1721`, `cp -af`, the suffix a timestamp set
+   (`omarchy-upgrade-to-quattro:1755`, `cp -af`, the suffix a timestamp set
    at `omarchy-upgrade-to-quattro:391`). Each holds the plugin's entry as it
    was, URLs included, for
    ever, and the shield never opens either: it opens exactly
@@ -5585,7 +5587,7 @@ Manual QA on the live shell (QA role, machine of record):
    "service not loaded" persisting, log `_services` timing and switch the
    widget to re-resolve on `bar.shell` change as well.
 7. Third-party replacement bars hand widgets a service-less facade
-   (`Bar.qml:358-362`, README "Widgets rendered by a third-party replacement
+   (`Bar.qml:402-406`, README "Widgets rendered by a third-party replacement
    bar"); there the bar shows the glyph only and click still toggles the
    overlay. Accepted limitation; mention in README.
 8. Keyboard map conflict (decision 9): if the designer insists on plain `f`

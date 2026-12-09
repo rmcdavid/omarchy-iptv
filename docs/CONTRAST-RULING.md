@@ -149,7 +149,7 @@ The cursor fill is `menu.text` at alpha 0.08 and measures **1.115 to 1.230:1**
 against the row fill in 23 of 23 themes, against WCAG 1.4.11's 3:1 for a state
 indicator. There is no border: the generated `shell.toml` ships
 `menu.selected-border` but no width, and both `Guide.qml:231` and the host's
-`Menu.qml:122` pass a fallback width of 0. So the accent ink is, today, the only
+`Menu.qml:134` pass a fallback width of 0. So the accent ink is, today, the only
 thing that says which row is selected. Raising the fill is counterproductive
 and monotonically so: the failing count goes 8 -> 19 at alpha 0.25 -> 23 at
 0.50, because the fill moves toward the foreground and the accent sits between.
@@ -315,7 +315,7 @@ maximum of the design's own per-theme alphas -- and leaves a step of 6.43 median
 twofold. Its rejection still stands on the corrected numbers, 6.4 against 24.1.
 And the carve-out, the one thing called shippable today, is costed against the
 wrong surface: the numeric-zap chip carries its own fill
-(`Style.normalFillFor`, foreground at alpha 0.04, `Style.qml:84,156`), so the
+(`Style.normalFillFor`, foreground at alpha 0.04, `Style.qml:88,160`), so the
 true range is **2.29-5.69 at 0.52 and 6.29-19.78 at full**, not 2.24-5.66 and
 6.66-21.00. That is the wrong-surface error class this lane exists to catch,
 committed inside the lane that names it.
@@ -516,7 +516,7 @@ board row closes as accepted, with the accepted risk named.
 
 ## What none of this fixes
 
-- **F-HOST-1 -- Omarchy's own desktop.** `Menu.qml:1520,1562,1605` and `Clipboard.qml:510`
+- **F-HOST-1 -- Omarchy's own desktop.** `Menu.qml:1746,1802,1845` and `Clipboard.qml:715`
   draw the identical `hasCursor ? Color.menu.selectedText : foreground` over the
   identical fill and fail in the identical eight themes. The launcher and the
   clipboard picker stay as they are. The guide either diverges or waits; this

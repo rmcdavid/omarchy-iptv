@@ -470,7 +470,7 @@ Item {
   property int rowSpacing: Style.space(4)
   // M2-09 D5. How much of the first hidden row stays visible at the fold --
   // enough to read as a cut-off row rather than a bottom border. The ratio and
-  // the reason are Omarchy's own (`Menu.qml:131-133`); derived from the row
+  // the reason are Omarchy's own (`Menu.qml:143-145`); derived from the row
   // tokens, so 21 px at 38 px rows and 29 px at 52, and it follows the theme.
   // The reach a cursor keeps is the sliver plus the list's spacing, which is
   // how the house picker adds them.
@@ -1328,7 +1328,7 @@ Item {
 
   // M2-09 D5. `Contain` alone parks the cursor row flush with the viewport
   // edge, hiding the neighbour entirely and losing the fold affordance -- the
-  // defect Omarchy's own picker names above `Menu.qml:788` and fixes there,
+  // defect Omarchy's own picker names above `Menu.qml:841` and fixes there,
   // and which this file had in both places above. The arithmetic lives in
   // Model.revealOffset rather than as fifteen copied lines of QML, because a
   // copy is exactly the stranded interface logic engineering rule 12 (dev branch) forbids;

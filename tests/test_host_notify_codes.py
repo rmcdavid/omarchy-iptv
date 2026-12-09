@@ -5,7 +5,8 @@ change reopens the question.
 Since omarchy 4.5.0-3 every card's summary AND body go through
 plugins/notifications/Detect.js. A code word (pin, otp, verify, confirm,
 2fa, security key, ...) within 24 characters before or 72 after a run of 4
-to 8 digits (or a two-part `24 365`, or an uppercase alphanumeric `S01E02`)
+to 8 digits (since 4.6.0-1 the run need only START inside that window, and
+is read to its own end; D-HOST-19) (or a two-part `24 365`, or an uppercase alphanumeric `S01E02`)
 makes the card a verification notification: Delivery.quietReason lets it
 through Do Not Disturb (unconditionally: the `codesBypassQuiet` key that
 migration 1792648436 writes into quiet.json is read by no file of the
@@ -69,7 +70,8 @@ var pad = function (n) { var s = ""; for (var k = 0; k < n; k++) s += "x"; retur
 return {
   words: [Detect.CODE_WORDS.source, Detect.CODE_WORDS.flags], before: Detect.NEAR_BEFORE, after: Detect.NEAR_AFTER,
   shape: Detect.CODE_SHAPE.source, alnum: Detect.CODE_ALNUM.source, maxCodes: Security.MAX_CODES,
-  edgeIn: Detect.codes("pin " + pad(66) + " 1234"), edgeOut: Detect.codes("pin " + pad(67) + " 1234"),
+  edgeIn: Detect.codes("pin " + pad(69) + " 1234"), edgeOut: Detect.codes("pin " + pad(70) + " 1234"),
+  edgeWhole: Detect.codes("pin " + pad(69) + " 12345678"),
   beforeIn: Detect.codes("1234 " + pad(18) + " pin"), beforeOut: Detect.codes("1234 " + pad(19) + " pin"),
   summaryOnly: card("PIN 1234 Adult", "did not play").code,
   redacted: [Store.REDACTED_SUMMARY, Store.REDACTED_BODY],
@@ -170,7 +172,13 @@ class HostCodeBehaviourCase(HostCodeCase):
 
     def test_the_window_is_24_before_and_72_after_the_word(self):
         self.assertEqual((24, 72), (self.g("before"), self.g("after")))
+        # omarchy 4.6.0-1 (D-HOST-19): a code counts when it STARTS inside
+        # the window and is read to its own end (4.5.0-3 cut the text at the
+        # window, so the whole code had to sit inside it: in at 66 filler
+        # characters, out at 67). The word ends at 3 and the window at 75;
+        # the code starts at 5 + the filler.
         self.assertEqual((["1234"], []), (self.g("edgeIn"), self.g("edgeOut")), "the 72-character window moved")
+        self.assertEqual(["12345678"], self.g("edgeWhole"), "a code that starts inside the window is no longer read whole")
         self.assertEqual((["1234"], []), (self.g("beforeIn"), self.g("beforeOut")), "the 24-character window moved")
 
     def test_the_summary_is_scanned_too(self):

@@ -57,7 +57,7 @@
 #            (setPluginEnabled false, then enablePlugin '{}': what
 #            omarchy-plugin-disable and omarchy-plugin-enable call); the
 #            host's disable splices the entry out, so the enable's entry is
-#            `{id}` and its settings are gone (PluginRegistry.qml 588, 557)
+#            `{id}` and its settings are gone (PluginRegistry.qml 592, 561)
 #   install  the shell started with the entry in shell.json and no plugin
 #            installed; then omarchy-plugin-add's install (a clone into a
 #            hidden staging folder, validated, moved into place:
@@ -71,7 +71,7 @@
 #
 # WHAT IT READS. The roots are ../codebehind-reload/make-root.py's cut of the
 # host's shell.qml (pinned by sha256 there), always with --probe (a logging
-# line above shell.qml 958 and shell.qml:1005 that reads the host's own API cache as
+# line above shell.qml 1005 and shell.qml:1071 that reads the host's own API cache as
 # createScopedPluginShell is about to: "fresh" or "cached") and with
 # rig.qml.in as the block (the host's cache, its services, syncPluginApis's
 # assignments to this plugin's API, the bar's API, every registry signal,

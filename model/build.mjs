@@ -561,6 +561,16 @@ var MPV_RESERVED = {
   // D-PLY-46 (lead, 2026-10-29): PINNED off. mpv's default `auto` loads a URL
   // dropped on the player window as a new entry, which no gate saw.
   "--drag-and-drop": true,
+  // D-SINK-120 (2026-12-08). mpv 0.42 serves http and https through its own
+  // libcurl backend unless this is off, and every measurement the relay, the
+  // TLS pins and the protocol list rest on was taken on FFmpeg's. The helper
+  // sets it off over IPC before every load and reads it back; it is not on
+  // the launch argv, where an mpv that lacks the option would refuse to
+  // start. Reserved so a pasted `--curl-enabled=yes` is reported dropped.
+  "--curl-enabled": true,
+  // `yes` hands a playlist file's per-file options, the channel's provider
+  // headers among them, to every entry that file names.
+  "--playlist-inherit-options": true,
   // D-SINK-63 (lane-p1c, 2026-10-29): PINNED off. With it on, mpv opens the
   // next entry while the playing file's per-file options are in force, so an
   // entry the helper did not load was sent the channel's provider headers.

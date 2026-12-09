@@ -334,7 +334,7 @@ stop_qs() {
   fi
   wait "$GDB_PID" 2>/dev/null
   # The host's watcher outlives a shell that did not stop gracefully
-  # (PluginRegistry.qml 694-699, 719-720); end ours by the pid it reported.
+  # (PluginRegistry.qml 704-709, 730-731); end ours by the pid it reported.
   [[ -n $WATCHER ]] && qa_pid_live "$WATCHER" && qa_stop_named "$WATCHER" "$PLUGINS" 5 inotifywait >/dev/null
   note "shell down"
   GDB_PID="" QS="" WATCHER=""
@@ -466,7 +466,8 @@ leftovers() {
 }
 publish() { git -C "$UPSTREAM" update-ref refs/heads/main "${BUILD[$1]}"; note "published C$1"; }
 # omarchy-plugin-update's update_one, its git lines by argv with its own
-# exports (omarchy-plugin-update 9-10, 43-75; its rescan, omarchy-plugin-update:131, is run.sh's next step).
+# exports (omarchy-plugin-update 9-10, 43-75; its reload, omarchy-plugin-update:131, is run.sh's next step:
+# `reloadPlugins` since omarchy 4.6.0-1, the full reload `rescanPlugins` ran on 4.5.0-3).
 update_step() {
   local -a g=(git)
   [[ $1 == c4 ]] && g=(git -c checkout.workers=4 -c checkout.thresholdForParallelism=1)

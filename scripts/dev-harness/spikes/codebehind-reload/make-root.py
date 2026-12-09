@@ -31,20 +31,20 @@ KEPT, byte for byte, from /usr/share/omarchy/shell/shell.qml:
            setPluginEnabled 1815 (omarchy-plugin-disable's call), enablePlugin
            1819 (omarchy-plugin-enable's call), summon, listPlugins; the rig's
            block goes in before the root's closing brace, the last of
-           shell.qml:1938-1939
+           shell.qml:2181-2182
 LEFT OUT: 24-26 (AppLibrary, BrightnessKeys, BackgroundIntro: launchers,
   brightness keys, the boot intro), 242-278 (the bar itself: Bar.qml and the
   bar-option Loaders, the session's bar), 1094-1101 (the AppLibrary
   Connections), 1592-1746 (global shortcuts registered with Hyprland, the
   omarchy-shell socket server, the image-selector IPC).
 ADAPTED, each named on its line in the output with "RIG ADAPTATION":
-  shell.qml 165  pluginRegistry.firstPartyDir points at an empty folder
+  shell.qml 182  pluginRegistry.firstPartyDir points at an empty folder
                  (home + "/rig-no-first-party"), so the scan finds no
                  first-party plugin and _syncServices starts none of the
                  session's services (lock, idle, notifications, polkit, ...);
                  the scan, the registry and every function above are
                  otherwise the host's
-  services/PluginRegistry.qml 708-715  reapOrphanedPluginWatchers's command,
+  services/PluginRegistry.qml 719-726  reapOrphanedPluginWatchers's command,
                  a `pgrep -f` over every inotifywait on the machine, becomes
                  ["true"]: the rig kills its own watcher by the pid it records
                  (rig.qml.in's `watcherPid`, run.sh's record_watcher); onExited still starts the watcher
@@ -59,7 +59,7 @@ none the output is the same, byte for byte, as without this paragraph.
                making plugins/bar/Bar.qml, defaultBarLoader, pluginBarLoader),
                so the bar's widget host asks for a plugin's API in the host's
                order. Its PanelWindows meet a cage with no layer shell.
-  --widgets    leaves shell.qml 165 as the host wrote it (the first-party
+  --widgets    leaves shell.qml 182 as the host wrote it (the first-party
                folder is the copy's own plugins/) and, in each copy, renames
                every first-party manifest that does not declare kinds
                exactly ["bar-widget"] to NAME.rig-off, but plugins/bar's
@@ -69,12 +69,12 @@ none the output is the same, byte for byte, as without this paragraph.
                no first-party service, overlay, panel or menu.
   --probe      LOGGING ONLY: inserts a call to the rig block's
                rigwBeforeApi(key, manifest, where) on its own line above
-               shell.qml 958 (ensureService's `inst.shell = ...`) and above
+               shell.qml 1005 (ensureService's `inst.shell = ...`) and above
                1005 (_syncServices's `kept.shell = ...`), which reads the
                host's API cache (_pluginShellApis and its descriptors) as
                createScopedPluginShell is about to, and logs it. The block
                must define rigwBeforeApi.
-  --hold-sync  THE RED CONTROL: inserts, as syncPluginApis's (shell.qml:886) first
+  --hold-sync  THE RED CONTROL: inserts, as syncPluginApis's (shell.qml:906) first
                statement, a return while the block's rigHoldSync is true, so
                a service's API keeps the barConfig createObject's property
                map gave it until the block releases it. The block must
@@ -98,22 +98,22 @@ KEEP = ((1, 23), (27, 241), (279, 1093), (1102, 1591), (1747, 1938))
 CLOSE = 1939
 FIRST_PARTY_OLD = "    pluginRegistry.firstPartyDir = shell.firstPartyPluginsDir\n"
 FIRST_PARTY_NEW = ("    pluginRegistry.firstPartyDir = shell.home + \"/rig-no-first-party\""
-                   "  // RIG ADAPTATION: shell.qml 165\n")
+                   "  // RIG ADAPTATION: shell.qml 182\n")
 REAPER = (708, 715)
-REAPER_NEW = "    watcherReaper.command = [\"true\"]  // RIG ADAPTATION: PluginRegistry.qml 708-715\n"
+REAPER_NEW = "    watcherReaper.command = [\"true\"]  // RIG ADAPTATION: PluginRegistry.qml 719-726\n"
 OPTIONS = ("--bar", "--widgets", "--probe", "--hold-sync")
 BAR = (242, 278)
 # Lines the options insert ABOVE a host line, each held to that line's text.
 PROBE_AT = {
     958: ("      if (\"shell\" in inst) inst.shell = shell.pluginShellFor(manifest)\n",
-          "      shell.rigwBeforeApi(key, manifest, \"ensureService\")  // RIG ADAPTATION (logging only): above shell.qml 958\n"),
+          "      shell.rigwBeforeApi(key, manifest, \"ensureService\")  // RIG ADAPTATION (logging only): above shell.qml 1005\n"),
     1005: ("          if (kept && \"shell\" in kept) kept.shell = shell.pluginShellFor(m)\n",
-           "          shell.rigwBeforeApi(id, m, \"kept\")  // RIG ADAPTATION (logging only): above shell.qml 1005\n"),
+           "          shell.rigwBeforeApi(id, m, \"kept\")  // RIG ADAPTATION (logging only): above shell.qml 1071\n"),
 }
 SYNC_AT = 886
 SYNC_OLD = "  function syncPluginApis() {\n"
 SYNC_NEW = ("    if (shell.rigHoldSync === true) { shell.rigNote(\"syncPluginApis held\"); return }"
-            "  // RIG ADAPTATION (red control): shell.qml 886\n")
+            "  // RIG ADAPTATION (red control): shell.qml 906\n")
 WIDGET_ONLY = ["bar-widget"]
 
 
@@ -148,7 +148,7 @@ def root_text(shell, block, pragma, opts=()):
                 continue
             if n == 165:
                 if line != FIRST_PARTY_OLD:
-                    raise SystemExit("make-root.py: shell.qml 165 is not the line this adapts")
+                    raise SystemExit("make-root.py: shell.qml 182 is not the line this adapts")
                 if "--widgets" not in opts:
                     line = FIRST_PARTY_NEW
             if "--probe" in opts and n in PROBE_AT:
@@ -220,7 +220,7 @@ def main(argv):
                 json.dump({"kept": kept, "off": off}, fh, indent=1)
         with open(os.path.join(dest, "services", "PluginRegistry.qml"), "w", encoding="utf-8") as fh:
             fh.write(registry_text)
-        # The host's defaults, where defaultsFile (shell.qml 134-145) reads
+        # The host's defaults, where defaultsFile (shell.qml 151-162) reads
         # them: $OMARCHY_PATH/config/omarchy/shell.json, OMARCHY_PATH being
         # OUT/<root> for the rig.
         os.makedirs(os.path.join(out, name, "config", "omarchy"))
