@@ -18,7 +18,10 @@ host's), which rule 13 says nothing verifies unless something calls it.
 This parses every `o.bind`, `o.rebind`, `o.bind_toggle` and `o.bind_hold`
 chord in the stock bindings directory -- including the ones behind
 `o.preinstalled_bindings_enabled()`, which is on by default, and the
-`code:NN` chords built in a `for` loop, and since omarchy-settings 4.6.0
+`code:NN` chords built in a `for` loop, in every `.lua` file under the
+directory, its subfolders included (F-GATE-35: 4.6.0 moved the region's
+app hotkeys into `bindings/regions/`, which a one-level listing never
+read, so nine SUPER + SHIFT letters read as free), and since omarchy-settings 4.6.0
 (D-HOST-19) the keys `keyboard.key("SLASH")` chooses by layout (read as
 BOTH the keysym and the `code:NN` the host's keyboard.lua gives it) and a
 chord taken from a table by `for _, key in ipairs(keys)` (every string the
@@ -194,11 +197,16 @@ def stock_chords(directory):
     calls it could not read."""
     found, unread = {}, []
     codes = layout_codes(directory)
-    for path in sorted(glob.glob(os.path.join(directory, "*.lua"))):
+    # Every .lua under the directory, its subfolders included (F-GATE-35):
+    # since omarchy-settings 4.6.0 applications.lua loads one file of
+    # bindings/regions/ by the machine's region, and a chord the plugin
+    # documents must be free in every region, so all of them are stock.
+    paths = sorted(glob.glob(os.path.join(directory, "**", "*.lua"), recursive=True))
+    for path in paths:
         text = read(path)
         for m in CALL_RE.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
-            where = "%s:%d" % (os.path.basename(path), line)
+            where = "%s:%d" % (os.path.relpath(path, directory).replace(os.sep, "/"), line)
             try:
                 for value in evaluate(first_argument(text, m.end()).strip(), text, m.start(), codes):
                     c = chord(value)
@@ -282,6 +290,16 @@ class StockBindingsCase(unittest.TestCase):
     def test_every_stock_bind_is_read(self):
         self.assertEqual([], self.unread, "stock binds this parser cannot read; extend it rather than skip them")
         self.assertGreater(len(self.stock), 150, "the parse found only %d stock chords" % len(self.stock))
+        # F-GATE-35: every file of the tree that binds anything was read. A
+        # walk of our own, not the parser's listing, so a file it never
+        # opens is red here.
+        binding = set()
+        for dirpath, _dirs, files in os.walk(STOCK):
+            for name in files:
+                if name.endswith(".lua") and CALL_RE.search(read(os.path.join(dirpath, name))):
+                    binding.add(os.path.relpath(os.path.join(dirpath, name), STOCK).replace(os.sep, "/"))
+        seen = {w.rsplit(":", 1)[0] for where in self.stock.values() for w in where}
+        self.assertEqual(sorted(binding), sorted(seen), "stock binding files the parser did not read")
         # the loops: workspaces, group windows and bar panels by keycode
         for c in (("SUPER",), "CODE:10"), (("SHIFT", "SUPER"), "CODE:19"), (("ALT", "SUPER"), "CODE:14"), (("CTRL", "SUPER"), "CODE:18"):
             self.assertIn(c, self.stock, "the code:NN loop chord %s was not read" % spell(c))
@@ -322,8 +340,13 @@ class StockBindingsCase(unittest.TestCase):
                      'local keys = { "ALT + Alt_R" }\n'
                      'if x then\n  table.insert(keys, "ISO_Level3_Shift")\nend\n'
                      'for _, key in ipairs(keys) do\n  o.bind_hold(key, "a", "b", "c", "d", hold)\nend\n')
+        # F-GATE-35: a region's file, one folder down, is stock too.
+        os.mkdir(os.path.join(top, "bindings", "regions"))
+        with io.open(os.path.join(top, "bindings", "regions", "here.lua"), "w", encoding="utf-8") as fh:
+            fh.write('o.bind("SUPER + SHIFT + A", "x", { webapp = "https://example.test/" })\n')
         found, unread = stock_chords(os.path.join(top, "bindings"))
         self.assertEqual([], unread)
+        self.assertEqual(["regions/here.lua:1"], found.pop((("SHIFT", "SUPER"), "A"), None))
         self.assertEqual({(("SHIFT", "SUPER"), "SLASH"): ["a.lua:1"], (("SHIFT", "SUPER"), "CODE:61"): ["a.lua:1"],
                           (("SUPER",), "PERIOD"): ["a.lua:3"], (("SUPER",), "CODE:60"): ["a.lua:3"],
                           (("SUPER",), "COMMA"): ["a.lua:4"],

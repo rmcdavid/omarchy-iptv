@@ -41365,3 +41365,33 @@ measured.
   neighbouring lines (the shift check is green).
 - **Not searched**: FFmpeg n9.1's sources where n9.0.2's were read, and the
   host files no document cites.
+
+## D-HOST-21's first parts, and F-GATE-35 (the daily run, 2026-12-09)
+
+On dev 2d81374e and the h21 branch cut from it. The crash journal read 6
+before and after the run below.
+
+| run | when | what | verdict |
+|---|---|---|---|
+| L1 | 03:56:58-03:57:33 | `clip-scenario.sh live` on scripts/dev-harness/private-bus.sh's bus, its own nested headless cage, the display variables unset, on 2d81374e | **21 passed, 0 failed** (20 checks and the floor line), 34.8 s: the pasting control +292 MB on a 100 MB offer, the editable probe +5 MB, the shell unchanged after the offer (L4), the worst IPC round trip 114 ms (L5), Ctrl+V over the 100 MB offer at formCapacity with the helper bounded (L10). The transcript is kept with the run |
+
+That is D-HOST-21's (4) for the clipboard rig. The key scenario's live arm
+was NOT run: it starts a real mpv 0.42.0 under a pixman cage, which no run
+has done yet, and mpv 0.41.0 aborted there without the harness's lever
+(F-HARNESS-45); a first run belongs under a debugger or with the owner
+present.
+
+D-HOST-21's (6): with the parser reading the region files (F-GATE-35), the
+SUPER + SHIFT letters stock leaves free on omarchy-settings 4.6.0-1 are
+H J K L R U V Z, the eight 4.5.0-3 left, over both region files; 257 stock
+chords read. Without them the listing answered seventeen letters, which is
+how F-GATE-35 was found.
+
+F-GATE-35, red first: with the one-level listing put back in a copy of the
+test, `test_every_stock_bind_is_read` (the tree's own walk finds
+`regions/cn.lua` and `regions/global.lua` unread) and the made-up folder's
+case (its `regions/here.lua`, line 1, unread) both fail, 2 of 4; with the fix, 4 of 4.
+Searched (rule 15) for another reader of a host folder by a one-level
+listing: tests/a11y/make_tree.py lists `Commons/` and refuses an unknown
+name there, and `Commons/` has no subfolder on 4.6.0-1; test_host_citations
+reads files by path; no other test lists a host folder.

@@ -100,7 +100,9 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   (`tiling.lua:60,62`) on the premise that one press runs every bind on a chord
   (READ; not pressed here). The SUPER + SHIFT letters stock leaves free on
   4.5.0-3 are H J K L R U V Z (4.0.6: H I J K L Q R T U V Z), and `SUPER + ALT + T`
-  is free on 4.0.4, 4.0.6 and 4.5.0. `tests/test_host_bindings.py` parses every
+  is free on 4.0.4, 4.0.6 and 4.5.0. On omarchy-settings 4.6.0-1 (2026-12-09) the
+  same eight letters and `SUPER + ALT + T` are free, read over both files of
+  `bindings/regions/`, where 4.6.0 keeps the region's app hotkeys (F-GATE-35). `tests/test_host_bindings.py` parses every
   stock `o.bind`, `o.rebind`, `o.bind_toggle` and `o.bind_hold` chord, the
   `code:NN` loops included, and is red when a chord `contrib/bindings.lua` binds,
   suggests or calls free, or `README.md` names for the plugin, is stock-bound.
