@@ -10,7 +10,7 @@
 #   qa-sources-scenarios.sh fixtures [--apply]            parse every fixture; run the M3U/XMLTV ones through the helper
 #   qa-sources-scenarios.sh seed [--apply] [--fresh]      copy fixtures into the scratch tree, seed the v1 state + legacy cache
 #   qa-sources-scenarios.sh check-harness                 which Lane 2 harness verbs / helper verbs are present
-#   qa-sources-scenarios.sh key <url-or-path>             fnv1a32 source key of a URL (same algorithm as Model.js / helper)
+#   qa-sources-scenarios.sh key <url-or-path>             the key the RUNNING harness holds for that URL's source (exit 1 when none or several)
 #   qa-sources-scenarios.sh stop                          stop a harness started by `run` (its recorded pid, only while it is named as the harness)
 #
 # Everything lives under $OMARCHY_IPTV_HARNESS_DIR (default
@@ -52,10 +52,14 @@ T0=1789244100
 qa_harness_home "$SCRATCH" || exit 2
 
 # Fixture URLs as served by the harness fixture server (run.sh --serve) and their keys.
-A=http://127.0.0.1:8765/qa-src-a.m3u;        KA=584a58e5
-B=http://127.0.0.1:8765/qa-src-b.m3u;        KB=733cf68c
-C="http://qa-user:qa-secret@127.0.0.1:8765/qa-src-userinfo.m3u"; KC=25b70358
-XS=http://127.0.0.1:8765; XU=user; XP="pa ss"; KX=6e90a03e
+# F-HARNESS-88: no key is named here. Since D-SINK-48 the shell draws a new
+# source's key at random, the migrated record's too, so the fnv1a32 keys this
+# file used to assign (KA, KB, KC, KX) named records no shell allocates. A key
+# is LEARNED where it is used: key_for, key_of_kind and probing_key below.
+A=http://127.0.0.1:8765/qa-src-a.m3u;
+B=http://127.0.0.1:8765/qa-src-b.m3u;
+C="http://qa-user:qa-secret@127.0.0.1:8765/qa-src-userinfo.m3u";
+XS=http://127.0.0.1:8765; XU=user; XP="pa ss"
 EPGA=http://127.0.0.1:8765/qa-src-a.xml
 
 usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -217,6 +221,34 @@ need() {            # need verbs:a,b helper:cache apply:entry -- in print mode o
   fi
 }
 
+# F-HARNESS-88 (2026-12-10). The key the shell ALLOCATED, read back from the
+# running harness; never predicted. Each answers a key or nothing.
+#   ask_key URL        the one in-memory record whose URL is URL (ipc keyOfUrl,
+#                      HarnessLib.sourceKeysByUrl: the model's own comparison)
+#   ask_kind KIND      the one row of `ipc sources` of that kind (the Xtream
+#                      record, whose composed URL this file does not spell)
+#   ask_probing        the key of the probe in flight (ipc state)
+# A key goes into `bash -c` snippets (sh_step), so anything that is not a key
+# by the model's SOURCE_KEY_RE is dropped here and the caller prints a
+# placeholder that is one shell word.
+KEY_RE='^[0-9a-f]{8}(-[0-9]{1,3})?$'
+only_key() { local k; k=$(cat); if [[ $k =~ $KEY_RE ]]; then printf '%s' "$k"; fi; }
+ask_key() { "$H" ipc keyOfUrl "$1" 2>/dev/null | jq -r 'if (.keys | length) == 1 then .keys[0] else empty end' 2>/dev/null | only_key; }
+ask_kind() { "$H" ipc sources 2>/dev/null | jq -r --arg k "$1" '[.[] | select(.kind == $k) | .key] | if length == 1 then .[0] else empty end' 2>/dev/null | only_key; }
+ask_probing() { "$H" ipc state 2>/dev/null | jq -r '.service.probingKey // empty' 2>/dev/null | only_key; }
+# key_for NAME URL / key_of_kind NAME KIND / probing_key NAME: the learned key
+# with --apply, at the moment the step is composed (so call it AFTER the step
+# that makes the record, and keep it in a local when a later step removes or
+# re-keys that record). Printed, or when the harness holds no such record, the
+# placeholder KEY_OF_<NAME>: an ipc step handed it answers unknown_source,
+# which is what the transcript should show for a record that is not there.
+learned() { if [[ -n $2 ]]; then printf '%s' "$2"; else printf 'KEY_OF_%s' "$1"; fi; }
+key_for() { local k=""; if (( APPLY )); then k=$(ask_key "$2"); fi; learned "$1" "$k"; }
+key_of_kind() { local k=""; if (( APPLY )); then k=$(ask_kind "$2"); fi; learned "$1" "$k"; }
+probing_key() { local k=""; if (( APPLY )); then k=$(ask_probing); fi; learned "$1" "$k"; }
+
+# The derivation of a SEEDED record's key only (write_state_v2 keys its
+# records this way, as every install before D-SINK-48 did).
 fnv1a32() {
   python3 - "$1" <<'PY'
 import sys
@@ -332,7 +364,10 @@ SCENARIOS=(
 scenario_title() { local s; for s in "${SCENARIOS[@]}"; do [[ ${s%%|*} == "$1" ]] && { local r=${s#*|}; echo "${r%%|*}"; return; }; done; }
 scenario_needs() { local s; for s in "${SCENARIOS[@]}"; do [[ ${s%%|*} == "$1" ]] && { echo "${s##*|}"; return; }; done; }
 
-banner() { printf '\n==== %s: %s ====\n' "$1" "$(scenario_title "$1")"; printf 'scratch: %s\n' "$SCRATCH"; }
+banner() {
+  printf '\n==== %s: %s ====\n' "$1" "$(scenario_title "$1")"; printf 'scratch: %s\n' "$SCRATCH"
+  (( APPLY )) || note "KEY_OF_<NAME> stands for a key the shell draws at random (D-SINK-48): once the source exists, $ROOT/scripts/qa-sources-scenarios.sh key <its URL or path> asks the running harness for it"
+}
 
 common_start() {    # common_start <playlist or none> [extra run.sh args]
   local pl=$1; shift
@@ -347,17 +382,18 @@ scenario_SRC_H01() {
   seed_v1
   harness_start --open --serve --keep --timeout 0 --playlist "$A" || return 1
   pause 3
+  local ka; ka=$(key_for A "$A")
   sh_step "state after migration" "jq '{version,cacheLayout,favorites,recents,lastPlayed,sources}' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json")"
-  expect "version 2, cacheLayout 2, favorites [t:qa.a.news1, t:qa.shared, u:3a0fe282], 3 recents in order, lastPlayed intact; sources[0] key $KA url $A origin migrated fetchedAt 1789244100 (or now with --fresh) channelCount 8 groupCount 3 (SRC-MIG-01)"
-  sh_step "layout" "ls -la $(printf '%q' "$SCRATCH/cache/omarchy-iptv") $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$KA")"
-  expect "top-level channels.json / playlist-status.json gone, no .tmp-*, sources/$KA/ holds them (SRC-MIG-02)"
+  expect "version 2, cacheLayout 2, favorites [t:qa.a.news1, t:qa.shared, u:3a0fe282], 3 recents in order, lastPlayed intact; sources[0] key $ka (random, D-SINK-48: never the hash of the URL) url $A origin migrated fetchedAt 1789244100 (or now with --fresh) channelCount 8 groupCount 3 (SRC-MIG-01)"
+  sh_step "layout" "ls -la $(printf '%q' "$SCRATCH/cache/omarchy-iptv") $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$ka")"
+  expect "top-level channels.json / playlist-status.json gone, no .tmp-*, sources/$ka/ holds them (SRC-MIG-02)"
   sh_step "modes" "find $(printf '%q' "$SCRATCH/cache") $(printf '%q' "$SCRATCH/state") -exec stat -c '%a %n' {} +"
   expect "700 directories, 600 files (SRC-SEC-09)"
-  sh_step "moved bytes (with --fresh the sha must match)" "cd $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$KA") && sha256sum channels.json playlist-status.json; cat $(printf '%q' "$SCRATCH/logs/legacy.sha")"
+  sh_step "moved bytes (with --fresh the sha must match)" "cd $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$ka") && sha256sum channels.json playlist-status.json; cat $(printf '%q' "$SCRATCH/logs/legacy.sha")"
   sh_step "console: migrate, prune, helper runs" "grep -nE 'cache migrate|cache prune|playlist:|omarchy-iptv' $(printf '%q' "$SCRATCH/logs/run.log") | head -40"
   expect "one migrate then one prune; with --fresh no 'playlist:' line (SRC-SW-05); keys only, no URL (SRC-PRIV-08)"
   ipc_step "guide and service state" state
-  expect "guide rows 8 within ~1.5 s of start, favorites 3, Recent 3 (SRC-MIG-03); service activeSourceKey $KA"
+  expect "guide rows 8 within ~1.5 s of start, favorites 3, Recent 3 (SRC-MIG-03); service activeSourceKey $ka"
   shot sources-migrated
   harness_stop
   harness_start --open --serve --keep --timeout 0 --playlist "$A" || return 1
@@ -389,9 +425,9 @@ scenario_SRC_H02() {
   ipc_step "sources view" sources
   expect "one record, kind file, host 'local file', label qa-src-a.m3u, no url key (SRC-LST-11)"
   ipc_step "active cache dir" activeCache
-  expect "$SCRATCH/cache/omarchy-iptv/sources/<fnv1a32 of the path> (scripts/qa-sources-scenarios.sh key <path>)"
+  expect "$SCRATCH/cache/omarchy-iptv/sources/$(key_for PATH "$SCRATCH/fixtures/qa-src-a.m3u"), the key of the one record above"
   harness_stop
-  note "repeat from --playlist none typing the served URL $A, Tab, $EPGA, Return: 'Fetching from 127.0.0.1...', then 'Now: Alpha Evergreen' rows and epg-* files under sources/$KA/ (SRC-FR-10)"
+  note "repeat from --playlist none typing the served URL $A, Tab, $EPGA, Return: 'Fetching from 127.0.0.1...', then 'Now: Alpha Evergreen' rows and epg-* files under that source's folder, sources/<its key>/ (SRC-FR-10)"
   note "Esc rules (SRC-FR-06): type text, Escape (cleared, footer 'Esc clear'); Tab, type in EPG, Escape x2 (focus moves then clears); Escape with every field empty closes the guide"
   note "focus order (SRC-A11Y-03): Tab x5 while reading state().guide.form.focus -> Playlist, EPG, Use Xtream login instead, Load, Playlist"
 }
@@ -480,12 +516,12 @@ scenario_SRC_H05() {
   pause 3
   sh_step "updateEntryInline count before" "grep -c updateEntryInline $(printf '%q' "$SCRATCH/logs/run.log")"
   ipc_step "add a refused endpoint" addSource http://127.0.0.1:9/x.m3u "" ""
-  expect "{ok:true, id:9d0767b3} at once (probe started)"
+  expect "{ok:true, id:<a new random key>} at once (probe started)"
   pause 3
   ipc_step "signals" signals
-  expect "sourceProbeFinished {ok:false, id:9d0767b3, reason:'Connection refused', host:'127.0.0.1'} (SRC-SVC-03, SRC-ERR-02)"
+  expect "sourceProbeFinished {ok:false, id:<that key>, reason:'Connection refused', host:'127.0.0.1'} (SRC-SVC-03, SRC-ERR-02)"
   ipc_step "active source untouched" state
-  expect "service.activeSourceKey $KA, guide rows 8, configured true (SRC-ERR-03)"
+  expect "service.activeSourceKey $(key_for A "$A"), guide rows 8, configured true (SRC-ERR-03)"
   sh_step "updateEntryInline count after (unchanged)" "grep -c updateEntryInline $(printf '%q' "$SCRATCH/logs/run.log")"
   ipc_step "history after the failure" sources
   expect "per SRC-DEC-13: a 'not loaded yet' row for 127.0.0.1 or no row"
@@ -525,7 +561,7 @@ scenario_SRC_H06() {
   ipc_step "add C as a path source" addSource "$SCRATCH/fixtures/qa-src-userinfo.m3u" "" "Charlie"
   pause 3
   # D-SINK-19 R21: the CLI path is refused after the migration; back to A in the app.
-  ipc_step "back to A" switchSource "$KA"
+  ipc_step "back to A" switchSource "$(key_for A "$A")"
   pause 1
   ipc_step "open the guide" open '{}'
   keys -k Tab o
@@ -547,9 +583,10 @@ scenario_SRC_H06() {
   keys -k Return
   pause 2
   ipc_step "after Enter on B" state
-  expect "service.activeSourceKey $KB, rows 5, mode search, query empty, footer 'Switched to <label of B> - 5 channels' (SRC-SW-01, SRC-SW-10)"
+  local kb; kb=$(key_for B "$B")
+  expect "service.activeSourceKey $kb, rows 5, mode search, query empty, footer 'Switched to <label of B> - 5 channels' (SRC-SW-01, SRC-SW-10)"
   ipc_step "active cache" activeCache
-  expect ".../sources/$KB"
+  expect ".../sources/$kb"
   sh_step "updateEntryInline count after (+1)" "grep -n updateEntryInline $(printf '%q' "$SCRATCH/logs/run.log") | tail -1"
   shot sources-switched
   ipc_step "favorites under B" setScope favorites
@@ -569,7 +606,7 @@ scenario_SRC_H06() {
   sh_step "no extra updateEntryInline" "grep -c updateEntryInline $(printf '%q' "$SCRATCH/logs/run.log")"
   expect "count unchanged (SRC-SW-02, SRC-SVC-08)"
   harness_stop
-  note "stale variant: set fetchedAt of sources/$KB/playlist-status.json to now-40000 (python json edit), restart --keep, switch to B -> 'Refreshing...' then silent success (SRC-SW-04)"
+  note "stale variant: set fetchedAt of B's sources/<its key>/playlist-status.json to now-40000 (python json edit), restart --keep, switch to B -> 'Refreshing...' then silent success (SRC-SW-04)"
   note "playback variant: --serve fixture source (harness.m3u) added and a channel played, then switch: same mpv pid, zap 1 -> no (SRC-SW-08)"
 }
 
@@ -578,6 +615,8 @@ scenario_SRC_H07() {
   note "starts from the SRC-H06 end state (three sources, A active); run SRC-H06 first or seed the same way"
   harness_start --open --serve --keep --timeout 0 --playlist "$A" || return 1
   pause 3
+  # Learned before the remove: afterwards no record holds B's URL.
+  local kb; kb=$(key_for B "$B")
   ipc_step "open the guide" open '{}'
   keys -k Tab o j
   keys x
@@ -594,7 +633,7 @@ scenario_SRC_H07() {
   keys -k Return
   pause 2
   sh_step "B's directory gone, others intact" "ls $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources"); jq -c '[.sources[].key]' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json")"
-  expect "$KB absent; $KA and the path source present (SRC-RM-02)"
+  expect "$kb (B) absent; $(key_for A "$A") (A) and the path source present (SRC-RM-02)"
   ipc_step "transient" state
   expect "footer 'Removed <label of B>', cursor clamped"
   keys -k Home
@@ -630,14 +669,13 @@ scenario_SRC_H08() {
   step "wipe" "$H" clean
   seed_fixtures
   step "10k fixture (deterministic)" python3 "$ROOT/scripts/gen-playlist.py" --channels 10000 --groups 400 --seed 1 --out "$SCRATCH/fixtures/gen-10k.m3u"
-  local K10; K10=$(fnv1a32 http://127.0.0.1:8765/gen-10k.m3u)
   note "OMARCHY_IPTV_DEBUG=1 makes switchSource and the guide rebuild log 'omarchy-iptv switch <ms>' (Lane 2)"
   export OMARCHY_IPTV_DEBUG=1
   harness_start --open --serve --keep --timeout 0 --playlist "$A" || return 1
   pause 3
   ipc_step "add the 10k source (probe ~0.6 s)" addSource http://127.0.0.1:8765/gen-10k.m3u "" ""
   pause 6
-  sh_step "5 switches each way" "for i in 1 2 3 4 5; do $(printf '%q' "$H") ipc switchSource $KA; sleep 2; $(printf '%q' "$H") ipc switchSource $K10; sleep 2; done"
+  sh_step "5 switches each way" "for i in 1 2 3 4 5; do $(printf '%q' "$H") ipc switchSource $(key_for A "$A"); sleep 2; $(printf '%q' "$H") ipc switchSource $(key_for 10K http://127.0.0.1:8765/gen-10k.m3u); sleep 2; done"
   sh_step "timing lines" "grep -n 'omarchy-iptv switch' $(printf '%q' "$SCRATCH/logs/run.log")"
   expect "median under 150 ms to the 10k source (report median/max both ways) (SRC-PERF-01)"
   sh_step "harness RSS" "ps -o rss= -p \$(pgrep -f 'quickshell -p $SCRATCH/roo[t]')"
@@ -673,7 +711,7 @@ scenario_SRC_H09() {
   expect "still one report"
   ipc_step "CLI sets an EPG URL" set epgUrl "$EPGA"
   pause 2
-  sh_step "the record is untouched" "jq -r '.sources[] | select(.key==\"$KA\") | .epgUrl' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json")"
+  sh_step "the record is untouched" "jq -r '.sources[] | select(.key==\"$(key_for A "$A")\") | .epgUrl' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json")"
   expect "A's epgUrl unchanged (empty); a second report, for epgUrl"
   local v
   for v in 'ftp://x' 'javascript:alert(1)' '/proc/self/environ'; do
@@ -683,7 +721,7 @@ scenario_SRC_H09() {
   done
   expect "each refused and reported once; settingsInvalid stays null (D16 is the migration's), 0 helper processes, 1 record"
   ipc_step "the stored entry" hostEntry
-  expect "storedKeys carry no playlistUrl and no epgUrl; sourceKey $KA"
+  expect "storedKeys carry no playlistUrl and no epgUrl; sourceKey $(key_for A "$A")"
   ipc_step "IPC status shape" state
   expect "service.activeSource names A, service.sources[] with key/label/host/active/channelCount/lastUsed; no '://' anywhere (SRC-CLI-06)"
   harness_stop
@@ -695,13 +733,14 @@ scenario_SRC_H10() {
   common_start "$A" || return 1
   pause 3
   ipc_step "Xtream login through the harness" xtream "$XS" "$XU" "$XP"
-  expect "{ok:true, id:$KX} then the probe of the served get.php (SRC-XT-02)"
+  expect "{ok:true, id:<a new random key>} then the probe of the served get.php (SRC-XT-02)"
   pause 4
+  local kx; kx=$(key_of_kind X xtream)
   ipc_step "row and EPG" sources
   expect "kind xtream, host 127.0.0.1, 4 channels 2 groups, hasEpg true, active (SRC-XT-04)"
-  sh_step "EPG from xmltv.php" "jq -c .channels $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$KX/epg-now.json")"
+  sh_step "EPG from xmltv.php" "jq -c .channels $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$kx/epg-now.json")"
   expect "qa.x.one / qa.x.two now 'Xtream Evergreen One/Two'"
-  ipc_step "masked edit form values" editMasked "$KX"
+  ipc_step "masked edit form values" editMasked "$kx"
   expect "http://127.0.0.1:8765/get.php?username=****&password=****&type=m3u_plus&output=ts and http://127.0.0.1:8765/xmltv.php?username=****&password=**** (SR4, SRC-XT-05)"
   ipc_step "open the guide" open '{}'
   keys -k Tab o c
@@ -755,7 +794,7 @@ scenario_SRC_H11() {
   ipc_step "duplicate: case-changed scheme/host" addSource "HTTP://127.0.0.1:8765/qa-src-a.m3u" "" ""
   ipc_step "duplicate: fragment" addSource "$A#x" "" ""
   ipc_step "duplicate: bare ?" addSource "$A?" "" ""
-  expect "code duplicate with id $KA each time (SRC-DEC-04)"
+  expect "code duplicate with id $(key_for A "$A") each time (SRC-DEC-04)"
   ipc_step "typed duplicate label" addSource "$B" "" "qa-src-a.m3u"
   expect "label_taken if A's derived label is 'qa-src-a.m3u'... served A derives '127.0.0.1' (or '127.0.0.1:8765', SRC-DEC-09): use that label to collide (SRC-LBL-05)"
   ipc_step "collide with the derived label" addSource "$B" "" "127.0.0.1"
@@ -795,22 +834,24 @@ scenario_SRC_H12() {
   pause 3
   ipc_step "Xtream login (for the masked edit form)" xtream "$XS" "$XU" "$XP"
   pause 4
+  # Learned once, here: the playlist URL edit below gives B's record a new key.
+  local kb kx; kb=$(key_for B "$B"); kx=$(key_of_kind X xtream)
   sh_step "helper count before" "grep -c 'playlist:' $(printf '%q' "$SCRATCH/logs/run.log") || true"
-  ipc_step "label-only edit" updateSource "$KB" '{"label":"Bravo"}'
+  ipc_step "label-only edit" updateSource "$kb" '{"label":"Bravo"}'
   pause 1
-  sh_step "immediate commit, labelCustom" "jq -c '.sources[] | select(.key==\"$KB\") | {label, labelCustom}' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json"); grep -c 'playlist:' $(printf '%q' "$SCRATCH/logs/run.log") || true"
+  sh_step "immediate commit, labelCustom" "jq -c '.sources[] | select(.key==\"$kb\") | {label, labelCustom}' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json"); grep -c 'playlist:' $(printf '%q' "$SCRATCH/logs/run.log") || true"
   expect "label Bravo, labelCustom true, no new helper run (SRC-LBL-04)"
-  ipc_step "EPG-only edit" updateSource "$KB" "{\"epgUrl\":\"$EPGA\"}"
+  ipc_step "EPG-only edit" updateSource "$kb" "{\"epgUrl\":\"$EPGA\"}"
   pause 2
   expect "committed at once; epg helper only if B is active"
-  ipc_step "playlist URL edit (success)" updateSource "$KB" "{\"playlistUrl\":\"http://127.0.0.1:8765/qa-src-userinfo.m3u\"}"
+  ipc_step "playlist URL edit (success)" updateSource "$kb" "{\"playlistUrl\":\"http://127.0.0.1:8765/qa-src-userinfo.m3u\"}"
   pause 3
   sh_step "record moved to the new key, old directory gone, label kept" "jq -c '[.sources[] | {key, label, addedAt}]' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json"); ls $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources")"
-  expect "$KB absent, a new key present with label Bravo and the old addedAt (SRC-H12 success variant)"
-  ipc_step "playlist URL edit (failure)" updateSource "$KX" '{"playlistUrl":"http://127.0.0.1:8765/missing.m3u"}'
+  expect "$kb absent, a new key present with label Bravo and the old addedAt (SRC-H12 success variant)"
+  ipc_step "playlist URL edit (failure)" updateSource "$kx" '{"playlistUrl":"http://127.0.0.1:8765/missing.m3u"}'
   pause 3
   sh_step "old record and directory intact" "jq -c '[.sources[] | .key]' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json"); ls $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources")"
-  expect "$KX still present with its directory; error shown for the edit"
+  expect "$kx still present with its directory; error shown for the edit"
   ipc_step "open the guide on the Xtream source" open '{}'
   keys -k Tab o
   keys -k End
@@ -874,14 +915,15 @@ scenario_SRC_H14() {
   common_start "$A" || return 1
   pause 3
   ipc_step "slow probe (blackhole address, 20 s timeout)" addSource http://10.255.255.1/x.m3u "" ""
-  local KS; KS=$(fnv1a32 http://10.255.255.1/x.m3u)
+  # The probing record is in no list yet: its key is the probe's own.
+  local ks; ks=$(probing_key PROBING)
   ipc_step "second add while probing" addSource "$B" "" ""
-  ipc_step "switch while probing" switchSource "$KA"
-  ipc_step "remove the probing record" removeSource "$KS"
+  ipc_step "switch while probing" switchSource "$(key_for A "$A")"
+  ipc_step "remove the probing record" removeSource "$ks"
   expect "busy, busy, busy (SRC-ERR-06, SRC-RM-06, SRC-SEC-20)"
   ipc_step "cancel" cancelProbe
   pause 1
-  sh_step "helper gone, no temp files, no leftover directory" "pgrep -fc 'omarchy-iptv playlist' || true; find $(printf '%q' "$SCRATCH/cache") -name '.tmp-*'; ls -la $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$KS") 2>/dev/null || echo 'no directory for $KS'"
+  sh_step "helper gone, no temp files, no leftover directory" "pgrep -fc 'omarchy-iptv playlist' || true; find $(printf '%q' "$SCRATCH/cache") -name '.tmp-*'; ls -la $(printf '%q' "$SCRATCH/cache/omarchy-iptv/sources/$ks") 2>/dev/null || echo 'no directory for $ks'"
   expect "0 processes, no .tmp-*, directory absent or empty (SRC-SEC-11, SRC-FR-07)"
   ipc_step "probing flag cleared" state
   ipc_step "from the guide: Esc while fetching" open '{}'
@@ -956,11 +998,12 @@ scenario_SRC_H16() {
   expect "0 every time (SRC-PERF-02)"
   keys -k Escape
   ipc_step "five saves: favorite" favorite
-  ipc_step "label edit" updateSource "$KA" '{"label":"Alpha"}'
+  ipc_step "label edit" updateSource "$(key_for A "$A")" '{"label":"Alpha"}'
   ipc_step "add" addSource http://127.0.0.1:9/extra.m3u "" ""
   pause 2
-  ipc_step "remove" removeSource "$(fnv1a32 http://127.0.0.1:9/extra.m3u)"
+  ipc_step "remove" removeSource "$(key_for EXTRA http://127.0.0.1:9/extra.m3u)"
   pause 1
+  # src000 is SEEDED by write_state_v2 under the hash of its URL, so this key is known.
   ipc_step "switch" switchSource "$(fnv1a32 http://127.0.0.1:9/src000.m3u)"
   pause 2
   sh_step "mode and size after the saves" "stat -c '%a %s %n' $(printf '%q' "$SCRATCH/state/omarchy-iptv/state.json"); ls -la $(printf '%q' "$SCRATCH/state/omarchy-iptv")"
@@ -1119,7 +1162,13 @@ done
 
 case $CMD in
   -h|--help|help) usage; exit 0 ;;
-  key) [[ -n $ARG ]] || fail "key needs a URL or path"; fnv1a32 "$ARG"; exit 0 ;;
+  key)
+    [[ -n $ARG ]] || fail "key needs a URL or path"
+    refuse_real_dirs
+    export OMARCHY_IPTV_HARNESS_DIR="$SCRATCH"
+    k=$(ask_key "$ARG")
+    [[ -n $k ]] || fail "the running harness holds no one source for that URL (none, several, or no harness at $SCRATCH); a key is random since D-SINK-48 and cannot be computed"
+    printf '%s\n' "$k"; exit 0 ;;
   list) refuse_real_dirs; cmd_list; exit 0 ;;
   # B2: this was `cmd_check_harness; exit 0`, so the gate printed MISSING
   # lines and exited green.
