@@ -393,7 +393,14 @@ cage_start() {
   esac
   # The one refusal that matters more than any check: the display we are
   # about to drive is not the one the user is sitting at.
-  if [[ $NESTED == "$LIVE_DISPLAY" || $NESTED == wayland-1 ]]; then
+  # [2026-12-10, F-HARNESS-128's last half: and whatever the shared desk
+  # judge does not show off the desk (qa_off_desk: the socket a Hyprland
+  # lock names, under this runtime folder, the real one or beside the
+  # resolved socket), as rewind-scenario.sh's cage arm has asked since
+  # 2026-11-23. This scenario unsets no signature of its own, so the judge
+  # reads the caller's.]
+  if [[ $NESTED == "$LIVE_DISPLAY" || $NESTED == wayland-1 ]] \
+     || ! qa_off_desk "$NESTED" "$REAL_RUNTIME"; then
     echo "REFUSING: cage's child reports display '$NESTED', which is the live session; nothing will be driven" >&2
     exit 2
   fi

@@ -4065,8 +4065,16 @@ is "and the scenario's own lines keep the caller's display and signature above t
 # display, or wayland-1) and nothing drove it either: their fh_case refusals
 # stop above cage, and a caged run's cage reports a nested display. Each
 # scenario's own cage_start and cage_stop run here beside the stand-in cage
-# above, handed in as the scenario's CAGE_BIN. None of the three asks the
-# session's lock, so there is no third branch to drive. open-scenario's
+# above, handed in as the scenario's CAGE_BIN. None of the three asked the
+# session's lock then, so there was no third branch to drive.
+# [2026-12-10, F-HARNESS-128's last half (the daily run): they ask it now,
+# through qa_off_desk as rewind-scenario's cage arm does, and so does
+# clip-scenario, whose cage_start joins the loop: the socket the stand-in
+# lock names (wayland-7 under this run's runtime folder) is refused with no
+# signature in reach, and the control moves to a display no lock names.
+# clip's cage_start goes on to hold a virtual keyboard and its cage_stop
+# ends it through the scenario's kill_pid; both are stood in for here, so
+# its control starts no wtype.] open-scenario's
 # cage_stop keeps no verdict, so "gone" is read off the child's own pid, the
 # one the child wrote, for all three, as cage_stop returns: `left` if the
 # child outlived it, `slow` if it returned only once the child's own 30 s
@@ -4082,7 +4090,9 @@ cgs() {
   ( unset WLR_BACKENDS WLR_RENDERER WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE
     export RCG_SHOWN=$2
     WORK=$w REAL_RUNTIME=$RCG/rt LIVE_DISPLAY=$3 CAGE_BIN=$RCG/bin/cage SKIP=77
-    CAGE_PID="" CAGE_CHILD="" NESTED="" STOP_VERDICT=""
+    CAGE_PID="" CAGE_CHILD="" NESTED="" STOP_VERDICT="" WTYPE_PID=""
+    wtype() { :; }
+    kill_pid() { :; }
     . "$w/start.sh"; . "$w/stop.sh"
     trap 't=$SECONDS; cage_stop; echo $((SECONDS - t)) >"$w/stop-s"; kill -0 "$(cat "$w/child.pid")" 2>/dev/null && : >"$w/left"' EXIT
     cage_start 30 2>"$w/err"
@@ -4098,11 +4108,13 @@ cgs() {
     "$(if [[ -z $pid || ! -s $w/stop-s ]]; then echo unread; elif [[ -e $w/left ]]; then echo left; elif (( $(<"$w/stop-s") > 15 )); then echo slow; else echo gone; fi)" \
     "$([[ -e $w/accepted ]] && echo accepted || echo refused)"
 }
-for cg in key logo open; do
+for cg in key logo open clip; do
   is "$cg-scenario.sh refuses a nested display named wayland-1, whatever the caller's display, and its cage's child is gone after" \
      "$(cgs "$cg" wayland-1 wayland-0)" "2|1|gone|refused"
   is "and the caller's own display, by name" "$(cgs "$cg" wayland-5 wayland-5)" "2|1|gone|refused"
-  is "control: a nested display neither names is driven, and its child ended" "$(cgs "$cg" wayland-7 wayland-3)" "0|0|gone|accepted"
+  is "and the socket a Hyprland lock under its runtime folder names, with no signature in reach (qa_off_desk)" \
+     "$(cgs "$cg" wayland-7 wayland-3)" "2|1|gone|refused"
+  is "control: a nested display neither names and no lock names is driven, and its child ended" "$(cgs "$cg" wayland-8 wayland-3)" "0|0|gone|accepted"
 done
 fh_case "spikes/first-open/run.sh: refused before it makes its scratch tree" \
   "$FH_CAGE" "$D97" "$FHD-fo" bash -c 'OMARCHY_IPTV_HARNESS_DIR=$FH104_HD exec bash "$1"' fh "$ROOT/scripts/dev-harness/spikes/first-open/run.sh"
@@ -5136,7 +5148,12 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # lockpid, cross, crossverdict and crosskept (4) -- P15's own floor and its
 # option refusals. New code, so red on one-decision mutants of each
 # (QA-RESULTS "D-PLY-80's D5").
-EXPECTED=905
+# 905 -> 912 on 2026-12-10 (F-HARNESS-128's last half, the daily run): the
+# lock branch of key-, logo- and open-scenario's cage_start (3), and
+# clip-scenario's cage_start beside them (4). Red on 1508f8b3's scenarios
+# (the lock's socket accepted by all four), and on each scenario's mutant
+# without the question.
+EXPECTED=912
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then
