@@ -414,6 +414,14 @@ SET=${2:-r23g}
 # shellcheck source=scripts/qa-lib.sh
 . "$ROOT/scripts/qa-lib.sh"
 qa_cage_runtime_fits || exit 2
+# F-HARNESS-151 (4) (2026-12-10): a set WAYLAND_SOCKET, empty included,
+# would reach the cage child's quickshell, which libwayland would connect to
+# the descriptor it names instead of the cage. Refused here, before the work
+# directory is made; private-bus.sh asks again.
+if [[ -v WAYLAND_SOCKET ]]; then
+  echo "measure.sh: REFUSING to start cage: WAYLAND_SOCKET is set (${WAYLAND_SOCKET:-empty}), and libwayland would connect quickshell to the descriptor it names instead of the cage's display; unset it" >&2
+  exit 2
+fi
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 WORK=$(mktemp -d "$RUNTIME/${FW_PREFIX:-omarchy-iptv-fw}.XXXXXX") || exit 2
 chmod 700 "$WORK"

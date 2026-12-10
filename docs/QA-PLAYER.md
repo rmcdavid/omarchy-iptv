@@ -1074,8 +1074,10 @@ Serve the sentinel fixture on loopback, add it as a source, and start the
 180 s sampler of section 5 in the background **before** the first play.
 
 ```
-# step 1: serve and configure (record the server PID for the teardown)
-( cd $E/fixtures && python3 -m http.server 8791 >/dev/null 2>&1 & echo $! > $E/httpd.pid )
+# step 1: serve and configure (record the server PID for the teardown). The
+# server runs under a name of this pass, $E/httpd, so 9.12 signals that pid
+# only while its command line still carries the name (F-HARNESS-151 (3)).
+( cd $E/fixtures && exec -a "$E/httpd" python3 -m http.server 8791 >/dev/null 2>&1 ) & echo $! > $E/httpd.pid
 omarchy bar set io.github.rmcdavid.iptv playlistUrl http://127.0.0.1:8791/qa-player.m3u
 
 # step 2: the FIRST channel of the session
@@ -1338,8 +1340,11 @@ date +%FT%T > $E/finished-at
 ```
 # stop everything this pass started
 $H player stop --socket "$S"
-kill "$(cat $E/httpd.pid)" 2>/dev/null; rm -f $E/httpd.pid
-pkill -f 'input-ipc-server=/tmp/qa-player-foreign.sock' 2>/dev/null
+# By name, through a pidfd, from the repository's root (F-HARNESS-151 (3)):
+# a recorded pid can be another process by now, and a `pkill -f` pattern
+# reaches whatever matches it, the shell typing it included.
+( . scripts/qa-lib.sh && qa_stop_named "$(cat $E/httpd.pid)" "$E/httpd" 3 "fixture server" ); rm -f $E/httpd.pid
+( . scripts/qa-lib.sh && for p in $(pgrep -x mpv); do qa_signal_named TERM --input-ipc-server=/tmp/qa-player-foreign.sock "$p"; done )
 
 # restore the installed clone and the user's files
 git -C $P checkout "$(cat $E/snapshot/plugin-head.before | head -1)"

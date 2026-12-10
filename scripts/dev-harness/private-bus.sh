@@ -55,6 +55,17 @@ fi
 ulimit -S -c 0
 DIR=$1 SECS=$2
 shift 2
+# F-HARNESS-151 (4) (2026-12-10): a set WAYLAND_SOCKET, empty included, is
+# refused before anything is made. This script hosts a cage, and it handed
+# the variable on: libwayland connects every tool under the cage to the
+# descriptor it names before the cage's own display, so what a rig drives
+# would not be what it judged. qa_cage_up refuses one for the scenarios that
+# start their cage through it; a rig that starts cage as this script's
+# command had no such question asked.
+if [[ -v WAYLAND_SOCKET ]]; then
+  echo "private-bus.sh: REFUSING to start the private bus: WAYLAND_SOCKET is set (${WAYLAND_SOCKET:-empty}), and libwayland would connect every tool under a cage here to the descriptor it names instead of the cage's display; unset it" >&2
+  exit 2
+fi
 if [[ -e $DIR ]]; then
   echo "private-bus.sh: $DIR exists; refusing to reuse it" >&2
   exit 2

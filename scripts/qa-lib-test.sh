@@ -4126,6 +4126,19 @@ fh_case "spikes/filewatch/measure.sh: refused before its work directory, the fir
   "$FH_CAGE" "$D97" "$FHD-fw" bash "$ROOT/scripts/dev-harness/spikes/filewatch/measure.sh" "$ROOT/bin/omarchy-iptv" r24
 fh_case "private-bus.sh, whose command is or starts a cage on every documented use: refused, its directory never made" \
   "$FH_CAGE" "$D97" "$SP/pb1" bash "$ROOT/scripts/dev-harness/private-bus.sh" "$SP/pb1" 20 "$FB/dbus-probe"
+# F-HARNESS-151 (4) (the daily run, 2026-12-10): a set WAYLAND_SOCKET, empty
+# included, is refused by the bus script and by the filewatch spike before
+# either makes anything, under a runtime folder that fits (so the refusal
+# is this one). Until then both handed it on to the cage's child.
+fh_case "private-bus.sh, WAYLAND_SOCKET set: refused before its directory, the bus and its command" \
+  "private-bus.sh: REFUSING to start the private bus: WAYLAND_SOCKET is set (7)*" "$D96" "$SP/pbws1" \
+  env WAYLAND_SOCKET=7 bash "$ROOT/scripts/dev-harness/private-bus.sh" "$SP/pbws1" 20 "$FB/dbus-probe"
+fh_case "and set but empty, which libwayland reads as no display at all" \
+  "private-bus.sh: REFUSING to start the private bus: WAYLAND_SOCKET is set (empty)*" "$D96" "$SP/pbws2" \
+  env WAYLAND_SOCKET= bash "$ROOT/scripts/dev-harness/private-bus.sh" "$SP/pbws2" 20 "$FB/dbus-probe"
+fh_case "spikes/filewatch/measure.sh, WAYLAND_SOCKET set: refused, cage never run" \
+  "measure.sh: REFUSING to start cage: WAYLAND_SOCKET is set (7)*" "$D96" "$SP/fwws-none" \
+  env WAYLAND_SOCKET=7 bash "$ROOT/scripts/dev-harness/spikes/filewatch/measure.sh" "$ROOT/bin/omarchy-iptv" r24
 fh_case "private-bus.sh, a DIR too long for the bus's own socket: refused, where it used to wait 5 s for an address" \
   "REFUSING to start the private bus (dbus-daemon): DIR is 84 bytes (*" "$D96" "$(sp_path 84 b)" \
   bash "$ROOT/scripts/dev-harness/private-bus.sh" "$(sp_path 84 b)" 20 "$FB/dbus-probe"
@@ -5153,7 +5166,13 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # clip-scenario's cage_start beside them (4). Red on 1508f8b3's scenarios
 # (the lock's socket accepted by all four), and on each scenario's mutant
 # without the question.
-EXPECTED=912
+# 912 -> 915 on 2026-12-10 (F-HARNESS-151 (4), the daily run): a set
+# WAYLAND_SOCKET refused by private-bus.sh (set, and set but empty) and by
+# the filewatch spike, each as its first line out. Red on 3c59dffb's
+# scripts (3 of 3), which start the bus and print the spike's banner. A
+# fourth check, that the spike left no work directory, was dropped: the
+# spike removes it at exit, so it was green on the old script too.
+EXPECTED=915
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then
