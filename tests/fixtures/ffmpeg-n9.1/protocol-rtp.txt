@@ -1,0 +1,22 @@
+rtp AVOptions:
+  -ttl               <int>        ED......... Time to live (multicast only) (from -1 to 255) (default -1)
+  -buffer_size       <int>        ED......... Send/Receive buffer size (in bytes) (from -1 to INT_MAX) (default -1)
+  -rtcp_port         <int>        ED......... Custom rtcp port (from -1 to INT_MAX) (default -1)
+  -rtcpport          <int>        ED......... Custom rtcp port (from -1 to INT_MAX) (default -1)
+  -local_rtpport     <int>        ED......... Local rtp port (from -1 to INT_MAX) (default -1)
+  -localrtpport      <int>        ED......... Local rtp port (from -1 to INT_MAX) (default -1)
+  -localport         <int>        ED........P Local rtp port (from -1 to INT_MAX) (default -1)
+  -local_rtcpport    <int>        ED......... Local rtcp port (from -1 to INT_MAX) (default -1)
+  -localrtcpport     <int>        ED......... Local rtcp port (from -1 to INT_MAX) (default -1)
+  -connect           <boolean>    ED......... Connect socket (default false)
+  -write_to_source   <boolean>    ED......... Send packets to the source address of the latest received packet (default false)
+  -pkt_size          <int>        ED......... Maximum packet size (from -1 to INT_MAX) (default -1)
+  -dscp              <int>        ED......... DSCP class (from -1 to INT_MAX) (default -1)
+  -timeout           <int64>      ED......... set timeout (in microseconds) of socket I/O operations (from -1 to I64_MAX) (default -1)
+  -sources           <string>     ED......... Source list
+  -block             <string>     ED......... Block list
+  -fec               <string>     E.......... FEC
+  -localaddr         <string>     ED......... Local address
+
+
+Exiting with exit code 0

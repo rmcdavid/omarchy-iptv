@@ -1,0 +1,23 @@
+udp AVOptions:
+  -buffer_size       <int>        ED......... System data size (in bytes) (from -1 to INT_MAX) (default -1)
+  -bitrate           <int64>      E.......... Bits to send per second (from 0 to I64_MAX) (default 0)
+  -burst_bits        <int64>      E.......... Max length of bursts in bits (when using bitrate) (from 0 to I64_MAX) (default 0)
+  -localport         <int>        ED......... Local port (from -1 to INT_MAX) (default -1)
+  -local_port        <int>        ED......... Local port (from -1 to INT_MAX) (default -1)
+  -localaddr         <string>     ED......... Local address
+  -udplite_coverage  <int>        ED......... choose UDPLite head size which should be validated by checksum (from 0 to INT_MAX) (default 0)
+  -pkt_size          <int>        ED......... Maximum UDP packet size (from -1 to INT_MAX) (default 1472)
+  -reuse             <boolean>    ED......... explicitly allow reusing UDP sockets (default auto)
+  -reuse_socket      <boolean>    ED......... explicitly allow reusing UDP sockets (default auto)
+  -broadcast         <boolean>    E.......... explicitly allow or disallow broadcast destination (default false)
+  -ttl               <int>        E.......... Time to live (multicast only) (from 0 to 255) (default 16)
+  -dscp              <int>        E.......... DSCP class for outgoing packets (from -1 to 63) (default -1)
+  -connect           <boolean>    ED......... set if connect() should be called on socket (default false)
+  -fifo_size         <int>        .D......... set the UDP circular buffer size (in 188-byte packets) (from 0 to INT_MAX) (default 28672)
+  -overrun_nonfatal  <boolean>    .D......... survive in case of UDP receiving circular buffer overrun (default false)
+  -timeout           <int>        .D......... set raise error timeout, in microseconds (only in read mode) (from 0 to INT_MAX) (default 0)
+  -sources           <string>     ED......... Source list
+  -block             <string>     ED......... Block list
+
+
+Exiting with exit code 0

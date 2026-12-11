@@ -13,7 +13,7 @@
 # `player start` and `play`, a real headless mpv, and logging servers the
 # player must never reach, which log nothing (rule 14).
 #
-# The rig (tests/relay_rig.py, dev branch; its docstring lists R1..R23)
+# The rig (tests/relay_rig.py, dev branch; its docstring lists R1..R25)
 # runs inside `unshare -rn`, a private network namespace whose only
 # interfaces are its own loopback and a dummy one carrying 11.0.0.1 (global
 # to the helper's classifier: the internet) and 10.0.0.1 (a local network),

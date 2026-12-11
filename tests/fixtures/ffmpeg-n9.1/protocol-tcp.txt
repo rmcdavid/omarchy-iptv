@@ -1,0 +1,14 @@
+tcp AVOptions:
+  -listen            <int>        ED......... Listen for incoming connections (from 0 to 2) (default 0)
+  -local_port        <string>     ED......... Local port
+  -local_addr        <string>     ED......... Local address
+  -timeout           <int>        ED......... set timeout (in microseconds) of socket I/O operations (from -1 to INT_MAX) (default -1)
+  -listen_timeout    <int>        ED......... Connection awaiting timeout (in milliseconds) (from -1 to INT_MAX) (default -1)
+  -send_buffer_size  <int>        ED......... Socket send buffer size (in bytes) (from -1 to INT_MAX) (default -1)
+  -recv_buffer_size  <int>        ED......... Socket receive buffer size (in bytes) (from -1 to INT_MAX) (default -1)
+  -tcp_nodelay       <boolean>    ED......... Use TCP_NODELAY to disable nagle's algorithm (default false)
+  -tcp_keepalive     <boolean>    ED......... Use TCP keepalive to detect dead connections and keep long-lived connections active. (default false)
+  -tcp_mss           <int>        ED......... Maximum segment size for outgoing TCP packets (from -1 to INT_MAX) (default -1)
+
+
+Exiting with exit code 0

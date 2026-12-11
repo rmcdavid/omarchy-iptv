@@ -1,0 +1,10 @@
+crypto AVOptions:
+  -key               <binary>     ED......... AES encryption/decryption key
+  -iv                <binary>     ED......... AES encryption/decryption initialization vector
+  -decryption_key    <binary>     .D......... AES decryption key
+  -decryption_iv     <binary>     .D......... AES decryption initialization vector
+  -encryption_key    <binary>     E.......... AES encryption key
+  -encryption_iv     <binary>     E.......... AES encryption initialization vector
+
+
+Exiting with exit code 0

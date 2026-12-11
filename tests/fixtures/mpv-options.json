@@ -74,7 +74,8 @@
    "D-SINK-102 (2026-11-14): http_proxy moves from allowed to forbidden and joins the words: a demuxer proxy outvotes the relay pin.",
    "D-SINK-121 (2026-12-11): libcurl joins the words, for FFmpeg n9.1's prefer_libcurl, a URLContext option no `-h protocol=tls` lists, so it is classified in ffmpegFormat below, where the words are held to it too.",
    "D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the words are matched against the token folded A-Z to a-z, FFmpeg's own fold (its options dictionary compares keys ignoring ASCII case),",
-   "and the read-back judges each key by the same fold: a key that folds to a forbidden or removed one counts in any spelling, and one that folds to a pinned one but is spelled otherwise counts whatever it holds."
+   "and the read-back judges each key by the same fold: a key that folds to a forbidden or removed one counts in any spelling, and one that folds to a pinned one but is spelled otherwise counts whatever it holds.",
+   "F-GATE-37 (2026-12-11): and method (D-SINK-124, http's request method), drefs and absolute_path (D-SINK-125, mov's enable_drefs and use_absolute_path); ffmpegSections below classifies every other key a demuxer map reaches, and the guard holds every key there that is refused to these words."
   ],
   "words": [
    "verify",
@@ -88,7 +89,10 @@
    "format_blacklist",
    "seg_format_options",
    "http_proxy",
-   "libcurl"
+   "libcurl",
+   "method",
+   "drefs",
+   "absolute_path"
   ],
   "options": {
    "listen": "forbidden",
@@ -4240,39 +4244,1705 @@
    "why": "per-file option group; MPV_ARG_RE cannot pass the shape"
   }
  },
- "ffmpegFormat": {
+ "ffmpegSections": {
   "_comment": [
-   "D-SINK-55 (2026-10-29): the AVFormatContext keys of a --demuxer-lavf-o map that decide which protocols",
-   "libavformat may open below the demuxer -- an HLS segment, a sniffed SDP's rtp. `pinned`: the pin block",
-   "appends protocol_whitelist and the helper's read-back requires exactly MPV_PROTOCOL_WHITELIST;",
-   "`forbidden`: refused in a token by the same words. Not FFmpeg TLS options, so the mpv option guard does",
-   "not list them; tests/test_mpv_options.py holds them to the helper.",
-   "2026-10-29 (lane-p1c): D-SINK-62's format_whitelist is pinned the same way (MPV_FORMAT_WHITELIST), and",
-   "`removed` (D-SINK-64) is refused in a token AND removed from the map before every load, the read-back",
-   "counting it (DEMUXER_FORMAT_FORBIDDEN in the helper). rc-p1c (2026-10-29): and the rtsp demuxer's listen_timeout.",
-   "D-SINK-121 (2026-12-11): FFmpeg n9.1's URLContext option prefer_libcurl is `removed`, refused in a token by the word libcurl.",
-   "And n9.1's recursion_limit is recorded here and not classified: an INT AVFormatContext option, default 10, that bounds only",
-   "how deep a demuxer may be opened nested (ff_copy_whiteblacklists, READ at n9.1); a token raising it opens nothing new and",
-   "reaches no protocol or format the pinned lists refuse, so it needs no pin, and this section's classes are each a refusal.",
-   "D-SINK-121 and D-SINK-122 (2026-12-11, round 2): every key here is judged by its ASCII-folded form, as in ffmpegTls above; PREFER_LIBCURL was read by FFmpeg as prefer_libcurl (measured)."
+   "F-GATE-37 (2026-12-11; the lead's call E1 under the owner's standing authority of 2026-11-09): EVERY key FFmpeg",
+   "prints for a section a --demuxer-lavf-o map can configure on a stream the player opens, with its class, a one-line",
+   "`why` and an `evidence` tag. mpv hands the map to avformat_open_input, so a key reaches the format context's generic",
+   "options, the demuxer's own, and, through the demuxer's opener (mpv's nested_io_open copies the map into every nested",
+   "open that is handed options), the URLContext's generic options and the private options of the protocol opened. So the",
+   "sections are what `ffmpeg -h full` prints as AVFormatContext, AVIOContext and URLContext, `ffmpeg -h protocol=X` for",
+   "every protocol on the helper's MPV_PROTOCOL_WHITELIST and MPV_RTSP_PROTOCOLS but tls (ffmpegTls above holds it, as",
+   "before), and `ffmpeg -h demuxer=X` for every format on MPV_FORMAT_WHITELIST. scripts/check-mpv-options.py takes those",
+   "lists from the helper by call and reads every section from the installed ffmpeg, so a protocol or format added to a",
+   "list, a key FFmpeg adds, a key it drops and a class change are each red until a person decides.",
+   "A section whose `header` is null has no option class: `-h protocol=X` answers `Unknown protocol`, and `-h demuxer=X`",
+   "prints its `Demuxer` line and no AVOptions block. Its `why` says so.",
+   "Classes. allowed: a token or an mpv.conf line may set it, and its `why` says what bounds it. n/a: no open the player",
+   "makes reads it from this map (an encoder's, a muxer's, a capture device's, an export, or a context the map never",
+   "reaches), kept so that a change of reach is a decision. pinned: the pin block sets it after the user's tokens, the",
+   "read-back requires that value and refuses a case shadow. forbidden: refused as a token, and the read-back judges it as",
+   "its set says (ffmpegTls's keys and http's are DEMUXER_TLS_FORBIDDEN's: removed and counted; protocol_blacklist can only",
+   "narrow, so it is left). removed: refused as a token, removed by name in any ASCII case before every load and on",
+   "adoption, and counted (DEMUXER_FORMAT_FORBIDDEN). warned: kept with the PO-10 warning in the guide's footer.",
+   "A token is refused when its ASCII-folded text holds one of ffmpegTls's `words` (MPV_DEMUXER_TLS_WORDS in both",
+   "mirrors), so the guard goes red on a pinned, forbidden or removed key no word catches, and on an allowed key one does.",
+   "The map is flat, so a NAME has one class wherever it is printed (n/a excepted), ffmpegTls's included.",
+   "The guard also holds the helper's sets to this file: every removed key is in DEMUXER_FORMAT_FORBIDDEN or",
+   "DEMUXER_TLS_FORBIDDEN and every such key is classified so somewhere, every pinned key is in DEMUXER_PINNED_KEYS, and",
+   "every warned key is the helper's MPV_RTSP_TRANSPORT_KEY.",
+   "`listed: false` marks a key FFmpeg does not print, because `-h` lists only options flagged for decoding or encoding",
+   "(and a demuxer's only those flagged as decoding parameters), but that av_opt_set can still reach: read in the n9.1",
+   "sources, http's five export options and mpegts's four. The guard goes red if one is printed (re-classify it with its",
+   "type); it cannot see a NEW unprinted key, which is F-GATE-38, filed open.",
+   "Evidence: MEASURED names where and when; READ names the n9.1 (FFmpeg) or v0.42.0 (mpv) source file and function.",
+   "ffmpegFormat, D-SINK-55's section, is folded in here: its seven keys keep their decisions -- protocol_whitelist and",
+   "format_whitelist pinned (AVFormatContext, and protocol_whitelist on the URLContext and AVIOContext too),",
+   "protocol_blacklist forbidden, seg_format_options (hls), listen_timeout (tcp and rtsp) and prefer_libcurl (URLContext)",
+   "removed -- and format_blacklist, which no n9.1 section prints, stays a word (`wordsWithoutKey`). D-SINK-121's",
+   "recursion_limit, recorded there unclassified, is allowed (AVFormatContext). Two findings came out of the round and",
+   "are fixed on the same day: http's method (D-SINK-124) and mov's enable_drefs and use_absolute_path (D-SINK-125),",
+   "each removed. docs/QA-RESULTS.md, \"F-GATE-37\", has how each class was decided."
   ],
-  "options": {
-   "protocol_whitelist": "pinned",
-   "protocol_blacklist": "forbidden",
-   "format_whitelist": "pinned",
-   "format_blacklist": "forbidden",
-   "seg_format_options": "removed",
-   "listen_timeout": "removed",
-   "prefer_libcurl": "removed"
+  "ffmpeg": "n9.1",
+  "classes": {
+   "allowed": "a token or an mpv.conf line may set it; its why says what bounds it",
+   "n/a": "no open the player makes reads it from this map; kept so that a change of reach is a decision",
+   "pinned": "the pin block sets it after the user's tokens; the read-back requires that value and refuses a case shadow",
+   "forbidden": "refused as a token by a word; the read-back removes and counts it (DEMUXER_TLS_FORBIDDEN) or it can only narrow",
+   "removed": "refused as a token by a word; removed by name in any ASCII case before every load and on adoption, and counted (DEMUXER_FORMAT_FORBIDDEN)",
+   "warned": "kept with the PO-10 warning in the guide's footer"
   },
-  "why": {
-   "protocol_whitelist": "measured: an http(s) stream server answering with an SDP body made the player bind 0.0.0.0:P and P+1; with the pinned list it bound nothing and every admitted scheme played or reached its server",
-   "protocol_blacklist": "a user list of its own would sit beside the pinned whitelist; refused by the same words rather than reasoned about",
-   "format_whitelist": "measured: a stream server answering with an IMF composition playlist, or an ffconcat file naming one, made the player bind 0.0.0.0 through the asset URIs; with the pinned list FFmpeg refused the format at the top level and in every nested context, and every admitted channel kind played",
-   "format_blacklist": "FFmpeg n9.0.1 has no such key; refused by the same words rather than reasoned about",
-   "seg_format_options": "the hls segment demuxer's options, a dictionary FFmpeg reads with its own escapes: format\\_whitelist inside it carries no word and replaced the pinned list in the segment's context (measured: with extension_picky=0 an SDP segment bound 0.0.0.0)",
-   "listen_timeout": "rc-p1c: the rtsp demuxer's listen_timeout implies its listen flag and is the key that flag cannot bind without; carries the word listen, so a token is refused, but an mpv.conf line reached the map and made an rtsp channel bind its URL's host and port (measured); removed before every load like the TLS listen key",
-   "prefer_libcurl": "D-SINK-121: n9.1's URLContext option that makes an http(s) open choose FFmpeg's own libcurl protocol, which follows redirects inside libcurl, and that ffio_copy_url_options carries into nested opens (READ by D-HOST-21's round); measured from an mpv.conf line and an -append token on a00f2c58: every HLS segment open refused as not on the pinned protocol list, so the channel failed closed; refused in a token and removed before every load and on adoption, so that no longer rests on the list alone"
+  "wordsWithoutKey": {
+   "format_blacklist": "D-SINK-62: no n9.1 section prints such a key; refused as a word rather than reasoned about, beside protocol_blacklist"
+  },
+  "sections": {
+   "AVFormatContext": {
+    "header": "AVFormatContext",
+    "options": {
+     "avioflags": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "read only by init_input, for a top-level open FFmpeg makes itself; mpv hands every format but a NOFILE one its own pb, and rtsp opens nothing there; its bits buffer, or make that one open a write",
+      "evidence": "READ n9.1 libavformat/demux.c:init_input; READ mpv v0.42.0 demux/demux_lavf.c:demux_open_lavf"
+     },
+     "probesize": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "bytes read to probe codecs from the stream already open; hls copies it into segment contexts: probing only",
+      "evidence": "READ n9.1 libavformat/demux.c:avformat_find_stream_info; hls.c:hls_read_header"
+     },
+     "formatprobesize": {
+      "class": "allowed",
+      "type": "int",
+      "why": "bytes read to pick a format; mpv passes its own probed format, and any format chosen still meets the pinned format list",
+      "evidence": "READ n9.1 libavformat/demux.c:avformat_open_input; READ mpv v0.42.0 demux/demux_lavf.c:demux_open_lavf"
+     },
+     "packetsize": {
+      "class": "allowed",
+      "type": "int",
+      "why": "asf's packet framing, which asf overwrites from the file header: parsing only",
+      "evidence": "READ n9.1 libavformat/asfdec_f.c:asf_read_file_properties, asf_get_packet"
+     },
+     "fflags": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "demuxing behaviour bits, copied into hls segment contexts; a numeric CUSTOM_IO bit is set again by init_input whenever a pb exists, and gates only hls's read of response cookies",
+      "evidence": "READ n9.1 libavformat/demux.c:init_input; hls.c:hls_read_header, open_url"
+     },
+     "seek2any": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "lets a seek land on a non-keyframe: seek precision only",
+      "evidence": "READ n9.1 libavformat/seek.c:avformat_seek_file"
+     },
+     "analyzeduration": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "how much media avformat_find_stream_info analyses: probing time only",
+      "evidence": "READ n9.1 libavformat/demux.c:avformat_find_stream_info"
+     },
+     "cryptokey": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "a decryption key the user supplies, which asf alone applies to its packets in memory; opens, logs and writes nothing",
+      "evidence": "READ n9.1 libavformat/asfdec_f.c:asf_parse_packet"
+     },
+     "indexmem": {
+      "class": "allowed",
+      "type": "int",
+      "why": "a memory bound on each stream's timestamp index",
+      "evidence": "READ n9.1 libavformat/seek.c:ff_reduce_index"
+     },
+     "rtbufsize": {
+      "class": "n/a",
+      "type": "int",
+      "why": "read by capture devices only, none of them on the pinned format list",
+      "evidence": "READ n9.1 libavformat/demux.c, demux_utils.c, seek.c and every admitted demuxer: no reader"
+     },
+     "fdebug": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "ts logs timestamps at debug level and id3v2 provider tag text at mpv's verbose level, never a URL or header; no log file is kept (--log-file= pinned)",
+      "evidence": "READ n9.1 libavformat/demux.c:compute_pkt_fields; id3v2.c:id3v2_parse"
+     },
+     "max_delay": {
+      "class": "allowed",
+      "type": "int",
+      "why": "sizes rtsp's RTP reorder queue and its wait: timing and memory only",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_fetch_packet"
+     },
+     "start_time_realtime": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "rtsp fills it from RTCP when unset; a set value replaces an exported wall-clock figure mpv never reads",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_fetch_packet"
+     },
+     "fpsprobesize": {
+      "class": "allowed",
+      "type": "int",
+      "why": "how many frames estimate the frame rate: probing only",
+      "evidence": "READ n9.1 libavformat/demux.c:avformat_find_stream_info"
+     },
+     "audio_preload": {
+      "class": "n/a",
+      "type": "int",
+      "why": "muxer interleaving; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "chunk_duration": {
+      "class": "n/a",
+      "type": "int",
+      "why": "muxer chunking; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "chunk_size": {
+      "class": "n/a",
+      "type": "int",
+      "why": "muxer chunking; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "f_err_detect": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "the deprecated alias of err_detect: how strictly damaged input is treated",
+      "evidence": "READ n9.1 libavformat/options_table.h; mov.c, matroskadec.c, oggdec.c"
+     },
+     "err_detect": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "CRC checks and abort-on-error in the admitted demuxers: whether a stream fails, nothing more",
+      "evidence": "READ n9.1 libavformat/mov.c, matroskadec.c, oggdec.c:ogg_read_header"
+     },
+     "use_wallclock_as_timestamps": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "replaces packet timestamps with the local clock: timing only",
+      "evidence": "READ n9.1 libavformat/demux.c:update_timestamps"
+     },
+     "skip_initial_bytes": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "skips bytes of the input already open, after the format list's check: opens nothing",
+      "evidence": "READ n9.1 libavformat/demux.c:avformat_open_input"
+     },
+     "correct_ts_overflow": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "corrects timestamp wraparound: timing only",
+      "evidence": "READ n9.1 libavformat/demux.c:update_wrap_reference"
+     },
+     "flush_packets": {
+      "class": "n/a",
+      "type": "int",
+      "why": "muxer output flushing; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "metadata_header_padding": {
+      "class": "n/a",
+      "type": "int",
+      "why": "padding a muxer writes; no input path reads it",
+      "evidence": "READ n9.1 libavformat/demux.c and every admitted demuxer: no reader"
+     },
+     "output_ts_offset": {
+      "class": "n/a",
+      "type": "duration",
+      "why": "a muxer timestamp offset; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "max_interleave_delta": {
+      "class": "n/a",
+      "type": "int64",
+      "why": "muxer interleaving; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "f_strict": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the deprecated alias of strict: parse leniency in mov and matroska; gates no open or URL",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_default; matroskadec.c"
+     },
+     "strict": {
+      "class": "allowed",
+      "type": "int",
+      "why": "parse leniency in mov and matroska; gates no open, list or URL",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_default; matroskadec.c"
+     },
+     "max_ts_probe": {
+      "class": "allowed",
+      "type": "int",
+      "why": "packets read while waiting for a first timestamp: probing only",
+      "evidence": "READ n9.1 libavformat/demux.c:avformat_find_stream_info"
+     },
+     "avoid_negative_ts": {
+      "class": "n/a",
+      "type": "int",
+      "why": "muxer timestamp shifting; no input path reads it",
+      "evidence": "READ n9.1 libavformat/mux.c only"
+     },
+     "dump_separator": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the separator of av_dump_format's text, which mpv never calls",
+      "evidence": "READ n9.1 libavformat/dump.c; READ mpv v0.42.0 demux/demux_lavf.c: no av_dump_format"
+     },
+     "codec_whitelist": {
+      "class": "allowed",
+      "type": "string",
+      "why": "narrows the decoders FFmpeg may open while probing; it can only refuse, and touches neither pinned list",
+      "evidence": "READ n9.1 libavformat/demux.c:try_decode_frame; avformat.c:ff_copy_whiteblacklists"
+     },
+     "format_whitelist": {
+      "class": "pinned",
+      "type": "string",
+      "why": "D-SINK-62: measured, a stream server answering with an IMF composition playlist, or an ffconcat file naming one, made the player bind 0.0.0.0 through the asset URIs; with the pinned list FFmpeg refused the format at the top level and in every nested context; read back exactly before every load",
+      "evidence": "MEASURED lane-p1c 2026-10-29; READ n9.1 libavformat/demux.c:avformat_open_input; avformat.c:ff_copy_whiteblacklists"
+     },
+     "protocol_whitelist": {
+      "class": "pinned",
+      "type": "string",
+      "why": "D-SINK-55: measured, an http(s) stream server answering with an SDP body made the player bind 0.0.0.0:P and P+1; with the pinned list it bound nothing and every admitted scheme played or reached its server; read back exactly before every load",
+      "evidence": "MEASURED lane-p1b 2026-10-29; READ n9.1 libavformat/options.c:io_open_default; avio.c:ffurl_connect"
+     },
+     "protocol_blacklist": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "a user list of its own would sit beside the pinned whitelist; it can only narrow (ffurl_connect refuses a protocol on it), so the read-back leaves it, and a token is refused by its word rather than reasoned about",
+      "evidence": "READ n9.1 libavformat/avio.c:ffurl_connect, url_open_whitelist"
+     },
+     "max_streams": {
+      "class": "allowed",
+      "type": "int",
+      "why": "a cap on streams per context: a resource bound",
+      "evidence": "READ n9.1 libavformat/options.c:avformat_new_stream"
+     },
+     "skip_estimate_duration_from_pts": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "skips the pts-based duration estimate: probing only",
+      "evidence": "READ n9.1 libavformat/demux.c:estimate_timings_from_pts"
+     },
+     "max_probe_packets": {
+      "class": "allowed",
+      "type": "int",
+      "why": "packets buffered to probe a codec: probing and memory only",
+      "evidence": "READ n9.1 libavformat/options.c:avformat_new_stream; demux.c"
+     },
+     "duration_probesize": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "bytes estimate_timings_from_pts reads near the end of the same input: opens nothing new",
+      "evidence": "READ n9.1 libavformat/demux.c:estimate_timings_from_pts"
+     },
+     "recursion_limit": {
+      "class": "allowed",
+      "type": "int",
+      "why": "new in n9.1, default 10: how deep a demuxer may be opened nested (each child gets one less); raising it allows deeper nesting of formats the pinned lists admit only, and an hls segment context opens nothing (D-SINK-121's round recorded it unclassified)",
+      "evidence": "READ n9.1 libavformat/avformat.c:ff_copy_whiteblacklists; hls.c:nested_io_open"
+     }
+    }
+   },
+   "AVIOContext": {
+    "header": "AVIOContext",
+    "options": {
+     "protocol_whitelist": {
+      "class": "pinned",
+      "type": "string",
+      "why": "the pinned list's name on the AVIOContext: no dictionary sets this copy (ffio_fdopen copies it from the URLContext), and avformat_open_input reads it only when the format context has no list, which the pin rules out",
+      "evidence": "READ n9.1 libavformat/avio.c:ffio_fdopen; demux.c:avformat_open_input"
+     }
+    }
+   },
+   "URLContext": {
+    "header": "URLContext",
+    "options": {
+     "protocol_whitelist": {
+      "class": "pinned",
+      "type": "string",
+      "why": "url_open_whitelist sets the URLContext's list from the options and then from the opening context's own list, the pin, before ffurl_connect checks the protocol",
+      "evidence": "READ n9.1 libavformat/avio.c:url_open_whitelist, ffurl_connect"
+     },
+     "protocol_blacklist": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "a user list of its own would sit beside the pinned whitelist; it can only narrow (ffurl_connect refuses a protocol on it), so the read-back leaves it, and a token is refused by its word rather than reasoned about",
+      "evidence": "READ n9.1 libavformat/avio.c:url_open_whitelist, ffurl_connect"
+     },
+     "rw_timeout": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "the EAGAIN timeout of every transfer, copied into hls and dash nested opens: timing only",
+      "evidence": "READ n9.1 libavformat/avio.c:retry_transfer_wrapper; aviobuf.c:ffio_copy_url_options"
+     },
+     "prefer_libcurl": {
+      "class": "removed",
+      "type": "boolean",
+      "why": "D-SINK-121: makes an http(s) open choose FFmpeg's own libcurl protocol, which follows redirects inside libcurl, and ffio_copy_url_options carries it into nested opens; measured from an mpv.conf line and an -append token on a00f2c58, every HLS segment open was refused against the pinned protocol list; refused in a token and removed before every load and on adoption, so that no longer rests on the list alone",
+      "evidence": "MEASURED relay rig R22 2026-12-11; READ n9.1 libavformat/avio.c:url_open_whitelist; aviobuf.c:ffio_copy_url_options"
+     }
+    }
+   },
+   "protocol=http": {
+    "header": "http",
+    "options": {
+     "seekable": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "whether Range requests are sent; every request goes to the same place through the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, http_connect"
+     },
+     "chunked_post": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "read only when the context posts, and post_data sets it 0 before it is read",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect"
+     },
+     "http_proxy": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "D-SINK-102: names the proxy of every plain-http hop, and https hands it to tls; in the map it replaces the relay's per-file proxy for every HLS and DASH reopen and segment (measured with a plain mpv.conf line)",
+      "evidence": "MEASURED relay rig R11 2026-11-14; READ n9.1 libavformat/http.c:http_open_cnx_internal; tls.c:ff_tls_open_underlying"
+     },
+     "headers": {
+      "class": "allowed",
+      "type": "string",
+      "why": "header lines appended to every request; a user value replaces the channel's provider headers in nested opens; a CR LF in it (a runtime client only) can start a second request on the connection, which the relay sends only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "content_type": {
+      "class": "allowed",
+      "type": "string",
+      "why": "adds a Content-Type header to requests to the same target; a CR LF in it (a runtime client only) can end the header block and start a second request on the connection, never change the first one's target, and the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "user_agent": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the User-Agent header, to the same target; a CR LF in it (a runtime client only) can end the header block and start a second request on the connection, never change the first one's target, and the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "referer": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the Referer header, to the same target; a CR LF in it (a runtime client only) can end the header block and start a second request on the connection, never change the first one's target, and the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "multiple_requests": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "keep-alive or close; the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "request_size": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "bounds each Range request: more, smaller requests to the same target",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect"
+     },
+     "initial_request_size": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "request_size for the probing requests only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open"
+     },
+     "post_data": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "forces POST with the setter's bytes as the body; on plain http the relay refuses any body and any method but GET or HEAD, and over https it reaches only the origin the relay judged",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:relay_parse_head"
+     },
+     "cookies": {
+      "class": "allowed",
+      "type": "string",
+      "why": "each cookie goes only to the host it names, or to the opening host; held in memory",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, get_cookies"
+     },
+     "icy": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "asks for ICY metadata and parses it into exports nothing in a nested open reads; the title stays the channel's name",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect, parse_icy"
+     },
+     "auth_type": {
+      "class": "allowed",
+      "type": "int",
+      "why": "basic sends the current URL's own userinfo to that URL's host unprompted; a plain-http nested open with it then fails at the relay's 407 (fail closed)",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx; httpauth.c"
+     },
+     "send_expect_100": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "read only when the context posts without post_data, which an input open never does",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect"
+     },
+     "location": {
+      "class": "n/a",
+      "type": "string",
+      "why": "http_open overwrites it with the URI before anything reads it; hls and dash read it back as the final URL",
+      "evidence": "READ n9.1 libavformat/http.c:http_open; hls.c:open_url"
+     },
+     "offset": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "the Range start; hls passes its own for a byte-range segment and that wins (mpv adds a map key only where the open lacks it)",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; hls.c:open_input; READ mpv v0.42.0 demux/demux_lavf.c:nested_io_open"
+     },
+     "end_offset": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "the Range end; hls's own wins, as for offset",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; hls.c:open_input"
+     },
+     "method": {
+      "class": "removed",
+      "type": "string",
+      "why": "D-SINK-124: written raw before the request target, so a value holding CR LF (a runtime IPC client only) ends the request line early: a plain-http nested request then names a host of the setter's choosing and carries the channel's headers and the real address in a header line, and the relay judges that host by the provider's rule (measured in headless mpv); refused in a token and removed before every load and on adoption",
+      "evidence": "MEASURED headless mpv 0.42.0 in unshare -rn and relay rig R24 2026-12-11; READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:relay_parse_head"
+     },
+     "reconnect": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "reconnects after a broken read; each attempt goes through the relay again",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_stream"
+     },
+     "reconnect_at_eof": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "reconnects at end of file; each request goes through the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_stream"
+     },
+     "reconnect_on_network_error": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "retries after a connect error; each retry is a new request through the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_should_reconnect"
+     },
+     "reconnect_on_http_error": {
+      "class": "allowed",
+      "type": "string",
+      "why": "status codes that trigger a retry; each retry is judged again by the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_should_reconnect"
+     },
+     "reconnect_streamed": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "allows reconnecting a non-seekable stream, by the same path",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_stream"
+     },
+     "reconnect_delay_max": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps the backoff: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "reconnect_max_retries": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps the retries: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "reconnect_delay_total_max": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps the total backoff: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "respect_retry_after": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "lets a server's Retry-After set the backoff, still capped: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "listen": {
+      "class": "forbidden",
+      "type": "int",
+      "why": "1 or 2 makes the open listen on the URL's own host and port (http_listen opens tcp or tls in listen mode); the word listen",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, http_listen"
+     },
+     "resource": {
+      "class": "n/a",
+      "type": "string",
+      "why": "written from a received request line in server mode only",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_header"
+     },
+     "reply_code": {
+      "class": "n/a",
+      "type": "int",
+      "why": "read only in listen mode, which is refused",
+      "evidence": "READ n9.1 libavformat/http.c:http_handshake, http_write_reply"
+     },
+     "short_seek_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "when to read ahead rather than seek: buffering only",
+      "evidence": "READ n9.1 libavformat/http.c:http_get_short_seek"
+     },
+     "max_redirects": {
+      "class": "allowed",
+      "type": "int",
+      "why": "bounds the redirects http_open_cnx follows; each hop is http or https on the pinned list, through the relay, which judges it",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx, http_open_cnx_internal"
+     },
+     "mime_type": {
+      "class": "n/a",
+      "listed": false,
+      "why": "an EXPORT and READONLY option -h does not print; av_opt_set refuses a READONLY option, so a map holding it fails every nested http(s) open (fail closed)",
+      "evidence": "READ n9.1 libavformat/http.c:http_options; libavutil/opt.c:opt_set_init"
+     },
+     "http_version": {
+      "class": "n/a",
+      "listed": false,
+      "why": "READONLY export, not printed; setting it fails the open, as mime_type",
+      "evidence": "READ n9.1 libavformat/http.c:http_options; libavutil/opt.c:opt_set_init"
+     },
+     "icy_metadata_headers": {
+      "class": "n/a",
+      "listed": false,
+      "why": "EXPORT only, not printed; parse_icy appends the server's Icy- headers to it and nothing in a nested open reads it",
+      "evidence": "READ n9.1 libavformat/http.c:parse_icy"
+     },
+     "icy_metadata_packet": {
+      "class": "n/a",
+      "listed": false,
+      "why": "EXPORT only, not printed; store_icy overwrites it and nothing in a nested open reads it",
+      "evidence": "READ n9.1 libavformat/http.c:store_icy"
+     },
+     "metadata": {
+      "class": "n/a",
+      "listed": false,
+      "why": "an EXPORT dictionary, not printed, written by parse_icy; data, not options for any context",
+      "evidence": "READ n9.1 libavformat/http.c:parse_icy, store_icy"
+     }
+    }
+   },
+   "protocol=https": {
+    "header": "https",
+    "options": {
+     "seekable": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "whether Range requests are sent; every request goes to the same place through the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, http_connect"
+     },
+     "chunked_post": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "read only when the context posts, and post_data sets it 0 before it is read",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect"
+     },
+     "http_proxy": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "D-SINK-102: names the proxy of every plain-http hop, and https hands it to tls; in the map it replaces the relay's per-file proxy for every HLS and DASH reopen and segment (measured with a plain mpv.conf line)",
+      "evidence": "MEASURED relay rig R11 2026-11-14; READ n9.1 libavformat/http.c:http_open_cnx_internal; tls.c:ff_tls_open_underlying"
+     },
+     "headers": {
+      "class": "allowed",
+      "type": "string",
+      "why": "header lines appended to every request; a user value replaces the channel's provider headers in nested opens; a CR LF in it (a runtime client only) can start a second request on the connection, which the relay sends only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "content_type": {
+      "class": "allowed",
+      "type": "string",
+      "why": "adds a Content-Type header to requests to the same target; a CR LF in it (a runtime client only) can end the header block and start a second request on the connection, never change the first one's target, and the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "user_agent": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the User-Agent header, to the same target; a CR LF in it (a runtime client only) can end the header block and start a second request on the connection, never change the first one's target, and the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "referer": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the Referer header, to the same target; a CR LF in it (a runtime client only) can end the header block and start a second request on the connection, never change the first one's target, and the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "multiple_requests": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "keep-alive or close; the relay sends a later request on a kept connection only to the host and port it judged first",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:proxy_connection"
+     },
+     "request_size": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "bounds each Range request: more, smaller requests to the same target",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect"
+     },
+     "initial_request_size": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "request_size for the probing requests only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open"
+     },
+     "post_data": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "forces POST with the setter's bytes as the body; on plain http the relay refuses any body and any method but GET or HEAD, and over https it reaches only the origin the relay judged",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:relay_parse_head"
+     },
+     "cookies": {
+      "class": "allowed",
+      "type": "string",
+      "why": "each cookie goes only to the host it names, or to the opening host; held in memory",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, get_cookies"
+     },
+     "icy": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "asks for ICY metadata and parses it into exports nothing in a nested open reads; the title stays the channel's name",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect, parse_icy"
+     },
+     "auth_type": {
+      "class": "allowed",
+      "type": "int",
+      "why": "basic sends the current URL's own userinfo to that URL's host unprompted; a plain-http nested open with it then fails at the relay's 407 (fail closed)",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx; httpauth.c"
+     },
+     "send_expect_100": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "read only when the context posts without post_data, which an input open never does",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect"
+     },
+     "location": {
+      "class": "n/a",
+      "type": "string",
+      "why": "http_open overwrites it with the URI before anything reads it; hls and dash read it back as the final URL",
+      "evidence": "READ n9.1 libavformat/http.c:http_open; hls.c:open_url"
+     },
+     "offset": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "the Range start; hls passes its own for a byte-range segment and that wins (mpv adds a map key only where the open lacks it)",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; hls.c:open_input; READ mpv v0.42.0 demux/demux_lavf.c:nested_io_open"
+     },
+     "end_offset": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "the Range end; hls's own wins, as for offset",
+      "evidence": "READ n9.1 libavformat/http.c:http_connect; hls.c:open_input"
+     },
+     "method": {
+      "class": "removed",
+      "type": "string",
+      "why": "D-SINK-124: written raw before the request target, so a value holding CR LF (a runtime IPC client only) ends the request line early: a plain-http nested request then names a host of the setter's choosing and carries the channel's headers and the real address in a header line, and the relay judges that host by the provider's rule (measured in headless mpv); refused in a token and removed before every load and on adoption",
+      "evidence": "MEASURED headless mpv 0.42.0 in unshare -rn and relay rig R24 2026-12-11; READ n9.1 libavformat/http.c:http_connect; bin/helper/12-relay.py:relay_parse_head"
+     },
+     "reconnect": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "reconnects after a broken read; each attempt goes through the relay again",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_stream"
+     },
+     "reconnect_at_eof": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "reconnects at end of file; each request goes through the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_stream"
+     },
+     "reconnect_on_network_error": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "retries after a connect error; each retry is a new request through the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_should_reconnect"
+     },
+     "reconnect_on_http_error": {
+      "class": "allowed",
+      "type": "string",
+      "why": "status codes that trigger a retry; each retry is judged again by the relay",
+      "evidence": "READ n9.1 libavformat/http.c:http_should_reconnect"
+     },
+     "reconnect_streamed": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "allows reconnecting a non-seekable stream, by the same path",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_stream"
+     },
+     "reconnect_delay_max": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps the backoff: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "reconnect_max_retries": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps the retries: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "reconnect_delay_total_max": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps the total backoff: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "respect_retry_after": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "lets a server's Retry-After set the backoff, still capped: time only",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx"
+     },
+     "listen": {
+      "class": "forbidden",
+      "type": "int",
+      "why": "1 or 2 makes the open listen on the URL's own host and port (http_listen opens tcp or tls in listen mode); the word listen",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, http_listen"
+     },
+     "resource": {
+      "class": "n/a",
+      "type": "string",
+      "why": "written from a received request line in server mode only",
+      "evidence": "READ n9.1 libavformat/http.c:http_read_header"
+     },
+     "reply_code": {
+      "class": "n/a",
+      "type": "int",
+      "why": "read only in listen mode, which is refused",
+      "evidence": "READ n9.1 libavformat/http.c:http_handshake, http_write_reply"
+     },
+     "short_seek_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "when to read ahead rather than seek: buffering only",
+      "evidence": "READ n9.1 libavformat/http.c:http_get_short_seek"
+     },
+     "max_redirects": {
+      "class": "allowed",
+      "type": "int",
+      "why": "bounds the redirects http_open_cnx follows; each hop is http or https on the pinned list, through the relay, which judges it",
+      "evidence": "READ n9.1 libavformat/http.c:http_open_cnx, http_open_cnx_internal"
+     },
+     "mime_type": {
+      "class": "n/a",
+      "listed": false,
+      "why": "an EXPORT and READONLY option -h does not print; av_opt_set refuses a READONLY option, so a map holding it fails every nested http(s) open (fail closed)",
+      "evidence": "READ n9.1 libavformat/http.c:http_options; libavutil/opt.c:opt_set_init"
+     },
+     "http_version": {
+      "class": "n/a",
+      "listed": false,
+      "why": "READONLY export, not printed; setting it fails the open, as mime_type",
+      "evidence": "READ n9.1 libavformat/http.c:http_options; libavutil/opt.c:opt_set_init"
+     },
+     "icy_metadata_headers": {
+      "class": "n/a",
+      "listed": false,
+      "why": "EXPORT only, not printed; parse_icy appends the server's Icy- headers to it and nothing in a nested open reads it",
+      "evidence": "READ n9.1 libavformat/http.c:parse_icy"
+     },
+     "icy_metadata_packet": {
+      "class": "n/a",
+      "listed": false,
+      "why": "EXPORT only, not printed; store_icy overwrites it and nothing in a nested open reads it",
+      "evidence": "READ n9.1 libavformat/http.c:store_icy"
+     },
+     "metadata": {
+      "class": "n/a",
+      "listed": false,
+      "why": "an EXPORT dictionary, not printed, written by parse_icy; data, not options for any context",
+      "evidence": "READ n9.1 libavformat/http.c:parse_icy, store_icy"
+     }
+    }
+   },
+   "protocol=tcp": {
+    "header": "tcp",
+    "options": {
+     "listen": {
+      "class": "forbidden",
+      "type": "int",
+      "why": "1 binds and accepts one client, 2 listens for several, on the URL's host and port; the word listen",
+      "evidence": "READ n9.1 libavformat/tcp.c:tcp_open"
+     },
+     "local_port": {
+      "class": "allowed",
+      "type": "string",
+      "why": "binds the source port before connect, no listen; the only tcp the map reaches is FFmpeg's plain-http hop to the relay on loopback (httpproxy opens https's tcp with no options)",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd; http.c:http_proxy_open"
+     },
+     "local_addr": {
+      "class": "allowed",
+      "type": "string",
+      "why": "binds the source address the same way; a name here is the setter's own, and the destination stays the relay",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd"
+     },
+     "timeout": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the socket I/O and connect timeout; mpv writes its own --network-timeout here",
+      "evidence": "READ n9.1 libavformat/tcp.c:tcp_open; mpv v0.42.0 stream/stream_lavf.c:mp_setup_av_network_options"
+     },
+     "listen_timeout": {
+      "class": "removed",
+      "type": "int",
+      "why": "rc-p1c: tcp reads it only in listen mode, and the rtsp demuxer's key of the same name implies its listen flag (measured binding from an mpv.conf line); the word listen, removed before every load",
+      "evidence": "MEASURED rc-p1c 2026-10-29; READ n9.1 libavformat/tcp.c:tcp_open; rtsp.c:ff_rtsp_options"
+     },
+     "send_buffer_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "SO_SNDBUF on the player's own socket",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd"
+     },
+     "recv_buffer_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "SO_RCVBUF on the player's own socket",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd"
+     },
+     "tcp_nodelay": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "TCP_NODELAY on the player's own socket",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd"
+     },
+     "tcp_keepalive": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "SO_KEEPALIVE on the player's own socket",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd"
+     },
+     "tcp_mss": {
+      "class": "allowed",
+      "type": "int",
+      "why": "TCP_MAXSEG on the player's own socket",
+      "evidence": "READ n9.1 libavformat/tcp.c:customize_fd"
+     }
+    }
+   },
+   "protocol=crypto": {
+    "header": "crypto",
+    "options": {
+     "key": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "the AES-128 key of a crypto+ open; hls passes the playlist's own key for every AES-128 segment and that wins (mpv adds a map key only where the open lacks it)",
+      "evidence": "READ n9.1 libavformat/crypto.c:crypto_open2; hls.c:open_input; READ mpv v0.42.0 demux/demux_lavf.c:nested_io_open"
+     },
+     "iv": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "the IV, as key: hls's own wins",
+      "evidence": "READ n9.1 libavformat/crypto.c:crypto_open2; hls.c:open_input"
+     },
+     "decryption_key": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "preferred over key, so a set value makes an AES-128 segment decrypt to noise and fail: functional only, in memory",
+      "evidence": "READ n9.1 libavformat/crypto.c:set_aes_arg, crypto_open2"
+     },
+     "decryption_iv": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "as decryption_key, for the IV",
+      "evidence": "READ n9.1 libavformat/crypto.c:crypto_open2"
+     },
+     "encryption_key": {
+      "class": "n/a",
+      "type": "binary",
+      "why": "read only by a write open, and every open the player makes is a read",
+      "evidence": "READ n9.1 libavformat/crypto.c:crypto_open2"
+     },
+     "encryption_iv": {
+      "class": "n/a",
+      "type": "binary",
+      "why": "write opens only, as encryption_key",
+      "evidence": "READ n9.1 libavformat/crypto.c:crypto_open2"
+     }
+    }
+   },
+   "protocol=data": {
+    "header": null,
+    "why": "no option class (ff_data_protocol has no priv_data_class), so -h answers Unknown protocol; it reads only the URLContext keys",
+    "evidence": "READ n9.1 libavformat/data_uri.c",
+    "options": {}
+   },
+   "protocol=httpproxy": {
+    "header": null,
+    "why": "no option class (ff_httpproxy_protocol has no priv_data_class), so -h answers Unknown protocol; it reads only the URLContext keys",
+    "evidence": "READ n9.1 libavformat/http.c:ff_httpproxy_protocol",
+    "options": {}
+   },
+   "protocol=rtp": {
+    "header": "rtp",
+    "options": {
+     "ttl": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the multicast TTL of the udp sockets underneath; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "buffer_size": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the socket buffer size; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "rtcp_port": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the remote RTCP port, which would move where packets go if reached; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "rtcpport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "an alias of rtcp_port; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "local_rtpport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the local RTP bind port, which would bind if reached; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "localrtpport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "an alias of local_rtpport; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "localport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the deprecated alias of the local RTP port; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "local_rtcpport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the local RTCP bind port; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "localrtcpport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "an alias of local_rtcpport; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "connect": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "connect() on the udp socket; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "write_to_source": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "sends RTCP to the last sender's address, which would move where packets go if reached; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "pkt_size": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the maximum packet size; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "dscp": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the DSCP class of outgoing packets; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "timeout": {
+      "class": "n/a",
+      "type": "int64",
+      "why": "the receive timeout; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "sources": {
+      "class": "n/a",
+      "type": "string",
+      "why": "a source filter resolved by name, which would reach the resolver if reached; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "block": {
+      "class": "n/a",
+      "type": "string",
+      "why": "a block list resolved by name; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "fec": {
+      "class": "n/a",
+      "type": "string",
+      "why": "encoder-only FEC options; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     },
+     "localaddr": {
+      "class": "n/a",
+      "type": "string",
+      "why": "the local bind address, which would bind if reached; no rtp open the player makes is given the map: rtsp builds its rtp options itself (map_to_opts) and puts its ports in the URL",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request, map_to_opts; rtpproto.c:rtp_open"
+     }
+    }
+   },
+   "protocol=udp": {
+    "header": "udp",
+    "options": {
+     "buffer_size": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the socket buffer size; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "bitrate": {
+      "class": "n/a",
+      "type": "int64",
+      "why": "output only; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "burst_bits": {
+      "class": "n/a",
+      "type": "int64",
+      "why": "output only; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "localport": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the local bind port; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "local_port": {
+      "class": "n/a",
+      "type": "int",
+      "why": "an alias of localport (tcp's key of that name is its source port); udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "localaddr": {
+      "class": "n/a",
+      "type": "string",
+      "why": "the local address or multicast interface; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "udplite_coverage": {
+      "class": "n/a",
+      "type": "int",
+      "why": "UDP-Lite checksum coverage; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "pkt_size": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the maximum packet size; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "reuse": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "SO_REUSEADDR on a bind; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "reuse_socket": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "an alias of reuse; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "broadcast": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "output only; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "ttl": {
+      "class": "n/a",
+      "type": "int",
+      "why": "output only; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "dscp": {
+      "class": "n/a",
+      "type": "int",
+      "why": "output only; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "connect": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "connect() on the socket; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "fifo_size": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the receive ring buffer, which rtp's own url sets to 0; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "overrun_nonfatal": {
+      "class": "n/a",
+      "type": "boolean",
+      "why": "survive a ring buffer overrun; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "timeout": {
+      "class": "n/a",
+      "type": "int",
+      "why": "the read error timeout; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "sources": {
+      "class": "n/a",
+      "type": "string",
+      "why": "a source filter resolved by name; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     },
+     "block": {
+      "class": "n/a",
+      "type": "string",
+      "why": "a block list resolved by name; udp is reached by no map: rtp opens it with no options, mpv's stream layer opens a udp:// channel with stream-lavf-o (reserved), and the nested list lacks udp",
+      "evidence": "READ n9.1 libavformat/rtpproto.c:rtp_open; mpv v0.42.0 stream/stream_lavf.c:open_f"
+     }
+    }
+   },
+   "demuxer=hls": {
+    "header": "hls demuxer",
+    "options": {
+     "live_start_index": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the segment a live playlist starts at; opens only what the playlist names",
+      "evidence": "READ n9.1 libavformat/hls.c:select_cur_seq_no"
+     },
+     "prefer_x_start": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "follow #EXT-X-START instead: a position",
+      "evidence": "READ n9.1 libavformat/hls.c:select_cur_seq_no"
+     },
+     "allowed_extensions": {
+      "class": "allowed",
+      "type": "string",
+      "why": "gates only opens of the file protocol, which the pinned list lacks",
+      "evidence": "READ n9.1 libavformat/hls.c:open_url"
+     },
+     "allowed_segment_extensions": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the extension test of a segment's sniffed format, while extension_picky is on; the segment's format still meets the pinned list in a child whose opener refuses every open",
+      "evidence": "READ n9.1 libavformat/hls.c:test_segment, hls_read_header"
+     },
+     "extension_picky": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "turns that test on or off; mpv already sets it 0 for hls unless the user names it, so the copied format list and the refusing child opener are the bounds",
+      "evidence": "READ n9.1 libavformat/hls.c:test_segment; READ mpv v0.42.0 demux/demux_lavf.c:demux_open_lavf"
+     },
+     "max_reload": {
+      "class": "allowed",
+      "type": "int",
+      "why": "how often an incomplete playlist is reloaded, through the same opener",
+      "evidence": "READ n9.1 libavformat/hls.c:reload_playlist"
+     },
+     "m3u8_hold_counters": {
+      "class": "allowed",
+      "type": "int",
+      "why": "reloads of a playlist with no new segment: retries only",
+      "evidence": "READ n9.1 libavformat/hls.c:reload_playlist"
+     },
+     "http_persistent": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "reuses one connection, and ff_http_do_new_request2 refuses another scheme, host or port; mpv sets it 0 in a libcurl build",
+      "evidence": "READ n9.1 libavformat/hls.c:open_url; http.c:ff_http_do_new_request2; READ mpv v0.42.0 demux/demux_lavf.c"
+     },
+     "http_multiple": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "opens the next segment early on a second connection, through the same opener and options: concurrency only",
+      "evidence": "READ n9.1 libavformat/hls.c:read_data_continuous"
+     },
+     "http_seekable": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "sets the seekable URL option: a request header",
+      "evidence": "READ n9.1 libavformat/hls.c:hls_read_header"
+     },
+     "seg_format_options": {
+      "class": "removed",
+      "type": "dictionary",
+      "why": "D-SINK-64: the segment demuxer's own options, a dictionary FFmpeg reads with its own escapes, so format\\_whitelist inside it carried no word and replaced the pinned list in the segment's context (measured: with extension_picky=0 an SDP segment bound 0.0.0.0); refused in a token and removed before every load",
+      "evidence": "MEASURED lane-p1c 2026-10-29; READ n9.1 libavformat/hls.c:hls_read_header, init_subtitle_context"
+     },
+     "seg_max_retry": {
+      "class": "allowed",
+      "type": "int",
+      "why": "retries a failing segment open through the same opener",
+      "evidence": "READ n9.1 libavformat/hls.c:read_data_continuous"
+     }
+    }
+   },
+   "demuxer=dash": {
+    "header": "dash",
+    "options": {
+     "allowed_extensions": {
+      "class": "allowed",
+      "type": "string",
+      "why": "gates only file protocol opens, which the pinned list lacks",
+      "evidence": "READ n9.1 libavformat/dashdec.c:open_url"
+     },
+     "cenc_decryption_key": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the user's own CENC key, handed to the representation's child; decrypts in memory",
+      "evidence": "READ n9.1 libavformat/dashdec.c:reopen_demux_for_component; mov.c:get_key_from_kid"
+     },
+     "cenc_decryption_keys": {
+      "class": "allowed",
+      "type": "string",
+      "why": "KID-to-key pairs handed to mov, which reads them with av_dict_get and never applies them as options",
+      "evidence": "READ n9.1 libavformat/dashdec.c:reopen_demux_for_component; mov.c:get_key_from_kid"
+     },
+     "max_reload": {
+      "class": "allowed",
+      "type": "int",
+      "why": "caps manifest reloads and failed fragment opens",
+      "evidence": "READ n9.1 libavformat/dashdec.c:get_current_fragment, read_data"
+     }
+    }
+   },
+   "demuxer=mpegts": {
+    "header": "mpegts demuxer",
+    "options": {
+     "resync_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "how far the demuxer seeks for a sync byte on its own stream: parsing only",
+      "evidence": "READ n9.1 libavformat/mpegts.c:mpegts_resync"
+     },
+     "fix_teletext_pts": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "teletext timestamps: opens nothing",
+      "evidence": "READ n9.1 libavformat/mpegts.c:mpegts_push_data"
+     },
+     "scan_all_pmts": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "scans every PMT: program discovery",
+      "evidence": "READ n9.1 libavformat/mpegts.c:handle_packet, pmt_cb"
+     },
+     "skip_unknown_pmt": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "ignores PMTs the PAT does not list: parsing only",
+      "evidence": "READ n9.1 libavformat/mpegts.c:pmt_cb"
+     },
+     "merge_pmt_versions": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "keeps streams across PMT versions: parsing only",
+      "evidence": "READ n9.1 libavformat/mpegts.c:pmt_cb"
+     },
+     "max_packet_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the largest PES buffer: memory on the user's own machine",
+      "evidence": "READ n9.1 libavformat/mpegts.c:mpegts_push_data"
+     },
+     "skip_changes": {
+      "class": "allowed",
+      "listed": false,
+      "why": "flags 0, so -h does not print it, but it is settable: skips stream changes on a new PMT, parsing only",
+      "evidence": "READ n9.1 libavformat/mpegts.c:options[], pmt_cb"
+     },
+     "skip_clear": {
+      "class": "allowed",
+      "listed": false,
+      "why": "flags 0, not printed, settable: skips clearing programs, parsing only",
+      "evidence": "READ n9.1 libavformat/mpegts.c:options[], pmt_cb"
+     },
+     "ts_id": {
+      "class": "n/a",
+      "listed": false,
+      "why": "EXPORT and READONLY, not printed: a map holding it fails the mpegts open",
+      "evidence": "READ n9.1 libavformat/mpegts.c:MPEGTS_OPTIONS; libavutil/opt.c:opt_set_init"
+     },
+     "ts_packetsize": {
+      "class": "n/a",
+      "listed": false,
+      "why": "EXPORT and READONLY, not printed, as ts_id",
+      "evidence": "READ n9.1 libavformat/mpegts.c:MPEGTS_OPTIONS; libavutil/opt.c:opt_set_init"
+     }
+    }
+   },
+   "demuxer=mov": {
+    "header": "mov,mp4,m4a,3gp,3g2,mj2",
+    "options": {
+     "use_absolute_path": {
+      "class": "removed",
+      "type": "boolean",
+      "why": "D-SINK-125: with enable_drefs, skips the reference's same-origin test, so on a channel address with no path the reference names any host (port 80 or 443), opened outside the relay (measured), and it opens an absolute reference as a local path (refused by the pinned list); refused in a token and removed before every load and on adoption",
+      "evidence": "MEASURED headless mpv 0.42.0 in unshare -rn and relay rig R25 2026-12-11; READ n9.1 libavformat/mov.c:mov_open_dref"
+     },
+     "seek_streams_individually": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "seeks each stream to its own nearest point: same stream",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_seek"
+     },
+     "ignore_editlist": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "skips the elst atom: timing only",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_elst"
+     },
+     "advanced_editlist": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "rebuilds the index from edit lists: decode order only",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_build_index"
+     },
+     "ignore_chapters": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "skips chapter atoms inside the same file",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_chpl"
+     },
+     "use_mfra_for": {
+      "class": "allowed",
+      "type": "int",
+      "why": "reads fragment times from the mfra box at the end of the same stream",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_moof"
+     },
+     "use_tfdt": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "tfdt or sidx for fragment times: timing only",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_trun"
+     },
+     "export_all": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "exports unrecognised udta atoms as metadata: provider text, nothing of ours",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_udta_string"
+     },
+     "export_xmp": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "exports the file's XMP text as metadata: provider text",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_udta_string, mov_read_uuid"
+     },
+     "activation_bytes": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "the user's own AAX secret, used in memory, never logged",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_adrm"
+     },
+     "audible_key": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "the user's own AAXC key, used in memory; only its length is logged",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_aaxc_crypto"
+     },
+     "audible_iv": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "the user's own AAXC IV, as audible_key",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_aaxc_crypto"
+     },
+     "audible_fixed_key": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "a fixed AAX key, used in memory",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_adrm"
+     },
+     "decryption_key": {
+      "class": "allowed",
+      "type": "binary",
+      "why": "the user's own default CENC key; only its length is logged",
+      "evidence": "READ n9.1 libavformat/mov.c:get_key_from_kid"
+     },
+     "decryption_keys": {
+      "class": "allowed",
+      "type": "dictionary",
+      "why": "KID-to-key pairs read with av_dict_get, never applied as options to any context (not seg_format_options' shape)",
+      "evidence": "READ n9.1 libavformat/mov.c:get_key_from_kid"
+     },
+     "enable_drefs": {
+      "class": "removed",
+      "type": "boolean",
+      "why": "D-SINK-125: makes a top-level mov open the external references its file names, through io_open with no options, so the connection carries none of mpv's (no proxy) and goes out directly, outside the relay, to the channel's own origin, with FFmpeg resolving the name itself (measured: the reference was fetched with FFmpeg's own User-Agent); refused in a token and removed before every load and on adoption",
+      "evidence": "MEASURED headless mpv 0.42.0 in unshare -rn and relay rig R25 2026-12-11; READ n9.1 libavformat/mov.c:mov_read_trak, mov_open_dref; READ mpv v0.42.0 demux/demux_lavf.c:nested_io_open"
+     },
+     "max_stts_delta": {
+      "class": "allowed",
+      "type": "int",
+      "why": "treats large sample durations as invalid: timing only",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_read_stts"
+     },
+     "interleaved_read": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "interleaves packets across tracks: read order only",
+      "evidence": "READ n9.1 libavformat/mov.c:mov_find_next_sample"
+     }
+    }
+   },
+   "demuxer=matroska": {
+    "header": null,
+    "why": "no private option class, so -h prints no AVOptions block (matroskadec.c's table is webm_dash_manifest's, a demuxer off the pinned list)",
+    "evidence": "READ n9.1 libavformat/matroskadec.c",
+    "options": {}
+   },
+   "demuxer=flv": {
+    "header": "(live) flv/kux demuxer",
+    "options": {
+     "flv_metadata": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "creates streams from onMetaData: parsing only",
+      "evidence": "READ n9.1 libavformat/flvdec.c:amf_parse_object"
+     },
+     "flv_full_metadata": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "dumps the whole onMetaData as metadata: provider text",
+      "evidence": "READ n9.1 libavformat/flvdec.c:amf_parse_object"
+     },
+     "flv_ignore_prevtag": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "ignores the previous-tag size field: parsing only",
+      "evidence": "READ n9.1 libavformat/flvdec.c:flv_read_packet"
+     }
+    }
+   },
+   "demuxer=live_flv": {
+    "header": "(live) flv/kux demuxer",
+    "options": {
+     "flv_metadata": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "creates streams from onMetaData: parsing only",
+      "evidence": "READ n9.1 libavformat/flvdec.c:amf_parse_object"
+     },
+     "flv_full_metadata": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "dumps the whole onMetaData as metadata: provider text",
+      "evidence": "READ n9.1 libavformat/flvdec.c:amf_parse_object"
+     },
+     "flv_ignore_prevtag": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "ignores the previous-tag size field: parsing only",
+      "evidence": "READ n9.1 libavformat/flvdec.c:flv_read_packet"
+     }
+    }
+   },
+   "demuxer=mp3": {
+    "header": "mp3",
+    "options": {
+     "usetoc": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "seeks by the Xing table of contents: seeking only",
+      "evidence": "READ n9.1 libavformat/mp3dec.c:mp3_seek"
+     }
+    }
+   },
+   "demuxer=aac": {
+    "header": null,
+    "why": "no private option class, so -h prints no AVOptions block",
+    "evidence": "READ n9.1 libavformat/aacdec.c",
+    "options": {}
+   },
+   "demuxer=ac3": {
+    "header": "generic raw demuxer",
+    "options": {
+     "raw_packet_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the generic raw reader's packet size: memory the user spends",
+      "evidence": "READ n9.1 libavformat/rawdec.c:ff_raw_read_partial_packet"
+     }
+    }
+   },
+   "demuxer=eac3": {
+    "header": "generic raw demuxer",
+    "options": {
+     "raw_packet_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the generic raw reader's packet size: memory the user spends",
+      "evidence": "READ n9.1 libavformat/rawdec.c:ff_raw_read_partial_packet"
+     }
+    }
+   },
+   "demuxer=ogg": {
+    "header": null,
+    "why": "no private option class, so -h prints no AVOptions block",
+    "evidence": "READ n9.1 libavformat/oggdec.c",
+    "options": {}
+   },
+   "demuxer=flac": {
+    "header": "generic raw demuxer",
+    "options": {
+     "raw_packet_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the generic raw reader's packet size: memory the user spends",
+      "evidence": "READ n9.1 libavformat/rawdec.c:ff_raw_read_partial_packet"
+     }
+    }
+   },
+   "demuxer=asf": {
+    "header": "asf demuxer",
+    "options": {
+     "no_resync_search": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "skips the resync start code search: parsing only",
+      "evidence": "READ n9.1 libavformat/asfdec_f.c:asf_get_packet"
+     },
+     "export_xmp": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "exports XMP tags as metadata: provider text",
+      "evidence": "READ n9.1 libavformat/asfdec_f.c:get_tag"
+     }
+    }
+   },
+   "demuxer=rtsp": {
+    "header": "RTSP demuxer",
+    "options": {
+     "initial_pause": {
+      "class": "allowed",
+      "type": "boolean",
+      "why": "holds the stream after SETUP without PLAY: opens, binds and sends nothing new",
+      "evidence": "READ n9.1 libavformat/rtspdec.c:rtsp_read_header"
+     },
+     "rtsp_transport": {
+      "class": "warned",
+      "type": "flags",
+      "why": "D-SINK-53 and D-SINK-65: udp binds an RTP/RTCP pair whose peer the server chooses, udp_multicast joins a group the server names, and http(s) opens a tunnel no proxy carries; a token setting it to anything but a join of tcp, http and https is kept with the PO-10 warning that it opens ports, and a remote playlist's rtsp channel has it pinned to tcp per file, last in the map",
+      "evidence": "MEASURED lane-p2a 2026-10-29; READ n9.1 libavformat/rtsp.c:ff_rtsp_options, ff_rtsp_make_setup_request; bin/helper/08-player-verbs.py:channel_load_options"
+     },
+     "rtsp_flags": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "filter_src, prefer_tcp and satip_raw choose packets or delivery; its listen bit cannot bind on n9.1 without listen_timeout, which is removed, because rtsp_listen then asks tcp for a listen_timeout of -1000, outside tcp's range (measured on n9.0, read on n9.1); a numeric value passes the token filter, so this holds only while both do",
+      "evidence": "MEASURED lane-p2a 2026-10-29 on n9.0; READ n9.1 libavformat/rtspdec.c:rtsp_listen; tcp.c:tcp_open; utils.c:ff_parse_opts_from_query_string"
+     },
+     "allowed_media_types": {
+      "class": "allowed",
+      "type": "flags",
+      "why": "leaves media types out of SETUP: stream selection",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_options"
+     },
+     "min_port": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the lowest local UDP port for the RTP/RTCP pair, read only under the user's warned udp transport; it moves a bind that exists and makes none",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request"
+     },
+     "max_port": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the highest such port, as min_port",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_make_setup_request"
+     },
+     "listen_timeout": {
+      "class": "removed",
+      "type": "int",
+      "why": "rc-p1c: a value above 0 sets the listen flag, and it is the one key that flag binds with; an mpv.conf line made an rtsp channel listen on its URL's host and port (measured); removed before every load and on adoption",
+      "evidence": "MEASURED rc-p1c 2026-10-29; READ n9.1 libavformat/rtsp.c:ff_rtsp_options; rtspdec.c:rtsp_read_header"
+     },
+     "timeout": {
+      "class": "allowed",
+      "type": "int64",
+      "why": "the socket I/O timeout of the control connection and the HTTP tunnel; rtsp_listen does not read it",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_connect"
+     },
+     "reorder_queue_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "packets buffered to reorder RTP: memory only",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_options"
+     },
+     "buffer_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the socket buffer of the warned udp transport's rtp opens: memory only",
+      "evidence": "READ n9.1 libavformat/rtsp.c:map_to_opts"
+     },
+     "user_agent": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the User-Agent the RTSP client sends to the channel's own server",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_options"
+     },
+     "ca_file": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "a trust anchor; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict; tls.h:FF_TLS_CLIENT_OPTIONS"
+     },
+     "cafile": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "an alias of ca_file; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/tls.h:FF_TLS_CLIENT_OPTIONS"
+     },
+     "tls_verify": {
+      "class": "pinned",
+      "type": "boolean",
+      "why": "0 would turn the peer check off; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls); the pin block appends tls_verify=1 and the read-back refuses any other value or a case shadow",
+      "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict; tls.h:FF_TLS_CLIENT_OPTIONS"
+     },
+     "verify": {
+      "class": "pinned",
+      "type": "boolean",
+      "why": "an alias of tls_verify; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/tls.h:FF_TLS_CLIENT_OPTIONS"
+     },
+     "cert_file": {
+      "class": "allowed",
+      "type": "string",
+      "why": "a client certificate, the user's own; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict"
+     },
+     "cert": {
+      "class": "allowed",
+      "type": "string",
+      "why": "an alias of cert_file; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/tls.h:FF_TLS_CLIENT_OPTIONS"
+     },
+     "key_file": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the client certificate's key; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict"
+     },
+     "key": {
+      "class": "allowed",
+      "type": "string",
+      "why": "an alias of key_file; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls) (crypto's key of that name is an AES key)",
+      "evidence": "READ n9.1 libavformat/tls.h:FF_TLS_CLIENT_OPTIONS"
+     },
+     "verifyhost": {
+      "class": "forbidden",
+      "type": "string",
+      "why": "checks the peer against a name the setter gives; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict"
+     }
+    }
+   },
+   "demuxer=webvtt": {
+    "header": "WebVTT demuxer",
+    "options": {
+     "kind": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the subtitle stream's disposition: a label",
+      "evidence": "READ n9.1 libavformat/webvttdec.c:webvtt_read_header"
+     }
+    }
+   }
   }
  }
 }

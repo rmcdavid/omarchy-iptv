@@ -8659,6 +8659,42 @@ checkCall("D-SINK-122's sibling: a key that folds to rtsp_transport but is spell
     .map(t => Model.mpvArgWarnings([t]).length),
   [1, 1, 0, 0])
 
+// F-GATE-37 (2026-12-11): every FFmpeg key a demuxer map reaches is
+// classified in the fixture's ffmpegSections, which the mpv option guard
+// holds against the installed ffmpeg. The model's filter refuses a token for
+// exactly the keys a section refuses, and keeps the allowed and warned ones;
+// n/a keys are read by no open the player makes. The python suite holds the
+// helper's filter to the same.
+checkCall("F-GATE-37: a --demuxer-lavf-o token is refused exactly for the pinned, forbidden and removed keys of every section, and kept for the allowed and warned",
+  () => {
+    const wrong = []
+    let judged = 0
+    for (const [topic, section] of Object.entries(mpvOptions.ffmpegSections.sections)) {
+      for (const [key, entry] of Object.entries(section.options)) {
+        if (entry.class === "n/a") continue
+        judged++
+        const refused = Model.splitMpvArgs("--demuxer-lavf-o-append=" + key + "=1").rejected.length === 1
+        if (refused !== ["pinned", "forbidden", "removed"].includes(entry.class)) wrong.push(topic + " " + key)
+      }
+    }
+    return { wrong, enough: judged >= 180 }
+  },
+  { wrong: [], enough: true })
+// D-SINK-124 (http's `method`, which a CR LF in its value turns into a
+// rewritten request line) and D-SINK-125 (mov's `enable_drefs`, whose
+// references open outside the relay, and `use_absolute_path`, which lets one
+// name any host): refused in every spelling by the words method, drefs and
+// absolute_path; the helper's read-back removes the keys.
+checkCall("D-SINK-124/125: a --demuxer-lavf-o token naming method, enable_drefs or use_absolute_path is refused in every spelling and case; the user's other http and mov keys are kept",
+  () => ["--demuxer-lavf-o=method=GET", "--demuxer-lavf-o-append=METHOD=POST", "--demuxer-lavf-o-set=\"method\"=GET",
+    "--demuxer-lavf-o-add=%6%method=GET", "--demuxer-lavf-o=live_start_index=-1,method=GET",
+    "--demuxer-lavf-o=enable_drefs=1", "--demuxer-lavf-o-append=Enable_Drefs=1",
+    "--demuxer-lavf-o=use_absolute_path=1", "--demuxer-lavf-o-append=USE_ABSOLUTE_PATH=1",
+    "--demuxer-lavf-o=enable_drefs=1,use_absolute_path=1",
+    "--demuxer-lavf-o=ignore_editlist=1,user_agent=u,headers=X-A:b", "--demuxer-lavf-o-append=seekable=0"]
+    .map(t => Model.splitMpvArgs(t).rejected.length),
+  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
+
 // ---- MPV_RESERVED (ARCHITECTURE-PLAYER.md 4.12, plus D-SINK-2) ----
 const RESERVED_ADDED = ["--log-file", "--dump-stats", "--stream-record", "--save-position-on-quit", "--watch-later-dir", "--osd-msg1", "--osd-msg2", "--osd-msg3", "--term-status-msg", "--screenshot-template"]
 // D-SINK-2 added an eleventh, `--include`: it loads a config file, and a

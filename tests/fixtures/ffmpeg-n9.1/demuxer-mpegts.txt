@@ -1,0 +1,11 @@
+Demuxer mpegts [MPEG-TS (MPEG-2 Transport Stream)]:
+mpegts demuxer AVOptions:
+  -resync_size       <int>        .D......... set size limit for looking up a new synchronization (from 0 to INT_MAX) (default 65536)
+  -fix_teletext_pts  <boolean>    .D......... try to fix pts values of dvb teletext streams (default true)
+  -scan_all_pmts     <boolean>    .D......... scan and combine all PMTs (default auto)
+  -skip_unknown_pmt  <boolean>    .D......... skip PMTs for programs not advertised in the PAT (default false)
+  -merge_pmt_versions <boolean>    .D......... reuse streams when PMT's version/pids change (default false)
+  -max_packet_size   <int>        .D......... maximum size of emitted packet (from 184 to 1.07374e+09) (default 204800)
+
+
+Exiting with exit code 0

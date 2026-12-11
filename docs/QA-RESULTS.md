@@ -43204,3 +43204,363 @@ Python count does not move, a vector being no test.
   construction (kept tokens travel in the include file); each vector's
   content is held by its rejects check and by the Python include-lines
   check.
+
+## F-GATE-37: every FFmpeg key the demuxer map reaches, classified (2026-12-11)
+
+The lead's call E1 under the owner's standing authority of 2026-11-09:
+F-GATE-37 widened from the two sections it was filed for ("URLContext" and
+"AVFormatContext" in `ffmpeg -h full`) to every section a
+`--demuxer-lavf-o` key can configure on a stream the player opens. Built by
+the fgate37 build lane on the fgate37 branch, off dev f497078d; unreleased.
+Three read-only readers (groups A-D) proposed a class for each key and
+three findings; their output was taken as proposals: each class below was
+checked against the saved listing and the cited source, and each finding
+was measured before it was filed.
+
+### What a demuxer map reaches, and the sections read
+
+READ in mpv v0.42.0's demux/demux_lavf.c and FFmpeg n9.1's libavformat:
+mpv hands the map to `avformat_open_input`, so a key reaches the format
+context's generic options (AVFormatContext) and the demuxer's private
+ones; mpv's `nested_io_open` copies the map into every nested open that is
+handed an options dictionary, so through a demuxer's opener a key also
+reaches the URLContext's generic options, the AVIOContext's, and the
+private options of the protocol opened. So the guard reads:
+
+- `ffmpeg -h full`, of which it keeps only the AVFormatContext,
+  AVIOContext and URLContext sections;
+- `ffmpeg -h protocol=X` for every protocol on the helper's
+  `MPV_PROTOCOL_WHITELIST` and `MPV_RTSP_PROTOCOLS` but tls, which
+  `ffmpegTls` holds as before;
+- `ffmpeg -h demuxer=X` for every format on `MPV_FORMAT_WHITELIST`.
+
+The three lists are taken from the helper by call (the guard loads
+`bin/omarchy-iptv` with no bytecode written), so a protocol or a format
+added to a list is a section the fixture must classify. The listings, as
+the installed ffmpeg n9.1 prints them, are saved under
+`tests/fixtures/ffmpeg-n9.1/` for the tests (26 files; `full.txt` trimmed
+to the three sections). Shapes the reader had to know, MEASURED in those
+listings: `-h protocol=data` and `-h protocol=httpproxy` answer `Unknown
+protocol` (no option class); `-h demuxer=matroska`, `aac` and `ogg` print
+their `Demuxer` line and no AVOptions block; several sections share a
+header (`(live) flv/kux demuxer` for flv and live_flv, `generic raw
+demuxer` for ac3, eac3 and flac); a constant is indented five spaces and
+has no dash; `Exiting with exit code 0` ends a section.
+
+| Section | Header | Printed | allowed | n/a | pinned | forbidden | removed | warned | Unprinted |
+|---|---|---|---|---|---|---|---|---|---|
+| AVFormatContext | `AVFormatContext` | 40 | 28 | 9 | 2 | 1 | 0 | 0 | 0 |
+| AVIOContext | `AVIOContext` | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| URLContext | `URLContext` | 4 | 1 | 0 | 1 | 1 | 1 | 0 | 0 |
+| protocol=http | `http` | 33 | 25 | 5 | 0 | 2 | 1 | 0 | 5 |
+| protocol=https | `https` | 33 | 25 | 5 | 0 | 2 | 1 | 0 | 5 |
+| protocol=tcp | `tcp` | 10 | 8 | 0 | 0 | 1 | 1 | 0 | 0 |
+| protocol=crypto | `crypto` | 6 | 4 | 2 | 0 | 0 | 0 | 0 | 0 |
+| protocol=data | none (Unknown protocol) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| protocol=httpproxy | none (Unknown protocol) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| protocol=rtp | `rtp` | 18 | 0 | 18 | 0 | 0 | 0 | 0 | 0 |
+| protocol=udp | `udp` | 19 | 0 | 19 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=hls | `hls demuxer` | 12 | 11 | 0 | 0 | 0 | 1 | 0 | 0 |
+| demuxer=dash | `dash` | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=mpegts | `mpegts demuxer` | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 4 |
+| demuxer=mov | `mov,mp4,m4a,3gp,3g2,mj2` | 18 | 16 | 0 | 0 | 0 | 2 | 0 | 0 |
+| demuxer=matroska | none (no AVOptions block) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=flv | `(live) flv/kux demuxer` | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=live_flv | `(live) flv/kux demuxer` | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=mp3 | `mp3` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=aac | none (no AVOptions block) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=ac3 | `generic raw demuxer` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=eac3 | `generic raw demuxer` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=ogg | none (no AVOptions block) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=flac | `generic raw demuxer` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=asf | `asf demuxer` | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| demuxer=rtsp | `RTSP demuxer` | 20 | 13 | 0 | 2 | 3 | 1 | 1 | 0 |
+| demuxer=webvtt | `WebVTT demuxer` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+In all, 237 printed keys in 27 sections, and 14 entries the listing does
+not print, held by name (below and F-GATE-38).
+
+### The classes, and how each was decided
+
+Six classes, each a statement about what the helper does with a key:
+`allowed` (a token or an mpv.conf line may set it; its `why` says what
+bounds it), `n/a` (no open the player makes reads it from this map: an
+encoder's, a muxer's, a capture device's, an export, or a context the map
+never reaches), `pinned` (the pin block sets it after the user's tokens and
+the read-back requires that value and refuses a case shadow), `forbidden`
+(refused as a token; the read-back judges it as its set says), `removed`
+(refused as a token and removed by name in any ASCII case before every
+load and on adoption: `DEMUXER_FORMAT_FORBIDDEN`), and `warned` (kept, with
+the PO-10 warning). A token is refused when its ASCII-folded text holds a
+word of `MPV_DEMUXER_TLS_WORDS`, so a pinned, forbidden or removed key that
+no word catches would be kept, and an allowed key a word catches would be
+refused: the guard is red on both. The map is flat, so a name has one class
+wherever it is printed, `ffmpegTls` included, `n/a` apart.
+
+Every entry carries a one-line `why` and an `evidence` tag: 237 are READ
+(an n9.1 or v0.42.0 source file and function, or the helper's own), 14
+MEASURED (who and when, then what was read). The classes of note:
+
+- `ffmpegFormat`, D-SINK-55's section, is folded into `ffmpegSections` and
+  its seven decisions kept: `protocol_whitelist` and `format_whitelist`
+  pinned (AVFormatContext; `protocol_whitelist` on the URLContext and
+  AVIOContext too), `protocol_blacklist` forbidden (it can only narrow, so
+  the read-back leaves it), `seg_format_options` (hls), `listen_timeout`
+  (tcp and rtsp) and `prefer_libcurl` (URLContext) removed;
+  `format_blacklist`, which no n9.1 section prints, stays a word
+  (`wordsWithoutKey`). `ffmpegTls` stays as it was: its words are the ones
+  both mirrors and the node suite read, and its section is `-h
+  protocol=tls`.
+- D-SINK-121's `recursion_limit` (AVFormatContext, new in n9.1, default
+  10): allowed. It bounds how deep a demuxer may be opened nested; each
+  child still runs under the pinned lists (READ in `avformat_open_input`
+  and `ff_copy_whiteblacklists`).
+- rtsp: `tls_verify` and `verify` pinned, `ca_file`, `cafile` and
+  `verifyhost` forbidden, because `copy_tls_opts_dict` hands them to the
+  TLS of rtsps and of the https tunnel (READ), so they take the class the
+  tls protocol's key of that name has; `rtsp_transport` warned (D-SINK-53,
+  D-SINK-65); `rtsp_flags` allowed, its listen bit binding nothing on n9.1
+  without `listen_timeout`, which is removed (READ; measured on n9.0 by
+  lane-p2a).
+- rtp's 18 and udp's 19 keys are `n/a`: rtsp builds its rtp options itself
+  (`map_to_opts`) and puts its ports in the URL, rtp opens udp with no
+  options, and mpv opens a udp:// channel through its stream layer with
+  `--stream-lavf-o`, which is reserved (READ).
+- http's and https's keys FFmpeg writes into the header block --
+  `user_agent`, `referer`, `content_type`, `headers` -- stay allowed. A CR
+  LF in one can end the header block and start a second request on the
+  connection but cannot change the first one's target, and the relay sends
+  a later request on a kept connection only to the host and port it judged
+  first (READ in bin/helper/12-relay.py, `proxy_connection`). `method` is
+  the one key written BEFORE the target, which is D-SINK-124.
+- The 14 unprinted entries (`listed: false`): http's and https's
+  `mime_type`, `http_version`, `icy_metadata_headers`,
+  `icy_metadata_packet` and `metadata` (export or read-only, so `n/a`),
+  and mpegts's `skip_changes` and `skip_clear` (flags 0, settable, parsing
+  only: allowed) and `ts_id` and `ts_packetsize` (export, read-only:
+  `n/a`). READ in their option tables; the listings lack them (MEASURED).
+  The guard is red if one starts being printed; it cannot see a new one
+  (F-GATE-38).
+
+### The guard
+
+`scripts/check-mpv-options.py`, the gate's "mpv option guard", reads the
+listings from the installed ffmpeg, or from a directory of saved listings
+(`--ffmpeg-listing DIR`, the tests' path), and is red on:
+
+- a printed key the fixture does not classify, in any section;
+- a fixture key the listing no longer prints, `ffmpegTls`'s included (new:
+  the TLS half had held only the other direction);
+- a section the helper's lists reach that the fixture lacks, and a
+  classified section no list reaches;
+- a printed header other than the fixture's, a section the listing does
+  not print, a type that moved, an unprinted key that is now printed;
+- a class outside the six, a name with two classes, an entry with no
+  `why` or `evidence`;
+- a pinned, forbidden or removed key no word catches by its ASCII fold, an
+  allowed key a word catches, a word that catches no refused key and is not
+  in `wordsWithoutKey`;
+- a removed key the read-back does not remove, a pinned key not in
+  `DEMUXER_PINNED_KEYS`, a warned key other than the helper's
+  `MPV_RTSP_TRANSPORT_KEY`, and a key of the read-back's sets nothing
+  classifies so;
+- `ffmpegTls`'s words not the helper's, and a helper that does not load.
+
+With no ffmpeg it says so in a note and is not red. Its ok line on this
+machine (about 2.7 s):
+
+```
+mpv option guard: 936 options classified (allowed 856, reserved 41, pinned 26, warned 5, base 8) against mpv v0.42.0; 16 FFmpeg TLS keys classified; 237 FFmpeg keys a demuxer map reaches classified in 27 sections (allowed 154, n/a 58, pinned 6, forbidden 10, removed 8, warned 1), 14 unprinted held
+```
+
+`scripts/check.sh` holds the count to a new floor, `FFMPEG_KEYS_MIN` 237,
+judged only when ffmpeg is installed.
+
+### Findings
+
+- **D-SINK-124 (P4)**: http's `method`, written raw before the request
+  target (READ in n9.1's `http_connect`), was neither refused as a token
+  nor removed by the read-back, so a value holding CR LF rewrote a nested
+  plain-http request's line. Only another client of the player's 0600
+  socket can put a line break in it. Reader B's finding.
+- **D-SINK-125 (P3)**: mov's `enable_drefs` made the player open the
+  external references a provider's file names through `io_open` with no
+  options, so with no proxy, past the relay, and with `use_absolute_path`
+  beside it on any host the file names. docs/ARCHITECTURE-PLAYER.md
+  4.12.2's mov row said a reference "is a local path", true only of an
+  absolute one. Reader C's finding.
+- **F-GATE-38 (P4, open)**: `ffmpeg -h` prints only options flagged for
+  decoding or encoding, so the guard cannot see a new unprinted key.
+
+Neither defect is reachable by a provider alone (both keys default to
+off; a channel URL's query is not read as options, D-HOST-21) and neither
+turns a TLS check off: an https reference opened with no options still
+verifies its peer, `tls_verify` defaulting to true at n9.1 (READ in `ffmpeg
+-h protocol=tls`), and the pinned protocol list still applies to it. Two
+findings with code, within E1's cap of three.
+
+### The measurement: relay rig R24 and R25, before and after
+
+Both findings were first measured in a throwaway headless mpv 0.42.0
+inside `unshare -rn` (scratch, not kept; there the reference was fetched
+with `Lavf/63.16.100`, FFmpeg's own User-Agent, where the channel's request
+carried mpv's, and the pathless arm's from 127.0.0.1:80), then built into
+`tests/relay_rig.py`, run by `scripts/dev-harness/relay-scenario.sh live`:
+a real headless mpv 0.42.0 with FFmpeg n9.1 inside `unshare -rn`, literal
+addresses only, nothing looked up by name, core limit 0, a scratch HOME and
+runtime folder, no display variables, under the heavy lock.
+
+- R24 (D-SINK-124), two arms, each started on the direct stream "C1
+  same-host 302" and zapped to the all-public "C11 HLS control", its
+  connections accounted against the relay's upstream count (R23's
+  `Account`): another IPC client writes `method` = `GET
+  http://11.0.0.1:18085/r24/leak HTTP/1.1` CR LF `X-R24:` into the map
+  after the start; and an mpv.conf line `demuxer-lavf-o=method=POST`.
+  Checks: the map holds no key folding to `method` once the read-back has
+  run, the channel plays with at least two segments served, ka logs
+  nothing under `/r24/`, and every connection the provider accepted is one
+  the relay made.
+- R25 (D-SINK-125), two arms over an mp4 (h264 and aac, moov after mdat)
+  whose first track's data reference is rewritten to a QuickTime alias, as
+  `mov_read_dref` reads one, served with byte ranges: a relative alias
+  (`Vol:a:r25:x.mov`, put beside the channel as `/r25/x.mov`) from the
+  token `--demuxer-lavf-o-append=enable_drefs=1`; and, from an mpv.conf
+  line setting both keys, an alias naming `127.0.0.1` two levels down on
+  the pathless channel `http://11.0.0.1:18080`, which `use_absolute_path`
+  lets name another host. A new server, trap80, listens on 127.0.0.1:80.
+  Checks: the token dropped, neither key in the map once the read-back has
+  run, the channel plays, the provider serves no `/r25/x.mov`, trap80
+  logs nothing and accepts nothing, and every connection the provider
+  accepted is one the relay made.
+
+- **Before, MEASURED on f497078d's helper** (`--baseline f497078d`,
+  transcript `relay-20261211-143854-963865.out`): relay-scenario 213
+  passed, 15 failed (rig 212 passed, 15 failed; 26 mpv and 26 relay
+  processes started; crash journal 6 before and 6 after). R24's CR LF arm:
+  ka served `GET /r24/leak` six times, the relay made 7 upstream
+  connections while the provider accepted 1, no segment was served and
+  time-pos did not move. R24's POST arm: the map held `method`, no segment
+  was served, the channel did not play. R25's token arm: the token was
+  kept (only the rig's usual `--rtsp-transport` warning), the map held
+  `enable_drefs`, the provider served `GET /r25/x.mov` and accepted two
+  connections where the relay made one; the channel played. R25's mpv.conf
+  arm: the map held both keys and trap80, on this machine's port 80,
+  served `GET /x.mov`; the channel played. Every other check green.
+- **After, MEASURED on the tree** (transcript
+  `relay-20261211-144441-973082.out`): relay-scenario 228 passed, 0 failed
+  (rig 227 passed; 26 mpv and 26 relay processes; crash journal 6 before
+  and 6 after). R24: relay upstream +7 and provider +7 in both arms, ka
+  logged nothing. R25: no `/r25/x.mov`, nothing on port 80, relay upstream
+  +1 and provider +1 in both arms.
+
+### The fix
+
+- The words `method`, `drefs` and `absolute_path` join
+  `MPV_DEMUXER_TLS_WORDS` in both mirrors (bin/helper/07-player.py,
+  model/build.mjs), so a `--demuxer-lavf-o` token naming one is refused in
+  every spelling and letter case; `--stream-lavf-o` stays reserved.
+- `method`, `enable_drefs` and `use_absolute_path` join
+  `DEMUXER_FORMAT_FORBIDDEN`, so `secure_player` removes them, under their
+  own spelling and in any ASCII case, before every load and on adoption,
+  and `demuxer_tls_unsafe` counts them.
+- README's `mpvArgs` row names the three, says they were accepted up to
+  and including 0.21.0, and that they are removed from the user's own mpv
+  config's settings before every channel.
+- docs/ARCHITECTURE-PLAYER.md 4.12.2 gains a dated bracket correcting the
+  mov row.
+
+### The tests, and red first
+
+Python 3405 -> 3422, node 4391 -> 4395, relay-scenario 201 -> 228.
+
+- test_mpv_options.py, 24 -> 39. Eight new gate tests run the guard on the
+  saved listings with one edit each: a new key in each kind of section
+  (AVFormatContext, AVIOContext, URLContext, http, data, udp, hls,
+  matroska, rtsp), a key and a section the listing drops, a refused key no
+  word catches and an allowed key one does, a class the helper does not
+  carry out or a name with two, a section the helper's lists reach and the
+  fixture lacks, a type, header or unprinted key that moved, no ffmpeg (a
+  note), and a helper that does not load. Five reader tests call the
+  guard's parsers on the saved listings (rule 12). Two classification
+  tests hold the helper's filter to the sections, every non-`n/a` key of
+  every section refused exactly when its class is a refusal, and the three
+  new keys refused and removed.
+- test_mpv.py, 79 -> 80: the read-back removes `method`, `enable_drefs`
+  and `use_absolute_path`, in any case, before the load and leaks nothing
+  (four subtests and a refused player answering `tls_unverified`); and
+  eleven new rows in the reading table, the last of allowed keys counting 0.
+- test_player.py, 179 -> 180: the probe migrates an adopted player whose
+  map holds them.
+- Model.test.js: the model's filter refuses a token exactly for the
+  refused keys of every section (181 keys judged); the three keys refused
+  in every spelling and case, the user's other http and mov keys kept; and
+  a shared argv vector in tests/fixtures/player-argv.json (its argv and
+  rejects checks).
+
+Red first (rule 11):
+
+- On f497078d's guard (the tree with only scripts/check-mpv-options.py
+  put back): test_mpv_options 39 ran, 31 red (26 failures, 5 errors),
+  among them all thirteen new gate and reader tests; the 8 green are 6
+  older tests and the 2 classification tests, which read the helper.
+- 28 one-decision mutants of the new guard (each drops or bends one check:
+  the unclassified-key, dropped-key, no-word, allowed-word, read-back,
+  class-set, two-classes, missing-section, unreached-section, type,
+  header, now-printed, no-ffmpeg, constant-reading, unknown-shape, rtsp
+  list, tls dropped-key, words, section-end, no-such-demuxer, warned,
+  pinned, forbidden-set, removed-set, spare-word, helper-load,
+  one-word-header and merged-section decisions): every one red, on 1 to 6
+  tests, and every new gate and reader test red on at least one. The
+  first run left five mutants green (the constant-reading, pinned,
+  forbidden-set, spare-word and helper-load decisions); the tests were
+  extended until each went red.
+- On f497078d's helper (the tree with bin/helper/07-player.py,
+  bin/omarchy-iptv and model/build.mjs put back): test_mpv_options 13
+  failures over 39 tests (both classification tests, the four subtests for `method` twice,
+  `enable_drefs` and `use_absolute_path`, and the gate tests whose fixture
+  now names the new words); test_mpv 15 failures over 80 (ten table rows, the
+  eleventh, of allowed keys, green on both sides; five in the new read-back
+  test); test_player 2 red of 180 (the adoption test and
+  the shared argv vectors); Model.test.js 6 failures of 4395: the two new
+  checks, the vector's rejects check and the existing words check, plus
+  two D-REL-16 checks that read git and are red in any copy without
+  `.git` (the tree copied the same way: those 2 failures and no other).
+  The vector's argv check is green on both sides by construction, as for
+  every earlier vector (kept tokens travel in the include file).
+- relay-scenario: 15 red on f497078d's helper, 0 on the tree (above).
+
+### Rule 15's search
+
+- Keys written raw into a request: `method` precedes the target; the
+  header-block keys (`user_agent`, `referer`, `content_type`, `headers`)
+  follow it and cannot move it (above; their `why`s now say so);
+  `cookies` go only to the host each names (READ `get_cookies`);
+  `post_data` forces a body the relay refuses on plain http and over https
+  reaches only the origin the relay judged (READ `relay_parse_head`);
+  `auth_type` basic fails closed at the relay's 407.
+- Opens made with no options: the 4.12.2 table's search (READ at n9.0.2
+  and again at n9.1 by D-HOST-21) lists the admitted demuxers that open
+  another URL: hls and dash pass their options dictionary (and so mpv's
+  map and the relay's proxy), rtsp's children read from memory, and mov's
+  references are the one opened with none. That search was not re-read
+  this round beyond mov.c.
+- Other keys that change what a demuxer opens: each admitted demuxer's
+  keys are classified above, the decryption keys and extension lists
+  among them, each `why` saying where its opens go.
+
+### What stays open
+
+- F-GATE-38 (P4): a new key `-h` does not print passes the guard.
+  Proposed, not built: enumerate each class with `av_opt_next` through
+  ctypes on the installed libavformat.
+- INFERRED, not run: D-SINK-124 and D-SINK-125 on 0.20.0 and 0.21.0, whose
+  filter and read-back refuse neither (READ), with mpv 0.41.
+- Reader D's note, not verified by this lane and given no id: that mpv
+  0.42.0 hands an `rtp://` channel to FFmpeg's rtp demuxer, which is off
+  the pinned format list, where 4.12.2's rtp row measured mpv 0.41.0
+  playing it through its stream layer as mpegts; the helper's comment
+  that "a udp, rtp or srt channel needs nothing from it"
+  (`MPV_PROTOCOL_WHITELIST`) was measured on 0.41.0. The lead's to
+  measure, file or drop.
+- The https half of D-SINK-125 is READ, not run: the rig's references are
+  plain http.

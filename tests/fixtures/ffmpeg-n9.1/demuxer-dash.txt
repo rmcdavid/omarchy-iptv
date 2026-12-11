@@ -1,0 +1,9 @@
+Demuxer dash [Dynamic Adaptive Streaming over HTTP]:
+dash AVOptions:
+  -allowed_extensions <string>     .D......... List of file extensions that dash is allowed to access (default "aac,m4a,m4s,m4v,mov,mp4,webm,ts")
+  -cenc_decryption_key <string>     .D......... Media default decryption key (hex)
+  -cenc_decryption_keys <string>     .D......... Media decryption keys by KID (hex)
+  -max_reload        <int>        .D......... Maximum number of manifest reloads in get_current_fragment() before giving up (from 0 to INT_MAX) (default 100)
+
+
+Exiting with exit code 0

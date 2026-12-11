@@ -28,6 +28,32 @@ it is classified, and every key the fixture forbids or pins must contain one
 of the words the token filter refuses (MPV_DEMUXER_TLS_WORDS), so the two
 layers cover the same keys.
 
+F-GATE-37 (2026-12-11; the lead's call E1 under the owner's standing
+authority of 2026-11-09): and EVERY other section such a key can configure
+on a stream the player opens -- `ffmpeg -h full`'s AVFormatContext,
+AVIOContext and URLContext, `-h protocol=X` for every protocol on the
+helper's MPV_PROTOCOL_WHITELIST and MPV_RTSP_PROTOCOLS but tls, and
+`-h demuxer=X` for every format on its MPV_FORMAT_WHITELIST -- against the
+fixture's ffmpegSections. The lists, the words, the fold and the read-back's
+sets are the helper's own, loaded from bin/omarchy-iptv by call (rule 13),
+never a copy:
+
+  RED   a key a section prints that the fixture does not classify, a
+        section a list reaches that the fixture lacks (or the reverse), a
+        fixture key the listing no longer prints, a printed key's type or a
+        section's header that is not what the fixture says
+  RED   a class outside the six, a key with no `why` or `evidence`, a name
+        with two classes (n/a aside, ffmpegTls included), a pinned,
+        forbidden or removed key no word catches by its ASCII fold, an
+        allowed key one does, a word that catches no refused key and is not
+        in `wordsWithoutKey`, the fixture's words not the helper's, and a
+        class the helper's sets do not carry out (removed and the read-back's
+        two sets, pinned and DEMUXER_PINNED_KEYS, warned and
+        MPV_RTSP_TRANSPORT_KEY)
+
+A key FFmpeg does not print (`listed: false`) is held unprinted; a NEW key
+of that kind is invisible to any `-h` listing (F-GATE-38, open).
+
 mpv runs WINDOWLESS and touches nothing of the user's: `--no-config`, no
 DISPLAY / WAYLAND_DISPLAY / DBUS_SESSION_BUS_ADDRESS, HOME and every XDG
 directory in a temporary directory removed afterwards, RLIMIT_CORE 0, a 30 s
@@ -35,11 +61,18 @@ timeout. `--list-options` opens no file and no window.
 
 Exit 0 green, 1 red, 77 when mpv is not installed (scripts/check.sh turns 77
 red unless MPV_OPTIONS_SKIP_OK=1, the LOGO_PREFLIGHT_SKIP_OK shape).
-`--listing FILE` and `--ffmpeg-listing FILE` read saved output instead of
-running the programs (the unit tests use them). Stdlib only, ASCII only.
+`--listing FILE` and `--ffmpeg-listing DIR` read saved output instead of
+running the programs (the unit tests use them): DIR holds `full.txt` and
+`protocol-X.txt` / `demuxer-X.txt` for each `-h protocol=X` and
+`-h demuxer=X`, tls's among them, and a missing file reads as a listing that
+printed nothing; tests/fixtures/ffmpeg-n9.1/ is the installed n9.1's. With
+no ffmpeg on PATH the FFmpeg half is a note, never red. Stdlib only, ASCII
+only.
 """
 from __future__ import annotations
 
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -55,6 +88,14 @@ CLASSES = ("allowed", "reserved", "pinned", "warned", "base")
 STRINGY = ("String", "String list", "Key/value list", "Object settings list", "alias", "removed", "Print")
 FFMPEG_CLASSES = ("allowed", "forbidden", "pinned")
 LIST_SUFFIX = re.compile(r"-(add|append|set|pre|clr|del|remove|toggle)$")
+HELPER = os.path.join(ROOT, "bin", "omarchy-iptv")
+# F-GATE-37: the sections `ffmpeg -h full` prints that a demuxer map reaches,
+# the classes of ffmpegSections, and the ones a token must be refused for.
+GENERIC_SECTIONS = ("AVFormatContext", "AVIOContext", "URLContext")
+SECTION_CLASSES = ("allowed", "n/a", "pinned", "forbidden", "removed", "warned")
+REFUSED_CLASSES = ("pinned", "forbidden", "removed")
+SECTION_HEAD = re.compile(r"^(\S.*) AVOptions:$")
+SECTION_KEY = re.compile(r"^  -(\S+)(?:\s+<([^>]*)>)?")
 
 
 def parse_listing(text: str) -> dict[str, dict[str, str]]:
@@ -98,6 +139,187 @@ def parse_ffmpeg_tls(text: str) -> list[str]:
     return names
 
 
+def parse_sections(text: str) -> list[tuple[str, dict[str, str]]]:
+    """An `ffmpeg -h` listing -> [(header, {key: type})], in order: each
+    `<header> AVOptions:` line opens a section, each `  -name <type>` line in
+    it is a key (a constant, indented further, is a value and not a key), and
+    any other unindented line ends it. A `  -` line with no type reads as
+    type `?`, so a shape this reader does not know is a key, not a skip."""
+    out: list[tuple[str, dict[str, str]]] = []
+    keys: dict[str, str] | None = None
+    for line in text.splitlines():
+        head = SECTION_HEAD.match(line)
+        if head:
+            keys = {}
+            out.append((head.group(1), keys))
+            continue
+        if keys is None:
+            continue
+        key = SECTION_KEY.match(line)
+        if key:
+            keys[key.group(1)] = key.group(2) or "?"
+        elif line.strip() and not line.startswith(" "):
+            keys = None
+    return out
+
+
+def load_helper(path: str):
+    """bin/omarchy-iptv as a module, its lists and sets read by call (rule
+    13). No bytecode is written beside it (F-HARNESS-116's reason)."""
+    loader = importlib.machinery.SourceFileLoader("omarchy_iptv_guard", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("omarchy_iptv_guard", loader))
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
+
+
+def helper_topics(helper) -> list[str]:
+    """The sections a demuxer map reaches, from the helper's own lists: the
+    three generic ones, every protocol the player may open below a demuxer
+    but tls (ffmpegTls), and every format it may demux."""
+    topics = list(GENERIC_SECTIONS)
+    protocols = helper.MPV_PROTOCOL_WHITELIST.split(",") + helper.MPV_RTSP_PROTOCOLS.split(",")
+    for name in protocols:
+        if name and name != "tls" and "protocol=" + name not in topics:
+            topics.append("protocol=" + name)
+    for name in helper.MPV_FORMAT_WHITELIST.split(","):
+        if name and "demuxer=" + name not in topics:
+            topics.append("demuxer=" + name)
+    return topics
+
+
+def listing_file(topic: str) -> str:
+    return "full.txt" if topic in GENERIC_SECTIONS or topic == "full" else topic.replace("=", "-", 1) + ".txt"
+
+
+def word_for(helper, key: str) -> str:
+    folded = helper.ascii_fold(key)
+    return next((word for word in helper.MPV_DEMUXER_TLS_WORDS if word in folded), "")
+
+
+def section_fixture_problems(fixture: dict, helper) -> list[str]:
+    """ffmpegSections against itself, ffmpegTls and the helper: no ffmpeg
+    needed, so this half is red without one too."""
+    out = []
+    sections = (fixture.get("ffmpegSections") or {}).get("sections")
+    if not isinstance(sections, dict) or not sections:
+        return ["ffmpegSections: no sections -- F-GATE-37's classification is missing"]
+    tls = fixture.get("ffmpegTls") or {}
+    words = list(helper.MPV_DEMUXER_TLS_WORDS)
+    if list(tls.get("words") or []) != words:
+        out.append("ffmpegTls words %s are not the helper's MPV_DEMUXER_TLS_WORDS %s" % (tls.get("words"), words))
+    want = helper_topics(helper)
+    for topic in want:
+        if topic not in sections:
+            out.append("ffmpeg %s: not classified -- the helper's lists reach it, so add its section to ffmpegSections" % topic)
+    for topic in sections:
+        if topic not in want:
+            out.append("ffmpeg %s: classified, but no list of the helper's reaches it -- drop the section or say why" % topic)
+    classes: dict[str, set[str]] = {}
+    for key, klass in (tls.get("options") or {}).items():
+        classes.setdefault(key, set()).add(klass)
+    for topic, section in sections.items():
+        options = section.get("options") or {}
+        if section.get("header") is None:
+            if not section.get("why"):
+                out.append("ffmpeg %s: no option class recorded with no `why`" % topic)
+            if options:
+                out.append("ffmpeg %s: no option class, yet the fixture names keys for it" % topic)
+        for key, entry in options.items():
+            where = "ffmpeg %s %s" % (topic, key)
+            klass = entry.get("class")
+            if klass not in SECTION_CLASSES:
+                out.append("%s: class %r is not one of %s" % (where, klass, ", ".join(SECTION_CLASSES)))
+            if not entry.get("why") or not entry.get("evidence"):
+                out.append("%s: needs a one-line `why` and an `evidence` tag" % where)
+            if entry.get("listed", True) is not False and not entry.get("type"):
+                out.append("%s: a printed key needs the `type` the listing prints" % where)
+            if klass != "n/a":
+                classes.setdefault(key, set()).add(klass)
+            word = word_for(helper, key)
+            if klass in REFUSED_CLASSES and not word:
+                out.append("%s: %s, but no word of the token filter (MPV_DEMUXER_TLS_WORDS) catches it by its"
+                           " ASCII fold, so a token naming it is kept" % (where, klass))
+            if klass == "allowed" and word:
+                out.append("%s: allowed, but the token filter's word %r refuses every token naming it" % (where, word))
+            if klass == "removed" and helper.ascii_fold(key) not in (helper.DEMUXER_FORMAT_FORBIDDEN | helper.DEMUXER_TLS_FORBIDDEN):
+                out.append("%s: removed, but the read-back does not remove it (DEMUXER_FORMAT_FORBIDDEN)" % where)
+            if klass == "pinned" and key not in helper.DEMUXER_PINNED_KEYS:
+                out.append("%s: pinned, but it is not in the read-back's DEMUXER_PINNED_KEYS" % where)
+            if klass == "warned" and key != helper.MPV_RTSP_TRANSPORT_KEY:
+                out.append("%s: warned, but the helper warns only for %s" % (where, helper.MPV_RTSP_TRANSPORT_KEY))
+    for key, found in sorted(classes.items()):
+        if len(found) > 1:
+            out.append("ffmpeg %s: classified %s in different sections -- the map is flat, so a name has one class"
+                       % (key, " and ".join(sorted(found))))
+    for key in sorted(helper.DEMUXER_FORMAT_FORBIDDEN):
+        if "removed" not in classes.get(key, set()):
+            out.append("ffmpeg %s: the read-back removes it (DEMUXER_FORMAT_FORBIDDEN), but no section classifies it removed" % key)
+    for key in sorted(helper.DEMUXER_TLS_FORBIDDEN):
+        if "forbidden" not in classes.get(key, set()):
+            out.append("ffmpeg %s: the read-back removes it (DEMUXER_TLS_FORBIDDEN), but nothing classifies it forbidden" % key)
+    for key in sorted(helper.DEMUXER_PINNED_KEYS):
+        if "pinned" not in classes.get(key, set()):
+            out.append("ffmpeg %s: the read-back requires it (DEMUXER_PINNED_KEYS), but nothing classifies it pinned" % key)
+    refused = [key for key, found in classes.items() if found & set(REFUSED_CLASSES)]
+    spare = (fixture.get("ffmpegSections") or {}).get("wordsWithoutKey") or {}
+    for word in words:
+        catches = [key for key in refused if word in helper.ascii_fold(key)]
+        if not catches and word not in spare:
+            out.append("token filter word %r catches no pinned, forbidden or removed key -- name the key, or record it in wordsWithoutKey" % word)
+        if catches and word in spare:
+            out.append("token filter word %r is in wordsWithoutKey, yet it catches %s" % (word, ", ".join(sorted(catches))))
+    for word in spare:
+        if word not in words:
+            out.append("wordsWithoutKey %r is not a word of the token filter" % word)
+    return out
+
+
+def section_listing_problems(fixture: dict, topic: str, text: str | None) -> tuple[list[str], dict[str, str]]:
+    """One section's listing against the fixture -> (red lines, {printed key:
+    class}). `text` None is a listing that printed nothing."""
+    out: list[str] = []
+    section = ((fixture.get("ffmpegSections") or {}).get("sections") or {}).get(topic) or {}
+    options = section.get("options") or {}
+    parsed = parse_sections(text or "")
+    if topic in GENERIC_SECTIONS:
+        parsed = [item for item in parsed if item[0] == topic]
+    printed: dict[str, str] = {}
+    for _, keys in parsed:
+        printed.update(keys)
+    headers = [header for header, _ in parsed]
+    want = section.get("header")
+    if want is None:
+        if parsed:
+            out.append("ffmpeg %s: prints %s, where the fixture records no option class" % (topic, ", ".join(headers)))
+        elif topic.startswith("demuxer=") and not re.search(r"(?m)^Demuxer \S", text or ""):
+            out.append("ffmpeg %s: the listing names no such demuxer" % topic)
+        elif topic.startswith("protocol=") and "Unknown protocol" not in (text or ""):
+            out.append("ffmpeg %s: the listing neither prints its options nor says it has none" % topic)
+    elif not parsed:
+        out.append("ffmpeg %s: the listing prints no %s section" % (topic, want))
+    elif headers != [want]:
+        out.append("ffmpeg %s: the listing prints %s, the fixture says %s -- re-read the section"
+                   % (topic, " and ".join(headers), want))
+    for key in sorted(printed):
+        entry = options.get(key)
+        if entry is None:
+            out.append("ffmpeg %s %s: not classified (%s) -- a --demuxer-lavf-o key reaches it" % (topic, key, printed[key]))
+        elif entry.get("listed", True) is False:
+            out.append("ffmpeg %s %s: now printed (%s) -- classify it as a printed key with its type" % (topic, key, printed[key]))
+        elif entry.get("type") != printed[key]:
+            out.append("ffmpeg %s %s: the fixture says %s, this ffmpeg says %s -- re-classify it"
+                       % (topic, key, entry.get("type"), printed[key]))
+    for key in sorted(options):
+        if options[key].get("listed", True) is not False and key not in printed:
+            out.append("ffmpeg %s %s: the fixture classifies it, the listing no longer prints it" % (topic, key))
+    return out, {key: (options.get(key) or {}).get("class", "") for key in printed}
+
+
 def clean_env(home: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if k not in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "HYPRLAND_INSTANCE_SIGNATURE",
@@ -115,11 +337,16 @@ def no_core() -> None:
 
 
 def run_listing(argv: list[str]) -> str:
+    return run_listings([argv])[0]
+
+
+def run_listings(argvs: list[list[str]]) -> list[str]:
+    """Each argv's stdout, every one run in one temporary HOME."""
     home = tempfile.mkdtemp(prefix="mpv-options-")
     try:
-        done = subprocess.run(argv, env=clean_env(home), cwd=home, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=30, preexec_fn=no_core)
-        return done.stdout
+        env = clean_env(home)
+        return [subprocess.run(argv, env=env, cwd=home, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                               timeout=30, preexec_fn=no_core).stdout for argv in argvs]
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -152,17 +379,28 @@ def fixture_problems(fixture: dict) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    args = {"--listing": None, "--ffmpeg-listing": None, "--mpv": "mpv", "--ffmpeg": "ffmpeg", "--fixture": FIXTURE}
+    args = {"--listing": None, "--ffmpeg-listing": None, "--mpv": "mpv", "--ffmpeg": "ffmpeg", "--fixture": FIXTURE,
+            "--helper": HELPER}
     i = 0
     while i < len(argv):
         if argv[i] not in args or i + 1 >= len(argv):
-            print("usage: check-mpv-options.py [--mpv PATH | --listing FILE] [--ffmpeg PATH | --ffmpeg-listing FILE] [--fixture FILE]")
+            print("usage: check-mpv-options.py [--mpv PATH | --listing FILE] [--ffmpeg PATH | --ffmpeg-listing DIR]"
+                  " [--fixture FILE] [--helper FILE]")
             return 2
         args[argv[i]] = argv[i + 1]
         i += 2
     with open(args["--fixture"], encoding="utf-8") as fh:
         fixture = json.load(fh)
     red = fixture_problems(fixture)
+    try:
+        helper = load_helper(args["--helper"])
+    except (Exception, SystemExit) as error:  # a damaged helper refuses with SystemExit
+        helper = None
+        red.append("the helper at %s did not load (%s), so FFmpeg's sections were not judged"
+                   % (args["--helper"], type(error).__name__))
+    topics = helper_topics(helper) if helper is not None else []
+    if helper is not None:
+        red += section_fixture_problems(fixture, helper)
     if args["--listing"]:
         with open(args["--listing"], encoding="utf-8") as fh:
             listing = fh.read()
@@ -187,24 +425,54 @@ def main(argv: list[str]) -> int:
         if got["type"] == "alias" and want.get("alias") != got.get("alias"):
             red.append("%s: an alias of %s here, the fixture says %s" % (name, got.get("alias"), want.get("alias")))
     missing = sorted(set(options) - set(live))
+    # FFmpeg: tls's keys, then every section a demuxer map reaches (F-GATE-37).
+    wanted = ["protocol=tls", "full"] + [topic for topic in topics if topic not in GENERIC_SECTIONS]
+    texts: dict[str, str | None] | None
     if args["--ffmpeg-listing"]:
-        with open(args["--ffmpeg-listing"], encoding="utf-8") as fh:
-            ff_text = fh.read()
+        texts = {}
+        for topic in wanted:
+            path = os.path.join(args["--ffmpeg-listing"], listing_file(topic))
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    texts[topic] = fh.read()
+            except FileNotFoundError:
+                texts[topic] = None
     else:
         ffmpeg = shutil.which(args["--ffmpeg"])
-        ff_text = run_listing([ffmpeg, "-hide_banner", "-h", "protocol=tls"]) if ffmpeg else None
+        texts = dict(zip(wanted, run_listings([[ffmpeg, "-hide_banner", "-h", topic] for topic in wanted]))) if ffmpeg else None
     ff_note = ""
-    if ff_text is None:
-        ff_note = "; ffmpeg not installed, FFmpeg's TLS keys not checked"
+    if texts is None:
+        ff_note = "; ffmpeg not installed, FFmpeg's TLS keys and the demuxer map's sections not checked"
     else:
-        keys = parse_ffmpeg_tls(ff_text)
+        keys = parse_ffmpeg_tls(texts.get("protocol=tls") or "")
         known = (fixture.get("ffmpegTls") or {}).get("options") or {}
         if not keys:
             red.append("ffmpeg -h protocol=tls listed no option")
         for key in keys:
             if key not in known:
                 red.append("ffmpeg tls %s: not classified -- a --demuxer-lavf-o key reaches it for every HLS segment" % key)
+        for key in sorted(set(known) - set(keys)) if keys else []:
+            red.append("ffmpeg tls %s: the fixture classifies it, the listing no longer prints it" % key)
         ff_note = "; %d FFmpeg TLS keys classified" % len([k for k in keys if k in known])
+        if helper is not None:
+            section_counts = {klass: 0 for klass in SECTION_CLASSES}
+            printed_total = 0
+            for topic in topics:
+                problems, printed = section_listing_problems(
+                    fixture, topic, texts.get("full" if topic in GENERIC_SECTIONS else topic))
+                red += problems
+                printed_total += len(printed)
+                for klass in printed.values():
+                    if klass in section_counts:
+                        section_counts[klass] += 1
+            sections = (fixture.get("ffmpegSections") or {}).get("sections") or {}
+            unprinted = sum(1 for section in sections.values() for entry in (section.get("options") or {}).values()
+                            if entry.get("listed", True) is False)
+            ff_note += ("; %d FFmpeg keys a demuxer map reaches classified in %d sections (%s), %d unprinted held"
+                        % (sum(section_counts.values()), len(topics),
+                           ", ".join("%s %d" % (k, section_counts[k]) for k in SECTION_CLASSES), unprinted))
+            if sum(section_counts.values()) != printed_total:
+                ff_note += " of %d printed" % printed_total
     counts = {klass: 0 for klass in CLASSES}
     for name in live:
         klass = (options.get(name) or {}).get("class")

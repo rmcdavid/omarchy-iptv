@@ -1,0 +1,4 @@
+Demuxer aac [raw ADTS AAC (Advanced Audio Coding)]:
+    Common extensions: aac.
+
+Exiting with exit code 0

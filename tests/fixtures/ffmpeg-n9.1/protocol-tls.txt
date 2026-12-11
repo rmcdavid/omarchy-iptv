@@ -1,0 +1,20 @@
+tls AVOptions:
+  -listen            <int>        ED......... Listen for incoming connections (from 0 to 1) (default 0)
+  -http_proxy        <string>     ED......... Set proxy to tunnel through
+  -external_sock     <boolean>    ED......... Use external socket (default false)
+  -use_srtp          <boolean>    ED......... Enable use_srtp DTLS extension (default false)
+  -mtu               <int>        ED......... Maximum Transmission Unit (from 0 to INT_MAX) (default 0)
+  -cert_pem          <string>     ED......... Certificate PEM string
+  -key_pem           <string>     ED......... Private key PEM string
+  -ca_file           <string>     ED......... Certificate Authority database file
+  -cafile            <string>     ED......... Certificate Authority database file
+  -tls_verify        <boolean>    ED......... Verify the peer certificate (default true)
+  -verify            <boolean>    ED......... Verify the peer certificate (default true)
+  -cert_file         <string>     ED......... Certificate file
+  -cert              <string>     ED......... Certificate file
+  -key_file          <string>     ED......... Private key file
+  -key               <string>     ED......... Private key file
+  -verifyhost        <string>     ED......... Verify against a specific hostname
+
+
+Exiting with exit code 0

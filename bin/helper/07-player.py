@@ -298,10 +298,27 @@ MPV_RESERVED = frozenset((
 # not play and nothing passed the relay -- it failed closed, but only while
 # MPV_PROTOCOL_WHITELIST lacks `libcurl`. Refused as a token here, removed
 # and counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
+#
+# F-GATE-37 (2026-12-11; the lead's call E1 under the owner's standing
+# authority of 2026-11-09): every FFmpeg n9.1 key this map reaches is now
+# classified, and the mpv option guard holds every key it refuses to one of
+# these words. Two findings join them. `method` (D-SINK-124): http writes it
+# raw before the request target, so a value holding CR LF -- which only
+# another client of the player's socket can set -- ends the request line
+# early, and a plain-http nested request then names a host of that client's
+# choosing and carries the channel's headers and real address in a header
+# line (measured in headless mpv inside `unshare -rn`). `drefs` and
+# `absolute_path` (D-SINK-125): mov's `enable_drefs` opens the external
+# references a provider's file names through FFmpeg's own opener with no
+# options, so with no proxy, outside the relay, to the channel's own origin,
+# and `use_absolute_path` beside it lets a reference name any host on a
+# channel address with no path (both measured there: FFmpeg's own
+# User-Agent, and 127.0.0.1:80 reached). Refused as tokens here, removed and
+# counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
 MPV_DEMUXER_TLS_WORDS = ("verify", "ca_file", "cafile", "listen", "external_sock",
                          "protocol_whitelist", "protocol_blacklist",
                          "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
-                         "libcurl")
+                         "libcurl", "method", "drefs", "absolute_path")
 MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # D-SINK-55 (2026-10-29). The protocols libavformat may open BELOW a demuxer
 # -- an HLS or DASH segment and key, and whatever a sniffed format opens on its
@@ -350,7 +367,12 @@ MPV_DEMUXER_WHITELIST_KEY = "protocol_whitelist"
 # hls and dash, which open http(s) and data alone and give each segment's
 # demuxer no opener of its own, and mov, whose external references are off by
 # default and are local paths when on (measured: the colon becomes a slash,
-# and `file` is not on MPV_PROTOCOL_WHITELIST). Every other demuxer that opens
+# and `file` is not on MPV_PROTOCOL_WHITELIST). [D-SINK-125, 2026-12-11: only
+# an ABSOLUTE reference is a local path. A relative one is opened beside the
+# channel's own address, over http, with no options and so outside the
+# relay, and with `use_absolute_path` on a channel address with no path it
+# names any host (measured); `enable_drefs` and `use_absolute_path` are
+# refused and removed (DEMUXER_FORMAT_FORBIDDEN).] Every other demuxer that opens
 # what it reads -- imf, concat, sdp, rtp, sap, vobsub, mlv, image2, dvdvideo,
 # avisynth, vapoursynth, the lavfi device -- is off it (ARCHITECTURE-PLAYER
 # 4.12.1 has the whole search). Measured inside `unshare -rn` through
@@ -377,10 +399,19 @@ MPV_DEMUXER_FORMATS_KEY = "format_whitelist"
 # option guard holds the fixture's ffmpegTls to): this is a URLContext
 # option of every protocol, listen_timeout's shape -- a key no TLS listing
 # names, removed before every load and on adoption and counted by the
-# read-back (`removed` in the fixture's ffmpegFormat). A token is refused by
+# read-back (`removed` in the option classification; [F-GATE-37: its
+# ffmpegSections, which folded ffmpegFormat in]). A token is refused by
 # the word `libcurl`; an mpv.conf line or an adopted player's map reaches
 # the map, and the relay rig measured such a map failing every HLS segment.
-DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout", "prefer_libcurl"))
+# F-GATE-37 (2026-12-11): and http's `method` (D-SINK-124) and mov's
+# `enable_drefs` and `use_absolute_path` (D-SINK-125), for the reasons
+# MPV_DEMUXER_TLS_WORDS gives. A token is refused by the words `method`,
+# `drefs` and `absolute_path`; an mpv.conf line, or a map another client
+# changed at runtime (the only setter that can put a line break into
+# `method`), reaches the map, so they go by name before every load and on
+# adoption, and the relay rig observes it (R24, R25).
+DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout", "prefer_libcurl",
+                                      "method", "enable_drefs", "use_absolute_path"))
 # D-SINK-52 (owner, 2026-10-29: pin and refuse). The OSC embedded in mpv 0.41.0
 # binds the title's middle click to `show-text ${path}`, which draws the whole
 # credentialed URL on the picture and into any screenshot (read from osc.lua

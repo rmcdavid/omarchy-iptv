@@ -82,8 +82,10 @@
 #                                again, the four characters UX.md held for
 #                                every Nerd Font glyph; D-DOC-28)
 #  18. mpv option guard          (scripts/check-mpv-options.py: every option
-#                                the installed mpv lists, and every TLS key
-#                                the installed FFmpeg lists, is classified in
+#                                the installed mpv lists, every TLS key the
+#                                installed FFmpeg lists, and every key of
+#                                every FFmpeg section a demuxer map reaches
+#                                (F-GATE-37), is classified in
 #                                tests/fixtures/mpv-options.json -- a new one
 #                                is red, and so is no mpv at all unless
 #                                MPV_OPTIONS_SKIP_OK=1; D-SINK-43..46)
@@ -1072,7 +1074,15 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # in the same list by a case-spelled one, warned; red on a model whose
 # search goes on over the raw text after a quiet match (docs/QA-RESULTS.md,
 # "D-SINK-121 and D-SINK-122: the rechecks of round 2, settled").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4391}
+# 4391 -> 4395 on 2026-12-11 (F-GATE-37, fgate37): a token is refused
+# exactly for the keys every ffmpegSections section classifies pinned,
+# forbidden or removed and kept for the allowed and warned; method,
+# enable_drefs and use_absolute_path refused in every spelling and case
+# (D-SINK-124, D-SINK-125); and a shared argv vector (its argv and rejects
+# checks). On f497078d's model three red (both checks and the rejects), the
+# vector's argv check green on both sides by construction
+# (docs/QA-RESULTS.md, "F-GATE-37").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4395}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1903,7 +1913,18 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4391}
 # own spelling before the load, and the probe migrating an adopted player
 # whose map holds case shadows -- all four red on 271bfd26's helper
 # (docs/QA-RESULTS.md, "D-SINK-121 and D-SINK-122").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3405}
+# 3405 -> 3422 on 2026-12-11 (F-GATE-37, fgate37): fifteen in
+# test_mpv_options -- the guard red on a new key in each kind of section, a
+# key or a section the listing drops, a refused key no word catches, a class
+# the helper does not carry out, a section the helper's lists reach and the
+# fixture lacks, a type, header or unprinted key that moved, and a helper
+# that does not load; no ffmpeg a note; five reader tests on the saved n9.1
+# listings; two that hold the helper's filter to the sections -- and one each
+# in test_mpv and test_player, method and mov's reference keys removed before
+# the load and on adoption. The thirteen guard tests red on f497078d's guard
+# and each on one of 28 one-decision mutants of the new one; the other four
+# red on f497078d's helper (docs/QA-RESULTS.md, "F-GATE-37").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3422}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2062,7 +2083,15 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # prefer_libcurl kept and chosen, the variant fetched from the trap past
 # the relay), the fix 201 passed (docs/QA-RESULTS.md, "D-SINK-121 and
 # D-SINK-122").
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-201}
+# 201 -> 228 on 2026-12-11 (F-GATE-37, fgate37): R24, http's method in
+# the demuxer map (another client's CR LF value, an mpv.conf POST), and R25,
+# mov's references (a token's enable_drefs on a relative one, an mpv.conf
+# line with use_absolute_path on one naming 127.0.0.1:80), each zapped to
+# from a direct stream; f497078d's helper answers 213 passed, 15 failed (ka
+# fetched the injected line's /r24/leak, pub served x.mov past the relay,
+# 127.0.0.1:80 served /x.mov), the fix 228 passed (docs/QA-RESULTS.md,
+# "F-GATE-37").
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-228}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
@@ -2142,6 +2171,12 @@ DOUBLE_ENCODING_FILES_MIN=${DOUBLE_ENCODING_FILES_MIN:-405}
 # The mpv option guard (D-SINK-43..46, 2026-10-29): mpv 0.41.0 lists 899
 # option bases; a guard that classified fewer read a different mpv or none.
 MPV_OPTIONS_MIN=${MPV_OPTIONS_MIN:-899}
+# F-GATE-37 (2026-12-11): FFmpeg n9.1 prints 237 keys in the 27 sections a
+# --demuxer-lavf-o map reaches (the format, I/O and URL contexts, the
+# protocols on the helper's lists, the formats on its format list); a guard
+# that counted fewer read a different ffmpeg or skipped a section. Judged
+# only when ffmpeg is installed: without it the guard says so in a note.
+FFMPEG_KEYS_MIN=${FFMPEG_KEYS_MIN:-237}
 
 step() { printf '\n== %s\n' "$*"; }
 ok()   { printf 'ok   %s\n' "$*"; }
@@ -3411,7 +3446,7 @@ else
   cat "$dbl_log"; bad "double-encoding guard"
 fi
 
-step "mpv option guard (every mpv option and every FFmpeg TLS key is a decision)"
+step "mpv option guard (every mpv option, every FFmpeg TLS key and every key a demuxer map reaches is a decision)"
 # D-SINK-43..46 (owner, 2026-10-29: pin + classify, not a strict allowlist).
 # The reserved list was a list of the options someone had thought about, and
 # the 2026-10-29 review found eight it had not (demuxer-lavf-o for HLS,
@@ -3425,6 +3460,12 @@ step "mpv option guard (every mpv option and every FFmpeg TLS key is a decision)
 # RED unless MPV_OPTIONS_SKIP_OK=1 (the LOGO_PREFLIGHT_SKIP_OK shape).
 # Seen red on a fixture with --load-select deleted, with FFmpeg's verifyhost
 # deleted, and with the --watch-later-directory alias classified allowed.
+# F-GATE-37 (2026-12-11, the lead's call E1): it also reads `ffmpeg -h full`'s
+# format, I/O and URL contexts, `-h protocol=X` for every protocol on the
+# helper's lists and `-h demuxer=X` for every format on its format list, and
+# is red on a key the fixture does not classify, a key it classifies that the
+# listing no longer prints, a refused key no word of the token filter
+# catches, and a removed key the read-back does not remove.
 mpvopt_log=$CHECK_TMP/mpv-options.log
 python3 -I "$ROOT/scripts/check-mpv-options.py" >"$mpvopt_log" 2>&1; mpvopt_rc=$?
 if (( mpvopt_rc == 0 )); then
@@ -3433,6 +3474,9 @@ if (( mpvopt_rc == 0 )); then
     cat "$mpvopt_log"; bad "mpv option guard printed no option count at all"
   elif (( mpvopt_n < MPV_OPTIONS_MIN )); then
     cat "$mpvopt_log"; bad "mpv option guard classified $mpvopt_n option(s), expected at least $MPV_OPTIONS_MIN"
+  elif ! grep -q 'ffmpeg not installed' "$mpvopt_log" \
+      && ! (( $(grep -oE '[0-9]+ FFmpeg keys a demuxer map reaches' "$mpvopt_log" | head -1 | grep -oE '^[0-9]+' || echo 0) >= FFMPEG_KEYS_MIN )); then
+    cat "$mpvopt_log"; bad "mpv option guard counted fewer FFmpeg keys a demuxer map reaches than $FFMPEG_KEYS_MIN, or printed no count"
   else
     grep -E '^NOTE' "$mpvopt_log" || true
     ok "$(tail -1 "$mpvopt_log")"

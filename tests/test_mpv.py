@@ -1684,6 +1684,42 @@ class PinnedTlsTest(MpvTestCase):
                     server.close()
                     self.server = None
 
+    def test_f_gate_37_method_and_mov_references_are_removed_before_the_load(self):
+        """D-SINK-124 and D-SINK-125 (2026-12-11), F-GATE-37's findings. http
+        writes `method` raw before the request target, so a value holding CR
+        LF, which only another client of the socket can set, rewrote a
+        plain-http nested request's line (measured); mov's `enable_drefs`
+        opens the references a provider's file names with no options, so
+        outside the relay, and `use_absolute_path` lets one name any host
+        (measured). A token naming them is refused by their words; a map
+        that holds them -- an mpv.conf line, another client's write -- loses
+        them by name, in any ASCII case, before the load, the user's other
+        keys kept, no key or value in the reply or the journal; and a player
+        that will not let them go is not loaded into."""
+        injected = "GET http://11.0.0.9:8080/leak HTTP/1.1\r\nX-Injected:"
+        for extra in ({"method": injected}, {"enable_drefs": "1"}, {"use_absolute_path": "1", "enable_drefs": "1"},
+                      {"METHOD": "POST", "Enable_Drefs": "1"}):
+            with self.subTest(keys=sorted(extra)):
+                server = self.start(props={"demuxer-lavf-o": dict(LISTS, live_start_index="-1", **extra)})
+                try:
+                    code, _, stdout, stderr = self.play("--id", "t:espn.us")
+                    self.assertEqual(code, 0, stderr)
+                    self.assertTrue(self.loaded(server))
+                    for key in extra:
+                        remove = ["change-list", "demuxer-lavf-o", "remove", key]
+                        self.assertIn(remove, server.commands)
+                        self.assertLess(server.plain.index(remove), server.plain.index(self.LOADFILE))
+                    self.assertEqual(server.props["demuxer-lavf-o"], dict(LISTS, live_start_index="-1"))
+                    for text in list(extra) + list(extra.values()) + ["11.0.0.9", "leak"]:
+                        self.assertNotIn(text, stdout + stderr)
+                finally:
+                    server.close()
+                    self.server = None
+        server = self.start(props={"demuxer-lavf-o": dict(LISTS, method=injected)}, refuse={"demuxer-lavf-o"})
+        code, payload, _, _ = self.play("--id", "t:espn.us")
+        self.assertEqual((code, (payload.get("error") or {}).get("code")), (1, "tls_unverified"))
+        self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
+
     def test_a_player_with_reset_on_next_file_is_not_loaded_into(self):
         """D-SINK-60 (lane-p1b, 2026-10-29). mpv backs up the options
         `reset-on-next-file` names when a file STARTS and restores them when it
@@ -1925,6 +1961,15 @@ class DemuxerAndProfileReadingTest(unittest.TestCase):
                               (dict(w, prefer_libcurl="1"), 1), (dict(w, prefer_libcurl="0"), 1),
                               (dict(w, prefer_libcurl=""), 1), (dict(w, tls_verify="0", prefer_libcurl="1"), 2),
                               (dict(w, recursion_limit="100"), 0),
+                              # F-GATE-37 (2026-12-11): http's method (D-SINK-124) and mov's
+                              # enable_drefs and use_absolute_path (D-SINK-125), whatever they
+                              # hold; mov's and http's other keys are the user's.
+                              (dict(w, method="GET"), 1), (dict(w, method="GET http://h.test/x HTTP/1.1\r\nX:"), 1),
+                              (dict(w, method=""), 1), (dict(w, enable_drefs="1"), 1), (dict(w, enable_drefs="0"), 1),
+                              (dict(w, use_absolute_path="1"), 1),
+                              (dict(w, enable_drefs="1", use_absolute_path="1", method="POST"), 3),
+                              (dict(w, METHOD="GET"), 1), (dict(w, Enable_Drefs="1"), 1), (dict(w, USE_ABSOLUTE_PATH="1"), 1),
+                              (dict(w, ignore_editlist="1", headers="X-A: b", user_agent="u", seekable="0"), 0),
                               ({}, 2), ({"tls_verify": "0"}, 3),
                               (None, None), ([], None), ("tls_verify=0", None)):
             with self.subTest(options=options):

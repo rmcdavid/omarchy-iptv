@@ -633,10 +633,20 @@ var MPV_RESERVED = {
 // every HLS segment open was refused against the pinned protocol list, so it
 // failed closed, but only while that list lacks `libcurl`. The helper's
 // read-back removes the key (DEMUXER_FORMAT_FORBIDDEN).
+// F-GATE-37 (2026-12-11; the lead's call E1 under the owner's standing
+// authority of 2026-11-09): every FFmpeg n9.1 key the map reaches is
+// classified, and the mpv option guard holds every key it refuses to one of
+// these words. `method` (D-SINK-124): http writes it raw before the request
+// target, so a value holding CR LF, which only another client of the
+// player's socket can set, rewrote a plain-http nested request's line
+// (measured). `drefs` and `absolute_path` (D-SINK-125): mov's `enable_drefs`
+// opens the references a provider's file names with no options, so outside
+// the relay, and `use_absolute_path` lets one name any host (measured). The
+// helper's read-back removes all three keys.
 var MPV_DEMUXER_TLS_WORDS = ["verify", "ca_file", "cafile", "listen", "external_sock",
                              "protocol_whitelist", "protocol_blacklist",
                              "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
-                             "libcurl"]
+                             "libcurl", "method", "drefs", "absolute_path"]
 
 // D-SINK-55 (2026-10-29). The protocols libavformat may open below a demuxer:
 // an HLS or DASH segment and key, and whatever a sniffed format opens on its

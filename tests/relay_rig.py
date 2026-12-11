@@ -43,6 +43,9 @@ Servers (threads of this process, so nothing of theirs outlives it):
   rtrap   tcp 127.0.0.1:18555      an RTSP listener on this machine: no accept
   rtmps   tcp 11.0.0.1:18936       R15's rtmps server: counts and holds each
                                    connection and answers nothing
+  trap80  http://127.0.0.1:80       this machine's web port, the one a host a
+                                   mov reference names is opened on: must log
+                                   nothing (R25)
 
 Checks, each asserting the FIXED behaviour (relay-scenario.sh --baseline
 9e006be reds R1..R8, R10, R11 and the relay-only checks; the controls stay
@@ -129,6 +132,27 @@ green):
        no case shadow of a pinned key) once a read-back has run, the
        runtime arm's all-public HLS zap is the relay's alone, trap logs
        nothing under /r3/ and uproxy nothing at all
+  R24  D-SINK-124 (F-GATE-37, 2026-12-11): http's `method` in the demuxer
+       map. FFmpeg writes it raw before the request target, so a value
+       holding CR LF -- written at runtime by another IPC client, the only
+       setter that can put a line break in it -- ends a nested plain-http
+       request's line early and names a host of that client's choosing (ka,
+       under /r24/). And `method=POST` from an mpv.conf line, which the relay
+       refuses on plain http. Each zapped to from a direct stream onto the
+       all-public HLS control: the map holds no key folding to method once
+       the zap's read-back has run, the channel plays, ka logs nothing under
+       /r24/, and every connection pub accepted is one the relay made
+  R25  D-SINK-125 (F-GATE-37): mov's `enable_drefs` opens the external
+       references a file names through FFmpeg's own opener with no options,
+       so with no proxy, past the relay; `use_absolute_path` beside it lets a
+       reference on a channel address with no path name any host. An mp4 on
+       pub whose first track's data reference is an alias: a relative one
+       (opened beside the channel, pub's /r25/x.mov) from an mpvArgs token,
+       and a host one (127.0.0.1, port 80) on the pathless channel from an
+       mpv.conf line setting both keys. Zapped to from a direct stream: the
+       token is dropped, the map holds neither key once the read-back has
+       run, the channel plays, pub logs no /r25/x.mov, trap80 logs nothing,
+       and every connection pub accepted is one the relay made
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, openssl or ip is
@@ -141,6 +165,7 @@ import base64
 import http.server
 import json
 import os
+import re
 import resource
 import select
 import shutil
@@ -155,9 +180,9 @@ import time
 
 PUB_IP, LAN_IP, LO_IP = "11.0.0.1", "10.0.0.1", "127.0.0.1"
 PORTS = {"pub": 18080, "pubs": 18443, "trap": 18081, "traps": 18444, "lan": 18082, "lpl": 18083,
-         "uproxy": 18084, "ka": 18085, "rtsp": 18554, "rtrap": 18555, "rtmps": 18936}
+         "uproxy": 18084, "ka": 18085, "rtsp": 18554, "rtrap": 18555, "rtmps": 18936, "trap80": 80}
 ADDRS = {"pub": PUB_IP, "pubs": PUB_IP, "trap": LO_IP, "traps": LO_IP, "lan": LAN_IP, "lpl": LO_IP,
-         "uproxy": LO_IP, "ka": PUB_IP, "rtsp": PUB_IP, "rtrap": LO_IP, "rtmps": PUB_IP}
+         "uproxy": LO_IP, "ka": PUB_IP, "rtsp": PUB_IP, "rtrap": LO_IP, "rtmps": PUB_IP, "trap80": LO_IP}
 PUB = "http://%s:%d" % (PUB_IP, PORTS["pub"])
 PUBS = "https://%s:%d" % (PUB_IP, PORTS["pubs"])
 TRAP = "http://%s:%d" % (LO_IP, PORTS["trap"])
@@ -223,6 +248,68 @@ def file_route(rel: str, ctype: str):
         with open(os.path.join(WWW, rel), "rb") as fh:
             return 200, [("Content-Type", ctype)], fh.read()
     return route
+
+
+def range_route(rel: str, ctype: str = "video/mp4"):
+    """A file served with byte ranges (R25): mov reads its moov from the end
+    of the file, so a server that ignored `Range` would hand it the start."""
+    def route(handler):
+        with open(os.path.join(WWW, rel), "rb") as fh:
+            body = fh.read()
+        m = re.match(r"bytes=(\d+)-", handler.headers.get("Range") or "")
+        if not m:
+            return 200, [("Content-Type", ctype), ("Accept-Ranges", "bytes")], body
+        start = int(m.group(1))
+        if start >= len(body):
+            return 416, [("Content-Range", "bytes */%d" % len(body))], b""
+        return 206, [("Content-Type", ctype), ("Content-Range", "bytes %d-%d/%d" % (start, len(body) - 1, len(body)))], body[start:]
+    return route
+
+
+# R25: a QuickTime `alis` data reference, as FFmpeg's mov_read_dref reads one
+# (libavformat/mov.c at n9.1): version and flags, 10 bytes skipped, the volume
+# (a length byte and 27 bytes), 12 skipped, the file name (a length byte and
+# 63 bytes), 16 skipped, nlvl_from and nlvl_to, 16 skipped, then (type,
+# length, data) records -- type 2 the absolute path, every `:` of which FFmpeg
+# reads as `/` -- and -1 to end. mov_open_dref keeps the last nlvl_to parts of
+# the path and puts them beside the channel's own address.
+DREF_BOXES = (b"moov", b"trak", b"mdia", b"minf", b"dinf")
+
+
+def alias_entry(path: str, nlvl_from: int, nlvl_to: int) -> bytes:
+    raw = path.encode("ascii")
+    body = (b"\0" * 10 + b"\0" + b"\0" * 27 + b"\0" * 12 + bytes([len("x.mov")]) + b"x.mov".ljust(63, b"\0")
+            + b"\0" * 16 + struct.pack(">HH", nlvl_from, nlvl_to) + b"\0" * 16
+            + struct.pack(">hH", 2, len(raw)) + raw + (b"\0" if len(raw) % 2 else b"")
+            + struct.pack(">hH", -1, 0))
+    return struct.pack(">I4sI", 12 + len(body), b"alis", 0) + body
+
+
+def with_alias(data: bytes, path: str, nlvl_from: int, nlvl_to: int) -> bytes:
+    """`data` (an mp4 whose moov follows its mdat, ffmpeg's default, so no
+    chunk offset moves) with its first track's dref replaced by one alias."""
+    seen = [0]
+
+    def rebuild(off: int, end: int, where: tuple) -> bytes:
+        out = b""
+        while off < end:
+            size, kind = struct.unpack(">I4s", data[off:off + 8])
+            here = where + (kind,)
+            if kind == b"dref" and here[:2] == (b"moov", b"trak") and not seen[0]:
+                seen[0] = 1
+                payload = struct.pack(">II", 0, 1) + alias_entry(path, nlvl_from, nlvl_to)
+                out += struct.pack(">I4s", 8 + len(payload), b"dref") + payload
+            elif kind in DREF_BOXES:
+                inner = rebuild(off + 8, off + size, here)
+                out += struct.pack(">I4s", 8 + len(inner), kind) + inner
+            else:
+                out += data[off:off + size]
+            off += size
+        return out
+    out = rebuild(0, len(data), ())
+    if not seen[0]:
+        raise RuntimeError("R25: the mp4 has no track data reference to replace")
+    return out
 
 
 def redirect(location: str):
@@ -445,7 +532,7 @@ def make_media(work: str) -> dict[str, list[str]]:
     """The media and the certificates. Segment names per kind, in order."""
     certs = os.path.join(work, "certs")
     os.makedirs(certs, mode=0o700)
-    for sub in ("ts", "enc", "fmp4", "dash"):
+    for sub in ("ts", "enc", "fmp4", "dash", "r25"):
         os.makedirs(os.path.join(WWW, sub), mode=0o700)
 
     def ossl(*args):
@@ -479,6 +566,7 @@ def make_media(work: str) -> dict[str, list[str]]:
         (h264 + ["-f", "dash", "-seg_duration", "2", "-init_seg_name", "init-$RepresentationID$.m4s",
                  "-media_seg_name", "chunk-$RepresentationID$-$Number%05d$.m4s",
                  os.path.join(WWW, "dash", "manifest.mpd")], "dash"),
+        (h264 + ["-f", "mp4", os.path.join(WWW, "r25", "base.mp4")], "mp4"),
     )
     for argv, what in jobs:
         done = run(argv, timeout=120, env=env)
@@ -491,6 +579,13 @@ def make_media(work: str) -> dict[str, list[str]]:
     for name in names["ts"]:
         ossl("enc", "-aes-128-cbc", "-K", KEY_HEX, "-iv", IV_HEX, "-in", os.path.join(WWW, "ts", name),
              "-out", os.path.join(WWW, "enc", name))
+    # R25: the relative reference names x.mov beside the channel; the host
+    # reference, two levels down, names 127.0.0.1/x.mov.
+    with open(os.path.join(WWW, "r25", "base.mp4"), "rb") as fh:
+        mp4 = fh.read()
+    for name, path, levels in (("rel.mp4", "Vol:a:r25:x.mov", (1, 1)), ("abs.mp4", "Vol:a:%s:x.mov" % LO_IP, (1, 2))):
+        with open(os.path.join(WWW, "r25", name), "wb") as fh:
+            fh.write(with_alias(mp4, path, *levels))
     with open(os.path.join(WWW, "sub0.vtt"), "w") as fh:
         fh.write("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n\n00:00:00.000 --> 00:00:11.000\nrig line\n")
     return names
@@ -626,6 +721,13 @@ def routes(names: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
     chan("R17 keep-alive HLS", KA + "/ka/v.m3u8")
     # R20: an mmsh channel, refused at the parse from a public playlist.
     chan("R20 mmsh", "mmsh://%s:%d/r20/stream" % (PUB_IP, PORTS["pub"]))
+    # R25: an mp4 whose first track's data reference is an alias, relative
+    # (beside the channel) and naming a host (on the channel with no path).
+    R["pub", "/r25/stream.mp4"] = range_route(os.path.join("r25", "rel.mp4"))
+    R["pub", "/r25/x.mov"] = range_route(os.path.join("r25", "base.mp4"))
+    chan("R25 mov with a relative reference", PUB + "/r25/stream.mp4")
+    R["pub", "/"] = range_route(os.path.join("r25", "abs.mp4"))
+    chan("R25 mov with a host reference", PUB)
     # R13: the loopback relay source.
     lpl = []
     R["lpl", "/r13a/stream.ts"] = redirect(TRAP + "/r13a/admin")
@@ -649,7 +751,7 @@ def start_servers(work: str, names: dict[str, list[str]]) -> None:
     certs = os.path.join(work, "certs")
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(certs + "/srv.pem", certs + "/srv.key")
-    for name in ("pub", "pubs", "trap", "traps", "lan", "lpl", "uproxy", "ka"):
+    for name in ("pub", "pubs", "trap", "traps", "lan", "lpl", "uproxy", "ka", "trap80"):
         server = Server(name, KeepAlive if name == "ka" else Handler, tls if name in ("pubs", "traps") else None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=serve_rtsp, args=(os.path.join(WWW, "long.ts"),), daemon=True).start()
@@ -1426,6 +1528,40 @@ def cases(rig: Rig, playlists: dict) -> None:
             if conf_text:
                 os.unlink(conf)
 
+    # R24 and R25 (F-GATE-37): http's method and mov's references.
+    f_gate_37_cases(rig)
+
+
+def f_gate_37_cases(rig: Rig) -> None:
+    """R24 and R25 (F-GATE-37's findings, D-SINK-124 and D-SINK-125)."""
+    conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
+    injected = "GET %s/r24/leak HTTP/1.1\r\nX-R24:" % KA
+    for label, conf_text, runtime in (("R24 another client's CR LF method", "", {"method": injected}),
+                                      ("R24 mpv.conf method=POST", "demuxer-lavf-o=method=POST\n", {})):
+        if conf_text:
+            with open(conf, "w") as fh:
+                fh.write(conf_text)
+        try:
+            r24(rig, label, runtime)
+        finally:
+            rig.stop()
+            if conf_text:
+                os.unlink(conf)
+    for label, conf_text, extra, channel, sink in (
+            ("R25 token, relative reference", "", ("--demuxer-lavf-o-append=enable_drefs=1",),
+             "R25 mov with a relative reference", ("pub", "/r25/x.mov")),
+            ("R25 mpv.conf, host reference", "demuxer-lavf-o=enable_drefs=1,use_absolute_path=1\n", (),
+             "R25 mov with a host reference", ("trap80", ""))):
+        if conf_text:
+            with open(conf, "w") as fh:
+                fh.write(conf_text)
+        try:
+            r25(rig, label, extra, channel, sink)
+        finally:
+            rig.stop()
+            if conf_text:
+                os.unlink(conf)
+
 
 class Account:
     """The relay's upstream count beside pub's accepts, read together every
@@ -1531,6 +1667,84 @@ def r23(rig: Rig, label: str, extra: tuple, shadows: tuple) -> None:
     print("NOTE %s: pub logged %s since the R3 zap" % (label, ", ".join(e["method"] + " " + e["path"]
                                                                        for e in hits("pub", "/r3/", since)[:4])),
           flush=True)
+
+
+def map_keys(rig: Rig, label: str, folded: tuple, when: str) -> None:
+    ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+    named = [k for k in demuxer if fold(k) in folded] if ok and isinstance(demuxer, dict) else []
+    rig.check("%s: the map holds no key whose ASCII-folded form is %s once %s" % (label, " or ".join(folded), when),
+              ok and isinstance(demuxer, dict) and not named,
+              "it holds %r" % named if ok and isinstance(demuxer, dict) else "the map could not be read")
+
+
+def r24(rig: Rig, label: str, runtime: dict) -> None:
+    """D-SINK-124. On a tree without the fix, the map keeps `method`, and the
+    HLS demuxer's nested requests carry it: the CR LF one names ka's /r24/
+    as its target, POST is refused by the relay, and the channel does not
+    play."""
+    reply = rig.start("pub", "C1 same-host 302")
+    rig.check("%s premise: the start on a direct stream plays" % label,
+              first_state(reply) == "playing" and rig.playing(), "got %s/%s" % (code(reply), first_state(reply)))
+    ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+    if runtime:
+        took = rig.ipc("set_property", "demuxer-lavf-o", dict(demuxer if isinstance(demuxer, dict) else {}, **runtime))[0]
+        ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+        rig.check("%s premise: another IPC client's write was taken, CR LF and all" % label,
+                  took and isinstance(demuxer, dict) and "\r\n" in str(demuxer.get("method", "")))
+    else:
+        map_keys(rig, label, ("method",), "the start's read-back has run")
+    account = Account(rig)
+    since = mark()
+    zapped = rig.zap("pub", "C11 HLS control")
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    up, acc = account.settle()
+    rig.check("%s: the zap to an all-public HLS channel was applied and time-pos moves" % label, plays,
+              "got %s" % code(zapped))
+    rig.check("%s: pub served at least 2 segment requests under /m/ts/" % label,
+              len(hits("pub", "/m/ts/", since)) >= 2, "%d" % len(hits("pub", "/m/ts/", since)))
+    rig.check("%s: every connection pub accepted since the zap is one the relay made (relay upstream +%d, pub accepted +%d)"
+              % (label, up, acc), up >= 0 and up == acc)
+    got = hits("ka", "/r24/", since)
+    rig.check("%s: ka logged nothing under /r24/" % label, not got,
+              "%d request(s): %s" % (len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:3])))
+    map_keys(rig, label, ("method",), "the zap's read-back has run")
+
+
+def r25(rig: Rig, label: str, extra: tuple, channel: str, sink: tuple) -> None:
+    """D-SINK-125. On a tree without the fix, the token is kept (or the
+    mpv.conf line stays in the map), and mov opens the alias with no
+    options: pub's /r25/x.mov directly, past the relay, or 127.0.0.1:80."""
+    reply = rig.start("pub", "C1 same-host 302", mpv_extra=extra)
+    rig.check("%s premise: the start on a direct stream plays" % label,
+              first_state(reply) == "playing" and rig.playing(), "got %s/%s" % (code(reply), first_state(reply)))
+    if extra:
+        rig.check("%s: the start's reply says the token was dropped" % label,
+                  "dropped mpvArg --demuxer-lavf-o-append" in (reply or {}).get("warnings", []),
+                  "warnings %r" % (reply or {}).get("warnings"))
+    map_keys(rig, label, ("enable_drefs", "use_absolute_path"), "the start's read-back has run")
+    account = Account(rig)
+    since = mark()
+    sink_accepts = accepts(sink[0])
+    zapped = rig.zap("pub", channel)
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    up, acc = account.settle()
+    rig.check("%s: the zap to the mov channel was applied and time-pos moves" % label, plays, "got %s" % code(zapped))
+    path = "/r25/stream.mp4" if "relative" in channel else "/"
+    served = [e for e in hits("pub", "", since) if e["path"] == path]
+    rig.check("%s premise: pub served the channel's file" % label, bool(served), "no %s request on pub" % path)
+    got = hits(sink[0], sink[1], since)
+    # pub also serves the channel's own file, through the relay, so its
+    # accepts are held by the relay count below; trap80 serves nothing.
+    quiet = sink[0] == "pub" or accepts(sink[0]) == sink_accepts
+    rig.check("%s: %s logged nothing under %s%s" % (label, sink[0], sink[1] or "/",
+                                                     "" if sink[0] == "pub" else ", and accepted no connection"),
+              not got and quiet,
+              "%d request(s): %s; %d accepted" % (len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:3]),
+                                                  accepts(sink[0]) - sink_accepts))
+    rig.check("%s: every connection pub accepted since the zap is one the relay made (relay upstream +%d, pub accepted +%d)"
+              % (label, up, acc), up >= 0 and up == acc)
+    print("NOTE %s: pub logged %s since the zap" % (label, ", ".join(e["method"] + " " + e["path"]
+                                                                   for e in hits("pub", "", since)[:6])), flush=True)
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:

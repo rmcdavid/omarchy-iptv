@@ -8,6 +8,11 @@ shipping argv builder (rule 12) -- tests/Model.test.js pins the JavaScript
 mirror to the same file -- and runs scripts/check-mpv-options.py, the gate
 that holds the fixture against the installed mpv, over saved listings, so the
 gate is seen red for each thing it is there to catch (rule 14).
+
+F-GATE-37 (2026-12-11): and every FFmpeg key a --demuxer-lavf-o map reaches,
+in the fixture's ffmpegSections, which the gate reads from FFmpeg's own
+listings -- here the installed n9.1's, saved in tests/fixtures/ffmpeg-n9.1/
+-- with the sections, words and read-back sets taken from the helper.
 """
 from __future__ import annotations
 
@@ -17,6 +22,9 @@ import pathlib
 import re
 import subprocess
 import sys
+import importlib.machinery
+import importlib.util
+import shutil
 import tempfile
 import unittest
 
@@ -26,6 +34,7 @@ helper = load_helper()
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "mpv-options.json"
 GATE = ROOT / "scripts" / "check-mpv-options.py"
+SAVED = ROOT / "tests" / "fixtures" / "ffmpeg-n9.1"
 SOCK = "/run/user/1000/omarchy-iptv/mpv.sock"
 
 
@@ -187,6 +196,16 @@ class ClassificationTest(unittest.TestCase):
                      "--load-stats-overlay"):
             self.assertEqual(o[name]["class"], "pinned", name)
 
+    def section_keys(self, *wanted):
+        """{key: class} over every section of ffmpegSections whose class is
+        one of `wanted` (all of them when none is named)."""
+        out = {}
+        for section in self.fixture["ffmpegSections"]["sections"].values():
+            for key, entry in section["options"].items():
+                if not wanted or entry["class"] in wanted:
+                    out[key] = entry["class"]
+        return out
+
     def test_the_format_keys_are_the_helpers_whitelist_and_the_filters_words(self):
         """D-SINK-55 (2026-10-29): the demuxer's protocol whitelist is pinned
         (the helper's MPV_DEMUXER_WHITELIST_KEY, read back as exactly
@@ -194,19 +213,70 @@ class ClassificationTest(unittest.TestCase):
         a token by the filter's words. lane-p1c (2026-10-29): the format list
         the same way (D-SINK-62, MPV_DEMUXER_FORMATS_KEY and
         MPV_FORMAT_WHITELIST), and the `removed` keys are the read-back's
-        DEMUXER_FORMAT_FORBIDDEN (D-SINK-64)."""
-        fmt = self.fixture["ffmpegFormat"]["options"]
-        self.assertEqual({k for k, c in fmt.items() if c == "pinned"},
-                         {helper.MPV_DEMUXER_WHITELIST_KEY, helper.MPV_DEMUXER_FORMATS_KEY})
-        self.assertEqual({k for k, c in fmt.items() if c == "removed"}, set(helper.DEMUXER_FORMAT_FORBIDDEN))
-        self.assertEqual(set(fmt.values()), {"pinned", "forbidden", "removed"})
+        DEMUXER_FORMAT_FORBIDDEN (D-SINK-64). [F-GATE-37, 2026-12-11: read from
+        ffmpegSections, which folded ffmpegFormat in; format_blacklist, which
+        no n9.1 section prints, is a word without a key.]"""
+        pinned = self.section_keys("pinned")
+        self.assertEqual(set(pinned), {helper.MPV_DEMUXER_WHITELIST_KEY, helper.MPV_DEMUXER_FORMATS_KEY}
+                         | set(helper.DEMUXER_TLS_ON))
+        self.assertEqual(set(self.section_keys("removed")), set(helper.DEMUXER_FORMAT_FORBIDDEN))
+        self.assertEqual(self.section_keys("forbidden").get("protocol_blacklist"), "forbidden")
+        self.assertEqual(list(self.fixture["ffmpegSections"]["wordsWithoutKey"]), ["format_blacklist"])
+        self.assertNotIn("ffmpegFormat", self.fixture)
         for key, wanted in ((helper.MPV_DEMUXER_WHITELIST_KEY, helper.MPV_PROTOCOL_WHITELIST),
                             (helper.MPV_DEMUXER_FORMATS_KEY, helper.MPV_FORMAT_WHITELIST)):
             self.assertIn("--demuxer-lavf-o-append=%s=%s" % (key, wanted), self.fixture["pinBlock"])
-        for key in fmt:
+        for key in (helper.MPV_DEMUXER_WHITELIST_KEY, helper.MPV_DEMUXER_FORMATS_KEY, "protocol_blacklist",
+                    "format_blacklist", "seg_format_options", "listen_timeout", "prefer_libcurl"):
             for token in ("--demuxer-lavf-o=%s=file" % key, "--demuxer-lavf-o-append=%s=http" % key,
                           '--demuxer-lavf-o="%s"=x' % key):
                 self.assertEqual(helper.filter_mpv_args([token]), ([], [token]), token)
+
+    def test_f_gate_37_a_token_is_refused_exactly_for_the_keys_the_sections_refuse(self):
+        """F-GATE-37 (2026-12-11). Every key of every section the demuxer map
+        reaches, as a --demuxer-lavf-o token through the SHIPPING filter (rule
+        12): a pinned, forbidden or removed key is refused, an allowed or
+        warned one is kept (warned with its warning when it opens ports). n/a
+        keys are not judged: no open the player makes reads them."""
+        for topic, section in self.fixture["ffmpegSections"]["sections"].items():
+            for key, entry in section["options"].items():
+                if entry["class"] == "n/a":
+                    continue
+                token = "--demuxer-lavf-o-append=%s=1" % key
+                with self.subTest(topic=topic, key=key):
+                    kept, dropped = helper.filter_mpv_args([token])
+                    if entry["class"] in ("pinned", "forbidden", "removed"):
+                        self.assertEqual((kept, dropped), ([], [token]))
+                    else:
+                        self.assertEqual((kept, dropped), ([token], []))
+
+    def test_d_sink_124_and_125_are_refused_as_tokens_and_removed_by_the_read_back(self):
+        """D-SINK-124 (http's `method`) and D-SINK-125 (mov's `enable_drefs`
+        and `use_absolute_path`), F-GATE-37's two findings: each key is the
+        fixture's `removed` class, refused in every spelling of a token by
+        the words `method`, `drefs` and `absolute_path` (a --stream-lavf-o
+        one as ever), and counted by the read-back whatever it holds, in any
+        ASCII case (DEMUXER_FORMAT_FORBIDDEN); the user's other keys stay."""
+        sections = self.fixture["ffmpegSections"]["sections"]
+        self.assertEqual(sections["protocol=http"]["options"]["method"]["class"], "removed")
+        self.assertEqual(sections["protocol=https"]["options"]["method"]["class"], "removed")
+        self.assertEqual(sections["demuxer=mov"]["options"]["enable_drefs"]["class"], "removed")
+        self.assertEqual(sections["demuxer=mov"]["options"]["use_absolute_path"]["class"], "removed")
+        for key in ("method", "enable_drefs", "use_absolute_path"):
+            self.assertIn(key, helper.DEMUXER_FORMAT_FORBIDDEN)
+            for token in ("--demuxer-lavf-o=%s=1" % key, "--demuxer-lavf-o-append=%s=1" % key,
+                          "--demuxer-lavf-o-set=%s=GET" % key, '--demuxer-lavf-o="%s"=1' % key,
+                          "--demuxer-lavf-o-add=%%%d%%%s=1" % (len(key), key),
+                          "--demuxer-lavf-o=live_start_index=-1,%s=1" % key,
+                          "--demuxer-lavf-o-append=%s=1" % key.upper(), "--stream-lavf-o=%s=1" % key):
+                with self.subTest(token=token):
+                    self.assertEqual(helper.filter_mpv_args([token]), ([], [token]))
+            lists = {"protocol_whitelist": helper.MPV_PROTOCOL_WHITELIST, "format_whitelist": helper.MPV_FORMAT_WHITELIST}
+            for spelling in (key, key.upper(), key[0].upper() + key[1:]):
+                for value in ("1", "0", "", "GET http://h.test/x HTTP/1.1\r\nX:"):
+                    self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, **{spelling: value})), 1, (spelling, value))
+        kept = "--demuxer-lavf-o=live_start_index=-1,user_agent=x"
+        self.assertEqual(helper.filter_mpv_args([kept]), ([kept], []))
 
     def test_d_sink_121_libcurl_never_joins_a_protocol_list_the_player_is_given(self):
         """D-SINK-121 (2026-12-11). FFmpeg n9.1's own `libcurl` protocol, which
@@ -245,10 +315,13 @@ class ClassificationTest(unittest.TestCase):
         counted and removed by the read-back (DEMUXER_FORMAT_FORBIDDEN) --
         and never in the TLS section, which the mpv option guard holds to
         `ffmpeg -h protocol=tls`, where FFmpeg n9.1 does not list it."""
-        self.assertEqual(self.fixture["ffmpegFormat"]["options"].get("prefer_libcurl"), "removed")
+        sections = self.fixture["ffmpegSections"]["sections"]
+        self.assertEqual(sections["URLContext"]["options"]["prefer_libcurl"]["class"], "removed")
         self.assertNotIn("prefer_libcurl", self.fixture["ffmpegTls"]["options"])
         self.assertIn("prefer_libcurl", helper.DEMUXER_FORMAT_FORBIDDEN)
-        self.assertNotIn("recursion_limit", self.fixture["ffmpegFormat"]["options"])
+        # F-GATE-37: recursion_limit, recorded unclassified by D-SINK-121's
+        # round, is allowed: it bounds nesting and opens nothing.
+        self.assertEqual(sections["AVFormatContext"]["options"]["recursion_limit"]["class"], "allowed")
         for token in ("--demuxer-lavf-o=prefer_libcurl=1", "--demuxer-lavf-o-append=prefer_libcurl=1",
                       "--demuxer-lavf-o-set=prefer_libcurl=true", '--demuxer-lavf-o="prefer_libcurl"=1',
                       "--demuxer-lavf-o=live_start_index=-1,prefer_libcurl=1",
@@ -280,15 +353,17 @@ class ClassificationTest(unittest.TestCase):
 
 class GateTest(unittest.TestCase):
     """scripts/check-mpv-options.py, over saved listings: green on the
-    fixture's own shape, red on each thing it exists to catch."""
+    fixture's own shape, red on each thing it exists to catch. FFmpeg's
+    listings are the installed n9.1's (tests/fixtures/ffmpeg-n9.1/), copied
+    and edited per test."""
 
     LISTING = (" --load-select                    Flag (default: yes)\n"
                " --watch-later-dir                String (default: ) [file]\n"
                " --watch-later-directory          alias for watch-later-dir\n")
-    FFMPEG = ("tls AVOptions:\n  -tls_verify        <boolean>    ED......... Verify (default true)\n"
-              "  -verifyhost        <string>     ED......... Verify against a specific hostname\n")
 
-    def gate(self, fixture, listing=None, ffmpeg=None, env=None):
+    def gate(self, fixture, listing=None, ffmpeg=None, env=None, saved=True, helper=None):
+        """Run the gate. `ffmpeg` edits the saved listings: {file name: new
+        text, or None to delete the file, or a function of the old text}."""
         with tempfile.TemporaryDirectory() as tmp:
             fx = os.path.join(tmp, "fixture.json")
             with open(fx, "w", encoding="utf-8") as fh:
@@ -299,41 +374,57 @@ class GateTest(unittest.TestCase):
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(listing)
                 argv += ["--listing", path]
-            if ffmpeg is not None:
-                path = os.path.join(tmp, "ffmpeg.txt")
+            if saved:
+                listings = os.path.join(tmp, "ffmpeg")
+                shutil.copytree(SAVED, listings)
+                for name, edit in (ffmpeg or {}).items():
+                    path = os.path.join(listings, name)
+                    if edit is None:
+                        os.unlink(path)
+                        continue
+                    if callable(edit):
+                        with open(path, encoding="utf-8") as fh:
+                            edit = edit(fh.read())
+                    with open(path, "w", encoding="utf-8") as fh:
+                        fh.write(edit)
+                argv += ["--ffmpeg-listing", listings]
+            if helper is not None:
+                path = os.path.join(tmp, "omarchy-iptv")
                 with open(path, "w", encoding="utf-8") as fh:
-                    fh.write(ffmpeg)
-                argv += ["--ffmpeg-listing", path]
+                    fh.write(helper)
+                argv += ["--helper", path]
             done = subprocess.run(argv, capture_output=True, text=True, timeout=60, env=env)
             return done.returncode, done.stdout
 
     def small(self):
         full = load()
         keep = ("--load-select", "--watch-later-dir", "--watch-later-directory")
-        return dict(full, options={k: full["options"][k] for k in keep},
-                    ffmpegTls=dict(full["ffmpegTls"], options={"tls_verify": "pinned", "verifyhost": "forbidden"}))
+        return dict(full, options={k: full["options"][k] for k in keep})
+
+    def entry(self, fixture, topic, key):
+        return fixture["ffmpegSections"]["sections"][topic]["options"][key]
 
     def test_green_when_everything_listed_is_classified(self):
-        code, out = self.gate(self.small(), self.LISTING, self.FFMPEG)
+        code, out = self.gate(self.small(), self.LISTING)
         self.assertEqual(code, 0, out)
         self.assertIn("mpv option guard: 3 options classified", out)
 
     def test_red_on_an_option_the_fixture_does_not_classify(self):
-        code, out = self.gate(self.small(), self.LISTING + " --brand-new-option         String (default: )\n", self.FFMPEG)
+        code, out = self.gate(self.small(), self.LISTING + " --brand-new-option         String (default: )\n")
         self.assertEqual(code, 1, out)
         self.assertIn("RED  --brand-new-option: not classified", out)
 
     def test_red_on_a_deleted_entry(self):
         fixture = self.small()
         del fixture["options"]["--load-select"]
-        code, out = self.gate(fixture, self.LISTING, self.FFMPEG)
+        code, out = self.gate(fixture, self.LISTING)
         self.assertEqual(code, 1, out)
         self.assertIn("RED  --load-select: not classified", out)
 
     def test_red_on_a_type_or_alias_that_moved(self):
         listing = self.LISTING.replace("Flag (default: yes)", "String (default: )").replace(
             "alias for watch-later-dir", "alias for screenshot-dir")
-        code, out = self.gate(self.small(), listing, self.FFMPEG)
+        code, out = self.gate(self.small(), listing)
         self.assertEqual(code, 1, out)
         self.assertIn("--load-select: the fixture says Flag, this mpv says String", out)
         self.assertIn("--watch-later-directory: an alias of --screenshot-dir here", out)
@@ -341,35 +432,36 @@ class GateTest(unittest.TestCase):
     def test_red_on_an_alias_classified_apart_from_its_target(self):
         fixture = self.small()
         fixture["options"]["--watch-later-directory"]["class"] = "allowed"
-        code, out = self.gate(fixture, self.LISTING, self.FFMPEG)
+        code, out = self.gate(fixture, self.LISTING)
         self.assertEqual(code, 1, out)
         self.assertIn("alias of --watch-later-dir but classified allowed, not pinned", out)
 
     def test_red_on_a_string_option_with_no_reason(self):
         fixture = self.small()
         del fixture["options"]["--watch-later-dir"]["why"]
-        code, out = self.gate(fixture, self.LISTING, self.FFMPEG)
+        code, out = self.gate(fixture, self.LISTING)
         self.assertEqual(code, 1, out)
         self.assertIn("--watch-later-dir: a String option needs a one-line `why`", out)
 
     def test_red_on_an_ffmpeg_tls_key_nobody_classified_or_the_filter_cannot_see(self):
-        code, out = self.gate(self.small(), self.LISTING, self.FFMPEG + "  -new_trust     <string>     ED......... x\n")
+        code, out = self.gate(self.small(), self.LISTING, {"protocol-tls.txt": lambda text: text.replace(
+            "tls AVOptions:\n", "tls AVOptions:\n  -new_trust     <string>     ED......... x\n")})
         self.assertEqual(code, 1, out)
         self.assertIn("ffmpeg tls new_trust: not classified", out)
         fixture = self.small()
-        fixture["ffmpegTls"]["options"]["new_trust"] = "forbidden"
-        code, out = self.gate(fixture, self.LISTING, self.FFMPEG)
+        fixture["ffmpegTls"]["options"]["mtu"] = "forbidden"
+        code, out = self.gate(fixture, self.LISTING)
         self.assertEqual(code, 1, out)
-        self.assertIn("the token filter's words", out)
+        self.assertIn("ffmpeg tls mtu: forbidden, but the token filter's words", out)
 
     def test_an_option_this_mpv_lacks_is_a_note_not_red(self):
-        code, out = self.gate(self.small(), self.LISTING.splitlines(True)[0], self.FFMPEG)
+        code, out = self.gate(self.small(), self.LISTING.splitlines(True)[0])
         self.assertEqual(code, 0, out)
         self.assertIn("NOTE the fixture names 2 option(s) this mpv lacks", out)
 
     def test_no_mpv_is_77_and_says_so(self):
         env = dict(os.environ, PATH="/nonexistent")
-        code, out = self.gate(self.small(), None, self.FFMPEG, env=env)
+        code, out = self.gate(self.small(), None, env=env)
         self.assertEqual(code, 77, out)
         self.assertIn("SKIP mpv option guard", out)
 
@@ -378,8 +470,216 @@ class GateTest(unittest.TestCase):
             " %s  %s\n" % (n, ("alias for %s" % e["alias"]) if e["type"] == "alias" else
                            ("removed [deprecated]" if e["type"] == "removed" else
                             ("Choices: a b" if e["type"] == "Choices" else e["type"] + " (default: )")))
-            for n, e in load()["options"].items()), self.FFMPEG)
+            for n, e in load()["options"].items()))
         self.assertEqual(code, 0, out)
+        # F-GATE-37: the one ok line says what it counted on the saved n9.1.
+        self.assertIn("; 16 FFmpeg TLS keys classified; 237 FFmpeg keys a demuxer map reaches classified in 27"
+                      " sections (allowed 154, n/a 58, pinned 6, forbidden 10, removed 8, warned 1), 14 unprinted"
+                      " held", out)
+
+    # -- F-GATE-37 (2026-12-11): every section a demuxer map reaches.
+
+    NEW_KEY = "  -brand_new_key     <string>     .D......... a key FFmpeg added\n"
+
+    def test_f_gate_37_red_on_a_new_key_in_each_kind_of_section(self):
+        """A key nobody classified, added to a generic section of `-h full`,
+        to a protocol's and to a demuxer's listing, and to a protocol and a
+        demuxer that had no option class (each now printing one): red for
+        each, naming the section and the key."""
+        def after(header):
+            return lambda text: text.replace(header + " AVOptions:\n", header + " AVOptions:\n" + self.NEW_KEY)
+        cases = (("full.txt", after("AVFormatContext"), "ffmpeg AVFormatContext brand_new_key: not classified"),
+                 ("full.txt", after("AVIOContext"), "ffmpeg AVIOContext brand_new_key: not classified"),
+                 ("full.txt", after("URLContext"), "ffmpeg URLContext brand_new_key: not classified"),
+                 ("protocol-http.txt", after("http"), "ffmpeg protocol=http brand_new_key: not classified"),
+                 ("protocol-udp.txt", after("udp"), "ffmpeg protocol=udp brand_new_key: not classified"),
+                 ("demuxer-hls.txt", after("hls demuxer"), "ffmpeg demuxer=hls brand_new_key: not classified"),
+                 ("demuxer-rtsp.txt", after("RTSP demuxer"), "ffmpeg demuxer=rtsp brand_new_key: not classified"),
+                 ("protocol-data.txt", "data AVOptions:\n" + self.NEW_KEY,
+                  "ffmpeg protocol=data brand_new_key: not classified"),
+                 ("demuxer-matroska.txt", lambda text: text + "matroska demuxer AVOptions:\n" + self.NEW_KEY,
+                  "ffmpeg demuxer=matroska brand_new_key: not classified"))
+        for name, edit, want in cases:
+            with self.subTest(want=want):
+                code, out = self.gate(self.small(), self.LISTING, {name: edit})
+                self.assertEqual(code, 1, out)
+                self.assertIn("RED  " + want, out)
+
+    def test_f_gate_37_red_on_a_key_the_listing_drops_and_a_section_it_loses(self):
+        drop = lambda text: "".join(l for l in text.splitlines(True) if not l.startswith("  -method "))
+        code, out = self.gate(self.small(), self.LISTING, {"protocol-http.txt": drop})
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg protocol=http method: the fixture classifies it, the listing no longer prints it", out)
+        self.assertNotIn("protocol=https method", out)
+        code, out = self.gate(self.small(), self.LISTING, {"demuxer-mov.txt": None})
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg demuxer=mov: the listing prints no mov,mp4,m4a,3gp,3g2,mj2 section", out)
+        self.assertIn("RED  ffmpeg demuxer=mov enable_drefs: the fixture classifies it, the listing no longer prints it", out)
+        code, out = self.gate(self.small(), self.LISTING, {"demuxer-ogg.txt": "Unknown format 'ogg'.\n"})
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg demuxer=ogg: the listing names no such demuxer", out)
+        code, out = self.gate(self.small(), self.LISTING, {"protocol-tls.txt": lambda text: text.replace(
+            "  -verifyhost", "  -verify_host")})
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg tls verifyhost: the fixture classifies it, the listing no longer prints it", out)
+
+    def test_f_gate_37_red_on_a_refused_key_no_word_catches_and_an_allowed_key_one_does(self):
+        fixture = self.small()
+        for topic in ("protocol=http", "protocol=https"):
+            self.entry(fixture, topic, "cookies")["class"] = "forbidden"
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg protocol=http cookies: forbidden, but no word of the token filter"
+                      " (MPV_DEMUXER_TLS_WORDS) catches it", out)
+        fixture = self.small()
+        self.entry(fixture, "demuxer=mov", "use_absolute_path")["class"] = "allowed"
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg demuxer=mov use_absolute_path: allowed, but the token filter's word"
+                      " 'absolute_path' refuses every token naming it", out)
+        self.assertIn("RED  ffmpeg use_absolute_path: the read-back removes it (DEMUXER_FORMAT_FORBIDDEN),"
+                      " but no section classifies it removed", out)
+        # A word of the filter that refuses no classified key is a word
+        # nobody can account for, unless wordsWithoutKey says why.
+        fixture = self.small()
+        del fixture["ffmpegSections"]["wordsWithoutKey"]["format_blacklist"]
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  token filter word 'format_blacklist' catches no pinned, forbidden or removed key", out)
+
+    def test_f_gate_37_red_on_a_class_the_helper_does_not_carry_out_or_a_name_with_two(self):
+        fixture = self.small()
+        for topic in ("protocol=http", "protocol=https"):
+            self.entry(fixture, topic, "headers")["class"] = "removed"
+        fixture["ffmpegSections"]["wordsWithoutKey"]["headers"] = "x"
+        self.entry(fixture, "protocol=tcp", "timeout")["class"] = "maybe"
+        self.entry(fixture, "protocol=https", "user_agent")["class"] = "n/a"
+        self.entry(fixture, "demuxer=rtsp", "user_agent")["class"] = "warned"
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg protocol=http headers: removed, but the read-back does not remove it", out)
+        self.assertIn("RED  ffmpeg protocol=tcp timeout: class 'maybe' is not one of allowed, n/a, pinned,"
+                      " forbidden, removed, warned", out)
+        self.assertIn("RED  ffmpeg demuxer=rtsp user_agent: warned, but the helper warns only for rtsp_transport", out)
+        self.assertIn("RED  ffmpeg user_agent: classified allowed and warned in different sections", out)
+        self.assertIn("RED  wordsWithoutKey 'headers' is not a word of the token filter", out)
+        self.assertNotIn("https user_agent", out)
+        # A pinned key the read-back does not hold to its pin, and a key the
+        # read-back removes as a TLS key that nothing classifies forbidden
+        # (external_sock is tls's alone).
+        fixture = self.small()
+        self.entry(fixture, "demuxer=hls", "seg_max_retry")["class"] = "pinned"
+        fixture["ffmpegTls"]["options"]["external_sock"] = "pinned"
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg demuxer=hls seg_max_retry: pinned, but it is not in the read-back's"
+                      " DEMUXER_PINNED_KEYS", out)
+        self.assertIn("RED  ffmpeg external_sock: the read-back removes it (DEMUXER_TLS_FORBIDDEN), but nothing"
+                      " classifies it forbidden", out)
+
+    def test_f_gate_37_red_on_a_section_the_helpers_lists_reach_and_the_fixture_lacks(self):
+        fixture = self.small()
+        del fixture["ffmpegSections"]["sections"]["demuxer=webvtt"]
+        fixture["ffmpegSections"]["sections"]["demuxer=sdp"] = {"header": None, "why": "x", "evidence": "y", "options": {}}
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg demuxer=webvtt: not classified -- the helper's lists reach it", out)
+        self.assertIn("RED  ffmpeg demuxer=sdp: classified, but no list of the helper's reaches it", out)
+        fixture = self.small()
+        fixture["ffmpegTls"]["words"] = fixture["ffmpegTls"]["words"][:-1]
+        code, out = self.gate(fixture, self.LISTING)
+        self.assertEqual(code, 1, out)
+        self.assertIn("are not the helper's MPV_DEMUXER_TLS_WORDS", out)
+
+    def test_f_gate_37_red_on_a_type_a_header_or_an_unprinted_key_that_moved(self):
+        code, out = self.gate(self.small(), self.LISTING, {
+            "protocol-http.txt": lambda text: text.replace("  -method            <string>", "  -method            <int>"),
+            "demuxer-asf.txt": lambda text: text.replace("asf demuxer AVOptions:", "asf2 demuxer AVOptions:"),
+            "demuxer-mpegts.txt": lambda text: text.replace("mpegts demuxer AVOptions:\n", "mpegts demuxer AVOptions:\n"
+                                                            "  -ts_packetsize     <int>        .D......... now printed\n")})
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  ffmpeg protocol=http method: the fixture says string, this ffmpeg says int", out)
+        self.assertIn("RED  ffmpeg demuxer=asf: the listing prints asf2 demuxer, the fixture says asf demuxer", out)
+        self.assertIn("RED  ffmpeg demuxer=mpegts ts_packetsize: now printed (int)", out)
+
+    def test_f_gate_37_no_ffmpeg_is_a_note_not_red(self):
+        env = dict(os.environ, PATH="/nonexistent")
+        code, out = self.gate(self.small(), self.LISTING, env=env, saved=False)
+        self.assertEqual(code, 0, out)
+        self.assertIn("; ffmpeg not installed, FFmpeg's TLS keys and the demuxer map's sections not checked", out)
+
+    def test_f_gate_37_red_when_the_helper_does_not_load(self):
+        # The lists and sets are read from the helper by call; one that does
+        # not load judges no section, and that is red, not a quiet pass.
+        for text in ("raise SystemExit('helper_damaged')\n", "def (:\n"):
+            with self.subTest(text=text):
+                code, out = self.gate(self.small(), self.LISTING, helper=text)
+                self.assertEqual(code, 1, out)
+                self.assertIn("did not load", out)
+                self.assertIn("so FFmpeg's sections were not judged", out)
+
+
+class SectionReaderTest(unittest.TestCase):
+    """F-GATE-37: the gate's readers, called (rule 12) on the saved n9.1
+    listings and on the helper this tree ships."""
+
+    @classmethod
+    def setUpClass(cls):
+        loader = importlib.machinery.SourceFileLoader("check_mpv_options", str(GATE))
+        cls.gate = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_mpv_options", loader))
+        previous = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            loader.exec_module(cls.gate)
+        finally:
+            sys.dont_write_bytecode = previous
+
+    def read(self, name):
+        return (SAVED / name).read_text(encoding="utf-8")
+
+    def test_the_sections_are_the_helpers_lists(self):
+        topics = self.gate.helper_topics(helper)
+        self.assertEqual(topics[:3], ["AVFormatContext", "AVIOContext", "URLContext"])
+        protocols = [t.split("=", 1)[1] for t in topics if t.startswith("protocol=")]
+        demuxers = [t.split("=", 1)[1] for t in topics if t.startswith("demuxer=")]
+        self.assertEqual(protocols, [p for p in (helper.MPV_PROTOCOL_WHITELIST + "," + helper.MPV_RTSP_PROTOCOLS).split(",")
+                                     if p != "tls"])
+        self.assertEqual(demuxers, helper.MPV_FORMAT_WHITELIST.split(","))
+        self.assertEqual(sorted(topics), sorted(load()["ffmpegSections"]["sections"]))
+
+    def test_full_reads_its_three_sections_and_nothing_else(self):
+        parsed = dict(self.gate.parse_sections(self.read("full.txt")))
+        self.assertEqual({k: len(v) for k, v in parsed.items()},
+                         {"AVFormatContext": 40, "AVIOContext": 1, "URLContext": 4})
+        self.assertEqual(parsed["URLContext"]["prefer_libcurl"], "boolean")
+        self.assertNotIn("direct", parsed["AVFormatContext"])  # avioflags' constant, a value
+
+    def test_a_protocol_listing_reads_keys_not_constants(self):
+        [(header, keys)] = self.gate.parse_sections(self.read("protocol-http.txt"))
+        self.assertEqual(header, "http")
+        self.assertEqual(len(keys), 33)
+        self.assertEqual((keys["method"], keys["auth_type"], keys["post_data"]), ("string", "int", "binary"))
+        self.assertNotIn("basic", keys)
+        self.assertEqual(self.gate.parse_sections(self.read("protocol-data.txt")), [])
+        # A constant is indented past a key's two spaces; one that began with
+        # a dash would still be a value, not a key.
+        [(header, keys)] = self.gate.parse_sections("x AVOptions:\n  -mode   <int>   .D.. m\n"
+                                                     "     -1    -1   .D.. a value\n")
+        self.assertEqual(keys, {"mode": "int"})
+
+    def test_a_demuxer_listing_reads_its_one_block(self):
+        [(header, keys)] = self.gate.parse_sections(self.read("demuxer-mov.txt"))
+        self.assertEqual(header, "mov,mp4,m4a,3gp,3g2,mj2")
+        self.assertEqual(len(keys), 18)
+        self.assertEqual(keys["enable_drefs"], "boolean")
+        self.assertEqual(self.gate.parse_sections(self.read("demuxer-matroska.txt")), [])
+        [(header, keys)] = self.gate.parse_sections(self.read("demuxer-live_flv.txt"))
+        self.assertEqual((header, sorted(keys)), ("(live) flv/kux demuxer",
+                                                  ["flv_full_metadata", "flv_ignore_prevtag", "flv_metadata"]))
+
+    def test_an_option_line_of_an_unknown_shape_is_a_key_not_a_skip(self):
+        parsed = self.gate.parse_sections("x AVOptions:\n  -odd_one\n  -typed <int> .D.\n     const 1\nEnd\n  -after <int>\n")
+        self.assertEqual(parsed, [("x", {"odd_one": "?", "typed": "int"})])
 
 
 if __name__ == "__main__":

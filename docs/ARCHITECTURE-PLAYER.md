@@ -4003,6 +4003,34 @@ off the format list, but a local or typed rtsp channel not forced to tcp
 has `rtp,udp` on its own file's list, the table above), and vobsub, mlv, dvdvideo, avisynth, vapoursynth, lavfi and avi
 (excluded by the format list). docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
 
+**[2026-12-11, F-GATE-37 and D-SINK-125: the mov row above is wrong for a
+RELATIVE reference.** The colon-to-slash rule makes an ABSOLUTE reference a
+local path, but `mov_open_dref` (READ at n9.1) puts a relative one -- both
+levels above 0 -- beside the channel's own address, so over http, and opens
+it through FFmpeg's own opener with no options; mpv's `nested_io_open` copies
+the map only into an open that is handed options (READ in v0.42.0's
+demux_lavf.c), so the reference carries no proxy and goes past the relay,
+FFmpeg resolving the name itself. `use_absolute_path` skips the reference's
+same-origin test, so on a channel address with no path a reference names any
+host. MEASURED in the relay rig (R25) on f497078d's helper, headless mpv
+0.42.0 inside `unshare -rn`: with `enable_drefs=1` an alias beside the
+channel was fetched on a connection the relay did not make (the provider
+accepted 2, the relay made 1), and with `use_absolute_path=1` too an alias
+naming 127.0.0.1 was fetched from its port 80. Both keys are now refused as
+tokens (the words `drefs` and `absolute_path`) and removed before every load
+and on adoption (DEMUXER_FORMAT_FORBIDDEN), after which R25's two arms fetch
+neither. TLS is untouched: an https reference opened with no options still
+verifies its peer, `tls_verify` defaulting to true at n9.1 (READ). The
+search above asked what a demuxer opens from a server's ANSWER; this asks it
+with every key the map can set, which F-GATE-37 now classifies, key by key,
+for every section the map reaches -- and which found http's `method` too
+(D-SINK-124: a CR LF in it, which only another client of the player's socket
+can write, rewrote a nested request's line; removed the same way, R24).
+Where 4.12.1 names the fixture's `ffmpegFormat`, that section is now folded
+into `ffmpegSections` with its decisions kept, and `recursion_limit`, which
+it left unclassified, is classified allowed. docs/QA-RESULTS.md, "F-GATE-37:
+every FFmpeg key the demuxer map reaches, classified (2026-12-11)".]**
+
 **Every admitted channel kind, played through the tree's own
 `apply_channel`** (mpv 0.41.0 / FFmpeg n9.0.1, windowless, inside `unshare
 -rn` with multicast routed onto lo, crash journal 81 before and after every

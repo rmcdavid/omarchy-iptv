@@ -1,0 +1,38 @@
+Demuxer rtsp [RTSP input]:
+RTSP demuxer AVOptions:
+  -initial_pause     <boolean>    .D......... do not start playing the stream immediately (default false)
+  -rtsp_transport    <flags>      ED......... set RTSP transport protocols (default 0)
+     udp                          ED......... UDP
+     tcp                          ED......... TCP
+     udp_multicast                .D......... UDP multicast
+     http                         .D......... HTTP tunneling
+     https                        .D......... HTTPS tunneling
+  -rtsp_flags        <flags>      .D......... set RTSP flags (default 0)
+     filter_src                   .D......... only receive packets from the negotiated peer IP
+     listen                       .D......... wait for incoming connections
+     prefer_tcp                   ED......... try RTP via TCP first, if available
+     satip_raw                    .D......... export raw MPEG-TS stream instead of demuxing
+  -allowed_media_types <flags>      .D......... set media types to accept from the server (default video+audio+data+subtitle)
+     video                        .D......... Video
+     audio                        .D......... Audio
+     data                         .D......... Data
+     subtitle                     .D......... Subtitle
+  -min_port          <int>        ED......... set minimum local UDP port (from 0 to 65535) (default 5000)
+  -max_port          <int>        ED......... set maximum local UDP port (from 0 to 65535) (default 65000)
+  -listen_timeout    <int>        .D......... set maximum timeout (in seconds) to wait for incoming connections (-1 is infinite, imply flag listen) (from INT_MIN to INT_MAX) (default -1)
+  -timeout           <int64>      .D......... set timeout (in microseconds) of socket I/O operations (from INT_MIN to I64_MAX) (default 0)
+  -reorder_queue_size <int>        .D......... set number of packets to buffer for handling of reordered packets (from -1 to INT_MAX) (default -1)
+  -buffer_size       <int>        ED......... Underlying protocol send/receive buffer size (from -1 to INT_MAX) (default -1)
+  -user_agent        <string>     .D......... override User-Agent header (default "Lavf63.16.100")
+  -ca_file           <string>     ED......... Certificate Authority database file
+  -cafile            <string>     ED......... Certificate Authority database file
+  -tls_verify        <boolean>    ED......... Verify the peer certificate (default true)
+  -verify            <boolean>    ED......... Verify the peer certificate (default true)
+  -cert_file         <string>     ED......... Certificate file
+  -cert              <string>     ED......... Certificate file
+  -key_file          <string>     ED......... Private key file
+  -key               <string>     ED......... Private key file
+  -verifyhost        <string>     ED......... Verify against a specific hostname
+
+
+Exiting with exit code 0
