@@ -102,7 +102,11 @@ Window {
     ["formkept", function (g) { g.openAddForm() }],
     ["backkept", function (g) { g.cancelForm() }],
     ["formgrown", function (g) { g.openAddForm(); host.sourceFixture = host.sourceFixture.concat([host.srcshowView(host.srcshowCount)]) }],
-    ["backgrown", function (g) { g.cancelForm() }]
+    ["backgrown", function (g) { g.cancelForm() }],
+    // F-HARNESS-107: the cursor on the `Add source` row, which shows no
+    // Edit or Remove button: a button that follows the cursor and not what
+    // its row shows is heard here.
+    ["addrow", function (g) { g.selectSourceAbsolute(host.srcshowCount + 1) }]
   ]
   readonly property bool staged: host.scenario === "reshow" || host.scenario === "srcshow"
   readonly property var stageSteps: host.scenario === "srcshow" ? host.srcshowSteps : host.reshowSteps
@@ -232,12 +236,15 @@ Window {
     // First run is "a service that loaded and has no playlist", which is
     // what Guide.open() turns into the first-run form (Guide.qml:583).
     property bool configured: host.wantChannels
-    property bool epgConfigured: false
+    // F-HARNESS-107: `bannerepg` is the second banner, a guide refresh
+    // that failed over a healthy playlist (bannerKind "epgError"), so that a
+    // banner node whose words are not the banner's own is heard as wrong.
+    property bool epgConfigured: host.scenario === "bannerepg"
     property bool epgLoaded: false
     property var epgNow: ({})
-    property bool epgFailed: false
+    property bool epgFailed: host.scenario === "bannerepg"
     property bool epgPending: false
-    property string epgReason: ""
+    property string epgReason: host.scenario === "bannerepg" ? "timed out" : ""
     property bool epgRefreshing: false
     property var epgWarnings: []
     property var failedAt: ({})
@@ -458,6 +465,8 @@ Window {
       cursor: item.sourceCursor,
       shown: shown.map(function (p) { return p[0] }),
       cursorWhole: whole,
+      cursorKind: Model.sourcesRowKind(item.sourceCursor, item.sourceCount, item.stateBlocked),
+      buttonWords: [String(item.copy.tooltipEdit), String(item.copy.tooltipRemove)],
       rowNames: names
     }
   }

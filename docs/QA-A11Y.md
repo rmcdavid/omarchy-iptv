@@ -366,6 +366,13 @@ nothing is wrong", "first run: the empty field reads back its placeholder
 as if it were content", and "THE PROPOSED CREDENTIAL FIX, verbatim: rebind
 the field to the mask".
 
+[2026-12-11, F-HARNESS-107 fixed on dev: the run no longer counts
+`L2-FIDELITY`, so a mutant only the drift guard sees is INVISIBLE and the
+run exits non-zero. Under that rule 7 of the 55 mutations proved nothing,
+those three among them; each is heard by a check of the bus now (QA-RESULTS
+"F-HARNESS-107: the bus mutants, the drift guard not counted"). The probe
+reads 407 checks.]
+
 ## 7. What it still cannot verify, and why
 
 1. **Delivery.** Nothing this plugin declares reaches assistive technology on this desktop. A plain Qt 6.11.2 window publishes `ChildCount 1`; a Quickshell `PanelWindow` publishes 0, and so does a Quickshell `FloatingWindow` -- so it is not a layer-shell problem. Filed upstream as quickshell issue 1144 and tracked as D-GS-3. **The harness proves our side would be correct if the host were. It cannot prove a user can hear anything, and today a user cannot.**

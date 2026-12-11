@@ -42004,3 +42004,34 @@ whose sha256 read d637f1e7e3760807 at the run's start and at its end.
 What the run cannot show is still not shown. The cage has no Hyprland, so
 the hold's read of `lastIpcObject` has not run against a live one
 (UNVERIFIED until L12's desk observation).
+
+## F-HARNESS-107: the bus mutants, the drift guard not counted (the daily run, 2026-12-11)
+
+On the fh107 branch off dev adf95af9 (rebased onto 14737e37 before its
+merge), same host and same cage form as "F-HARNESS-144: the Sources list's
+reveal on show" above (a nested headless cage on `private-bus.sh`'s bus,
+the display variables unset). The crash journal read 6 before the first run and
+after each one.
+
+| run | what | verdict |
+|---|---|---|
+| M1 | `mutate_bus.py` over the row's three mutants, on dev as it was | each: NEWLY RED `L2-FIDELITY` alone, the row's finding, still true |
+| M2 | the same three after the change (a second banner scenario; the two field mutants on the publishing item; the drift guard not counted) | L2-BAN-06; L2-FR-03; L2-XT-06 and L2-XT-07 |
+| M3 | all 55 mutations under the new rule, one cage run of about half an hour | 48 heard by a check of the bus; **7 proved nothing**: 2 bar mutants and 4 more SKIPPED (their anchors match no line), 1 INVISIBLE (a row's buttons follow the cursor) |
+| M4 | those seven, re-anchored, with `srcshow`'s new `addrow` stage | six heard: the bar mutants by 13 and 15 bar checks, the form's host by L2-SRC-53 to -58, the buttons by L2-SRCSHOW-07, the rows and the tiles by the tree ceilings among others; the label's `//` mutant INVISIBLE as first re-anchored (`if (true)`, which is not what the old mutant did) |
+| M5 | the label's `//` mutant as `if (false)`: what follows the `//` read as the authority whatever stands before it | L2-SRC-77 and L2-SRC-78 |
+| M6, M7 | `scripts/a11y-probe.sh`, whole, twice, before the two new tree sizes were pinned | 403 checks, 0 failures, 373 distinct ids each; `bannerepg` 18 nodes and `srcshow-addrow` 19 in both |
+| M8 | the same with the two sizes pinned | **407 checks, 0 failures, on baseline**, 377 distinct ids |
+
+M3 ran the three of M2 again among the 55, with the same answers. M4's
+seven and M5's one were run after M3, each against a fresh baseline of the
+whole probe (373 ids, 0 failures); the 48 that M3 heard were not run again
+after the later edits, which touch the mutation list, one host stage and
+one check.
+
+Why two bar mutants and four more had stopped running: the list anchors
+each mutant on the text of a line, and the lines moved (the bar's call in
+D-A11Y-14 and D-REL-16, the delegate roots' `ignored` lines in D-A11Y-16,
+the model's two readers in the November security rounds). The run has
+exited non-zero on a SKIPPED mutant since round 4e, and nothing ran it: it
+needs a compositor, so it is no gate step.

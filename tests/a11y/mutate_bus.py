@@ -43,13 +43,18 @@ CASE_JSON = os.path.join(HERE, "lane2_case.json")
 # lines, and the round-4b label mutant since round 4d ended labelSinkText in
 # two lines. Both bar mutants and that one are re-anchored on today's text,
 # and main() now exits non-zero when any mutation is SKIPPED or invisible.
+#
+# F-HARNESS-107 (2026-12-11): the two bar mutants were SKIPPED again -- the
+# bar's call had grown `serviceMissing` to `cacheFolder` (D-A11Y-14,
+# D-REL-16) -- and nobody saw, because no gate step runs this file: it needs
+# a compositor. They are anchored on the
+# call's opening now and wrap its argument instead of replacing it, so the
+# call may grow again without losing them.
 MUTATIONS = [
     ("bar: Accessible.name no longer comes from Model.barAccessibleName",
      "BarWidget.qml",
-     "Accessible.name: Model.barAccessibleName({ playing: root.playing, name: root.nowPlayingName,\n"
-     "                                             chno: root.nowPlayingChno, error: root.hasError, paused: root.paused,\n"
-     "                                             behindS: root.behindLiveS })",
-     'Accessible.name: "IPTV"',
+     "Accessible.name: Model.barAccessibleName(",
+     'Accessible.name: (function (o) { return "IPTV" })(',
      ["bar"]),
 
     ("bar: Accessible.role Button -> StaticText",
@@ -120,10 +125,8 @@ MUTATIONS = [
 
     ("bar: the Nerd Font glyph is handed to the reader as the name",
      "BarWidget.qml",
-     "Accessible.name: Model.barAccessibleName({ playing: root.playing, name: root.nowPlayingName,\n"
-     "                                             chno: root.nowPlayingChno, error: root.hasError, paused: root.paused,\n"
-     "                                             behindS: root.behindLiveS })",
-     "Accessible.name: root.glyph",
+     "Accessible.name: Model.barAccessibleName(",
+     "Accessible.name: (function (o) { return root.glyph })(",
      ["bar"]),
 
     ("first run: the submit verb stops being 'Load'",
@@ -138,7 +141,12 @@ MUTATIONS = [
      'Accessible.name: ""',
      ["banner"]),
 
-    ("banner: the same alert is announced when nothing is wrong",
+    # F-HARNESS-107: this was labelled "the same alert is announced when
+    # nothing is wrong", which it has not done since the banner carries
+    # `Accessible.ignored: !visible`; what it does is give every banner the
+    # playlist failure's words. L2-BAN-06, the guide failure's banner, hears
+    # that.
+    ("banner: every banner is announced in the playlist failure's words",
      "GuideProbe.qml",
      "Accessible.name: root.bannerText",
      'Accessible.name: "Playlist refresh failed (connection refused) '
@@ -270,15 +278,15 @@ MUTATIONS = [
 
     ("D-SINK-99 (round 4c, E4): the form withholds its lines' host for urlHostWithheld alone",
      "Model.mjs",
-     "  return urlHostWithheld(text) || addressAtAfterAuthority(text)\n",
-     "  return urlHostWithheld(text)\n",
+     "  return urlHostWithheld(s) || addressAtAfterAuthority(s)\n",
+     "  return urlHostWithheld(s)\n",
      ["sources"]),
 
     ("D-A11Y-12 (round 4c, E3): a row's buttons leave the bus only when the row is not the cursor's (the review's mutant)",
      "GuideProbe.qml",
      "                        Accessible.ignored: !sactions.visible\n",
      "                        Accessible.ignored: !srow.hasCursor\n",
-     ["sources"]),
+     ["sources", "srcshow"]),
 
     ("D-A11Y-12 (round 4c, E6): the closed remove dialog stays on the bus",
      "GuideProbe.qml",
@@ -292,11 +300,15 @@ MUTATIONS = [
      "                Accessible.role: Accessible.Button\n                Accessible.name: root.copy.buttonCancel\n",
      ["sources"]),
 
+    # F-HARNESS-107: since D-A11Y-16 a hidden item view holds no delegate
+    # (its model follows `populated`) and the delegate roots carry no
+    # `ignored` line, so this mutant and round 4d's F7 below anchor on the
+    # view's model.
     ("D-A11Y-12 (round 4c, E6): the Sources rows stay on the bus outside the Sources view",
      "GuideProbe.qml",
-     "                Accessible.ignored: !visible\n                Accessible.role: Accessible.ListItem\n                Accessible.name: srow.source ? Model.sourceAccessibleName(srow.source) : srow.label\n",
-     "                Accessible.role: Accessible.ListItem\n                Accessible.name: srow.source ? Model.sourceAccessibleName(srow.source) : srow.label\n",
-     ["sources"]),
+     "model: sourceListView.populated ? root.sourceRowCount : 0",
+     "model: root.sourceRowCount",
+     ["sources", "srcshow"]),
 
     ("D-A11Y-12 (round 4c, E6): an eye button on a field that cannot be masked stays on the bus",
      "GuideProbe.qml",
@@ -325,8 +337,8 @@ MUTATIONS = [
 
     ("D-A11Y-12 (round 4d, F7): the hidden wall's tiles stay on the bus",
      "GuideProbe.qml",
-     "                  Accessible.ignored: !visible\n                  Accessible.role: Accessible.ListItem\n                  // The row's own composer",
-     "                  Accessible.role: Accessible.ListItem\n                  // The row's own composer",
+     "model: channelWall.populated ? root.rowCount : 0",
+     "model: root.rowCount",
      ["query", "sources"]),
 
     ("D-SINK-98 (round 4d, F1): the label field is held by the stored reading alone again",
@@ -354,10 +366,13 @@ MUTATIONS = [
      "  if (labelShapeReadsAsAddress(t)) return true\n",
      ["sources"]),
 
+    # F-HARNESS-107: the line this mutant edited is gone (the reader asks
+    # labelHeadIsAuthority first now). What it did is the same: what follows
+    # the `//` is read as the authority even when a host stands before it.
     ("D-SINK-98 (round 4e, I3): a `//` at the first `/` is asked whatever the head before it",
      "Model.mjs",
-     "  if (slash !== -1 && t.charAt(slash + 1) === \"/\" && head.indexOf(\"@\") === -1 && labelHost(head) === \"\") {\n",
-     "  if (slash !== -1 && t.charAt(slash + 1) === \"/\") {\n",
+     "    if (labelHeadIsAuthority(head)) {\n",
+     "    if (false) {\n",
      ["sources"]),
 
     ("D-A11Y-12 (round 4e, I9): rvfrsrc lists the hand-built record again (the harness's own fixture, not shipping code)",
@@ -366,10 +381,17 @@ MUTATIONS = [
      "    : host.scenario === \"never\"\n",
      ["sources"]),
 
+    # F-HARNESS-107: this mutant and the last one edited the DRAWN control's
+    # `text: root.fieldDisplay(fieldRow.fieldId)`. That control is off the
+    # bus since D-A11Y-1's fix (`Accessible.ignored: true`, no EditableText
+    # ancestor) and read-only since D-CLIP-1, so its text reaches no node and
+    # feeds nothing back into the stored value: no check of the bus can hear
+    # it, and only the drift guard did. Both are anchored on the line that
+    # publishes the field now, the sibling item's `text`.
     ("first run: the empty field reads back its placeholder as if it were content",
      "GuideProbe.qml",
-     "text: root.fieldDisplay(fieldRow.fieldId)",
-     "text: root.fieldPlaceholder(fieldRow.fieldId)",
+     "readonly property string text: Model.fieldAccessibleValue(root.form, fieldRow.fieldId)",
+     "readonly property string text: root.fieldPlaceholder(fieldRow.fieldId)",
      ["firstrun"]),
 
     ("footer: the stale cache stops being said in words (UX 7.2)",
@@ -378,12 +400,18 @@ MUTATIONS = [
      'out += SEP + "updated " + str(o.lastUpdated)',
      ["banner"]),
 
-    ("THE PROPOSED CREDENTIAL FIX, verbatim: rebind the field to the mask",
+    ("THE PROPOSED CREDENTIAL FIX, on the node that publishes: the field's bus value is the mask",
      "GuideProbe.qml",
-     "text: root.fieldDisplay(fieldRow.fieldId)",
-     "text: Model.maskUrl(root.formValue(fieldRow.fieldId))",
+     "readonly property string text: Model.fieldAccessibleValue(root.form, fieldRow.fieldId)",
+     "readonly property string text: Model.maskUrl(root.formValue(fieldRow.fieldId))",
      ["xtream"]),
 ]
+
+
+# F-HARNESS-107: the drift guard goes red on EVERY mutation of the tree, by
+# design, so its red is no proof that a check heard what the mutation broke.
+# Three mutants were "killed" by it alone for a month. It is not counted.
+DRIFT_GUARD = ("L2-FIDELITY",)
 
 
 def run_check(groups, out_json, keep_tree):
@@ -438,12 +466,16 @@ def main():
         open(path, "w").write(text.replace(old, new))
         got = run_check(groups, CASE_JSON, keep_tree=True)
         newly_red = sorted(k for k, ok in got.items()
-                           if not ok and base.get(k, True))
+                           if not ok and base.get(k, True) and k not in DRIFT_GUARD)
+        drift_only = sorted(k for k, ok in got.items()
+                            if not ok and base.get(k, True) and k in DRIFT_GUARD)
         newly_green = sorted(k for k, ok in got.items()
                              if ok and base.get(k) is False)
         print("    mutated %s (%d site%s), re-ran %s"
               % (filename, count, "" if count == 1 else "s", groups))
         print("    NEWLY RED:   %s" % (newly_red or "NOTHING -- this mutation is invisible"))
+        if drift_only:
+            print("    (and the drift guard, which is no proof: %s)" % drift_only)
         if not newly_red:
             unproven.append("INVISIBLE " + label)
         if newly_green:

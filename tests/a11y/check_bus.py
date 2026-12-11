@@ -318,6 +318,8 @@ TREE_CEIL.update(TREE_SHOWN_143)
 TREE_SRCSHOW_144 = {
     "srcshow-deep": 20, "srcshow-formkept": 14, "srcshow-backkept": 23, "srcshow-formgrown": 14,
     "srcshow-backgrown": 24,
+    # F-HARNESS-107: the sixth stage and the second banner, as first measured.
+    "srcshow-addrow": 19, "bannerepg": 18,
 }
 TREE_FLOOR.update(TREE_SRCSHOW_144)
 TREE_CEIL.update(TREE_SRCSHOW_144)
@@ -629,6 +631,24 @@ def check_banner():
     check("L2-BAN-05", expected not in qnames,
           "banner: with nothing wrong, the banner announces nothing",
           "alert names with no failure: %r" % qnames)
+
+    # F-HARNESS-107: the second banner. One banner scenario cannot tell a
+    # banner node that carries the banner's text from one that carries the
+    # playlist failure's words whatever is wrong: the mutant that wrote those
+    # words into the node as a constant turned only L2-FIDELITY red. A guide
+    # refresh that failed over a healthy playlist has words of its own.
+    epg, erb = guide("bannerepg")
+    elate = erb.get("LATE") or {}
+    epg_text = elate.get("bannerText", "")
+    epg_alerts = [n["name"] for n in with_role(epg, "alert message")]
+    check("L2-BAN-06", elate.get("bannerKind") == "epgError" and epg_text != "" and epg_text != expected
+          and epg_alerts == [epg_text],
+          "banner: a guide refresh that failed is announced once, in its own words, not the playlist failure's",
+          "kind %r, expected %r, alert names on the bus: %r"
+          % (elate.get("bannerKind"), shown(epg_text), [shown(n) for n in epg_alerts]))
+    check("L2-BAN-07", not leaks(epg),
+          "banner: no provider credential rides along on the guide failure's text",
+          "%r" % leaks(epg))
 
 
 def check_query():
@@ -1737,7 +1757,8 @@ def check_reshow():
 # F-HARNESS-144 (2026-12-11): the second staged scenario, `srcshow`. Thirty
 # saved sources, the cursor on the 25th; an add form opened over Sources and
 # cancelled twice, the second time after a source was added behind it.
-SRCSHOW_STAGES = ("deep", "formkept", "backkept", "formgrown", "backgrown")
+# F-HARNESS-107: and a sixth stage, the cursor on the Add source row.
+SRCSHOW_STAGES = ("deep", "formkept", "backkept", "formgrown", "backgrown", "addrow")
 
 
 def srcshow_rows(nodes, rb):
@@ -1825,6 +1846,26 @@ def check_srcshow():
           "mode %r, populated %r, rows %r (were %r), cursor %r (was %r), rows in view %r, cursor whole %r"
           % (rb.get("mode"), src.get("populated"), src.get("rowCount"), deep.get("rowCount"), src.get("cursor"),
              deep.get("cursor"), src.get("shown"), src.get("cursorWhole")))
+    def row_buttons(nodes, src):
+        words = tuple(w + " " for w in (src.get("buttonWords") or []) if w)
+        return [n.get("name") or "" for n in (nodes or [])
+                if n["role"] == "push button" and words and (n.get("name") or "").startswith(words)]
+
+    # F-HARNESS-107: a Sources row's Edit and Remove buttons are on the bus
+    # only while their row shows them: for the cursor's row when it is a
+    # source, and for no row when the cursor is on an action row.
+    deep_buttons = row_buttons(deep_nodes, deep)
+    add_nodes, add_rb, add = at("addrow")
+    _, add_focused = srcshow_rows(add_nodes, add_rb)
+    add_buttons = row_buttons(add_nodes, add)
+    check("L2-SRCSHOW-07", deep_nodes is not None and add_nodes is not None and len(deep_buttons) == 2
+          and add.get("cursorKind") == "add" and add.get("cursorWhole") is True
+          and add_focused == [cursor_name(add)] and not add_buttons,
+          "Sources re-show: the cursor's source row offers its Edit and Remove buttons, and with the cursor on the "
+          "Add source row the bus offers no row button at all",
+          "buttons on a source row %r; on the add row: cursor kind %r, whole %r, focused %r, buttons %r"
+          % ([shown(x) for x in deep_buttons], add.get("cursorKind"), add.get("cursorWhole"),
+             [shown(x) for x in add_focused], [shown(x) for x in add_buttons]))
     check("L2-SRCSHOW-06", nodes is not None and back_want and back_want == want and focused == [back_want],
           "Sources re-show, the form cancelled after a source was added behind it: the cursor's row is on the bus "
           "once, focused and showing",
