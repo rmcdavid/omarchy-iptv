@@ -75,7 +75,8 @@
    "D-SINK-121 (2026-12-11): libcurl joins the words, for FFmpeg n9.1's prefer_libcurl, a URLContext option no `-h protocol=tls` lists, so it is classified in ffmpegFormat below, where the words are held to it too.",
    "D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the words are matched against the token folded A-Z to a-z, FFmpeg's own fold (its options dictionary compares keys ignoring ASCII case),",
    "and the read-back judges each key by the same fold: a key that folds to a forbidden or removed one counts in any spelling, and one that folds to a pinned one but is spelled otherwise counts whatever it holds.",
-   "F-GATE-37 (2026-12-11): and method (D-SINK-124, http's request method), drefs and absolute_path (D-SINK-125, mov's enable_drefs and use_absolute_path); ffmpegSections below classifies every other key a demuxer map reaches, and the guard holds every key there that is refused to these words."
+   "F-GATE-37 (2026-12-11): and method (D-SINK-124, http's request method), drefs and absolute_path (D-SINK-125, mov's enable_drefs and use_absolute_path); ffmpegSections below classifies every other key a demuxer map reaches, and the guard holds every key there that is refused to these words.",
+   "F-GATE-37 round 2 (2026-12-11, the lead's call G8): `held` names the keys whose printed default (and range) a decision here rests on; the mpv option guard is red when `-h protocol=tls` prints another, prints none, or prints a named constant under any key."
   ],
   "words": [
    "verify",
@@ -113,22 +114,37 @@
    "verifyhost": "forbidden"
   },
   "why": {
-   "listen": "turns the client into a server for the URL's address",
+   "listen": "turns the client into a server for the URL's address; refusing the key is enough only while its default is 0, which the guard holds with its range (G8)",
    "http_proxy": "D-SINK-102: a proxy for every HLS and DASH reopen and segment, which outvotes the relay pin (demuxer-lavf-o is applied after the network options; measured with a plain mpv.conf line)",
-   "external_sock": "hands the TLS layer a socket the plugin did not open",
+   "external_sock": "hands the TLS layer a socket the plugin did not open; refusing the key is enough only while its default is false, which the guard holds (G8)",
    "use_srtp": "DTLS only",
    "mtu": "DTLS only",
    "cert_pem": "a client certificate, not peer verification",
    "key_pem": "a client key",
    "ca_file": "a trust anchor: --tls-ca-file is the one escape, verified behind the pins",
    "cafile": "an alias of ca_file",
-   "tls_verify": "measured: 0 played the attacker's segment with both --tls-verify=yes tokens",
-   "verify": "an alias of tls_verify",
+   "tls_verify": "measured: 0 played the attacker's segment with both --tls-verify=yes tokens; an open handed no map (D-SINK-125's https reference) verifies only while the default is true, which the guard holds (G8)",
+   "verify": "an alias of tls_verify; its default, true, held as tls_verify's (G8)",
    "cert_file": "a client certificate",
    "cert": "a client certificate",
    "key_file": "a client key",
    "key": "a client key",
    "verifyhost": "measured: the attacker's certificate for its OWN name was accepted"
+  },
+  "held": {
+   "tls_verify": {
+    "default": "true"
+   },
+   "verify": {
+    "default": "true"
+   },
+   "listen": {
+    "range": "0 to 1",
+    "default": "0"
+   },
+   "external_sock": {
+    "default": "false"
+   }
   }
  },
  "options": {
@@ -4273,7 +4289,7 @@
    "every warned key is the helper's MPV_RTSP_TRANSPORT_KEY.",
    "`listed: false` marks a key FFmpeg does not print, because `-h` lists only options flagged for decoding or encoding",
    "(and a demuxer's only those flagged as decoding parameters), but that av_opt_set can still reach: read in the n9.1",
-   "sources, http's five export options and mpegts's four. The guard goes red if one is printed (re-classify it with its",
+   "sources, http's five export options and mpegts's four, and (round 2) the rtsp demuxer's two encoder-flagged ones. The guard goes red if one is printed (re-classify it with its",
    "type); it cannot see a NEW unprinted key, which is F-GATE-38, filed open.",
    "Evidence: MEASURED names where and when; READ names the n9.1 (FFmpeg) or v0.42.0 (mpv) source file and function.",
    "ffmpegFormat, D-SINK-55's section, is folded in here: its seven keys keep their decisions -- protocol_whitelist and",
@@ -4282,7 +4298,9 @@
    "removed -- and format_blacklist, which no n9.1 section prints, stays a word (`wordsWithoutKey`). D-SINK-121's",
    "recursion_limit, recorded there unclassified, is allowed (AVFormatContext). Two findings came out of the round and",
    "are fixed on the same day: http's method (D-SINK-124) and mov's enable_drefs and use_absolute_path (D-SINK-125),",
-   "each removed. docs/QA-RESULTS.md, \"F-GATE-37\", has how each class was decided."
+   "each removed. docs/QA-RESULTS.md, \"F-GATE-37\", has how each class was decided.",
+   "Round 2 (2026-12-11; the lead's calls G1-G9 under the owner's standing authority of 2026-11-09). `constants`: the named constants `-h` prints under a flags or unit-typed key, in the order printed, on every printed key that has any; the guard is red on one added or dropped (G8). `range` and `default`: the \"(from X to Y)\" and \"(default Z)\" text of a key whose class rests on it, held on twelve keys here and four in ffmpegTls (`held`); red on a change, and on a held key the listing no longer prints one for. The constants and these numbers are in the entry itself, beside the class they bound, so a person re-deciding a class reads them where the class is, and the guard needs no second map that could name a key nobody classifies.",
+   "An av_opt_next walk through ctypes over every class the map reaches on the installed libavformat (2026-12-11, by hand, not in the gate: G3) found every settable key either printed and classified or `listed: false`, except the rtsp demuxer's `pkt_size` and `rtpflags`, flagged for encoding only, which `-h demuxer=` leaves out because it asks for the decoding flag; both are held by name now (sixteen unprinted entries, eleven names)."
   ],
   "ffmpeg": "n9.1",
   "classes": {
@@ -4303,6 +4321,9 @@
      "avioflags": {
       "class": "allowed",
       "type": "flags",
+      "constants": [
+       "direct"
+      ],
       "why": "read only by init_input, for a top-level open FFmpeg makes itself; mpv hands every format but a NOFILE one its own pb, and rtsp opens nothing there; its bits buffer, or make that one open a write",
       "evidence": "READ n9.1 libavformat/demux.c:init_input; READ mpv v0.42.0 demux/demux_lavf.c:demux_open_lavf"
      },
@@ -4327,6 +4348,21 @@
      "fflags": {
       "class": "allowed",
       "type": "flags",
+      "constants": [
+       "flush_packets",
+       "ignidx",
+       "genpts",
+       "nofillin",
+       "noparse",
+       "igndts",
+       "discardcorrupt",
+       "sortdts",
+       "fastseek",
+       "nobuffer",
+       "bitexact",
+       "autobsf",
+       "legacy_id3v2_comm_keys"
+      ],
       "why": "demuxing behaviour bits, copied into hls segment contexts; a numeric CUSTOM_IO bit is set again by init_input whenever a pb exists, and gates only hls's read of response cookies",
       "evidence": "READ n9.1 libavformat/demux.c:init_input; hls.c:hls_read_header, open_url"
      },
@@ -4363,6 +4399,10 @@
      "fdebug": {
       "class": "allowed",
       "type": "flags",
+      "constants": [
+       "ts",
+       "id3v2"
+      ],
       "why": "ts logs timestamps at debug level and id3v2 provider tag text at mpv's verbose level, never a URL or header; no log file is kept (--log-file= pinned)",
       "evidence": "READ n9.1 libavformat/demux.c:compute_pkt_fields; id3v2.c:id3v2_parse"
      },
@@ -4405,12 +4445,32 @@
      "f_err_detect": {
       "class": "allowed",
       "type": "flags",
+      "constants": [
+       "crccheck",
+       "bitstream",
+       "buffer",
+       "explode",
+       "ignore_err",
+       "careful",
+       "compliant",
+       "aggressive"
+      ],
       "why": "the deprecated alias of err_detect: how strictly damaged input is treated",
       "evidence": "READ n9.1 libavformat/options_table.h; mov.c, matroskadec.c, oggdec.c"
      },
      "err_detect": {
       "class": "allowed",
       "type": "flags",
+      "constants": [
+       "crccheck",
+       "bitstream",
+       "buffer",
+       "explode",
+       "ignore_err",
+       "careful",
+       "compliant",
+       "aggressive"
+      ],
       "why": "CRC checks and abort-on-error in the admitted demuxers: whether a stream fails, nothing more",
       "evidence": "READ n9.1 libavformat/mov.c, matroskadec.c, oggdec.c:ogg_read_header"
      },
@@ -4459,12 +4519,26 @@
      "f_strict": {
       "class": "allowed",
       "type": "int",
+      "constants": [
+       "very",
+       "strict",
+       "normal",
+       "unofficial",
+       "experimental"
+      ],
       "why": "the deprecated alias of strict: parse leniency in mov and matroska; gates no open or URL",
       "evidence": "READ n9.1 libavformat/mov.c:mov_read_default; matroskadec.c"
      },
      "strict": {
       "class": "allowed",
       "type": "int",
+      "constants": [
+       "very",
+       "strict",
+       "normal",
+       "unofficial",
+       "experimental"
+      ],
       "why": "parse leniency in mov and matroska; gates no open, list or URL",
       "evidence": "READ n9.1 libavformat/mov.c:mov_read_default; matroskadec.c"
      },
@@ -4477,6 +4551,12 @@
      "avoid_negative_ts": {
       "class": "n/a",
       "type": "int",
+      "constants": [
+       "auto",
+       "disabled",
+       "make_non_negative",
+       "make_zero"
+      ],
       "why": "muxer timestamp shifting; no input path reads it",
       "evidence": "READ n9.1 libavformat/mux.c only"
      },
@@ -4577,7 +4657,8 @@
      "prefer_libcurl": {
       "class": "removed",
       "type": "boolean",
-      "why": "D-SINK-121: makes an http(s) open choose FFmpeg's own libcurl protocol, which follows redirects inside libcurl, and ffio_copy_url_options carries it into nested opens; measured from an mpv.conf line and an -append token on a00f2c58, every HLS segment open was refused against the pinned protocol list; refused in a token and removed before every load and on adoption, so that no longer rests on the list alone",
+      "default": "false",
+      "why": "D-SINK-121: makes an http(s) open choose FFmpeg's own libcurl protocol, which follows redirects inside libcurl, and ffio_copy_url_options carries it into nested opens; measured from an mpv.conf line and an -append token on a00f2c58, every HLS segment open was refused against the pinned protocol list; refused in a token and removed before every load and on adoption, so that no longer rests on the list alone; removing the key is enough only while its default is false, which the guard holds (G8)",
       "evidence": "MEASURED relay rig R22 2026-12-11; READ n9.1 libavformat/avio.c:url_open_whitelist; aviobuf.c:ffio_copy_url_options"
      }
     }
@@ -4654,8 +4735,8 @@
      "cookies": {
       "class": "allowed",
       "type": "string",
-      "why": "each cookie goes only to the host it names, or to the opening host; held in memory",
-      "evidence": "READ n9.1 libavformat/http.c:http_open, get_cookies"
+      "why": "a cookie with a domain goes to matching hosts; one without goes to every request's host, as headers does; every destination is judged by the relay; held in memory",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, get_cookies (round 1's classification recheck: the domain test runs only when a cookie names one)"
      },
      "icy": {
       "class": "allowed",
@@ -4666,6 +4747,10 @@
      "auth_type": {
       "class": "allowed",
       "type": "int",
+      "constants": [
+       "none",
+       "basic"
+      ],
       "why": "basic sends the current URL's own userinfo to that URL's host unprompted; a plain-http nested open with it then fails at the relay's 407 (fail closed)",
       "evidence": "READ n9.1 libavformat/http.c:http_open_cnx; httpauth.c"
      },
@@ -4756,7 +4841,9 @@
      "listen": {
       "class": "forbidden",
       "type": "int",
-      "why": "1 or 2 makes the open listen on the URL's own host and port (http_listen opens tcp or tls in listen mode); the word listen",
+      "range": "0 to 2",
+      "default": "0",
+      "why": "1 or 2 makes the open listen on the URL's own host and port (http_listen opens tcp or tls in listen mode); the word listen; refusing the key is enough only while its default is 0, which the guard holds with its range (G8)",
       "evidence": "READ n9.1 libavformat/http.c:http_open, http_listen"
      },
      "resource": {
@@ -4887,8 +4974,8 @@
      "cookies": {
       "class": "allowed",
       "type": "string",
-      "why": "each cookie goes only to the host it names, or to the opening host; held in memory",
-      "evidence": "READ n9.1 libavformat/http.c:http_open, get_cookies"
+      "why": "a cookie with a domain goes to matching hosts; one without goes to every request's host, as headers does; every destination is judged by the relay; held in memory",
+      "evidence": "READ n9.1 libavformat/http.c:http_open, get_cookies (round 1's classification recheck: the domain test runs only when a cookie names one)"
      },
      "icy": {
       "class": "allowed",
@@ -4899,6 +4986,10 @@
      "auth_type": {
       "class": "allowed",
       "type": "int",
+      "constants": [
+       "none",
+       "basic"
+      ],
       "why": "basic sends the current URL's own userinfo to that URL's host unprompted; a plain-http nested open with it then fails at the relay's 407 (fail closed)",
       "evidence": "READ n9.1 libavformat/http.c:http_open_cnx; httpauth.c"
      },
@@ -4989,7 +5080,9 @@
      "listen": {
       "class": "forbidden",
       "type": "int",
-      "why": "1 or 2 makes the open listen on the URL's own host and port (http_listen opens tcp or tls in listen mode); the word listen",
+      "range": "0 to 2",
+      "default": "0",
+      "why": "1 or 2 makes the open listen on the URL's own host and port (http_listen opens tcp or tls in listen mode); the word listen; refusing the key is enough only while its default is 0, which the guard holds with its range (G8)",
       "evidence": "READ n9.1 libavformat/http.c:http_open, http_listen"
      },
      "resource": {
@@ -5054,7 +5147,9 @@
      "listen": {
       "class": "forbidden",
       "type": "int",
-      "why": "1 binds and accepts one client, 2 listens for several, on the URL's host and port; the word listen",
+      "range": "0 to 2",
+      "default": "0",
+      "why": "1 binds and accepts one client, 2 listens for several, on the URL's host and port; the word listen; refusing the key is enough only while its default is 0, which the guard holds with its range (G8)",
       "evidence": "READ n9.1 libavformat/tcp.c:tcp_open"
      },
      "local_port": {
@@ -5078,7 +5173,9 @@
      "listen_timeout": {
       "class": "removed",
       "type": "int",
-      "why": "rc-p1c: tcp reads it only in listen mode, and the rtsp demuxer's key of the same name implies its listen flag (measured binding from an mpv.conf line); the word listen, removed before every load",
+      "range": "-1 to INT_MAX",
+      "default": "-1",
+      "why": "rc-p1c: tcp reads it only in listen mode, and the rtsp demuxer's key of the same name implies its listen flag (measured binding from an mpv.conf line); the word listen, removed before every load; its range's -1 floor is what refuses the -1000 rtsp_listen asks for when rtsp_flags sets the listen bit (rtsp_flags' why), so the guard holds the range and default (G8)",
       "evidence": "MEASURED rc-p1c 2026-10-29; READ n9.1 libavformat/tcp.c:tcp_open; rtsp.c:ff_rtsp_options"
      },
      "send_buffer_size": {
@@ -5575,7 +5672,8 @@
      "use_absolute_path": {
       "class": "removed",
       "type": "boolean",
-      "why": "D-SINK-125: with enable_drefs, skips the reference's same-origin test, so on a channel address with no path the reference names any host (port 80 or 443), opened outside the relay (measured), and it opens an absolute reference as a local path (refused by the pinned list); refused in a token and removed before every load and on adoption",
+      "default": "false",
+      "why": "D-SINK-125: with enable_drefs, skips the reference's same-origin test, so on a channel address with no path the reference names any host (port 80 or 443), opened outside the relay (measured), and it opens an absolute reference as a local path (refused by the pinned list); refused in a token and removed before every load and on adoption; removing the key is enough only while its default is false, which the guard holds (G8)",
       "evidence": "MEASURED headless mpv 0.42.0 in unshare -rn and relay rig R25 2026-12-11; READ n9.1 libavformat/mov.c:mov_open_dref"
      },
      "seek_streams_individually": {
@@ -5605,6 +5703,11 @@
      "use_mfra_for": {
       "class": "allowed",
       "type": "int",
+      "constants": [
+       "auto",
+       "dts",
+       "pts"
+      ],
       "why": "reads fragment times from the mfra box at the end of the same stream",
       "evidence": "READ n9.1 libavformat/mov.c:mov_read_moof"
      },
@@ -5665,7 +5768,8 @@
      "enable_drefs": {
       "class": "removed",
       "type": "boolean",
-      "why": "D-SINK-125: makes a top-level mov open the external references its file names, through io_open with no options, so the connection carries none of mpv's (no proxy) and goes out directly, outside the relay, to the channel's own origin, with FFmpeg resolving the name itself (measured: the reference was fetched with FFmpeg's own User-Agent); refused in a token and removed before every load and on adoption",
+      "default": "false",
+      "why": "D-SINK-125: makes a top-level mov open the external references its file names, through io_open with no options, so the connection carries none of mpv's (no proxy) and goes out directly, outside the relay, to the channel's own origin, with FFmpeg resolving the name itself (measured: the reference was fetched with FFmpeg's own User-Agent); refused in a token and removed before every load and on adoption; removing the key is enough only while its default is false, which the guard holds (G8)",
       "evidence": "MEASURED headless mpv 0.42.0 in unshare -rn and relay rig R25 2026-12-11; READ n9.1 libavformat/mov.c:mov_read_trak, mov_open_dref; READ mpv v0.42.0 demux/demux_lavf.c:nested_io_open"
      },
      "max_stts_delta": {
@@ -5819,18 +5923,39 @@
      "rtsp_transport": {
       "class": "warned",
       "type": "flags",
-      "why": "D-SINK-53 and D-SINK-65: udp binds an RTP/RTCP pair whose peer the server chooses, udp_multicast joins a group the server names, and http(s) opens a tunnel no proxy carries; a token setting it to anything but a join of tcp, http and https is kept with the PO-10 warning that it opens ports, and a remote playlist's rtsp channel has it pinned to tcp per file, last in the map",
+      "constants": [
+       "udp",
+       "tcp",
+       "udp_multicast",
+       "http",
+       "https"
+      ],
+      "default": "0",
+      "why": "D-SINK-53 and D-SINK-65: udp binds an RTP/RTCP pair whose peer the server chooses, udp_multicast joins a group the server names, and http(s) opens a tunnel no proxy carries; a token setting it to anything but a join of tcp, http and https is kept with the PO-10 warning that it opens ports, and a remote playlist's rtsp channel has it pinned to tcp per file, last in the map; the warning's reach was decided for FFmpeg's default 0 and these five transports, which the guard holds (G8)",
       "evidence": "MEASURED lane-p2a 2026-10-29; READ n9.1 libavformat/rtsp.c:ff_rtsp_options, ff_rtsp_make_setup_request; bin/helper/08-player-verbs.py:channel_load_options"
      },
      "rtsp_flags": {
       "class": "allowed",
       "type": "flags",
-      "why": "filter_src, prefer_tcp and satip_raw choose packets or delivery; its listen bit cannot bind on n9.1 without listen_timeout, which is removed, because rtsp_listen then asks tcp for a listen_timeout of -1000, outside tcp's range (measured on n9.0, read on n9.1); a numeric value passes the token filter, so this holds only while both do",
-      "evidence": "MEASURED lane-p2a 2026-10-29 on n9.0; READ n9.1 libavformat/rtspdec.c:rtsp_listen; tcp.c:tcp_open; utils.c:ff_parse_opts_from_query_string"
+      "constants": [
+       "filter_src",
+       "listen",
+       "prefer_tcp",
+       "satip_raw"
+      ],
+      "default": "0",
+      "why": "filter_src, prefer_tcp and satip_raw choose packets or delivery; its listen bit cannot bind on n9.1 because rtsp_listen asks tcp for a listen_timeout of 1000 times the rtsp demuxer's own, whose key is removed, so -1000 at its default of -1, and tcp refuses a value below its range's -1 (measured on n9.0, read on n9.1); a numeric value passes the token filter, so this class holds only while those numbers do: the guard holds this key's default and constants, the rtsp listen_timeout's range and default and tcp listen_timeout's range (G8), and a change to any is red until a person re-decides it",
+      "evidence": "MEASURED lane-p2a 2026-10-29 on n9.0; READ n9.1 libavformat/rtspdec.c:rtsp_listen; tcp.c:tcp_open; utils.c:ff_parse_opts_from_query_string; the dependency read again by round 1's classification recheck (rtspdec.c:rtsp_listen, tcp.c:tcp_open, utils.c:ff_parse_opts_from_query_string)"
      },
      "allowed_media_types": {
       "class": "allowed",
       "type": "flags",
+      "constants": [
+       "video",
+       "audio",
+       "data",
+       "subtitle"
+      ],
       "why": "leaves media types out of SETUP: stream selection",
       "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_options"
      },
@@ -5849,7 +5974,9 @@
      "listen_timeout": {
       "class": "removed",
       "type": "int",
-      "why": "rc-p1c: a value above 0 sets the listen flag, and it is the one key that flag binds with; an mpv.conf line made an rtsp channel listen on its URL's host and port (measured); removed before every load and on adoption",
+      "range": "INT_MIN to INT_MAX",
+      "default": "-1",
+      "why": "rc-p1c: a value above 0 sets the listen flag, and it is the one key that flag binds with; an mpv.conf line made an rtsp channel listen on its URL's host and port (measured); removed before every load and on adoption; its default, -1, is what rtsp_listen multiplies into tcp's refused -1000 for a listen bit set through rtsp_flags, so the guard holds it with its range (G8)",
       "evidence": "MEASURED rc-p1c 2026-10-29; READ n9.1 libavformat/rtsp.c:ff_rtsp_options; rtspdec.c:rtsp_read_header"
      },
      "timeout": {
@@ -5891,13 +6018,15 @@
      "tls_verify": {
       "class": "pinned",
       "type": "boolean",
-      "why": "0 would turn the peer check off; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls); the pin block appends tls_verify=1 and the read-back refuses any other value or a case shadow",
+      "default": "true",
+      "why": "0 would turn the peer check off; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls); the pin block appends tls_verify=1 and the read-back refuses any other value or a case shadow; an open handed no map verifies only while FFmpeg's default is true, which the guard holds (G8)",
       "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict; tls.h:FF_TLS_CLIENT_OPTIONS"
      },
      "verify": {
       "class": "pinned",
       "type": "boolean",
-      "why": "an alias of tls_verify; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
+      "default": "true",
+      "why": "an alias of tls_verify; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls); the guard holds its default, true, as tls_verify's (G8)",
       "evidence": "READ n9.1 libavformat/tls.h:FF_TLS_CLIENT_OPTIONS"
      },
      "cert_file": {
@@ -5929,6 +6058,18 @@
       "type": "string",
       "why": "checks the peer against a name the setter gives; copy_tls_opts_dict hands it to the TLS of rtsps and of the https tunnel, so it takes the class the tls protocol's key of that name has (ffmpegTls)",
       "evidence": "READ n9.1 libavformat/rtsp.c:copy_tls_opts_dict"
+     },
+     "pkt_size": {
+      "class": "allowed",
+      "listed": false,
+      "why": "an int flagged for encoding only, so -h demuxer= does not print it, but av_opt_set ignores the flag: map_to_opts hands it to the rtp and udp opens as their packet size, under the warned udp transport only; a bound on each datagram, no new bind or destination",
+      "evidence": "READ n9.1 libavformat/rtsp.c:COMMON_OPTS, map_to_opts (round 1's classification recheck); MEASURED av_opt_next walk of the installed libavformat 2026-12-11: int, flags ENC"
+     },
+     "rtpflags": {
+      "class": "n/a",
+      "listed": false,
+      "why": "the rtp packetizer's flags, which FF_RTP_FLAG_OPTS puts in the option class the rtsp demuxer shares with its muxer, flagged for encoding only and not printed; only the muxer path reads them",
+      "evidence": "READ n9.1 libavformat/rtsp.c:ff_rtsp_options, FF_RTP_FLAG_OPTS (round 1's classification recheck); MEASURED av_opt_next walk of the installed libavformat 2026-12-11: flags, flags ENC"
      }
     }
    },
@@ -5938,6 +6079,12 @@
      "kind": {
       "class": "allowed",
       "type": "int",
+      "constants": [
+       "subtitles",
+       "captions",
+       "descriptions",
+       "metadata"
+      ],
       "why": "the subtitle stream's disposition: a label",
       "evidence": "READ n9.1 libavformat/webvttdec.c:webvtt_read_header"
      }

@@ -43274,11 +43274,13 @@ has no dash; `Exiting with exit code 0` ends a section.
 | demuxer=ogg | none (no AVOptions block) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | demuxer=flac | `generic raw demuxer` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | demuxer=asf | `asf demuxer` | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| demuxer=rtsp | `RTSP demuxer` | 20 | 13 | 0 | 2 | 3 | 1 | 1 | 0 |
+| demuxer=rtsp | `RTSP demuxer` | 20 | 13 | 0 | 2 | 3 | 1 | 1 | 0 (2 since round 2) |
 | demuxer=webvtt | `WebVTT demuxer` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 In all, 237 printed keys in 27 sections, and 14 entries the listing does
-not print, held by name (below and F-GATE-38).
+not print, held by name (below and F-GATE-38). [Round 2, below: 16 entries
+of 11 names, the rtsp demuxer's `pkt_size` and `rtpflags` added, which an
+av_opt_next walk found and this table's count of 0 missed.]
 
 ### The classes, and how each was decided
 
@@ -43321,7 +43323,10 @@ MEASURED (who and when, then what was read). The classes of note:
   tls protocol's key of that name has; `rtsp_transport` warned (D-SINK-53,
   D-SINK-65); `rtsp_flags` allowed, its listen bit binding nothing on n9.1
   without `listen_timeout`, which is removed (READ; measured on n9.0 by
-  lane-p2a).
+  lane-p2a). [Round 2 (G7, G8): allowed only while the guard holds the
+  numbers that rests on -- `rtsp_flags`' default and constants, the rtsp
+  `listen_timeout`'s range and default, and tcp `listen_timeout`'s range,
+  whose -1 floor is what refuses the -1000 `rtsp_listen` asks for.]
 - rtp's 18 and udp's 19 keys are `n/a`: rtsp builds its rtp options itself
   (`map_to_opts`) and puts its ports in the URL, rtp opens udp with no
   options, and mpv opens a udp:// channel through its stream layer with
@@ -43340,7 +43345,9 @@ MEASURED (who and when, then what was read). The classes of note:
   only: allowed) and `ts_id` and `ts_packetsize` (export, read-only:
   `n/a`). READ in their option tables; the listings lack them (MEASURED).
   The guard is red if one starts being printed; it cannot see a new one
-  (F-GATE-38).
+  (F-GATE-38). [Round 2: and the rtsp demuxer's `pkt_size` (allowed) and
+  `rtpflags` (`n/a`), flagged for encoding only, which `-h demuxer=` leaves
+  out because it asks for the decoding flag: 16 entries, 11 names.]
 
 ### The guard
 
@@ -43500,9 +43507,16 @@ Python 3405 -> 3422, node 4391 -> 4395, relay-scenario 201 -> 228.
 Red first (rule 11):
 
 - On f497078d's guard (the tree with only scripts/check-mpv-options.py
-  put back): test_mpv_options 39 ran, 31 red (26 failures, 5 errors),
-  among them all thirteen new gate and reader tests; the 8 green are 6
-  older tests and the 2 classification tests, which read the helper.
+  put back): test_mpv_options 39 ran, 22 red (17 failing, carrying 26
+  failure records with their subtests, and 5 errors): all thirteen new
+  gate and reader tests, and nine older gate tests, red there because
+  f497078d's guard reads --ffmpeg-listing as one file and raises
+  IsADirectoryError on the saved directory; the 17 green are the 16
+  classification tests and test_no_mpv_is_77_and_says_so. [Corrected in
+  round 2 (2026-12-11): this sentence first read "31 red (26 failures, 5
+  errors) ... the 8 green are 6 older tests and the 2 classification
+  tests", which counted failure records as tests (round 2's records
+  recheck).]
 - 28 one-decision mutants of the new guard (each drops or bends one check:
   the unclassified-key, dropped-key, no-word, allowed-word, read-back,
   class-set, two-classes, missing-section, unreached-section, type,
@@ -43516,7 +43530,10 @@ Red first (rule 11):
   extended until each went red.
 - On f497078d's helper (the tree with bin/helper/07-player.py,
   bin/omarchy-iptv and model/build.mjs put back): test_mpv_options 13
-  failures over 39 tests (both classification tests, the four subtests for `method` twice,
+  failures over 39 tests (both new classification tests, the older
+  test_ffmpeg_tls_keys_are_the_helpers_two_sets_and_the_filters_words and
+  test_the_format_keys_are_the_helpers_whitelist_and_the_filters_words,
+  which this list left out until round 2, the four subtests for `method` twice,
   `enable_drefs` and `use_absolute_path`, and the gate tests whose fixture
   now names the new words); test_mpv 15 failures over 80 (ten table rows, the
   eleventh, of allowed keys, green on both sides; five in the new read-back
@@ -43534,7 +43551,11 @@ Red first (rule 11):
 - Keys written raw into a request: `method` precedes the target; the
   header-block keys (`user_agent`, `referer`, `content_type`, `headers`)
   follow it and cannot move it (above; their `why`s now say so);
-  `cookies` go only to the host each names (READ `get_cookies`);
+  `cookies`: a cookie with a domain goes to matching hosts; one without
+  goes to every request's host, as `headers` does; every destination is
+  judged by the relay; held in memory (READ `get_cookies`; corrected in
+  round 2, which found this line and the fixture's `why` saying each went
+  only to the host it names);
   `post_data` forces a body the relay refuses on plain http and over https
   reaches only the origin the relay judged (READ `relay_parse_head`);
   `auth_type` basic fails closed at the relay's 407.
@@ -43552,7 +43573,8 @@ Red first (rule 11):
 
 - F-GATE-38 (P4): a new key `-h` does not print passes the guard.
   Proposed, not built: enumerate each class with `av_opt_next` through
-  ctypes on the installed libavformat.
+  ctypes on the installed libavformat. [Round 2, the lead's call G3: not
+  built into the gate; run once by hand and recorded below.]
 - INFERRED, not run: D-SINK-124 and D-SINK-125 on 0.20.0 and 0.21.0, whose
   filter and read-back refuse neither (READ), with mpv 0.41.
 - Reader D's note, not verified by this lane and given no id: that mpv
@@ -43561,6 +43583,240 @@ Red first (rule 11):
   playing it through its stream layer as mpegts; the helper's comment
   that "a udp, rtp or srt channel needs nothing from it"
   (`MPV_PROTOCOL_WHITELIST`) was measured on 0.41.0. The lead's to
-  measure, file or drop.
+  measure, file or drop. [Round 2, the lead's call G9: measured and filed
+  as D-HOST-23, P3, open; below.]
 - The https half of D-SINK-125 is READ, not run: the rig's references are
   plain http.
+
+### Round 2 (2026-12-11)
+
+The lead's calls G1-G9 under the owner's standing authority of 2026-11-09
+settled round 1's proposals (docs/STATUS.md, the decisions log): G1-G6
+accept P1-P6 (G3 with the unprinted count corrected), G7 accepts P7 on a
+condition, that `rtsp_flags` stays allowed only while the guard holds what
+its `why` rests on, and G8 is that hold; G9 has the rtp measurement made
+and filed. Built by the fgate37 build lane on the fgate37 branch, on top
+of ac2ac3a6; unreleased.
+
+**The two unprinted keys, and the walk (G3).** Round 1's classification
+recheck named two rtsp keys no listing prints. They are encoder-flagged
+options in the class the rtsp demuxer shares with its muxer
+(`ff_rtsp_options`: `COMMON_OPTS` and `FF_RTP_FLAG_OPTS`, READ in n9.1's
+libavformat/rtsp.c), and `-h demuxer=` asks `av_opt_show2` for the
+decoding flag alone, which is a fourth kind the listing misses beside
+export, read-only and flag-less options. Both are held by name now:
+`pkt_size` allowed (an int that `map_to_opts` hands to the rtp and udp
+opens as their packet size, under the warned udp transport only; a bound
+on each datagram, no new bind or destination) and `rtpflags` `n/a` (the
+rtp packetizer's flags, read only on the muxer path). So: sixteen
+unprinted entries of eleven names; F-GATE-38's row and the first section
+above are corrected to match.
+
+The walk, MEASURED once by hand and not put in the gate (G3: walking
+AVOption through ctypes ties the gate to one libavformat ABI): a scratch
+script loaded libavformat.so.63 and libavutil.so.61 through ctypes, read
+each option as the 64-byte AVOption (name, help, offset, type, an 8-byte
+default, min, max, flags, unit), enumerated the demuxers
+`av_demuxer_iterate` gives that `av_match_list` admits through the
+helper's format list (sixteen), and walked with `av_opt_next` the
+AVFormatContext, AVIOContext and URLContext classes, each admitted
+demuxer's `priv_class` and the class of every protocol the helper's lists
+name, comparing each with the fixture. Run under gdb (SIGSEGV, SIGABRT and
+SIGBUS stopped and not passed, debuginfod off) inside `unshare -rn`, crash
+journal 6 before and after; gdb's exit status 1 is its `kill` finding no
+program after the walk ended normally. What it found:
+
+- No settable key of any walked class unclassified but `rtpflags` (flags,
+  flags ENC) and `pkt_size` (int, flags ENC) under demuxer=rtsp; on the
+  second run, against the round's fixture, none at all.
+- Unprinted read-only keys (flags EXPORT|READONLY): mpegts `ts_id` and
+  `ts_packetsize`, http's and https's `mime_type` and `http_version`.
+  Unprinted settable keys: mpegts `skip_changes` and `skip_clear` (flags
+  0), rtsp `rtpflags` and `pkt_size` (ENC), http's and https's
+  `icy_metadata_headers`, `icy_metadata_packet` and `metadata` (EXPORT).
+  Eleven names, sixteen entries: the recheck's count, confirmed.
+- No fixture key missing from its class, no type that differs (which also
+  confirms the AVOptionType numbering the script assumed), no named
+  constant of a printed classified key left unprinted, and the 70
+  constants the fixture now holds are the walk's, set for set. The
+  unprinted `rtpflags` has five (`latm`, `rfc2190`, `skip_rtcp`,
+  `h264_mode0`, `send_bye`), held by nothing, since its entry is `n/a`.
+- Every held range and default reads the same in the binary: tcp
+  `listen_timeout` min -1, max INT_MAX, default -1; rtsp `listen_timeout`
+  INT_MIN to INT_MAX, default -1; `rtsp_flags` and `rtsp_transport`
+  default 0; `tls_verify` and `verify` default 1, in rtsp and in tls;
+  `listen` 0 to 2 in tcp, http and https and 0 to 1 in tls, default 0;
+  `external_sock`, `prefer_libcurl`, `enable_drefs` and
+  `use_absolute_path` default 0.
+
+**G8 in the guard.** The section reader (`parse_section_details`) now
+reads, for each printed key, its named constants (a line indented past a
+key's two spaces, in the order printed), its range ("(from X to Y)",
+several joined by "; ") and its default ("(default Z)", the last
+parenthesis of the line), leaving a help text's own parentheses alone
+(rtsp's "(-1 is infinite, imply flag listen)"); `parse_sections` is that
+reader read for types. The fixture shape:
+
+- `constants` on every printed key that prints any (fifteen keys: the
+  AVFormatContext's `avioflags`, `fflags`, `fdebug`, `f_err_detect`,
+  `err_detect`, `f_strict`, `strict` and `avoid_negative_ts`, http's and
+  https's `auth_type`, mov's `use_mfra_for`, webvtt's `kind`, and rtsp's
+  `rtsp_transport`, `rtsp_flags` and `allowed_media_types`), compared as
+  a set;
+- `range` and `default` only on a key whose class rests on them, where
+  presence means held: twelve entries (tcp's and rtsp's `listen_timeout`,
+  `rtsp_flags`, `rtsp_transport`, rtsp's `tls_verify` and `verify`,
+  tcp's, http's and https's `listen`, `prefer_libcurl`, mov's
+  `enable_drefs` and `use_absolute_path`), and four in `ffmpegTls.held`
+  (`tls_verify`, `verify`, `listen`, `external_sock`), a parallel map
+  because that section's options are bare class strings.
+
+Why inline: the entry is the one place a key's decision lives, so a person
+re-deciding a class reads the numbers it was decided on beside it, and the
+guard needs no second map that could name a key nobody classifies. Why not
+every default: `user_agent`'s, for one, changes with every FFmpeg release
+and bounds nothing. A broken reader cannot pass quietly: every held field
+then reads as no longer printed, which is red. Each held key's `why` now
+says what the hold is for; `rtsp_flags`' says its listen bit binds nothing
+only while `rtsp_listen` asks tcp for 1000 times the rtsp
+`listen_timeout` (-1 by default, -1000) and tcp refuses a value below its
+range's -1, so the class holds only while those numbers do (G7).
+
+Red lines added: a constant printed that the entry lacks, a constant held
+that is no longer printed, a held range or default printed otherwise or
+not printed, the same for `ffmpegTls.held` against `-h protocol=tls` (any
+constant printed there is red too, since none is held), a hold on a
+`listed: false` key, and a `held` entry naming a key `ffmpegTls` does not
+classify or naming nothing. The ok line gains its count (about 2.7 s, on
+the live ffmpeg and on the saved listings alike):
+
+```
+mpv option guard: 936 options classified (allowed 856, reserved 41, pinned 26, warned 5, base 8) against mpv v0.42.0; 16 FFmpeg TLS keys classified; 237 FFmpeg keys a demuxer map reaches classified in 27 sections (allowed 154, n/a 58, pinned 6, forbidden 10, removed 8, warned 1), 16 unprinted held; 70 constants of 15 keys, 6 ranges and 16 defaults held
+```
+
+`FFMPEG_KEYS_MIN` is re-levelled to the tree's count, still 237 (G6).
+
+**The tests, and red first.** test_mpv_options.py 39 -> 50, Python
+3422 -> 3433. GateTest, each asserting exit 1 and the RED line: an entry
+with no `evidence` or no `why`; protocol=data's section `why` deleted, and
+a `listed: false` key added under it; protocol-data.txt emptied; an
+allowed key's line dropped from full.txt's AVFormatContext
+(`fpsprobesize`) and from protocol-http.txt (`user_agent`); a stand-in
+helper whose `MPV_FORMAT_WHITELIST` holds one more format (`sdp`), red
+with "not classified -- the helper's lists reach it", and green with the
+shipped list; a constant added under `rtsp_flags` (`bind_any`), one
+dropped (`listen`), and one appearing under AVFormatContext's
+`recursion_limit` and under tls's `tls_verify`; tcp `listen_timeout`'s
+range widened to INT_MIN, and printed with none; `tls_verify`'s default
+flipped to false in tls and in rtsp, and mov `enable_drefs`'s default no
+longer printed; a hold on the unprinted `pkt_size`, and `held` entries
+for a key tls does not classify and for nothing. A reader test calls
+`parse_section_details` on the saved listings (rule 12), and a
+classification test holds G8's six keys, tls's pair, `rtsp_flags`' why and
+the sixteen unprinted entries of eleven names.
+
+Red first (rule 11):
+
+- On round 1's guard (ac2ac3a6's scripts/check-mpv-options.py in a copy
+  of the tree): 50 ran, 6 red (5 failures, 1 error): the four G8 gate
+  tests, the reader test (no `parse_section_details`) and the ok-line
+  test. The five gate tests for round 1's own red paths -- the recheck's
+  (a) to (f) and the stand-in helper -- are green there, as they should be: those checks
+  were built in round 1 and had no test, so each is shown red on a
+  mutant instead (below).
+- On round 1's fixture (ac2ac3a6's mpv-options.json under the new guard):
+  9 red (8 failures, 1 error): the classification test, three of the G8
+  gate tests and the hold test, and four green-path tests, because the
+  new guard is red on a fixture that holds no constants (each printed
+  constant is a decision the fixture had not recorded).
+- One-decision mutants, each run over the whole module in a scratch copy
+  of the tree: round 1's 28 again, every one red (on 1 to 10 tests), and
+  23 new ones, every one red: the evidence check (a) and the why check
+  (b) dropped, the classless section's why (c) and its keys (d), the empty
+  listing (e), a dropped key judged only outside the generic sections or
+  only for refused classes (f, two mutants), a constant added (g1) or dropped (g2) not judged,
+  the range (g3) or the default (g4) not held, a held field no longer
+  printed passed (g5), tls's details not judged (g6), a hold on an
+  unprinted key (g7), a `held` key tls does not classify (g8) or naming
+  nothing (g9), constants (g10), defaults (g11) or ranges (g12) not read,
+  the sections' details not judged (g13), the format list copied rather
+  than called (g14), and the ok line's range count (g15) and tls holds
+  (g16) miscounted. A first g15, counting a range only where the key also
+  holds a default, stayed green: it is equivalent on this fixture, where
+  every held range has a default, and was replaced by the two above. Every
+  new test is red on at least one mutant or arm.
+
+**The rtp measurement (G9), and D-HOST-23.** A scratch rig (not
+committed) inside `unshare -rn`: loopback up with multicast, 224.0.0.0/4
+routed onto it, every address a literal in the namespace and nothing
+looked up; two `ffmpeg` senders it started and recorded (mpegts over udp
+to 239.255.0.1:5004, `rtp_mpegts` to 239.255.0.2:5006); a playlist from
+a 127.0.0.1 server parsed by the helper's `playlist` verb; the tree's
+helper over a scratch socket under a scratch runtime folder, the player
+started through `player start` so its pin block applies, with
+`--vo=null --ao=null --force-window=no`; every player and relay recorded
+from /proc by this run's socket and signalled only through a pidfd
+checked by command line (tests/relay_rig.py's `Rig`); mpv 0.42.0 with
+FFmpeg n9.1; crash journal 6 before and after. Transcript
+/tmp/claude-1000/fg37/rtp/h/transcripts/rtp-mpv042-20261211-164858-1147516.out
+(scratch, removed with the round's scratch):
+
+- A: `player start` on the udp channel: first load `playing`, time-pos
+  moves, `file-format` `mpegts`.
+- B: a `play` zap to the rtp channel. mpv's log, over its IPC:
+  `Opening rtp://239.255.0.2:5006`, `Found 'rtp' at score=100 size=0
+  (forced)`, `rtp: Format not on whitelist 'hls,dash,...,webvtt'`,
+  `avformat_open_input() failed`; time-pos does not move.
+- C: `player start` on the rtp channel: first load `failed`, reason
+  `avformat_open_input() failed`, `fileError` `unrecognized file format`.
+- D, a plain mpv 0.42.0 (`--no-config`, the same windowless options): with
+  the helper's format list and the protocol list `rtp,udp`, `Format not on
+  whitelist`, exit 2; with `rtp` added to the format list, it plays
+  (`Detected file format: rtp`); with `rtp` on the format list but the
+  helper's own protocol list, `Protocol 'rtp' not on whitelist`, exit 2.
+  So both pinned lists refuse it.
+
+READ: mpv v0.42.0's stream/stream_lavf.c `open_f` names the lavf demuxer
+`rtp` for an `rtp:` URL, as it names `rtsp` for rtsp and `flv` for rtmp;
+v0.41.0's has the rtsp and rtmp branches and no rtp one (both read on
+github.com). So mpv 0.41.0 played an rtp channel through its stream layer
+as `mpegts` (4.12.2's row, measured by lane-p1b), and 0.42.0 fails closed
+at the pins: no credential moves and nothing past the lists opens, and
+the user is told the channel did not play. Filed D-HOST-23, P3 (a channel
+that played on 0.41.0 now fails), open; whether rtp channels should play
+again is a separate decision (G9). Dated brackets on 4.12.2's rtp row,
+lane-p1b's scheme table, the helper's `MPV_PROTOCOL_WHITELIST` comment
+(bin/helper/07-player.py, resealed) and its mirror in model/build.mjs; no
+behaviour changed and no list gained rtp.
+
+Rule 15 over the same change: the srt channel the comment named with rtp
+was measured the same way (transcript
+/tmp/claude-1000/fg37/rtp/h/transcripts/srt-mpv042-20261211-165014-1148489.out,
+journal 6 before and after): `player start` on `srt://127.0.0.1:18090`
+plays, `mpegts`, and a plain mpv with the helper's own two lists plays
+`srt://127.0.0.1:9000` (`Detected file format: mpegts`), so srt still
+goes through the stream layer. mms and mmsh are rewritten to mmsh and name
+no demuxer (READ in the same `open_f`); rtmp and rtmps are forced to
+`flv`, which is on the list, as on 0.41.0, and play in the relay rig.
+
+That srt arm found **D-SINK-126 (P4, open)**: its channel was on the
+playlist server's own port NUMBER, 18090, over UDP, and the gate kept it,
+because a loopback source's loopback channel is held to the source's port
+by number alone (`_class_refusal`, READ). srt is the only admitted scheme
+that reaches a unicast address over UDP, so it is the only sibling. Filed
+for the lead, not fixed this round.
+
+**Records corrected this round.** The first section's red-first sentence
+(it counted failure records as tests) and its old-helper list (two
+failing tests left out); the cookies `why`, in the fixture and in Rule
+15's search above, which said each cookie went only to the host it names:
+a cookie with a domain goes to matching hosts, one without to every
+request's host, every destination judged by the relay (READ
+`get_cookies`); F-GATE-38's row, nine names and fourteen entries to
+eleven and sixteen, with the fourth kind named.
+
+**What stays open after round 2.** D-HOST-23 (the decision whether rtp
+plays again); D-SINK-126; F-GATE-38 (a NEW unprinted key still passes);
+README's sentence that an `rtp://` channel must be a multicast group is
+true and says nothing of playing, so it was left; the walk is a one-time
+measurement against libavformat 63 and nothing re-runs it.

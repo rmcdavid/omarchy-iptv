@@ -1924,7 +1924,16 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4395}
 # the load and on adoption. The thirteen guard tests red on f497078d's guard
 # and each on one of 28 one-decision mutants of the new one; the other four
 # red on f497078d's helper (docs/QA-RESULTS.md, "F-GATE-37").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3422}
+# 3422 -> 3433 on 2026-12-11 (F-GATE-37 round 2, the lead's calls G1-G9):
+# eleven in test_mpv_options -- the guard red on an entry with no evidence
+# or why, a classless section with no why or with keys, an empty listing, an
+# allowed key a generic or protocol listing drops, a format the helper's own
+# list adds, and (G8) a constant added or dropped, a held range or default
+# changed or no longer printed, and a hold nothing can check; a reader test
+# for constants, ranges and defaults; and the held numbers and the sixteen
+# unprinted entries. Each red on round 1's guard or fixture or on one of 23
+# one-decision mutants (docs/QA-RESULTS.md, "F-GATE-37", "Round 2").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3433}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2176,6 +2185,10 @@ MPV_OPTIONS_MIN=${MPV_OPTIONS_MIN:-899}
 # protocols on the helper's lists, the formats on its format list); a guard
 # that counted fewer read a different ffmpeg or skipped a section. Judged
 # only when ffmpeg is installed: without it the guard says so in a note.
+# Re-levelled on 2026-12-11 (F-GATE-37 round 2, the lead's call G6) to the
+# tree's count, still 237: round 2 added two keys the listing does not print
+# (held by name, not counted here) and held constants, ranges and defaults,
+# which a broken reader turns red on its own, so they need no floor.
 FFMPEG_KEYS_MIN=${FFMPEG_KEYS_MIN:-237}
 
 step() { printf '\n== %s\n' "$*"; }

@@ -50,9 +50,18 @@ never a copy:
         class the helper's sets do not carry out (removed and the read-back's
         two sets, pinned and DEMUXER_PINNED_KEYS, warned and
         MPV_RTSP_TRANSPORT_KEY)
+  RED   (round 2, the lead's call G8) a named constant a printed key lists
+        that its entry's `constants` lacks, or one it holds that is no
+        longer printed; a held `range` or `default` (the "(from X to Y)" and
+        "(default Z)" of a key whose class rests on it) printed otherwise or
+        not printed at all; the same for ffmpegTls's `held` against
+        `-h protocol=tls`; and a hold on a key nothing prints
 
 A key FFmpeg does not print (`listed: false`) is held unprinted; a NEW key
-of that kind is invisible to any `-h` listing (F-GATE-38, open).
+of that kind is invisible to any `-h` listing (F-GATE-38, open). Four kinds
+are: an export or read-only option, one with no flags, and one flagged for
+encoding only in a demuxer's class, since `-h demuxer=` asks for the
+decoding flag (round 2's av_opt_next walk, by hand, G3).
 
 mpv runs WINDOWLESS and touches nothing of the user's: `--no-config`, no
 DISPLAY / WAYLAND_DISPLAY / DBUS_SESSION_BUS_ADDRESS, HOME and every XDG
@@ -95,7 +104,16 @@ GENERIC_SECTIONS = ("AVFormatContext", "AVIOContext", "URLContext")
 SECTION_CLASSES = ("allowed", "n/a", "pinned", "forbidden", "removed", "warned")
 REFUSED_CLASSES = ("pinned", "forbidden", "removed")
 SECTION_HEAD = re.compile(r"^(\S.*) AVOptions:$")
-SECTION_KEY = re.compile(r"^  -(\S+)(?:\s+<([^>]*)>)?")
+SECTION_KEY = re.compile(r"^  -(\S+)(?:\s+<([^>]*)>)?(.*)$")
+# F-GATE-37, round 2 (G8): a named constant of a flags or unit-typed key is
+# printed under it, indented past a key's two spaces ("     name  [value]
+# flags help"); a key's printed range and default end its line, in that
+# order: " (from X to Y)" for each range av_opt_query_ranges gives, then
+# " (default Z)" (READ in the listings themselves; MEASURED against
+# av_opt_next on the installed libavformat by round 2's walk).
+SECTION_CONST = re.compile(r"^ {3,}(\S+)")
+SECTION_RANGE = re.compile(r" \(from (.+?) to (.+?)\)")
+DEFAULT_MARK = " (default "
 
 
 def parse_listing(text: str) -> dict[str, dict[str, str]]:
@@ -139,27 +157,80 @@ def parse_ffmpeg_tls(text: str) -> list[str]:
     return names
 
 
-def parse_sections(text: str) -> list[tuple[str, dict[str, str]]]:
-    """An `ffmpeg -h` listing -> [(header, {key: type})], in order: each
-    `<header> AVOptions:` line opens a section, each `  -name <type>` line in
-    it is a key (a constant, indented further, is a value and not a key), and
+def parse_section_details(text: str) -> list[tuple[str, dict[str, dict]]]:
+    """An `ffmpeg -h` listing -> [(header, {key: {"type", "constants",
+    "range", "default"}})], in order: each `<header> AVOptions:` line opens a
+    section, each `  -name <type>` line in it is a key, a line indented
+    further is a named constant of the key above it (a value, not a key), and
     any other unindented line ends it. A `  -` line with no type reads as
-    type `?`, so a shape this reader does not know is a key, not a skip."""
-    out: list[tuple[str, dict[str, str]]] = []
-    keys: dict[str, str] | None = None
+    type `?`, so a shape this reader does not know is a key, not a skip.
+    `range` is "X to Y" (ranges joined by "; "), `default` the text inside
+    "(default ...)"; each is None where the line prints none."""
+    out: list[tuple[str, dict[str, dict]]] = []
+    keys: dict[str, dict] | None = None
+    last: dict | None = None
     for line in text.splitlines():
         head = SECTION_HEAD.match(line)
         if head:
-            keys = {}
+            keys, last = {}, None
             out.append((head.group(1), keys))
             continue
         if keys is None:
             continue
         key = SECTION_KEY.match(line)
         if key:
-            keys[key.group(1)] = key.group(2) or "?"
+            rest = key.group(3).rstrip()
+            default = None
+            cut = rest.rfind(DEFAULT_MARK)
+            if cut >= 0 and rest.endswith(")"):
+                default = rest[cut + len(DEFAULT_MARK):-1]
+                rest = rest[:cut]
+            ranges = ["%s to %s" % pair for pair in SECTION_RANGE.findall(rest)]
+            last = {"type": key.group(2) or "?", "constants": [], "range": "; ".join(ranges) or None,
+                    "default": default}
+            keys[key.group(1)] = last
+            continue
+        const = SECTION_CONST.match(line)
+        if const and last is not None:
+            last["constants"].append(const.group(1))
         elif line.strip() and not line.startswith(" "):
-            keys = None
+            keys, last = None, None
+    return out
+
+
+def parse_sections(text: str) -> list[tuple[str, dict[str, str]]]:
+    """An `ffmpeg -h` listing -> [(header, {key: type})]: the details'
+    reader, read for each key's type alone."""
+    return [(header, {key: detail["type"] for key, detail in keys.items()})
+            for header, keys in parse_section_details(text)]
+
+
+HELD = ("range", "default")
+
+
+def detail_problems(where: str, want: dict, got: dict) -> list[str]:
+    """G8: one printed key's named constants, and the range and default the
+    fixture holds for it, against what the listing prints. A constant added
+    or dropped, a held range or default changed, or one the listing no
+    longer prints, is red: the key's class was decided on them."""
+    out = []
+    have = list(want.get("constants") or [])
+    printed = list(got.get("constants") or [])
+    for name in printed:
+        if name not in have:
+            out.append("%s: prints the constant %s, which the fixture does not hold -- re-decide the key's class"
+                       % (where, name))
+    for name in have:
+        if name not in printed:
+            out.append("%s: the fixture holds the constant %s, the listing no longer prints it" % (where, name))
+    for field in HELD:
+        if field not in want:
+            continue
+        if got.get(field) is None:
+            out.append("%s: the fixture holds its %s %r, the listing no longer prints one" % (where, field, want[field]))
+        elif got[field] != want[field]:
+            out.append("%s: prints the %s %r, the fixture holds %r -- re-decide the key's class"
+                       % (where, field, got[field], want[field]))
     return out
 
 
@@ -238,6 +309,8 @@ def section_fixture_problems(fixture: dict, helper) -> list[str]:
                 out.append("%s: needs a one-line `why` and an `evidence` tag" % where)
             if entry.get("listed", True) is not False and not entry.get("type"):
                 out.append("%s: a printed key needs the `type` the listing prints" % where)
+            if entry.get("listed", True) is False and any(field in entry for field in ("constants",) + HELD):
+                out.append("%s: not printed, so the constants, range or default it holds can never be checked" % where)
             if klass != "n/a":
                 classes.setdefault(key, set()).add(klass)
             word = word_for(helper, key)
@@ -285,12 +358,14 @@ def section_listing_problems(fixture: dict, topic: str, text: str | None) -> tup
     out: list[str] = []
     section = ((fixture.get("ffmpegSections") or {}).get("sections") or {}).get(topic) or {}
     options = section.get("options") or {}
-    parsed = parse_sections(text or "")
+    parsed = parse_section_details(text or "")
     if topic in GENERIC_SECTIONS:
         parsed = [item for item in parsed if item[0] == topic]
     printed: dict[str, str] = {}
+    details: dict[str, dict] = {}
     for _, keys in parsed:
-        printed.update(keys)
+        details.update(keys)
+        printed.update({key: detail["type"] for key, detail in keys.items()})
     headers = [header for header, _ in parsed]
     want = section.get("header")
     if want is None:
@@ -314,6 +389,8 @@ def section_listing_problems(fixture: dict, topic: str, text: str | None) -> tup
         elif entry.get("type") != printed[key]:
             out.append("ffmpeg %s %s: the fixture says %s, this ffmpeg says %s -- re-classify it"
                        % (topic, key, entry.get("type"), printed[key]))
+        else:
+            out += detail_problems("ffmpeg %s %s" % (topic, key), entry, details[key])
     for key in sorted(options):
         if options[key].get("listed", True) is not False and key not in printed:
             out.append("ffmpeg %s %s: the fixture classifies it, the listing no longer prints it" % (topic, key))
@@ -375,6 +452,11 @@ def fixture_problems(fixture: dict) -> list[str]:
             out.append("ffmpeg tls %s: class %r is not one of %s" % (key, klass, ", ".join(FFMPEG_CLASSES)))
         elif klass != "allowed" and not any(word in key for word in words):
             out.append("ffmpeg tls %s: %s, but the token filter's words (%s) do not catch it" % (key, klass, ", ".join(words)))
+    for key, entry in (tls.get("held") or {}).items():
+        if key not in (tls.get("options") or {}):
+            out.append("ffmpeg tls %s: held, but ffmpegTls does not classify it" % key)
+        elif not isinstance(entry, dict) or not any(field in entry for field in ("constants",) + HELD):
+            out.append("ffmpeg tls %s: held, but it names no constants, range or default" % key)
     return out
 
 
@@ -453,6 +535,16 @@ def main(argv: list[str]) -> int:
                 red.append("ffmpeg tls %s: not classified -- a --demuxer-lavf-o key reaches it for every HLS segment" % key)
         for key in sorted(set(known) - set(keys)) if keys else []:
             red.append("ffmpeg tls %s: the fixture classifies it, the listing no longer prints it" % key)
+        # G8: tls's constants, and the range and default ffmpegTls `held`
+        # names, read the way every other section's are.
+        held = (fixture.get("ffmpegTls") or {}).get("held") or {}
+        tls_details: dict[str, dict] = {}
+        for header, found in parse_section_details(texts.get("protocol=tls") or ""):
+            if header == "tls":
+                tls_details.update(found)
+        for key in keys:
+            if key in known and key in tls_details:
+                red += detail_problems("ffmpeg tls %s" % key, held.get(key) or {}, tls_details[key])
         ff_note = "; %d FFmpeg TLS keys classified" % len([k for k in keys if k in known])
         if helper is not None:
             section_counts = {klass: 0 for klass in SECTION_CLASSES}
@@ -473,6 +565,13 @@ def main(argv: list[str]) -> int:
                            ", ".join("%s %d" % (k, section_counts[k]) for k in SECTION_CLASSES), unprinted))
             if sum(section_counts.values()) != printed_total:
                 ff_note += " of %d printed" % printed_total
+            entries = [entry for section in sections.values() for entry in (section.get("options") or {}).values()]
+            entries += [entry for entry in held.values() if isinstance(entry, dict)]
+            ff_note += ("; %d constants of %d keys, %d ranges and %d defaults held"
+                        % (sum(len(entry.get("constants") or []) for entry in entries),
+                           sum(1 for entry in entries if entry.get("constants")),
+                           sum(1 for entry in entries if "range" in entry),
+                           sum(1 for entry in entries if "default" in entry)))
     counts = {klass: 0 for klass in CLASSES}
     for name in live:
         klass = (options.get(name) or {}).get("class")

@@ -333,6 +333,40 @@ class ClassificationTest(unittest.TestCase):
             self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, prefer_libcurl=value)), 1, value)
         self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, recursion_limit="20")), 0)
 
+    def test_g8_the_numbers_a_class_rests_on_are_held(self):
+        """F-GATE-37 round 2, the lead's call G8: the printed range and
+        default of every key whose class rests on one are in its entry,
+        where the mpv option guard holds them to the listing -- at least the
+        six keys G8 names, in rtsp and tls both for the TLS pair -- and
+        rtsp_flags' class names the dependency the guard now holds. And the
+        two keys round 2's av_opt_next walk found unprinted (G3) are held by
+        name with their classes."""
+        sections = self.fixture["ffmpegSections"]["sections"]
+        held = {(topic, key): {f: e[f] for f in ("range", "default") if f in e}
+                for topic, section in sections.items() for key, e in section["options"].items()
+                if "range" in e or "default" in e}
+        want = {("protocol=tcp", "listen_timeout"): {"range": "-1 to INT_MAX", "default": "-1"},
+                ("demuxer=rtsp", "listen_timeout"): {"range": "INT_MIN to INT_MAX", "default": "-1"},
+                ("demuxer=rtsp", "rtsp_flags"): {"default": "0"},
+                ("demuxer=rtsp", "tls_verify"): {"default": "true"},
+                ("demuxer=rtsp", "verify"): {"default": "true"},
+                ("demuxer=rtsp", "rtsp_transport"): {"default": "0"}}
+        for where, numbers in want.items():
+            self.assertEqual(held.get(where), numbers, where)
+        tls = self.fixture["ffmpegTls"]["held"]
+        self.assertEqual((tls["tls_verify"], tls["verify"]), ({"default": "true"}, {"default": "true"}))
+        flags = sections["demuxer=rtsp"]["options"]["rtsp_flags"]
+        self.assertEqual(flags["class"], "allowed")
+        self.assertIn("listen", flags["constants"])
+        for text in ("rtsp listen_timeout's range and default", "tcp listen_timeout's range", "(G8)"):
+            self.assertIn(text, flags["why"])
+        rtsp = sections["demuxer=rtsp"]["options"]
+        self.assertEqual((rtsp["pkt_size"]["class"], rtsp["pkt_size"]["listed"]), ("allowed", False))
+        self.assertEqual((rtsp["rtpflags"]["class"], rtsp["rtpflags"]["listed"]), ("n/a", False))
+        unprinted = [key for section in sections.values() for key, e in section["options"].items()
+                     if e.get("listed", True) is False]
+        self.assertEqual((len(unprinted), len(set(unprinted))), (16, 11))
+
     def test_ffmpeg_tls_keys_are_the_helpers_two_sets_and_the_filters_words(self):
         tls = self.fixture["ffmpegTls"]
         self.assertEqual(set(tls["words"]), set(helper.MPV_DEMUXER_TLS_WORDS))
@@ -474,8 +508,8 @@ class GateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         # F-GATE-37: the one ok line says what it counted on the saved n9.1.
         self.assertIn("; 16 FFmpeg TLS keys classified; 237 FFmpeg keys a demuxer map reaches classified in 27"
-                      " sections (allowed 154, n/a 58, pinned 6, forbidden 10, removed 8, warned 1), 14 unprinted"
-                      " held", out)
+                      " sections (allowed 154, n/a 58, pinned 6, forbidden 10, removed 8, warned 1), 16 unprinted"
+                      " held; 70 constants of 15 keys, 6 ranges and 16 defaults held", out)
 
     # -- F-GATE-37 (2026-12-11): every section a demuxer map reaches.
 
@@ -618,6 +652,110 @@ class GateTest(unittest.TestCase):
                 self.assertIn("did not load", out)
                 self.assertIn("so FFmpeg's sections were not judged", out)
 
+    # -- F-GATE-37, round 2 (2026-12-11): the red paths round 1's tests
+    # recheck found no test for, each seen red here (rule 14).
+
+    def red(self, want, fixture=None, ffmpeg=None, helper=None):
+        code, out = self.gate(fixture or self.small(), self.LISTING, ffmpeg, helper=helper)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RED  " + want, out)
+        return out
+
+    def test_f_gate_37_red_on_an_entry_with_no_evidence_or_no_why(self):
+        for field in ("evidence", "why"):
+            with self.subTest(field=field):
+                fixture = self.small()
+                del self.entry(fixture, "protocol=http", "user_agent")[field]
+                self.red("ffmpeg protocol=http user_agent: needs a one-line `why` and an `evidence` tag", fixture)
+
+    def test_f_gate_37_red_on_a_classless_section_with_no_why_or_with_keys(self):
+        fixture = self.small()
+        del fixture["ffmpegSections"]["sections"]["protocol=data"]["why"]
+        self.red("ffmpeg protocol=data: no option class recorded with no `why`", fixture)
+        fixture = self.small()
+        fixture["ffmpegSections"]["sections"]["protocol=data"]["options"]["hidden_key"] = {
+            "class": "n/a", "listed": False, "why": "x", "evidence": "READ y"}
+        self.red("ffmpeg protocol=data: no option class, yet the fixture names keys for it", fixture)
+
+    def test_f_gate_37_red_on_an_empty_listing_for_a_classless_protocol(self):
+        # What a failed `-h protocol=data` leaves: neither options nor
+        # "Unknown protocol", so nothing says the protocol has no class.
+        self.red("ffmpeg protocol=data: the listing neither prints its options nor says it has none",
+                 ffmpeg={"protocol-data.txt": ""})
+
+    def test_f_gate_37_red_on_an_allowed_key_a_generic_or_protocol_listing_drops(self):
+        def drop(prefix):
+            return lambda text: "".join(l for l in text.splitlines(True) if not l.startswith(prefix))
+        self.red("ffmpeg AVFormatContext fpsprobesize: the fixture classifies it, the listing no longer prints it",
+                 ffmpeg={"full.txt": drop("  -fpsprobesize ")})
+        self.red("ffmpeg protocol=http user_agent: the fixture classifies it, the listing no longer prints it",
+                 ffmpeg={"protocol-http.txt": drop("  -user_agent ")})
+
+    def test_f_gate_37_the_gate_follows_the_helpers_lists_by_call(self):
+        """A stand-in helper whose format list holds one more format than the
+        fixture classifies: the gate itself reads the list from the helper it
+        is handed and is red on the section, so no copy of the list decides."""
+        lines = ["%s = %r" % (name, getattr(helper, name)) for name in (
+            "MPV_PROTOCOL_WHITELIST", "MPV_RTSP_PROTOCOLS", "MPV_DEMUXER_TLS_WORDS", "DEMUXER_FORMAT_FORBIDDEN",
+            "DEMUXER_TLS_FORBIDDEN", "DEMUXER_PINNED_KEYS", "MPV_RTSP_TRANSPORT_KEY")]
+        lines.append("MPV_FORMAT_WHITELIST = %r" % (helper.MPV_FORMAT_WHITELIST + ",sdp"))
+        lines.append("def ascii_fold(text):\n    return str(text).translate({c: c + 32 for c in range(65, 91)})")
+        stand_in = "\n".join(lines) + "\n"
+        self.red("ffmpeg demuxer=sdp: not classified -- the helper's lists reach it", helper=stand_in)
+        # The same stand-in with the shipped list is green: the stand-in is
+        # whole, and the one extra format is what turned it red.
+        code, out = self.gate(self.small(), self.LISTING, helper=stand_in.replace(",sdp", ""))
+        self.assertEqual(code, 0, out)
+
+    # -- G8: the constants, ranges and defaults a class rests on.
+
+    def test_f_gate_37_red_on_a_constant_added_or_dropped(self):
+        add = lambda text: text.replace("     satip_raw ", "     bind_any                     .D......... x\n"
+                                        "     satip_raw ")
+        self.red("ffmpeg demuxer=rtsp rtsp_flags: prints the constant bind_any, which the fixture does not hold",
+                 ffmpeg={"demuxer-rtsp.txt": add})
+        drop = lambda text: "".join(l for l in text.splitlines(True) if not l.startswith("     listen "))
+        self.red("ffmpeg demuxer=rtsp rtsp_flags: the fixture holds the constant listen, the listing no longer"
+                 " prints it", ffmpeg={"demuxer-rtsp.txt": drop})
+        # A key with no constants that starts printing one is red the same
+        # way, in a generic section and in tls's.
+        under = lambda key: lambda text: text.replace(key, key + "\n     sneaky                       ED......... x", 1)
+        self.red("ffmpeg AVFormatContext recursion_limit: prints the constant sneaky",
+                 ffmpeg={"full.txt": under("(from 0 to INT_MAX) (default 10)")})
+        self.red("ffmpeg tls tls_verify: prints the constant sneaky",
+                 ffmpeg={"protocol-tls.txt": under("Verify the peer certificate (default true)")})
+
+    def test_f_gate_37_red_on_a_held_range_widened_or_no_longer_printed(self):
+        widen = lambda text: text.replace("(in milliseconds) (from -1 to INT_MAX)", "(in milliseconds) (from INT_MIN to INT_MAX)")
+        self.red("ffmpeg protocol=tcp listen_timeout: prints the range 'INT_MIN to INT_MAX', the fixture holds"
+                 " '-1 to INT_MAX'", ffmpeg={"protocol-tcp.txt": widen})
+        gone = lambda text: text.replace("(in milliseconds) (from -1 to INT_MAX) ", "(in milliseconds) ")
+        self.red("ffmpeg protocol=tcp listen_timeout: the fixture holds its range '-1 to INT_MAX', the listing no"
+                 " longer prints one", ffmpeg={"protocol-tcp.txt": gone})
+
+    def test_f_gate_37_red_on_a_held_default_flipped_in_tls_and_in_rtsp(self):
+        flip = lambda text: text.replace("  -tls_verify        <boolean>    ED......... Verify the peer certificate"
+                                         " (default true)", "  -tls_verify        <boolean>    ED......... Verify"
+                                         " the peer certificate (default false)")
+        self.red("ffmpeg tls tls_verify: prints the default 'false', the fixture holds 'true'",
+                 ffmpeg={"protocol-tls.txt": flip})
+        self.red("ffmpeg demuxer=rtsp tls_verify: prints the default 'false', the fixture holds 'true'",
+                 ffmpeg={"demuxer-rtsp.txt": flip})
+        gone = lambda text: text.replace("Enable external track support. (default false)", "Enable external track support.")
+        self.red("ffmpeg demuxer=mov enable_drefs: the fixture holds its default 'false', the listing no longer"
+                 " prints one", ffmpeg={"demuxer-mov.txt": gone})
+
+    def test_f_gate_37_red_on_a_hold_that_can_never_be_checked(self):
+        fixture = self.small()
+        self.entry(fixture, "demuxer=rtsp", "pkt_size")["default"] = "-1"
+        self.red("ffmpeg demuxer=rtsp pkt_size: not printed, so the constants, range or default it holds can never"
+                 " be checked", fixture)
+        fixture = self.small()
+        fixture["ffmpegTls"]["held"]["no_such_key"] = {"default": "0"}
+        fixture["ffmpegTls"]["held"]["mtu"] = {}
+        out = self.red("ffmpeg tls no_such_key: held, but ffmpegTls does not classify it", fixture)
+        self.assertIn("RED  ffmpeg tls mtu: held, but it names no constants, range or default", out)
+
 
 class SectionReaderTest(unittest.TestCase):
     """F-GATE-37: the gate's readers, called (rule 12) on the saved n9.1
@@ -680,6 +818,32 @@ class SectionReaderTest(unittest.TestCase):
     def test_an_option_line_of_an_unknown_shape_is_a_key_not_a_skip(self):
         parsed = self.gate.parse_sections("x AVOptions:\n  -odd_one\n  -typed <int> .D.\n     const 1\nEnd\n  -after <int>\n")
         self.assertEqual(parsed, [("x", {"odd_one": "?", "typed": "int"})])
+
+    def test_g8_the_details_reader_reads_constants_ranges_and_defaults(self):
+        """F-GATE-37 round 2 (G8): each key's named constants, in the order
+        printed, its "(from X to Y)" and its "(default Z)", the help text's
+        own parentheses left alone."""
+        [(_, rtsp)] = self.gate.parse_section_details(self.read("demuxer-rtsp.txt"))
+        self.assertEqual(rtsp["rtsp_flags"], {"type": "flags", "constants": ["filter_src", "listen", "prefer_tcp",
+                                                                               "satip_raw"],
+                                              "range": None, "default": "0"})
+        self.assertEqual(rtsp["rtsp_transport"]["constants"], ["udp", "tcp", "udp_multicast", "http", "https"])
+        # "(-1 is infinite, imply flag listen)" is help, not a range.
+        self.assertEqual((rtsp["listen_timeout"]["range"], rtsp["listen_timeout"]["default"]), ("INT_MIN to INT_MAX", "-1"))
+        self.assertEqual(rtsp["user_agent"]["default"], '"Lavf63.16.100"')
+        self.assertEqual(rtsp["ca_file"], {"type": "string", "constants": [], "range": None, "default": None})
+        [(_, tcp)] = self.gate.parse_section_details(self.read("protocol-tcp.txt"))
+        self.assertEqual((tcp["listen_timeout"]["range"], tcp["listen_timeout"]["default"]), ("-1 to INT_MAX", "-1"))
+        full = dict(self.gate.parse_section_details(self.read("full.txt")))
+        self.assertEqual(full["AVFormatContext"]["strict"]["constants"], ["very", "strict", "normal", "unofficial",
+                                                                         "experimental"])
+        self.assertEqual(full["AVFormatContext"]["strict"]["default"], "normal")
+        self.assertEqual(full["AVFormatContext"]["dump_separator"]["default"], '", "')
+        self.assertEqual(len(full["AVFormatContext"]["fflags"]["constants"]), 13)
+        # A constant line before any key, and a line ending in a parenthesis
+        # that is not a default, read as nothing.
+        parsed = self.gate.parse_section_details("x AVOptions:\n     orphan  .D.\n  -k <int> .D. a (b)\n")
+        self.assertEqual(parsed, [("x", {"k": {"type": "int", "constants": [], "range": None, "default": None}})])
 
 
 if __name__ == "__main__":
