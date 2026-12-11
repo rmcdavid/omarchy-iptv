@@ -1394,8 +1394,8 @@ Item {
   // back over Sources does too (syncSourceCursor), but a form CANCELLED back
   // over Sources after the sources changed behind it finds the mark dropped
   // and the list at its top, and only this reveal brings the cursor into
-  // view. m6s, that reveal made a no-op, leaves the probe green only because
-  // its fixtures hold fewer sources than a page (F-HARNESS-144, open).
+  // view. m6s, that reveal made a no-op, reddens the probe's L2-SRCSHOW-05
+  // since 2026-12-11 (F-HARNESS-144; green until then, for want of a page).
   // [Until the review of 8f48bdf this comment counted the Sources list's
   // reveal in the belt.] What this does not cover: an event-driven
   // screen reader. FxItem::setVisible posts no

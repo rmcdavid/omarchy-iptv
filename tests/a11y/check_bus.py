@@ -124,8 +124,8 @@ def _scenario(host_qml, scenario_file, name, wait_for):
     return _CACHE[(host_qml, name)]
 
 
-# D-A11Y-13 (2026-12-03): the one staged scenario, `reshow`, walked once per
-# stage: {name: ({stage: nodes}, readbacks)}.
+# D-A11Y-13 (2026-12-03): a staged scenario (`reshow`, and since F-HARNESS-144
+# `srcshow`) is walked once per stage: {name: ({stage: nodes}, readbacks)}.
 _STAGED = {}
 RESHOW_STAGES = ("deep", "sources", "back1", "form", "back2", "wall", "back3", "wallscope", "back4")
 
@@ -312,6 +312,15 @@ TREE_SHOWN_143 = {
 }
 TREE_FLOOR.update(TREE_SHOWN_143)
 TREE_CEIL.update(TREE_SHOWN_143)
+# F-HARNESS-144 (2026-12-11): the second staged scenario's five stages enter
+# at their first measured sizes, the same in every run of that day (the
+# scenario alone twice, the whole probe twice).
+TREE_SRCSHOW_144 = {
+    "srcshow-deep": 20, "srcshow-formkept": 14, "srcshow-backkept": 23, "srcshow-formgrown": 14,
+    "srcshow-backgrown": 24,
+}
+TREE_FLOOR.update(TREE_SRCSHOW_144)
+TREE_CEIL.update(TREE_SRCSHOW_144)
 
 
 def check_tree_size(name, nodes):
@@ -1725,6 +1734,104 @@ def check_reshow():
                                                         deep_rows, rows))
 
 
+# F-HARNESS-144 (2026-12-11): the second staged scenario, `srcshow`. Thirty
+# saved sources, the cursor on the 25th; an add form opened over Sources and
+# cancelled twice, the second time after a source was added behind it.
+SRCSHOW_STAGES = ("deep", "formkept", "backkept", "formgrown", "backgrown")
+
+
+def srcshow_rows(nodes, rb):
+    """The Sources rows the bus offers: every list item under the Sources
+    list, and those of them that are focused and showing, by name."""
+    src = rb.get("sources") or {}
+    up = parents(nodes or [])
+    rows, focused = [], []
+    for i, n in enumerate(nodes or []):
+        p = nodes[up[i]] if up[i] >= 0 else {}
+        if n["role"] == "list item" and p.get("role") == "list" and p.get("name") == src.get("listName"):
+            rows.append(n.get("name") or "")
+            states = n.get("state_names") or []
+            if "focused" in states and "showing" in states:
+                focused.append(n.get("name") or "")
+    return rows, focused
+
+
+def check_srcshow():
+    # Guide.qml's viewVisibility: a hidden Sources list holds no row and comes
+    # back where it stood, and when the sources changed behind the form its
+    # reveal alone brings the cursor's row into view (m6s, that reveal made a
+    # no-op, was green on every check before this one).
+    per, rbs = guide_staged("srcshow", SRCSHOW_STAGES)
+
+    def at(stage):
+        rb = rbs.get(stage) or {}
+        return per.get(stage), rb, rb.get("sources") or {}
+
+    def cursor_name(src):
+        names, cur = src.get("rowNames") or [], src.get("cursor", -1)
+        return names[cur] if 0 <= cur < len(names) else None
+
+    deep_nodes, deep_rb, deep = at("deep")
+    deep_shown = deep.get("shown") or []
+    rows, focused = srcshow_rows(deep_nodes, deep_rb)
+    want = cursor_name(deep)
+    check("L2-SRCSHOW-01", deep_nodes is not None and deep.get("found") and deep_rb.get("mode") == "sources"
+          and deep.get("populated") is True and 0 < len(deep_shown) < deep.get("rowCount", 0)
+          and deep.get("cursor", -1) >= len(deep_shown) and deep.get("cursor") in deep_shown[:-1]
+          and deep.get("cursorWhole") is True and want and focused == [want],
+          "Sources re-show: with more sources than a page and the cursor below the first page, the list is longer "
+          "than its viewport, the cursor's row lies whole in view above the last row in view, and the bus offers it "
+          "once, focused and showing",
+          "found %r, mode %r, populated %r, rows in view %r of %r, cursor %r (whole %r), focused on the bus %r, "
+          "the cursor's row %r" % (deep.get("found"), deep_rb.get("mode"), deep.get("populated"), deep_shown,
+                                   deep.get("rowCount"), deep.get("cursor"), deep.get("cursorWhole"),
+                                   [shown(x) for x in focused], shown(want)))
+    for cid, stage, what in (("L2-SRCSHOW-02", "formkept", "with the add form open over Sources"),
+                             ("L2-SRCSHOW-04", "formgrown", "with the add form open again and a source added behind it")):
+        nodes, rb, src = at(stage)
+        rows, _ = srcshow_rows(nodes, rb)
+        names = set(src.get("rowNames") or [])
+        stray = [n["name"] for n in (nodes or []) if n["role"] == "list item" and (n.get("name") or "") in names]
+        grown = stage == "formgrown"
+        check(cid, nodes is not None and src.get("found") and rb.get("mode") == "sourceEdit"
+              and src.get("populated") is False and not src.get("shown") and not rows and not stray
+              and src.get("cursor") == deep.get("cursor")
+              and src.get("rowCount") == deep.get("rowCount", 0) + (1 if grown else 0)
+              and src.get("marked") is (not grown),
+              "Sources re-show, %s: the hidden list holds no row, the bus offers no Sources row, the cursor is "
+              "where it was, and the list's mark is %s" % (what, "dropped: the sources changed" if grown else "kept"),
+              "found %r, mode %r, populated %r, in view %r, rows on the bus %r, cursor %r (was %r), rows %r (were "
+              "%r), marked %r" % (src.get("found"), rb.get("mode"), src.get("populated"), src.get("shown"),
+                                  [shown(x) for x in (rows + stray)[:8]], src.get("cursor"), deep.get("cursor"),
+                                  src.get("rowCount"), deep.get("rowCount"), src.get("marked")))
+    nodes, rb, src = at("backkept")
+    rows, focused = srcshow_rows(nodes, rb)
+    check("L2-SRCSHOW-03", nodes is not None and rb.get("mode") == "sources" and src.get("populated") is True
+          and bool(deep_shown) and src.get("shown") == deep_shown and src.get("cursorWhole") is True
+          and want and focused == [want],
+          "Sources re-show, the form cancelled with nothing changed: the list holds in view the rows it held "
+          "before, and the cursor's row is on the bus once, focused and showing",
+          "mode %r, populated %r, rows in view %r -> %r, cursor whole %r, focused on the bus %r"
+          % (rb.get("mode"), src.get("populated"), deep_shown, src.get("shown"), src.get("cursorWhole"),
+             [shown(x) for x in focused]))
+    nodes, rb, src = at("backgrown")
+    rows, focused = srcshow_rows(nodes, rb)
+    back_want = cursor_name(src)
+    check("L2-SRCSHOW-05", nodes is not None and rb.get("mode") == "sources" and src.get("populated") is True
+          and src.get("rowCount") == deep.get("rowCount", 0) + 1 and src.get("cursor") == deep.get("cursor")
+          and src.get("cursor") in (src.get("shown") or []) and src.get("cursorWhole") is True,
+          "Sources re-show, the form cancelled after a source was added behind it: the cursor's row lies whole "
+          "in view by the list's geometry (Guide.qml viewVisibility's reveal, the only positioner on this path)",
+          "mode %r, populated %r, rows %r (were %r), cursor %r (was %r), rows in view %r, cursor whole %r"
+          % (rb.get("mode"), src.get("populated"), src.get("rowCount"), deep.get("rowCount"), src.get("cursor"),
+             deep.get("cursor"), src.get("shown"), src.get("cursorWhole")))
+    check("L2-SRCSHOW-06", nodes is not None and back_want and back_want == want and focused == [back_want],
+          "Sources re-show, the form cancelled after a source was added behind it: the cursor's row is on the bus "
+          "once, focused and showing",
+          "focused on the bus %r, the cursor's row %r (before %r)"
+          % ([shown(x) for x in focused], shown(back_want), shown(want)))
+
+
 # ---------------------------------------------------------------- main
 
 # The node dump (D-A11Y-13, 2026-12-03): with A11Y_NODES_JSON set, every
@@ -1810,6 +1917,7 @@ def main():
                      ("banner", check_banner), ("query", check_query),
                      ("scale", check_scale), ("xtream", check_xtream),
                      ("sources", check_sources), ("reshow", check_reshow),
+                     ("srcshow", check_srcshow),
                      ("column", check_column), ("window", check_window)):
         if only and name not in only:
             continue

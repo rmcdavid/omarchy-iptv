@@ -41420,3 +41420,55 @@ scenario that plays
 harness's software-GPU lever, under a debugger the first time. A cut still
 runs the key scenario on the cut's own tree; this run says the scenario is
 green on the new host, not that the next cut's tree is.
+
+## F-HARNESS-144: the Sources list's reveal on show (the daily run, 2026-12-11)
+
+On the fh144 branch off dev 04647710, on the host of 2026-12-07 (omarchy
+4.6.0-1, Qt 6.12.1, quickshell 0.3.2.r7.g2b4501a-15). Every run was the
+child of a nested headless cage (`WLR_BACKENDS=headless WLR_RENDERER=pixman
+WLR_LIBINPUT_NO_DEVICES=1`) on `scripts/dev-harness/private-bus.sh`'s bus,
+with DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE
+and QT_QPA_PLATFORMTHEME unset and a short private XDG_RUNTIME_DIR and
+TMPDIR. The crash journal read 6 before the first run and after each one.
+
+What was missing: Guide.qml's viewVisibility brings the Sources cursor into
+view when the list comes back (`reveal`), and on one path nothing else
+does: a form cancelled back over Sources after the sources changed behind
+it. The probe's fixtures held fewer sources than a page, so m6s, that reveal
+made a no-op, left all 380 checks green.
+
+The scenario, `srcshow`, is staged as `reshow` is. Its readback gives the
+list's own geometry (which rows its viewport holds by Qt's culling rule,
+whether the cursor's row lies whole inside it), whether the list holds its
+rows and its mark, and every row's name by the shipping composers.
+
+| stage | what the host does | rows in view | cursor | tree |
+|---|---|---|---|---|
+| deep | opens Sources, puts the cursor on row 28 and then on row 24 | 19 to 28 of 32 | 24, whole | 20 nodes |
+| formkept | opens the add form | none (the list holds no row; its mark is kept) | 24 | 14 |
+| backkept | cancels the form | 19 to 28 | 24, whole | 23 |
+| formgrown | opens the add form, and a 31st source arrives | none (the mark is dropped) | 24 | 14 |
+| backgrown | cancels the form | 15 to 24 of 33 | 24, whole | 24 |
+
+| run | what | verdict |
+|---|---|---|
+| S1 | `check_bus.py srcshow` on the branch | **10 checks, 0 failures** (L2-SRCSHOW-01 to -06, the scenario's run and marker checks, the two fidelity checks) |
+| S2 | the same with m6s: the Sources list's `onVisibleChanged` handed a function that does nothing | red: L2-SRCSHOW-05 (rows 0 to 9 in view, the cursor on 24, not whole) and -06 (no focused row on the bus) |
+| S3 | the same with the mark's restore skipped (`var at = -1` in viewVisibility) | red: L2-SRCSHOW-03 (rows 19 to 28 before, 15 to 24 after) |
+| S4 | the same with `onSourceRowCountChanged` removed, so the mark outlives a change | red: L2-SRCSHOW-04 (the mark still held) |
+| S5 | the same with the list's model no longer bound to `populated` | red: L2-SRCSHOW-02 and -04 (rows in view and on the bus behind the form) |
+| S6, S7 | `scripts/a11y-probe.sh`, whole, twice, with the five stages' tree sizes pinned | **398 checks, 0 failures, on baseline** each time, 368 distinct ids |
+
+The first run of the scenario named its stages deep, form0, back0, form
+and back, and read three failures that were the harness's own: walk.py
+waits for `PROBE_STAGE <name>` by its opening text, so `form` was read as
+reached when `form0` was printed. The stages were renamed so that none
+opens a later one's name; `reshow`'s names already had that property (its
+`wall` comes before its `wallscope`).
+
+What it does not show: the same as every probe run. The window is a plain
+Qt window in a headless cage, not the production PanelWindow, and the
+walker reads the tree and hears no event. S6 and S7 pin the tree sizes of
+the five stages as first measured; backkept holds one node fewer than
+backgrown, not looked into (D-A11Y-18's cache rows are the likely reason,
+read and not measured).

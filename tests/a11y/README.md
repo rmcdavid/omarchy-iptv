@@ -118,7 +118,7 @@ are different claims and nothing here may blur them.
 | `make_hosts.py` | stage 2: the QML that drives each scenario, plus `BarWidget.qml` copied unedited |
 | `fidelity.py` | the guard. `guard_tree()` is the one call the harness gates itself on |
 | `check_bus.py` | the scenarios and their assertions |
-| `walk.py`, `atspi.py`, `dbusmin.py`, `settle.py` | the bus client and the bounded settle poll; `walk.run_stages` walks a staged scenario (`reshow`) at each stage it prints, handshaking through `stageack.txt` |
+| `walk.py`, `atspi.py`, `dbusmin.py`, `settle.py` | the bus client and the bounded settle poll; `walk.run_stages` walks a staged scenario (`reshow`, `srcshow`) at each stage it prints; it waits for a stage's marker by its opening text, so no stage's name may open a later one's, handshaking through `stageack.txt` |
 | `mutate_bus.py`, `mutate_guard.py` | break one thing on purpose and prove a check goes red (rule 11) |
 | `selftest_settle.py` | proves the settle poll settles rather than sleeping |
 

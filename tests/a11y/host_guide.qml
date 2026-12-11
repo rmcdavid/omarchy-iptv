@@ -42,7 +42,8 @@ Window {
   readonly property int scaleCount: host.scenario === "scale10k" ? 10000 : host.scenario === "reshow" ? 2000 : 3
 
   // ---- D-A11Y-13 / D-A11Y-16 (2026-12-03): the re-show path ----
-  // `reshow` is the one STAGED scenario: 2000 channels in 40 groups (G00 to
+  // `reshow` is the first STAGED scenario (`srcshow`, below, the second):
+  // 2000 channels in 40 groups (G00 to
   // G39, 50 each), so the group column and the channel list are both longer
   // than their viewports. It opens on G35 and moves the scope one entry, to
   // G34 (moveScopeBy, like Model.moveScope under it, steps one entry by the
@@ -70,6 +71,41 @@ Window {
   ]
   property int reshowStep: -1
   readonly property string reshowGroup: "G35"
+
+  // ---- F-HARNESS-144 (2026-12-11): the Sources list's reveal on show ----
+  // `srcshow` is the second STAGED scenario: 30 saved sources, so the
+  // Sources list (32 rows with its two action rows) is longer than its
+  // viewport, and the cursor on the 25th, below the first page, reached
+  // from the 29th, so its row sits inside the viewport and not on the edge
+  // a reveal from the list's top would leave it on. It opens an
+  // add form over Sources and cancels it with nothing changed (`formkept`,
+  // `backkept`: the list comes back where it stood, by its mark), then opens
+  // the form again, gains a source behind it and cancels (`formgrown`, `backgrown`; no
+  // stage's name opens a later one's, because the walker waits for a
+  // marker by its opening text).
+  // That change drops the hidden list's mark (Guide.qml
+  // onSourceRowCountChanged) and the syncSourceCursor it runs finds no
+  // delegate to position, so on `backgrown` the list starts from its top and
+  // only viewVisibility's reveal brings the cursor's row into view: the one
+  // path where that reveal is no belt.
+  readonly property int srcshowCount: 30
+  readonly property int srcshowCursor: 24
+  function srcshowView(i) {
+    var key = "s" + (i < 10 ? "0" : "") + i
+    return Model.sourceView({ key: key, url: "http://cdn" + i + ".test/get.php", epgUrl: "", kind: "http",
+                              label: "Provider " + (i < 10 ? "0" : "") + i, labelCustom: true, origin: "guide",
+                              addedAt: 1788000000, lastUsed: 1788900000, fetchedAt: 1788900000,
+                              channelCount: 3, groupCount: 2 }, "", 1789000000, "")
+  }
+  readonly property var srcshowSteps: [
+    ["deep", function (g) { g.openSources(); g.selectSourceAbsolute(host.srcshowCursor + 4); g.selectSourceAbsolute(host.srcshowCursor) }],
+    ["formkept", function (g) { g.openAddForm() }],
+    ["backkept", function (g) { g.cancelForm() }],
+    ["formgrown", function (g) { g.openAddForm(); host.sourceFixture = host.sourceFixture.concat([host.srcshowView(host.srcshowCount)]) }],
+    ["backgrown", function (g) { g.cancelForm() }]
+  ]
+  readonly property bool staged: host.scenario === "reshow" || host.scenario === "srcshow"
+  readonly property var stageSteps: host.scenario === "srcshow" ? host.srcshowSteps : host.reshowSteps
 
   // ---- D-SINK-97 / D-SINK-98 (the Sources scenarios) ----------------------
   // The fake credentials are spelled from `q` and `z` alone, so a run of two
@@ -162,6 +198,8 @@ Window {
   // guide (round 4d listed the hand-built record below, its host empty).
   property var sourceFixture: host.sourcesScenario
     ? [Model.sourceView(host.labelRecord, "k9", 1789000000, "")]
+    : host.scenario === "srcshow"
+    ? (function () { var out = []; for (var i = 0; i < host.srcshowCount; i++) out.push(host.srcshowView(i)); return out })()
     : host.scenario === "rvfrsrc"
     ? [Model.sourceView({ key: "k1", url: "http://cdn.test/get.php", epgUrl: "", kind: "http", label: "Provider", labelCustom: true, origin: "guide",
                           addedAt: 1788000000, lastUsed: 1788900000, fetchedAt: 1788900000, channelCount: 3, groupCount: 2 }, "k1", 1789000000, "")]
@@ -282,7 +320,7 @@ Window {
       host.drive(item)
       console.warn("PROBE_SCENARIO " + host.scenario)
       host.readback(item, "EARLY")
-      if (host.scenario === "reshow") {
+      if (host.staged) {
         stageTimer.start()
         return
       }
@@ -382,6 +420,48 @@ Window {
     }
   }
 
+  // F-HARNESS-144: the Sources list, which carries no objectName: of the
+  // four item views that follow their visibility (`populated`), the one the
+  // guide's copy table names. `populated` is asked first, so the attached
+  // Accessible object is read only on a view that already declares one.
+  function isSourceList(item) {
+    return function (n) {
+      return n.populated !== undefined && n.contentItem && n.cacheBuffer !== undefined
+        && String(n.Accessible.name) === String(item.copy.accessibleSources)
+    }
+  }
+  // Which Sources rows the list holds in view by its geometry (inView), and
+  // whether the cursor's row lies whole inside the viewport, beside every
+  // row's name by the shipping composers.
+  function sourceReadback(item) {
+    var view = host.findBy(item.hostWindow, host.isSourceList(item), 0)
+    var shown = host.inView(view)
+    var whole = false
+    for (var i = 0; i < shown.length; i++) {
+      var d = shown[i][1]
+      if (shown[i][0] === item.sourceCursor)
+        whole = d.y >= view.contentY && d.y + d.height <= view.contentY + view.height
+    }
+    var names = []
+    for (var r = 0; r < item.sourceRowCount; r++) {
+      var kind = Model.sourcesRowKind(r, item.sourceCount, item.stateBlocked)
+      names.push(kind === "source" ? Model.sourceAccessibleName(item.sourceList[r])
+        : kind === "add" ? String(item.copy.rowAdd) : String(item.copy.rowXtream))
+    }
+    return {
+      found: !!view,
+      listName: String(item.copy.accessibleSources),
+      populated: view ? view.populated === true : null,
+      visible: view ? view.visible === true : null,
+      marked: view ? view.mark !== null : null,
+      rowCount: item.sourceRowCount,
+      cursor: item.sourceCursor,
+      shown: shown.map(function (p) { return p[0] }),
+      cursorWhole: whole,
+      rowNames: names
+    }
+  }
+
   function readback(item, tag) {
     if (!item) return
     var selected = ""
@@ -460,6 +540,7 @@ Window {
       out.masked[id] = item.fieldMasked(id)
     }
     if (host.scenario === "reshow") out.views = host.viewReadback(item)
+    if (host.scenario === "srcshow") out.sources = host.sourceReadback(item)
     console.warn("PROBE_READBACK " + JSON.stringify(out))
   }
 
@@ -479,11 +560,11 @@ Window {
     onTriggered: {
       var g = guideLoader.item
       host.reshowStep = host.reshowStep + 1
-      if (host.reshowStep >= host.reshowSteps.length) {
+      if (host.reshowStep >= host.stageSteps.length) {
         console.warn("PROBE_READBACK_FINAL")
         return
       }
-      host.reshowSteps[host.reshowStep][1](g)
+      host.stageSteps[host.reshowStep][1](g)
       markTimer.restart()
     }
   }
@@ -491,7 +572,7 @@ Window {
     id: markTimer
     interval: 700
     onTriggered: {
-      var name = host.reshowSteps[host.reshowStep][0]
+      var name = host.stageSteps[host.reshowStep][0]
       host.readback(guideLoader.item, name)
       console.warn("PROBE_STAGE " + name)
       ackTimer.waited = 0
@@ -504,7 +585,7 @@ Window {
     interval: 100
     repeat: true
     onTriggered: {
-      var name = host.reshowSteps[host.reshowStep][0]
+      var name = host.stageSteps[host.reshowStep][0]
       if (host.stageAcked(name)) { ackTimer.stop(); stageTimer.restart(); return }
       ackTimer.waited = ackTimer.waited + 1
       if (ackTimer.waited > 200) { ackTimer.stop(); console.warn("PROBE_STAGE_GAVE_UP " + name) }
@@ -647,5 +728,5 @@ Window {
     // open() is not the state the user arrives in.
   }
 
-  Timer { running: true; interval: host.scenario === "reshow" ? 90000 : 25000; onTriggered: { console.warn("PROBE_TIMEBOX"); Qt.exit(0) } }
+  Timer { running: true; interval: host.staged ? 90000 : 25000; onTriggered: { console.warn("PROBE_TIMEBOX"); Qt.exit(0) } }
 }
