@@ -548,6 +548,64 @@ function notifyAnswered(slots, event, text, exitCode) {
   return { slots: withNotifySlot(slots, event, { id: id, busy: false, held: null }), argv: null }
 }
 
+// ---- D-HOST-20 (2026-12-10): the player's own cards wait for its window ----
+//
+// Omarchy 4.6.0 records a card straight to its history, never drawn, when a
+// window in real fullscreen is on the display the card targets, and decides
+// that once, when the card arrives (the plugin contract's "Fullscreen
+// quiet", on the dev branch). A player that fails in fullscreen tells the shell
+// before its window has closed -- mpv 0.42 closes its IPC clients before it
+// destroys its window -- so these four cards, the ones a player's end posts,
+// wait while the shell's own view still counts the player's fullscreen
+// window (Model.playerWindowCounted), and go out once it does not, or at
+// PLAYER_CARD_WAIT_MS. Every other notice goes at once: one posted while a
+// fullscreen window lives is the host's choice, as is every card under
+// another app's fullscreen and under Do Not Disturb (the lead's call L7).
+var PLAYER_CARD_KINDS = ["streamFailed", "localPlayFailure", "playerStopped", "outputFailed"]
+// The bound (the lead's call L4): past the stop ladder's 4 s SIGKILL step,
+// which an older player that ignores quit and SIGTERM waits for, and mpv's
+// own 2 s abort of its clients' work at shutdown. A card is never withheld.
+var PLAYER_CARD_WAIT_MS = 5000
+// How often the view is read while a card waits, and only then (L5).
+var PLAYER_CARD_POLL_MS = 50
+
+function playerCardHeld(event) {
+  return PLAYER_CARD_KINDS.indexOf(str(event)) !== -1
+}
+
+// A card to hold. `list` is [{ event, params, heldAt }], never mutated: the
+// result keeps the latest card of each kind -- a kind's older entry is
+// removed and the new one appended with heldAt `now` -- so the order is the
+// order the cards came in.
+function playerCardHold(list, event, params, now) {
+  var kind = str(event)
+  var prior = asList(list)
+  var out = []
+  for (var i = 0; i < prior.length; i++) {
+    var c = prior[i]
+    if (c && typeof c === "object" && str(c.event) !== kind) out.push(c)
+  }
+  out.push({ event: kind, params: params || {}, heldAt: Number(now) })
+  return out
+}
+
+// One look at the held cards: { post, keep }, each in the order held. With
+// the player's window not counted every card goes; with it counted, a card
+// that has waited PLAYER_CARD_WAIT_MS goes anyway. A card whose wait cannot
+// be read goes too: nothing is withheld for want of a number.
+function playerCardStep(list, counted, now) {
+  var prior = asList(list)
+  var post = []
+  var keep = []
+  for (var i = 0; i < prior.length; i++) {
+    var c = prior[i]
+    if (!c || typeof c !== "object") continue
+    if (counted === true && Number(now) - Number(c.heldAt) < PLAYER_CARD_WAIT_MS) keep.push(c)
+    else post.push(c)
+  }
+  return { post: post, keep: keep }
+}
+
 // ------------------------------------------------------------ privacy
 
 // "scheme://host" for http(s) URLs, "local file" for paths, "" otherwise.
@@ -1618,16 +1676,17 @@ export {
   playerSessionArgv, playerStartArgv, playerStopArgv, playerRestartArgv,
   playerPauseArgv, notifyNameText, notifyReasonText, notifyArgv, markupEscape,
   NOTIFY_POST_TIMEOUT_MS, notifyReplaceId, notifyReplyId, notifySlot,
-  withNotifySlot, notifyPost, notifyAnswered, sourceLabel, hostOf, SPACE_RE,
-  isSpaceAt, URL_SPACE_CODES, isUrlSpaceAt, urlSpaceIndex, stripSpace,
-  URL_DELIMITER_CODES, isUrlDelimiterAt, urlDelimiterIndex,
-  trailingPunctuationLength, isSchemeRestCode, isLetterCode,
-  SLASH_ALIKE_CODES, SLASH_ALIKE_RE, isSlashAlikeCode, slashAlikeCut,
-  isUrlSlashCode, isCrossableCode, isUrlFillerCode, isMarkStandInCode,
-  nextUrlSlash, wideCount, urlSchemeStart, urlFrom, urlAt, urlList,
-  redactionCanChange, lastUrlBefore, urlHolding, eligibleColon,
-  SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
-  NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
-  redactTokens, urlAlreadyWithheld, urlShownEnd, urlShown, redactUrls,
-  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
+  withNotifySlot, notifyPost, notifyAnswered, PLAYER_CARD_KINDS,
+  PLAYER_CARD_WAIT_MS, PLAYER_CARD_POLL_MS, playerCardHeld, playerCardHold,
+  playerCardStep, sourceLabel, hostOf, SPACE_RE, isSpaceAt, URL_SPACE_CODES,
+  isUrlSpaceAt, urlSpaceIndex, stripSpace, URL_DELIMITER_CODES,
+  isUrlDelimiterAt, urlDelimiterIndex, trailingPunctuationLength,
+  isSchemeRestCode, isLetterCode, SLASH_ALIKE_CODES, SLASH_ALIKE_RE,
+  isSlashAlikeCode, slashAlikeCut, isUrlSlashCode, isCrossableCode,
+  isUrlFillerCode, isMarkStandInCode, nextUrlSlash, wideCount, urlSchemeStart,
+  urlFrom, urlAt, urlList, redactionCanChange, lastUrlBefore, urlHolding,
+  eligibleColon, SPACELESS_RANGES, isSpacelessCode, countedEnds,
+  tokenCredential, NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential,
+  credentialSpans, redactTokens, urlAlreadyWithheld, urlShownEnd, urlShown,
+  redactUrls, scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
 }

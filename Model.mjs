@@ -173,11 +173,11 @@ export {
   PIP_CORNERS, PIP_SNAPSHOT_KEY, PIP_SNAPSHOT_VERSION, PIP_MPV_RESIZE_PROP,
   pipAddressSelector, pipExpression, pipDispatchArgv, focusPlayerArgv,
   pipDispatchAccepted, pipCornerOf, pipOptions, pipHasTag, pipFindWindow,
-  pipActive, pipResolveIntent, pipDeriveState, pipDeriveGate, pipFindMonitor,
-  pipGeometry, pipBox, pipSnapshotFor, pipSnapshotClear, pipParseSnapshot,
-  pipPlan, pipMpvCommands, pipRestoreAutoResize, parsePlayerReply, pipVerify,
-  PIP_TOOLTIP_ON, pipStatusText, pipResultCode, pipKeyRequest,
-  listLetterAction
+  playerWindowCounted, pipActive, pipResolveIntent, pipDeriveState,
+  pipDeriveGate, pipFindMonitor, pipGeometry, pipBox, pipSnapshotFor,
+  pipSnapshotClear, pipParseSnapshot, pipPlan, pipMpvCommands,
+  pipRestoreAutoResize, parsePlayerReply, pipVerify, PIP_TOOLTIP_ON,
+  pipStatusText, pipResultCode, pipKeyRequest, listLetterAction
 } from "./model/pip.mjs"
 export {
   CONFIG_SHIELD_UNKNOWN, CONFIG_SHIELD_PRIVATE, CONFIG_SHIELD_EXPOSED,
@@ -186,12 +186,14 @@ export {
   configShieldDecision, entryShieldDecision, playerStartArgv, playerStopArgv,
   playerRestartArgv, playerPauseArgv, notifyNameText, notifyReasonText,
   notifyArgv, markupEscape, NOTIFY_POST_TIMEOUT_MS, notifyReplaceId,
-  notifyReplyId, notifyPost, notifyAnswered, sourceLabel, hostOf,
-  URL_SPACE_CODES, isUrlSpaceAt, stripSpace, URL_DELIMITER_CODES,
-  isUrlDelimiterAt, trailingPunctuationLength, SLASH_ALIKE_CODES,
-  isSlashAlikeCode, isUrlFillerCode, isMarkStandInCode, urlAt, urlList,
-  redactionCanChange, SPACELESS_RANGES, isSpacelessCode, NAMED_SCHEMES,
-  credentialSpans, redactTokens, redactUrls, scrubUrls, sinkText, shownText
+  notifyReplyId, notifyPost, notifyAnswered, PLAYER_CARD_KINDS,
+  PLAYER_CARD_WAIT_MS, PLAYER_CARD_POLL_MS, playerCardHeld, playerCardHold,
+  playerCardStep, sourceLabel, hostOf, URL_SPACE_CODES, isUrlSpaceAt,
+  stripSpace, URL_DELIMITER_CODES, isUrlDelimiterAt,
+  trailingPunctuationLength, SLASH_ALIKE_CODES, isSlashAlikeCode,
+  isUrlFillerCode, isMarkStandInCode, urlAt, urlList, redactionCanChange,
+  SPACELESS_RANGES, isSpacelessCode, NAMED_SCHEMES, credentialSpans,
+  redactTokens, redactUrls, scrubUrls, sinkText, shownText
 } from "./model/privacy.mjs"
 export {
   formatClock, formatCount, pluralChannels, epgFraction, epgNowStale,

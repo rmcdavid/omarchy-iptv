@@ -152,8 +152,17 @@ class Block(object):
         self.kind, self.fields, self.children = kind, {}, []
 
 
-def parse_types(text, label):
-    """The Component blocks of one qmltypes file, as Block trees."""
+def parse_types(text, label, umbrella=False):
+    """The Component blocks of one qmltypes file, as Block trees.
+
+    D-HOST-20 (2026-12-10): `umbrella` is a module whose qmldir hands its
+    types to modules under its own name (Quickshell.Hyprland imports
+    Quickshell.Hyprland._Ipc and three more, and its own type file is
+    `Module {}`). Its type file may then be EMPTY -- a Module block with no
+    child and no field, read whole -- and gives no Component. Any other
+    Module block without a Component, and an empty one anywhere else, stays
+    red: a type file that lost its types must not read as a module that has
+    none."""
     toks = type_tokens(text, label)
     pos = [0]
 
@@ -229,6 +238,8 @@ def parse_types(text, label):
             pos[0] += 1
             root = block(tok)
             found = [c for c in root.children if c.kind == "Component"]
+            if not found and umbrella and not root.children and not root.fields and pos[0] == len(toks):
+                return []
             if not found:
                 raise Unreadable("%s: its %s block holds no Component" % (label, tok))
             return found
@@ -254,13 +265,16 @@ def module_components(uri, qml_dir, cache):
     if not os.path.isfile(qmldir):
         raise Unreadable("%s: no qmldir at %s, so its types cannot be read" % (uri, qmldir))
     out = []
-    for line in read(qmldir).split("\n"):
+    qmldir_text = read(qmldir)
+    imports, _types = theme.qmldir_entries(qmldir_text)
+    umbrella = any(sub.startswith(uri + ".") for sub, _version in imports)
+    for line in qmldir_text.split("\n"):
         w = line.split()
         if len(w) >= 2 and w[0] == "typeinfo":
             info = os.path.join(d, w[1])
             if not os.path.isfile(info):
                 raise Unreadable("%s: its qmldir names typeinfo %s, which is not there" % (uri, info))
-            for block in parse_types(read(info), info):
+            for block in parse_types(read(info), info, umbrella):
                 c = Component()
                 c.module = uri
                 c.name = block.fields.get("name")

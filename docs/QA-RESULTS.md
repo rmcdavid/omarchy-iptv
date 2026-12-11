@@ -41495,3 +41495,224 @@ repository shares its refs.
 
 The second test of the two is a control that cannot go red on this
 change: a folder that is no repository still answers None.
+## D-HOST-20: the player's cards wait for its own window (lane-dh20, 2026-12-10)
+
+On the dh20 branch, cut from dev 04647710, in two commits: 30939cb5 (the
+records and the tripwires) and the hold below. The installed host: omarchy
+4.6.0-1, Qt 6.12.1, quickshell 0.3.2.r7.g2b4501a-15, mpv 0.42.0. The lead's
+calls L1-L16 are in STATUS.md's decisions log (2026-12-10).
+
+### What was read
+
+- READ on omarchy 4.6.0-1: the host's arrival handler asks
+  `Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))`
+  once, when the card arrives, and a quieted card goes to `storeRecord` and
+  never to the screen; `bypassesQuiet` passes `omarchy-action`, `notify-send`
+  at critical and a card with a detected code; a `-r` update of a card on
+  screen leaves that card's words and lets its id go (`release`). Pinned by
+  tests/test_host_fullscreen_quiet.py (five tests) and the contract's
+  "Fullscreen quiet".
+- READ (WebFetched) at quickshell 2b4501a, the build installed: the
+  `closewindow` event removes the toplevel from `Hyprland.toplevels` inside
+  its dispatch, before the host's debounced refresh; `refreshToplevels`
+  never removes one (D-HOST-22). Pinned as a premise: the same test goes red
+  on another quickshell build.
+- READ (WebFetched) at mpv v0.42.0: at a failed load under `--idle=once` the
+  player closes its IPC clients before it destroys its window, so every
+  detector of a player's end told the shell while that window could still be
+  counted. The race was never measured.
+- INFERRED: D-PLY-108 (the restart's carry can make a client-only
+  fullscreen real) and D-HOST-22 (a stale `j/clients` answer brings a closed
+  window back), both filed P4.
+
+### What changed
+
+The four cards a player's end posts (`Model.PLAYER_CARD_KINDS`: Stream
+failed, Could not start playback, Playback stopped, Audio output failed)
+wait in `Service.notify` while `playerWindowSnapshot()` -- the shell's own
+`Quickshell.Hyprland` view, class and fullscreen mode of each window and
+nothing else -- holds a window of class `omarchy-iptv` with mode bit 2
+(`Model.playerWindowCounted`). A one-shot Timer looks again every 50 ms while
+one waits; a card goes once the window has left the view, at 5000 ms (one
+fixed journal line), or at the service's teardown, detached. A player card
+that comes while others wait joins them, so the latest of each kind goes, in
+the order they came. Every other notice goes at once. Only the post waits:
+`failedAt`, the mark, `lastFailedId` and `lastError` are written when the
+detectors call.
+
+### Counts on the tree
+
+Node 4371 checks (4352 before this commit, 4351 on 04647710); python 3395
+tests (3393; one new in tests/test_qt_revisions.py and one in
+tests/test_host_load_patch.py); the QML spec 114, unchanged.
+The full gate on the committed tree, both commits, reads them; the floors in
+scripts/check.sh are re-levelled to them. qmllint reads Service.qml as before
+it: 0 errors, the same nine warnings outside the Model members (146 on Model
+members, 139 before), and its inline view the same 49; the import resolves.
+
+### Red first
+
+Every new node check, against 04647710's tree (an export with this
+branch's tests/ copied in): 4371 checks, 18 failures. Sixteen are the new
+checks: the three model checks (the functions do not exist) and H1-H7,
+H11-H14 and the L14 case. Three new checks are green there on purpose:
+H8 (a windowed player is told in the same turn), H9 (another app's
+fullscreen holds nothing) and H10 (a playlist error goes at once). They
+are the guards against holding too much, and they go red on the mutants
+below. The other two failures are D-REL-16's two build checks. They read
+`build_stamps.py --json`, which runs `git ls-files`, and an export is not
+a git checkout: "not a git repository", nothing of this change.
+
+Commit 1's checks, as its floors' comments in scripts/check.sh record them:
+the app-name sweep is green on 04647710 and red with the app set to
+`omarchy-action`, 6 failures, and with `--transient` appended, 10. tests/test_host_fullscreen_quiet.py is red on the 4.5.0-3 package's
+tree (three of five), on each mutated 4.6.0-1 copy (one), and on another
+quickshell (one).
+
+Each mutant below is one decision broken in place and put back byte for
+byte, checked by sha256. The whole node suite ran on each, 4371 checks.
+
+| mutant | file | failures | which |
+|---|---|---|---|
+| m1 class test dropped | model/pip.mjs | 2 of 4371 | model: counted, H9 |
+| m2 mode bit 2 read as truthiness | model/pip.mjs | 1 of 4371 | model: counted |
+| m3 a non-array read as a list | model/pip.mjs | 1 of 4371 | model: counted |
+| m4 the bound kept at exactly 5000 ms | model/privacy.mjs | 3 of 4371 | model: hold and bound, H7, H14 |
+| m5 no bound | model/privacy.mjs | 3 of 4371 | model: hold and bound, H7, H14 |
+| m6 every card of a kind kept | model/privacy.mjs | 3 of 4371 | model: hold and bound, H12, H12b |
+| m7 outputFailed not held | model/privacy.mjs | 2 of 4371 | model: classification, H3 |
+| s1 the hold removed from notify | Service.qml | 11 of 4371 | H1, H2, H3, H4, H5, H6, H7, H11, H12, H12b, H13 |
+| s2 every kind held | Service.qml | 1 of 4371 | H10 |
+| s3 no fresh read at the look | Service.qml | 7 of 4371 | H1, H2, H3, H4, H5, H6, H12 |
+| s4 a card after the close skips the waiting ones | Service.qml | 1 of 4371 | H12b |
+| s5 the look not re-armed | Service.qml | 2 of 4371 | H7, H14 |
+| s6 the look every second | Service.qml | 7 of 4371 | H1, H2, H3, H4, H5, H6, H12 |
+| s7 no journal line at the bound | Service.qml | 1 of 4371 | H7 |
+| s8 the snapshot keeps the whole IPC object | Service.qml | 1 of 4371 | H14 |
+| s9 no flush at teardown | Service.qml | 1 of 4371 | H13 |
+| s11 the view read without its catch | Service.qml | 1 of 4371 | L14 |
+| s10 the hold moved before the stream failure's state writes | Service-player.js | 1 of 4371 | H11 |
+
+The qt revision guard (below): its new case is red on 04647710's guard,
+4 of 40 tests (the case, and three Installed tests over the tree, whose
+Service.qml now imports Quickshell.Hyprland). With every empty Module block
+allowed it is 2 of 40 (the case, and the existing "empty" type file case).
+With any import read as an umbrella it is 2 of 40. With a field ignored it
+is 1, and with trailing tokens ignored it is 1.
+
+Searched (rule 15) for another reader of a QML header's import lines that
+misses an aliased module: check-theme-names.py reads the alias
+(`IMPORT_MODULE`), check-qt-revisions.py reads it through that,
+tests/a11y/make_tree.py asks only whether a file imports anything under
+Quickshell, and service_files.py reads script imports alone. None other.
+
+### What the gate forced beyond the plan's files
+
+- `scripts/check-qt-revisions.py` and `tests/test_qt_revisions.py`. The guard
+  refused `Quickshell.Hyprland`'s own type file, which is `Module {}` (its
+  qmldir hands its types to `Quickshell.Hyprland._Ipc` and three more), as
+  "holds no Component". It now reads an empty Module block, read whole, as
+  no types for a module whose qmldir imports a module under its own name,
+  and keeps every other empty or Component-less type file red.
+- `tests/test_host_load_patch.py`. Its probe loads every shipped file in a
+  plain `qml` run and stubs each Quickshell module a header imports, because
+  only the quickshell binary carries their plugins. Its import reader read no
+  aliased line, so it did not stub `Quickshell.Hyprland` and the shipped
+  Service.qml did not load: the first full gate on this commit was red there,
+  2 of 3394 (`module "Quickshell.Hyprland" plugin
+  "quickshell-hyprlandplugin" not found`). The reader now takes `import X as
+  Y`. With 04647710's reader put back on this tree the module is red, 3 of
+  13: a new test of the reader and the two probes.
+- `scripts/check.sh`: the floors.
+- `tests/test_notify_hosts.py` and the D-SINK-85 loader check in
+  tests/Model.test.js, in commit 1: six pinned copies, not five.
+
+### Deviations from the plan
+
+- The look is a one-shot Timer the release re-arms, not `repeat: true`: the
+  harness's Timer double fires once per arming, and a repeating Timer would
+  be driven by a double more forgiving than the real one (rule 10).
+- A player card that comes while others wait joins them even if the window
+  has gone, and all go at once. Without it a newer card could go first and
+  an older one after it at the next look (H12b; mutant s4).
+- The notification double gives back the replaced id for a quieted `-r` of
+  a card it holds, not a fresh one: Quickshell answers the D-Bus call with
+  the id of the object it updated before the host's handler runs, and the
+  host then lets the id go. READ, not measured.
+- Model.test.js's D-SINK-85 loader is the harness's `hostLibrary` now, lifted
+  so the notification double loads the pinned Delivery.js through the same
+  sha256 check.
+
+### The caged run (L14)
+
+One run, as the lead's call L14 asks, because no gate step loads the
+new import under the real engine: `open-scenario.sh live` on
+scripts/dev-harness/private-bus.sh's bus in the scenario's own nested
+headless cage, under the heavy lock at nice 10, with DISPLAY,
+WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE, QT_QPA_PLATFORMTHEME,
+OMARCHY_IPTV_HARNESS_DIR and WAYLAND_SOCKET unset and a short private
+TMPDIR and XDG_RUNTIME_DIR, on this commit's code over 30939cb5,
+2026-12-11 00:26:57-00:29:46 CST.
+
+| run | what | verdict |
+|---|---|---|
+| L14 | `open-scenario.sh live`, the shell arm with the real Service.qml and Guide.qml (transcript open-20261211-002657-3408585) | **36 passed, 0 failed** ("the scenario ran every check it has (35)" and the floor line); exit 0. The crash journal read 6 before and 6 after |
+
+Every shell the run started (nine) logged one line from Quickshell's
+Hyprland module as the service loaded, and nothing else about it:
+
+    WARN: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+
+That is the module's IPC connection giving up because the variable that
+names a Hyprland instance is unset, which the harness does on purpose for
+a nested cage (rule 6b). It is a warning, not an error: the service loaded and
+every check ran. It is new with this commit, since Service.qml is the only
+file in the harness's tree that imports the module. On the owner's desk the
+variable is set, and the host's shell imports the same module in its own
+files (its shell.qml and its notification service among them), so the import
+adds nothing the desk's shell does not already load: READ, not observed. No
+other line named the module, and no shell logged an error line.
+
+### Searched (rule 15)
+
+- **Every `notify(` site**: fourteen, classified by
+  the model check over NOTIFY_IDS. Held: `streamFailed`
+  (raiseStreamFailure), `localPlayFailure` (raiseLocalPlayFailure),
+  `playerStopped`, `outputFailed` (Service-player.js). Not held:
+  `mpvMissing` twice (no player window exists when mpv cannot start),
+  `stateUnreadable` twice, `mergeConflict`, `mergeDropped` (Service.qml),
+  `entryInputRefused`, `playlistRefreshed`, `playlistError`, `epgError`
+  (Service-sources.js).
+- **Every other post of a card**: `runNotify`'s fallback, which
+  `notifyNow` reaches below the hold, and the teardown flush, which is the
+  hold's own. No other `notifyArgv` or `omarchy-notification-send` call in
+  Service.qml, its code-behinds, Guide.qml, BarWidget.qml or shell.qml.
+- **The helper**: it posts no card. `omarchy-notification-send` appears in
+  bin/helper only in a docstring.
+- **The other reader of the player's window**: `pipFindWindow`, which
+  matches by pid and class over hyprctl's `clients` for picture in picture,
+  because it acts on the window. The hold matches by class only (L3): a
+  stranger's window of that class delays a card by at most 5 s.
+- **Not searched**: what the host draws on a real Hyprland. No harness here
+  runs the host shell under Hyprland, so that is the owner's desk (L12).
+
+### Suggested line for the next release
+
+"On Omarchy 4.6, which keeps notifications off a display with a full-screen
+window, a failure notice for a player in full screen (Stream failed, Playback
+stopped, Audio output failed, Could not start playback) is now sent once the
+player's window has closed, or after about five seconds; other notices under a
+full-screen window still go to Omarchy's notification history (D-HOST-20)."
+The lead keeps it for the next cut (L13, L16); CHANGELOG.md is not touched.
+
+### Open
+
+- The desk observation (L12): fullscreen the player, fail a local-fixture
+  channel, and read the host history's closed reason. Until then the order of
+  Quickshell's removal and the host's read is UNVERIFIED.
+- D-PLY-107, D-PLY-108, D-HOST-22 (P4) and D-PLY-42's decision.
+- The entering edge: a window that comes up fullscreen is counted only once
+  a refresh has filled its IPC object, so a card in that window goes at once
+  and is the host's to quiet (the L14 case pins it).
+- A held card flushed while the host's own notification service goes down
+  may be lost.

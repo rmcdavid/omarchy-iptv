@@ -7,6 +7,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+// D-HOST-20 (2026-12-10, the lead's call L2): the shell's own Hyprland view,
+// read by playerWindowSnapshot alone -- the list the host's own fullscreen
+// read uses, in process, no hyprctl. The service's first dependency on a
+// host module; qualified, so none of its names is read unqualified.
+import Quickshell.Hyprland as QsHyprland
 // D-HOST-11: the host's bar sections (Commons.Util.barSections), handed to
 // the bar-entry walkers, and nothing else of the kit. Qualified only, as the
 // host names its own; nothing here names a theme singleton unqualified.
@@ -1204,6 +1209,10 @@ Item {
   // it is in flight, and the notice held behind it (Model.notifyPost). In
   // memory only: the server is this shell's own and its ids restart with it.
   property var notifySlots: Model.keyedMap()
+  // D-HOST-20: the player's cards waiting for its fullscreen window to close
+  // (notify, Model.playerCardHold): [{ event, params, heldAt }], sent by
+  // releasePlayerCards, or at teardown by Component.onDestruction.
+  property var heldPlayerCards: []
   // D-PLY-35: set by playerWatchdog when it TERMs the helper, read once by
   // handlePlayerResult. A start or restart the watchdog ended has answered
   // nothing about the player: it may have spawned one and loaded the channel
@@ -1596,10 +1605,97 @@ Item {
   // new one. Until D-HOST-5 the post was detached with a fixed `-r`, which
   // Omarchy's server never replaces. A post of a kind already in flight is
   // held and goes out when that one answers; kinds never wait on each other.
+  //
+  // [2026-12-10, D-HOST-20 (lane-dh20; the lead's calls L1-L5 under the
+  // owner's standing authority of 2026-11-09): Omarchy 4.6.0 keeps a card off
+  // a display that shows a window in real fullscreen, deciding once, when the
+  // card arrives, and the player's own end was told while its fullscreen
+  // window could still be counted -- mpv 0.42 closes its IPC clients before
+  // it destroys its window. So the four cards a player's end posts
+  // (Model.playerCardHeld) wait here while the shell's own Hyprland view
+  // still counts a fullscreen window of the player's class
+  // (playerWindowSnapshot, Model.playerWindowCounted), and go out through
+  // notifyNow once it does not, or at Model.PLAYER_CARD_WAIT_MS, or at
+  // teardown (Component.onDestruction); nothing is withheld past the bound.
+  // A player card that comes while others wait joins them, so the latest of
+  // each kind goes and in the order they came (Model.playerCardHold). Every
+  // other notice goes at once, and what the host does with it under a
+  // fullscreen window, ours or another app's, is the host's choice (L7).
+  // Only the post waits: every state write the callers make (failedAt,
+  // lastFailedId, lastError) is made when they call.]
   function notify(event, params) {
+    var counted = false
+    if (Model.playerCardHeld(event)) {
+      counted = Model.playerWindowCounted(root.playerWindowSnapshot())
+      if (counted || root.heldPlayerCards.length > 0) {
+        root.heldPlayerCards = Model.playerCardHold(root.heldPlayerCards, event, params, Date.now())
+        if (!counted) {
+          root.releasePlayerCards(true)
+          return
+        }
+        if (!playerCardPoll.running) playerCardPoll.restart()
+        return
+      }
+    }
+    root.notifyNow(event, params)
+  }
+
+  // A notice posted now, through its kind's slot (D-HOST-5, above).
+  function notifyNow(event, params) {
     var step = Model.notifyPost(root.notifySlots, event, params)
     root.notifySlots = step.slots
     if (step.argv) root.runNotify(String(event), step.argv)
+  }
+
+  // D-HOST-20: the shell's own Hyprland view (the lead's call L2), the list
+  // the host's own fullscreenOn reads, as plain { cls, fs } pairs: each
+  // window's class and fullscreen mode from its last IPC object, and nothing
+  // else of it -- no title, no address, and the object itself never kept or
+  // logged (a title can be a channel's URL). Quickshell drops a closed
+  // window from this list inside its `closewindow` dispatch, so a read that
+  // no longer finds the player's window is ordered before the host's read of
+  // a card posted after it (READ at quickshell-mirror 2b4501a; the installed
+  // build is pinned by the host fullscreen quiet test, on the dev branch). A
+  // window whose IPC object no refresh has filled yet reads as no class: the
+  // entering edge, and D-HOST-22's ghost, are this read's stated residuals.
+  // [] when the view cannot be read, which holds nothing.
+  function playerWindowSnapshot() {
+    var out = []
+    var view = null
+    var all = null
+    var n = 0
+    var i = 0
+    var ipc = null
+    try {
+      view = QsHyprland.Hyprland.toplevels
+      all = view ? view.values : []
+      n = all ? Number(all.length) || 0 : 0
+      for (i = 0; i < n; i++) {
+        ipc = (all[i] ? all[i].lastIpcObject : null) || {}
+        out.push({ cls: String(ipc["class"] || ""), fs: Number(ipc.fullscreen) || 0 })
+      }
+    } catch (error) {
+      return []
+    }
+    return out
+  }
+
+  // D-HOST-20: one look at the waiting player cards (Model.playerCardStep):
+  // those whose window is gone from a FRESH read of the view, or that have
+  // waited the bound, go through notifyNow in the order they came; the rest
+  // wait for the next look, Model.PLAYER_CARD_POLL_MS on. `force` sends them
+  // all (a player card that comes once the window is gone). A card sent at
+  // the bound writes one fixed journal line, which names nothing.
+  function releasePlayerCards(force) {
+    var counted = force === true ? false : Model.playerWindowCounted(root.playerWindowSnapshot())
+    var step = Model.playerCardStep(root.heldPlayerCards, counted, Date.now())
+    var i = 0
+    root.heldPlayerCards = step.keep
+    if (step.keep.length > 0) playerCardPoll.restart()
+    else playerCardPoll.stop()
+    if (counted && step.post.length > 0)
+      console.warn("omarchy-iptv: a player notice waited " + Math.floor(Model.PLAYER_CARD_WAIT_MS / 1000) + " s for the player's full-screen window to close and is sent now; Omarchy may keep it in its notification history")
+    for (i = 0; i < step.post.length; i++) root.notifyNow(step.post[i].event, step.post[i].params)
   }
 
   // One post of `event`: a Process from notifyComponent, argv only (the
@@ -2999,6 +3095,18 @@ Item {
     // line is what makes that visible in the journal. The key is a key or
     // "", never a URL, and is not logged either way.
     if (root.pendingEntryKey !== null) console.warn("omarchy-iptv: exiting with a bar-entry mirror still held (state save not landed); the entry is left as it is and the next start re-adopts it")
+    // D-HOST-20 (the lead's call L11): a player card still waiting for the
+    // player's window is told now, detached, the shape runNotify's fallback
+    // posts in, since this service and its processes are going; with the
+    // kind's fixed number, as nothing will read the id the server gives.
+    var waiting = Model.playerCardStep(root.heldPlayerCards, false, Date.now()).post
+    var held = 0
+    var heldArgv = null
+    root.heldPlayerCards = []
+    for (held = 0; held < waiting.length; held++) {
+      heldArgv = Model.notifyArgv(waiting[held].event, waiting[held].params)
+      if (heldArgv !== null) Quickshell.execDetached(heldArgv)
+    }
     Quickshell.execDetached(Model.helperArgv(root.helperPath,
       Model.playerOrphanCheckArgv(root.socketPath, Quickshell.processId, Model.PLAYER_ORPHAN_GRACE_SEC, root.ownerToken)))
   }
@@ -4544,6 +4652,17 @@ Item {
   Connections {
     target: playerProc
     function onExited(exitCode, exitStatus) { root.handlePlayerResult(playerStdout.text) }
+  }
+
+  // D-HOST-20: while a player card waits for the player's window
+  // (releasePlayerCards), the view is read again every
+  // Model.PLAYER_CARD_POLL_MS (the lead's call L5), and at no other time.
+  // One-shot: the release re-arms it while a card is kept and stops it when
+  // none is.
+  Timer {
+    id: playerCardPoll
+    interval: Model.PLAYER_CARD_POLL_MS
+    onTriggered: root.releasePlayerCards(false)
   }
 
   // D-HOST-5 (owner, 2026-10-28): one notice post, made per post by

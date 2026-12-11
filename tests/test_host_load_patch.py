@@ -186,9 +186,13 @@ def theme_expressions(header, body, names):
 
 
 def module_imports(header):
+    """Every module a header imports, aliased or not. D-HOST-20 (2026-12-10):
+    an aliased module import (`import Quickshell.Hyprland as QsHyprland`)
+    was not read, so the probe stubbed no such module and plain qml tried to
+    load the real one, whose plugin only the quickshell binary carries."""
     out = []
     for line in header.split("\n"):
-        m = re.match(r"^\s*import\s+([A-Za-z_][\w.]*)(?:\s+\d+\.\d+)?\s*(?:;|//.*)?$", line)
+        m = re.match(r"^\s*import\s+([A-Za-z_][\w.]*)(?:\s+\d+\.\d+)?(?:\s+as\s+[A-Za-z_]\w*)?\s*(?:;|//.*)?$", line)
         if m:
             out.append(m.group(1))
     return out
@@ -566,6 +570,16 @@ class HostLoadPatchCase(unittest.TestCase):
                 ui_names.add(w[0])
         self.assertIn("BarWidget", ui_names, "the qs.Ui qmldir reading found none of its names")
         self.assertEqual(set(), ui_names & names)
+
+    def test_the_import_reader_reads_an_aliased_module(self):
+        # D-HOST-20 (2026-12-10): Service.qml's `import Quickshell.Hyprland
+        # as QsHyprland` must be read, or the probe does not stub it and plain
+        # qml cannot load the shipped Service.qml at all. A file import and a
+        # versioned one are read as before. Red on 04647710's reader, which
+        # read no aliased line.
+        header = ("import QtQuick\nimport QtQuick 6.11\nimport Quickshell.Hyprland as QsHyprland\n"
+                  "import qs.Commons as Commons // the kit\nimport \"Model.mjs\" as Model\nimport Quickshell.Io as\n")
+        self.assertEqual(["QtQuick", "QtQuick", "Quickshell.Hyprland", "qs.Commons"], module_imports(header))
 
     def test_the_stub_reader_sees_every_qmldir_form(self):
         # Rule 10 for the rule-10 check above (rc-fix160, 2026-11-01): the

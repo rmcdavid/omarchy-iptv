@@ -321,6 +321,32 @@ function pipFindWindow(clients, pid, className) {
   return out
 }
 
+// D-HOST-20 (2026-12-10): does the shell's own Hyprland view count the
+// player's window in real fullscreen? Omarchy 4.6.0 keeps a card off a
+// display that shows a window in real fullscreen, deciding once, when the
+// card arrives, from this same view (the host's fullscreenOn: mode bit 2 of
+// a window's last IPC object; a maximized window reports bit 1 and does not
+// count), and a failure card for the player was posted while the player's
+// own fullscreen window could still be counted. Service.notify holds such a
+// card while this answers true (Model.playerCardHeld, playerCardStep).
+//
+// `windows` is the service's snapshot of the view: plain { cls, fs } pairs,
+// the window's class and its fullscreen mode, nothing else (no title, no
+// address). By class alone (the lead's call L3): a stranger's window of the
+// player's class only delays a card, to PLAYER_CARD_WAIT_MS at most. A
+// non-array, a null entry or a missing field counts nothing: the safe
+// direction is to tell.
+function playerWindowCounted(windows) {
+  if (!Array.isArray(windows)) return false
+  for (var i = 0; i < windows.length; i++) {
+    var w = windows[i]
+    if (!w || typeof w !== "object") continue
+    if (str(w.cls) !== PIP_CLASS) continue
+    if ((Number(w.fs) & 2) !== 0) return true
+  }
+  return false
+}
+
 // Is the window in OUR picture in picture right now?
 //
 // The tag is the marker, because it is the only part of the state that says
@@ -798,9 +824,10 @@ export {
   pipAddressSelector, pipSelector, pipInt, pipExpression, pipDispatchArgv,
   focusPlayerArgv, pipDispatchAccepted, pipCornerOf, pipOptions,
   pipWindowFail, pipInteger, pipPair, pipTagsOf, pipHasTag, pipFindWindow,
-  pipActive, pipResolveIntent, pipDeriveState, pipDeriveGate, pipFindMonitor,
-  pipEven, pipGeometry, pipBox, pipSnapshotFor, pipSnapshotClear,
-  pipParseSnapshot, pipPlan, pipMpvCommands, pipRestoreAutoResize,
-  parsePlayerReply, pipSamePair, pipVerify, PIP_TEXT, PIP_TOOLTIP_ON,
-  pipStatusText, pipResultCode, pipKeyRequest, listLetterAction
+  playerWindowCounted, pipActive, pipResolveIntent, pipDeriveState,
+  pipDeriveGate, pipFindMonitor, pipEven, pipGeometry, pipBox, pipSnapshotFor,
+  pipSnapshotClear, pipParseSnapshot, pipPlan, pipMpvCommands,
+  pipRestoreAutoResize, parsePlayerReply, pipSamePair, pipVerify, PIP_TEXT,
+  PIP_TOOLTIP_ON, pipStatusText, pipResultCode, pipKeyRequest,
+  listLetterAction
 }

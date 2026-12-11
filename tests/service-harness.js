@@ -228,6 +228,27 @@ function makeIds(h) {
     // driven from its own Timer block by h.elapse (a tree without the block
     // has a Timer that never comes due, which is that tree).
     olderRestartTimer: timer("olderRestartTimer"),
+    // D-HOST-20: the player cards' look at the view, one-shot, driven from
+    // its own Timer block by h.elapse (bootService), as the other watchdogs.
+    playerCardPoll: timer("playerCardPoll"),
+    // D-HOST-20: Quickshell.Hyprland's singleton, as Service's
+    // playerWindowSnapshot reads it. `toplevels.values` is a FRESH array at
+    // every read, as an ObjectModel's `values` is, built from
+    // h.hyprToplevels; a toplevel's `lastIpcObject` is {} until a refresh
+    // (h.refreshWindows: the `j/clients` answer the host's refreshToplevels
+    // asks for) has filled it, and then the copy that refresh took -- the
+    // title and the address with the class and the mode, as the real map
+    // holds them. h.closeWindow drops a window at once, as Quickshell's
+    // `closewindow` dispatch does (READ at quickshell-mirror 2b4501a).
+    // h.hyprThrows makes the read throw.
+    QsHyprland: {
+      Hyprland: {
+        get toplevels() {
+          if (h.hyprThrows) throw new Error("the Hyprland view cannot be read")
+          return { get values() { return h.hyprToplevels.map(t => ({ address: t.address, lastIpcObject: t.seen ? Object.assign({}, t.seen) : {} })) } }
+        }
+      }
+    },
     hyprPeekProc: proc("hyprPeekProc"),
     pipPeekWatchdog: timer("pipPeekWatchdog"),
     // D-HOST-11: `import qs.Commons as Commons`, the one member Service.qml
@@ -1159,6 +1180,16 @@ function bootService(svc, Model, o) {
     return JSON.stringify({ ok: true, kind: "cache", action: verb }) + "\n"
   }
   const ids = makeIds(h)
+  // D-HOST-20: the windows the fake Hyprland view lists (makeIds'
+  // QsHyprland). h.openWindow({ address, class, title, fullscreen }) lists
+  // one whose IPC object is empty until h.refreshWindows(), which copies each
+  // window's class, title, address and fullscreen mode into it, as a
+  // `j/clients` answer does; h.closeWindow(address) drops it at once.
+  h.hyprToplevels = []
+  h.hyprThrows = false
+  h.openWindow = (w) => { h.hyprToplevels.push({ address: String(w.address), class: String(w.class || ""), title: String(w.title || ""), fullscreen: Number(w.fullscreen) || 0, seen: null }) }
+  h.refreshWindows = () => { for (const t of h.hyprToplevels) t.seen = { address: t.address, class: t.class, title: t.title, fullscreen: t.fullscreen } }
+  h.closeWindow = (address) => { h.hyprToplevels = h.hyprToplevels.filter(t => t.address !== String(address)) }
   const fns = parsed.fns
   const props = parsed.props
   const values = {}
@@ -1505,7 +1536,9 @@ function bootService(svc, Model, o) {
   // verb in flight (`root.playerTimeoutMs`), read at each restart() the way
   // QML's Timer reads it; h.elapse fires its own onTriggered, which TERMs a
   // running helper (recorded in playerProc.signals) and flags the exit.
-  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer"]) h.timed.push(treeTimer(id))
+  // D-HOST-20: and playerCardPoll, the waiting player cards' look at the
+  // view, which no check that holds no card ever arms.
+  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll"]) h.timed.push(treeTimer(id))
   // D-PLY-40: a Timer the clock does not drive by default, put on it by a
   // test that asks -- its interval and onTriggered from its own block, as
   // above, from the moment of the call (a restart() made before it is not
@@ -1756,6 +1789,48 @@ function bootService(svc, Model, o) {
   return h
 }
 
+// D-HOST-20 (2026-12-10): a pinned byte copy of the host's notification code
+// (tests/fixtures/notify-hosts) as node runs a QML JavaScript library. Lifted
+// from tests/Model.test.js's D-SINK-85 loader, which calls this one now. A
+// copy whose bytes are not its pin in hosts.json is refused. `.pragma
+// library` and `.import "X.js" as X` are QML's lines, not JavaScript's: they
+// become blank lines (so a stack trace's line is the host's) and each import
+// is handed in by name in `deps`, the one instance QML would share. Any other
+// line that starts with a dot is refused, so a directive this loader does not
+// know cannot be silently dropped.
+const HOST_COPIES = path.join(__dirname, "fixtures/notify-hosts")
+function hostLibrary(rel, deps) {
+  const crypto = require("crypto"), vm = require("vm")
+  const pinned = {}
+  for (const host of JSON.parse(fs.readFileSync(path.join(HOST_COPIES, "hosts.json"), "utf8")).hosts) for (const f of host.files) pinned[f.copy] = f.sha256
+  const buf = fs.readFileSync(path.join(HOST_COPIES, rel))
+  const sha = crypto.createHash("sha256").update(buf).digest("hex")
+  if (sha !== pinned[rel]) throw new Error(rel + " is not its pinned byte copy (" + sha + ")")
+  const imports = []
+  const code = buf.toString("utf8").split("\n").map(function (line) {
+    if (line === ".pragma library") return ""
+    const m = /^\.import "([A-Za-z]+)\.js" as ([A-Za-z]+)$/.exec(line)
+    if (m && m[1] === m[2]) { imports.push(m[2]); return "" }
+    if (/^\.[a-z]/.test(line)) throw new Error(rel + ": a QML directive this loader does not know: " + line)
+    return line
+  }).join("\n")
+  const handed = Object.keys(deps).filter(function (k) { return k !== "Qt" }).sort()
+  if (JSON.stringify(imports.sort()) !== JSON.stringify(handed)) throw new Error(rel + " imports " + imports + ", handed " + handed)
+  const ctx = vm.createContext(Object.assign({}, deps))
+  vm.runInContext(code, ctx, { filename: rel })
+  return ctx
+}
+// 4.6.0's Delivery.js over its Security.js, loaded once, for the server's
+// quiet rule below. Its Qt opens nothing: quietReason never reaches it.
+let hostDeliveryCopy = null
+function hostDelivery() {
+  if (hostDeliveryCopy === null) {
+    const Qt = { openUrlExternally() { throw new Error("the notification double opens nothing") } }
+    hostDeliveryCopy = hostLibrary("4.6.0/nonascii/Delivery.js", { Security: hostLibrary("4.6.0/Security.js", { Qt }) })
+  }
+  return hostDeliveryCopy
+}
+
 // D-HOST-5: Omarchy's notification server as MEASURED, for a test that sets
 // h.notifyServer (rule 10: never more forgiving than the real one). Quickshell
 // 0.3.1's NotificationServer, run on a private bus on 2026-10-28 by lane-ply33
@@ -1766,18 +1841,49 @@ function bootService(svc, Model, o) {
 // NEW card with the next id; an expired or dismissed card is no longer held.
 // The wrapper prints the returned id only with `-p`. `cards` is every card
 // the server ever made, in order; `open()` those still held.
-function notificationServer() {
-  const s = { next: 1, cards: [], held: new Map() }
+//
+// D-HOST-20 (2026-12-10): with `fullscreen`, a function, the server is
+// Omarchy 4.6.0's, which keeps a card off a display showing a window in real
+// fullscreen: each post asks the pinned copy of the host's own
+// Delivery.quietReason (the row's app and urgency, no Do Not Disturb, and
+// `fullscreen()`), when the post STARTS -- earlier than the real arrival, so
+// stricter -- and the test's `fullscreen()` counts any window in real
+// fullscreen, a superset of the host's display rule, stricter again. Codes
+// are not detected, so a card with one is quieted here where the host would
+// pass it: stricter too, as rule 10 allows. A quieted post is recorded in
+// `history` with its reason and is no card: it gets the next id under `-p`,
+// and a `-r` to a card the server holds leaves that card on screen with its
+// old words and lets the id go, so the next `-r` to it makes a new card --
+// READ in the host's handleNotification and release (omarchy 4.6.0-1), and
+// the id given back for such a replacement is the freedesktop rule's (the
+// replaced id), not measured.
+function notificationServer(o) {
+  const opts = o || {}
+  const fullscreen = typeof opts.fullscreen === "function" ? opts.fullscreen : null
+  const s = { next: 1, cards: [], held: new Map(), history: [] }
   s.post = (argv) => {
     const r = argv.indexOf("-r")
     const want = r === -1 ? 0 : Number(argv[r + 1])
     const app = argv.indexOf("--app-name") === -1 ? "omarchy-action" : argv[argv.indexOf("--app-name") + 1]
     const title = argv[argv.length - 2]
     const body = argv[argv.length - 1]
+    const printed = id => ({ code: 0, text: argv.indexOf("-p") === -1 ? "" : id + "\n" })
+    if (fullscreen !== null) {
+      const u = argv.indexOf("-u") === -1 ? "normal" : argv[argv.indexOf("-u") + 1]
+      const row = { app, urgency: u === "low" ? 0 : u === "critical" ? 2 : 1 }
+      const reason = String(hostDelivery().quietReason(row, false, fullscreen() === true))
+      if (reason !== "") {
+        const replaced = s.held.has(want)
+        const id = replaced ? want : s.next++
+        if (replaced) s.held.delete(want)
+        s.history.push({ id, app, title, body, reason })
+        return printed(id)
+      }
+    }
     let card = s.held.get(want)
     if (card) { card.title = title; card.body = body; card.app = app; card.updates++ }
     else { card = { id: s.next++, app, title, body, updates: 0, open: true }; s.cards.push(card); s.held.set(card.id, card) }
-    return { code: 0, text: argv.indexOf("-p") === -1 ? "" : card.id + "\n" }
+    return printed(card.id)
   }
   // The card's own timeout, or the user dismissing it: the server lets go.
   s.expire = (id) => { const c = s.held.get(id); if (c) { c.open = false; s.held.delete(id) } }
@@ -1796,5 +1902,5 @@ function restartService(svc, Model, h, o) {
                                                           section: h.host.section, bare, barSections: h.host.barSections }, o || {}))
 }
 
-module.exports = { V4, bootService, restartService, rootFunctions, rootProperties, ipcFunctions, matchBrace, STUBBED, PID, HELPER_EMPTY_STATE, notificationServer, NOTICE_LEDGER, cacheVerb, helperView,
+module.exports = { V4, bootService, restartService, rootFunctions, rootProperties, ipcFunctions, matchBrace, STUBBED, PID, HELPER_EMPTY_STATE, notificationServer, hostLibrary, NOTICE_LEDGER, cacheVerb, helperView,
                    hostBarSections, INSTALLED_BAR_SECTIONS, HOST_SHELL }

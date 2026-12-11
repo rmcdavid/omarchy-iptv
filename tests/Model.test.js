@@ -6962,37 +6962,18 @@ function redactUrlsBeforeDSink23(text) {
 // over 32 of the 37 cases, 5 of 3,404 checks; a joiner after `&` alone,
 // after `<` alone, or after the escape: 5 of 3,404 each.
 ;(function () {
-  const fs = require("fs"), path = require("path"), vm = require("vm"), crypto = require("crypto")
+  const fs = require("fs"), path = require("path")
   const DIR = path.join(__dirname, "fixtures/notify-hosts")
   const PINS = JSON.parse(fs.readFileSync(path.join(DIR, "hosts.json"), "utf8"))
   const VEC = require("./fixtures/notify-hosts/cases.js")
   const CGJ = "\u034f"
   const pinned = {}
   for (const host of PINS.hosts) for (const f of host.files) pinned[f.copy] = f.sha256
-  // A QML JavaScript library as node runs it. `.pragma library` and
-  // `.import "X.js" as X` are QML's lines, not JavaScript's: they become
-  // blank lines (so a stack trace's line is the host's) and each import is
-  // handed in by name, the one instance QML would share. Any other line that
-  // starts with a dot is refused, so a directive this loader does not know
-  // cannot be silently dropped.
-  function library(rel, deps) {
-    const buf = fs.readFileSync(path.join(DIR, rel))
-    const sha = crypto.createHash("sha256").update(buf).digest("hex")
-    if (sha !== pinned[rel]) throw new Error(rel + " is not its pinned byte copy (" + sha + ")")
-    const imports = []
-    const code = buf.toString("utf8").split("\n").map(function (line) {
-      if (line === ".pragma library") return ""
-      const m = /^\.import "([A-Za-z]+)\.js" as ([A-Za-z]+)$/.exec(line)
-      if (m && m[1] === m[2]) { imports.push(m[2]); return "" }
-      if (/^\.[a-z]/.test(line)) throw new Error(rel + ": a QML directive this loader does not know: " + line)
-      return line
-    }).join("\n")
-    const handed = Object.keys(deps).filter(function (k) { return k !== "Qt" }).sort()
-    if (JSON.stringify(imports.sort()) !== JSON.stringify(handed)) throw new Error(rel + " imports " + imports + ", handed " + handed)
-    const ctx = vm.createContext(Object.assign({}, deps))
-    vm.runInContext(code, ctx, { filename: rel })
-    return ctx
-  }
+  // A QML JavaScript library as node runs it, refused unless it is its
+  // pinned byte copy: tests/service-harness.js's hostLibrary since D-HOST-20
+  // (2026-12-10), lifted from here so the notification double there runs the
+  // host's quiet rule through the same loader.
+  const library = require("./service-harness.js").hostLibrary
   const opened = []
   const Qt = { openUrlExternally: function (url) { opened.push(String(url)); return true } }
   // Loaded inside the first check that needs them, so a copy refused for its
@@ -28608,6 +28589,243 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       [true, true, true, ["74021 Could not start playback"], null, "Could not write the player's runtime folder", []],
       [false, true, true, [], null, "Could not write the player's runtime folder", []]
     ])
+  }
+
+  // ---- D-HOST-20 (2026-12-10, lane-dh20): the player's own cards wait for its window ----
+  //
+  // Omarchy 4.6.0 keeps a card off a display that shows a window in real
+  // fullscreen (mode bit 2), deciding once, when the card arrives, and
+  // records it straight to its history (tests/test_host_fullscreen_quiet.py
+  // pins the rule). A player that fails in fullscreen told the shell before
+  // its window had closed, so its card raced that window. The model's half
+  // is called for real; the service's half runs Service.qml's own notify,
+  // releasePlayerCards, playerWindowSnapshot, onDestruction and the poll's
+  // own Timer block, over the harness's fake of Quickshell's Hyprland view
+  // (h.openWindow, h.refreshWindows, h.closeWindow) and a notification
+  // server that quiets as the host's own pinned Delivery.quietReason does
+  // (H.notificationServer({ fullscreen })). Red on 04647710 and per mutant:
+  // docs/QA-RESULTS.md, "D-HOST-20".
+  {
+    checkCall("D-HOST-20 player cards: playerWindowCounted counts only a window of the player's class in real fullscreen (mode bit 2, as a number or its text) -- not a maximized one (bit 1), not another app's, not an entry missing a field, and nothing that is not an array", () => [
+      M.playerWindowCounted([]),
+      M.playerWindowCounted([{ cls: "omarchy-iptv", fs: 2 }]),
+      M.playerWindowCounted([{ cls: "omarchy-iptv", fs: 3 }]),
+      M.playerWindowCounted([{ cls: "omarchy-iptv", fs: "2" }]),
+      M.playerWindowCounted([{ cls: "omarchy-iptv", fs: 1 }]),
+      M.playerWindowCounted([{ cls: "firefox", fs: 2 }]),
+      M.playerWindowCounted([{}]),
+      M.playerWindowCounted([null, 7, { cls: "omarchy-iptv" }, { fs: 2 }]),
+      M.playerWindowCounted(null),
+      M.playerWindowCounted({ length: 1, 0: { cls: "omarchy-iptv", fs: 2 } }),
+      M.playerWindowCounted("omarchy-iptv"),
+      M.playerWindowCounted([{ cls: "firefox", fs: 2 }, { cls: "omarchy-iptv", fs: 0 }, { cls: "omarchy-iptv", fs: 2 }])
+    ], [false, true, true, true, false, false, false, false, false, false, false, true])
+
+    // Rule 13's join: every notice kind is classified here, so a kind added
+    // later is red until someone says whether a player's end posts it.
+    const HELD = { streamFailed: true, localPlayFailure: true, playerStopped: true, outputFailed: true,
+                   playlistRefreshed: false, playlistError: false, epgError: false, mpvMissing: false,
+                   entryInputRefused: false, stateUnreadable: false, mergeDropped: false, mergeConflict: false }
+    checkCall("D-HOST-20 player cards: every NOTIFY_IDS kind is classified, and exactly the four a player's end posts (Stream failed, Could not start playback, Playback stopped, Audio output failed) wait for its window; mpv missing, the playlist, guide, settings and state notices never do", () =>
+      Object.keys(M.NOTIFY_IDS).sort().map(k => [k, Object.prototype.hasOwnProperty.call(HELD, k) ? M.playerCardHeld(k) : "not classified"])
+        .concat([[M.playerCardHeld(""), M.playerCardHeld(null), M.playerCardHeld(undefined), M.playerCardHeld("StreamFailed")], M.PLAYER_CARD_KINDS.slice().sort()]),
+      Object.keys(M.NOTIFY_IDS).sort().map(k => [k, HELD[k]])
+        .concat([[false, false, false, false], ["localPlayFailure", "outputFailed", "playerStopped", "streamFailed"]]))
+
+    checkCall("D-HOST-20 player cards: playerCardHold keeps the latest card of each kind, in the order the cards came, and changes nothing it was handed; playerCardStep keeps a card while the window counts and it has waited less than the bound, posts it at the bound, posts every card once the window is not counted, and posts a card whose wait cannot be read; the bound is 5000 ms and the look every 50 ms", () => {
+      const W = M.PLAYER_CARD_WAIT_MS
+      const names = l => l.map(c => c.event + ":" + c.params.name + "@" + c.heldAt)
+      let list = M.playerCardHold([], "streamFailed", { name: "A" }, 1000)
+      list = M.playerCardHold(list, "playerStopped", { name: "B" }, 1010)
+      const before = JSON.stringify(list)
+      list = M.playerCardHold(list, "streamFailed", { name: "C" }, 1020)
+      const kept = M.playerCardHold(JSON.parse(before), "outputFailed", { name: "D" }, 0)
+      const one = M.playerCardHold([], "outputFailed", { name: "D" }, 0)
+      return [names(list), JSON.stringify(JSON.parse(before)) === before, names(kept),
+              [names(M.playerCardStep(one, true, W - 1).post), names(M.playerCardStep(one, true, W - 1).keep)],
+              [names(M.playerCardStep(one, true, W).post), names(M.playerCardStep(one, true, W).keep)],
+              [names(M.playerCardStep(list, false, 1030).post), names(M.playerCardStep(list, false, 1030).keep)],
+              [names(M.playerCardStep(list, true, 1010 + W).post), names(M.playerCardStep(list, true, 1010 + W).keep)],
+              names(M.playerCardStep([null, 7, { event: "streamFailed", params: { name: "E" }, heldAt: "x" }], true, 5).post),
+              [names(M.playerCardStep(null, false, 0).post), names(M.playerCardStep(null, true, 0).keep)],
+              [W, M.PLAYER_CARD_POLL_MS]]
+    }, [["playerStopped:B@1010", "streamFailed:C@1020"], true, ["streamFailed:A@1000", "playerStopped:B@1010", "outputFailed:D@0"],
+        [[], ["outputFailed:D@0"]], [["outputFailed:D@0"], []], [["playerStopped:B@1010", "streamFailed:C@1020"], []],
+        [["playerStopped:B@1010"], ["streamFailed:C@1020"]], ["streamFailed:E@x"], [[], []], [5000, 50]])
+
+    // Through Service.qml. `fs` is the server's view of the screen: any
+    // window in real fullscreen counts, a superset of the host's display
+    // rule (stricter, rule 10).
+    const OURS = { address: "0x5eed01", class: "omarchy-iptv", title: "X - IPTV", fullscreen: 2 }
+    const quietServed = h => { h.notifyServer = H.notificationServer({ fullscreen: () => h.hyprToplevels.some(t => (Number(t.fullscreen) & 2) !== 0) }); return h }
+    const withWindows = (wins) => {
+      const h = quietServed(bootPlayer())
+      for (const w of wins) h.openWindow(w)
+      h.refreshWindows()
+      return h
+    }
+    const opened = h => h.notifyServer.open().map(c => c.title)
+    const quieted = h => h.notifyServer.history.map(r => r.title + ":" + r.reason)
+    const LOADING = { kind: "end-file", entryId: 3, reason: "error", fileError: "loading failed" }
+    const AUDIO = { kind: "end-file", entryId: 3, reason: "error", fileError: "audio output initialization failed" }
+    const HANDLE = { pid: 4243, load: 2 }
+    // A zap that played, then the player's EOF after `end` (null: no
+    // end-file at all), as D-PLY-66's zapThenFail drives it.
+    const zapEnds = (h, end, relay) => {
+      h.root.nowPlaying = { id: "t:x", name: "X", group: "", launchedFrom: "", since: 1 }
+      h.root.controlKind = "play"
+      h.root.handleControlResult(JSON.stringify(Object.assign({ ok: true, kind: "play", id: "t:x", name: "X", entryId: 3 }, relay ? { relay } : {})) + "\n")
+      h.drain()
+      h.root.lastEndFile = end
+      h.root.handlePlayerGone()
+      h.drain()
+      return h
+    }
+    // What the server shows while the window is listed, then once it closes:
+    // nothing at 49 ms, one card open at 50 (the poll's interval).
+    const closeAndLook = (h, address) => {
+      const held = [h.notifyRuns.length, opened(h), quieted(h)]
+      h.closeWindow(address || OURS.address)
+      h.elapse(49)
+      h.drain()
+      const at49 = h.notifyRuns.length
+      h.elapse(1)
+      h.drain()
+      return [held, at49, opened(h), quieted(h), h.ids.playerCardPoll.running === true]
+    }
+    const shown = title => [[0, [], []], 0, [title], [], false]
+
+    checkCall("D-HOST-20 H1 (chain A): a zap whose load failed ends the player while its fullscreen window is listed -- no post while the window is listed; once it closes, ONE Stream failed card is open on the server, nothing quieted (red on 04647710: posted at the EOF and quieted)",
+      () => closeAndLook(zapEnds(withWindows([OURS]), LOADING)), shown("Stream failed"))
+    checkCall("D-HOST-20 H2: a player that dies with no end-file (Playback stopped) waits for its window the same way",
+      () => closeAndLook(zapEnds(withWindows([OURS]), null)), shown("Playback stopped"))
+    checkCall("D-HOST-20 H3: the lost audio output (Audio output failed) waits for its window the same way",
+      () => closeAndLook(zapEnds(withWindows([OURS]), AUDIO)), shown("Audio output failed"))
+    checkCall("D-HOST-20 H4 (chain C): a start whose first load failed (the reply's firstLoad) waits for its window the same way", () => {
+      const h = withWindows([OURS])
+      h.root.nowPlaying = { id: "t:x", name: "X", group: "", launchedFrom: "", since: 1 }
+      h.root.playerKind = "start"
+      h.root.handlePlayerResult(JSON.stringify({ ok: true, kind: "player.start", spawned: true, pid: 4242, id: "t:x", name: "X", entryId: 1, seq: 1,
+                                                 firstLoad: { state: "failed", reason: "Failed to open 127.0.0.1.", ended: "end-file", fileError: "loading failed" },
+                                                 warnings: [], applied: true, playing: null }))
+      h.drain()
+      return closeAndLook(h)
+    }, shown("Stream failed"))
+    checkCall("D-HOST-20 H5 (chain B): the relay's answer, which tells the card after the EOF, lands while the window is listed -- held, then shown once it closes", () => {
+      const h = zapEnds(withWindows([OURS]), LOADING, HANDLE)
+      const asked = h.ids.relayAskProc.running === true
+      h.ids.relayAskProc.running = false
+      h.root.handleRelayAnswer(JSON.stringify({ ok: true, kind: "player.refused", refused: 1 }) + "\n")
+      h.drain()
+      return [asked].concat(closeAndLook(h))
+    }, [true].concat(shown("Stream failed")))
+    checkCall("D-HOST-20 H6: the automatic restart refused because THIS build refuses the older player's channel stops that player and tells Stream failed -- held while the older player's window is listed, shown once it closes", () => {
+      const h = withWindows([OURS])
+      const stash = { schema: 1, playing: true, id: "t:x", name: "X", group: "G", launchedFrom: "", sourceKey: KA, since: 1, entryId: 1, seq: 1, verb: "start" }
+      const exit = text => { h.ids.playerProc.running = false; h.root.handlePlayerResult(text); h.drain() }
+      h.root.runPlayerProbe()
+      exit(JSON.stringify({ ok: true, kind: "player.probe", running: true, responsive: true, pid: 4242, idle: false, stash, owner: null, seq: 1, claimed: true,
+                            rewind: null, tls: { verify: true, optionCount: 0, unpinned: 0, migrated: false }, launch: "older" }))
+      const sock = { connected: true, write() {}, flush() {}, destroy() {} }
+      h.root.playerSocket = sock
+      h.root.onPlayerAttached(sock)
+      h.drain()
+      h.root.applyChannels(JSON.stringify({ version: 1, generatedAt: 1, channels: [{ name: "X", group: "G", tvgId: "x", url: "http://s.example.test/x.ts" },
+                                                                                   { name: "Y", group: "G", tvgId: "y", url: "http://s.example.test/y.ts" }] }), h.root.activeCacheDir)
+      h.drain()
+      exit(JSON.stringify({ ok: false, kind: "player.start", error: { code: "local_address", message: "the stream address is on this machine or its network" }, id: "t:x", seq: h.root.playSeq }))
+      const stops = h.detached.filter(a => a.indexOf("player") !== -1 && a[a.indexOf("player") + 1] === "stop").length
+      return [stops].concat(closeAndLook(h))
+    }, [1].concat(shown("Stream failed")))
+    checkCall("D-HOST-20 H7: a window that never closes holds the card to the bound -- nothing at 4999 ms, ONE post at 5000 ms, which the host then quiets into its history; one fixed journal line, and the look stops", () => {
+      const h = zapEnds(withWindows([OURS]), LOADING)
+      h.elapse(4999)
+      h.drain()
+      const early = h.notifyRuns.length
+      h.elapse(1)
+      h.drain()
+      const atBound = h.notifyRuns.length
+      h.elapse(1000)
+      h.drain()
+      return [early, atBound, h.notifyRuns.map(r => r.kind), opened(h), quieted(h), h.warnings.filter(w => /waited 5 s for the player's full-screen window/.test(w)).length,
+              h.ids.playerCardPoll.running === true]
+    }, [0, 1, ["streamFailed"], [], ["Stream failed:fullscreen"], 1, false])
+    checkCall("D-HOST-20 H8: a windowed player (its window listed, not in real fullscreen) is told in the same turn, as before, and the card is shown", () => {
+      const h = zapEnds(withWindows([Object.assign({}, OURS, { fullscreen: 0 })]), LOADING)
+      return [h.notifyRuns.map(r => r.kind), opened(h), h.ids.playerCardPoll.running === true]
+    }, [["streamFailed"], ["Stream failed"], false])
+    checkCall("D-HOST-20 H9: another app's window in real fullscreen holds nothing -- the card goes at once, and what the host does with it is the host's choice (here: quieted)", () => {
+      const h = zapEnds(withWindows([{ address: "0xf1", class: "firefox", title: "F", fullscreen: 2 }]), LOADING)
+      return [h.notifyRuns.map(r => r.kind), opened(h), quieted(h)]
+    }, [["streamFailed"], [], ["Stream failed:fullscreen"]])
+    checkCall("D-HOST-20 H10: a notice that is not the player's end (a playlist error) goes at once while the player's window is in fullscreen, and is the host's to quiet", () => {
+      const h = withWindows([OURS])
+      h.root.handlePlaylistExit(localReply("playlist-folder-link"))
+      h.drain()
+      return [h.notifyRuns.map(r => r.kind), opened(h), quieted(h).length, h.ids.playerCardPoll.running === true]
+    }, [["playlistError"], [], 1, false])
+    checkCall("D-HOST-20 H11: only the post waits -- failedAt, failed.json's mark, lastFailedId and lastError are written at the EOF while the card is held", () => {
+      const h = zapEnds(withWindows([OURS]), LOADING)
+      return [Object.keys(h.root.failedAt), h.jobs(), h.root.lastFailedId, h.root.lastError, h.notifyRuns.length, h.root.heldPlayerCards.length]
+    }, [["t:x"], ["mark:t:x"], "t:x", "loading failed", 0, 1])
+    checkCall("D-HOST-20 H12: two cards of one kind in the hold give one post, the latest; two kinds give both, in the order they came", () => {
+      const h = withWindows([OURS])
+      h.root.notify("streamFailed", { name: "A", reason: "r" })
+      h.root.notify("playerStopped", { name: "C", reason: "r" })
+      h.root.notify("streamFailed", { name: "B", reason: "r" })
+      h.drain()
+      const held = h.notifyRuns.length
+      h.closeWindow(OURS.address)
+      h.elapse(50)
+      h.drain()
+      return [held, h.notifyRuns.map(r => r.kind + ":" + r.command[r.command.length - 1].slice(0, 2)), opened(h)]
+    }, [0, ["playerStopped:\u201cC", "streamFailed:\u201cB"], ["Playback stopped", "Stream failed"]])
+    checkCall("D-HOST-20 H12b: a player card that comes after the window closed but before the next look joins the waiting ones -- the latest of its kind goes, once, and an older one never goes after it", () => {
+      const h = withWindows([OURS])
+      h.root.notify("streamFailed", { name: "A", reason: "r" })
+      h.closeWindow(OURS.address)
+      h.root.notify("streamFailed", { name: "B", reason: "r" })
+      h.drain()
+      h.elapse(50)
+      h.drain()
+      return [h.notifyRuns.map(r => r.kind + ":" + r.command[r.command.length - 1].slice(0, 2)), h.notifyServer.open().map(c => c.title + ":" + c.body.slice(0, 2)),
+              h.root.heldPlayerCards.length, h.ids.playerCardPoll.running === true]
+    }, [["streamFailed:\u201cB"], ["Stream failed:\u201cB"], 0, false])
+    checkCall("D-HOST-20 H13: the service torn down while a card waits sends it then, detached, once, with the kind's fixed number", () => {
+      const h = zapEnds(withWindows([OURS]), LOADING)
+      const notices = () => h.detached.filter(a => a[0] === "omarchy-notification-send")
+      const before = notices().length
+      h.allowDetachedNotice = 1
+      h.destroy()
+      const sent = notices().map(a => a[a.indexOf("-r") + 1] + " " + a[a.length - 2])
+      return [before, sent, h.allowDetachedNotice, h.notifyRuns.length, h.root.heldPlayerCards.length]
+    }, [0, ["74011 Stream failed"], 0, 0, 0])
+    checkCall("D-HOST-20 H14 (the sink): a window whose title is a credentialed URL -- its title and address reach neither playerWindowSnapshot's answer nor the journal, through a card held to the bound", () => {
+      const SECRET = "http://user:s3cr3tpw@cdn.example.test/live/x.ts?token=t0kenval"
+      const h = withWindows([Object.assign({}, OURS, { title: SECRET, address: "0xdeadbeef" })])
+      const snap = JSON.stringify(h.root.playerWindowSnapshot())
+      zapEnds(h, LOADING)
+      h.elapse(5000)
+      h.drain()
+      return [snap, [snap].concat(h.warnings).filter(t => /s3cr3tpw|t0kenval|0xdeadbeef|cdn\.example/.test(t)).length, quieted(h)]
+    }, ['[{"cls":"omarchy-iptv","fs":2}]', 0, ["Stream failed:fullscreen"]])
+    // The lead's call L14: an empty view, a view that throws, and a window
+    // no refresh has filled read as nothing counted, and the card goes at
+    // once -- the last is the entering edge, a stated residual (the server
+    // counts that window and quiets the card).
+    checkCall("D-HOST-20 (L14): playerWindowSnapshot answers [] for an empty view and for a view that throws, and a window whose IPC object no refresh has filled reads as no class -- each holds nothing, so the card goes in the same turn", () => {
+      const h = quietServed(bootPlayer())
+      const empty = h.root.playerWindowSnapshot()
+      h.hyprThrows = true
+      const thrown = h.root.playerWindowSnapshot()
+      zapEnds(h, LOADING)
+      const throwing = [h.notifyRuns.length, opened(h)]
+      const u = quietServed(bootPlayer())
+      u.openWindow(OURS)
+      const unread = u.root.playerWindowSnapshot()
+      zapEnds(u, LOADING)
+      return [empty, thrown, throwing, unread, u.notifyRuns.length, quieted(u)]
+    }, [[], [], [1, ["Stream failed"]], [{ cls: "", fs: 0 }], 1, ["Stream failed:fullscreen"]])
   }
 
   // ---- R21e (D-SINK-19 round 11): THE MIGRATION, through Service.qml ----

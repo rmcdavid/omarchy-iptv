@@ -1033,7 +1033,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # composes posts as app IPTV with no `--transient` and no host bypass name,
 # green on 04647710 and red with the app set to omarchy-action, 6 failures,
 # and with `--transient` appended, 10.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4352}
+# 4352 -> 4371 on 2026-12-10 (D-HOST-20, lane-dh20, commit 2): three model
+# checks (playerWindowCounted, the classification of every notice kind, the
+# hold and its bound) and sixteen through Service.qml (H1-H14 with H12b, and
+# the view read that answers nothing) -- sixteen red on 04647710's tree, the
+# three that guard against holding too much green there, and each of
+# eighteen one-decision mutants red (docs/QA-RESULTS.md, "D-HOST-20").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4371}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1845,7 +1851,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4352}
 # its arrival call and fullscreenOn pinned in the host's Service.qml, and the
 # installed quickshell pinned -- red on the 4.5.0-3 package's tree, three of
 # five; on each mutated 4.6.0-1 copy, one; and on another quickshell, one.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3393}
+# 3393 -> 3395 (D-HOST-20, commit 2): the qt revision guard reads an
+# umbrella module's empty type file (Quickshell.Hyprland's) as no types and
+# keeps every other empty one red -- red on 04647710's guard and on four
+# one-decision mutants of it; and the load-patch probe's import reader reads
+# an aliased module import, so it stubs Quickshell.Hyprland -- red on
+# 04647710's reader, with the two shipped-QML probes beside it.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3395}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

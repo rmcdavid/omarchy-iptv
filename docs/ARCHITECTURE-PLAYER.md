@@ -2374,6 +2374,35 @@ leading-dash and typographic-quote rules), `NOTIFY_IDS.streamFailed = 74011`,
 > mark or the card, so it needs no mirror of this rule; the helper passes
 > mpv's `file_error` through and the model classifies it.
 
+> **[2026-12-10, D-HOST-20 (lane-dh20; the lead's calls L1-L11 under the
+> owner's standing authority of 2026-11-09): when the cards of a player's
+> end are SENT.** Omarchy 4.6.0 keeps a card off a display that shows a
+> window in real fullscreen, deciding once, when the card arrives, and
+> records it straight to its history (docs/OMARCHY-PLUGIN-CONTRACT.md,
+> "Fullscreen quiet"). Under `--idle=once` a failed load ends the player,
+> and mpv 0.42.0 closes its IPC clients before it destroys its window, so
+> each detector above told the shell while the player's fullscreen window
+> could still be counted: a race, never measured. So `Service.notify` holds
+> `streamFailed`, `localPlayFailure`, `playerStopped` and `outputFailed`
+> (`Model.PLAYER_CARD_KINDS`) while the shell's own `Quickshell.Hyprland`
+> view -- the list the host's own read uses, in process -- counts a window
+> of class `omarchy-iptv` in real fullscreen (`Model.playerWindowCounted`,
+> mode bit 2), looks again every 50 ms while one waits and at no other
+> time, and sends it once that window has left the view, at 5 s
+> (`Model.PLAYER_CARD_WAIT_MS`, past the stop ladder's 4 s SIGKILL step in
+> 4.9), or at the service's teardown, detached. F4 holds: the hold decides
+> when a card is sent, never whether, and every state write the detectors
+> make -- `failedAt`, the mark, `lastFailedId`, `lastError` -- is made when
+> they call. Every other notice goes at once, and what the host does with it
+> is the host's. Quickshell drops a closed window from that view inside its
+> `closewindow` dispatch, which orders a read that no longer finds the
+> window before the host's read of a card posted after it (READ at
+> quickshell-mirror 2b4501a, the build `tests/test_host_fullscreen_quiet.py`
+> pins); a stale `j/clients` answer handled after the close can bring the
+> window back (D-HOST-22), and a window no refresh has filled is not counted
+> (the entering edge). Held by the service harness over the host's own
+> pinned `quietReason`; the order on a real Hyprland is UNVERIFIED.]
+
 ### 4.9 The stop ladder
 
 > **Amended by section 14** (F-PLY-3): a detached stop cannot observe a

@@ -319,6 +319,33 @@ class BuiltHere(unittest.TestCase):
             self.assertEqual(len(problems), 1, label)
             self.assertIn(word, problems[0], label)
 
+    def test_an_umbrella_modules_empty_type_file_reads_as_no_types(self):
+        # D-HOST-20 (2026-12-10): Quickshell.Hyprland's own type file is
+        # `Module {}`, and its qmldir imports Quickshell.Hyprland._Ipc and
+        # three more modules under its name, which hold its types. For such
+        # a module an empty Module block, read whole, is no types. The same
+        # file under a module that imports nothing under its own name, a
+        # Module block that holds a field, and one followed by more tokens
+        # stay red. Red on 04647710's guard in its first row.
+        empty = "import QtQuick.tooling 1.2\nModule {}\n"
+        inner = TOY_PINNED.replace("Toy.Pinned/", "Toy.Umbrella._Inner/")
+        seen = []
+        for label, qmldir, types in (("umbrella", "import Toy.Umbrella._Inner\n", empty),
+                                     ("not under its name", "import QtQml auto\n", empty),
+                                     ("a field", "import Toy.Umbrella._Inner\n", "import QtQuick.tooling 1.2\nModule { name: \"x\" }\n"),
+                                     ("more tokens", "import Toy.Umbrella._Inner\n", empty + "Module {}\n")):
+            qt = build_qt(os.path.join(self.work, "umbrella-" + label.replace(" ", "-")))
+            for uri, q, t in (("Toy.Umbrella", qmldir, types), ("Toy.Umbrella._Inner", "", inner)):
+                d = os.path.join(qt, *uri.split("."))
+                os.makedirs(d)
+                with open(os.path.join(d, "qmldir"), "w", encoding="utf-8") as fh:
+                    fh.write("module %s\ntypeinfo plugins.qmltypes\n%s" % (uri, q))
+                with open(os.path.join(d, "plugins.qmltypes"), "w", encoding="utf-8") as fh:
+                    fh.write(t)
+            problems, _ = self.judge("Item {}", "import QtQuick\nimport Toy.Umbrella as U\n", qt=qt)
+            seen.append((label, ["holds no Component" in p for p in problems]))
+        self.assertEqual(seen, [("umbrella", []), ("not under its name", [True]), ("a field", [True]), ("more tokens", [True])])
+
     def test_a_file_the_scanner_cannot_read_is_red(self):
         problems, _ = self.judge('Item { objectName: "unclosed\n}')
         self.assertEqual(len(problems), 1)

@@ -704,8 +704,17 @@ The plugin keeps to the rule. Every card it posts is `--app-name IPTV`, never
 one of the names that pass (which would pass the user's own Do Not Disturb as
 well), and never `--transient`, because the history is the only trace a
 quieted card leaves (tests/Model.test.js, "D-HOST-20: every event notifyArgv
-composes posts as app IPTV"). What the host draws for the plugin's cards under
-a fullscreen window is UNVERIFIED: no Hyprland session with the host shell has
+composes posts as app IPTV"). **[2026-12-10, D-HOST-20 (lane-dh20, on dev,
+unreleased): it does not race the rule with its own window either. The four
+cards a player's end posts -- Stream failed, Could not start playback,
+Playback stopped, Audio output failed -- wait while the shell's own
+`Quickshell.Hyprland` view, the list `fullscreenOn` reads, counts a window of
+class `omarchy-iptv` in real fullscreen, and go out once that window has left
+the view, at 5 s, or at the service's teardown; every other card goes at once
+(docs/ARCHITECTURE-PLAYER.md 4.8's bracket).]** What the host draws for the
+plugin's cards under a fullscreen window, and the order of Quickshell's
+removal of a closed window and the host's read of a card posted after it on a
+real Hyprland, are UNVERIFIED: no Hyprland session with the host shell has
 been driven for it.
 
 **`omarchy-notification-send` (READ, the 4.5.0-3 package's `/usr/bin`,
