@@ -41379,7 +41379,8 @@ That is D-HOST-21's (4) for the clipboard rig. The key scenario's live arm
 was NOT run: it starts a real mpv 0.42.0 under a pixman cage, which no run
 has done yet, and mpv 0.41.0 aborted there without the harness's lever
 (F-HARNESS-45); a first run belongs under a debugger or with the owner
-present.
+present. [2026-12-10, the lead: the key scenario starts no player, so that was
+not its risk; it ran the next evening, 142 passed, 0 failed, below.]
 
 D-HOST-21's (6): with the parser reading the region files (F-GATE-35), the
 SUPER + SHIFT letters stock leaves free on omarchy-settings 4.6.0-1 are
@@ -41395,3 +41396,27 @@ Searched (rule 15) for another reader of a host folder by a one-level
 listing: tests/a11y/make_tree.py lists `Commons/` and refuses an unknown
 name there, and `Commons/` has no subfolder on 4.6.0-1; test_host_citations
 reads files by path; no other test lists a host folder.
+
+## D-HOST-21 (4): the key scenario's live arm on the 4.6.0 host (the lead, 2026-12-10)
+
+On dev 8344a0c7, from the main checkout (clean before and after), on the
+host of 2026-12-07 (omarchy 4.6.0-1, Qt 6.12.1, quickshell
+0.3.2.r7.g2b4501a-15, mpv 0.42.0, FFmpeg n9.1). The crash journal read 6
+before and after.
+
+| run | when | what | verdict |
+|---|---|---|---|
+| K1 | 21:04:59-21:16:05 CST | `key-scenario.sh live` under the heavy lock at nice 10, on `private-bus.sh`'s bus, its own nested headless cage, `env -u DISPLAY -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME -u OMARCHY_IPTV_HARNESS_DIR -u WAYLAND_SOCKET`, short private XDG_RUNTIME_DIR and TMPDIR | **142 passed, 0 failed** (141 lettered checks and the floor line, "the scenario ran every check it has (141)"), shell arm 610.9 s; B44 `notice:none mixed:none files:26 off:none` (transcript key-20261210-210504-3083972) |
+
+That is D-HOST-21's (4) for the key scenario, the release step the
+2026-12-09 night left. Its reason for waiting was wrong: the scenario
+starts no player. Its fixtures' comment says so ("no player starts"), and
+this run shows it: the harness log names mpv only as the `mpvArgs` setting,
+the plugin's runtime folder holds `player.lock` and no player socket, and no
+mpv was running after it. So this was not the first start of mpv 0.42.0
+under a pixman cage either, and no record names one. That belongs to a
+scenario that plays
+(player-scenario, rewind-scenario, the pip and m3 rigs), with the
+harness's software-GPU lever, under a debugger the first time. A cut still
+runs the key scenario on the cut's own tree; this run says the scenario is
+green on the new host, not that the next cut's tree is.
