@@ -42861,6 +42861,12 @@ The transcripts are under the lane's scratch folder
   dictionary while the map still holds the pin and reads as pinned; and, as
   since D-SINK-43, `tls_verify` or `verify` other than `1`. Neither prints a
   key or a value.
+  **[The settle (U1, U2), 2026-12-11: "takes the pin's place" holds of the
+  dictionary, not of what FFmpeg then does. No option reads the shadow's
+  spelling, so a list shadow leaves FFmpeg no protocol or format list at
+  all, whatever it holds, and a TLS shadow leaves FFmpeg's own default
+  (MEASURED for the lists: D-SINK-123, in "the rechecks of round 2,
+  settled" below).]**
 - The warning sibling (rule 15, sweep (i) below): a `--demuxer-lavf-o`
   value whose key folds to `rtsp_transport` but is spelled otherwise
   (`demuxer_opens_ports`, `demuxerOpensPorts`) draws the "opens ports"
@@ -42979,6 +42985,13 @@ replacement above, so each verdict is INFERRED unless it says MEASURED):
   `av_dict_get` ignoring case (READ), so it would set the list FFmpeg uses
   (INFERRED, not measured separately: R23's shadows arm carried them beside
   `HTTP_PROXY`). Counted and removed now as shadows.
+  **[The settle (U1, U2), 2026-12-11: wrong. A list shadow written after
+  the pin does not set the list FFmpeg uses, it ERASES it, whatever value
+  it holds: the list is set only by `av_opt_set_dict`, which matches an
+  option's name exactly, and `avio.c`'s reads that ignore case sit inside
+  `av_assert0` checks (READ). MEASURED by the bypass recheck and again by
+  the lead; on 0.16.0 to 0.21.0 the read-back read such a player as
+  pinned: D-SINK-123, in "the rechecks of round 2, settled" below.]**
 
 **(ii) Every FFmpeg n9.1 read of these options that ignores case, beside
 the exact ones** (READ): every `av_dict_get` without `AV_DICT_MATCH_CASE`
@@ -43024,3 +43037,170 @@ words-equal-fixture check beside them, the list check was red on a mutant,
 and the vector's argv check was never red. Corrected there. F5:
 `scripts/dev-harness/relay-scenario.sh` said its rig's docstring lists
 R1..R20; it lists R1..R23 now.
+
+## D-SINK-121 and D-SINK-122: the rechecks of round 2, settled (2026-12-11)
+
+Round 2 (`aaa3bbff` on the dsink121 branch, the section above) was read by
+two rechecks, run by the round's workflow after its build lane: one asked
+whether anything passes the fix, the other whether its tests are real.
+Neither found a key that passes the fixed code in either mirror. The bypass
+recheck BLOCKED on a records error with a released exposure behind it; the
+tests recheck asked for one test and for user-facing text that matches
+what was measured. The lead's calls U1 to U7, under the owner's standing
+authority of 2026-11-09, settle both (docs/STATUS.md, decisions log).
+
+### What the rechecks confirmed
+
+- The fold is FFmpeg's: n9.1's `dict.c` compares keys byte by byte
+  through `av_toupper` (READ), and `ascii_fold` over every code point and
+  `Model.asciiFold` over every UTF-16 code unit, against FFmpeg's
+  ASCII-only fold, gave 0 mismatches.
+- `demuxer_key_unsafe` flagged every random case spelling of the 13
+  forbidden and pinned keys with every value; `filter_mpv_args` and
+  `Model.splitMpvArgs` refused every case spelling under every list suffix
+  and every quoting form. No `av_dict_get` on these paths uses
+  `AV_DICT_IGNORE_SUFFIX` (READ: `avio.c`, `hls.c`, `http.c`), so the
+  exact-length fold sets are the right test, and the read-back re-reads
+  the map after `secure_player` and refuses what is left.
+- Every red-first count and mutant row of round 2 reproduced (Python
+  failures=37, errors=8 over the six tests; node 7 failures, 2 of them the
+  export-only D-REL-16 pair; M1-M6, J1-J3), round 1's corrections F1-F3
+  hold, and two mutants of the recheck's own are red: M7 (the counter
+  judges exact spellings while the remover folds: the read-back test's
+  refused loop, 3 subtests, and the probe) and M8 (the two list keys
+  dropped from `DEMUXER_PINNED_KEYS`).
+- The relay rig on the COMMITTED `aaa3bbff`, which round 2's own
+  after-transcript was not (it was taken on the working tree before the
+  commit): 201 passed, 0 failed; 271bfd26's helper under HEAD's rig: 178
+  passed, 23 failed, the same 23.
+- The crash journal read 6 throughout both rechecks.
+
+### U1: a case shadow of a pinned list ERASES it (D-SINK-123)
+
+Round 2 said a `PROTOCOL_WHITELIST` or `FORMAT_WHITELIST` written after
+the pin "would set the list FFmpeg uses" (INFERRED). It does not. The list
+is set only by `av_opt_set_dict`, which matches an option's name exactly;
+`avio.c`'s reads of `protocol_whitelist` that ignore case sit inside
+`av_assert0` checks, after which `ffurl_open_whitelist`'s
+`av_dict_set(options, "protocol_whitelist", NULL)` deletes the shadow
+(READ in n9.1). So FFmpeg applies NO list, whatever value the shadow
+holds, its own included.
+
+MEASURED by the bypass recheck with ctypes on the installed
+`libavformat.so.63.16.100` inside `unshare -rn`, calling
+`avformat_open_input` with each dictionary:
+
+| case | dictionary | input | result |
+|---|---|---|---|
+| P1 | `protocol_whitelist=file` | `http://127.0.0.1:9/x.m3u8` | "Protocol 'http' not on whitelist 'file'", rc -22 |
+| P2 | `PROTOCOL_WHITELIST=file` | the same | went on to tcp, "Network is unreachable", rc -101, as with no key |
+| P3 | the pinned list, then `PROTOCOL_WHITELIST=file` | the same | rc -101: no list applied |
+| F5 | `protocol_whitelist=http` | a local WAV | "Protocol 'file' not on whitelist 'http'", rc -22 |
+| F6 | the pinned list, then `PROTOCOL_WHITELIST=http` | the same | rc 0, opened |
+| F1 | `format_whitelist=mp3` | the same | "Format not on whitelist 'mp3'", rc -22 |
+| F2 | `FORMAT_WHITELIST=mp3` | the same | rc 0 |
+| F3 | `format_whitelist=mp3`, then `FORMAT_WHITELIST=mp3` | the same | rc 0, opened: the same value still erases |
+
+and on headless mpv 0.42.0 (`--no-config`, `unshare -rn`, a scratch HOME,
+core limit 0): `--demuxer-lavf-o-append=format_whitelist=mp3` on the WAV
+gave "wav: Format not on whitelist 'mp3'", rc 2; the same followed by
+`--demuxer-lavf-o-append=FORMAT_WHITELIST=mp3` played, rc 0.
+
+Re-run by the lead the same afternoon, the mpv half: `mpv --no-config
+--vo=null --ao=null --length=0.2` on a one-second 8 kHz WAV, under
+`prlimit --core=0:0 unshare -rn`, with DISPLAY, WAYLAND_DISPLAY,
+WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE and QT_QPA_PLATFORMTHEME unset
+and a scratch HOME and XDG folders; the crash journal read 6 before and
+after.
+
+| arm | `--demuxer-lavf-o-append` tokens, in order | result |
+|---|---|---|
+| control | none | rc 0 |
+| the pin | `format_whitelist=mp3` | rc 2, "wav: Format not on whitelist 'mp3'" |
+| a shadow after the pin | `format_whitelist=mp3`, `FORMAT_WHITELIST=mp3` | rc 0, played |
+| mixed case after the pin | `format_whitelist=mp3`, `Format_Whitelist=mp3` | rc 0, played |
+| a shadow BEFORE the pin | `FORMAT_WHITELIST=wav`, `format_whitelist=mp3` | rc 2: the pin replaced the shadow |
+
+So a token or an mpv.conf line cannot reach it -- the pin block's
+`-append`s come after both and replace a shadow -- and a key appended
+after them at runtime, by another client of the player's socket, can. The
+read-back compared exact spellings since the pins shipped (0.16.0), so on
+0.16.0 to 0.21.0 such a player read as pinned and the next load ran with
+no lists, reopening D-SINK-55's SDP rtp bind and D-SINK-62's IMF and
+ffconcat listen to a provider's answer; on 0.21.0 with mpv 0.42 too, since
+the format check runs in `avformat_open_input` (READ). End to end
+INFERRED, not run. Filed as D-SINK-123, P4: a client that can write to the
+player's 0600 socket can already load what it likes into the player, so it
+adds little for a hostile one. Fixed by round 2's change unaltered:
+`demuxer_key_unsafe` counts the shadow whatever it holds and
+`secure_player` removes it under its own spelling, held by test_mpv's
+reading table and read-back test (red on 271bfd26, on M2 and on the
+recheck's M8).
+
+### U3: the search's continuation, held
+
+The tests recheck reverted one line in each mirror -- after a quiet match,
+`demuxer_opens_ports` and `demuxerOpensPorts` searching on over the raw
+text rather than the folded one -- and every test stayed green, while
+`--demuxer-lavf-o=rtsp_transport=tcp,RTSP_TRANSPORT=udp` went from warned
+to silent. That is the case the sibling fix exists for: FFmpeg's
+dictionary replaces `rtsp_transport` with the later spelling, which no
+option reads, so FFmpeg's default (UDP first) applies. Every vector either
+opened with the case-spelled key or held only lower-case ones.
+
+One shared handoff vector now holds it, run by both suites:
+`--demuxer-lavf-o=rtsp_transport=tcp,RTSP_TRANSPORT=udp` and
+`--demuxer-lavf-o-set=rtsp_transport=http,Rtsp_Transport=tcp`, each warned
+as opening ports. Red first, on copies of the working tree with the vector
+(exported by `git ls-files`, so the node suite's two D-REL-16 build-stamp
+checks fail in every copy, the unmutated one included):
+
+| copy | Python, `test_player` whole | node, `tests/Model.test.js` |
+|---|---|---|
+| the fix | OK | 4391 checks, 2 failures: the export-only pair |
+| M9: the helper's search goes on over `text` (resealed) | failures=1: `ParityTest.test_mpv_handoff_warnings_match_every_shared_vector`, on the new vector | -- |
+| J4: the model's search goes on over `text` | -- | 4391 checks, 3 failures: the export-only pair and `mpvArgWarnings` on the new vector |
+
+`test_mpv*` stays green on M9: the continuation is held by the shared
+vector alone, in both mirrors. The node floor goes 4390 -> 4391 (U7); the
+Python count does not move, a vector being no test.
+
+### U4, U5: what the records say of released builds
+
+- README's `mpvArgs` row said that up to and including 0.21.0 a
+  capitalised `HTTP_PROXY` "sent an HLS channel's playlists and segments
+  around the relay", and that with FFmpeg 9.1 a `prefer_libcurl` made an
+  HLS channel fail to play. Round 2's own v0.21.0 run measured neither on
+  this machine's mpv 0.42: every R23 arm's trap logged nothing, and every
+  R22 arm played through the relay (+7, +7). The row now says the first is
+  expected with mpv 0.41, read in the code and not measured, and measured
+  not to happen with 0.21.0 on mpv 0.42; and of `prefer_libcurl` only that
+  it was accepted up to and including 0.21.0. The next release's notes,
+  which the owner's cut writes, say the same.
+- INFERRED where the records said it plainly: the curl backend as the
+  reason 0.21.0 on mpv 0.42 is not reached (docs/ARCHITECTURE-PLAYER.md
+  4.12.1 and 20.3, the D-SINK-122 row), and 0.20.0's and 0.21.0's reach on
+  mpv 0.41 (20.3 said "Since 0.20.0 ... (READ)"). DASH, in the D-SINK-122
+  row's headline, is READ: every measurement was HLS.
+- "takes the pin's place" (round 2's section above, 4.12.1, the D-SINK-122
+  row, `demuxer_key_unsafe`'s docstring and test_mpv's): true of the
+  dictionary. Each now says that no option reads the shadow's spelling, so
+  a list shadow leaves no list at all (U2): by dated brackets where the
+  text is a record, in place where it is a docstring.
+
+### What stays open
+
+- INFERRED, not run: the `HTTP_PROXY` bypass on 0.20.0 and 0.21.0 with mpv
+  0.41, which is no longer installed; D-SINK-123's end-to-end listen on a
+  released build.
+- INFERRED: a remote rtsp channel's per-file `rtsp_transport=tcp`, appended
+  after a case-spelled key of the user's, wins; a playlist-local rtsp
+  channel under such a key may try UDP, and is warned, not refused, as the
+  lower-case form is.
+- F4 stands as a property of the rig: R22 sees where a connection lands,
+  not which protocol made it.
+- F-GATE-37 (P4), open and not built.
+- Each new argv vector's parity check in the node suite cannot go red by
+  construction (kept tokens travel in the include file); each vector's
+  content is held by its rejects check and by the Python include-lines
+  check.

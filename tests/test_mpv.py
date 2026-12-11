@@ -1643,8 +1643,10 @@ class PinnedTlsTest(MpvTestCase):
         ASCII-folded form and removed under its own spelling -- mpv's
         change-list matches a key exactly -- before the load; a case shadow of
         a pinned key goes too, whatever it holds, because in a map written in
-        another order it takes the pin's place in FFmpeg's dictionary while
-        the map still reads as pinned. The user's other keys stay, in any
+        another order it takes the pin's place in FFmpeg's dictionary, where
+        no option reads that spelling, so a list shadow leaves no list at
+        all (D-SINK-123), while the map still reads as pinned. The user's
+        other keys stay, in any
         case, a key FFmpeg's ASCII fold does not reach among them (U+212A
         KELVIN SIGN where a k would be); no key or value reaches the reply or
         the journal; and a player that will not let one go is not loaded

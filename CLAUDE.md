@@ -857,10 +857,21 @@ requests and raise the batch.
      segment with both tls-verify tokens in place). It is now pinned:
      `tls_verify=1` appended after the user's tokens, any token naming a TLS
      key refused, and the parsed map read back before every load.
+     **[2026-12-11, D-SINK-122 and D-SINK-123 (on dev, unreleased): and
+     judged by the key's ASCII fold. A `TLS_VERIFY` written after the pin
+     takes its entry's place in FFmpeg's dictionary, where no option reads
+     that spelling, so FFmpeg's own default applies (it verifies, n9.1
+     READ); a `PROTOCOL_WHITELIST` or `FORMAT_WHITELIST` there leaves no
+     list at all (measured); and the map still reads as pinned. So a case
+     shadow of a pinned key is counted and removed whatever it holds.]**
      The lesson, and it is the one worth carrying: an option that forwards
      arbitrary options to a LIBRARY is not covered by winning an argument with
      the program. Ask what the library is configured with, not only what the
-     program was told. Three independent reviewers found this against a fix
+     program was told. **[2026-12-11, D-SINK-122: and ask how the library
+     READS a key. FFmpeg's dictionary compares keys ignoring ASCII case
+     while its options match them exactly, so a key in capitals removed
+     the relay's proxy, or a pinned list, rather than setting its own.]**
+     Three independent reviewers found this against a fix
      that had already been measured working. Do not "tidy away" the duplicate token -- removing
      either occurrence is a security change, and the one that matters is the
      last.
@@ -1404,13 +1415,32 @@ requests and raise the batch.
      stop because http itself runs over tcp (closed by a pinned
      `format_whitelist` of the sixteen formats IPTV carries, which FFmpeg
      copies into every nested context; read again in n9.1 on 2026-12-11,
-     whose new `libcurl` protocol is off the pinned protocol list,
-     D-SINK-121). Two keys then reached past the
+     whose new `libcurl` protocol is off the pinned protocol list; a set
+     `prefer_libcurl`, the key that chooses it, was measured failing
+     closed there by the relay rig's R22, and is now refused in a token
+     and removed by the read-back in any letter case, D-SINK-121). Three
+     keys then reached past the
      token filter from the user's side (a token, mpv.conf or an adopted
      player): hls's dictionary-typed `seg_format_options`, which could
-     rewrite both lists inside a segment (D-SINK-64), and rtsp's
+     rewrite both lists inside a segment (D-SINK-64); rtsp's
      `listen_timeout`, which turns on the listen flag and which the read-back
-     removed only as an exact `listen` key (D-SINK-66). Most of these were
+     removed only as an exact `listen` key (D-SINK-66); and FFmpeg n9.1's
+     `prefer_libcurl`, which failed closed only by the protocol list
+     (measured, D-SINK-121). **[2026-12-11, D-SINK-122 and D-SINK-123 (on
+     dev, unreleased): and any key at all in another letter case. FFmpeg's
+     options dictionary compares keys ignoring ASCII case while its
+     options read a key by its exact name, so an `HTTP_PROXY` key
+     replaced the relay's per-file proxy and the HLS demuxer's opens went
+     around the relay (measured on dev; with mpv 0.41, where FFmpeg's
+     http made those opens, 0.20.0 and 0.21.0 are INFERRED reached, and
+     0.21.0 with mpv 0.42 was measured not reached), and a
+     `PROTOCOL_WHITELIST` or `FORMAT_WHITELIST` appended after the pins
+     at runtime by another client left FFmpeg NO list at all, whatever
+     it held, while the exact-spelling read-back of 0.16.0 to 0.21.0 read
+     the player as pinned (measured on libavformat and on mpv; end to end
+     INFERRED). The token filter and the read-back judge a key by
+     FFmpeg's own ASCII fold now, never a Unicode lower-casing, and
+     remove it under its own spelling.]** Most of these were
      found while building or checking an earlier fix, and that is the
      lesson: **a protocol list bounds where bytes come from,
      not what a content-sniffed demuxer decides to open** -- ask which
@@ -1451,7 +1481,16 @@ requests and raise the batch.
      `--http-proxy` and a `--demuxer-lavf-o` `http_proxy` key are refused,
      the second because mpv applies the demuxer's options after the
      network options (a plain mpv.conf line sent the HLS reopen past the
-     relay, measured). mpv's environment loses lowercase `http_proxy` and
+     relay, measured), in any letter case **[2026-12-11, D-SINK-122 (on
+     dev, unreleased): FFmpeg's dictionary compares keys ignoring ASCII
+     case and its http reads the option by its exact name, so an
+     `HTTP_PROXY` key removed the relay's proxy (measured on dev; 0.20.0
+     and 0.21.0 with mpv 0.41 INFERRED reached, 0.21.0 with mpv 0.42
+     measured not); and a `--demuxer-lavf-o` token naming `libcurl` is
+     refused, with `prefer_libcurl` removed at the read-back in any
+     spelling, because FFmpeg n9.1's own libcurl protocol follows
+     redirects inside itself, D-SINK-121]**. mpv's environment loses
+     lowercase `http_proxy` and
      `no_proxy` (FFmpeg honoured a per-hop `no_proxy` past the option,
      measured); the relay chains to the user's own proxy by FFmpeg's rules,
      where a target is judged by name (the fetches' residual). rtmp, rtsp
@@ -1507,7 +1546,11 @@ requests and raise the batch.
      new behaviour behind an existing option, or a new FFmpeg key outside
      the TLS list, still needs a reader (D-SINK-64 and -66 were that shape;
      D-HOST-21's read round of 2026-12-11 was the reader for n9.1's two,
-     `prefer_libcurl`, D-SINK-121, and `recursion_limit`).
+     `prefer_libcurl`, D-SINK-121, and `recursion_limit`; the first is
+     refused in a token and removed before every load in any letter case,
+     the second is recorded unclassified in the fixture's comment, and
+     nothing yet holds the URLContext and AVFormatContext sections of
+     `ffmpeg -h full` to the fixture, F-GATE-37, open).
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

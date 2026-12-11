@@ -560,7 +560,10 @@ def demuxer_key_unsafe(key: Any, value: Any) -> bool:
     - a key that folds to a pinned one (DEMUXER_PINNED_KEYS) but is spelled
       otherwise is a case shadow, unsafe whatever it holds: in a map written
       in another order than the launch argv's it would take the pin's place
-      in FFmpeg's dictionary while the map still read as pinned;
+      in FFmpeg's dictionary, where no option reads that spelling, while
+      the map still read as pinned. So a list shadow leaves FFmpeg no
+      protocol or format list at all, whatever it holds (measured,
+      D-SINK-123), and a TLS shadow leaves FFmpeg's own default;
     - and, as since D-SINK-43, `tls_verify` or `verify` other than "1".
 
     Keys only are judged; the caller counts or removes, and neither prints

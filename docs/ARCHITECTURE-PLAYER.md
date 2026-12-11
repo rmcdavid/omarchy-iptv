@@ -3705,12 +3705,17 @@ removed under its own spelling, the one mpv's `change-list remove` matches,
 and a key that folds to a pinned one (`tls_verify`, `verify`, the two
 lists) but is spelled otherwise is a case shadow and is counted and removed
 whatever it holds, because written after the pin it takes the pin's place
-in FFmpeg's dictionary while the map still reads as pinned. A key that
+in FFmpeg's dictionary, where no option reads that spelling, while the map
+still reads as pinned: a list shadow leaves FFmpeg no protocol or format
+list at all, whatever it holds (MEASURED, D-SINK-123, which the
+exact-spelling read-back of 0.16.0 to 0.21.0 missed). A key that
 folds to `rtsp_transport` but is spelled otherwise draws the "opens ports"
 warning, since it drops mpv's tcp and FFmpeg's default tries UDP first. The
-released 0.20.0 and 0.21.0 compare exact spellings (READ); 0.21.0 on the
-installed mpv 0.42 was not reached through `HTTP_PROXY` because it leaves
-mpv's own curl backend on (MEASURED, D-SINK-120). docs/QA-RESULTS.md,
+released 0.20.0 and 0.21.0 compare exact spellings (READ), so with mpv
+0.41, where FFmpeg's http made the HLS demuxer's opens, they are INFERRED
+reached; 0.21.0 on the installed mpv 0.42 was not reached through
+`HTTP_PROXY` (MEASURED), INFERRED because it leaves mpv's own curl
+backend on (D-SINK-120). docs/QA-RESULTS.md,
 "D-SINK-121 and D-SINK-122: option keys judged as FFmpeg folds them
 (2026-12-11)".]**
 **[2026-10-29, rc-p1c: the read-back's exact keys had the same blind spot one
@@ -5856,8 +5861,11 @@ so `HTTP_PROXY=x` replaced the relay's `http_proxy` and, read by no option
 under that spelling, left the HLS demuxer's opens with no proxy: a public
 master playlist's variant on 127.0.0.1 was fetched past the relay
 (MEASURED, R23 on 271bfd26, from a token, an mpv.conf line and another
-client's runtime append). Since 0.20.0, the relay's first release (READ);
-not reached on 0.21.0 with mpv 0.42's own curl backend on (MEASURED). The
+client's runtime append). 0.20.0, the relay's first release, and 0.21.0
+compare the same exact spellings (READ), so with mpv 0.41 they are
+INFERRED reached; 0.21.0 with mpv 0.42 was MEASURED not reached (INFERRED
+why: mpv's own curl backend, on in 0.21.0, made those opens through the
+relay). The
 token filter and the read-back now judge a key by its ASCII-folded form and
 remove it under its own spelling (4.12.1).]**
 

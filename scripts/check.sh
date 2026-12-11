@@ -1067,7 +1067,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # rejects checks) and two handoff vectors; on 271bfd26's model five red, the
 # vector's argv check and the silent handoff vector green on both sides
 # (docs/QA-RESULTS.md, "D-SINK-121 and D-SINK-122").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4390}
+# 4390 -> 4391 on 2026-12-11 (the settle of round 2, U3): one more shared
+# handoff vector, FFmpeg's own spelling of a quiet rtsp_transport followed
+# in the same list by a case-spelled one, warned; red on a model whose
+# search goes on over the raw text after a quiet match (docs/QA-RESULTS.md,
+# "D-SINK-121 and D-SINK-122: the rechecks of round 2, settled").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4391}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
