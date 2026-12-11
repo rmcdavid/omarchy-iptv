@@ -1039,7 +1039,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # the view read that answers nothing) -- sixteen red on 04647710's tree, the
 # three that guard against holding too much green there, and each of
 # eighteen one-decision mutants red (docs/QA-RESULTS.md, "D-HOST-20").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4371}
+# 4371 -> 4378 on 2026-12-11 (D-HOST-20's rechecks, the fix lane): a window
+# that closes after twenty looks (H15), the player's window between two
+# others (H16, H17), D-HOST-22's ghost (H18), the teardown's flush over the
+# kind's last id (H13b), a wait that reads negative, and the harness's
+# console keeping every level -- each red on a mutant the old suite let
+# through or on the change it pins (docs/QA-RESULTS.md, "D-HOST-20: the
+# recheck's findings").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4378}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

@@ -18763,7 +18763,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
   const retired = e => ["playlistUrl", "epgUrl"].filter(k => has(e, k))
   const epgOf = (st, key) => { const r = st.sources.find(x => x.key === key); return r ? r.epgUrl : "<no record>" }
   const name = v => ({ [A]: "A", [B]: "B", [NEW]: "NEW", [E]: "E", [F]: "F", [G]: "G", [BAD]: "BAD", [BADE]: "BADE", "": "-" })[v] || v
-  const leaks = h => (JSON.stringify(h.host.stored) + h.warnings.join("\n") + JSON.stringify(h.detached)).indexOf("lenspass") !== -1
+  const leaks = h => (JSON.stringify(h.host.stored) + h.journal.join("\n") + JSON.stringify(h.detached)).indexOf("lenspass") !== -1
   // What the session REPORTED, as setting:reason, and how many notifications
   // the shell ran -- the sink itself (Quickshell.execDetached), not a counter.
   const reports = h => (h.root.entryInputReports || []).map(r => r.setting + ":" + r.reason)
@@ -28618,8 +28618,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       M.playerWindowCounted(null),
       M.playerWindowCounted({ length: 1, 0: { cls: "omarchy-iptv", fs: 2 } }),
       M.playerWindowCounted("omarchy-iptv"),
-      M.playerWindowCounted([{ cls: "firefox", fs: 2 }, { cls: "omarchy-iptv", fs: 0 }, { cls: "omarchy-iptv", fs: 2 }])
-    ], [false, true, true, true, false, false, false, false, false, false, false, true])
+      M.playerWindowCounted([{ cls: "firefox", fs: 2 }, { cls: "omarchy-iptv", fs: 0 }, { cls: "omarchy-iptv", fs: 2 }]),
+      // The recheck's near misses (2026-12-11): the class is the player's
+      // exactly, not a name it begins, not another case of it.
+      M.playerWindowCounted([{ cls: "omarchy-iptv-x", fs: 2 }]),
+      M.playerWindowCounted([{ cls: "Omarchy-IPTV", fs: 2 }])
+    ], [false, true, true, true, false, false, false, false, false, false, false, true, false, false])
 
     // Rule 13's join: every notice kind is classified here, so a kind added
     // later is red until someone says whether a player's end posts it.
@@ -28652,6 +28656,16 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     }, [["playerStopped:B@1010", "streamFailed:C@1020"], true, ["streamFailed:A@1000", "playerStopped:B@1010", "outputFailed:D@0"],
         [[], ["outputFailed:D@0"]], [["outputFailed:D@0"], []], [["playerStopped:B@1010", "streamFailed:C@1020"], []],
         [["playerStopped:B@1010"], ["streamFailed:C@1020"]], ["streamFailed:E@x"], [[], []], [5000, 50]])
+    // The recheck (2026-12-11): the wait is read on the wall clock, so a
+    // clock set back while the window counts would hold a card until the
+    // clock caught up. A negative wait is past the bound: the card goes.
+    checkCall("D-HOST-20 player cards: a card whose wait reads negative -- the clock was set back -- goes at the next look while the window still counts, and one held a millisecond ago is still kept", () => {
+      const names = l => l.map(c => c.event + "@" + c.heldAt)
+      const list = M.playerCardHold(M.playerCardHold([], "streamFailed", {}, 10000), "playerStopped", {}, 9000)
+      return [[names(M.playerCardStep(list, true, 9500).post), names(M.playerCardStep(list, true, 9500).keep)],
+              [names(M.playerCardStep(list, true, 10001).post), names(M.playerCardStep(list, true, 10001).keep)],
+              names(M.playerCardStep(list, true, 0).post)]
+    }, [[["streamFailed@10000"], ["playerStopped@9000"]], [[], ["streamFailed@10000", "playerStopped@9000"]], ["streamFailed@10000", "playerStopped@9000"]])
 
     // Through Service.qml. `fs` is the server's view of the screen: any
     // window in real fullscreen counts, a superset of the host's display
@@ -28691,9 +28705,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       const at49 = h.notifyRuns.length
       h.elapse(1)
       h.drain()
-      return [held, at49, opened(h), quieted(h), h.ids.playerCardPoll.running === true]
+      return [held, at49, opened(h), quieted(h), h.ids.playerCardPoll.running === true, waitedLines(h)]
     }
-    const shown = title => [[0, [], []], 0, [title], [], false]
+    // The bound's journal line, which a card that went because its window
+    // closed never writes (the recheck, 2026-12-11).
+    const waitedLines = h => h.warnings.filter(w => /waited 5 s for the player's full-screen window/.test(w)).length
+    const shown = title => [[0, [], []], 0, [title], [], false, 0]
 
     checkCall("D-HOST-20 H1 (chain A): a zap whose load failed ends the player while its fullscreen window is listed -- no post while the window is listed; once it closes, ONE Stream failed card is open on the server, nothing quieted (red on 04647710: posted at the EOF and quieted)",
       () => closeAndLook(zapEnds(withWindows([OURS]), LOADING)), shown("Stream failed"))
@@ -28800,15 +28817,37 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       const sent = notices().map(a => a[a.indexOf("-r") + 1] + " " + a[a.length - 2])
       return [before, sent, h.allowDetachedNotice, h.notifyRuns.length, h.root.heldPlayerCards.length]
     }, [0, ["74011 Stream failed"], 0, 0, 0])
-    checkCall("D-HOST-20 H14 (the sink): a window whose title is a credentialed URL -- its title and address reach neither playerWindowSnapshot's answer nor the journal, through a card held to the bound", () => {
+    // The recheck (2026-12-11): a card of that kind already given an id by
+    // the server is replaced by the flush, as notifyPost replaces it
+    // (D-HOST-5), not stacked beside it under the fixed number.
+    checkCall("D-HOST-20 H13b: the teardown's flush of a held card replaces the card of its kind the server last gave an id for, rather than stacking another under the kind's fixed number", () => {
+      const h = withWindows([Object.assign({}, OURS, { fullscreen: 0 })])
+      const notices = () => h.detached.filter(a => a[0] === "omarchy-notification-send")
+      h.root.notify("streamFailed", { name: "A", reason: "r" })
+      h.drain()
+      const first = notices().map(a => a[a.indexOf("-r") + 1] + " " + a[a.length - 2])
+      h.hyprToplevels[0].fullscreen = 2
+      h.refreshWindows()
+      h.root.notify("streamFailed", { name: "B", reason: "r" })
+      h.drain()
+      const before = notices().length
+      h.allowDetachedNotice = 1
+      h.destroy()
+      const sent = notices().slice(before).map(a => a[a.indexOf("-r") + 1] + " " + a[a.length - 2] + " " + a[a.length - 1].slice(0, 2))
+      return [first, before, sent, h.allowDetachedNotice]
+    }, [["74011 Stream failed"], 1, ["1 Stream failed \u201cB"], 0])
+    // [2026-12-11, the recheck: the journal is every console level now
+    // (h.journal), so a `console.log` of a window's title is seen here too;
+    // until then this read h.warnings, console.warn's lines alone.]
+    checkCall("D-HOST-20 H14 (the sink): a window whose title is a credentialed URL -- its title and address reach neither playerWindowSnapshot's answer nor the journal at any console level, through a card held to the bound", () => {
       const SECRET = "http://user:s3cr3tpw@cdn.example.test/live/x.ts?token=t0kenval"
       const h = withWindows([Object.assign({}, OURS, { title: SECRET, address: "0xdeadbeef" })])
       const snap = JSON.stringify(h.root.playerWindowSnapshot())
       zapEnds(h, LOADING)
       h.elapse(5000)
       h.drain()
-      return [snap, [snap].concat(h.warnings).filter(t => /s3cr3tpw|t0kenval|0xdeadbeef|cdn\.example/.test(t)).length, quieted(h)]
-    }, ['[{"cls":"omarchy-iptv","fs":2}]', 0, ["Stream failed:fullscreen"]])
+      return [snap, [snap].concat(h.journal).filter(t => /s3cr3tpw|t0kenval|0xdeadbeef|cdn\.example/.test(t)).length, quieted(h), h.journal.length >= h.warnings.length]
+    }, ['[{"cls":"omarchy-iptv","fs":2}]', 0, ["Stream failed:fullscreen"], true])
     // The lead's call L14: an empty view, a view that throws, and a window
     // no refresh has filled read as nothing counted, and the card goes at
     // once -- the last is the entering edge, a stated residual (the server
@@ -28826,6 +28865,78 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       zapEnds(u, LOADING)
       return [empty, thrown, throwing, unread, u.notifyRuns.length, quieted(u)]
     }, [[], [], [1, ["Stream failed"]], [{ cls: "", fs: 0 }], 1, ["Stream failed:fullscreen"]])
+
+    // ---- The recheck of dh20 (2026-12-11): what H1-H14 did not reach ----
+    //
+    // Every case above closes the window at the hold's own tick, before the
+    // first look, and lists one window. A real player's window closes after
+    // several looks (mpv's client shutdown, up to the stop ladder's 4 s), a
+    // real view lists every window with the player's rarely first, and
+    // D-HOST-22's ghost had no operation in the double. Red per mutant in
+    // docs/QA-RESULTS.md, "D-HOST-20: the recheck's findings".
+    checkCall("D-HOST-20 H15: the window closes a second into the hold, after twenty looks found it -- nothing is posted before the close, ONE Stream failed card is open at the next look, the look stops, and no bound line is written", () => {
+      const h = zapEnds(withWindows([OURS]), LOADING)
+      h.elapse(1000)
+      h.drain()
+      const during = [h.notifyRuns.length, h.ids.playerCardPoll.running === true, h.root.heldPlayerCards.length]
+      return [during].concat(closeAndLook(h))
+    }, [[0, true, 1]].concat(shown("Stream failed")))
+    // Another app's windows on either side of the player's: the player's is
+    // neither the first the view lists nor the last.
+    const AROUND = [{ address: "0xf1", class: "firefox", title: "F", fullscreen: 1 }, OURS, { address: "0xk1", class: "kitty", title: "K", fullscreen: 0 }]
+    checkCall("D-HOST-20 H16: the player's fullscreen window listed between two other apps' windows (one maximized) holds the card, and it is shown once the player's closes", () =>
+      closeAndLook(zapEnds(withWindows(AROUND), LOADING)), shown("Stream failed"))
+    checkCall("D-HOST-20 H17: the player's window listed windowed between another app's maximized window and another app's fullscreen one holds nothing -- the card goes in the same turn, and what the host does with it is the host's choice (here: quieted)", () => {
+      const h = zapEnds(withWindows([AROUND[0], Object.assign({}, OURS, { fullscreen: 0 }), Object.assign({}, AROUND[2], { fullscreen: 2 })]), LOADING)
+      return [h.notifyRuns.map(r => r.kind), h.root.heldPlayerCards.length, h.ids.playerCardPoll.running === true, quieted(h)]
+    }, [["streamFailed"], 0, false, ["Stream failed:fullscreen"]])
+    // D-HOST-22's ghost, as stated (INFERRED, never observed): once a stale
+    // answer brings the closed player window back, this read counts it for
+    // the rest of the shell's life, with no `hasFullscreen` gate as the
+    // host's own read has, so every later player card -- a windowed
+    // player's too -- waits the bound and writes the bound's line. Nothing
+    // is lost: each goes at 5000 ms. What the host then does with it is not
+    // asserted here: the double's `fullscreen()` counts the ghost, which is
+    // stricter than the host's gated read.
+    checkCall("D-HOST-20 H18 (D-HOST-22, the residual pinned): a closed player window that a stale answer brings back holds every later player card to the bound, a windowed player's included -- each goes at 5000 ms, once, with the bound's line", () => {
+      const h = withWindows([OURS])
+      h.root.notify("streamFailed", { name: "A", reason: "r" })
+      h.closeWindow(OURS.address)
+      h.elapse(50)
+      h.drain()
+      const first = h.notifyRuns.length
+      h.staleAnswer(OURS.address)
+      h.openWindow({ address: "0x5eed02", class: "omarchy-iptv", title: "Y - IPTV", fullscreen: 0 })
+      h.refreshWindows()
+      const times = []
+      for (const [kind, name] of [["playerStopped", "B"], ["streamFailed", "C"]]) {
+        const runs = h.notifyRuns.length
+        h.root.notify(kind, { name, reason: "r" })
+        h.drain()
+        const atOnce = h.notifyRuns.length - runs
+        h.elapse(4999)
+        h.drain()
+        const early = h.notifyRuns.length - runs
+        h.elapse(1)
+        h.drain()
+        times.push([atOnce, early, h.notifyRuns.length - runs, h.ids.playerCardPoll.running === true])
+      }
+      return [first, times, h.notifyRuns.map(r => r.kind), waitedLines(h), h.root.playerWindowSnapshot()]
+    }, [1, [[0, 0, 1, false], [0, 0, 1, false]], ["streamFailed", "playerStopped", "streamFailed"], 2,
+        [{ cls: "omarchy-iptv", fs: 2 }, { cls: "omarchy-iptv", fs: 0 }]])
+    // Rule 10, for the double this block's sink check reads: the harness's
+    // console keeps every level's line in h.journal, every argument joined,
+    // and warn's in h.warnings as well.
+    checkCall("D-HOST-20 (the recheck, rule 10): the harness's console double keeps every level -- log, info, error and warn -- in h.journal with all their arguments, and warn's alone in h.warnings", () => {
+      const h = bootPlayer()
+      const j = h.journal.length
+      const w = h.warnings.length
+      h.console.log("a", 1)
+      h.console.info("b", "c")
+      h.console.error("d")
+      h.console.warn("e", "f")
+      return [h.journal.slice(j), h.warnings.slice(w)]
+    }, [["a 1", "b c", "d", "e f"], ["e f"]])
   }
 
   // ---- R21e (D-SINK-19 round 11): THE MIGRATION, through Service.qml ----
@@ -29677,7 +29788,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const reasons = h => h.root.stateReloadsByReason || {}
     const foreignReasons = h => Object.keys(reasons(h)).filter(r => /^foreign-/.test(r)).sort()
     const dropTold = h => h.detached.filter(a => a[0] === "omarchy-notification-send" && a.indexOf("74018") !== -1)
-    const noSecretIn = h => (h.warnings.join("\n") + JSON.stringify(h.detached)).search(/:\/\/|example\.test|zpass/) === -1
+    const noSecretIn = h => (h.journal.join("\n") + JSON.stringify(h.detached)).search(/:\/\/|example\.test|zpass/) === -1
     const START = () => migratedText([rec(A), rec(B)], KA, { favorites: ["t:bbc1.uk"] })
     for (const mode of ["lag", "echo"]) {
       for (const ownEcho of ["load", "none"]) {
@@ -30337,7 +30448,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const many = n => { const out = []; for (let i = 0; i < n; i++) out.push(rec("http://m" + i + ".example.test/l.m3u", { lastUsed: 100 + i })); return out }
     const helperAdd = sf => { const st = JSON.parse(sf.disk); st.sources.push(rec(H4)); sf.disk = JSON.stringify(st) + "\n"; sf.exists = true }
     const fullTold = h => h.detached.filter(a => a[0] === "omarchy-notification-send" && a.indexOf("74016") !== -1 && a[a.length - 2] === "Sources is full")
-    const clean = h => (h.warnings.join("\n") + JSON.stringify(h.detached)).search(/:\/\/|example\.test|zpass|password/) === -1
+    const clean = h => (h.journal.join("\n") + JSON.stringify(h.detached)).search(/:\/\/|example\.test|zpass|password/) === -1
     const probed = h => h.signals.filter(s => s[0] === "sourceProbeFinished").map(s => s[1])
     for (const mode of ["lag", "echo"]) {
       for (const ownEcho of ["load", "none"]) {
@@ -32251,7 +32362,7 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
             h.warnings.filter(w => /state.json was made private before a save \(file changed\)/.test(w)).length,
             h.warnings.filter(w => /state.json's mode was repaired after a save/.test(w)).length,
             h.privateRuns.every(c => JSON.stringify(c.slice(-4)) === JSON.stringify(["state", "--state-dir", "/.local/state/omarchy-iptv", "private"])),
-            /p4ss/.test(JSON.stringify(h.privateRuns)) || /p4ss/.test(h.warnings.join("\n")), h.compileErrors]
+            /p4ss/.test(JSON.stringify(h.privateRuns)) || /p4ss/.test(h.journal.join("\n")), h.compileErrors]
   }, [[0, "644", ["t:restored.uk"]], true, [["600", true]], "600", 1, true, 1, 0, true, false, []])
   checkCall("D-SINK-103 (through Service): the steady state -- a 0600 file -- costs one `state private` per write and no journal line; saves asked while that run is out JOIN it, so one run and one write carry all of them", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, stateText([rec(A)], KA))

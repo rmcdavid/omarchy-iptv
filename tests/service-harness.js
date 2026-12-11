@@ -239,7 +239,8 @@ function makeIds(h) {
     // asks for) has filled it, and then the copy that refresh took -- the
     // title and the address with the class and the mode, as the real map
     // holds them. h.closeWindow drops a window at once, as Quickshell's
-    // `closewindow` dispatch does (READ at quickshell-mirror 2b4501a).
+    // `closewindow` dispatch does (READ at quickshell-mirror 2b4501a), and
+    // h.staleAnswer brings a closed one back as D-HOST-22's ghost.
     // h.hyprThrows makes the read throw.
     QsHyprland: {
       Hyprland: {
@@ -1154,7 +1155,7 @@ function bootService(svc, Model, o) {
   const parsed = parsedSet(svc)
   const serviceText = parsed.set.service
   const opts = o || {}
-  const h = { clock: opts.clock || 1760000000000, later: [], cacheRuns: [], signals: [], warnings: [], detached: [], detachedRuns: [], turns: 0, cacheHang: false,
+  const h = { clock: opts.clock || 1760000000000, later: [], cacheRuns: [], signals: [], warnings: [], journal: [], detached: [], detachedRuns: [], turns: 0, cacheHang: false,
               notifyRuns: [], notifyServer: null, notifyHang: false, allowDetachedNotice: 0,
               privateRuns: [], privateHang: false, privateAnswer: null }
   // F-HARNESS-100: `section`, `bare` and `barSections` (own key, undefined
@@ -1185,11 +1186,30 @@ function bootService(svc, Model, o) {
   // one whose IPC object is empty until h.refreshWindows(), which copies each
   // window's class, title, address and fullscreen mode into it, as a
   // `j/clients` answer does; h.closeWindow(address) drops it at once.
+  // [2026-12-11, D-HOST-20's recheck (rule 10): h.staleAnswer(address) is
+  // D-HOST-22, a `j/clients` answer composed before a window closed and
+  // handled after it. Quickshell's refreshToplevels creates and inserts
+  // every address an answer lists and removes none (READ at quickshell-mirror
+  // 2b4501a), so the closed window comes back with the IPC object that
+  // answer carried, its last, and only another `closewindow` for it, which
+  // Hyprland never sends again, would take it out: a ghost for the rest of
+  // the shell's life. h.refreshWindows rewrites a ghost's copy from the same
+  // fields, which is what a later answer that does not list it leaves.
+  // INFERRED, as D-HOST-22 is: never observed.]
   h.hyprToplevels = []
+  h.hyprClosed = new Map()
   h.hyprThrows = false
   h.openWindow = (w) => { h.hyprToplevels.push({ address: String(w.address), class: String(w.class || ""), title: String(w.title || ""), fullscreen: Number(w.fullscreen) || 0, seen: null }) }
   h.refreshWindows = () => { for (const t of h.hyprToplevels) t.seen = { address: t.address, class: t.class, title: t.title, fullscreen: t.fullscreen } }
-  h.closeWindow = (address) => { h.hyprToplevels = h.hyprToplevels.filter(t => t.address !== String(address)) }
+  h.closeWindow = (address) => {
+    for (const t of h.hyprToplevels) if (t.address === String(address)) h.hyprClosed.set(t.address, t)
+    h.hyprToplevels = h.hyprToplevels.filter(t => t.address !== String(address))
+  }
+  h.staleAnswer = (address) => {
+    const t = h.hyprClosed.get(String(address))
+    if (!t) throw new Error("staleAnswer: no closed window " + address)
+    if (!h.hyprToplevels.some(x => x.address === t.address)) h.hyprToplevels.push(t)
+  }
   const fns = parsed.fns
   const props = parsed.props
   const values = {}
@@ -1198,7 +1218,15 @@ function bootService(svc, Model, o) {
   // console prints them. This kept the first argument only, so a line such
   // as `console.warn("...tokens:", rejected.join(" "))` reached the journal
   // with the credential and reached every leak check here without it.
-  const quiet = { log() {}, info() {}, error() {}, warn(...a) { h.warnings.push(a.map(String).join(" ")) } }
+  // [2026-12-11, D-HOST-20's recheck (rule 10): and EVERY level. The real
+  // console writes log, info and error lines to the journal as it writes
+  // warn's, and this double dropped the first three, so a leak check that
+  // read h.warnings was blind to a `console.log` of a title or a URL.
+  // h.journal holds every line of every level, in order; h.warnings keeps
+  // warn's alone, which the checks that count a warning's lines read.]
+  const journalLine = warn => (...a) => { const line = a.map(String).join(" "); h.journal.push(line); if (warn) h.warnings.push(line) }
+  const quiet = { log: journalLine(false), info: journalLine(false), error: journalLine(false), warn: journalLine(true) }
+  h.console = quiet
   class FakeDate extends Date {
     constructor(...a) { if (a.length === 0) super(h.clock); else super(...a) }
     static now() { return h.clock }

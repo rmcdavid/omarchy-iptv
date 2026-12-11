@@ -8,9 +8,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 // D-HOST-20 (2026-12-10, the lead's call L2): the shell's own Hyprland view,
-// read by playerWindowSnapshot alone -- the list the host's own fullscreen
-// read uses, in process, no hyprctl. The service's first dependency on a
-// host module; qualified, so none of its names is read unqualified.
+// read by playerWindowSnapshot alone -- its global window list, whose window
+// objects the host's own fullscreen read walks, in process, no hyprctl. The
+// service's first dependency on a host module; qualified, so none of its
+// names is read unqualified.
 import Quickshell.Hyprland as QsHyprland
 // D-HOST-11: the host's bar sections (Commons.Util.barSections), handed to
 // the bar-entry walkers, and nothing else of the kit. Qualified only, as the
@@ -1616,9 +1617,11 @@ Item {
   // still counts a fullscreen window of the player's class
   // (playerWindowSnapshot, Model.playerWindowCounted), and go out through
   // notifyNow once it does not, or at Model.PLAYER_CARD_WAIT_MS, or at
-  // teardown (Component.onDestruction); nothing is withheld past the bound.
-  // A player card that comes while others wait joins them, so the latest of
-  // each kind goes and in the order they came (Model.playerCardHold). Every
+  // teardown (Component.onDestruction); no card that is sent waits past the
+  // bound, counted from its own arrival. A player card that comes while
+  // others wait joins them, so the latest of each kind goes and in the order
+  // they came, and an earlier one of its kind is replaced, never sent
+  // (Model.playerCardHold), as D-HOST-5's in-flight slot replaces one. Every
   // other notice goes at once, and what the host does with it under a
   // fullscreen window, ours or another app's, is the host's choice (L7).
   // Only the post waits: every state write the callers make (failedAt,
@@ -1652,13 +1655,18 @@ Item {
   // window's class and fullscreen mode from its last IPC object, and nothing
   // else of it -- no title, no address, and the object itself never kept or
   // logged (a title can be a channel's URL). Quickshell drops a closed
-  // window from this list inside its `closewindow` dispatch, so a read that
-  // no longer finds the player's window is ordered before the host's read of
-  // a card posted after it (READ at quickshell-mirror 2b4501a; the installed
-  // build is pinned by the host fullscreen quiet test, on the dev branch). A
-  // window whose IPC object no refresh has filled yet reads as no class: the
-  // entering edge, and D-HOST-22's ghost, are this read's stated residuals.
-  // [] when the view cannot be read, which holds nothing.
+  // window from this list inside its `closewindow` dispatch (READ at
+  // quickshell-mirror 2b4501a; the installed build is pinned by the host
+  // fullscreen quiet test, on the dev branch), so a read that no longer
+  // finds the player's window is ordered before the host's read of a card
+  // posted after it: INFERRED from that removal, never observed on a real
+  // Hyprland. A window whose IPC object no refresh has filled yet reads as
+  // no class (the entering edge). A closed window a stale `j/clients`
+  // answer brings back (D-HOST-22) stays in this list for the rest of the
+  // shell's life with its last copy, and this read has no `hasFullscreen`
+  // gate as the host's own does, so it would hold every later player card,
+  // a windowed player's too, to the bound. These are the read's stated
+  // residuals. [] when the view cannot be read, which holds nothing.
   function playerWindowSnapshot() {
     var out = []
     var view = null
@@ -3097,14 +3105,16 @@ Item {
     if (root.pendingEntryKey !== null) console.warn("omarchy-iptv: exiting with a bar-entry mirror still held (state save not landed); the entry is left as it is and the next start re-adopts it")
     // D-HOST-20 (the lead's call L11): a player card still waiting for the
     // player's window is told now, detached, the shape runNotify's fallback
-    // posts in, since this service and its processes are going; with the
-    // kind's fixed number, as nothing will read the id the server gives.
+    // posts in, since this service and its processes are going. It replaces
+    // the card of its kind the server last gave an id for (D-HOST-5's slot),
+    // so it does not stack beside one still on screen, or takes the kind's
+    // fixed number when there is none; nothing reads the id it is given.
     var waiting = Model.playerCardStep(root.heldPlayerCards, false, Date.now()).post
     var held = 0
     var heldArgv = null
     root.heldPlayerCards = []
     for (held = 0; held < waiting.length; held++) {
-      heldArgv = Model.notifyArgv(waiting[held].event, waiting[held].params)
+      heldArgv = Model.notifyArgv(waiting[held].event, waiting[held].params, Model.notifySlot(root.notifySlots, waiting[held].event).id)
       if (heldArgv !== null) Quickshell.execDetached(heldArgv)
     }
     Quickshell.execDetached(Model.helperArgv(root.helperPath,

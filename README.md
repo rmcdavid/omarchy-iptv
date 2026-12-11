@@ -935,13 +935,15 @@ carry channel ids — most do — are not affected at all.
   nothing is reported, because nothing went wrong.
 - On Omarchy 4.6 and later, Omarchy keeps notifications off a display while
   a window there is in full screen and puts them in its notification history
-  instead; that is Omarchy's rule for every app, and IPTV keeps to it. A
-  notice about the player's own window closing (`Stream failed`,
-  `Playback stopped`, `Audio output failed`, `Could not start playback`) is
-  sent once IPTV sees that window close, or after about five seconds if it
-  has not. Whether it is then drawn is Omarchy's decision. The guide marks a
-  channel that did not play; the other three leave nothing in the guide or
-  the bar, so look in Omarchy's notification history.
+  instead; that is Omarchy's rule for every app, and IPTV keeps to it. When
+  the player itself is in full screen, a notice about its window closing
+  (`Stream failed`, `Playback stopped`, `Audio output failed` or
+  `Video output failed`, `Could not start playback`) is sent once IPTV sees
+  that window close, or after about five seconds if it has not; with the
+  player in a window it is sent at once, as before. Whether it is then drawn
+  is Omarchy's decision. The guide marks a channel that did not play; the
+  others leave nothing in the guide or the bar, so look in Omarchy's
+  notification history.
 - Stop clears the bar and guide immediately. If mpv ignores the quit request
   it is terminated, and if it ignores that too it is killed, within about
   four seconds. Playing a channel while the old player is still shutting

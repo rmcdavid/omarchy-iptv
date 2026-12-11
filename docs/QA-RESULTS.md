@@ -41555,11 +41555,14 @@ members, 139 before), and its inline view the same 49; the import resolves.
 Every new node check, against 04647710's tree (an export with this
 branch's tests/ copied in): 4371 checks, 18 failures. Sixteen are the new
 checks: the three model checks (the functions do not exist) and H1-H7,
-H11-H14 and the L14 case. Three new checks are green there on purpose:
-H8 (a windowed player is told in the same turn), H9 (another app's
+H11-H14, H12b and the L14 case. Three new checks are green there on
+purpose: H8 (a windowed player is told in the same turn), H9 (another app's
 fullscreen holds nothing) and H10 (a playlist error goes at once). They
-are the guards against holding too much, and they go red on the mutants
-below. The other two failures are D-REL-16's two build checks. They read
+are the guards against holding too much. H9 goes red on m1 below and H10
+on s2. **[2026-12-11, the records recheck: as first written this said all
+three "go red on the mutants below", and no row of the table reddened H8.
+It goes red on m8, added below by the fix lane.]** The other two failures
+are D-REL-16's two build checks. They read
 `build_stamps.py --json`, which runs `git ls-files`, and an export is not
 a git checkout: "not a git repository", nothing of this change.
 
@@ -41592,6 +41595,7 @@ byte, checked by sha256. The whole node suite ran on each, 4371 checks.
 | s9 no flush at teardown | Service.qml | 1 of 4371 | H13 |
 | s11 the view read without its catch | Service.qml | 1 of 4371 | L14 |
 | s10 the hold moved before the stream failure's state writes | Service-player.js | 1 of 4371 | H11 |
+| m8 any window of the player's class counted, its mode ignored (the fix lane, 2026-12-11) | model/pip.mjs | 2 of 4371, beside the export's two D-REL-16 failures | model: counted, H8 |
 
 The qt revision guard (below): its new case is red on 04647710's guard,
 4 of 40 tests (the case, and three Installed tests over the tree, whose
@@ -41672,6 +41676,14 @@ variable is set, and the host's shell imports the same module in its own
 files (its shell.qml and its notification service among them), so the import
 adds nothing the desk's shell does not already load: READ, not observed. No
 other line named the module, and no shell logged an error line.
+**[2026-12-11, the code recheck: the WARN line above was read from the
+run's shell logs, which went with the run's scratch folder; the transcript
+holds the scenario's own output, not theirs, so the line cannot be read
+again. The transcript does hold a Python traceback under "== shader cache
+warm-up", which the account above passed over: open-scenario.sh's own,
+present since its warm-up (F-HARNESS-44), raised by the warm-up shell's
+read of a seed list not yet written, and nothing of this change. Filed as
+F-HARNESS-155. "No ERROR line" meant no shell logged one.]**
 
 ### Searched (rule 15)
 
@@ -41700,10 +41712,14 @@ other line named the module, and no shell logged an error line.
 
 "On Omarchy 4.6, which keeps notifications off a display with a full-screen
 window, a failure notice for a player in full screen (Stream failed, Playback
-stopped, Audio output failed, Could not start playback) is now sent once the
-player's window has closed, or after about five seconds; other notices under a
-full-screen window still go to Omarchy's notification history (D-HOST-20)."
+stopped, Audio or Video output failed, Could not start playback) is now sent
+once the player's window has closed, or after about five seconds; other
+notices under a full-screen window still go to Omarchy's notification history
+(D-HOST-20)."
 The lead keeps it for the next cut (L13, L16); CHANGELOG.md is not touched.
+[2026-12-11, the fix lane: "or Video" added, since `Video output failed` is
+the same held kind as the audio card (`outputFailed`), which the records
+recheck found the README's bullet omitting.]
 
 ### Open
 
@@ -41711,8 +41727,198 @@ The lead keeps it for the next cut (L13, L16); CHANGELOG.md is not touched.
   channel, and read the host history's closed reason. Until then the order of
   Quickshell's removal and the host's read is UNVERIFIED.
 - D-PLY-107, D-PLY-108, D-HOST-22 (P4) and D-PLY-42's decision.
+  **[2026-12-11, the rechecks: D-HOST-22's ghost lasts until the shell
+  restarts, and this hold reads the global list with no `hasFullscreen`
+  gate, so while it lasts every later player card, a windowed player's
+  included, waits the 5 s bound and writes the bound's line; none is lost.
+  Pinned as H18 (below). Whether the hold should read the workspace's
+  `hasFullscreen` as the host does is the lead's.]**
+- **[2026-12-11, the code recheck: whether the hold engages at all on a real
+  Hyprland is UNVERIFIED. Its read of `Hyprland.toplevels` and each
+  toplevel's `lastIpcObject` keys has run only over the harness's double,
+  which uses the same names; the caged run loaded the import with no
+  Hyprland to read and posted no player card. The desk observation should
+  also show a card held, by its timing or the bound's journal line.]**
 - The entering edge: a window that comes up fullscreen is counted only once
   a refresh has filled its IPC object, so a card in that window goes at once
   and is the host's to quiet (the L14 case pins it).
 - A held card flushed while the host's own notification service goes down
   may be lost.
+- **[2026-12-11, the code recheck:]** within one hold an earlier card of a
+  kind is replaced by the later one, which then waits from its own arrival,
+  so a kind that recurs faster than the bound under a counted window goes
+  once it stops recurring (or the window closes); each card that is sent
+  waits at most the bound.
+
+## D-HOST-20: the recheck's findings (the fix lane, 2026-12-11)
+
+Two rechecks read dh20 at 58356df6 (30939cb5 and 58356df6 over 04647710),
+one through the code and its tests, one through the records, claims and
+sinks. Both found nothing that blocks a merge and three findings each to
+fix before one. The fix lane verified each on the tree before changing
+anything, and the fixes are one commit over 58356df6. No helper part,
+code-behind, view, CHANGELOG.md, CLAUDE.md or build stamp is touched.
+
+How a finding was verified: the mutant the recheck named was applied to a
+`git archive` export of 58356df6 and the whole node suite run on it. An
+export is not a git checkout, so D-REL-16's two build checks fail on every
+export ("not a git repository"); every count below says what failed beside
+those two.
+
+### What was found, and what was done
+
+1. **A window that closes after the first look was never driven
+   (D-HOST-20).** Every service case closed the player's window at the
+   hold's own tick, before the first 50 ms look. Verified: R-17 (a release
+   that reads the view at its first look only and treats every later look
+   as still counted) left the whole suite green on 58356df6, 4371 checks,
+   nothing beside the two. Fixed: H15 holds the card a second, twenty looks,
+   then closes the window: nothing posted before, one card open at the next
+   look, the look stopped, no bound line.
+2. **The snapshot's loop over several windows was never driven
+   (D-HOST-20).** Every service case listed one window. Verified: R-1 (the
+   first window read only) and R-2 (the last only) each left the suite
+   green on 58356df6. Fixed: H16 lists the player's fullscreen window
+   between another app's maximized window and another app's windowed one
+   (held, shown once it closes); H17 lists it windowed between a maximized
+   window and another app's fullscreen one (nothing held, the card goes in
+   the same turn). A mutant of the lane's own, PAIR (a window's mode read
+   from the next window), is red on both.
+3. **D-HOST-22's cost to the hold was understated, and the double had no
+   ghost (D-HOST-22).** Both rechecks: nothing removes a toplevel that a
+   stale `j/clients` answer re-inserts until the shell restarts, and the
+   hold's read has no `hasFullscreen` gate, so after one ghost every later
+   player card, a windowed player's included, waits the 5 s bound and
+   writes the bound's line. Verified by reading: the host's
+   `fullscreenOn` returns false on an ordinary workspace unless the active
+   workspace reads `hasFullscreen` (installed omarchy 4.6.0-1), and
+   `playerWindowSnapshot` and `Model.playerWindowCounted` read no
+   workspace. The Quickshell half (closewindow the only remover) was read
+   by the design round and the code recheck; the fix lane did not read it
+   again. Fixed: the D-HOST-22 row, ARCHITECTURE-PLAYER 4.8's bracket, the
+   contract and this file's Open list now say so; the double gains
+   `h.staleAnswer(address)`, which re-inserts a closed window with its last
+   IPC copy; H18 pins what the hold does then (two later cards, a windowed
+   player's, each held to 5000 ms with the line). Not taken: copying each
+   toplevel's `workspace.hasFullscreen` into the snapshot, which both
+   rechecks offered as the lead's design call. The host's special-workspace
+   branch reads no `hasFullscreen`, so such a gate could send a card the
+   host would still quiet there; it is recorded on D-HOST-22's row for the
+   lead.
+4. **H14's journal half read console.warn alone (D-HOST-20).** The
+   harness's console double dropped log, info and error. Verified: LOG (a
+   `console.log` of each window's title in the snapshot) left the suite
+   green on 58356df6. Fixed: the double keeps every line of every level in
+   `h.journal` (and warn's in `h.warnings`, as before), H14 reads the
+   journal, and a check of the double holds the four levels.
+5. **H8 was recorded as red on a mutant and was red on none (D-HOST-20).**
+   Verified: m8 (any window of the player's class counted, its mode
+   ignored) is red on 58356df6, 4371 checks: the model's counted check and
+   H8. Fixed: the row is in the table above, and the "Red first" sentence
+   says which mutant reddens which guard; H12b is added to that section's
+   list of sixteen, which named fifteen.
+6. **The bound's line was never asserted absent (D-HOST-20).** Verified:
+   R-3 (the line written on every release) left the suite green. Fixed:
+   H1-H6, H15 and H16 (through their shared look) assert no such line.
+7. **No near miss of the player's class was tested (D-HOST-20).**
+   Verified: R-14 (the class matched as a prefix) and R-14b (matched
+   case-folded) left the suite green. Fixed: `omarchy-iptv-x` and
+   `Omarchy-IPTV` in real fullscreen count nothing.
+8. **A clock set back held a card past the bound (D-HOST-20).** The wait is
+   read on the wall clock, so a negative wait kept the card. Fixed in
+   `Model.playerCardStep`: a negative wait is past the bound and the card
+   goes at the next look; a model check holds both sides.
+9. **The teardown's flush stacked a card beside one of its kind
+   (D-HOST-5's slot, D-HOST-20).** It posted under the kind's fixed number,
+   which Omarchy's server never replaces. Fixed: it takes the kind's last
+   server id (`Model.notifySlot`, made public for it), or the fixed number
+   when there is none; H13 still sees the fixed number, and H13b, a held
+   card flushed after a card of its kind was shown, sees that card's id.
+10. **Claims in the records (D-HOST-20).** The README's bullet read as if a
+   windowed player's card waited too and omitted `Video output failed`;
+   test_host_fullscreen_quiet's docstring said 4.5.0-3 had no
+   `fullscreenOn` (it has one, without the special-workspace read: verified
+   in the cached package); 4.8's bracket said the hold decides "never
+   whether" (an earlier card of a kind in the same hold is replaced) and
+   labelled the ordering READ (it is INFERRED from the READ removal); and
+   nothing recorded that whether the hold engages at all on a real Hyprland
+   is UNVERIFIED (its read of `lastIpcObject` has run only over the
+   double, which uses the same key names). All corrected, here, on the
+   board, in the contract and in 4.8; the suggested next-release line names
+   Video output failed too.
+11. **The caged run's transcript (F-HARNESS-155).** The quoted WARN line was
+   read from shell logs that were not kept, and the transcript's warm-up
+   traceback went unmentioned. Both said in the caged run's account above;
+   the traceback is pre-existing and filed P4 as F-HARNESS-155, the one id
+   this lane took beyond the round's three, because a finding written here
+   gets its id the day it is written (CLAUDE.md rule 13).
+
+Not taken: keeping a kind's earliest `heldAt` when a later card of the
+kind replaces it (the code recheck's other remedy for a kind that recurs
+faster than the bound). The later card is a later player's end, whose own
+window the bound is measured against; measuring it from the earlier card
+would send it while that window could still be counted. The comments, 4.8
+and the Open list now say the bound is counted from each sent card's own
+arrival. The fix's date on the board (2026-12-10, while commit 2 and the
+caged run are 2026-12-11 CST) is left as the lead prefers.
+
+### Red first
+
+The new suite has 4378 checks (4371 and seven new: H13b, H15, H16, H17,
+H18, the negative wait, and the console double; the near misses, the
+absent bound line and the journal read are changes to existing checks).
+
+Against 04647710's tree with this suite's tests/ copied in: 4378 checks,
+24 failures -- D-REL-16's two (an export), the sixteen of the first
+build, and six new: the negative wait, H13b, H15, H16, H17 (it reads
+`heldPlayerCards`, which 04647710 does not have: green there in intent,
+like H8) and H18. The console double's check is green there: it tests the
+harness, and is red on the harness put back (HQ below).
+
+Each mutant below was applied to an export of the final tree; the whole
+suite ran on each, 4378 checks, and "beside" means beside the export's two
+D-REL-16 failures.
+
+| mutant | file | on 58356df6's suite | on the new suite | which |
+|---|---|---|---|---|
+| R-17 later looks read no view | Service.qml | nothing beside | 1 beside | H15 |
+| R-1 the first window read only | Service.qml | nothing beside | 2 beside | H16, H18 |
+| R-2 the last window read only | Service.qml | nothing beside | 2 beside | H16, H18 |
+| R-3 the bound's line on every release | Service.qml | nothing beside | 9 beside | H1-H6, H15, H16, H18 |
+| R-14 the class matched as a prefix | model/pip.mjs | nothing beside | 1 beside | model: counted |
+| R-14b the class matched case-folded | model/pip.mjs | nothing beside | 1 beside | model: counted |
+| LOG each window's title to console.log | Service.qml | nothing beside | 1 beside | H14 |
+| m8 any window of the player's class counted | model/pip.mjs | 2 beside (model: counted, H8) | 4 beside | model: counted, H8, H13b, H17 |
+| PAIR a window's mode read from the next window | Service.qml | not run | 17 beside | H1-H7, H11-H18 with H12b and H13b |
+| NEG a negative wait kept | model/privacy.mjs | (the change) | 1 beside | the negative wait |
+| SLOT the flush under the fixed number | Service.qml | (the change) | 1 beside | H13b |
+| HQ the console double drops log, info, error | tests/service-harness.js | (the change) | 1 beside | the console double |
+
+The tree itself: 4378 checks, 0 failures, in the worktree (a git
+checkout, so D-REL-16's two run green).
+
+### Searched (rule 15)
+
+- **Other leak scans over the harness's console**: five read
+  `h.warnings`. Four look for a credential in everything logged
+  (`lenspass`, the two Sources scans for `://`, `example.test` and
+  `zpass`, and the private-save scan for `p4ss`) and now read
+  `h.journal`, every level; each stays green on the tree. The fifth reads
+  only the private-save repair's own warn lines by their text and is left.
+  Model.test.js's other console double (the relaunch timer's, which keeps
+  nothing) backs no leak check. No other test file doubles the console.
+- **Other single-window service cases**: every D-HOST-20 case before H16
+  listed one window; H9 and H10 still do on purpose (another app's window
+  alone, and the player's alone).
+- **Other teardown posts**: the flush is the only one; `runNotify`'s
+  fallback posts through `execDetached` with the slot's argv already
+  composed by `Model.notifyPost`, which carries the slot's id.
+- **Other readers of the wall clock in the hold**: `notify` and
+  `releasePlayerCards` hand `Date.now()` to the model, and only
+  `playerCardStep` compares it; the poll's own timing is the Timer's.
+
+### Counts on the final tree
+
+Node 4378 checks (the floor re-levelled from 4371); python 3395 tests and
+the QML spec 114, unchanged (the python change is a docstring). The full
+gate on the committed tree is in the fix lane's report.

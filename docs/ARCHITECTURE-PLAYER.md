@@ -2385,23 +2385,35 @@ leading-dash and typographic-quote rules), `NOTIFY_IDS.streamFailed = 74011`,
 > could still be counted: a race, never measured. So `Service.notify` holds
 > `streamFailed`, `localPlayFailure`, `playerStopped` and `outputFailed`
 > (`Model.PLAYER_CARD_KINDS`) while the shell's own `Quickshell.Hyprland`
-> view -- the list the host's own read uses, in process -- counts a window
+> view -- its global window list, `Hyprland.toplevels`, whose window objects
+> the host's own read walks, in process -- counts a window
 > of class `omarchy-iptv` in real fullscreen (`Model.playerWindowCounted`,
 > mode bit 2), looks again every 50 ms while one waits and at no other
 > time, and sends it once that window has left the view, at 5 s
 > (`Model.PLAYER_CARD_WAIT_MS`, past the stop ladder's 4 s SIGKILL step in
-> 4.9), or at the service's teardown, detached. F4 holds: the hold decides
-> when a card is sent, never whether, and every state write the detectors
-> make -- `failedAt`, the mark, `lastFailedId`, `lastError` -- is made when
-> they call. Every other notice goes at once, and what the host does with it
-> is the host's. Quickshell drops a closed window from that view inside its
-> `closewindow` dispatch, which orders a read that no longer finds the
-> window before the host's read of a card posted after it (READ at
-> quickshell-mirror 2b4501a, the build `tests/test_host_fullscreen_quiet.py`
-> pins); a stale `j/clients` answer handled after the close can bring the
-> window back (D-HOST-22), and a window no refresh has filled is not counted
-> (the entering edge). Held by the service harness over the host's own
-> pinned `quietReason`; the order on a real Hyprland is UNVERIFIED.]
+> 4.9), or at the service's teardown, detached. F4 holds for the card that
+> is sent: the hold decides when it goes, never whether, and the bound is
+> counted from its own arrival; within one hold the latest card of each kind
+> goes and an earlier one of that kind is replaced, never sent, as D-HOST-5's
+> in-flight slot replaces one. Every state write the detectors make --
+> `failedAt`, the mark, `lastFailedId`, `lastError` -- is made when they
+> call. Every other notice goes at once, and what the host does with it is
+> the host's. Quickshell drops a closed window from that view inside its
+> `closewindow` dispatch (READ at quickshell-mirror 2b4501a, the build
+> `tests/test_host_fullscreen_quiet.py` pins), from which a read that no
+> longer finds the window is INFERRED to come before the host's read of a
+> card posted after it. A window no refresh has filled is not counted (the
+> entering edge). A stale `j/clients` answer handled after the close can
+> bring the window back (D-HOST-22, INFERRED): nothing removes such a ghost
+> until the shell restarts, and this read, unlike the host's, has no
+> `hasFullscreen` gate, so while it lasts every later player card, a
+> windowed player's included, waits the 5 s bound and writes the bound's
+> journal line; none is lost. Held by the service harness over the host's
+> own pinned `quietReason`. UNVERIFIED on a real Hyprland: the order, and
+> whether the hold engages at all, since this read of
+> `Hyprland.toplevels` and its `lastIpcObject` keys has never run against a
+> live Hyprland (the caged run loaded the import with no Hyprland to
+> read).]
 
 ### 4.9 The stop ladder
 

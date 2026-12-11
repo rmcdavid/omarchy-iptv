@@ -186,7 +186,7 @@ export {
   configShieldDecision, entryShieldDecision, playerStartArgv, playerStopArgv,
   playerRestartArgv, playerPauseArgv, notifyNameText, notifyReasonText,
   notifyArgv, markupEscape, NOTIFY_POST_TIMEOUT_MS, notifyReplaceId,
-  notifyReplyId, notifyPost, notifyAnswered, PLAYER_CARD_KINDS,
+  notifyReplyId, notifySlot, notifyPost, notifyAnswered, PLAYER_CARD_KINDS,
   PLAYER_CARD_WAIT_MS, PLAYER_CARD_POLL_MS, playerCardHeld, playerCardHold,
   playerCardStep, sourceLabel, hostOf, URL_SPACE_CODES, isUrlSpaceAt,
   stripSpace, URL_DELIMITER_CODES, isUrlDelimiterAt,

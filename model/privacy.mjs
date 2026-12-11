@@ -564,7 +564,10 @@ function notifyAnswered(slots, event, text, exitCode) {
 var PLAYER_CARD_KINDS = ["streamFailed", "localPlayFailure", "playerStopped", "outputFailed"]
 // The bound (the lead's call L4): past the stop ladder's 4 s SIGKILL step,
 // which an older player that ignores quit and SIGTERM waits for, and mpv's
-// own 2 s abort of its clients' work at shutdown. A card is never withheld.
+// own 2 s abort of its clients' work at shutdown. It is counted from each
+// card's own arrival: the card that is sent never waits longer, and an
+// earlier card of its kind that came in the same hold is replaced by it,
+// never sent (playerCardHold), as D-HOST-5's in-flight slot replaces one.
 var PLAYER_CARD_WAIT_MS = 5000
 // How often the view is read while a card waits, and only then (L5).
 var PLAYER_CARD_POLL_MS = 50
@@ -592,7 +595,10 @@ function playerCardHold(list, event, params, now) {
 // One look at the held cards: { post, keep }, each in the order held. With
 // the player's window not counted every card goes; with it counted, a card
 // that has waited PLAYER_CARD_WAIT_MS goes anyway. A card whose wait cannot
-// be read goes too: nothing is withheld for want of a number.
+// be read goes too: nothing is withheld for want of a number. The wait is
+// read on the wall clock (the service's Date.now), so a clock set BACK
+// would make it negative: that card goes too, rather than wait for the
+// clock to catch up (D-HOST-20's recheck, 2026-12-11).
 function playerCardStep(list, counted, now) {
   var prior = asList(list)
   var post = []
@@ -600,7 +606,8 @@ function playerCardStep(list, counted, now) {
   for (var i = 0; i < prior.length; i++) {
     var c = prior[i]
     if (!c || typeof c !== "object") continue
-    if (counted === true && Number(now) - Number(c.heldAt) < PLAYER_CARD_WAIT_MS) keep.push(c)
+    var waited = Number(now) - Number(c.heldAt)
+    if (counted === true && waited >= 0 && waited < PLAYER_CARD_WAIT_MS) keep.push(c)
     else post.push(c)
   }
   return { post: post, keep: keep }

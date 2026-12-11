@@ -708,14 +708,27 @@ composes posts as app IPTV"). **[2026-12-10, D-HOST-20 (lane-dh20, on dev,
 unreleased): it does not race the rule with its own window either. The four
 cards a player's end posts -- Stream failed, Could not start playback,
 Playback stopped, Audio output failed -- wait while the shell's own
-`Quickshell.Hyprland` view, the list `fullscreenOn` reads, counts a window of
-class `omarchy-iptv` in real fullscreen, and go out once that window has left
-the view, at 5 s, or at the service's teardown; every other card goes at once
-(docs/ARCHITECTURE-PLAYER.md 4.8's bracket).]** What the host draws for the
-plugin's cards under a fullscreen window, and the order of Quickshell's
-removal of a closed window and the host's read of a card posted after it on a
-real Hyprland, are UNVERIFIED: no Hyprland session with the host shell has
-been driven for it.
+`Quickshell.Hyprland` view counts a window of class `omarchy-iptv` in real
+fullscreen, and go out once that window has left the view, at 5 s, or at the
+service's teardown; every other card goes at once
+(docs/ARCHITECTURE-PLAYER.md 4.8's bracket). The view read is Hyprland's
+global window list, `Hyprland.toplevels`, the one `fullscreenOn` walks on a
+special workspace; on any other it walks the active workspace's own list,
+and only while that workspace reads `hasFullscreen`. So a ghost of
+D-HOST-22's kind, which nothing removes until the shell restarts, would be
+counted by the plugin's read for as long as it lasts, and every later player
+card, a windowed player's included, would wait the 5 s bound (INFERRED, as
+D-HOST-22 is; pinned in the service harness as H18).]** **[2026-12-11, the
+recheck of that hold: whether it engages at all on a real Hyprland is
+UNVERIFIED too. The read of each toplevel's `lastIpcObject` keys `class` and
+`fullscreen` has run only over the service harness's double, which uses the
+same names; the caged run that loaded the import had no Hyprland to read. A
+desk observation that a player card was held -- its timing, or the bound's
+journal line -- is what lifts it, with the rest of L12's.]** What the host
+draws for the plugin's cards under a fullscreen window, and the order of
+Quickshell's removal of a closed window and the host's read of a card posted
+after it on a real Hyprland, are UNVERIFIED: no Hyprland session with the
+host shell has been driven for it.
 
 **`omarchy-notification-send` (READ, the 4.5.0-3 package's `/usr/bin`,
 2026-11-06).** It is not byte-identical to 4.0.6's (211 lines then, 284

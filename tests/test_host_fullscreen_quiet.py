@@ -36,7 +36,9 @@ The rows are literals shaped like the plugin's own cards, so a change to the
 plugin's wording moves no HOST pin. OMARCHY_SHELL_DIR points Q1 and Q2 at
 another tree and OMARCHY_IPTV_PACMAN_LOCAL points Q3 at another pacman
 database, which is how each was proven red (rule 11): the 4.5.0-3 package's
-tree (a two-argument quietReason and no fullscreenOn), mutated 4.6.0-1
+tree (a two-argument quietReason, and a fullscreenOn without the
+special-workspace read: there it chose only whether the deck stepped
+aside), mutated 4.6.0-1
 copies, and a database naming another quickshell; the counts are in
 docs/QA-RESULTS.md, "D-HOST-20".
 """
