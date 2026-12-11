@@ -72,7 +72,9 @@
    "2026-10-29 (lane-p1b, D-SINK-55): the words also hold the two format-context keys in `ffmpegFormat`;",
    "(lane-p1c, D-SINK-62 and D-SINK-64) and its format-list keys and the hls segment demuxer's options.",
    "D-SINK-102 (2026-11-14): http_proxy moves from allowed to forbidden and joins the words: a demuxer proxy outvotes the relay pin.",
-   "D-SINK-121 (2026-12-11): libcurl joins the words, for FFmpeg n9.1's prefer_libcurl, a URLContext option no `-h protocol=tls` lists, so it is classified in ffmpegFormat below, where the words are held to it too."
+   "D-SINK-121 (2026-12-11): libcurl joins the words, for FFmpeg n9.1's prefer_libcurl, a URLContext option no `-h protocol=tls` lists, so it is classified in ffmpegFormat below, where the words are held to it too.",
+   "D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the words are matched against the token folded A-Z to a-z, FFmpeg's own fold (its options dictionary compares keys ignoring ASCII case),",
+   "and the read-back judges each key by the same fold: a key that folds to a forbidden or removed one counts in any spelling, and one that folds to a pinned one but is spelled otherwise counts whatever it holds."
   ],
   "words": [
    "verify",
@@ -4251,7 +4253,8 @@
    "D-SINK-121 (2026-12-11): FFmpeg n9.1's URLContext option prefer_libcurl is `removed`, refused in a token by the word libcurl.",
    "And n9.1's recursion_limit is recorded here and not classified: an INT AVFormatContext option, default 10, that bounds only",
    "how deep a demuxer may be opened nested (ff_copy_whiteblacklists, READ at n9.1); a token raising it opens nothing new and",
-   "reaches no protocol or format the pinned lists refuse, so it needs no pin, and this section's classes are each a refusal."
+   "reaches no protocol or format the pinned lists refuse, so it needs no pin, and this section's classes are each a refusal.",
+   "D-SINK-121 and D-SINK-122 (2026-12-11, round 2): every key here is judged by its ASCII-folded form, as in ffmpegTls above; PREFER_LIBCURL was read by FFmpeg as prefer_libcurl (measured)."
   ],
   "options": {
    "protocol_whitelist": "pinned",

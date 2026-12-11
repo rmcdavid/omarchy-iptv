@@ -107,7 +107,28 @@ green):
        all-public HLS channel plays, every connection the provider accepted
        is one the relay made, and mpv's own log (read over its IPC with
        `request_log_messages`) names no libcurl and no protocol refused
-       against the whitelist
+       against the whitelist. [2026-12-11, round 2: FFmpeg reads the key
+       from its options dictionary ignoring ASCII case (av_dict_get), so
+       three more arms spell it PREFER_LIBCURL in an mpv.conf line and in a
+       token, and Prefer_LibCurl in a token, and the map check asks for no
+       key whose ASCII-folded form is prefer_libcurl; the first version
+       asked for the lower-case spelling alone and stayed green on a map
+       holding PREFER_LIBCURL.]
+  R23  D-SINK-122: an upper-case HTTP_PROXY in the demuxer map. mpv writes
+       its network options (the relay's per-file proxy among them, as
+       `http_proxy`) into the demuxer's dictionary first and the user's map
+       after them, and FFmpeg's av_dict_set replaces a key that matches
+       ignoring case, so HTTP_PROXY removed the relay's proxy, which FFmpeg's
+       http then read by its exact name and did not find. R3's shape (a
+       master on pub whose variant is on trap), zapped to from a direct
+       stream: with no key (the control), with the key from an mpvArgs token,
+       from an mpv.conf line, and written at runtime by another IPC client
+       with case shadows of the pinned keys beside it (PROTOCOL_WHITELIST,
+       FORMAT_WHITELIST, TLS_VERIFY); the value names uproxy. The token is
+       dropped, the map holds no key folding to http_proxy (and, at runtime,
+       no case shadow of a pinned key) once a read-back has run, the
+       runtime arm's all-public HLS zap is the relay's alone, trap logs
+       nothing under /r3/ and uproxy nothing at all
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, openssl or ip is
@@ -184,6 +205,15 @@ def accepts(server: str) -> int:
 
 def mark() -> float:
     return time.monotonic()
+
+
+# FFmpeg's own fold (libavutil's av_toupper/av_tolower): A-Z and a-z only, so
+# the rig judges a map key as av_dict_get and av_dict_set compare it.
+ASCII_FOLD = {c: c + 32 for c in range(ord("A"), ord("Z") + 1)}
+
+
+def fold(text: str) -> str:
+    return str(text).translate(ASCII_FOLD)
 
 
 # ------------------------------------------------------------------ servers
@@ -1362,8 +1392,13 @@ def cases(rig: Rig, playlists: dict) -> None:
     # way), its map is read, mpv's log is tapped, and it is zapped to an
     # all-public HLS channel whose segments are nested opens.
     conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
+    # [Round 2: FFmpeg reads the key ignoring ASCII case (av_dict_get), so the
+    # upper- and mixed-case arms; the recheck measured PREFER_LIBCURL kept.]
     for label, conf_text, extra in (("R22 mpv.conf", "demuxer-lavf-o=prefer_libcurl=1\n", ()),
-                                    ("R22 token", "", ("--demuxer-lavf-o-append=prefer_libcurl=1",))):
+                                    ("R22 token", "", ("--demuxer-lavf-o-append=prefer_libcurl=1",)),
+                                    ("R22 upper-case mpv.conf", "demuxer-lavf-o=PREFER_LIBCURL=1\n", ()),
+                                    ("R22 upper-case token", "", ("--demuxer-lavf-o-append=PREFER_LIBCURL=1",)),
+                                    ("R22 mixed-case token", "", ("--demuxer-lavf-o-append=Prefer_LibCurl=1",))):
         if conf_text:
             with open(conf, "w") as fh:
                 fh.write(conf_text)
@@ -1373,6 +1408,129 @@ def cases(rig: Rig, playlists: dict) -> None:
             rig.stop()
             if conf_text:
                 os.unlink(conf)
+
+    # R23 (D-SINK-122): an upper-case HTTP_PROXY in the demuxer map.
+    for label, conf_text, extra, shadows in (
+            ("R23 control, no key", "", (), ()),
+            ("R23 upper-case token", "", ("--demuxer-lavf-o-append=HTTP_PROXY=" + UPROXY,), ()),
+            ("R23 upper-case mpv.conf", "demuxer-lavf-o=HTTP_PROXY=%s\n" % UPROXY, (), ()),
+            ("R23 another client's case shadows", "", (),
+             ("HTTP_PROXY=" + UPROXY, "PROTOCOL_WHITELIST", "FORMAT_WHITELIST", "TLS_VERIFY"))):
+        if conf_text:
+            with open(conf, "w") as fh:
+                fh.write(conf_text)
+        try:
+            r23(rig, label, extra, shadows)
+        finally:
+            rig.stop()
+            if conf_text:
+                os.unlink(conf)
+
+
+class Account:
+    """The relay's upstream count beside pub's accepts, read together every
+    0.1 s from construction until the relay stops answering or settle() is
+    called (R22 and R23): the relay lingers only RELAY_LINGER_S after a
+    player that ended, so the last pair it answered is the one judged."""
+
+    def __init__(self, rig: Rig) -> None:
+        self.rig = rig
+        _, status = rig.relay_status()
+        self.up0, self.acc0 = (status or {}).get("upstream", -1), accepts("pub")
+        self.pairs: list[tuple[int, int]] = []
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self.poll, daemon=True)
+        self.thread.start()
+
+    def poll(self) -> None:
+        while not self.done.is_set():
+            _, st = self.rig.relay_status()
+            if st is None:
+                return
+            with LOCK:
+                self.pairs.append((st.get("upstream", -1), ACCEPTS["pub"]))
+            self.done.wait(0.1)
+
+    def settle(self) -> tuple[int, int]:
+        """Until the traffic has stopped (the VOD's six segments fetched, or
+        the open refused): the last pair unchanged for 1.5 s, or 12 s. ->
+        (relay upstream since construction, pub accepted since construction),
+        upstream -1 when the relay never answered. pub's accepts are read
+        again at the end: a connection made after the relay's last answer
+        cannot have been the relay's."""
+        deadline = mark() + 12
+        while mark() < deadline and self.thread.is_alive():
+            with LOCK:
+                tail = self.pairs[-16:]
+            if len(tail) >= 16 and len(set(tail)) == 1:
+                break
+            time.sleep(0.2)
+        self.done.set()
+        self.thread.join(3.0)
+        with LOCK:
+            up1 = self.pairs[-1][0] if self.pairs else -1
+        return (up1 - self.up0 if self.up0 >= 0 and up1 >= 0 else -1), accepts("pub") - self.acc0
+
+
+def r23(rig: Rig, label: str, extra: tuple, shadows: tuple) -> None:
+    """D-SINK-122. On a tree without the fold, the token is kept, the map
+    holds HTTP_PROXY after the start's read-back, and trap logs R3's variant:
+    the HLS demuxer's own opens went out with no proxy at all."""
+    up_before = len(hits("uproxy"))
+    reply = rig.start("pub", "C1 same-host 302", mpv_extra=extra)
+    rig.check("%s premise: the start on a direct stream plays" % label,
+              first_state(reply) == "playing" and rig.playing(), "got %s/%s" % (code(reply), first_state(reply)))
+    if extra:
+        rig.check("%s: the start's reply says the token was dropped" % label,
+                  "dropped mpvArg --demuxer-lavf-o-append" in (reply or {}).get("warnings", []),
+                  "warnings %r" % (reply or {}).get("warnings"))
+    if shadows:
+        # A shadow named without a value carries the value the pin holds
+        # under the lower-case key, so the map's pinned VALUES are all
+        # unchanged and only a key's spelling differs.
+        _, pinned = rig.ipc("get_property", "demuxer-lavf-o")
+        pinned = pinned if isinstance(pinned, dict) else {}
+        items = [item if "=" in item else "%s=%s" % (item, pinned.get(fold(item), "")) for item in shadows]
+        took = [rig.ipc("change-list", "demuxer-lavf-o", "append", item)[0] for item in items]
+        ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+        held = sorted(k for k in demuxer if k != fold(k)) if ok and isinstance(demuxer, dict) else []
+        rig.check("%s premise: another IPC client's appends were taken, and the map holds them beside the pins"
+                  % label, all(took) and len(held) == len(shadows), "took %r, shadows held %r" % (took, held))
+        # The read-back runs at the next zap: to an all-public HLS channel,
+        # whose every connection must then be the relay's.
+        account = Account(rig)
+        since = mark()
+        zapped = rig.zap("pub", "C11 HLS control")
+        plays = (zapped or {}).get("ok") is True and rig.playing()
+        up, acc = account.settle()
+        rig.check("%s: the zap to an all-public HLS channel was applied and time-pos moves" % label, plays,
+                  "got %s" % code(zapped))
+        rig.check("%s: every connection pub accepted since that zap is one the relay made"
+                  " (relay upstream +%d, pub accepted +%d)" % (label, up, acc), up >= 0 and up == acc)
+        rig.check("%s: pub served at least 2 segment requests under /m/ts/" % label,
+                  len(hits("pub", "/m/ts/", since)) >= 2, "%d" % len(hits("pub", "/m/ts/", since)))
+    ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+    rig.check("%s premise: the player's demuxer-lavf-o reads as a map" % label, ok and isinstance(demuxer, dict))
+    proxies = [k for k in demuxer if fold(k) == "http_proxy"] if isinstance(demuxer, dict) else []
+    rig.check("%s: the map holds no key whose ASCII-folded form is http_proxy once a read-back has run" % label,
+              not proxies, "it holds %r" % proxies)
+    if shadows:
+        held = [k for k in demuxer if k != fold(k)] if isinstance(demuxer, dict) else []
+        rig.check("%s: the map holds no case shadow of a pinned key once the zap's read-back has run" % label,
+                  not held, "it holds %r" % held)
+    since = mark()
+    rig.zap("pub", "R3 HLS variant on this machine")
+    rig.check("%s premise: the zap's master reached pub" % label, wait_until(lambda: hits("pub", "/r3/", since), 3),
+              "no /r3/ request on pub")
+    reached = wait_until(lambda: hits("trap", "/r3/", since), 4)
+    got = hits("trap", "/r3/", since)
+    rig.check("%s: trap logged nothing under /r3/" % label, not reached and not got,
+              "%d request(s): %s" % (len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:3])))
+    rig.check("%s: uproxy logged nothing" % label, len(hits("uproxy")) == up_before,
+              "%d" % (len(hits("uproxy")) - up_before))
+    print("NOTE %s: pub logged %s since the R3 zap" % (label, ", ".join(e["method"] + " " + e["path"]
+                                                                       for e in hits("pub", "/r3/", since)[:4])),
+          flush=True)
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:
@@ -1385,56 +1543,28 @@ def r22(rig: Rig, label: str, extra: tuple) -> None:
                   "warnings %r" % (reply or {}).get("warnings"))
     ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
     rig.check("%s premise: the player's demuxer-lavf-o reads as a map" % label, ok and isinstance(demuxer, dict))
-    rig.check("%s: the map holds no prefer_libcurl once the start's read-back has run" % label,
-              isinstance(demuxer, dict) and "prefer_libcurl" not in demuxer,
-              "it holds prefer_libcurl=%r" % (demuxer or {}).get("prefer_libcurl") if isinstance(demuxer, dict) else "")
+    # Round 2: asked of the key's ASCII-folded form, which is how FFmpeg's
+    # av_dict_get finds it; the lower-case spelling alone stayed green on a
+    # map holding PREFER_LIBCURL (rule 14).
+    named = [k for k in demuxer if fold(k) == "prefer_libcurl"] if isinstance(demuxer, dict) else []
+    rig.check("%s: the map holds no key whose ASCII-folded form is prefer_libcurl once the start's read-back has run"
+              % label, isinstance(demuxer, dict) and not named, "it holds %r" % named)
     tap = LogTap(rig.sock)
     rig.check("%s premise: mpv's log is tapped over its IPC" % label, tap.ok)
-    _, status = rig.relay_status()
-    up0, acc0 = (status or {}).get("upstream", -1), accepts("pub")
-    # The relay's upstream count and pub's accepts, read together every
-    # 0.1 s from before the zap until the relay stops answering or the
-    # checks below are done: the relay lingers only RELAY_LINGER_S after a
-    # player that ended, so the last pair it answered is the one judged.
-    pairs: list[tuple[int, int]] = []
-    poll_done = threading.Event()
-
-    def poll() -> None:
-        while not poll_done.is_set():
-            _, st = rig.relay_status()
-            if st is None:
-                return
-            with LOCK:
-                pairs.append((st.get("upstream", -1), ACCEPTS["pub"]))
-            poll_done.wait(0.1)
-    poller = threading.Thread(target=poll, daemon=True)
-    poller.start()
+    # The relay's upstream count and pub's accepts, read together from
+    # before the zap (Account).
+    account = Account(rig)
     since = mark()
     zapped = rig.zap("pub", "C11 HLS control")
     plays = (zapped or {}).get("ok") is True and rig.playing()
     segments = wait_until(lambda: len(hits("pub", "/m/ts/", since)) >= 2, 6)
-    # Until the traffic has stopped (the VOD's six segments fetched, or the
-    # open refused): the last pair unchanged for 1.5 s, or 12 s.
-    deadline = mark() + 12
-    while mark() < deadline and poller.is_alive():
-        with LOCK:
-            tail = pairs[-16:]
-        if len(tail) >= 16 and len(set(tail)) == 1:
-            break
-        time.sleep(0.2)
-    poll_done.set()
-    poller.join(3.0)
-    with LOCK:
-        up1 = pairs[-1][0] if pairs else -1
+    up, acc = account.settle()
     lines = tap.stop()
     got = hits("pub", "", since)
     rig.check("%s: the zap to an all-public HLS channel was applied and time-pos moves" % label, plays,
               "got %s" % code(zapped))
     rig.check("%s: pub served at least 2 segment requests under /m/ts/" % label, segments,
               "%d: %s" % (len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:4])))
-    # pub's accepts are read again at the end: a connection made after the
-    # relay's last answer cannot have been the relay's.
-    up, acc = (up1 - up0 if up0 >= 0 and up1 >= 0 else -1), accepts("pub") - acc0
     rig.check("%s: every connection pub accepted since the zap is one the relay made (relay upstream +%d, pub accepted +%d)"
               % (label, up, acc), up >= 0 and up == acc)
     with LOCK:

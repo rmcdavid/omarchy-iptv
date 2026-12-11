@@ -3008,6 +3008,42 @@ class ProbeTlsTest(PlayerTestCase):
         self.assertFalse(helper.tls_properties_safe(payload["tls"]["verify"], payload["tls"]["optionCount"],
                                                     payload["tls"]["unpinned"]))
 
+    def test_d_sink_122_an_adopted_player_whose_map_holds_case_shadows_is_migrated(self):
+        """D-SINK-121 and D-SINK-122 (2026-12-11, round 2), the adoption half.
+        A player of this build whose demuxer map holds a key that FFmpeg's
+        dictionary reads as a forbidden or pinned one in another letter case
+        -- an mpv.conf line, or a map another client changed at runtime, the
+        shape the relay rig's R23 wrote over IPC -- reads unsafe at the probe,
+        which removes each under its own spelling, keeps the user's other
+        keys, reads it back safe and says `migrated`; and the reply names no
+        key and no value (rule 5). One that will not let them go reads unsafe
+        and is stopped by the shell (Model.playerTlsVerdict)."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        held = dict(LISTS, tls_verify="1", live_start_index="-1", Live_Start_Index="-1")
+        shadows = {"HTTP_PROXY": "http://p.test:3128", "PREFER_LIBCURL": "1", "TLS_VERIFY": "1",
+                   "PROTOCOL_WHITELIST": LISTS["protocol_whitelist"], "FORMAT_WHITELIST": LISTS["format_whitelist"]}
+        server = self.start_current(props={"demuxer-lavf-o": dict(held, **shadows)})
+        try:
+            code, payload, stdout, stderr = self.probe()
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": True})
+            for key in shadows:
+                self.assertIn(["change-list", "demuxer-lavf-o", "remove", key], server.commands, key)
+                self.assertNotIn(key, stdout + stderr)
+            self.assertEqual(server.props["demuxer-lavf-o"], held)
+            self.assertNotIn("p.test", stdout + stderr)
+        finally:
+            server.close()
+            self.server = None
+        server = self.start_current(props={"demuxer-lavf-o": dict(held, **shadows)}, refuse={"demuxer-lavf-o"})
+        code, payload, _, stderr = self.probe()
+        self.assertEqual(code, 0, stderr)
+        # One count for each of the five keys the map would not let go.
+        self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 5, "migrated": True})
+        self.assertFalse(helper.tls_properties_safe(payload["tls"]["verify"], payload["tls"]["optionCount"],
+                                                    payload["tls"]["unpinned"]))
+
     def test_a_set_that_does_not_take_is_reported_unsafe_rather_than_hidden(self):
         """What the shell turns into a stop. The reply carries the readings it
         actually ended up with, so `migrated: True` with an unsafe reading is

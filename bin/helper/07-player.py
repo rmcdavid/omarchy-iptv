@@ -237,12 +237,28 @@ MPV_RESERVED = frozenset((
 # `verifyhost=<attacker's own name>` played it with a certificate that was
 # valid for that name -- the trailing tls_verify=1 pin cannot reach the
 # second, which is why the token is refused and not merely outvoted. A
-# substring test over the raw token, not a parse of mpv's key/value syntax:
-# FFmpeg matches option names exactly, so every spelling of a TLS key
-# (quoted, %n%-escaped, -append'ed) still carries the word, and the price is
-# refusing a token whose VALUE happens to say "verify". The binding layer is
-# the IPC read-back of the parsed map (demuxer_tls_unsafe), which no quoting
-# reaches. Every key FFmpeg's TLS protocol names that is not harmless contains
+# substring test over the token's ASCII-folded text (ascii_fold), not a parse
+# of mpv's key/value syntax: every spelling of a TLS key (quoted,
+# %n%-escaped, -append'ed, any letter case) still carries the word, and the
+# price is refusing a token whose VALUE happens to say "verify". The binding
+# layer is the IPC read-back of the parsed map (demuxer_tls_unsafe), which no
+# quoting reaches.
+#
+# [D-SINK-121 and D-SINK-122, 2026-12-11, round 2 (the lead's call under the
+# owner's standing authority of 2026-11-09): this said "FFmpeg matches option
+# names exactly", which is true of av_opt_find (strcmp) and false of the
+# options DICTIONARY the keys travel in. av_dict_get and av_dict_set's
+# replacement ignore ASCII case (av_toupper), so `PREFER_LIBCURL=1` chose
+# FFmpeg's libcurl protocol as the lower-case key does (measured in the
+# relay rig, R22), and because mpv writes its network
+# options into the demuxer's dictionary first and this map after them,
+# `HTTP_PROXY=x` REPLACED the relay's per-file `http_proxy`, which FFmpeg's
+# http then looked up by its exact name and did not find: the HLS demuxer's
+# own opens went out with no proxy (measured in the relay rig, R23). So a
+# word is matched against the token folded A-Z to a-z and nothing else --
+# FFmpeg's own fold, not Python's str.lower(), which maps U+212A KELVIN SIGN
+# to `k` where FFmpeg's compare does not -- and the read-back judges each key
+# by the same fold.] Every key FFmpeg's TLS protocol names that is not harmless contains
 # one of these words; the gate holds that against `ffmpeg -h protocol=tls`.
 # Mirror of Model.MPV_DEMUXER_TLS_WORDS.
 #
@@ -485,6 +501,17 @@ MPV_AUTO_PROFILES_PROP = "load-auto-profiles"
 MPV_RESET_PROP = "reset-on-next-file"
 DEMUXER_TLS_ON = frozenset(("tls_verify", "verify"))
 DEMUXER_TLS_FORBIDDEN = frozenset(("ca_file", "cafile", "verifyhost", "listen", "external_sock", "http_proxy"))
+# D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the keys the pins hold in
+# the demuxer map, each in FFmpeg's own lower-case spelling. A key that folds
+# to one of them (ascii_fold) but is spelled otherwise is a CASE SHADOW:
+# FFmpeg's dictionary keeps whichever of the two mpv hands it last (av_dict_set
+# replaces ignoring ASCII case) and its option lookup reads only the exact
+# spelling, so a shadow written after the pin -- an adopted player's map, or
+# one another client wrote at runtime -- takes the pinned key out of what
+# libavformat reads, while the map still holds the pin and reads as pinned.
+# demuxer_key_unsafe counts it and secure_player removes it, so the pinned
+# spelling is the only one left whatever order the map was written in.
+DEMUXER_PINNED_KEYS = DEMUXER_TLS_ON | frozenset((MPV_DEMUXER_WHITELIST_KEY, MPV_DEMUXER_FORMATS_KEY))
 # The options a [protocol.*] or [extension.*] profile could set at file load,
 # AFTER the read-back, to undo the TLS layer -- harmless on a player that has
 # them set from the command line (the pin block does), and the residual on a
@@ -610,8 +637,26 @@ def filter_mpv_args(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 def demuxer_names_tls(base: str, token: str) -> bool:
     """Mirror of Model.demuxerNamesTls: a `--demuxer-lavf-o*` token that names
-    a TLS setting (D-SINK-43). See MPV_DEMUXER_TLS_WORDS for why a substring."""
-    return base == MPV_DEMUXER_OPTS and any(word in token for word in MPV_DEMUXER_TLS_WORDS)
+    a TLS setting (D-SINK-43). See MPV_DEMUXER_TLS_WORDS for why a substring,
+    and why of the ASCII-folded token (D-SINK-121, D-SINK-122)."""
+    if base != MPV_DEMUXER_OPTS:
+        return False
+    folded = ascii_fold(token)
+    return any(word in folded for word in MPV_DEMUXER_TLS_WORDS)
+
+
+# FFmpeg's own letter fold (libavutil's av_tolower and av_toupper, which
+# av_dict_get and av_dict_set compare keys with): A-Z to a-z, every other
+# code point as it is. Mirror of the model's asciiFold.
+ASCII_FOLD = {code: code + 32 for code in range(0x41, 0x5B)}
+
+
+def ascii_fold(text: str) -> str:
+    """Mirror of Model.asciiFold (D-SINK-121, D-SINK-122): a demuxer map key,
+    or a token, as FFmpeg's options dictionary compares it. Never
+    str.lower(): that folds U+212A KELVIN SIGN to `k` and U+0130 to two code
+    points, and a refusal must judge what FFmpeg reads."""
+    return str(text).translate(ASCII_FOLD)
 
 
 def script_opts_refused(base: str, token: str) -> bool:
@@ -682,8 +727,17 @@ def demuxer_opens_ports(name: str, value: str) -> bool:
     if str(name).endswith(MPV_LIST_REMOVALS):
         return False
     text = str(value)
-    at = text.find(MPV_RTSP_TRANSPORT_KEY)
+    # D-SINK-122's sibling (2026-12-11): found in the ASCII-folded text. A key
+    # spelled otherwise than FFmpeg's own `rtsp_transport` is no option of the
+    # rtsp demuxer (av_opt_find is exact), but av_dict_set REPLACES with it
+    # the `rtsp_transport` mpv writes into the demuxer's dictionary before
+    # this map (its own --rtsp-transport, tcp by default), so FFmpeg's
+    # default applies -- every transport, UDP first -- whatever it holds.
+    folded = ascii_fold(text)
+    at = folded.find(MPV_RTSP_TRANSPORT_KEY)
     while at != -1:
+        if text[at:at + len(MPV_RTSP_TRANSPORT_KEY)] != MPV_RTSP_TRANSPORT_KEY:
+            return True
         rest = text[at + len(MPV_RTSP_TRANSPORT_KEY):]
         if not rest.startswith("="):
             return True
@@ -696,7 +750,7 @@ def demuxer_opens_ports(name: str, value: str) -> bool:
             v = v[:end]
         if not all(part in MPV_LISTEN_QUIET for part in v.split("+")):
             return True
-        at = text.find(MPV_RTSP_TRANSPORT_KEY, at + 1)
+        at = folded.find(MPV_RTSP_TRANSPORT_KEY, at + 1)
     return False
 
 

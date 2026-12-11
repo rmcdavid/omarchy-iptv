@@ -3682,6 +3682,37 @@ that checks it; tests/test_mpv_options.py holds the helper's lists and every
 list `channel_load_options` composes, and the node suite the model's.
 docs/QA-RESULTS.md, "D-SINK-121: prefer_libcurl refused and measured
 (2026-12-11)".]**
+**[2026-12-11, D-SINK-121 round 2 and D-SINK-122, fixed on dev (branch
+dsink121), unreleased: "in every spelling" above held for every spelling
+but letter case, and the paragraph's premise, carried since D-SINK-43,
+that FFmpeg matches option names exactly, is true of `av_opt_find` and
+false of the options DICTIONARY the keys travel in.** FFmpeg n9.1's
+`av_dict_get` and `av_dict_set`'s replacement compare keys ignoring ASCII
+case (READ), and mpv writes its network options into the demuxer's
+dictionary first and this map after them (READ in v0.42.0's demux_lavf.c).
+So `PREFER_LIBCURL=1` chose the libcurl protocol as the lower-case key does,
+and `HTTP_PROXY=<anything>` REPLACED the relay's per-file `http_proxy`,
+which FFmpeg's http then looked up by its exact name and did not find: the
+HLS demuxer's own opens went out with no proxy, and a public master
+playlist's variant on 127.0.0.1 was fetched (MEASURED in the relay rig on
+271bfd26: R22's upper- and mixed-case arms and R23, from a token, an mpv.conf
+line and another client's runtime append). Both mirrors now match the
+words against the token folded A-Z to a-z, FFmpeg's own fold and never
+`str.lower` or `toLowerCase`, which fold U+212A KELVIN SIGN to `k`; the
+read-back judges each key by the same fold (`demuxer_key_unsafe`): a key
+that folds to a forbidden or removed one counts in any spelling and is
+removed under its own spelling, the one mpv's `change-list remove` matches,
+and a key that folds to a pinned one (`tls_verify`, `verify`, the two
+lists) but is spelled otherwise is a case shadow and is counted and removed
+whatever it holds, because written after the pin it takes the pin's place
+in FFmpeg's dictionary while the map still reads as pinned. A key that
+folds to `rtsp_transport` but is spelled otherwise draws the "opens ports"
+warning, since it drops mpv's tcp and FFmpeg's default tries UDP first. The
+released 0.20.0 and 0.21.0 compare exact spellings (READ); 0.21.0 on the
+installed mpv 0.42 was not reached through `HTTP_PROXY` because it leaves
+mpv's own curl backend on (MEASURED, D-SINK-120). docs/QA-RESULTS.md,
+"D-SINK-121 and D-SINK-122: option keys judged as FFmpeg folds them
+(2026-12-11)".]**
 **[2026-10-29, rc-p1c: the read-back's exact keys had the same blind spot one
 layer down.]** The token filter matches a WORD; the read-back removes exact
 KEYS, and `DEMUXER_TLS_FORBIDDEN` holds `listen` and no other listener key.
@@ -5817,6 +5848,18 @@ itself. Measured on a00f2c58 (R22): with the key set, every HLS segment
 open was refused as not on the pinned protocol list, so nothing passed the
 relay, by that list alone; `libcurl` stays off every list the helper writes
 (4.12.1).]**
+**[2026-12-11, D-SINK-122, fixed on dev (branch dsink121), unreleased: and
+a key in ANOTHER LETTER CASE, which the read-back above compared by exact
+spelling and so missed. mpv applies the demuxer's options after the network
+options into one FFmpeg dictionary, whose keys compare ignoring ASCII case,
+so `HTTP_PROXY=x` replaced the relay's `http_proxy` and, read by no option
+under that spelling, left the HLS demuxer's opens with no proxy: a public
+master playlist's variant on 127.0.0.1 was fetched past the relay
+(MEASURED, R23 on 271bfd26, from a token, an mpv.conf line and another
+client's runtime append). Since 0.20.0, the relay's first release (READ);
+not reached on 0.21.0 with mpv 0.42's own curl backend on (MEASURED). The
+token filter and the read-back now judge a key by its ASCII-folded form and
+remove it under its own spelling (4.12.1).]**
 
 ### 20.4 The environment
 

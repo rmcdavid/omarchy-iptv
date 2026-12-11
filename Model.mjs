@@ -149,7 +149,7 @@ export {
   mpvHandoffName, mpvDiskName, mpvArgWarning, mpvArgWarnings,
   MPV_REFUSED_TEXT, MPV_REFUSED_JUNK_TEXT, MPV_ARGS_ENV_BUDGET,
   mpvRefusedWarnings, mpvIgnoredNote, mpvIgnoredWarnings, splitMpvArgs,
-  mpvArgEnvCost, demuxerNamesTls, mpvRejectedLine, mpvRejectedName,
+  mpvArgEnvCost, demuxerNamesTls, asciiFold, mpvRejectedLine, mpvRejectedName,
   headerArgs, MPV_RAW_PREFIX, mpvWindowTitle, playerDirs, dirnameOf,
   PLAYER_BUILD_KEY, mpvBuildMarker, buildMpvArgv, mpvRelayPin, mpvPinBlock,
   helperArgv, HELPER_ARGS_ENV, HELPER_ARGS_FLAG, helperSpawn, cacheRunArgv,

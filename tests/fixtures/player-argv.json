@@ -955,6 +955,91 @@
       ]
     },
     {
+      "name": "2026-12-11 (D-SINK-121, D-SINK-122): a --demuxer-lavf-o token is judged by its ASCII-folded text, FFmpeg's own fold, so an upper- or mixed-case prefer_libcurl, http_proxy, TLS key, list key or removed key is refused; a key with U+212A KELVIN SIGN where a k would be, which FFmpeg's fold leaves alone (and str.lower or toLowerCase would not), is kept",
+      "socketPath": "/run/user/1000/omarchy-iptv/mpv.sock",
+      "stateDir": "/home/u/.local/state/omarchy-iptv",
+      "mpvArgs": [
+        "--demuxer-lavf-o-append=PREFER_LIBCURL=1",
+        "--demuxer-lavf-o-append=Prefer_LibCurl=1",
+        "--demuxer-lavf-o=PREFER_LIBCURL=yes",
+        "--demuxer-lavf-o-append=HTTP_PROXY=http://p.test:3128",
+        "--demuxer-lavf-o=Http_Proxy=http://p.test:3128",
+        "--demuxer-lavf-o-append=TLS_VERIFY=0",
+        "--demuxer-lavf-o-append=VERIFYHOST=evil.test",
+        "--demuxer-lavf-o-append=PROTOCOL_WHITELIST=file,http",
+        "--demuxer-lavf-o-append=FORMAT_WHITELIST=sdp",
+        "--demuxer-lavf-o-append=Seg_Format_Options=probesize=1",
+        "--demuxer-lavf-o-append=LISTEN_TIMEOUT=5",
+        "--demuxer-lavf-o=live_start_index=-1",
+        "--demuxer-lavf-o-append=external_soc\u212a=1"
+      ],
+      "build": "0.16.0+0a1b2c3d",
+      "relayPort": 40012,
+      "argv": [
+        "mpv",
+        "--input-ipc-server=/run/user/1000/omarchy-iptv/mpv.sock",
+        "--wayland-app-id=omarchy-iptv",
+        "--force-window=immediate",
+        "--idle=once",
+        "--keep-open=no",
+        "--title=$>IPTV",
+        "--force-media-title=IPTV",
+        "--msg-level=all=error",
+        "--ytdl=no",
+        "--load-scripts=no",
+        "--screenshot-dir=/home/u/.local/state/omarchy-iptv/screenshots",
+        "--watch-later-dir=/run/user/1000/omarchy-iptv/watch-later",
+        "--gpu-shader-cache-dir=/run/user/1000/omarchy-iptv/shader-cache",
+        "--icc-cache-dir=/run/user/1000/omarchy-iptv/shader-cache",
+        "--gpu-sw=yes",
+        "--tls-verify=yes",
+        "--script-opts-append=omarchy_iptv-build=0.16.0+0a1b2c3d",
+        "--include=/run/user/1000/omarchy-iptv/mpv-args.conf",
+        "--watch-later-dir=/run/user/1000/omarchy-iptv/watch-later",
+        "--http-proxy=http://127.0.0.1:40012",
+        "--load-scripts=no",
+        "--scripts-clr",
+        "--input-commands-clr",
+        "--input-commands-append=keybind ctrl+v ignore",
+        "--load-auto-profiles=no",
+        "--player-operation-mode=cplayer",
+        "--load-select=no",
+        "--load-console=no",
+        "--load-stats-overlay=no",
+        "--prefetch-playlist=no",
+        "--load-unsafe-playlists=no",
+        "--save-watch-history=no",
+        "--log-file=",
+        "--reset-on-next-file-clr",
+        "--osd-playlist-entry=title",
+        "--drag-and-drop=no",
+        "--script-opts-append=osc-title_mbtn_mid_command=ignore",
+        "--stream-lavf-o-clr",
+        "--demuxer-lavf-propagate-opts=yes",
+        "--demuxer-lavf-o-append=protocol_whitelist=http,https,tls,tcp,crypto,data,httpproxy",
+        "--demuxer-lavf-o-append=format_whitelist=hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "--demuxer-lavf-o-append=tls_verify=1",
+        "--tls-verify=yes"
+      ],
+      "rejected": [
+        "--demuxer-lavf-o-append=PREFER_LIBCURL=1",
+        "--demuxer-lavf-o-append=Prefer_LibCurl=1",
+        "--demuxer-lavf-o=PREFER_LIBCURL=yes",
+        "--demuxer-lavf-o-append=HTTP_PROXY=http://p.test:3128",
+        "--demuxer-lavf-o=Http_Proxy=http://p.test:3128",
+        "--demuxer-lavf-o-append=TLS_VERIFY=0",
+        "--demuxer-lavf-o-append=VERIFYHOST=evil.test",
+        "--demuxer-lavf-o-append=PROTOCOL_WHITELIST=file,http",
+        "--demuxer-lavf-o-append=FORMAT_WHITELIST=sdp",
+        "--demuxer-lavf-o-append=Seg_Format_Options=probesize=1",
+        "--demuxer-lavf-o-append=LISTEN_TIMEOUT=5"
+      ],
+      "include": [
+        "demuxer-lavf-o=%19%live_start_index=-1",
+        "demuxer-lavf-o-append=%17%external_soc\u212a=1"
+      ]
+    },
+    {
       "name": "a build that is not one (a space, or longer than 64) is the word unknown in the marker, in both mirrors",
       "socketPath": "/run/user/1000/omarchy-iptv/mpv.sock",
       "stateDir": "/home/u/.local/state/omarchy-iptv",
@@ -1451,6 +1536,26 @@
         "warnings": [
           "mpvArg --demuxer-lavf-o opens ports on this computer that anyone can send to"
         ]
+      },
+      {
+        "name": "D-SINK-122's sibling (2026-12-11): a key that folds to rtsp_transport (FFmpeg's dictionary compares keys ignoring ASCII case) but is spelled otherwise is no option of the rtsp demuxer, and it REPLACES the rtsp_transport mpv writes first (tcp by default), so FFmpeg tries every transport, UDP first: warned whatever it holds",
+        "tokens": [
+          "--demuxer-lavf-o=RTSP_TRANSPORT=tcp",
+          "--demuxer-lavf-o-append=Rtsp_Transport=udp",
+          "--demuxer-lavf-o-set=live_start_index=-1,RTSP_TRANSPORT=http"
+        ],
+        "warnings": [
+          "mpvArg --demuxer-lavf-o opens ports on this computer that anyone can send to",
+          "mpvArg --demuxer-lavf-o-append opens ports on this computer that anyone can send to",
+          "mpvArg --demuxer-lavf-o-set opens ports on this computer that anyone can send to"
+        ]
+      },
+      {
+        "name": "D-SINK-122's sibling: FFmpeg's own spelling of a quiet transport stays silent beside an upper-case key that is not rtsp_transport",
+        "tokens": [
+          "--demuxer-lavf-o=LIVE_START_INDEX=-1,rtsp_transport=tcp"
+        ],
+        "warnings": []
       },
       {
         "name": "D-STATE-2: the reader's whitespace around an rtsp transport is stripped, so tcp and http behind U+001C, U+001F or U+0085 are silent",

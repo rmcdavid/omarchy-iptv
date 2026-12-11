@@ -1632,6 +1632,56 @@ class PinnedTlsTest(MpvTestCase):
         self.assertEqual((code, (payload.get("error") or {}).get("code")), (1, "tls_unverified"))
         self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
 
+    def test_d_sink_122_a_key_in_another_case_is_removed_under_its_own_spelling(self):
+        """D-SINK-121 and D-SINK-122 (2026-12-11, round 2). FFmpeg's options
+        dictionary compares keys ignoring ASCII case (av_dict_get, and
+        av_dict_set's replacement), and mpv hands it its network options first
+        and the user's map after them. So an upper-case HTTP_PROXY replaced the
+        relay's per-file http_proxy and the HLS demuxer's opens went out with
+        no proxy (relay rig R23 on 271bfd26), and PREFER_LIBCURL chose libcurl
+        as the lower-case key does (R22). Each key is judged by its
+        ASCII-folded form and removed under its own spelling -- mpv's
+        change-list matches a key exactly -- before the load; a case shadow of
+        a pinned key goes too, whatever it holds, because in a map written in
+        another order it takes the pin's place in FFmpeg's dictionary while
+        the map still reads as pinned. The user's other keys stay, in any
+        case, a key FFmpeg's ASCII fold does not reach among them (U+212A
+        KELVIN SIGN where a k would be); no key or value reaches the reply or
+        the journal; and a player that will not let one go is not loaded
+        into."""
+        shadows = {"PREFER_LIBCURL": "1", "Prefer_LibCurl": "0", "HTTP_PROXY": "http://p.test:3128",
+                   "Http_Proxy": "", "TLS_VERIFY": "1", "Verify": "1", "PROTOCOL_WHITELIST": WHITELIST,
+                   "Format_Whitelist": FORMATS, "LISTEN_TIMEOUT": "5", "Seg_Format_Options": "probesize=1",
+                   "VERIFYHOST": "v.test", "CA_FILE": "/x.pem", "External_Sock": "1"}
+        kept = dict(LISTS, live_start_index="-1", LIVE_START_INDEX="-1", Rtsp_Flags="prefer_tcp",
+                    **{"external_soc" + chr(0x212A): "1"})
+        server = self.start(props={"demuxer-lavf-o": dict(kept, **shadows)})
+        try:
+            code, _, stdout, stderr = self.play("--id", "t:espn.us")
+            self.assertEqual(code, 0, stderr)
+            self.assertTrue(self.loaded(server))
+            for key in shadows:
+                with self.subTest(key=key):
+                    remove = ["change-list", "demuxer-lavf-o", "remove", key]
+                    self.assertIn(remove, server.commands)
+                    self.assertLess(server.plain.index(remove), server.plain.index(self.LOADFILE))
+                    self.assertNotIn(key, stdout + stderr)
+            self.assertEqual(server.props["demuxer-lavf-o"], kept)
+            self.assertNotIn("p.test", stdout + stderr)
+        finally:
+            server.close()
+            self.server = None
+        for key in ("HTTP_PROXY", "PREFER_LIBCURL", "TLS_VERIFY"):
+            with self.subTest(refused=key):
+                server = self.start(props={"demuxer-lavf-o": dict(LISTS, **{key: "1"})}, refuse={"demuxer-lavf-o"})
+                try:
+                    code, payload, _, _ = self.play("--id", "t:espn.us")
+                    self.assertEqual((code, (payload.get("error") or {}).get("code")), (1, "tls_unverified"))
+                    self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
+                finally:
+                    server.close()
+                    self.server = None
+
     def test_a_player_with_reset_on_next_file_is_not_loaded_into(self):
         """D-SINK-60 (lane-p1b, 2026-10-29). mpv backs up the options
         `reset-on-next-file` names when a file STARTS and restores them when it
@@ -1877,6 +1927,54 @@ class DemuxerAndProfileReadingTest(unittest.TestCase):
                               (None, None), ([], None), ("tls_verify=0", None)):
             with self.subTest(options=options):
                 self.assertEqual(helper.demuxer_tls_unsafe(options), want)
+
+    def test_d_sink_122_demuxer_keys_are_judged_as_ffmpeg_folds_them(self):
+        """D-SINK-121 and D-SINK-122 (2026-12-11, round 2): a key is judged by
+        its ASCII-folded form, FFmpeg's own fold. One that folds to a forbidden
+        key counts in any spelling; one that folds to a pinned key but is
+        spelled otherwise is a case shadow and counts whatever it holds; the
+        user's allowed keys stay uncounted in any case; and the fold is ASCII
+        only -- U+212A KELVIN SIGN, which str.lower folds to `k`, and U+0131
+        DOTLESS I and U+017F LONG S, which str.upper folds to `I` and `S`, are
+        no letters to FFmpeg's compare, so a key holding one names nothing and
+        is not counted."""
+        w = dict(LISTS)
+        rows = ((dict(w, PREFER_LIBCURL="1"), 1), (dict(w, Prefer_LibCurl="0"), 1), (dict(w, PREFER_LIBCURL=""), 1),
+                (dict(w, HTTP_PROXY="http://p"), 1), (dict(w, Http_Proxy=""), 1),
+                (dict(w, LISTEN="1"), 1), (dict(w, External_Sock="1"), 1), (dict(w, CA_FILE="/x"), 1),
+                (dict(w, CAFILE="/x"), 1), (dict(w, VerifyHost="x"), 1),
+                (dict(w, SEG_FORMAT_OPTIONS=""), 1), (dict(w, Listen_Timeout="5"), 1),
+                (dict(w, TLS_VERIFY="1"), 1), (dict(w, TLS_VERIFY="0"), 1), (dict(w, Verify="1"), 1),
+                (dict(w, PROTOCOL_WHITELIST=WHITELIST), 1), (dict(w, Format_Whitelist=FORMATS), 1),
+                (dict(w, tls_verify="1", TLS_VERIFY="1"), 1),
+                ({"PROTOCOL_WHITELIST": WHITELIST, "FORMAT_WHITELIST": FORMATS, "TLS_VERIFY": "1"}, 5),
+                (dict(w, HTTP_PROXY="x", prefer_libcurl="1", TLS_VERIFY="1"), 3),
+                (dict(w, tls_verify="1"), 0),
+                (dict(w, LIVE_START_INDEX="-1", Rtsp_Flags="prefer_tcp", HTTP_PERSISTENT="0", RECURSION_LIMIT="20",
+                      CERT_FILE="/c.pem"), 0),
+                (dict(w, **{"external_soc" + chr(0x212A): "1", "prefer_l" + chr(0x131) + "bcurl": "1",
+                            "li" + chr(0x17F) + "ten": "1"}), 0))
+        for options, want in rows:
+            with self.subTest(keys=sorted(k for k in options if k not in w)):
+                self.assertEqual(helper.demuxer_tls_unsafe(options), want)
+        for key, value, want in (("PREFER_LIBCURL", "1", True), ("TLS_VERIFY", "1", True),
+                                 ("tls_verify", "1", False), ("tls_verify", "0", True),
+                                 ("protocol_whitelist", "file", False), ("Protocol_Whitelist", WHITELIST, True),
+                                 ("Live_Start_Index", "-1", False)):
+            with self.subTest(key=key, value=value):
+                self.assertIs(helper.demuxer_key_unsafe(key, value), want)
+
+    def test_d_sink_122_the_fold_is_ffmpegs_ascii_fold_over_every_code_point(self):
+        """ascii_fold moves A-Z to a-z and leaves every other code point as it
+        is, so a text keeps its length and a refusal judges what FFmpeg's
+        av_toupper compare reads; tests/Model.test.js holds asciiFold to the
+        same over every UTF-16 code unit."""
+        text = "".join(chr(c) for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF)
+        want = "".join(chr(ord(ch) + 32) if "A" <= ch <= "Z" else ch for ch in text)
+        self.assertEqual(helper.ascii_fold(text), want)
+        self.assertEqual(helper.ascii_fold("Prefer_LibCurl"), "prefer_libcurl")
+        self.assertNotEqual(helper.ascii_fold("external_soc" + chr(0x212A)), "external_sock")
+        self.assertEqual(("external_soc" + chr(0x212A)).lower(), "external_sock")
 
     def test_per_file_profile_threats_reads_keys_and_follows_profiles(self):
         loose = ["stream-lavf-o", "demuxer-lavf-o", "demuxer-lavf-propagate-opts", "load-auto-profiles"]

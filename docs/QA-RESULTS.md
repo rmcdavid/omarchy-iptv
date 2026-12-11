@@ -42525,6 +42525,22 @@ protocol refused against the whitelist.
 The transcripts were kept under the lane's scratch folder
 (`/tmp/claude-1000/d121/h/transcripts/`), which a reboot clears.
 
+**[2026-12-11, round 2 (the recheck's F4): what R22 can and cannot tell.**
+Its checks see where every connection lands -- the relay's upstream count
+beside the provider's accepted connections, and every other server's log --
+not which protocol made it. The recheck's combined mutant M3+M4 (the key
+kept by the read-back AND `libcurl` added to the helper's protocol list)
+played the R22 channel through the relay with every R22 check green; that
+libcurl made those connections is INFERRED, not observed. So the hazard this
+section names below -- `libcurl` joining a protocol list, after which libcurl
+follows redirects inside itself -- is held by the unit tests (the list tests
+in each suite, red on M4, M5 and M6) and by the source READ, not by the rig.
+And "refused in every spelling" below was false for letter case: FFmpeg's
+options dictionary reads keys ignoring ASCII case, so `PREFER_LIBCURL` passed
+the filter and the read-back and chose libcurl as the lower-case key does;
+see "D-SINK-121 and D-SINK-122: option keys judged as FFmpeg folds them
+(2026-12-11)".]**
+
 ### The fix
 
 - `MPV_DEMUXER_TLS_WORDS` gains `libcurl` in both mirrors
@@ -42568,8 +42584,11 @@ Python, the five targets the change touches (`test_mpv_options`,
 `test_mpv.PinnedTlsTest`, `test_mpv.DemuxerAndProfileReadingTest`,
 `test_player.ProbeTlsTest`, `test_player.ParityTest`; 82 tests): on the
 fix, 82 OK. On a00f2c58's code with the new tests and fixtures laid over
-it (an export of a00f2c58), seven tests red, failures=12 and errors=1
-counting subtests:
+it (an export of a00f2c58), seven tests red, failures=13 and errors=0
+counting subtests [round 2, the recheck's F3: this said failures=12 and
+errors=1; MEASURED again on a fresh export of a00f2c58 with 271bfd26's three
+test files and two fixtures laid over it, the same five targets, 82 tests:
+failures=13, errors=0]:
 
 - new, `test_d_sink_121_prefer_libcurl_is_refused_as_a_token_and_removed_by_the_read_back`
   (test_mpv_options): the fixture's class, the key in
@@ -42623,10 +42642,13 @@ export-only failures left out of the node counts):
 | M3 `prefer_libcurl` dropped from `DEMUXER_FORMAT_FORBIDDEN` | 5 tests red (11 failures): the probe migration, the token-and-read-back test, the removal before the load, the reading table, the format keys | 0 |
 | M4 `libcurl` added to the helper's `MPV_PROTOCOL_WHITELIST` | 19 tests red (50 failures, 16 errors), the new list test among them | 0 |
 | M5 `libcurl` added to the model's `MPV_PROTOCOL_WHITELIST` | 0 | 2 red: the new list check and D-SINK-55's whitelist parity |
-| M6 `libcurl` added to `MPV_RTSP_PROTOCOLS` | 1 red: the new list test, alone | 0 |
+| M6 `libcurl` added to `MPV_RTSP_PROTOCOLS` | 1 red: the new list test, alone [round 2, the recheck's F1: 2 red -- and `test_mpv.PlayTest`'s `test_only_an_rtsp_channel_widens_the_demuxer_protocols_and_only_for_itself`, 2 subtests, outside the targets this table ran; MEASURED again in round 2] | 0 |
 
 M6 is the case the new list test exists for: no older test reads the rtsp
-addition's names.
+addition's names. [Round 2, the recheck's F1: wrong. `test_mpv.PlayTest`
+reads them too, and goes red under M6 (2 subtests, MEASURED); this table ran
+five targets and not that class. The new list test is one of two that
+catch M6, not the only one.]
 
 Floors re-levelled in `scripts/check.sh`: node 4,379 -> 4,383, python 3,395
 -> 3,401 (the tree discovers 3,397 on a00f2c58 and 3,401 on the fix), the
@@ -42689,3 +42711,316 @@ and a place that judges them.
   key of this kind would again be found only by a source read. The lane's
   proposal, not done here and not filed: extend the guard to those two
   sections, so a new key there turns the gate red until it is classified.
+  [Round 2: the lead filed it as F-GATE-37 (P4, open; the lead's call L-c
+  under the owner's standing authority of 2026-11-09). Not built.]
+
+## D-SINK-121 and D-SINK-122: option keys judged as FFmpeg folds them (2026-12-11)
+
+Round 2 of the build lane for D-SINK-121, on branch `dsink121` (one commit,
+271bfd26, off dev a00f2c58), in its own worktree. The recheck of round 1
+raised two blocking findings: (B1) letter case bypassed round 1's refusal --
+`PREFER_LIBCURL` and `Prefer_LibCurl` passed the token filter and the
+read-back -- and (B2), older than round 1 and carried since 0.20.0, an
+upper-case `HTTP_PROXY` key in the demuxer map took the relay out of the
+HLS demuxer's own opens. The lead filed B2 as D-SINK-122 (P3, L-a), chose
+FFmpeg's own ASCII fold in both mirrors (L-b), and filed round 1's guard
+proposal as F-GATE-37 (L-c); each is the lead's call under the owner's
+standing authority of 2026-11-09. Every tag below is MEASURED (run here),
+READ (in a source at the named tag, or the installed binary's own listing)
+or INFERRED.
+
+### What FFmpeg and mpv do with a key's letter case
+
+- FFmpeg n9.1, `libavutil/dict.c` (READ): `av_dict_get` compares a key
+  through `av_toupper`, ASCII only, unless the caller passes
+  `AV_DICT_MATCH_CASE`; `av_dict_set` finds an existing entry the same way
+  and REPLACES it, storing the new key's own spelling, and a NULL value
+  deletes the match.
+- `libavutil/opt.c` (READ): `av_opt_set_dict2` hands each entry to
+  `av_opt_set`, which finds the option with `av_opt_find2`, an exact
+  `strcmp`; an entry no option matches stays in the dictionary, unread.
+- `libavformat/avio.c` (READ): `prefer_libcurl` is read with
+  `av_dict_get(..., 0)`, ignoring case. MEASURED below: an upper-case key
+  chose the libcurl protocol exactly as the lower-case key did in round 1.
+- mpv v0.42.0, `demux/demux_lavf.c` (READ): the demuxer's dictionary gets
+  mpv's network options first (`mp_setup_av_network_options`: the user
+  agent, cookies, `tls_verify`, `ca_file`, `cert_file`, `key_file`,
+  `headers`, `icy`, `timeout`, `http_proxy` -- the relay's per-file pin),
+  then `rtsp_transport`, the HLS keep-alive keys, and the user's
+  `demuxer-lavf-o` map LAST (`mp_set_avdict`); the result is kept for the
+  demuxer's nested opens. So a user key that folds to one of mpv's
+  REPLACES it, and if its spelling is not FFmpeg's, no option reads it:
+  mpv's value is gone and FFmpeg's default applies.
+- mpv's own names are exact (READ): option names (`search_opt_name`,
+  `bstrcmp0`, in `options/m_config_frontend.c`), keys of a key/value list
+  (so `change-list ... remove KEY` removes only that spelling), and a
+  script's `script-opts` keys (`read_options` in `player/lua/options.lua`:
+  a plain prefix find and a table lookup, no case folding anywhere).
+
+### The measurement: relay rig R22 and R23, before and after
+
+`tests/relay_rig.py` changes, run by `scripts/dev-harness/relay-scenario.sh
+live` (the gate runs `check-tree`, the same rig): a real headless mpv 0.42.0
+with FFmpeg n9.1 inside `unshare -rn`, literal addresses only, nothing
+looked up by name, core limit 0, a scratch HOME and runtime folder, no
+display variables.
+
+- R22 gains three arms beside round 1's two: an upper-case mpv.conf line
+  (`demuxer-lavf-o=PREFER_LIBCURL=1`), an upper-case `-append` token and a
+  mixed-case token (`Prefer_LibCurl`); its map check asks for no key whose
+  ASCII-folded form is `prefer_libcurl`. Its connection accounting moved
+  into a small `Account` class, shared with R23.
+- R23 (new, D-SINK-122, R3's shape): a player started on "C1 same-host
+  302" with an upper-case `HTTP_PROXY=<a logging proxy on 11.0.0.1>` key,
+  zapped to "R3 HLS variant on this machine" -- a public master playlist
+  whose variant is on 127.0.0.1 -- in four arms: a no-key control, a
+  `--demuxer-lavf-o-append` token, an mpv.conf line, and keys another
+  client appends over IPC after the start (`HTTP_PROXY` and the three
+  pinned keys' upper-case shadows, each holding what the map holds under
+  the lower-case key), which first zaps to the all-public "C11 HLS control"
+  and accounts every connection the provider accepted against the relay's
+  upstream count. Checks: the token dropped (token arm), the map holding no
+  key that folds to `http_proxy` (and, in the shadows arm, no case shadow
+  of a pinned key), the trap on 127.0.0.1 logging nothing under `/r3/`, and
+  the logging proxy logging nothing.
+
+- **Before, MEASURED on 271bfd26's helper** (transcript
+  `relay-20261211-104234-635874.out`): relay-scenario 178 passed, 23
+  failed (rig 177 passed, 23 failed; 22 mpv and 22 relay processes started
+  and gone; crash journal 6 before and 6 after). Round 1's two R22 arms
+  green. Each upper- and mixed-case R22 arm: the map held the key as
+  written, the token was kept (only the `--rtsp-transport` warning the
+  rig's start always draws), the zap's reply was ok but time-pos did not
+  move, the provider logged `GET /c11/v.m3u8` and no segment, and mpv's log
+  held six `Protocol 'libcurl' not on whitelist` lines: so FFmpeg read the
+  upper-case key as `prefer_libcurl` (MEASURED) and the channel failed
+  closed, by the pinned protocol list alone, as round 1 measured for the
+  lower-case key (14 of the 23 failures). R23: the control green; the token
+  and mpv.conf arms left `HTTP_PROXY` in the map and the trap logged `GET
+  /r3/v.m3u8`; the shadows arm's C11 zap played with relay upstream +1 and
+  provider accepted +7 (six segment connections direct), the map kept
+  `HTTP_PROXY`, `PROTOCOL_WHITELIST`, `FORMAT_WHITELIST` and `TLS_VERIFY`,
+  and the R3 zap fetched `GET /r3/v.m3u8` from the trap too (9 failures).
+  The logging proxy logged nothing in any arm: FFmpeg used the upper-case
+  key as no proxy at all; it only took the relay's away.
+- **The released v0.21.0 (ba9306b2), MEASURED with the installed mpv
+  0.42.0** (an export, `--baseline v0.21.0`; transcript
+  `relay-20261211-104512-639793.out`): 184 passed, 17 failed (rig 183, 17;
+  22 and 22; journal 6 and 6). R10 red twice -- D-SINK-120, which 0.21.0
+  does not carry: mpv 0.42's own curl backend stays on. Every R22 arm kept
+  its key and its token (round 1 is not in 0.21.0) and every one PLAYED
+  through the relay (the two lower-case arms' log check red on mpv's own
+  `Could not set AVOption prefer_libcurl='1'`, which names the key and
+  refuses nothing); every R23 arm kept `HTTP_PROXY` in the map, and the
+  trap logged nothing. With the curl backend on, mpv's own libcurl makes the
+  HLS demuxer's nested opens through mpv's per-file `http-proxy`, the
+  relay, so FFmpeg's http and its dictionary are not on that path
+  (INFERRED from D-SINK-120's record of the backend, which says it serves
+  HLS and DASH segment opens). So on mpv 0.42 the released 0.21.0 is not
+  reached through B2; on mpv 0.41.0, which 0.20.0 and 0.21.0 were released
+  and measured on and where FFmpeg's http made those opens, INFERRED that it
+  is, as on 271bfd26: not run, mpv 0.41 is no longer installed. v0.20.0 (1321afff):
+  READ, its token words, `demuxer_names_tls`, the read-back's sets and both
+  comparisons are the same exact-spelling code; not run.
+- **After, MEASURED on the fix** (the working tree over 271bfd26, the
+  transcript's header names that commit; transcript
+  `relay-20261211-112341-672356.out`): relay-scenario 201 passed, 0 failed
+  (rig 200, 0; 22 and 22; journal 6 and 6). Every R22 arm: the token
+  dropped, no key folding to `prefer_libcurl` left, the zap plays, the
+  provider served `GET /c11/v.m3u8` and six segments, relay upstream +7 and
+  accepted +7, no other server touched, 116 log lines and none naming
+  libcurl. Every R23 arm: no key folding to `http_proxy` left, the trap and
+  the logging proxy logged nothing; the shadows arm's C11 zap +7 and +7, no
+  case shadow left.
+
+The transcripts are under the lane's scratch folder
+(`/tmp/claude-1000/d122/h/transcripts/`), which a reboot clears.
+
+### The fix
+
+- Both mirrors fold a `--demuxer-lavf-o*` token A-Z to a-z before the
+  `MPV_DEMUXER_TLS_WORDS` substring test (`ascii_fold` in
+  `bin/helper/07-player.py`, `asciiFold` in `model/mpv.mjs`, public so the
+  node suite can hold it). FFmpeg's own fold and nothing more: Python's
+  `str.lower` and JavaScript's `toLowerCase` fold U+212A KELVIN SIGN to `k`
+  (and `str.upper` folds U+0131 and U+017F to `I` and `S`), which FFmpeg's
+  `av_toupper` compare does not, so a key holding one names nothing to
+  FFmpeg and is kept. The comment that said "FFmpeg matches option names
+  exactly" says now which reads are exact (`av_opt_find`) and which are not
+  (the dictionary).
+- The read-back judges each key by its fold (`demuxer_key_unsafe`, used by
+  `demuxer_tls_unsafe` to count and by `secure_player` to remove): a key
+  that folds to one of `DEMUXER_TLS_FORBIDDEN` or `DEMUXER_FORMAT_FORBIDDEN`
+  counts in any spelling and is removed under its own spelling, which is
+  the one `change-list remove` matches; a key that folds to one of the
+  pinned keys (`DEMUXER_PINNED_KEYS`: `tls_verify`, `verify`,
+  `protocol_whitelist`, `format_whitelist`) but is spelled otherwise is a
+  case shadow and counts and is removed whatever it holds, because in a map
+  written in another order than the launch argv's -- another client's
+  runtime append, an adopted player -- it takes the pin's place in FFmpeg's
+  dictionary while the map still holds the pin and reads as pinned; and, as
+  since D-SINK-43, `tls_verify` or `verify` other than `1`. Neither prints a
+  key or a value.
+- The warning sibling (rule 15, sweep (i) below): a `--demuxer-lavf-o`
+  value whose key folds to `rtsp_transport` but is spelled otherwise
+  (`demuxer_opens_ports`, `demuxerOpensPorts`) draws the "opens ports"
+  warning whatever it holds: no rtsp option reads it, and it replaces mpv's
+  own `rtsp_transport` (tcp), so FFmpeg's default applies, every transport
+  with UDP first. Warned, as the lower-case form is, not refused.
+- `tests/fixtures/mpv-options.json`'s two comments say the words are matched
+  against the folded token and the keys judged by their fold.
+
+### The tests, and red first
+
+New and changed, each run against 271bfd26's code with the new tests and
+fixtures laid over an export of it:
+
+- `tests/fixtures/player-argv.json`, `mpvArgv`: one vector, thirteen tokens
+  -- `PREFER_LIBCURL` three ways, `HTTP_PROXY` and `Http_Proxy`,
+  `TLS_VERIFY`, `VERIFYHOST`, `PROTOCOL_WHITELIST`, `FORMAT_WHITELIST`,
+  `Seg_Format_Options` and `LISTEN_TIMEOUT` refused; `live_start_index`
+  and a key with U+212A where a k would be kept. Python
+  (`test_mpv_launch_argv_matches_every_shared_vector`): red. Node: its
+  "fixture mpvArgv rejects" red; its argv check green on 271bfd26 too, the
+  per-vector parity every vector gets (the kept tokens travel in the
+  include file).
+- `mpvHandoff`: two vectors, three spellings of `RTSP_TRANSPORT` warned and
+  one upper-case unrelated key beside a lower-case `rtsp_transport=tcp`
+  silent. The first red in both suites, the second green on both sides (a
+  control).
+- `test_mpv.DemuxerAndProfileReadingTest.test_d_sink_122_demuxer_keys_are_judged_as_ffmpeg_folds_them`
+  (new): 23 rows of `demuxer_tls_unsafe` and 7 of `demuxer_key_unsafe`.
+  On 271bfd26: failures=20 (every row that counts a folded key or a
+  shadow), errors=7 (no `demuxer_key_unsafe`); the three control rows --
+  `tls_verify=1`, allowed keys in any case, the three non-ASCII keys --
+  green on both sides.
+- `test_d_sink_122_the_fold_is_ffmpegs_ascii_fold_over_every_code_point`
+  (new): `ascii_fold` over every code point but the surrogates. Error on
+  271bfd26 (no such function); red on mutant M1.
+- `test_mpv.PinnedTlsTest.test_d_sink_122_a_key_in_another_case_is_removed_under_its_own_spelling`
+  (new): thirteen case-spelled keys in a player's map are each removed
+  under their own spelling before the loadfile, the user's other keys
+  (`LIVE_START_INDEX`, `Rtsp_Flags`, the U+212A key) kept, nothing of them
+  printed; a player that refuses the change is not loaded into. On
+  271bfd26: failures=14.
+- `test_player.ProbeTlsTest.test_d_sink_122_an_adopted_player_whose_map_holds_case_shadows_is_migrated`
+  (new): the probe removes `HTTP_PROXY`, `PREFER_LIBCURL` and three
+  shadows, says `migrated`, keeps the rest, prints none; one that refuses
+  reads `unpinned: 5`, unsafe. Red on 271bfd26.
+- `tests/Model.test.js`: three new checks -- `asciiFold` over every UTF-16
+  code unit (and that `toLowerCase` would have folded U+212A), the case
+  spellings refused and kept, and the `RTSP_TRANSPORT` warning. All three
+  red on 271bfd26.
+
+Python, the three files the change touches (`test_mpv`, `test_mpv_options`,
+`test_player`; 282 tests): on 271bfd26 failures=37 and errors=8 counting
+subtests, all of them in the six tests above; on the fix 282 OK. Node: on
+the fix 4,390 checks, 0 failures; on the export of 271bfd26 4,390 checks, 7
+failures, two of them D-REL-16's build-stamp checks, which fail on any
+export because it has no git history (round 1 measured the same on a
+pristine export), so five are the change's.
+
+One-decision mutants of the fix, each in a copy of the fixed tree (the six
+Python tests above; the whole node suite, D-REL-16's two export-only
+failures left out):
+
+| Mutant | Python | Node |
+|---|---|---|
+| M1 `ascii_fold` is `str.lower` | 4 red: the fold test, the reading table (the U+212A row), the read-back test (the U+212A key removed), the argv vector (the U+212A token refused) | 0 |
+| M2 the case-shadow clause dropped | 3 red: the reading table (10), the read-back test (5), the probe | 0 |
+| M3 a forbidden key judged by its own spelling | 3 red: the reading table (14), the read-back test (10), the probe | 0 |
+| M4 the token words matched against the raw token | 1 red: the argv vector | 0 |
+| M5 the `rtsp_transport` spelling clause dropped | 1 red: the handoff vectors | 0 |
+| M6 `secure_player` removes the folded key | 2 red: the read-back test, the probe | 0 |
+| J1 `asciiFold` is `toLowerCase` | 0 | 3 red: the fold check, the spelling check, the vector's rejects |
+| J2 `demuxerNamesTls` over the raw token | 0 | 2 red: the spelling check, the vector's rejects |
+| J3 the model's `rtsp_transport` spelling clause dropped | 0 | 2 red: the warning check, the handoff vector |
+
+Floors re-levelled in `scripts/check.sh`: node 4,383 -> 4,390, python
+3,401 -> 3,405, the relay scenario 142 -> 201.
+
+### Rule 15's sweep
+
+**(i) Every key mpv v0.42.0 puts in the demuxer's dictionary ahead of the
+user's map, and what a user key that folds to it does** (READ in
+`demux/demux_lavf.c` and `mp_setup_av_network_options` in
+`stream/stream_lavf.c` at v0.42.0; the effect is the dictionary's
+replacement above, so each verdict is INFERRED unless it says MEASURED):
+
+- `http_proxy` (the relay's per-file pin): an upper-case key took it away
+  and the nested opens went direct. D-SINK-122, MEASURED (R23); fixed.
+- `rtsp_transport` (mpv's `--rtsp-transport`, tcp by default; `tcp` for a
+  remote rtsp channel): a case-spelled key drops it, and FFmpeg's default
+  tries UDP first, so a port opens. The D-SINK-65 warning missed it; now
+  warned in both mirrors. Not refused, as the lower-case form is not; a
+  remote rtsp channel's own per-file `rtsp-transport=tcp` and
+  `rtsp_transport=tcp` are appended to the map at the load, after the
+  user's key, so the dictionary's replacement lets them win (INFERRED, not
+  measured for this spelling).
+- `tls_verify` (mpv's `--tls-verify`, pinned yes): a case-spelled key
+  drops mpv's value and n9.1's default applies, which is true (READ:
+  `ffmpeg -h protocol=tls` on the installed binary lists `tls_verify`
+  default true). Not TLS verification off. Refused and removed now anyway,
+  as a shadow.
+- `ca_file`, `cert_file`, `key_file`: the user's own files; a case-spelled
+  key drops mpv's value and FFmpeg falls back to the system store or no
+  client certificate. `ca_file`'s fold is forbidden now; the two client
+  files were never refused (functional, the user's own).
+- `user_agent`, `cookies`, `headers`, `icy`, `timeout`, `extension_picky`,
+  `sub_name`, `http_persistent`, `http_multiple`: functional only -- a
+  provider may refuse the request, or a stall may last FFmpeg's default
+  time -- and no worse than the lower-case key, which the user could always
+  set. Cleared.
+- `protocol_whitelist` and `format_whitelist` are not ahead of the map but
+  at its end (the pin block's `-append`s, which move the key to the end);
+  on the command line a user shadow written before the pin is replaced by
+  it. Written after it at runtime, a shadow would take the pin's place in
+  FFmpeg's dictionary, and `avio.c` reads the whitelist through
+  `av_dict_get` ignoring case (READ), so it would set the list FFmpeg uses
+  (INFERRED, not measured separately: R23's shadows arm carried them beside
+  `HTTP_PROXY`). Counted and removed now as shadows.
+
+**(ii) Every FFmpeg n9.1 read of these options that ignores case, beside
+the exact ones** (READ): every `av_dict_get` without `AV_DICT_MATCH_CASE`
+and every replacement in `av_dict_set` and `av_dict_copy` -- `avio.c`'s
+`prefer_libcurl` read (MEASURED, R22) and its `protocol_whitelist` and
+`protocol_blacklist` checks and sets; `mp_set_avdict` building the demuxer's
+dictionary; the HLS and DASH demuxers' `open_url` copying options into a
+nested open; http's chained options; mpv's own `nested_io_open`, which
+skips a key ignoring case when it copies the dictionary on. Exact: every
+`AVOption` lookup (`av_opt_find2`), so an entry spelled otherwise than an
+option's name sets nothing; that is what made B2 a removal rather than a
+second proxy. The helper's verdict therefore folds where FFmpeg folds and
+removes where mpv matches: judged by the fold, removed by the spelling.
+
+**(iii) The token filter's other word lists and substring tests** (READ in
+both mirrors): `MPV_SCRIPT_OPTS_WORDS` (`${`, `_command`, `_mbtn_`,
+`_wheel_`) judges `--script-opts` keys, which mpv's Lua scripts read
+exactly (`read_options`, above), so an upper-case `_COMMAND` names no
+script option and stays as it is. Cleared. `MPV_ARG_RE` takes option names
+in lower case only, so `--Demuxer-Lavf-O` is refused by its shape and mpv
+reads option names exactly. Cleared. `MPV_YTDL_OFF` and `MPV_LISTEN_QUIET`
+lower-case a VALUE with `str.lower` and `toLowerCase` to quiet a warning
+(`no`, `0`, `false`; `tcp`, `http`, `https`). Of every code point outside
+ASCII, `str.lower` takes only U+212A to an ASCII-only result (`k`; U+0130
+gives `i` and a combining dot), and no word in either set holds a `k`, so
+no value outside ASCII quiets a warning. Cleared, not changed. The relay's
+own header names (`RELAY_HEADER_NAMES`, `str.lower`) and the model's
+`headerArgs` (names held to `[A-Za-z0-9-]` first) judge HTTP header names,
+not FFmpeg keys; `str.lower` matches every ASCII spelling the fold would and
+U+212A besides, so it drops more, never fewer. Cleared. The model has no
+read-back; the helper has one remover (`secure_player`) and one counter
+(`demuxer_tls_unsafe`), both now through `demuxer_key_unsafe`. No QML file
+and no harness stub judges a key.
+
+### Round 1's records corrected
+
+F1 (the M6 row and the sentence after it), F3 (failures=13, errors=0) and
+F4 (what R22 can tell) are dated brackets in round 1's section above. F2:
+the comment on `NODE_CHECKS_MIN` in `scripts/check.sh` said three of round
+1's four new node checks were red on a00f2c58 and the fourth on a mutant;
+two were (the spelling check and the vector's rejects), with the changed
+words-equal-fixture check beside them, the list check was red on a mutant,
+and the vector's argv check was never red. Corrected there. F5:
+`scripts/dev-harness/relay-scenario.sh` said its rig's docstring lists
+R1..R20; it lists R1..R23 now.

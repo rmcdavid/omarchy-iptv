@@ -528,19 +528,50 @@ def demuxer_tls_unsafe(options: Any) -> int | None:
     D-SINK-121 (2026-12-11): and FFmpeg n9.1's `prefer_libcurl`, whatever it
     holds (DEMUXER_FORMAT_FORBIDDEN says why that set). secure_player removes
     it before every load and on adoption; a player that keeps it is not
-    loaded into, so the protocol list is not the only thing between that key
-    and every HLS and DASH open.
+    loaded into. [Round 2, 2026-12-11: that held for the lower-case spelling
+    alone, and FFmpeg reads the key ignoring ASCII case; see
+    demuxer_key_unsafe, which every entry is now judged by.]
     """
     if not isinstance(options, dict):
         return None
     count = 0 if options.get(MPV_DEMUXER_WHITELIST_KEY) == MPV_PROTOCOL_WHITELIST else 1
     count += 0 if options.get(MPV_DEMUXER_FORMATS_KEY) == MPV_FORMAT_WHITELIST else 1
     for key, value in options.items():
-        if key in DEMUXER_TLS_ON and value != "1":
-            count += 1
-        elif key in DEMUXER_TLS_FORBIDDEN or key in DEMUXER_FORMAT_FORBIDDEN:
+        if demuxer_key_unsafe(key, value):
             count += 1
     return count
+
+
+def demuxer_key_unsafe(key: Any, value: Any) -> bool:
+    """Whether one entry of a `demuxer-lavf-o` map is counted by the read-back
+    and removed by secure_player, judged by the key's ASCII-folded form
+    (D-SINK-121 and D-SINK-122, 2026-12-11, the lead's call under the owner's
+    standing authority of 2026-11-09). FFmpeg's options dictionary compares
+    keys ignoring ASCII case (av_dict_get, and av_dict_set's replacement),
+    and mpv hands it its network options first and this map after them, so:
+
+    - a key that folds to a forbidden one is unsafe in any spelling.
+      `PREFER_LIBCURL` chose the libcurl protocol as the lower-case key does
+      (measured, relay rig R22), and
+      `HTTP_PROXY` replaced the relay's per-file `http_proxy` and was itself
+      read by nothing, so the HLS demuxer's opens went out with no proxy
+      (measured, relay rig R23). It is removed under its own spelling, which
+      is how mpv's `change-list remove` matches a key (exactly);
+    - a key that folds to a pinned one (DEMUXER_PINNED_KEYS) but is spelled
+      otherwise is a case shadow, unsafe whatever it holds: in a map written
+      in another order than the launch argv's it would take the pin's place
+      in FFmpeg's dictionary while the map still read as pinned;
+    - and, as since D-SINK-43, `tls_verify` or `verify` other than "1".
+
+    Keys only are judged; the caller counts or removes, and neither prints
+    a key or a value (rule 5)."""
+    name = str(key)
+    folded = ascii_fold(name)
+    if folded in DEMUXER_PINNED_KEYS and folded != name:
+        return True
+    if name in DEMUXER_TLS_ON and value != "1":
+        return True
+    return folded in DEMUXER_TLS_FORBIDDEN or folded in DEMUXER_FORMAT_FORBIDDEN
 
 
 def profile_option_bases(by_name: dict[str, Any], name: str, seen: set[str] | None = None) -> set[str]:
@@ -784,9 +815,10 @@ def secure_player(client: MpvIpc) -> None:
     client.try_command("set_property", MPV_CURL_PROP, False)
     ok, options = client.try_command("get_property", MPV_DEMUXER_OPTS_PROP)
     if ok and isinstance(options, dict):
+        # D-SINK-121 and D-SINK-122: judged by the key's ASCII-folded form,
+        # removed under its own spelling (demuxer_key_unsafe).
         for key, value in options.items():
-            if ((key in DEMUXER_TLS_ON and value != "1") or key in DEMUXER_TLS_FORBIDDEN
-                    or key in DEMUXER_FORMAT_FORBIDDEN):
+            if demuxer_key_unsafe(key, value):
                 client.try_command("change-list", MPV_DEMUXER_OPTS_PROP, "remove", key)
         # D-SINK-55: `append` replaces that one key and keeps the user's
         # others; the comma-separated value is taken whole (measured). The

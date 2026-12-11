@@ -599,11 +599,22 @@ var MPV_RESERVED = {
 // PROTOCOL of every segment open: `tls_verify=0` played the attacker's segment
 // with both --tls-verify=yes tokens in place, and `verifyhost=<the attacker's
 // own name>` played it with a certificate valid for that name, which the
-// trailing tls_verify=1 pin cannot reach. A substring test over the raw token,
-// not a parse of mpv's key/value syntax: FFmpeg matches option names exactly,
-// so every spelling of a key (quoted, %n%-escaped, -append'ed) still carries
-// the word. The binding layer is the helper's read-back of the parsed map
-// before every load. Mirrored by MPV_DEMUXER_TLS_WORDS in the helper.
+// trailing tls_verify=1 pin cannot reach. A substring test over the token's
+// ASCII-folded text (asciiFold, model/mpv.mjs), not a parse of mpv's
+// key/value syntax: every spelling of a key (quoted, %n%-escaped,
+// -append'ed, any letter case) still carries the word. The binding layer is
+// the helper's read-back of the parsed map before every load. Mirrored by
+// MPV_DEMUXER_TLS_WORDS in the helper.
+// [D-SINK-121 and D-SINK-122, 2026-12-11, round 2 (the lead's call under the
+// owner's standing authority of 2026-11-09): this said "FFmpeg matches option
+// names exactly", true of av_opt_find and false of the options dictionary the
+// keys travel in, whose av_dict_get and av_dict_set's replacement ignore ASCII
+// case. `PREFER_LIBCURL=1` chose the libcurl protocol as the lower-case key
+// does (measured in the relay rig, R22), and `HTTP_PROXY=x` replaced
+// the relay's per-file `http_proxy`, which mpv writes into the demuxer's
+// dictionary before this map, so the HLS demuxer's opens went out with no
+// proxy (measured in the relay rig, R23). So the words are matched against
+// the token folded A-Z to a-z and nothing else, FFmpeg's own fold.]
 // D-SINK-55 (2026-10-29): and `protocol_whitelist` / `protocol_blacklist`,
 // because the pin block now gives the demuxer a protocol whitelist
 // (MPV_PROTOCOL_WHITELIST) and a user key of the same name would replace it.

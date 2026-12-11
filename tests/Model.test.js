@@ -8625,6 +8625,40 @@ checkCall("D-SINK-121: libcurl is on no protocol list the model gives the player
   },
   { lists: 3, withCurl: [] })
 
+// D-SINK-121 and D-SINK-122 (2026-12-11, round 2): FFmpeg's options
+// dictionary compares keys ignoring ASCII case (av_dict_get, and av_dict_set's
+// replacement), so `PREFER_LIBCURL` chose libcurl as the lower-case key does,
+// and `HTTP_PROXY` replaced the relay's per-file http_proxy and sent the HLS
+// demuxer's opens out with no proxy (relay rig R22 and R23 on 271bfd26). A
+// token is judged by its ASCII-folded text, FFmpeg's own fold: never
+// toLowerCase, which folds U+212A KELVIN SIGN to `k`.
+checkCall("D-SINK-121/122: asciiFold moves A-Z to a-z and leaves every other UTF-16 code unit as it is (the python mirror is held to the same over every code point)",
+  () => {
+    const bad = []
+    for (let c = 0; c <= 0xffff; c++) {
+      const ch = String.fromCharCode(c)
+      const want = c >= 0x41 && c <= 0x5a ? String.fromCharCode(c + 32) : ch
+      if (Model.asciiFold(ch) !== want) bad.push(c)
+    }
+    return { bad: bad.slice(0, 5), kelvin: Model.asciiFold("external_soc" + String.fromCharCode(0x212a)) === "external_sock",
+      lowerKelvin: ("external_soc" + String.fromCharCode(0x212a)).toLowerCase() === "external_sock",
+      mixed: Model.asciiFold("Prefer_LibCurl") }
+  },
+  { bad: [], kelvin: false, lowerKelvin: true, mixed: "prefer_libcurl" })
+checkCall("D-SINK-121/122: a --demuxer-lavf-o token is refused in any letter case (prefer_libcurl, http_proxy, a TLS key, a pinned list key); an allowed key in any case, and a key with U+212A where a k would be, are kept",
+  () => ["--demuxer-lavf-o-append=PREFER_LIBCURL=1", "--demuxer-lavf-o=Prefer_LibCurl=1",
+    "--demuxer-lavf-o-append=HTTP_PROXY=http://p.test:3128", "--demuxer-lavf-o=Http_Proxy=",
+    "--demuxer-lavf-o-append=TLS_VERIFY=0", "--demuxer-lavf-o-append=PROTOCOL_WHITELIST=file,http",
+    "--demuxer-lavf-o-append=FORMAT_WHITELIST=sdp", "--demuxer-lavf-o-append=LISTEN_TIMEOUT=5",
+    "--demuxer-lavf-o=LIVE_START_INDEX=-1", "--demuxer-lavf-o-append=external_soc" + String.fromCharCode(0x212a) + "=1"]
+    .map(t => Model.splitMpvArgs(t).rejected.length),
+  [1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
+checkCall("D-SINK-122's sibling: a key that folds to rtsp_transport but is spelled otherwise is told it opens ports, whatever it holds; FFmpeg's own spelling of tcp stays silent",
+  () => ["--demuxer-lavf-o=RTSP_TRANSPORT=tcp", "--demuxer-lavf-o-append=Rtsp_Transport=http",
+    "--demuxer-lavf-o=LIVE_START_INDEX=-1,rtsp_transport=tcp", "--demuxer-lavf-o-remove=RTSP_TRANSPORT"]
+    .map(t => Model.mpvArgWarnings([t]).length),
+  [1, 1, 0, 0])
+
 // ---- MPV_RESERVED (ARCHITECTURE-PLAYER.md 4.12, plus D-SINK-2) ----
 const RESERVED_ADDED = ["--log-file", "--dump-stats", "--stream-record", "--save-position-on-quit", "--watch-later-dir", "--osd-msg1", "--osd-msg2", "--osd-msg3", "--term-status-msg", "--screenshot-template"]
 // D-SINK-2 added an eleventh, `--include`: it loads a config file, and a

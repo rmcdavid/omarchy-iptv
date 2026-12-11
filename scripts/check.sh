@@ -1054,10 +1054,20 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 4379 -> 4383 on 2026-12-11 (D-SINK-121, dsink121): a --demuxer-lavf-o
 # token naming libcurl (FFmpeg n9.1's prefer_libcurl) is refused in every
 # spelling, the shared argv vector's refusals beside it, and libcurl is on
-# no protocol list the model writes -- red on a00f2c58's model (three of
-# the four; the fourth, the list's, on a mutant that adds libcurl to it)
-# (docs/QA-RESULTS.md, "D-SINK-121").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4383}
+# no protocol list the model writes. [Round 2, the recheck's F2: this said
+# three of the four new checks were red on a00f2c58's model. Two were, the
+# spelling check and the vector's rejects, with the changed words-equal-
+# fixture check beside them; the list check was red on a mutant that adds
+# libcurl to it; and the vector's argv check, the parity every vector gets,
+# was never red.] (docs/QA-RESULTS.md, "D-SINK-121").
+# 4383 -> 4390 on 2026-12-11 (D-SINK-121 and D-SINK-122, round 2): a token
+# is judged by its ASCII-folded text, FFmpeg's own fold -- asciiFold over
+# every UTF-16 code unit, the case spellings refused and kept, a key that
+# folds to rtsp_transport warned -- with a shared argv vector (its argv and
+# rejects checks) and two handoff vectors; on 271bfd26's model five red, the
+# vector's argv check and the silent handoff vector green on both sides
+# (docs/QA-RESULTS.md, "D-SINK-121 and D-SINK-122").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4390}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1882,7 +1892,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4383}
 # protocol list the helper gives the player -- the first three red on
 # a00f2c58's helper, the fourth on a mutant that adds libcurl to the rtsp
 # list (docs/QA-RESULTS.md, "D-SINK-121").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3401}
+# 3401 -> 3405 on 2026-12-11 (D-SINK-121 and D-SINK-122, round 2): the
+# read-back judging each key by its ASCII-folded form (the reading table),
+# the fold over every code point, a key in another case removed under its
+# own spelling before the load, and the probe migrating an adopted player
+# whose map holds case shadows -- all four red on 271bfd26's helper
+# (docs/QA-RESULTS.md, "D-SINK-121 and D-SINK-122").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3405}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2032,7 +2048,16 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # helper answers 133 passed, 9 failed (the key kept, every segment refused
 # against the protocol list, the token not dropped), the fix 142 passed
 # (docs/QA-RESULTS.md, "D-SINK-121").
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-142}
+# 142 -> 201 on 2026-12-11 (D-SINK-121 and D-SINK-122, round 2): R22's
+# upper- and mixed-case arms, and R23, an upper-case HTTP_PROXY key in the
+# demuxer map from a token, an mpv.conf line and another client's runtime
+# append (with the pinned keys' case shadows), zapped to a public HLS
+# master whose variant is on this machine, beside a no-key control;
+# 271bfd26's helper answers 178 passed, 23 failed (the upper-case
+# prefer_libcurl kept and chosen, the variant fetched from the trap past
+# the relay), the fix 201 passed (docs/QA-RESULTS.md, "D-SINK-121 and
+# D-SINK-122").
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-201}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in

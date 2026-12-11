@@ -616,6 +616,7 @@
         "mpvArgsTooLongWarning",
         "mpvTokenWritable",
         "demuxerNamesTls",
+        "asciiFold",
         "scriptOptsRefused",
         "mpvRejectedLine",
         "mpvRejectedName",
