@@ -41472,3 +41472,26 @@ walker reads the tree and hears no event. S6 and S7 pin the tree sizes of
 the five stages as first measured; backkept holds one node fewer than
 backgrown, not looked into (D-A11Y-18's cache rows are the likely reason,
 read and not measured).
+
+## F-GATE-36: the citation check reads the checked-out history (the daily run, 2026-12-11)
+
+The full gate on the fh144 branch (dea78bf0, off dev 04647710) read
+`check.sh: FAILED` on one test of 3,388,
+`test_every_citation_has_one_entry_and_every_entry_is_found`: lines 624
+and 630 of docs/OMARCHY-PLUGIN-CONTRACT.md cite `Delivery.js`, "a name the
+host and this repository share, with no recorded reading", and the two
+entries for those citations were "found 0 times". The branch changes
+neither that document nor the manifest. `git log --all --diff-filter=A
+--name-only -- '*Delivery.js'` names one commit, 30939cb5 on the dh20
+branch (the lead's D-HOST-20 round, not merged), which adds
+tests/fixtures/notify-hosts/4.6.0/nonascii/Delivery.js. The check's
+`history_basenames` read `git log --all`, and every worktree of a
+repository shares its refs.
+
+| run | what | verdict |
+|---|---|---|
+| H1 | the new `HistoryCase` on the `--all` reader | 1 of 2 red: on the trunk the names read `Kept.js`, `Gone.js` and the side branch's `Side.js` |
+| H2 | `python3 -m unittest tests.test_host_citations` with the reader asking for HEAD, the dh20 branch still present | 45 tests, OK |
+
+The second test of the two is a control that cannot go red on this
+change: a folder that is no repository still answers None.

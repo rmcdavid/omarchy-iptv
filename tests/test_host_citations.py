@@ -44,7 +44,8 @@ authority of 2026-11-09, HC23):
   shift check below;
 - the join runs both ways: an entry found a different number of times than
   its `count` is red, an unreached entry included;
-- a name the host and this repository share (tracked now or in its history,
+- a name the host and this repository share (tracked now or in the
+  checked-out history,
   or a file of `removedOwnFiles`, name -> why) is AMBIGUOUS, and a document
   citing it bare needs a recorded reading in `readings` (doc, name,
   "own:path" or "host:path", why; an optional `context` for a per-citation
@@ -150,10 +151,14 @@ def shipped_files(root):
 
 
 def history_basenames(root):
-    """Every basename this repository has tracked on any ref, or None
-    without git."""
+    """Every basename the checked-out history has tracked, or None without
+    git. HEAD's history, not every ref's (F-GATE-36): read with `--all`, a
+    branch this tree has not merged gave it its names, and a host fixture
+    committed on one (`Delivery.js`, 2026-12-11) turned every other
+    worktree's gate red on documents that tree had not changed. A branch's
+    names join this history when it is merged."""
     try:
-        out = subprocess.run(["git", "-C", root, "log", "--all", "--name-only", "--format="],
+        out = subprocess.run(["git", "-C", root, "log", "HEAD", "--name-only", "--format="],
                              capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -1138,6 +1143,50 @@ class ScannerFormsCase(unittest.TestCase):
             "the omarchy CLI and `config` 12 are words, not files",
         ]))
         self.assertEqual([("shell.qml:12", "12", "colon")], got)
+
+
+class HistoryCase(unittest.TestCase):
+    """F-GATE-36: the repository's names are those of the checked-out
+    history, so the verdict on a tree does not turn on a branch that tree
+    has not merged."""
+
+    def git(self, root, *args):
+        subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"] + list(args),
+                       check=True, capture_output=True)
+
+    def test_a_name_only_another_branch_tracks_is_not_this_trees(self):
+        tmp = __import__("tempfile").mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, tmp)
+        self.git(tmp, "init", "-q", "-b", "trunk")
+        for name in ("Kept.js", "Gone.js"):
+            with io.open(os.path.join(tmp, name), "w", encoding="utf-8") as fh:
+                fh.write(u"x\n")
+        self.git(tmp, "add", "Kept.js", "Gone.js")
+        self.git(tmp, "commit", "-q", "-m", "one")
+        self.git(tmp, "rm", "-q", "Gone.js")
+        self.git(tmp, "commit", "-q", "-m", "two")
+        self.git(tmp, "checkout", "-q", "-b", "side")
+        with io.open(os.path.join(tmp, "Side.js"), "w", encoding="utf-8") as fh:
+            fh.write(u"x\n")
+        self.git(tmp, "add", "Side.js")
+        self.git(tmp, "commit", "-q", "-m", "three")
+        self.git(tmp, "checkout", "-q", "trunk")
+        self.assertEqual({"Kept.js", "Gone.js"}, history_basenames(tmp))
+        self.git(tmp, "checkout", "-q", "side")
+        self.assertEqual({"Kept.js", "Gone.js", "Side.js"}, history_basenames(tmp))
+
+    def test_a_folder_that_is_no_repository_has_no_history(self):
+        tmp = __import__("tempfile").mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, tmp)
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(tmp))
+        saved = dict(os.environ)
+        os.environ.update(env)
+        try:
+            self.assertIsNone(history_basenames(tmp))
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
 
 
 class SyntheticJoinCase(unittest.TestCase):
