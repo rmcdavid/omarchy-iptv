@@ -871,6 +871,24 @@ text events reach no EditableText object rests on two things: the Qt 6.12.0
 sources, and the absence of any EditableText ancestor in the shipped QML and the host kit
 it sits in.]
 
+**[2026-12-11, D-HOST-21: both things read again, for Qt 6.12.1 and the
+4.6.0 host.** The first, READ at the v6.12.1 tag through WebFetch of the
+GitHub mirror: `QQuickTextInputPrivate::internalSetText` raises
+`QAccessibleTextUpdateEvent(acc, 0, oldText, m_text)`, the raw text, to
+`findAccessible(q, QAccessible::EditableText)`, which walks QObject parents
+from the input itself and stops on an existing attached object whose role
+matches, or on an object whose `action` property holds one (a stop the
+records had not named), and never asks `ignored`, line for line as at
+v6.12.0; qtbase v6.12.1's AT-SPI adaptor still sends the whole removed and
+inserted strings. Only whole-text writes raise the event; a typed edit
+raises a cursor event, which carries a position. The second, a fresh grep:
+no EditableText role under the 4.6.0 host kit's shell folder, and no
+`action` property or Action object in the shipped QML. New in 6.12.1,
+`c3be23d` wires value and cursor-position change events for a role given
+from QML; INFERRED to carry no text of the plugin's, the function that
+decides the drawn field's role at construction not read.
+docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
+
 ## 11. Why the bus shows a hidden item view's delegates (2026-12-03)
 
 D-A11Y-13 and D-A11Y-16; the investigation wf_bf15fa27-ba5 (a source reader,
@@ -896,6 +914,9 @@ view's next full layout**, and a hidden view's in-viewport delegates are
 published at every layout. The source reading is READ (WebFetch of v6.12.0
 and dev, both unconditional), and its store was located in the installed
 library by disassembly (RAN).
+**[2026-12-11, D-HOST-21: READ again at v6.12.1, the same; the file's
+newest commit is `01cd43d` at both tags, and the ListView, GridView and
+ItemView commits between them touch none of these paths.]**
 
 **The evidence, RAN in a nested headless cage on a private D-Bus:**
 - a hardware watchpoint on the delegate's bit names that one store as the

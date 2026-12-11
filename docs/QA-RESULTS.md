@@ -42035,3 +42035,330 @@ D-A11Y-14 and D-REL-16, the delegate roots' `ignored` lines in D-A11Y-16,
 the model's two readers in the November security rounds). The run has
 exited non-zero on a SKIPPED mutant since round 4e, and nothing ran it: it
 needs a compositor, so it is no gate step.
+
+## D-HOST-21 (1)-(3): FFmpeg n9.1's and Qt 6.12.1's sources (the read round, 2026-12-11)
+
+Three readers, read-only, on dev 14737e37 (the FFmpeg network layer, the
+FFmpeg demuxers, and Qt), written into the records by the dh21 lane. The
+owner's desk, live install and player were not touched.
+
+**How it was read, and what that is worth.** Every reading is of source
+text fetched with WebFetch, which hands the page to a model that quotes
+lines back: nothing was compared byte for byte, long files were read in
+parts (mov.c, mpegts.c and matroskadec.c among them), and a quoted line may
+be paraphrased. Nothing was run: no mpv, no FFmpeg, no quickshell, no cage,
+no resolver query of any kind. The installed libraries were read only for
+their strings and dynamic section (`readelf`), and package versions with
+`pacman -Q`. Labels: READ (the source at the named tag), INFERRED, UNREAD.
+
+- FFmpeg: git.ffmpeg.org answered with a bot-protection page and was not
+  retried or worked around. Every FFmpeg source was read from the GitHub
+  mirror at the tags n9.0.2 and n9.1 (INFERRED that the mirror's tags carry
+  the same trees). GitHub would not render the n9.0.2...n9.1 compare (3,197
+  commits, 2,607 files), so files were compared one by one, side by side or
+  through their per-file history since 2026-06-20 (the 9.0 branch was cut on
+  2026-06-26). A network-relevant file outside those read can hold a change
+  this round did not see.
+- Qt: qtdeclarative's and qtbase's upstream tags v6.12.0 and v6.12.1 on the
+  GitHub mirror. Arch's qt6-declarative and qt6-base 6.12.1-1 (installed,
+  `pacman -Q`) may carry distribution patches; their build files were not
+  read. 6.12.0's readings in the records were of upstream tags too.
+
+URL prefixes in the tables, each followed by a tag (or a commit) and a path:
+`ff:` https://raw.githubusercontent.com/FFmpeg/FFmpeg/, `ffh:`
+https://github.com/FFmpeg/FFmpeg/commits/ (a per-file history page; `?since=2026-06-20`
+where marked "since"), `ffc:` https://github.com/FFmpeg/FFmpeg/commit/,
+`mpv:` https://raw.githubusercontent.com/mpv-player/mpv/v0.42.0/, `qd:`
+https://raw.githubusercontent.com/qt/qtdeclarative/, `qb:`
+https://raw.githubusercontent.com/qt/qtbase/, `qdh:`
+https://github.com/qt/qtdeclarative/commits/, `qbh:`
+https://github.com/qt/qtbase/commits/, `qdc:`
+https://github.com/qt/qtdeclarative/commit/, `qbc:`
+https://github.com/qt/qtbase/commit/. `lavf/` is `libavformat/`.
+
+**The outcome.** No reading weakens a pin, so no id was filed. Every claim
+the records rest on reads the same at n9.1 and v6.12.1, or changed only by
+tightening, except where a source was not read (the UNREAD lists below).
+One new surface bears on a sink: FFmpeg n9.1's own `libcurl` protocol,
+chosen by the URLContext option `prefer_libcurl`, compiled into the
+installed libavformat, and held off, INFERRED, by the pinned protocol list.
+State: (2) done; (3) done as a reading, the middle-click paste still not
+measured; (1) open for what was not read.
+
+### (1) FFmpeg n9.1: the network layer
+
+| claim | where recorded | n9.0.2 reading | n9.1 reading | verdict | URL |
+|---|---|---|---|---|---|
+| FFmpeg hands the resolver a stream host's own bytes: no AI_IDN, no lowercasing, no percent-decoding, so the NFKD fold belongs to the helper's own lookups and the validators | CLAUDE.md rule 5 (the D-SINK-86..92 bracket); ARCHITECTURE-PLAYER 19.2; bin/helper/08-player-verbs.py `stream_lookup_name` | READ: tcp.c `tcp_open` sets AF_UNSPEC and SOCK_STREAM, ORs AI_PASSIVE only under `listen`, calls `getaddrinfo(hostname, portstr, &hints, &ai)`; ip.c `ff_ip_resolve_host` sets `ai_flags = flags` and calls `getaddrinfo(node, service, &hints, &res)` | READ: both functions identical line for line; no AI_IDN, no folding or decoding before getaddrinfo; network.c has no getaddrinfo call and no AI_ flag | same | ff: n9.1 and n9.0.2 lavf/tcp.c, lavf/ip.c; ff: n9.1 lavf/network.c |
+| udp's and rtp's `sources` and `block` are split by `av_get_token` at `,` and each entry goes to `ff_ip_resolve_host` with flags 0; nothing handles brackets, so a bracketed literal reaches the resolver as a name | QA-RESULTS "D-SINK-87 and D-SINK-88 (2026-11-08)" and "D-SINK-87 and D-SINK-88, the review of 3ba4044"; the D-SINK-90, -91 and -92 rows; bin/helper/02-sources.py (the D-SINK-87 block's reading 3) | READ: ip.c `ip_parse_addr_list`: `av_get_token(&buf, ",")`, then `ff_ip_resolve_host(log_ctx, host, 0, SOCK_DGRAM, AF_UNSPEC, 0)` | READ: ip.c identical (`ip_parse_addr_list`, `ff_ip_parse_sources`, `ff_ip_parse_blocks`, `ff_ip_resolve_host`); udp.c's and rtpproto.c's source and block parsing the same lines | same | ff: n9.1 and n9.0.2 lavf/ip.c, lavf/udp.c, lavf/rtpproto.c |
+| FFmpeg reads a query option's NAME only up to a decoded NUL (`sources%00x` is `sources`; `mode%00=listener`, `localport%00=` their bare names) | the D-SINK-90 row; QA-RESULTS, "D-SINK-87 and D-SINK-88, the review of 3ba4044"; bin/helper/02-sources.py `stream_params`; CLAUDE.md rule 5 | READ: utils.c `find_opt`: `char decoded_name[128]`, `ff_urldecode_len(..., 1)`, `av_opt_find(obj, decoded_name, NULL, 0, 0)`; urldecode.c decodes `%00` too, and refuses when `dest_len <= url_len` | READ: `find_opt`, `ff_parse_opts_from_query_string`, `urldecode` and `ff_urldecode_len` identical | same | ff: n9.1 and n9.0.2 lavf/utils.c, lavf/urldecode.c |
+| A query value over `optval[512]` is EINVAL; an unknown name is skipped with its value undecoded; a value-less option that is not a bool or `listen` is EINVAL; `av_opt_find` is case-sensitive; udp and rtp fail on the parse before the source parse | QA-RESULTS "D-SINK-89 to D-SINK-92 (2026-11-09)", the residual restated (the review of 6371c67) | READ: utils.c `char optval[512]`, the split on `=&`, unknown names skipped, the length EINVAL | READ: utils.c identical; udp.c and rtpproto.c parse the query before the sources and blocks. udp.c's one change is `fifo_size`'s default and its guard (HAVE_PTHREAD_CANCEL to HAVE_THREADS; 64b0e18 and 34370c0, 2026-10-17, n9.1 only by its history): the receive thread's buffering, not where a socket connects or binds | same | ff: n9.1 lavf/utils.c; ff: n9.1 and n9.0.2 lavf/udp.c; ffh: n9.1/libavformat/udp.c |
+| `ff_url_join` brackets a host only when getaddrinfo with AI_NUMERICHOST answers AF_INET6, so rtp's `build_udp_url` hands udp an IPv6 literal whose zone is not a number unbracketed | the D-SINK-91 row; QA-RESULTS "D-SINK-89 to D-SINK-92 (2026-11-09)"; bin/helper/02-sources.py (the D-SINK-91 comment) | READ: url.c `ff_url_join` with `ai_flags = AI_NUMERICHOST`, brackets on AF_INET6 only; rtpproto.c `build_udp_url` | READ: url.c's eight functions identical, and the whole of rtpproto.c (`build_udp_url`, `rtp_open`) | same | ff: n9.1 and n9.0.2 lavf/url.c, lavf/rtpproto.c |
+| `av_url_split` ends the authority at `/`, `?` or `#`, takes the userinfo to the LAST `@`, reads `[host]` when `]` precedes the end, else cuts the host at the first `:` and reads the port with atoi | QA-RESULTS "D-SINK-87 and D-SINK-88 (2026-11-08)"; bin/helper/12-relay.py `relay_upstream` | READ: utils.c `av_url_split` | READ: identical | same | ff: n9.1 and n9.0.2 lavf/utils.c |
+| The parameters that make the player listen or bind (tcp `listen`, `listen_timeout`, `local_port`, `local_addr`; udp `localport`, `local_port`, `localaddr`, `reuse`, `reuse_socket`; rtp's local ports; srt `mode=listener`, unknown options refused; rtsp `listen_timeout > 0` implying listen; rtmp `listen`) are what LISTEN_PARAMS and DEMUXER_FORMAT_FORBIDDEN cover | ARCHITECTURE-PLAYER 19.1; bin/helper/02-sources.py `LISTEN_PARAMS`; bin/helper/07-player.py `DEMUXER_FORMAT_FORBIDDEN`; QA-RESULTS, "D-SINK-87 and D-SINK-88, the review of 3ba4044" (libsrt) | READ: tcp.c's and udp.c's option tables; `libsrt_open` parses with `ff_parse_opts_from_query_string(s, p, 0)` and `libsrt_setup` sets AI_PASSIVE for the listener; rtspdec.c `rtsp_read_header`: `if (rt->initial_timeout > 0)` then RTSP_FLAG_LISTEN set in `rtsp_flags`; `rtsp_listen` joins `?listen&listen_timeout=%d`; rtsp.c `listen_timeout` writes `initial_timeout`, default -1 | READ: tcp.c's table identical, udp.c's too (only `fifo_size`'s guard), rtpproto.c identical; libsrt.c the same parse, AI_PASSIVE and `srt_bind` for rendezvous; rtspdec.c and `rtsp_listen` the same lines; rtsp.c `ff_rtsp_options` the same (`rtsp_flags` filter_src, listen, prefer_tcp, satip_raw; `rtsp_transport` udp, tcp, udp_multicast, http, https); rtmpproto.c `rtmp_open`: `if (rt->listen_timeout > 0)`, the tcp URL `?listen&listen_timeout=%d&tcp_nodelay=%d`. No new listening name. INFERRED: LISTEN_PARAMS still names every listening and binding option these tables carry | same | ff: n9.1 lavf/tcp.c, udp.c, rtpproto.c, libsrt.c, rtspdec.c, rtsp.c, rtmpproto.c; ff: n9.0.2 lavf/libsrt.c, rtspdec.c, rtsp.c |
+| rtsp reads no option from its URL; its control connection is tcp with only `?timeout=`, its HTTP tunnel http(s) built with the URL's auth | QA-RESULTS "D-SINK-87 and D-SINK-88 (2026-11-08)" (the rule-15 sibling search) | READ: rtsp.c `ff_rtsp_connect`: no option list, no `strrchr(path, '?')`, no query loop; the tunnel `ff_url_join(httpname, ..., https_tunnel ? "https" : "http", auth, host, port, "%s", path)` with `ffurl_alloc` and `ffurl_connect`; the control `ff_url_join(tcpname, ..., lower_rtsp_proto, ...)` with `ffurl_open_whitelist` | READ: the same; the control URL is joined with `?timeout=%"PRId64`. The last 10,841 characters of n9.1's rtsp.c and the last 8,720 of n9.0.2's were past WebFetch's window, UNREAD | same | ff: n9.1 and n9.0.2 lavf/rtsp.c |
+| rtsp's 3xx is refused because the protocol list holds no `rtsp`: the redirect goes through `ff_format_check_set_url`, which checks the location's scheme against `protocol_whitelist` | ARCHITECTURE-PLAYER 19.2 and 20.5; 4.12.2's rtsp row | READ: `if (reply->status_code >=300 && reply->status_code < 400 && s->iformat)`; on a cross-origin location the auth and `auth_state` cleared (`rtsp_url_same_origin`), then `ff_format_check_set_url(s, reply->location)`; avformat.c `ff_format_check_set_url` returns EINVAL for a scheme off the list | READ: the same block plus a cap, `if (redirects++ >= 8 /* MAX_RTSP_REDIRECTS */)` giving EIO (f5d4fd1, 2026-10-09); `ff_format_check_set_url` identical. 9a78c05 (2026-11-15) refuses CR and LF in the request URL, in `ff_rtsp_send_cmd_with_content_async`, not in `ff_rtsp_connect` | changed, harmless (tighter; still checked against the list) | ff: n9.1 and n9.0.2 lavf/rtsp.c, lavf/avformat.c; ffh: n9.1/libavformat/rtsp.c |
+| rtmp reads only `slist=` from its query and its listen is its own option; rtmp and srt have no redirect FFmpeg follows | QA-RESULTS "D-SINK-87 and D-SINK-88 (2026-11-08)" (the sibling search); ARCHITECTURE-PLAYER 20.5 | as recorded (READ at n9.0.2 by the earlier search); not fetched this round | READ: `rtmp_open`: `qmark = strchr(path, '?'); if (qmark && strstr(qmark, "slist="))`; the lower protocol ffrtmphttp, tls, ffrtmpcrypt or tcp; neither `ff_parse_opts_from_query_string` nor `av_find_info_tag` in the first 100,000 of 112,641 characters, the rest UNREAD. History after the 9.0 branch: 8d6ad74 (2026-10-18), a llnw challenge without a nonce refused. libsrt.c READ the same at both tags. INFERRED: unchanged for this claim, from the history, not a side-by-side read | same | ff: n9.1 lavf/rtmpproto.c; ffh: n9.1/libavformat/rtmpproto.c; ff: n9.1 and n9.0.2 lavf/libsrt.c |
+| FFmpeg reads the proxy from the environment as lowercase `http_proxy` and `no_proxy` only, through `getenv_utf8`, and uses it only when it starts with `http://`; https goes to tls with `use_proxy = 0`, and tls.c reads the same two names | ARCHITECTURE-PLAYER 20.4 and 20.6; bin/helper/01-core.py `PLAYER_PROXY_ENV`; bin/helper/12-relay.py `relay_upstream`; CLAUDE.md rule 5 (the relay) | READ: http.c `http_open_cnx_internal`: `env_http_proxy = getenv_utf8("http_proxy")`, `proxy_path = s->http_proxy ? s->http_proxy : env_http_proxy`, `env_no_proxy = getenv_utf8("no_proxy")`, `use_proxy = !ff_http_match_no_proxy(env_no_proxy, hostname) && proxy_path && av_strstart(proxy_path, "http://", NULL)`; tls.c `ff_tls_open_underlying` the same on `c->underlying_host` | READ: the same lines in http.c and tls.c; their only `getenv_utf8` names are `http_proxy` and `no_proxy` | same | ff: n9.1 and n9.0.2 lavf/http.c, lavf/tls.c |
+| The relay transcribes `ff_http_match_no_proxy` and `match_host_pattern`: `*` matches every host; one leading `*`, then one leading `.`, stripped; a pattern matches the host's end, is no longer than it, and matches on equal length or after a `.`; the list split on `" ,"` | bin/helper/12-relay.py `relay_no_proxy_match`, `_relay_host_pattern`; ARCHITECTURE-PLAYER 20.6; tests/fixtures/relay-no-proxy.json; the D-SINK-120 row's open note | READ: network.c `match_host_pattern`, `ff_http_match_no_proxy` | READ: both identical line by line; network.c's commits after the 9.0 branch (fe38a1e, the init return convention; 2f74158 and 33f37ed, the wakeup channel) touch neither | same | ff: n9.1 and n9.0.2 lavf/network.c; ffh: n9.1/libavformat/network.c |
+| FFmpeg never resolves a proxied target: plain http sends an absolute-form request to the proxy's host and port; https and rtmps go through tls's httpproxy CONNECT, whose target is text; TLS stays end to end, checked against the name | ARCHITECTURE-PLAYER 20.1 and 20.9; bin/helper/12-relay.py (its header); the D-SINK-102 row; CLAUDE.md rule 5 (the relay) | READ: `http_open_cnx_internal` under `use_proxy`: the target is the absolute URL with no auth, the lower tcp URL the proxy's; tls.c builds `httpproxy://auth@proxyhost:port/host:port`; `http_proxy_open` connects tcp to the proxy and sends `CONNECT <path> HTTP/1.1` | READ: the same three paths, and two refusals: `http_proxy_open` refuses a CONNECT target holding a byte at or below space or 0x7f (1efed00), `http_open_cnx_internal` refuses a hostname holding CR or LF (bba8850). Neither looks the target up | changed, harmless (refusals only) | ff: n9.1 and n9.0.2 lavf/http.c, lavf/tls.c; ffh: n9.1/libavformat/http.c |
+| A redirect hop is a new request: http.c closes the connection and redoes the open, so the proxy decision and the `no_proxy` match are taken again on every hop, and the protocol list is checked on a redirect | ARCHITECTURE-PLAYER 20.5 | READ: on 301, 302, 303, 307 or 308 with a location, `ffurl_closep(&s->hd)` and `goto redo` into `http_open_cnx_internal`, which re-reads the environment; the history holds 23c8123 (the white and black lists checked on redirects) and b9227d4 (a redirect's protocol must be http or https) | READ: the same close-and-redo through `is_redirect()`, the same five codes; n9.1 adds an `end_is_eof` parameter, resets `s->http_code` before each request and restores `filesize`; the redirect cache's path passes the new reuse check (next row) | same | ff: n9.1 and n9.0.2 lavf/http.c; ffh: n9.0.2/libavformat/http.c |
+| FFmpeg reuses a (proxy) connection only for the same host and port | ARCHITECTURE-PLAYER 20.5 | READ: `ff_http_do_new_request2` refuses reuse when the protocol, the host (strncmp) or the port of `s->location` and the new URI differ. Not seen by the record: `http_open_cnx_internal` reused an existing `s->hd` with no check at all, the path n9.1's ac064d3 names as a credential disclosure, a regression from e03b034 ("re-use keep-alive connection for small seeks"), which is in n9.0.2's history | READ: `ff_http_do_new_request2` unchanged; `http_open_cnx_internal` now joins the lower URL and closes `s->hd` when `strcmp(s->hd->filename, buf)` differs (ac064d3, 2026-11-15, a pick of b66d2ac). INFERRED: through the relay plain http's lower URL is the relay's own, so a kept connection to it can still carry a request for another target, absolute-form, which the relay judges, closing both sides on a change of host or port; https's lower URL is `tls://target:port`, so a change of target now closes it. INFERRED: n9.0.2's path could reuse only a connection to a host the relay had judged, so no destination rule was bypassed | changed, harmless (tighter; the record's n9.0.2 reading was incomplete) | ff: n9.1 and n9.0.2 lavf/http.c; ffc: ac064d3 |
+| aviobuf.c's `ffio_copy_url_options` copies `http_proxy` (with headers, user_agent, cookies, referer, rw_timeout, icy) into nested opens, so a load's per-file proxy token reaches HLS and DASH playlists, segments and keys | ARCHITECTURE-PLAYER 20.5 | READ: the list `headers`, `user_agent`, `cookies`, `http_proxy`, `referer`, `rw_timeout`, `icy` | READ: the same list with `prefer_libcurl` added | changed, harmless (the token still copied; the added key is the new surface below) | ff: n9.1 and n9.0.2 lavf/aviobuf.c |
+| The relay connects as `ff_connect_parallel` does: up to three attempts in flight, 200 ms apart, families interleaved | ARCHITECTURE-PLAYER 20.1; bin/helper/03-io-playlist.py (`connect_staggered`); the D-SINK-102 row | READ: network.c `#define NEXT_ATTEMPT_DELAY_MS 200`, `ff_connect_parallel`, `start_connect_attempt`, `interleave_addrinfo`; tcp.c calls `ff_connect_parallel(ai, s->open_timeout / 1000, 3, h, &fd, customize_fd, s)` | READ: the same define and `next_attempt_us` line; the three functions match line for line; tcp.c's call identical | same | ff: n9.1 and n9.0.2 lavf/network.c; ff: n9.1 lavf/tcp.c |
+| FFmpeg's TLS options default to verifying (`tls_verify`, `verify` default 1); 16 TLS keys, over which MPV_DEMUXER_TLS_WORDS and DEMUXER_TLS_FORBIDDEN are built; tls reads its own URL's query, but http.c and rtmpproto.c build it without one | ARCHITECTURE-PLAYER 4.5.1 (the D-SINK-68 note); QA-RESULTS "D-SINK-120" ("the same 16 on n9.1") and "D-HOST-19"; bin/helper/07-player.py | READ: tls.h's 16 options (listen, http_proxy, external_sock, use_srtp, mtu, cert_pem, key_pem, ca_file, cafile, tls_verify, verify, cert_file, cert, key_file, key, verifyhost); `ff_tls_open_underlying` parses its query with `ff_parse_opts_from_query_string(c, p, 1)` | READ: tls.h the same 16 names and defaults; tls.c's four functions the same; http.c joins tls URLs with no query; rtmpproto.c `ff_url_join(buf, ..., "tls", NULL, hostname, port, NULL)` | same | ff: n9.1 and n9.0.2 lavf/tls.h, lavf/tls.c; ff: n9.1 lavf/rtmpproto.c |
+| No SNI for a numeric host; the gnutls backend verifies the peer when `verify` is set | ARCHITECTURE-PLAYER 20.8 | as recorded (READ in tls.c and tls_gnutls.c); n9.0.2's tls_gnutls.c not fetched this round | READ: `if (!s->listen && !s->numerichost) gnutls_server_name_set(...)`; verify flags set by `s->verify`; `if (s->verify)` to `gnutls_certificate_verify_peers2`. The one commit after the 9.0 branch, 39cfc74 (2026-10-01), READ: AVERROR_EXIT in the write callbacks only. The installed libavformat links libgnutls.so.30 (`readelf`). INFERRED: unchanged | same | ff: n9.1 lavf/tls_gnutls.c; ffh: n9.1/libavformat/tls_gnutls.c; ffc: 39cfc74 |
+| http.c reads no option from its URL's query; its options come only from the AVOption dictionary | QA-RESULTS "D-SINK-87 and D-SINK-88 (2026-11-08)" (the sibling search) | READ: neither `ff_parse_opts_from_query_string` nor `av_find_info_tag`; 40 options, among them `listen`, `http_proxy`, `max_redirects` | READ: neither call; the same 40 options in the same order and types (`metadata`, the one dictionary, flagged export) | same | ff: n9.1 and n9.0.2 lavf/http.c |
+| FFmpeg builds `Authorization: Basic` only after a 401 challenge, so a core of a player that met no challenge holds no Basic form | ARCHITECTURE-PLAYER section 6 (the core-dump note); CLAUDE.md rule 5 (the core dump) | as recorded (read in http.c); n9.0.2's httpauth.c not fetched | READ: httpauth.c `ff_http_auth_create_response` builds Basic only under `state->auth_type == HTTP_AUTH_BASIC` (base64 of the urldecoded auth); the Digest branch refuses CR or LF in the username or path; the commits after the 9.0 branch (e31413f, SHA-256 Digest; 5b72712, no CR or LF in the Digest header) are Digest only. UNREAD: where http.c sets `auth_state.auth_type` at n9.1, and its `auth_type` option's default. INFERRED: unchanged for Basic | same (in part UNREAD) | ff: n9.1 lavf/httpauth.c; ffh: n9.1/libavformat/httpauth.c |
+| mmsh opens an `http://host:port/path` child and takes no proxy option; played only from a local playlist or a typed `--url` | bin/helper/01-core.py (`STREAM_REMOTE_REFUSED_SCHEMES`); ARCHITECTURE-PLAYER 20.5; QA-RESULTS "D-SINK-87 and D-SINK-88 (2026-11-08)" (the sibling search) | as recorded (READ at n9.0.2) | READ: n9.1's history page only: the newest commit is 5d9270d (2025-12-03), none after the 9.0 branch. The body was read at neither tag. INFERRED: unchanged | same (by history) | ffh: n9.1/libavformat/mmsh.c |
+
+### (1) FFmpeg n9.1: the demuxers that open other URLs
+
+The network-layer reader read only part of hls.c here; this table is the
+demuxer reader's, which read 4.12.2's survey again over the admitted formats
+and the allformats.c diff. Where the two readers overlap they agree, with
+one difference, marked in the rtsp redirect row.
+
+| claim | where recorded | n9.0.2 (or n9.0.1) reading | n9.1 reading | verdict | URL |
+|---|---|---|---|---|---|
+| `avformat_open_input` refuses a demuxer whose name does not match `format_whitelist` (`av_match_list` over the comma list) | ARCHITECTURE-PLAYER 4.12.2; the D-SINK-62 row; CLAUDE.md rule 5 ("What a stream server's ANSWER opens") | READ at n9.0.2, demux.c: `av_match_list(s->iformat->name, s->format_whitelist, ',')`, EINVAL when the match is not above 0 | READ: the same check. avstring.c's `av_match_list` and `av_match_name` match each comma part of a demuxer's name, so `mov` admits `mov,mp4,m4a,3gp,3g2,mj2` (mov.c's name) and `matroska` admits `matroska,webm` | same | ff: n9.0.2 and n9.1 lavf/demux.c; ff: n9.1 libavutil/avstring.c, lavf/mov.c; ffh: n9.1/libavformat/demux.c since |
+| `ff_copy_whiteblacklists` copies `format_whitelist` and the protocol lists into every nested context, so a child of hls, dash, imf or concat is held to the same lists | CLAUDE.md rule 5; ARCHITECTURE-PLAYER 4.12.2; the D-SINK-62 row | READ at n9.0.2, avformat.c: four fields (`codec_whitelist`, `format_whitelist`, `protocol_whitelist`, `protocol_blacklist`) copied with `av_strdup` after asserting the destination holds none | READ: the same four fields the same way, plus a clause bounding how deep a demuxer may be opened nested, from the new context option `recursion_limit` (an integer, default 10; options_table.h, and the installed avformat.h declares the field), commit 597036b. No list added or dropped. INFERRED: the bound can only refuse more | changed, harmless | ff: n9.0.2 and n9.1 lavf/avformat.c; ff: n9.1 lavf/options_table.h; ffc: 597036b; ffh: n9.1/libavformat/avformat.c since |
+| FFmpeg has no `format_blacklist`, so the pinned `format_whitelist` is the only format layer; the fixture keeps the word forbidden | ARCHITECTURE-PLAYER 4.12.1 ("FFmpeg n9.0.1 has no format_blacklist"); tests/fixtures/mpv-options.json `ffmpegFormat` | READ at n9.0.2, avformat.c: the copied fields name no `format_blacklist` | READ: still none; the only new context option in options_table.h is `recursion_limit` | same | ff: n9.1 lavf/avformat.c, lavf/options_table.h; ff: n9.0.2 lavf/avformat.c |
+| The pinned `protocol_whitelist` `http,https,tls,tcp,crypto,data,httpproxy` governs every nested open: `io_open_default` hands the context's lists to `ffio_open_whitelist`, and `ffurl_connect` refuses a protocol off the list, so a server's SDP answer cannot open rtp | the D-SINK-55 row; ARCHITECTURE-PLAYER 4.12.1; bin/helper/07-player.py `MPV_PROTOCOL_WHITELIST` | as recorded at n9.0.2 (D-SINK-55, section 20); avformat.c's `ff_format_check_set_url` checks the scheme against both lists with `av_match_list` (READ) | READ: options.c `io_open_default` calls `ffio_open_whitelist2(pb, url, flags, &s->interrupt_callback, options, s->protocol_whitelist, s->protocol_blacklist, s)`; avio.c `url_open_whitelist` sets the URLContext's lists and `ffurl_connect` matches `uc->prot->name` against them; `ff_format_check_set_url` the same. NEW in avio.c: under `CONFIG_LIBCURL_PROTOCOL`, for an `http://` or `https://` URL `url_open_whitelist` allocates `ff_libcurl_protocol` instead of the native one when `prefer_libcurl()` is true (a parent URLContext's preference, or the key in the options dictionary). Its name, `libcurl`, is not on the pinned list, so INFERRED `ffurl_connect` refuses it (not run) | changed, harmless (fails closed while the list never gains `libcurl`) | ff: n9.1 lavf/options.c, lavf/avio.c, lavf/avformat.c, lavf/protocols.c; ff: n9.0.2 lavf/avformat.c; ffc: d993f37; ffh: n9.1/libavformat/avio.c since |
+| The list's `httpproxy` entry exists for CONNECT through the relay; FFmpeg's http stack reads lowercase `http_proxy` and `no_proxy`, which is why the spawn removes them | the D-SINK-102 row ("The environment"); the D-SINK-120 row; CLAUDE.md rule 5 (the relay) | as recorded at n9.0.2 in the relay's notes; n9.0.2's http.c not fetched for this by this reader (the network reader's row above did) | READ: `http_open_cnx_internal` reads `getenv_utf8("http_proxy")` and `getenv_utf8("no_proxy")` and opens its lower protocol with `h->protocol_whitelist`; `http_proxy_open`, the `httpproxy` protocol, opens its lower `tcp` URL with both lists and refuses a CONNECT path holding a byte at or below space or 0x7f; `ff_httpproxy_protocol` is named `httpproxy` with URL_PROTOCOL_FLAG_NETWORK | same | ff: n9.1 lavf/http.c; ffh: n9.1/libavformat/http.c since |
+| FFmpeg's http AVOption table, whose `http_proxy` the token filter refuses, is the surface the TLS and format words were classified against | tests/fixtures/mpv-options.json `ffmpegTls`; the D-SINK-102 row | READ at n9.0.2, http.c: 40 entries; the string keys `http_proxy`, `headers`, `content_type`, `user_agent`, `referer`, `mime_type`, `http_version`, `cookies`, `icy_metadata_headers`, `icy_metadata_packet`, `location`, `method`, `reconnect_on_http_error`, `resource`; one dictionary, `metadata` | READ: the same 40 entries, order and types; `metadata` flagged export; no new string or dictionary key | same | ff: n9.0.2 and n9.1 lavf/http.c |
+| hls opens playlists, segments and keys over http(s), data and crypto through the parent's opener with `ffio_copy_url_options`; its child demuxer's opener refuses every further open; `extension_picky` holds segment demuxers to their extensions | ARCHITECTURE-PLAYER 4.12.2 (read at n9.0.1); CLAUDE.md rule 5 | READ at n9.0.1: `parse_playlist` calls `open_url(c->ctx, &in, url, &opts, NULL, NULL)`; n9.0.2's `open_url` read only in summary | READ at n9.1 with its history since 2026-06-20 (32 commits, among them 23602df for child playlists, b5bf0a1, and the July seek and timestamp work f6fa0d3, 848fb75, 84bc576, ede944b): the same open path and the same refusal of nested opens; child and rendition playlists deduplicated and opened through the same `open_url`; keepalive gated by `is_native_http` (the protocol's name starts with `http`) before `ff_http_do_new_request2`. aviobuf.c's copied options are n9.0.2's plus `prefer_libcurl`. No new opener, no new scheme | changed, harmless (`prefer_libcurl` fails closed, INFERRED) | ff: n9.1 lavf/hls.c; ff: n9.0.1 lavf/hls.c; ff: n9.1 and n9.0.2 lavf/aviobuf.c; ffc: 23602df; ffh: n9.1/libavformat/hls.c since |
+| hls's `seg_format_options` is a DICTIONARY option that could rewrite both lists in a segment, so it is refused and removed at the read-back; mov's `decryption_keys` is the only other dictionary among the admitted demuxers | the D-SINK-64 row; ARCHITECTURE-PLAYER 4.12.1; tests/fixtures/mpv-options.json `ffmpegFormat` | as recorded at n9.0.1 and n9.0.2 | READ: `seg_format_options` still AV_OPT_TYPE_DICT and hls's table adds no string or dictionary key; mov's `decryption_keys` still its dictionary; dashdec.c and imfdec.c add none. READ: flvdec.c, asfdec_f.c, oggdec.c, webvttdec.c, aacdec.c, mp3dec.c, ac3dec.c, flacdec.c, mpegts.c and matroskadec.c call no opener (no `io_open`, `avformat_open_input`, `avformat_alloc_context`, `avio_open`, `ffurl_open` or `ff_copy_whiteblacklists`). The libcurl protocol's `metadata` dictionary is export-only | same | ff: n9.1 lavf/hls.c, mov.c, dashdec.c, imfdec.c, flvdec.c, asfdec_f.c, oggdec.c, webvttdec.c, aacdec.c, mp3dec.c, ac3dec.c, flacdec.c, mpegts.c, matroskadec.c |
+| dash opens its manifest and segments over http(s) only, and its child's nested opens are refused | ARCHITECTURE-PLAYER 4.12.2; CLAUDE.md rule 5 | as recorded at n9.0.1 | READ with its 22 commits since 2026-06-20: the same open path and refusal, no new string or dictionary option. The base path a segment's address is resolved against changed (`resolve_content_path`): which URL is built, not which schemes or openers. Opens carry `ffio_copy_url_options`, so `prefer_libcurl` too. INFERRED: a resolved segment URL still passes the relay and the protocol list | changed, harmless | ff: n9.1 lavf/dashdec.c; ffh: n9.1/libavformat/dashdec.c since |
+| imf narrows its children to `mxf`; an IMF composition that opens tcp listen assets is closed by the format list, which lacks imf | CLAUDE.md rule 5; the D-SINK-62 row; ARCHITECTURE-PLAYER 4.12.2 | as recorded at n9.0.1 and n9.0.2 | READ: the same narrowing, no new option; imf still off the pinned list | same | ff: n9.1 lavf/imfdec.c |
+| An ffconcat answer could open further URLs; closed by the format list, which lacks concat | CLAUDE.md rule 5; the D-SINK-62 row | as recorded at n9.0.2: `safe` and its own recursion depth | READ: its own `recursion_depth` replaced by the generic `recursion_limit` (597036b), `chapter_per_file` added; concat still off the list. INFERRED: its changes cannot reach the player while the pin holds | changed, harmless | ff: n9.1 lavf/concatdec.c; ffc: 597036b |
+| An SDP body behind an http URL made the sdp demuxer open rtp; closed by the protocol list (no rtp or udp) and the format list (no sdp or sap) | the D-SINK-55 row; CLAUDE.md rule 5 | as recorded at n9.0.2 | UNREAD at n9.1: rtsp.c's SDP section (the sdp demuxer), sapdec.c, rtpdec.c. READ: both lists' checks unchanged, and sdp, sap and rtp are on neither pinned list. INFERRED: the unread code cannot reopen it while both pins hold | not read | ff: n9.1 lavf/avio.c, lavf/demux.c |
+| rtsp's `listen_timeout > 0` turns on the listen flag, so the read-back removes `listen_timeout`, not only an exact `listen` | the D-SINK-66 row; ARCHITECTURE-PLAYER 4.12.1; tests/fixtures/mpv-options.json `ffmpegFormat` | as recorded at n9.0.2 | READ: `rtsp_read_header` still sets it; rtsp.c's `listen_timeout` unchanged, no new key that sets listen | same | ff: n9.1 lavf/rtspdec.c, lavf/rtsp.c |
+| rtsp follows redirects to rtsp only, and its 3xx is refused under the relay's per-file list, which holds no rtsp | ARCHITECTURE-PLAYER 4.12.2 (the rtsp row), 19.2, 20.5 | as recorded at n9.0.1 and n9.0.2 | READ with its history: still rtsp only; capped at eight hops (f5d4fd1) and its authentication cleared on a cross-origin redirect (a441a2e), with 9a78c05 beside them. INFERRED: redirect hops still open through the context's lists. The readers differ on one point: the network reader READ the cross-origin clear (`rtsp_url_same_origin`) in n9.0.2's rtsp.c already, the demuxer reader dated it to a441a2e on n9.1's history since 2026-06-20; a backport to the 9.0 branch would make both true (INFERRED, not checked). Either way it tightens | changed, harmless | ff: n9.1 lavf/rtsp.c; ffc: a441a2e; ffh: n9.1/libavformat/rtsp.c since |
+| rtsp's asf (WMS) and RealMedia payloads go to children that read from memory, not URLs; RealMedia fails because `rdt` is off the list | ARCHITECTURE-PLAYER 4.12.2 (the rtsp row) | as recorded at n9.0.1 | READ: rtpdec_asf.c and rdt.c still open their children over an in-memory AVIOContext; the allformats diff removes `asf_o` and keeps `asf` (asfdec_f.c, named `asf`, no open call) | same | ff: n9.1 lavf/rtpdec_asf.c, lavf/rdt.c, lavf/asfdec_f.c |
+| mov opens external references only with `enable_drefs` (off by default), with `use_absolute_path` and a `:` to `/` rewrite, through the context's opener, so under both lists | ARCHITECTURE-PLAYER 4.12.2 (the mov row) | as recorded at n9.0.1; n9.0.2's `mov_open_dref` read only in summary | READ (mov.c in five parts): `enable_drefs` default 0, `use_absolute_path` and the rewrite unchanged, the open through `c->fc->io_open`; the July commits (a100d34, an sgpd bound; b57a3d0, durations) do not touch references | same | ff: n9.1 lavf/mov.c; ffh: n9.1/libavformat/mov.c since |
+| The pinned `demuxer-lavf-o` `tls_verify=1` reaches HLS and DASH reopens, which reopen with the demuxer's options; a token naming a TLS key is refused | the D-SINK-43 row; CLAUDE.md rule 5 (the TLS peer) | as recorded at n9.0.2 | READ: options.c and avio.c still pass the options dictionary and the parent URLContext through `ffio_open_whitelist2` and `url_open_whitelist`; aviobuf.c's copied options unchanged but for `prefer_libcurl`. INFERRED, not traced key by key: `tls_verify` reaches a nested tls URLContext as at n9.0.2 | same | ff: n9.1 lavf/options.c, lavf/avio.c, lavf/aviobuf.c |
+| Every load forces `demuxer=lavf`, so only FFmpeg's demuxers, held to the format list, read a server's answer, and mpv's own playlist expansion is refused | the D-PLY-44 row; CLAUDE.md rule 5 | as recorded: the guard is mpv's, the FFmpeg side the format list | READ: the format list's check unchanged and no new demuxer is a playlist or opens a URL (next row). READ in mpv v0.42.0 demux/demux_lavf.c: `nested_io_open` tries `mp_curl_avio_open` first under HAVE_LIBCURL and falls back to FFmpeg's opener only on ENOSYS, the backend D-SINK-120 turns off | same | ff: n9.1 lavf/demux.c; mpv: demux/demux_lavf.c |
+| The rule-15 search over the demuxers that open other URLs found what 4.12.2's table lists | ARCHITECTURE-PLAYER 4.12.2 (the search) | READ at n9.0.1, and n9.0.2's allformats.c for the diff | READ, the allformats.c diff: added `ff_astc_demuxer`, `ff_ktx_demuxer`, `ff_mvr_demuxer`, `ff_jpeg_mpf_demuxer`, `ff_image_rw2_pipe_demuxer`; removed `ff_asf_o_demuxer`. astcdec.c, ktxdec.c, mvrdec.c and jpegmpfdec.c call no opener; img2dec.c's pipe demuxers read only `s1->pb`, and only the non-pipe image2 opens sibling names. Probe scores: astc the maximum, ktx one less, mvr the extension score plus two, jpeg_mpf the extension score plus ten or five. None of the six names is on the pinned list. The Makefile builds the four new objects and the rw2 pipe from img2dec.o and img2.o | changed, harmless | ff: n9.1 and n9.0.2 lavf/allformats.c; ff: n9.1 lavf/astcdec.c, ktxdec.c, mvrdec.c, jpegmpfdec.c, img2dec.c, Makefile; ffh: n9.1/libavformat/allformats.c since |
+
+### (1) New in n9.1, read, and not filed
+
+None of these weakens a pin, as read; each is recorded here rather than
+filed.
+
+- **FFmpeg's own `libcurl` protocol and the URLContext option
+  `prefer_libcurl`** (both readers). Commits 7346f91, b737bdd, d993f37 and
+  c6e2ae5 (2026-07-27) are on n9.1's history of avio.c and not in n9.0.2;
+  protocols.c lists `ff_libcurl_protocol` at n9.1 (57 protocols) and not at
+  n9.0.2 (55) (READ both).
+  - READ, avio.c: `prefer_libcurl` is a BOOL in `urlcontext_options`,
+    default 0; under `CONFIG_LIBCURL_PROTOCOL`, `url_open_whitelist`
+    allocates `ff_libcurl_protocol` in place of the native protocol for an
+    `http://` or `https://` URL when the parent URLContext prefers it
+    (d993f37) or the options dictionary carries it. aviobuf.c's
+    `ffio_copy_url_options` carries it into nested opens.
+  - READ, the installed /usr/lib/libavformat.so.63.16.100 (its strings and
+    dynamic section, nothing run): the strings `prefer_libcurl` and `use the
+    libcurl protocol for http(s) URLs when available`, and libcurl.so.4
+    NEEDED. INFERRED: the protocol is compiled into the installed build (the
+    package's build files were not read).
+  - READ, libcurl.c, the protocol named `libcurl`: it follows redirects
+    itself (CURLOPT_FOLLOWLOCATION 1, `max_redirects` default 16); sets
+    CURLOPT_PROXY only from its own `http_proxy` option; sets no
+    CURLOPT_NOPROXY, CURLOPT_RESOLVE or CURLOPT_OPENSOCKETFUNCTION and reads
+    no environment variable itself; limits CURLOPT_PROTOCOLS_STR and
+    REDIR_PROTOCOLS_STR to http and https only when a protocol white or
+    black list is set; `tls_verify` default 1, driving VERIFYPEER and
+    VERIFYHOST; its cookie host binding uses CURLU_PUNYCODE. INFERRED, not
+    read in libcurl's own source: libcurl then resolves an unproxied target
+    itself and reads `NO_PROXY`/`no_proxy` and the proxy variables from the
+    environment when CURLOPT_NOPROXY and CURLOPT_PROXY are unset, which is
+    D-SINK-120's class on FFmpeg's side.
+  - Reach. READ: mpv v0.42.0's stream/stream_lavf.c and demux/demux_lavf.c
+    never set `prefer_libcurl`; options_table.h has no such key, so it is
+    not a format-context option; nothing in this repository names it (not
+    MPV_DEMUXER_TLS_WORDS, DEMUXER_TLS_FORBIDDEN or DEMUXER_FORMAT_FORBIDDEN,
+    nor tests/fixtures/mpv-options.json's `ffmpegTls` or `ffmpegFormat`).
+    INFERRED: a user's `--demuxer-lavf-o=prefer_libcurl=1`, or an mpv.conf
+    line, carried into a nested HLS or DASH open would choose `libcurl`, and
+    `ffurl_connect` would refuse it against the pinned protocol list, which
+    lacks `libcurl`: the open fails closed, HLS breaks, nothing reaches past
+    the relay. The top-level open is mpv's stream_lavf, which sets no
+    protocol list (READ); it is reachable only through `--stream-lavf-o`,
+    which is reserved, cleared by `--stream-lavf-o-clr` in the pin block,
+    and read back before every load as a map that must hold no entry
+    (bin/helper/07-player.py and 08-player-verbs.py, read this round).
+    Neither inference has been exercised.
+  - The demuxer reader's two notes: `libcurl` must never join the pinned
+    protocol list (redirects curl follows inside itself would not pass back
+    through FFmpeg's list), and `prefer_libcurl` is a candidate for the
+    option fixture's classification, so that a later FFmpeg cannot change
+    what it does silently. CLAUDE.md rule 5 says a new FFmpeg key outside
+    the TLS list "still needs a reader"; this round is that reader.
+- **`recursion_limit`**, an integer format-context option, default 10
+  (options_table.h; the installed avformat.h declares the field), enforced
+  in `ff_copy_whiteblacklists` (597036b). Not a string or a dictionary; it
+  bounds nesting depth only. INFERRED: a user token can raise it, which
+  bounds less and opens nothing new.
+- **Five demuxers** (`astc`, `ktx`, `mvr`, `jpeg_mpf`, `image_rw2_pipe`),
+  none of which opens a URL or is on the pinned list; `asf_o` removed (READ).
+- **`windows_handle`**, a protocol in n9.1's protocols.c (READ): Windows
+  only, INFERRED not built here, and not on the pinned list.
+- **network.c's wakeup channel** (2f74158, 2026-10-23, and 33f37ed,
+  2026-11-15): `ff_network_wakeup_open`, `_signal`, `_close` and
+  `ff_network_wait_fd_wakeup`. READ: on Linux `eventfd(0, EFD_CLOEXEC)`, or
+  a pipe with FD_CLOEXEC; only a HAVE_WINSOCK2_H build binds a UDP socket
+  on 127.0.0.1 connected to itself. udp.c uses it to wake its receive
+  thread (c6f044e, history READ). INFERRED: on this build it opens no
+  network socket and listens on nothing.
+- **http.c's hardening** (READ in the code and the history page): ac064d3
+  (a kept connection reused only for the lower URL it is connected to),
+  bba8850 (CR or LF in a hostname refused), 1efed00 (a control byte or space
+  in a CONNECT target refused), and cookie commits, among them 4e72710
+  ("match cookie paths against the request path behind a proxy") and
+  8b8cf9c (cookie parsing in its own file), titles READ, content UNREAD. All
+  tighten; none adds a lookup, a listener or a proxy reading.
+- **rtsp.c's hardening**: a redirect cap of eight (f5d4fd1) and CR and LF
+  refused in the request URL (9a78c05). Both tighten.
+- **mpv v0.42.0's demux/demux_lavf.c** (READ): `nested_io_open` copies the
+  demuxer's `av_opts` into the nested options when propagation is on, tries
+  `mp_curl_avio_open(demuxer, pb, ..., url, flags, options,
+  s->protocol_whitelist, s->protocol_blacklist)` first under HAVE_LIBCURL,
+  and calls FFmpeg's opener only on ENOSYS; it also turns off hls's
+  `ff_http_do_new_request2` reuse when the curl backend serves the request
+  (READ, a comment). So FFmpeg's lists govern hls and dash nested opens only
+  while mpv's curl backend is off, which D-SINK-120's `curl-enabled=no` and
+  its read-back provide. UNREAD: stream/stream_curl.c, so whether
+  `curl-enabled=no` makes `mp_curl_avio_open` answer ENOSYS, and how it uses
+  the lists it is handed. This is D-SINK-120's ground, mpv's side, not
+  FFmpeg n9.1's.
+
+### (1) UNREAD
+
+- The sdp, sap and rtp sources (rtsp.c's SDP section, sapdec.c, rtpdec.c):
+  excluded by both lists, whose checks READ unchanged.
+- crypto.c and data_uri.c, both ON the pinned protocol list: not re-read.
+- The demuxers off the format list that open other files or URLs (vobsub,
+  mlv, dvdvideo, avisynth, vapoursynth, lavfi, avi's GAB2 children):
+  excluded by the format list, not re-read.
+- n9.0.2's side of tls_gnutls.c, rtmpproto.c, mmsh.c and httpauth.c: those
+  comparisons rest on n9.1's history and commit pages (INFERRED unchanged),
+  and mmsh.c's body was read at neither tag.
+- The tails past WebFetch's window: the last 12,641 characters of n9.1's
+  rtmpproto.c, the last 10,841 of n9.1's rtsp.c and the last 8,720 of
+  n9.0.2's rtsp.c.
+- http.c's `auth_type` option default and where `auth_state.auth_type` is
+  set at n9.1, on which "Basic only after a 401" rests.
+- libcurl's own source (its reading of the proxy environment and its
+  resolving), and libcurl.c's option table and its TLS keys against
+  `ffmpegTls`, read only in part.
+- tls.c's, tls_gnutls.c's and tls_openssl.c's option tables beyond tls.h:
+  the demuxer reader saw commit titles only (83c6922, "tls_openssl: bind
+  peer identity for numeric-IP verify"); the network reader READ tls.h's
+  16 keys and tls.c's four functions.
+- n9.0.2's hls `open_url` and mov's `mov_open_dref` were read in summary,
+  not line by line, and n9.0.2's `http_proxy_open` and
+  `http_open_cnx_internal` not by the demuxer reader (the network reader
+  READ them).
+- mpv v0.42.0's stream/stream_curl.c.
+- The whole n9.0.2..n9.1 diff (above), and the content of the cookie
+  commits.
+
+### (2) Qt 6.12.1: the text-change half of the accessibility premise
+
+| claim | where recorded | 6.12.0 reading | 6.12.1 reading | verdict | URL |
+|---|---|---|---|---|---|
+| An EditableText item that is a TextInput publishes its `displayText` as its Value, and its text interface reads the same | CLAUDE.md rule 5 (the 2026-10-31 bracket); the D-A11Y-1 row; Guide.qml (the drawn field's comment) | recorded as READ in 6.12.0's sources by D-A11Y-1's fix session (no function named) | READ, qaccessiblequickitem.cpp: `QAccessibleQuickItem::text`, for role EditableText and type Value, returns `textInput->displayText()` for a QQuickTextInput; `text(int,int)` and `characterCount()` use `text(Value)` for EditableText unless `m_doc` is set, which comes from a `textDocument` property a TextInput lacks. The file's newest commit is cd8a6b1 at both tags, so INFERRED unchanged between them | same | qd: v6.12.1/src/quick/accessible/qaccessiblequickitem.cpp; qdh: v6.12.1 and v6.12.0 of the same path |
+| An EditableText item that is not a TextInput takes its Value from a plain `text` property; StaticText publishes its `Accessible.name`, its `text` never; a Button has no text interface | CLAUDE.md rule 5; Guide.qml (`fieldA11y`'s comment); tests/fixtures/a11y-premise.json `premise` | READ at 6.12.0 and measured at 6.11.2, per the records | READ: for EditableText and Value, `object()->property("text")` when there is no `textDocument`; for any other role the Value is empty; `interface_cast` gives the text interface only to EditableText, StaticText and Heading, and for the other two `text(int,int)` and `characterCount` read `text(Name)`. INFERRED unchanged (the history above) | same | qd: v6.12.1/src/quick/accessible/qaccessiblequickitem.cpp |
+| Every text change raises the old and new RAW text to the nearest object whose role is EditableText, walking up its PARENTS; `ignored` does not stop the walk, the role does | CLAUDE.md rule 5; the D-A11Y-1 row; tests/fixtures/a11y-premise.json; ACCESSIBILITY-INVESTIGATION section 10; QA-RESULTS "D-A11Y-1 merged"; Guide.qml | READ now at v6.12.0, qquicktextinput.cpp: `internalSetText` ends with `if (changed && QAccessible::isActive())`, `findAccessible(q, QAccessible::EditableText)` and `QAccessibleTextUpdateEvent ev(acc, 0, oldText, m_text)`; qquickaccessibleattached_p.h: `findAccessible` loops `while (object)`, stops on an EXISTING attached object (`qmlAttachedPropertiesObject(obj, false)`) whose role matches, or on an object whose `action` property holds an object whose attached role matches, else `object = object->parent()`; no check of `ignored` | READ: `internalSetText` and `findAccessible` line for line the same; `oldText` and `m_text` are the raw text, not `displayText`. The only commit to qquicktextinput.cpp between the tags is bcbfae6, the two canPaste lines; qquickaccessibleattached_p.h's two newest commits are 477ebeb and c951c4d at both tags. Three readings the records do not state, READ at both tags, so not changes: the walk starts at the TextInput itself and follows `QObject::parent()`, not `parentItem()`; it has a second stop, the `action` object above; and only whole-text writes raise TextUpdated (`setText`, `setMaxLength`, `parseInputMask`, `fixup`, and `finishChange`'s validator fix-up), `finishChange` carrying no accessibility code, so a typed edit raises only the cursor event (`emitCursorPositionChanged`, a position). INFERRED: "every text change" is broader than the code for a generic TextInput and exact for the plugin's drawn field, which is read-only and changes only through its `text` binding | same | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp and qquickaccessibleattached_p.h; qdh: both tags of both paths |
+| The payload on the bus is TextUpdated carrying the full plaintext in both its removed and its inserted halves | CLAUDE.md rule 5 (the text-change payload) | recorded on 6.11.2; qtbase not re-read at 6.12.0 in the records | READ, qtbase v6.12.1: qaccessible.h, `textRemoved()` returns `m_oldText` and `textInserted()` `m_text`; linux/atspiadaptor.cpp, `AtSpiAdaptor::notify` for TextUpdated drops the event when the target has no text interface, else sends TextChanged "delete" with the whole removed text and "insert" with the whole inserted text, each when not empty. The only commit under src/gui/accessible (linux/ included) between v6.12.0 and v6.12.1 is b3f3147, one `\since 6.12` line in a doc comment. INFERRED: no code change between the tags | same | qb: v6.12.1/src/gui/accessible/qaccessible.h and linux/atspiadaptor.cpp; qbh: v6.12.1 and v6.12.0 src/gui/accessible; qbc: b3f3147 |
+| No ancestor of the drawn form field carries the role EditableText: a search of the shipped QML and the host kit finds none | tests/fixtures/a11y-premise.json `premise`; ACCESSIBILITY-INVESTIGATION section 10; QA-RESULTS "D-A11Y-1 merged" ("Rule 15, searched") | searched on 2026-11-01 over omarchy 4.0.6's kit and the shipped QML | READ by grep: `Accessible.EditableText` nowhere under /usr/share/omarchy/shell (omarchy 4.6.0); in the shipped QML twice, Guide.qml's `searchLine` Text and `fieldA11y`, a sibling declared after the field, neither in the drawn field's parent chain; no `action:` property and no Action object in Guide.qml, BarWidget.qml or Service.qml, so the walk's `action` stop has nothing to match. INFERRED: the walk still reaches no EditableText object. Not traced: whether every QObject parent of a Repeater delegate is one of those files' objects | same | (a local grep; no URL) |
+| Qt 6.12's `QQuickItemViewFxItem::setVisible` does `isAccessible = visible` on a ListView or GridView delegate root at every full layout and emits nothing; `Accessible.ignored` reads and sets that bit | CLAUDE.md rule 5 (the 2026-12-03 bracket); ACCESSIBILITY-INVESTIGATION section 11; the D-A11Y-13 and D-A11Y-16 rows | READ at v6.12.0 and dev, per the records; the store located by disassembly and a watchpoint | READ: `setVisible` returns early only for `!visible` while a view transition is scheduled or running; otherwise, with an item, `setCulled(!visible)` and then `QQuickItemPrivate::get(item)->isAccessible = visible`, no event; the newest commit is 01cd43d at both tags. qquickaccessibleattached.cpp: `ignored()` returns `!item->d_func()->isAccessible`; `setIgnored` writes the bit, posts ObjectDestroyed or ObjectCreated and emits `ignoredChanged`. Between the tags qquicklistview.cpp gained 6e0db9c and 993fab8 (sections) and 1bced54 (MutableModelIterator), qquickitemview.cpp d6f5246 (`releaseItem`), qquickgridview.cpp none; no line of them mentions `setVisible`, `isAccessible`, `setCulled`, `layoutVisibleItems` or Accessible. The guide declares no ListView section | same | qd: v6.12.1/src/quick/items/qquickitemviewfxitem.cpp and qquickaccessibleattached.cpp; qdh: both tags of qquickitemviewfxitem.cpp, qquicklistview.cpp, qquickgridview.cpp, qquickitemview.cpp; qdc: 6e0db9c, 993fab8, 1bced54, d6f5246 |
+
+**New in 6.12.1, read, and not filed.** qtdeclarative c3be23d, "a11y: Send
+value change events for items given a role from QML", is in v6.12.1 and not
+v6.12.0 (both tags' file history READ), a pick of 524c1d5.
+`QQuickAccessibleAttached::setRole` now ends with
+`connectPropertyChangeSignals(this, QAccessible::queryAccessibleInterface(parent()))`;
+before, only the constructor connected, with the role known then. For an
+item given a value role from QML (Slider, SpinBox, Dial, ScrollBar,
+ProgressBar) its `value` change raises `QAccessibleValueChangeEvent(parent(),
+parent()->property("value"))`; for a text role (EditableText, StaticText,
+Heading) its `cursorPosition` change raises
+`QAccessibleTextCursorEvent(parent(), cursorPosition)`, an integer, on the
+item itself with no role walk (the slots READ in v6.12.1's
+qquickaccessibleattached_p.h). For the plugin, READ by grep: no shipped QML
+file and nothing under /usr/share/omarchy/shell declares a value role; of the
+text roles, the Text items and `fieldA11y` have no `cursorPosition`, and the
+drawn TextField (StaticText) has one. INFERRED: the drawn field was already
+connected at construction on 6.12.0, its type-derived role being
+EditableText then, and Qt::UniqueConnection stops a second connection, so no
+new text reaches the bus. Whether the bridge sends an event whose target is
+`ignored` was not read. URLs: qdc: c3be23d; qd: v6.12.1/src/quick/items/qquickaccessibleattached.cpp.
+
+**(2) UNREAD.** `QQuickItemPrivate::effectiveAccessibleRole` (qquickitem.cpp)
+at either tag, on which the c3be23d inference rests; qtbase's qaccessible.cpp
+(`QAccessible::updateAccessibility`, `queryAccessibleInterface`), so whether
+an event whose target is ignored is sent, and atspiadaptor.cpp's
+TextCaretMoved branch (the history shows no code change between the tags);
+`QQuickListViewPrivate::layoutVisibleItems`, `positionViewAt*` and
+`QQuickWindowPrivate::polishItems` in full (only the commits between the
+tags were read, and none touches them); Arch's patches. No v6.12.1 line
+numbers were obtained, and WebFetch cut two `packDBusSignalArguments` lines
+of atspiadaptor.cpp at 125 characters.
+
+### (3) Qt 6.12.1: the clipboard read and the middle click
+
+| claim | where recorded | 6.12.0 reading | 6.12.1 reading | verdict | URL |
+|---|---|---|---|---|---|
+| `QQuickTextInput::q_canPasteChanged` calls `mimeData->hasText() && !mimeData->text().isEmpty()` under `if (!d->m_readOnly)`, and `text()` reads the whole offer | CLAUDE.md rule 5 (D-CLIP-1); ARCHITECTURE section 6 (D-CLIP-1's entry); OMARCHY-PLUGIN-CONTRACT, the D-CLIP-1 section; the D-CLIP-1 row | READ now at v6.12.0: both `q_canPasteChanged` and the `canPaste() const` getter read `canPaste = mimeData->hasText() && !mimeData->text().isEmpty();`, as recorded | READ: both read `canPaste = mimeData->hasText();` under `if (!d->m_readOnly)`; `text()` is gone from both | changed, harmless (a sink closed) | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp |
+| Qt 6.12.1 no longer reads a foreign offer into an editable field, which is what upstream's removal 7d0a433a would give; that 6.12.1 carries it was not checked in its source | CLAUDE.md rule 5 (the D-HOST-19 bracket); QA-RESULTS "D-HOST-19: the solo parts"; the D-HOST-19 and D-HOST-21 rows; the decisions log's K10 | measured by effect only (+4 and +5 MB on a 25 MB offer); source unread | READ: v6.12.1 carries bcbfae6761016974d9185cecee333b5f7aaf0442, "QQuickTextInput: don't call QMimeData::text() for canPaste", the 6.12-branch pick of dev's ef692a52e3a2fe133b64384076435ed212c14658 (Fixes: QTBUG-149610, Change-Id I7af2e0e6ebc9df257c809002cab5005e392b1d47), whose source diff is the two canPaste lines; 7d0a433a9d318fdf4d018710d3561abdb21a21e3 is the 6.11 pick of the same change (the same Change-Id, the same two hunks). qquicktextinput.cpp's history at v6.12.1 is bcbfae6 above 41afcb6, v6.12.0's newest. So 6.12.1 carries the change 7d0a433a carries, under its 6.12 hash. UNREAD: whether Arch's qt6-declarative 6.12.1-1 (installed, `pacman -Q`) patches this file | changed, harmless | qdc: bcbfae6, 7d0a433a; qdh: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp |
+| Every TextInput connects `QClipboard::dataChanged` to `q_canPasteChanged` at construction, and `readOnly` is the one switch on the slot in every version | CLAUDE.md rule 5 (D-CLIP-1); ARCHITECTURE section 6; OMARCHY-PLUGIN-CONTRACT | READ at v6.11.2 and v6.12.0, per the records | READ: `QQuickTextInputPrivate::init()` calls `qmlobject_connect(QGuiApplication::clipboard(), QClipboard, SIGNAL(dataChanged()), q, QQuickTextInput, SLOT(q_canPasteChanged()))` unconditionally, so a read-only TextInput subscribes too; the slot's only gate is `if (!d->m_readOnly)`, and `setReadOnly` calls the slot. The Controls template qquicktextfield.cpp names no clipboard or paste; its history is the same at both tags (newest e8033a8) | same | qd: v6.12.1/src/quick/items/qquicktextinput.cpp; qd: v6.12.1/src/quicktemplates/qquicktextfield.cpp; qdh: both tags of the template |
+| On Wayland reading the offer's text is a pipe with a 1 s timeout per read, 4 KB per read, no total limit and no deadline, cached until the next offer; a paste still reads the whole offer in the process that asks | CLAUDE.md rule 5 (D-CLIP-1 and the D-HOST-19 bracket); ARCHITECTURE section 6; OMARCHY-PLUGIN-CONTRACT | read by the lead in qtbase 6.12's qwaylanddataoffer.cpp, per the records | READ, qtbase v6.12.1 src/plugins/platforms/wayland/qwaylanddataoffer.cpp: `readData` loops `Q_FOREVER` over `qt_safe_poll(QDeadlineTimer(1s))` and a 4096-byte `QT_READ`, appending to EOF with no total cap; `retrieveData_sys` caches into `m_data`; `hasFormat_sys` returns `formats().contains(mimeType)`, reading no payload. INFERRED from that: the `hasText()` left in 6.12.1's slot reads nothing (`QMimeData::hasText` and QInternalMimeData not read). READ: `QQuickTextInputPrivate::paste` calls `clipboard()->text(mode)`, so a paste still reads whole. The file's newest commit is 471b4c8 at both tags. Outside the claim, READ: a portal file-transfer branch for uri-list at both tags | same | qb: v6.12.1/src/plugins/platforms/wayland/qwaylanddataoffer.cpp; qbh: both tags of it |
+| `readOnly` also closes the middle-click Selection paste, a second unbounded read on the same object | CLAUDE.md rule 5 (D-CLIP-1); ARCHITECTURE section 6; QA-RESULTS "D-HOST-19: the solo parts" and the D-HOST-21 row (not measured again) | READ at v6.11.2 per ARCHITECTURE; READ now at v6.12.0: `mouseReleaseEvent` has `else if (!d->m_readOnly && event->button() == Qt::MiddleButton) { d->deselect(); d->insert(QGuiApplication::clipboard()->text(QClipboard::Selection)); }` inside `if (isMouse && QGuiApplication::clipboard()->supportsSelection())` | READ: line for line the same; its read goes through the same `retrieveData_sys` and `readData`; `mousePressEvent` reads no clipboard; QQuickTextField's `mouseReleaseEvent` forwards to QQuickTextInput's for non-right buttons while its press handler is active (the template unchanged between the tags). Still not measured | same | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp; qd: v6.12.1/src/quicktemplates/qquicktextfield.cpp |
+| A left-button selection in a revealed URL field writes the raw URL to the PRIMARY selection: `mouseReleaseEvent` copies on every left release, with no `readOnly` gate | CLAUDE.md rule 5 (D-CLIP-1); ARCHITECTURE section 6; UX-SOURCES | source read at v6.11.2 by the review of 44b250b, not measured; READ now at v6.12.0: `if (event->button() == Qt::LeftButton) { d->copy(QClipboard::Selection); }` in the same block | READ: the same; the copy is gated only on `isMouse` (mouse or touchpad, or `selectByTouchDrag` before Qt 7), `supportsSelection()` and the left button, not on `readOnly` or `selectByMouse`; `QQuickTextInputPrivate::copy(mode)` copies only a non-empty selection in echo mode Normal | same | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp |
+| The password field is exempt because `copy()` is a no-op for echo mode Password, and Qt's own `cut()` is gated on echo mode Normal | CLAUDE.md rule 5 (D-CLIP-1); ARCHITECTURE section 6 | READ now at v6.12.0: `QString t = selectedText(); if (!t.isEmpty() && m_echoMode == QQuickTextInput::Normal) { QGuiApplication::clipboard()->setText(t, mode); }` | READ: identical, so `copy` is a no-op for every echo mode but Normal (Password, NoEcho, PasswordEchoOnEdit). READ only as WebFetch's summary: `cut` copies and deletes only when the field is writable and in Normal. READ locally: omarchy 4.6.0's Ui/TextField.qml sets echoMode to Password while `password && !revealed` (its two echoMode lines); the plugin sets `password` for the password field and never sets `revealed` (Guide.qml). INFERRED: the plugin's password field stays in Password echo, so its PRIMARY copy stays a no-op | same | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp |
+| On Omarchy 4.5.0 the host's keepLoaded menu mounts an editable Ui/FilterInput, so the shell reads every foreign offer whether or not this plugin is installed (read in the Qt 6.12.0 source) | CLAUDE.md rule 5 (the D-DOC-36 bracket); the D-DOC-36 row; ARCHITECTURE section 6 ("When a Qt carrying 7d0a433a reaches this distribution") | true of 6.12.0 by its slot (READ, the first row) | READ: the slot reads only the advertised types, so INFERRED: on the installed 6.12.1 an editable host field no longer reads a foreign offer by itself, which agrees with D-HOST-19's measurement; a paste into a host field still reads the whole offer. The 4.6.0 FilterInput was not re-read | changed, harmless | qd: v6.12.1/src/quick/items/qquicktextinput.cpp; qdc: bcbfae6 |
+
+**Also READ, a closure.** bcbfae6 also removes `text()` from the
+`QQuickTextInput::canPaste() const` getter, not only the slot, so a QML read
+of `canPaste` on an editable field no longer reads the offer on 6.12.1: a
+sink closed, not opened (qdc: bcbfae6).
+
+**Outside the records, not new in 6.12.1.** The installed Qt Quick Controls
+6.12.1 files under /usr/lib/qt6/qml/QtQuick/Controls attach a
+TextEditingContextMenu with Cut, Copy and Paste to TextField (READ in the
+installed files): Paste is enabled only when `!readOnly`, and Copy calls
+`editor.copy()`, which the echo mode gates. Its upstream history's newest
+commit is 5ad0329, January 2026, so INFERRED present at v6.12.0 too. Which
+Controls style the host or Quickshell loads, and whether a right click on
+the plugin's form field opens it, were not read.
+
+**(3) UNREAD.** `QMimeData::hasText`, `QInternalMimeData::hasFormat` and
+`QWaylandClipboard::mimeData` (the claim that `hasText()` reads no payload is
+INFERRED from `QWaylandMimeData::hasFormat_sys`); `QQuickTextInput::cut` line
+by line; `mousePressEvent` and `canPaste()` at v6.12.0 (INFERRED unchanged
+from the history, which shows only bcbfae6 between the tags); whether a
+6.11.x release with 7d0a433a exists, and the QTBUG-149610 page; the 4.6.0
+host's Ui/FilterInput and the other host fields ARCHITECTURE's residuals
+name; Arch's patches. The middle-click paste is READ and still not measured.
+
+### What the round settles
+
+- (1) stays open: every claim read reads the same or tighter at n9.1, but
+  the SDP path, crypto.c and data_uri.c (on the pinned list), the excluded
+  demuxers, mmsh.c's body, httpauth's `auth_type`, the n9.0.2 side of four
+  files and two files' tails were not read.
+- (2) is done: the text-change half reads the same at v6.12.1 as at v6.12.0,
+  and so do the Value rules and the delegate-root store; c3be23d is recorded
+  above, its inference resting on two functions not read.
+- (3) is done as a reading: 6.12.1 carries bcbfae6, the change 7d0a433a
+  carries on 6.11, and the middle-click paste is still gated on `readOnly`;
+  the middle click is READ, not measured.
+- No reading weakened a pin; nothing was filed; no code or test changed.
+  Records changed with dated brackets: the D-HOST-21, D-SINK-120, D-SINK-102,
+  D-SINK-87, D-SINK-90, D-SINK-91, D-SINK-68 and D-A11Y-1 rows,
+  ARCHITECTURE-PLAYER 4.5.1, 4.12.1, 4.12.2, section 20's tags, 20.5, 20.6
+  and 20.9, ARCHITECTURE section 6 (D-CLIP-1's entry), the contract's D-CLIP-1 section,
+  ACCESSIBILITY-INVESTIGATION sections 10 and 11, and the premise fixture's
+  `premise` and `measuredIn`. CLAUDE.md is the lead's and was not edited.

@@ -959,6 +959,19 @@ here only when Arch ships a Qt built past 2026-09-15 on 6.11, or a 6.12.1;
 `test_readOnlyFieldPremises` keeps the plugin's own field read-only
 whatever it says.
 
+**[2026-12-11, D-HOST-21, READ at the tag through WebFetch of the GitHub
+mirror: the fix has landed.** v6.12.1's `q_canPasteChanged` and
+`canPaste()` read `canPaste = mimeData->hasText();` under the same
+`if (!d->m_readOnly)`. The only commit to the file between v6.12.0 and
+v6.12.1 is `bcbfae67`, the 6.12 pick of `ef692a52`, whose 6.11 pick is
+`7d0a433a` (the same Change-Id and the same two hunks). `pacman -Q` reads
+qt6-declarative 6.12.1-1; its distribution patches were not read. So on
+this machine an editable field reads only the offer's advertised types by
+itself, which is what D-HOST-19 measured, and INFERRED from the slot, the
+host's editable fields in the bracket below read a foreign offer only when
+one is pasted into; a paste still reads it whole, and the subscription in
+`init()` is unchanged. docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
+
 **[2026-11-06, omarchy 4.5.0-3, READ: the premise "no editable `TextInput`
 exists in the shell while the plugin's form is open" is no longer one the
 plugin can make true.** 4.5.0 adds `Ui/FilterInput.qml`, a raw `TextInput`

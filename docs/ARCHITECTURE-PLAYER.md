@@ -1803,6 +1803,9 @@ FFmpeg whose TLS default does not verify (before 8.0) would be the bypass, and
 the pin block's comment already records propagation as "a default this layer
 does not choose"; and a private-CA provider's segments fail on such a player,
 which is availability, not exposure.
+**[2026-12-11, D-HOST-21: READ again in FFmpeg n9.1's tls.h, the same:
+`tls_verify` and `verify` still default to 1, among the same sixteen keys,
+so the reading above holds on n9.1.]**
 
 #### 4.5.2 A player another build launched is restarted (owner, 2026-10-31 and 2026-11-01)
 
@@ -3638,6 +3641,18 @@ another such key over every demuxer and protocol the list admits
 (`ffmpeg -h demuxer=X`, `-h protocol=X`, `-h full` for the context's own):
 the only other dictionary-typed option is mov's `decryption_keys`, a map of
 key identifiers to keys, which carries no option name.
+**[2026-12-11, D-HOST-21: READ again in FFmpeg n9.1's sources** (options_table.h,
+avformat.c, hls.c, mov.c, dashdec.c, imfdec.c and the ten admitted demuxers
+that open nothing): n9.1 has no `format_blacklist` either,
+`seg_format_options` and mov's `decryption_keys` are still the only
+dictionary-typed options among the admitted demuxers, and no new string or
+dictionary key appears. Two new keys sit beside this map:
+`recursion_limit`, an integer context option that bounds nesting depth,
+and `prefer_libcurl`, a URLContext option, carried into nested opens, that
+chooses FFmpeg's own `libcurl` protocol for http(s). Neither carries a
+filter word; `libcurl` is not on the pinned protocol list, so a set
+`prefer_libcurl` fails closed (INFERRED, not exercised).
+docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
 **[2026-10-29, rc-p1c: the read-back's exact keys had the same blind spot one
 layer down.]** The token filter matches a WORD; the read-back removes exact
 KEYS, and `DEMUXER_TLS_FORBIDDEN` holds `listen` and no other listener key.
@@ -3902,6 +3917,24 @@ reads, found by searching the n9.0.1 source for `io_open`,
 | mov | external data references: off by default (`enable_drefs`), an absolute one only with `use_absolute_path` too, and a dref path has every `:` turned into `/` as it is read, so it is a local path | admitted; with both user keys past the filter the absolute reference was opened as `file`, which the protocol list refuses (measured) |
 | avi | GAB2 subtitles through an srt or ass child read from memory (read) | excluded (not IPTV; opens nothing) |
 | every other demuxer | nothing beyond its own stream, by the search | excluded unless listed; the listed ones open nothing |
+
+**[2026-12-11, D-HOST-21: the search read again in FFmpeg n9.1's sources,
+on the GitHub mirror, through WebFetch.** allformats.c gains `astc`, `ktx`,
+`mvr`, `jpeg_mpf` and `image_rw2_pipe` and loses `asf_o`; none of the five
+opens another URL (READ in their sources and in img2dec.c's pipe branch)
+and none is on the format list. READ the same, or changed only by
+tightening: the format list's check in `avformat_open_input`;
+`ff_copy_whiteblacklists`, which copies the same four lists and now also
+bounds nesting depth by the new `recursion_limit`; hls (child playlists
+deduplicated, the same opener and its refusal of further opens); dash (the
+base path a segment is resolved against, not its schemes); imf's narrowing
+to `mxf`; concat (its own depth replaced by `recursion_limit`, excluded
+either way); rtsp (redirects still rtsp only, now capped, its authentication
+cleared across origins) and its in-memory asf and RealMedia children; mov's
+references; and the ten admitted demuxers that call no opener. Not read
+again at n9.1: sdp, sap and rtp (excluded by both lists, whose checks READ
+the same), vobsub, mlv, dvdvideo, avisynth, vapoursynth, lavfi and avi
+(excluded by the format list). docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
 
 **Every admitted channel kind, played through the tree's own
 `apply_channel`** (mpv 0.41.0 / FFmpeg n9.0.1, windowless, inside `unshare
@@ -5442,6 +5475,19 @@ only; that scratch is gone, and docs/QA-RESULTS.md "D-SINK-102" keeps the
 reports) or by the branch's tests and scenario; READ in FFmpeg n9.0.2's and
 mpv 0.41.0's sources; REASONED where neither. No name was resolved live by
 any of it.
+**[2026-12-11, D-HOST-21: the READ half of this section was read again in
+FFmpeg n9.1's sources** (docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)"): the two
+lowercase environment names and `ff_http_match_no_proxy` (20.4, 20.6), the
+redirect close-and-redo and `ffio_copy_url_options` (20.5),
+`ff_connect_parallel` (20.1), a proxied target never resolved (20.1, 20.9),
+SNI only for a name (20.8) and rtsp's redirect check read the same, or
+tighter. n9.1 adds FFmpeg's own `libcurl` protocol, chosen by the URLContext
+option `prefer_libcurl`, which follows redirects itself, takes its proxy
+only from its own option and is compiled into the installed libavformat; it
+is not on the pinned protocol list, so a set `prefer_libcurl` fails closed
+(INFERRED, not exercised). mpv 0.42.0 replaced mpv 0.41.0 in the same update
+and its sources were read only in part: its demux_lavf.c gives a nested
+open to mpv's own curl backend first (D-SINK-120's ground).]**
 
 ### 20.1 The rule, and where it is judged
 
@@ -5761,6 +5807,15 @@ directly.
   FFmpeg checks the certificate and sends SNI against the NAME (measured
   with the rig's CA, and without it: "Peer certificate failed
   verification"). The token never reaches an origin.
+  **[2026-12-11, D-HOST-21: the reuse READ above was of
+  `ff_http_do_new_request2` only. FFmpeg n9.0.2's `http_open_cnx_internal`
+  reused a kept connection with no check at all, which n9.1's ac064d3 calls
+  a credential disclosure and closes: a kept connection is reused only for
+  the lower URL it is connected to. INFERRED harmless here: through the
+  relay plain http's lower URL is the relay's own, and the relay judges
+  every request and closes both sides on a change of host or port; an
+  https lower URL names its target, so on n9.1 a new target gets a new
+  connection.]**
   - A redirect hop, http or https or mixed, is a new request or CONNECT,
     judged where it connects (READ: http.c closes the connection and redoes
     the open, so the proxy decision is taken again on every hop; measured;
@@ -5861,6 +5916,10 @@ lowercase only and only when it starts with `http://`; `no_proxy` split at
 spaces and commas, `*` matching every host, otherwise a whole host or a
 dot-separated suffix, compared byte for byte. So a proxy the player used
 before still carries its traffic.
+**[2026-12-11, D-HOST-21: READ again in n9.1's http.c, tls.c and network.c:
+the same two `getenv_utf8` names, and `ff_http_match_no_proxy` and
+`match_host_pattern` line for line, so `relay_no_proxy_match` and the
+fixture still transcribe FFmpeg.]**
 
 - A target `no_proxy` matches goes DIRECT through `bounded_create_connection`
   under the token's policy, every answer judged by address, as an
@@ -6052,6 +6111,11 @@ Not measured: the shipped relay under a real live player at 20 Mbit/s.
   player) and REASONED, measured with literal targets only, because no name
   is resolved live here. An IPv6 literal as a CONNECT target and mpv's
   external-file autoload of a network URL were not measured.
+  **[2026-12-11, D-HOST-21: READ again in n9.1, the same for FFmpeg's own
+  http and tls protocols, which add only refusals (CR or LF in a host, a
+  control byte or a space in a CONNECT target). n9.1's own `libcurl`
+  protocol is held off by the pinned protocol list (INFERRED); how libcurl
+  itself resolves was not read.]**
 - **A relay refusal at a zap** reaches the shell as an ordinary failed open
   (mpv's "Failed to open" line, or for HLS and DASH
   `Model.unopenedFormatSentence`), not as "Refused a local address", which

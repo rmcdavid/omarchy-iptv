@@ -3295,6 +3295,15 @@ deadline, and caches the result until the next offer (the lead's read of
 qtbase 6.12 `qwaylanddataoffer.cpp`, recorded in `docs/QA-RESULTS.md`
 "Sixth maintainer finding"; not re-read here). `m_readOnly` is the only
 switch on the slot, in every version of it read.
+**[2026-12-11, D-HOST-21: v6.12.1 READ at the tag, through WebFetch of the
+GitHub mirror.** `q_canPasteChanged` and the `canPaste()` getter both read
+`canPaste = mimeData->hasText();`, still under `if (!d->m_readOnly)`, and
+the only commit to the file between v6.12.0 and v6.12.1 is `bcbfae67`, the
+6.12 pick of the change described below. The subscription in `init()` is
+unchanged and unconditional, and qtbase v6.12.1's `qwaylanddataoffer.cpp`
+still reads an offer whole, a poll of one second per read and 4 KB per read
+with no total cap, so a paste still pays it. Arch's own patches to the two
+packages were not read. docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
 **Measured, three times, by two lanes, and attributed rather than inferred.**
 The lead, on the live session on 2026-10-11 before any lane was briefed
 (`docs/QA-RESULTS.md`, the table under "Sixth maintainer finding"): a
@@ -3450,6 +3459,10 @@ fails or is absent); the red proofs are the two lanes' commit messages.
   below says always), because the subscription remains even when its slot
   is cheap, and a rule with a version number in it is the rule the next
   cherry-pick breaks.
+  **[2026-12-11, D-HOST-21: it has. Qt 6.12.1, installed on 2026-12-07,
+  carries the same change as `bcbfae67` (READ at the tag), and D-HOST-19
+  measured the effect; a paste into a host field still reads the whole
+  offer.]**
 - **The read-only field loses input-method composition** (ruling 5, stated
   rather than hidden): dead keys, Compose and CJK input never reach a
   read-only `TextInput`, so accented or non-Latin characters cannot be TYPED
@@ -3487,6 +3500,10 @@ fails or is absent); the red proofs are the two lanes' commit messages.
   change and not changed by it. The lesson is the one D-SINK-4 taught, one
   level down: a sink can be opened by code we did not write, and here by a
   gesture, not an API.
+  **[2026-12-11, D-HOST-21: READ again at v6.12.0 and v6.12.1, line for
+  line the same: the middle-button paste is gated on `!m_readOnly`, the
+  left-release copy to the selection is not, and `copy()` copies only in
+  echo mode Normal. The middle click is still not measured.]**
 - **A USER paste of a huge clipboard pulled the whole offer into the shell
   before the cap** (lane A's DR-1) -- CLOSED by R8 (51866a3), measured both
   ways. At 44b250b and 96f5261 `clipboardProc`'s stdout was a
