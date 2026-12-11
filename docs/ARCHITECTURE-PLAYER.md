@@ -3651,7 +3651,7 @@ dictionary key appears. Two new keys sit beside this map:
 and `prefer_libcurl`, a URLContext option, carried into nested opens, that
 chooses FFmpeg's own `libcurl` protocol for http(s). Neither carries a
 filter word; `libcurl` is not on the pinned protocol list, so a set
-`prefer_libcurl` fails closed (INFERRED, not exercised).
+`prefer_libcurl` fails closed (INFERRED, not exercised; D-SINK-121).
 docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
 **[2026-10-29, rc-p1c: the read-back's exact keys had the same blind spot one
 layer down.]** The token filter matches a WORD; the read-back removes exact
@@ -3929,11 +3929,13 @@ bounds nesting depth by the new `recursion_limit`; hls (child playlists
 deduplicated, the same opener and its refusal of further opens); dash (the
 base path a segment is resolved against, not its schemes); imf's narrowing
 to `mxf`; concat (its own depth replaced by `recursion_limit`, excluded
-either way); rtsp (redirects still rtsp only, now capped, its authentication
-cleared across origins) and its in-memory asf and RealMedia children; mov's
-references; and the ten admitted demuxers that call no opener. Not read
-again at n9.1: sdp, sap and rtp (excluded by both lists, whose checks READ
-the same), vobsub, mlv, dvdvideo, avisynth, vapoursynth, lavfi and avi
+either way); rtsp (redirects still rtsp only, now capped; its cross-origin
+authentication clear READ at n9.0.2 already) and its in-memory asf and
+RealMedia children; mov's references; and the ten admitted demuxers that
+call no opener. Not read again at n9.1: rtsp.c's SDP parse and rtpdec.c,
+which run on every admitted rtsp channel (the sdp, sap and rtp demuxers are
+off the format list, but a local or typed rtsp channel not forced to tcp
+has `rtp,udp` on its own file's list, the table above), and vobsub, mlv, dvdvideo, avisynth, vapoursynth, lavfi and avi
 (excluded by the format list). docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
 
 **Every admitted channel kind, played through the tree's own
@@ -5485,7 +5487,7 @@ tighter. n9.1 adds FFmpeg's own `libcurl` protocol, chosen by the URLContext
 option `prefer_libcurl`, which follows redirects itself, takes its proxy
 only from its own option and is compiled into the installed libavformat; it
 is not on the pinned protocol list, so a set `prefer_libcurl` fails closed
-(INFERRED, not exercised). mpv 0.42.0 replaced mpv 0.41.0 in the same update
+(INFERRED, not exercised; D-SINK-121). mpv 0.42.0 replaced mpv 0.41.0 in the same update
 and its sources were read only in part: its demux_lavf.c gives a nested
 open to mpv's own curl backend first (D-SINK-120's ground).]**
 
@@ -5811,11 +5813,14 @@ directly.
   `ff_http_do_new_request2` only. FFmpeg n9.0.2's `http_open_cnx_internal`
   reused a kept connection with no check at all, which n9.1's ac064d3 calls
   a credential disclosure and closes: a kept connection is reused only for
-  the lower URL it is connected to. INFERRED harmless here: through the
-  relay plain http's lower URL is the relay's own, and the relay judges
-  every request and closes both sides on a change of host or port; an
-  https lower URL names its target, so on n9.1 a new target gets a new
-  connection.]**
+  the lower URL it is connected to. INFERRED that no destination rule was
+  bypassed: through the relay plain http's lower URL is the relay's own,
+  and the relay judges every request and closes both sides on a change of
+  host or port; an https lower URL names its target, so on n9.1 a new
+  target gets a new connection, but on n9.0.2 a kept tunnel reused for
+  another target carried that target's request inside the first one's TLS
+  session, where the relay sees no request (n9.0.2 is no longer installed
+  here; D-DOC-46).]**
   - A redirect hop, http or https or mixed, is a new request or CONNECT,
     judged where it connects (READ: http.c closes the connection and redoes
     the open, so the proxy decision is taken again on every hop; measured;

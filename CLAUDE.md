@@ -445,7 +445,8 @@ requests and raise the batch.
      states that look safe leak on the way into themselves.
      **[2026-10-31, D-A11Y-1 fixed: Quickshell 0.3.2 carries the upstream fix
      (916a0dd), so its windows publish, and the Sources form's fields were
-     LIVE. Read in the Qt 6.12.0 sources: an EditableText `TextInput`
+     LIVE. Read in the Qt 6.12.0 sources, and again in 6.12.1's on
+     2026-12-11, the same (D-HOST-21): an EditableText `TextInput`
      publishes `displayText` as its Value AND its text interface, and every
      text change raises the old and new RAW `text` (the password's too,
      whatever its bullets read) to the nearest object whose role is
@@ -1066,7 +1067,8 @@ requests and raise the batch.
      catchpoint on `pipe2`: `q_canPasteChanged -> QMimeData::text() ->
      QInternalMimeData::retrieveData`. Upstream added that read on
      2026-02-18 (`c82ef988`, in 6.11.2) and removed it on 2026-09-15
-     (`7d0a433a`, after the cut), so the marketplace maintainer's "6.12
+     (`7d0a433a`, after the cut; 6.12.1 carries the same change as
+     `bcbfae67`, READ 2026-12-11), so the marketplace maintainer's "6.12
      path" had the versions inverted and the mechanism right. Raised on
      the verification request for 0.13.4, the sixth finding in five
      calendar days.
@@ -1078,7 +1080,11 @@ requests and raise the batch.
      every foreign clipboard offer whether or not this plugin is installed
      (the contract's D-CLIP-1 section; read in the host and in the Qt 6.12.0
      source, not measured on 6.12.0). The plugin's half stands unchanged:
-     its own fields are never editable.]** The form's fields are `readOnly: true`
+     its own fields are never editable.]** **[2026-12-11, D-HOST-21: on Qt
+     6.12.1, which carries upstream's removal (READ), an editable field no
+     longer reads an offer by itself (measured, D-HOST-19 below), so the
+     host's field reads one only when something is pasted into it.]** The
+     form's fields are `readOnly: true`
      unconditionally; the plugin does the editing itself in
      `handleFormKey` over the model value (`Model.editInsert` and
      `Model.editDelete`, node-tested), and paste is the out-of-process path
@@ -1089,7 +1095,8 @@ requests and raise the batch.
      holds more than that (the first version collected `wl-paste` whole in
      the shell and a user Ctrl+V over a 100 MB offer cost +298 MB, kept;
      measured, then closed). `readOnly` also closes the middle-click
-     Selection paste, a second unbounded read on the same object. What it
+     Selection paste, a second unbounded read on the same object (READ
+     again at 6.12.1 on 2026-12-11; never measured). What it
      does NOT close, recorded rather than fixed: a left-button selection in
      a REVEALED URL field writes the raw URL to the PRIMARY selection
      (`mouseReleaseEvent` copies on every left release, no `readOnly`
@@ -1101,8 +1108,9 @@ requests and raise the batch.
      **[2026-12-09, D-HOST-19 (on dev, unreleased): on Qt 6.12.1
      an editable field no longer reads a foreign offer by itself -- measured
      in clip-scenario's cage, +4 and +5 MB on a 25 MB offer where 6.12.0
-     read all of it, which is what upstream's removal would give (not
-     checked in 6.12.1's source). The rule does not change: the plugin's
+     read all of it, which is what upstream's removal would give (checked
+     in 6.12.1's source on 2026-12-11, D-HOST-21: it carries the removal as
+     `bcbfae67`). The rule does not change: the plugin's
      fields stay read-only on every Qt, because older Qt is in the field and
      a paste still reads the whole offer in the process that asks (the
      rig's new control, a field that pastes as soon as it may: +72 and +78
@@ -1293,7 +1301,8 @@ requests and raise the batch.
      composed into U+2260 (the review of that fix). The suite holds the
      decomposed form's sufficiency over every code point instead of
      assuming it. FFmpeg hands the resolver a stream name's own bytes (read
-     in n9.0.2's tcp.c and ip.c: no AI_IDN), so this fold is the helper's
+     in n9.0.2's tcp.c and ip.c: no AI_IDN; the same in n9.1's, read
+     2026-12-11), so this fold is the helper's
      own lookups' and the validators'. And since 2026-11-09 a channel from
      a playlist that is not local is refused at the parse and, cached, at
      play when a host it names -- its authority's, or a udp or rtp source
@@ -1394,7 +1403,9 @@ requests and raise the batch.
      FFmpeg open `tcp://...?listen=1` assets, which a protocol list cannot
      stop because http itself runs over tcp (closed by a pinned
      `format_whitelist` of the sixteen formats IPTV carries, which FFmpeg
-     copies into every nested context). Two keys then reached past the
+     copies into every nested context; read again in n9.1 on 2026-12-11,
+     whose new `libcurl` protocol is off the pinned protocol list,
+     D-SINK-121). Two keys then reached past the
      token filter from the user's side (a token, mpv.conf or an adopted
      player): hls's dictionary-typed `seg_format_options`, which could
      rewrite both lists inside a segment (D-SINK-64), and rtsp's
@@ -1433,7 +1444,8 @@ requests and raise the batch.
      first hop's freedom only for a first connection to the URL's own host
      (and, on loopback, its port). So a redirect or a changed DNS answer
      cannot reach this machine or the LAN. FFmpeg resolves no proxied
-     target (read), and TLS stays end to end, checked against the name.
+     target (read in n9.0.2, and again in n9.1), and TLS stays end to end,
+     checked against the name.
      The read-back holds mpv's `http-proxy` to the pin or the current
      file's per-file token form and refuses the load otherwise;
      `--http-proxy` and a `--demuxer-lavf-o` `http_proxy` key are refused,
@@ -1493,7 +1505,9 @@ requests and raise the batch.
      (`scripts/check-mpv-options.py`) goes red on any option nobody has
      classified, so the next mpv release cannot add an OPTION silently; a
      new behaviour behind an existing option, or a new FFmpeg key outside
-     the TLS list, still needs a reader (D-SINK-64 and -66 were that shape).
+     the TLS list, still needs a reader (D-SINK-64 and -66 were that shape;
+     D-HOST-21's read round of 2026-12-11 was the reader for n9.1's two,
+     `prefer_libcurl`, D-SINK-121, and `recursion_limit`).
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

@@ -877,7 +877,9 @@ GitHub mirror: `QQuickTextInputPrivate::internalSetText` raises
 `QAccessibleTextUpdateEvent(acc, 0, oldText, m_text)`, the raw text, to
 `findAccessible(q, QAccessible::EditableText)`, which walks QObject parents
 from the input itself and stops on an existing attached object whose role
-matches, or on an object whose `action` property holds one (a stop the
+matches (looked up through `attachedProperties()`, which creates none), or,
+when an object's `action` property holds an object whose role matches,
+returns that action object, which the event then goes to (a stop the
 records had not named), and never asks `ignored`, line for line as at
 v6.12.0; qtbase v6.12.1's AT-SPI adaptor still sends the whole removed and
 inserted strings. Only whole-text writes raise the event; a typed edit

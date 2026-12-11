@@ -42134,7 +42134,7 @@ one difference, marked in the rtsp redirect row.
 | An ffconcat answer could open further URLs; closed by the format list, which lacks concat | CLAUDE.md rule 5; the D-SINK-62 row | as recorded at n9.0.2: `safe` and its own recursion depth | READ: its own `recursion_depth` replaced by the generic `recursion_limit` (597036b), `chapter_per_file` added; concat still off the list. INFERRED: its changes cannot reach the player while the pin holds | changed, harmless | ff: n9.1 lavf/concatdec.c; ffc: 597036b |
 | An SDP body behind an http URL made the sdp demuxer open rtp; closed by the protocol list (no rtp or udp) and the format list (no sdp or sap) | the D-SINK-55 row; CLAUDE.md rule 5 | as recorded at n9.0.2 | UNREAD at n9.1: rtsp.c's SDP section (the sdp demuxer), sapdec.c, rtpdec.c. READ: both lists' checks unchanged, and sdp, sap and rtp are on neither pinned list. INFERRED: the unread code cannot reopen it while both pins hold | not read | ff: n9.1 lavf/avio.c, lavf/demux.c |
 | rtsp's `listen_timeout > 0` turns on the listen flag, so the read-back removes `listen_timeout`, not only an exact `listen` | the D-SINK-66 row; ARCHITECTURE-PLAYER 4.12.1; tests/fixtures/mpv-options.json `ffmpegFormat` | as recorded at n9.0.2 | READ: `rtsp_read_header` still sets it; rtsp.c's `listen_timeout` unchanged, no new key that sets listen | same | ff: n9.1 lavf/rtspdec.c, lavf/rtsp.c |
-| rtsp follows redirects to rtsp only, and its 3xx is refused under the relay's per-file list, which holds no rtsp | ARCHITECTURE-PLAYER 4.12.2 (the rtsp row), 19.2, 20.5 | as recorded at n9.0.1 and n9.0.2 | READ with its history: still rtsp only; capped at eight hops (f5d4fd1) and its authentication cleared on a cross-origin redirect (a441a2e), with 9a78c05 beside them. INFERRED: redirect hops still open through the context's lists. The readers differ on one point: the network reader READ the cross-origin clear (`rtsp_url_same_origin`) in n9.0.2's rtsp.c already, the demuxer reader dated it to a441a2e on n9.1's history since 2026-06-20; a backport to the 9.0 branch would make both true (INFERRED, not checked). Either way it tightens | changed, harmless | ff: n9.1 lavf/rtsp.c; ffc: a441a2e; ffh: n9.1/libavformat/rtsp.c since |
+| rtsp follows redirects to rtsp only, and its 3xx is refused under the relay's per-file list, which holds no rtsp | ARCHITECTURE-PLAYER 4.12.2 (the rtsp row), 19.2, 20.5 | as recorded at n9.0.1 and n9.0.2 | READ with its history: still rtsp only; capped at eight hops (f5d4fd1) and its authentication cleared on a cross-origin redirect (a441a2e), with 9a78c05 beside them. INFERRED: redirect hops still open through the context's lists. The readers differ on one point: the network reader READ the cross-origin clear (`rtsp_url_same_origin`) in n9.0.2's rtsp.c already, the demuxer reader dated it to a441a2e on n9.1's history since 2026-06-20; a backport to the 9.0 branch would make both true (INFERRED, not checked). [The lead's settle: the recheck READ `rtsp_url_same_origin` defined and used in the 3xx block of n9.0.2's rtsp.c, with no redirect cap there, so the clear was in n9.0.2 and only the cap is new.] Either way it tightens | changed, harmless | ff: n9.1 lavf/rtsp.c; ffc: a441a2e; ffh: n9.1/libavformat/rtsp.c since |
 | rtsp's asf (WMS) and RealMedia payloads go to children that read from memory, not URLs; RealMedia fails because `rdt` is off the list | ARCHITECTURE-PLAYER 4.12.2 (the rtsp row) | as recorded at n9.0.1 | READ: rtpdec_asf.c and rdt.c still open their children over an in-memory AVIOContext; the allformats diff removes `asf_o` and keeps `asf` (asfdec_f.c, named `asf`, no open call) | same | ff: n9.1 lavf/rtpdec_asf.c, lavf/rdt.c, lavf/asfdec_f.c |
 | mov opens external references only with `enable_drefs` (off by default), with `use_absolute_path` and a `:` to `/` rewrite, through the context's opener, so under both lists | ARCHITECTURE-PLAYER 4.12.2 (the mov row) | as recorded at n9.0.1; n9.0.2's `mov_open_dref` read only in summary | READ (mov.c in five parts): `enable_drefs` default 0, `use_absolute_path` and the rewrite unchanged, the open through `c->fc->io_open`; the July commits (a100d34, an sgpd bound; b57a3d0, durations) do not touch references | same | ff: n9.1 lavf/mov.c; ffh: n9.1/libavformat/mov.c since |
 | The pinned `demuxer-lavf-o` `tls_verify=1` reaches HLS and DASH reopens, which reopen with the demuxer's options; a token naming a TLS key is refused | the D-SINK-43 row; CLAUDE.md rule 5 (the TLS peer) | as recorded at n9.0.2 | READ: options.c and avio.c still pass the options dictionary and the parent URLContext through `ffio_open_whitelist2` and `url_open_whitelist`; aviobuf.c's copied options unchanged but for `prefer_libcurl`. INFERRED, not traced key by key: `tls_verify` reaches a nested tls URLContext as at n9.0.2 | same | ff: n9.1 lavf/options.c, lavf/avio.c, lavf/aviobuf.c |
@@ -42144,7 +42144,9 @@ one difference, marked in the rtsp redirect row.
 ### (1) New in n9.1, read, and not filed
 
 None of these weakens a pin, as read; each is recorded here rather than
-filed.
+filed. **[2026-12-11, the lead's settle (T4): the first is filed as
+D-SINK-121, so that its refusal rests on a check rather than an
+inference.]**
 
 - **FFmpeg's own `libcurl` protocol and the URLContext option
   `prefer_libcurl`** (both readers). Commits 7346f91, b737bdd, d993f37 and
@@ -42226,7 +42228,17 @@ filed.
   s->protocol_whitelist, s->protocol_blacklist)` first under HAVE_LIBCURL,
   and calls FFmpeg's opener only on ENOSYS; it also turns off hls's
   `ff_http_do_new_request2` reuse when the curl backend serves the request
-  (READ, a comment). So FFmpeg's lists govern hls and dash nested opens only
+  (READ, a comment). **[2026-12-11, the lead's settle (T1): wrong as to the
+  condition. The switch is `#if HAVE_LIBCURL` and `if
+  (demuxer->access_references)` around `http_persistent=0` and
+  `http_multiple=1` in `demux_open_lavf`, with no runtime test of
+  `curl-enabled`; the comment gives the reason, not a condition (READ at
+  v0.42.0 by the recheck and again by the lead's reader; v0.41.0's
+  demux_lavf.c holds none of `http_persistent`, `HAVE_LIBCURL` or
+  `mp_curl_avio_open`, READ). This mpv links libcurl, so every HLS open on
+  mpv 0.42.0 asks FFmpeg for no persistent connection, backend off or on:
+  D-PLY-106's likely cause, INFERRED and not exercised; see its row.]**
+  So FFmpeg's lists govern hls and dash nested opens only
   while mpv's curl backend is off, which D-SINK-120's `curl-enabled=no` and
   its read-back provide. UNREAD: stream/stream_curl.c, so whether
   `curl-enabled=no` makes `mp_curl_avio_open` answer ENOSYS, and how it uses
@@ -42236,7 +42248,19 @@ filed.
 ### (1) UNREAD
 
 - The sdp, sap and rtp sources (rtsp.c's SDP section, sapdec.c, rtpdec.c):
-  excluded by both lists, whose checks READ unchanged.
+  excluded by both lists, whose checks READ unchanged. **[2026-12-11, the
+  lead's settle (T2): wrong for two of the three. The sdp, sap and rtp
+  DEMUXERS are off the format list, but the admitted rtsp demuxer runs
+  rtsp.c's own SDP parse (`ff_sdp_parse`) and rtpdec.c's packet parse on
+  every rtsp channel, and joins `rtp` URLs to addresses its server names
+  (`ff_rtsp_make_setup_request`; READ at n9.1 by the recheck); and an rtsp
+  channel from a local playlist or a typed URL that is not forced to tcp
+  has `rtp,udp` on its own file's protocol list (`channel_load_options`,
+  bin/helper/08-player-verbs.py; ARCHITECTURE-PLAYER 4.12.1's table). So
+  they stay on this list as code the player reaches, not as excluded code.
+  No weakening follows: a remote playlist's rtsp is forced to interleaved
+  tcp with no addition (D-SINK-102), and the udp case is the user's warned
+  choice (D-SINK-53).]**
 - crypto.c and data_uri.c, both ON the pinned protocol list: not re-read.
 - The demuxers off the format list that open other files or URLs (vobsub,
   mlv, dvdvideo, avisynth, vapoursynth, lavfi, avi's GAB2 children):
@@ -42270,7 +42294,7 @@ filed.
 |---|---|---|---|---|---|
 | An EditableText item that is a TextInput publishes its `displayText` as its Value, and its text interface reads the same | CLAUDE.md rule 5 (the 2026-10-31 bracket); the D-A11Y-1 row; Guide.qml (the drawn field's comment) | recorded as READ in 6.12.0's sources by D-A11Y-1's fix session (no function named) | READ, qaccessiblequickitem.cpp: `QAccessibleQuickItem::text`, for role EditableText and type Value, returns `textInput->displayText()` for a QQuickTextInput; `text(int,int)` and `characterCount()` use `text(Value)` for EditableText unless `m_doc` is set, which comes from a `textDocument` property a TextInput lacks. The file's newest commit is cd8a6b1 at both tags, so INFERRED unchanged between them | same | qd: v6.12.1/src/quick/accessible/qaccessiblequickitem.cpp; qdh: v6.12.1 and v6.12.0 of the same path |
 | An EditableText item that is not a TextInput takes its Value from a plain `text` property; StaticText publishes its `Accessible.name`, its `text` never; a Button has no text interface | CLAUDE.md rule 5; Guide.qml (`fieldA11y`'s comment); tests/fixtures/a11y-premise.json `premise` | READ at 6.12.0 and measured at 6.11.2, per the records | READ: for EditableText and Value, `object()->property("text")` when there is no `textDocument`; for any other role the Value is empty; `interface_cast` gives the text interface only to EditableText, StaticText and Heading, and for the other two `text(int,int)` and `characterCount` read `text(Name)`. INFERRED unchanged (the history above) | same | qd: v6.12.1/src/quick/accessible/qaccessiblequickitem.cpp |
-| Every text change raises the old and new RAW text to the nearest object whose role is EditableText, walking up its PARENTS; `ignored` does not stop the walk, the role does | CLAUDE.md rule 5; the D-A11Y-1 row; tests/fixtures/a11y-premise.json; ACCESSIBILITY-INVESTIGATION section 10; QA-RESULTS "D-A11Y-1 merged"; Guide.qml | READ now at v6.12.0, qquicktextinput.cpp: `internalSetText` ends with `if (changed && QAccessible::isActive())`, `findAccessible(q, QAccessible::EditableText)` and `QAccessibleTextUpdateEvent ev(acc, 0, oldText, m_text)`; qquickaccessibleattached_p.h: `findAccessible` loops `while (object)`, stops on an EXISTING attached object (`qmlAttachedPropertiesObject(obj, false)`) whose role matches, or on an object whose `action` property holds an object whose attached role matches, else `object = object->parent()`; no check of `ignored` | READ: `internalSetText` and `findAccessible` line for line the same; `oldText` and `m_text` are the raw text, not `displayText`. The only commit to qquicktextinput.cpp between the tags is bcbfae6, the two canPaste lines; qquickaccessibleattached_p.h's two newest commits are 477ebeb and c951c4d at both tags. Three readings the records do not state, READ at both tags, so not changes: the walk starts at the TextInput itself and follows `QObject::parent()`, not `parentItem()`; it has a second stop, the `action` object above; and only whole-text writes raise TextUpdated (`setText`, `setMaxLength`, `parseInputMask`, `fixup`, and `finishChange`'s validator fix-up), `finishChange` carrying no accessibility code, so a typed edit raises only the cursor event (`emitCursorPositionChanged`, a position). INFERRED: "every text change" is broader than the code for a generic TextInput and exact for the plugin's drawn field, which is read-only and changes only through its `text` binding | same | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp and qquickaccessibleattached_p.h; qdh: both tags of both paths |
+| Every text change raises the old and new RAW text to the nearest object whose role is EditableText, walking up its PARENTS; `ignored` does not stop the walk, the role does | CLAUDE.md rule 5; the D-A11Y-1 row; tests/fixtures/a11y-premise.json; ACCESSIBILITY-INVESTIGATION section 10; QA-RESULTS "D-A11Y-1 merged"; Guide.qml | READ now at v6.12.0, qquicktextinput.cpp: `internalSetText` ends with `if (changed && QAccessible::isActive())`, `findAccessible(q, QAccessible::EditableText)` and `QAccessibleTextUpdateEvent ev(acc, 0, oldText, m_text)`; qquickaccessibleattached_p.h: `findAccessible` loops `while (object)`, stops on an EXISTING attached object whose role matches (looked up through `QQuickAccessibleAttached::attachedProperties`, which calls `qmlAttachedPropertiesObject(obj, false)`), or, when an object's `action` property holds an object whose attached role matches, returns that action object, which then receives the event; else `object = object->parent()`; no check of `ignored` | READ: `internalSetText` and `findAccessible` line for line the same; `oldText` and `m_text` are the raw text, not `displayText`. The only commit to qquicktextinput.cpp between the tags is bcbfae6, the two canPaste lines; qquickaccessibleattached_p.h's two newest commits are 477ebeb and c951c4d at both tags. Three readings the records do not state, READ at both tags, so not changes: the walk starts at the TextInput itself and follows `QObject::parent()`, not `parentItem()`; it has a second stop, the `action` object above; and only whole-text writes raise TextUpdated (`setText`, `setMaxLength`, `parseInputMask`, `fixup`, and `finishChange`'s validator fix-up), `finishChange` carrying no accessibility code, so a typed edit raises only the cursor event (`emitCursorPositionChanged`, a position). INFERRED: "every text change" is broader than the code for a generic TextInput and exact for the plugin's drawn field, which is read-only and changes only through its `text` binding | same | qd: v6.12.1 and v6.12.0 src/quick/items/qquicktextinput.cpp and qquickaccessibleattached_p.h; qdh: both tags of both paths |
 | The payload on the bus is TextUpdated carrying the full plaintext in both its removed and its inserted halves | CLAUDE.md rule 5 (the text-change payload) | recorded on 6.11.2; qtbase not re-read at 6.12.0 in the records | READ, qtbase v6.12.1: qaccessible.h, `textRemoved()` returns `m_oldText` and `textInserted()` `m_text`; linux/atspiadaptor.cpp, `AtSpiAdaptor::notify` for TextUpdated drops the event when the target has no text interface, else sends TextChanged "delete" with the whole removed text and "insert" with the whole inserted text, each when not empty. The only commit under src/gui/accessible (linux/ included) between v6.12.0 and v6.12.1 is b3f3147, one `\since 6.12` line in a doc comment. INFERRED: no code change between the tags | same | qb: v6.12.1/src/gui/accessible/qaccessible.h and linux/atspiadaptor.cpp; qbh: v6.12.1 and v6.12.0 src/gui/accessible; qbc: b3f3147 |
 | No ancestor of the drawn form field carries the role EditableText: a search of the shipped QML and the host kit finds none | tests/fixtures/a11y-premise.json `premise`; ACCESSIBILITY-INVESTIGATION section 10; QA-RESULTS "D-A11Y-1 merged" ("Rule 15, searched") | searched on 2026-11-01 over omarchy 4.0.6's kit and the shipped QML | READ by grep: `Accessible.EditableText` nowhere under /usr/share/omarchy/shell (omarchy 4.6.0); in the shipped QML twice, Guide.qml's `searchLine` Text and `fieldA11y`, a sibling declared after the field, neither in the drawn field's parent chain; no `action:` property and no Action object in Guide.qml, BarWidget.qml or Service.qml, so the walk's `action` stop has nothing to match. INFERRED: the walk still reaches no EditableText object. Not traced: whether every QObject parent of a Repeater delegate is one of those files' objects | same | (a local grep; no URL) |
 | Qt 6.12's `QQuickItemViewFxItem::setVisible` does `isAccessible = visible` on a ListView or GridView delegate root at every full layout and emits nothing; `Accessible.ignored` reads and sets that bit | CLAUDE.md rule 5 (the 2026-12-03 bracket); ACCESSIBILITY-INVESTIGATION section 11; the D-A11Y-13 and D-A11Y-16 rows | READ at v6.12.0 and dev, per the records; the store located by disassembly and a watchpoint | READ: `setVisible` returns early only for `!visible` while a view transition is scheduled or running; otherwise, with an item, `setCulled(!visible)` and then `QQuickItemPrivate::get(item)->isAccessible = visible`, no event; the newest commit is 01cd43d at both tags. qquickaccessibleattached.cpp: `ignored()` returns `!item->d_func()->isAccessible`; `setIgnored` writes the bit, posts ObjectDestroyed or ObjectCreated and emits `ignoredChanged`. Between the tags qquicklistview.cpp gained 6e0db9c and 993fab8 (sections) and 1bced54 (MutableModelIterator), qquickitemview.cpp d6f5246 (`releaseItem`), qquickgridview.cpp none; no line of them mentions `setVisible`, `isAccessible`, `setCulled`, `layoutVisibleItems` or Accessible. The guide declares no ListView section | same | qd: v6.12.1/src/quick/items/qquickitemviewfxitem.cpp and qquickaccessibleattached.cpp; qdh: both tags of qquickitemviewfxitem.cpp, qquicklistview.cpp, qquickgridview.cpp, qquickitemview.cpp; qdc: 6e0db9c, 993fab8, 1bced54, d6f5246 |
@@ -42356,9 +42380,78 @@ name; Arch's patches. The middle-click paste is READ and still not measured.
   carries on 6.11, and the middle-click paste is still gated on `readOnly`;
   the middle click is READ, not measured.
 - No reading weakened a pin; nothing was filed; no code or test changed.
+  **[2026-12-11, the lead's settle: D-SINK-121 and D-DOC-46 filed, D-PLY-106
+  given its likely cause; "D-HOST-21: the lead's settle" below.]**
   Records changed with dated brackets: the D-HOST-21, D-SINK-120, D-SINK-102,
   D-SINK-87, D-SINK-90, D-SINK-91, D-SINK-68 and D-A11Y-1 rows,
   ARCHITECTURE-PLAYER 4.5.1, 4.12.1, 4.12.2, section 20's tags, 20.5, 20.6
   and 20.9, ARCHITECTURE section 6 (D-CLIP-1's entry), the contract's D-CLIP-1 section,
   ACCESSIBILITY-INVESTIGATION sections 10 and 11, and the premise fixture's
   `premise` and `measuredIn`. CLAUDE.md is the lead's and was not edited.
+
+## D-HOST-21: the lead's settle (2026-12-11)
+
+The read round (workflow wf_3e7a3097-a28: readers for FFmpeg n9.1's network
+layer, its demuxers and Qt 6.12.1; a record lane, a7711e29; one recheck)
+ended with the recheck BLOCKED on two wrong claims, three fixes and two nits,
+and no missed weakening of a pin. The recheck re-read about twenty of the
+"same" verdicts at the installed tags (`pacman -Q`: ffmpeg 2:9.1-2, qt6-base
+and qt6-declarative 6.12.1-1, mpv 1:0.42.0-3) and found them right. The
+lead's calls, under the owner's standing authority of 2026-11-09:
+
+- **T1, the first block, taken.** mpv v0.42.0's `demux_open_lavf` sets
+  `http_persistent=0` and `http_multiple=1` under `#if HAVE_LIBCURL` and
+  `if (demuxer->access_references)`, with no runtime test of
+  `curl-enabled`; the user's `--demuxer-lavf-o` is applied after it
+  (`mp_set_avdict(&dopts, lavfdopts->avopts)`), and v0.41.0's demux_lavf.c
+  holds none of `http_persistent`, `HAVE_LIBCURL` or `mp_curl_avio_open`.
+  READ by the recheck, and again by a reader of the lead's own (WebFetch of
+  the raw files at both tags, the block quoted line by line). The round's
+  bullet saying the switch held "when the curl backend serves the request"
+  is corrected by a bracket; D-PLY-106 gets the reading as its likely cause,
+  INFERRED and not exercised: the change is mpv 0.42's, not FFmpeg n9.1's,
+  and `http_persistent=1` in the pin block's demuxer map is the lever a
+  design call would weigh, not taken here.
+- **T2, the second block, taken.** "Excluded by both lists" was wrong for
+  rtsp.c's SDP parse and rtpdec.c, which the admitted rtsp demuxer runs on
+  every rtsp channel, and half wrong for rtp, which a local or typed rtsp
+  channel not forced to tcp has on its own file's list with udp
+  (`channel_load_options`). Rewritten in the D-HOST-21 row and
+  ARCHITECTURE-PLAYER 4.12.2's bracket, and bracketed in the round's UNREAD
+  list above. They stay UNREAD at n9.1, as reachable code. No weakening
+  follows (D-SINK-102 forces a remote playlist's rtsp to tcp; D-SINK-53).
+- **T3, (3)'s state.** The middle-click Selection paste is READ gated on
+  `!m_readOnly` at v6.12.0 and v6.12.1 and has never been measured. (3) is
+  done on the READ: a measurement would observe the same gate, and the
+  plugin's fields are read-only on every Qt (D-HOST-19's K10).
+- **T4, `prefer_libcurl` filed as D-SINK-121 (P4, open).** The round
+  recorded it as failing closed by an inference from avio.c, with no token
+  word, read-back key or fixture entry naming it. A refusal that rests on
+  an inference is rule 15's shape, so it gets an id, and its fix (a refused
+  word in both mirrors, the read-back, and the fixture's classification of
+  it and `recursion_limit`) is a round of its own.
+- **T5, the reuse correction filed as D-DOC-46 (P4, fixed).** The round
+  found ARCHITECTURE-PLAYER 20.5's READ of FFmpeg's reuse incomplete for
+  n9.0.2 and deferred the id; rule 13 gives it one the day it is written.
+  Its inference is scoped as the recheck asked: no destination rule was
+  bypassed, and on n9.0.2 a kept https tunnel reused for another target
+  carried that request inside the first target's TLS session, out of the
+  relay's sight. n9.0.2 is no longer installed here.
+- **T6, the nits, taken.** The rtsp cross-origin authentication clear is
+  READ at n9.0.2 (`rtsp_url_same_origin` in the 3xx block), so only the
+  redirect cap is new in n9.1; and `findAccessible`'s `action` stop returns
+  the action object, which receives the event, its attached lookup made by
+  `attachedProperties()`. Both corrected where the round wrote them.
+- **T7, CLAUDE.md.** The nine sentences the record lane listed (the
+  premise's Qt 6.12.0 reading, D-CLIP-1's upstream removal, D-DOC-36's and
+  D-HOST-19's brackets, the middle-click line, the resolver's bytes, the
+  format list's nesting, the proxied target, and the "still needs a reader"
+  line) carry dated words for the n9.1 and 6.12.1 readings. The helper's
+  comments that name n9.0.2 stay: each is true of what it read, and a code
+  edit was out of the round's scope.
+
+What stays open: D-HOST-21 (1) for the files the round lists as UNREAD,
+with rtsp.c's SDP parse and rtpdec.c among them as reachable code, mpv
+0.42.0's stream_curl.c, Arch's own patches, and the bytes behind WebFetch's
+model-extracted text; (5); D-SINK-121; D-PLY-106's design call. Nothing in
+this settle changes code or a test.
