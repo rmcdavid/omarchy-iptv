@@ -624,7 +624,7 @@ verification card; a year (`Detect.js:66`) and a capitalised product name before
 (`Delivery.quietReason`, `Delivery.js:46-51`, an unconditional clause; since
 omarchy 4.6.0-1 the same function also quiets an ordinary card while a real
 fullscreen window is on the display the card would show on, D-HOST-20, which
-a code passes too:
+a code passes too, as "Fullscreen quiet" below records:
 migration `1792648436.sh:14` writes `"codesBypassQuiet":true` into
 `quiet.json` when it carries 4.0's DND over, and no file of the 4.5.0 shell
 reads that key, grep), gains a Copy code deed (`Delivery.deeds`, `Delivery.js:21-33`);
@@ -658,6 +658,55 @@ characters and a live row to 16,384 (`Store.js:175-176`). A row is stored as SEN
 grammar above (`Store.js:140`, `:146-159`), so a stored body draws its links
 again. A card sent with the freedesktop `transient` hint is kept out of all
 three files (`Service.qml:1273-1284`).
+
+**Fullscreen quiet (D-HOST-20, READ on omarchy 4.6.0-1, 2026-12-10).** Since
+4.6.0 a card is kept off the screen while a window in real fullscreen is on
+the display the card targets. The service decides once, when the card
+arrives: `handleNotification` asks
+`Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))`
+(`Service.qml:653`, `Delivery.js:46-51`), and a row it answers `fullscreen`
+for goes straight to the history as a quieted record, unless it is
+ephemeral (`storeRecord(row, muted)`, `Service.qml:656`), the road Do Not
+Disturb takes. Such a card is never drawn later, and a `-r` replacement for a
+card already on screen goes to the history while the card keeps its old
+words. What passes is what passes Do Not Disturb (`bypassesQuiet`,
+`Delivery.js:11-15`): the app name `omarchy-action`, `notify-send` at
+critical urgency, and a card with a detected code (above). The display judged
+is the one the deck already sits on, else the focused one
+(`targetDisplayName`, `Service.qml:36`), not the window's own. `fullscreenOn`
+(`Service.qml:100-132`) counts a window only by mode bit 2 of its last IPC
+object -- a maximized window reports fullscreen too, and does not count --
+over the active workspace's toplevels, or Hyprland's on a special workspace,
+both Quickshell's live lists. Its re-read after a Hyprland event is debounced
+(`hyprRefresh` and `hyprSettle`, `Service.qml:149-158`), and the debounce
+holds no closed window: at quickshell-mirror 2b4501a the `closewindow` branch
+of the IPC connection's event handler (`onEvent`, which `eventSocketReady`
+calls before it emits `rawEvent`, in `connection.cpp`) removes the toplevel
+from both lists, and `ObjectModel`'s `removeAt` emits `valuesChanged`
+synchronously (`core/model.hpp`): READ in the design round, not observed. A
+window that comes up fullscreen counts only once a `j/clients` answer has
+given its mode, and `refreshToplevels` inserts every address such an answer
+lists and removes none, so an answer composed before a `closewindow` and
+handled after it can bring the closed window back while the workspace still
+reads `hasFullscreen` (D-HOST-22, INFERRED). Run in Qt's engine over the
+installed `Delivery.js` by `tests/test_host_fullscreen_quiet.py`: an `IPTV`
+card at low, normal and critical urgency answers `fullscreen` beside a
+fullscreen window, `silenced` under Do Not Disturb, and nothing with neither
+or with a code; `omarchy-action`, and `notify-send` at critical, answer
+nothing; and a quieted `IPTV` card is kept, since `isEphemeral`
+(`Delivery.js:37-41`) is true only for the `transient` hint and the two host
+names. On 4.5.0-3 `quietReason` took no fullscreen argument, so the same card
+was drawn over the fullscreen window (the test's red there). The same test
+pins the installed quickshell, 0.3.2.r7.g2b4501a-15, as a request to read
+those four places again at any other.
+
+The plugin keeps to the rule. Every card it posts is `--app-name IPTV`, never
+one of the names that pass (which would pass the user's own Do Not Disturb as
+well), and never `--transient`, because the history is the only trace a
+quieted card leaves (tests/Model.test.js, "D-HOST-20: every event notifyArgv
+composes posts as app IPTV"). What the host draws for the plugin's cards under
+a fullscreen window is UNVERIFIED: no Hyprland session with the host shell has
+been driven for it.
 
 **`omarchy-notification-send` (READ, the 4.5.0-3 package's `/usr/bin`,
 2026-11-06).** It is not byte-identical to 4.0.6's (211 lines then, 284

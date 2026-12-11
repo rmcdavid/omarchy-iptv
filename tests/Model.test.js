@@ -7074,7 +7074,8 @@ function redactUrlsBeforeDSink23(text) {
     hosts()
     return [Markup.render("a &amp;lt;b&amp;gt;"), Markup.render('<a href="https://h.example/x">L</a>'),
             Old.styledBody("a &amp; <b>b</b>", "IPTV", ""), Object.keys(pinned).length]
-  }, ["a <b>", '<a href="https://h.example/x">L</a>', "a &amp; <b>b</b>", 5])
+  // Six copies since D-HOST-20 (2026-12-10) pinned 4.6.0's Delivery.js.
+  }, ["a <b>", '<a href="https://h.example/x">L</a>', "a &amp; <b>b</b>", 6])
 
   checkCall("D-SINK-85: every fixture case under every event, through both hosts' own code -- no tag or anchor reaches StyledText on either host, no click on the 4.5.0 card or its live and history replays opens anything, and both draw exactly the text the plugin wrote; the stream failure's is the fixture's hand-checked display with U+034F COMBINING GRAPHEME JOINER after each `&` and `<`", function () {
     hosts()
@@ -31871,11 +31872,14 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
   // volume='...' failed."), on STDOUT, which the helper sends to /dev/null
   // (measured by lane-fix160; D-PLY-48), so no mpvArgs token reaches a
   // reason. A fix for D-PLY-48 that reads stdout must scrub the value first.
-  checkCall("D-SINK-69 (rule 15): no event notifyArgv composes puts a source key, a `u:` id, a URL's credentials, path, query or fragment on the argv, whatever its parameters carry", () => {
-    const url = "http://user:s3cr3tpw@cdn.example.test/live/u:0badc0de/x.ts?token=t0kenval#fragval"
+  // The sweep's parameters, one set per event; D-HOST-20's app-name sweep
+  // below runs the same set.
+  const sink69Url = "http://user:s3cr3tpw@cdn.example.test/live/u:0badc0de/x.ts?token=t0kenval#fragval"
+  const sink69Params = () => {
+    const url = sink69Url
     const name = "News " + url
     const reason = "could not reach " + url
-    const params = {
+    return {
       // rc-fix160: EVERY string parameter carries the private value, not only
       // the name and the reason -- the first sweep gave `cachedAt` "12:00" and
       // `path` the state file, and both reached the argv unscrubbed (red here
@@ -31887,6 +31891,9 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
       mergeDropped: { dropped: { sources: [KA, KB], savedSearches: 1, hiddenGroups: 2 } },
       mergeConflict: { conflicts: [{ field: "sources", key: KA, fields: ["url"] }, { field: "activeKey", key: KB, fields: ["removed"] }] }
     }
+  }
+  checkCall("D-SINK-69 (rule 15): no event notifyArgv composes puts a source key, a `u:` id, a URL's credentials, path, query or fragment on the argv, whatever its parameters carry", () => {
+    const params = sink69Params()
     const secret = [KA, KB, "s3cr3tpw", "user:", "0badc0de", "t0kenval", "fragval", "/live/"]
     return Object.keys(M.NOTIFY_IDS).sort().map(event => {
       if (!(event in params)) return [event, "no entry in this sweep: add one"]
@@ -31895,6 +31902,27 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
     })
   }, ["entryInputRefused", "epgError", "localPlayFailure", "mergeConflict", "mergeDropped", "mpvMissing", "outputFailed", "playerStopped",
       "playlistError", "playlistRefreshed", "stateUnreadable", "streamFailed"].map(event => [event, []]))
+  // D-HOST-20 (2026-12-10): on Omarchy 4.6.0 a card is kept off a display
+  // that shows a real-fullscreen window unless its app is `omarchy-action`,
+  // or `notify-send` at critical, or it carries a code
+  // (Delivery.quietReason, pinned by tests/test_host_fullscreen_quiet.py).
+  // The plugin keeps to that rule rather than passing it: every event posts
+  // as `IPTV`, never under one of the host's own names (which would also pass
+  // the user's own Do Not Disturb), and never with `--transient`, which would
+  // take a quieted card out of the history, the one trace a quiet leaves.
+  // Over every NOTIFY_IDS key, so an event added later is swept. Green on
+  // 04647710; red with notifyArgv's app set to omarchy-action and with
+  // `--transient` appended (QA-RESULTS "D-HOST-20").
+  checkCall("D-HOST-20: every event notifyArgv composes posts as app IPTV -- argv[1..2] is [\"--app-name\", \"IPTV\"] -- with no `--transient` and no host bypass name (omarchy-action, notify-send) anywhere on the argv", () => {
+    const params = sink69Params()
+    return Object.keys(M.NOTIFY_IDS).sort().map(event => {
+      if (!(event in params)) return [event, "no entry in this sweep: add one"]
+      const a = M.notifyArgv(event, params[event])
+      if (a === null) return [event, "no card"]
+      return [event, a.slice(1, 3), a.filter(x => x === "--transient" || x === "omarchy-action" || x === "notify-send")]
+    })
+  }, ["entryInputRefused", "epgError", "localPlayFailure", "mergeConflict", "mergeDropped", "mpvMissing", "outputFailed", "playerStopped",
+      "playlistError", "playlistRefreshed", "stateUnreadable", "streamFailed"].map(event => [event, ["--app-name", "IPTV"], []]))
   checkCall("D-SRC-33: through Service.mergeForeignText -- an in-app label edit held unsaved (its save failed) and a foreign write that changed the same label: ONE notification reaches the sink (Quickshell.execDetached: the 74020 argv, `Settings merged`, the field name, no key (D-SINK-69), value or URL), raised through root.notify with the conflicts; a merge without conflicts sends none", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, stateText([rec(A)], KA))
     const notified = []

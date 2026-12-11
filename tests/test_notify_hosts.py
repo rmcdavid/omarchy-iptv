@@ -87,7 +87,8 @@ class NotifyHostCopiesCase(unittest.TestCase):
                 got = sha256(read_bytes(os.path.join(FIXTURES, f["copy"])))
                 if got != f["sha256"]:
                     wrong.append("%s: %s, pinned %s" % (f["copy"], got, f["sha256"]))
-        self.assertEqual(5, seen)
+        # Six since D-HOST-20 (2026-12-10) pinned 4.6.0's Delivery.js.
+        self.assertEqual(6, seen)
         self.assertEqual([], wrong)
 
     def test_the_fixture_directory_holds_only_the_pinned_copies(self):

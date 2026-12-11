@@ -130,6 +130,12 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "name": "Delivery.js",
+   "reading": "host:shell/plugins/notifications/Delivery.js",
+   "why": "the host's notifications Delivery.js; tests/fixtures/notify-hosts holds a byte copy"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
    "name": "Detect.js",
    "reading": "host:shell/plugins/notifications/Detect.js",
    "why": "the host's notifications Detect.js; tests/fixtures/notify-hosts holds a byte copy"
@@ -2404,10 +2410,66 @@
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
    "cite": "Delivery.js:46-51",
-   "count": 1,
+   "count": 2,
    "lines": "46-51",
    "path": "shell/plugins/notifications/Delivery.js",
    "expect": "\\A(?=.*?(?:function quietReason\\(row, doNotDisturb, fullscreen\\)))"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:653",
+   "count": 1,
+   "lines": "653",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "Delivery\\.quietReason\\(row, doNotDisturb, fullscreenOn\\(targetDisplayName\\)\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:656",
+   "count": 1,
+   "lines": "656",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "storeRecord\\(row, muted\\)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Delivery.js:11-15",
+   "count": 1,
+   "lines": "11-15",
+   "path": "shell/plugins/notifications/Delivery.js",
+   "expect": "\\A(?=.*?(?:function bypassesQuiet\\(row\\)))"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:36",
+   "count": 1,
+   "lines": "36",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "readonly property string targetDisplayName: "
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:100-132",
+   "count": 1,
+   "lines": "100-132",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "\\A(?=.*?(?:function fullscreenOn\\(name\\)))"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Service.qml:149-158",
+   "count": 1,
+   "lines": "149-158",
+   "path": "shell/plugins/notifications/Service.qml",
+   "expect": "\\A(?=.*?Timer \\{\\n.*?id: hyprRefresh\\n.*?interval: 100)"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "Delivery.js:37-41",
+   "count": 1,
+   "lines": "37-41",
+   "path": "shell/plugins/notifications/Delivery.js",
+   "expect": "\\A(?=.*?(?:function isEphemeral\\(row\\)))"
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",

@@ -18,7 +18,12 @@
     "what reads a notification body is unchanged and every 4.5.0 measurement of D-SINK-85 stands for both;",
     "Detect.js counts a code that STARTS inside a code word's window where 4.5.0 wanted it whole inside,",
     "and Store.js gained a sticky role and a two-second duplicate rule. The tests' own text still says",
-    "4.5.0 where it names the reader that release introduced."
+    "4.5.0 where it names the reader that release introduced.",
+    "D-HOST-20 (2026-12-10): 4.6.0's Delivery.js, the rule that keeps a card off a display showing a",
+    "real-fullscreen window (quietReason), so the service harness's notification server",
+    "(tests/service-harness.js) quiets a post with the host's own function rather than a copy of its rule.",
+    "Its comments carry a Nerd Font glyph, so its copy sits under 4.6.0/nonascii; it imports Security.js,",
+    "which the loader hands in from the 4.6.0 copy beside it."
   ],
   "hosts": [
     {
@@ -33,7 +38,9 @@
         { "copy": "4.6.0/Markup.js", "source": "usr/share/omarchy/shell/plugins/notifications/Markup.js",
           "sha256": "97e37eb6e188a59df744aa135814c8cbb0257b01fa8c0ecb929f7c557aa77951" },
         { "copy": "4.6.0/Store.js", "source": "usr/share/omarchy/shell/plugins/notifications/Store.js",
-          "sha256": "5bcf36c458c54884cc1c1fedbee1b297c2731b5bc98300af64d96faea60732d5" }
+          "sha256": "5bcf36c458c54884cc1c1fedbee1b297c2731b5bc98300af64d96faea60732d5" },
+        { "copy": "4.6.0/nonascii/Delivery.js", "source": "usr/share/omarchy/shell/plugins/notifications/Delivery.js",
+          "sha256": "25b94778ef2d3a46132dc05a1476726cbcef471cdcc44e9cbef8b38e4cf94158" }
       ]
     },
     {
