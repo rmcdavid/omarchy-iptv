@@ -41512,7 +41512,9 @@ calls L1-L16 are in STATUS.md's decisions log (2026-12-10).
   screen leaves that card's words and lets its id go (`release`). Pinned by
   tests/test_host_fullscreen_quiet.py (five tests) and the contract's
   "Fullscreen quiet".
-- READ (WebFetched) at quickshell 2b4501a, the build installed: the
+- READ (WebFetched) at quickshell 2b4501a, in upstream's source of the build
+  installed (Omarchy's packaging of 0.3.2.r7.g2b4501a-15 -- its build script
+  and any patch -- was not read): the
   `closewindow` event removes the toplevel from `Hyprland.toplevels` inside
   its dispatch, before the host's debounced refresh; `refreshToplevels`
   never removes one (D-HOST-22). Pinned as a premise: the same test goes red
@@ -41528,7 +41530,8 @@ calls L1-L16 are in STATUS.md's decisions log (2026-12-10).
 ### What changed
 
 The four cards a player's end posts (`Model.PLAYER_CARD_KINDS`: Stream
-failed, Could not start playback, Playback stopped, Audio output failed)
+failed, Could not start playback, Playback stopped, Audio or Video output
+failed)
 wait in `Service.notify` while `playerWindowSnapshot()` -- the shell's own
 `Quickshell.Hyprland` view, class and fullscreen mode of each window and
 nothing else -- holds a window of class `omarchy-iptv` with mode bit 2
@@ -41922,3 +41925,82 @@ checkout, so D-REL-16's two run green).
 Node 4378 checks (the floor re-levelled from 4371); python 3395 tests and
 the QML spec 114, unchanged (the python change is a docstring). The full
 gate on the committed tree is in the fix lane's report.
+
+## D-HOST-20: the lead's settle (2026-12-11)
+
+The lead's calls L17-L25 under the owner's standing authority of
+2026-11-09, on dh20's three commits (30939cb5, 58356df6, 350b7eae) and the
+second round of rechecks. Both rounds of both lenses, code and records,
+answered pushable; this settles what round two left.
+
+### What changed
+
+- H13c (L18): two kinds held at teardown are both flushed, detached, in the
+  order they came, each under its own kind's number (74022, then 74011).
+  H13 and H13b each held one card, so a flush cut to its first card or run
+  in reverse stayed green.
+- H8 (L19) runs a maximized player window (mode bit 1) beside the windowed
+  one, through Service.qml's own snapshot. Only the model's check held bit 1
+  apart from bit 2, so a snapshot that read any mode as bit 2 stayed green.
+- The teardown flush (L20) runs after PO-2's orphan check in
+  `Component.onDestruction`, so nothing in it can cost the disable path. No
+  test pins the order; a throw in the flush would need a fault no case can
+  make.
+- The comment over `playerWindowSnapshot` names the list as Hyprland's
+  global window list, whose window objects the host's `fullscreenOn` walks,
+  that list itself only on a special workspace; the harness's rule-10
+  comment on the notification double states both directions of judging at a
+  post's start (stricter for a window that closes in between, more
+  forgiving for one counted again in between, D-HOST-22's ghost and the
+  entering edge, which no case drives).
+- Records (L21, L23): the board dates the fix 2026-12-11; the README says a
+  windowed player's notice is normally sent at once; `Audio or Video output
+  failed` in the contract's bracket, "What changed" above and the
+  classification check's title; the Quickshell read is upstream's source at
+  2b4501a, with Omarchy's packaging of -15 unread; 4.8 says the view is read
+  at each held kind's arrival as well as every 50 ms while one waits.
+- Not changed (L17, L22): no `hasFullscreen` gate (D-HOST-22's row), and the
+  bound's journal line for a wait that reads negative (it misstates the
+  wait only after the clock was set back, in the journal alone).
+
+### Red first
+
+Each mutant on the whole node suite in the dh20 worktree, Service.qml
+restored and its sha256 checked after each:
+
+| mutant | result | which |
+|---|---|---|
+| the flush cut to its first card (`held < Math.min(1, waiting.length)`) | 4379 checks, 1 failure | H13c |
+| the flush run in reverse (`waiting = waiting.slice().reverse()`) | 4379 checks, 1 failure | H13c |
+| the snapshot reads any mode as bit 2 (`fs: Number(ipc.fullscreen) ? 2 : 0`) | 4379 checks, 1 failure | H8 |
+
+On the settled tree: 4379 checks, 0 failures (the floor re-levelled from
+4378).
+
+### The caged run (L24)
+
+`open-scenario.sh live` ran once on this settle's tree, in a nested headless
+cage on a private bus with the display variables unset, on 2026-12-11 at
+04:21:36, after about eighteen minutes waiting for the shared heavy lock
+behind the nightly run's gate. The tree was HEAD 350b7eae, which has held
+the `Quickshell.Hyprland` import since 58356df6, plus this settle's diff,
+whose sha256 read d637f1e7e3760807 at the run's start and at its end.
+
+- Result: 36 passed, 0 failed, rc 0. Transcript
+  open-20261211-042136-3935627.
+- Crash journal: 6 before and 6 after.
+- The shell log was kept beside the transcript, outside the repository. It
+  holds the Hyprland module's line once per shell start, nine shells in all:
+  `WARN: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.`
+  (L25).
+- The log's only other warning is the portal's ("not provided by any
+  .service files"), because the private bus has no service directories
+  (rule 6b).
+- The transcript holds F-HARNESS-155's warm-up traceback again.
+- Budget: the cold opens read over 150 ms (list median 246 ms, wall
+  270 ms) and the warm ones within it (28 and 29 ms). They are graded on
+  the warm median, as before.
+
+What the run cannot show is still not shown. The cage has no Hyprland, so
+the hold's read of `lastIpcObject` has not run against a live one
+(UNVERIFIED until L12's desk observation).

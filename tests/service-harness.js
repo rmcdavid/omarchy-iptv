@@ -1874,8 +1874,11 @@ function hostDelivery() {
 // Omarchy 4.6.0's, which keeps a card off a display showing a window in real
 // fullscreen: each post asks the pinned copy of the host's own
 // Delivery.quietReason (the row's app and urgency, no Do Not Disturb, and
-// `fullscreen()`), when the post STARTS -- earlier than the real arrival, so
-// stricter -- and the test's `fullscreen()` counts any window in real
+// `fullscreen()`), when the post STARTS -- earlier than the real arrival,
+// which is stricter for a window that closes in between and more forgiving
+// for one counted again in between (D-HOST-22's ghost, the entering edge),
+// a direction no case drives -- and the test's `fullscreen()` counts any
+// window in real
 // fullscreen, a superset of the host's display rule, stricter again. Codes
 // are not detected, so a card with one is quieted here where the host would
 // pass it: stricter too, as rule 10 allows. A quieted post is recorded in

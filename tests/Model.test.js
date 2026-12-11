@@ -28630,7 +28630,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const HELD = { streamFailed: true, localPlayFailure: true, playerStopped: true, outputFailed: true,
                    playlistRefreshed: false, playlistError: false, epgError: false, mpvMissing: false,
                    entryInputRefused: false, stateUnreadable: false, mergeDropped: false, mergeConflict: false }
-    checkCall("D-HOST-20 player cards: every NOTIFY_IDS kind is classified, and exactly the four a player's end posts (Stream failed, Could not start playback, Playback stopped, Audio output failed) wait for its window; mpv missing, the playlist, guide, settings and state notices never do", () =>
+    checkCall("D-HOST-20 player cards: every NOTIFY_IDS kind is classified, and exactly the four a player's end posts (Stream failed, Could not start playback, Playback stopped, Audio or Video output failed) wait for its window; mpv missing, the playlist, guide, settings and state notices never do", () =>
       Object.keys(M.NOTIFY_IDS).sort().map(k => [k, Object.prototype.hasOwnProperty.call(HELD, k) ? M.playerCardHeld(k) : "not classified"])
         .concat([[M.playerCardHeld(""), M.playerCardHeld(null), M.playerCardHeld(undefined), M.playerCardHeld("StreamFailed")], M.PLAYER_CARD_KINDS.slice().sort()]),
       Object.keys(M.NOTIFY_IDS).sort().map(k => [k, HELD[k]])
@@ -28767,10 +28767,13 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       return [early, atBound, h.notifyRuns.map(r => r.kind), opened(h), quieted(h), h.warnings.filter(w => /waited 5 s for the player's full-screen window/.test(w)).length,
               h.ids.playerCardPoll.running === true]
     }, [0, 1, ["streamFailed"], [], ["Stream failed:fullscreen"], 1, false])
-    checkCall("D-HOST-20 H8: a windowed player (its window listed, not in real fullscreen) is told in the same turn, as before, and the card is shown", () => {
-      const h = zapEnds(withWindows([Object.assign({}, OURS, { fullscreen: 0 })]), LOADING)
-      return [h.notifyRuns.map(r => r.kind), opened(h), h.ids.playerCardPoll.running === true]
-    }, [["streamFailed"], ["Stream failed"], false])
+    // [2026-12-11, the lead's call L19: and a maximized player window (mode
+    // bit 1), through Service.qml's own snapshot, not only the model's.]
+    checkCall("D-HOST-20 H8: a windowed player and a maximized one (its window listed, mode 0 or bit 1, not in real fullscreen) are each told in the same turn, as before, and the card is shown", () =>
+      [0, 1].map(fs => {
+        const h = zapEnds(withWindows([Object.assign({}, OURS, { fullscreen: fs })]), LOADING)
+        return [h.notifyRuns.map(r => r.kind), opened(h), h.ids.playerCardPoll.running === true]
+      }), [0, 1].map(() => [["streamFailed"], ["Stream failed"], false]))
     checkCall("D-HOST-20 H9: another app's window in real fullscreen holds nothing -- the card goes at once, and what the host does with it is the host's choice (here: quieted)", () => {
       const h = zapEnds(withWindows([{ address: "0xf1", class: "firefox", title: "F", fullscreen: 2 }]), LOADING)
       return [h.notifyRuns.map(r => r.kind), opened(h), quieted(h)]
@@ -28836,6 +28839,20 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       const sent = notices().slice(before).map(a => a[a.indexOf("-r") + 1] + " " + a[a.length - 2] + " " + a[a.length - 1].slice(0, 2))
       return [first, before, sent, h.allowDetachedNotice]
     }, [["74011 Stream failed"], 1, ["1 Stream failed \u201cB"], 0])
+    // [2026-12-11, the lead's call L18: two kinds held at teardown, each
+    // flushed, in the order they came, each under its own kind's number.]
+    checkCall("D-HOST-20 H13c: the service torn down while two kinds wait sends both, detached, once each, in the order they came, each with its own kind's number", () => {
+      const h = withWindows([OURS])
+      const notices = () => h.detached.filter(a => a[0] === "omarchy-notification-send")
+      h.root.notify("playerStopped", { name: "A", reason: "r" })
+      h.root.notify("streamFailed", { name: "B", reason: "r" })
+      h.drain()
+      const before = [notices().length, h.notifyRuns.length, h.root.heldPlayerCards.length]
+      h.allowDetachedNotice = 2
+      h.destroy()
+      const sent = notices().map(a => a[a.indexOf("-r") + 1] + " " + a[a.length - 2] + " " + a[a.length - 1].slice(0, 2))
+      return [before, sent, h.allowDetachedNotice, h.root.heldPlayerCards.length]
+    }, [[0, 0, 2], ["74022 Playback stopped \u201cA", "74011 Stream failed \u201cB"], 0, 0])
     // [2026-12-11, the recheck: the journal is every console level now
     // (h.journal), so a `console.log` of a window's title is seen here too;
     // until then this read h.warnings, console.warn's lines alone.]

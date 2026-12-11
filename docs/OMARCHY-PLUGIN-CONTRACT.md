@@ -697,7 +697,9 @@ nothing; and a quieted `IPTV` card is kept, since `isEphemeral`
 (`Delivery.js:37-41`) is true only for the `transient` hint and the two host
 names. On 4.5.0-3 `quietReason` took no fullscreen argument, so the same card
 was drawn over the fullscreen window (the test's red there). The same test
-pins the installed quickshell, 0.3.2.r7.g2b4501a-15, as a request to read
+pins the installed quickshell, 0.3.2.r7.g2b4501a-15 (its code read in
+upstream's source at 2b4501a; Omarchy's packaging of -15, its build script
+and any patch, was not read), as a request to read
 those four places again at any other.
 
 The plugin keeps to the rule. Every card it posts is `--app-name IPTV`, never
@@ -707,7 +709,7 @@ quieted card leaves (tests/Model.test.js, "D-HOST-20: every event notifyArgv
 composes posts as app IPTV"). **[2026-12-10, D-HOST-20 (lane-dh20, on dev,
 unreleased): it does not race the rule with its own window either. The four
 cards a player's end posts -- Stream failed, Could not start playback,
-Playback stopped, Audio output failed -- wait while the shell's own
+Playback stopped, Audio or Video output failed -- wait while the shell's own
 `Quickshell.Hyprland` view counts a window of class `omarchy-iptv` in real
 fullscreen, and go out once that window has left the view, at 5 s, or at the
 service's teardown; every other card goes at once

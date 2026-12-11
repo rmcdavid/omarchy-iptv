@@ -2388,8 +2388,8 @@ leading-dash and typographic-quote rules), `NOTIFY_IDS.streamFailed = 74011`,
 > view -- its global window list, `Hyprland.toplevels`, whose window objects
 > the host's own read walks, in process -- counts a window
 > of class `omarchy-iptv` in real fullscreen (`Model.playerWindowCounted`,
-> mode bit 2), looks again every 50 ms while one waits and at no other
-> time, and sends it once that window has left the view, at 5 s
+> mode bit 2) -- read at each such card's arrival and again every 50 ms
+> while one waits -- and sends it once that window has left the view, at 5 s
 > (`Model.PLAYER_CARD_WAIT_MS`, past the stop ladder's 4 s SIGKILL step in
 > 4.9), or at the service's teardown, detached. F4 holds for the card that
 > is sent: the hold decides when it goes, never whether, and the bound is
@@ -2399,8 +2399,9 @@ leading-dash and typographic-quote rules), `NOTIFY_IDS.streamFailed = 74011`,
 > `failedAt`, the mark, `lastFailedId`, `lastError` -- is made when they
 > call. Every other notice goes at once, and what the host does with it is
 > the host's. Quickshell drops a closed window from that view inside its
-> `closewindow` dispatch (READ at quickshell-mirror 2b4501a, the build
-> `tests/test_host_fullscreen_quiet.py` pins), from which a read that no
+> `closewindow` dispatch (READ in upstream's source at quickshell-mirror
+> 2b4501a, the build `tests/test_host_fullscreen_quiet.py` pins; Omarchy's
+> packaging of it was not read), from which a read that no
 > longer finds the window is INFERRED to come before the host's read of a
 > card posted after it. A window no refresh has filled is not counted (the
 > entering edge). A stale `j/clients` answer handled after the close can

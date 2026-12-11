@@ -1046,7 +1046,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # console keeping every level -- each red on a mutant the old suite let
 # through or on the change it pins (docs/QA-RESULTS.md, "D-HOST-20: the
 # recheck's findings").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4378}
+# 4378 -> 4379 on 2026-12-11 (D-HOST-20, the lead's settle): H13c, two
+# kinds flushed at teardown in the order they came, red with the flush
+# cut to its first card and with it reversed; H8 gains a maximized player
+# window in place, red with a snapshot that reads any mode as bit 2
+# (docs/QA-RESULTS.md, "D-HOST-20: the lead's settle").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4379}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

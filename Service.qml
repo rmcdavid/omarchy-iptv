@@ -1650,8 +1650,10 @@ Item {
     if (step.argv) root.runNotify(String(event), step.argv)
   }
 
-  // D-HOST-20: the shell's own Hyprland view (the lead's call L2), the list
-  // the host's own fullscreenOn reads, as plain { cls, fs } pairs: each
+  // D-HOST-20: the shell's own Hyprland view (the lead's call L2) --
+  // Hyprland's global window list, whose window objects the host's own
+  // fullscreenOn walks (that list itself only on a special workspace) -- as
+  // plain { cls, fs } pairs: each
   // window's class and fullscreen mode from its last IPC object, and nothing
   // else of it -- no title, no address, and the object itself never kept or
   // logged (a title can be a channel's URL). Quickshell drops a closed
@@ -3103,6 +3105,11 @@ Item {
     // line is what makes that visible in the journal. The key is a key or
     // "", never a URL, and is not logged either way.
     if (root.pendingEntryKey !== null) console.warn("omarchy-iptv: exiting with a bar-entry mirror still held (state save not landed); the entry is left as it is and the next start re-adopts it")
+    Quickshell.execDetached(Model.helperArgv(root.helperPath,
+      Model.playerOrphanCheckArgv(root.socketPath, Quickshell.processId, Model.PLAYER_ORPHAN_GRACE_SEC, root.ownerToken)))
+    // [2026-12-11, the lead's call L20 under the owner's standing authority
+    // of 2026-11-09: after the orphan check, so nothing in the flush can
+    // cost PO-2's disable path.]
     // D-HOST-20 (the lead's call L11): a player card still waiting for the
     // player's window is told now, detached, the shape runNotify's fallback
     // posts in, since this service and its processes are going. It replaces
@@ -3117,8 +3124,6 @@ Item {
       heldArgv = Model.notifyArgv(waiting[held].event, waiting[held].params, Model.notifySlot(root.notifySlots, waiting[held].event).id)
       if (heldArgv !== null) Quickshell.execDetached(heldArgv)
     }
-    Quickshell.execDetached(Model.helperArgv(root.helperPath,
-      Model.playerOrphanCheckArgv(root.socketPath, Quickshell.processId, Model.PLAYER_ORPHAN_GRACE_SEC, root.ownerToken)))
   }
 
   // ------------------------------------------------------------ files
