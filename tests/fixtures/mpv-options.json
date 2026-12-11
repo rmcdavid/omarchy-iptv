@@ -71,7 +71,8 @@
    "`words`, the substrings the token filter refuses (MPV_DEMUXER_TLS_WORDS in both mirrors).",
    "2026-10-29 (lane-p1b, D-SINK-55): the words also hold the two format-context keys in `ffmpegFormat`;",
    "(lane-p1c, D-SINK-62 and D-SINK-64) and its format-list keys and the hls segment demuxer's options.",
-   "D-SINK-102 (2026-11-14): http_proxy moves from allowed to forbidden and joins the words: a demuxer proxy outvotes the relay pin."
+   "D-SINK-102 (2026-11-14): http_proxy moves from allowed to forbidden and joins the words: a demuxer proxy outvotes the relay pin.",
+   "D-SINK-121 (2026-12-11): libcurl joins the words, for FFmpeg n9.1's prefer_libcurl, a URLContext option no `-h protocol=tls` lists, so it is classified in ffmpegFormat below, where the words are held to it too."
   ],
   "words": [
    "verify",
@@ -84,7 +85,8 @@
    "format_whitelist",
    "format_blacklist",
    "seg_format_options",
-   "http_proxy"
+   "http_proxy",
+   "libcurl"
   ],
   "options": {
    "listen": "forbidden",
@@ -4245,7 +4247,11 @@
    "not list them; tests/test_mpv_options.py holds them to the helper.",
    "2026-10-29 (lane-p1c): D-SINK-62's format_whitelist is pinned the same way (MPV_FORMAT_WHITELIST), and",
    "`removed` (D-SINK-64) is refused in a token AND removed from the map before every load, the read-back",
-   "counting it (DEMUXER_FORMAT_FORBIDDEN in the helper). rc-p1c (2026-10-29): and the rtsp demuxer's listen_timeout."
+   "counting it (DEMUXER_FORMAT_FORBIDDEN in the helper). rc-p1c (2026-10-29): and the rtsp demuxer's listen_timeout.",
+   "D-SINK-121 (2026-12-11): FFmpeg n9.1's URLContext option prefer_libcurl is `removed`, refused in a token by the word libcurl.",
+   "And n9.1's recursion_limit is recorded here and not classified: an INT AVFormatContext option, default 10, that bounds only",
+   "how deep a demuxer may be opened nested (ff_copy_whiteblacklists, READ at n9.1); a token raising it opens nothing new and",
+   "reaches no protocol or format the pinned lists refuse, so it needs no pin, and this section's classes are each a refusal."
   ],
   "options": {
    "protocol_whitelist": "pinned",
@@ -4253,7 +4259,8 @@
    "format_whitelist": "pinned",
    "format_blacklist": "forbidden",
    "seg_format_options": "removed",
-   "listen_timeout": "removed"
+   "listen_timeout": "removed",
+   "prefer_libcurl": "removed"
   },
   "why": {
    "protocol_whitelist": "measured: an http(s) stream server answering with an SDP body made the player bind 0.0.0.0:P and P+1; with the pinned list it bound nothing and every admitted scheme played or reached its server",
@@ -4261,7 +4268,8 @@
    "format_whitelist": "measured: a stream server answering with an IMF composition playlist, or an ffconcat file naming one, made the player bind 0.0.0.0 through the asset URIs; with the pinned list FFmpeg refused the format at the top level and in every nested context, and every admitted channel kind played",
    "format_blacklist": "FFmpeg n9.0.1 has no such key; refused by the same words rather than reasoned about",
    "seg_format_options": "the hls segment demuxer's options, a dictionary FFmpeg reads with its own escapes: format\\_whitelist inside it carries no word and replaced the pinned list in the segment's context (measured: with extension_picky=0 an SDP segment bound 0.0.0.0)",
-   "listen_timeout": "rc-p1c: the rtsp demuxer's listen_timeout implies its listen flag and is the key that flag cannot bind without; carries the word listen, so a token is refused, but an mpv.conf line reached the map and made an rtsp channel bind its URL's host and port (measured); removed before every load like the TLS listen key"
+   "listen_timeout": "rc-p1c: the rtsp demuxer's listen_timeout implies its listen flag and is the key that flag cannot bind without; carries the word listen, so a token is refused, but an mpv.conf line reached the map and made an rtsp channel bind its URL's host and port (measured); removed before every load like the TLS listen key",
+   "prefer_libcurl": "D-SINK-121: n9.1's URLContext option that makes an http(s) open choose FFmpeg's own libcurl protocol, which follows redirects inside libcurl, and that ffio_copy_url_options carries into nested opens (READ by D-HOST-21's round); measured from an mpv.conf line and an -append token on a00f2c58: every HLS segment open refused as not on the pinned protocol list, so the channel failed closed; refused in a token and removed before every load and on adoption, so that no longer rests on the list alone"
   }
  }
 }

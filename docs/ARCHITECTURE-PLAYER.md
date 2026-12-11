@@ -3653,6 +3653,35 @@ chooses FFmpeg's own `libcurl` protocol for http(s). Neither carries a
 filter word; `libcurl` is not on the pinned protocol list, so a set
 `prefer_libcurl` fails closed (INFERRED, not exercised; D-SINK-121).
 docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
+**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased: the
+inference is now a measurement, and the refusal no longer rests on it.**
+MEASURED in the relay rig (`tests/relay_rig.py` R22, mpv 0.42.0, FFmpeg n9.1,
+inside `unshare -rn`, literal addresses only) on a00f2c58: a player whose
+demuxer map held `prefer_libcurl=1`, from an mpv.conf line and from a
+`--demuxer-lavf-o-append` token alike, kept the key past the token filter
+and the read-back, and a zap to an all-public HLS channel fetched its
+playlist through the relay and then failed every segment open with
+`Protocol 'libcurl' not on whitelist` (six such lines in mpv's own log per
+arm); nothing reached a server but through the relay, so it did fail closed,
+by the pinned protocol list alone. Now `libcurl` is a word of
+`MPV_DEMUXER_TLS_WORDS` in both mirrors, so a `--demuxer-lavf-o` or
+`--stream-lavf-o` token naming it is refused in every spelling, and the
+read-back counts `prefer_libcurl` whatever it holds and `secure_player`
+removes it by name before every load and on adoption. It sits in
+`DEMUXER_FORMAT_FORBIDDEN`, with `listen_timeout`, not in
+`DEMUXER_TLS_FORBIDDEN`, whose keys are the TLS protocol's own and which the
+mpv option guard holds to `ffmpeg -h protocol=tls`, where FFmpeg does not
+list it; the fixture classifies it `removed` in `ffmpegFormat`.
+`recursion_limit` is recorded in that section's comment and left
+unclassified: it bounds only how deep a demuxer may be opened nested, and
+the section's classes are each a refusal. After the fix the same R22 arms
+play the channel through the relay with the key gone from the map.
+`libcurl` must never join `MPV_PROTOCOL_WHITELIST` or `MPV_RTSP_PROTOCOLS`:
+libcurl follows redirects inside itself, past FFmpeg's list and the open
+that checks it; tests/test_mpv_options.py holds the helper's lists and every
+list `channel_load_options` composes, and the node suite the model's.
+docs/QA-RESULTS.md, "D-SINK-121: prefer_libcurl refused and measured
+(2026-12-11)".]**
 **[2026-10-29, rc-p1c: the read-back's exact keys had the same blind spot one
 layer down.]** The token filter matches a WORD; the read-back removes exact
 KEYS, and `DEMUXER_TLS_FORBIDDEN` holds `listen` and no other listener key.
@@ -5490,6 +5519,12 @@ is not on the pinned protocol list, so a set `prefer_libcurl` fails closed
 (INFERRED, not exercised; D-SINK-121). mpv 0.42.0 replaced mpv 0.41.0 in the same update
 and its sources were read only in part: its demux_lavf.c gives a nested
 open to mpv's own curl backend first (D-SINK-120's ground).]**
+**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased: the
+relay rig's R22 MEASURED it on a00f2c58 -- a `prefer_libcurl` the map held
+failed every HLS segment open against the pinned protocol list, and no
+connection reached the provider but through the relay -- and the key is now
+refused in a token and removed before every load and on adoption (20.3,
+4.12.1).]**
 
 ### 20.1 The rule, and where it is judged
 
@@ -5773,6 +5808,15 @@ removed and counted at the read-back, because mpv applies the demuxer's
 options after the network options and a plain mpv.conf line naming another
 proxy there sent the HLS demuxer's reopen past the relay (measured;
 decision 8, 4.12.1).
+**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased: and a
+`--demuxer-lavf-o` or `--stream-lavf-o` token naming `libcurl` is refused,
+and the key `prefer_libcurl` removed and counted at the read-back, because
+it makes an http(s) open choose FFmpeg n9.1's own libcurl protocol, which
+takes its proxy only from its own option and follows redirects inside
+itself. Measured on a00f2c58 (R22): with the key set, every HLS segment
+open was refused as not on the pinned protocol list, so nothing passed the
+relay, by that list alone; `libcurl` stays off every list the helper writes
+(4.12.1).]**
 
 ### 20.4 The environment
 
@@ -6121,6 +6165,12 @@ Not measured: the shipped relay under a real live player at 20 Mbit/s.
   control byte or a space in a CONNECT target). n9.1's own `libcurl`
   protocol is held off by the pinned protocol list (INFERRED); how libcurl
   itself resolves was not read.]**
+  **[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased:
+  held off MEASURED now, not only inferred (R22 on a00f2c58: every segment
+  open refused against the list, nothing past the relay), and the key that
+  chooses it refused and removed (20.3). How libcurl itself resolves is
+  still unread; the one key that chooses it is removed before every load,
+  and the pinned list refuses the protocol besides.]**
 - **A relay refusal at a zap** reaches the shell as an ordinary failed open
   (mpv's "Failed to open" line, or for HLS and DASH
   `Model.unopenedFormatSentence`), not as "Refused a local address", which

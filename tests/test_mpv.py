@@ -1602,6 +1602,36 @@ class PinnedTlsTest(MpvTestCase):
         self.assertEqual((code, payload["error"]["code"]), (1, "tls_unverified"))
         self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
 
+    def test_d_sink_121_prefer_libcurl_is_removed_before_the_load(self):
+        """D-SINK-121 (2026-12-11). FFmpeg n9.1's `prefer_libcurl` makes an
+        http(s) open choose FFmpeg's own `libcurl` protocol, and aviobuf.c
+        carries the key into every nested open. A token naming it is refused
+        by the word `libcurl`; an mpv.conf line reaches the map, and the relay
+        rig measured such a map (R22 on a00f2c58) failing every HLS segment
+        open against the pinned protocol list -- closed, but only by that
+        list. So it goes by name before the load, the user's other keys kept,
+        its value never in the reply or the journal, and a player that will
+        not let it go is not loaded into."""
+        for value in ("1", "true", "0"):
+            with self.subTest(value=value):
+                server = self.start(props={"demuxer-lavf-o": dict(LISTS, prefer_libcurl=value, live_start_index="-1")})
+                try:
+                    code, _, stdout, stderr = self.play("--id", "t:espn.us")
+                    self.assertEqual(code, 0, stderr)
+                    self.assertTrue(self.loaded(server))
+                    remove = ["change-list", "demuxer-lavf-o", "remove", "prefer_libcurl"]
+                    self.assertIn(remove, server.commands)
+                    self.assertLess(server.plain.index(remove), server.plain.index(self.LOADFILE))
+                    self.assertEqual(server.props["demuxer-lavf-o"], dict(LISTS, live_start_index="-1"))
+                    self.assertNotIn("prefer_libcurl", stdout + stderr)
+                finally:
+                    server.close()
+                    self.server = None
+        server = self.start(props={"demuxer-lavf-o": dict(LISTS, prefer_libcurl="1")}, refuse={"demuxer-lavf-o"})
+        code, payload, _, _ = self.play("--id", "t:espn.us")
+        self.assertEqual((code, (payload.get("error") or {}).get("code")), (1, "tls_unverified"))
+        self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
+
     def test_a_player_with_reset_on_next_file_is_not_loaded_into(self):
         """D-SINK-60 (lane-p1b, 2026-10-29). mpv backs up the options
         `reset-on-next-file` names when a file STARTS and restores them when it
@@ -1838,6 +1868,11 @@ class DemuxerAndProfileReadingTest(unittest.TestCase):
                               # rc-p1c: rtsp's listen_timeout implies its listen flag, whatever it holds.
                               (dict(w, listen_timeout="5"), 1), (dict(w, listen_timeout="-1"), 1),
                               (dict(w, rtsp_flags="prefer_tcp"), 0),
+                              # D-SINK-121: n9.1's prefer_libcurl, whatever it holds; and
+                              # recursion_limit, which bounds nesting and opens nothing, is not.
+                              (dict(w, prefer_libcurl="1"), 1), (dict(w, prefer_libcurl="0"), 1),
+                              (dict(w, prefer_libcurl=""), 1), (dict(w, tls_verify="0", prefer_libcurl="1"), 2),
+                              (dict(w, recursion_limit="100"), 0),
                               ({}, 2), ({"tls_verify": "0"}, 3),
                               (None, None), ([], None), ("tls_verify=0", None)):
             with self.subTest(options=options):

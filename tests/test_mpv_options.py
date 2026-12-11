@@ -208,6 +208,58 @@ class ClassificationTest(unittest.TestCase):
                           '--demuxer-lavf-o="%s"=x' % key):
                 self.assertEqual(helper.filter_mpv_args([token]), ([], [token]), token)
 
+    def test_d_sink_121_libcurl_never_joins_a_protocol_list_the_player_is_given(self):
+        """D-SINK-121 (2026-12-11). FFmpeg n9.1's own `libcurl` protocol, which
+        `prefer_libcurl` chooses for an http(s) open, follows redirects inside
+        libcurl, so a hop it follows never passes back through FFmpeg's list or
+        the open that checks it. The relay rig measured a set `prefer_libcurl`
+        failing closed (R22 on a00f2c58: `Protocol 'libcurl' not on
+        whitelist`) only because the pinned list lacks the name. So the name
+        is on no list the helper gives the player: the pin block's (as the
+        fixture records it and as the shipping argv builder writes it), the
+        rtsp addition, and every per-file list channel_load_options composes,
+        rtsp's included. The node suite holds the model's list the same way."""
+        def names(value):
+            return {name.strip() for name in str(value).split(",")}
+        self.assertNotIn("libcurl", names(helper.MPV_PROTOCOL_WHITELIST))
+        self.assertNotIn("libcurl", names(helper.MPV_RTSP_PROTOCOLS))
+        prefix = "--demuxer-lavf-o-append=%s=" % helper.MPV_DEMUXER_WHITELIST_KEY
+        argv = helper.mpv_launch_argv(SOCK, [], relay_port=40000)
+        lists = [t[len(prefix):] for t in list(self.fixture["pinBlock"]) + argv if t.startswith(prefix)]
+        self.assertEqual(len(lists), 2, lists)
+        for url in ("http://h.test/a.m3u8", "rtsp://h.test/live", "rtmp://h.test/x"):
+            for transport in ("", "tcp"):
+                target = {"url": url, "headers": {}}
+                if transport:
+                    target["transport"] = transport
+                for key, value in helper.channel_load_options(target, "ua", "http://iptv:t@127.0.0.1:9"):
+                    if key == "demuxer-lavf-o-append" and value.startswith(helper.MPV_DEMUXER_WHITELIST_KEY + "="):
+                        lists.append(value.split("=", 1)[1])
+        self.assertEqual(len(lists), 3, lists)
+        for value in lists:
+            self.assertNotIn("libcurl", names(value), value)
+
+    def test_d_sink_121_prefer_libcurl_is_refused_as_a_token_and_removed_by_the_read_back(self):
+        """D-SINK-121: the key is the fixture's `removed` class -- refused in
+        every spelling of a --demuxer-lavf-o token by the word `libcurl`, and
+        counted and removed by the read-back (DEMUXER_FORMAT_FORBIDDEN) --
+        and never in the TLS section, which the mpv option guard holds to
+        `ffmpeg -h protocol=tls`, where FFmpeg n9.1 does not list it."""
+        self.assertEqual(self.fixture["ffmpegFormat"]["options"].get("prefer_libcurl"), "removed")
+        self.assertNotIn("prefer_libcurl", self.fixture["ffmpegTls"]["options"])
+        self.assertIn("prefer_libcurl", helper.DEMUXER_FORMAT_FORBIDDEN)
+        self.assertNotIn("recursion_limit", self.fixture["ffmpegFormat"]["options"])
+        for token in ("--demuxer-lavf-o=prefer_libcurl=1", "--demuxer-lavf-o-append=prefer_libcurl=1",
+                      "--demuxer-lavf-o-set=prefer_libcurl=true", '--demuxer-lavf-o="prefer_libcurl"=1',
+                      "--demuxer-lavf-o=live_start_index=-1,prefer_libcurl=1",
+                      "--demuxer-lavf-o=%14%prefer_libcurl=1", "--stream-lavf-o=prefer_libcurl=1",
+                      "--stream-lavf-o-append=prefer_libcurl=1"):
+            self.assertEqual(helper.filter_mpv_args([token]), ([], [token]), token)
+        lists = {"protocol_whitelist": helper.MPV_PROTOCOL_WHITELIST, "format_whitelist": helper.MPV_FORMAT_WHITELIST}
+        for value in ("1", "0", "true", ""):
+            self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, prefer_libcurl=value)), 1, value)
+        self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, recursion_limit="20")), 0)
+
     def test_ffmpeg_tls_keys_are_the_helpers_two_sets_and_the_filters_words(self):
         tls = self.fixture["ffmpegTls"]
         self.assertEqual(set(tls["words"]), set(helper.MPV_DEMUXER_TLS_WORDS))

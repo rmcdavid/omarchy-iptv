@@ -1051,7 +1051,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # cut to its first card and with it reversed; H8 gains a maximized player
 # window in place, red with a snapshot that reads any mode as bit 2
 # (docs/QA-RESULTS.md, "D-HOST-20: the lead's settle").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4379}
+# 4379 -> 4383 on 2026-12-11 (D-SINK-121, dsink121): a --demuxer-lavf-o
+# token naming libcurl (FFmpeg n9.1's prefer_libcurl) is refused in every
+# spelling, the shared argv vector's refusals beside it, and libcurl is on
+# no protocol list the model writes -- red on a00f2c58's model (three of
+# the four; the fourth, the list's, on a mutant that adds libcurl to it)
+# (docs/QA-RESULTS.md, "D-SINK-121").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4383}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1869,7 +1875,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4379}
 # one-decision mutants of it; and the load-patch probe's import reader reads
 # an aliased module import, so it stubs Quickshell.Hyprland -- red on
 # 04647710's reader, with the two shipped-QML probes beside it.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3395}
+# 3395 -> 3401 on 2026-12-11 (D-SINK-121, dsink121): the tree discovers
+# 3397 on a00f2c58, and four tests join it -- prefer_libcurl removed before
+# the load, the probe migrating an adopted player whose map holds it, the
+# key refused as a token and counted by the read-back, and libcurl on no
+# protocol list the helper gives the player -- the first three red on
+# a00f2c58's helper, the fourth on a mutant that adds libcurl to the rtsp
+# list (docs/QA-RESULTS.md, "D-SINK-121").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3401}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2013,7 +2026,13 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # R15's four, an rtmps channel to 11.0.0.1 whose every connection must be one the relay made for that load's token; red with the
 # per-file proxy emptied for rtmps (a direct connection, as an FFmpeg that
 # stopped handing rtmps's TLS the option would make): 3 of the 4.
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-123}
+# 123 -> 142 on 2026-12-11 (D-SINK-121, dsink121): R22's nineteen, a player
+# whose demuxer map is handed FFmpeg n9.1's prefer_libcurl from an mpv.conf
+# line and from a token, zapped to an all-public HLS channel; a00f2c58's
+# helper answers 133 passed, 9 failed (the key kept, every segment refused
+# against the protocol list, the token not dropped), the fix 142 passed
+# (docs/QA-RESULTS.md, "D-SINK-121").
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-142}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in

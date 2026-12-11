@@ -32,7 +32,7 @@ import unittest
 import unittest.mock
 
 from helper_loader import HELPER, load_helper
-from test_mpv import (FakeMpv, IdentitySeam, PINNED_CMDLINE, PINNED_PROPS, current_props, hold_launch,
+from test_mpv import (FakeMpv, IdentitySeam, LISTS, PINNED_CMDLINE, PINNED_PROPS, current_props, hold_launch,
                       launch_argv, load_options, relay_proxy)
 
 helper = load_helper()
@@ -2977,6 +2977,36 @@ class ProbeTlsTest(PlayerTestCase):
         self.assertEqual(code, 0, stderr)
         self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": False})
         self.assertEqual([c for c in server.commands if c[:2] == ["set_property", "tls-verify"]], [])
+
+    def test_d_sink_121_an_adopted_player_whose_map_prefers_libcurl_is_migrated(self):
+        """D-SINK-121 (2026-12-11), the adoption half. A player of this build
+        whose demuxer map holds FFmpeg n9.1's `prefer_libcurl` -- an mpv.conf
+        line, or a map another client changed at runtime -- reads unsafe at
+        the probe, which removes the key by name, keeps the user's other
+        keys, reads it back safe and says `migrated`, so the shell re-
+        establishes the channel; and the reply names neither key nor value
+        (rule 5). A player that will not let it go reads unsafe and is
+        stopped by the shell (Model.playerTlsVerdict)."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        held = dict(LISTS, tls_verify="1", live_start_index="-1")
+        server = self.start_current(props={"demuxer-lavf-o": dict(held, prefer_libcurl="1")})
+        try:
+            code, payload, stdout, stderr = self.probe()
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": True})
+            self.assertIn(["change-list", "demuxer-lavf-o", "remove", "prefer_libcurl"], server.commands)
+            self.assertEqual(server.props["demuxer-lavf-o"], held)
+            self.assertNotIn("prefer_libcurl", stdout + stderr)
+        finally:
+            server.close()
+            self.server = None
+        server = self.start_current(props={"demuxer-lavf-o": dict(held, prefer_libcurl="1")}, refuse={"demuxer-lavf-o"})
+        code, payload, _, stderr = self.probe()
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 1, "migrated": True})
+        self.assertFalse(helper.tls_properties_safe(payload["tls"]["verify"], payload["tls"]["optionCount"],
+                                                    payload["tls"]["unpinned"]))
 
     def test_a_set_that_does_not_take_is_reported_unsafe_rather_than_hidden(self):
         """What the shell turns into a stop. The reply carries the readings it

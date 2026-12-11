@@ -8603,6 +8603,28 @@ check("D-SINK-102: --http-proxy is refused as a token, being the relay's pin, an
    ["--demuxer-lavf-o=http_proxy=http://u:pw@proxy.example:3128"],
    ["--demuxer-lavf-o-append=live_start_index=-1,http_proxy=http://p:1"]])
 
+// D-SINK-121 (2026-12-11): FFmpeg n9.1's `prefer_libcurl` chooses FFmpeg's own
+// libcurl protocol for an http(s) open and is carried into nested opens. The
+// relay rig measured it failing closed (R22 on a00f2c58) only because the
+// pinned protocol list lacks `libcurl`, so a token naming it is refused in
+// every spelling, and the name is on no protocol list the model writes.
+checkCall("D-SINK-121: a --demuxer-lavf-o token naming libcurl is refused in every spelling, a workaround and recursion_limit kept",
+  () => ["--demuxer-lavf-o=prefer_libcurl=1", "--demuxer-lavf-o-append=prefer_libcurl=1",
+    "--demuxer-lavf-o-set=prefer_libcurl=true", "--demuxer-lavf-o=\"prefer_libcurl\"=1",
+    "--demuxer-lavf-o-add=%14%prefer_libcurl=1", "--demuxer-lavf-o=live_start_index=-1,prefer_libcurl=1",
+    "--demuxer-lavf-o=live_start_index=-1,recursion_limit=20"]
+    .map(t => Model.splitMpvArgs(t).rejected.length),
+  [1, 1, 1, 1, 1, 1, 0])
+checkCall("D-SINK-121: libcurl is on no protocol list the model gives the player (the pinned list, the pin block, the composed argv)",
+  () => {
+    const prefix = "--demuxer-lavf-o-append=protocol_whitelist="
+    const lists = [Model.MPV_PROTOCOL_WHITELIST]
+      .concat(Model.MPV_PIN_BLOCK.filter(t => t.indexOf(prefix) === 0).map(t => t.slice(prefix.length)))
+      .concat(Model.buildMpvArgv({ socketPath: "/s", stateDir: "/st", relayPort: 40000 }).filter(t => t.indexOf(prefix) === 0).map(t => t.slice(prefix.length)))
+    return { lists: lists.length, withCurl: lists.filter(l => l.split(",").map(n => n.trim()).indexOf("libcurl") !== -1) }
+  },
+  { lists: 3, withCurl: [] })
+
 // ---- MPV_RESERVED (ARCHITECTURE-PLAYER.md 4.12, plus D-SINK-2) ----
 const RESERVED_ADDED = ["--log-file", "--dump-stats", "--stream-record", "--save-position-on-quit", "--watch-later-dir", "--osd-msg1", "--osd-msg2", "--osd-msg3", "--term-status-msg", "--screenshot-template"]
 // D-SINK-2 added an eleventh, `--include`: it loads a config file, and a

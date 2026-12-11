@@ -270,9 +270,22 @@ MPV_RESERVED = frozenset((
 # demuxer's reopen of the master went to the decoy the line named while the
 # stream layer's open went to the relay. Refused as a token, removed and
 # counted at the read-back (DEMUXER_TLS_FORBIDDEN).
+#
+# D-SINK-121 (2026-12-11): and `libcurl`, for FFmpeg n9.1's URLContext option
+# `prefer_libcurl`, which makes an http or https open choose FFmpeg's own
+# `libcurl` protocol (redirects followed inside libcurl) and which
+# `ffio_copy_url_options` carries into nested opens (READ by D-HOST-21's
+# round). Measured on
+# a00f2c58 in the relay rig (R22), from an mpv.conf line and from an
+# `-append` token: every HLS segment open was refused against the pinned
+# protocol list (`Protocol 'libcurl' not on whitelist`), so the channel did
+# not play and nothing passed the relay -- it failed closed, but only while
+# MPV_PROTOCOL_WHITELIST lacks `libcurl`. Refused as a token here, removed
+# and counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
 MPV_DEMUXER_TLS_WORDS = ("verify", "ca_file", "cafile", "listen", "external_sock",
                          "protocol_whitelist", "protocol_blacklist",
-                         "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy")
+                         "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
+                         "libcurl")
 MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # D-SINK-55 (2026-10-29). The protocols libavformat may open BELOW a demuxer
 # -- an HLS or DASH segment and key, and whatever a sniffed format opens on its
@@ -300,6 +313,14 @@ MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # and listen=2 forms, and an ffconcat file naming the CPL reached it too
 # (rc-p1b, D-SINK-62). No protocol list can close that; MPV_FORMAT_WHITELIST
 # below does.]
+#
+# [D-SINK-121, 2026-12-11: `libcurl` must never join this list, nor
+# MPV_RTSP_PROTOCOLS. FFmpeg n9.1's own libcurl protocol follows redirects
+# inside libcurl, so a hop it follows never passes back through this list
+# or FFmpeg's open; the list is what made a set `prefer_libcurl` fail closed
+# (measured, relay rig R22 on a00f2c58). The option classification's tests
+# on the dev branch hold this list, MPV_RTSP_PROTOCOLS and every list
+# channel_load_options composes to it, and the node suite there the model's.]
 MPV_PROTOCOL_WHITELIST = "http,https,tls,tcp,crypto,data,httpproxy"
 MPV_RTSP_PROTOCOLS = "rtp,udp"
 MPV_DEMUXER_WHITELIST_KEY = "protocol_whitelist"
@@ -334,7 +355,16 @@ MPV_DEMUXER_FORMATS_KEY = "format_whitelist"
 # inside `unshare -rn`: 127.0.0.1:P bound, on sec-int 124589e and lane-p1c
 # alike; the same with the key removed bound nothing). A client that receives
 # a channel by listening is not a player of a channel, so the key goes.
-DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout"))
+# D-SINK-121 (2026-12-11): and FFmpeg n9.1's `prefer_libcurl` (see
+# MPV_DEMUXER_TLS_WORDS). Here rather than in DEMUXER_TLS_FORBIDDEN, whose
+# keys are the TLS protocol's own (`ffmpeg -h protocol=tls`, which the mpv
+# option guard holds the fixture's ffmpegTls to): this is a URLContext
+# option of every protocol, listen_timeout's shape -- a key no TLS listing
+# names, removed before every load and on adoption and counted by the
+# read-back (`removed` in the fixture's ffmpegFormat). A token is refused by
+# the word `libcurl`; an mpv.conf line or an adopted player's map reaches
+# the map, and the relay rig measured such a map failing every HLS segment.
+DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout", "prefer_libcurl"))
 # D-SINK-52 (owner, 2026-10-29: pin and refuse). The OSC embedded in mpv 0.41.0
 # binds the title's middle click to `show-text ${path}`, which draws the whole
 # credentialed URL on the picture and into any screenshot (read from osc.lua

@@ -96,6 +96,18 @@ green):
        the PUBLIC rule after it (10.0.0.1 refused, a public target served),
        and the new token by the local one (10.0.0.1 served)
   R20  an mmsh channel in a public playlist is skipped at the parse
+  R21  a zap the relay refuses (D-PLY-66): asked once the failed open has
+       ended the player, the relay answers that it refused the load, and
+       null once it has gone too; R21c, a zap to a 404, answers 0
+  R22  D-SINK-121: FFmpeg n9.1's `prefer_libcurl` in the player's demuxer
+       map, from an mpv.conf `demuxer-lavf-o=prefer_libcurl=1` line and from
+       a `--demuxer-lavf-o-append=prefer_libcurl=1` mpvArgs token, on a
+       player started on a direct stream: the token is dropped, the map
+       holds no such key once the start's read-back has run, a zap to an
+       all-public HLS channel plays, every connection the provider accepted
+       is one the relay made, and mpv's own log (read over its IPC with
+       `request_log_messages`) names no libcurl and no protocol refused
+       against the whitelist
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, openssl or ip is
@@ -919,6 +931,63 @@ class Rig:
             return 0
 
 
+class LogTap:
+    """mpv's own log, read over its IPC (`request_log_messages`) on a thread
+    of this process from the moment it is made until stop() or until the
+    player closes the socket (R22). mpv delivers a client's log at the level
+    the client asks for, whatever --msg-level says for the terminal; FFmpeg's
+    info and above arrive at `v`. Kept in memory: the rig prints only the
+    lines a check judges, and every address in them is one of this run's
+    literals."""
+
+    def __init__(self, path: str, level: str = "v") -> None:
+        self.lines: list[str] = []
+        self.done = threading.Event()
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(0.5)
+        self.ok = False
+        try:
+            self.sock.connect(path)
+            self.sock.sendall(json.dumps({"command": ["request_log_messages", level], "request_id": 9}).encode() + b"\n")
+            self.ok = True
+        except OSError:
+            self.done.set()
+        self.thread = threading.Thread(target=self.read, daemon=True)
+        self.thread.start()
+
+    def read(self) -> None:
+        buf = b""
+        while not self.done.is_set():
+            try:
+                chunk = self.sock.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(msg, dict) and msg.get("event") == "log-message":
+                    with LOCK:
+                        self.lines.append("%s/%s: %s" % (msg.get("level"), msg.get("prefix"), str(msg.get("text", "")).rstrip()))
+
+    def stop(self) -> list[str]:
+        self.done.set()
+        self.thread.join(2.0)
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+        with LOCK:
+            return list(self.lines)
+
+
 def code(reply: dict) -> str:
     return ((reply or {}).get("error") or {}).get("code") or ("ok" if (reply or {}).get("ok") else "none")
 
@@ -1282,6 +1351,106 @@ def cases(rig: Rig, playlists: dict) -> None:
     _, status = rig.relay_status()
     rig.check("R12: the control went through the relay", (status or {}).get("upstream", 0) > 0)
     rig.check("R12: uproxy logged nothing", len(hits("uproxy")) == up_before, "%d" % (len(hits("uproxy")) - up_before))
+    rig.stop()
+
+    # R22 (D-SINK-121): FFmpeg n9.1's own `libcurl` protocol, chosen for an
+    # http(s) open by the URLContext option `prefer_libcurl`, which aviobuf.c
+    # carries into nested opens. In the demuxer map it would reach every HLS
+    # playlist, segment and key open; that FFmpeg then refuses `libcurl`
+    # against the pinned protocol list was READ in avio.c and never run. The
+    # player starts on a direct stream (no nested open, so it plays either
+    # way), its map is read, mpv's log is tapped, and it is zapped to an
+    # all-public HLS channel whose segments are nested opens.
+    conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
+    for label, conf_text, extra in (("R22 mpv.conf", "demuxer-lavf-o=prefer_libcurl=1\n", ()),
+                                    ("R22 token", "", ("--demuxer-lavf-o-append=prefer_libcurl=1",))):
+        if conf_text:
+            with open(conf, "w") as fh:
+                fh.write(conf_text)
+        try:
+            r22(rig, label, extra)
+        finally:
+            rig.stop()
+            if conf_text:
+                os.unlink(conf)
+
+
+def r22(rig: Rig, label: str, extra: tuple) -> None:
+    reply = rig.start("pub", "C1 same-host 302", mpv_extra=extra)
+    rig.check("%s premise: the start on a direct stream plays" % label,
+              first_state(reply) == "playing" and rig.playing(), "got %s/%s" % (code(reply), first_state(reply)))
+    if extra:
+        rig.check("%s: the start's reply says the token was dropped" % label,
+                  "dropped mpvArg --demuxer-lavf-o-append" in (reply or {}).get("warnings", []),
+                  "warnings %r" % (reply or {}).get("warnings"))
+    ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+    rig.check("%s premise: the player's demuxer-lavf-o reads as a map" % label, ok and isinstance(demuxer, dict))
+    rig.check("%s: the map holds no prefer_libcurl once the start's read-back has run" % label,
+              isinstance(demuxer, dict) and "prefer_libcurl" not in demuxer,
+              "it holds prefer_libcurl=%r" % (demuxer or {}).get("prefer_libcurl") if isinstance(demuxer, dict) else "")
+    tap = LogTap(rig.sock)
+    rig.check("%s premise: mpv's log is tapped over its IPC" % label, tap.ok)
+    _, status = rig.relay_status()
+    up0, acc0 = (status or {}).get("upstream", -1), accepts("pub")
+    # The relay's upstream count and pub's accepts, read together every
+    # 0.1 s from before the zap until the relay stops answering or the
+    # checks below are done: the relay lingers only RELAY_LINGER_S after a
+    # player that ended, so the last pair it answered is the one judged.
+    pairs: list[tuple[int, int]] = []
+    poll_done = threading.Event()
+
+    def poll() -> None:
+        while not poll_done.is_set():
+            _, st = rig.relay_status()
+            if st is None:
+                return
+            with LOCK:
+                pairs.append((st.get("upstream", -1), ACCEPTS["pub"]))
+            poll_done.wait(0.1)
+    poller = threading.Thread(target=poll, daemon=True)
+    poller.start()
+    since = mark()
+    zapped = rig.zap("pub", "C11 HLS control")
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    segments = wait_until(lambda: len(hits("pub", "/m/ts/", since)) >= 2, 6)
+    # Until the traffic has stopped (the VOD's six segments fetched, or the
+    # open refused): the last pair unchanged for 1.5 s, or 12 s.
+    deadline = mark() + 12
+    while mark() < deadline and poller.is_alive():
+        with LOCK:
+            tail = pairs[-16:]
+        if len(tail) >= 16 and len(set(tail)) == 1:
+            break
+        time.sleep(0.2)
+    poll_done.set()
+    poller.join(3.0)
+    with LOCK:
+        up1 = pairs[-1][0] if pairs else -1
+    lines = tap.stop()
+    got = hits("pub", "", since)
+    rig.check("%s: the zap to an all-public HLS channel was applied and time-pos moves" % label, plays,
+              "got %s" % code(zapped))
+    rig.check("%s: pub served at least 2 segment requests under /m/ts/" % label, segments,
+              "%d: %s" % (len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:4])))
+    # pub's accepts are read again at the end: a connection made after the
+    # relay's last answer cannot have been the relay's.
+    up, acc = (up1 - up0 if up0 >= 0 and up1 >= 0 else -1), accepts("pub") - acc0
+    rig.check("%s: every connection pub accepted since the zap is one the relay made (relay upstream +%d, pub accepted +%d)"
+              % (label, up, acc), up >= 0 and up == acc)
+    with LOCK:
+        others = [e for e in LOG if e["t"] >= since and e["server"] != "pub"]
+    rig.check("%s: no other server logged a request since the zap" % label, not others,
+              ", ".join(e["server"] + " " + e["path"] for e in others[:3]))
+    curl = [line for line in lines if "libcurl" in line]
+    refused_lines = [line for line in lines if "not on whitelist" in line]
+    rig.check("%s: mpv's log since the zap names no libcurl and no protocol refused against the whitelist" % label,
+              not curl and not refused_lines, "%d libcurl, %d whitelist line(s)" % (len(curl), len(refused_lines)))
+    print("NOTE %s: mpv logged %d line(s) at v and above after the zap; %d name libcurl, %d a whitelist refusal"
+          % (label, len(lines), len(curl), len(refused_lines)), flush=True)
+    for line in (refused_lines[:3] + [l for l in curl if l not in refused_lines][:3]):
+        print("NOTE %s log: %s" % (label, line[:300]), flush=True)
+    print("NOTE %s: pub logged %d request(s) since the zap: %s"
+          % (label, len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:8])), flush=True)
 
 
 if __name__ == "__main__":

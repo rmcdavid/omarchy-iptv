@@ -42455,3 +42455,237 @@ with rtsp.c's SDP parse and rtpdec.c among them as reachable code, mpv
 0.42.0's stream_curl.c, Arch's own patches, and the bytes behind WebFetch's
 model-extracted text; (5); D-SINK-121; D-PLY-106's design call. Nothing in
 this settle changes code or a test.
+
+## D-SINK-121: prefer_libcurl refused and measured (2026-12-11)
+
+The build lane for D-SINK-121, on branch `dsink121` off dev a00f2c58, in
+its own worktree. FFmpeg n9.1 adds its own `libcurl` URL protocol and a BOOL
+URLContext option, `prefer_libcurl`, that makes an http or https open choose
+it; `ffio_copy_url_options` carries the key into nested opens. On a00f2c58
+a `--demuxer-lavf-o` token naming the key passed the token filter, and an
+mpv.conf line passed the read-back, and D-HOST-21's read round had only
+INFERRED that the open then fails closed. Every tag below is MEASURED (run
+here), READ (in a source or an installed binary's own listing) or INFERRED.
+
+### The measurement: relay rig R22, before and after
+
+`tests/relay_rig.py` gains R22, run by `scripts/dev-harness/relay-scenario.sh`
+(the gate's check-tree mode and the `live` mode alike): a real headless mpv
+0.42.0 (`--vo=null --ao=null`, no display variables, a scratch HOME and
+runtime folder, core limit 0) with libavformat 63.16.100 (FFmpeg n9.1),
+inside `unshare -rn`, against the rig's logging servers on its literal
+addresses; nothing was looked up by name. Two arms, each on a player
+started by the shipping helper on a direct stream ("C1 same-host 302"):
+
+- `mpv.conf`: a `demuxer-lavf-o=prefer_libcurl=1` line in the scratch
+  HOME's mpv config;
+- `token`: `--demuxer-lavf-o-append=prefer_libcurl=1` in the player's
+  mpvArgs.
+
+Each arm reads the player's `demuxer-lavf-o` map after the start, taps
+mpv's own log over its IPC (`request_log_messages` at `v`, which carries
+FFmpeg's messages whatever `--msg-level` says), zaps to the all-public HLS
+channel "C11 HLS control" on 11.0.0.1, and samples the relay's upstream
+count (its control socket's `status`) beside the provider server's
+accepted connections every 0.1 s while the relay answers, reading the
+provider's count once more at the end, so a connection made after the
+relay has gone counts as one the relay did not make. Checks: the token is
+dropped (token arm), the map holds no `prefer_libcurl` once the start's
+read-back has run, the zap plays (time-pos moves), the provider serves at
+least two segments, every connection it accepted is one the relay made, no
+other server logged a request, and mpv's log names no libcurl and no
+protocol refused against the whitelist.
+
+- **Before, MEASURED on a00f2c58's helper** (transcript
+  `relay-20261211-082236-392376.out`): relay-scenario 133 passed, 9 failed
+  (rig 132 passed, 9 failed; 15 mpv and 15 relay processes started and
+  gone; crash journal 6 before and 6 after). All nine failures are R22's.
+  In both arms the map held `prefer_libcurl='1'`; the zap's reply was ok
+  but time-pos did not move; the provider logged one request, `GET
+  /c11/v.m3u8`, and no segment; relay upstream +1 and provider accepted +1,
+  so nothing went past the relay, and no other server was touched; mpv
+  logged 61 lines (mpv.conf arm) and 59 (token arm) after the zap, six of
+  them `error/ffmpeg: libcurl: Protocol 'libcurl' not on whitelist
+  'http,https,tls,tcp,crypto,data,httpproxy'!`. The token arm's reply
+  carried only the `--rtsp-transport` warning the rig's start always draws:
+  the token was kept. So D-HOST-21's inference holds, MEASURED: a set
+  `prefer_libcurl` fails closed, playlist fetched through the relay and
+  every segment open refused, and it does so by the pinned protocol list
+  alone. Nothing went past the relay or the list, so this lane did not
+  stop.
+- **After, MEASURED on the fix** (transcript
+  `relay-20261211-085505-417513.out`): relay-scenario 142 passed, 0 failed
+  (rig 141 passed, 0 failed; 15 and 15 started and gone; crash journal 6
+  and 6). In both arms the token is dropped (token arm), the map holds no
+  `prefer_libcurl`, the zap plays, the provider served `GET /c11/v.m3u8`
+  and six segments, relay upstream +7 and provider accepted +7, no other
+  server touched, and of 116 log lines after the zap none names libcurl or
+  a whitelist refusal.
+
+The transcripts were kept under the lane's scratch folder
+(`/tmp/claude-1000/d121/h/transcripts/`), which a reboot clears.
+
+### The fix
+
+- `MPV_DEMUXER_TLS_WORDS` gains `libcurl` in both mirrors
+  (`bin/helper/07-player.py`, `model/build.mjs`), with a dated comment, so
+  a `--demuxer-lavf-o` token naming it is refused in every spelling
+  (`=`, `-append`, `-set`, `-add` with a length prefix, a quoted key, a
+  list holding it beside a kept key). A `--stream-lavf-o` token was and is
+  refused whole (reserved); the pin block clears that map and the read-back
+  holds it empty, so the top-level route was already held (READ).
+- `prefer_libcurl` joins the helper's `DEMUXER_FORMAT_FORBIDDEN`, beside
+  `seg_format_options` and `listen_timeout`. So `demuxer_tls_unsafe` counts
+  it whatever it holds, `0` included, and `secure_player` removes it by
+  name before every load (`assert_tls_verification`) and on adoption
+  (`migrate_tls`), keeping the user's other keys; a player that will not
+  let it go reads unsafe, and a load into it is refused (`tls_unverified`).
+  Why that set and not `DEMUXER_TLS_FORBIDDEN`: the second holds keys of
+  FFmpeg's TLS protocol, and the fixture's `ffmpegTls` section, which the
+  mpv option guard holds to `ffmpeg -h protocol=tls`, where FFmpeg n9.1
+  does not list `prefer_libcurl` (READ: it is in `ffmpeg -h full`'s
+  "URLContext AVOptions"). It is `listen_timeout`'s shape: a key the words
+  refuse as a token that a plain mpv.conf line still lands in the map.
+  The model has no read-back to mirror.
+- `tests/fixtures/mpv-options.json`: `ffmpegTls.words` gains `libcurl`;
+  `ffmpegFormat` classifies `prefer_libcurl` `removed` with its why; and
+  `recursion_limit` is recorded in that section's comment and left
+  unclassified. It is an INT AVFormatContext option, default 10, that
+  bounds how deep a demuxer may be opened nested (READ in `ffmpeg -h
+  full`), and opens nothing. Classifying it `allowed` would weaken two
+  assertions -- the section's classes are exactly pinned, forbidden and
+  removed, and every key in it must be refused as a token -- so it stays in
+  the comment, as the brief allowed.
+- `libcurl` must never join `MPV_PROTOCOL_WHITELIST` or
+  `MPV_RTSP_PROTOCOLS`: libcurl follows redirects inside itself, past
+  FFmpeg's list and the open that checks it. A bracket above each list says
+  so, and a test in each suite holds it.
+- README's `mpvArgs` row names the refused `libcurl` token.
+
+### The tests, and red first
+
+Python, the five targets the change touches (`test_mpv_options`,
+`test_mpv.PinnedTlsTest`, `test_mpv.DemuxerAndProfileReadingTest`,
+`test_player.ProbeTlsTest`, `test_player.ParityTest`; 82 tests): on the
+fix, 82 OK. On a00f2c58's code with the new tests and fixtures laid over
+it (an export of a00f2c58), seven tests red, failures=12 and errors=1
+counting subtests:
+
+- new, `test_d_sink_121_prefer_libcurl_is_refused_as_a_token_and_removed_by_the_read_back`
+  (test_mpv_options): the fixture's class, the key in
+  `DEMUXER_FORMAT_FORBIDDEN`, eight token spellings refused (two of them
+  `--stream-lavf-o`), the read-back counting it for `1`, `0`, `true` and
+  empty, and `recursion_limit` counting nothing. Red.
+- changed by the fixture, `test_ffmpeg_tls_keys_are_the_helpers_two_sets_and_the_filters_words`
+  and `test_the_format_keys_are_the_helpers_whitelist_and_the_filters_words`:
+  red (the helper's words lack `libcurl`; the format key is not removed).
+- new, `test_d_sink_121_prefer_libcurl_is_removed_before_the_load`
+  (test_mpv): for `1`, `true` and `0`, the remove precedes the loadfile, the
+  user's `live_start_index` stays, the key is in neither stdout nor stderr;
+  and a player that refuses the change is not loaded into. Red in all four
+  halves.
+- changed, `test_demuxer_tls_unsafe_counts_exactly_the_tls_entries`: five
+  new rows; the four holding `prefer_libcurl` red, the `recursion_limit`
+  row green both sides.
+- new, `test_d_sink_121_an_adopted_player_whose_map_prefers_libcurl_is_migrated`
+  (test_player): a this-build player whose map holds the key is migrated
+  (`migrated: True`, the key removed, the other keys kept, nothing printed
+  of it), and one that refuses reads `unpinned: 1`, unsafe. Red.
+- changed by the new shared vector in `tests/fixtures/player-argv.json`,
+  `test_mpv_launch_argv_matches_every_shared_vector`: red (seven tokens
+  rejected on the fix, one on a00f2c58, and the include file differs).
+- new, `test_d_sink_121_libcurl_never_joins_a_protocol_list_the_player_is_given`:
+  GREEN on a00f2c58, as it must be (no list held libcurl); red on the
+  mutants below.
+
+Node (`tests/Model.test.js`): on the fix 4,383 checks, 0 failures. On the
+export of a00f2c58 with the new tests and fixtures, 4,383 checks, 5
+failures; two are D-REL-16's build-stamp checks, which fail the same way
+on a pristine export of a00f2c58 (4,379 checks, 2 failures) because an
+export has no git history, so three are the change's: the words-equal-
+fixture check (changed), "a --demuxer-lavf-o token naming libcurl is
+refused in every spelling" (new) and the new vector's "fixture mpvArgv
+rejects" (new). The new vector's "fixture mpvArgv" argv check is green on
+a00f2c58 too: the kept tokens travel in the include file, not the argv, so
+that check is the per-vector argv parity every vector gets, and the
+vector's D-SINK-121 content is the rejects check beside it. The new "libcurl
+is on no protocol list the model gives the player" is green on a00f2c58,
+as it must be.
+
+Six one-decision mutants of the fix, each in its own copy of the worktree
+(the Python targets above and the whole node suite; D-REL-16's two
+export-only failures left out of the node counts):
+
+| Mutant | Python | Node |
+|---|---|---|
+| M1 the helper's word dropped | 4 tests red: the new token test, both fixture tests, the shared vector | 0 |
+| M2 the model's word dropped | 0 | 3 red: words-equal-fixture, the new spelling check, the vector's rejects |
+| M3 `prefer_libcurl` dropped from `DEMUXER_FORMAT_FORBIDDEN` | 5 tests red (11 failures): the probe migration, the token-and-read-back test, the removal before the load, the reading table, the format keys | 0 |
+| M4 `libcurl` added to the helper's `MPV_PROTOCOL_WHITELIST` | 19 tests red (50 failures, 16 errors), the new list test among them | 0 |
+| M5 `libcurl` added to the model's `MPV_PROTOCOL_WHITELIST` | 0 | 2 red: the new list check and D-SINK-55's whitelist parity |
+| M6 `libcurl` added to `MPV_RTSP_PROTOCOLS` | 1 red: the new list test, alone | 0 |
+
+M6 is the case the new list test exists for: no older test reads the rtsp
+addition's names.
+
+Floors re-levelled in `scripts/check.sh`: node 4,379 -> 4,383, python 3,395
+-> 3,401 (the tree discovers 3,397 on a00f2c58 and 3,401 on the fix), the
+relay scenario 123 -> 142.
+
+### Rule 15's search
+
+The shape searched for: a place where a key reaches FFmpeg's URL options,
+and a place that judges them.
+
+- **Every reader of the words and the sets** (READ, by name and by the
+  shape `key in ...FORBIDDEN`): the helper's `demuxer_names_tls`, applied
+  only to `--demuxer-lavf-o*` tokens in `filter_mpv_args`; `secure_player`
+  (08-player-verbs.py), the one remover, run by `assert_tls_verification`
+  before every load and by `migrate_tls` on adoption; `demuxer_tls_unsafe`,
+  the one counter; the model's `demuxerNamesTls` in `splitMpvArgs`, its only
+  reader; `scripts/check-mpv-options.py`, which holds `ffmpegTls` and the
+  words. No QML file and no harness stub names a set. Cleared.
+- **Every mpv option that forwards FFmpeg options** (READ in the fixture):
+  `--demuxer-lavf-o` (fixed here), `--stream-lavf-o` (reserved, cleared,
+  read back empty; the new vector holds its `-append` form refused); the
+  codec and resampler maps `--vd-lavc-o`, `--ad-lavc-o`, `--sub-lavc-o`
+  and `--audio-swresample-o`, which configure codecs that open no URL
+  (the fixture's whys). `--lavfi-complex` is recorded allowed with "can
+  open or write a file the token itself names (P4, recorded)": a `movie`
+  source there opens a URL the user's own token names, with options the
+  token gives it, which no key of the player's maps reaches; this key adds
+  nothing to what that token can already name. Not measured, outside this
+  round.
+- **A provider-controlled route to the key**: a channel URL's query is not
+  read by FFmpeg's http as options (D-HOST-21's n9.1 read of http.c), so
+  `?prefer_libcurl=1` sets nothing (INFERRED for this key); the per-file
+  options the helper itself sets (`channel_load_options`) add only the
+  rtsp protocol list and `rtsp_transport` (READ).
+- **mpv's own routes into the map**: the pin block sets `demuxer-lavf-o`
+  from the command line, so a `[protocol.*]` profile cannot replace it and
+  one that names a pinned option is counted by the read-back (D-SINK-44,
+  READ in the records, not measured for this key); an adopted player of
+  another build is replaced, never fed, and `migrate_tls` covers the hold
+  before that and a this-build player changed at runtime (the new probe
+  test).
+- **The other libcurl**: mpv 0.42's own curl backend (D-SINK-120) is a
+  separate switch, turned off over IPC before every load; R22 ran with it
+  off, so what R22 measured is FFmpeg's protocol, chosen by this key.
+- **FFmpeg n9.1's other keys in the same places** (READ in the installed
+  binary's listings): "URLContext AVOptions" in `ffmpeg -h full` holds
+  four keys, `protocol_whitelist` (pinned), `protocol_blacklist`
+  (forbidden), `rw_timeout` (a timeout, which opens nothing) and
+  `prefer_libcurl`; `recursion_limit` is the AVFormatContext one above.
+- **The libcurl protocol's own options** (`ffmpeg -h protocol=libcurl`,
+  READ): `tls_verify` (default true), `ca_file` and `http_proxy` carry words
+  the filter already refuses; `max_redirects` (default 16) is how many
+  redirects it follows inside itself; `cert_file` and `key_file` name
+  client files. None is reachable while the protocol is off the list and
+  the key that chooses it is removed. How libcurl itself resolves names
+  and which proxy environment variables it reads were not read.
+- **The class one level up**: the mpv option guard holds `ffmpegTls` to
+  `ffmpeg -h protocol=tls`, but nothing holds the URLContext or
+  AVFormatContext sections of `ffmpeg -h full` to the fixture, so the next
+  key of this kind would again be found only by a source read. The lane's
+  proposal, not done here and not filed: extend the guard to those two
+  sections, so a new key there turns the gate red until it is classified.

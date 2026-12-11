@@ -616,9 +616,16 @@ var MPV_RESERVED = {
 // D-SINK-102: and `http_proxy`, which demuxer-lavf-o applies after the network
 // options, so it would replace the relay pin for every HLS and DASH reopen and
 // segment (measured with a plain mpv.conf line); reversing D-SINK-59's warning.
+// D-SINK-121 (2026-12-11): and `libcurl`, for FFmpeg n9.1's `prefer_libcurl`,
+// which makes an http or https open choose FFmpeg's own libcurl protocol and
+// is carried into nested opens. Measured in the relay rig (R22) on a00f2c58:
+// every HLS segment open was refused against the pinned protocol list, so it
+// failed closed, but only while that list lacks `libcurl`. The helper's
+// read-back removes the key (DEMUXER_FORMAT_FORBIDDEN).
 var MPV_DEMUXER_TLS_WORDS = ["verify", "ca_file", "cafile", "listen", "external_sock",
                              "protocol_whitelist", "protocol_blacklist",
-                             "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy"]
+                             "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
+                             "libcurl"]
 
 // D-SINK-55 (2026-10-29). The protocols libavformat may open below a demuxer:
 // an HLS or DASH segment and key, and whatever a sniffed format opens on its
@@ -628,6 +635,10 @@ var MPV_DEMUXER_TLS_WORDS = ["verify", "ca_file", "cafile", "listen", "external_
 // reached its server (lane-p1b, 2026-10-29). Pinned in MPV_PIN_BLOCK; the
 // helper adds rtp and udp on its own loadfile of an rtsp channel only.
 // Mirrored by MPV_PROTOCOL_WHITELIST in the helper.
+// [D-SINK-121, 2026-12-11: `libcurl` never joins it. FFmpeg n9.1's own
+// libcurl protocol follows redirects inside libcurl, past this list; the
+// list is what made a set `prefer_libcurl` fail closed (measured, relay rig
+// R22), and the node suite holds it.]
 var MPV_PROTOCOL_WHITELIST = "http,https,tls,tcp,crypto,data,httpproxy"
 
 // D-SINK-62 (lane-p1c, 2026-10-29). The demuxers libavformat may use, as the

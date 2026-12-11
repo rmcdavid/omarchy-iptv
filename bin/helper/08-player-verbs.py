@@ -524,6 +524,12 @@ def demuxer_tls_unsafe(options: Any) -> int | None:
     MPV_FORMAT_WHITELIST, without which an IMF answer listens; and D-SINK-64:
     a `seg_format_options` key counts one, because what it carries reaches
     the HLS segment's demuxer past every word of the token filter.
+
+    D-SINK-121 (2026-12-11): and FFmpeg n9.1's `prefer_libcurl`, whatever it
+    holds (DEMUXER_FORMAT_FORBIDDEN says why that set). secure_player removes
+    it before every load and on adoption; a player that keeps it is not
+    loaded into, so the protocol list is not the only thing between that key
+    and every HLS and DASH open.
     """
     if not isinstance(options, dict):
         return None
