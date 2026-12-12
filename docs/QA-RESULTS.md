@@ -44725,3 +44725,86 @@ and how the shell tells the user of a channel that never shows a picture
 was not examined. The removal of `rtp_flags` on a real mpv is held by the
 route recheck's measurement and by unit tests over a stand-in client, not
 by a gate check of its own.
+
+## D-SINK-129: an address followed by a dot (2026-12-12)
+
+The daily run of 2026-12-12, alone, in a worktree off dev b85506d2. The
+row's finding: `host_class` drops one trailing dot before it parses a
+literal, so `239.255.0.2.` was a multicast literal to the stream gate,
+while glibc says the same text is not numeric and a resolver handed it
+would look it up as a name (the route recheck's measurement, above).
+
+### What changed
+
+- `literal_before_dot` (bin/helper/02-sources.py) and `literalBeforeDot`
+  (model/sources.mjs): a host of more than one character that ends in a dot
+  and that the mirror's IPv4 parser reads as an address. `host_name_refused`
+  and `hostNameRefused` refuse it, after the judgment of the characters as
+  written.
+- `read_authority` and `readAuthority` say `literal_dot` for it, asked
+  before the general `host` reason; the helper's sentence is "URL host is an
+  address followed by a dot; remove the dot" and the form's is "Remove the
+  dot after the address". Neither names the address.
+- The connection layer's sentence (`HOST_NAME_REFUSAL`) names the shape.
+- The stream gate's two fast accepts. `_plain_authority` accepted any host of
+  plain characters, and `_plain_reading` any `sources` or `block` reading of
+  plain characters and commas; a literal followed by a dot is plain
+  characters. Found by the new stream rows, not by reading: with the
+  predicate changed and the shortcuts as they were, `http://127.0.0.1./1.ts`,
+  `rtsp://192.168.1.9.:554/live` and `udp://239.0.0.1:1234?sources=10.0.0.1.`
+  were still parsed and played, while the rtp and udp authorities, which take
+  no shortcut, were refused. The authority's shortcut now asks
+  `literal_before_dot`; the reading's steps aside for a reading that ends in
+  a dot or holds `.,`.
+- `host_class`, `host_key` and both IPv4 parsers are unchanged.
+
+### Red first, and mutants
+
+- On dev's code with the new fixture rows and tests: tests.test_host_grammar
+  9 failures of 45; the node suite 3 FAIL (the new check, the fixture's
+  vectors, the state reader's rows).
+- With the predicate changed and the shortcuts not: 2 failures
+  (StreamTest's parse and play). That run is what found the shortcuts.
+- Mutant 1, `_plain_authority` without its new clause: StreamTest's two red.
+- Mutant 2, `_plain_reading` without its new step: StreamTest's two,
+  ReadingShortcutTest's two and CostTest red.
+- On the fix: tests.test_host_grammar, test_host_names,
+  test_stream_host_names, test_stream_lookup and test_destinations green
+  (170 tests); node 4400 checks, 0 failures.
+
+### Three older expectations that moved, and why
+
+- ReadingShortcutTest: the shortcut accepts 261 readings where it accepted
+  264 (the dot alone, and the dot ending an entry in two places), and one
+  more reading is refused (`10.0.0.1.,10.0.0.2`).
+- CostTest: four rtp lists longer than the rtp demuxer's 999-byte buffer are
+  refused now. Its cut ends them in `192.0.2.` and `10.0.100.`, each an
+  address followed by a dot, which that demuxer would hand the resolver as a
+  name. The judgment with no shortcut asks each distinct entry of those 999
+  bytes once (102 names at most here); the test's bound for them is 110.
+
+### Searched for siblings (rule 15)
+
+Every caller of `host_name_refused` and `refuse_host_name` in bin/helper/
+(the validator, the stream authority at both readings, the query entries,
+the fetches' first hop and redirects, the logo fetch, the relay's target),
+and every place that accepts a host without asking it: the two fast accepts
+above, and the logo scheme shortcut (02-sources.py, `LogoSchemeShortcutTest`),
+which reads a scheme only. The model has one caller, `readAuthority`. Not
+changed: an IPv6 literal followed by a dot, which no reader accepted
+(`ipaddress` and `parseIpv6Groups` refuse it; the fixture's bracket rows).
+
+### Not measured
+
+Nothing was looked up. What a resolver does with `239.255.0.2.` is the
+recheck's AI_NUMERICHOST reading and no more; the fix does not depend on it.
+No stored state of a real install was read.
+
+### The gate
+
+The first full gate on this tree was red on one check of the relay rig and
+green everywhere else (node 4400, python 3453 with 1 skipped, the qml spec
+114): R26's arm "token rtsp_flags=2" counted 0 refusal lines of 24 logged
+(F-HARNESS-156). The relay scenario alone, twice, on the same tree: 282 of
+282 both times. The gate was then run again whole, on the tree that carries
+this section, before anything was pushed.

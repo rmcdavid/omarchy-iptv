@@ -1401,6 +1401,16 @@ requests and raise the batch.
      decision of 2026-11-16 (the look-alikes the lead's call beside it).
      The lesson: a validator that accepts what the next reader cannot read
      is a second grammar, and that reader's refusal sentence is a sink.]**
+     **[2026-12-12, D-SINK-129 (on dev, unreleased; the lead's calls DL1
+     to DL3 under the owner's standing authority of 2026-11-09): an IPv4
+     literal followed by one dot (`239.255.0.2.`, `127.0.0.1.`) is refused
+     as a host by both validators, the connection layer, the relay's
+     target reader and the stream gate. `host_class` drops the dot and
+     reads the address; glibc reads a name to look up. The stream gate's
+     two fast accepts took the shape as plain characters and were found
+     only by the new stream rows: a shortcut in front of a predicate is a
+     second copy of it, so a new refusal is shown red through the
+     shortcut too.]**
      The lesson of the whole entry: a
      scheme allowlist answers "what kind of thing is this", never "where
      does it go", and the second question is the one a provider abuses.

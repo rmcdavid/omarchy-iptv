@@ -1165,6 +1165,17 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   off the playlist's own host, which the Sources row used to name as local
   addresses and now does not mention. Both rules are held in both mirrors
   by one fixture, `tests/fixtures/provider-hosts.json`.
+- **[2026-12-12, D-SINK-129.]** An IPv4 literal followed by one dot
+  (`127.0.0.1.`, `239.255.0.2.`, `127.1.`) is refused as a host before any
+  lookup, by both validators (`literal_dot`), the connection layer on
+  every hop, the relay's target reader and the stream gate
+  (`literal_before_dot`, `literalBeforeDot` in model/sources.mjs).
+  `host_class` reads it as the address, with the dot dropped, and glibc's
+  resolver reads it as a name to look up, so a rule about the address had
+  judged a string another reader would resolve. A name that only ends in
+  a number (`cdn.5.`) is still a name. A stored source or guide URL of
+  the shape is dropped on load (the lead's call under the owner's
+  standing authority of 2026-11-09).
 - **[2026-11-16, round 5 of the security review (D-SINK-112 to -119).]**
   What a host NAME may hold is judged before any lookup, on every hop and
   by both validators: in ASCII, letters, digits, `-`, `.` and `_` only (the
