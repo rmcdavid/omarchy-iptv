@@ -49,6 +49,9 @@ Servers (threads of this process, so nothing of theirs outlives it):
   (none)  tcp 11.0.0.1:18556       R26's ffprobe address: nothing serves it
   (none)  tcp 11.0.0.1:18557       R26's rtsp channel: nothing serves it, and
                                    nothing may LISTEN on either
+  sink    udp 127.0.0.1:18083      R29's: a UDP socket on lpl's own port
+                                   NUMBER, bound while R29 runs, which answers
+                                   nothing and counts every datagram
 
 Senders (R27 only, started when it begins and stopped when it ends; every
 address a multicast literal on this namespace's loopback):
@@ -263,11 +266,41 @@ green):
        and query (J18). It speaks for the mpv and FFmpeg installed where it
        runs, and for rtsp over TCP interleaved; a UDP transport with data
        flowing is not played here.
+  R29  D-SINK-126 (2026-12-12; the lead's calls J29 to J32 under the
+       owner's standing authority of 2026-11-09): a loopback playlist's port
+       is held with its transport. A playlist fetched from this machine may
+       name a channel on this machine only at its own port (D-SINK-57), and
+       the rule compared the port NUMBER alone, so `srt://127.0.0.1:<the
+       playlist's TCP port>` passed and the player sent SRT caller
+       handshakes to whatever listens on UDP at that number. The sink is a
+       UDP socket of this rig bound to 127.0.0.1 on lpl's own port number,
+       which answers nothing and records every datagram. The premise: a
+       datagram the rig itself sends there is counted. The loopback
+       playlist lpl serves at /r29/list.m3u lists an http channel on its
+       own port and `srt://127.0.0.1:18083`: (a) the helper's `playlist`
+       skips the srt entry and counts it in its warning sentence, and
+       keeps the http channel. The controls, which show the sink is live
+       and what is NOT held to the rule: that http channel plays (a
+       loopback source's channel on its own port over TCP); the helper's
+       `play` of a typed `--url srt://127.0.0.1:18083` makes datagrams
+       arrive within 3 s, each an SRT handshake (a typed address is the
+       user's own); and the same entry in a playlist read from a FILE is
+       kept by the parse and, started, makes datagrams arrive too (asked
+       last, so the sink was still live after the silence). (b) The
+       channel is put back into the loopback playlist's cache as the parse
+       of the file wrote it -- a cache written before the rule holds it
+       so -- and the helper's `player start` on it answers local_address,
+       with NO datagram at the sink from before the start until 6 s after
+       it returned, twice the control's bound. With a helper from before
+       the rule the entry is kept at the parse, the start is not refused,
+       and datagrams arrive. It speaks for the mpv and FFmpeg installed
+       where it runs: an FFmpeg with no srt protocol fails the typed
+       control, red, never skipped.
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-       [--only R26|R27|R28]   that case alone, for work on it: the scenario
-                      never passes it, and its count is far below the gate's
-                      floor
+       [--only R26|R27|R28|R29]   that case alone, for work on it: the
+                      scenario never passes it, and its count is far below
+                      the gate's floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
 ip is missing or the namespace cannot be made. Stdlib only.
 """
@@ -316,6 +349,14 @@ R27_RTP = ("239.255.0.2", 5006)
 R27_EXT = ("239.255.0.3", 5008)
 R27_CONTROL = ("239.255.0.4", 5010)
 R27_SENDER_PORTS = {"udp": 15004, "rtp": 15006, "rtcp": 15007, "ext": 15008, "control": 15010}
+# R29 (D-SINK-126): an srt address on the loopback playlist's own port
+# NUMBER, where this rig binds a UDP socket; the sentence the parse counts
+# the skipped entry in; how long the typed control's first datagram may
+# take, and how long after the refused start the sink must stay silent.
+R29_SRT = "srt://%s:%d" % (LO_IP, PORTS["lpl"])
+R29_HTTP_NAME, R29_SRT_NAME = "R29 http on the list's port", "R29 srt on the list's port number"
+R29_SENTENCE = "1 entry skipped: a stream address on this machine that is not the playlist's own server"
+R29_ARRIVE_S, R29_QUIET_S = 3.0, 6.0
 KEY_HEX = "00112233445566778899aabbccddeeff"
 IV_HEX = "0f0e0d0c0b0a09080706050403020100"
 SKIP = 77
@@ -867,6 +908,12 @@ def routes(names: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
     R["lpl", "/r13b/stream.ts"] = redirect(LAN + "/r13b/real.ts")
     R["lan", "/r13b/real.ts"] = file_route("long.ts", "video/mp2t")
     chan("R13B 302 to the LAN", LPL + "/r13b/stream.ts", lpl)
+    # R29 (D-SINK-126): the loopback relay's second list -- an http channel
+    # on its own port, and an srt address on the same port NUMBER.
+    R["lpl", "/r29/stream.ts"] = file_route("long.ts", "video/mp2t")
+    r29_list = "#EXTM3U\n#EXTINF:-1,%s\n%s/r29/stream.ts\n#EXTINF:-1,%s\n%s\n" % (
+        R29_HTTP_NAME, LPL, R29_SRT_NAME, R29_SRT)
+    R["lpl", "/r29/list.m3u"] = (200, [("Content-Type", "audio/x-mpegurl")], r29_list.encode())
     # R27 (D-HOST-23): multicast channels of the public playlist.
     chan("R27 udp", "udp://%s:%d" % R27_UDP)
     chan("R27 rtp", "rtp://%s:%d" % R27_RTP)
@@ -1352,7 +1399,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
-    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28"))
+    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1391,6 +1438,8 @@ def main() -> int:
             r26(rig)
         elif opts.only == "R28":
             r28(rig)
+        elif opts.only == "R29":
+            r29(rig)
         else:
             cases(rig, playlists)
     finally:
@@ -1742,6 +1791,9 @@ def f_gate_37_cases(rig: Rig) -> None:
     # R28 (D-HOST-24, J25): the probe while a local playlist's rtsp
     # channel plays. After R27, whose capture must see no TCP frame.
     r28(rig)
+    # R29 (D-SINK-126, J32): a loopback playlist's srt channel on its own
+    # port number, observed at a UDP socket there.
+    r29(rig)
 
 
 class Account:
@@ -2894,6 +2946,190 @@ def r28(rig: Rig) -> None:
                   "path marked %s; found %r" % (marked, leaked))
     finally:
         rig.stop()
+
+
+# ------------------------------------------------------------------ R29
+
+class DatagramSink:
+    """R29's sink: a UDP socket bound to 127.0.0.1 on `port`, which answers
+    nothing and records every datagram it receives: when, the port it came
+    from, and its first four bytes. An SRT caller's handshake is a control
+    packet of type 0, so it begins 80 00."""
+
+    def __init__(self, port: int) -> None:
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind((LO_IP, port))
+        self.sock.settimeout(0.1)
+        self.seen: list[tuple[float, int, bytes]] = []
+        self.stopping = threading.Event()
+        self.thread = threading.Thread(target=self.read, daemon=True)
+        self.thread.start()
+
+    def read(self) -> None:
+        while not self.stopping.is_set():
+            try:
+                data, peer = self.sock.recvfrom(65535)
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            with LOCK:
+                self.seen.append((time.monotonic(), peer[1], data[:4]))
+
+    def since(self, start: float, but: int = 0) -> list[tuple[float, int, bytes]]:
+        """Every datagram received at or after `start`, leaving out those
+        from source port `but` (the rig's own premise datagram)."""
+        with LOCK:
+            return [item for item in self.seen if item[0] >= start and item[1] != but]
+
+    def stop(self) -> None:
+        self.stopping.set()
+        self.thread.join(timeout=2)
+        self.sock.close()
+
+
+def r29_parse(rig: Rig, key: str, url: str) -> tuple[dict, dict]:
+    """The helper's `playlist` of `url` into a cache of its own, kept as
+    rig.caches[key] with its channels' ids as rig.ids[key]: (the reply,
+    channels.json), each {} when it could not be read."""
+    cache = os.path.join(rig.work, "cache-" + key)
+    os.makedirs(cache, mode=0o700, exist_ok=True)
+    _, reply, _ = rig.helper_run(["playlist", "--cache-dir", cache, "--timeout", "10"],
+                                 {"OMARCHY_IPTV_URL": url, "OMARCHY_IPTV_ORIGIN": "user"})
+    try:
+        with open(os.path.join(cache, "channels.json")) as fh:
+            document = json.load(fh)
+        ids = {c["name"]: c["id"] for c in document.get("channels", [])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        document, ids = {}, {}
+    rig.caches[key], rig.ids[key] = cache, ids
+    return reply or {}, document
+
+
+def r29_show(found: list[tuple[float, int, bytes]], start: float) -> str:
+    if not found:
+        return "none arrived"
+    return "%d arrived, the first %.2f s after, beginning %s" % (
+        len(found), found[0][0] - start, " ".join(sorted(set(item[2].hex() for item in found))))
+
+
+def r29(rig: Rig) -> None:
+    label = "R29 srt on the list's port number"
+    port = PORTS["lpl"]
+    sink = DatagramSink(port)
+    try:
+        # The premise: the sink counts what is sent to it.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as own:
+            own.bind((LO_IP, 0))
+            mine = own.getsockname()[1]
+            own.sendto(b"r29 premise", (LO_IP, port))
+            counted = wait_until(lambda: any(item[1] == mine for item in sink.since(0.0)), 2)
+        rig.check("%s premise: a datagram this rig sends to UDP %s:%d is counted by the sink bound there, beside"
+                  " the playlist's TCP server on the same number" % (label, LO_IP, port), counted)
+
+        # (a) The parse of the loopback playlist.
+        reply, document = r29_parse(rig, "r29", LPL + "/r29/list.m3u")
+        channels = document.get("channels", []) if isinstance(document.get("channels"), list) else []
+        kept = [c for c in channels if c.get("url") == R29_SRT]
+        warnings = reply.get("warnings") if isinstance(reply.get("warnings"), list) else []
+        rig.check("%s premise: the playlist at %s/r29/list.m3u parsed as a loopback source on port %d, with its"
+                  " http channel on its own port" % (label, LPL, port),
+                  code(reply) == "ok" and R29_HTTP_NAME in rig.ids["r29"]
+                  and (document.get("sourceClass"), document.get("sourceLocal"), document.get("sourcePort"))
+                  == ("loopback", True, port),
+                  "got %s; class %r, local %r, port %r; channels %r"
+                  % (code(reply), document.get("sourceClass"), document.get("sourceLocal"),
+                     document.get("sourcePort"), sorted(rig.ids["r29"])))
+        rig.check("%s (a): the parse skipped the srt entry on the playlist's own port number and counted it (%r)"
+                  % (label, R29_SENTENCE), not kept and R29_SENTENCE in warnings,
+                  "the cache holds %d such channel(s); the warnings read %r" % (len(kept), warnings))
+
+        # The same entry in a playlist read from a FILE: kept (a control),
+        # and the record a parse writes for it, which (b) puts back.
+        listing = os.path.join(rig.work, "r29.m3u")
+        with open(listing, "w") as fh:
+            fh.write("#EXTM3U\n#EXTINF:-1,%s\n%s\n" % (R29_SRT_NAME, R29_SRT))
+        file_reply, file_document = r29_parse(rig, "r29f", "file://" + listing)
+        records = [c for c in file_document.get("channels", []) if isinstance(c, dict) and c.get("url") == R29_SRT]
+        rig.check("%s control: a playlist read from a FILE keeps the same entry" % label,
+                  code(file_reply) == "ok" and len(records) == 1 and file_document.get("sourceLocal") is True,
+                  "got %s; %d such channel(s); sourceLocal %r"
+                  % (code(file_reply), len(records), file_document.get("sourceLocal")))
+
+        # The controls at the sink. The loopback playlist's http channel on
+        # its own port plays, and a typed srt address on that port number
+        # is the user's own: the player's handshakes arrive.
+        try:
+            played(rig, "%s control, the playlist's own port over TCP" % label, "r29", R29_HTTP_NAME, "lpl",
+                   "/r29/stream.ts", least=1)
+            start = time.monotonic()
+            _, typed, _ = rig.helper_run(["play", "--socket", rig.sock, "--url", R29_SRT])
+            wait_until(lambda: sink.since(start, mine), R29_ARRIVE_S)
+            time.sleep(0.5)
+            found = sink.since(start, mine)
+            rig.check("%s control: the helper's play of a typed --url %s made datagrams arrive at the sink within"
+                      " %.0f s, each an SRT handshake (80 00 ..)" % (label, R29_SRT, R29_ARRIVE_S),
+                      code(typed) == "ok" and bool(found) and found[0][0] - start <= R29_ARRIVE_S
+                      and all(item[2][:2] == b"\x80\x00" for item in found),
+                      "the play answered %s; %s" % (code(typed), r29_show(found, start)))
+            print("NOTE %s: the typed address: %s" % (label, r29_show(found, start)), flush=True)
+        finally:
+            rig.stop()
+
+        # (b) The cache as one written before the rule holds it: the
+        # channel is put back, as the parse of the file wrote it.
+        cache_file = os.path.join(rig.caches["r29"], "channels.json")
+        if not kept and records and channels:
+            document["channels"] = channels + [records[0]]
+            if isinstance(document.get("count"), int):
+                document["count"] = len(document["channels"])
+            with open(cache_file, "w") as fh:
+                json.dump(document, fh)
+        try:
+            with open(cache_file) as fh:
+                held = [c for c in json.load(fh).get("channels", []) if c.get("url") == R29_SRT]
+        except (OSError, ValueError, AttributeError):
+            held = []
+        rig.check("%s premise: the loopback playlist's cache holds the srt channel (%s), with the record the parse"
+                  " of the file wrote for it" % (label, "the parse kept it" if kept else "put back"),
+                  len(held) == 1 and bool(records) and held[0] == records[0],
+                  "the cache holds %r; the file's parse wrote %r" % (held, records))
+        if held:
+            rig.ids["r29"][R29_SRT_NAME] = held[0].get("id")
+        try:
+            # The player the control left has gone and sends nothing more.
+            time.sleep(1.0)
+            start = time.monotonic()
+            refusal = rig.start("r29", R29_SRT_NAME)
+            returned = time.monotonic()
+            rig.check("%s (b): the start on that cached channel answered local_address" % label,
+                      code(refusal) == "local_address", "got %s/%s" % (code(refusal), first_state(refusal)))
+            time.sleep(R29_QUIET_S)
+            found = sink.since(start, mine)
+            rig.check("%s (b): no datagram reached the sink from before that start until %.0f s after it returned"
+                      " (it took %.1f s)" % (label, R29_QUIET_S, returned - start), not found,
+                      r29_show(found, start))
+            print("NOTE %s: the start on the cached channel answered %s after %.2f s; at the sink, %s"
+                  % (label, code(refusal), returned - start, r29_show(found, start)), flush=True)
+        finally:
+            rig.stop()
+
+        # Last, so the sink is shown live AFTER that silence: the playlist
+        # file's own channel is handed to the player.
+        try:
+            start = time.monotonic()
+            rig.start("r29f", R29_SRT_NAME)
+            wait_until(lambda: sink.since(start, mine), R29_ARRIVE_S)
+            found = sink.since(start, mine)
+            rig.check("%s control: started from the playlist FILE's cache, the same channel is handed to the"
+                      " player and its handshakes arrive at the sink" % label,
+                      bool(found) and all(item[2][:2] == b"\x80\x00" for item in found), r29_show(found, start))
+            print("NOTE %s: the playlist file's channel: %s" % (label, r29_show(found, start)), flush=True)
+        finally:
+            rig.stop()
+    finally:
+        rig.stop()
+        sink.stop()
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:
