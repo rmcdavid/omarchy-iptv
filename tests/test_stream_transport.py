@@ -394,6 +394,31 @@ class PlayTimeTest(unittest.TestCase):
         self.assertEqual(got, self.literal() + [("played", "http://127.0.0.1:%d/s" % PORT),
                                                 ("played", "rtsp://127.0.0.1:%d/s" % PORT)])
 
+    def test_a_scheme_written_in_capitals_is_judged_as_the_scheme_it_is(self):
+        """The settle of the round's recheck (the lead's call J34). A cache
+        keeps an address as written and a scheme in capitals plays
+        (D-PLY-110), so play time reads the scheme lowered, as the parse
+        does: a relay's channel on its own port over TCP still plays from
+        the cache -- handed on with its scheme in lower case and the rest
+        byte for byte -- and its UDP twin is still refused. A scheme the
+        table does not hold is refused, so a rule that read the scheme as
+        written would refuse the first; no test said so until this one."""
+        tcp = [("HTTP://127.0.0.1:%d/Stream/1?Q=A" % PORT, "http://127.0.0.1:%d/Stream/1?Q=A" % PORT),
+               ("Https://127.0.0.1:%d/stream/2" % PORT, "https://127.0.0.1:%d/stream/2" % PORT),
+               ("RTSP://127.0.0.1:%d/live/5" % PORT, "rtsp://127.0.0.1:%d/live/5" % PORT),
+               ("RtMp://127.0.0.1:%d/app/3" % PORT, "rtmp://127.0.0.1:%d/app/3" % PORT)]
+        udp = ["SRT://127.0.0.1:%d" % PORT, "Srt://127.0.0.1:%d?mode=caller" % PORT]
+        for source in (RELAY, RELAY_OFF):
+            with self.subTest(local=source["sourceLocal"]):
+                got, resolver = self.outcomes(source, [written for written, _ in tcp] + udp)
+                self.assertEqual(got, [("played", handed) for _, handed in tcp] + self.literal(len(udp)))
+                self.assertEqual(resolver.asked, [])
+        # And through the lookup, for a name that answers this machine.
+        got, resolver = self.outcomes(RELAY, ["HTTP://%s:%d/live/1.ts" % (NAME, PORT), "SRT://%s:%d" % (NAME, PORT)],
+                                      {NAME: ["127.0.0.1"]})
+        self.assertEqual(got, [("played", "http://%s:%d/live/1.ts" % (NAME, PORT))] + self.resolved())
+        self.assertEqual(resolver.asked, [(NAME, PORT)] * 2)
+
     def test_a_file_and_a_lan_playlists_cache_plays_it(self):
         urls = [url for _, url in entries(REFUSED_HERE)]
         for source in (FILE, LAN):
