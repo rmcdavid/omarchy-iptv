@@ -1965,7 +1965,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
 # the host-name predicate, said by the validator and by the connection
 # layer; red on dev's code, where nine of that file's tests were
 # (docs/QA-RESULTS.md, "D-SINK-129: an address followed by a dot").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3453}
+# 3453 -> 3468 on 2026-12-12 (D-HOST-24 and D-PLY-110, the build lane, the
+# lead's calls J17 to J21): fifteen -- nine in test_mpv, four in
+# test_player and two in test_relay_player, for the probe's reading of a
+# playing rtp or rtsp file's own lists, the load's exact read-back beside
+# it, and the scheme handed to the player in lower case. Eleven are red
+# on d4e3d840's helper; the four that pass there hold what must not
+# change, each red on a mutant of its decision (docs/QA-RESULTS.md,
+# "D-HOST-24: the probe during an rtp channel").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3468}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2173,7 +2181,16 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # connection attempt to a closed loopback port, had passed every check of
 # the case. On a copy of the rig that makes that attempt, R27 alone: 25
 # passed, 1 failed, this one. The settled tree 282 passed.
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-282}
+# 282 -> 290 on 2026-12-12 (D-HOST-24 and D-PLY-110, the build lane): R27's
+# eight more. Two probes while the rtp channel plays change nothing; the
+# map's lists, the mark and the channel's two sockets after them; the
+# control, another client's wider protocol list migrated by the next
+# probe; a probe back on the udp channel; and the same address written
+# RTP:// playing with the rtp file's own lists. With d4e3d840's helper R27
+# alone: 29 passed, 5 failed. The tree 290 passed, twice. The rig's two
+# reads of a failed load's log (R26's player arm, R27's plain load) keep
+# the player past the load first (F-HARNESS-156), which adds no check.
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-290}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
