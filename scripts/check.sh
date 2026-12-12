@@ -1949,7 +1949,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4399}
 # printed one), and a constant under a tls key that ffmpegTls.held does not
 # name (red on its M14 and M30, which judged held keys alone)
 # (docs/QA-RESULTS.md, "F-GATE-37", "Round 3").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3435}
+# 3435 -> 3449 on 2026-12-12 (D-HOST-23, the lead's settle, J11): the build
+# lane's 14 -- five in test_mpv, two in test_mpv_options, one in test_player
+# and six in test_stream_host_names, for the two lists of an rtp load, the
+# rtp_flags refusal and removal, the guard's rtp section and the demuxer's
+# cut reading -- which the lane, running no whole suite (J8), left
+# uncounted. Each red on a mutant of its decision, the lane's and the tests
+# recheck's (docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42",
+# "The two rechecks and the lead's settle").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3449}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2152,7 +2160,12 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # map before the load instead of on the loadfile, 23 and 2 (the pins not
 # back after a plain load, and a plain rtp load playing). The tree 281
 # passed (docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42").
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-281}
+# 281 -> 282 on 2026-12-12 (D-HOST-23, the lead's settle, J12): R27's 24th,
+# that the capture filed no frame as TCP. The tests recheck's stand-in, one
+# connection attempt to a closed loopback port, had passed every check of
+# the case. On a copy of the rig that makes that attempt, R27 alone: 25
+# passed, 1 failed, this one. The settled tree 282 passed.
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-282}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in

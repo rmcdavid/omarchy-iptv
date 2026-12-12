@@ -44457,7 +44457,9 @@ What R27 does not show. It speaks for the mpv and FFmpeg installed where
 the gate runs. mpv 0.41's route (`mpegts`) was not run. A source filter
 was not run (it would need a name or a literal source, and the first is a
 lookup). The census reads every 10 ms, so a socket held for less would be
-missed by it and caught only by the capture, if it sent.
+missed by it and caught only by the capture, if it sent **[2026-12-12,
+the settle: and then only as a UDP datagram, by the sent-nothing check;
+a TCP frame was printed and not judged until R27's 24th check, below]**.
 
 ### Item 7: seeking, a silent group, and zaps (measured once, by hand)
 
@@ -44494,7 +44496,8 @@ A scratch driver over the rig's own setup, not part of the gate
   (`--scope all --since 1`) the node was rewritten for entry 2 and the
   reading was right (3.03 and 0.23). So the shell's own zaps are not
   affected; the bare CLI `play` is. This lane holds no id of that family
-  and has not filed it; it is reported to the lead.
+  and has not filed it; it is reported to the lead. **[2026-12-12: filed
+  by the lead's settle as D-PLY-109.]**
 
 ### Findings filed, open
 
@@ -44510,7 +44513,8 @@ Both come from the read pass, and neither is fixed here (J7).
   transport sends RTCP receiver reports whose SDES CNAME is this
   computer's host name (READ, n9.1 rtpdec.c, rtsp.c, rtspdec.c; not
   measured, on purpose). The rtp route does not: R27 measured no datagram
-  from the player.
+  from the player. **[2026-12-12: over the interleaved TCP transport no
+  report is written, READ by the route recheck with its limit; below.]**
 
 ### Checks run (the build lane ran no full gate, J8)
 
@@ -44522,7 +44526,7 @@ the seven gate suites named above, and `relay-scenario.sh check-tree` (281
 passed). Fourteen python tests are new (five in test_mpv, two in
 test_mpv_options, one in test_player, six in test_stream_host_names);
 `PY_TESTS_MIN` is left at 3435 for the lead's own count on the whole
-suite. Floors raised here: `NODE_CHECKS_MIN` 4399, `FFMPEG_KEYS_MIN` 243,
+suite **[2026-12-12, the settle: 3449]**. Floors raised here: `NODE_CHECKS_MIN` 4399, `FFMPEG_KEYS_MIN` 243,
 `RELAY_SCENARIO_MIN` 281.
 
 ### What stays open
@@ -44534,3 +44538,190 @@ suite. Floors raised here: `NODE_CHECKS_MIN` 4399, `FFMPEG_KEYS_MIN` 243,
 - `localaddr` as a `--demuxer-lavf-o` key is the user's own and stays
   allowed; a name there is a lookup the user asked for.
 - D-SINK-127 and D-SINK-128.
+
+### The two rechecks and the lead's settle (2026-12-12)
+
+Two independent rechecks read and ran the branch at 137a5a38, one over the
+route (what an rtp load opens, sends and reads), one over the tests. Their
+reports are kept with the round's evidence, beside the build lane's
+transcripts. The lead's calls J9 to J16 under the owner's standing
+authority of 2026-11-09 are in the decisions log; this is what the
+rechecks measured and what the settle changed. Everything below ran on mpv
+0.42.0 and FFmpeg n9.1, inside `unshare -rn`, with literal addresses only,
+the crash journal 6 before and after every run.
+
+**The route recheck: pass, with nits.** It tried to refute the route's
+claims and refuted none.
+
+- MEASURED: the two pairs are on every rtp load the helper makes (`player
+  start` straight onto the channel, a `play` zap, a typed `play --url`) and
+  on no other scheme's; they do not outlive the file (rtp to rtp, rtp to
+  http, back, a stop, a start on udp); another client's plain `loadfile` of
+  another rtp address while the helper's rtp file played was refused at
+  the format list, opened no socket, and ended the player.
+- By call, through the playlist parse and through `player_target`, with
+  the helper's lookups replaced by one that asserts: 36 hand vectors and
+  100,000 generated addresses, none unjudged. Two were flagged, both the
+  checker's own mistake on an IPv6 literal with a zone.
+- MEASURED with ffprobe alone under gdb and a breakpoint on `getaddrinfo`,
+  every entry a literal: a 129-byte word reached the resolver's entry whole
+  on the first open and cut to 127 bytes on the second;
+  `block=10.1.1.1&block=10.2.2.2` handed over the last on the first open
+  and the first on the second; `block=10.1.1.1&bl%6Fck=10.3.3.3` handed
+  over 10.3.3.3 on the first open and 10.1.1.1 on the second; `%2C` and
+  `,+` split into two entries on both. The tests recheck measured the same
+  cut, that the entries arrive with no numeric-only flag (so a cut name
+  would be a real lookup), that a value of 511 bytes is handed over uncut,
+  and that 512 and 1,100 bytes fail with `Query string option 'block' value
+  is too long` before any lookup. So J4's reading is now MEASURED for
+  `block` with literals; `sources`, the double decode and a name stay READ.
+- MEASURED, sockets and sends, with a census every 10 ms and an AF_PACKET
+  capture: a plain sender, `connect=1`, `write_to_source=1`,
+  `fec=prompeg=l=5:d=5` (the load fails), `block=` and `sources=` of
+  another address, and malformed RTP and RTCP. Over 8,124 and 2,393
+  readings the only inet sockets a player held were UDP sockets on group
+  addresses, and one TCP socket to the relay for an http channel of the
+  recheck's own; every UDP flow captured came from the rig's own senders.
+- By call and MEASURED: both mirrors give the same verdict on 33 tokens
+  naming `rtp_flags` or `rtsp_flags`; `RTP_FLAGS=1` and `Rtp_Flags=1`
+  appended by another client were gone after the helper's load, and
+  `rtP_fLaGs=1` appended while the rtp file played was gone after a probe,
+  with `rtsp_flags=prefer_tcp` and `reorder_queue_size=7` still there.
+
+What it adds to the record (J13):
+
+- **One RTCP BYE ends the channel.** MEASURED: with the rtp channel
+  playing, one 16-byte compound RTCP datagram (an empty receiver report and
+  a BYE) sent to the group on the channel's port + 1, from another port,
+  ended the file 5.6 s later, and the player with it (it is launched
+  `--idle=once`); `status` then answered `not_running`. It carried the
+  stream's own SSRC; a foreign SSRC was not tried. An 8-byte BYE alone did
+  nothing. READ, n9.1 rtpdec.c: `rtcp_parse_packet` returns `-RTCP_BYE`,
+  and a packet under 12 bytes is dropped. A udp channel can be disturbed by
+  any sender to its group too, so this is no new class of reach; it is a
+  cost of the route that the build's records left out.
+- **The first datagram picks the codec.** READ by the read pass: the
+  payload type of the first accepted datagram, one of 14 static types,
+  decides what the demuxer builds.
+- **`rtcpport` adds a third socket.** MEASURED twice: with
+  `rtp://239.255.0.2:5006?rtcpport=5020` the player held 239.255.0.2:5006,
+  :5007 and :5020, all bound to the group; the channel played and nothing
+  was sent. The gate accepts `rtcpport` and `rtcp_port` as query names (by
+  call). "Two UDP sockets, on the channel's port and the next one" is true
+  of an address with no query, which is what R27 plays.
+- **A sibling of the 127-byte cut, searched and cleared.** READ, n9.1
+  rtpproto.c: the nested udp address is built in a 1,024-byte buffer, so a
+  cut at 1,023 bytes would be a third reading of a source list. It is not
+  reached: a value of 512 raw bytes or more fails the first open, and both
+  lists together are refused (MEASURED: `Simultaneously including and
+  excluding sources is not supported.`), so one list of at most 511 bytes
+  keeps the address under the buffer. 40,000 generated long values, 19,986
+  of them with a cut reading, none unjudged.
+- **D-SINK-128's interleaved half.** READ at n9.1, through a reader that
+  returns paraphrase with short quotes: rtspdec.c holds no call to
+  `ff_rtp_check_and_send_back_rr` or `ff_rtp_send_rtcp_feedback`, and
+  rtsp.c's `read_packet` calls the first in the UDP case and the custom-IO
+  case only. Limit: rtsp.c was searched from its 60,000th character on.
+  The row says so now.
+- Filed open, P4 (J14): **D-PLY-110**, an `RTP://` or `UDP://` scheme in
+  capitals is admitted and never plays (MEASURED for `RTP://`: `Protocol
+  not found`, no socket); **D-SINK-129**, a literal with one trailing dot
+  is a multicast literal to the gate and not numeric to glibc (by call and
+  with `AI_NUMERICHOST` alone; no reach shown).
+
+**The tests recheck: blocked, on one thing.**
+
+- MEASURED on a clone of 137a5a38: `python3 -I scripts/check-helper-regex.py`
+  exits 1 with `helper regex guard: bin/helper/02-sources.py:2013:
+  unreviewed regex` for the word split's pattern, and the whole python
+  suite, run as the gate runs it, prints `Ran 3449 tests` and `FAILED
+  (failures=3, skipped=1)`, the three in test_helper_regex_guard. On
+  9897c165 the guard exits 0. The build lane's targeted checks did not name
+  this guard, and it ran no full gate (J8).
+- Everything the lane claimed of its own tests held. MEASURED:
+  `relay-scenario: 281 passed, 0 failed` three times in a row; the baseline
+  9897c165 `273 passed, 8 failed`, all eight R27's; R27 alone 25 passed in
+  seven clean runs. Each of the 14 new test methods went red under at
+  least one of its mutants.
+- The mutants it ran itself, failures of 109 targeted tests: format pair
+  dropped 7; protocol pair dropped 8; format list loosened 8; protocol list
+  loosened 9; pairs on a udp load 4; pairs swapped 7; the helper's word
+  `rtp_flags` gone 11; the read-back keeping `rtp_flags` 19; J4's new
+  reading reverted 11; a word cut at 128 instead of 127, 5; the last
+  occurrence instead of the first 3; `+` not a separator 2; the rtp-only
+  gate gone 2; no 999-byte cut 3 and 1 error. Through R27 alone, resealed:
+  protocol pair dropped 17 passed, 8 failed; format list loosened to the
+  pins plus rtp 23 and 2; pairs on a udp load 23 and 2; the lists written
+  into the map before the load 23 and 2; the pins themselves given rtp and
+  udp with no per-file pairs 21 and 4. The option guard on mutated
+  fixtures: the `demuxer=rtp` section removed, `buffer_size` unclassified,
+  `reorder_queue_size` classed removed with no word, `rtp_flags` classed
+  allowed, its constant dropped, `listen_timeout`'s default changed, each
+  exit 1.
+- (J16) The build's record above quotes some mutation counts whose
+  transcripts were not kept: the six of `channel_load_options`, the
+  red-first counts of the `rtp_flags` items, and J4's mutant counts. The
+  recheck's counts in the bullet above are its own runs of the same
+  decisions, and red of the same kind and size.
+- MEASURED: R27 printed a TCP frame in a note and asserted nothing about
+  it. With a stand-in process that makes one TCP connection attempt to a
+  closed loopback port, R27 alone answered `25 passed, 0 failed` beside
+  `ip protocol 6 x4` in the note. The controls that did go red: a wildcard
+  UDP bind held by a watched process (20 passed, 5 failed), a datagram from
+  a socket bound to the group's RTCP port or from an unbound one (24 and
+  1), and a datagram from the group-bound socket to the sender's own
+  address, as a receiver report would go (24 and 1).
+- READ: R27 started its two `ffmpeg` senders before the try whose finally
+  stops them.
+
+**D-HOST-24, found by both and not fixed here (J10).** MEASURED by each
+recheck on its own copy of the rig: with the udp channel playing, `player
+probe` answers `migrated` false twice; with the rtp channel playing it
+answers `migrated` true, `user-data/omarchy-iptv-tls` reads `migrated`
+where it read empty, the map reads the pinned lists while the rtp file
+goes on playing, and a second probe says `migrated` again. READ in
+Service-player.js and model/player.mjs: the shell then reloads the channel
+and logs that it re-established a player that was not verifying
+certificates. Nothing becomes unsafe; the cost is one reload and one false
+journal line at each shell restart while an rtp channel plays. An rtsp
+channel of a local playlist or a typed address has had the same shape
+since its per-file list (READ). The read-back is not changed inside a
+settle: it is the lead's next round, with a recheck of its own. The row
+names the shape proposed.
+
+**What the settle changed.**
+
+- (J9) The word split has no pattern: `_SDP_WORD_ENDS`, a byte table that
+  folds `+`, a comma, a tab, CR and LF to a space, and a split at spaces.
+  It reads what the pattern read (`get_word`'s own separators and no
+  others): 200,000 generated values over those bytes, VT, FF, NUL and name
+  characters split the same both ways. `helper regex guard: 80 regex
+  call(s) in 12 part(s), 79 pattern(s) reviewed, 0 open, 0 problem(s)`, as
+  on 9897c165; test_stream_host_names, test_helper_regex_guard and
+  test_split_helper `Ran 84 tests`, `OK`.
+- (J12) R27 has a 24th check: `nothing in this namespace made a TCP
+  connection attempt while the case ran: the capture filed no frame as
+  TCP`. MEASURED on the settled tree (`relay-settle-tree.log`):
+  `relay-scenario: 282 passed, 0 failed (rig exit 0)`. On a copy of the rig
+  that makes one connection attempt to a closed loopback port before the
+  steps, R27 alone (`r27-settle-mutant-tcp.log`): `25 passed, 1 failed`,
+  the one `FAIL R27 rtp: nothing in this namespace made a TCP connection
+  attempt ... -- ip protocol 6 x4`. The senders now start inside the try.
+- (J11, J12) Floors: `PY_TESTS_MIN` 3435 -> 3449, `RELAY_SCENARIO_MIN`
+  281 -> 282.
+- (J14) D-PLY-109 is the rewind observation of item 7 above, filed.
+- (J15) The two classification calls the build lane raised stand:
+  `listen_timeout` is removed under the rtp demuxer as under every other
+  (one class a name, and the read-back removes it before every load), so a
+  user cannot lengthen that demuxer's wait for data; `localaddr` stays the
+  user's own key.
+
+**Still not done after the settle.** mpv 0.41's route is READ, not run. A
+source-filtered rtp channel was not played, though it needs no name: the
+rig's sender has a literal source. A silent rtp group leaves the load open
+with no error for the 25 s watched; a silent udp group was not run beside
+it, why the demuxer's ten-second wait did not end the load was not read,
+and how the shell tells the user of a channel that never shows a picture
+was not examined. The removal of `rtp_flags` on a real mpv is held by the
+route recheck's measurement and by unit tests over a stand-in client, not
+by a gate check of its own.

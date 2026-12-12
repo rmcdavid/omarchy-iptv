@@ -1617,7 +1617,10 @@ requests and raise the batch.
      again when the file ends, so another client's plain load of an rtp
      address is still refused. The relay rig's R27 holds that at the sink
      on every gate run: the channel plays, holding two UDP sockets bound
-     to its group and sending nothing; the pins are back after the file;
+     to its group and sending nothing (a playlist's `rtcpport` adds a
+     third, bound to the group too, and one RTCP BYE from any sender on
+     the group ends the channel: both MEASURED by the build's recheck,
+     2026-12-12); the pins are back after the file;
      a plain load is refused. It speaks for the mpv and FFmpeg installed
      where the gate runs; mpv 0.41's route was read, not run. A per-file
      list makes a demuxer reachable from the map, so three things came
@@ -1630,8 +1633,10 @@ requests and raise the batch.
      value, 127 bytes a word, which no reading had judged. The lesson: a
      new route into a library is a new READER of every string the old
      route handed it; ask what the new reader does with each one, its
-     limits included, before the first load. Open beside it: D-SINK-127,
-     D-SINK-128.]**
+     limits included, before the first load. Open beside it: D-HOST-24
+     (a `player probe` while an rtp channel plays reads that file's own
+     lists as a changed player, so the shell reloads the channel at each
+     reattach; nothing becomes unsafe), D-SINK-127, D-SINK-128.]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

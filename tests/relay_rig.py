@@ -2419,20 +2419,24 @@ def r27(rig: Rig) -> None:
     clip = os.path.join(WWW, "r27.ts")
     sender = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-re", "-i", clip, "-map", "0", "-c", "copy"]
     senders = []
-    for argv in (sender + ["-f", "mpegts", "%s?pkt_size=1316&localport=%d" % (udp_url, R27_SENDER_PORTS["udp"])],
-                 sender + ["-f", "rtp_mpegts", "%s?localrtpport=%d&localrtcpport=%d"
-                           % (rtp_url, R27_SENDER_PORTS["rtp"], R27_SENDER_PORTS["rtcp"])]):
-        senders.append(subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                        stderr=subprocess.DEVNULL, preexec_fn=no_core))
-    flowing = wait_until(lambda: capture.seen(R27_SENDER_PORTS["udp"], R27_UDP[1]) > 0
-                         and capture.seen(R27_SENDER_PORTS["rtp"], R27_RTP[1]) > 0
-                         and capture.seen(R27_SENDER_PORTS["ext"], R27_EXT[1]) > 0, 10)
-    rig.check("%s premise: the three senders are sending (MPEG-TS over udp, rtp_mpegts, and rtp with a header"
-              " extension), each from its own port" % label, flowing and ext.error == "",
-              "udp %d, rtp %d, extension %d frame(s); %s"
-              % (capture.seen(R27_SENDER_PORTS["udp"], R27_UDP[1]), capture.seen(R27_SENDER_PORTS["rtp"], R27_RTP[1]),
-                 capture.seen(R27_SENDER_PORTS["ext"], R27_EXT[1]), ext.error or "no sender error"))
+    # The senders start inside the try: an end of this rig between their
+    # start and the steps would otherwise leave two ffmpeg processes sending
+    # the whole clip with nothing to stop them (the recheck's reading).
     try:
+        for argv in (sender + ["-f", "mpegts", "%s?pkt_size=1316&localport=%d" % (udp_url, R27_SENDER_PORTS["udp"])],
+                     sender + ["-f", "rtp_mpegts", "%s?localrtpport=%d&localrtcpport=%d"
+                               % (rtp_url, R27_SENDER_PORTS["rtp"], R27_SENDER_PORTS["rtcp"])]):
+            senders.append(subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.DEVNULL, preexec_fn=no_core))
+        flowing = wait_until(lambda: capture.seen(R27_SENDER_PORTS["udp"], R27_UDP[1]) > 0
+                             and capture.seen(R27_SENDER_PORTS["rtp"], R27_RTP[1]) > 0
+                             and capture.seen(R27_SENDER_PORTS["ext"], R27_EXT[1]) > 0, 10)
+        rig.check("%s premise: the three senders are sending (MPEG-TS over udp, rtp_mpegts, and rtp with a header"
+                  " extension), each from its own port" % label, flowing and ext.error == "",
+                  "udp %d, rtp %d, extension %d frame(s); %s"
+                  % (capture.seen(R27_SENDER_PORTS["udp"], R27_UDP[1]),
+                     capture.seen(R27_SENDER_PORTS["rtp"], R27_RTP[1]),
+                     capture.seen(R27_SENDER_PORTS["ext"], R27_EXT[1]), ext.error or "no sender error"))
         r27_steps(rig, label, census, udp_url, rtp_url, ext_as_udp, rtp_pair, ext_pair, udp_one, groups, show)
     finally:
         rig.stop()
@@ -2472,6 +2476,15 @@ def r27(rig: Rig) -> None:
     rig.check("%s: the player sent no datagram: every UDP datagram captured came from a port of this rig's own"
               " senders (%d flow(s))" % (label, len(flows)), not foreign and len(flows) >= 4,
               "; ".join("%s:%d -> %s:%d x%d" % (key + (n,)) for key, n in foreign[:6]) or "too few flows")
+    # A socket held for less than the census's 10 ms is seen only by what it
+    # sent. The check above reads UDP flows alone, so a TCP connection
+    # attempt that short would pass both; this one reads the frames filed as
+    # TCP (the recheck's stand-in: one attempt to a closed loopback port
+    # passed every other check of the case). Nothing in this case speaks
+    # TCP: no channel of it is an http one.
+    tcp = sorted(item for item in other.items() if item[0] in ("ip protocol 6", "ipv6 next header 6"))
+    rig.check("%s: nothing in this namespace made a TCP connection attempt while the case ran: the capture filed no"
+              " frame as TCP" % label, not tcp, ", ".join("%s x%d" % item for item in tcp))
     for key, n in sorted(flows.items()):
         print("NOTE %s flow: %s:%d -> %s:%d, %d frame(s)" % ((label,) + key + (n,)), flush=True)
     print("NOTE %s: frames that are not UDP datagrams (the kernel's own group membership reports are ip protocol 2):"

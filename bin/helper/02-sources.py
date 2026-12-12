@@ -2010,7 +2010,10 @@ def _listen_refusal(url: str, scheme: str, host: str, params: list[tuple[str, st
 # name plays as before, and so does every shorter one.
 RTP_DEMUXER_VALUE_BYTES = 999
 RTP_DEMUXER_WORD_BYTES = 127
-_SDP_SPACE_RE = re.compile(rb"[ \t\r\n]+")
+# What ends a word of the description the demuxer writes: a `+` or a comma
+# of the value, both spaces by then, and get_word's own " \t\r\n". One
+# table, no pattern: the fold and a split at spaces read each byte once.
+_SDP_WORD_ENDS = bytes.maketrans(b"+,\t\r\n", b"     ")
 PLAYER_ESCAPED_SCHEMES = frozenset({"http", "https", "mms", "mmsh"})
 PLAYER_URL_KEPT = ":/?#[]@!$&'()*+,;=%"
 # Reading 3: each scheme whose query names hosts, and how many times FFmpeg
@@ -2168,8 +2171,8 @@ def _rtp_demuxer_values(url: str) -> Any:
         raw = value.encode("utf-8", "surrogatepass")
         if len(raw) <= RTP_DEMUXER_WORD_BYTES:
             continue
-        kept = raw[:RTP_DEMUXER_VALUE_BYTES].replace(b"+", b" ").replace(b",", b" ")
-        words = [word for word in _SDP_SPACE_RE.split(kept) if word]
+        kept = raw[:RTP_DEMUXER_VALUE_BYTES].translate(_SDP_WORD_ENDS)
+        words = [word for word in kept.split(b" ") if word]
         if len(raw) <= RTP_DEMUXER_VALUE_BYTES and all(len(word) <= RTP_DEMUXER_WORD_BYTES for word in words):
             continue
         yield b",".join(word[:RTP_DEMUXER_WORD_BYTES] for word in words).decode("utf-8", "replace")
