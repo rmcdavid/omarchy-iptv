@@ -45133,3 +45133,35 @@ n9.1, never measured.
 
 Not measured: no rtsp server was run. The statement is as strong as the
 read pass's reading and is marked so where a user reads it.
+
+## 0.22.0: the cut's caged runs (2026-12-12)
+
+Two runs the release procedure asks for, both on the release tree (dev
+0364730a with the cut's own edits on it: version 0.22.0 in the manifest and
+the model, the build stamps of the cut, the README's status line), both in a
+nested headless cage on `private-bus.sh`'s bus, under the heavy lock at
+nice 10, with `env -u DISPLAY -u WAYLAND_DISPLAY -u
+HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME -u
+OMARCHY_IPTV_HARNESS_DIR -u WAYLAND_SOCKET` and a short private
+XDG_RUNTIME_DIR and TMPDIR. The crash journal read 6 before the first, 6
+between them and 6 after the second. Both consoles, which hold the
+transcripts whole, are kept with the lead's session records, not in the
+tree.
+
+| Run | Local time (CST) | Command | Result |
+|---|---|---|---|
+| D5 | 13:16:48-13:41:12 | `player-scenario.sh --only P15 --cross-trials 12 --cross-v8-trials 3`, through the ply28-p13 spike's `rig.sh` in its SCENARIO mode (the player on the software-GPU lever) | **21 passed, 0 failed**, 20 assertions executed ("the harness ran every check P15 has (20)"); the gated arms A, B and C read OK in 36 of 36 trials, twelve each; the reported-only variants read V8 OK in 3 of 3 and V8L PLAYED,NAMED in 3 of 3; no card on the notification stand-in (0 lines); load 1.23 1.03 0.82 at the start and 3.92 3.86 3.38 at the end (transcript player-20261212-131648-2983701) |
+| K1 | 13:41:12-13:51:08 | `key-scenario.sh live`, in its own cage | **142 passed, 0 failed** (141 lettered checks and the floor line, "the scenario ran every check it has (141)"), shell arm 595.5 s; B44 `notice:none mixed:none files:26 off:none` (transcript key-20261212-134112-3121963) |
+
+D5 is the run the look round's call V14 asked of the release that ships
+D-PLY-86, D-PLY-88, D-PLY-92, D-PLY-93, D-PLY-94, D-PLY-96 and D-PLY-97: the
+same arms and counts as the main run of 2026-12-02 without its H83 trials,
+on a tree that now holds those changes. It shows the cross-shell race of
+D-PLY-80 still closed with them in place. It does not exercise the orders
+those rows themselves describe, which stay as their rows say: held by the
+node suite, not seen live.
+
+Not measured by either run: anything on the owner's desktop, a real
+Hyprland session, or a player with a window. Neither run was repeated, and
+neither was shown red here: D5's red runs are the baseline and mutant runs
+of 2026-12-02, and the key scenario's are its own.

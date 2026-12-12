@@ -20,7 +20,7 @@ at play time and every answer judged by the literal rule, the playlist's own hos
 included; `main` 9e006be, the GitHub Release marked Latest, `[Verify]` #14874 filed the
 same day, and a reply on #14817 on the owner's word). Before it, v0.19.0 (2026-11-12:
 the security review's rounds 3 and 4 with the host-name rounds D-SINK-86 to -94; `main`
-34fac24, `[Verify]` #14817). The marketplace's verified snapshot is still 0.17.0 (`main` 787a33b,
+34fac24, `[Verify]` #14817). **[2026-12-12, F-M3-29: the marketplace's verified snapshot is 0.21.0 (`main` ba9306b) since 2026-12-03T21:55:22Z (`verificationCheckedAt`); #16628 closed `approved-and-verified` by the marketplace's publication at 21:57Z. #14874 had closed the same way on 2026-11-23T04:41Z, re-pointed to 1321aff, so 0.20.0 was the snapshot between. Read in `site/catalog.json` on 2026-12-12 (`verificationCoverage` `snapshot-verified`, `repositoryRelease` v0.21.0). #15671, #14817, #14290, #13611 and #12636 stay open, as filed.]** The sentence this replaces said the marketplace's verified snapshot was still 0.17.0 (`main` 787a33b,
 2026-11-02: restart on adoption), since 2026-11-03T01:31:53Z through #13709. Four of the last releases were cut for a finding
 the marketplace maintainer raised -- D-SINK-8, D-TEXT-1, D-SINK-13, and then
 D-SINK-16 against the release that fixed D-SINK-13, on the verification
@@ -51,8 +51,9 @@ pre-cut review measured otherwise on 2026-10-12, and 0.13.6's first draft
 of release notes repeated it. Re-read the catalog before repeating any of this;
 the twelve days it sat on v0.7.1 are explained in the decisions log.
 
-**Since 2026-11-03T01:31:53Z (19:31 CST on 2026-11-02) the verified snapshot
-is 0.17.0 (787a33b)**: the maintainer labelled #13709 `approved-and-verified`
+**From 2026-11-03T01:31:53Z (19:31 CST on 2026-11-02) until 2026-11-23T04:41Z the
+verified snapshot was 0.17.0 (787a33b)** [2026-12-12: 0.20.0 (1321aff) then, through
+#14874, and 0.21.0 (ba9306b) since 2026-12-03, F-M3-29]: the maintainer labelled #13709 `approved-and-verified`
 at 01:31:22Z, and the marketplace's automated publication (its commit
 1d5c4370) promoted 787a33b and closed #13709 at 01:36:21Z. The catalog that
 publication wrote reads `verificationCoverage` `snapshot-verified` and
@@ -110,6 +111,10 @@ request filed as #16628 and a reply posted on #15671 naming it; #16628,
 #15671, #14874, #14817, #14290, #13611 and #12636 stay open, as filed.
 Only #16628 targets our HEAD, and no hold follows it: `main` moves on the
 owner's word.]**
+**[2026-12-12, F-M3-29: #14874 was not open on 2026-12-02; re-pointed to 1321aff,
+it had closed `approved-and-verified` on 2026-11-23T04:41Z, and #16628 closed the
+same way on 2026-12-03. #15671, #14817, #14290, #13611 and #12636 stay open, as
+filed.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
@@ -313,6 +318,10 @@ Consequences you must respect:
   and released at once, on the owner's word, carrying what `dev` holds.
   Read #15671's comments, not its labels, whenever this hold is reported
   (F-M3-28).
+  **[Its purpose was met on 2026-11-23** (UTC), unseen until 2026-12-12: the
+  maintainer re-pointed #14874 to 1321aff and it closed `approved-and-verified`,
+  so 0.20.0 was the verified snapshot nine days before the owner lifted the
+  hold; #15671 itself was never actioned (F-M3-29).]
   **This hold ended on 2026-12-02**, when the owner lifted it ("Start D5
   and after that let's go ahead and move forward to cut a release. No
   reason to keep waiting on the maintainer."): 0.21.0 (`main` ba9306b)

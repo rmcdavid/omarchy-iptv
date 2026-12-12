@@ -3,7 +3,7 @@
 Live TV that feels like it shipped with Omarchy: one keystroke opens a
 theme-native channel guide, type to find a channel, Enter plays it in mpv.
 
-Status: v0.21.0. Shipped so far: the MVP guide, Sources, the detached player
+Status: v0.22.0. Shipped so far: the MVP guide, Sources, the detached player
 that keeps playing across a shell restart, channel numbers with numeric
 tuning, picture in picture, pausing live TV and winding it back a few
 minutes, a guide that remembers which
@@ -58,7 +58,15 @@ after an update, `Loaded mid-update` when it loaded parts of two -- and
 keeps a Stop, or a channel you choose, around a shell restart from being
 lost or undone in the orders its release notes list as fixed, also while
 a channel is still starting or stopping; they list the orders still open
-too. `CHANGELOG.md` has the release notes.
+too. 0.22.0 follows the system update to Omarchy 4.6.0, Qt 6.12.1, mpv 0.42
+and FFmpeg 9.1 -- on mpv 0.42 it keeps the player's connections on FFmpeg's
+network stack, the one the plugin's relay was measured on, and plays
+`rtp://` channels again; it holds a failure notice for a player in full
+screen until the player's window has closed or about five seconds have
+passed, because Omarchy 4.6 keeps notifications off a display with a
+full-screen window; and it keeps the guide's hidden lists from a screen
+reader -- and was checked in the test suite and in headless test sessions,
+not yet on a running 4.6.0 desktop. `CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin
 add` clones is exactly what the plugin needs to run. The design documents,
@@ -158,8 +166,10 @@ in picture example, the same applies: the file now suggests
 to switching the input language back since 4.5.0. The commands in these
 lines are `omarchy-shell` strings, which work on every Omarchy 4 release;
 the `{ ipc = "target.method" }` form that 4.5.0 adds cannot reach this
-plugin, because it splits at the first dot and the plugin's id has dots in
-it.
+plugin on 4.5.0, which splits it at the first dot while the plugin's id has
+dots in it; 4.6.0 splits it at the last dot, so a verb with no argument may
+be reachable there (read in 4.6.0's code, not tried), and a verb with an
+argument, such as `pip toggle`, still needs the `omarchy-shell` string.
 
 ## Settings
 
@@ -314,7 +324,7 @@ obvious when it happens to you:
   are exercised on every commit's test tree under both kinds of Omarchy host
   (today's, and one carrying the settings fix awaiting review upstream), and
   live, under a headless compositor, by the harness scenario on the `dev`
-  branch (141 checks, 2026-11-22).
+  branch (142 checks, 2026-12-12).
 - **Going back to an older version makes the plugin look unconfigured.** An
   older build looks for the URL on the widget's entry, does not find one, and
   says you have no playlist. Your sources are all still in `state.json`: open
@@ -440,7 +450,7 @@ One place they can escape that, worth knowing, and one that used to:
 | `epgUrl` | string | `""` | **Not a setting any more**, on the same terms as `playlistUrl`: read once, at the first start on this version, and attached to the source that becomes active then (removed, with a `Bar setting removed` notification, when there is none); ignored and removed after that. A source's guide-data URL is set in the add or edit form on the Sources screen (`a`, `e`), and cleared there |
 | `sourceKey` | string | `""` | written by the plugin, not by you: the short code naming the active source, the one that names its cache directory under `~/.cache/omarchy-iptv/sources/`. The plugin's own `state.json` is the authority; this is a mirror it falls back to only when that file names no source, and a code that names none of your sources is ignored. It is not among the plugin's declared settings, so `omarchy bar set` shows no help for it, though it writes it like any other key |
 | `refreshMinutes` | integer 15-1440 | `360` | playlist and EPG refresh interval (providers rate-limit playlist downloads; keep it high) |
-| `mpvArgs` | string | `""` | extra mpv options, space-separated `--key=value` tokens, e.g. `--profile=low-latency --hwdec=no`. Every option the installed mpv offers has been classified, and the ones that would write your stream address or the stream somewhere durable, draw the address on screen, run commands or load a script, load a playlist of their own, or send your provider's headers to a second address are refused. `--script-opts` is the exception, kept for the built-in scripts' settings: it is warned about when it names yt-dlp, and a token that sets one of the on-screen controller's click or wheel commands (a `*_command`, `*_mbtn_*` or `*_wheel_*` key) or contains `${` is refused, because a command can draw your stream address or start a program and `${...}` puts a value such as the address into text on screen; every other key is kept. So is `--load-scripts`: the player loads none of your mpv scripts, because one of them publishes your playlist URL on the desktop message bus; mpv's own built-in on-screen controller stays, and its select menu is turned off, because one of its keys hands your stream address to a second program on a command line other accounts can read; so is its console, because it shows the player's recent error messages, and those can carry your whole stream address; and so are its statistics (`i`, `I`, and the controller's title click), because their file line shows the stream's file name, which for some addresses is the whole address with its password. The plugin also sets a few options itself AFTER yours, so neither a token nor your own mpv config can switch them back: the script list, startup commands, mpv's conditional auto-profiles, the select menu, watch history, the log file, the resume folder, unsafe nested playlist entries, the `Ctrl+V` key and drag-and-drop (neither adds an address to the player any more), the on-screen controller's title middle-click (it showed your whole stream address), the console, opening the next playlist entry early (it went out with your provider's headers), the statistics, the list of network protocols the media library may open beneath a stream and the list of stream formats it may read, and the certificate checks below; `--drag-and-drop`, `--prefetch-playlist`, `--load-console`, `--load-stats-overlay`, and a `--demuxer-lavf-o` protocol or format list or `seg_format_options` (settings for each HLS segment, which can carry those lists past this check) are refused for that reason. Your mpv config is still read for everything else. `--demuxer-cache-unlink-files` is refused too, because with it turned off a copy of the stream can outlive the player at a path nobody listed, and `--cache-on-disk` is accepted with a warning in the guide's footer, because it writes the stream to your disk for as long as a channel plays. `--http-proxy` is refused, and so is a `--demuxer-lavf-o` token that names `http_proxy` in any mix of capital and small letters (up to and including 0.19.1 both were accepted with a warning, and up to and including 0.21.0 a capitalised `HTTP_PROXY` was accepted: with mpv 0.41 that is expected to have sent an HLS channel's playlists and segments around the relay, read in the code and not measured, while 0.21.0 with mpv 0.42 was measured not to; a capitalised key is now removed from your own mpv config's settings before every channel too): the player always goes through the plugin's own relay (see Limits), so set `http_proxy` (and `no_proxy`) in the environment the shell runs in instead, and the relay sends the player's traffic through that proxy; an `http-proxy` line in your own mpv config no longer applies to this player. `--rtsp-transport=udp` (or `udp_multicast` or `lavf`) is accepted with a warning that it opens ports on this computer that anyone can send to, because an `rtsp` channel then receives its stream on ports the player opens, and so is a `--demuxer-lavf-o` token that sets `rtsp_transport` to anything but `tcp`, `http` or `https`, or spells its name in capitals (the media library then ignores the player's own TCP setting) (an `rtsp` channel from a playlist on the internet is played over TCP whatever either says). None of your tokens is on a command line: the player reads them from a private file it is given once (below). The one lever on how far back you can rewind is `--demuxer-max-back-bytes`, which is deliberately not refused: it costs RAM, about 35 to 80 MiB per minute of history at the bitrates this was measured on (4.7 to 10 Mbps), so thirty minutes is 1 to 2.4 GiB per player, and the plugin does not set it for you. `--tls-verify` is refused as well, because the player must check your provider's certificate, and so is a `--demuxer-lavf-o` token that names a TLS setting or a setting that makes the player listen, or names `libcurl` (FFmpeg 9.1's `prefer_libcurl`, which hands the stream's connections to a second web client that follows redirects inside itself, and which the media library reads in any mix of capital and small letters, so every spelling is refused; up to and including 0.21.0 it was accepted; the setting is removed from your own mpv config's settings before every channel too), or names `method` (the web requests' method, which another program talking to the player could use to rewrite the player's requests) or `drefs` or `absolute_path` (a video file's references to other files, which the media library opens itself, outside the relay, and with `use_absolute_path` on any host the file names); up to and including 0.21.0 those three were accepted, and they too are removed from your own mpv config's settings before every channel (one without, such as `live_start_index=-1`, is kept); a provider whose certificate is self-signed or signed by a private CA is served by `--tls-ca-file=/path/to/ca.pem`, which is accepted -- see below. The player accepts a software renderer by default (`--gpu-sw=yes` is among its own options, so it comes up on a compositor with no hardware GL or Vulkan to give it, where mpv 0.41.0 otherwise aborts: measured on a software-only compositor, and a virtual machine, not tried, is expected to behave the same); `--gpu-sw=no` turns that off, since your tokens come after the plugin's |
+| `mpvArgs` | string | `""` | extra mpv options, space-separated `--key=value` tokens, e.g. `--profile=low-latency --hwdec=no`. Every option the installed mpv offers has been classified, and the ones that would write your stream address or the stream somewhere durable, draw the address on screen, run commands or load a script, load a playlist of their own, or send your provider's headers to a second address are refused. `--script-opts` is the exception, kept for the built-in scripts' settings: it is warned about when it names yt-dlp, and a token that sets one of the on-screen controller's click or wheel commands (a `*_command`, `*_mbtn_*` or `*_wheel_*` key) or contains `${` is refused, because a command can draw your stream address or start a program and `${...}` puts a value such as the address into text on screen; every other key is kept. So is `--load-scripts`: the player loads none of your mpv scripts, because one of them publishes your playlist URL on the desktop message bus; mpv's own built-in on-screen controller stays, and its select menu is turned off, because one of its keys hands your stream address to a second program on a command line other accounts can read; so is its console, because it shows the player's recent error messages, and those can carry your whole stream address; and so are its statistics (`i`, `I`, and the controller's title click), because their file line shows the stream's file name, which for some addresses is the whole address with its password. The plugin also sets a few options itself AFTER yours, so neither a token nor your own mpv config can switch them back: the script list, startup commands, mpv's conditional auto-profiles, the select menu, watch history, the log file, the resume folder, unsafe nested playlist entries, the `Ctrl+V` key and drag-and-drop (neither adds an address to the player any more), the on-screen controller's title middle-click (it showed your whole stream address), the console, opening the next playlist entry early (it went out with your provider's headers), the statistics, the list of network protocols the media library may open beneath a stream and the list of stream formats it may read, and the certificate checks below; `--drag-and-drop`, `--prefetch-playlist`, `--load-console`, `--load-stats-overlay`, and a `--demuxer-lavf-o` protocol or format list or `seg_format_options` (settings for each HLS segment, which can carry those lists past this check) are refused for that reason. Your mpv config is still read for everything else. `--demuxer-cache-unlink-files` is refused too, because with it turned off a copy of the stream can outlive the player at a path nobody listed, and `--cache-on-disk` is accepted with a warning in the guide's footer, because it writes the stream to your disk for as long as a channel plays. `--http-proxy` is refused, and so is a `--demuxer-lavf-o` token that names `http_proxy` in any mix of capital and small letters (up to and including 0.19.1 both were accepted with a warning, and up to and including 0.21.0 a capitalised `HTTP_PROXY` was accepted: with mpv 0.41 that is expected to have sent an HLS channel's playlists and segments around the relay, read in the code and not measured, while 0.21.0 with mpv 0.42 was measured not to; a capitalised key is now removed from your own mpv config's settings before every channel too): the player always goes through the plugin's own relay (see Limits), so set `http_proxy` (and `no_proxy`) in the environment the shell runs in instead, and the relay sends the player's traffic through that proxy; an `http-proxy` line in your own mpv config no longer applies to this player. `--rtsp-transport=udp` (or `udp_multicast` or `lavf`) is accepted with a warning that it opens ports on this computer that anyone can send to, because an `rtsp` channel then receives its stream on ports the player opens, and so is a `--demuxer-lavf-o` token that sets `rtsp_transport` to anything but `tcp`, `http` or `https`, or spells its name in capitals (the media library then ignores the player's own TCP setting) (an `rtsp` channel from a playlist on the internet is played over TCP whatever either says). None of your tokens is on a command line: the player reads them from a private file it is given once (below). The one lever on how far back you can rewind is `--demuxer-max-back-bytes`, which is deliberately not refused: it costs RAM, about 35 to 80 MiB per minute of history at the bitrates this was measured on (4.7 to 10 Mbps), so thirty minutes is 1 to 2.4 GiB per player, and the plugin does not set it for you. `--tls-verify` is refused as well, because the player must check your provider's certificate, and so is a `--demuxer-lavf-o` token that names a TLS setting or a setting that makes the player listen, or names `libcurl` (FFmpeg 9.1's `prefer_libcurl`, which hands the stream's connections to a second web client that follows redirects inside itself, and which the media library reads in any mix of capital and small letters, so every spelling is refused; up to and including 0.21.0 it was accepted; the setting is removed from your own mpv config's settings before every channel too), or names `method` (the web requests' method, which another program talking to the player could use to rewrite the player's requests) or `drefs` or `absolute_path` (a video file's references to other files, which the media library opens itself, outside the relay, and with `use_absolute_path` on any host the file names); up to and including 0.21.0 those three were accepted, and they too are removed from your own mpv config's settings before every channel; and so is one that names `rtp_flags` (a setting of the reader the media library opens an `rtp://` channel with on mpv 0.42; written as a number it reaches switches that are not that reader's own, and no channel needs it; up to and including 0.21.0 it was accepted, and it too is removed from your own mpv config's settings before every channel) (one without, such as `live_start_index=-1`, is kept); a provider whose certificate is self-signed or signed by a private CA is served by `--tls-ca-file=/path/to/ca.pem`, which is accepted -- see below. The player accepts a software renderer by default (`--gpu-sw=yes` is among its own options, so it comes up on a compositor with no hardware GL or Vulkan to give it, where mpv 0.41.0 otherwise aborts: measured on a software-only compositor, and a virtual machine, not tried, is expected to behave the same); `--gpu-sw=no` turns that off, since your tokens come after the plugin's |
 | `showChannelName` | boolean | `true` | show the channel name next to the TV glyph on horizontal bars |
 | `barLabelMaxWidth` | integer 60-600 | `180` | width (px) at which the bar label is cut with an ellipsis |
 | `maxRecents` | integer 1-50 | `10` | size of the Recent list |
@@ -513,8 +523,9 @@ already running when you updated is sent no channel, and keeps its old command
 line (with your tokens on it, if 0.15.0 or earlier started it) until it is
 replaced by one this version starts (below). Two things behave differently in that file:
 an option mpv cannot understand is skipped instead of stopping the player from
-starting (mpv says so only on its own output, which the plugin discards, so a
-typo now fails quietly), and `--no-config` no longer stops mpv
+starting (through 0.21.0 mpv said so only on its own output, which the plugin
+discarded, so a typo failed quietly; since 0.22.0 the guide's footer names it
+once a player has started, see below), and `--no-config` no longer stops mpv
 reading your own mpv config, or Omarchy's (to keep a setting of your config
 out of this player, take it out of the config; for Omarchy's, see above).
 The keys that name your sources and the ids of channels reach the helper the same private way: neither is on a
@@ -541,7 +552,18 @@ found it able to turn the check off for HLS. The plugin also sets that
 library's own check last and reads it back before every channel. Your own
 mpv config cannot undo it either: a conditional auto-profile (`profile-cond`) is not loaded in this
 player at all, and a per-protocol profile such as `[protocol.https]` cannot
-replace what the plugin sets on its command line.
+replace what the plugin sets on its command line. One option the plugin
+cannot set there is mpv 0.42's `curl-enabled`, the switch for that mpv's own
+libcurl network backend, because an older mpv would refuse to start over it:
+the plugin turns the backend off before every channel instead, so that the
+player's connections stay on the media library's network stack and go
+through the relay, and a `--curl-enabled` token in `mpvArgs` is refused. So
+on mpv 0.42 a per-protocol or per-extension profile (`[protocol.https]`,
+`[extension.m3u8]`) that sets `curl-enabled`, to any value, or includes
+another file, stops every channel from starting: each try ends in a
+`Could not start playback` notice that says
+`The player would not verify the stream`. Take that line out of the profile;
+a `curl-enabled` line outside such a profile does no harm.
 
 `--tls-verify` and `--stream-lavf-o` are refused rather than quietly
 overridden, and the refusal is shown to you: the guide's one footer warning
@@ -837,15 +859,21 @@ unchanged, where the first version of this fix had the shell take the whole
 clipboard in and keep about 300 MB of it. A paste changes nothing if the
 helper or `wl-paste` fails, and nothing is written anywhere else.
 Middle-click paste of the primary selection no longer works in these
-fields. The reason is the Qt the shell runs on, 6.11.2: an editable Qt text
+fields. The reason is the Qt the shell ran on when this was done, 6.11.2:
+on it an editable Qt text
 field reads the ENTIRE clipboard, inside the shell process and on its main
 thread, every time any program on your desktop changes the clipboard, with
 no size limit and no deadline, whether or not you are typing in it. Qt
 added that read on its 6.11 branch in February
 2026 (commit `c82ef988`) and removed it in September 2026 (`7d0a433a`), after
 6.11.2 was cut; as of 2026-10-11 no released Qt carries the removal, and
-6.12.0 reads too. A read-only field does not subscribe to that read, so every
-field in these forms is read-only to Qt and editable only through the plugin.
+6.12.0 reads too. Qt 6.12.1 carries the removal (read in its source, and
+measured on 2026-12-09: an editable field's memory grew by 4 to 5 MB on a
+25 MB clipboard, where on 6.12.0 it took in all of it); the fields stay
+read-only on every Qt, because older Qt is still in use and a paste still
+reads the whole clipboard in the process that asks. A read-only field does
+not subscribe to that read, so every field in these forms is read-only to
+Qt and editable only through the plugin.
 A marketplace reviewer raised it against 0.13.4. One loss, stated plainly:
 input-method composition (dead keys, Compose, CJK input) does not reach a
 read-only field, so accented or non-Latin characters cannot be TYPED into the
@@ -944,7 +972,9 @@ carry channel ids — most do — are not affected at all.
   (`Stream failed`, `Playback stopped`, `Audio output failed` or
   `Video output failed`, `Could not start playback`) is sent once IPTV sees
   that window close, or after about five seconds if it has not; with the
-  player in a window it is normally sent at once, as before. Whether it is
+  player in a window it is normally sent at once, as before. IPTV waits
+  this way on every Omarchy version; before 4.6 it only delays the notice
+  by the moment the window takes to close. Whether it is
   then drawn
   is Omarchy's decision. The guide marks a channel that did not play; the
   others leave nothing in the guide or the bar, so look in Omarchy's
@@ -1089,7 +1119,10 @@ carry channel ids — most do — are not affected at all.
   invisible character and no character that is another one written
   differently (a fullwidth letter, a circled digit); a source, guide,
   redirect, logo or channel host holding anything else is refused before
-  it is looked up. A user name or password that holds `[` or `]` is
+  it is looked up. So, since 0.22.0, is a numeric address with a dot after
+  it (`192.168.1.5.`, `239.255.0.1.`): the plugin read it as the address
+  while the system's resolver would have looked it up as a name. A user
+  name or password that holds `[` or `]` is
   written `%5B` and `%5D`, and one holding a character that reads as `/`,
   `?`, `#`, `@` or `:` (a fullwidth colon) is written as that character's
   UTF-8 escape (`%EF%BC%9A`). A host name in another script is fetched by
@@ -1100,9 +1133,10 @@ carry channel ids — most do — are not affected at all.
   iota -- because it would be fetched under its folded name
   (`strasse.test` for a host written with the sharp s) while the Sources
   list showed it as you wrote it: write the folded name instead. A saved
-  source whose host holds one is dropped when the shell starts after the
-  update, a guide address whose host holds one is cleared, and a channel
-  whose host holds one is skipped. That includes a source or guide address
+  source whose host holds one, or is such a dotted address, is dropped when
+  the shell starts after the update, a guide address with such a host is
+  cleared, and a channel with such a host is skipped. That includes a source
+  or guide address
   given to `state source add` or `state source update` whose host had a
   capital sigma that earlier versions saved as the final sigma. Every
   release since 0.14.0 lowered a host given to the command line with

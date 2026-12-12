@@ -2284,7 +2284,9 @@ SR_REGISTER_ROWS_MIN=${SR_REGISTER_ROWS_MIN:-40}
 DOUBLE_ENCODING_FILES_MIN=${DOUBLE_ENCODING_FILES_MIN:-405}
 # The mpv option guard (D-SINK-43..46, 2026-10-29): mpv 0.41.0 lists 899
 # option bases; a guard that classified fewer read a different mpv or none.
-MPV_OPTIONS_MIN=${MPV_OPTIONS_MIN:-899}
+# 899 -> 936 on 2026-12-12, the 0.22.0 cut: mpv 0.42.0 lists 936 (the host
+# update of 2026-12-07; the gate has printed 936 since).
+MPV_OPTIONS_MIN=${MPV_OPTIONS_MIN:-936}
 # F-GATE-37 (2026-12-11): FFmpeg n9.1 prints 237 keys in the 27 sections a
 # --demuxer-lavf-o map reaches (the format, I/O and URL contexts, the
 # protocols on the helper's lists, the formats on its format list); a guard
