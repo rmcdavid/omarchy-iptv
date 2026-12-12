@@ -560,6 +560,200 @@ class ReadingShortcutTest(unittest.TestCase):
         self.assertEqual((wrong[:8], on.count(True)), ([], 153 * 4 + 4))
 
 
+class RtpDemuxerReadersTest(unittest.TestCase):
+    """D-HOST-23 (2026-12-11; the lead's call J4 under the owner's standing
+    authority of 2026-11-09). The helper's own loadfile of an rtp:// channel
+    reaches FFmpeg's rtp DEMUXER, which reads the address's query a second
+    way: after the rtp protocol's own open (every `sources` and `block`
+    value, names and values percent-decoded, the last one kept, decoded
+    again by udp), it opens the address again from a description it writes,
+    with the FIRST value under the exact raw name, a `+` as a space, cut to
+    999 bytes, split at commas and spaces, EACH WORD CUT TO 127 BYTES, and
+    those words are decoded and resolved by the same two protocols (READ in
+    FFmpeg n9.1's rtsp.c, rtsp.h, utils.c, urldecode.c and ip.c; never run
+    with a name, because a name there is a real lookup).
+
+    `resolved` below is that reading of FFmpeg, written from the source and
+    not from the helper: every entry either reader would hand the resolver.
+    The tests ask the SHIPPING gate (stream_entry_refusal at the parse,
+    stream_host_name_refused and stream_label_refused at play) and hold it
+    to that list: an address the gate accepts names, by either reader, no
+    entry host_name_refused refuses and, from a playlist that is not local,
+    none of one label. Red before the fix on the cut vectors: the head of a
+    cut word was a name nobody had judged."""
+
+    GROUP = "rtp://239.255.0.2:5006?"
+    PUBLIC = {"local": False, "host": "provider.test"}
+    LOCAL = {"local": True, "host": ""}
+    LONG = "a" * 127 + ".evil.test"         # dotted, and its first 127 bytes are one label
+    ESCAPE = "x" * 125 + "%41.evil.test"    # the cut falls inside the escape: `%4` is left
+    HEAD = "a" * 60 + "." + "b" * 66 + ".evil.test"   # its first 127 bytes are a dotted name
+    FITS = "a" * 61 + "." + "b" * 61 + ".e.t"         # 127 bytes exactly: nothing is cut
+    LIST = "abcdefgh.test," * 80            # 1,120 bytes: the 999th falls inside a name
+
+    # (what it shows, the query, the parse's reason from a playlist that is
+    # not local, and from a local one)
+    VECTORS = [
+        ("plain literals", "sources=10.0.0.1,10.0.0.2", "", ""),
+        ("the first occurrence, which the demuxer reads", "sources=evil%3Bx.test&sources=ok.test", "name", "name"),
+        ("the last occurrence, which the protocols keep", "sources=ok.test&sources=evil%3Bx.test", "name", "name"),
+        ("a name the protocols decode", "s%6Furces=evil%3Bx.test", "name", "name"),
+        ("a name read up to a decoded NUL", "sources%00x=evil%3Bx.test", "name", "name"),
+        ("block as sources", "block=evil%3Bx.test", "name", "name"),
+        ("a comma separates", "sources=ok.test,intranet", "label", ""),
+        ("an encoded comma separates, after the decode", "sources=ok.test%2Cintranet", "label", ""),
+        ("a comma encoded twice is a percent sign to rtp's lookup", "sources=ok.test%252Cintranet", "name", "name"),
+        ("a plus at an entry's edge is trimmed", "sources=ok.test,+intranet+", "label", ""),
+        ("a plus inside is a space to the protocols and a separator to the demuxer", "sources=ok.test+intranet",
+         "name", "name"),
+        ("a decoded NUL", "sources=ok.test%00evil", "name", "name"),
+        ("a quote", "sources=%27ok.test,x.test%27", "name", "name"),
+        ("a bracket", "sources=[::1]", "name", "name"),
+        ("127 bytes exactly are not cut", "sources=" + FITS, "", ""),
+        ("a dotted name cut to one label", "sources=" + LONG, "label", ""),
+        ("cut inside a percent escape", "sources=" + ESCAPE, "name", "name"),
+        ("cut to a dotted head, which is a name like any other", "sources=" + HEAD, "", ""),
+        ("the second word cut", "sources=ok.test," + LONG, "label", ""),
+        ("a word after a plus cut", "sources=+" + LONG, "label", ""),
+        ("block cut", "block=" + LONG, "label", ""),
+        ("the first occurrence cut, the last one short", "sources=" + LONG + "&sources=ok.test", "label", ""),
+        ("the first occurrence short: the demuxer never reads the long one", "sources=ok.test&sources=" + LONG, "", ""),
+        ("a name the demuxer does not read is not cut", "s%6Furces=" + LONG, "", ""),
+        ("a list cut by the value's own limit", "sources=" + LIST, "label", ""),
+    ]
+
+    @staticmethod
+    def resolved(url):
+        """Every entry FFmpeg's two readers of an rtp address's query would
+        hand the resolver, or None when the rtp protocol's first open fails
+        before any lookup (a value of 512 raw bytes or more under a name it
+        knows). Written from the n9.1 source: the helper is not asked."""
+        query = url.partition("?")[2]
+        items = [item.partition("=") for item in query.split("&")]
+        cstr = lambda text: text.partition(chr(0))[0]
+        entries = lambda text: [e.strip(" \n\t\r") for e in text.split(",")]
+        out = []
+        for tag in ("sources", "block"):
+            # The protocols: every occurrence under the decoded name is set,
+            # so the last is the one resolved; rtp decodes it, udp again.
+            kept = None
+            for name, _, value in items:
+                if cstr(urllib.parse.unquote_plus(name)) != tag:
+                    continue
+                if len(value.encode("utf-8", "surrogatepass")) >= 512:
+                    return None
+                kept = value
+            if kept is not None:
+                once = cstr(urllib.parse.unquote_plus(kept))
+                out += entries(once) + entries(cstr(urllib.parse.unquote_plus(once)))
+            # The demuxer: the first occurrence under the raw name.
+            for name, _, value in items:
+                if name != tag:
+                    continue
+                raw = value.encode("utf-8", "surrogatepass")[:999].replace(b"+", b" ").replace(b",", b" ")
+                words = [word[:127] for word in raw.replace(b"\t", b" ").replace(b"\r", b" ").replace(b"\n", b" ").split(b" ")
+                         if word]
+                joined = b",".join(words).decode("utf-8", "replace")
+                once = cstr(urllib.parse.unquote_plus(joined))
+                out += entries(once) + entries(cstr(urllib.parse.unquote_plus(once)))
+                break
+        return out
+
+    def one_label(self, entry):
+        return ":" not in entry and helper.dotless_host(entry)
+
+    def test_the_reading_of_ffmpeg_is_not_vacuous(self):
+        """The list `resolved` gives holds the cut name where one is cut and
+        the uncut one beside it, the first and the last occurrence, and both
+        separators: what the gate is held to below is really there."""
+        got = self.resolved(self.GROUP + "sources=" + self.LONG)
+        self.assertIn("a" * 127, got)
+        self.assertIn(self.LONG, got)
+        self.assertIn("x" * 125 + "%4", self.resolved(self.GROUP + "sources=" + self.ESCAPE))
+        self.assertEqual(set(self.resolved(self.GROUP + "sources=first.test&sources=last.test")), {"first.test", "last.test"})
+        self.assertEqual(set(self.resolved(self.GROUP + "sources=a.test+b.test")), {"a.test b.test", "a.test", "b.test"})
+        self.assertEqual(set(self.resolved(self.GROUP + "s%6Furces=" + self.LONG)), {self.LONG})
+        # A value of 512 raw bytes or more under a name the protocol knows
+        # fails its first open before any lookup, so the list cut by the
+        # value's own 999-byte limit is one FFmpeg never resolves today; the
+        # gate judges that cut all the same (the vector above), so that it
+        # does not rest on the size of another buffer.
+        self.assertIsNone(self.resolved(self.GROUP + "sources=" + self.LIST))
+        self.assertEqual(set(self.resolved(self.GROUP + "sources=" + "a.test," * 73)), {"a.test", ""})
+
+    def test_the_parse_gives_each_vector_its_reason(self):
+        got = [(what, helper.stream_entry_refusal(self.GROUP + query, self.PUBLIC)[0],
+                helper.stream_entry_refusal(self.GROUP + query, self.LOCAL)[0]) for what, query, _, _ in self.VECTORS]
+        self.assertEqual(got, [(what, public, local) for what, _, public, local in self.VECTORS])
+
+    def test_play_time_answers_as_the_parse_does(self):
+        for what, query, public, local in self.VECTORS:
+            url = self.GROUP + query
+            with self.subTest(what=what):
+                self.assertEqual(helper.stream_host_name_refused(url), "name" in (public, local))
+                if public != "name":
+                    self.assertEqual(helper.stream_label_refused(url, "239.255.0.2", "rtp", self.PUBLIC), public == "label")
+                    self.assertFalse(helper.stream_label_refused(url, "239.255.0.2", "rtp", self.LOCAL))
+
+    def test_an_accepted_address_names_nothing_either_reader_would_look_up_unjudged(self):
+        """The proof by call. Over the vectors, and over each of them with
+        every other one's query in front of and behind its own (so a first
+        and a last occurrence of every shape): whenever the parse accepts
+        the address, no entry FFmpeg's readers would resolve is one
+        host_name_refused refuses, and from a playlist that is not local
+        none is one label. Both verdicts occur, or the sweep proved nothing."""
+        queries = [query for _, query, _, _ in self.VECTORS]
+        queries += [a + "&" + b for a in queries for b in queries if a is not b]
+        accepted = refused = failed = 0
+        for query in queries:
+            url = self.GROUP + query
+            names = self.resolved(url)
+            for source in (self.PUBLIC, self.LOCAL):
+                reason = helper.stream_entry_refusal(url, source)[0]
+                if reason:
+                    refused += 1
+                    continue
+                accepted += 1
+                if names is None:
+                    failed += 1
+                    continue
+                bad = [ascii(e)[:60] for e in names if helper.host_name_refused(e)]
+                if source is self.PUBLIC:
+                    bad += [ascii(e)[:60] for e in names if self.one_label(e)]
+                self.assertEqual(bad, [], (ascii(query)[:200], source["local"]))
+        self.assertGreater(accepted - failed, 40)
+        self.assertGreater(refused, 400)
+
+    def test_udp_has_no_such_reader_and_keeps_its_readings(self):
+        """The cut is the rtp demuxer's. A udp address is opened by the udp
+        protocol alone, which decodes once and cuts nothing, so its long
+        entry is judged whole and plays as it did."""
+        url = "udp://239.255.0.1:5004?sources=" + self.LONG
+        self.assertEqual(helper.stream_entry_refusal(url, self.PUBLIC)[0], "")
+        self.assertEqual(list(helper._query_readings(url, 1)), [self.LONG])
+        self.assertEqual(list(helper._query_readings(self.GROUP + "sources=" + self.LONG, 2)), [self.LONG, "a" * 127])
+
+    def test_the_cut_values_are_the_demuxers(self):
+        """_rtp_demuxer_values by call: nothing where no limit applies, the
+        first raw-named value alone, each word cut at 127 BYTES (a cut
+        inside a character is no text, read as U+FFFD), the value at 999."""
+        values = lambda query: list(helper._rtp_demuxer_values(self.GROUP + query))
+        self.assertEqual(values("sources=10.0.0.1,10.0.0.2&block=" + self.FITS), [])
+        self.assertEqual(values("sources=ok.test&sources=" + self.LONG), [])
+        self.assertEqual(values("s%6Furces=" + self.LONG + "&SOURCES=" + self.LONG), [])
+        self.assertEqual(values("sources=ok.test,+" + self.LONG + "+b.test&block=" + self.ESCAPE),
+                         ["ok.test," + "a" * 127 + ",b.test", "x" * 125 + "%4"])
+        wide = "a" * 126 + chr(0xE9) + ".evil.test"
+        self.assertEqual(values("sources=" + wide), ["a" * 126 + chr(0xFFFD)])
+        # 100 + 26 + 1 bytes are 127, uncut though only 114 characters; one
+        # more two-byte character and the cut falls inside it.
+        self.assertEqual(values("sources=" + "a" * 100 + chr(0xE9) * 13 + "b"), [])
+        self.assertEqual(values("sources=" + "a" * 100 + chr(0xE9) * 14 + "b"), ["a" * 100 + chr(0xE9) * 13 + chr(0xFFFD)])
+        cut = values("sources=" + self.LIST)
+        self.assertEqual((len(cut), cut[0][-19:], len(cut[0])), (1, "abcdefgh.test,abcde", 999))
+        self.assertEqual(list(helper._rtp_demuxer_values("rtp://239.255.0.2:5006")), [])
+
+
 class CostTest(unittest.TestCase):
     """Reading 3's cost (constraint 7): a provider's `sources` or `block`
     list, as long as a stream URL may be (M3U_MAX_URL), costs the parse at
@@ -599,15 +793,19 @@ class CostTest(unittest.TestCase):
     def shapes(self):
         """(url, the distinct readings it holds): one for each list, none for
         the `%41&` query, which names no source, one for a line of one pair
-        repeated, and two for one of two pairs repeated."""
+        repeated, and two for one of two pairs repeated. D-HOST-23
+        (2026-12-11, J4): an rtp list longer than the rtp demuxer's 999-byte
+        buffer has one more, its first 999 bytes as that demuxer would hand
+        them on (_rtp_demuxer_values); a pair's short value has none."""
         shapes = []
         for scheme, authority in (("udp", "@239.1.1.1:5000"), ("rtp", "239.1.1.1:5004")):
+            one = 2 if scheme == "rtp" else 1
             for name in ("sources", "block"):
                 head = "%s://%s?%s=" % (scheme, authority, name)
-                shapes += [(self.filled(head, "1,"), 1), (self.filled(head, ","), 1), (self.filled(head, "::1,"), 1),
-                           (self.filled(head, "10.0.0.1,"), 1), (self.filled(head, "+192.0.2.2,"), 1),
-                           (self.distinct(head, "%d"), 1), (self.distinct(head, "10.0.%d.1"), 1),
-                           (self.distinct(head, "h%d.test"), 1)]
+                shapes += [(self.filled(head, "1,"), one), (self.filled(head, ","), one), (self.filled(head, "::1,"), one),
+                           (self.filled(head, "10.0.0.1,"), one), (self.filled(head, "+192.0.2.2,"), one),
+                           (self.distinct(head, "%d"), one), (self.distinct(head, "10.0.%d.1"), one),
+                           (self.distinct(head, "h%d.test"), one)]
             query = "%s://%s?" % (scheme, authority)
             shapes += [(self.filled(query, "%41&"), 0), (self.filled(query, "sources=::1&"), 1),
                        (self.filled(query, "block=::1&"), 1), (self.filled(query, "sources=::1,::2&block=::2,::1&"), 2)]

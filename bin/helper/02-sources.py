@@ -1973,6 +1973,44 @@ def _listen_refusal(url: str, scheme: str, host: str, params: list[tuple[str, st
 # and keeps only a string option's last value, but skips undecoded a value
 # under a name it does not know, which this reading still judges
 # (`SOURCES=`), so a line that plays can carry such a list.
+#
+# D-HOST-23 (2026-12-11; the lead's call J4 under the owner's standing
+# authority of 2026-11-09): an rtp address has a second reader of the same
+# query since the helper's own loadfile reaches FFmpeg's rtp DEMUXER (mpv
+# 0.42 hands it the address; READ in FFmpeg n9.1's rtsp.c, rtsp.h and
+# utils.c, not run with a name: no lookup is ever measured here). That
+# demuxer first opens the address through the rtp protocol, which is the
+# reading above, and then opens it AGAIN from a description it writes
+# itself, with its own copy of the two lists:
+#   - av_find_info_tag takes the FIRST value whose name is exactly
+#     `sources` (then `block`), as written: no percent-decoding of the name
+#     or the value, a `+` read as a space, at most 999 bytes;
+#   - its commas become spaces and the text is one line of the description,
+#     read back a word at a time at spaces, EACH WORD CUT TO 127 BYTES (the
+#     128-byte field a source address is kept in; the reader's pointer runs
+#     on past what it drops);
+#   - the words, joined by commas, are the `sources` or `block` of the
+#     second rtp address, which the rtp protocol decodes and resolves and
+#     hands udp, which decodes and resolves again, as above.
+# With no word cut, every entry of that reading is one the readings above
+# already hold, or a piece of one that holds a space, which is refused; the
+# first value is one of the values read, and the raw name `sources` one of
+# the names. A CUT word is a new name: the head of a dotted name can be one
+# label, a cut inside a percent escape leaves a `%` in it, and neither was
+# ever judged. So for rtp the cut reading is read too (_rtp_demuxer_values),
+# decoded once and twice like the others, by this rule and by the one-label
+# rule, whenever a word is longer than the field or the value than its
+# buffer. The second is belt and braces: the rtp protocol's first open
+# fails, before any lookup, on a value of 512 raw bytes or more under a
+# name it knows, so the 999-byte cut is not reached while that holds (READ).
+# The cost, stated: an rtp address whose source entry is longer than 127
+# bytes and whose first 127 are a name these rules refuse is refused, on
+# every mpv; on mpv 0.41, which opened rtp itself and never ran the
+# demuxer, it played. An entry that long whose head is a well-formed dotted
+# name plays as before, and so does every shorter one.
+RTP_DEMUXER_VALUE_BYTES = 999
+RTP_DEMUXER_WORD_BYTES = 127
+_SDP_SPACE_RE = re.compile(rb"[ \t\r\n]+")
 PLAYER_ESCAPED_SCHEMES = frozenset({"http", "https", "mms", "mmsh"})
 PLAYER_URL_KEPT = ":/?#[]@!$&'()*+,;=%"
 # Reading 3: each scheme whose query names hosts, and how many times FFmpeg
@@ -2063,7 +2101,9 @@ def _stream_query_hosts_refused(url: str, decodes: int, params: list[tuple[str, 
 
 def _query_readings(url: str, decodes: int, params: list[tuple[str, str]] | None = None) -> Any:
     """Each distinct reading of each `sources` or `block` value on this
-    line, in order, lazily: decoded once, and for rtp (`decodes` 2) twice.
+    line, in order, lazily: decoded once, and for rtp (`decodes` 2) twice,
+    and for rtp then the readings of the values its demuxer cuts
+    (_rtp_demuxer_values, D-HOST-23).
     stream_params reads the names as FFmpeg does (up to a decoded NUL) or
     more widely (case-folded, trimmed); `params` is its answer when the
     caller has it. A value already read on this line is not decoded again,
@@ -2087,6 +2127,52 @@ def _query_readings(url: str, decodes: int, params: list[tuple[str, str]] | None
                 continue
             readings.add(reading)
             yield reading
+    if decodes < 2:
+        return
+    # rtp alone decodes twice, and rtp alone has the demuxer's reading
+    # (D-HOST-23): the cut words, decoded by the same two protocols.
+    for value in _rtp_demuxer_values(url):
+        if value in values:
+            continue
+        values.add(value)
+        reading = value
+        for _ in range(decodes):
+            reading = urllib.parse.unquote_plus(reading)
+            if reading in readings:
+                continue
+            readings.add(reading)
+            yield reading
+
+
+def _rtp_demuxer_values(url: str) -> Any:
+    """D-HOST-23 (J4): the `sources` and `block` values FFmpeg's rtp demuxer
+    hands its second open of an rtp address, where a limit of its own
+    changed one -- each still to be decoded as _query_readings decodes a
+    value. The FIRST value under each exact raw name, a `+` as a space, cut
+    to RTP_DEMUXER_VALUE_BYTES, split at commas and SDP's spaces, each word
+    cut to RTP_DEMUXER_WORD_BYTES, joined by commas. Nothing when no limit
+    applies: those entries are the other readings' (the comment above). The
+    limits count the address's UTF-8 bytes, as FFmpeg does; a cut inside a
+    character leaves bytes that are no text, read here as U+FFFD."""
+    mark = url.find("?")
+    if mark == -1:
+        return
+    wanted = set(STREAM_QUERY_HOST_PARAMS)
+    for item in url[mark + 1:].split("&"):
+        name, _, value = item.partition("=")
+        if name not in wanted:
+            continue
+        wanted.discard(name)
+        if len(value) * 4 <= RTP_DEMUXER_WORD_BYTES:
+            continue
+        raw = value.encode("utf-8", "surrogatepass")
+        if len(raw) <= RTP_DEMUXER_WORD_BYTES:
+            continue
+        kept = raw[:RTP_DEMUXER_VALUE_BYTES].replace(b"+", b" ").replace(b",", b" ")
+        words = [word for word in _SDP_SPACE_RE.split(kept) if word]
+        if len(raw) <= RTP_DEMUXER_VALUE_BYTES and all(len(word) <= RTP_DEMUXER_WORD_BYTES for word in words):
+            continue
+        yield b",".join(word[:RTP_DEMUXER_WORD_BYTES] for word in words).decode("utf-8", "replace")
 
 
 # A decoded reading holding any of these is refused whole: av_get_token's
