@@ -44808,3 +44808,24 @@ green everywhere else (node 4400, python 3453 with 1 skipped, the qml spec
 (F-HARNESS-156). The relay scenario alone, twice, on the same tree: 282 of
 282 both times. The gate was then run again whole, on the tree that carries
 this section, before anything was pushed.
+
+## D-SINK-128: what the UDP rtsp transport tells the server (2026-12-12)
+
+The daily run of 2026-12-12, documents only. The finding is D-HOST-23's
+read pass's (above, "Findings filed, open"): with the user's
+`--rtsp-transport=udp`, FFmpeg's rtsp demuxer answers the stream with RTCP
+receiver reports whose SDES CNAME is this computer's host name. READ at
+n9.1, never measured.
+
+- README, the `mpvArgs` passage: the sentence that warns of
+  `--rtsp-transport=udp` for the ports it opens also says that the media
+  library sends the stream's server, or the address its reply names,
+  reception reports that carry this computer's host name, and that this was
+  read in FFmpeg's source and not measured.
+- docs/ARCHITECTURE-PLAYER.md, the row "rtsp with the user's
+  `--rtsp-transport=udp`": the same, with the id.
+- No code, no test: nothing the plugin runs changed. The footer's warning
+  line is unchanged.
+
+Not measured: no rtsp server was run. The statement is as strong as the
+read pass's reading and is marked so where a user reads it.

@@ -476,7 +476,10 @@ there would receive the whole address of a plain-`http` stream, credentials
 included, and your provider's headers, and would carry the player past the
 relay's checks. `--rtsp-transport=udp` is warned too:
 it makes the player open ports on this computer for every `rtsp` channel,
-and anyone on your network can send to them; so is a `--demuxer-lavf-o` token
+and anyone on your network can send to them, and over that transport the
+media library sends the stream's server, or the address its reply names,
+reception reports that carry this computer's host name (read in FFmpeg's
+source, not measured); so is a `--demuxer-lavf-o` token
 that sets the media library's own `rtsp_transport` to anything but `tcp`,
 `http` or `https`, in whatever spelling (`udp`, `1`, `+udp`, `-tcp`...), because
 it does the same. And the classification covers what you type here, not everything
