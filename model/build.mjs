@@ -643,10 +643,18 @@ var MPV_RESERVED = {
 // opens the references a provider's file names with no options, so outside
 // the relay, and `use_absolute_path` lets one name any host (measured). The
 // helper's read-back removes all three keys.
+// D-HOST-23 (2026-12-11; the lead's call J3 under the owner's standing
+// authority of 2026-11-09): and `rtp_flags`, the rtp demuxer's own key, which
+// the helper's loadfile of an rtp:// channel now reaches. Written as a number
+// it sets bits that are not the rtp demuxer's own, and one of them makes the
+// demuxer open no socket and read from a context it has cleared (measured on
+// FFmpeg n9.1: it faults). No rtp channel needs it. The word is `rtp_flags`
+// whole, which is not part of `rtsp_flags`: that key stays allowed. The
+// helper's read-back removes the key.
 var MPV_DEMUXER_TLS_WORDS = ["verify", "ca_file", "cafile", "listen", "external_sock",
                              "protocol_whitelist", "protocol_blacklist",
                              "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
-                             "libcurl", "method", "drefs", "absolute_path"]
+                             "libcurl", "method", "drefs", "absolute_path", "rtp_flags"]
 
 // D-SINK-55 (2026-10-29). The protocols libavformat may open below a demuxer:
 // an HLS or DASH segment and key, and whatever a sniffed format opens on its

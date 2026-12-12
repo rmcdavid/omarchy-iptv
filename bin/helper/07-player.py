@@ -315,10 +315,28 @@ MPV_RESERVED = frozenset((
 # channel address with no path (both measured there: FFmpeg's own
 # User-Agent, and 127.0.0.1:80 reached). Refused as tokens here, removed and
 # counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
+#
+# D-HOST-23 (2026-12-11; the lead's call J3 under the owner's standing
+# authority of 2026-11-09): and `rtp_flags`, the rtp demuxer's own key,
+# which the helper's loadfile of an rtp:// channel now reaches
+# (MPV_RTP_FORMATS below). It is a flags-typed key over the field the rtsp
+# and sdp demuxers share, with one named bit, `filter_src` (0x1), which makes the
+# demuxer connect its sockets to the group address, where it then reads
+# nothing (MEASURED: `Connection timed out`); written as a number it
+# reaches the bits that are not the rtp demuxer's own, and 4 tells the
+# demuxer that the caller supplies the transport, so it opens no socket and
+# then reads from a context it has cleared (READ in FFmpeg n9.1's rtsp.c
+# and rtsp.h; MEASURED on n9.1 with ffprobe alone under gdb inside
+# `unshare -rn`: a SIGSEGV in avio_read_partial, where 2 and 8 read the
+# stream). A player that faults is a crash card on the user's desktop. No
+# rtp channel needs the key. The word is `rtp_flags` whole: it is not part
+# of `rtsp_flags`, which stays allowed (MPV_RTSP_TRANSPORT_KEY below), and
+# the option guard holds that no allowed key holds it. Refused as a token
+# here, removed and counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
 MPV_DEMUXER_TLS_WORDS = ("verify", "ca_file", "cafile", "listen", "external_sock",
                          "protocol_whitelist", "protocol_blacklist",
                          "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
-                         "libcurl", "method", "drefs", "absolute_path")
+                         "libcurl", "method", "drefs", "absolute_path", "rtp_flags")
 MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # D-SINK-55 (2026-10-29). The protocols libavformat may open BELOW a demuxer
 # -- an HLS or DASH segment and key, and whatever a sniffed format opens on its
@@ -448,8 +466,15 @@ MPV_DEMUXER_FORMATS_KEY = "format_whitelist"
 # changed at runtime (the only setter that can put a line break into
 # `method`), reaches the map, so they go by name before every load and on
 # adoption, and the relay rig observes it (R24, R25).
+# D-HOST-23 (2026-12-11, J3): and the rtp demuxer's `rtp_flags`, for the
+# reason MPV_DEMUXER_TLS_WORDS gives. A token is refused by the word
+# `rtp_flags`; an mpv.conf line, an adopted player's map or another client
+# reaches the map, so the key goes by name before every load and on
+# adoption. `listen_timeout`, already here for rtsp, is in the rtp demuxer
+# the time it waits with no data, ten seconds by default, and no listener
+# (READ, n9.1 rtsp.c): removing it there puts that default back.
 DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout", "prefer_libcurl",
-                                      "method", "enable_drefs", "use_absolute_path"))
+                                      "method", "enable_drefs", "use_absolute_path", "rtp_flags"))
 # D-SINK-52 (owner, 2026-10-29: pin and refuse). The OSC embedded in mpv 0.41.0
 # binds the title's middle click to `show-text ${path}`, which draws the whole
 # credentialed URL on the picture and into any screenshot (read from osc.lua

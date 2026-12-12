@@ -293,11 +293,14 @@ class ClassificationTest(unittest.TestCase):
             return {name.strip() for name in str(value).split(",")}
         self.assertNotIn("libcurl", names(helper.MPV_PROTOCOL_WHITELIST))
         self.assertNotIn("libcurl", names(helper.MPV_RTSP_PROTOCOLS))
+        # D-HOST-23 (2026-12-11): and the list of an rtp load, a fourth.
+        self.assertNotIn("libcurl", names(helper.MPV_RTP_PROTOCOLS))
         prefix = "--demuxer-lavf-o-append=%s=" % helper.MPV_DEMUXER_WHITELIST_KEY
         argv = helper.mpv_launch_argv(SOCK, [], relay_port=40000)
         lists = [t[len(prefix):] for t in list(self.fixture["pinBlock"]) + argv if t.startswith(prefix)]
         self.assertEqual(len(lists), 2, lists)
-        for url in ("http://h.test/a.m3u8", "rtsp://h.test/live", "rtmp://h.test/x"):
+        for url in ("http://h.test/a.m3u8", "rtsp://h.test/live", "rtmp://h.test/x", "rtp://239.255.0.2:5006",
+                    "udp://239.255.0.1:5004"):
             for transport in ("", "tcp"):
                 target = {"url": url, "headers": {}}
                 if transport:
@@ -305,9 +308,66 @@ class ClassificationTest(unittest.TestCase):
                 for key, value in helper.channel_load_options(target, "ua", "http://iptv:t@127.0.0.1:9"):
                     if key == "demuxer-lavf-o-append" and value.startswith(helper.MPV_DEMUXER_WHITELIST_KEY + "="):
                         lists.append(value.split("=", 1)[1])
-        self.assertEqual(len(lists), 3, lists)
+        self.assertEqual(len(lists), 4, lists)
+        self.assertEqual(sorted(set(lists[2:])), sorted({helper.MPV_PROTOCOL_WHITELIST + "," + helper.MPV_RTSP_PROTOCOLS,
+                                                         helper.MPV_RTP_PROTOCOLS}))
         for value in lists:
             self.assertNotIn("libcurl", names(value), value)
+
+    def test_d_host_23_rtp_flags_is_refused_as_a_token_and_removed_by_the_read_back(self):
+        """D-HOST-23 (2026-12-11; the lead's calls J3 and J6 under the owner's
+        standing authority of 2026-11-09). The helper's own loadfile of an
+        rtp:// channel reaches FFmpeg's rtp demuxer, so the fixture
+        classifies that demuxer's section. `rtp_flags` is its `removed` key:
+        written as a number it reaches bits that are not the rtp demuxer's
+        own, and 4 made the demuxer fault (measured with ffprobe alone under
+        gdb). Refused in every spelling of a token by the word `rtp_flags`
+        (a --stream-lavf-o one as ever) and counted by the read-back whatever
+        it holds, in any ASCII case. The word does not catch `rtsp_flags`,
+        which stays allowed exactly as it was (G10), nor any other key the
+        fixture allows; `listen_timeout`, removed for rtsp, is removed here
+        under the one class a name has."""
+        section = self.fixture["ffmpegSections"]["sections"]["demuxer=rtp"]
+        self.assertEqual(section["header"], "RTP demuxer")
+        classes = {key: entry["class"] for key, entry in section["options"].items()}
+        self.assertEqual(classes, {"rtp_flags": "removed", "listen_timeout": "removed", "localaddr": "allowed",
+                                   "allowed_media_types": "allowed", "reorder_queue_size": "allowed",
+                                   "buffer_size": "allowed", "pkt_size": "allowed"})
+        self.assertEqual((section["options"]["rtp_flags"]["constants"], section["options"]["rtp_flags"]["default"]),
+                         (["filter_src"], "0"))
+        self.assertEqual((section["options"]["listen_timeout"]["type"], section["options"]["listen_timeout"]["default"]),
+                         ("duration", "10"))
+        self.assertIs(section["options"]["pkt_size"]["listed"], False)
+        self.assertIn("rtp_flags", helper.MPV_DEMUXER_TLS_WORDS)
+        self.assertIn("rtp_flags", helper.DEMUXER_FORMAT_FORBIDDEN)
+        key = "rtp_flags"
+        for token in ("--demuxer-lavf-o=%s=4" % key, "--demuxer-lavf-o-append=%s=filter_src" % key,
+                      "--demuxer-lavf-o-set=%s=1" % key, '--demuxer-lavf-o="%s"=4' % key,
+                      "--demuxer-lavf-o-add=%%%d%%%s=4" % (len(key), key), "--demuxer-lavf-o=live_start_index=-1,%s=4" % key,
+                      "--demuxer-lavf-o-append=%s=4" % key.upper(), "--demuxer-lavf-o=Rtp_Flags=0",
+                      "--stream-lavf-o=%s=4" % key):
+            with self.subTest(token=token):
+                self.assertEqual(helper.filter_mpv_args([token]), ([], [token]))
+        lists = {"protocol_whitelist": helper.MPV_PROTOCOL_WHITELIST, "format_whitelist": helper.MPV_FORMAT_WHITELIST}
+        for spelling in (key, key.upper(), "Rtp_Flags"):
+            for value in ("4", "0", "", "filter_src", "1"):
+                self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, **{spelling: value})), 1, (spelling, value))
+        # G10: rtsp_flags is judged exactly as before the word was added --
+        # kept as a token unless it holds the older word `listen`, and never
+        # counted by the read-back.
+        for token, kept in (("--demuxer-lavf-o=rtsp_flags=prefer_tcp", True), ("--demuxer-lavf-o-append=rtsp_flags=2", True),
+                            ("--demuxer-lavf-o=RTSP_FLAGS=filter_src", True), ("--demuxer-lavf-o=rtsp_flags=listen", False),
+                            ("--demuxer-lavf-o=rtsp_flags=filter_src,reorder_queue_size=100,buffer_size=65536", True),
+                            ("--demuxer-lavf-o=localaddr=10.0.0.1", True)):
+            with self.subTest(token=token):
+                self.assertEqual(helper.filter_mpv_args([token]), ([token], []) if kept else ([], [token]))
+        for value in ("prefer_tcp", "2", "filter_src", "listen"):
+            self.assertEqual(helper.demuxer_tls_unsafe(dict(lists, rtsp_flags=value)), 0, value)
+        # And over the whole classification: the new word catches no key but
+        # rtp_flags, in any section.
+        caught = {key for sec in self.fixture["ffmpegSections"]["sections"].values() for key in sec["options"]
+                  if "rtp_flags" in helper.ascii_fold(key)}
+        self.assertEqual(caught, {"rtp_flags"})
 
     def test_d_sink_121_prefer_libcurl_is_refused_as_a_token_and_removed_by_the_read_back(self):
         """D-SINK-121: the key is the fixture's `removed` class -- refused in
@@ -368,7 +428,13 @@ class ClassificationTest(unittest.TestCase):
         self.assertEqual((rtsp["rtpflags"]["class"], rtsp["rtpflags"]["listed"]), ("n/a", False))
         unprinted = [key for section in sections.values() for key, e in section["options"].items()
                      if e.get("listed", True) is False]
-        self.assertEqual((len(unprinted), len(set(unprinted))), (16, 11))
+        # D-HOST-23 (2026-12-11): the rtp demuxer's pkt_size, a name already
+        # among them, is the seventeenth entry.
+        self.assertEqual((len(unprinted), len(set(unprinted))), (17, 11))
+        rtp = sections["demuxer=rtp"]["options"]
+        self.assertEqual((rtp["pkt_size"]["class"], rtp["pkt_size"]["listed"]), ("allowed", False))
+        self.assertEqual(held.get(("demuxer=rtp", "rtp_flags")), {"default": "0"})
+        self.assertEqual(held.get(("demuxer=rtp", "listen_timeout")), {"default": "10"})
 
     def test_ffmpeg_tls_keys_are_the_helpers_two_sets_and_the_filters_words(self):
         tls = self.fixture["ffmpegTls"]
@@ -510,9 +576,12 @@ class GateTest(unittest.TestCase):
             for n, e in load()["options"].items()))
         self.assertEqual(code, 0, out)
         # F-GATE-37: the one ok line says what it counted on the saved n9.1.
-        self.assertIn("; 16 FFmpeg TLS keys classified; 237 FFmpeg keys a demuxer map reaches classified in 27"
-                      " sections (allowed 154, n/a 58, pinned 6, forbidden 10, removed 8, warned 1), 16 unprinted"
-                      " held; 70 constants of 15 keys, 6 ranges and 16 defaults held", out)
+        # D-HOST-23 (2026-12-11): the rtp demuxer's section adds six printed
+        # keys (four allowed, two removed), one unprinted, five constants of
+        # two keys and two defaults.
+        self.assertIn("; 16 FFmpeg TLS keys classified; 243 FFmpeg keys a demuxer map reaches classified in 28"
+                      " sections (allowed 158, n/a 58, pinned 6, forbidden 10, removed 10, warned 1), 17 unprinted"
+                      " held; 75 constants of 17 keys, 6 ranges and 18 defaults held", out)
 
     # -- F-GATE-37 (2026-12-11): every section a demuxer map reaches.
 
@@ -699,7 +768,8 @@ class GateTest(unittest.TestCase):
         fixture classifies: the gate itself reads the list from the helper it
         is handed and is red on the section, so no copy of the list decides."""
         lines = ["%s = %r" % (name, getattr(helper, name)) for name in (
-            "MPV_PROTOCOL_WHITELIST", "MPV_RTSP_PROTOCOLS", "MPV_DEMUXER_TLS_WORDS", "DEMUXER_FORMAT_FORBIDDEN",
+            "MPV_PROTOCOL_WHITELIST", "MPV_RTSP_PROTOCOLS", "MPV_RTP_PROTOCOLS", "MPV_RTP_FORMATS",
+            "MPV_DEMUXER_TLS_WORDS", "DEMUXER_FORMAT_FORBIDDEN",
             "DEMUXER_TLS_FORBIDDEN", "DEMUXER_PINNED_KEYS", "MPV_RTSP_TRANSPORT_KEY")]
         lines.append("MPV_FORMAT_WHITELIST = %r" % (helper.MPV_FORMAT_WHITELIST + ",sdp"))
         lines.append("def ascii_fold(text):\n    return str(text).translate({c: c + 32 for c in range(65, 91)})")
@@ -707,8 +777,71 @@ class GateTest(unittest.TestCase):
         self.red("ffmpeg demuxer=sdp: not classified -- the helper's lists reach it", helper=stand_in)
         # The same stand-in with the shipped list is green: the stand-in is
         # whole, and the one extra format is what turned it red.
-        code, out = self.gate(self.small(), self.LISTING, helper=stand_in.replace(",sdp", ""))
+        whole = stand_in.replace(",sdp", "")
+        code, out = self.gate(self.small(), self.LISTING, helper=whole)
         self.assertEqual(code, 0, out)
+        # D-HOST-23 (J6): the two lists of an rtp load are read the same
+        # way. A format or a protocol added to either is a section nobody
+        # classified, and the rtp demuxer's section is reached only through
+        # MPV_RTP_FORMATS: without `rtp` there it is a section no list reaches.
+        rtp_formats = "MPV_RTP_FORMATS = %r" % helper.MPV_RTP_FORMATS
+        rtp_protocols = "MPV_RTP_PROTOCOLS = %r" % helper.MPV_RTP_PROTOCOLS
+        self.assertIn(rtp_formats, whole)
+        self.assertIn(rtp_protocols, whole)
+        self.red("ffmpeg demuxer=sap: not classified -- the helper's lists reach it",
+                 helper=whole.replace(rtp_formats, "MPV_RTP_FORMATS = %r" % (helper.MPV_RTP_FORMATS + ",sap")))
+        self.red("ffmpeg protocol=srtp: not classified -- the helper's lists reach it",
+                 helper=whole.replace(rtp_protocols, "MPV_RTP_PROTOCOLS = %r" % (helper.MPV_RTP_PROTOCOLS + ",srtp")))
+        self.red("ffmpeg demuxer=rtp: classified, but no list of the helper's reaches it",
+                 helper=whole.replace(rtp_formats, "MPV_RTP_FORMATS = 'mpegts'"))
+
+    def test_d_host_23_red_on_the_rtp_demuxers_section(self):
+        """D-HOST-23 (J6), each red path seen red on the rtp demuxer's own
+        section (rule 14): a key FFmpeg adds there that nobody classified; a
+        refused class no word of the token filter catches; the helper's word
+        gone, so `rtp_flags` is a removed key a token would keep; the
+        read-back no longer removing it; a named constant added under
+        `rtp_flags` (a new named bit is a new behaviour); its held default
+        or `listen_timeout`'s changed; and the unprinted `pkt_size` printed."""
+        add = lambda text: text.replace("  -localaddr ", "  -rtcp_to_source    <boolean>    .D......... x (default false)\n"
+                                        "  -localaddr ")
+        self.red("ffmpeg demuxer=rtp rtcp_to_source: not classified (boolean) -- a --demuxer-lavf-o key reaches it",
+                 ffmpeg={"demuxer-rtp.txt": add})
+        fixture = self.small()
+        self.entry(fixture, "demuxer=rtp", "reorder_queue_size")["class"] = "removed"
+        out = self.red("ffmpeg demuxer=rtp reorder_queue_size: removed, but no word of the token filter"
+                       " (MPV_DEMUXER_TLS_WORDS) catches it by its ASCII fold, so a token naming it is kept", fixture)
+        self.assertIn("RED  ffmpeg demuxer=rtp reorder_queue_size: removed, but the read-back does not remove it", out)
+        names = ("MPV_PROTOCOL_WHITELIST", "MPV_RTSP_PROTOCOLS", "MPV_RTP_PROTOCOLS", "MPV_RTP_FORMATS", "MPV_FORMAT_WHITELIST",
+                 "MPV_DEMUXER_TLS_WORDS", "DEMUXER_FORMAT_FORBIDDEN", "DEMUXER_TLS_FORBIDDEN", "DEMUXER_PINNED_KEYS",
+                 "MPV_RTSP_TRANSPORT_KEY")
+        fold = "def ascii_fold(text):\n    return str(text).translate({c: c + 32 for c in range(65, 91)})\n"
+
+        def stand_in(**change):
+            return "\n".join("%s = %r" % (name, change.get(name, getattr(helper, name))) for name in names) + "\n" + fold
+        code, out = self.gate(self.small(), self.LISTING, helper=stand_in())
+        self.assertEqual(code, 0, out)
+        wordless = tuple(w for w in helper.MPV_DEMUXER_TLS_WORDS if w != "rtp_flags")
+        fixture = self.small()
+        fixture["ffmpegTls"]["words"] = list(wordless)
+        self.red("ffmpeg demuxer=rtp rtp_flags: removed, but no word of the token filter (MPV_DEMUXER_TLS_WORDS)"
+                 " catches it by its ASCII fold, so a token naming it is kept", fixture,
+                 helper=stand_in(MPV_DEMUXER_TLS_WORDS=wordless))
+        self.red("ffmpeg demuxer=rtp rtp_flags: removed, but the read-back does not remove it (DEMUXER_FORMAT_FORBIDDEN)",
+                 helper=stand_in(DEMUXER_FORMAT_FORBIDDEN=helper.DEMUXER_FORMAT_FORBIDDEN - {"rtp_flags"}))
+        bit = lambda text: text.replace("     filter_src ", "     custom_io                    .D......... x\n     filter_src ")
+        self.red("ffmpeg demuxer=rtp rtp_flags: prints the constant custom_io, which the fixture does not hold",
+                 ffmpeg={"demuxer-rtp.txt": bit})
+        self.red("ffmpeg demuxer=rtp rtp_flags: prints the default '4', the fixture holds '0'",
+                 ffmpeg={"demuxer-rtp.txt": lambda text: text.replace("set RTP flags (default 0)", "set RTP flags (default 4)")})
+        self.red("ffmpeg demuxer=rtp listen_timeout: prints the default '0', the fixture holds '10'",
+                 ffmpeg={"demuxer-rtp.txt": lambda text: text.replace("incoming connections (default 10)",
+                                                                     "incoming connections (default 0)")})
+        self.red("ffmpeg demuxer=rtp listen_timeout: the fixture says duration, this ffmpeg says int",
+                 ffmpeg={"demuxer-rtp.txt": lambda text: text.replace("-listen_timeout    <duration>", "-listen_timeout    <int>")})
+        shown = lambda text: text.replace("  -localaddr ", "  -pkt_size          <int>        .D......... x\n  -localaddr ")
+        self.red("ffmpeg demuxer=rtp pkt_size: now printed (int)", ffmpeg={"demuxer-rtp.txt": shown})
+        self.red("ffmpeg demuxer=rtp: the listing prints no RTP demuxer section", ffmpeg={"demuxer-rtp.txt": None})
 
     # -- G8: the constants, ranges and defaults a class rests on.
 
@@ -832,7 +965,10 @@ class SectionReaderTest(unittest.TestCase):
         demuxers = [t.split("=", 1)[1] for t in topics if t.startswith("demuxer=")]
         self.assertEqual(protocols, [p for p in (helper.MPV_PROTOCOL_WHITELIST + "," + helper.MPV_RTSP_PROTOCOLS).split(",")
                                      if p != "tls"])
-        self.assertEqual(demuxers, helper.MPV_FORMAT_WHITELIST.split(","))
+        # D-HOST-23: the rtp load's protocols are rtsp's addition already;
+        # its formats add the rtp demuxer, last.
+        self.assertEqual(set(helper.MPV_RTP_PROTOCOLS.split(",")) - set(protocols), set())
+        self.assertEqual(demuxers, helper.MPV_FORMAT_WHITELIST.split(",") + ["rtp"])
         self.assertEqual(sorted(topics), sorted(load()["ffmpegSections"]["sections"]))
 
     def test_full_reads_its_three_sections_and_nothing_else(self):

@@ -8695,6 +8695,36 @@ checkCall("D-SINK-124/125: a --demuxer-lavf-o token naming method, enable_drefs 
     .map(t => Model.splitMpvArgs(t).rejected.length),
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
 
+// D-HOST-23 (2026-12-11; the lead's call J3 under the owner's standing
+// authority of 2026-11-09): the helper's loadfile of an rtp:// channel
+// reaches FFmpeg's rtp demuxer, whose `rtp_flags` written as a number sets
+// bits that are not its own (4 made the demuxer fault, measured). Refused in
+// every spelling by the word rtp_flags; the helper's read-back removes the
+// key. The word does not catch rtsp_flags, which is judged as it was (G10):
+// kept unless it holds the older word listen.
+checkCall("D-HOST-23: a --demuxer-lavf-o token naming rtp_flags is refused in every spelling and case; rtsp_flags and the rtp demuxer's other keys are kept as they were",
+  () => ["--demuxer-lavf-o=rtp_flags=4", "--demuxer-lavf-o-append=RTP_FLAGS=filter_src", "--demuxer-lavf-o-set=\"rtp_flags\"=1",
+    "--demuxer-lavf-o-add=%9%rtp_flags=4", "--demuxer-lavf-o=live_start_index=-1,rtp_flags=4",
+    "--demuxer-lavf-o-append=Rtp_Flags=0", "--stream-lavf-o-append=rtp_flags=4",
+    "--demuxer-lavf-o=rtsp_flags=prefer_tcp", "--demuxer-lavf-o-append=rtsp_flags=2", "--demuxer-lavf-o=RTSP_FLAGS=filter_src",
+    "--demuxer-lavf-o=rtsp_flags=listen",
+    "--demuxer-lavf-o=reorder_queue_size=100,buffer_size=65536,localaddr=10.0.0.1,allowed_media_types=video"]
+    .map(t => Model.splitMpvArgs(t).rejected.length),
+  [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0])
+checkCall("D-HOST-23: the word rtp_flags catches no classified key but rtp_flags, and the rtp demuxer's section is classified",
+  () => {
+    const caught = new Set()
+    for (const section of Object.values(mpvOptions.ffmpegSections.sections)) {
+      for (const key of Object.keys(section.options)) if (Model.asciiFold(key).indexOf("rtp_flags") !== -1) caught.add(key)
+    }
+    const rtp = mpvOptions.ffmpegSections.sections["demuxer=rtp"]
+    return { caught: Array.from(caught), word: Model.MPV_DEMUXER_TLS_WORDS.indexOf("rtp_flags") !== -1,
+      classes: rtp ? Object.keys(rtp.options).map(k => k + ":" + rtp.options[k].class).sort() : null }
+  },
+  { caught: ["rtp_flags"], word: true,
+    classes: ["allowed_media_types:allowed", "buffer_size:allowed", "listen_timeout:removed", "localaddr:allowed",
+      "pkt_size:allowed", "reorder_queue_size:allowed", "rtp_flags:removed"] })
+
 // ---- MPV_RESERVED (ARCHITECTURE-PLAYER.md 4.12, plus D-SINK-2) ----
 const RESERVED_ADDED = ["--log-file", "--dump-stats", "--stream-record", "--save-position-on-quit", "--watch-later-dir", "--osd-msg1", "--osd-msg2", "--osd-msg3", "--term-status-msg", "--screenshot-template"]
 // D-SINK-2 added an eleventh, `--include`: it loads a config file, and a

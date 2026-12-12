@@ -1684,6 +1684,40 @@ class PinnedTlsTest(MpvTestCase):
                     server.close()
                     self.server = None
 
+    def test_d_host_23_rtp_flags_is_removed_before_the_load(self):
+        """D-HOST-23 (2026-12-11, the lead's call J3). The helper's loadfile
+        of an rtp:// channel reaches FFmpeg's rtp demuxer, whose `rtp_flags`
+        written as a number sets bits that are not its own; 4 made the
+        demuxer fault (measured). A token naming it is refused by its word;
+        a map that holds it -- an mpv.conf line, another client's write --
+        loses it by name, in any ASCII case, before the load, the user's
+        other keys kept, `rtsp_flags` among them (G10), no key or value in
+        the reply or the journal; and a player that will not let it go is
+        not loaded into."""
+        for extra in ({"rtp_flags": "4"}, {"RTP_FLAGS": "filter_src"}, {"Rtp_Flags": "0", "rtp_flags": "1"}):
+            with self.subTest(keys=sorted(extra)):
+                kept = dict(LISTS, live_start_index="-1", rtsp_flags="prefer_tcp", reorder_queue_size="100")
+                server = self.start(props={"demuxer-lavf-o": dict(kept, **extra)})
+                try:
+                    code, _, stdout, stderr = self.play("--id", "t:espn.us")
+                    self.assertEqual(code, 0, stderr)
+                    self.assertTrue(self.loaded(server))
+                    for key in extra:
+                        remove = ["change-list", "demuxer-lavf-o", "remove", key]
+                        self.assertIn(remove, server.commands)
+                        self.assertLess(server.plain.index(remove), server.plain.index(self.LOADFILE))
+                    self.assertNotIn(["change-list", "demuxer-lavf-o", "remove", "rtsp_flags"], server.commands)
+                    self.assertEqual(server.props["demuxer-lavf-o"], kept)
+                    for text in list(extra) + ["filter_src"]:
+                        self.assertNotIn(text, stdout + stderr)
+                finally:
+                    server.close()
+                    self.server = None
+        server = self.start(props={"demuxer-lavf-o": dict(LISTS, rtp_flags="4")}, refuse={"demuxer-lavf-o"})
+        code, payload, _, _ = self.play("--id", "t:espn.us")
+        self.assertEqual((code, (payload.get("error") or {}).get("code")), (1, "tls_unverified"))
+        self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
+
     def test_f_gate_37_method_and_mov_references_are_removed_before_the_load(self):
         """D-SINK-124 and D-SINK-125 (2026-12-11), F-GATE-37's findings. http
         writes `method` raw before the request target, so a value holding CR
@@ -2033,6 +2067,13 @@ class DemuxerAndProfileReadingTest(unittest.TestCase):
                               (dict(w, enable_drefs="1", use_absolute_path="1", method="POST"), 3),
                               (dict(w, METHOD="GET"), 1), (dict(w, Enable_Drefs="1"), 1), (dict(w, USE_ABSOLUTE_PATH="1"), 1),
                               (dict(w, ignore_editlist="1", headers="X-A: b", user_agent="u", seekable="0"), 0),
+                              # D-HOST-23 (2026-12-11, J3): the rtp demuxer's rtp_flags, whatever
+                              # it holds, in any case; its other keys and rtsp_flags are the user's.
+                              (dict(w, rtp_flags="4"), 1), (dict(w, rtp_flags="0"), 1), (dict(w, rtp_flags=""), 1),
+                              (dict(w, rtp_flags="filter_src"), 1), (dict(w, RTP_FLAGS="4"), 1),
+                              (dict(w, Rtp_Flags="1", rtp_flags="4"), 2),
+                              (dict(w, rtsp_flags="filter_src", localaddr="10.0.0.1", reorder_queue_size="5",
+                                    buffer_size="65536", pkt_size="1316", allowed_media_types="video"), 0),
                               ({}, 2), ({"tls_verify": "0"}, 3),
                               (None, None), ([], None), ("tls_verify=0", None)):
             with self.subTest(options=options):

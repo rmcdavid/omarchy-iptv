@@ -119,7 +119,7 @@ HELPER_PARTS = (
     ("04-epg.py", 89538, 0x009a085e),
     ("05-ipc-logos.py", 73650, 0xa0b8783a),
     ("06-failed.py", 54164, 0x474d1a24),
-    ("07-player.py", 151347, 0x529c5add),
+    ("07-player.py", 153108, 0xef1d18a9),
     ("08-player-verbs.py", 178030, 0x8eeb987d),
     ("09-cache.py", 27452, 0x5b4704f4),
     ("10-state.py", 78570, 0x68287174),

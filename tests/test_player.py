@@ -3075,6 +3075,38 @@ class ProbeTlsTest(PlayerTestCase):
         self.assertFalse(helper.tls_properties_safe(payload["tls"]["verify"], payload["tls"]["optionCount"],
                                                     payload["tls"]["unpinned"]))
 
+    def test_d_host_23_an_adopted_player_whose_map_holds_rtp_flags_is_migrated(self):
+        """D-HOST-23 (2026-12-11, J3), the adoption half. A player of this
+        build whose demuxer map holds the rtp demuxer's `rtp_flags` -- an
+        mpv.conf line, or another client's write -- reads unsafe at the
+        probe, which removes it by name in any ASCII case, keeps the user's
+        other keys (`rtsp_flags` among them), reads it back safe and says
+        `migrated`; the reply names no key or value (rule 5). A player that
+        will not let it go reads unsafe."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        held = dict(LISTS, tls_verify="1", live_start_index="-1", rtsp_flags="prefer_tcp")
+        extra = {"rtp_flags": "4", "RTP_FLAGS": "filter_src"}
+        server = self.start_current(props={"demuxer-lavf-o": dict(held, **extra)})
+        try:
+            code, payload, stdout, stderr = self.probe()
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": True})
+            for key in extra:
+                self.assertIn(["change-list", "demuxer-lavf-o", "remove", key], server.commands)
+            self.assertEqual(server.props["demuxer-lavf-o"], held)
+            for text in ("rtp_flags", "RTP_FLAGS", "filter_src"):
+                self.assertNotIn(text, stdout + stderr)
+        finally:
+            server.close()
+            self.server = None
+        server = self.start_current(props={"demuxer-lavf-o": dict(held, rtp_flags="4")}, refuse={"demuxer-lavf-o"})
+        code, payload, _, stderr = self.probe()
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(payload["tls"], {"verify": True, "optionCount": 0, "unpinned": 1, "migrated": True})
+        self.assertFalse(helper.tls_properties_safe(payload["tls"]["verify"], payload["tls"]["optionCount"],
+                                                    payload["tls"]["unpinned"]))
+
     def test_a_set_that_does_not_take_is_reported_unsafe_rather_than_hidden(self):
         """What the shell turns into a stop. The reply carries the readings it
         actually ended up with, so `migrated: True` with an unsafe reading is

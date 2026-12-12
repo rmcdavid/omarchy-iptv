@@ -1082,7 +1082,15 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # checks). On f497078d's model three red (both checks and the rejects), the
 # vector's argv check green on both sides by construction
 # (docs/QA-RESULTS.md, "F-GATE-37").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4395}
+# 4395 -> 4399 on 2026-12-11 (D-HOST-23, the lead's call J3): a token naming
+# the rtp demuxer's rtp_flags refused in every spelling and case, with
+# rtsp_flags and that demuxer's other keys judged as they were; the word
+# rtp_flags catching no classified key but that one, and the rtp demuxer's
+# section classified; and a shared argv vector (its argv and rejects checks).
+# On a model without the word, three of the four red and two older checks
+# with them, the vector's argv check green on both sides by construction
+# (docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4399}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2219,7 +2227,12 @@ MPV_OPTIONS_MIN=${MPV_OPTIONS_MIN:-899}
 # tree's count, still 237: round 2 added two keys the listing does not print
 # (held by name, not counted here) and held constants, ranges and defaults,
 # which a broken reader turns red on its own, so they need no floor.
-FFMPEG_KEYS_MIN=${FFMPEG_KEYS_MIN:-237}
+# 237 -> 243 on 2026-12-11 (D-HOST-23, the lead's call J6): the helper's own
+# loadfile of an rtp:// channel carries a format list naming FFmpeg's rtp
+# demuxer, so the guard reads `-h demuxer=rtp` too, a 28th section of six
+# printed keys (rtp_flags and listen_timeout removed, four allowed), with
+# pkt_size held unprinted, the seventeenth such entry.
+FFMPEG_KEYS_MIN=${FFMPEG_KEYS_MIN:-243}
 
 step() { printf '\n== %s\n' "$*"; }
 ok()   { printf 'ok   %s\n' "$*"; }

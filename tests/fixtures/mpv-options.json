@@ -76,7 +76,8 @@
    "D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the words are matched against the token folded A-Z to a-z, FFmpeg's own fold (its options dictionary compares keys ignoring ASCII case),",
    "and the read-back judges each key by the same fold: a key that folds to a forbidden or removed one counts in any spelling, and one that folds to a pinned one but is spelled otherwise counts whatever it holds.",
    "F-GATE-37 (2026-12-11): and method (D-SINK-124, http's request method), drefs and absolute_path (D-SINK-125, mov's enable_drefs and use_absolute_path); ffmpegSections below classifies every other key a demuxer map reaches, and the guard holds every key there that is refused to these words.",
-   "F-GATE-37 round 2 (2026-12-11, the lead's call G8): `held` names the keys whose printed default (and range) a decision here rests on; the mpv option guard is red when `-h protocol=tls` prints another, prints none, or prints a named constant under any key."
+   "F-GATE-37 round 2 (2026-12-11, the lead's call G8): `held` names the keys whose printed default (and range) a decision here rests on; the mpv option guard is red when `-h protocol=tls` prints another, prints none, or prints a named constant under any key.",
+   "D-HOST-23 (2026-12-11, the lead's call J3): and rtp_flags, the rtp demuxer's own key, which the helper's loadfile of an rtp:// channel now reaches; the word is rtp_flags whole, so it does not catch rtsp_flags, which stays allowed."
   ],
   "words": [
    "verify",
@@ -93,7 +94,8 @@
    "libcurl",
    "method",
    "drefs",
-   "absolute_path"
+   "absolute_path",
+   "rtp_flags"
   ],
   "options": {
    "listen": "forbidden",
@@ -4301,7 +4303,13 @@
    "each removed. docs/QA-RESULTS.md, \"F-GATE-37\", has how each class was decided.",
    "Round 2 (2026-12-11; the lead's calls G1-G9 under the owner's standing authority of 2026-11-09). `constants`: the named constants `-h` prints under a flags or unit-typed key, in the order printed, on every printed key that has any; the guard is red on one added or dropped (G8). `range` and `default`: the \"(from X to Y)\" and \"(default Z)\" text of a key whose class rests on it, held on twelve keys here and four in ffmpegTls (`held`); red on a change, and on a held key the listing no longer prints one for. The constants and these numbers are in the entry itself, beside the class they bound, so a person re-deciding a class reads them where the class is, and the guard needs no second map that could name a key nobody classifies.",
    "An av_opt_next walk through ctypes over every class the map reaches on the installed libavformat (2026-12-11, by hand, not in the gate: G3) found every settable key either printed and classified or `listed: false`, except the rtsp demuxer's `pkt_size` and `rtpflags`, flagged for encoding only, which `-h demuxer=` leaves out because it asks for the decoding flag; both are held by name now (sixteen unprinted entries, eleven names).",
-   "Round 3 (2026-12-11; the lead's calls G10 and G11 under the owner's standing authority of 2026-11-09). Two things the constants, ranges and defaults above do not hold. A class can rest on source behaviour no listing prints: rtsp_flags' does (its `why`), and the relay rig's R26 observes that behaviour on every gate run rather than this file. And `constants` are the ones `-h` prints: av_opt_set resolves a named constant by its unit whatever the constant's own flags, so a NEW constant that is flagged for encoding only in a demuxer's class, or carries no flag, is settable from the map and passes the guard, as a new unprinted key does (F-GATE-38); round 2's walk found none at n9.1 (the five of the unprinted rtpflags apart)."
+   "Round 3 (2026-12-11; the lead's calls G10 and G11 under the owner's standing authority of 2026-11-09). Two things the constants, ranges and defaults above do not hold. A class can rest on source behaviour no listing prints: rtsp_flags' does (its `why`), and the relay rig's R26 observes that behaviour on every gate run rather than this file. And `constants` are the ones `-h` prints: av_opt_set resolves a named constant by its unit whatever the constant's own flags, so a NEW constant that is flagged for encoding only in a demuxer's class, or carries no flag, is settable from the map and passes the guard, as a new unprinted key does (F-GATE-38); round 2's walk found none at n9.1 (the five of the unprinted rtpflags apart).",
+   "D-HOST-23 (2026-12-11; the lead's calls J2, J3 and J6 under the owner's standing authority of 2026-11-09): the helper's own",
+   "loadfile of an rtp:// channel carries a format list and a protocol list of that file's own (MPV_RTP_FORMATS, MPV_RTP_PROTOCOLS),",
+   "so the map now reaches FFmpeg's rtp demuxer, and `demuxer=rtp` joins the sections; the guard takes both constants from the",
+   "helper by call. The rtp demuxer opens its address twice through the rtp protocol and hands each open only what map_to_opts",
+   "builds from the demuxer's own buffer_size, pkt_size and localaddr, never the map, so protocol=rtp and protocol=udp stay n/a",
+   "as they are for rtsp; what an rtp ADDRESS may carry in its query is the stream gate's question, not this map's."
   ],
   "ffmpeg": "n9.1",
   "classes": {
@@ -6088,6 +6096,64 @@
       ],
       "why": "the subtitle stream's disposition: a label",
       "evidence": "READ n9.1 libavformat/webvttdec.c:webvtt_read_header"
+     }
+    }
+   },
+   "demuxer=rtp": {
+    "header": "RTP demuxer",
+    "options": {
+     "rtp_flags": {
+      "class": "removed",
+      "type": "flags",
+      "constants": [
+       "filter_src"
+      ],
+      "default": "0",
+      "why": "D-HOST-23 (J3): a flags key over the field the rtsp and sdp demuxers share; its one named bit, filter_src (0x1), puts connect=1 into the nested rtp URL, which on a multicast group reads nothing (measured); written as a number it reaches bits that are not this demuxer's own, and 4 (the caller supplies the transport) makes sdp_read_header skip its opens while rtp_read_header has cleared the I/O context, so the first read faults (measured); no rtp channel needs the key; refused as a token by the word rtp_flags, removed before every load and on adoption, which puts back the default the guard holds, 0, the value measured playing",
+      "evidence": "MEASURED 2026-12-11 on n9.1, ffprobe alone under gdb inside `unshare -rn`, ffmpeg sending rtp_mpegts to a multicast literal: with no flag, with 2 and with 8 the stream was read; 1 ended in `Connection timed out`; 4 stopped at a SIGSEGV in avio_read_partial (killed under gdb, no core); READ n9.1 libavformat/rtsp.c:rtp_options, rtp_read_header, sdp_read_header; rtsp.h:RTSP_FLAG_FILTER_SRC, RTSP_FLAG_CUSTOM_IO"
+     },
+     "listen_timeout": {
+      "class": "removed",
+      "type": "duration",
+      "default": "10",
+      "why": "the map is flat, so a name has one class, and rtsp's key of this name is removed; in the rtp demuxer it is no listener but the time a read waits with no data, a duration whose default the guard holds, 10: the removal puts that default back, so this map can neither lengthen nor shorten the wait",
+      "evidence": "READ n9.1 libavformat/rtsp.c:rtp_options (a duration, READ_PACKET_TIMEOUT_S); its use as the no-data timeout of udp_read_packet by D-HOST-23's read pass, 2026-12-11; MEASURED there and by tests/relay_rig.py R27: with the key absent an rtp channel plays"
+     },
+     "localaddr": {
+      "class": "allowed",
+      "type": "string",
+      "why": "the local address map_to_opts hands the demuxer's two rtp opens and they hand udp, which for a multicast read binds the group address first and uses this one to choose the interface the group is joined on; a name here is looked up (AI_PASSIVE with no numeric flag), and it is the user's own token or mpv.conf line (PO-5's shape): no provider sets this map, and the stream gate refuses localaddr in an address's query",
+      "evidence": "READ n9.1 libavformat/rtsp.c:map_to_opts, rtp_read_header, sdp_read_header; udp.c:udp_socket_create, udp_open; bin/helper/02-sources.py:LISTEN_PARAMS"
+     },
+     "allowed_media_types": {
+      "class": "allowed",
+      "type": "flags",
+      "constants": [
+       "video",
+       "audio",
+       "data",
+       "subtitle"
+      ],
+      "why": "rtp_read_header sets the mask to every media type before it builds its SDP, so the key changes nothing on an rtp load; for rtsp it is stream selection",
+      "evidence": "READ n9.1 libavformat/rtsp.c:rtp_read_header (`rt->media_type_mask = (1 << (AVMEDIA_TYPE_SUBTITLE+1)) - 1;`)"
+     },
+     "reorder_queue_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "packets buffered to reorder RTP: memory only",
+      "evidence": "READ n9.1 libavformat/rtsp.c:rtp_options, COMMON_OPTS"
+     },
+     "buffer_size": {
+      "class": "allowed",
+      "type": "int",
+      "why": "the socket buffer size map_to_opts hands the demuxer's two rtp opens: memory only",
+      "evidence": "READ n9.1 libavformat/rtsp.c:map_to_opts, rtp_read_header, sdp_read_header"
+     },
+     "pkt_size": {
+      "class": "allowed",
+      "listed": false,
+      "why": "an int flagged for encoding only, so -h demuxer= does not print it, but av_opt_set ignores the flag: map_to_opts hands it to the demuxer's two rtp opens as their packet size, a bound on each datagram read; no new bind or destination",
+      "evidence": "READ n9.1 libavformat/rtsp.c:rtp_options, COMMON_OPTS, map_to_opts; MEASURED 2026-12-11: `ffmpeg -h demuxer=rtp` prints no pkt_size; round 2's av_opt_next walk was not run again for this class (F-GATE-38)"
      }
     }
    }

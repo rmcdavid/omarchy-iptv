@@ -36,7 +36,10 @@ helper's MPV_PROTOCOL_WHITELIST and MPV_RTSP_PROTOCOLS but tls, and
 `-h demuxer=X` for every format on its MPV_FORMAT_WHITELIST -- against the
 fixture's ffmpegSections. The lists, the words, the fold and the read-back's
 sets are the helper's own, loaded from bin/omarchy-iptv by call (rule 13),
-never a copy:
+never a copy. D-HOST-23 (2026-12-11; the lead's call J6 under the same
+authority): and every protocol and format on the two lists the helper's own
+loadfile of an rtp:// channel carries, MPV_RTP_PROTOCOLS and MPV_RTP_FORMATS,
+read the same way, which is how `demuxer=rtp` joins the sections:
 
   RED   a key a section prints that the fixture does not classify, a
         section a list reaches that the fixture lacks (or the reverse), a
@@ -251,13 +254,16 @@ def load_helper(path: str):
 def helper_topics(helper) -> list[str]:
     """The sections a demuxer map reaches, from the helper's own lists: the
     three generic ones, every protocol the player may open below a demuxer
-    but tls (ffmpegTls), and every format it may demux."""
+    but tls (ffmpegTls), and every format it may demux. The pinned lists,
+    rtsp's per-file addition, and (D-HOST-23) the two lists the helper's
+    loadfile of an rtp:// channel carries for that file."""
     topics = list(GENERIC_SECTIONS)
-    protocols = helper.MPV_PROTOCOL_WHITELIST.split(",") + helper.MPV_RTSP_PROTOCOLS.split(",")
+    protocols = (helper.MPV_PROTOCOL_WHITELIST.split(",") + helper.MPV_RTSP_PROTOCOLS.split(",")
+                 + helper.MPV_RTP_PROTOCOLS.split(","))
     for name in protocols:
         if name and name != "tls" and "protocol=" + name not in topics:
             topics.append("protocol=" + name)
-    for name in helper.MPV_FORMAT_WHITELIST.split(","):
+    for name in helper.MPV_FORMAT_WHITELIST.split(",") + helper.MPV_RTP_FORMATS.split(","):
         if name and "demuxer=" + name not in topics:
             topics.append("demuxer=" + name)
     return topics
