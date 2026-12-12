@@ -1181,7 +1181,10 @@ carry channel ids — most do — are not affected at all.
   own port. A playlist served from this computer (a relay such as Threadfin
   or xTeVe on `127.0.0.1`) may name channels on your network, but its
   channels on this computer must be on the relay's own port; one on another
-  port is another program's, and is skipped. Since 0.20.0 a redirect from
+  port is another program's, and is skipped. So is an `srt` channel at the
+  relay's own port number: the relay answers web connections there, and
+  `srt` would reach whatever other program listens at that number (a
+  playlist file may still list one). Since 0.20.0 a redirect from
   such a relay to another port on this computer is refused too. Each
   skipped channel is
   counted in the guide footer's `Playlist warning: ...`. A channel whose
@@ -1244,8 +1247,8 @@ carry channel ids — most do — are not affected at all.
   channel makes -- each redirect, each HLS or DASH segment -- must then be
   to the playlist's own server or to a numeric address. A playlist on this
   computer or your own network is trusted as before, and so is everything
-  its channels connect to, except another port on this computer for a playlist
-  served from it: if such a playlist (Threadfin or xTeVe without
+  its channels connect to, except another program's port on this computer
+  for a playlist served from it: if such a playlist (Threadfin or xTeVe without
   buffering, say) lists your provider's stream addresses unchanged, that
   provider's servers can still redirect the player, or serve it HLS or
   DASH segments, on your local network -- and, when the playlist is on
