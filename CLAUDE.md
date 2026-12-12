@@ -4,7 +4,14 @@ A native Omarchy shell plugin: a keyboard-first live TV guide with EPG,
 favorites, source management, and mpv playback. One plugin id,
 `io.github.rmcdavid.iptv`, with three kinds: `bar-widget`, `overlay`,
 `service`. It runs inside the single long-running `omarchy-shell`
-Quickshell process. Released through v0.21.0 (2026-12-02: D-REL-16's build stamps, which
+Quickshell process. Released through v0.22.0 (2026-12-12: the host round for Omarchy
+4.6.0, Qt 6.12.1, mpv 0.42.0 and FFmpeg n9.1 -- D-SINK-120 to -125, D-HOST-19 and
+D-HOST-20, and `rtp://` playing again on mpv 0.42, D-HOST-23 and D-HOST-24 -- with
+D-SINK-129, D-PLY-48's footer line for an ignored `mpvArgs` option, the look round's
+Stop and restart orders (D-PLY-86, -88, -92 to -94, -96 and -97) and the hidden views
+of D-A11Y-13, -16 and -17; `main` 10d78e8, the GitHub Release marked Latest and `[Verify]` #18100 filed the
+same day, on the owner's word).
+Before it, v0.21.0 (2026-12-02: D-REL-16's build stamps, which
 say `Updated` or `Loaded mid-update`, the service's code-behinds (D-REL-14), and the
 restart races D-PLY-28, D-PLY-80 and its follow-ons, D5 met; `main` ba9306b, the GitHub
 Release marked Latest, `[Verify]` #16628 filed the same day, and a reply on #15671 naming
@@ -115,6 +122,12 @@ owner's word.]**
 it had closed `approved-and-verified` on 2026-11-23T04:41Z, and #16628 closed the
 same way on 2026-12-03. #15671, #14817, #14290, #13611 and #12636 stay open, as
 filed.]**
+**[2026-12-12: 0.22.0 (`main` 10d78e8) was cut on the owner's word and its
+request filed as #18100, validated with its security baseline passed the
+same day; no reply was posted on an older request. #18100, #15671, #14817,
+#14290, #13611 and #12636 stay open, as filed. Only #18100 targets our
+HEAD, no hold follows it, and the verified snapshot stays 0.21.0 until a
+maintainer approves a request that targets our HEAD.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
@@ -755,7 +768,7 @@ requests and raise the batch.
      a host update changes or removes the declaration on one of those
      elements; a moved line stays green, so the line numbers in the
      contract's table are for the reader, not the test.
-     **[2026-12-07, D-DOC-33 (on dev, unreleased): no longer so.
+     **[2026-12-07, D-DOC-33 (on dev): no longer so.
      `tests/test_host_citations.py` pins each line number in that table to
      the declaration its row names, on the installed host, and each of
      those pins goes red when its file moves by one line either way, so a
@@ -866,7 +879,7 @@ requests and raise the batch.
      segment with both tls-verify tokens in place). It is now pinned:
      `tls_verify=1` appended after the user's tokens, any token naming a TLS
      key refused, and the parsed map read back before every load.
-     **[2026-12-11, D-SINK-122 and D-SINK-123 (on dev, unreleased): and
+     **[2026-12-11, D-SINK-122 and D-SINK-123 (released in 0.22.0): and
      judged by the key's ASCII fold. A `TLS_VERIFY` written after the pin
      takes its entry's place in FFmpeg's dictionary, where no option reads
      that spelling, so FFmpeg's own default applies (it verifies, n9.1
@@ -1125,7 +1138,7 @@ requests and raise the batch.
      stated loss: input-method composition (dead keys, CJK) does not reach
      a read-only field, so accents cannot be TYPED into the name field;
      ASCII typing and any paste are unaffected.
-     **[2026-12-09, D-HOST-19 (on dev, unreleased): on Qt 6.12.1
+     **[2026-12-09, D-HOST-19 (its rig on dev; 0.22.0's notes say it): on Qt 6.12.1
      an editable field no longer reads a foreign offer by itself -- measured
      in clip-scenario's cage, +4 and +5 MB on a 25 MB offer where 6.12.0
      read all of it, which is what upstream's removal would give (checked
@@ -1410,7 +1423,7 @@ requests and raise the batch.
      decision of 2026-11-16 (the look-alikes the lead's call beside it).
      The lesson: a validator that accepts what the next reader cannot read
      is a second grammar, and that reader's refusal sentence is a sink.]**
-     **[2026-12-12, D-SINK-129 (on dev, unreleased; the lead's calls DL1
+     **[2026-12-12, D-SINK-129 (released in 0.22.0; the lead's calls DL1
      to DL3 under the owner's standing authority of 2026-11-09): an IPv4
      literal followed by one dot (`239.255.0.2.`, `127.0.0.1.`) is refused
      as a host by both validators, the connection layer, the relay's
@@ -1420,6 +1433,26 @@ requests and raise the batch.
      only by the new stream rows: a shortcut in front of a predicate is a
      second copy of it, so a new refusal is shown red through the
      shortcut too.]**
+     **[2026-12-12, D-SINK-126 (on dev, unreleased; the lead's calls J29
+     to J44 under the owner's standing authority of 2026-11-09): a
+     loopback playlist's port is held with its transport. A port number is
+     two services, one per transport, so `srt://127.0.0.1:<the relay's TCP
+     port>` was the playlist's own port to the gate and the player sent
+     SRT handshakes to whatever listens on UDP there. Every stream scheme
+     has its transport in one table (`STREAM_SCHEME_TRANSPORTS`), and a
+     loopback source's channel on this machine passes only at its port
+     over TCP: at the parse, at play from a cache (the scheme read in
+     lower case, however it is written), and for an address a name answers
+     at the helper's play-time lookup. The relay rig's R29 watches the
+     literal at a UDP socket; the name's answer is held by call. Not held:
+     a local loopback relay's rtmp, rtsp or srt channel named by a NAME is
+     handed to the player with the name, unpinned, so a name that answers
+     the player differently a moment later is past the port and the
+     transport both -- a local playlist's existing residual
+     (docs/ARCHITECTURE-PLAYER.md 19.2 (a) and 20.9), not widened; by call
+     and by reading, no name was looked up. The lesson: where a number
+     stands for a service, say which transport, and ask it at every place
+     the number admits. Open beside it: D-SINK-130, D-SINK-131.]**
      The lesson of the whole entry: a
      scheme allowlist answers "what kind of thing is this", never "where
      does it go", and the second question is the one a provider abuses.
@@ -1445,8 +1478,8 @@ requests and raise the batch.
      `listen_timeout`, which turns on the listen flag and which the read-back
      removed only as an exact `listen` key (D-SINK-66); and FFmpeg n9.1's
      `prefer_libcurl`, which failed closed only by the protocol list
-     (measured, D-SINK-121). **[2026-12-11, D-SINK-122 and D-SINK-123 (on
-     dev, unreleased): and any key at all in another letter case. FFmpeg's
+     (measured, D-SINK-121). **[2026-12-11, D-SINK-122 and D-SINK-123 (released
+     in 0.22.0): and any key at all in another letter case. FFmpeg's
      options dictionary compares keys ignoring ASCII case while its
      options read a key by its exact name, so an `HTTP_PROXY` key
      replaced the relay's per-file proxy and the HLS demuxer's opens went
@@ -1459,8 +1492,8 @@ requests and raise the batch.
      the player as pinned (measured on libavformat and on mpv; end to end
      INFERRED). The token filter and the read-back judge a key by
      FFmpeg's own ASCII fold now, never a Unicode lower-casing, and
-     remove it under its own spelling.]** **[2026-12-11, D-SINK-125 (on
-     dev, unreleased): mov's `enable_drefs` opened the external references
+     remove it under its own spelling.]** **[2026-12-11, D-SINK-125 (released
+     in 0.22.0): mov's `enable_drefs` opened the external references
      a provider's file names through FFmpeg's own opener with NO options,
      so with no proxy, past the relay, and `use_absolute_path` let one
      name any host, this machine's port 80 included (measured, relay rig
@@ -1508,8 +1541,8 @@ requests and raise the batch.
      `--http-proxy` and a `--demuxer-lavf-o` `http_proxy` key are refused,
      the second because mpv applies the demuxer's options after the
      network options (a plain mpv.conf line sent the HLS reopen past the
-     relay, measured), in any letter case **[2026-12-11, D-SINK-122 (on
-     dev, unreleased): FFmpeg's dictionary compares keys ignoring ASCII
+     relay, measured), in any letter case **[2026-12-11, D-SINK-122 (released
+     in 0.22.0): FFmpeg's dictionary compares keys ignoring ASCII
      case and its http reads the option by its exact name, so an
      `HTTP_PROXY` key removed the relay's proxy (measured on dev; 0.20.0
      and 0.21.0 with mpv 0.41 INFERRED reached, 0.21.0 with mpv 0.42
@@ -1553,7 +1586,7 @@ requests and raise the batch.
      docs/ARCHITECTURE-PLAYER.md section 20 is the specification. The
      lesson: a check-then-use on a name is a residual the moment someone
      else does the use; the fix is to own the use, not to check harder.
-     **[2026-12-11, D-SINK-124 (on dev, unreleased): http's `method` is
+     **[2026-12-11, D-SINK-124 (released in 0.22.0): http's `method` is
      written before the request target, so a CR LF in it -- which only
      another client of the player's socket can write -- rewrote a nested
      plain-http request's line (measured, relay rig R24); it is refused as
@@ -1586,7 +1619,7 @@ requests and raise the batch.
      refused in a token and removed before every load in any letter case,
      the second was recorded unclassified in the fixture's comment and is
      classified allowed since F-GATE-37).
-     **[2026-12-11, F-GATE-37 (on dev, unreleased; the lead's call E1 under
+     **[2026-12-11, F-GATE-37 (on dev; the lead's call E1 under
      the owner's standing authority of 2026-11-09): the mpv option guard
      also holds the fixture's `ffmpegSections` to every section a
      `--demuxer-lavf-o` key reaches -- `ffmpeg -h full`'s format, I/O and
@@ -1626,7 +1659,7 @@ requests and raise the batch.
      played it through its stream layer; udp and srt still play
      (measured). Whether rtp plays again is a separate decision, taken as
      its own round (the lead's call G11).]**
-     **[2026-12-11, D-HOST-23 fixed (on dev, unreleased; the lead's calls
+     **[2026-12-11, D-HOST-23 fixed (released in 0.22.0; the lead's calls
      J1 to J8 under the owner's standing authority of 2026-11-09): an
      `rtp://` channel plays again on mpv 0.42. The helper's own loadfile
      of one carries two lists for that file alone, the format list
@@ -1653,7 +1686,7 @@ requests and raise the batch.
      new route into a library is a new READER of every string the old
      route handed it; ask what the new reader does with each one, its
      limits included, before the first load. Fixed on dev since
-     2026-12-12, unreleased (the lead's calls J17 to J21 under the
+     2026-12-12, released in 0.22.0 (the lead's calls J17 to J21 under the
      owner's standing authority of 2026-11-09): D-HOST-24, where a
      `player probe` while an rtp channel played read that file's own
      lists as a changed player, so the shell reloaded the channel at
@@ -1775,7 +1808,7 @@ requests and raise the batch.
    buried in a script. Do not route around the check by dropping the bold
    title; an untitled item is a remark, and a finding written as a remark is
    the same defect with worse odds.
-   **[2026-12-07, D-DOC-33 (on dev, unreleased): a living document's
+   **[2026-12-07, D-DOC-33 (on dev): a living document's
    citation of a line of a file under /usr/share/omarchy is such a join,
    and `tests/test_host_citations.py` makes it a call. Write it `path:N`
    (or `path:N-M`, `path:N,M`) and give it an entry in
@@ -1794,7 +1827,7 @@ requests and raise the batch.
    "N on <version>", and the rest D-DOC-43 lists -- are unchecked, so never
    write a host line in one. Not scanned: the records the manifest lists
    with a reason each and its two excluded files. Since D-DOC-45
-   (2026-12-07, on dev, unreleased) every file a release ships is scanned
+   (2026-12-07, on dev) every file a release ships is scanned
    too, read from `ALLOWLIST`, so a host line in a shipped comment is
    written `path:N` and given its entry.]**
 14. An acceptance criterion may not be a grep for the string the
@@ -2027,8 +2060,8 @@ This project is built by role lanes running in separate git worktrees.
    name another listener of this account on the same port number.]**
    **[2026-12-05, F-HARNESS-149 and F-HARNESS-150 (lane-h150 and the
    lead's settle; the lead's calls Z1-Z4 and Z10-Z16 under the owner's
-   standing authority of 2026-11-09), fixed on dev (branch h150),
-   unreleased: the barconfig-window and codebehind-reload spikes start and
+   standing authority of 2026-11-09), fixed on dev (branch h150):
+   the barconfig-window and codebehind-reload spikes start and
    stop their cage through `qa_cage_up` and `qa_cage_down`;
    qa-player-scenarios.sh's PLY-H12 counter runs as
    `$SCRATCH/notify-monitor` and its printed stop signals only through
@@ -2042,7 +2075,7 @@ This project is built by role lanes running in separate git worktrees.
    (F-HARNESS-152, open). F-HARNESS-151 is open for the ply28-p13 spike's
    needles, docs/QA-PLAYER.md 9.12's printed kill and the filewatch spike's
    WAYLAND_SOCKET.]**
-   **[2026-12-10, F-HARNESS-151 (3) and (4), fixed on dev, unreleased:
+   **[2026-12-10, F-HARNESS-151 (3) and (4), fixed on dev:
    docs/QA-PLAYER.md's pass starts its fixture server under a name of the
    pass and prints its stops through `qa_stop_named` and `qa_signal_named`,
    and the filewatch spike and `private-bus.sh` refuse a set
@@ -2189,7 +2222,7 @@ This project is built by role lanes running in separate git worktrees.
    anything starts. Two rigs still start a cage their own way: the
    ply28-p13 rig, whose driver goes through run.sh and so refuses one, and
    the filewatch spike, which hands it on (F-HARNESS-151 (4)).]
-   [2026-12-10, F-HARNESS-151 (4), fixed on dev, unreleased: the filewatch
+   [2026-12-10, F-HARNESS-151 (4), fixed on dev: the filewatch
    spike refuses a set WAYLAND_SOCKET, empty included, before it makes
    anything, and so does `private-bus.sh` itself, for whatever a rig runs
    on it.]
