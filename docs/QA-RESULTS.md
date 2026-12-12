@@ -45168,7 +45168,9 @@ of 2026-12-02, and the key scenario's are its own.
 
 ## D-SINK-126: a loopback playlist's port is held with its transport (2026-12-12)
 
-The build lane of the round, on branch dsink126 cut from dev 0364730a. The
+The build lane of the round, on branch dsink126 cut from dev 0364730a
+[rebased onto 53f547fc, the 0.22.0 cut, by the settle at the end of this
+section; 0.22.0 does not carry this round]. The
 lead's calls J29 to J33 under the owner's standing authority of 2026-11-09
 (decisions log, 2026-12-12) are built as written. Everything ran headless
 inside the lane's own scratch tree; every player was on a scratch socket
@@ -45226,6 +45228,7 @@ own port is unchanged and bin/helper/12-relay.py is untouched. Its
 `StreamPolicy` docstring still says the scheme "matters only to the
 multicast rule"; it now matters to this rule too, which both proxied schemes
 meet. That is a comment in a file the lane may not write, left for the lead.
+[Reworded by the settle, J39.]
 
 Not changed, each a control: a typed `--url` (no playlist, so no rule), a
 playlist FILE, a LAN playlist, a loopback source's http, https, rtmp, rtmps,
@@ -45252,9 +45255,13 @@ sentence assertion there follows J30.
 Written before the code. On 0364730a's helper the new module ran 31 tests:
 18 red (15 failed and 3 errored; 45 failures and 3 errors counting
 subtests), 13 green. Run again as committed over a `git archive` of
-0364730a, with the three touched tests of test_destinations and test_relay's
+0364730a, with test_destinations' FixtureTest (eight tests, the two touched
+readers among them), its one touched ConnectPolicyTest test and test_relay's
 DestinationVectorsTest: 41 tests, 21 red (those 18, the two fixture readers
 and the sentence test), failures=48, errors=3. On the tree: 41 of 41.
+[Corrected by the settle: this said "with the three touched tests of
+test_destinations", which with the module and DestinationVectorsTest make
+35, the recheck's own run. The red count is the same either way.]
 
 The 13 that pass on the old helper are the controls, and each was shown red
 by a mutant of the decision it holds (below). One was not at first:
@@ -45265,7 +45272,8 @@ mutant (n) turns it red.
 
 ### The mutants
 
-Each breaks one decision in a `git archive` of the branch's head (e714b3ca),
+Each breaks one decision in a `git archive` of the branch's head (e714b3ca;
+a8aa48ac since the settle's rebase),
 reseals the helper there, and runs test_stream_transport,
 test_destinations.FixtureTest, test_stream_lookup and
 test_relay.DestinationVectorsTest from that copy: 60 tests. Sixteen mutants,
@@ -45397,13 +45405,15 @@ D-SINK-57. The new rows and tests keep it as a control.
   was played under D-SINK-131's record. `scripts/check.sh` was not run
   whole (the lead's gate). The model, the QML and the relay part are
   untouched. scripts/dev-harness/relay-scenario.sh's header still says the
-  rig's docstring lists R1..R27; the lane may not write that file. CLAUDE.md
+  rig's docstring lists R1..R27; the lane may not write that file [corrected
+  by the settle, J39, with the relay part's docstring]. CLAUDE.md
   is not touched by the lane; the bracket proposed for its entry "Where
   provider data sends this machine" is in the lane's report.
 
 ### The runs
 
-On the branch's head before this subsection was added (2b5ee6cf), which
+On the branch's head before this subsection was added (2b5ee6cf; 51e56c1c
+since the settle's rebase), which
 carries every change of the round:
 
 - The whole python suite, once, the gate's way (`python3 -m unittest
@@ -45413,7 +45423,8 @@ carries every change of the round:
 - `node tests/Model.test.js`, once: 4400 checks, 0 failures (the floor is
   unchanged; the model has no stream gate and nothing of it was touched).
 - The whole relay scenario, a third time, on this head: 309 passed, 0
-  failed (the floor is 309). The first two runs were on 5a6ee0c2, before a
+  failed (the floor is 309). The first two runs were on 5a6ee0c2 (50eaa569
+  since the rebase), before a
   comment in 01-core.py was reworded and the part resealed.
 - R29 alone again, on this head: 14 passed, 0 failed with the tree's
   helper; 11 passed, 3 failed with 0364730a's helper, the same three.
@@ -45431,3 +45442,127 @@ carries every change of the round:
 After this subsection was added, the guards and the tests that read the
 documents were run again on the tree that carries it; their counts are in
 the lane's report.
+
+### The settle of the recheck (J34 to J39)
+
+The round's independent recheck could not refute the build at its head and
+found no blocker; its verdict was ship after fixes. Its findings are
+settled here as the lead's calls J34 to J39 under the owner's standing
+authority of 2026-11-09 (decisions log, 2026-12-12). Release 0.22.0 was cut
+from dev meanwhile WITHOUT this round (the cut's call C1), so the settle
+first rebased the branch onto 53f547fc, the cut: the eight commits above
+are d7217d14, 50eaa569, d5da7115, a8aa48ac, ef3cae24, eb150a55, 51e56c1c
+and 789943d0 now, and the helper parts' diff against the base is byte for
+byte the one the recheck read (`git diff 0364730a 30b528cb -- bin/helper`
+against `git diff 53f547fc HEAD -- bin/helper`, compared with `cmp`).
+Everything this section says is on dev, unreleased, stays so.
+
+**J34, the recheck's surviving mutant gets its test.** Play time reads a
+cached channel's scheme lowered before it asks the port rule
+(`stream_host_refused`), and no test held that: the recheck's mutant r13b,
+which reads udp, rtp and srt lowered and every other scheme as written,
+refused a loopback relay's `HTTP://` and `RTSP://` channels on its own port
+(a scheme the table does not hold is refused) and passed ten modules, 476
+tests. D-PLY-110 made a scheme in capitals a shape that plays one round
+earlier. Added:
+
+- `PlayTimeTest.test_a_scheme_written_in_capitals_is_judged_as_the_scheme_it_is`
+  (tests/test_stream_transport.py, 32 tests now), through `player_target`
+  over a relay's cache, local and ended on a public host: `HTTP://`,
+  `Https://`, `RTSP://` and `RtMp://` on the relay's own port are handed on
+  with the scheme in lower case and the rest byte for byte; `SRT://` and
+  `Srt://...?mode=caller` there are refused; nothing is looked up. And
+  through the lookup, with a stated resolver: `HTTP://<name>` that answers
+  this machine plays and `SRT://<name>` is refused.
+- Three rows of the shared fixture's `streamHosts` (67 rows now), under the
+  loopback source at port 34400: `HTTP://127.0.0.1:34400/x.ts` and
+  `RTSP://127.0.0.1:34400/live` pass, `SRT://127.0.0.1:34400` is refused,
+  reason `port`. The parse's and play time's readers in test_destinations
+  both run them.
+
+Red, then green. Each mutant is made in a copy of a `git archive` of the
+branch, resealed there, and run over test_stream_transport,
+test_destinations, test_stream_lookup and test_relay's
+DestinationVectorsTest from that copy, 115 tests:
+
+| | The decision broken | Tests red (of 115) | Which |
+|---|---|---|---|
+| s1 | r13b rebuilt: play time reads udp, rtp and srt lowered and every other scheme as written | 2 | the new test; FixtureTest.test_the_channel_host_rule_reads_every_row_as_the_fixture_says |
+| s2 | the recheck's r13: play time reads every scheme as written | 2 | the same two |
+| s3 | the lookup hands the per-answer judgment the scheme as written | 1 | the new test (its name half) |
+
+On 0.22.0's helper (53f547fc's `bin`, the code before the rule) the new
+test and both fixture readers are red: 9 run, 3 red, failures=5. On the
+tree: 9 of 9, and 115 of 115.
+
+**J35, the `loopback` conjunct is not pinned.** The recheck's mutant r1
+drops `source.get("loopback")` from `_own_port_refusal` and survived the
+round's 114 tests. By call it differs from the tree in one shape a
+shipping path reaches: a source typed at the unspecified address whose
+fetch ended on a public host, `playlist_source("http",
+"http://0.0.0.0:34400/l.m3u", "global", "unspecified")`, which reads
+`{loopback false, local false}`; under it `srt://0.0.0.0:34400`,
+`srt://0.0.0.0:631` and `http://0.0.0.0:631/admin` pass the parse on the
+tree (asked again by the settle, by call). That is D-SINK-130's not-local
+variant, an open defect, and a test that pinned the conjunct would pin
+that defect's reading as right. So no test is added; D-SINK-130's row says
+the conjunct is where its fix lands.
+
+**J36, what the rule does not hold, stated.** Records only.
+
+- A NAME is held at the helper's play-time lookup only. A loopback
+  playlist's http and https channels are judged again by the plugin's
+  relay at every connection. Its rtmp, rtsp and srt channel named by a
+  name is handed to the player with the name when the playlist is local
+  (the pin of D-SINK-102 is for a playlist that is not local), and the
+  player looks the name up again. A name that answers the helper with a
+  LAN address and the player with this machine a moment later therefore
+  reaches this machine at any port over those three schemes, past
+  D-SINK-57's port and this round's transport both. By call, with a table
+  for a resolver and nothing started: under a local loopback relay's
+  cache, `srt://`, `rtmp://` and `rtsp://<name>:34400` whose stated answer
+  is 192.168.1.9 are each handed on with the name (and `srt://<name>:9000`
+  likewise); under a loopback source whose fetch ended on a public host
+  the same seven are refused `local_address`, since such a source is not
+  local. An existing residual (docs/ARCHITECTURE-PLAYER.md 19.2 (a) and
+  20.9, local trust), not widened by this round, and not filed: closing it
+  would mean pinning those three schemes for a loopback source too, at the
+  cost of rtsp forced to tcp, which is a new call. Not measured at the
+  sink, because no name may be looked up.
+- R29 holds the LITERAL half at the sink. The name half is held by call
+  (tests/test_stream_transport.py, a stated resolver).
+  docs/ARCHITECTURE-PLAYER.md 20.1's bracket said R29 "watches it" after
+  listing the name's answer; it now says which half R29 watches, and R29's
+  own docstring says it too.
+
+**J37.** The README's sentence about a relay's channel named by a server
+name said it is refused "if the name leads to this computer on another
+port". It now adds "or to the relay's own port number as an `srt`
+channel".
+
+**J38.** CHANGELOG.md is not edited: its top section is the released
+0.22.0. The lines for the next release -- the transport rule with its
+cost, and the reworded footer warning -- are in the settle's report to the
+lead.
+
+**J39, the build's nine questions.** (1) CLAUDE.md's bracket is the lead's
+to add; no lane edits that file. (2) The README's sentence and two words
+of the build stand. (3) The decision asked at three sites stands. (4) A
+scheme the table does not hold is refused: stands. (5), (6) D-SINK-130 and
+D-SINK-131 stay open as filed; no fix this round. (7) The two stale
+comments are corrected: `StreamPolicy`'s docstring in
+bin/helper/12-relay.py now says the scheme the relay hands over matters to
+the transport rule too, which both proxied schemes meet, being TCP (the
+part is resealed; no code changed), and
+scripts/dev-harness/relay-scenario.sh says the rig's docstring lists
+R1..R29. (8) R29's typed control through `play --url` stands. (9) Nothing
+is filed for a LAN playlist's channel on this machine's loopback.
+
+**Records corrected.** "The tests, red first" above said the 41-test run
+was "with the three touched tests of test_destinations"; it was with
+test_destinations' whole FixtureTest and one ConnectPolicyTest test, and
+is corrected in place. The three commit names that section cites carry
+their names since the rebase beside them. The statements above that the
+relay's docstring and the scenario's header are left for the lead are
+marked as settled. Numbers the settle moves: the module has 32 tests, the
+fixture's `streamHosts` 67 rows, and the python floor is 3501.

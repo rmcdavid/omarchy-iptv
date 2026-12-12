@@ -1449,7 +1449,11 @@ udp or rtp channel to a literal that is not a multicast group was already
 refused as a listener (D-SINK-42), so srt is the scheme the rule changes in
 practice. The cost: a playlist served from this machine can no longer list
 an `srt` channel on this machine at its own port number; a playlist file
-still can. Open beside it: D-SINK-130 (a source typed at the unspecified
+still can. What it does not hold (the settle of the round's recheck, J36):
+a name is judged at the helper's play-time lookup only, and a local
+relay's rtmp, rtsp and srt names reach the player unpinned, an existing
+residual this rule does not widen (docs/ARCHITECTURE-PLAYER.md 20.1's
+bracket and 20.9). Open beside it: D-SINK-130 (a source typed at the unspecified
 address, `http://0.0.0.0:P/`, reaches this machine and is read as a local
 source that is not loopback, so neither this rule nor D-SINK-57's holds for
 it: measured through the `playlist` verb) and D-SINK-131 (a typed `--url` of

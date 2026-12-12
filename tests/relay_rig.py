@@ -295,7 +295,10 @@ green):
        the rule the entry is kept at the parse, the start is not refused,
        and datagrams arrive. It speaks for the mpv and FFmpeg installed
        where it runs: an FFmpeg with no srt protocol fails the typed
-       control, red, never skipped.
+       control, red, never skipped. It holds the LITERAL: the same rule
+       for an address a name answers is held by call, with a stated
+       resolver (tests/test_stream_transport.py), because nothing here
+       looks a name up (the settle of the round's recheck, J36).
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
        [--only R26|R27|R28|R29]   that case alone, for work on it: the

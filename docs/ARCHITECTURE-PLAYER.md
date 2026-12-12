@@ -5683,8 +5683,24 @@ hop and judged against the address actually connected to:
   another port is, at the parse, at play from a cache, and for an address a
   name answers at play time. The relay's own judgment is handed `http` or
   `https`, the scheme of the connection it makes, and is unchanged.
-  ARCHITECTURE.md section 6 has the rule and its cost; the relay rig's R29
-  watches it at a UDP socket on the playlist's port number.]**
+  ARCHITECTURE.md section 6 has the rule and its cost. The relay rig's R29
+  watches the LITERAL at a UDP socket on the playlist's port number; the
+  name's answer is held by call, with a stated resolver, because no rig
+  case looks a name up.]**
+  **[2026-12-12, the settle of that round's recheck (the lead's call J36
+  under the owner's standing authority of 2026-11-09): a NAME is held at
+  the helper's play-time lookup only. A loopback playlist's http and https
+  channels are judged again by this section's relay at every connection.
+  Its rtmp, rtsp and srt channel named by a name is handed to the player
+  WITH the name when the playlist is local -- the ordinary loopback relay,
+  such as Threadfin; 20.5's pin is for a playlist that is not local -- and
+  the player looks the name up again. So a name that answers the helper
+  with a LAN address and the player with this machine a moment later
+  reaches this machine at any port over those three schemes, past
+  D-SINK-57's port and this transport both. That is 19.2 (a)'s residual as
+  20.9 leaves it for a local playlist, not widened by this rule. By call
+  (the helper hands on `srt://<name>:<the playlist's port>` for a stated
+  LAN answer) and by reading; nothing was run with a name.]**
 - A typed `--url` may reach any address on its FIRST upstream connection;
   every later one only a global address or that first connection's own
   host in the class it connected to, as `DestinationPolicy` holds one
@@ -6288,6 +6304,12 @@ Not measured: the shipped relay under a real live player at 20 Mbit/s.
   (ARCHITECTURE.md section 6, D-SINK-58): the relay's table is the same.
 - **A local playlist's schemes other than http and https** -- mmsh, rtsp's
   HTTP tunnel, a user's udp rtsp transport -- are as before, local trust.
+  **[2026-12-12, the settle of D-SINK-126's recheck (J36): that includes
+  the NAME of a local loopback relay's rtmp, rtsp or srt channel. The
+  helper's play-time lookup judges its answer once, against the relay's
+  port and its transport, and the player then looks the name up again,
+  unpinned: 19.2 (a)'s rebinding for those three schemes (20.1's bracket).
+  By call and by reading; no name was looked up.]**
 - **A typed `--url`'s mms, mmsh and rtsp-tunnel connections** are neither
   relayed nor pinned, redirects included: only http, https and rtmps reach
   the relay (20.5). A typed URL is the user's own, the CLI's PO-5 shape.
