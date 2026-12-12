@@ -50,6 +50,15 @@ Servers (threads of this process, so nothing of theirs outlives it):
   (none)  tcp 11.0.0.1:18557       R26's rtsp channel: nothing serves it, and
                                    nothing may LISTEN on either
 
+Senders (R27 only, started when it begins and stopped when it ends; every
+address a multicast literal on this namespace's loopback):
+  udp     ffmpeg, MPEG-TS to udp://239.255.0.1:5004 from port 15004
+  rtp     ffmpeg, rtp_mpegts to rtp://239.255.0.2:5006 from port 15006, its
+          RTCP sender reports to port 5007 from port 15007
+  ext     a thread of this process: each of rtp's datagrams sent on to
+          239.255.0.3:5008 from port 15008 with a header extension added
+          (first byte 0x90, a 0x47 in the extension)
+
 Checks, each asserting the FIXED behaviour (relay-scenario.sh --baseline
 9e006be reds R1..R8, R10, R11 and the relay-only checks; the controls stay
 green):
@@ -186,8 +195,40 @@ green):
        The map holds no key that folds to listen_timeout once the read-back
        has run, and the rest is as above; a helper that left the key in
        would listen for five seconds
+  R27  D-HOST-23 (2026-12-11; the lead's calls J1, J2 and J5 under the
+       owner's standing authority of 2026-11-09): an rtp:// multicast
+       channel plays again. mpv 0.42 hands an rtp: address to FFmpeg's rtp
+       demuxer by name, which the pinned format list refuses, so the
+       helper's own loadfile of one carries two per-file lists (the format
+       list rtp,mpegts and the protocol list rtp,udp). Observed through the
+       helper's `player start` and `play`, with ffmpeg sending on loopback
+       multicast: zapped to from a udp channel, the rtp channel PLAYS; while
+       it plays the map's two lists are that file's own, and the player's
+       only inet sockets are two UDP sockets bound to the GROUP address, on
+       the port and the next one, with no wildcard, unicast or TCP socket
+       from before the zap on (/proc/net read every 10 ms against the
+       player's own descriptors); a zap back to the udp channel plays with
+       the map reading the pinned lists again; a stream whose RTP header
+       carries an extension plays without a damage line in mpv's log, which
+       is what separates this route from handing the player udp:// (there
+       the MPEG-TS demuxer is fed the header); an rtp file ended by ANOTHER
+       client's plain load, with no helper write between, leaves the pinned
+       lists in the map; a plain loadfile of the same rtp address with no
+       per-file options is refused against them; and the player SENT
+       nothing: every UDP datagram an AF_PACKET capture saw from before the
+       player's start until after its stop came from a port of this rig's
+       own senders, the capture dropped none, and a control shows it sees a
+       datagram sent from a socket bound to a group address. It speaks only
+       for the mpv and FFmpeg installed where it runs. On an mpv that opens
+       rtp at its own stream layer (0.41) the route differs: plays, binds,
+       sends nothing and lists restored are asserted on every route, the
+       route seen is PRINTED (file-format), and the two checks that hold
+       only on the rtp demuxer's route (no damage line with a header
+       extension, the plain load refused) say so and are asserted there
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
+       [--only R27]   that case alone, for work on it: the scenario never
+                      passes it, and its count is far below the gate's floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
 ip is missing or the namespace cannot be made. Stdlib only.
 """
@@ -228,6 +269,14 @@ RTSP = "rtsp://%s:%d" % (PUB_IP, PORTS["rtsp"])
 # R26: two ports of 11.0.0.1 that nothing here serves and nothing may
 # listen on -- ffprobe's (arms i and ii) and the rtsp channel's (arm iii).
 R26_PROBE_PORT, R26_PLAYER_PORT = 18556, 18557
+# R27 (D-HOST-23): multicast literals on this namespace's loopback. Each
+# sender has a source port of its own, so a datagram's source port says who
+# sent it; the player's sockets are bound to the channels' own ports.
+R27_UDP = ("239.255.0.1", 5004)
+R27_RTP = ("239.255.0.2", 5006)
+R27_EXT = ("239.255.0.3", 5008)
+R27_CONTROL = ("239.255.0.4", 5010)
+R27_SENDER_PORTS = {"udp": 15004, "rtp": 15006, "rtcp": 15007, "ext": 15008, "control": 15010}
 KEY_HEX = "00112233445566778899aabbccddeeff"
 IV_HEX = "0f0e0d0c0b0a09080706050403020100"
 SKIP = 77
@@ -592,8 +641,14 @@ def make_media(work: str) -> dict[str, list[str]]:
     h264 = ff + ["-f", "lavfi", "-i", "testsrc=size=64x64:rate=10", "-f", "lavfi",
                  "-i", "sine=frequency=440:sample_rate=48000", "-t", "12", "-c:v", "libx264", "-preset",
                  "ultrafast", "-g", "10", "-c:a", "aac"]
+    # R27's clip: long enough that its senders never loop inside the case,
+    # at a bitrate a format probe fills quickly.
+    r27 = ff + ["-f", "lavfi", "-i", "testsrc=size=128x72:rate=25", "-f", "lavfi",
+                "-i", "sine=frequency=440:sample_rate=48000", "-c:v", "mpeg2video", "-b:v", "300k", "-g", "12",
+                "-c:a", "mp2", "-b:a", "96k", "-ac", "1"]
     jobs = (
         (mpeg2 + ["-t", "30", "-f", "mpegts", os.path.join(WWW, "long.ts")], "long"),
+        (r27 + ["-t", "400", "-f", "mpegts", os.path.join(WWW, "r27.ts")], "r27"),
         (mpeg2 + ["-t", "12", "-g", "20", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
                   "-hls_segment_filename", os.path.join(WWW, "ts", "s%03d.ts"), os.path.join(WWW, "ts", "v.m3u8")], "ts"),
         (h264 + ["-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
@@ -773,6 +828,10 @@ def routes(names: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
     R["lpl", "/r13b/stream.ts"] = redirect(LAN + "/r13b/real.ts")
     R["lan", "/r13b/real.ts"] = file_route("long.ts", "video/mp2t")
     chan("R13B 302 to the LAN", LPL + "/r13b/stream.ts", lpl)
+    # R27 (D-HOST-23): multicast channels of the public playlist.
+    chan("R27 udp", "udp://%s:%d" % R27_UDP)
+    chan("R27 rtp", "rtp://%s:%d" % R27_RTP)
+    chan("R27 rtp extension", "rtp://%s:%d" % R27_EXT)
     # R19: the local playlist on the LAN.
     lan = []
     R["lan", "/r19/v.m3u8"] = live_route(LAN + "/m/ts/", ts)
@@ -1227,6 +1286,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
+    ap.add_argument("--only", default="", choices=("", "R27"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1257,7 +1317,11 @@ def main() -> int:
     rig = Rig(tree, opts.work, opts.runtime)
     rig.accepts_before = {}
     try:
-        cases(rig, playlists)
+        if opts.only == "R27":
+            rig.parse("pub")
+            r27(rig)
+        else:
+            cases(rig, playlists)
     finally:
         rig.stop()
         left = rig.reap()
@@ -1602,6 +1666,8 @@ def f_gate_37_cases(rig: Rig) -> None:
                 os.unlink(conf)
     # R26 (round 3, G10): what rtsp_flags' allowed class rests on, observed.
     r26(rig)
+    # R27 (D-HOST-23): an rtp channel plays again, observed at the sink.
+    r27(rig)
 
 
 class Account:
@@ -2011,6 +2077,551 @@ def r26_player(rig: Rig, label: str, extra: tuple, value: str, gone: str) -> Non
               % (code(zapped), len(refusal), len(listen_path), len(connects), len(lines)))
     for line in (refusal[:1] + listen_path[:1]):
         print("NOTE %s log: %s" % (label, line[:240]), flush=True)
+
+
+# ------------------------------------------------------------------ R27
+
+def proc_addr(text: str) -> str:
+    """A local or remote address of a /proc/net socket table row, as
+    `address:port`: the kernel prints each 32-bit word of the address in
+    host order (`0100007F:1F90` is 127.0.0.1:8080 here)."""
+    addr, _, port = text.rpartition(":")
+    try:
+        raw = b"".join(bytes.fromhex(addr[i:i + 8])[::-1] for i in range(0, len(addr), 8))
+        host = socket.inet_ntop(socket.AF_INET if len(raw) == 4 else socket.AF_INET6, raw)
+        return "%s:%d" % (host, int(port, 16))
+    except (ValueError, OSError):
+        return text
+
+
+INET_TABLES = (("udp", True), ("tcp", True), ("raw", False), ("udp6", False), ("tcp6", False), ("raw6", False))
+
+
+def inet_rows() -> list[tuple[str, str, str]] | None:
+    """Every socket of this network namespace's UDP, TCP and raw tables,
+    IPv4 and IPv6: (table, local address:port, inode). None when the udp or
+    tcp table cannot be read, so a reading that could not be made is never
+    read as no socket."""
+    out = []
+    for table, needed in INET_TABLES:
+        try:
+            with open("/proc/net/" + table) as fh:
+                rows = fh.read().splitlines()[1:]
+        except OSError:
+            if needed:
+                return None
+            continue
+        for row in rows:
+            cols = row.split()
+            if len(cols) > 9:
+                out.append((table, proc_addr(cols[1]), cols[9]))
+    return out
+
+
+def socket_inodes(pid: int) -> set[str]:
+    """The inode of every socket among `pid`'s open descriptors."""
+    out = set()
+    try:
+        names = os.listdir("/proc/%d/fd" % pid)
+    except OSError:
+        return out
+    for name in names:
+        try:
+            link = os.readlink("/proc/%d/fd/%s" % (pid, name))
+        except OSError:
+            continue
+        if link.startswith("socket:["):
+            out.add(link[8:-1])
+    return out
+
+
+def inet_sockets(pids: list[int]) -> frozenset | None:
+    """The inet sockets the processes `pids` hold now, as (table, local
+    address:port): the socket tables joined to the processes' own
+    descriptors by inode. None when the tables cannot be read."""
+    rows = inet_rows()
+    if rows is None:
+        return None
+    held: set[str] = set()
+    for pid in pids:
+        held |= socket_inodes(pid)
+    return frozenset((table, local) for table, local, inode in rows if inode in held)
+
+
+class SocketCensus:
+    """R27's observer of what the player binds: the inet sockets of the
+    watched pids (inet_sockets), read every 10 ms on a thread of this
+    process from construction until stop(), which reads once more. `changes`
+    is every distinct reading with the time it was first made, so a check
+    can ask what was held over a stretch; `reads` counts the readings that
+    could be made. A socket held for less than one interval can be missed:
+    MEASURED on FFmpeg n9.1, the rtp demuxer's first open (it reads one
+    datagram and closes) was seen for one reading in some runs and for none
+    in others, and its second open is held for as long as the file plays."""
+
+    def __init__(self) -> None:
+        self.pids: list[int] = []
+        self.changes: list[tuple[float, frozenset]] = []
+        self.reads = 0
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self.poll, daemon=True)
+        self.thread.start()
+
+    def watch(self, pid: int) -> None:
+        with LOCK:
+            if pid not in self.pids:
+                self.pids.append(pid)
+
+    def read(self) -> None:
+        with LOCK:
+            pids = list(self.pids)
+        held = inet_sockets(pids)
+        if held is None:
+            return
+        with LOCK:
+            self.reads += 1
+            if not self.changes or self.changes[-1][1] != held:
+                self.changes.append((time.monotonic(), held))
+
+    def poll(self) -> None:
+        while not self.done.is_set():
+            self.read()
+            self.done.wait(0.01)
+
+    def since(self, start: float) -> list[frozenset]:
+        """Every reading that held at `start` or was made after it."""
+        with LOCK:
+            changes = list(self.changes)
+        out = [held for t, held in changes if t >= start]
+        before = [held for t, held in changes if t < start]
+        return before[-1:] + out
+
+    def now(self) -> frozenset:
+        with LOCK:
+            return self.changes[-1][1] if self.changes else frozenset()
+
+    def stop(self) -> int:
+        self.done.set()
+        self.thread.join(2.0)
+        self.read()
+        with LOCK:
+            return self.reads
+
+
+ETH_P_ALL, ETH_P_IP, ETH_P_IPV6 = 0x0003, 0x0800, 0x86DD
+SOL_PACKET, PACKET_STATISTICS = 263, 6
+
+
+class PacketCapture:
+    """R27's observer of what the player sends: an AF_PACKET socket for
+    every protocol on every interface of this namespace, read on a thread of
+    this process from construction until stop(). Each frame is filed by what
+    it is: a UDP datagram under (source address, source port, destination
+    address, destination port), anything else under its IP protocol number
+    or its ethertype. A datagram on loopback is seen twice, once leaving and
+    once arriving, so the counts are frames, not datagrams. `drops` is the
+    kernel's own count of frames this socket could not be given (None when
+    it could not be read): a capture that dropped one proves nothing about
+    what it did not see."""
+
+    def __init__(self) -> None:
+        self.flows: dict[tuple[str, int, str, int], int] = {}
+        self.other: dict[str, int] = {}
+        self.frames = 0
+        self.drops: int | None = None
+        self.error = ""
+        self.done = threading.Event()
+        self.sock = None
+        try:
+            self.sock = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(ETH_P_ALL))
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+            self.sock.settimeout(0.2)
+        except OSError as error:
+            self.error = "%s" % error
+            self.done.set()
+        self.thread = threading.Thread(target=self.read, daemon=True)
+        self.thread.start()
+
+    def file(self, proto: int, data: bytes) -> None:
+        if proto == ETH_P_IP and len(data) >= 20:
+            ihl = (data[0] & 0x0F) * 4
+            if data[9] == 17 and len(data) >= ihl + 4:
+                sport, dport = struct.unpack("!HH", data[ihl:ihl + 4])
+                key = (socket.inet_ntoa(data[12:16]), sport, socket.inet_ntoa(data[16:20]), dport)
+                self.flows[key] = self.flows.get(key, 0) + 1
+                return
+            name = "ip protocol %d" % data[9]
+        elif proto == ETH_P_IPV6 and len(data) >= 44:
+            if data[6] == 17:
+                sport, dport = struct.unpack("!HH", data[40:44])
+                key = (socket.inet_ntop(socket.AF_INET6, data[8:24]), sport,
+                       socket.inet_ntop(socket.AF_INET6, data[24:40]), dport)
+                self.flows[key] = self.flows.get(key, 0) + 1
+                return
+            name = "ipv6 next header %d" % data[6]
+        else:
+            name = "ethertype 0x%04x" % proto
+        self.other[name] = self.other.get(name, 0) + 1
+
+    def read(self) -> None:
+        while self.sock is not None and not self.done.is_set():
+            try:
+                data, addr = self.sock.recvfrom(128)
+            except socket.timeout:
+                continue
+            except OSError as error:
+                self.error = "%s" % error
+                break
+            with LOCK:
+                self.frames += 1
+                self.file(addr[1], data)
+
+    def seen(self, sport: int, dport: int) -> int:
+        with LOCK:
+            return sum(n for (_, sp, _, dp), n in self.flows.items() if sp == sport and dp == dport)
+
+    def stop(self) -> None:
+        self.done.set()
+        self.thread.join(2.0)
+        if self.sock is not None:
+            try:
+                _, self.drops = struct.unpack("II", self.sock.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8))
+            except OSError:
+                self.drops = None
+            self.sock.close()
+
+
+def group_socket(group: tuple[str, int]) -> socket.socket:
+    """A UDP socket bound to a multicast group's own address and port and
+    joined to it on loopback, as the player's sockets are bound."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(group)
+    s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(group[0]) + socket.inet_aton(LO_IP))
+    return s
+
+
+class ExtensionSender:
+    """R27's third sender, a thread of this process: every RTP datagram
+    ffmpeg sends to R27_RTP, sent on to R27_EXT from port 15008 with a
+    header extension added. ffmpeg's rtp muxer cannot write one. The header
+    grows from twelve bytes to twenty: the first byte's X bit is set (0x80
+    becomes 0x90), and the extension is `be de 00 01` (profile, one word)
+    and `47 1f ff 10`, a transport-stream sync byte where a demuxer fed the
+    header would take it for a packet."""
+
+    EXTENSION = bytes((0xBE, 0xDE, 0x00, 0x01, 0x47, 0x1F, 0xFF, 0x10))
+
+    def __init__(self) -> None:
+        self.sent = 0
+        self.error = ""
+        self.done = threading.Event()
+        self.rx = self.tx = None
+        try:
+            self.rx = group_socket(R27_RTP)
+            self.rx.settimeout(0.2)
+            self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.tx.bind((LO_IP, R27_SENDER_PORTS["ext"]))
+            self.tx.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(LO_IP))
+        except OSError as error:
+            self.error = "%s" % error
+            self.done.set()
+        self.thread = threading.Thread(target=self.relay, daemon=True)
+        self.thread.start()
+
+    def relay(self) -> None:
+        while not self.done.is_set():
+            try:
+                data = self.rx.recv(2048)
+            except socket.timeout:
+                continue
+            except OSError as error:
+                self.error = "%s" % error
+                break
+            # RTP version 2 with no extension and no CSRC of its own.
+            if len(data) < 12 or data[0] != 0x80:
+                continue
+            try:
+                self.tx.sendto(bytes((0x90,)) + data[1:12] + self.EXTENSION + data[12:], R27_EXT)
+                self.sent += 1
+            except OSError as error:
+                self.error = "%s" % error
+                break
+
+    def stop(self) -> None:
+        self.done.set()
+        self.thread.join(2.0)
+        for s in (self.rx, self.tx):
+            if s is not None:
+                s.close()
+
+
+# What the MPEG-TS demuxer logs when it is fed bytes that are not its own
+# packets (FFmpeg's demux.c and mpegts.c): none of them is the decoder's, so
+# a stream joined in the middle of a picture logs none.
+R27_DAMAGE = ("Packet corrupt", "PES packet size mismatch", "Continuity check failed")
+
+
+def r27_lists(rig: Rig) -> tuple | None:
+    """The two lists the player's demuxer map holds now, or None."""
+    ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+    if not ok or not isinstance(demuxer, dict):
+        return None
+    return demuxer.get("format_whitelist"), demuxer.get("protocol_whitelist")
+
+
+def r27_player(rig: Rig, census: SocketCensus) -> list[int]:
+    """The live mpv processes of this run, each handed to the census."""
+    live = [pid for pid, what in rig.seen.items() if what == "mpv" and rig.ours(pid) == "mpv"]
+    for pid in live:
+        census.watch(pid)
+    return live
+
+
+def r27(rig: Rig) -> None:
+    label = "R27 rtp"
+    udp_url = "udp://%s:%d" % R27_UDP
+    rtp_url = "rtp://%s:%d" % R27_RTP
+    ext_as_udp = "udp://%s:%d" % R27_EXT
+    rtp_pair = frozenset((("udp", "%s:%d" % R27_RTP), ("udp", "%s:%d" % (R27_RTP[0], R27_RTP[1] + 1))))
+    ext_pair = frozenset((("udp", "%s:%d" % R27_EXT), ("udp", "%s:%d" % (R27_EXT[0], R27_EXT[1] + 1))))
+    udp_one = frozenset((("udp", "%s:%d" % R27_UDP),))
+    # Everything the player may ever hold in this case: the three channels'
+    # own group addresses, each on its port and, for rtp, the next one.
+    groups = rtp_pair | ext_pair | udp_one
+
+    def show(held) -> str:
+        return ", ".join("%s %s" % pair for pair in sorted(held)) or "none"
+
+    # -- the premises: multicast on loopback, the observers, the senders
+    done = [run(argv, timeout=10) for argv in (["ip", "link", "set", "lo", "multicast", "on"],
+                                               ["ip", "route", "replace", "224.0.0.0/4", "dev", "lo"])]
+    rig.check("%s premise: this namespace's loopback carries multicast (the flag is set and 224.0.0.0/4 routes to it)"
+              % label, all(d.returncode == 0 for d in done), "; ".join(d.stderr.strip()[-120:] for d in done))
+    capture = PacketCapture()
+    census = SocketCensus()
+    control = None
+    try:
+        control = group_socket(R27_CONTROL)
+        control.sendto(b"relay rig control", (R27_CONTROL[0], R27_CONTROL[1] + 1))
+    except OSError as error:
+        print("NOTE %s: the control socket failed: %s" % (label, error), flush=True)
+    rig.check("%s premise: the capture is open, and it sees a datagram sent from a socket bound to a group address"
+              " (the control, from port %d)" % (label, R27_CONTROL[1]),
+              capture.error == "" and wait_until(lambda: capture.seen(R27_CONTROL[1], R27_CONTROL[1] + 1) > 0, 3),
+              capture.error or "no frame from port %d of %d seen" % (R27_CONTROL[1], capture.frames))
+    own = inet_sockets([os.getpid()])
+    rig.check("%s premise: the socket census reads this process's own group-bound control socket and its own TCP"
+              " listeners" % label,
+              own is not None and ("udp", "%s:%d" % R27_CONTROL) in own and any(t == "tcp" for t, _ in own),
+              "it read %s" % (show(own) if own is not None else "nothing"))
+    ext = ExtensionSender()
+    clip = os.path.join(WWW, "r27.ts")
+    sender = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-re", "-i", clip, "-map", "0", "-c", "copy"]
+    senders = []
+    for argv in (sender + ["-f", "mpegts", "%s?pkt_size=1316&localport=%d" % (udp_url, R27_SENDER_PORTS["udp"])],
+                 sender + ["-f", "rtp_mpegts", "%s?localrtpport=%d&localrtcpport=%d"
+                           % (rtp_url, R27_SENDER_PORTS["rtp"], R27_SENDER_PORTS["rtcp"])]):
+        senders.append(subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, preexec_fn=no_core))
+    flowing = wait_until(lambda: capture.seen(R27_SENDER_PORTS["udp"], R27_UDP[1]) > 0
+                         and capture.seen(R27_SENDER_PORTS["rtp"], R27_RTP[1]) > 0
+                         and capture.seen(R27_SENDER_PORTS["ext"], R27_EXT[1]) > 0, 10)
+    rig.check("%s premise: the three senders are sending (MPEG-TS over udp, rtp_mpegts, and rtp with a header"
+              " extension), each from its own port" % label, flowing and ext.error == "",
+              "udp %d, rtp %d, extension %d frame(s); %s"
+              % (capture.seen(R27_SENDER_PORTS["udp"], R27_UDP[1]), capture.seen(R27_SENDER_PORTS["rtp"], R27_RTP[1]),
+                 capture.seen(R27_SENDER_PORTS["ext"], R27_EXT[1]), ext.error or "no sender error"))
+    try:
+        r27_steps(rig, label, census, udp_url, rtp_url, ext_as_udp, rtp_pair, ext_pair, udp_one, groups, show)
+    finally:
+        rig.stop()
+        time.sleep(0.3)
+        for proc in senders:
+            proc.terminate()
+        for proc in senders:
+            try:
+                proc.wait(5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(5)
+        ext.stop()
+        time.sleep(0.3)
+        reads = census.stop()
+        capture.stop()
+        if control is not None:
+            control.close()
+    # -- what the player bound, over its whole life
+    with LOCK:
+        held = sorted(set().union(*[h for _, h in census.changes])) if census.changes else []
+    rig.check("%s: every inet socket a player of this case ever held was a UDP socket bound to a channel's own group"
+              " address, on its port or the next one: no wildcard, unicast, TCP or raw socket (%d readings)"
+              % (label, reads), reads > 0 and bool(held) and set(held) <= groups,
+              "it held %s" % show(held))
+    # -- what the player sent: nothing
+    ours = set(R27_SENDER_PORTS[k] for k in ("udp", "rtp", "rtcp", "ext"))
+    with LOCK:
+        flows = dict(capture.flows)
+        other = dict(capture.other)
+        frames = capture.frames
+    foreign = sorted((key, n) for key, n in flows.items()
+                     if key[1] not in ours and (key[1], key[3]) != (R27_CONTROL[1], R27_CONTROL[1] + 1))
+    rig.check("%s: the capture ran from before the player's start until after its stop and dropped no frame"
+              " (%d frames)" % (label, frames), capture.error == "" and capture.drops == 0 and frames > 0,
+              "error %r, drops %r" % (capture.error, capture.drops))
+    rig.check("%s: the player sent no datagram: every UDP datagram captured came from a port of this rig's own"
+              " senders (%d flow(s))" % (label, len(flows)), not foreign and len(flows) >= 4,
+              "; ".join("%s:%d -> %s:%d x%d" % (key + (n,)) for key, n in foreign[:6]) or "too few flows")
+    for key, n in sorted(flows.items()):
+        print("NOTE %s flow: %s:%d -> %s:%d, %d frame(s)" % ((label,) + key + (n,)), flush=True)
+    print("NOTE %s: frames that are not UDP datagrams (the kernel's own group membership reports are ip protocol 2):"
+          " %s" % (label, ", ".join("%s x%d" % item for item in sorted(other.items())) or "none"), flush=True)
+
+
+def r27_steps(rig: Rig, label: str, census: SocketCensus, udp_url: str, rtp_url: str, ext_as_udp: str,
+              rtp_pair: frozenset, ext_pair: frozenset, udp_one: frozenset, groups: frozenset, show) -> None:
+    def on_udp(why: str) -> bool:
+        """Back to a player on the udp channel when the last step ended
+        it, so that each step is judged on its own."""
+        if r27_player(rig, census):
+            return True
+        print("NOTE %s: no player was left %s; starting one on the udp channel again" % (label, why), flush=True)
+        reply = rig.start("pub", "R27 udp")
+        r27_player(rig, census)
+        return first_state(reply) == "playing"
+
+    # A: a start on the udp channel, and the lists every later step is held to.
+    reply = rig.start("pub", "R27 udp")
+    r27_player(rig, census)
+    rig.check("%s premise: a start on the udp multicast channel plays" % label,
+              first_state(reply) == "playing" and rig.playing(), "got %s/%s" % (code(reply), first_state(reply)))
+    pins = r27_lists(rig)
+    rig.check("%s premise: the player's demuxer map holds a format list and a protocol list, and neither names rtp"
+              % label, pins is not None and all(isinstance(v, str) and v and "rtp" not in v.split(",") for v in pins),
+              "it holds %r" % (pins,))
+    print("NOTE %s: the pinned lists, as the player holds them: %r" % (label, pins), flush=True)
+
+    # B: the helper's zap to the rtp channel.
+    since = time.monotonic()
+    zapped = rig.zap("pub", "R27 rtp")
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    ok, route = rig.ipc("get_property", "file-format")
+    route = route if ok else None
+    rig.check("%s: zapped to from the udp channel, the rtp channel plays (time-pos moves)" % label, plays,
+              "got %s; file-format %r; player alive %s" % (code(zapped), route, bool(rig.alive())))
+    print("NOTE %s: the route seen for the rtp channel: file-format %r (`rtp` is FFmpeg's rtp demuxer, mpv 0.42's"
+          " route; `mpegts` is an mpv whose stream layer opens rtp itself)" % (label, route), flush=True)
+    lists = r27_lists(rig)
+    rig.check("%s: while the rtp channel plays the map's lists are that file's own, the format list rtp,mpegts and"
+              " the protocol list rtp,udp" % label, lists == ("rtp,mpegts", "rtp,udp"), "it holds %r" % (lists,))
+    time.sleep(0.5)
+    steady = time.monotonic()
+    time.sleep(1.0)
+    during = census.since(steady)
+    rig.check("%s: while the rtp channel plays the player's only inet sockets are two UDP sockets bound to the group"
+              " address, on the channel's port and the next one" % label,
+              bool(during) and all(held == rtp_pair for held in during),
+              "it held %s" % "; then ".join(show(held) for held in during[:4]))
+    seen = set().union(*census.since(since)) if census.since(since) else set()
+    rig.check("%s: from the zap on the player held no socket but the udp channel's own and that pair" % label,
+              bool(seen) and seen <= (rtp_pair | udp_one), "it held %s" % show(seen))
+
+    # C: the helper's zap back to the udp channel.
+    on_udp("after the rtp zap") if not rig.alive() else None
+    zapped = rig.zap("pub", "R27 udp")
+    rig.check("%s: zapped back to, the udp channel plays" % label, (zapped or {}).get("ok") is True and rig.playing(),
+              "got %s" % code(zapped))
+    lists = r27_lists(rig)
+    rig.check("%s: after the rtp file the map reads the pinned lists again" % label,
+              pins is not None and lists == pins, "it holds %r" % (lists,))
+
+    # D: a stream whose RTP header carries an extension.
+    tap = LogTap(rig.sock)
+    zapped = rig.zap("pub", "R27 rtp extension")
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    ok, ext_route = rig.ipc("get_property", "file-format")
+    time.sleep(4.0)
+    still = rig.playing(4.0)
+    lines = tap.stop()
+    damage = [line for line in lines if any(word in line for word in R27_DAMAGE)]
+    rig.check("%s: the rtp channel whose header carries an extension (first byte 0x90) plays, and goes on playing"
+              % label, tap.ok and plays and still, "got %s; file-format %r" % (code(zapped), ext_route if ok else None))
+    held = census.now()
+    rig.check("%s: and it holds that channel's own pair of group-bound UDP sockets and nothing else" % label,
+              held == ext_pair, "it holds %s" % show(held))
+    if not plays or (ok and ext_route == "rtp"):
+        rig.check("%s: mpv's log of those seconds holds no line of a transport stream fed the header (%s)"
+                  % (label, ", ".join(R27_DAMAGE)), plays and not damage,
+                  "plays %s; %d line(s) of %d, first: %s"
+                  % (plays, len(damage), len(lines), damage[0][:200] if damage else "none"))
+    else:
+        rig.check("%s: (not asserted on this route: file-format %r, so the bytes went through the MPEG-TS demuxer,"
+                  " which logged %d damage line(s))" % (label, ext_route if ok else None, len(damage)), plays)
+
+    # E: ANOTHER client ends the rtp file with a plain load: no helper write
+    # comes between, so what the map holds now is what mpv put back. The
+    # load is the same extension stream handed over as udp://, the control
+    # for D: fed the header, the MPEG-TS demuxer says so.
+    if not rig.alive():
+        on_udp("after the extension channel")
+    before = r27_lists(rig)
+    tap = LogTap(rig.sock)
+    sent, _ = rig.ipc("loadfile", ext_as_udp)
+    plays = bool(sent) and rig.playing()
+    lists = r27_lists(rig)
+    rig.check("%s: an rtp file ended by another client's plain load, with no helper write between, leaves the pinned"
+              " lists in the map (it held %r while the rtp file played)" % (label, before),
+              pins is not None and before == ("rtp,mpegts", "rtp,udp") and plays and lists == pins,
+              "plays %s; it holds %r" % (plays, lists))
+
+    def damaged() -> bool:
+        with LOCK:
+            return any(word in line for line in tap.lines for word in R27_DAMAGE)
+    told = wait_until(damaged, 12)
+    lines = tap.stop()
+    damage = [line for line in lines if any(word in line for word in R27_DAMAGE)]
+    rig.check("%s control: the same extension stream handed to the player as udp:// logs such lines (the tap sees"
+              " them, and the stream carries the extension)" % label, tap.ok and told,
+              "%d line(s) of %d logged" % (len(damage), len(lines)))
+    for line in damage[:1]:
+        print("NOTE %s control log (%d such line(s)): %s" % (label, len(damage), line[:200]), flush=True)
+
+    # F: the helper's zap to the rtp channel again, from a file it did not load.
+    on_udp("after the plain udp load") if not rig.alive() else None
+    zapped = rig.zap("pub", "R27 rtp")
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    rig.check("%s: zapped to again, the rtp channel plays" % label, plays, "got %s" % code(zapped))
+
+    # G: a plain load of the same rtp address, with no per-file options, is
+    # refused against the pinned lists. A failed load ends this player.
+    if not rig.alive():
+        on_udp("after the second rtp zap")
+    tap = LogTap(rig.sock)
+    since = time.monotonic()
+    sent, _ = rig.ipc("loadfile", rtp_url)
+
+    def refused_line() -> bool:
+        with LOCK:
+            return any("not on whitelist" in line for line in tap.lines)
+    wait_until(lambda: refused_line() or not rig.alive(), 10)
+    time.sleep(0.5)
+    moving = bool(rig.alive()) and rig.playing(3.0)
+    lines = tap.stop()
+    refusal = [line for line in lines if "not on whitelist" in line]
+    if route in ("rtp", None):
+        rig.check("%s: another client's plain loadfile of the same rtp address, with no per-file options, is refused"
+                  " against the pinned lists and does not play" % label,
+                  tap.ok and bool(sent) and bool(refusal) and not moving,
+                  "sent %s; %d whitelist line(s) of %d; time-pos moving %s" % (bool(sent), len(refusal), len(lines), moving))
+    else:
+        rig.check("%s: (not asserted on this route: file-format %r, an mpv whose stream layer opens rtp itself; the"
+                  " plain load logged %d whitelist line(s) and time-pos moving reads %s)"
+                  % (label, route, len(refusal), moving), tap.ok and bool(sent))
+    for line in refusal[:1]:
+        print("NOTE %s log: %s" % (label, line[:240]), flush=True)
+    seen = set().union(*census.since(since)) if census.since(since) else set()
+    rig.check("%s: and from that plain load on the player held no socket but those of the file it replaced"
+              % label, seen <= (rtp_pair | udp_one), "it held %s" % show(seen))
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:

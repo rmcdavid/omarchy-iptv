@@ -2138,7 +2138,21 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # no range refusal, the player listened on 11.0.0.1:18557): every check of
 # rounds 1 to 3 stayed green on it. The tree 258 passed (docs/QA-RESULTS.md,
 # "F-GATE-37", "Round 3's recheck, settled").
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-258}
+# 258 -> 281 on 2026-12-11 (D-HOST-23, the lead's call J5): R27's 23, an
+# rtp:// multicast channel played through the helper's own loadfile inside
+# the rig's namespace -- zapped to from a udp channel it plays, with that
+# file's own two lists in the map, two UDP sockets bound to the group and
+# nothing else, and no datagram sent; a stream whose RTP header carries an
+# extension plays with no damage line where the same stream as udp:// logs
+# them; after another client's plain load the lists are the pins again, and
+# a plain loadfile of the rtp address is refused. On 9897c165's helper 273
+# passed, 8 failed, all R27's. Resealed exports of the tree, R27 alone (25
+# checks with the teardown's two): the format pair dropped, 17 passed, 8
+# failed; the protocol pair dropped, 17 and 8; the lists written into the
+# map before the load instead of on the loadfile, 23 and 2 (the pins not
+# back after a plain load, and a plain rtp load playing). The tree 281
+# passed (docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42").
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-281}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
