@@ -22,6 +22,49 @@ def fallback_channel_name(url: str, default: str) -> str:
 _NAME_URL_SHAPE = re.compile(r"[a-z][a-z0-9+.-]*://|(?:rtp|udp|rtsp|mms):", re.I | re.A)
 
 
+# D-QA-20: what may stand before a URL-shaped name's scheme and still leave
+# it URL-shaped -- the reader's whitespace and the code points that draw as
+# nothing (Model.nameShapeStart: isUrlSpaceAt and isHostInvisibleCode).
+_NAME_LEAD_SKIP = frozenset(URL_SPACE_CHARS).union(
+    chr(code) for first, last in HOST_INVISIBLE_RANGES for code in range(first, last + 1))
+_NAME_SCHEME_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+_NAME_SCHEME_REST = frozenset("0123456789+-.")
+
+
+def name_shape_start(text: str) -> int:
+    """Model.nameShapeStart: the index past a leading run of whitespace and
+    invisible code points. D-QA-21: a candidate that is nothing but that run
+    draws as nothing and is read as empty (shown_name)."""
+    start = 0
+    while start < len(text) and text[start] in _NAME_LEAD_SKIP:
+        start += 1
+    return start
+
+
+def name_url_shaped(text: str) -> bool:
+    """Model.looksLikeUrl (D-QA-02, D-QA-20): a scheme and `://`, or one of
+    the four slash-less schemes, at the first character past any leading
+    whitespace and invisible code points."""
+    return _NAME_URL_SHAPE.match(text, name_shape_start(text)) is not None
+
+
+def name_holds_url(text: str) -> bool:
+    """Model.holdsUrlMark (D-QA-20): a `://` anywhere whose run of scheme
+    characters holds an ASCII letter. find and a walk back over each mark's
+    own run, so linear."""
+    at = text.find("://")
+    while at != -1:
+        back = at - 1
+        while back >= 0:
+            if text[back] in _NAME_SCHEME_LETTERS:
+                return True
+            if text[back] not in _NAME_SCHEME_REST:
+                break
+            back -= 1
+        at = text.find("://", at + 3)
+    return False
+
+
 def shown_name(channel: dict[str, Any], position: int) -> str:
     """The name the guide row shows for a cached channel: Model.displayName's
     mirror (D-PLY-63), run with it over one shared fixture (display-names,
@@ -32,11 +75,20 @@ def shown_name(channel: dict[str, Any], position: int) -> str:
     that to the word and the row's position. The player's title, the stash
     a reattaching shell labels the bar from, and the reply's `name` all take
     this, so a name of U+FEFF alone no longer titles the player with
-    nothing beside a row that reads its tvg-name."""
+    nothing beside a row that reads its tvg-name. D-QA-20: a candidate that
+    holds an address past its start is the second choice, behind one that
+    holds none and ahead of the word. D-QA-21: a candidate of only
+    whitespace and invisible code points is read as empty."""
+    second = ""
     for key in ("name", "tvgName"):
         text = str(channel.get(key) or "").lstrip(URL_SPACE_CHARS + "-").rstrip(URL_SPACE_CHARS)
-        if text and not _NAME_URL_SHAPE.match(text):
+        if name_shape_start(text) == len(text) or name_url_shaped(text):
+            continue
+        if not name_holds_url(text):
             return text
+        second = second or text
+    if second:
+        return second
     return GENERATED_NAME_FORMAT % position if position > 0 else GENERATED_NAME_WORD + " ?"
 
 
@@ -411,6 +463,18 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
         relay = {key: source[key] for key in ("host", "port", "loopback", "local", "class") if key in source}
     else:
         relay = {"origin": ORIGIN_USER, "host": url_host(url), "port": url_port(url)}
+    # D-PLY-110 (2026-12-12; the lead's call J21 under the owner's standing
+    # authority of 2026-11-09): the player is handed the scheme in lower
+    # case, the form every rule above judged it in. mpv and FFmpeg compare a
+    # scheme exactly, so an address written `RTP://` was admitted, given the
+    # rtp load's two lists and then failed at `Protocol not found`
+    # (MEASURED by D-HOST-23's route recheck); each other scheme in
+    # capitals met its own exact comparison the same way (READ). Everything
+    # after the scheme is handed over byte for byte, and the cache keeps
+    # the address as written.
+    written = written_scheme(url)
+    if written:
+        url = written + url[len(written):]
     # D-SINK-102: a header that would address the relay, not the server.
     dropped = [key for key in headers if str(key).lower() in RELAY_HEADER_NAMES]
     for key in dropped:
@@ -451,7 +515,106 @@ def tls_properties_safe(verify: Any, option_count: Any, unpinned: Any) -> bool:
     return True
 
 
-def demuxer_tls_unsafe(options: Any) -> int | None:
+def written_scheme(url: str) -> str:
+    """The scheme of `url` as the gate reads it (stream_scheme: lower case),
+    when the address BEGINS with it and a colon as written, in any letter
+    case; "" otherwise. D-PLY-110 and D-HOST-24 (2026-12-12). The URL
+    library skips spaces in front of an address and deletes a TAB, CR and LF
+    anywhere before it reads a scheme, and neither mpv nor FFmpeg does, so a
+    scheme it reads out of anything but the address's own first characters
+    is not one the player would read. Letters are compared by FFmpeg's fold
+    (ascii_fold); the library admits only ASCII in a scheme."""
+    scheme = stream_scheme(url)
+    if not scheme or ascii_fold(url[:len(scheme) + 1]) != scheme + ":":
+        return ""
+    return scheme
+
+
+def scheme_load_lists(scheme: str) -> tuple[str, str] | None:
+    """(format list, protocol list) the demuxer map holds while a file of
+    `scheme` plays that the helper's own loadfile started without pinning its
+    transport, or None for a scheme whose load carries no list of its own:
+
+    - rtp: MPV_RTP_FORMATS and MPV_RTP_PROTOCOLS, both in place of the pins
+      (D-HOST-23);
+    - rtsp: the pinned format list, and the pinned protocols with
+      MPV_RTSP_PROTOCOLS added (D-SINK-55).
+
+    One definition, read by the load (channel_load_options) and by the
+    probe's read-back of a player that is playing (playing_own_lists), so
+    what the probe accepts cannot drift from what the load sends
+    (D-HOST-24, 2026-12-12)."""
+    if scheme == "rtp":
+        return (MPV_RTP_FORMATS, MPV_RTP_PROTOCOLS)
+    if scheme == "rtsp":
+        return (MPV_FORMAT_WHITELIST, "%s,%s" % (MPV_PROTOCOL_WHITELIST, MPV_RTSP_PROTOCOLS))
+    return None
+
+
+def own_load_lists(path: Any) -> tuple[str, str] | None:
+    """scheme_load_lists for the address `path`, by its scheme and nothing
+    else of it; None for anything that is not text, which is how a player
+    with nothing playing answers (mpv's `path` is then unavailable), for an
+    address that does not begin with its scheme as written (written_scheme),
+    and for one whose scheme is not followed by `://` (the settle of the
+    build's recheck, the lead's call J23): the gate admits an address only
+    with a host (is_stream_url), so the helper has loaded none without it,
+    and `rtp:x` had read as the helper's own rtp file. Nothing here can
+    raise: stream_scheme answers "" for an address the URL library cannot
+    read."""
+    if not isinstance(path, str):
+        return None
+    scheme = written_scheme(path)
+    if path[len(scheme):len(scheme) + 3] != "://":
+        return None
+    return scheme_load_lists(scheme)
+
+
+def playing_own_lists(client: MpvIpc, options: Any) -> tuple[str, str] | None:
+    """The two lists of the helper's own load of the file NOW PLAYING, when
+    the demuxer map `options` holds exactly them, both; None otherwise.
+
+    D-HOST-24 (2026-12-12; the lead's calls J17 and J18 under the owner's
+    standing authority of 2026-11-09). The helper's loadfile of an rtp or
+    rtsp address replaces or widens a pinned list for that file alone, and
+    the map reads that way for as long as the file plays. A `player probe`
+    in that time counted the file's own lists as two pins not held (one for
+    rtsp), wrote the pins over them, marked the player and answered
+    `migrated`, and the shell then reloaded the channel at every reattach
+    (MEASURED on a real player by both rechecks of D-HOST-23's build,
+    2026-12-12). So the probe's reading accepts, beside the pins, this one
+    other pair, decided from the scheme of the player's `path`:
+
+    - both lists together. One list of the file's own beside one pin is no
+      load of the helper's, and is counted as before;
+    - only for the file that is playing: the rtp lists while an https file
+      plays, or while nothing does, are counted as before;
+    - exactly: a list with one more name, or its names in another order, is
+      counted as before.
+
+    `path` is a credentialed URL. It is asked only when the map already
+    holds one of the pairs scheme_load_lists names, so a player nobody
+    changed is asked for it only while the helper's own rtp or rtsp file
+    plays; its scheme is taken here and nothing else of it is kept, logged
+    or returned. A read mpv refuses (nothing playing) accepts nothing.
+
+    What this accepts by scheme alone (J17): the widened protocol list for
+    ANY rtsp file, the one of a playlist that is not local among them, whose
+    own load pinned its transport and carried the pins. Such a list was put
+    there by another client of the socket and changes nothing of the file
+    already open; the next load writes the pins before it sends anything
+    (assert_tls_verification, which never reads this)."""
+    if not isinstance(options, dict):
+        return None
+    held = (options.get(MPV_DEMUXER_FORMATS_KEY), options.get(MPV_DEMUXER_WHITELIST_KEY))
+    if held not in [scheme_load_lists(scheme) for scheme in OWN_LIST_SCHEMES]:
+        return None
+    ok, path = client.try_command("get_property", MPV_PATH_PROP)
+    own = own_load_lists(path) if ok else None
+    return own if own == held else None
+
+
+def demuxer_tls_unsafe(options: Any, own: tuple[str, str] | None = None) -> int | None:
     """How many entries of a `demuxer-lavf-o` map undo or weaken certificate
     verification (D-SINK-43), or None when the reading is not a map.
 
@@ -472,17 +635,66 @@ def demuxer_tls_unsafe(options: Any) -> int | None:
     MPV_FORMAT_WHITELIST, without which an IMF answer listens; and D-SINK-64:
     a `seg_format_options` key counts one, because what it carries reaches
     the HLS segment's demuxer past every word of the token filter.
+
+    D-SINK-121 (2026-12-11): and FFmpeg n9.1's `prefer_libcurl`, whatever it
+    holds (DEMUXER_FORMAT_FORBIDDEN says why that set). secure_player removes
+    it before every load and on adoption; a player that keeps it is not
+    loaded into. [Round 2, 2026-12-11: that held for the lower-case spelling
+    alone, and FFmpeg reads the key ignoring ASCII case; see
+    demuxer_key_unsafe, which every entry is now judged by.]
+
+    D-HOST-24 (2026-12-12, J17): `own`, which only the probe's reading of a
+    playing player hands over (playing_own_lists), is the (format list,
+    protocol list) of the helper's own load of the file now playing. When
+    the map holds exactly that pair the two lists count nothing; in every
+    other case each is held to its pin, as before a load it always is.
+    Every other entry is judged the same either way.
     """
     if not isinstance(options, dict):
         return None
-    count = 0 if options.get(MPV_DEMUXER_WHITELIST_KEY) == MPV_PROTOCOL_WHITELIST else 1
-    count += 0 if options.get(MPV_DEMUXER_FORMATS_KEY) == MPV_FORMAT_WHITELIST else 1
+    count = 0
+    if own is None or (options.get(MPV_DEMUXER_FORMATS_KEY), options.get(MPV_DEMUXER_WHITELIST_KEY)) != own:
+        count += 0 if options.get(MPV_DEMUXER_WHITELIST_KEY) == MPV_PROTOCOL_WHITELIST else 1
+        count += 0 if options.get(MPV_DEMUXER_FORMATS_KEY) == MPV_FORMAT_WHITELIST else 1
     for key, value in options.items():
-        if key in DEMUXER_TLS_ON and value != "1":
-            count += 1
-        elif key in DEMUXER_TLS_FORBIDDEN or key in DEMUXER_FORMAT_FORBIDDEN:
+        if demuxer_key_unsafe(key, value):
             count += 1
     return count
+
+
+def demuxer_key_unsafe(key: Any, value: Any) -> bool:
+    """Whether one entry of a `demuxer-lavf-o` map is counted by the read-back
+    and removed by secure_player, judged by the key's ASCII-folded form
+    (D-SINK-121 and D-SINK-122, 2026-12-11, the lead's call under the owner's
+    standing authority of 2026-11-09). FFmpeg's options dictionary compares
+    keys ignoring ASCII case (av_dict_get, and av_dict_set's replacement),
+    and mpv hands it its network options first and this map after them, so:
+
+    - a key that folds to a forbidden one is unsafe in any spelling.
+      `PREFER_LIBCURL` chose the libcurl protocol as the lower-case key does
+      (measured, relay rig R22), and
+      `HTTP_PROXY` replaced the relay's per-file `http_proxy` and was itself
+      read by nothing, so the HLS demuxer's opens went out with no proxy
+      (measured, relay rig R23). It is removed under its own spelling, which
+      is how mpv's `change-list remove` matches a key (exactly);
+    - a key that folds to a pinned one (DEMUXER_PINNED_KEYS) but is spelled
+      otherwise is a case shadow, unsafe whatever it holds: in a map written
+      in another order than the launch argv's it would take the pin's place
+      in FFmpeg's dictionary, where no option reads that spelling, while
+      the map still read as pinned. So a list shadow leaves FFmpeg no
+      protocol or format list at all, whatever it holds (measured,
+      D-SINK-123), and a TLS shadow leaves FFmpeg's own default;
+    - and, as since D-SINK-43, `tls_verify` or `verify` other than "1".
+
+    Keys only are judged; the caller counts or removes, and neither prints
+    a key or a value (rule 5)."""
+    name = str(key)
+    folded = ascii_fold(name)
+    if folded in DEMUXER_PINNED_KEYS and folded != name:
+        return True
+    if name in DEMUXER_TLS_ON and value != "1":
+        return True
+    return folded in DEMUXER_TLS_FORBIDDEN or folded in DEMUXER_FORMAT_FORBIDDEN
 
 
 def profile_option_bases(by_name: dict[str, Any], name: str, seen: set[str] | None = None) -> set[str]:
@@ -555,6 +767,49 @@ def read_profile_threats(client: MpvIpc) -> int | None:
 
 # D-SINK-102: mpv's name for the relay pin, as a property.
 MPV_HTTP_PROXY_PROP = "http-proxy"
+# D-SINK-120: mpv 0.42's switch for its libcurl network backend, as a
+# property, and the error an mpv without the backend answers a read with.
+MPV_CURL_PROP = "curl-enabled"
+MPV_NO_PROPERTY = "property not found"
+
+
+def read_curl_backend(client: MpvIpc) -> int | None:
+    """D-SINK-120: 0 when this player's http and https loads go through
+    FFmpeg, 1 when they would go through mpv's own libcurl backend, None when
+    that cannot be established.
+
+    mpv 0.42 serves http, https, ftp and ftps through libcurl unless
+    `curl-enabled` is off, HLS and DASH segment opens included. libcurl
+    reads the environment's proxy names in both cases (FFmpeg reads the
+    lowercase ones only, which the spawn removes), so an uppercase NO_PROXY
+    sent a redirect past the relay (measured on 0.42.0: the relay rig's R10),
+    and nothing FFmpeg is configured with -- the protocol list, the
+    demuxer's TLS keys -- reaches a libcurl transfer. So the backend is
+    turned off before every load (secure_player) and read back here, as
+    D-SINK-16's readings are. Measured on 0.42.0 over IPC: the set takes
+    effect at the next load, the property reads back False, and
+    `option-info/curl-enabled/set-from-commandline` stays False after it.
+
+    An mpv that has no such property (0.41 and older, or a build without
+    libcurl) answers MPV_NO_PROPERTY and reads 0: it has no backend to turn
+    off. Any other failed read is None, which the caller refuses.
+
+    No launch of this build sets the option on the command line (it is not
+    in the pin block, and a user's token for it is refused), so it is always
+    one a per-file profile of the user's may replace at the load, after this
+    read: such a profile that names it, or an `include`, is counted
+    (per_file_profile_threats), and the option's set-from-commandline flag
+    is not asked."""
+    reply = client.request(["get_property", MPV_CURL_PROP])
+    error = reply.get("error")
+    if error == MPV_NO_PROPERTY:
+        return 0
+    if error != "success" or not isinstance(reply.get("data"), bool):
+        return None
+    if reply.get("data") is not False:
+        return 1
+    ok, profiles = client.try_command("get_property", "profile-list")
+    return per_file_profile_threats(profiles if ok else None, [MPV_CURL_PROP])
 
 
 def relay_proxy_held(value: Any, relay_port: Any) -> bool:
@@ -589,7 +844,7 @@ def relay_proxy_url(token: str, relay_port: int) -> str:
     return "http://%s:%s@%s:%d" % (RELAY_USER, token, RELAY_HOST, relay_port)
 
 
-def read_tls_state(client: MpvIpc, relay_port: int | None = None) -> tuple[Any, Any, Any]:
+def read_tls_state(client: MpvIpc, relay_port: int | None = None, playing: bool = False) -> tuple[Any, Any, Any]:
     """The D-SINK-16 readings, taken OFF the player.
 
     Read back rather than inferred from a set_property reply, because a
@@ -620,13 +875,27 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None) -> tuple[Any, 
     arrives. A player launched without the pin, every release through
     0.19.x, reads one here and is replaced rather than fed. No value is
     logged or returned: the per-file form carries a token.
+
+    D-SINK-120 (2026-12-08): and a sixth, mpv 0.42's libcurl network backend
+    still on, or a per-file profile that could turn it back on
+    (read_curl_backend); an mpv without the backend reads 0.
+
+    D-HOST-24 (2026-12-12; the lead's calls J17 and J19 under the owner's
+    standing authority of 2026-11-09): `playing` is the probe's reading
+    (migrate_tls), of a player in which a file the helper loaded may be
+    playing: the demuxer map's two lists then read as held when they are
+    the pins OR exactly the pair that file's own load carries
+    (playing_own_lists). Before a load it is False and the lists must be
+    the pins, whatever is playing: the load itself puts a file's own lists
+    on top of a map this has read as pinned.
     """
     ok, verify = client.try_command("get_property", MPV_TLS_VERIFY_PROP)
     verify = verify if ok and isinstance(verify, bool) else None
     ok, options = client.try_command("get_property", MPV_STREAM_OPTS_PROP)
     count = len(options) if ok and isinstance(options, dict) else None
     ok, demuxer = client.try_command("get_property", MPV_DEMUXER_OPTS_PROP)
-    demuxer_unsafe = demuxer_tls_unsafe(demuxer) if ok else None
+    own = playing_own_lists(client, demuxer) if ok and playing else None
+    demuxer_unsafe = demuxer_tls_unsafe(demuxer, own) if ok else None
     # mpv's JSON IPC answers this choice as the boolean False for `no` (and
     # True for `yes`, the string "auto" for auto: measured on 0.41.0), so the
     # one safe reading is False itself -- not the string, which mpv never sends.
@@ -652,14 +921,24 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None) -> tuple[Any, 
     threats = read_profile_threats(client)
     ok, proxy = client.try_command("get_property", MPV_HTTP_PROXY_PROP)
     proxy_off = (0 if relay_proxy_held(proxy, relay_port) else 1) if ok and isinstance(proxy, str) else None
-    parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off)
+    # D-SINK-120: and a sixth, mpv 0.42's libcurl backend (read_curl_backend).
+    parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off, read_curl_backend(client))
     unpinned = None if any(part is None for part in parts) else sum(parts)
     return verify, count, unpinned
 
 
-def secure_player(client: MpvIpc) -> None:
+def secure_player(client: MpvIpc, playing: bool = False) -> None:
     """The writes that make a player hold the TLS pins over IPC. Their replies
     are not consulted: the read-back that follows is the judge.
+
+    D-HOST-24 (2026-12-12; the lead's call J20 under the owner's standing
+    authority of 2026-11-09): for the probe (`playing`), which acts on a
+    player while a file may be playing, the two lists are left alone when
+    they read as that file's own load left them (playing_own_lists), so a
+    probe that has to act for another reason does not take the playing
+    rtp or rtsp file's lists away; everything else is written as below.
+    Before a load (`playing` False) both pins are written whatever is
+    playing, as they always were (J19).
 
     `tls-verify` and `stream-lavf-o` are set unconditionally, as D-SINK-16
     always did. demuxer-lavf-o loses only its unsafe KEYS -- the user's other
@@ -672,19 +951,26 @@ def secure_player(client: MpvIpc) -> None:
     this weakens the pins of a player that already holds them."""
     client.try_command("set_property", MPV_TLS_VERIFY_PROP, True)
     client.try_command("set_property", MPV_STREAM_OPTS_PROP, {})
+    # D-SINK-120: FFmpeg's network stack, the one every pin was measured on.
+    # An mpv without the libcurl backend refuses the name, which is the same
+    # outcome; read_curl_backend is the judge.
+    client.try_command("set_property", MPV_CURL_PROP, False)
     ok, options = client.try_command("get_property", MPV_DEMUXER_OPTS_PROP)
     if ok and isinstance(options, dict):
+        # D-SINK-121 and D-SINK-122: judged by the key's ASCII-folded form,
+        # removed under its own spelling (demuxer_key_unsafe).
         for key, value in options.items():
-            if ((key in DEMUXER_TLS_ON and value != "1") or key in DEMUXER_TLS_FORBIDDEN
-                    or key in DEMUXER_FORMAT_FORBIDDEN):
+            if demuxer_key_unsafe(key, value):
                 client.try_command("change-list", MPV_DEMUXER_OPTS_PROP, "remove", key)
         # D-SINK-55: `append` replaces that one key and keeps the user's
         # others; the comma-separated value is taken whole (measured). The
-        # same for D-SINK-62's format list.
-        for key, wanted in ((MPV_DEMUXER_WHITELIST_KEY, MPV_PROTOCOL_WHITELIST),
-                            (MPV_DEMUXER_FORMATS_KEY, MPV_FORMAT_WHITELIST)):
-            if options.get(key) != wanted:
-                client.try_command("change-list", MPV_DEMUXER_OPTS_PROP, "append", "%s=%s" % (key, wanted))
+        # same for D-SINK-62's format list. D-HOST-24: not over the playing
+        # file's own pair, for the probe.
+        if not playing or playing_own_lists(client, options) is None:
+            for key, wanted in ((MPV_DEMUXER_WHITELIST_KEY, MPV_PROTOCOL_WHITELIST),
+                                (MPV_DEMUXER_FORMATS_KEY, MPV_FORMAT_WHITELIST)):
+                if options.get(key) != wanted:
+                    client.try_command("change-list", MPV_DEMUXER_OPTS_PROP, "append", "%s=%s" % (key, wanted))
     ok, mode = client.try_command("get_property", MPV_AUTO_PROFILES_PROP)
     if not ok or mode is not False:
         client.try_command("set_property", MPV_AUTO_PROFILES_PROP, "no")
@@ -761,8 +1047,17 @@ def migrate_tls(client: MpvIpc, relay_port: int | None = None) -> dict[str, Any]
     because that load is what replaces the connection. Fail-safe both ways: a mark that cannot be
     set leaves this answering exactly as it did before (this probe still says
     `migrated`), and a mark that cannot be read reads "not marked".
+
+    D-HOST-24 (2026-12-12; the lead's calls J17 and J20 under the owner's
+    standing authority of 2026-11-09): the three calls below are the only
+    ones that read a player as PLAYING. The lists of the helper's own rtp or
+    rtsp load, which the map holds while that file plays, are neither
+    counted nor written over (playing_own_lists), so a probe during such a
+    channel answers that nothing had to change, where it answered `migrated`
+    and the shell reloaded the channel at every reattach. The mark and
+    `migrated` mean what they did.
     """
-    verify, count, unpinned = read_tls_state(client, relay_port)
+    verify, count, unpinned = read_tls_state(client, relay_port, playing=True)
     if tls_properties_safe(verify, count, unpinned):
         return {"verify": verify, "optionCount": count, "unpinned": unpinned, "migrated": read_tls_mark(client)}
     # Before the writes, so that a probe cut off between them and its reply
@@ -770,8 +1065,8 @@ def migrate_tls(client: MpvIpc, relay_port: int | None = None) -> dict[str, Any]
     # fail costs nothing, because that player reads unsafe and is stopped.
     if not set_tls_mark(client):
         log("player probe: could not mark the player as migrated")
-    secure_player(client)
-    verify, count, unpinned = read_tls_state(client, relay_port)
+    secure_player(client, playing=True)
+    verify, count, unpinned = read_tls_state(client, relay_port, playing=True)
     return {"verify": verify, "optionCount": count, "unpinned": unpinned, "migrated": True}
 
 
@@ -1159,6 +1454,31 @@ def channel_load_options(target: dict[str, Any], default_agent: str, proxy: str 
       demuxer-lavf-o is applied after the network options and beat a user's
       own demuxer key (measured), and NOT the rtp,udp addition: interleaved
       rtsp needs neither (measured playing without them).
+    - for an rtp:// address (D-HOST-23, 2026-12-11; the lead's calls J1 and
+      J2 under the owner's standing authority of 2026-11-09), a cached
+      channel's or a typed `--url`'s alike:
+      `demuxer-lavf-o-append=format_whitelist=rtp,mpegts` and
+      `demuxer-lavf-o-append=protocol_whitelist=rtp,udp` (MPV_RTP_FORMATS,
+      MPV_RTP_PROTOCOLS), in that order. mpv 0.42 hands an rtp: address to
+      FFmpeg's rtp demuxer by name, which the pinned format list refuses, so
+      the channel no longer played (MEASURED: "Format not on whitelist").
+      Each `-append` REPLACES the pinned list of that key for this file, and
+      mpv puts the pins back when the file ends (MEASURED: the map reads the
+      pins again, and an rtp address loaded with no per-file options is
+      refused). The lists are tight: the load reaches the rtp demuxer, the
+      rtp protocol and the udp protocol beneath it and nothing else, and on
+      an mpv 0.41 host, whose stream layer opens the address itself, the
+      MPEG-TS demuxer the bytes probe as (READ, not measured: mpv 0.41 is
+      not installed here). What the load opens, holds and sends on mpv 0.42
+      and FFmpeg n9.1 (MEASURED inside `unshare -rn`, and observed on every
+      gate run by the dev branch's relay rig, its case R27): the address
+      twice, first to read one datagram's payload type and then for the
+      session; two UDP sockets bound to the GROUP address, on the address's
+      port and the next one, joined to the group, and no other socket; and
+      no datagram at all. FFmpeg builds an RTCP receiver report naming this
+      computer and then refuses to write it, because the demuxer opens its
+      handle for reading only (READ, n9.1 rtsp.c and avio.c). The gate has
+      already refused an rtp address that is not a multicast literal.
     """
     user_agent, referrer, fields = header_values(target.get("headers") or {})
     pairs = IpcPairs([("demuxer", "lavf"),
@@ -1171,9 +1491,17 @@ def channel_load_options(target: dict[str, Any], default_agent: str, proxy: str 
     if target.get("transport") == "tcp":
         pairs.append(("rtsp-transport", "tcp"))
         pairs.append(("demuxer-lavf-o-append", "%s=tcp" % MPV_RTSP_TRANSPORT_KEY))
-    elif stream_scheme(str(target.get("url") or "")) == "rtsp":
-        pairs.append(("demuxer-lavf-o-append", "%s=%s,%s" % (MPV_DEMUXER_WHITELIST_KEY, MPV_PROTOCOL_WHITELIST,
-                                                             MPV_RTSP_PROTOCOLS)))
+        return pairs
+    # D-HOST-24 (2026-12-12): the lists come from the one definition the
+    # probe's read-back accepts by (scheme_load_lists), the format list
+    # first, and a list is sent only where it is not the pin: rtsp's one
+    # widened protocol list, rtp's two.
+    own = scheme_load_lists(stream_scheme(str(target.get("url") or "")))
+    if own is not None:
+        for key, pin, wanted in ((MPV_DEMUXER_FORMATS_KEY, MPV_FORMAT_WHITELIST, own[0]),
+                                 (MPV_DEMUXER_WHITELIST_KEY, MPV_PROTOCOL_WHITELIST, own[1])):
+            if wanted != pin:
+                pairs.append(("demuxer-lavf-o-append", "%s=%s" % (key, wanted)))
     return pairs
 
 
@@ -1676,7 +2004,9 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
             launched = spawn_player(mpv_launch_argv(sock_path, mpv_args, where, relay_port=proxy.getsockname()[1]),
                                     where["cwd"], proxy.fileno(), control.fileno())
             errors: list[str] = []
-            client = wait_for_socket(sock_path, spawn_timeout, ipc_timeout, launched["stderrFd"], errors)
+            said: list[tuple[str, str]] = []
+            client = wait_for_socket(sock_path, spawn_timeout, ipc_timeout, launched["stderrFd"], errors,
+                                     launched["stdoutFd"], said)
         finally:
             remove_mpv_args(options)
     finally:
@@ -1686,12 +2016,22 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
     if client is None:
         drain_launch_stderr(launched["stderrFd"], errors)
         os.close(launched["stderrFd"])
+        _LAUNCH_OUT_TAIL.pop(launched["stdoutFd"], None)
+        os.close(launched["stdoutFd"])
         stop_ladder(sock_path, [{"pid": launched["pid"], "startTime": proc_start_time(launched["pid"])}], "term", ipc_timeout)
         settle_socket(sock_path)
         detail = launch_reason(errors)
         raise HelperError("no_socket", "the player did not open its socket" + (": %s" % detail if detail else ""))
     drain_launch_stderr(launched["stderrFd"], errors)
     os.close(launched["stderrFd"])
+    # D-PLY-48: mpv binds its socket only after it has read its whole command
+    # line, the options file with it, so every option it did not accept has
+    # been said by now. Read once more and closed BEFORE anything of a
+    # channel reaches the player; what it writes afterwards goes nowhere (the
+    # spawn left SIGPIPE ignored).
+    drain_launch_stdout(launched["stdoutFd"], said)
+    _LAUNCH_OUT_TAIL.pop(launched["stdoutFd"], None)
+    os.close(launched["stdoutFd"])
     # D-SINK-102: the relay answers as this player's, or the player goes --
     # as an ancestor of the pid the spawn reported or of the process the
     # socket reaches, which under a wrapper that backgrounds the real player
@@ -1717,7 +2057,8 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
     if carry:
         apply_carry(client, carry, ipc_timeout)
     return {"spawned": True, "client": client, "pid": launched["pid"], "launchErrors": errors,
-            "vouched": launched["pid"], "replaced": replaced, "carry": carry}
+            "vouched": launched["pid"], "replaced": replaced, "carry": carry,
+            "ignoredArgs": ignored_mpv_args(said, mpv_args)}
 
 
 def bind_relay_listeners(sock_path: str) -> tuple[Any, Any]:
@@ -1980,6 +2321,14 @@ def player_start(args: argparse.Namespace, verb: str = "start") -> int:
     # Restart on adoption, additive (the frozen interface): how many processes
     # another build launched this start stopped before it spawned, and
     # whether it re-applied their pause. Present only when they say so.
+    # D-PLY-48, additive: on a start that launched a player, which of the
+    # user's mpvArgs that player's mpv did not accept (ignored_mpv_args: an
+    # option name the user typed and one of three fixed words, never a
+    # value). Present, and possibly empty, on every such reply, so the shell
+    # can tell "none" from "an adopted player, not asked".
+    if outcome["spawned"]:
+        reply["ignoredArgs"] = outcome.get("ignoredArgs") or []
+        warnings.extend(ignored_arg_warnings(reply["ignoredArgs"]))
     if outcome["replaced"]:
         reply["replaced"] = int(outcome["replaced"])
     if paused and newer is None:
@@ -2047,7 +2396,11 @@ def player_probe(args: argparse.Namespace) -> int:
     """Lock-free, and side-effect-free but for one stale-socket unlink, the
     owner claim and the TLS migration. `path` and `media-title` are never read
     into the shell: one is a credentialed URL, the other is verified stale
-    after playback ends.
+    after playback ends. [2026-12-12, D-HOST-24 (J18): the TLS migration's
+    reading asks the player for `path` when the demuxer map holds exactly
+    the lists of the helper's own rtp or rtsp load, takes its scheme, and
+    keeps nothing else of it (playing_own_lists); nothing of it reaches
+    this reply or a log line, and no other player is asked for it.]
 
     D-SINK-16 is what added the third exception, and it is a deliberate widening
     of this verb's contract. The probe IS the reattach: it is the one moment the

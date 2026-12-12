@@ -193,6 +193,18 @@ MPV_RESERVED = frozenset((
     # D-PLY-46 (lead, 2026-10-29): PINNED off. mpv's default `auto` loads a
     # URL dropped on the player window as a new entry, which no gate saw.
     "--drag-and-drop",
+    # D-SINK-120 (2026-12-08): mpv 0.42 serves http and https through its own
+    # libcurl backend unless this is off, and every measurement the relay,
+    # the TLS pins and the protocol list rest on was taken on FFmpeg's.
+    # Not on the launch argv, where an mpv that lacks the option would refuse
+    # to start: the helper sets it off over IPC before every load and reads
+    # it back (secure_player, read_curl_backend), and this entry is the
+    # honest half, a pasted `--curl-enabled=yes` reported dropped. Its
+    # sibling options stay the user's: with the backend off nothing reads
+    # them. `--playlist-inherit-options` beside it: `yes` hands a playlist
+    # file's per-file options, the channel's provider headers among them, to
+    # every entry that file names.
+    "--curl-enabled", "--playlist-inherit-options",
     # D-SINK-63 (lane-p1c, 2026-10-29): PINNED off. With it on, mpv opens the
     # next playlist entry while the playing file's per-file options are still
     # in force, so an entry the helper did not load was sent the channel's
@@ -225,12 +237,28 @@ MPV_RESERVED = frozenset((
 # `verifyhost=<attacker's own name>` played it with a certificate that was
 # valid for that name -- the trailing tls_verify=1 pin cannot reach the
 # second, which is why the token is refused and not merely outvoted. A
-# substring test over the raw token, not a parse of mpv's key/value syntax:
-# FFmpeg matches option names exactly, so every spelling of a TLS key
-# (quoted, %n%-escaped, -append'ed) still carries the word, and the price is
-# refusing a token whose VALUE happens to say "verify". The binding layer is
-# the IPC read-back of the parsed map (demuxer_tls_unsafe), which no quoting
-# reaches. Every key FFmpeg's TLS protocol names that is not harmless contains
+# substring test over the token's ASCII-folded text (ascii_fold), not a parse
+# of mpv's key/value syntax: every spelling of a TLS key (quoted,
+# %n%-escaped, -append'ed, any letter case) still carries the word, and the
+# price is refusing a token whose VALUE happens to say "verify". The binding
+# layer is the IPC read-back of the parsed map (demuxer_tls_unsafe), which no
+# quoting reaches.
+#
+# [D-SINK-121 and D-SINK-122, 2026-12-11, round 2 (the lead's call under the
+# owner's standing authority of 2026-11-09): this said "FFmpeg matches option
+# names exactly", which is true of av_opt_find (strcmp) and false of the
+# options DICTIONARY the keys travel in. av_dict_get and av_dict_set's
+# replacement ignore ASCII case (av_toupper), so `PREFER_LIBCURL=1` chose
+# FFmpeg's libcurl protocol as the lower-case key does (measured in the
+# relay rig, R22), and because mpv writes its network
+# options into the demuxer's dictionary first and this map after them,
+# `HTTP_PROXY=x` REPLACED the relay's per-file `http_proxy`, which FFmpeg's
+# http then looked up by its exact name and did not find: the HLS demuxer's
+# own opens went out with no proxy (measured in the relay rig, R23). So a
+# word is matched against the token folded A-Z to a-z and nothing else --
+# FFmpeg's own fold, not Python's str.lower(), which maps U+212A KELVIN SIGN
+# to `k` where FFmpeg's compare does not -- and the read-back judges each key
+# by the same fold.] Every key FFmpeg's TLS protocol names that is not harmless contains
 # one of these words; the gate holds that against `ffmpeg -h protocol=tls`.
 # Mirror of Model.MPV_DEMUXER_TLS_WORDS.
 #
@@ -258,9 +286,57 @@ MPV_RESERVED = frozenset((
 # demuxer's reopen of the master went to the decoy the line named while the
 # stream layer's open went to the relay. Refused as a token, removed and
 # counted at the read-back (DEMUXER_TLS_FORBIDDEN).
+#
+# D-SINK-121 (2026-12-11): and `libcurl`, for FFmpeg n9.1's URLContext option
+# `prefer_libcurl`, which makes an http or https open choose FFmpeg's own
+# `libcurl` protocol (redirects followed inside libcurl) and which
+# `ffio_copy_url_options` carries into nested opens (READ by D-HOST-21's
+# round). Measured on
+# a00f2c58 in the relay rig (R22), from an mpv.conf line and from an
+# `-append` token: every HLS segment open was refused against the pinned
+# protocol list (`Protocol 'libcurl' not on whitelist`), so the channel did
+# not play and nothing passed the relay -- it failed closed, but only while
+# MPV_PROTOCOL_WHITELIST lacks `libcurl`. Refused as a token here, removed
+# and counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
+#
+# F-GATE-37 (2026-12-11; the lead's call E1 under the owner's standing
+# authority of 2026-11-09): every FFmpeg n9.1 key this map reaches is now
+# classified, and the mpv option guard holds every key it refuses to one of
+# these words. Two findings join them. `method` (D-SINK-124): http writes it
+# raw before the request target, so a value holding CR LF -- which only
+# another client of the player's socket can set -- ends the request line
+# early, and a plain-http nested request then names a host of that client's
+# choosing and carries the channel's headers and real address in a header
+# line (measured in headless mpv inside `unshare -rn`). `drefs` and
+# `absolute_path` (D-SINK-125): mov's `enable_drefs` opens the external
+# references a provider's file names through FFmpeg's own opener with no
+# options, so with no proxy, outside the relay, to the channel's own origin,
+# and `use_absolute_path` beside it lets a reference name any host on a
+# channel address with no path (both measured there: FFmpeg's own
+# User-Agent, and 127.0.0.1:80 reached). Refused as tokens here, removed and
+# counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
+#
+# D-HOST-23 (2026-12-11; the lead's call J3 under the owner's standing
+# authority of 2026-11-09): and `rtp_flags`, the rtp demuxer's own key,
+# which the helper's loadfile of an rtp:// channel now reaches
+# (MPV_RTP_FORMATS below). It is a flags-typed key over the field the rtsp
+# and sdp demuxers share, with one named bit, `filter_src` (0x1), which makes the
+# demuxer connect its sockets to the group address, where it then reads
+# nothing (MEASURED: `Connection timed out`); written as a number it
+# reaches the bits that are not the rtp demuxer's own, and 4 tells the
+# demuxer that the caller supplies the transport, so it opens no socket and
+# then reads from a context it has cleared (READ in FFmpeg n9.1's rtsp.c
+# and rtsp.h; MEASURED on n9.1 with ffprobe alone under gdb inside
+# `unshare -rn`: a SIGSEGV in avio_read_partial, where 2 and 8 read the
+# stream). A player that faults is a crash card on the user's desktop. No
+# rtp channel needs the key. The word is `rtp_flags` whole: it is not part
+# of `rtsp_flags`, which stays allowed (MPV_RTSP_TRANSPORT_KEY below), and
+# the option guard holds that no allowed key holds it. Refused as a token
+# here, removed and counted at the read-back (DEMUXER_FORMAT_FORBIDDEN).
 MPV_DEMUXER_TLS_WORDS = ("verify", "ca_file", "cafile", "listen", "external_sock",
                          "protocol_whitelist", "protocol_blacklist",
-                         "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy")
+                         "format_whitelist", "format_blacklist", "seg_format_options", "http_proxy",
+                         "libcurl", "method", "drefs", "absolute_path", "rtp_flags")
 MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # D-SINK-55 (2026-10-29). The protocols libavformat may open BELOW a demuxer
 # -- an HLS or DASH segment and key, and whatever a sniffed format opens on its
@@ -273,12 +349,20 @@ MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # master over http and a variant over https (segments too), rtmp, rtmps,
 # rtsp over its default TCP transport, multicast udp and rtp, srt as caller,
 # mms and mmsh (lane-p1b, 2026-10-29). The stream itself is opened by mpv's
-# stream layer, which this list does not govern, so a udp, rtp or srt channel
-# needs nothing from it. ONE exception, per file: an rtsp channel's demuxer
-# opens its RTP transport itself, so the user's own --rtsp-transport=udp (or
-# udp_multicast, or lavf) needs rtp and udp there -- MPV_RTSP_PROTOCOLS is
-# added on the helper's own loadfile of an rtsp channel and nowhere else
-# (channel_load_options). Mirror of Model.MPV_PROTOCOL_WHITELIST.
+# stream layer, which this list does not govern, so a udp or srt channel
+# needs nothing from it. [D-HOST-23, 2026-12-11: an rtp channel did on mpv
+# 0.41.0, and no longer does. mpv 0.42.0 hands an rtp: URL to FFmpeg's rtp
+# demuxer by name (READ, stream_lavf.c's open_f), which is off
+# MPV_FORMAT_WHITELIST, and below it rtp and udp are off this list, so the
+# load fails closed with "Format not on whitelist" (MEASURED through `player
+# start` and `play` inside `unshare -rn`; udp and srt still play there).
+# Whether rtp channels should play again is a separate decision (D-HOST-23),
+# not this list's; nothing here was changed for it.] ONE exception, per
+# file: an rtsp channel's demuxer opens its RTP transport itself, so the
+# user's own --rtsp-transport=udp (or udp_multicast, or lavf) needs rtp and
+# udp there -- MPV_RTSP_PROTOCOLS is added on the helper's own loadfile of
+# an rtsp channel and nowhere else (channel_load_options). Mirror of
+# Model.MPV_PROTOCOL_WHITELIST.
 #
 # [lane-p1c, 2026-10-29: "whatever a sniffed format opens on its own" above
 # was too wide a claim. A demuxer that opens the URLs its CONTENT names opens
@@ -288,8 +372,43 @@ MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # and listen=2 forms, and an ffconcat file naming the CPL reached it too
 # (rc-p1b, D-SINK-62). No protocol list can close that; MPV_FORMAT_WHITELIST
 # below does.]
+#
+# [D-SINK-121, 2026-12-11: `libcurl` must never join this list, nor
+# MPV_RTSP_PROTOCOLS. FFmpeg n9.1's own libcurl protocol follows redirects
+# inside libcurl, so a hop it follows never passes back through this list
+# or FFmpeg's open; the list is what made a set `prefer_libcurl` fail closed
+# (measured, relay rig R22 on a00f2c58). The option classification's tests
+# on the dev branch hold this list, MPV_RTSP_PROTOCOLS and every list
+# channel_load_options composes to it, and the node suite there the model's.]
+#
+# [D-HOST-23, fixed 2026-12-11 (the lead's calls J1 and J2 under the owner's
+# standing authority of 2026-11-09): a second exception, per file again. The
+# helper's own loadfile of an rtp:// channel carries two lists of its own
+# for that file alone, MPV_RTP_FORMATS and MPV_RTP_PROTOCOLS below
+# (channel_load_options has what the load opens, binds and sends). They
+# REPLACE the pinned lists for that file, where rtsp's addition extends
+# one, so an rtp load reaches no demuxer and no protocol but its own; this
+# list and MPV_FORMAT_WHITELIST are unchanged, and they are what every
+# other entry meets, an rtp address the helper did not load among them.]
 MPV_PROTOCOL_WHITELIST = "http,https,tls,tcp,crypto,data,httpproxy"
 MPV_RTSP_PROTOCOLS = "rtp,udp"
+# D-HOST-23 (2026-12-11, J2): the whole format list and the whole protocol
+# list of the helper's own loadfile of an rtp:// channel. Tight, not the
+# pins with names added. mpv 0.42 forces FFmpeg's `rtp` demuxer by name for
+# an rtp: address, and that demuxer opens the address twice through the rtp
+# protocol, which opens udp beneath it, and nothing else (READ, FFmpeg n9.1
+# rtsp.c's rtp_read_header and sdp_read_header, rtpproto.c's rtp_open;
+# MEASURED: the load plays with exactly `rtp` and `rtp,udp`, and fails on
+# its own whitelist line with either name missing). `mpegts` is for an mpv
+# 0.41 host, where mpv's stream layer opens the address and the bytes are
+# probed: MPEG-TS is what an rtp channel plays as there (READ in mpv
+# v0.41.0's stream_lavf.c; mpv 0.41 is not installed where this was built,
+# so that half is not measured). The transport stream inside RTP needs no
+# name on mpv 0.42: the rtp demuxer parses it with no format context (READ,
+# rtpdec_mpegts.c; MEASURED playing with `rtp` alone). `libcurl` must never
+# join MPV_RTP_PROTOCOLS either (D-SINK-121 above).
+MPV_RTP_FORMATS = "rtp,mpegts"
+MPV_RTP_PROTOCOLS = "rtp,udp"
 MPV_DEMUXER_WHITELIST_KEY = "protocol_whitelist"
 # D-SINK-62 (lane-p1c, 2026-10-29). The demuxers libavformat may use, as the
 # demuxer's `format_whitelist`: FFmpeg checks it against the format a probe
@@ -301,13 +420,21 @@ MPV_DEMUXER_WHITELIST_KEY = "protocol_whitelist"
 # hls and dash, which open http(s) and data alone and give each segment's
 # demuxer no opener of its own, and mov, whose external references are off by
 # default and are local paths when on (measured: the colon becomes a slash,
-# and `file` is not on MPV_PROTOCOL_WHITELIST). Every other demuxer that opens
+# and `file` is not on MPV_PROTOCOL_WHITELIST). [D-SINK-125, 2026-12-11: only
+# an ABSOLUTE reference is a local path. A relative one is opened beside the
+# channel's own address, over http, with no options and so outside the
+# relay, and with `use_absolute_path` on a channel address with no path it
+# names any host (measured); `enable_drefs` and `use_absolute_path` are
+# refused and removed (DEMUXER_FORMAT_FORBIDDEN).] Every other demuxer that opens
 # what it reads -- imf, concat, sdp, rtp, sap, vobsub, mlv, image2, dvdvideo,
 # avisynth, vapoursynth, the lavfi device -- is off it (ARCHITECTURE-PLAYER
 # 4.12.1 has the whole search). Measured inside `unshare -rn` through
 # apply_channel: every channel kind the gate admits still plays or reaches
 # its server, and every IMF, ffconcat, SDP and DASH-listen route binds
-# nothing. Mirror of Model.MPV_FORMAT_WHITELIST.
+# nothing. [D-HOST-23, 2026-12-11: `rtp` stays off this list. The helper's
+# own loadfile of an rtp:// channel names it in a list of that file's own,
+# MPV_RTP_FORMATS above, which holds nothing else that opens a URL.]
+# Mirror of Model.MPV_FORMAT_WHITELIST.
 MPV_FORMAT_WHITELIST = "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt"
 MPV_DEMUXER_FORMATS_KEY = "format_whitelist"
 # D-SINK-64: the keys of a demuxer-lavf-o map that are never left in it (see
@@ -322,7 +449,32 @@ MPV_DEMUXER_FORMATS_KEY = "format_whitelist"
 # inside `unshare -rn`: 127.0.0.1:P bound, on sec-int 124589e and lane-p1c
 # alike; the same with the key removed bound nothing). A client that receives
 # a channel by listening is not a player of a channel, so the key goes.
-DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout"))
+# D-SINK-121 (2026-12-11): and FFmpeg n9.1's `prefer_libcurl` (see
+# MPV_DEMUXER_TLS_WORDS). Here rather than in DEMUXER_TLS_FORBIDDEN, whose
+# keys are the TLS protocol's own (`ffmpeg -h protocol=tls`, which the mpv
+# option guard holds the fixture's ffmpegTls to): this is a URLContext
+# option of every protocol, listen_timeout's shape -- a key no TLS listing
+# names, removed before every load and on adoption and counted by the
+# read-back (`removed` in the option classification; [F-GATE-37: its
+# ffmpegSections, which folded ffmpegFormat in]). A token is refused by
+# the word `libcurl`; an mpv.conf line or an adopted player's map reaches
+# the map, and the relay rig measured such a map failing every HLS segment.
+# F-GATE-37 (2026-12-11): and http's `method` (D-SINK-124) and mov's
+# `enable_drefs` and `use_absolute_path` (D-SINK-125), for the reasons
+# MPV_DEMUXER_TLS_WORDS gives. A token is refused by the words `method`,
+# `drefs` and `absolute_path`; an mpv.conf line, or a map another client
+# changed at runtime (the only setter that can put a line break into
+# `method`), reaches the map, so they go by name before every load and on
+# adoption, and the relay rig observes it (R24, R25).
+# D-HOST-23 (2026-12-11, J3): and the rtp demuxer's `rtp_flags`, for the
+# reason MPV_DEMUXER_TLS_WORDS gives. A token is refused by the word
+# `rtp_flags`; an mpv.conf line, an adopted player's map or another client
+# reaches the map, so the key goes by name before every load and on
+# adoption. `listen_timeout`, already here for rtsp, is in the rtp demuxer
+# the time it waits with no data, ten seconds by default, and no listener
+# (READ, n9.1 rtsp.c): removing it there puts that default back.
+DEMUXER_FORMAT_FORBIDDEN = frozenset(("seg_format_options", "listen_timeout", "prefer_libcurl",
+                                      "method", "enable_drefs", "use_absolute_path", "rtp_flags"))
 # D-SINK-52 (owner, 2026-10-29: pin and refuse). The OSC embedded in mpv 0.41.0
 # binds the title's middle click to `show-text ${path}`, which draws the whole
 # credentialed URL on the picture and into any screenshot (read from osc.lua
@@ -438,11 +590,31 @@ MPV_STREAM_OPTS_PROP = "stream-lavf-o"
 # absent, are FFmpeg's TLS protocol options as `ffmpeg -h protocol=tls` lists
 # them for n9.0.1; the gate holds this list against the installed FFmpeg.
 MPV_DEMUXER_OPTS_PROP = "demuxer-lavf-o"
+# D-HOST-24 (2026-12-12, J17 and J18): the address of the file now playing,
+# which the probe's read-back asks for only to take its scheme
+# (playing_own_lists). It is a credentialed URL: no reply, log line or
+# status file carries it or anything else of it.
+MPV_PATH_PROP = "path"
+# The schemes whose own loadfile carries a list of its own for that file
+# (scheme_load_lists), which is where the probe's read-back has a second
+# reading to accept.
+OWN_LIST_SCHEMES = ("rtp", "rtsp")
 MPV_AUTO_PROFILES_PROP = "load-auto-profiles"
 # D-SINK-60: read back with the TLS pins (read_tls_state says why).
 MPV_RESET_PROP = "reset-on-next-file"
 DEMUXER_TLS_ON = frozenset(("tls_verify", "verify"))
 DEMUXER_TLS_FORBIDDEN = frozenset(("ca_file", "cafile", "verifyhost", "listen", "external_sock", "http_proxy"))
+# D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the keys the pins hold in
+# the demuxer map, each in FFmpeg's own lower-case spelling. A key that folds
+# to one of them (ascii_fold) but is spelled otherwise is a CASE SHADOW:
+# FFmpeg's dictionary keeps whichever of the two mpv hands it last (av_dict_set
+# replaces ignoring ASCII case) and its option lookup reads only the exact
+# spelling, so a shadow written after the pin -- an adopted player's map, or
+# one another client wrote at runtime -- takes the pinned key out of what
+# libavformat reads, while the map still holds the pin and reads as pinned.
+# demuxer_key_unsafe counts it and secure_player removes it, so the pinned
+# spelling is the only one left whatever order the map was written in.
+DEMUXER_PINNED_KEYS = DEMUXER_TLS_ON | frozenset((MPV_DEMUXER_WHITELIST_KEY, MPV_DEMUXER_FORMATS_KEY))
 # The options a [protocol.*] or [extension.*] profile could set at file load,
 # AFTER the read-back, to undo the TLS layer -- harmless on a player that has
 # them set from the command line (the pin block does), and the residual on a
@@ -510,8 +682,9 @@ MPV_LISTEN_TEXT = " opens ports on this computer that anyone can send to"
 # inside `unshare -rn`, none of them warned. So every occurrence of the key is
 # read and the token warns unless EACH value is a plain `+`-join of tcp, http
 # and https; anything else warns. No spelling of `rtsp_flags` binds
-# (measured), and a removal (-clr, -del, -remove) sets nothing. Mirror of
-# Model's MPV_RTSP_TRANSPORT_KEY.
+# (measured; the dev branch's relay rig observes it on every gate run, its
+# case R26, the lead's call G15), and a removal (-clr, -del, -remove) sets
+# nothing. Mirror of Model's MPV_RTSP_TRANSPORT_KEY.
 MPV_RTSP_TRANSPORT_KEY = "rtsp_transport"
 MPV_LIST_REMOVALS = ("-clr", "-del", "-remove")
 # D-SINK-52 (owner, 2026-10-29: pin and refuse). A `--script-opts` token is
@@ -568,8 +741,26 @@ def filter_mpv_args(tokens: list[str]) -> tuple[list[str], list[str]]:
 
 def demuxer_names_tls(base: str, token: str) -> bool:
     """Mirror of Model.demuxerNamesTls: a `--demuxer-lavf-o*` token that names
-    a TLS setting (D-SINK-43). See MPV_DEMUXER_TLS_WORDS for why a substring."""
-    return base == MPV_DEMUXER_OPTS and any(word in token for word in MPV_DEMUXER_TLS_WORDS)
+    a TLS setting (D-SINK-43). See MPV_DEMUXER_TLS_WORDS for why a substring,
+    and why of the ASCII-folded token (D-SINK-121, D-SINK-122)."""
+    if base != MPV_DEMUXER_OPTS:
+        return False
+    folded = ascii_fold(token)
+    return any(word in folded for word in MPV_DEMUXER_TLS_WORDS)
+
+
+# FFmpeg's own letter fold (libavutil's av_tolower and av_toupper, which
+# av_dict_get and av_dict_set compare keys with): A-Z to a-z, every other
+# code point as it is. Mirror of the model's asciiFold.
+ASCII_FOLD = {code: code + 32 for code in range(0x41, 0x5B)}
+
+
+def ascii_fold(text: str) -> str:
+    """Mirror of Model.asciiFold (D-SINK-121, D-SINK-122): a demuxer map key,
+    or a token, as FFmpeg's options dictionary compares it. Never
+    str.lower(): that folds U+212A KELVIN SIGN to `k` and U+0130 to two code
+    points, and a refusal must judge what FFmpeg reads."""
+    return str(text).translate(ASCII_FOLD)
 
 
 def script_opts_refused(base: str, token: str) -> bool:
@@ -640,8 +831,17 @@ def demuxer_opens_ports(name: str, value: str) -> bool:
     if str(name).endswith(MPV_LIST_REMOVALS):
         return False
     text = str(value)
-    at = text.find(MPV_RTSP_TRANSPORT_KEY)
+    # D-SINK-122's sibling (2026-12-11): found in the ASCII-folded text. A key
+    # spelled otherwise than FFmpeg's own `rtsp_transport` is no option of the
+    # rtsp demuxer (av_opt_find is exact), but av_dict_set REPLACES with it
+    # the `rtsp_transport` mpv writes into the demuxer's dictionary before
+    # this map (its own --rtsp-transport, tcp by default), so FFmpeg's
+    # default applies -- every transport, UDP first -- whatever it holds.
+    folded = ascii_fold(text)
+    at = folded.find(MPV_RTSP_TRANSPORT_KEY)
     while at != -1:
+        if text[at:at + len(MPV_RTSP_TRANSPORT_KEY)] != MPV_RTSP_TRANSPORT_KEY:
+            return True
         rest = text[at + len(MPV_RTSP_TRANSPORT_KEY):]
         if not rest.startswith("="):
             return True
@@ -654,7 +854,7 @@ def demuxer_opens_ports(name: str, value: str) -> bool:
             v = v[:end]
         if not all(part in MPV_LISTEN_QUIET for part in v.split("+")):
             return True
-        at = text.find(MPV_RTSP_TRANSPORT_KEY, at + 1)
+        at = folded.find(MPV_RTSP_TRANSPORT_KEY, at + 1)
     return False
 
 
@@ -2021,8 +2221,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     binds a socket is still reapable by the helper that created it), reports
     an exec failure over a CLOEXEC pipe (restoring the error
     Quickshell.execDetached throws away - it returns void), keeps its stderr
-    on a pipe for the launch window only (PO-6), puts /dev/null on stdin and
-    stdout and closes every other inherited descriptor before execvp - which
+    on a pipe for the launch window only (PO-6) and, since D-PLY-48, its
+    stdout on another, puts /dev/null on stdin and closes every other inherited descriptor before execvp - which
     is what guarantees mpv never holds a Quickshell StdioCollector pipe for
     hours and dies of BrokenPipeError at the restart it exists to survive.
 
@@ -2075,7 +2275,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     relay; after the second G kills M first. The player and the relay start
     in parallel, so the relay's interpreter is off the launch path; a
     connection the player makes before the relay accepts waits in the
-    listener's backlog. -> pid (M's) and stderrFd. The relay's pid is not
+    listener's backlog. -> pid (M's), stderrFd and stdoutFd (D-PLY-48: the
+    player's stdout, for the launch window, as stderr is). The relay's pid is not
     returned: the helper learns it only from the relay's own answer on its
     control socket (SO_PEERCRED, relay_register), never off M's ancestry."""
     opened: list[int] = []
@@ -2092,6 +2293,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
         opened += [err_r, err_w]
         log_r, log_w = os.pipe()
         opened += [log_r, log_w]
+        out_r, out_w = os.pipe()
+        opened += [out_r, out_w]
         child = os.fork()
     except OSError as error:
         for fd in opened:
@@ -2120,8 +2323,8 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
             # Every descriptor this needs, moved above the two fixed numbers
             # first, so handing the listeners to 3 and 4 cannot land on one.
             held = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10)
-                    for fd in (pid_w, err_w, log_w, proxy_fd, control_fd)]
-            pid_w, err_w, log_w, proxy_high, control_high = held
+                    for fd in (pid_w, err_w, log_w, out_w, proxy_fd, control_fd)]
+            pid_w, err_w, log_w, out_w, proxy_high, control_high = held
             devnull = fcntl.fcntl(os.open(os.devnull, os.O_RDWR | os.O_CLOEXEC), fcntl.F_DUPFD_CLOEXEC, 10)
             held.append(devnull)
             os.dup2(devnull, 0)
@@ -2160,6 +2363,10 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
                     os._exit(127)
                 os.close(3)
                 os.close(4)
+                # D-PLY-48: the player's stdout, on a pipe of its own for
+                # the launch window (drain_launch_stdout says what is read
+                # from it). Only the player's: the relay keeps /dev/null.
+                os.dup2(out_w, 1)
                 os.write(pid_w, str(os.getpid()).encode("ascii"))
                 os.close(pid_w)
                 # D-SINK-39: the player is the one child that holds the
@@ -2194,6 +2401,7 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     os.close(pid_w)
     os.close(err_w)
     os.close(log_w)
+    os.close(out_w)
     try:
         os.waitpid(child, 0)                              # the intermediate child, never a zombie
     except OSError:
@@ -2205,6 +2413,7 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     pid = int(pid_text) if pid_text.isdigit() else 0
     if failure:
         os.close(log_r)
+        os.close(out_r)
         stage, digits = failure[:1], failure[1:]
         number = int(digits) if digits.isdigit() else 0
         if stage == "r":
@@ -2214,9 +2423,11 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
         raise HelperError("spawn_failed", "could not start mpv: %s" % (os.strerror(number) if number else "exec failed"))
     if pid <= 0:
         os.close(log_r)
+        os.close(out_r)
         raise HelperError("spawn_failed", "the player did not report a pid")
     os.set_blocking(log_r, False)
-    return {"pid": pid, "stderrFd": log_r}
+    os.set_blocking(out_r, False)
+    return {"pid": pid, "stderrFd": log_r, "stdoutFd": out_r}
 
 
 # The un-redacted tail of a partial line, per fd, between calls to
@@ -2276,6 +2487,125 @@ def drain_launch_stderr(fd: int, buffer: list[str]) -> None:
         _LAUNCH_TAIL[fd] = pending
 
 
+# D-PLY-48 (2026-12-05): which of the user's mpvArgs mpv did not accept.
+#
+# mpv 0.41.0 writes its messages to STDOUT, which the spawn sent to
+# /dev/null, and since D-SINK-47 the user's tokens are lines of an options
+# file, where mpv skips a line it cannot apply and starts all the same
+# (measured): a mistyped option, or a value mpv cannot read, was applied as
+# nothing and said nowhere. mpv's stdout holds the user's VALUES, though,
+# in shapes nobody can list -- measured on 0.41.0, among others:
+#
+#   The volume option must be a floating point number ...: <value>
+#   Option vf-add: '<value>' isn't supported.
+#   Unknown profile '<value>'.
+#   <options file>:<n>: setting option <name>='<value>' failed.
+#
+# and a value can be a secret (a header, a proxy with credentials). So
+# NOTHING of that stream is kept as text. One line shape is read, mpv's own
+# `Error parsing option %.*s (%s)`, whose two fields are the option's name
+# as the user wrote it and one of mpv's fixed phrases; the name is kept only
+# when it is spelled as an option name is (the charset MPV_ARG_RE gives a
+# name), and the phrase is never kept, only looked up. Every other line is
+# read and dropped, and a line longer than LAUNCH_STDOUT_LINE_MAX is dropped
+# whole, its tail included. ignored_mpv_args then keeps only names the user's
+# own kept tokens carry, so what reaches the reply is an option name the
+# user typed -- what "dropped mpvArg --x" already prints -- and one of three
+# fixed words. The rule 5 entry "nothing provider-controlled" is not in play:
+# a channel is loaded only after the launch window, and the pipe is closed
+# before the load.
+LAUNCH_STDOUT_LINE_MAX = 4096
+LAUNCH_IGNORED_MAX = 64
+MPV_OPTION_ERROR_RE = re.compile(r"(?:\[[^\]\n]{0,64}\] ?){0,4}Error parsing option ([a-z0-9][a-z0-9-]{0,127}) \(([a-z' ]{1,64})\)")
+# mpv's m_option_strerror, read in the installed 0.41.0's strings. "unknown":
+# mpv has no option of that name. "value": it has, and could not apply what
+# the user gave it. Any other phrase (`parser error`, a later mpv's) reads
+# "other".
+MPV_OPTION_ERROR_WHY = {
+    "option not found": "unknown",
+    "option requires parameter": "value",
+    "option parameter could not be parsed": "value",
+    "parameter is outside values allowed for option": "value",
+    "option doesn't take a parameter": "value",
+}
+# Per fd, between calls: the unterminated tail of the last read, and whether
+# the line being read has already run past the bound (then it is skipped to
+# its newline, so its tail is never read as a line of its own).
+_LAUNCH_OUT_TAIL: dict[int, tuple[str, bool]] = {}
+
+
+def mpv_option_error(line: str) -> tuple[str, str] | None:
+    """(name, why) for mpv's own option-error line, else None. The name is
+    returned without its dashes, as mpv prints it."""
+    match = MPV_OPTION_ERROR_RE.fullmatch(str(line).rstrip("\r"))
+    if match is None:
+        return None
+    return match.group(1), MPV_OPTION_ERROR_WHY.get(match.group(2), "other")
+
+
+def drain_launch_stdout(fd: int, found: list[tuple[str, str]]) -> None:
+    """D-PLY-48: read what the player wrote to stdout while starting, and
+    keep only (name, why) of mpv's option-error lines -- never a line's
+    text. Kept drained for the same reason stderr is."""
+    def note(line: str) -> None:
+        entry = mpv_option_error(line)
+        if entry is not None and entry not in found and len(found) < LAUNCH_IGNORED_MAX:
+            found.append(entry)
+
+    pending, skipping = _LAUNCH_OUT_TAIL.pop(fd, ("", False))
+    while True:
+        try:
+            chunk = os.read(fd, 4096)
+        except (BlockingIOError, OSError):
+            break
+        if not chunk:
+            if pending and not skipping:
+                note(pending)
+            return
+        parts = chunk.decode("utf-8", "replace").split("\n")
+        for index, part in enumerate(parts):
+            last = index == len(parts) - 1
+            if not skipping:
+                pending += part
+                if len(pending) > LAUNCH_STDOUT_LINE_MAX:
+                    pending, skipping = "", True
+            if last:
+                break
+            # A newline ended this line.
+            if not skipping:
+                note(pending)
+            pending, skipping = "", False
+    if pending or skipping:
+        _LAUNCH_OUT_TAIL[fd] = (pending, skipping)
+
+
+def ignored_mpv_args(found: list[tuple[str, str]], tokens: list[str]) -> list[dict[str, str]]:
+    """The user's own kept tokens mpv named as not applied, in the order mpv
+    named them: [{"name": "--volumee", "why": "unknown"}]. A name mpv printed
+    that no kept token carries -- an option of the launch argv's own, or
+    anything a line was made to look like -- is not reported."""
+    names = {str(token).split("=", 1)[0] for token in tokens or [] if MPV_ARG_RE.match(str(token))}
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for name, why in found or []:
+        option = "--" + name
+        if option in names and option not in seen:
+            seen.add(option)
+            out.append({"name": option, "why": why})
+    return out
+
+
+IGNORED_ARG_TEXT = {"unknown": " ignored: mpv has no such option",
+                    "value": " ignored: mpv could not read its value",
+                    "other": " ignored: mpv did not accept it"}
+
+
+def ignored_arg_warnings(ignored: list[dict[str, str]]) -> list[str]:
+    """Mirror of Model.mpvIgnoredWarnings: one line per ignored option, for
+    the CLI and the log."""
+    return ["mpvArg " + entry["name"] + IGNORED_ARG_TEXT.get(entry["why"], IGNORED_ARG_TEXT["other"]) for entry in ignored or []]
+
+
 # D-PLY-29: a line that only warns is not the reason. Model.playerLogWarning
 # is the same pattern (exact cases on purpose: the two languages fold case
 # differently outside ASCII); the shared fixture player-endings.json (dev
@@ -2318,11 +2648,14 @@ def probe_client(sock_path: str, ipc_timeout: float) -> MpvIpc | None:
 
 
 def wait_for_socket(sock_path: str, timeout: float, ipc_timeout: float,
-                    stderr_fd: int = -1, stderr_buffer: list[str] | None = None) -> MpvIpc | None:
+                    stderr_fd: int = -1, stderr_buffer: list[str] | None = None,
+                    stdout_fd: int = -1, stdout_found: list[tuple[str, str]] | None = None) -> MpvIpc | None:
     deadline = time.monotonic() + max(0.0, timeout)
     while True:
         if stderr_fd >= 0 and stderr_buffer is not None:
             drain_launch_stderr(stderr_fd, stderr_buffer)
+        if stdout_fd >= 0 and stdout_found is not None:
+            drain_launch_stdout(stdout_fd, stdout_found)
         try:
             client = probe_client(sock_path, ipc_timeout)
         except HelperError:

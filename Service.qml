@@ -7,6 +7,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+// D-HOST-20 (2026-12-10, the lead's call L2): the shell's own Hyprland view,
+// read by playerWindowSnapshot alone -- its global window list, whose window
+// objects the host's own fullscreen read walks, in process, no hyprctl. The
+// service's first dependency on a host module; qualified, so none of its
+// names is read unqualified.
+import Quickshell.Hyprland as QsHyprland
 // D-HOST-11: the host's bar sections (Commons.Util.barSections), handed to
 // the bar-entry walkers, and nothing else of the kit. Qualified only, as the
 // host names its own; nothing here names a theme singleton unqualified.
@@ -79,7 +85,7 @@ Item {
   // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
   // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
   // names the code that is running, whichever file that unit was saved under.
-  readonly property string buildStamp: "0.21.0"
+  readonly property string buildStamp: "0.22.0"
   // Each code-behind's stamp, read through its forwarder: a code-behind holds
   // nothing but functions, and its qualifier is named nowhere else (D-REL-14).
   // A loose comment, so the inline view reads each stamp with its own.
@@ -233,8 +239,8 @@ Item {
   // after `omarchy bar set io.github.rmcdavid.iptv <key> <value>`.
   //
   // D-LIVE-20 / D-LIVE-21: that refresh is one shellConfig write behind. The
-  // host publishes barConfig from `onShellConfigChanged` (shell.qml:66),
-  // which runs before the `barConfig` binding it reads (shell.qml:109) has
+  // host publishes barConfig from `onShellConfigChanged` (shell.qml:87),
+  // which runs before the `barConfig` binding it reads (shell.qml:146) has
   // re-evaluated, so every plugin gets the previous bar. An external write
   // is flushed by the write after it (the user config FileView re-reads the
   // foreign change and assigns shellConfig again); the plugin's own write is
@@ -1048,6 +1054,13 @@ Item {
   // -- so that stop's look and backstop ask it again. D-PLY-78: and such a
   // start refused or stopped by its watchdog, nothing named
   // (lookForWithdrawn).
+  // [2026-12-04, lane-lookfix (D-PLY-86, D-PLY-94; the lead's calls V2 and
+  // V4 under the owner's standing authority of 2026-11-09): and, set by
+  // stop(), a take-over a play left owed (`stopInherited`) whether or not
+  // its settle still runs, and a player this shell knows is up that nothing
+  // observes (a start's ok before the attach, an adoption with nothing
+  // attached); and, set by lookForWithdrawn inside a take-over's settle, a
+  // start of this shell's that failed with nothing named under it.]
   // [2026-12-01, D-PLY-91 (lane-rereadfix; the lead's call P4 under the
   // owner's standing authority of 2026-11-09): "a re-read owed
   // (`probeRetried`)" reads probeRetryTimer running as well: the observer's
@@ -1056,6 +1069,14 @@ Item {
   property bool stopOlderStartOk: false
   // D-PLY-80: the settle running is another instance's stop, taken over by
   // the reattach (settleOlderStop), not one this instance sent.
+  // [2026-12-04, lane-lookfix (the lead's calls V2 and V9 under the owner's
+  // standing authority of 2026-11-09): and two more readings of it. A play
+  // made during that settle leaves it standing past the settle, as the
+  // question that play's start owes, read by D-PLY-86's look when the start
+  // fails with nothing named and cleared by a start past the stop that
+  // answers ok; and the take-over's give-up stop (stopForeignPlayer at the
+  // look, `stopByShell`) re-arms it, so that stop's backstop yields to a
+  // later word listed past it (D-PLY-88).]
   property bool stopInherited: false
   // D-PLY-80: the reattach is waiting out another instance's start or
   // restart still to finish at the lock, { seq, verb, past, until }
@@ -1189,6 +1210,10 @@ Item {
   // it is in flight, and the notice held behind it (Model.notifyPost). In
   // memory only: the server is this shell's own and its ids restart with it.
   property var notifySlots: Model.keyedMap()
+  // D-HOST-20: the player's cards waiting for its fullscreen window to close
+  // (notify, Model.playerCardHold): [{ event, params, heldAt }], sent by
+  // releasePlayerCards, or at teardown by Component.onDestruction.
+  property var heldPlayerCards: []
   // D-PLY-35: set by playerWatchdog when it TERMs the helper, read once by
   // handlePlayerResult. A start or restart the watchdog ended has answered
   // nothing about the player: it may have spawned one and loaded the channel
@@ -1198,6 +1223,13 @@ Item {
   // channel it was for) while the reattach probe finds out what it left;
   // null otherwise. Settled by settleTimedOutPlay() on the probe's answer.
   property var timedOutPlay: null
+  // [2026-12-04, D-PLY-93 (lane-lookfix; the lead's call V5 under the
+  // owner's standing authority of 2026-11-09): a stopped start settled as
+  // not found by ANOTHER probe's answer while the re-read was owed
+  // ({intent, reason}); its card is told once that re-read answers, unless
+  // it adopts the intent's channel, or at a play or a stop before that.
+  // null otherwise.]
+  property var timedOutCard: null
   // Restart on adoption (owner, 2026-10-31 and 2026-11-01): the reattach
   // found a player ANOTHER build of this plugin launched (the probe's
   // `launch`), adopted it for a hold, and owes its replacement -- one
@@ -1243,7 +1275,17 @@ Item {
   // helper's warning list - it is derived from the setting itself, so it
   // appears the moment the option is in force and goes the moment it is
   // removed, with no play required to notice it.
-  readonly property var playerArgWarnings: Model.labelWarnings(Model.splitMpvArgs(root.mpvArgs).warnings, "player")
+  // [D-PLY-48: and, after them, the options the player's own mpv said it
+  // did not apply when it last started (playerIgnoredArgs, the start
+  // reply's `ignoredArgs`), shown while the setting still reads as it did
+  // for that start.]
+  readonly property var playerArgWarnings: Model.labelWarnings(Model.splitMpvArgs(root.mpvArgs).warnings.concat(Model.mpvIgnoredWarnings(root.playerIgnoredArgs, root.mpvArgs)), "player")
+  // D-PLY-48: Model.mpvIgnoredNote of the last start reply that launched a
+  // player, and the setting's text that start was issued with
+  // (issuePlayerSession). Memory only: a shell that adopts a running player
+  // has no note until a start of its own launches one.
+  property var playerIgnoredArgs: null
+  property string sessionMpvArgs: ""
   // What the guide's one warning line reads (Guide.qml warningText). The
   // player's line comes first: it is about where the user's credentials go,
   // and a playlist parse warning that outranked it would hide it for good on
@@ -1564,10 +1606,106 @@ Item {
   // new one. Until D-HOST-5 the post was detached with a fixed `-r`, which
   // Omarchy's server never replaces. A post of a kind already in flight is
   // held and goes out when that one answers; kinds never wait on each other.
+  //
+  // [2026-12-10, D-HOST-20 (lane-dh20; the lead's calls L1-L5 under the
+  // owner's standing authority of 2026-11-09): Omarchy 4.6.0 keeps a card off
+  // a display that shows a window in real fullscreen, deciding once, when the
+  // card arrives, and the player's own end was told while its fullscreen
+  // window could still be counted -- mpv 0.42 closes its IPC clients before
+  // it destroys its window. So the four cards a player's end posts
+  // (Model.playerCardHeld) wait here while the shell's own Hyprland view
+  // still counts a fullscreen window of the player's class
+  // (playerWindowSnapshot, Model.playerWindowCounted), and go out through
+  // notifyNow once it does not, or at Model.PLAYER_CARD_WAIT_MS, or at
+  // teardown (Component.onDestruction); no card that is sent waits past the
+  // bound, counted from its own arrival. A player card that comes while
+  // others wait joins them, so the latest of each kind goes and in the order
+  // they came, and an earlier one of its kind is replaced, never sent
+  // (Model.playerCardHold), as D-HOST-5's in-flight slot replaces one. Every
+  // other notice goes at once, and what the host does with it under a
+  // fullscreen window, ours or another app's, is the host's choice (L7).
+  // Only the post waits: every state write the callers make (failedAt,
+  // lastFailedId, lastError) is made when they call.]
   function notify(event, params) {
+    var counted = false
+    if (Model.playerCardHeld(event)) {
+      counted = Model.playerWindowCounted(root.playerWindowSnapshot())
+      if (counted || root.heldPlayerCards.length > 0) {
+        root.heldPlayerCards = Model.playerCardHold(root.heldPlayerCards, event, params, Date.now())
+        if (!counted) {
+          root.releasePlayerCards(true)
+          return
+        }
+        if (!playerCardPoll.running) playerCardPoll.restart()
+        return
+      }
+    }
+    root.notifyNow(event, params)
+  }
+
+  // A notice posted now, through its kind's slot (D-HOST-5, above).
+  function notifyNow(event, params) {
     var step = Model.notifyPost(root.notifySlots, event, params)
     root.notifySlots = step.slots
     if (step.argv) root.runNotify(String(event), step.argv)
+  }
+
+  // D-HOST-20: the shell's own Hyprland view (the lead's call L2) --
+  // Hyprland's global window list, whose window objects the host's own
+  // fullscreenOn walks (that list itself only on a special workspace) -- as
+  // plain { cls, fs } pairs: each
+  // window's class and fullscreen mode from its last IPC object, and nothing
+  // else of it -- no title, no address, and the object itself never kept or
+  // logged (a title can be a channel's URL). Quickshell drops a closed
+  // window from this list inside its `closewindow` dispatch (READ at
+  // quickshell-mirror 2b4501a; the installed build is pinned by the host
+  // fullscreen quiet test, on the dev branch), so a read that no longer
+  // finds the player's window is ordered before the host's read of a card
+  // posted after it: INFERRED from that removal, never observed on a real
+  // Hyprland. A window whose IPC object no refresh has filled yet reads as
+  // no class (the entering edge). A closed window a stale `j/clients`
+  // answer brings back (D-HOST-22) stays in this list for the rest of the
+  // shell's life with its last copy, and this read has no `hasFullscreen`
+  // gate as the host's own does, so it would hold every later player card,
+  // a windowed player's too, to the bound. These are the read's stated
+  // residuals. [] when the view cannot be read, which holds nothing.
+  function playerWindowSnapshot() {
+    var out = []
+    var view = null
+    var all = null
+    var n = 0
+    var i = 0
+    var ipc = null
+    try {
+      view = QsHyprland.Hyprland.toplevels
+      all = view ? view.values : []
+      n = all ? Number(all.length) || 0 : 0
+      for (i = 0; i < n; i++) {
+        ipc = (all[i] ? all[i].lastIpcObject : null) || {}
+        out.push({ cls: String(ipc["class"] || ""), fs: Number(ipc.fullscreen) || 0 })
+      }
+    } catch (error) {
+      return []
+    }
+    return out
+  }
+
+  // D-HOST-20: one look at the waiting player cards (Model.playerCardStep):
+  // those whose window is gone from a FRESH read of the view, or that have
+  // waited the bound, go through notifyNow in the order they came; the rest
+  // wait for the next look, Model.PLAYER_CARD_POLL_MS on. `force` sends them
+  // all (a player card that comes once the window is gone). A card sent at
+  // the bound writes one fixed journal line, which names nothing.
+  function releasePlayerCards(force) {
+    var counted = force === true ? false : Model.playerWindowCounted(root.playerWindowSnapshot())
+    var step = Model.playerCardStep(root.heldPlayerCards, counted, Date.now())
+    var i = 0
+    root.heldPlayerCards = step.keep
+    if (step.keep.length > 0) playerCardPoll.restart()
+    else playerCardPoll.stop()
+    if (counted && step.post.length > 0)
+      console.warn("omarchy-iptv: a player notice waited " + Math.floor(Model.PLAYER_CARD_WAIT_MS / 1000) + " s for the player's full-screen window to close and is sent now; Omarchy may keep it in its notification history")
+    for (i = 0; i < step.post.length; i++) root.notifyNow(step.post[i].event, step.post[i].params)
   }
 
   // One post of `event`: a Process from notifyComponent, argv only (the
@@ -2969,6 +3107,23 @@ Item {
     if (root.pendingEntryKey !== null) console.warn("omarchy-iptv: exiting with a bar-entry mirror still held (state save not landed); the entry is left as it is and the next start re-adopts it")
     Quickshell.execDetached(Model.helperArgv(root.helperPath,
       Model.playerOrphanCheckArgv(root.socketPath, Quickshell.processId, Model.PLAYER_ORPHAN_GRACE_SEC, root.ownerToken)))
+    // [2026-12-11, the lead's call L20 under the owner's standing authority
+    // of 2026-11-09: after the orphan check, so nothing in the flush can
+    // cost PO-2's disable path.]
+    // D-HOST-20 (the lead's call L11): a player card still waiting for the
+    // player's window is told now, detached, the shape runNotify's fallback
+    // posts in, since this service and its processes are going. It replaces
+    // the card of its kind the server last gave an id for (D-HOST-5's slot),
+    // so it does not stack beside one still on screen, or takes the kind's
+    // fixed number when there is none; nothing reads the id it is given.
+    var waiting = Model.playerCardStep(root.heldPlayerCards, false, Date.now()).post
+    var held = 0
+    var heldArgv = null
+    root.heldPlayerCards = []
+    for (held = 0; held < waiting.length; held++) {
+      heldArgv = Model.notifyArgv(waiting[held].event, waiting[held].params, Model.notifySlot(root.notifySlots, waiting[held].event).id)
+      if (heldArgv !== null) Quickshell.execDetached(heldArgv)
+    }
   }
 
   // ------------------------------------------------------------ files
@@ -3595,6 +3750,9 @@ Item {
     // Backstop for `stopping` (4.10): normally cleared by the socket EOF
     // that confirms the death. A stop issued with no player attached has no
     // EOF coming, so this releases it.
+    // [2026-12-04, the lead's settle of lane-lookfix: not the take-over
+    // proper's (D-PLY-92): its EOF is the observer's, so its settle runs on
+    // to its look and this backstop.]
     //
     // It is also where a stop that did NOT take is caught. `player stop` is
     // detached, so its reply is unobservable by construction, and it aborts
@@ -4509,6 +4667,17 @@ Item {
   Connections {
     target: playerProc
     function onExited(exitCode, exitStatus) { root.handlePlayerResult(playerStdout.text) }
+  }
+
+  // D-HOST-20: while a player card waits for the player's window
+  // (releasePlayerCards), the view is read again every
+  // Model.PLAYER_CARD_POLL_MS (the lead's call L5), and at no other time.
+  // One-shot: the release re-arms it while a card is kept and stops it when
+  // none is.
+  Timer {
+    id: playerCardPoll
+    interval: Model.PLAYER_CARD_POLL_MS
+    onTriggered: root.releasePlayerCards(false)
   }
 
   // D-HOST-5 (owner, 2026-10-28): one notice post, made per post by

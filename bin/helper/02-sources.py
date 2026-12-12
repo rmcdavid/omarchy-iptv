@@ -367,9 +367,15 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     Greek letters with a subscript iota), so `stra<U+00DF>e.test`, which the
     codec writes as `strasse.test`, is refused where it stood as a
     residual. Asked as written, after the look-alike table; the fold
-    produces none of them from a code point no table refuses."""
+    produces none of them from a code point no table refuses.
+
+    D-SINK-129 (2026-12-12): and an IPv4 literal followed by one dot
+    (literal_before_dot), which host_class reads as the address and the
+    resolver reads as a name to look up."""
     name = str(text or "")
     if _host_name_refused_as_written(name, with_port):
+        return True
+    if literal_before_dot(name.partition(":")[0] if with_port else name):
         return True
     if name.isascii():
         return False
@@ -383,6 +389,22 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     import unicodedata
     folded = unicodedata.normalize("NFKD", name)
     return folded != name and (folded.count(":") > name.count(":") or _host_name_refused_as_written(folded, with_port))
+
+
+def literal_before_dot(host: str) -> bool:
+    """D-SINK-129 (2026-12-12): is `host` (no port) an IPv4 literal, in any
+    parse_ipv4_literal spelling, followed by one dot? parse_ipv4_literal
+    drops that dot, as the WHATWG parser does, so host_class answers the
+    address's class for `239.255.0.2.`; glibc says the same text is not
+    numeric (measured with AI_NUMERICHOST, which looks nothing up), so a
+    resolver handed it, the player's or this helper's own socket, would
+    look it up as a name. Two readers, two answers: the stream gate judged
+    a multicast literal and the player would have asked a name. No reader
+    of a host name accepts the shape now, and no real name has it: the
+    last label of an absolute name is a top-level domain, never a number.
+    The model's literalBeforeDot (model/sources.mjs) is the validator's half. One endswith for every
+    other host, so a 10,000-channel parse pays nothing."""
+    return len(host) > 1 and host.endswith(".") and parse_ipv4_literal(host.lower()) is not None
 
 
 def _host_name_refused_as_written(name: str, with_port: bool) -> bool:
@@ -538,6 +560,8 @@ AUTHORITY_REFUSALS = {
     # D-SINK-119, the owner's decision of 2026-11-17: a code point of
     # HOST_CASE_FOLD_RANGES, which the IDNA codec writes as another name.
     "case_fold": "URL host holds a character that cannot be part of a host name",
+    # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot.
+    "literal_dot": "URL host is an address followed by a dot; remove the dot",
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
@@ -614,6 +638,11 @@ def read_authority(body: str) -> dict[str, Any]:
         # both mirrors give one reason for a name that holds more than one.
         if not host.isascii() and not _HOST_CASE_FOLDS.isdisjoint(host):
             return refused("case_fold")
+        # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
+        # host_name_refused refuses too, so this decides the sentence and
+        # never the verdict.
+        if literal_before_dot(host):
+            return refused("literal_dot")
         # D-SINK-86: and a name holding what no name may hold
         # (host_name_refused); the bracketed literal above is judged by
         # _ipv6_url_literal instead.
@@ -1973,6 +2002,47 @@ def _listen_refusal(url: str, scheme: str, host: str, params: list[tuple[str, st
 # and keeps only a string option's last value, but skips undecoded a value
 # under a name it does not know, which this reading still judges
 # (`SOURCES=`), so a line that plays can carry such a list.
+#
+# D-HOST-23 (2026-12-11; the lead's call J4 under the owner's standing
+# authority of 2026-11-09): an rtp address has a second reader of the same
+# query since the helper's own loadfile reaches FFmpeg's rtp DEMUXER (mpv
+# 0.42 hands it the address; READ in FFmpeg n9.1's rtsp.c, rtsp.h and
+# utils.c, not run with a name: no lookup is ever measured here). That
+# demuxer first opens the address through the rtp protocol, which is the
+# reading above, and then opens it AGAIN from a description it writes
+# itself, with its own copy of the two lists:
+#   - av_find_info_tag takes the FIRST value whose name is exactly
+#     `sources` (then `block`), as written: no percent-decoding of the name
+#     or the value, a `+` read as a space, at most 999 bytes;
+#   - its commas become spaces and the text is one line of the description,
+#     read back a word at a time at spaces, EACH WORD CUT TO 127 BYTES (the
+#     128-byte field a source address is kept in; the reader's pointer runs
+#     on past what it drops);
+#   - the words, joined by commas, are the `sources` or `block` of the
+#     second rtp address, which the rtp protocol decodes and resolves and
+#     hands udp, which decodes and resolves again, as above.
+# With no word cut, every entry of that reading is one the readings above
+# already hold, or a piece of one that holds a space, which is refused; the
+# first value is one of the values read, and the raw name `sources` one of
+# the names. A CUT word is a new name: the head of a dotted name can be one
+# label, a cut inside a percent escape leaves a `%` in it, and neither was
+# ever judged. So for rtp the cut reading is read too (_rtp_demuxer_values),
+# decoded once and twice like the others, by this rule and by the one-label
+# rule, whenever a word is longer than the field or the value than its
+# buffer. The second is belt and braces: the rtp protocol's first open
+# fails, before any lookup, on a value of 512 raw bytes or more under a
+# name it knows, so the 999-byte cut is not reached while that holds (READ).
+# The cost, stated: an rtp address whose source entry is longer than 127
+# bytes and whose first 127 are a name these rules refuse is refused, on
+# every mpv; on mpv 0.41, which opened rtp itself and never ran the
+# demuxer, it played. An entry that long whose head is a well-formed dotted
+# name plays as before, and so does every shorter one.
+RTP_DEMUXER_VALUE_BYTES = 999
+RTP_DEMUXER_WORD_BYTES = 127
+# What ends a word of the description the demuxer writes: a `+` or a comma
+# of the value, both spaces by then, and get_word's own " \t\r\n". One
+# table, no pattern: the fold and a split at spaces read each byte once.
+_SDP_WORD_ENDS = bytes.maketrans(b"+,\t\r\n", b"     ")
 PLAYER_ESCAPED_SCHEMES = frozenset({"http", "https", "mms", "mmsh"})
 PLAYER_URL_KEPT = ":/?#[]@!$&'()*+,;=%"
 # Reading 3: each scheme whose query names hosts, and how many times FFmpeg
@@ -2009,7 +2079,9 @@ def _plain_authority(netloc: str) -> bool:
     _PLAIN_HOST_CHARS, then at most one colon and a port port_digits
     accepts? str.strip over a set is quote's own idiom for "only these"."""
     host, _, port = netloc.rpartition("@")[2].partition(":")
-    return not host.strip(_PLAIN_HOST_CHARS) and port_digits(port)
+    # D-SINK-129: plain characters spell an IPv4 literal followed by a dot
+    # too, which the readings refuse, so it is no fast accept.
+    return not host.strip(_PLAIN_HOST_CHARS) and port_digits(port) and not literal_before_dot(host)
 
 
 def _stream_name_readings(url: str, netloc: str, scheme: str, params: list[tuple[str, str]] | None = None) -> bool:
@@ -2063,7 +2135,9 @@ def _stream_query_hosts_refused(url: str, decodes: int, params: list[tuple[str, 
 
 def _query_readings(url: str, decodes: int, params: list[tuple[str, str]] | None = None) -> Any:
     """Each distinct reading of each `sources` or `block` value on this
-    line, in order, lazily: decoded once, and for rtp (`decodes` 2) twice.
+    line, in order, lazily: decoded once, and for rtp (`decodes` 2) twice,
+    and for rtp then the readings of the values its demuxer cuts
+    (_rtp_demuxer_values, D-HOST-23).
     stream_params reads the names as FFmpeg does (up to a decoded NUL) or
     more widely (case-folded, trimmed); `params` is its answer when the
     caller has it. A value already read on this line is not decoded again,
@@ -2087,6 +2161,52 @@ def _query_readings(url: str, decodes: int, params: list[tuple[str, str]] | None
                 continue
             readings.add(reading)
             yield reading
+    if decodes < 2:
+        return
+    # rtp alone decodes twice, and rtp alone has the demuxer's reading
+    # (D-HOST-23): the cut words, decoded by the same two protocols.
+    for value in _rtp_demuxer_values(url):
+        if value in values:
+            continue
+        values.add(value)
+        reading = value
+        for _ in range(decodes):
+            reading = urllib.parse.unquote_plus(reading)
+            if reading in readings:
+                continue
+            readings.add(reading)
+            yield reading
+
+
+def _rtp_demuxer_values(url: str) -> Any:
+    """D-HOST-23 (J4): the `sources` and `block` values FFmpeg's rtp demuxer
+    hands its second open of an rtp address, where a limit of its own
+    changed one -- each still to be decoded as _query_readings decodes a
+    value. The FIRST value under each exact raw name, a `+` as a space, cut
+    to RTP_DEMUXER_VALUE_BYTES, split at commas and SDP's spaces, each word
+    cut to RTP_DEMUXER_WORD_BYTES, joined by commas. Nothing when no limit
+    applies: those entries are the other readings' (the comment above). The
+    limits count the address's UTF-8 bytes, as FFmpeg does; a cut inside a
+    character leaves bytes that are no text, read here as U+FFFD."""
+    mark = url.find("?")
+    if mark == -1:
+        return
+    wanted = set(STREAM_QUERY_HOST_PARAMS)
+    for item in url[mark + 1:].split("&"):
+        name, _, value = item.partition("=")
+        if name not in wanted:
+            continue
+        wanted.discard(name)
+        if len(value) * 4 <= RTP_DEMUXER_WORD_BYTES:
+            continue
+        raw = value.encode("utf-8", "surrogatepass")
+        if len(raw) <= RTP_DEMUXER_WORD_BYTES:
+            continue
+        kept = raw[:RTP_DEMUXER_VALUE_BYTES].translate(_SDP_WORD_ENDS)
+        words = [word for word in kept.split(b" ") if word]
+        if len(raw) <= RTP_DEMUXER_VALUE_BYTES and all(len(word) <= RTP_DEMUXER_WORD_BYTES for word in words):
+            continue
+        yield b",".join(word[:RTP_DEMUXER_WORD_BYTES] for word in words).decode("utf-8", "replace")
 
 
 # A decoded reading holding any of these is refused whole: av_get_token's
@@ -2111,11 +2231,18 @@ def _query_reading_refused(reading: str, judged: set[str] | None = None) -> bool
 
 def _plain_reading(reading: str) -> bool:
     """Reading 3's fast accept: is the reading only _PLAIN_READING_BYTES,
-    plain host characters and commas? No entry of it can be refused: none of
-    those characters is one host_name_refused refuses or folds, and a
-    trimmed entry of them holds no colon. A shortcut held equal to
+    plain host characters and commas, with no entry that ends in a dot? No
+    entry of it can be refused: none of those characters is one
+    host_name_refused refuses or folds, a trimmed entry of them holds no
+    colon, and an entry that does not end in a dot is no literal followed
+    by one (D-SINK-129). A shortcut held equal to
     _query_entries_refused over every code point (ReadingShortcutTest, the
     dev branch's D-SINK-87 suite), not a second rule."""
+    if reading.endswith(".") or ".," in reading:
+        # D-SINK-129: an entry that ends in a dot may be an IPv4 literal
+        # followed by one, which host_name_refused refuses; the judgment
+        # with no shortcut decides.
+        return False
     return reading.isascii() and not reading.encode("ascii").translate(None, _PLAIN_READING_BYTES)
 
 

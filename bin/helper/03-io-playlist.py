@@ -293,9 +293,10 @@ class ResolveBusy(OSError):
 # refusals (06-failed.py).
 # D-SINK-116 and D-SINK-117 (2026-11-16): the sentence says the rule as it
 # stands, an allowlist of ASCII, the port's digits and the invisible table.
+# D-SINK-129 (2026-12-12): and an IPv4 literal followed by a dot.
 HOST_NAME_REFUSAL = ("refused a host name that holds a character no host name holds (in ASCII anything but a "
                      "letter, a digit, -, . or _), a second colon, a port that is not digits, whitespace or an "
-                     "invisible character; not looked up")
+                     "invisible character, or that is an address followed by a dot; not looked up")
 
 
 def refuse_host_name(text: Any, with_port: bool = False) -> None:

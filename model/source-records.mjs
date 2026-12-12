@@ -28,7 +28,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SOURCE_RECORDS = "0.21.0"
+var BUILD_STAMP_SOURCE_RECORDS = "0.22.0"
 
 // ---- state records and reducers (ARCHITECTURE-SOURCES 2.1, 3.5)
 
@@ -1091,7 +1091,7 @@ function activeSourceSummary(state, activeKey, nowSec) {
 // retired URL keys, `patch` applied, `id` forced.
 //
 // D-SINK-19. The host builds the stored entry as `{id} + everything in what
-// we hand it` (shell.qml:1092-1093), so a key we leave out is a key that is
+// we hand it` (shell.qml:1218-1219), so a key we leave out is a key that is
 // GONE from the file -- which is how the credential actually leaves, rather
 // than being overwritten with an empty string that still says what shape the
 // old entry had. A `patch` may name a retired key explicitly and that value

@@ -3,6 +3,301 @@
 All notable changes to Omarchy IPTV. Versions follow semver; the plugin
 version lives in `manifest.json`.
 
+## 0.22.0 (2026-12-12)
+
+**Follows the system update to Omarchy 4.6.0, Qt 6.12.1, mpv 0.42 and
+FFmpeg 9.1. On mpv 0.42 the player's connections are kept on FFmpeg's
+network stack, the one the plugin's relay was measured on, and `rtp://`
+channels play again; and because Omarchy 4.6 keeps notifications off a
+display with a full-screen window, the plugin now holds a failure notice
+for a player in full screen until the player's window has closed or about
+five seconds have passed (seen in a test harness, not yet on a real
+desktop: see Known limitations).** It also keeps the guide's hidden lists
+away from a screen reader, names an `mpvArgs` option that mpv itself
+ignored, refuses a few more `--demuxer-lavf-o` settings however they are
+capitalised, and closes more of the rare orders around a Stop and a shell
+restart. What to do: **restart the shell** (`omarchy-restart-shell`);
+until you do, a shell that was running 0.21.0 says `Updated` in the bar's
+tooltip and the guide's footer. If a channel was playing when you updated,
+expect it to reopen once in a new player window; if it cannot be put back,
+a player 0.20.0 or 0.21.0 started plays on in its own window until you
+change channel or stop it, and one an earlier version started is stopped.
+If, after the restart, the guide's footer or the bar's tooltip says
+`Loaded mid-update`, or IPTV is missing from the bar, remove Quickshell's
+QML cache and restart:
+`rm -rf ~/.cache/quickshell/qmlcache && omarchy-restart-shell` (the folder
+is under `$XDG_CACHE_HOME/quickshell/` instead when you set that
+variable). If you set `mpvArgs`, look at the guide's footer after the
+restart: an option this release refuses is named there. If you run mpv
+0.42 and your own mpv config has a per-protocol or per-extension profile
+that sets `curl-enabled` or includes another file, take that line out of
+the profile: with it no channel starts (see Worth knowing). And a saved
+source whose address has a dot straight after a numeric address
+(`http://192.168.1.5./...`) is dropped when the shell first starts after
+the update: add it again without the dot.
+
+### New
+
+- **The guide's footer warning now names an `mpvArgs` option that mpv
+  itself did not accept**, a mistyped name or a value it could not read
+  (`mpvArg --volumee ignored: mpv has no such option`), by name only, once
+  a player has started. Before, mpv skipped such an option and nothing
+  said so. (D-PLY-48)
+
+### Fixed
+
+- **On mpv 0.42 the player's connections are kept on FFmpeg's network
+  stack**: mpv's new libcurl backend is turned off before every channel,
+  because it read the session's `NO_PROXY` and a provider's redirect could
+  reach this computer past the plugin's relay. That took mpv 0.42 and a
+  session whose `no_proxy` or `NO_PROXY` matches the redirect's host (`*`,
+  `localhost`, a local network's suffix); 0.20.0 and 0.21.0 are open to it
+  there. (D-SINK-120)
+- **`rtp://` channels play again on mpv 0.42.** That mpv hands an rtp
+  address to a part of FFmpeg the player's pinned format list refuses, so
+  an rtp channel failed with no picture; udp channels were not affected.
+  The player now opens an rtp channel with a format list and a protocol
+  list of its own for that channel only, and everything else it plays
+  still meets the pinned lists. With that, the FFmpeg option `rtp_flags`
+  is refused in `mpvArgs` and removed from a player's settings before each
+  channel, and an rtp channel is skipped when an entry of its `sources` or
+  `block` list is longer than 127 bytes and its first 127 bytes are not a
+  host name the plugin accepts. (D-HOST-23)
+- **Restarting the shell while an `rtsp://` channel from a playlist on
+  this computer or your own network plays no longer makes the plugin treat
+  the player as changed**, and an `rtp://` channel, which gets lists of
+  its own in this release, is not treated so either (no release had that
+  half): the check it makes when it picks the player up again accepts the
+  format and protocol lists the plugin's own load of that channel set, and
+  still resets anything else. Measured for the helper's check on mpv 0.42;
+  that the shell reloaded such a channel before, and skips that reload
+  now, is read in the code, not observed. (D-HOST-24)
+- **A channel whose address writes `rtp` or `udp` in capitals or mixed
+  case (`RTP://`, `UDP://`) now plays**: the player is handed the scheme
+  in lower case, whatever the scheme, and the rest of the address exactly
+  as written. Measured for `RTP://` on mpv 0.42. (D-PLY-110)
+- **A `--demuxer-lavf-o` setting that names `http_proxy` in capitals
+  (`HTTP_PROXY`), in `mpvArgs` or your own mpv config, is now refused or
+  removed in every spelling**, as the lower-case one already was. The
+  media library keeps one setting per name whatever its capitals, so a
+  capitalised `HTTP_PROXY` took the place of the relay's own proxy setting
+  and was then read by nothing, and an HLS channel's playlists and
+  segments went around the plugin's relay. That was measured on the
+  development version before this fix, on mpv 0.42 with its libcurl
+  backend off; 0.20.0 and 0.21.0 with mpv 0.41 are expected to do the same
+  (read in their code, not run), and 0.21.0 with mpv 0.42 was measured not
+  affected. (D-SINK-122)
+- **A capitalised copy of the player's protocol or format list setting,
+  written into the running player by another program, no longer switches
+  the list off while the player reads as safe**: the player removes it
+  before every channel. (D-SINK-123)
+- **The player now refuses an `mpvArgs` `--demuxer-lavf-o` token that
+  names `method`, `drefs` or `absolute_path`**, in any spelling or letter
+  case, and a line of your own mpv config that sets `method`,
+  `enable_drefs` or `use_absolute_path` no longer applies to the plugin's
+  player. On the development version before this fix, measured with mpv
+  0.42: with `enable_drefs` set, a video file's references to other files
+  were opened outside the relay, and with `use_absolute_path` on any host
+  the file named, this computer included; and `method` let another program
+  talking to the player rewrite the player's requests. Up to and including
+  0.21.0 all three were accepted (read in their code; not run on a
+  released version). (D-SINK-124, D-SINK-125)
+- **A numeric address with a dot after it (`http://192.168.1.5./...`,
+  `udp://239.255.0.1.:5004`) is no longer accepted as a source, a guide
+  address or a channel**: the plugin read it as the address while the
+  system's resolver would have looked it up as a name. Remove the dot; the
+  Sources form says `Remove the dot after the address`. (D-SINK-129)
+- **A channel you start while IPTV is finishing another shell's Stop, and
+  that then fails to start, no longer leaves that Stop's player, or a
+  channel the other shell started, playing unnoticed**: IPTV checks once
+  more and stops or names it. (D-PLY-86, D-PLY-97)
+- **When the player's connection closes while IPTV is finishing another
+  shell's Stop it took over, IPTV still checks that the player is gone**
+  rather than taking the closed connection as proof. (D-PLY-92)
+- **"Could not start playback" is no longer shown for a channel that then
+  turns out to be playing**: while IPTV is still double-checking a slow
+  start, the card waits for that check (about half a second in the orders
+  tried; nothing bounds it); a channel you choose, or Stop, in that moment
+  still shows it. (D-PLY-93)
+- **Stop now also checks a player that had just started but that IPTV was
+  not yet connected to, and one left by a start IPTV was
+  double-checking.** (D-PLY-94, D-PLY-96)
+- **When IPTV stops a player another shell's Stop gave up on, a channel
+  that shell is listed starting at that moment is waited for and named
+  instead of stopped**; if it never finishes starting, IPTV waits about a
+  minute before naming what is playing. (D-PLY-88)
+- **A screen reader is no longer offered the guide's hidden lists**: the
+  group column behind Sources, a form or the wall, the channel wall's
+  tiles beside the list, the list's rows on the wall or behind Sources,
+  and the Sources rows in the plain guide. Qt put a hidden list's entries
+  back each time it laid the list out; a hidden list now holds no entries,
+  and comes back where it stood. (D-A11Y-13, D-A11Y-16)
+- **After a channel number typed on the wall moves you to another group,
+  the group column shows that group when you leave the wall.** (D-A11Y-17)
+- **A channel whose name is a web address behind an invisible character
+  now shows its `tvg-name`, or `Channel N` when it has no usable one,
+  instead of the address's host; a name that holds an address after other
+  text now gives way to a `tvg-name` that holds none**, and is shown as
+  before when there is none. (D-QA-20)
+- **A channel whose name is made only of invisible characters now shows
+  its `tvg-name`, or `Channel N`, instead of a blank row.** Only what is
+  shown changes here and in the entry above: the stored name and the
+  channel's id are as they were. (D-QA-21)
+
+### Changed
+
+- **A failure notice for a player in full screen is now held until the
+  player's window has closed, or for about five seconds.** Omarchy 4.6
+  keeps notifications off a display with a full-screen window and puts
+  them in its notification history instead, so the plugin holds a failure
+  notice for a player in full screen (`Stream failed`, `Playback stopped`,
+  `Audio output failed` or `Video output failed`,
+  `Could not start playback`) and sends it once the player's window has
+  closed, or after about five seconds; other notices under a full-screen
+  window still go to Omarchy's notification history. The wait is made on
+  every Omarchy version; before 4.6 it only delays the notice by the
+  moment the window takes to close. With the player in a window, a notice
+  is normally sent at once, as before. The wait was seen in a test harness
+  only; see Known limitations. (D-HOST-20)
+- **More `mpvArgs` options are refused.** `--curl-enabled`, mpv 0.42's
+  switch for its libcurl backend, and `--playlist-inherit-options` (the
+  second would hand a channel's provider headers to every entry of a
+  playlist file a stream names) are; the other `--curl-*` options are
+  still accepted and do nothing with the backend off (D-SINK-120). A
+  `--demuxer-lavf-o` setting that names `libcurl` (FFmpeg 9.1's
+  `prefer_libcurl`, which hands the stream's connections to a second web
+  client that follows redirects inside itself) is now refused in any mix
+  of capital and small letters, and a line of your own mpv config that
+  sets it, however it is spelt, no longer applies to the plugin's player
+  (D-SINK-121). So are the settings named under Fixed: `http_proxy` in
+  capitals, `method`, `drefs`, `absolute_path` and `rtp_flags`. The words
+  are looked for anywhere in the token and in any mix of capital and small
+  letters, so a setting refused before is now refused in capitals too
+  (`TLS_VERIFY`, `LISTEN`, a protocol or format list), and so is a token
+  whose value holds one of the words, such as a `headers=` value with
+  `X-HTTP-Method-Override` (D-SINK-122).
+- **A `--demuxer-lavf-o` setting whose name is `rtsp_transport` spelt in
+  capitals now draws the warning that it opens ports on this computer**,
+  because the media library then ignores the player's own TCP setting.
+  (D-SINK-122)
+
+### Worth knowing
+
+- **Checked against Omarchy 4.6.0, Qt 6.12.1, mpv 0.42.0 and FFmpeg 9.1**,
+  the versions the test machine has run since its system update of
+  2026-12-07: in the test suite and in headless test sessions; not yet
+  watched on a running 4.6.0 desktop. The rtp change was measured on mpv
+  0.42; what mpv 0.41 does with it was read, not run: there an rtp channel
+  is now read as MPEG-TS only, so if that reading is wrong, or a channel
+  carried anything else, it fails where 0.21.0 played it. (D-HOST-19,
+  D-HOST-23)
+- **A saved source whose address has a dot straight after a numeric
+  address is dropped when the shell first starts after the update**, and a
+  saved guide address written that way is cleared, as a source whose host
+  holds a character a host name may not hold has been since 0.19.0.
+  Nothing on screen says so; for a dropped source the shell's journal has
+  one line naming the source's key. Add it again without the dot. A
+  channel written that way is refused when you play it and skipped when
+  its playlist is next read. A host name with a dot after it
+  (`cdn.example.`) is judged as before. (D-SINK-129)
+- **An `rtp://` channel only listens.** Measured on mpv 0.42: the player
+  holds two UDP sockets bound to the channel's group address, three when
+  the playlist sets `rtcpport`, and sends nothing; and one RTCP `BYE`
+  packet carrying the stream's own identifier, from any sender on that
+  group, ends the channel and its player a few seconds later (another
+  identifier was not tried). (D-HOST-23)
+- **On mpv 0.42, a per-protocol or per-extension profile in your own mpv
+  config (`[protocol.https]`, `[extension.m3u8]`) that sets
+  `curl-enabled`, to any value, or includes another file, stops every
+  channel from starting, whatever its address**: such a profile could turn
+  the libcurl backend back on as a channel loads, so the player refuses
+  every load, and each try ends in a `Could not start playback` notice
+  that says `The player would not verify the stream` (the notice was read
+  in the code, not seen). Take that line out of the profile; a
+  `curl-enabled` line outside such a profile does no harm (read in the
+  code). (D-SINK-120)
+- **The README now says that `--rtsp-transport=udp`, besides opening
+  ports, lets an rtsp stream's server learn this computer's host name**
+  (read in FFmpeg's source, not measured). (D-SINK-128)
+- **Once a player has started, nothing reads what it prints.** The plugin
+  reads mpv's own messages about your options while the player starts and
+  keeps only an option's name from them; after that the player's standard
+  output is a pipe nobody reads, as its error output already was, so an
+  `mpv` wrapper script of your own that writes to standard output later
+  gets a failed write. mpv itself goes on (measured on mpv 0.41).
+  (D-PLY-48)
+- **Switching between the list and the wall, or coming back from Sources,
+  now builds the view you switch to**, which costs 7 to 13 ms more at
+  10,000 channels (24 to 28 ms, measured in a headless test session on Qt
+  6.12.0, before the system update). (D-A11Y-16)
+- **Every option FFmpeg offers that the player's demuxer settings can
+  reach is now classified**, and the project's release check holds that
+  classification against the installed ffmpeg, including the named values,
+  ranges and defaults a classification rests on, so a new FFmpeg option
+  that ffmpeg's own help lists, or a change to one of those named values,
+  ranges or defaults, cannot arrive unnoticed; an option its help does not
+  list, and any other change behind an unchanged listing, still can
+  (F-GATE-38). The check also watches that an rtsp flag cannot make the
+  player listen for connections. (F-GATE-37)
+- For anyone scripting the plugin or running the helper by hand: `player
+  start`'s reply gains `ignoredArgs`, the options mpv itself did not
+  accept, by name, on a start that launched a player, and lists each as an
+  `mpvArg ... ignored` line in `warnings`. (D-PLY-48)
+
+### Known limitations
+
+- **On mpv 0.42 an HLS channel opens a new connection for each request**,
+  where mpv 0.41 reused one: each playlist and segment request pays a new
+  connection through the relay, and a new TLS handshake on `https`. It was
+  not seen to stall a channel or stop one from playing. (D-PLY-106)
+- **An `rtp://` channel nobody is sending to stays open with no picture
+  and no error from the player**: watched for 25 seconds on mpv 0.42. What
+  the shell then tells you was not examined, and a `udp://` channel was
+  not compared. (D-HOST-23)
+- **The wait for a full-screen player's window has not been watched on a
+  running desktop.** It was observed against Omarchy 4.6.0's own rule in a
+  test harness, so whether the wait engages on a real Hyprland session,
+  and what Omarchy then draws, are not yet known. `Playback stopped`,
+  `Audio output failed`, `Video output failed`, `Could not start playback`
+  and `mpv not found` leave nothing in the guide or the bar, so under a
+  full-screen window, or with Do Not Disturb on, look in Omarchy's
+  notification history. One more case was read in Quickshell's code and
+  not observed: if the shell's own window list keeps a full-screen player
+  window that has already closed, every later player failure notice, a
+  windowed player's too, waits the five seconds before it is sent, until
+  the shell is restarted; none is lost. (D-HOST-20, D-HOST-22, D-PLY-107)
+- **A failed start still does not quote mpv's own reason**, and the new
+  footer line needs a player this shell started: a shell that picks up a
+  player that was already running names no ignored option until it starts
+  one itself. The footer's one line names the first warning and counts the
+  rest; it was read in the test suite, not seen drawn. The line mpv prints
+  for such an option was measured on mpv 0.41; on mpv 0.42 its wording was
+  read in the installed program and nothing was run. (D-PLY-48)
+- **The screen-reader change was observed in a headless test session**,
+  with the guide in a plain test window over a stand-in service; the
+  shell's own window on Hyprland and a real screen reader were not tried.
+  A list that is shown can still offer a few rows just outside what is
+  drawn, until its next full layout; whether a screen reader reads such a
+  row is not known. The group column's move after a number typed on the
+  wall was driven by setting the group directly; no digit was typed.
+  (D-A11Y-13, D-A11Y-16, D-A11Y-17, D-A11Y-18)
+- **The Stop and restart orders this release closes are held by the test
+  suite, and none was reproduced live** (D-PLY-86, D-PLY-88, D-PLY-92,
+  D-PLY-93, D-PLY-94, D-PLY-96, D-PLY-97). The two-shell restart check run
+  for 0.21.0 was run again on this release in a headless test session and
+  passed (36 of 36 trials); that shows the earlier race it was made for
+  (D-PLY-80) still closed, not these orders themselves.
+- **A few rarer orders around a Stop, a slow start and a shell restart
+  are still open**, each needing an unusual order of commands: at worst a
+  channel plays with nothing named in the bar, a channel is stopped or
+  never starts, a channel is named under a "Could not start playback"
+  card, the bar names a channel whose start was refused, or an idle
+  player is left running. (D-PLY-95, D-PLY-98, D-PLY-99, D-PLY-100,
+  D-PLY-101, D-PLY-102, D-PLY-103, D-PLY-104, D-PLY-105)
+- **The limitations listed under 0.21.0 still apply**, except the six
+  orders this release closes (D-PLY-86, D-PLY-88, D-PLY-92, D-PLY-93,
+  D-PLY-94, D-PLY-96).
+
 ## 0.21.0 (2026-12-02)
 
 **IPTV now tells you when the shell is not running the version of it that

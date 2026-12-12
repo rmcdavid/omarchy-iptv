@@ -7,7 +7,7 @@
   // changed it, written by build_stamps.py (dev branch) at the cut. The first
   // function here, because a move appends at the end; Service.qml reads it
   // through its forwarder.
-  function buildStampSources() { return "0.21.0" }
+  function buildStampSources() { return "0.22.0" }
 
   function beginSwitch() {
     root.switchStartedAt = Date.now()
@@ -1269,7 +1269,7 @@
   // already in state.json, which is what every binding here reads. The
   // failure HERE is only a missing host or an entry updateEntryInline cannot
   // rewrite: `false` from a writable entry is its `!dirty` branch
-  // (shell.qml:1114), i.e. the host already stores exactly what we asked
+  // (shell.qml:1240), i.e. the host already stores exactly what we asked
   // for, which is success.
   //
   // R13 / SR25 as amended: `announce` false. The key is already in
