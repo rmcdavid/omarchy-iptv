@@ -2121,7 +2121,16 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # listened on 11.0.0.1:18557); a stand-in ffprobe that listens where the
 # real one refuses and is deaf where it listens, 248 passed, 3 failed; the
 # tree 251 passed (docs/QA-RESULTS.md, "F-GATE-37", "Round 3").
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-251}
+# 251 -> 258 on 2026-12-11 (the settle of round 3's recheck, the lead's call
+# G12): R26's seven more, a third chain arm whose mpv.conf line holds
+# `rtsp_flags=listen,listen_timeout=5`, so the helper's half of the class,
+# the removal of listen_timeout before a load, is observed at the same sink.
+# A resealed helper whose one change is listen_timeout out of the removed
+# set answers 255 passed, 3 failed, all the new arm's (the key in the map,
+# no range refusal, the player listened on 11.0.0.1:18557): every check of
+# rounds 1 to 3 stayed green on it. The tree 258 passed (docs/QA-RESULTS.md,
+# "F-GATE-37", "Round 3's recheck, settled").
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-258}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in

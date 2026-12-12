@@ -3746,9 +3746,13 @@ returning the option parser's range error, so the option guard cannot hold
 them. Measured again on n9.1 with mpv 0.42.0, and observed on every gate
 run by the relay rig's R26: ffprobe alone and the helper's own `player
 start`, with `rtsp_flags` set by number and by name, open no LISTEN socket
-and end at tcp's refusal of `listen_timeout` -1000. docs/QA-RESULTS.md,
-"F-GATE-37: every FFmpeg key the demuxer map reaches, classified
-(2026-12-11)", "Round 3 (2026-12-11)".]**
+and end at tcp's refusal of `listen_timeout` -1000. Since the settle of that
+round's recheck (the lead's call G12) R26 also starts a player whose
+mpv.conf sets `listen_timeout=5` beside the flag: the read-back's removal of
+that key is what keeps the load from listening, and a helper that left it in
+was shown listening for five seconds. docs/QA-RESULTS.md, "F-GATE-37: every
+FFmpeg key the demuxer map reaches, classified (2026-12-11)", "Round 3
+(2026-12-11)" and "Round 3's recheck, settled (2026-12-11)".]**
 
 **What else is reserved** (each reason in the fixture): `--stream-dump` and
 `--o` (the stream to a file, `--stream-record`'s class), `--watch-history-path`,

@@ -1440,7 +1440,15 @@ requests and raise the batch.
      the player as pinned (measured on libavformat and on mpv; end to end
      INFERRED). The token filter and the read-back judge a key by
      FFmpeg's own ASCII fold now, never a Unicode lower-casing, and
-     remove it under its own spelling.]** Most of these were
+     remove it under its own spelling.]** **[2026-12-11, D-SINK-125 (on
+     dev, unreleased): mov's `enable_drefs` opened the external references
+     a provider's file names through FFmpeg's own opener with NO options,
+     so with no proxy, past the relay, and `use_absolute_path` let one
+     name any host, this machine's port 80 included (measured, relay rig
+     R25); both are refused as tokens and removed before every load and
+     on adoption. An opener handed no options carries none of the pins:
+     ask which opens get the map, not only what the map holds.]** Most of
+     these were
      found while building or checking an earlier fix, and that is the
      lesson: **a protocol list bounds where bytes come from,
      not what a content-sniffed demuxer decides to open** -- ask which
@@ -1526,6 +1534,15 @@ requests and raise the batch.
      docs/ARCHITECTURE-PLAYER.md section 20 is the specification. The
      lesson: a check-then-use on a name is a residual the moment someone
      else does the use; the fix is to own the use, not to check harder.
+     **[2026-12-11, D-SINK-124 (on dev, unreleased): http's `method` is
+     written before the request target, so a CR LF in it -- which only
+     another client of the player's socket can write -- rewrote a nested
+     plain-http request's line (measured, relay rig R24); it is refused as
+     a token and removed before every load and on adoption. The
+     header-block keys (`user_agent`, `referer`, `content_type`,
+     `headers`) stay allowed: a CR LF in them cannot move the first
+     request's target, and the relay sends a kept connection's later
+     requests only to the host and port it judged first.]**
    - **The player's configuration surface** (D-SINK-43, -44, -45, -46, -51,
      -52, -53, -59, -60, -61, -63, D-PLY-46; 2026-10-29). The TLS entry's
      "last word" was one token; the review and the rechecks of its fixes
@@ -1548,9 +1565,48 @@ requests and raise the batch.
      D-HOST-21's read round of 2026-12-11 was the reader for n9.1's two,
      `prefer_libcurl`, D-SINK-121, and `recursion_limit`; the first is
      refused in a token and removed before every load in any letter case,
-     the second is recorded unclassified in the fixture's comment, and
-     nothing yet holds the URLContext and AVFormatContext sections of
-     `ffmpeg -h full` to the fixture, F-GATE-37, open).
+     the second was recorded unclassified in the fixture's comment and is
+     classified allowed since F-GATE-37).
+     **[2026-12-11, F-GATE-37 (on dev, unreleased; the lead's call E1 under
+     the owner's standing authority of 2026-11-09): the mpv option guard
+     also holds the fixture's `ffmpegSections` to every section a
+     `--demuxer-lavf-o` key reaches -- `ffmpeg -h full`'s format, I/O and
+     URL contexts, `-h protocol=X` for each protocol on the helper's lists
+     and `-h demuxer=X` for each format on its format list, the lists read
+     from the helper by call -- red on a key nobody classified, on a
+     refused class no token word catches, and on a removed key the
+     read-back does not remove. Since its round 2 (G8) it also holds each
+     flags or unit-typed key's printed named constants, and the printed
+     range and default of every key whose class rests on one, so a new
+     behaviour behind an existing key is red when FFmpeg prints it as a
+     constant, or as a held range or default; a changed default on a key
+     that holds none stays green by design. A key `-h` does not print --
+     an export, read-only or flag-less option, or one flagged for encoding
+     only in a demuxer's class -- is held by name (16 entries of 11 names
+     at n9.1, from an `av_opt_next` walk run once by hand); a NEW key of
+     that kind, or a NEW named constant `-h` does not print under a
+     classified key, still passes (F-GATE-38, open: nothing re-runs the
+     walk). `rtsp_flags` stays allowed (G10): its listen bit binds nothing
+     only while `rtsp_listen` asks tcp for 1000 times the demuxer's
+     `listen_timeout`, which the read-back removes, and `tcp_open` returns
+     the option parser's range error -- two FFmpeg source behaviours no
+     listing prints, so the guard cannot hold them and the relay rig's R26
+     observes them on every gate run instead: ffprobe alone and the
+     helper's own `player start`, with the flag by name and by number,
+     open no LISTEN socket and end at tcp's refusal of `listen_timeout`
+     -1000, and so does a start whose mpv.conf sets `listen_timeout`
+     beside the flag, because the read-back removes it (G12), beside a
+     control that must listen (measured on n9.1 with mpv 0.42.0). R26
+     speaks only for the FFmpeg and mpv installed where the gate runs,
+     and the gate needs `ffprobe` for it. The lesson: a class can rest on
+     source behaviour no listing prints; say which, and observe it at the
+     sink.]**
+     **[2026-12-11, D-HOST-23 (P3, open): on mpv 0.42.0 an `rtp://`
+     channel no longer plays. mpv hands it to FFmpeg's rtp demuxer, which
+     the pinned format list refuses, so it fails closed where mpv 0.41.0
+     played it through its stream layer; udp and srt still play
+     (measured). Whether rtp plays again is a separate decision, taken as
+     its own round (the lead's call G11).]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

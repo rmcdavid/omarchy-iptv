@@ -43887,7 +43887,10 @@ every 10 ms on a thread of the rig, from before a run until after it, for
 state 0A on the port, at any address; a reading that cannot be made counts
 as no reading, and a watch with no reading is red. A listener FFmpeg's rtsp
 opens stays until a peer connects or its timeout ends, so 10 ms does not
-miss one. Two ports of 11.0.0.1 that nothing serves: 18556 for ffprobe,
+miss one. [The settle below, G13: that sentence carried no tag; the
+recheck MEASURED the shortest listener at 99 ms, and the watch's resolution
+is a stated limit.] Two ports of 11.0.0.1 that nothing serves: 18556 for
+ffprobe,
 18557 for a new channel of the rig's public playlist,
 `rtsp://11.0.0.1:18557/r26/x`. Twenty-three checks:
 
@@ -44027,7 +44030,8 @@ Floors: `PY_TESTS_MIN` 3435, `RELAY_SCENARIO_MIN` 251.
 **What stays open after round 3.**
 
 - R26 observes, it does not hold: it runs the two spellings and two
-  setters above on the FFmpeg and mpv installed where the gate runs, on
+  setters above [three setters since the settle below, G12] on the FFmpeg
+  and mpv installed where the gate runs, on
   every gate run, and says nothing of a build nobody ran it on. A route
   to the listen bit that neither arm takes would not be seen by it; none
   is known: `listen_timeout` is removed, a token holding the word `listen`
@@ -44044,3 +44048,97 @@ Floors: `PY_TESTS_MIN` 3435, `RELAY_SCENARIO_MIN` 251.
 - D-SINK-126 (P4), unchanged.
 - Carried from round 1: D-SINK-124 and D-SINK-125 on 0.20.0 and 0.21.0 with
   mpv 0.41 are INFERRED, not run; the https half of D-SINK-125 is READ.
+
+### Round 3's recheck, settled (2026-12-11)
+
+The recheck of 15546282 answered pass, with four nits and nothing blocking.
+It turned R26 red three ways on scratch copies (a stand-in ffprobe first on
+PATH: 246 passed, 5 failed; a resealed helper mutant that keeps a positive
+`listen_timeout` beside `rtsp_flags`: 247 passed, 4 failed; the detector
+blinded, `tcp_listeners` returning an empty list: 248 passed, 3 failed),
+found M29, M14 and M30 red on the two new tests and green on round 2's
+fifty, and found bin/helper/07-player.py AST-equal to e0fedd5d's, so no
+shipped behaviour moved. It did not re-run the whole gate. The lead settled
+the four nits by hand, each call the lead's under the owner's standing
+authority of 2026-11-09 (docs/STATUS.md, the decisions log):
+
+- **G12 (the recheck's second nit).** R26 never put `listen_timeout` in
+  the map, so the helper's half of `rtsp_flags`' class, "whose key the
+  helper removes", was held in the gate by unit tests over a fake player
+  and by the guard's removed-class check, and observed at the sink only by
+  tests/tls_pins_rig.py's W27, which the gate does not run. The recheck
+  offered a record of that or an arm; the arm was taken, because the gate
+  is where the class is held. R26's chain gains a third setter, an
+  mpv.conf line `demuxer-lavf-o=rtsp_flags=listen,listen_timeout=5`: the
+  start on the R26 channel answers a failed first load, the second
+  player's map still holds `rtsp_flags=listen` and holds no key whose
+  ASCII fold is `listen_timeout` once the start's read-back has run, the
+  zap ends at tcp's refusal of -1000 with no connection tried, and no
+  LISTEN socket appears on 18557. Seven checks; relay-scenario 251 -> 258.
+- **G13 (the first nit).** "10 ms does not miss one" was an untagged claim
+  about FFmpeg. It is MEASURED, by the recheck on n9.1 (ffprobe inside
+  `unshare -rn`, /proc/net/tcp read about every 0.5 ms): tcp with
+  `listen_timeout=1`, and with 30, held LISTEN for 99 ms; with 0 and with
+  -1 it listened until the 4 s hard timeout; with -1000 it opened nothing
+  and named the range; through rtsp, `-rtsp_flags listen -listen_timeout
+  1` held 1.10 s and `-listen_timeout 0` listened until killed. So the
+  shortest listener FFmpeg made is about ten of the watch's intervals.
+  `ListenWatch`'s docstring carries the numbers, and the resolution is a
+  stated limit below.
+- **G14 (the third nit).** R26's failure detail read "seen [...] in N
+  readings", where N is every reading the watch made, not the sightings
+  (the build lane's own report read it as sightings). It reads "seen
+  [...]; N readings made" in the premise and in R26's four LISTEN checks.
+- **G15 (the fourth nit).** Two shipped comments say no spelling of
+  `rtsp_flags` binds, with no pointer at the residual: the helper's, above
+  `MPV_RTSP_TRANSPORT_KEY` in bin/helper/07-player.py, and the model's,
+  above its mirror in model/mpv.mjs. Both are true as measured on n9.0 and
+  on n9.1, and both are left as they are: an edit is a reseal and a build
+  stamp at the next cut, for a pointer. Whoever next edits either part
+  adds the pointer to R26. Searched (rule 15) by the key's name over every
+  tracked .py, .mjs, .js, .qml, .sh and .md file: those two make the claim,
+  and so does docs/ARCHITECTURE-PLAYER.md's 4.12 text, which round 3
+  bracketed. Cleared: bin/helper/02-sources.py (D-SINK-42's list of stream
+  URL parameters, a refusal, not the claim), tests/test_mpv.py and
+  tests/tls_pins_rig.py (tests of the token and of the read-back).
+
+**MEASURED on the settled tree** (`relay-scenario.sh check-tree`, the
+gate's own arm, under the heavy lock and the gate's environment; its
+output was kept in scratch for the settle and removed with it):
+relay-scenario 258 passed, 0 failed (rig 257; 29 mpv and 29 relay
+processes; crash journal 6 before and 6 after). The new arm's lines, the
+PASS lines apart:
+
+```
+NOTE R26 mpv.conf rtsp_flags=listen,listen_timeout=5 log: error/ffmpeg: tcp: Value -1000.000000 for parameter 'listen_timeout' out of range [-1 - 2.14748e+09]
+NOTE R26 mpv.conf rtsp_flags=listen,listen_timeout=5 log: error/ffmpeg/demuxer: rtsp: Unable to open RTSP for listening
+```
+
+**Red first for the new arm (rule 11).** A resealed scratch export of the
+tree whose helper differs by one decision, `listen_timeout` taken out of
+`DEMUXER_FORMAT_FORBIDDEN` (so the read-back neither removes nor counts
+it), run through `relay-scenario.sh check-tree --tree`: 255 passed, 3
+failed, all three the new arm's:
+
+```
+FAIL R26 mpv.conf rtsp_flags=listen,listen_timeout=5: the map holds no key whose ASCII-folded form is listen_timeout once the start's read-back has run -- it holds ['listen_timeout']
+FAIL R26 mpv.conf rtsp_flags=listen,listen_timeout=5: the zap to the rtsp channel was applied, and its load ends in the rtsp demuxer's listen path at tcp's range refusal of listen_timeout=-1000 (no connection was tried) -- zap ok; 0 refusal line(s), 1 listen-path line(s), 0 connection-refused line(s) of 38 logged
+FAIL R26 mpv.conf rtsp_flags=listen,listen_timeout=5: no LISTEN socket appeared on port 18557 from before the start until after the stop -- seen ['0100000B:487D']; 1278 readings made
+```
+
+The player LISTENED on 11.0.0.1:18557. Every check of rounds 1 to 3 stayed
+green on that helper, which is the recheck's nit shown: before this arm,
+nothing the gate runs at a sink watched the removal. Crash journal 6 and 6.
+
+**What stays open after the settle**, beside the list above.
+
+- The watch's resolution: a listener shorter than one 10 ms interval would
+  be missed by the LISTEN checks and caught only by the checks that ask for
+  tcp's refusal line. The shortest FFmpeg n9.1 was measured to make held
+  99 ms.
+- R26 runs two spellings and three setters now; the rest of the first
+  bullet above stands.
+- The two shipped comments of G15 carry no pointer to R26 until either part
+  is next edited.
+
+Floor: `RELAY_SCENARIO_MIN` 258.

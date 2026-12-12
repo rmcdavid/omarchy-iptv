@@ -5978,7 +5978,7 @@
       "range": "INT_MIN to INT_MAX",
       "default": "-1",
       "why": "rc-p1c: a value above 0 sets the listen flag, and it is the one key that flag binds with; an mpv.conf line made an rtsp channel listen on its URL's host and port (measured); removed before every load and on adoption; its default, -1, is what rtsp_listen multiplies into tcp's refused -1000 for a listen bit set through rtsp_flags, so the guard holds it with its range (G8)",
-      "evidence": "MEASURED rc-p1c 2026-10-29; READ n9.1 libavformat/rtsp.c:ff_rtsp_options; rtspdec.c:rtsp_read_header"
+      "evidence": "MEASURED rc-p1c 2026-10-29; READ n9.1 libavformat/rtsp.c:ff_rtsp_options; rtspdec.c:rtsp_read_header; the removal OBSERVED at the sink on every gate run since 2026-12-11 by tests/relay_rig.py R26's mpv.conf arm that sets it beside rtsp_flags (the lead's call G12)"
      },
      "timeout": {
       "class": "allowed",
