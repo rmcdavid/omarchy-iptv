@@ -45566,3 +45566,44 @@ their names since the rebase beside them. The statements above that the
 relay's docstring and the scenario's header are left for the lead are
 marked as settled. Numbers the settle moves: the module has 32 tests, the
 fixture's `streamHosts` 67 rows, and the python floor is 3501.
+
+**The settle's runs.** On 45f93cbb, the branch's head before this paragraph
+was added, which holds the settled helper, tests and records; every run
+headless, on literal addresses, under the heavy lock, the players inside
+the rig's own network namespace on a scratch socket:
+
+- The new test and the fixture's readers on the tree: 9 of 9. The three
+  mutants and 0.22.0's helper: red as the table above says. The helper at
+  the cut (53f547fc) is byte for byte the helper at 0364730a, the round's
+  base, so "0364730a's helper" above and "0.22.0's helper" here are one.
+- The touched and the document-reading modules (test_stream_transport,
+  test_destinations, test_stream_lookup, test_relay, test_relay_player,
+  test_host_citations, test_defect_ledger, test_board_staleness,
+  test_gate_file_scan, test_check_readme_notices,
+  test_check_double_encoding, test_release, test_split_helper,
+  test_helper_regex_guard): Ran 626 tests, OK.
+- R29 alone: 14 passed, 0 failed.
+- `scripts/dev-harness/relay-scenario.sh check-tree`, once: 309 passed, 0
+  failed (the floor is 309; the settle adds no rig check).
+- `node tests/Model.test.js`, once: 4400 checks, 0 failures (the floor is
+  4400; the settle touches no JavaScript).
+- The whole python suite, once, the gate's way (`python3 -m unittest
+  discover -s tests` under bwrap with the owner's state and settings
+  folders read-only): Ran 3501 tests, OK, 1 skipped (3500 before; the floor
+  is 3501).
+- The fast static guards, each by name and each ending 0: the model split,
+  the helper split, the service split, the build stamps, the defect ledger
+  (912 rows; the build's 910 and the two the release filed, F-M3-29 and
+  D-DOC-47), the board staleness check, `release.py check`, the helper
+  regex guard (80 calls, none added), the trim shape and model regex
+  guards, the README notices, the SR register, the double-encoding guard,
+  the mpv option guard (936 options), the marketplace capability scan, and
+  the gate's ascii and control-byte scans by the same commands.
+- The crash journal read 6 before the first run and 6 after the last.
+
+Not done by the settle: `scripts/check.sh` whole (the lead runs the one
+full gate); no name was looked up, so the name half of the rule and the
+residual of J36 are by call and by reading; no player was run on a source
+typed at the unspecified address (D-SINK-130) or under D-SINK-131's
+record; the document-reading tests and the guards were run again after
+this paragraph, the suites were not.
