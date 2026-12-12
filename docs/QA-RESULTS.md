@@ -45400,3 +45400,34 @@ D-SINK-57. The new rows and tests keep it as a control.
   rig's docstring lists R1..R27; the lane may not write that file. CLAUDE.md
   is not touched by the lane; the bracket proposed for its entry "Where
   provider data sends this machine" is in the lane's report.
+
+### The runs
+
+On the branch's head before this subsection was added (2b5ee6cf), which
+carries every change of the round:
+
+- The whole python suite, once, the gate's way (`python3 -m unittest
+  discover -s tests` under the gate's read-only bind of the owner's state
+  and settings folders): Ran 3500 tests, OK, 1 skipped (3469 before; the
+  floor is 3500).
+- `node tests/Model.test.js`, once: 4400 checks, 0 failures (the floor is
+  unchanged; the model has no stream gate and nothing of it was touched).
+- The whole relay scenario, a third time, on this head: 309 passed, 0
+  failed (the floor is 309). The first two runs were on 5a6ee0c2, before a
+  comment in 01-core.py was reworded and the part resealed.
+- R29 alone again, on this head: 14 passed, 0 failed with the tree's
+  helper; 11 passed, 3 failed with 0364730a's helper, the same three.
+- Every fast static guard of scripts/check.sh by name, each ended 0: the
+  model split, the helper split, the build stamps, the defect ledger (910
+  rows), the board staleness check, the release allowlist, the helper regex
+  guard (80 calls, 0 problems), the trim shape guard, the model regex
+  guard, the README notices, the SR register, the double-encoding guard,
+  the mpv option guard, the marketplace capability scan, and the gate's
+  ascii and control-byte scans by the same commands. The release allowlist
+  check was red once on the way: the transport table's comment named the
+  test file by path in a part that ships, and was reworded.
+- The crash journal read 6 before the first run and 6 after the last.
+
+After this subsection was added, the guards and the tests that read the
+documents were run again on the tree that carries it; their counts are in
+the lane's report.
