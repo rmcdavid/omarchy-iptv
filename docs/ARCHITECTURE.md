@@ -1412,6 +1412,51 @@ played such a channel from the server on that other port. `_host_refusal`
 holds an unspecified literal to the source's port the same way (four more
 `streamHosts` rows, and the shipping `playlist` verb counts both spellings).
 
+**[2026-12-12, D-SINK-126 -- the port is held with its transport (the lead's
+calls J29 to J33 under the owner's standing authority of 2026-11-09).]** A
+port number is two services, one per transport, and the rule above compared
+the number alone: `srt://127.0.0.1:<the relay's TCP port>` was "the source's
+own port", and the player sent SRT caller handshakes to whatever listens on
+UDP at that number (measured by hand on 2026-12-11, and at the sink by the
+relay rig's R29). So a loopback source's channel on this machine -- class
+loopback or unspecified; a literal, or an address a name answered at play
+time -- passes only when its port equals the source's AND its scheme
+connects to that port over TCP, the transport a playlist's own server
+answers on. Every scheme of `STREAM_SCHEMES` has its transport in one table,
+`STREAM_SCHEME_TRANSPORTS` in 01-core.py (udp, rtp and srt are udp; http,
+https, rtmp, rtmps, rtsp, mms and mmsh are tcp), whose keys the suite holds
+to that set exactly; a scheme the table does not hold connects over nothing
+the rule accepts. One decision, `_own_port_refusal` in 02-sources.py, is
+asked at the three places where port equality admits such a channel: the
+local source's port rule and the own-host exception of a loopback source
+whose fetch ended on a public host (both in `_class_refusal`), and the own
+host's answer at play time (`stream_answer_refusal` in 08-player-verbs.py).
+The refusal is this rule's own word and counter (`port`). The parse's
+sentence, quoted above as it then read, is now `N entries skipped: stream
+addresses on this machine that are not the playlist's own server` (`1 entry
+skipped: a stream address on this machine that is not the playlist's own
+server`); the play-time sentences name no port and are unchanged. What each
+caller hands the decision: the parse and play time, the channel's own
+scheme; the play-time lookup, the channel's own scheme for every answer; the
+relay, `http` or `https` -- the scheme of the connection it is asked to
+make, a request or a CONNECT, never the channel's -- and both are TCP, so
+the relay's judgment of a loopback source's own port is unchanged. Not
+changed, each a control in the tests: a typed `--url`, a playlist FILE, a LAN
+playlist (its channels on this machine stay as D-SINK-41 left them, as the
+paragraph above already says), a loopback source's http, https, rtmp, rtmps,
+rtsp, mms or mmsh channel on its own port, and its channels on the LAN. A
+udp or rtp channel to a literal that is not a multicast group was already
+refused as a listener (D-SINK-42), so srt is the scheme the rule changes in
+practice. The cost: a playlist served from this machine can no longer list
+an `srt` channel on this machine at its own port number; a playlist file
+still can. Open beside it: D-SINK-130 (a source typed at the unspecified
+address, `http://0.0.0.0:P/`, reaches this machine and is read as a local
+source that is not loopback, so neither this rule nor D-SINK-57's holds for
+it: measured through the `playlist` verb) and D-SINK-131 (a typed `--url` of
+a UDP scheme gives the relay the same record as an http one, so the first
+proxied TCP connection to that port number on this machine gets the first
+hop's freedom: by call, nothing played).
+
 **[2026-10-29, D-SINK-58 -- two residuals the section above did not state.]**
 (1) Non-global is an ADDRESS class, so a device on the user's LAN that has a
 GLOBAL IPv6 address -- often the router at `<prefix>::1`, and this machine's

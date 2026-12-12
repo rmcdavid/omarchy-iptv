@@ -5675,6 +5675,16 @@ hop and judged against the address actually connected to:
   reply names nothing of the playing address (D-SINK-114).]
 - From a LOCAL playlist the LAN is allowed, a loopback relay's channels are
   held to its own port (D-SINK-57), and a local file may name any address.
+  **[2026-12-12, D-SINK-126 (on dev, unreleased; the lead's calls J29 to J33
+  under the owner's standing authority of 2026-11-09): and to the transport
+  its server answers on. A loopback relay's channel on this machine passes
+  only at the relay's port over TCP, so its `srt` channel at that port
+  number -- and a udp or rtp one, by the same table -- is refused as one on
+  another port is, at the parse, at play from a cache, and for an address a
+  name answers at play time. The relay's own judgment is handed `http` or
+  `https`, the scheme of the connection it makes, and is unchanged.
+  ARCHITECTURE.md section 6 has the rule and its cost; the relay rig's R29
+  watches it at a UDP socket on the playlist's port number.]**
 - A typed `--url` may reach any address on its FIRST upstream connection;
   every later one only a global address or that first connection's own
   host in the class it connected to, as `DestinationPolicy` holds one

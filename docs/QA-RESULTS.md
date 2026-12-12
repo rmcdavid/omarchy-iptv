@@ -45165,3 +45165,238 @@ Not measured by either run: anything on the owner's desktop, a real
 Hyprland session, or a player with a window. Neither run was repeated, and
 neither was shown red here: D5's red runs are the baseline and mutant runs
 of 2026-12-02, and the key scenario's are its own.
+
+## D-SINK-126: a loopback playlist's port is held with its transport (2026-12-12)
+
+The build lane of the round, on branch dsink126 cut from dev 0364730a. The
+lead's calls J29 to J33 under the owner's standing authority of 2026-11-09
+(decisions log, 2026-12-12) are built as written. Everything ran headless
+inside the lane's own scratch tree; every player was on a scratch socket
+inside `unshare -rn`, every address a literal, nothing looked up.
+
+### The defect
+
+A playlist fetched from this machine's loopback may name a channel on this
+machine only at its own port (D-SINK-57). `_class_refusal` compared the port
+NUMBER alone, and a number is two services, one per transport: the gate kept
+`srt://127.0.0.1:<the playlist's TCP port>`, and the player sent SRT caller
+handshakes to whatever listens on UDP at that number. Measured by hand on
+2026-12-11 (F-GATE-37's round 2); until this round no test and no rig case
+held it.
+
+### The rule as built (J29, J30)
+
+- `STREAM_SCHEME_TRANSPORTS` (bin/helper/01-core.py) gives every scheme of
+  `STREAM_SCHEMES` the transport it connects to its address's port over:
+  udp, rtp and srt are `udp`; http, https, rtmp, rtmps, rtsp, mms and mmsh
+  are `tcp`. `PLAYLIST_TRANSPORT` is `tcp`, what a playlist's own server
+  answers on. A test holds the table's keys to `STREAM_SCHEMES` exactly.
+  `MULTICAST_ONLY_SCHEMES` is unchanged.
+- `_own_port_refusal(kind, scheme, source)` (bin/helper/02-sources.py)
+  answers `port` for a channel of this machine (class loopback or
+  unspecified) under a loopback source whose scheme does not connect over
+  the playlist's transport, and "" otherwise. A scheme the table does not
+  hold is refused: the stricter reading. No pattern is used; the helper
+  regex guard counts the same 80 calls as before.
+- Port equality admits a channel of this machine at THREE places, and the
+  decision is asked at each: the local source's port rule and the own-host
+  exception of a loopback source whose fetch ended on a public host
+  (`loopback` true, `local` false), both in `_class_refusal`; and the own
+  host's answer at play time, in `stream_answer_refusal`
+  (bin/helper/08-player-verbs.py). The brief named one function; the other
+  two were found by the matrix test, which asks every source shape.
+- The refusal is D-SINK-57's word and counter (`port`, `skipped_port`). The
+  parse's sentence is reworded: "1 entry skipped: a stream address on this
+  machine that is not the playlist's own server" and "N entries skipped:
+  stream addresses on this machine that are not the playlist's own server".
+  The play-time sentences (`STREAM_LITERAL_REFUSAL`,
+  `STREAM_RESOLVED_REFUSAL`) name no port and stay as they are.
+
+### What each caller hands the decision (J31)
+
+| Caller | Scheme handed | Held by |
+|---|---|---|
+| The parse (`stream_entry_refusal` -> `_host_refusal`) | the channel's own | ParseTest, PlaylistVerbTest, the fixture rows |
+| Play time from a cache (`player_target` -> `stream_host_refused`) | the channel's own | PlayTimeTest |
+| The play-time lookup, per answer (`stream_lookup` -> `stream_answer_refusal`) | the channel's own | PlayTimeTest, AnswerRefusalTest; mutants f and f2 |
+| The relay, per connection (`StreamPolicy.permits` -> `stream_answer_refusal`) | `http` for a request, `https` for a CONNECT: the scheme of the connection the relay is asked to make, never the channel's | AnswerRefusalTest's relay test, test_relay's DestinationVectorsTest; mutant g |
+
+Both of the relay's schemes are TCP, so its judgment of a loopback source's
+own port is unchanged and bin/helper/12-relay.py is untouched. Its
+`StreamPolicy` docstring still says the scheme "matters only to the
+multicast rule"; it now matters to this rule too, which both proxied schemes
+meet. That is a comment in a file the lane may not write, left for the lead.
+
+Not changed, each a control: a typed `--url` (no playlist, so no rule), a
+playlist FILE, a LAN playlist, a loopback source's http, https, rtmp, rtmps,
+rtsp, mms or mmsh channel on its own port, and its channels on the LAN. A
+udp or rtp channel to a literal that is not a multicast group was already
+refused as a listener (D-SINK-42; `stream_entry_refusal` answers `listener`
+for `udp://127.0.0.1:34400` and `rtp://127.0.0.1:34400` under a loopback
+source and a file alike, by call), so srt is the scheme the rule changes in
+practice. The table still classifies udp and rtp, and the tests ask them of
+`_host_refusal`, `_class_refusal` and `stream_answer_refusal` by call.
+
+### The tests, red first
+
+tests/test_stream_transport.py, new, 31 tests in six classes: the table; the
+host rule by call over seven source shapes, every scheme, seven spellings of
+this machine and three ports; the parse; the shipping `playlist` verb as a
+subprocess, against a server of the test on 127.0.0.1 and over a file; play
+time from seven caches and through the lookup with a stated resolver; one
+answer's judgment, and the relay's as `StreamPolicy` hands it. Thirteen rows
+join `streamHosts` in tests/fixtures/destinations.json (64 rows), which the
+parse and the play-time readers of test_destinations both run, and one
+sentence assertion there follows J30.
+
+Written before the code. On 0364730a's helper the new module ran 31 tests:
+18 red (15 failed and 3 errored; 45 failures and 3 errors counting
+subtests), 13 green. Run again as committed over a `git archive` of
+0364730a, with the three touched tests of test_destinations and test_relay's
+DestinationVectorsTest: 41 tests, 21 red (those 18, the two fixture readers
+and the sentence test), failures=48, errors=3. On the tree: 41 of 41.
+
+The 13 that pass on the old helper are the controls, and each was shown red
+by a mutant of the decision it holds (below). One was not at first:
+`test_a_name_that_answers_the_lan_plays_over_any_transport` asked only the
+relay's own port number, so the mutant that holds a loopback source's LAN
+channels to the port left it green. It now asks another port too, and that
+mutant (n) turns it red.
+
+### The mutants
+
+Each breaks one decision in a `git archive` of the branch's head (e714b3ca),
+reseals the helper there, and runs test_stream_transport,
+test_destinations.FixtureTest, test_stream_lookup and
+test_relay.DestinationVectorsTest from that copy: 60 tests. Sixteen mutants,
+none survived.
+
+| | The decision broken | Tests red (of 60) | Among them |
+|---|---|---|---|
+| a | the table says srt is tcp | 17 | TransportTableTest.test_each_scheme_says_what_it_connects_over; ParseTest.test_a_loopback_playlists_udp_channel_on_its_own_port_is_skipped_and_counted |
+| b | the transport is checked only where the port differs | 15 | HostRuleMatrixTest.test_a_loopback_source_passes_this_machine_only_on_its_port_over_tcp |
+| c | every loopback-class channel of a loopback source is refused | 18 | PlayTimeTest.test_the_relays_own_port_over_tcp_and_the_lan_still_play (the http control) |
+| d | a file or a LAN playlist is held to the rule | 10 | HostRuleMatrixTest.test_a_file_and_a_lan_playlist_name_any_address_of_this_machine; PlaylistVerbTest.test_a_playlist_file_still_lists_one |
+| e | the table loses rtp | 3 | TransportTableTest.test_the_table_holds_exactly_the_admitted_schemes |
+| f | the lookup hands the judgment `http` | 3 | AnswerRefusalTest.test_the_lookup_hands_the_judgment_the_channels_own_scheme |
+| f2 | the lookup hands the judgment no scheme | 5 | the same, and PlayTimeTest.test_a_name_that_answers_this_machine_is_held_to_the_port_and_its_transport |
+| g | the relay hands its judgment no scheme (12-relay.py, in the copy only) | 1 | test_relay's DestinationVectorsTest |
+| h | the own-host exception of a loopback source that is not local keeps the number alone | 4 | HostRuleMatrixTest.test_a_loopback_source_that_ended_on_a_public_host_keeps_only_its_own_tcp_port |
+| i | the own host's answer at play time keeps the number alone | 2 | PlayTimeTest.test_the_relays_own_name_is_held_the_same_way |
+| j | the unspecified address is not held to the transport | 10 | the fixture's `srt://0.0.0.0:34400` row through both readers |
+| k | a scheme the table does not hold passes | 1 | HostRuleMatrixTest.test_a_scheme_the_table_does_not_hold_is_not_the_playlists_own_server |
+| l | a typed `--url` is judged as a loopback playlist's channel | 2 | PlayTimeTest.test_a_typed_address_is_the_users_own |
+| m | a public playlist's channel on this machine is not refused | 18 | HostRuleMatrixTest.test_a_public_playlist_is_refused_this_machine_whatever_the_scheme |
+| n | a loopback source's LAN channel is held to the port and the transport | 11 | PlayTimeTest.test_a_name_that_answers_the_lan_plays_over_any_transport |
+| o | a file or LAN playlist's channel name is looked up and judged | 2 | PlayTimeTest.test_a_file_or_a_lan_playlists_name_is_never_asked |
+
+a to f are the six the brief asked for; the rest are the lane's, one for
+each admit site (h, i), each reading of the rule (j, k), the relay's
+hand-over (g) and each control no asked mutant reached (l to o).
+
+### R29, at the sink (J32)
+
+tests/relay_rig.py gains R29 after R28, with `--only R29`. A UDP socket of
+the rig bound to 127.0.0.1 on the loopback playlist's own port number
+(18083, beside its TCP server) answers nothing and records every datagram.
+The installed mpv is 0.42.0 and its FFmpeg has the srt protocol; an FFmpeg
+without it would fail the typed control, red, never a skip.
+
+- Premise: a datagram the rig itself sends there is counted.
+- (a) The helper's `playlist` of `http://127.0.0.1:18083/r29/list.m3u`,
+  which lists an http channel on its own port and `srt://127.0.0.1:18083`:
+  parsed as a loopback source on port 18083; the srt entry is skipped and
+  the warning reads "1 entry skipped: a stream address on this machine that
+  is not the playlist's own server".
+- Controls. The same entry in a playlist read from a FILE is kept. The
+  loopback playlist's http channel plays (three checks). The helper's `play
+  --url srt://127.0.0.1:18083` into that player: 3 datagrams, the first 0.28
+  to 0.29 s after, each beginning `80 00 00 00`, an SRT handshake. (`player
+  start` takes no `--url`, so the typed control is a `play`.)
+- (b) The channel is put back into the loopback playlist's cache with the
+  record the parse of the file wrote for it -- a cache as a helper from
+  before the rule wrote it -- and `player start` on it answers
+  `local_address` after 0.30 s; no datagram reaches the sink from before the
+  start until 6 s after it returned, twice the control's bound.
+- Last, so the sink is shown live after that silence: started from the
+  playlist FILE's cache, the same channel reaches the sink, 12 datagrams,
+  the first 0.60 to 0.62 s after.
+
+R29 alone, the tree: 14 passed, 0 failed (its twelve and the teardown's
+two). R29 alone with 0364730a's helper (`git archive`, `--tree`): 11 passed,
+3 failed -- (a) the cache holds the srt channel and the warnings are empty;
+(b) the start answered `ok`, not `local_address`, after 4.66 s; (b) 12
+datagrams arrived, the first 0.62 s after. The whole relay scenario: 309
+passed, 0 failed, twice (297 before; the crash journal 6 before and after
+each).
+
+### J33: the siblings
+
+(i) A LAN playlist's channel on this machine's loopback. Recorded as
+intended, so nothing is filed: docs/ARCHITECTURE.md section 6, D-SINK-57's
+scope, "A LAN source's loopback-literal channels are not this rule's (the
+lead's wording named a loopback source), and stay as D-SINK-41 left them";
+the README tells users the same ("when the playlist is on your network
+rather than on this computer, on this computer too"); and the fixture has
+held `http://127.0.0.1:9981/stream` under a LAN source as passing since
+D-SINK-57. The new rows and tests keep it as a control.
+
+(ii) Every other place a port number stands for a service, by reading
+`own_host_match`'s callers, its mirror and the relay:
+
+- `DestinationPolicy.permits` (bin/helper/03-io-playlist.py), the playlist,
+  guide, probe and logo fetches: urllib's http and https only, so TCP by
+  construction.
+- `drop_sign_in_headers` (02-sources.py): runs on a channel the gate has
+  admitted, and on loopback the gate now admits only a TCP scheme at the
+  playlist's port, so a header is kept only for the playlist's own server.
+- The model's `ownHostMatch` (model/sources.mjs), whose one caller is
+  `epgHintVerdict`: a guide hint must validate as http or https, so TCP by
+  construction. The model has no stream gate.
+- The relay's `StreamPolicy`: http requests and CONNECTs only (the table
+  above), TCP by construction.
+- The relay's `RelayTypedPolicy.typed_first`: the record it compares comes
+  from a typed address of ANY scheme. Filed, D-SINK-131 (P4, open). By call:
+  `player_target("", "srt://127.0.0.1:9000", ...)` returns the relay record
+  `{origin user, host 127.0.0.1, port 9000}`, the one a typed
+  `http://127.0.0.1:9000/x.ts` returns, and
+  `RelayTypedPolicy(record).permits("127.0.0.1", "loopback", True, 9000)` is
+  true (port 631: false; a later connection: false). Whether anything under
+  an srt, udp or rtp load asks the relay for a connection at all was not
+  measured.
+- The source's own literal. Filed, D-SINK-130 (P4, open). A source typed at
+  the unspecified address reaches this machine and is not read as loopback,
+  so neither port rule holds for it. Measured through the shipping
+  `playlist` verb against a server of the lane's on 127.0.0.1, one list of
+  six entries, no player started:
+
+  | Typed as | sourceClass | Kept | Warning |
+  |---|---|---|---|
+  | `http://127.0.0.1:P/list.m3u` | loopback | 2: the own port over TCP, the LAN | "4 entries skipped: stream addresses on this machine that are not the playlist's own server" |
+  | `http://0.0.0.0:P/list.m3u` | unspecified | all 6, `http://127.0.0.1:631/admin`, `http://0.0.0.0:631/admin`, `srt://127.0.0.1:P` and `srt://127.0.0.1:9000` among them | none |
+  | `http://[::ffff:0.0.0.0]:P/list.m3u` | unspecified | all 6 | none |
+
+  And the redirect half: typed as `http://127.0.0.1:P1/redir`, a 302 to
+  `http://127.0.0.1:P2/list.m3u` is refused (`local_address`, "a redirect
+  chose an address on this machine or a local network; not contacted", the
+  second server never asked); the same pair written `0.0.0.0` is followed
+  and its list parsed. By call, the form's validator accepts
+  `http://0.0.0.0:8080/list.m3u` and `http://[::]:8080/list.m3u`, and the
+  model's `ownHostMatch("0.0.0.0", 631, {port 8080, loopback false})` is
+  true.
+
+### Measured, read, not done
+
+- MEASURED: everything in "The tests", "The mutants" and "R29" above, and
+  D-SINK-130's two tables. By call only: D-SINK-131's record and policy.
+- READ only: J33 (i)'s records; J33 (ii)'s four "TCP by construction"
+  readings; that the relay hands `http` or `https` (also held by mutant g).
+  Nothing of libsrt or FFmpeg's srt code was read: the rig observes the
+  handshakes.
+- NOT done: no player was run on a source typed at `0.0.0.0`, and nothing
+  was played under D-SINK-131's record. `scripts/check.sh` was not run
+  whole (the lead's gate). The model, the QML and the relay part are
+  untouched. scripts/dev-harness/relay-scenario.sh's header still says the
+  rig's docstring lists R1..R27; the lane may not write that file. CLAUDE.md
+  is not touched by the lane; the bracket proposed for its entry "Where
+  provider data sends this machine" is in the lane's report.
