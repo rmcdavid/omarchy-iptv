@@ -185,7 +185,9 @@ class FixtureTest(unittest.TestCase):
         that can never play. Every row: the parse refuses on the host rule
         exactly when play time refuses -- `local`, or since D-SINK-57's scope
         (lane-p1c, 2026-10-29) `port` for a loopback relay's channel on
-        another port of this machine, which a row's `reason` names."""
+        another port of this machine, which a row's `reason` names -- and
+        since D-SINK-126 (2026-12-12) for one on the relay's own port
+        number that would connect to it over UDP (srt)."""
         got = [(r["url"], helper.stream_entry_refusal(r["url"], r["source"])[0] in ("local", "port"))
                for r in FIXTURE["streamHosts"]]
         self.assertEqual(got, [(r["url"], r["refused"]) for r in FIXTURE["streamHosts"]])
@@ -396,7 +398,10 @@ class ConnectPolicyTest(unittest.TestCase):
         self.assertEqual([(c["name"], c.get("headers")) for c in channels],
                          [("Tuner", {"X-Ok": "1"}), ("Own", {"Authorization": "Basic eA=="})])
         self.assertIn("1 sign-in header dropped: its channel is on another host than the playlist", status["warnings"])
-        self.assertIn("4 entries skipped: stream addresses on this machine at other ports than the playlist's",
+        # D-SINK-126 (2026-12-12, J30): the sentence is one class's, an
+        # address on this machine that is not the playlist's own server --
+        # another port, or its own port number over another transport.
+        self.assertIn("4 entries skipped: stream addresses on this machine that are not the playlist's own server",
                       status["warnings"])
         self.assertIn("1 entry skipped: the stream would listen on this machine for anyone to send to", status["warnings"])
 

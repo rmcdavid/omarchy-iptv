@@ -74,6 +74,28 @@ EXIT_USAGE = 2
 # Schemes a stream URL may use. Anything else is dropped at parse time so it
 # can never reach mpv (neither as argv nor over IPC).
 STREAM_SCHEMES = {"http", "https", "rtmp", "rtmps", "rtsp", "udp", "rtp", "mms", "mmsh", "srt"}
+# D-SINK-126 (2026-12-12; the lead's call J29 under the owner's standing
+# authority of 2026-11-09): what each stream scheme connects to its
+# address's port OVER. A port number is two services, one per transport, so
+# where a port stands for a service -- a loopback playlist's own server,
+# D-SINK-57 -- the number alone does not name it: `srt://127.0.0.1:<the
+# relay's TCP port>` was the playlist's own port to the gate, and the
+# player sent SRT handshakes to whatever listens on UDP at that number
+# (MEASURED 2026-12-11 by hand, and at the sink by the relay rig's R29).
+# EVERY scheme of STREAM_SCHEMES is here, and the suite holds these keys to
+# that set exactly (tests/test_stream_transport.py, dev branch), so a
+# scheme admitted later is classified before the gate is green; a scheme
+# that is not here connects over nothing the rule accepts
+# (_own_port_refusal, 02-sources.py). rtsp is its control connection (the
+# server it reaches then says where the media flows); rtmps is TLS over
+# TCP; mpv opens mms as mmsh, which is HTTP.
+STREAM_SCHEME_TRANSPORTS = {
+    "http": "tcp", "https": "tcp", "rtmp": "tcp", "rtmps": "tcp", "rtsp": "tcp", "mms": "tcp", "mmsh": "tcp",
+    "udp": "udp", "rtp": "udp", "srt": "udp",
+}
+# And what a playlist's own server listens on: a playlist is fetched over
+# http or https (SOURCE_SCHEMES; a file has no server), so TCP.
+PLAYLIST_TRANSPORT = "tcp"
 # Schemes a playlist/EPG *source* may use.
 SOURCE_SCHEMES = {"http", "https", "file"}
 # D-SINK-94 (2026-11-11): the schemes a refusal may NAME. The three

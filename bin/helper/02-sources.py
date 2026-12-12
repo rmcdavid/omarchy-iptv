@@ -2567,8 +2567,36 @@ def _host_refusal(host: str, scheme: str, source: dict[str, Any], port: int | No
     on loopback at that port (measured inside `unshare -rn`: `0.0.0.0:P`
     reached a 127.0.0.1 listener and `::` a ::1 one, and the player played a
     loopback relay's channel at `http://0.0.0.0:<another port>/` from the
-    server there). So it is held to the relay's port the same way."""
+    server there). So it is held to the relay's port the same way.
+
+    D-SINK-126 (2026-12-12; the lead's calls J29 and J30 under the owner's
+    standing authority of 2026-11-09): and the relay's own port is its port
+    over TCP, the transport the relay's server listens on. The rule compared
+    the port NUMBER alone, so `srt://127.0.0.1:<the relay's port>` passed
+    and the player sent SRT caller handshakes to whatever listens on UDP at
+    that number. A channel on this machine at the relay's own port number
+    whose scheme connects over anything else (STREAM_SCHEME_TRANSPORTS) is
+    `port` too (_own_port_refusal): to the user one class, an address on
+    this machine that is not the playlist's own server."""
     return _class_refusal(host_class(host), host, scheme, source, port)
+
+
+def _own_port_refusal(kind: str, scheme: str, source: dict[str, Any]) -> str:
+    """D-SINK-126: `port` for a channel that D-SINK-57's port rule would
+    admit -- an address of class `kind` on this machine (loopback, or the
+    unspecified address a connect reaches it through), from a LOOPBACK
+    source, at the source's own port number -- when `scheme` would connect
+    to that port over another transport than the playlist's own server
+    listens on (PLAYLIST_TRANSPORT, TCP); "" otherwise. Asked at every place
+    that port equality admits such a channel: _class_refusal's two (a local
+    source's port rule, and the own-host exception of a loopback source
+    whose fetch ended on a public host, which is the same port comparison,
+    own_host_match) and stream_answer_refusal's own-host answer
+    (08-player-verbs.py). A scheme the table does not hold is refused."""
+    if (kind in ("loopback", "unspecified") and source.get("loopback")
+            and STREAM_SCHEME_TRANSPORTS.get(scheme) != PLAYLIST_TRANSPORT):
+        return "port"
+    return ""
 
 
 def _class_refusal(kind: str, host: str, scheme: str, source: dict[str, Any], port: int | None = None) -> str:
@@ -2586,9 +2614,9 @@ def _class_refusal(kind: str, host: str, scheme: str, source: dict[str, Any], po
             want = source.get("port")
             same = (isinstance(port, int) and not isinstance(port, bool)
                     and isinstance(want, int) and not isinstance(want, bool) and port == want)
-            return "" if same else "port"
+            return _own_port_refusal(kind, scheme, source) if same else "port"
         return ""
-    return "" if own_host_match(host, port, source) else "local"
+    return _own_port_refusal(kind, scheme, source) if own_host_match(host, port, source) else "local"
 
 
 def drop_sign_in_headers(channel: dict[str, Any], source: dict[str, Any], host: str | None = None) -> int:
@@ -3235,7 +3263,7 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
         elif refusal == "local":
             skipped_local += 1                # D-SINK-41: a LAN literal from a public list
         elif refusal == "port":
-            skipped_port += 1                 # D-SINK-57: another port of this machine, from a relay
+            skipped_port += 1                 # D-SINK-57, D-SINK-126: this machine, not the relay's own server
         elif len(channels) >= MAX_CHANNELS:
             over_cap += 1
         else:
@@ -3280,8 +3308,12 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
         warnings.append(counted_sentence(skipped_local, "%d entry skipped: a stream address on this machine or a local network, from a playlist that is not",
                                          "%d entries skipped: stream addresses on this machine or a local network, from a playlist that is not"))
     if skipped_port:
-        warnings.append(counted_sentence(skipped_port, "%d entry skipped: a stream address on this machine at another port than the playlist's",
-                                         "%d entries skipped: stream addresses on this machine at other ports than the playlist's"))
+        # D-SINK-126 (J30): one class to the user, whichever half refused
+        # it -- another port of this machine (D-SINK-57), or the playlist's
+        # own port number over another transport. It read "at another port
+        # than the playlist's", which the second half made false.
+        warnings.append(counted_sentence(skipped_port, "%d entry skipped: a stream address on this machine that is not the playlist's own server",
+                                         "%d entries skipped: stream addresses on this machine that are not the playlist's own server"))
     if dropped_sign_in:
         warnings.append(counted_sentence(dropped_sign_in, "%d sign-in header dropped: its channel is on another host than the playlist",
                                          "%d sign-in headers dropped: their channels are on other hosts than the playlist"))
