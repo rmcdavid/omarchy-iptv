@@ -1993,7 +1993,17 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
 # the reworded sentence ride two existing tests of test_destinations and
 # one of its ConnectPolicyTest, red there too (docs/QA-RESULTS.md,
 # "D-SINK-126: a loopback playlist's port is held with its transport").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3500}
+# 3500 -> 3501 on 2026-12-12 (D-SINK-126, the settle of the round's
+# recheck, the lead's call J34): one, in tests/test_stream_transport.py's
+# PlayTimeTest. Play time reads a cached channel's scheme lowered before it
+# asks the port rule, so a loopback relay's `HTTP://` or `RTSP://` channel
+# on its own port still plays from a cache and `SRT://` there is refused.
+# Red on the recheck's surviving mutant rebuilt (every scheme but udp, rtp
+# and srt read as written), on two more, and on 0.22.0's helper; three more
+# rows of the shared fixture's `streamHosts` ride the two existing readers
+# of test_destinations, red on the first two mutants too (the same section,
+# "The settle of the recheck (J34 to J39)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3501}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
