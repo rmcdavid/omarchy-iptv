@@ -1787,7 +1787,8 @@ protocol list (D-SINK-55), so while such a file plays the map reads the
 file's own lists, not the pins. `player probe` read that as a changed
 player: it marked it, wrote the pins over the lists and answered
 `migrated`, and the shell reloaded the channel at each reattach (MEASURED
-for the probe on rtp and on rtsp; the shell's half READ). So the probe's
+for the probe on a playing rtp file and, by the recheck and the relay
+rig's R28, on a playing rtsp file; the shell's half READ). So the probe's
 reading (`migrate_tls`, through `read_tls_state` and `secure_player` with
 `playing` set) accepts for `format_whitelist` and `protocol_whitelist`,
 both together, either the pins or exactly the pair the helper's own load of
@@ -1805,9 +1806,13 @@ kept, logged or returned. Before a load nothing changed:
 whatever is playing, and the load then puts the next file's own lists on a
 map read as pinned. What this accepts by scheme alone: the wider protocol
 list while any rtsp file plays, one whose own load pinned its transport
-among them. Only another client of the socket can put it there, it changes
-nothing of the file already open, and the next load writes the pins before
-it sends anything. docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv
+among them, and the rtp pair while an rtp address plays that another
+client loaded under lists it had set for the whole player (both MEASURED
+by the recheck). Only another client of the socket can do either, neither
+changes anything of the file already open, and the next load writes the
+pins before it sends anything. An address counts as rtp's or rtsp's only
+where it begins with that scheme and `://`, as every address the gate
+admits does. docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv
 0.42 (2026-12-11)", "D-HOST-24: the probe during an rtp channel
 (2026-12-12)".]**
 

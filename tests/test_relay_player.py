@@ -962,6 +962,26 @@ class PinnedSchemeTest(unittest.TestCase):
         self.assertEqual(options["rtsp://Me:Pw@%s:8554/Live/1?X=1" % name],
                          ["protocol_whitelist=%s,rtp,udp" % helper_.MPV_PROTOCOL_WHITELIST])
 
+    def test_d_ply_110_an_empty_query_or_fragment_is_handed_over_as_written(self):
+        """The settle of the build's recheck (the lead's call J22). "The rest
+        byte for byte" includes a `?` or a `#` that nothing follows: a
+        lowering that rebuilt the address through the URL library dropped
+        them (urlunsplit of urlsplit) and no vector ended in one, so that
+        rebuild passed every test. Typed and cached, by call."""
+        helper_ = self.lk.helper
+        name = self.lk.NAME
+        written = ["HTTP://%s/a?" % name, "HttpS://%s/a#" % name, "HTTP://%s/a?#" % name,
+                   "RTSP://%s/Live?#" % name, "UDP://@239.1.1.1:1234?", "Rtp://239.255.0.2:5006#"]
+        want = [w.split(":", 1)[0].lower() + ":" + w.split(":", 1)[1] for w in written]
+        self.assertEqual([w for w in written if w == w.split(":", 1)[0].lower() + ":" + w.split(":", 1)[1]], [])
+        resolver, patch = self.lk.resolving({})
+        with patch:
+            typed = [helper_.player_target("", w, self.root)["url"] for w in written]
+        got, cached = self.targets(self.lk.LAN, written, {})
+        self.assertEqual(typed, want)
+        self.assertEqual([t["url"] if isinstance(t, dict) else t for t in got], want)
+        self.assertEqual((resolver.asked, cached.asked), ([], []))
+
     def test_d_ply_110_a_remote_playlists_pinned_address_keeps_its_lowered_scheme(self):
         """The same for a playlist that is not local, where rtmp, rtsp and
         srt are handed the address their lookup judged: the scheme in lower

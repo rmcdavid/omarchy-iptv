@@ -1655,9 +1655,15 @@ requests and raise the batch.
      load the lists must be the pins, whatever is playing. R27 holds it
      at the sink: two probes while the rtp channel plays change nothing,
      and another client's wider list is still migrated. An rtsp file's
-     wider protocol list is accepted the same way (measured once by
-     hand, no rig check); the shell's reload was READ, never observed.
-     Open beside it: D-SINK-127, D-SINK-128.]**
+     wider protocol list is accepted the same way, and the rig's R28
+     holds that on a playing rtsp file (the settle of the recheck, J22
+     to J28); the shell's reload was READ, never observed. By scheme
+     alone the probe also accepts those lists where ANOTHER client of
+     the socket set them for a file of that scheme; the next load
+     writes the pins first. Open beside it: D-SINK-127, and D-PLY-111
+     (every probe writes neutral header values over the playing
+     channel's own; no effect seen on an open file). D-SINK-128 is
+     accepted and said in the README.]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

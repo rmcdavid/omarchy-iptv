@@ -190,11 +190,12 @@ green):
        port from before the start until after the stop. That second load is
        made on a player this rig has set `idle=yes` on over its own IPC
        (F-HARNESS-156, 2026-12-12): a failed load ends a player started
-       `--idle=once`, and mpv hands a client the log lines it has not yet
-       sent only until that client's shutdown, so the load's two error
-       lines were lost whenever the player's end overtook them (MEASURED:
-       the socket closed 1 ms after the lines on an idle machine, and 2 of
-       10 taps read to their end under load held neither). And once more with
+       `--idle=once`, and the load's two error lines were lost whenever
+       the player's end overtook them (MEASURED: the socket closed 1 ms
+       after the lines on an idle machine, and 2 of 10 taps read to their
+       end under load held neither; INFERRED from those timings, mpv's
+       source not read: mpv hands a client the log lines it has not yet
+       sent only until that client's shutdown). And once more with
        an mpv.conf line holding both keys,
        `demuxer-lavf-o=rtsp_flags=listen,listen_timeout=5` (the settle of
        round 3's recheck, the lead's call G12): the helper's half of the
@@ -246,9 +247,25 @@ green):
        answers that nothing had to change, on the pins. And the same rtp
        address written `RTP://` in the playlist plays: the player is handed
        `rtp://` and the rest as written, and holds the rtp file's own lists
+  R28  D-HOST-24's rtsp half (2026-12-12; the settle of the build's
+       recheck, the lead's call J25 under the owner's standing authority of
+       2026-11-09). A playlist read from a local file lists one rtsp
+       channel on this rig's RTSP server; the helper's `player start` on
+       it, with no transport token, plays it over TCP interleaved with the
+       map's protocol list widened by `,rtp,udp`, which is that load's own
+       list. Two `player probe` runs while it plays each answer that
+       nothing had to change, the lists and the mark are untouched, and it
+       plays on, where the probe had counted the wider list, written the
+       pin over it and marked the player. The control: ANOTHER client adds
+       one more protocol, and the next probe answers `migrated`, leaves the
+       pinned lists and marks the player. And no probe of the three
+       printed a piece of the playing address, which carries a marked path
+       and query (J18). It speaks for the mpv and FFmpeg installed where it
+       runs, and for rtsp over TCP interleaved; a UDP transport with data
+       flowing is not played here.
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-       [--only R26|R27]   that case alone, for work on it: the scenario
+       [--only R26|R27|R28]   that case alone, for work on it: the scenario
                       never passes it, and its count is far below the gate's
                       floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
@@ -997,9 +1014,10 @@ class Rig:
     def keep_past_a_failed_load(self) -> bool:
         """Set `idle=yes` on this rig's player over the rig's own IPC, and
         say whether it reads back. F-HARNESS-156 (2026-12-12): the helper
-        starts the player `--idle=once`, so a failed load ends it, and mpv
-        hands an IPC client the log lines it has not yet sent only until
-        that client's shutdown event. MEASURED on mpv 0.42.0: the socket
+        starts the player `--idle=once`, so a failed load ends it, and (as
+        the timings below suggest; mpv's source was not read) mpv hands an
+        IPC client the log lines it has not yet sent only until that
+        client's shutdown event. MEASURED on mpv 0.42.0: the socket
         closed 1 ms after the failed load's last line on an idle machine;
         with four busy processes beside the rig, 2 of 10 taps read to
         their end held none of the load's error lines, and 10 of 10 held
@@ -1334,7 +1352,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
-    ap.add_argument("--only", default="", choices=("", "R26", "R27"))
+    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1371,6 +1389,8 @@ def main() -> int:
         elif opts.only == "R26":
             rig.parse("pub")
             r26(rig)
+        elif opts.only == "R28":
+            r28(rig)
         else:
             cases(rig, playlists)
     finally:
@@ -1719,6 +1739,9 @@ def f_gate_37_cases(rig: Rig) -> None:
     r26(rig)
     # R27 (D-HOST-23): an rtp channel plays again, observed at the sink.
     r27(rig)
+    # R28 (D-HOST-24, J25): the probe while a local playlist's rtsp
+    # channel plays. After R27, whose capture must see no TCP frame.
+    r28(rig)
 
 
 class Account:
@@ -2088,8 +2111,9 @@ def r26_player(rig: Rig, label: str, extra: tuple, value: str, gone: str) -> Non
     load (connection refused), flag or no flag. That second player is kept
     past the failed load (Rig.keep_past_a_failed_load, F-HARNESS-156), and
     the wait is for the two lines the check counts, bounded: on a player
-    that ends with the load, mpv dropped them whenever its shutdown came
-    first, and no wait brings back a line it never sent. `gone` names a key the
+    that ends with the load the lines were missing whenever its shutdown
+    came first (measured; that mpv never sent them is inferred), and no
+    wait brings back a line that was never sent. `gone` names a key the
     caller's mpv.conf line also set and the read-back must have removed,
     asked by the key's ASCII fold, which is how FFmpeg's dictionary finds
     it; empty when the line set none."""
@@ -2763,6 +2787,113 @@ def r27_steps(rig: Rig, label: str, census: SocketCensus, udp_url: str, rtp_url:
     seen = set().union(*census.since(since)) if census.since(since) else set()
     rig.check("%s: and from that plain load on the player held no socket but those of the file it replaced"
               % label, seen <= (rtp_pair | udp_one), "it held %s" % show(seen))
+
+
+# ------------------------------------------------------------------ R28
+
+# What only the playing address holds: a marked path and query, and the
+# server's address. A probe's output is searched for each (J18).
+R28_PIECES = ("r28mark", "zzR28KEYzz", "qqR28VALqq", PUB_IP, "rtsp://")
+
+
+def r28_probe(rig: Rig) -> tuple[dict | None, list[str]]:
+    """One `player probe` of the helper, as the shell runs it at a
+    reattach, without an owner claim: its `tls` object (None when the reply
+    carries none), and each of R28_PIECES its stdout or stderr holds."""
+    done = run([sys.executable, "-I", rig.helper, "player", "probe", "--socket", rig.sock, "--ipc-timeout", "3"],
+               timeout=60, env=rig.env())
+    lines = [line for line in done.stdout.splitlines() if line.strip()]
+    try:
+        tls = json.loads(lines[-1]).get("tls") if lines else None
+    except (ValueError, AttributeError):
+        tls = None
+    pieces = [piece for piece in R28_PIECES if piece in done.stdout or piece in done.stderr]
+    return (tls if isinstance(tls, dict) else None), pieces
+
+
+def r28(rig: Rig) -> None:
+    label = "R28 rtsp probe"
+    address = "%s/live/r28mark?zzR28KEYzz=qqR28VALqq" % RTSP
+    listing = os.path.join(rig.work, "r28.m3u")
+    with open(listing, "w") as fh:
+        fh.write("#EXTM3U\n#EXTINF:-1,R28 local rtsp\n%s\n" % address)
+    cache = os.path.join(rig.work, "cache-r28")
+    os.makedirs(cache, mode=0o700, exist_ok=True)
+    _, reply, _ = rig.helper_run(["playlist", "--cache-dir", cache, "--timeout", "10"],
+                                 {"OMARCHY_IPTV_URL": "file://" + listing, "OMARCHY_IPTV_ORIGIN": "user"})
+    cid, local = None, None
+    try:
+        with open(os.path.join(cache, "channels.json")) as fh:
+            document = json.load(fh)
+        local = document.get("sourceLocal")
+        cid = [c["id"] for c in document.get("channels", []) if c.get("name") == "R28 local rtsp"][0]
+    except (OSError, ValueError, KeyError, IndexError, AttributeError):
+        pass
+    rig.check("%s premise: a playlist read from a local file parsed, as a local source, with its one rtsp channel"
+              % label, code(reply) == "ok" and cid is not None and local is True,
+              "got %s; sourceLocal %r; the channel's id %s" % (code(reply), local, "read" if cid else "missing"))
+    if cid is None:
+        return
+    try:
+        since = mark()
+        # No transport token (Rig.MPV_ARGS carries --rtsp-transport=udp for
+        # R14): mpv's own default asks for TCP interleaved, which this
+        # rig's server streams.
+        args = ["player", "start", "--socket", rig.sock, "--id", cid, "--cache-dir", cache,
+                "--first-load-timeout", "8", "--spawn-timeout", "10"]
+        for token in ("--vo=null", "--ao=null", "--force-window=no"):
+            args.append("--mpv-arg=" + token)
+        _, reply, _ = rig.helper_run(args, timeout=90)
+        rig.note_players()
+        plays = first_state(reply) == "playing" and rig.playing()
+        lists = r27_lists(rig)
+        own = lists is not None and isinstance(lists[1], str) and lists[1].endswith(",rtp,udp")
+        ok, path = rig.ipc("get_property", "path")
+        marked = bool(ok) and isinstance(path, str) and all(piece in path for piece in R28_PIECES)
+        setups = [e.get("transport", "") for e in hits("rtsp", "", since) if e["method"] == "SETUP"]
+        rig.check("%s premise: the helper's start plays the channel over TCP interleaved, the map's protocol list"
+                  " is its load's own (a list that ends `,rtp,udp`), and the player's `path` holds every piece the"
+                  " probes' output is searched for" % label,
+                  plays and own and marked and bool(setups) and all("interleaved" in t for t in setups),
+                  "got %s/%s, plays %s; the map holds %r; path marked %s; transports %r"
+                  % (code(reply), first_state(reply), plays, lists, marked, setups))
+        settled = {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": False}
+        answers = [r28_probe(rig) for _ in range(2)]
+        rig.check("%s: two helper probes while the rtsp channel plays each answer that nothing had to change"
+                  " (tls.migrated false, certificates verified, no stream option, 0 pins not held)" % label,
+                  [tls for tls, _ in answers] == [settled, settled],
+                  "they answered %r" % ([tls for tls, _ in answers],))
+        after = r27_lists(rig)
+        ok, word = rig.ipc("get_property", "user-data/omarchy-iptv-tls")
+        rig.check("%s: after those probes the map's lists are what the load left, and the player carries no"
+                  " `migrated` mark" % label, own and after == lists and not (ok and word == "migrated"),
+                  "it holds %r; user-data/omarchy-iptv-tls reads %r" % (after, word))
+        rig.check("%s: and the rtsp channel still plays (time-pos moves)" % label, rig.playing(),
+                  "alive %s" % bool(rig.alive()))
+        # The control: the acceptance is exact. ANOTHER client adds one
+        # more protocol while the rtsp file plays; the next probe must read
+        # a changed player and leave the pins, which are the load's own
+        # lists without `,rtp,udp`. (The open file keeps what it was opened
+        # with.)
+        wider = "%s,rtmp" % (lists[1] if own else "")
+        pinned = (lists[0], lists[1][:-len(",rtp,udp")]) if own else None
+        sent, _ = rig.ipc("change-list", "demuxer-lavf-o", "append", "protocol_whitelist=" + wider)
+        widened = r27_lists(rig)
+        tls, pieces = r28_probe(rig)
+        final = r27_lists(rig)
+        ok, word = rig.ipc("get_property", "user-data/omarchy-iptv-tls")
+        rig.check("%s control: with one more protocol added by another client (it read %r), the next probe answers"
+                  " migrated true, leaves the pinned lists in the map and marks the player"
+                  % (label, widened[1] if widened else None),
+                  bool(sent) and widened is not None and widened[1] == wider and tls == dict(settled, migrated=True)
+                  and pinned is not None and final == pinned and bool(ok) and word == "migrated",
+                  "sent %s; the probe answered %r; the map holds %r; the mark reads %r" % (bool(sent), tls, final, word))
+        leaked = sorted(set(piece for _, found in answers for piece in found) | set(pieces))
+        rig.check("%s: none of the three probes printed a piece of the playing address (stdout and stderr searched"
+                  " for %s)" % (label, ", ".join(R28_PIECES)), marked and not leaked,
+                  "path marked %s; found %r" % (marked, leaked))
+    finally:
+        rig.stop()
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:

@@ -554,13 +554,20 @@ def scheme_load_lists(scheme: str) -> tuple[str, str] | None:
 def own_load_lists(path: Any) -> tuple[str, str] | None:
     """scheme_load_lists for the address `path`, by its scheme and nothing
     else of it; None for anything that is not text, which is how a player
-    with nothing playing answers (mpv's `path` is then unavailable), and for
-    an address that does not begin with its scheme as written
-    (written_scheme). Nothing here can raise: stream_scheme answers "" for
-    an address the URL library cannot read."""
+    with nothing playing answers (mpv's `path` is then unavailable), for an
+    address that does not begin with its scheme as written (written_scheme),
+    and for one whose scheme is not followed by `://` (the settle of the
+    build's recheck, the lead's call J23): the gate admits an address only
+    with a host (is_stream_url), so the helper has loaded none without it,
+    and `rtp:x` had read as the helper's own rtp file. Nothing here can
+    raise: stream_scheme answers "" for an address the URL library cannot
+    read."""
     if not isinstance(path, str):
         return None
-    return scheme_load_lists(written_scheme(path))
+    scheme = written_scheme(path)
+    if path[len(scheme):len(scheme) + 3] != "://":
+        return None
+    return scheme_load_lists(scheme)
 
 
 def playing_own_lists(client: MpvIpc, options: Any) -> tuple[str, str] | None:

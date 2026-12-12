@@ -703,6 +703,38 @@
         "protocols": "rtp,udp",
         "probe": 2,
         "load": 2
+      },
+      {
+        "name": "an rtp scheme with no `//` after it, which the gate admits nowhere",
+        "path": "rtp:239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp scheme and one slash",
+        "path": "rtp:/239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp scheme and nothing else",
+        "path": "rtp:",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtsp scheme in capitals with no `//` after it",
+        "path": "RTSP:cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 1,
+        "load": 1
       }
     ]
   }

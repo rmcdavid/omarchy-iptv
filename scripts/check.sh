@@ -1973,7 +1973,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
 # on d4e3d840's helper; the four that pass there hold what must not
 # change, each red on a mutant of its decision (docs/QA-RESULTS.md,
 # "D-HOST-24: the probe during an rtp channel").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3468}
+# 3468 -> 3469 on 2026-12-12 (the lead's settle of that build's recheck,
+# J22): one in test_relay_player, an empty query or fragment handed over
+# as written, typed and cached; red, with four new vectors of test_mpv's
+# lower-case test, on a lowering that rebuilds the address through the URL
+# library, which had passed every test. The settle's other vectors (J23,
+# a scheme with no `://` after it) ride existing tests.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3469}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2190,7 +2196,16 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # alone: 29 passed, 5 failed. The tree 290 passed, twice. The rig's two
 # reads of a failed load's log (R26's player arm, R27's plain load) keep
 # the player past the load first (F-HARNESS-156), which adds no check.
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-290}
+# 290 -> 297 on 2026-12-12 (the lead's settle of that build's recheck,
+# J25): R28's seven, D-HOST-24's rtsp half at the sink. A local playlist's
+# rtsp channel plays with its load's own wider protocol list; two probes
+# change nothing; the lists and the mark after them; it plays on; the
+# control, one more protocol migrated by the next probe; and no probe
+# printed a piece of the playing address. R28 alone: 9 passed on the tree;
+# 7 passed, 2 failed with d4e3d840's helper and with rtsp dropped from the
+# schemes the probe accepts; 8 passed, 1 failed with a probe that logs the
+# address.
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-297}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in

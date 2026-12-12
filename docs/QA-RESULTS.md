@@ -44854,10 +44854,12 @@ channel started through `player start`, then a typed address through
   answered `'migrated': False` for both loads, and the list and the mark
   stayed.
 
-No standing rig check was added for rtsp: the rig has no listener that
-holds a connection open, and two runs do not show such a step steady
-under the gate's load. The decision is held by the unit tests and the
-fixture.
+No standing rig check for rtsp was added by the build lane, which held
+the decision by the unit tests and the fixture. [The settle: the reason
+it gave, that the rig has no listener that holds a connection open, was
+not true of the rig, whose `serve_rtmps` holds every connection and whose
+`serve_rtsp` streams and plays. R28 holds the rtsp half at the sink now;
+see "The recheck and the lead's settle" below.]
 
 **D-PLY-110 (J21).** `player_target` hands the player the scheme in lower
 case, for a cached channel and a typed address alike, and everything
@@ -44887,9 +44889,10 @@ six holding the refusal (`h156-diag-idle-machine.log`); with four busy
 processes beside the rig, two of ten taps read to their end held none of
 the load's error lines, 29 and 20 lines in all
 (`h156-diag-4-hogs.log`). The helper starts the player `--idle=once`, so
-a failed load ends it, and mpv hands an IPC client the lines it has not
-yet sent only until that client's shutdown: the lines were never sent,
-and no wait on the tap could have read them. On a player set `idle=yes`
+a failed load ends it. INFERRED from those timings, mpv's source not
+read: mpv hands an IPC client the lines it has not yet sent only until
+that client's shutdown, so the lines were never sent and no wait on the
+tap could have read them. On a player set `idle=yes`
 over the rig's own IPC before the load, ten of ten held them under the
 same load (`h156-diag-4-hogs-idle-yes.log`). So R26's player arm and
 R27's plain load, which reads a failed load's log the same way, set
@@ -44939,6 +44942,93 @@ folder. Floors: `PY_TESTS_MIN` 3453 -> 3468, `RELAY_SCENARIO_MIN` 282
   call.
 - The 2.5 s runs of the slowed reader passed on both rigs; their two
   transcripts were not kept.
+
+**The recheck and the lead's settle (2026-12-12, J22 to J28).** The
+recheck read the whole diff, ran its own 32 mutants and drove a real
+player (mpv 0.42.0, FFmpeg n9.1, inside `unshare -rn`). It could not
+refute the build: no blocker, verdict ship after fixes. Its transcripts
+are in the round's `recheck` folder, the settle's in `settle`.
+
+What the recheck measured beyond the build:
+
+- rtsp on a file that PLAYS, on the rig's own RTSP server over TCP
+  interleaved (`player/rtsp-new.log`, `player/rtsp-oldt.log`). A local
+  playlist's channel and a typed address play with the wider protocol
+  list in the map; the branch's probes answer `'migrated': False` twice
+  and leave the list and the mark; d4e3d840's helper answers `True`
+  twice, writes the pin and marks. A remote playlist's tcp-pinned
+  channel, whose list another client widened by `,rtp,udp`: the branch
+  answers `False` and leaves it, d4e3d840 wrote the pin back; one more
+  protocol (`,file`) is migrated by both.
+- another client's rtp load (`player/drive-new.log`, step C): from the
+  udp channel another client appends the rtp pair for the whole player
+  and sends a plain `loadfile` of an rtp address with a marked query. It
+  plays; the branch's probe answers `False`, leaves the pair and sets no
+  mark; d4e3d840's answers `True` and writes the pins. No piece of the
+  address was in any probe's stdout or stderr.
+- a probe against a zap, 18 probes racing 8 helper zaps between the rtp
+  and the udp channel, once per helper: the branch 0 migrated and the
+  pins at the end, d4e3d840 8 migrated. By reading, a pair read before
+  the zap with a path read after it can only give a spurious `migrated`.
+- the sibling by shape (`player/headers-new.log`): every probe writes
+  the neutral header values over the playing channel's own. On an open
+  HLS file the next seven requests still carried the channel's own
+  User-Agent and Referer; the same on d4e3d840. Filed as D-PLY-111, open
+  (J27).
+- F-HARNESS-156: with the refusal line filtered out of the tap the new
+  arm is `29 passed, 3 failed` after its ten-second bound
+  (`h156/r26-new-drop-refusal.log`), so it is as strict. The old arm
+  with a reader slowed 5 s reads `0 of 0 logged` because it stops its
+  tap half a second after the player is gone while the reader sleeps:
+  another mechanism than the gate's red reading, which only the build's
+  busy-process run repeats (J26).
+- of its 32 mutants, 31 red and one green on all 438 tests of the six
+  touched modules: the lowering rebuilt through the URL library
+  (`mutants-full/run-r7c-full.log`).
+
+What the settle changed:
+
+- J22: vectors that end in `?`, `#` and `?#` in test_mpv's lower-case
+  test (through `play`) and one new test by call in test_relay_player,
+  typed and cached. On the URL-library rebuild: 5 failures
+  (`mutant-rebuild.log`).
+- J23: `own_load_lists` accepts an address only where its scheme is
+  followed by `://`. By call the gate admits none without it
+  (`is_stream_url` of `X:x`, `X:/x` and `X:///x` is False for all ten
+  schemes), and `rtp:x` had read as the helper's own rtp file. Four
+  fixture vectors and seven by call; with the line taken out again, 2
+  failures (`mutant-no-j23.log`).
+- J24: J17 stays by scheme alone, for the reason on D-HOST-24's row.
+- J25: the relay rig's R28, seven checks, after R27. A playlist read
+  from a local file lists one rtsp channel on the rig's RTSP server,
+  its address carrying a marked path and query. The helper's start
+  plays it over TCP interleaved with the wider protocol list in the
+  map; two probes answer that nothing had to change; the lists and the
+  mark are untouched; it plays on; one more protocol added by another
+  client is migrated to the pins and marks the player; and none of the
+  three probes printed a piece of the address. R28 alone
+  (`r28-tree.log`): `9 passed, 0 failed`. With d4e3d840's helper
+  (`r28-old.log`) and with rtsp dropped from the schemes the probe
+  accepts (`r28-no-rtsp.log`): `7 passed, 2 failed`, the two probes and
+  the lists and mark. With a probe that logs the playing address
+  (`r28-leak.log`): `8 passed, 1 failed`, found `11.0.0.1` and
+  `rtsp://`; the helper's log line already drops the path and query.
+  It speaks for rtsp over TCP interleaved on the mpv and FFmpeg
+  installed here; a UDP transport with data flowing is not played.
+- J26: the records above and the rig's own comments say inferred where
+  the cause of F-HARNESS-156 was not read.
+
+On the settled tree: test_mpv, test_player and test_relay_player `Ran
+338 tests`, `OK` (`touched-tests-settle.log`); `relay-scenario.sh
+check-tree` `297 passed, 0 failed` (`relay-scenario-settle-1.log`).
+Floors: `PY_TESTS_MIN` 3468 -> 3469, `RELAY_SCENARIO_MIN` 290 -> 297.
+
+Still not done after the settle: no shell ran, so the reload on a
+`migrated` answer is READ; mpv's source was not read (that `path` is
+set before a file's own options and cleared after they are restored,
+and the log-drop cause, are inferred; the probe and zap race is the
+one measurement of the first); rtsp over UDP with data flowing and mpv
+0.41 were not run; D-PLY-111's reopen case is not measured.
 
 ## D-SINK-129: an address followed by a dot (2026-12-12)
 

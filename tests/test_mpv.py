@@ -913,6 +913,13 @@ class PlayTest(MpvTestCase):
                            "http://User:Pw@Live.Example.TEST/Secret/Path.M3U8?Token=AbC"),
                           ("hTTps://Live.Example.TEST/A%2FB#Frag", "https://Live.Example.TEST/A%2FB#Frag"),
                           ("RTSP://Cam.Example.TEST/Live", "rtsp://Cam.Example.TEST/Live"),
+                          # The settle of the build's recheck (J22): an empty
+                          # query or fragment is part of the rest as written,
+                          # and a rebuild through the URL library drops it.
+                          ("HTTP://Live.Example.TEST/a?", "http://Live.Example.TEST/a?"),
+                          ("HttpS://Live.Example.TEST/a#", "https://Live.Example.TEST/a#"),
+                          ("HTTP://Live.Example.TEST/a?#", "http://Live.Example.TEST/a?#"),
+                          ("RTSP://Cam.Example.TEST/Live?#", "rtsp://Cam.Example.TEST/Live?#"),
                           ("rtsp://cam.example.test/live", "rtsp://cam.example.test/live")):
             with self.subTest(url=url):
                 code, _, _, stderr = self.play("--url", url)
@@ -2116,6 +2123,11 @@ class OwnListsTest(MpvTestCase):
                               ("https://h.test/rtp://x", None), ("srt://h.test:9000", None), ("rtmp://h.test/a", None),
                               ("mmsh://h.test/x", None), ("rtsps://h.test/x", None), ("rtpx://239.255.0.2:5006", None),
                               ("rtp", None), ("", None), ("rtp://[239.255.0.2:5006", None),
+                              # J23: a scheme with no `://` after it is no address
+                              # the gate admits, so no load of the helper's.
+                              ("rtp:239.255.0.2:5006", None), ("rtp:", None), ("rtp:/x", None),
+                              ("rtp:/239.255.0.2:5006", None), ("RTSP:x", None),
+                              ("rtsp:/cam.example.test/live", None), ("rtsp:cam.example.test/live", None),
                               (None, None), (5, None), (True, None), ([self.RTP], None), ({"path": self.RTP}, None),
                               (self.RTP.encode("ascii"), None)):
             with self.subTest(address=address):
