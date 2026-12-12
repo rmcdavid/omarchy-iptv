@@ -1190,8 +1190,8 @@ carry channel ids — most do — are not affected at all.
   counted in the guide footer's `Playlist warning: ...`. A channel whose
   server name is looked up when you play it -- one from a playlist on the
   internet, or one a relay names by a server name, which is refused if the
-  name leads to this computer on another port -- stays in the guide and is
-  not counted.
+  name leads to this computer on another port, or to the relay's own port
+  number as an `srt` channel -- stays in the guide and is not counted.
   A channel list saved by an earlier version is checked the same way when
   you play a channel from it, so a list whose first refresh after the
   update failed cannot reach these addresses either. When such a channel,
