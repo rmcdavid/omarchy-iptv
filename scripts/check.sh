@@ -1979,7 +1979,21 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
 # lower-case test, on a lowering that rebuilds the address through the URL
 # library, which had passed every test. The settle's other vectors (J23,
 # a scheme with no `://` after it) ride existing tests.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3469}
+# 3469 -> 3500 on 2026-12-12 (D-SINK-126, the build lane, the lead's calls
+# J29 to J31): thirty-one, all of tests/test_stream_transport.py. A
+# loopback playlist's port is held with its transport: the table of every
+# scheme's transport and its keys held to STREAM_SCHEMES; the host rule by
+# call over every scheme, source and spelling of this machine; the parse
+# and the shipping `playlist` verb; play time from a cache and through the
+# lookup with a stated resolver; one answer's judgment, and the relay's as
+# it hands it. Eighteen are red on 0364730a's helper; the thirteen that
+# pass there are the controls (a typed address, a playlist file, a LAN
+# playlist, the relay's own port over TCP, the LAN), each red on a mutant
+# of its decision. Thirteen rows of the shared fixture's `streamHosts` and
+# the reworded sentence ride two existing tests of test_destinations and
+# one of its ConnectPolicyTest, red there too (docs/QA-RESULTS.md,
+# "D-SINK-126: a loopback playlist's port is held with its transport").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3500}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2205,7 +2219,19 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # 7 passed, 2 failed with d4e3d840's helper and with rtsp dropped from the
 # schemes the probe accepts; 8 passed, 1 failed with a probe that logs the
 # address.
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-297}
+# 297 -> 309 on 2026-12-12 (D-SINK-126, the build lane, the lead's call
+# J32): R29's twelve, the transport rule at the sink. A UDP socket of the
+# rig on the loopback playlist's own port number counts datagrams: the
+# premise (its own datagram is counted); the playlist parsed as a loopback
+# source; the parse skipped the srt entry and counted it; a playlist FILE
+# keeps the same entry; the playlist's http channel on its own port plays
+# (three); a typed --url makes SRT handshakes arrive; the channel is back
+# in the cache; the start on it answers local_address; no datagram for 6 s
+# after; and the file's channel, started last, reaches the sink. R29
+# alone: 14 passed on the tree; 11 passed, 3 failed with 0364730a's helper
+# (the entry kept, the start not refused, 12 handshakes arrived). The tree
+# 309 passed, twice.
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-309}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
