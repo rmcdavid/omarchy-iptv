@@ -1607,6 +1607,31 @@ requests and raise the batch.
      played it through its stream layer; udp and srt still play
      (measured). Whether rtp plays again is a separate decision, taken as
      its own round (the lead's call G11).]**
+     **[2026-12-11, D-HOST-23 fixed (on dev, unreleased; the lead's calls
+     J1 to J8 under the owner's standing authority of 2026-11-09): an
+     `rtp://` channel plays again on mpv 0.42. The helper's own loadfile
+     of one carries two lists for that file alone, the format list
+     `rtp,mpegts` and the protocol list `rtp,udp` (`MPV_RTP_FORMATS`,
+     `MPV_RTP_PROTOCOLS`), as its loadfile of an rtsp channel carries a
+     protocol list. The pinned lists are unchanged and are the map's
+     again when the file ends, so another client's plain load of an rtp
+     address is still refused. The relay rig's R27 holds that at the sink
+     on every gate run: the channel plays, holding two UDP sockets bound
+     to its group and sending nothing; the pins are back after the file;
+     a plain load is refused. It speaks for the mpv and FFmpeg installed
+     where the gate runs; mpv 0.41's route was read, not run. A per-file
+     list makes a demuxer reachable from the map, so three things came
+     with it: the rtp demuxer's `rtp_flags` is refused in a token and
+     removed before every load and on adoption (as a number it reaches
+     bits that are not that demuxer's own, and 4 faulted ffprobe under
+     gdb), with `rtsp_flags` judged as before; the mpv option guard reads
+     `-h demuxer=rtp`, a 28th section; and the stream gate judges the
+     names that demuxer's second open cuts out of a `sources` or `block`
+     value, 127 bytes a word, which no reading had judged. The lesson: a
+     new route into a library is a new READER of every string the old
+     route handed it; ask what the new reader does with each one, its
+     limits included, before the first load. Open beside it: D-SINK-127,
+     D-SINK-128.]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

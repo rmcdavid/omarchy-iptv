@@ -668,6 +668,12 @@ var MPV_DEMUXER_TLS_WORDS = ["verify", "ca_file", "cafile", "listen", "external_
 // 0.41.0. mpv 0.42.0 hands an rtp: URL to FFmpeg's rtp demuxer, off the
 // format list, so an rtp channel fails closed (measured; the helper's
 // comment has the rest). udp and srt still play.]
+// [D-HOST-23, fixed 2026-12-11 (the lead's calls J1 and J2 under the owner's
+// standing authority of 2026-11-09): this list is unchanged. The helper's own
+// loadfile of an rtp channel carries a format list and a protocol list for
+// that file alone, as its loadfile of an rtsp channel carries a protocol
+// list, so an rtp channel plays again and nothing else reaches the rtp
+// demuxer.]
 // [D-SINK-121, 2026-12-11: `libcurl` never joins it. FFmpeg n9.1's own
 // libcurl protocol follows redirects inside libcurl, past this list; the
 // list is what made a set `prefer_libcurl` fail closed (measured, relay rig

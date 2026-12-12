@@ -44142,3 +44142,395 @@ nothing the gate runs at a sink watched the removal. Crash journal 6 and 6.
   is next edited.
 
 Floor: `RELAY_SCENARIO_MIN` 258.
+
+## D-HOST-23: rtp channels on mpv 0.42 (2026-12-11)
+
+Built on the dh23 branch by the build lane, after a read-and-measure pass
+over mpv 0.42.0 and FFmpeg n9.1. Every decision here is the lead's call
+(J1 to J8) under the owner's standing authority of 2026-11-09, never the
+owner's own, so the owner can find and overturn it (docs/STATUS.md,
+decisions log, 2026-12-11). Unreleased.
+
+Each claim is marked: MEASURED (run here; the transcript is kept with the
+round's records under the name given), READ (read in the source at the tag
+named, through a reader that returns short quotes; a longer statement is a
+paraphrase), INFERRED, or UNREAD. Everything measured ran inside a private
+network namespace (`unshare -rn`), with literal addresses only, a headless
+player (`--vo=null --ao=null --force-window=no`) on a scratch socket, and
+`DISPLAY`, `WAYLAND_DISPLAY`, `WAYLAND_SOCKET` and
+`HYPRLAND_INSTANCE_SIGNATURE` unset. No name was ever handed to mpv, ffmpeg,
+ffprobe or the resolver: where a claim is about a name being looked up, it
+is READ. The crash journal read 6 before and after every run.
+
+### What was wrong
+
+mpv 0.42.0 hands an `rtp:` address to FFmpeg's `rtp` demuxer by name (READ,
+v0.42.0 stream/stream_lavf.c), where mpv 0.41.0 opened it at its stream
+layer and probed `mpegts`. `rtp` is on neither pinned list, so the load
+failed closed with `rtp: Format not on whitelist` (D-HOST-23's row has the
+measurement of 2026-12-11).
+
+### What was built
+
+**The helper's own loadfile of an rtp channel carries two lists for that
+file (J1, J2).** `channel_load_options` (bin/helper/08-player-verbs.py)
+appends, for an `rtp://` address, `format_whitelist=rtp,mpegts`
+(`MPV_RTP_FORMATS`) and `protocol_whitelist=rtp,udp` (`MPV_RTP_PROTOCOLS`)
+as per-file `demuxer-lavf-o-append` pairs, the way an rtsp channel carries
+its protocol list. The lists are tight: they replace the pinned lists for
+that one file and name nothing an rtp load does not open. `mpegts` is
+there for an mpv whose stream layer opens rtp itself and probes the
+transport stream (0.41: READ; mpv 0.41 is not installed and was not run).
+The pinned lists are unchanged, and they are the map's again when the file
+ends, so nothing else reaches the rtp demuxer: not an http answer, and not
+another client's plain load of an rtp address. A typed `--url` rtp load
+goes through the same function and carries the same pairs.
+
+Design B, handing the address to the player as `udp://`, was not taken
+(J1): the read pass MEASURED it damaged by any RTP header whose first byte
+is not 0x80, and its probe needs exactly seven transport-stream packets in
+the first datagram. R27 below keeps a control of the first half on every
+gate run.
+
+Four unit tests in tests/test_mpv.py (`ChannelLoadOptionsTest`) hold the
+pairs, their order, their tightness and that no other scheme carries a
+format list. Red by mutation of the shipping function (MEASURED): the
+format pair dropped, 7 failures; the protocol pair dropped, 7; the format
+list loosened to the pins plus `rtp`, 8; the protocol list loosened with
+`tcp`, 8; the pairs swapped, 7; the pairs given to a udp load, 3.
+
+**`rtp_flags` is refused and removed (J3).** With the demuxer reachable, a
+`--demuxer-lavf-o` map reaches its options. `rtp_flags` is a flags key over
+the field the rtsp and sdp demuxers share (READ, n9.1 rtsp.c `rtp_options`
+and rtsp.h: `filter_src` 0x1 is its one named constant; 0x2 listen, 0x4
+custom I/O, 0x8 RTCP to source, 0x10 prefer TCP and 0x20 SAT>IP raw are
+the other demuxers' bits). MEASURED with ffprobe alone under gdb
+(`handle SIGSEGV stop nopass`, then `kill`), an ffmpeg `rtp_mpegts` sender
+on 239.255.0.2:5006 (`flags4.log`):
+
+| `-rtp_flags` | what ffprobe did |
+|---|---|
+| none | read the stream: `format_name=rtp`, 2 streams |
+| 1 (`filter_src`) | `rtp://239.255.0.2:5006: Connection timed out` |
+| 2 | read the stream |
+| 4 | `Program received signal SIGSEGV` in `avio_read_partial` (libavformat.so.63); killed under gdb, no core, no card |
+| 8 | read the stream |
+
+With 4 the demuxer opens no socket (`if (!(rt->rtsp_flags &
+RTSP_FLAG_CUSTOM_IO))`, READ) and then reads from a context it has cleared
+(`s->pb = NULL;`, READ; that this is the fault's cause is INFERRED). A
+faulting player is a crash card on the user's desktop, and no rtp channel
+needs the key. So the word `rtp_flags` joins `MPV_DEMUXER_TLS_WORDS` in
+both mirrors, and the key joins `DEMUXER_FORMAT_FORBIDDEN`: a token naming
+it is refused in every spelling and ASCII case, a `--stream-lavf-o` one as
+ever, and the read-back removes it before every load and on adoption. The
+word is not part of `rtsp_flags`, which is judged exactly as before (G10);
+the tests hold that with `rtsp_flags=prefer_tcp`, `=2` and `=filter_src`
+kept and `=listen` refused by the older word, in both mirrors. The helper
+was never run with `rtp_flags=4` in a player: only ffprobe, under gdb.
+
+**The option guard reads the rtp demuxer's section (J6).**
+`scripts/check-mpv-options.py` takes `MPV_RTP_PROTOCOLS` and
+`MPV_RTP_FORMATS` from the helper by call, so `demuxer=rtp` is a 28th
+section, with its listing saved as
+tests/fixtures/ffmpeg-n9.1/demuxer-rtp.txt:
+
+| key | class | what the class rests on |
+|---|---|---|
+| `rtp_flags` | removed | the measurement above; its constant `filter_src` and default 0 are held, so a new named bit is red |
+| `listen_timeout` | removed | one class a name: rtsp's key of that name is removed, and the read-back goes by name. In this demuxer it is the wait for data, ten seconds by default (READ), and removing it puts the default back; its type and default are held |
+| `localaddr` | allowed | the local address the demuxer's second open passes on; it is a `--demuxer-lavf-o` key the user sets, not the address's query name, which the stream gate refuses as ever. A name there is looked up with AI_PASSIVE (READ, n9.1 udp.c) |
+| `allowed_media_types` | allowed | a filter on the streams the description offers |
+| `reorder_queue_size`, `buffer_size` | allowed | sizes of the demuxer's own queue and socket buffer |
+| `pkt_size` | allowed, held unprinted | flagged for encoding only in this class, so `-h` does not print it (READ); the seventeenth such entry |
+
+MEASURED: `mpv option guard: 936 options classified ... 243 FFmpeg keys a
+demuxer map reaches classified in 28 sections (allowed 158, n/a 58, pinned
+6, forbidden 10, removed 10, warned 1), 17 unprinted held; 75 constants of
+17 keys, 6 ranges and 18 defaults held`. `FFMPEG_KEYS_MIN` 237 -> 243.
+The rtp and udp protocol sections were classified already, as the lists an
+rtsp channel carries reach them.
+
+Red first for both (MEASURED, on the helper and model with the word and
+the forbidden entry taken out and the tests as they are): 12 failures in
+test_mpv and test_player, 11 in test_mpv_options, the guard itself red on
+three lines (`rtp_flags: removed, but no word of the token filter ...
+catches it`, `removed, but the read-back does not remove it`, and the
+words' own mismatch), and five node checks. The gate's own tests
+(`test_d_host_23_red_on_the_rtp_demuxers_section`) show the guard red on a
+key FFmpeg adds to the section, on a refused class no word catches, on a
+helper without the word, on a read-back that does not remove the key, on a
+new named constant under `rtp_flags`, on either held default changed, on
+`listen_timeout` changing type, on `pkt_size` printed, and on the section
+gone from the listing; and red when either new list gains a name nobody
+classified or loses `rtp`.
+
+### J4: the second reader of an rtp address's query
+
+**The reading (READ, FFmpeg n9.1).** On the new route the address is
+opened twice.
+
+1. The first open is the rtp protocol's, the reader the gate already
+   models. rtpproto.c `rtp_open`: `ret =
+   ff_parse_opts_from_query_string(s, p, 1);` then `if (ret < 0)` `goto
+   fail;`. utils.c: every item's name is percent-decoded into
+   `decoded_name[128]` and looked up exactly; a known option's value is
+   decoded into `char optval[512];`, and `if (ff_urldecode_len(optval,
+   sizeof(optval), str, len, 1) < 0)` logs `Query string option '%s' value
+   is too long` and returns `AVERROR(EINVAL)`; urldecode.c refuses when
+   `dest_len <= url_len`, the RAW length, so a value of 511 raw bytes fits
+   and one of 512 fails the open. Every occurrence is set, so the last one
+   is kept. rtp then resolves each entry itself (`if ((ret =
+   ff_ip_parse_sources(h, s->sources, &s->filters)) < 0)` `goto fail;`,
+   and the same for `block`) and pastes the decoded string into the udp
+   address it opens, where udp decodes and resolves again. ip.c resolves
+   with flags 0, so a name is looked up.
+2. The second open is new. rtsp.c `rtp_read_header` writes a description
+   and has it parsed: for `sources` then `block`,
+   `av_find_info_tag(filters_buf, sizeof(filters_buf), filters[i][0], p)`
+   takes the FIRST value whose name is exactly that tag, as written, with
+   no percent-decoding, a `+` read as a space, into `filters_buf[1000]`;
+   commas become spaces; the text is one `a=source-filter:` line.
+   `sdp_parse_line` reads it back a word at a time with
+   `get_word(rtsp_src->addr, sizeof(rtsp_src->addr), &p);` into `char
+   addr[128];` (rtsp.h), and `get_word` stops copying at the buffer's end
+   while its pointer runs on, so EACH WORD IS CUT TO 127 BYTES.
+   `sdp_read_header` joins the words with commas into the `sources` or
+   `block` of a second rtp address (`append_source_addrs`), which the rtp
+   protocol decodes and resolves and hands udp, as in 1.
+
+**Where the limits can fall.** The 999-byte cut is not reached today: a
+value that long under the raw name `sources` or `block` is 512 raw bytes
+or more under a name the first open knows, and that open fails before any
+lookup (READ, the three quoted lines above; INFERRED from them). The
+127-byte cut is reached: a value under 512 bytes holds a word longer than
+127. With no word cut, the second reader names nothing new (INFERRED, and
+held by the sweep below): its value is one of the values the gate reads,
+its name one of the names, and its entries are the first reader's or
+pieces of one that holds a space, which the name rule refuses. A cut word
+is a new name. The first 127 bytes of a dotted name can be one label, and
+a cut inside a percent escape leaves a `%` in the name; neither was judged.
+
+**By call, before the change (MEASURED).** From a playlist that is not
+local, `stream_entry_refusal("rtp://239.1.1.1:5004?sources=" + "a" * 127 +
+".evil.test", ...)` answered `('', '239.1.1.1')`, a channel, where the
+second reader would look up the one-label name of 127 `a`s; and with
+`"x" * 125 + "%41.evil.test"` it answered a channel where that reader
+would look up a name ending `%4`.
+
+**The change.** For rtp, `_query_readings` (bin/helper/02-sources.py) also
+yields the value as the demuxer hands it on (`_rtp_demuxer_values`: the
+first raw-named value, `+` as a space, cut to 999 bytes, split at commas
+and spaces, each word cut to 127 bytes, joined by commas), decoded once
+and twice like every other reading, whenever a limit applies. Both
+callers, the name rule and the one-label rule, at the parse and at play,
+judge it. The 999-byte cut is read too, as belt and braces, so that the
+gate does not rest on the size of another buffer. The limits count UTF-8
+bytes, as FFmpeg does. udp has no such reader and is unchanged.
+
+**The cost.** An rtp address whose source entry is longer than 127 bytes
+and whose first 127 bytes are a name the rules refuse is refused on every
+mpv; on mpv 0.41, which never ran the demuxer, it played. An entry that
+long whose head is a well-formed dotted name plays as before, and so does
+every shorter one. An rtp list longer than 999 bytes whose 999th byte
+falls inside a name can be refused for the fragment; by the reading above
+such an address does not open on either mpv.
+
+**The proof by call.** `RtpDemuxerReadersTest`
+(tests/test_stream_host_names.py) holds the shipping gate to a reading of
+FFmpeg's two readers written from the source, not from the helper
+(`resolved`): over 25 vectors and every ordered pair of them joined by
+`&` (so a first and a last occurrence of every shape), whenever
+`stream_entry_refusal` accepts the address, no entry either reader would
+resolve is one `host_name_refused` refuses and, from a playlist that is
+not local, none is one label. The vectors cover the first and the last
+occurrence, a name the protocols decode (`s%6Furces`), a name read up to
+a decoded NUL, `block`, a comma, an encoded comma, a comma encoded twice,
+a `+` at an entry's edge and inside one, a decoded NUL, a quote, a
+bracket, 127 bytes exactly, a dotted name cut to one label, a cut inside
+a percent escape, a cut to a dotted head (accepted), a cut second word, a
+cut word after a `+`, `block` cut, the first occurrence cut with a short
+last one, a long value the demuxer does not read (a later occurrence, or
+a decoded name; both accepted), and a list cut by the 999-byte limit.
+Three more tests give each vector its reason at the parse and at play,
+hold udp unchanged, and call `_rtp_demuxer_values` on its edges (bytes,
+not characters).
+
+MEASURED: 6 tests green on the tree. On the gate before the change, 10
+failures and one error. Seven one-decision mutants of the change: the word
+limit at 128, every occurrence read, `+` not a separator, the cut counted
+in characters, the 999-byte limit dropped, and udp given the cut are red
+(5, 3, 1, 1, 3 and 1 failures); the seventh, decoding the cut value once
+instead of twice, is green, and is equivalent under today's name rule (a
+reading the rule accepts after one decode holds no `%` and no `+`, so a
+second decode changes nothing). It is kept for the readings' symmetry. The
+existing cost test counts one more reading for an rtp list longer than
+999 bytes; every suite that asks the gate is green (297 tests, 1 skipped,
+over test_stream_host_names, test_stream_label_zone, test_destinations,
+test_host_grammar, test_parse_margin, test_playlist and
+test_relay_player).
+
+**The search for siblings (rule 15).** Searched for: every other reader of
+a stream address's query that the new route adds. `rtp_read_header` calls
+`av_find_info_tag` for `sources` and `block` only (READ). `sdp_read_header`
+takes `localaddr` from the query or the demuxer's option, and the gate
+refuses that query name as a listener already (`stream_listen_refusal`, by
+call). The description's `c=` host is read with AI_NUMERICHOST (READ, the
+read pass), and the gate admits only a multicast literal as an rtp host
+(`multicast_only`, by call). Cleared: udp (one reader, no cut), rtsp (its
+query is the server's), and the rtp protocol's other option names, which
+name no host. Not searched: the rest of `case 'a':` in `sdp_parse_line`
+(UNREAD by the read pass); the description is the demuxer's own text, and
+the only provider-chosen parts of it are the two values above and a host
+the gate holds to a literal.
+
+### J5: R27 in the relay rig
+
+tests/relay_rig.py gains R27, modelled on R26, inside the rig's namespace
+with multicast routed onto loopback: three `ffmpeg` senders with their own
+source ports (MPEG-TS over udp on 239.255.0.1:5004, `rtp_mpegts` on
+239.255.0.2:5006, and a re-sender that rewrites each RTP datagram to carry
+a header extension, first byte 0x90, on 239.255.0.3:5008), an AF_PACKET
+capture, and a census of the player's inet sockets every 10 ms. It asserts
+what holds on every mpv and prints the route it saw.
+
+MEASURED on the tree (`relay-tree-a41691e2.log`): `relay-scenario: 281
+passed, 0 failed (rig exit 0)`, 23 of them R27's. On mpv 0.42.0 and FFmpeg
+n9.1:
+
+- zapped to from the udp channel, the rtp channel plays; the route seen is
+  `file-format 'rtp'`;
+- while it plays the map holds `('rtp,mpegts', 'rtp,udp')`, and the
+  player's only inet sockets are two UDP sockets bound to the group
+  address on the channel's port and the next one;
+- zapped back, the udp channel plays and the map reads the pinned lists;
+- the channel whose header carries an extension plays and goes on playing,
+  with no `Packet corrupt`, `PES packet size mismatch` or `Continuity check
+  failed` line, where the same stream handed over as `udp://` logs them
+  (the control: 23 such lines);
+- after another client's plain `loadfile` ends an rtp file, with no helper
+  write between, the map reads the pinned lists;
+- another client's plain `loadfile` of the rtp address is refused (`rtp:
+  Format not on whitelist`) and does not play;
+- every inet socket a player of the case ever held was a UDP socket bound
+  to a channel's own group (2,285 readings), the capture dropped no frame
+  (5,172 frames), and the player sent no datagram: all five flows came
+  from the rig's own ports. The other frames were the kernel's group
+  membership reports (ip protocol 2).
+
+On 9897c165's helper (`relay-baseline-9897c165.log`, the whole scenario):
+`relay-scenario: 273 passed, 8 failed (rig exit 1)`, all eight R27's:
+
+```
+FAIL R27 rtp: zapped to from the udp channel, the rtp channel plays (time-pos moves) -- got ok; file-format None; player alive False
+FAIL R27 rtp: while the rtp channel plays the map's lists are that file's own, the format list rtp,mpegts and the protocol list rtp,udp -- it holds None
+FAIL R27 rtp: while the rtp channel plays the player's only inet sockets are two UDP sockets bound to the group address, on the channel's port and the next one -- it held none
+FAIL R27 rtp: the rtp channel whose header carries an extension (first byte 0x90) plays, and goes on playing -- got ok; file-format None
+FAIL R27 rtp: and it holds that channel's own pair of group-bound UDP sockets and nothing else -- it holds none
+FAIL R27 rtp: mpv's log of those seconds holds no line of a transport stream fed the header (Packet corrupt, PES packet size mismatch, Continuity check failed) -- plays False; 0 line(s) of 30, first: none
+FAIL R27 rtp: an rtp file ended by another client's plain load, with no helper write between, leaves the pinned lists in the map (it held the pinned lists while the rtp file played)
+FAIL R27 rtp: zapped to again, the rtp channel plays -- got ok
+```
+
+(The seventh line is shortened here: the transcript prints both lists.)
+The player is launched `--idle=once`, so on the baseline each failed rtp
+load ends it, and the case starts a player again before its next step.
+
+Three resealed exports of the tree's HEAD, each a one-decision mutant of
+the helper, run through R27 alone (`--only R27`: 25 checks with the
+teardown's two; the tree answers 25 passed). R27 alone, not the whole
+scenario, because R1 to R26 load no rtp address:
+
+| mutant | result | what failed |
+|---|---|---|
+| m1, the format pair dropped | 17 passed, 8 failed | the eight lines above: the load is refused at the format list |
+| m2, the protocol pair dropped | 17 passed, 8 failed | the same eight: the load is refused at the protocol list |
+| m3, the lists written into the map before the load instead of on the loadfile | 23 passed, 2 failed | `an rtp file ended by another client's plain load ... leaves the pinned lists in the map ... -- plays True; it holds ('rtp,mpegts', 'rtp,udp')` and `another client's plain loadfile of the same rtp address ... is refused ... -- sent True; 0 whitelist line(s) of 95; time-pos moving True` |
+
+m3 is the one that matters: the channel plays on it, and only the two
+checks that ask what the map holds once the file is over see that the
+lists outlived it. Transcripts `r27-mutant-m1.log` to `-m3.log`.
+
+Floor: `RELAY_SCENARIO_MIN` 258 -> 281.
+
+What R27 does not show. It speaks for the mpv and FFmpeg installed where
+the gate runs. mpv 0.41's route (`mpegts`) was not run. A source filter
+was not run (it would need a name or a literal source, and the first is a
+lookup). The census reads every 10 ms, so a socket held for less would be
+missed by it and caught only by the capture, if it sent.
+
+### Item 7: seeking, a silent group, and zaps (measured once, by hand)
+
+A scratch driver over the rig's own setup, not part of the gate
+(`item7-seek-and-silent.log`, `item7-rewind-after-zap.log`,
+`item7-rewind-after-session-zap.log`).
+
+- **Seeking.** MEASURED: `seekable` and `partially-seekable` read False on
+  both the udp channel (`mpegts`) and the rtp channel (`rtp`);
+  `demuxer-via-network` reads False for udp and True for rtp. mpv keeps a
+  seekable cache range from 0 for both, and `player seek --by -3` answers
+  the same shape on both (`applied` -3.0 on udp, -2.96 on rtp, `settled`
+  true, playing afterwards), as does `--live` (`atEdge` true). Rewind
+  inside the cache works on an rtp channel as on a udp one.
+- **A silent group.** MEASURED: a zap to an rtp group nobody sends to
+  answers `ok` in 0.3 s, and for the 25 s watched the player stayed alive
+  with `idle-active` False and no `time-pos` or `file-format`: the load
+  stays open, waiting. mpv's log shows the two per-file options set and
+  `Found 'rtp' at score=100 size=0 (forced)`, and no timeout line in that
+  time. `status` answered `running` true. A zap to the udp channel
+  afterwards played. The demuxer's ten-second `listen_timeout` (READ) did
+  not end the load within 25 s; why was not read. A udp channel on a
+  silent group was not run beside it.
+- **Zaps.** MEASURED: udp to rtp, rtp to udp and udp to rtp again each
+  answered `ok` in 0.3 s and played; R27 holds the first two on every gate
+  run.
+- **Seen in passing, not rtp's.** After a zap sent as a bare `play --id`
+  (the CLI's form, which the rig's `zap` uses), the next `player seek`
+  reply carried the previous file's rewind node (`entryId` 1 while mpv's
+  playlist entry was 2), and its `behindLive` read 16.4 and 13.9 where a
+  fresh start read 3.0 and 0.4: too large by the time the earlier file
+  had played. It happened on a udp channel after an rtp one and on an rtp
+  channel after a udp one. With the zap sent as the shell sends it
+  (`--scope all --since 1`) the node was rewritten for entry 2 and the
+  reading was right (3.03 and 0.23). So the shell's own zaps are not
+  affected; the bare CLI `play` is. This lane holds no id of that family
+  and has not filed it; it is reported to the lead.
+
+### Findings filed, open
+
+Both come from the read pass, and neither is fixed here (J7).
+
+- **D-SINK-127** (P4, security): a `udp://` channel's `fifo_size` is the
+  playlist's own number, and FFmpeg multiplies it by 188 and allocates
+  that many bytes, up to about 2 GiB (READ, n9.1 udp.c; not measured).
+  `fifo_size=1000000` is common in real playlists, so the gate cannot
+  simply refuse the name. The rtp route is not reached: the rtp protocol
+  opens its udp sockets with `fifo_size=0` (READ).
+- **D-SINK-128** (P4, security): an rtsp channel on the user's own UDP
+  transport sends RTCP receiver reports whose SDES CNAME is this
+  computer's host name (READ, n9.1 rtpdec.c, rtsp.c, rtspdec.c; not
+  measured, on purpose). The rtp route does not: R27 measured no datagram
+  from the player.
+
+### Checks run (the build lane ran no full gate, J8)
+
+`split-helper.py --check`, `split-model.mjs --check`,
+`check-mpv-options.py`, `check-defect-ledger.py`, `release.py check`,
+`bash -n scripts/check.sh`, `node tests/Model.test.js` (4399 checks, 0
+failures), the python modules test_mpv, test_mpv_options, test_player and
+the seven gate suites named above, and `relay-scenario.sh check-tree` (281
+passed). Fourteen python tests are new (five in test_mpv, two in
+test_mpv_options, one in test_player, six in test_stream_host_names);
+`PY_TESTS_MIN` is left at 3435 for the lead's own count on the whole
+suite. Floors raised here: `NODE_CHECKS_MIN` 4399, `FFMPEG_KEYS_MIN` 243,
+`RELAY_SCENARIO_MIN` 281.
+
+### What stays open
+
+- mpv 0.41's route was read, not run: the per-file `mpegts` is for it.
+- The rtp demuxer's reading of a query (J4) is READ; no name was resolved
+  to measure it, by the round's rule.
+- A source-filtered rtp channel was not played.
+- `localaddr` as a `--demuxer-lavf-o` key is the user's own and stays
+  allowed; a name there is a lookup the user asked for.
+- D-SINK-127 and D-SINK-128.
