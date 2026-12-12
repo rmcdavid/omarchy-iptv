@@ -44726,6 +44726,220 @@ was not examined. The removal of `rtp_flags` on a real mpv is held by the
 route recheck's measurement and by unit tests over a stand-in client, not
 by a gate check of its own.
 
+### D-HOST-24: the probe during an rtp channel (2026-12-12)
+
+The build lane's round on branch dh24, cut from dev d4e3d840, for
+D-HOST-24, with D-PLY-110 and F-HARNESS-156 riding. The lead's calls J17
+to J21 under the owner's standing authority of 2026-11-09 are in the
+decisions log. Everything below ran on mpv 0.42.0 and FFmpeg n9.1, every
+player headless on a scratch socket inside `unshare -rn`, with literal
+addresses only and no name looked up; the crash journal read 6 before the
+first run and after the last. The transcripts are kept with the round's
+evidence and named in brackets. The lane ran no full gate: the lead runs
+it once, after the recheck.
+
+**What changed in the helper.** The probe's reading of the demuxer map,
+and only it, has a second pair it accepts for `format_whitelist` and
+`protocol_whitelist`.
+
+- (J17) `playing_own_lists` answers the pair the helper's own load of the
+  file now playing carries, when the map holds exactly that pair, both
+  lists: for an `rtp` address `rtp,mpegts` and `rtp,udp`; for an `rtsp`
+  address the pinned format list and the pinned protocols with `rtp,udp`
+  added. `demuxer_tls_unsafe` then counts nothing for the two lists. One
+  list of a file's own beside one pin, a list with one more name or its
+  names in another order, and a pair that is not the playing file's (the
+  rtp lists while an https file plays, or while nothing does) are counted
+  as before. Every other entry of the map is judged as before either way.
+- (J18) The pair is decided from the scheme of the player's `path`. The
+  property is asked for only when the map already holds one of the two
+  pairs `scheme_load_lists` names, so a player nobody changed is asked
+  only while the helper's own rtp or rtsp file plays. The scheme is taken
+  (`written_scheme`) and nothing else of the address is kept, logged or
+  returned. A read mpv refuses, which is its answer when nothing plays, or
+  a value that is not text accepts nothing, and nothing in the reading can
+  raise.
+- (J19) Before a load nothing changed. `assert_tls_verification` calls
+  `secure_player` and `read_tls_state` without the new argument, so both
+  pins are written and read back exactly, whatever is playing.
+- (J20) `migrate_tls` hands `playing=True` to both of its readings and to
+  `secure_player`, which then leaves an accepted pair alone and removes or
+  sets everything else as before. The mark and `migrated` are as before.
+- The load and the probe take the pair from one definition:
+  `channel_load_options` reads `scheme_load_lists` too, and sends what it
+  sent (held by the tests that were there, and by mutant m below).
+
+Every call site: `read_tls_state` is called by `assert_tls_verification`
+(exact) and twice by `migrate_tls` (accepting); `demuxer_tls_unsafe` by
+`read_tls_state` alone; `secure_player` by `assert_tls_verification`
+(exact) and by `migrate_tls` (accepting). `migrate_tls` is called by
+`player_probe` alone and `assert_tls_verification` by `apply_channel`
+alone; `adopt_or_spawn` calls neither. The tests and rigs that call the
+three directly pass no new argument and read as before.
+
+**Red first.** Fifteen new tests: eight in test_mpv's `OwnListsTest` and
+one in its `PlayTest`, four in test_player's `ProbeTlsTest`, two in
+test_relay_player's `PinnedSchemeTest`, over a new section `ownLists` of
+tests/fixtures/player-tls.json, 39 cases that say for an address and two
+lists what the probe counts and what a load counts. The section is
+Python's alone: the shell has no mirror of the read-back. On d4e3d840's
+helper under these tests (`red-new-tests-on-dev-d4e3d840.log`): `Ran 337
+tests`, `FAILED (failures=39, errors=1)`, in 12 test methods, eleven of
+the new ones and the older row whose expectation moved with J21
+(`RTMP://` pinned, now handed over as `rtmp://`). The four new tests that
+pass there hold what must not change (a mix is migrated, a pair that is
+not the playing file's is migrated, a load's read-back is exact, a play
+into a player that keeps a file's lists is refused); each is red on a
+mutant below. On the branch, the six modules that touch the read-back
+(`touched-tests-final-a0bdb321.log`): `Ran 438 tests`, `OK`. The whole
+suite counts 3,468 by discovery, 3,453 and these fifteen.
+
+**Mutants.** Seventeen, each one decision broken in a resealed copy of
+the tree and run over the same 126 tests (`mutants-summary.txt`, one
+transcript each); the copy unbroken: `Ran 126 tests`, `OK`.
+
+- a, the pair accepted whatever the path says: 4 tests red.
+- b, the lists accepted one by one: 11 red. b2, the path's pair need not
+  be the map's: 2 red.
+- c1, a load's read-back accepts: 3 red. c2, a load's writes leave the
+  pair: 1 red. c3, both: 3 red.
+- d, the probe writes the pins over an accepted pair: 2 red.
+- e, no lowering of the scheme: 4 red.
+- f, the scheme read as the URL library reads it, past a leading space or
+  a TAB: 2 red. g, a path that is not text is read: 3 red. h, the path
+  always asked: 3 red. k, a refused read of the path taken as text: 3 red.
+- i, the probe's first reading exact: 4 red. j, its reading after its
+  writes exact: 2 red.
+- m, the load sends a list that is the pin: 3 red. n, rtsp accepts the
+  rtp format list: 10 red.
+
+**At the sink: R27.** The case gains eight checks. While the rtp channel
+plays, two `player probe` runs of the helper each answer `migrated` false
+with certificates verified, no stream option and 0 pins not held; the map
+still holds `rtp,mpegts` and `rtp,udp`; `user-data/omarchy-iptv-tls` is
+not `migrated`; and the channel plays on the same two sockets. The
+control that the acceptance is exact: another client appends
+`protocol_whitelist=rtp,udp,tcp`, and the next probe answers `migrated`
+true, leaves the pinned lists and marks the player. Back on the udp
+channel a probe has nothing to change. The same address written `RTP://`
+in the playlist plays, its `path` reads `rtp://` and the rest as written,
+and a probe leaves its lists. MEASURED:
+
+- the branch, R27 alone (`r27-final-a0bdb321.log`): `34 passed, 0 failed`
+  (26 before the round, `r27-base-dev.log`);
+- the same rig on d4e3d840's helper
+  (`r27-new-rig-old-helper-d4e3d840.log`): `29 passed, 5 failed`. Both
+  probes answered `'migrated': True`; the map held the pinned lists while
+  the rtp file played; the mark read `migrated`; the `RTP://` channel did
+  not play and its player was gone, so its lists and probe read nothing.
+  The control, "still plays" and the probe back on udp pass on both;
+- the whole scenario on the branch, twice
+  (`relay-scenario-1-at-77225e1e-plus-rig.log`, the same tree before the
+  rig's commit, and `relay-scenario-2-at-a0bdb321.log`): `relay-scenario:
+  290 passed, 0 failed (rig exit 0)` both times.
+
+**rtsp, measured once by hand.** The board had the rtsp shape as READ.
+MEASURED with a script of the round's (`rtsp-measure.py`, over the rig's
+own classes): a listener on 127.0.0.1 that accepts and never answers, so
+the load stays open at its OPTIONS request; a local playlist's rtsp
+channel started through `player start`, then a typed address through
+`play --url`; the map, the mark and two probes read during each load.
+
+- d4e3d840's helper (`rtsp-probe-during-load-old-helper.log`): the map
+  held the pinned protocols with `,rtp,udp` and an empty mark; both
+  probes answered `'migrated': True`; after the first the protocol list
+  was the pin and the mark `migrated`, with the load still open. The
+  typed address the same.
+- the branch (`rtsp-probe-during-load-new-helper.log`): both probes
+  answered `'migrated': False` for both loads, and the list and the mark
+  stayed.
+
+No standing rig check was added for rtsp: the rig has no listener that
+holds a connection open, and two runs do not show such a step steady
+under the gate's load. The decision is held by the unit tests and the
+fixture.
+
+**D-PLY-110 (J21).** `player_target` hands the player the scheme in lower
+case, for a cached channel and a typed address alike, and everything
+after it byte for byte; the cache, the ids and the parse are untouched.
+By call for one address of each of the ten admitted schemes in capitals
+or mixed case (`PinnedSchemeTest.WRITTEN`); at the sink for `RTP://`
+alone (R27, above). The scheme is lowered only where the address begins
+with it as written (`written_scheme`): the URL library reads a scheme
+past leading spaces and through a TAB, CR or LF, and the player reads
+neither, so such an address is handed over as it is and fails as before.
+By call, the parse trims a line and a typed address is trimmed before the
+gate, so only a cache edited by hand holds one. Searched before building (rule 15), for a reader
+that compares the player's `path` or a stashed address with an address as
+written: the helper's parts (it never read `path` before this round's
+probe, which takes the scheme alone; `target["url"]` goes to the loadfile
+and to `channel_load_options` only; the stash holds no address; the relay
+record keeps host and port; `fallback_channel_name` reads the typed
+address before it is lowered), the model's parts, Service.qml and its
+code-behinds, and Guide.qml (none reads `path`). One expectation moved,
+the `RTMP://` row above. Nothing compares the two forms.
+
+**F-HARNESS-156.** The row's reading, that the arm counted before the
+lines arrived, was half of it. MEASURED with a copy of the rig that
+repeats R26's player arm and timestamps the tap: on an idle machine the
+tap reached its end 0 to 1 ms after the failed load's last line, six of
+six holding the refusal (`h156-diag-idle-machine.log`); with four busy
+processes beside the rig, two of ten taps read to their end held none of
+the load's error lines, 29 and 20 lines in all
+(`h156-diag-4-hogs.log`). The helper starts the player `--idle=once`, so
+a failed load ends it, and mpv hands an IPC client the lines it has not
+yet sent only until that client's shutdown: the lines were never sent,
+and no wait on the tap could have read them. On a player set `idle=yes`
+over the rig's own IPC before the load, ten of ten held them under the
+same load (`h156-diag-4-hogs-idle-yes.log`). So R26's player arm and
+R27's plain load, which reads a failed load's log the same way, set
+`idle=yes` first, check that it reads back, and wait, bounded at ten
+seconds, for the lines they count. The checks count the same lines and
+are as strict (rule 10); nothing the helper reads back names `idle`.
+
+- The old arm red: on a copy of d4e3d840's rig whose tap reader sleeps
+  5 s before each read, R26 alone is `29 passed, 3 failed`, the three
+  player arms at `0 of 0 logged` (`h156-old-arm-slow-tap-5s.log`); with
+  four busy processes and no slowing, its first run is `31 passed, 1
+  failed`, `0 refusal line(s) ... of 27 logged`, the gate's own red
+  reading (`h156-old-arm-4-hogs-run1.log`). With a 2.5 s sleep it
+  passed.
+- The new arm under the same two conditions: `32 passed, 0 failed` with
+  the 5 s reader (`h156-new-arm-slow-tap-5s.log`) and in five runs of
+  five beside the busy processes (`h156-new-arm-4-hogs-run1.log` to
+  `-run5.log`); alone, `32 passed, 0 failed` (`r26-final-a0bdb321.log`).
+- Siblings (rule 15): R22's tap and R27's two damage-line taps read a
+  player that goes on playing, so no shutdown overtakes their lines.
+
+**Checks run.** Every fast static guard of the gate by name, each exit 0
+(`static-guards-final.log`). `node tests/Model.test.js`: `4400 checks, 0
+failure(s)`. The python suite whole, as the gate's step runs it
+(`python-suite-final.log`): `Ran 3468 tests`, `OK (skipped=1)`. A first
+run was red in test_harness_home's nine tests and nowhere else
+(`python-suite-run1-9-failures.log`): the lane's scratch folder made
+the harness path 63 bytes where a socket path leaves room for 61, the
+refusal F-HARNESS-104 built, so the suite was run again from a shorter
+folder. Floors: `PY_TESTS_MIN` 3453 -> 3468, `RELAY_SCENARIO_MIN` 282
+-> 290.
+
+**Not measured, and not done.**
+
+- The shell's half is still READ: that a `migrated` answer makes it
+  reload the channel and log the line. No shell ran this round, caged or
+  otherwise, so "the reload no longer happens" rests on the probe's
+  answer, which is measured.
+- mpv 0.41 was not run.
+- A remote playlist's rtsp channel, whose load pins tcp and carries the
+  pinned lists, was not played during a probe; by call its map counts 0.
+  J17 by scheme alone also accepts the widened protocol list while such a
+  file plays. Only another client of the socket can put it there; it
+  changes nothing of the file already open, and the next load writes the
+  pins before it sends anything.
+- Only `RTP://` was played in capitals; the other nine schemes are by
+  call.
+- The 2.5 s runs of the slowed reader passed on both rigs; their two
+  transcripts were not kept.
+
 ## D-SINK-129: an address followed by a dot (2026-12-12)
 
 The daily run of 2026-12-12, alone, in a worktree off dev b85506d2. The

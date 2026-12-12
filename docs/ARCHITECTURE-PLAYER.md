@@ -1778,6 +1778,39 @@ the format list, so it reads "migrated" on the first probe after the update
 and pays the one rebuffer of the second row [2026-11-02: it is replaced
 instead, 4.5.2].
 
+**[2026-12-12, D-HOST-24 (fixed on dev, unreleased; the lead's calls J17
+to J20 under the owner's standing authority of 2026-11-09): "exactly" has
+one exception, in the probe alone.** The helper's own loadfile of an rtp
+address carries two lists for that file (4.12.2's rtp row), and its
+loadfile of an rtsp address whose transport is not pinned carries a wider
+protocol list (D-SINK-55), so while such a file plays the map reads the
+file's own lists, not the pins. `player probe` read that as a changed
+player: it marked it, wrote the pins over the lists and answered
+`migrated`, and the shell reloaded the channel at each reattach (MEASURED
+for the probe on rtp and on rtsp; the shell's half READ). So the probe's
+reading (`migrate_tls`, through `read_tls_state` and `secure_player` with
+`playing` set) accepts for `format_whitelist` and `protocol_whitelist`,
+both together, either the pins or exactly the pair the helper's own load of
+the file now playing carries (`playing_own_lists`, from
+`scheme_load_lists`, the definition the load itself reads): `rtp,mpegts`
+and `rtp,udp` while an rtp file plays, the pinned formats and the pinned
+protocols with `rtp,udp` added while an rtsp file plays. One list of a
+file's own beside one pin, a wider list, another order, or a pair that is
+not the playing file's is counted and migrated as before, and a probe that
+acts for another reason leaves an accepted pair alone. Which file plays is
+read from the scheme of the player's `path`, asked for only when the map
+already holds one of those two pairs; nothing else of that address is
+kept, logged or returned. Before a load nothing changed:
+`assert_tls_verification` writes both pins and reads them back exactly,
+whatever is playing, and the load then puts the next file's own lists on a
+map read as pinned. What this accepts by scheme alone: the wider protocol
+list while any rtsp file plays, one whose own load pinned its transport
+among them. Only another client of the socket can put it there, it changes
+nothing of the file already open, and the next load writes the pins before
+it sends anything. docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv
+0.42 (2026-12-11)", "D-HOST-24: the probe during an rtp channel
+(2026-12-12)".]**
+
 **Where the flag and the field names are fixed.** The owner claim is the
 precedent for an opt-in write on a verb documented as a read
 (`Model.playerProbeArgv`'s own comment: "Omitted, the probe is read-only"),

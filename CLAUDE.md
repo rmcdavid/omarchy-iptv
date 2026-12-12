@@ -1643,10 +1643,21 @@ requests and raise the batch.
      value, 127 bytes a word, which no reading had judged. The lesson: a
      new route into a library is a new READER of every string the old
      route handed it; ask what the new reader does with each one, its
-     limits included, before the first load. Open beside it: D-HOST-24
-     (a `player probe` while an rtp channel plays reads that file's own
-     lists as a changed player, so the shell reloads the channel at each
-     reattach; nothing becomes unsafe), D-SINK-127, D-SINK-128.]**
+     limits included, before the first load. Fixed on dev since
+     2026-12-12, unreleased (the lead's calls J17 to J21 under the
+     owner's standing authority of 2026-11-09): D-HOST-24, where a
+     `player probe` while an rtp channel played read that file's own
+     lists as a changed player, so the shell reloaded the channel at
+     each reattach. The probe's read-back, and only it, accepts for the
+     two list keys, both together, the pins or exactly the pair the
+     helper's own load of the file now playing carries, read from the
+     scheme of the player's `path` and nothing else of it; before a
+     load the lists must be the pins, whatever is playing. R27 holds it
+     at the sink: two probes while the rtp channel plays change nothing,
+     and another client's wider list is still migrated. An rtsp file's
+     wider protocol list is accepted the same way (measured once by
+     hand, no rig check); the shell's reload was READ, never observed.
+     Open beside it: D-SINK-127, D-SINK-128.]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.
