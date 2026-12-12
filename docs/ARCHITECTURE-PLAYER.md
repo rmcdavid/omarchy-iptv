@@ -3738,6 +3738,17 @@ played. The search over the admitted demuxers' and protocols' options for
 another key that turns the client into a listener: `listen` (http, tcp,
 tls: removed already), rtsp's `rtsp_flags` (its listen bit cannot open
 without this key) and `listen_timeout`; none other.
+**[2026-12-11, F-GATE-37 round 3 (the lead's call G10 under the owner's
+standing authority of 2026-11-09): "cannot open without this key" rests on
+two FFmpeg source behaviours no `-h` listing prints, `rtsp_listen` building
+the listener's timeout from the demuxer's own times 1000 and `tcp_open`
+returning the option parser's range error, so the option guard cannot hold
+them. Measured again on n9.1 with mpv 0.42.0, and observed on every gate
+run by the relay rig's R26: ffprobe alone and the helper's own `player
+start`, with `rtsp_flags` set by number and by name, open no LISTEN socket
+and end at tcp's refusal of `listen_timeout` -1000. docs/QA-RESULTS.md,
+"F-GATE-37: every FFmpeg key the demuxer map reaches, classified
+(2026-12-11)", "Round 3 (2026-12-11)".]**
 
 **What else is reserved** (each reason in the fixture): `--stream-dump` and
 `--o` (the stream to a file, `--stream-record`'s class), `--watch-history-path`,

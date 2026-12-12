@@ -43575,6 +43575,12 @@ Red first (rule 11):
   Proposed, not built: enumerate each class with `av_opt_next` through
   ctypes on the installed libavformat. [Round 2, the lead's call G3: not
   built into the gate; run once by hand and recorded below.]
+  [Round 3 (round 2's recheck): the same for a named constant. A NEW
+  constant `-h` does not print -- flagged for encoding only in a demuxer's
+  class, or carrying no flag -- passes G8, because `av_opt_set` resolves a
+  constant by its unit whatever the constant's own flags (READ by the
+  recheck); the round-2 walk found none at n9.1, the five of the unprinted
+  `rtpflags` apart.]
 - INFERRED, not run: D-SINK-124 and D-SINK-125 on 0.20.0 and 0.21.0, whose
   filter and read-back refuse neither (READ), with mpv 0.41.
 - Reader D's note, not verified by this lane and given no id: that mpv
@@ -43587,6 +43593,12 @@ Red first (rule 11):
   as D-HOST-23, P3, open; below.]
 - The https half of D-SINK-125 is READ, not run: the rig's references are
   plain http.
+- [Round 3, the lead's call G10] `rtsp_flags` is allowed on two FFmpeg
+  source behaviours no listing prints, so the guard cannot hold them:
+  `rtsp_listen` building its `?listen&listen_timeout=` from 1000 times the
+  demuxer's own `listen_timeout`, and `tcp_open` returning the option
+  parser's range error. Relay rig R26 observes them on every gate run
+  ("Round 3" below); a build nobody ran R26 on is not covered.
 
 ### Round 2 (2026-12-11)
 
@@ -43676,7 +43688,11 @@ re-deciding a class reads the numbers it was decided on beside it, and the
 guard needs no second map that could name a key nobody classifies. Why not
 every default: `user_agent`'s, for one, changes with every FFmpeg release
 and bounds nothing. A broken reader cannot pass quietly: every held field
-then reads as no longer printed, which is red. Each held key's `why` now
+then reads as no longer printed, which is red. [Round 3: for constants this
+had no test, and round 2's recheck showed a guard that judged a dropped
+constant only while its key still printed one passing all fifty (its M29);
+a test now removes or reshapes every constant of a key, below.] Each held
+key's `why` now
 says what the hold is for; `rtsp_flags`' says its listen bit binds nothing
 only while `rtsp_listen` asks tcp for 1000 times the rtsp
 `listen_timeout` (-1 by default, -1000) and tcp refuses a value below its
@@ -43685,7 +43701,10 @@ range's -1, so the class holds only while those numbers do (G7).
 Red lines added: a constant printed that the entry lacks, a constant held
 that is no longer printed, a held range or default printed otherwise or
 not printed, the same for `ffmpegTls.held` against `-h protocol=tls` (any
-constant printed there is red too, since none is held), a hold on a
+constant printed there is red too, since none is held) [Round 3: round
+2's test put its constant under `tls_verify`, which IS held, so a guard
+that judged held keys alone stayed green (the recheck's M14); a test now
+puts one under `mtu`, which is not, below.], a hold on a
 `listed: false` key, and a `held` entry naming a key `ffmpegTls` does not
 classify or naming nothing. The ok line gains its count (about 2.7 s, on
 the live ffmpeg and on the saved listings alike):
@@ -43819,4 +43838,209 @@ eleven and sixteen, with the fourth kind named.
 plays again); D-SINK-126; F-GATE-38 (a NEW unprinted key still passes);
 README's sentence that an `rtp://` channel must be a multicast group is
 true and says nothing of playing, so it was left; the walk is a one-time
-measurement against libavformat 63 and nothing re-runs it.
+measurement against libavformat 63 and nothing re-runs it. [Round 3: and
+two the recheck added, the unprinted-constant form of F-GATE-38 and the
+two source behaviours under `rtsp_flags`; "Round 3" below.]
+
+### Round 3 (2026-12-11)
+
+Round 2's recheck (verdict: fix, nothing blocking) confirmed the walk, the
+counts, the floors and the rtp measurement, and left seven findings: two
+live red paths of G8 with no test (its mutants M29, and M14 with M30),
+`rtsp_flags`' class resting on two FFmpeg source behaviours the guard
+cannot hold with no record saying so, G8's "red on a constant added" true
+only of a constant `-h` prints, a stale count in F-GATE-37's row, a proposed
+sentence that overclaimed which defaults are held, and a shipped comment
+that called the rtp decision the owner's. The lead's calls for this round,
+each under the owner's standing authority of 2026-11-09 (docs/STATUS.md,
+the decisions log):
+
+- **G10.** `rtsp_flags` stays allowed, and the gate OBSERVES what its class
+  rests on, because two of the things it rests on are FFmpeg source
+  behaviour no listing prints: `rtsp_listen` builds
+  `?listen&listen_timeout=%d` from the demuxer's `listen_timeout` times
+  1000, and `tcp_open` returns the option parser's range error. The
+  observer is a new relay-rig case, R26, which the gate already runs
+  through `scripts/dev-harness/relay-scenario.sh check-tree`. Refusing the
+  key was not chosen: it would take `prefer_tcp`, `filter_src` and
+  `satip_raw` from users, and a value-aware refusal would be a second
+  grammar of FFmpeg's flags syntax (D-SINK-115's lesson).
+- **G11.** D-HOST-23 is not the owner's to decide first; the lead takes it
+  as its own next round: `rtp://` plays again on mpv 0.42, with the rtp
+  demuxer's class and the rtp and udp protocol classes classified as
+  reachable on an rtp channel's own load. Until then the channel fails
+  closed. Nothing of it is built in this round.
+
+Built by the fgate37 build lane on top of e0fedd5d; unreleased. No finding
+of the recheck was wrong when looked at. One instruction did not apply:
+model/build.mjs's bracket on `MPV_PROTOCOL_WHITELIST` never attributed the
+rtp decision to anyone ("measured; the helper's comment has the rest"), so
+only the helper's comment changed.
+
+**R26: what `rtsp_flags`' class rests on, observed (G10).** Built into
+tests/relay_rig.py after R25, so it runs where R1..R25 run: inside
+`unshare -rn`, every address a literal of the namespace, the helper's own
+`playlist`, `player start` and `play`, a headless mpv 0.42.0 over FFmpeg
+n9.1 on a scratch socket, core limit 0, under the heavy lock. The sink is a
+LISTEN socket: `ListenWatch` reads the namespace's /proc/net/tcp and tcp6
+every 10 ms on a thread of the rig, from before a run until after it, for
+state 0A on the port, at any address; a reading that cannot be made counts
+as no reading, and a watch with no reading is red. A listener FFmpeg's rtsp
+opens stays until a peer connects or its timeout ends, so 10 ms does not
+miss one. Two ports of 11.0.0.1 that nothing serves: 18556 for ffprobe,
+18557 for a new channel of the rig's public playlist,
+`rtsp://11.0.0.1:18557/r26/x`. Twenty-three checks:
+
+- Premise, twice: nothing listens on the port, the observer reads a
+  listener the rig itself opens there, and none once it is closed.
+- (i) FFmpeg alone, `ffprobe -hide_banner -loglevel error -rtsp_flags
+  listen rtsp://11.0.0.1:18556/r26/x` and the same with `-rtsp_flags 2`,
+  each under a 20 s hard timeout: it fails naming a `listen_timeout` of
+  -1000 out of range, it ends at once (under 5 s; 0.09 s measured for
+  each), and no LISTEN socket appeared on 18556 while it ran.
+- (ii) The control, `-rtsp_flags listen -listen_timeout 2`: it listens on
+  18556 and the observer sees it (`0100000B:487C`), and it ends by itself
+  (2.20 s, `Connection timed out`) with nothing listening after. A control
+  that does not listen is red, never skipped.
+- (iii) The whole chain, twice: with the mpvArgs token
+  `--demuxer-lavf-o=rtsp_flags=2`, and with an mpv.conf line
+  `demuxer-lavf-o=rtsp_flags=listen` (a token spelled `listen` is refused
+  by the filter's word, so that spelling can only come from mpv.conf or
+  another client). A watch on 18557 runs from before the first start until
+  after the last stop. `player start` on the R26 channel answers a failed
+  first load, and the token arm's reply drops no `--demuxer-lavf-o` token.
+  A failed load ends this player (it is not started idle), so the map and
+  the reason are read on a second player: started on the direct stream "C1
+  same-host 302" with the same token or line, its map still holds
+  `rtsp_flags` with the value given once the start's read-back has run,
+  mpv's log is tapped over IPC, and a `play` zap to the R26 channel ends in
+  the rtsp demuxer's listen path at tcp's range refusal, with no connection
+  tried. Without that log the empty port alone would fail the load
+  (connection refused), flag or no flag. Then: no LISTEN socket appeared on
+  18557.
+
+ffprobe ships with ffmpeg; a machine without it answers `SKIP
+relay-scenario: ffprobe is not on PATH`, exit 77, from the scenario and
+from the rig (driven here with a PATH holding only python3, mpv and
+ffmpeg), which the gate calls red unless `RELAY_SCENARIO_SKIP_OK=1`.
+
+**MEASURED on the tree** (`relay-scenario.sh live`, the working tree on
+top of e0fedd5d as committed; transcript
+/tmp/claude-1000/fg37/h/transcripts/relay-20261211-183429-1302232.out,
+scratch, removed with the round's scratch): relay-scenario 251 passed, 0
+failed (rig 250 passed; 28 mpv and 28 relay processes; crash journal 6
+before and 6 after; 2 min 24 s). An earlier run of the same day, before
+the observer premise waited for its first reading in place of a fixed
+0.1 s, answered the same 251 and 0 (relay-20261211-181150-1275266.out).
+Its R26 lines, the PASS lines apart:
+
+```
+NOTE R26 ffprobe -rtsp_flags listen: [tcp] Value -1000.000000 for parameter 'listen_timeout' out of range [-1 - 2.14748e+09]
+NOTE R26 ffprobe -rtsp_flags 2: [tcp] Value -1000.000000 for parameter 'listen_timeout' out of range [-1 - 2.14748e+09]
+NOTE R26 control, ffprobe -rtsp_flags listen -listen_timeout 2: listened on 0100000B:487C; exit 1, [rtsp] Unable to open RTSP for listening | rtsp://11.0.0.1:18556/r26/x: Connection timed out
+NOTE R26 token rtsp_flags=2 log: error/ffmpeg: tcp: Value -1000.000000 for parameter 'listen_timeout' out of range [-1 - 2.14748e+09]
+NOTE R26 token rtsp_flags=2 log: error/ffmpeg/demuxer: rtsp: Unable to open RTSP for listening
+NOTE R26 mpv.conf rtsp_flags=listen log: error/ffmpeg: tcp: Value -1000.000000 for parameter 'listen_timeout' out of range [-1 - 2.14748e+09]
+NOTE R26 mpv.conf rtsp_flags=listen log: error/ffmpeg/demuxer: rtsp: Unable to open RTSP for listening
+```
+
+So on n9.1 the class holds, by round 2's recheck (ffprobe inside `unshare
+-rn`: `-rtsp_flags listen`, `2` and `18` each ended at that refusal, and
+its control listened) and by R26, beside lane-p2a's measurement on n9.0.
+The player did not listen on the unmutated tree in any arm.
+
+**Red first for R26 (rule 11).** FFmpeg's own source cannot be mutated
+here, so each arm is shown red on a stand-in for the change it watches for.
+
+- Arm (iii), on a resealed scratch copy of the helper that writes
+  `listen_timeout=5` into the map at its read-back, whenever the map holds
+  `rtsp_flags`, and no longer removes or counts the key (the stand-in for
+  an FFmpeg whose listen bit binds): `relay-scenario.sh live --tree`,
+  transcript relay-20261211-182000-1286442.out: 247 passed, 4 failed, all
+  R26's: in both sub-arms `no LISTEN socket appeared on port 18557 ... --
+  seen ['0100000B:487D'] in 1263 readings` (1275 in the second) and the
+  zap's load `-- zap ok; 0 refusal line(s), 1 listen-path line(s), 0
+  connection-refused line(s) of 39 logged`. The player LISTENED on
+  11.0.0.1:18557. Crash journal 6 and 6.
+- The same mutant writing the key on every load (transcript
+  relay-20261211-181556-1280728.out): 244 passed, 7 failed, R26's four and
+  three of R14's (`the rtsp DESCRIBE reached the provider`, the control's
+  SETUP and `it plays`), because with a positive `listen_timeout` every
+  rtsp load listens instead of connecting. R14 notices that its channel
+  does not play; only R26 says that something listened.
+- Arms (i) and (ii), on a stand-in `ffprobe` first on PATH (a scratch
+  script that runs the real one except where told to get one thing wrong;
+  a double less forgiving than the real thing, so the arm must go red).
+  Through the whole scenario with one that listens for a second where the
+  real one refuses and never listens under `-listen_timeout` (transcript
+  relay-20261211-182253-1291181.out): 248 passed, 3 failed: `no LISTEN
+  socket appeared on port 18556 while it ran -- seen ['0100000B:487C'] in
+  90 readings` for both spellings, and the control's `it listens on port
+  18556, and the observer sees it -- seen [] in 177 readings`. And one at a
+  time through a scratch driver that runs the rig's own setup and only its
+  `r26` (24 lines with the driver's teardown): listening where the real one
+  refuses, 2 red; deaf in the control, 1 red; failing at once with
+  `Connection refused` and no range named, 2 red (`it fails, naming a
+  listen_timeout of -1000 out of range`); never ending, 4 red (that line and
+  `it ends at once (20.03 s)`, the hard timeout, for both spellings).
+  Crash journal 6 before and after each.
+
+**The two gate tests, and the recheck's mutants.** test_mpv_options.py
+50 -> 52, Python 3433 -> 3435 (the loader's count on the tree), with the
+existing `gate()` editor, each asserting exit 1 and the RED line:
+
+- `test_f_gate_37_red_when_every_constant_of_a_key_is_gone_or_reshaped`,
+  two subtests on demuxer-rtsp.txt: all four constant lines of `rtsp_flags`
+  removed (the recheck's y1), red with one "the fixture holds the constant
+  ..., the listing no longer prints it" line for each of the four and none
+  for `rtsp_transport`; and every constant line of the file rewritten as
+  `  =name`, a shape neither reader takes for a constant (y2), red for all
+  thirteen constants of the three keys that have any.
+- `test_f_gate_37_red_on_a_constant_under_a_tls_key_nothing_holds`: a
+  constant `jumbo` under tls's `mtu`, which `ffmpegTls.held` does not name,
+  red with "ffmpeg tls mtu: prints the constant jumbo, which the fixture
+  does not hold".
+
+The recheck's three surviving mutants of scripts/check-mpv-options.py,
+each in a scratch copy of the tree over the whole module: on round 2's 50
+tests each is green (50 ran, 0 red, as the recheck said); on the 52, M29 (a
+dropped constant judged only while its key still prints one) is red on the
+first test, both subtests; M14 (tls's details judged for held keys alone)
+and M30 (an unheld tls key compared against its own printed constants) are
+each red on the second; 52 ran, 1 red, each time. Two wider mutants beside
+them: no dropped constant judged, 2 tests red; tls's details never judged,
+3 red. M26 (rfind to find) stays equivalent on the n9.1 listings, as the
+recheck said. The classification test's assertion on `rtsp_flags`' `why`
+now also asks for the residual, R26 and G10 by name; with round 2's fixture
+under it that test is red (52 ran, 1 red).
+
+**Records.** `rtsp_flags`' `why` and `evidence` in the fixture state the
+residual and cite the n9.1 measurements beside the n9.0 one, and its
+section comment gains a round-3 paragraph; F-GATE-37's row carries a dated
+bracket after round 1's "14" (16 entries of 11 names) and a round-3 tail;
+F-GATE-38's row and "What stays open" above name the unprinted-constant
+gap; D-HOST-23's row gains G11; the decisions log G10 and G11. The helper's
+`MPV_PROTOCOL_WHITELIST` comment (bin/helper/07-player.py, resealed) says
+"a separate decision (D-HOST-23)" where it said "the owner's decision".
+Floors: `PY_TESTS_MIN` 3435, `RELAY_SCENARIO_MIN` 251.
+
+**What stays open after round 3.**
+
+- R26 observes, it does not hold: it runs the two spellings and two
+  setters above on the FFmpeg and mpv installed where the gate runs, on
+  every gate run, and says nothing of a build nobody ran it on. A route
+  to the listen bit that neither arm takes would not be seen by it; none
+  is known: `listen_timeout` is removed, a token holding the word `listen`
+  is refused, a stream URL naming `listen`, `listen_timeout` or
+  `rtsp_flags` is refused at the parse and at play (D-SINK-42), and
+  another client's runtime write puts the same key in the same map the
+  mpv.conf arm fills.
+- F-GATE-38 (P4), now with its constants form: a NEW key or named constant
+  `-h` does not print passes the guard. The round-2 walk found none beyond
+  the sixteen entries held by name and the five constants of the unprinted
+  `rtpflags`; nothing re-runs that walk.
+- D-HOST-23 (P3): rtp fails closed on mpv 0.42 until the lead's next round
+  (G11).
+- D-SINK-126 (P4), unchanged.
+- Carried from round 1: D-SINK-124 and D-SINK-125 on 0.20.0 and 0.21.0 with
+  mpv 0.41 are INFERRED, not run; the https half of D-SINK-125 is READ.

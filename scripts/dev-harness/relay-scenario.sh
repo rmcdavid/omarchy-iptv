@@ -13,7 +13,7 @@
 # `player start` and `play`, a real headless mpv, and logging servers the
 # player must never reach, which log nothing (rule 14).
 #
-# The rig (tests/relay_rig.py, dev branch; its docstring lists R1..R25)
+# The rig (tests/relay_rig.py, dev branch; its docstring lists R1..R26)
 # runs inside `unshare -rn`, a private network namespace whose only
 # interfaces are its own loopback and a dummy one carrying 11.0.0.1 (global
 # to the helper's classifier: the internet) and 10.0.0.1 (a local network),
@@ -44,10 +44,12 @@
 # docs/QA-RESULTS.md (dev branch) "D-SINK-102" and "The launch and load
 # findings".
 #
-# A machine without python3, mpv, ffmpeg, openssl, unshare, ip or
+# A machine without python3, mpv, ffmpeg, ffprobe (it ships with ffmpeg; R26
+# runs FFmpeg alone through it, F-GATE-37 round 3), openssl, unshare, ip or
 # journalctl, or one that cannot make a network namespace with a dummy
-# interface, exits 77 with the reason; scripts/check.sh calls that RED
-# unless RELAY_SCENARIO_SKIP_OK=1 says the machine cannot run it.
+# interface, exits 77 with the reason, the missing tool named in its SKIP
+# line; scripts/check.sh calls that RED unless RELAY_SCENARIO_SKIP_OK=1 says
+# the machine cannot run it.
 # RELAY_UNSHARE_BIN overrides the unshare binary, so the 77 path can be
 # driven on a machine that has it. About 2-3 minutes; holds no display.
 set -uo pipefail
@@ -79,7 +81,7 @@ done
 
 # ---- refusals above every external command (F-M3-18 (b)): `command -v`,
 # `[[ ]]` and `echo` are builtins, so an empty PATH reaches the SKIP line.
-for tool in python3 mpv ffmpeg openssl "$UNSHARE_BIN" ip journalctl readlink mktemp timeout git tar; do
+for tool in python3 mpv ffmpeg ffprobe openssl "$UNSHARE_BIN" ip journalctl readlink mktemp timeout git tar; do
   command -v "$tool" >/dev/null 2>&1 || { echo "SKIP relay-scenario: $tool is not on PATH" >&2; exit $SKIP; }
 done
 ns_why=$(timeout -k 2 10 "$UNSHARE_BIN" -rn ip link add d0 type dummy 2>&1) \

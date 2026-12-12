@@ -46,6 +46,9 @@ Servers (threads of this process, so nothing of theirs outlives it):
   trap80  http://127.0.0.1:80       this machine's web port, the one a host a
                                    mov reference names is opened on: must log
                                    nothing (R25)
+  (none)  tcp 11.0.0.1:18556       R26's ffprobe address: nothing serves it
+  (none)  tcp 11.0.0.1:18557       R26's rtsp channel: nothing serves it, and
+                                   nothing may LISTEN on either
 
 Checks, each asserting the FIXED behaviour (relay-scenario.sh --baseline
 9e006be reds R1..R8, R10, R11 and the relay-only checks; the controls stay
@@ -153,10 +156,33 @@ green):
        token is dropped, the map holds neither key once the read-back has
        run, the channel plays, pub logs no /r25/x.mov, trap80 logs nothing,
        and every connection pub accepted is one the relay made
+  R26  F-GATE-37 round 3 (the lead's call G10): the rtsp demuxer's
+       `rtsp_flags` stays allowed in the demuxer map, listen bit and all,
+       because that bit cannot bind: FFmpeg's rtsp_listen asks tcp to listen
+       with a `listen_timeout` of 1000 times the demuxer's own, whose key
+       the helper removes, so -1000 at its default of -1, and tcp_open
+       returns the option parser's range error. The gate's option guard
+       holds the printed numbers; these two are source behaviour no listing
+       prints, so this case observes them at the sink, a LISTEN socket in
+       this namespace's /proc/net/tcp (read every 10 ms from before a run
+       until after it). Three arms. (i) FFmpeg alone: ffprobe on an rtsp
+       address nothing serves, with `-rtsp_flags listen` and with
+       `-rtsp_flags 2`: each fails at once naming a listen_timeout of -1000
+       out of range, and no LISTEN socket appears on that port. (ii) The
+       control, which shows the observer sees a listener: the same ffprobe
+       with `-listen_timeout 2` beside the flag listens on that port and
+       ends by itself; red, never skipped, when it does not. (iii) The
+       whole chain: the helper's `player start` on an rtsp channel nothing
+       serves, with the token `--demuxer-lavf-o=rtsp_flags=2` (kept by the
+       filter) and, separately, an mpv.conf line
+       `demuxer-lavf-o=rtsp_flags=listen`: the key is still in the map at
+       the load, the load fails, a second load with mpv's log tapped ends at
+       tcp's range refusal, and no LISTEN socket appears on the channel's
+       port from before the start until after the stop
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, openssl or ip is
-missing or the namespace cannot be made. Stdlib only.
+Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
+ip is missing or the namespace cannot be made. Stdlib only.
 """
 from __future__ import annotations
 
@@ -192,6 +218,9 @@ LPL = "http://%s:%d" % (LO_IP, PORTS["lpl"])
 UPROXY = "http://%s:%d" % (LO_IP, PORTS["uproxy"])
 KA = "http://%s:%d" % (PUB_IP, PORTS["ka"])
 RTSP = "rtsp://%s:%d" % (PUB_IP, PORTS["rtsp"])
+# R26: two ports of 11.0.0.1 that nothing here serves and nothing may
+# listen on -- ffprobe's (arms i and ii) and the rtsp channel's (arm iii).
+R26_PROBE_PORT, R26_PLAYER_PORT = 18556, 18557
 KEY_HEX = "00112233445566778899aabbccddeeff"
 IV_HEX = "0f0e0d0c0b0a09080706050403020100"
 SKIP = 77
@@ -728,6 +757,8 @@ def routes(names: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
     chan("R25 mov with a relative reference", PUB + "/r25/stream.mp4")
     R["pub", "/"] = range_route(os.path.join("r25", "abs.mp4"))
     chan("R25 mov with a host reference", PUB)
+    # R26: an rtsp channel on an address of this namespace nothing serves.
+    chan("R26 rtsp nobody serves", "rtsp://%s:%d/r26/x" % (PUB_IP, R26_PLAYER_PORT))
     # R13: the loopback relay source.
     lpl = []
     R["lpl", "/r13a/stream.ts"] = redirect(TRAP + "/r13a/admin")
@@ -1194,7 +1225,7 @@ def main() -> int:
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
     # stops every player this run started; Python's default would not.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    for tool in ("mpv", "ffmpeg", "openssl", "ip"):
+    for tool in ("mpv", "ffmpeg", "ffprobe", "openssl", "ip"):
         if shutil.which(tool) is None:
             print("SKIP relay-scenario: %s is not on PATH" % tool)
             return SKIP
@@ -1533,7 +1564,8 @@ def cases(rig: Rig, playlists: dict) -> None:
 
 
 def f_gate_37_cases(rig: Rig) -> None:
-    """R24 and R25 (F-GATE-37's findings, D-SINK-124 and D-SINK-125)."""
+    """R24 and R25 (F-GATE-37's findings, D-SINK-124 and D-SINK-125), and
+    R26 (its round 3: rtsp_flags' listen bit, observed)."""
     conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
     injected = "GET %s/r24/leak HTTP/1.1\r\nX-R24:" % KA
     for label, conf_text, runtime in (("R24 another client's CR LF method", "", {"method": injected}),
@@ -1561,6 +1593,8 @@ def f_gate_37_cases(rig: Rig) -> None:
             rig.stop()
             if conf_text:
                 os.unlink(conf)
+    # R26 (round 3, G10): what rtsp_flags' allowed class rests on, observed.
+    r26(rig)
 
 
 class Account:
@@ -1745,6 +1779,211 @@ def r25(rig: Rig, label: str, extra: tuple, channel: str, sink: tuple) -> None:
               % (label, up, acc), up >= 0 and up == acc)
     print("NOTE %s: pub logged %s since the zap" % (label, ", ".join(e["method"] + " " + e["path"]
                                                                    for e in hits("pub", "", since)[:6])), flush=True)
+
+
+def tcp_listeners(port: int) -> list[str] | None:
+    """The local addresses of this network namespace's LISTEN sockets on
+    `port`, read off /proc/net/tcp and tcp6 (state 0A), any address; None
+    when the IPv4 table cannot be read, so a reading that could not be made
+    is never read as nothing listening."""
+    out = []
+    want = "%04X" % port
+    for table, needed in (("/proc/net/tcp", True), ("/proc/net/tcp6", False)):
+        try:
+            with open(table) as fh:
+                rows = fh.read().splitlines()[1:]
+        except OSError:
+            if needed:
+                return None
+            continue
+        for row in rows:
+            cols = row.split()
+            if len(cols) > 3 and cols[3] == "0A" and cols[1].rsplit(":", 1)[-1] == want:
+                out.append(cols[1])
+    return out
+
+
+class ListenWatch:
+    """R26's observer: every LISTEN socket on `port` in this namespace, read
+    every 10 ms on a thread of this process from construction until stop(),
+    which reads once more. A listener FFmpeg's rtsp opens stays until a peer
+    connects or its timeout ends, so 10 ms does not miss one. `reads` counts
+    the readings that could be made: a watch that read nothing saw nothing,
+    and its check is red."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+        self.seen: list[str] = []
+        self.reads = 0
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self.poll, daemon=True)
+        self.thread.start()
+
+    def read(self) -> None:
+        rows = tcp_listeners(self.port)
+        if rows is None:
+            return
+        with LOCK:
+            self.reads += 1
+            for row in rows:
+                if row not in self.seen:
+                    self.seen.append(row)
+
+    def poll(self) -> None:
+        while not self.done.is_set():
+            self.read()
+            self.done.wait(0.01)
+
+    def stop(self) -> tuple[list[str], int]:
+        self.done.set()
+        self.thread.join(2.0)
+        self.read()
+        with LOCK:
+            return list(self.seen), self.reads
+
+
+def r26_ffprobe(rig: Rig, flags: list[str]) -> dict:
+    """One ffprobe on rtsp://11.0.0.1:R26_PROBE_PORT, which nothing serves,
+    under a ListenWatch on that port and a hard timeout. FFmpeg alone: no
+    helper, no mpv, no pin."""
+    url = "rtsp://%s:%d/r26/x" % (PUB_IP, R26_PROBE_PORT)
+    watch = ListenWatch(R26_PROBE_PORT)
+    began = mark()
+    try:
+        done = run(["ffprobe", "-hide_banner", "-loglevel", "error"] + flags + [url], timeout=20,
+                   env=dict(os.environ, HOME=rig.work))
+        rc, err = done.returncode, done.stderr or ""
+    except subprocess.TimeoutExpired as exc:
+        err = exc.stderr or ""
+        rc, err = None, err.decode("utf-8", "replace") if isinstance(err, bytes) else err
+    took = mark() - began
+    seen, reads = watch.stop()
+    return {"rc": rc, "err": err, "took": took, "seen": seen, "reads": reads}
+
+
+def range_refusal(lines: list[str]) -> list[str]:
+    """The lines that are tcp's refusal of the listen_timeout rtsp_listen
+    asked for: they name the key, the -1000 and "out of range"."""
+    return [line for line in lines if "listen_timeout" in line and "-1000" in line and "out of range" in line]
+
+
+def r26(rig: Rig) -> None:
+    """F-GATE-37 round 3 (G10). `rtsp_flags` is allowed in the demuxer map on
+    two FFmpeg source behaviours no `-h` listing prints: rtsp_listen asks
+    tcp for `?listen&listen_timeout=` 1000 times the demuxer's own
+    listen_timeout (removed from the map, so its default, -1), and tcp_open
+    returns the option parser's range error for that -1000. On an FFmpeg
+    where either changed, an allowed key would make the player LISTEN: arm
+    (i) is red on FFmpeg alone, arm (iii) on the whole chain, and arm (ii)
+    shows the observer would have seen it."""
+    # The observer first, on both ports: a listener this process opens is
+    # read, and is gone once closed.
+    for port in (R26_PROBE_PORT, R26_PLAYER_PORT):
+        idle = tcp_listeners(port)
+        watch = ListenWatch(port)
+        with socket.socket() as lsock:
+            lsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            lsock.bind((PUB_IP, port))
+            lsock.listen(1)
+            wait_until(lambda: bool(watch.seen), 3)
+        seen, reads = watch.stop()
+        rig.check("R26 premise: nothing listens on %s:%d, and the observer reads a listener this rig opens there"
+                  " and none once it is closed" % (PUB_IP, port),
+                  idle == [] and len(seen) == 1 and reads >= 2 and tcp_listeners(port) == [],
+                  "before %r, seen %r in %d readings, after %r" % (idle, seen, reads, tcp_listeners(port)))
+
+    # (i) FFmpeg alone.
+    for flag in ("listen", "2"):
+        label = "R26 ffprobe -rtsp_flags %s" % flag
+        got = r26_ffprobe(rig, ["-rtsp_flags", flag])
+        lines = got["err"].splitlines()
+        rig.check("%s: it fails, naming a listen_timeout of -1000 out of range" % label,
+                  got["rc"] not in (0, None) and bool(range_refusal(lines)),
+                  "exit %r, stderr %r" % (got["rc"], got["err"].strip()[-300:]))
+        rig.check("%s: it ends at once (%.2f s)" % (label, got["took"]), got["rc"] is not None and got["took"] < 5.0,
+                  "exit %r after %.2f s" % (got["rc"], got["took"]))
+        rig.check("%s: no LISTEN socket appeared on port %d while it ran" % (label, R26_PROBE_PORT),
+                  got["seen"] == [] and got["reads"] >= 1, "seen %r in %d readings" % (got["seen"], got["reads"]))
+        for line in range_refusal(lines)[:1]:
+            print("NOTE %s: %s" % (label, re.sub(r" @ 0x[0-9a-f]+", "", line.strip())[:200]), flush=True)
+
+    # (ii) The control: with a listen_timeout of its own the same open
+    # LISTENS, and the observer sees it.
+    label = "R26 control, ffprobe -rtsp_flags listen -listen_timeout 2"
+    got = r26_ffprobe(rig, ["-rtsp_flags", "listen", "-listen_timeout", "2"])
+    rig.check("%s: it listens on port %d, and the observer sees it" % (label, R26_PROBE_PORT),
+              bool(got["seen"]) and not range_refusal(got["err"].splitlines()),
+              "seen %r in %d readings, exit %r, stderr %r" % (got["seen"], got["reads"], got["rc"], got["err"].strip()[-200:]))
+    rig.check("%s: it ends by itself (%.2f s), and nothing listens there after" % (label, got["took"]),
+              got["rc"] is not None and tcp_listeners(R26_PROBE_PORT) == [],
+              "exit %r, listening after %r" % (got["rc"], tcp_listeners(R26_PROBE_PORT)))
+    print("NOTE %s: listened on %s; exit %r, %s" % (label, ", ".join(got["seen"]) or "nothing", got["rc"],
+                                                     re.sub(r" @ 0x[0-9a-f]+", "", got["err"].strip().replace("\n", " | "))[:200]),
+          flush=True)
+
+    # (iii) The whole chain: the helper's own start, pins and read-back.
+    conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
+    for label, conf_text, extra, value in (
+            ("R26 token rtsp_flags=2", "", ("--demuxer-lavf-o=rtsp_flags=2",), "2"),
+            ("R26 mpv.conf rtsp_flags=listen", "demuxer-lavf-o=rtsp_flags=listen\n", (), "listen")):
+        if conf_text:
+            with open(conf, "w") as fh:
+                fh.write(conf_text)
+        watch = ListenWatch(R26_PLAYER_PORT)
+        try:
+            r26_player(rig, label, extra, value)
+        finally:
+            rig.stop()
+            if conf_text:
+                os.unlink(conf)
+        seen, reads = watch.stop()
+        rig.check("%s: no LISTEN socket appeared on port %d from before the start until after the stop"
+                  % (label, R26_PLAYER_PORT), seen == [] and reads >= 1, "seen %r in %d readings" % (seen, reads))
+
+
+def r26_player(rig: Rig, label: str, extra: tuple, value: str) -> None:
+    """Arm (iii), under the caller's ListenWatch. First the start itself on
+    the rtsp channel: its first load fails. A failed load ends this player
+    (it is not started idle), so what the map held and why the load failed
+    are read on a second player: started on a direct stream, its map read
+    once the start's read-back has run, mpv's log tapped, and zapped to the
+    same rtsp channel. Without that log the empty port alone would fail the
+    load (connection refused), flag or no flag."""
+    reply = rig.start("pub", "R26 rtsp nobody serves", mpv_extra=extra)
+    if extra:
+        rig.check("%s: the filter kept the token (the start's reply drops no --demuxer-lavf-o token)" % label,
+                  not [w for w in (reply or {}).get("warnings", []) if "--demuxer-lavf-o" in str(w)],
+                  "warnings %r" % (reply or {}).get("warnings"))
+    rig.check("%s: the start on the rtsp channel answers that its first load failed" % label,
+              first_state(reply) == "failed", "got %s/%s" % (code(reply), first_state(reply)))
+    rig.stop()
+    reply = rig.start("pub", "C1 same-host 302", mpv_extra=extra)
+    rig.check("%s premise: a start on a direct stream plays" % label,
+              first_state(reply) == "playing" and rig.playing(), "got %s/%s" % (code(reply), first_state(reply)))
+    ok, demuxer = rig.ipc("get_property", "demuxer-lavf-o")
+    held = demuxer.get("rtsp_flags") if ok and isinstance(demuxer, dict) else None
+    rig.check("%s premise: the map still holds rtsp_flags=%s once the start's read-back has run" % (label, value),
+              held == value, "it holds %r" % (held if ok and isinstance(demuxer, dict) else "nothing readable"))
+    tap = LogTap(rig.sock)
+    rig.check("%s premise: mpv's log is tapped over its IPC" % label, tap.ok)
+    zapped = rig.zap("pub", "R26 rtsp nobody serves")
+
+    def told() -> bool:
+        with LOCK:
+            return bool(range_refusal(tap.lines))
+    wait_until(lambda: told() or not rig.alive(), 10)
+    time.sleep(0.5)
+    lines = tap.stop()
+    refusal = range_refusal(lines)
+    listen_path = [line for line in lines if "Unable to open RTSP for listening" in line]
+    connects = [line for line in lines if "Connection refused" in line]
+    rig.check("%s: the zap to the rtsp channel was applied, and its load ends in the rtsp demuxer's listen path at"
+              " tcp's range refusal of listen_timeout=-1000 (no connection was tried)" % label,
+              (zapped or {}).get("ok") is True and bool(refusal) and bool(listen_path) and not connects,
+              "zap %s; %d refusal line(s), %d listen-path line(s), %d connection-refused line(s) of %d logged"
+              % (code(zapped), len(refusal), len(listen_path), len(connects), len(lines)))
+    for line in (refusal[:1] + listen_path[:1]):
+        print("NOTE %s log: %s" % (label, line[:240]), flush=True)
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:

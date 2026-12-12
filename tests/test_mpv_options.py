@@ -358,7 +358,10 @@ class ClassificationTest(unittest.TestCase):
         flags = sections["demuxer=rtsp"]["options"]["rtsp_flags"]
         self.assertEqual(flags["class"], "allowed")
         self.assertIn("listen", flags["constants"])
-        for text in ("rtsp listen_timeout's range and default", "tcp listen_timeout's range", "(G8)"):
+        # Round 3 (G10): and it names what the guard cannot hold, two FFmpeg
+        # source behaviours, with the relay rig's case that observes them.
+        for text in ("rtsp listen_timeout's range and default", "tcp listen_timeout's range", "(G8)",
+                     "The residual:", "no listing prints", "R26", "(the lead's call G10)"):
             self.assertIn(text, flags["why"])
         rtsp = sections["demuxer=rtsp"]["options"]
         self.assertEqual((rtsp["pkt_size"]["class"], rtsp["pkt_size"]["listed"]), ("allowed", False))
@@ -755,6 +758,53 @@ class GateTest(unittest.TestCase):
         fixture["ffmpegTls"]["held"]["mtu"] = {}
         out = self.red("ffmpeg tls no_such_key: held, but ffmpegTls does not classify it", fixture)
         self.assertIn("RED  ffmpeg tls mtu: held, but it names no constants, range or default", out)
+
+    # -- Round 3 (2026-12-11): two of G8's red paths that round 2's recheck
+    # found live and untested (its mutants M29, and M14 with M30).
+
+    def test_f_gate_37_red_when_every_constant_of_a_key_is_gone_or_reshaped(self):
+        """A key whose printed constants ALL disappear is red for each one
+        the fixture holds, whether the listing lost them or prints them in
+        a shape neither reader takes for a constant. A guard that judged a
+        dropped constant only while its key still printed another passed
+        both, and with them a broken reader, quietly."""
+        constants = ("filter_src", "listen", "prefer_tcp", "satip_raw")
+        line = "RED  ffmpeg demuxer=rtsp %s: the fixture holds the constant %s, the listing no longer prints it"
+
+        def gone(text):
+            return "".join(l for l in text.splitlines(True)
+                           if not any(l.startswith("     %s " % name) for name in constants))
+
+        def reshaped(text):
+            # As if FFmpeg printed a constant as "  =name": no key line, and
+            # not indented past one.
+            return re.sub(r"(?m)^ {5}(\S+) .*$", r"  =\1", text)
+        self.assertEqual(self.entry(load(), "demuxer=rtsp", "rtsp_flags")["constants"], list(constants))
+        with self.subTest(edit="every constant of rtsp_flags removed"):
+            out = self.red(line[5:] % ("rtsp_flags", "filter_src"), ffmpeg={"demuxer-rtsp.txt": gone})
+            for name in constants:
+                self.assertIn(line % ("rtsp_flags", name), out)
+            self.assertNotIn("rtsp_transport: the fixture holds the constant", out)
+        with self.subTest(edit="every constant line reshaped"):
+            out = self.red(line[5:] % ("rtsp_flags", "filter_src"), ffmpeg={"demuxer-rtsp.txt": reshaped})
+            for key, names in (("rtsp_flags", constants),
+                               ("rtsp_transport", ("udp", "tcp", "udp_multicast", "http", "https")),
+                               ("allowed_media_types", ("video", "audio", "data", "subtitle"))):
+                for name in names:
+                    self.assertIn(line % (key, name), out)
+
+    def test_f_gate_37_red_on_a_constant_under_a_tls_key_nothing_holds(self):
+        """tls's constants are judged for every key ffmpegTls classifies,
+        not only the names its `held` map carries: `mtu` holds nothing, and
+        a constant printed under it is red. A guard that judged held keys
+        alone stayed green here."""
+        self.assertNotIn("mtu", load()["ffmpegTls"]["held"])
+        self.assertIn("mtu", load()["ffmpegTls"]["options"])
+        under = lambda text: text.replace(
+            "Maximum Transmission Unit (from 0 to INT_MAX) (default 0)",
+            "Maximum Transmission Unit (from 0 to INT_MAX) (default 0)\n     jumbo                        ED......... x", 1)
+        self.red("ffmpeg tls mtu: prints the constant jumbo, which the fixture does not hold",
+                 ffmpeg={"protocol-tls.txt": under})
 
 
 class SectionReaderTest(unittest.TestCase):

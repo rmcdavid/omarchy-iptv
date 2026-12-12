@@ -1933,7 +1933,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4395}
 # for constants, ranges and defaults; and the held numbers and the sixteen
 # unprinted entries. Each red on round 1's guard or fixture or on one of 23
 # one-decision mutants (docs/QA-RESULTS.md, "F-GATE-37", "Round 2").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3433}
+# 3433 -> 3435 on 2026-12-11 (F-GATE-37 round 3): two gate tests in
+# test_mpv_options for red paths of G8 that round 2's recheck found live and
+# untested -- every constant of one key gone from a saved listing, or printed
+# in a shape neither reader takes for a constant (red on the recheck's
+# mutant M29, which judged a dropped constant only while its key still
+# printed one), and a constant under a tls key that ffmpegTls.held does not
+# name (red on its M14 and M30, which judged held keys alone)
+# (docs/QA-RESULTS.md, "F-GATE-37", "Round 3").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3435}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2100,7 +2108,20 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # fetched the injected line's /r24/leak, pub served x.mov past the relay,
 # 127.0.0.1:80 served /x.mov), the fix 228 passed (docs/QA-RESULTS.md,
 # "F-GATE-37").
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-228}
+# 228 -> 251 on 2026-12-11 (F-GATE-37 round 3, the lead's call G10): R26's
+# twenty-three, what rtsp_flags' allowed class rests on, observed as a LISTEN
+# socket in the namespace's /proc/net/tcp -- ffprobe alone with
+# `-rtsp_flags listen` and `2` on an rtsp address nothing serves (each ends
+# at tcp's refusal of listen_timeout -1000, nothing listens), its control
+# with `-listen_timeout 2` (listens, and is seen), and the helper's `player
+# start` on an rtsp channel nothing serves with the kept token
+# `--demuxer-lavf-o=rtsp_flags=2` and with an mpv.conf `rtsp_flags=listen`.
+# A resealed helper mutant that keeps a positive listen_timeout in the map
+# whenever it holds rtsp_flags answers 247 passed, 4 failed (the player
+# listened on 11.0.0.1:18557); a stand-in ffprobe that listens where the
+# real one refuses and is deaf where it listens, 248 passed, 3 failed; the
+# tree 251 passed (docs/QA-RESULTS.md, "F-GATE-37", "Round 3").
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-251}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
@@ -3031,9 +3052,10 @@ step "scripts/dev-harness/relay-scenario.sh check-tree (D-SINK-102)"
 # owner's. A redirect, a variant, a segment, a key, an init section, a
 # subtitle rendition and a DASH BaseURL into this machine or the LAN must
 # reach a logging server that logs nothing, the controls on 11.0.0.1 must
-# play, and the crash journal must not move. About a minute.
+# play, and the crash journal must not move. About two and a half minutes
+# (2 min 24 s on 2026-12-11, with R26).
 #
-# A machine without python3, mpv, ffmpeg, openssl, unshare, ip or
+# A machine without python3, mpv, ffmpeg, ffprobe, openssl, unshare, ip or
 # journalctl, or one that cannot make a network namespace with a dummy
 # interface, answers 77 with the reason: RED here unless
 # RELAY_SCENARIO_SKIP_OK=1 is set, printing the reason either way, for the

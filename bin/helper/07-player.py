@@ -338,12 +338,12 @@ MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # MPV_FORMAT_WHITELIST, and below it rtp and udp are off this list, so the
 # load fails closed with "Format not on whitelist" (MEASURED through `player
 # start` and `play` inside `unshare -rn`; udp and srt still play there).
-# Whether rtp channels should play again is the owner's decision, not this
-# list's; nothing here was changed for it.] ONE exception, per file: an rtsp
-# channel's demuxer opens its RTP transport itself, so the user's own
-# --rtsp-transport=udp (or udp_multicast, or lavf) needs rtp and udp there --
-# MPV_RTSP_PROTOCOLS is added on the helper's own loadfile of an rtsp
-# channel and nowhere else (channel_load_options). Mirror of
+# Whether rtp channels should play again is a separate decision (D-HOST-23),
+# not this list's; nothing here was changed for it.] ONE exception, per
+# file: an rtsp channel's demuxer opens its RTP transport itself, so the
+# user's own --rtsp-transport=udp (or udp_multicast, or lavf) needs rtp and
+# udp there -- MPV_RTSP_PROTOCOLS is added on the helper's own loadfile of
+# an rtsp channel and nowhere else (channel_load_options). Mirror of
 # Model.MPV_PROTOCOL_WHITELIST.
 #
 # [lane-p1c, 2026-10-29: "whatever a sniffed format opens on its own" above
