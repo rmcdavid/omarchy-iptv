@@ -430,7 +430,11 @@ class PlayTimeTest(unittest.TestCase):
         self.assertNotIn(NAME, helper.STREAM_RESOLVED_REFUSAL)
 
     def test_a_name_that_answers_the_lan_plays_over_any_transport(self):
-        urls = ["srt://%s:%d" % (NAME, PORT), "http://%s:%d/live/1.ts" % (NAME, PORT)]
+        """J31's control: the port and its transport are this machine's
+        rule. A relay's channel whose name answers the LAN plays on the
+        relay's port number and on any other, over UDP and over TCP."""
+        urls = ["srt://%s:%d" % (NAME, PORT), "http://%s:%d/live/1.ts" % (NAME, PORT),
+                "srt://%s:9000" % NAME, "http://%s:9000/live/1.ts" % NAME]
         got, _ = self.outcomes(RELAY, urls, {NAME: ["192.168.1.10"]})
         self.assertEqual(got, [("played", url) for url in urls])
 
