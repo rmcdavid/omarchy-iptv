@@ -1304,6 +1304,31 @@ def channel_load_options(target: dict[str, Any], default_agent: str, proxy: str 
       demuxer-lavf-o is applied after the network options and beat a user's
       own demuxer key (measured), and NOT the rtp,udp addition: interleaved
       rtsp needs neither (measured playing without them).
+    - for an rtp:// address (D-HOST-23, 2026-12-11; the lead's calls J1 and
+      J2 under the owner's standing authority of 2026-11-09), a cached
+      channel's or a typed `--url`'s alike:
+      `demuxer-lavf-o-append=format_whitelist=rtp,mpegts` and
+      `demuxer-lavf-o-append=protocol_whitelist=rtp,udp` (MPV_RTP_FORMATS,
+      MPV_RTP_PROTOCOLS), in that order. mpv 0.42 hands an rtp: address to
+      FFmpeg's rtp demuxer by name, which the pinned format list refuses, so
+      the channel no longer played (MEASURED: "Format not on whitelist").
+      Each `-append` REPLACES the pinned list of that key for this file, and
+      mpv puts the pins back when the file ends (MEASURED: the map reads the
+      pins again, and an rtp address loaded with no per-file options is
+      refused). The lists are tight: the load reaches the rtp demuxer, the
+      rtp protocol and the udp protocol beneath it and nothing else, and on
+      an mpv 0.41 host, whose stream layer opens the address itself, the
+      MPEG-TS demuxer the bytes probe as (READ, not measured: mpv 0.41 is
+      not installed here). What the load opens, holds and sends on mpv 0.42
+      and FFmpeg n9.1 (MEASURED inside `unshare -rn`, and observed on every
+      gate run by the dev branch's relay rig, its case R27): the address
+      twice, first to read one datagram's payload type and then for the
+      session; two UDP sockets bound to the GROUP address, on the address's
+      port and the next one, joined to the group, and no other socket; and
+      no datagram at all. FFmpeg builds an RTCP receiver report naming this
+      computer and then refuses to write it, because the demuxer opens its
+      handle for reading only (READ, n9.1 rtsp.c and avio.c). The gate has
+      already refused an rtp address that is not a multicast literal.
     """
     user_agent, referrer, fields = header_values(target.get("headers") or {})
     pairs = IpcPairs([("demuxer", "lavf"),
@@ -1316,9 +1341,14 @@ def channel_load_options(target: dict[str, Any], default_agent: str, proxy: str 
     if target.get("transport") == "tcp":
         pairs.append(("rtsp-transport", "tcp"))
         pairs.append(("demuxer-lavf-o-append", "%s=tcp" % MPV_RTSP_TRANSPORT_KEY))
-    elif stream_scheme(str(target.get("url") or "")) == "rtsp":
+        return pairs
+    scheme = stream_scheme(str(target.get("url") or ""))
+    if scheme == "rtsp":
         pairs.append(("demuxer-lavf-o-append", "%s=%s,%s" % (MPV_DEMUXER_WHITELIST_KEY, MPV_PROTOCOL_WHITELIST,
                                                              MPV_RTSP_PROTOCOLS)))
+    elif scheme == "rtp":
+        pairs.append(("demuxer-lavf-o-append", "%s=%s" % (MPV_DEMUXER_FORMATS_KEY, MPV_RTP_FORMATS)))
+        pairs.append(("demuxer-lavf-o-append", "%s=%s" % (MPV_DEMUXER_WHITELIST_KEY, MPV_RTP_PROTOCOLS)))
     return pairs
 
 

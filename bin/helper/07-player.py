@@ -362,8 +362,35 @@ MPV_DEMUXER_OPTS = "--demuxer-lavf-o"
 # (measured, relay rig R22 on a00f2c58). The option classification's tests
 # on the dev branch hold this list, MPV_RTSP_PROTOCOLS and every list
 # channel_load_options composes to it, and the node suite there the model's.]
+#
+# [D-HOST-23, fixed 2026-12-11 (the lead's calls J1 and J2 under the owner's
+# standing authority of 2026-11-09): a second exception, per file again. The
+# helper's own loadfile of an rtp:// channel carries two lists of its own
+# for that file alone, MPV_RTP_FORMATS and MPV_RTP_PROTOCOLS below
+# (channel_load_options has what the load opens, binds and sends). They
+# REPLACE the pinned lists for that file, where rtsp's addition extends
+# one, so an rtp load reaches no demuxer and no protocol but its own; this
+# list and MPV_FORMAT_WHITELIST are unchanged, and they are what every
+# other entry meets, an rtp address the helper did not load among them.]
 MPV_PROTOCOL_WHITELIST = "http,https,tls,tcp,crypto,data,httpproxy"
 MPV_RTSP_PROTOCOLS = "rtp,udp"
+# D-HOST-23 (2026-12-11, J2): the whole format list and the whole protocol
+# list of the helper's own loadfile of an rtp:// channel. Tight, not the
+# pins with names added. mpv 0.42 forces FFmpeg's `rtp` demuxer by name for
+# an rtp: address, and that demuxer opens the address twice through the rtp
+# protocol, which opens udp beneath it, and nothing else (READ, FFmpeg n9.1
+# rtsp.c's rtp_read_header and sdp_read_header, rtpproto.c's rtp_open;
+# MEASURED: the load plays with exactly `rtp` and `rtp,udp`, and fails on
+# its own whitelist line with either name missing). `mpegts` is for an mpv
+# 0.41 host, where mpv's stream layer opens the address and the bytes are
+# probed: MPEG-TS is what an rtp channel plays as there (READ in mpv
+# v0.41.0's stream_lavf.c; mpv 0.41 is not installed where this was built,
+# so that half is not measured). The transport stream inside RTP needs no
+# name on mpv 0.42: the rtp demuxer parses it with no format context (READ,
+# rtpdec_mpegts.c; MEASURED playing with `rtp` alone). `libcurl` must never
+# join MPV_RTP_PROTOCOLS either (D-SINK-121 above).
+MPV_RTP_FORMATS = "rtp,mpegts"
+MPV_RTP_PROTOCOLS = "rtp,udp"
 MPV_DEMUXER_WHITELIST_KEY = "protocol_whitelist"
 # D-SINK-62 (lane-p1c, 2026-10-29). The demuxers libavformat may use, as the
 # demuxer's `format_whitelist`: FFmpeg checks it against the format a probe
@@ -386,7 +413,10 @@ MPV_DEMUXER_WHITELIST_KEY = "protocol_whitelist"
 # 4.12.1 has the whole search). Measured inside `unshare -rn` through
 # apply_channel: every channel kind the gate admits still plays or reaches
 # its server, and every IMF, ffconcat, SDP and DASH-listen route binds
-# nothing. Mirror of Model.MPV_FORMAT_WHITELIST.
+# nothing. [D-HOST-23, 2026-12-11: `rtp` stays off this list. The helper's
+# own loadfile of an rtp:// channel names it in a list of that file's own,
+# MPV_RTP_FORMATS above, which holds nothing else that opens a URL.]
+# Mirror of Model.MPV_FORMAT_WHITELIST.
 MPV_FORMAT_WHITELIST = "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt"
 MPV_DEMUXER_FORMATS_KEY = "format_whitelist"
 # D-SINK-64: the keys of a demuxer-lavf-o map that are never left in it (see
@@ -618,8 +648,9 @@ MPV_LISTEN_TEXT = " opens ports on this computer that anyone can send to"
 # inside `unshare -rn`, none of them warned. So every occurrence of the key is
 # read and the token warns unless EACH value is a plain `+`-join of tcp, http
 # and https; anything else warns. No spelling of `rtsp_flags` binds
-# (measured), and a removal (-clr, -del, -remove) sets nothing. Mirror of
-# Model's MPV_RTSP_TRANSPORT_KEY.
+# (measured; the dev branch's relay rig observes it on every gate run, its
+# case R26, the lead's call G15), and a removal (-clr, -del, -remove) sets
+# nothing. Mirror of Model's MPV_RTSP_TRANSPORT_KEY.
 MPV_RTSP_TRANSPORT_KEY = "rtsp_transport"
 MPV_LIST_REMOVALS = ("-clr", "-del", "-remove")
 # D-SINK-52 (owner, 2026-10-29: pin and refuse). A `--script-opts` token is

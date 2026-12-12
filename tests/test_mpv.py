@@ -1929,6 +1929,69 @@ class AdoptedPinsTest(MpvTestCase):
         self.assertIs(server.props["prefetch-playlist"], True)
 
 
+class ChannelLoadOptionsTest(unittest.TestCase):
+    """D-HOST-23 (2026-12-11; the lead's calls J1 and J2 under the owner's
+    standing authority of 2026-11-09): the per-file pairs of the helper's own
+    loadfile, read by CALLING channel_load_options (rule 12). Spelled out
+    here, pairs and order, rather than built from the helper's constants, so
+    a change to a list has to be a change to this test too.
+
+    mpv 0.42 hands an rtp: address to FFmpeg's rtp demuxer by name, which the
+    pinned format list refuses, so the helper's loadfile of one carries two
+    lists of that file's own: the whole format list `rtp,mpegts` and the
+    whole protocol list `rtp,udp`, each replacing the pinned list of its key
+    for that file. Tight: no name of the pinned lists rides along, so the
+    load reaches no other demuxer and no other protocol."""
+
+    PROXY = "http://iptv:%s@127.0.0.1:9" % ("a" * 32)
+    HEAD = [("demuxer", "lavf"), ("user-agent", "ua"), ("referrer", ""), ("http-header-fields-clr", ""),
+            ("http-proxy", PROXY)]
+
+    def pairs(self, url, **more):
+        target = dict({"url": url, "headers": {}}, **more)
+        return list(helper.channel_load_options(target, "ua", self.PROXY))
+
+    def test_an_rtp_address_carries_its_two_tight_lists_and_nothing_else(self):
+        want = self.HEAD + [("demuxer-lavf-o-append", "format_whitelist=rtp,mpegts"),
+                            ("demuxer-lavf-o-append", "protocol_whitelist=rtp,udp")]
+        for url in ("rtp://239.255.0.2:5006", "rtp://@239.255.0.2:5006", "RTP://239.255.0.2:5006",
+                    "rtp://[ff0e::1]:5004", "rtp://239.1.1.1:5004?sources=10.0.0.1"):
+            with self.subTest(url=url):
+                self.assertEqual(self.pairs(url), want)
+        # A typed --url's target (player_target's relay record of the user's
+        # own origin) gets the same pairs: channel_load_options builds both.
+        typed = self.pairs("rtp://239.255.0.2:5006", relay={"origin": "user", "host": "239.255.0.2", "port": 5006})
+        self.assertEqual(typed, want)
+
+    def test_the_rtp_lists_are_tight_and_are_the_constants(self):
+        self.assertEqual((helper.MPV_RTP_FORMATS, helper.MPV_RTP_PROTOCOLS), ("rtp,mpegts", "rtp,udp"))
+        pinned = set(WHITELIST.split(",")) | (set(FORMATS.split(",")) - {"mpegts"})
+        for value in (helper.MPV_RTP_FORMATS, helper.MPV_RTP_PROTOCOLS):
+            self.assertEqual(set(value.split(",")) & pinned, set(), value)
+        # The pins themselves are as they were: rtp is on neither.
+        self.assertEqual((helper.MPV_PROTOCOL_WHITELIST, helper.MPV_FORMAT_WHITELIST), (WHITELIST, FORMATS))
+        self.assertNotIn("rtp", WHITELIST.split(",") + FORMATS.split(","))
+
+    def test_no_other_scheme_carries_a_format_list_and_rtsp_keeps_its_own_pairs(self):
+        for url in ("udp://239.255.0.1:5004", "udp://@239.255.0.1:5004", "http://h.test/a.ts", "https://h.test/a.m3u8",
+                    "srt://h.test:9000?mode=caller", "rtmp://h.test/app/x", "rtmps://h.test/app/x",
+                    "mmsh://h.test/x", "http://h.test/rtp://x"):
+            with self.subTest(url=url):
+                self.assertEqual(self.pairs(url), self.HEAD)
+        self.assertEqual(self.pairs("rtsp://h.test/live"),
+                         self.HEAD + [("demuxer-lavf-o-append", "protocol_whitelist=%s,rtp,udp" % WHITELIST)])
+        self.assertEqual(self.pairs("rtsp://93.184.216.34/live", transport="tcp"),
+                         self.HEAD + [("rtsp-transport", "tcp"), ("demuxer-lavf-o-append", "rtsp_transport=tcp")])
+        # No load but an rtp one names a format list at all.
+        for url in ("rtsp://h.test/live", "udp://239.255.0.1:5004", "http://h.test/a.ts"):
+            self.assertEqual([v for k, v in self.pairs(url) if v.startswith("format_whitelist=")], [], url)
+
+    def test_the_pairs_are_written_as_two_keys_of_one_object_in_order(self):
+        text = helper.ipc_json(helper.channel_load_options({"url": "rtp://239.255.0.2:5006", "headers": {}}, "ua"))
+        self.assertTrue(text.endswith('"demuxer-lavf-o-append": "format_whitelist=rtp,mpegts", '
+                                      '"demuxer-lavf-o-append": "protocol_whitelist=rtp,udp"}'), text)
+
+
 class DemuxerAndProfileReadingTest(unittest.TestCase):
     """The two pure readings, called directly (rule 12)."""
 
