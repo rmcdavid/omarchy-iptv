@@ -82,8 +82,8 @@ STREAM_SCHEMES = {"http", "https", "rtmp", "rtmps", "rtsp", "udp", "rtp", "mms",
 # relay's TCP port>` was the playlist's own port to the gate, and the
 # player sent SRT handshakes to whatever listens on UDP at that number
 # (MEASURED 2026-12-11 by hand, and at the sink by the relay rig's R29).
-# EVERY scheme of STREAM_SCHEMES is here, and the suite holds these keys to
-# that set exactly (tests/test_stream_transport.py, dev branch), so a
+# EVERY scheme of STREAM_SCHEMES is here, and the suite on the dev branch
+# holds these keys to that set exactly (its stream transport tests), so a
 # scheme admitted later is classified before the gate is green; a scheme
 # that is not here connects over nothing the rule accepts
 # (_own_port_refusal, 02-sources.py). rtsp is its control connection (the
