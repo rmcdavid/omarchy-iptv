@@ -903,13 +903,86 @@ class PinnedSchemeTest(unittest.TestCase):
         self.assertEqual([t["url"] for t in got],
                          ["rtmp://93.184.216.34/app/x", "srt://me:pw@93.184.216.34:9000?streamid=a&mode=caller",
                           "rtsp://93.184.216.34:8554/live/1?x=1", "rtsp://[2606:4700::1111]/s",
-                          "RTMP://93.184.216.34/a"])
+                          "rtmp://93.184.216.34/a"])
         self.assertEqual([t.get("transport", "") for t in got], ["", "", "tcp", "tcp", ""])
         options = [dict(self.lk.helper.channel_load_options(t, "ua", "http://iptv:%s@127.0.0.1:9" % ("a" * 32)))
                    for t in got]
         self.assertEqual([(o.get("rtsp-transport"), o.get("demuxer-lavf-o-append")) for o in options],
                          [(None, None), (None, None), ("tcp", "rtsp_transport=tcp"), ("tcp", "rtsp_transport=tcp"),
                           (None, None)])
+
+    # D-PLY-110 (2026-12-12; the lead's call J21 under the owner's standing
+    # authority of 2026-11-09). One address per scheme the gate admits, in
+    # capitals or mixed case, each with capitals after the scheme that must
+    # come through as written; the second column is what the player is
+    # handed where nothing pins the host.
+    WRITTEN = (("HTTP://User:Pw@%(name)s:8080/Live/A.TS?Token=AbC#Frag", "http://User:Pw@%(name)s:8080/Live/A.TS?Token=AbC#Frag"),
+               ("HttpS://%(name)s/Live/A.M3U8", "https://%(name)s/Live/A.M3U8"),
+               ("RTMP://%(name)s/App/Key", "rtmp://%(name)s/App/Key"),
+               ("rTmPs://%(name)s/App/Key", "rtmps://%(name)s/App/Key"),
+               ("RTSP://Me:Pw@%(name)s:8554/Live/1?X=1", "rtsp://Me:Pw@%(name)s:8554/Live/1?X=1"),
+               ("Srt://%(name)s:9000?StreamId=A&mode=caller", "srt://%(name)s:9000?StreamId=A&mode=caller"),
+               ("UDP://@239.1.1.1:1234?PKT_SIZE=1316", "udp://@239.1.1.1:1234?PKT_SIZE=1316"),
+               ("Rtp://239.255.0.2:5006", "rtp://239.255.0.2:5006"),
+               ("MMS://%(name)s/Live", "mms://%(name)s/Live"),
+               ("MmsH://%(name)s/Live", "mmsh://%(name)s/Live"))
+
+    def test_d_ply_110_every_admitted_scheme_is_handed_over_in_lower_case_and_the_rest_as_written(self):
+        """player_target, by call, for a typed address and for a cached
+        channel of a local playlist: the scheme comes back in lower case, the
+        form every rule judged it in (stream_scheme folds it for the gate),
+        and everything after it byte for byte. mpv and FFmpeg compare a
+        scheme exactly, so `RTP://` was admitted and then failed at `Protocol
+        not found` (MEASURED by D-HOST-23's route recheck). No lookup is made
+        for either: a typed address is never looked up, and a local
+        playlist's channels are not."""
+        helper_ = self.lk.helper
+        name = self.lk.NAME
+        written = [w % {"name": name} for w, _ in self.WRITTEN]
+        want = [h % {"name": name} for _, h in self.WRITTEN]
+        self.assertEqual(sorted(helper_.stream_scheme(w) for w in written), sorted(helper_.STREAM_SCHEMES))
+        self.assertEqual([w for w in written if w.split(":", 1)[0] == w.split(":", 1)[0].lower()], [])
+        resolver, patch = self.lk.resolving({})
+        with patch:
+            typed = [helper_.player_target("", w, self.root)["url"] for w in written]
+            again = [helper_.player_target("", h, self.root)["url"] for h in want]
+        got, cached = self.targets(self.lk.LAN, written, {})
+        self.assertEqual(typed, want)
+        self.assertEqual(again, want)
+        self.assertEqual([t["url"] if isinstance(t, dict) else t for t in got], want)
+        self.assertEqual((resolver.asked, cached.asked), ([], []))
+        # The cache is not touched: the channel is still stored as written.
+        document = json.loads(pathlib.Path(self.root, str(self.count), "channels.json").read_text(encoding="utf-8"))
+        self.assertEqual([c["url"] for c in document["channels"]], written)
+        # And the lowered rtp address carries its two lists, the lowered rtsp
+        # one its wider protocol list, as each did as written.
+        options = {t["url"]: [v for k, v in helper_.channel_load_options(t, "ua") if k == "demuxer-lavf-o-append"]
+                   for t in got}
+        self.assertEqual(options["rtp://239.255.0.2:5006"], ["format_whitelist=rtp,mpegts", "protocol_whitelist=rtp,udp"])
+        self.assertEqual(options["rtsp://Me:Pw@%s:8554/Live/1?X=1" % name],
+                         ["protocol_whitelist=%s,rtp,udp" % helper_.MPV_PROTOCOL_WHITELIST])
+
+    def test_d_ply_110_a_remote_playlists_pinned_address_keeps_its_lowered_scheme(self):
+        """The same for a playlist that is not local, where rtmp, rtsp and
+        srt are handed the address their lookup judged: the scheme in lower
+        case, the judged literal in the host's place, and the user part, the
+        port, the path and the query as written. mms and mmsh are refused
+        from such a playlist before anything else."""
+        name = self.lk.NAME
+        written = [w % {"name": name} for w, _ in self.WRITTEN]
+        pinned = {"rtmp": "rtmp://93.184.216.34/App/Key", "rtsp": "rtsp://Me:Pw@93.184.216.34:8554/Live/1?X=1",
+                  "srt": "srt://93.184.216.34:9000?StreamId=A&mode=caller"}
+        got, _ = self.targets(self.lk.REMOTE, written, {name: [self.lk.GLOBAL]})
+        want = []
+        for w, h in self.WRITTEN:
+            scheme = h.split(":", 1)[0]
+            if scheme in ("mms", "mmsh"):
+                want.append(("unsupported_scheme", self.lk.helper.STREAM_REMOTE_REFUSAL))
+            else:
+                want.append(pinned.get(scheme, h % {"name": name}))
+        self.assertEqual([t["url"] if isinstance(t, dict) else t for t in got], want)
+        self.assertEqual([t.get("transport", "") for t in got if isinstance(t, dict) and t["url"].startswith("rtsp:")],
+                         ["tcp"])
 
     def test_http_a_local_playlist_and_a_literal_are_not_pinned(self):
         name = self.lk.NAME

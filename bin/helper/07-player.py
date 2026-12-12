@@ -590,6 +590,15 @@ MPV_STREAM_OPTS_PROP = "stream-lavf-o"
 # absent, are FFmpeg's TLS protocol options as `ffmpeg -h protocol=tls` lists
 # them for n9.0.1; the gate holds this list against the installed FFmpeg.
 MPV_DEMUXER_OPTS_PROP = "demuxer-lavf-o"
+# D-HOST-24 (2026-12-12, J17 and J18): the address of the file now playing,
+# which the probe's read-back asks for only to take its scheme
+# (playing_own_lists). It is a credentialed URL: no reply, log line or
+# status file carries it or anything else of it.
+MPV_PATH_PROP = "path"
+# The schemes whose own loadfile carries a list of its own for that file
+# (scheme_load_lists), which is where the probe's read-back has a second
+# reading to accept.
+OWN_LIST_SCHEMES = ("rtp", "rtsp")
 MPV_AUTO_PROFILES_PROP = "load-auto-profiles"
 # D-SINK-60: read back with the TLS pins (read_tls_state says why).
 MPV_RESET_PROP = "reset-on-next-file"

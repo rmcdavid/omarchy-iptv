@@ -366,5 +366,344 @@
         "held": false
       }
     ]
+  },
+  "ownLists": {
+    "_comment": [
+      "D-HOST-24 (2026-12-12; the lead's calls J17 and J19 under the owner's standing authority of 2026-11-09):",
+      "what the two list keys of the player's demuxer map may read, by who asks. `probe` is the count a `player",
+      "probe` takes of them (migrate_tls, the reading of a player while a file may be playing): the pins, or",
+      "exactly the two lists the helper's own loadfile of the file now playing carries, both together, decided",
+      "from the scheme of mpv's `path` -- an rtp address the format list rtp,mpegts with the protocol list",
+      "rtp,udp (D-HOST-23), an rtsp address the pinned format list with the pinned protocols plus rtp,udp",
+      "(D-SINK-55). `load` is the count before a load (assert_tls_verification): the pins and nothing else,",
+      "whatever is playing, because the load is what hands over the credential. `path` null is a player with",
+      "nothing playing, whose `path` mpv answers as unavailable. Every map here also holds tls_verify=1, as",
+      "a player of this build's does. tests/test_mpv.py runs these through the shipping migrate_tls and",
+      "read_tls_state over a FakeMpv holding each `path` and map. The helper alone runs them, as it alone",
+      "runs the httpProxy vectors: the model reads a count and never the map, so there is no JavaScript",
+      "mirror to hold."
+    ],
+    "pins": {
+      "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+      "protocols": "http,https,tls,tcp,crypto,data,httpproxy"
+    },
+    "cases": [
+      {
+        "name": "an rtp file with the two lists its own load carries",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 0,
+        "load": 2
+      },
+      {
+        "name": "an rtp file with the pins (an mpv whose map another write put back)",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy",
+        "probe": 0,
+        "load": 0
+      },
+      {
+        "name": "an rtp file, a source list in its address",
+        "path": "rtp://239.1.1.1:5004?sources=10.0.0.1",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 0,
+        "load": 2
+      },
+      {
+        "name": "an rtp file whose address has an empty user part",
+        "path": "rtp://@239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 0,
+        "load": 2
+      },
+      {
+        "name": "an rtp address in capitals: the load's own reading lowers the scheme too",
+        "path": "RTP://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 0,
+        "load": 2
+      },
+      {
+        "name": "a mix: an rtp file, the pinned format list and its own protocol list",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "a mix: an rtp file, its own format list and the pinned protocol list",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "an rtp file with a wider protocol list",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp,tcp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp file with a wider format list",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts,sdp",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp file with its protocols in another order",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "udp,rtp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp file with rtsp's protocol list beside its own format list",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp file with rtsp's lists",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "an rtp file with empty lists",
+        "path": "rtp://239.255.0.2:5006",
+        "formats": "",
+        "protocols": "",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an https file with the rtp lists",
+        "path": "https://cdn.example.test/live/1.m3u8",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an http file with the rtp lists",
+        "path": "http://cdn.example.test/live/1.ts",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "a udp file with the rtp lists",
+        "path": "udp://239.255.0.1:5004",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an http file whose path names rtp",
+        "path": "http://cdn.example.test/rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "nothing playing (no path) with the rtp lists",
+        "path": null,
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "a path that is a number, with the rtp lists",
+        "path": 5,
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "a path that is true, with the rtp lists",
+        "path": true,
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "a path that is a list, with the rtp lists",
+        "path": [
+          "rtp://239.255.0.2:5006"
+        ],
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "a path that is an object, with the rtp lists",
+        "path": {
+          "path": "rtp://239.255.0.2:5006"
+        },
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an empty path with the rtp lists",
+        "path": "",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp address the URL reader cannot read, with the rtp lists",
+        "path": "rtp://[239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtsp file with the pins (its load pinned to tcp carries no list)",
+        "path": "rtsp://cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy",
+        "probe": 0,
+        "load": 0
+      },
+      {
+        "name": "an rtsp file with the pinned lists and rtp,udp added to the protocols",
+        "path": "rtsp://cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 0,
+        "load": 1
+      },
+      {
+        "name": "an rtsp address in capitals",
+        "path": "RTSP://cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 0,
+        "load": 1
+      },
+      {
+        "name": "an rtsp file with the rtp format list beside its own protocol list",
+        "path": "rtsp://cam.example.test/live",
+        "formats": "rtp,mpegts",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtsp file with the rtp lists",
+        "path": "rtsp://cam.example.test/live",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtsp file with the pinned format list and the rtp protocol list",
+        "path": "rtsp://cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "an rtsp file with one more protocol",
+        "path": "rtsp://cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp,file",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "an https file with rtsp's lists",
+        "path": "https://cdn.example.test/live/1.m3u8",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "nothing playing (no path) with rtsp's lists",
+        "path": null,
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "an rtmp file with rtsp's lists",
+        "path": "rtmp://cdn.example.test/app/x",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "an rtp address behind a space, which the URL reader skips and the player does not",
+        "path": " rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp address with a tab in its scheme, which the URL reader deletes",
+        "path": "r\ttp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtp address behind a line feed",
+        "path": "\nrtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      },
+      {
+        "name": "an rtsp address behind a space",
+        "path": " rtsp://cam.example.test/live",
+        "formats": "hls,dash,mpegts,mov,matroska,flv,live_flv,mp3,aac,ac3,eac3,ogg,flac,asf,rtsp,webvtt",
+        "protocols": "http,https,tls,tcp,crypto,data,httpproxy,rtp,udp",
+        "probe": 1,
+        "load": 1
+      },
+      {
+        "name": "a local file named like an rtp address",
+        "path": "./rtp://239.255.0.2:5006",
+        "formats": "rtp,mpegts",
+        "protocols": "rtp,udp",
+        "probe": 2,
+        "load": 2
+      }
+    ]
   }
 }

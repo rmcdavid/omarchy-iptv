@@ -896,6 +896,34 @@ class PlayTest(MpvTestCase):
                 self.assertEqual(code, 0, stderr)
                 self.assertEqual(last_load(server)[4].pairs, load_options(proxy=self.proxy()) + extra)
 
+    def test_d_ply_110_the_player_is_handed_the_scheme_in_lower_case(self):
+        """D-PLY-110 (2026-12-12; the lead's call J21 under the owner's
+        standing authority of 2026-11-09). The gate reads a scheme folded to
+        lower case, and mpv and FFmpeg compare it exactly, so an address
+        written `RTP://` was admitted, given the rtp load's two lists, and
+        then failed at `Protocol not found` (MEASURED by D-HOST-23's route
+        recheck). The loadfile the helper sends now names the scheme in
+        lower case, the form every rule judged it in, and the rest of the
+        address byte for byte as written."""
+        server = self.start()
+        for url, want in (("RTP://239.255.0.2:5006", "rtp://239.255.0.2:5006"),
+                          ("Rtp://239.255.0.2:5006?Sources=10.0.0.1", "rtp://239.255.0.2:5006?Sources=10.0.0.1"),
+                          ("UDP://@239.1.1.1:1234", "udp://@239.1.1.1:1234"),
+                          ("HTTP://User:Pw@Live.Example.TEST/Secret/Path.M3U8?Token=AbC",
+                           "http://User:Pw@Live.Example.TEST/Secret/Path.M3U8?Token=AbC"),
+                          ("hTTps://Live.Example.TEST/A%2FB#Frag", "https://Live.Example.TEST/A%2FB#Frag"),
+                          ("RTSP://Cam.Example.TEST/Live", "rtsp://Cam.Example.TEST/Live"),
+                          ("rtsp://cam.example.test/live", "rtsp://cam.example.test/live")):
+            with self.subTest(url=url):
+                code, _, _, stderr = self.play("--url", url)
+                self.assertEqual(code, 0, stderr)
+                self.assertEqual(last_load(server)[1], want)
+        # And the lowered rtp address carries its two lists, as it did as written.
+        code, _, _, stderr = self.play("--url", "RTP://239.255.0.2:5006")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(last_load(server)[4].pairs[-2:], [["demuxer-lavf-o-append", "format_whitelist=rtp,mpegts"],
+                                                           ["demuxer-lavf-o-append", "protocol_whitelist=rtp,udp"]])
+
     def test_unknown_channel_never_touches_mpv(self):
         server = self.start()
         code, payload, _, stderr = self.play("--id", "t:nope")
@@ -1906,7 +1934,7 @@ class PinnedTlsTest(MpvTestCase):
         """Rule 11: break demuxer_tls_unsafe -- read every map as clean -- and a
         player that keeps verifyhost (its removal refused) is loaded into."""
         original = helper.demuxer_tls_unsafe
-        helper.demuxer_tls_unsafe = lambda options: 0 if isinstance(options, dict) else None
+        helper.demuxer_tls_unsafe = lambda options, own=None: 0 if isinstance(options, dict) else None
         self.addCleanup(setattr, helper, "demuxer_tls_unsafe", original)
         server = self.start(props={"demuxer-lavf-o": {"verifyhost": "evil.example"}}, refuse={"demuxer-lavf-o"})
         code, _, _, _ = self.play("--id", "t:espn.us")
@@ -1961,6 +1989,319 @@ class AdoptedPinsTest(MpvTestCase):
                             refuse={"prefetch-playlist", "load-console"})
         self.assertGreaterEqual(self.pin(server), 2)
         self.assertIs(server.props["prefetch-playlist"], True)
+
+
+class OwnListsTest(MpvTestCase):
+    """D-HOST-24 (2026-12-12; the lead's calls J17 to J20 under the owner's
+    standing authority of 2026-11-09). Since D-HOST-23 the helper's own
+    loadfile of an rtp:// address carries two lists for that file alone, and
+    an rtsp address has carried a wider protocol list since D-SINK-55. The
+    read-back counted any list that is not the pin, so a `player probe`
+    while such a file played read the helper's own load as a changed player:
+    it answered `migrated`, marked the player and wrote the pins over the
+    file's lists, and the shell then reloaded the channel at every reattach
+    (MEASURED by both rechecks of D-HOST-23's build on a real player).
+
+    The probe's reading now accepts, for the two list keys together, the
+    pins or exactly what the helper's own load of the file now playing
+    carries, decided from the scheme of mpv's `path`; every other judgement
+    of the map is as it was, and before a LOAD nothing changed: the lists
+    must be the pins whatever is playing. Called through the shipping
+    migrate_tls, read_tls_state and assert_tls_verification over a FakeMpv
+    that answers as a player of this build (rule 12); the vectors are the
+    player-tls fixture's `ownLists`."""
+
+    FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "player-tls.json"
+    PORT = 48510
+    MARK = "omarchy-iptv-tls"
+    RTP = "rtp://239.255.0.2:5006"
+    RTSP = "rtsp://cam.example.test/live"
+    RTP_PAIR = {"format_whitelist": "rtp,mpegts", "protocol_whitelist": "rtp,udp"}
+    RTSP_PAIR = {"format_whitelist": FORMATS, "protocol_whitelist": WHITELIST + ",rtp,udp"}
+    SAFE = {"verify": True, "optionCount": 0, "unpinned": 0}
+
+    def player(self, path, lists, refuse=(), keys=None, **props):
+        """A FakeMpv answering as a player this build launched (the pinned
+        values, set from the command line, and its relay pin) whose demuxer
+        map holds `lists`, tls_verify=1 and `keys`, and whose `path` reads
+        `path`; None is a player with nothing playing, which answers no
+        path. -> (server, a connected client)."""
+        held = dict(PINNED_PROPS, **{"http-proxy": "http://127.0.0.1:%d" % self.PORT})
+        held["demuxer-lavf-o"] = dict(lists, tls_verify="1")
+        held["demuxer-lavf-o"].update(keys or {})
+        held.update(props)
+        missing = set()
+        if path is None:
+            missing.add("path")
+        else:
+            held["path"] = path
+        server = FakeMpv(self.sock, props=held, cmdline=PINNED_CMDLINE, refuse=refuse, missing=missing)
+        client = helper.MpvIpc(self.sock, 1.0)
+        client.connect()
+
+        def done():
+            client.close()
+            server.close()
+        self.addCleanup(done)
+        server.done = done
+        return server, client
+
+    @staticmethod
+    def writes(server):
+        return [list(c) for c in server.commands if c[0] in ("set_property", "change-list")]
+
+    @staticmethod
+    def lists_of(server):
+        held = server.props["demuxer-lavf-o"]
+        return {key: held.get(key) for key in ("format_whitelist", "protocol_whitelist")}
+
+    def test_the_fixture_decides_what_a_probe_counts_and_what_a_load_counts(self):
+        """Every vector through the shipping functions, on a player that
+        refuses every write to the map, so the count read back is the count
+        of the map as it was found: read_tls_state as a load asks it (the
+        pins or nothing), and migrate_tls, the probe's own reading, which
+        says `migrated` and marks the player exactly when it counts
+        anything. A vector the probe accepts costs no write at all."""
+        table = json.loads(self.FIXTURE.read_text(encoding="utf-8"))["ownLists"]
+        self.assertEqual((table["pins"]["formats"], table["pins"]["protocols"]),
+                         (helper.MPV_FORMAT_WHITELIST, helper.MPV_PROTOCOL_WHITELIST))
+        self.assertEqual((FORMATS, WHITELIST), (table["pins"]["formats"], table["pins"]["protocols"]))
+        got, want = [], []
+        for case in table["cases"]:
+            lists = {"format_whitelist": case["formats"], "protocol_whitelist": case["protocols"]}
+            server, client = self.player(case["path"], lists, refuse={"demuxer-lavf-o"})
+            try:
+                load = helper.read_tls_state(client, self.PORT)
+                result = helper.migrate_tls(client, self.PORT)
+                wrote = bool(self.writes(server))
+                mark = server.user_data.get(self.MARK)
+            finally:
+                server.done()
+            got.append("%s: load %r, probe %r, wrote %s, mark %r" % (case["name"], load, result, wrote, mark))
+            counted = case["probe"] > 0
+            want.append("%s: load %r, probe %r, wrote %s, mark %r"
+                        % (case["name"], (True, 0, case["load"]),
+                           dict(self.SAFE, unpinned=case["probe"], migrated=counted), counted,
+                           "migrated" if counted else None))
+        self.assertEqual(got, want)
+        # The vectors this exists for are in the table: the file's own lists
+        # accepted where a load counts them, each mix counted, another file's
+        # lists counted, and no path at all.
+        cases = table["cases"]
+        self.assertGreaterEqual(len([c for c in cases if c["probe"] == 0 and c["load"] > 0]), 5)
+        self.assertGreaterEqual(len([c for c in cases if c["probe"] == 1 and "mix" in c["name"]]), 2)
+        self.assertGreaterEqual(len([c for c in cases if c["path"] is None and c["probe"] > 0]), 2)
+        self.assertGreaterEqual(len([c for c in cases if c["path"] is not None and not isinstance(c["path"], str)]), 4)
+        self.assertTrue(all(c["probe"] <= c["load"] for c in cases))
+
+    def test_by_call_the_two_lists_are_judged_together_against_the_playing_files_own(self):
+        """The pure halves, called directly: own_load_lists names the pair
+        the helper's own loadfile of an address leaves in the map, by the
+        address's scheme and nothing else, and demuxer_tls_unsafe accepts
+        that pair only whole. With no pair, or one that is not what the map
+        holds, each list is held to its pin as before."""
+        table = json.loads(self.FIXTURE.read_text(encoding="utf-8"))["ownLists"]
+        got, want = [], []
+        for case in table["cases"]:
+            options = {"format_whitelist": case["formats"], "protocol_whitelist": case["protocols"], "tls_verify": "1"}
+            got.append("%s: %r %r" % (case["name"], helper.demuxer_tls_unsafe(options),
+                                      helper.demuxer_tls_unsafe(options, helper.own_load_lists(case["path"]))))
+            want.append("%s: %r %r" % (case["name"], case["load"], case["probe"]))
+        self.assertEqual(got, want)
+        rtp = ("rtp,mpegts", "rtp,udp")
+        rtsp = (FORMATS, WHITELIST + ",rtp,udp")
+        for address, pair in ((self.RTP, rtp), ("RTP://239.255.0.2:5006", rtp), ("rtp://[ff0e::1]:5004", rtp),
+                              (self.RTSP, rtsp), ("rtsp://u:p@93.184.216.34:8554/s?x=1", rtsp),
+                              ("udp://239.255.0.1:5004", None), ("http://h.test/a.ts", None),
+                              ("https://h.test/rtp://x", None), ("srt://h.test:9000", None), ("rtmp://h.test/a", None),
+                              ("mmsh://h.test/x", None), ("rtsps://h.test/x", None), ("rtpx://239.255.0.2:5006", None),
+                              ("rtp", None), ("", None), ("rtp://[239.255.0.2:5006", None),
+                              (None, None), (5, None), (True, None), ([self.RTP], None), ({"path": self.RTP}, None),
+                              (self.RTP.encode("ascii"), None)):
+            with self.subTest(address=address):
+                self.assertEqual(helper.own_load_lists(address), pair)
+        # The pair is what the load itself carries (one definition, called by
+        # both): the map after the helper's own loadfile of the address.
+        for address in (self.RTP, self.RTSP):
+            held = dict(LISTS)
+            for key, value in helper.channel_load_options({"url": address, "headers": {}}, "ua"):
+                if key == "demuxer-lavf-o-append":
+                    name, _, item = value.partition("=")
+                    held[name] = item
+            self.assertEqual((held["format_whitelist"], held["protocol_whitelist"]), helper.own_load_lists(address))
+        # A pair handed over is accepted only when the map holds exactly it.
+        pinned = dict(LISTS, tls_verify="1")
+        self.assertEqual(helper.demuxer_tls_unsafe(pinned, rtp), 0)
+        self.assertEqual(helper.demuxer_tls_unsafe(dict(pinned, format_whitelist="rtp,mpegts"), rtp), 1)
+        self.assertEqual(helper.demuxer_tls_unsafe(dict(pinned, protocol_whitelist="rtp,udp"), rtp), 1)
+        self.assertEqual(helper.demuxer_tls_unsafe(dict(self.RTP_PAIR), rtsp), 2)
+        self.assertEqual(helper.demuxer_tls_unsafe(dict(self.RTP_PAIR), None), 2)
+        # And every other judgement of the map stands beside an accepted pair.
+        for keys, count in (({"rtp_flags": "4"}, 1), ({"http_proxy": "http://p"}, 1), ({"PROTOCOL_WHITELIST": "rtp,udp"}, 1),
+                            ({"FORMAT_WHITELIST": "rtp,mpegts"}, 1), ({"tls_verify": "0"}, 1), ({"TLS_VERIFY": "1"}, 1),
+                            ({"method": "GET"}, 1), ({"listen_timeout": "5"}, 1), ({"prefer_libcurl": "1"}, 1),
+                            ({"seg_format_options": "x"}, 1), ({"verifyhost": "x", "enable_drefs": "1"}, 2),
+                            ({"rtsp_flags": "prefer_tcp", "localaddr": "10.0.0.1"}, 0)):
+            with self.subTest(keys=sorted(keys)):
+                self.assertEqual(helper.demuxer_tls_unsafe(dict(self.RTP_PAIR, **keys), rtp), count)
+
+    def test_two_probes_of_a_playing_rtp_or_rtsp_file_write_nothing(self):
+        for path, pair in ((self.RTP, self.RTP_PAIR), (self.RTSP, self.RTSP_PAIR)):
+            with self.subTest(path=path):
+                server, client = self.player(path, pair)
+                try:
+                    first = helper.migrate_tls(client, self.PORT)
+                    second = helper.migrate_tls(client, self.PORT)
+                    self.assertEqual((first, second), (dict(self.SAFE, migrated=False),) * 2)
+                    self.assertEqual(self.writes(server), [])
+                    self.assertEqual(self.lists_of(server), pair)
+                    self.assertNotIn(self.MARK, server.user_data)
+                finally:
+                    server.done()
+
+    def test_the_path_is_asked_only_where_it_can_decide_something(self):
+        """J18: the address of the playing file is a credentialed URL, so it
+        is asked only when the map holds exactly the lists of one of the
+        helper's own loads, which on a player nobody changed means only
+        while its own rtp or rtsp file plays. The pins, a mix, a wider list
+        and an absent list decide nothing by the address, so a player
+        holding them is not asked, whether it reads safe or is migrated."""
+        secret = "https://user:pw@cdn.example.test/live/1.m3u8"
+        mix = {"format_whitelist": FORMATS, "protocol_whitelist": "rtp,udp"}
+        wide = {"format_whitelist": "rtp,mpegts", "protocol_whitelist": "rtp,udp,tcp"}
+        for path, lists, asked in ((secret, dict(LISTS), False), (self.RTP, dict(LISTS), False), (self.RTP, mix, False),
+                                   (self.RTP, wide, False), (secret, {}, False), (None, {}, False),
+                                   (secret, {"format_whitelist": 5, "protocol_whitelist": ["rtp,udp"]}, False),
+                                   (self.RTP, self.RTP_PAIR, True), (self.RTSP, self.RTSP_PAIR, True),
+                                   (secret, self.RTP_PAIR, True), (None, self.RTSP_PAIR, True)):
+            with self.subTest(path=path, lists=lists):
+                server, client = self.player(path, lists)
+                try:
+                    helper.migrate_tls(client, self.PORT)
+                    self.assertEqual(["get_property", "path"] in [list(c) for c in server.commands], asked)
+                finally:
+                    server.done()
+        # And never by the reading a load takes, whatever the map holds.
+        for lists in (self.RTP_PAIR, self.RTSP_PAIR):
+            server, client = self.player(self.RTP, lists)
+            try:
+                helper.read_tls_state(client, self.PORT)
+                helper.secure_player(client)
+                self.assertNotIn(["get_property", "path"], [list(c) for c in server.commands])
+            finally:
+                server.done()
+
+    def test_something_else_unsafe_is_migrated_and_the_files_own_lists_are_left_alone(self):
+        """J20: when the probe has to act for another reason while the
+        helper's own rtp or rtsp file plays, it removes and sets everything
+        else as it always did, marks the player and says `migrated`; the two
+        lists, read as the file's own, are not written, and the read-back
+        after the writes reads them the same way, so the player ends safe
+        with the file's lists still in its map."""
+        shadows = {"PROTOCOL_WHITELIST": WHITELIST, "FORMAT_WHITELIST": FORMATS}
+        rows = (("tls-verify off", {}, {"tls-verify": False}),
+                ("a stream option", {}, {"stream-lavf-o": {"tls_verify": "0"}}),
+                ("auto-profiles on", {}, {"load-auto-profiles": "auto"}),
+                ("a forbidden key", {"http_proxy": "http://u:pw@p.test:3128"}, {}),
+                ("http's method", {"method": "POST"}, {}),
+                ("case shadows of the pinned lists", shadows, {}),
+                ("a case shadow of tls_verify", {"TLS_VERIFY": "1"}, {}),
+                ("rtp_flags", {"rtp_flags": "4"}, {}),
+                ("rtp_flags in capitals and a segment dictionary", {"RTP_FLAGS": "1", "seg_format_options": "x"}, {}),
+                ("tls_verify off in the map", {"tls_verify": "0"}, {}))
+        for path, pair in ((self.RTP, self.RTP_PAIR), (self.RTSP, self.RTSP_PAIR)):
+            for name, keys, props in rows:
+                with self.subTest(path=path, unsafe=name):
+                    server, client = self.player(path, pair, keys=dict({"live_start_index": "-1"}, **keys), **props)
+                    try:
+                        result = helper.migrate_tls(client, self.PORT)
+                        self.assertEqual(result, dict(self.SAFE, migrated=True))
+                        self.assertEqual(server.user_data.get(self.MARK), "migrated")
+                        held = server.props["demuxer-lavf-o"]
+                        gone = list(keys)
+                        self.assertEqual([key for key in gone if key in held], [])
+                        self.assertEqual(held.get("live_start_index"), "-1")
+                        self.assertEqual(self.lists_of(server), pair)
+                        appended = [c for c in server.commands if c[:3] == ["change-list", "demuxer-lavf-o", "append"]]
+                        self.assertEqual(appended, [])
+                        for key in gone:
+                            self.assertIn(["change-list", "demuxer-lavf-o", "remove", key], server.commands)
+                        self.assertIs(server.props["tls-verify"], True)
+                        self.assertEqual(server.props["stream-lavf-o"], {})
+                    finally:
+                        server.done()
+
+    def test_a_mix_or_another_files_lists_are_migrated_to_the_pins(self):
+        """What the probe does NOT accept it treats as it always did: the
+        pins are written over each list that is not one, the player is
+        marked, and the reply says `migrated`."""
+        pin_f, pin_p = ["change-list", "demuxer-lavf-o", "append", "format_whitelist=" + FORMATS], \
+                       ["change-list", "demuxer-lavf-o", "append", "protocol_whitelist=" + WHITELIST]
+        rows = ((self.RTP, {"format_whitelist": FORMATS, "protocol_whitelist": "rtp,udp"}, [pin_p]),
+                (self.RTP, {"format_whitelist": "rtp,mpegts", "protocol_whitelist": WHITELIST}, [pin_f]),
+                (self.RTP, {"format_whitelist": "rtp,mpegts", "protocol_whitelist": "rtp,udp,tcp"}, [pin_p, pin_f]),
+                (self.RTP, self.RTSP_PAIR, [pin_p]),
+                (self.RTSP, self.RTP_PAIR, [pin_p, pin_f]),
+                ("https://cdn.example.test/live/1.m3u8", self.RTP_PAIR, [pin_p, pin_f]),
+                ("udp://239.255.0.1:5004", self.RTP_PAIR, [pin_p, pin_f]),
+                ("https://cdn.example.test/live/1.m3u8", self.RTSP_PAIR, [pin_p]),
+                (None, self.RTP_PAIR, [pin_p, pin_f]), (5, self.RTP_PAIR, [pin_p, pin_f]),
+                (None, self.RTSP_PAIR, [pin_p]))
+        for path, lists, appends in rows:
+            with self.subTest(path=path, lists=lists):
+                server, client = self.player(path, lists)
+                try:
+                    self.assertEqual(helper.migrate_tls(client, self.PORT), dict(self.SAFE, migrated=True))
+                    self.assertEqual(server.user_data.get(self.MARK), "migrated")
+                    self.assertEqual(self.lists_of(server), LISTS)
+                    sent = [list(c) for c in server.commands if c[:3] == ["change-list", "demuxer-lavf-o", "append"]]
+                    self.assertEqual(sorted(sent), sorted(appends))
+                finally:
+                    server.done()
+
+    def test_before_a_load_the_lists_must_be_the_pins_whatever_is_playing(self):
+        """J19: assert_tls_verification is not the probe. Loading is the act
+        of handing over the credential, and the helper's per-file lists are
+        applied by the load itself on top of an exactly pinned map, so before
+        a load both pins are written over a playing file's own lists and the
+        read-back is exact: a player that keeps the file's lists is refused."""
+        for path, pair in ((self.RTP, self.RTP_PAIR), (self.RTSP, self.RTSP_PAIR)):
+            with self.subTest(path=path, takes=True):
+                server, client = self.player(path, pair)
+                try:
+                    self.assertIsNone(helper.assert_tls_verification(client, "play", self.PORT))
+                    for key, value in LISTS.items():
+                        if pair[key] != value:
+                            self.assertIn(["change-list", "demuxer-lavf-o", "append", "%s=%s" % (key, value)],
+                                          server.commands)
+                    self.assertEqual(self.lists_of(server), LISTS)
+                    self.assertNotIn(["get_property", "path"], [list(c) for c in server.commands])
+                finally:
+                    server.done()
+            with self.subTest(path=path, takes=False):
+                server, client = self.player(path, pair, refuse={"demuxer-lavf-o"})
+                try:
+                    with contextlib.redirect_stderr(io.StringIO()) as err:
+                        with self.assertRaises(helper.HelperError) as caught:
+                            helper.assert_tls_verification(client, "play", self.PORT)
+                    self.assertEqual(caught.exception.code, "tls_unverified")
+                    self.assertEqual(helper.read_tls_state(client, self.PORT), (True, 0, 2 if path == self.RTP else 1))
+                    self.assertNotIn("239.255.0.2", err.getvalue())
+                finally:
+                    server.done()
+
+    def test_a_play_into_a_player_that_keeps_a_files_own_lists_is_refused(self):
+        """The same through the verb: with an rtp file's lists in a map that
+        will not take the pins, `play` is refused before any loadfile."""
+        server = self.start(props=dict(PINNED_PROPS, path=self.RTP,
+                                       **{"demuxer-lavf-o": dict(self.RTP_PAIR, tls_verify="1")}),
+                            cmdline=PINNED_CMDLINE, refuse={"demuxer-lavf-o"})
+        code, payload, stdout, stderr = self.play("--id", "t:espn.us")
+        self.assertEqual(code, 1, stderr)
+        self.assertEqual(payload["error"]["code"], "tls_unverified")
+        self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
+        self.assertIn("2 other TLS pins are not held", stderr)
+        self.assertNotIn("239.255.0.2", stdout + stderr)
 
 
 class ChannelLoadOptionsTest(unittest.TestCase):

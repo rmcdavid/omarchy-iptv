@@ -3107,6 +3107,138 @@ class ProbeTlsTest(PlayerTestCase):
         self.assertFalse(helper.tls_properties_safe(payload["tls"]["verify"], payload["tls"]["optionCount"],
                                                     payload["tls"]["unpinned"]))
 
+    # ---- D-HOST-24 (2026-12-12; the lead's calls J17, J18 and J20 under the
+    # owner's standing authority of 2026-11-09): the probe while the helper's
+    # own rtp or rtsp file plays. The lists are spelled out, not taken from
+    # the helper, so the same file reads red on the code before the fix for
+    # the behaviour and not for a missing name.
+    RTP_PAIR = {"format_whitelist": "rtp,mpegts", "protocol_whitelist": "rtp,udp"}
+    RTSP_PAIR = {"format_whitelist": LISTS["format_whitelist"],
+                 "protocol_whitelist": LISTS["protocol_whitelist"] + ",rtp,udp"}
+    SETTLED = {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": False}
+
+    def test_d_host_24_a_probe_while_the_helpers_own_rtp_file_plays_changes_nothing(self):
+        """The helper's own loadfile of an rtp:// address leaves that file's
+        two lists in the map for as long as the file plays (D-HOST-23). A
+        probe then read a changed player: `migrated`, the mark, the pins
+        written over the lists, and a reload by the shell at every reattach
+        (MEASURED on a real player by both rechecks of D-HOST-23's build).
+        Two probes in a row now answer that nothing had to change, write
+        nothing to the map and leave no mark; the same for an rtsp file's
+        wider protocol list."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        for path, pair in (("rtp://239.255.0.2:5006", self.RTP_PAIR), ("rtsp://cam.example.test/live", self.RTSP_PAIR)):
+            held = dict(pair, tls_verify="1", live_start_index="-1")
+            server = self.start_current(props={"path": path, "idle-active": False, "demuxer-lavf-o": dict(held)})
+            try:
+                for _ in range(2):
+                    code, payload, stdout, stderr = self.probe()
+                    self.assertEqual(code, 0, stderr)
+                    self.assertEqual(payload["tls"], self.SETTLED, path)
+                    self.assertIs(payload["idle"], False)
+                self.assertEqual([c for c in server.commands if c[:2] == ["change-list", "demuxer-lavf-o"]], [])
+                self.assertEqual([c for c in server.commands if c[:2] == ["set_property", "tls-verify"]], [])
+                self.assertNotIn(self.MARK, server.user_data)
+                self.assertEqual(server.props["demuxer-lavf-o"], held)
+            finally:
+                server.close()
+                self.server = None
+
+    def test_d_host_24_the_playing_address_is_read_for_its_scheme_and_printed_nowhere(self):
+        """J18. The probe never read `path` into the shell, because it is a
+        credentialed URL; it is asked now only when a list is not its pin,
+        its scheme is taken, and nothing of it reaches the reply or the
+        journal, whether the lists are accepted or migrated."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        rows = (("rtsp://qqqqqq:zzzzzz@cam.example.test:8554/live/kkkkkk", self.RTSP_PAIR, False, True),
+                ("rtp://qqqqqq@239.255.0.2:5006?sources=10.9.8.7", self.RTP_PAIR, False, True),
+                ("https://qqqqqq:zzzzzz@cdn.example.test/live/kkkkkk.m3u8", self.RTP_PAIR, True, True),
+                # Lists that are no load's of the helper's decide nothing by
+                # the address, so it is not asked for.
+                ("rtp://qqqqqq@239.255.0.2:5006?sources=10.9.8.7", dict(self.RTP_PAIR, protocol_whitelist="rtp,udp,tcp"),
+                 True, False),
+                ("rtsp://qqqqqq:zzzzzz@cam.example.test:8554/live/kkkkkk",
+                 dict(self.RTP_PAIR, format_whitelist=LISTS["format_whitelist"]), True, False))
+        for path, lists, migrated, asked in rows:
+            server = self.start_current(props={"path": path, "idle-active": False,
+                                               "demuxer-lavf-o": dict(lists, tls_verify="1")})
+            try:
+                code, payload, stdout, stderr = self.probe()
+                self.assertEqual(code, 0, stderr)
+                self.assertEqual(payload["tls"], dict(self.SETTLED, migrated=migrated), path)
+                self.assertEqual(["get_property", "path"] in [list(c) for c in server.commands], asked, path)
+                self.assertNotIn("path", payload)
+                for secret in ("qqqqqq", "zzzzzz", "kkkkkk", "cam.example.test", "cdn.example.test", "239.255.0.2",
+                               "10.9.8.7", "8554"):
+                    self.assertNotIn(secret, stdout + stderr, secret)
+            finally:
+                server.close()
+                self.server = None
+        # A player that holds the pins is not asked for it at all.
+        server = self.start_current(props={"path": rows[1][0], "idle-active": False})
+        code, payload, _, stderr = self.probe()
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(payload["tls"], self.SETTLED)
+        self.assertNotIn(["get_property", "path"], [list(c) for c in server.commands])
+
+    def test_d_host_24_lists_that_are_not_the_playing_files_own_are_still_migrated(self):
+        """The acceptance is exact (J17): the rtp lists while another kind of
+        file plays or nothing does, one list of each kind, or a wider list
+        are a changed player, as before: the probe writes the pins, marks the
+        player and says `migrated`."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        mixes = ({"format_whitelist": LISTS["format_whitelist"], "protocol_whitelist": "rtp,udp"},
+                 {"format_whitelist": "rtp,mpegts", "protocol_whitelist": LISTS["protocol_whitelist"]})
+        rows = [("https://cdn.example.test/live/1.m3u8", self.RTP_PAIR), ("udp://239.255.0.1:5004", self.RTP_PAIR),
+                (None, self.RTP_PAIR), (None, self.RTSP_PAIR), ("rtsp://cam.example.test/live", self.RTP_PAIR),
+                ("rtp://239.255.0.2:5006", self.RTSP_PAIR), ("rtp://239.255.0.2:5006", mixes[0]),
+                ("rtp://239.255.0.2:5006", mixes[1]),
+                ("rtp://239.255.0.2:5006", dict(self.RTP_PAIR, protocol_whitelist="rtp,udp,tcp"))]
+        for path, lists in rows:
+            props = {"demuxer-lavf-o": dict(lists, tls_verify="1")}
+            if path is not None:
+                props.update({"path": path, "idle-active": False})
+            server = self.start_current(props=props)
+            try:
+                code, payload, _, stderr = self.probe()
+                self.assertEqual(code, 0, stderr)
+                self.assertEqual(payload["tls"], dict(self.SETTLED, migrated=True), (path, lists))
+                self.assertEqual(server.props["demuxer-lavf-o"], dict(LISTS, tls_verify="1"))
+                self.assertEqual(server.user_data.get(self.MARK), "migrated")
+            finally:
+                server.close()
+                self.server = None
+
+    def test_d_host_24_something_else_is_migrated_and_the_playing_files_lists_stay(self):
+        """J20: with the rtp file's own lists in the map and `rtp_flags`
+        beside them (or certificates not verified), the probe removes the
+        key and sets the flag as it always did, marks the player and says
+        `migrated`, and leaves the two lists as the file's load set them."""
+        os.makedirs(self.runtime, 0o700)
+        self.sleeper()
+        held = dict(self.RTP_PAIR, tls_verify="1", live_start_index="-1")
+        for extra, props in (({"rtp_flags": "4"}, {}), ({"HTTP_PROXY": "http://p.test:3128"}, {}),
+                             ({"PROTOCOL_WHITELIST": LISTS["protocol_whitelist"]}, {}), ({}, {"tls-verify": False})):
+            props = dict(props, **{"path": "rtp://239.255.0.2:5006", "idle-active": False,
+                                   "demuxer-lavf-o": dict(held, **extra)})
+            server = self.start_current(props=props)
+            try:
+                code, payload, stdout, stderr = self.probe()
+                self.assertEqual(code, 0, stderr)
+                self.assertEqual(payload["tls"], dict(self.SETTLED, migrated=True), extra)
+                self.assertEqual(server.props["demuxer-lavf-o"], held)
+                self.assertIs(server.props["tls-verify"], True)
+                self.assertEqual([c for c in server.commands if c[:3] == ["change-list", "demuxer-lavf-o", "append"]], [])
+                for key in extra:
+                    self.assertIn(["change-list", "demuxer-lavf-o", "remove", key], server.commands)
+                self.assertEqual(server.user_data.get(self.MARK), "migrated")
+            finally:
+                server.close()
+                self.server = None
+
     def test_a_set_that_does_not_take_is_reported_unsafe_rather_than_hidden(self):
         """What the shell turns into a stop. The reply carries the readings it
         actually ended up with, so `migrated: True` with an unsafe reading is
