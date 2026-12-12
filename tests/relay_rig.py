@@ -187,7 +187,14 @@ green):
        `demuxer-lavf-o=rtsp_flags=listen`: the key is still in the map at
        the load, the load fails, a second load with mpv's log tapped ends at
        tcp's range refusal, and no LISTEN socket appears on the channel's
-       port from before the start until after the stop. And once more with
+       port from before the start until after the stop. That second load is
+       made on a player this rig has set `idle=yes` on over its own IPC
+       (F-HARNESS-156, 2026-12-12): a failed load ends a player started
+       `--idle=once`, and mpv hands a client the log lines it has not yet
+       sent only until that client's shutdown, so the load's two error
+       lines were lost whenever the player's end overtook them (MEASURED:
+       the socket closed 1 ms after the lines on an idle machine, and 2 of
+       10 taps read to their end under load held neither). And once more with
        an mpv.conf line holding both keys,
        `demuxer-lavf-o=rtsp_flags=listen,listen_timeout=5` (the settle of
        round 3's recheck, the lead's call G12): the helper's half of the
@@ -224,11 +231,26 @@ green):
        sends nothing and lists restored are asserted on every route, the
        route seen is PRINTED (file-format), and the two checks that hold
        only on the rtp demuxer's route (no damage line with a header
-       extension, the plain load refused) say so and are asserted there
+       extension, the plain load refused) say so and are asserted there.
+       D-HOST-24 and D-PLY-110 (2026-12-12; the lead's calls J17 to J21
+       under the owner's standing authority of 2026-11-09), in the same
+       case: while the rtp channel plays, two `player probe` runs of the
+       helper each answer that nothing had to change (`tls.migrated` false,
+       0 pins not held), the map's lists are still the file's own, the
+       player carries no `migrated` mark, and it still plays on the same
+       two sockets, where the probe had read the file's own lists as a
+       changed player, written the pins over them and marked it. The
+       control that the acceptance is exact: ANOTHER client widens the
+       protocol list by one name, and the next probe answers `migrated`
+       and leaves the pinned lists. Back on the udp channel a probe
+       answers that nothing had to change, on the pins. And the same rtp
+       address written `RTP://` in the playlist plays: the player is handed
+       `rtp://` and the rest as written, and holds the rtp file's own lists
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-       [--only R27]   that case alone, for work on it: the scenario never
-                      passes it, and its count is far below the gate's floor
+       [--only R26|R27]   that case alone, for work on it: the scenario
+                      never passes it, and its count is far below the gate's
+                      floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
 ip is missing or the namespace cannot be made. Stdlib only.
 """
@@ -832,6 +854,8 @@ def routes(names: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
     chan("R27 udp", "udp://%s:%d" % R27_UDP)
     chan("R27 rtp", "rtp://%s:%d" % R27_RTP)
     chan("R27 rtp extension", "rtp://%s:%d" % R27_EXT)
+    # D-PLY-110: the same rtp address, its scheme written in capitals.
+    chan("R27 rtp capitals", "RTP://%s:%d" % R27_RTP)
     # R19: the local playlist on the LAN.
     lan = []
     R["lan", "/r19/v.m3u8"] = live_route(LAN + "/m/ts/", ts)
@@ -961,6 +985,30 @@ class Rig:
             args += ["--scope", "all", "--since", "1"]
         _, reply, _ = self.helper_run(args)
         return reply or {}
+
+    def probe(self) -> dict | None:
+        """The helper's `player probe` of this rig's player, as the shell
+        runs it at a reattach, without an owner claim: its `tls` object, or
+        None when the reply carries none."""
+        _, reply, _ = self.helper_run(["player", "probe", "--socket", self.sock, "--ipc-timeout", "3"])
+        tls = (reply or {}).get("tls")
+        return tls if isinstance(tls, dict) else None
+
+    def keep_past_a_failed_load(self) -> bool:
+        """Set `idle=yes` on this rig's player over the rig's own IPC, and
+        say whether it reads back. F-HARNESS-156 (2026-12-12): the helper
+        starts the player `--idle=once`, so a failed load ends it, and mpv
+        hands an IPC client the log lines it has not yet sent only until
+        that client's shutdown event. MEASURED on mpv 0.42.0: the socket
+        closed 1 ms after the failed load's last line on an idle machine;
+        with four busy processes beside the rig, 2 of 10 taps read to
+        their end held none of the load's error lines, and 10 of 10 held
+        them on a player kept this way. So a check that READS such a load's
+        log keeps the player first. Nothing the helper reads back names
+        `idle`, and the load itself is made the same way."""
+        self.ipc("set_property", "idle", "yes")
+        ok, value = self.ipc("get_property", "idle")
+        return bool(ok) and value is True
 
     def stop(self) -> None:
         self.helper_run(["player", "stop", "--socket", self.sock], timeout=60)
@@ -1286,7 +1334,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
-    ap.add_argument("--only", default="", choices=("", "R27"))
+    ap.add_argument("--only", default="", choices=("", "R26", "R27"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1320,6 +1368,9 @@ def main() -> int:
         if opts.only == "R27":
             rig.parse("pub")
             r27(rig)
+        elif opts.only == "R26":
+            rig.parse("pub")
+            r26(rig)
         else:
             cases(rig, playlists)
     finally:
@@ -2034,7 +2085,11 @@ def r26_player(rig: Rig, label: str, extra: tuple, value: str, gone: str) -> Non
     are read on a second player: started on a direct stream, its map read
     once the start's read-back has run, mpv's log tapped, and zapped to the
     same rtsp channel. Without that log the empty port alone would fail the
-    load (connection refused), flag or no flag. `gone` names a key the
+    load (connection refused), flag or no flag. That second player is kept
+    past the failed load (Rig.keep_past_a_failed_load, F-HARNESS-156), and
+    the wait is for the two lines the check counts, bounded: on a player
+    that ends with the load, mpv dropped them whenever its shutdown came
+    first, and no wait brings back a line it never sent. `gone` names a key the
     caller's mpv.conf line also set and the read-back must have removed,
     asked by the key's ASCII fold, which is how FFmpeg's dictionary finds
     it; empty when the line set none."""
@@ -2057,13 +2112,19 @@ def r26_player(rig: Rig, label: str, extra: tuple, value: str, gone: str) -> Non
         named = [k for k in demuxer if fold(k) == gone] if ok and isinstance(demuxer, dict) else None
         rig.check("%s: the map holds no key whose ASCII-folded form is %s once the start's read-back has run"
                   % (label, gone), named == [], "it holds %r" % (named if named is not None else "nothing readable"))
+    kept = rig.keep_past_a_failed_load()
     tap = LogTap(rig.sock)
-    rig.check("%s premise: mpv's log is tapped over its IPC" % label, tap.ok)
+    rig.check("%s premise: mpv's log is tapped over its IPC, on a player this rig keeps past a failed load"
+              " (idle=yes reads back)" % label, tap.ok and kept, "tapped %s, kept %s" % (tap.ok, kept))
     zapped = rig.zap("pub", "R26 rtsp nobody serves")
 
     def told() -> bool:
         with LOCK:
-            return bool(range_refusal(tap.lines))
+            return bool(range_refusal(tap.lines)) and any("Unable to open RTSP for listening" in line
+                                                          for line in tap.lines)
+    # For both lines the check counts, or until the player is gone (it
+    # should not go: a player that left anyway is read as it is, and its
+    # tap to the end of what mpv sent).
     wait_until(lambda: told() or not rig.alive(), 10)
     time.sleep(0.5)
     lines = tap.stop()
@@ -2539,6 +2600,45 @@ def r27_steps(rig: Rig, label: str, census: SocketCensus, udp_url: str, rtp_url:
     rig.check("%s: from the zap on the player held no socket but the udp channel's own and that pair" % label,
               bool(seen) and seen <= (rtp_pair | udp_one), "it held %s" % show(seen))
 
+    # B2 (D-HOST-24, 2026-12-12): the helper's own probe while the rtp
+    # channel plays, twice, as the shell runs it at a reattach. It read the
+    # file's own lists as two pins not held, wrote the pins over them,
+    # marked the player and answered `migrated`. Placed after B's own
+    # checks: on a helper that still does that, nothing above is spoiled.
+    settled = {"verify": True, "optionCount": 0, "unpinned": 0, "migrated": False}
+    probes = [rig.probe() for _ in range(2)]
+    rig.check("%s: two helper probes while the rtp channel plays each answer that nothing had to change"
+              " (tls.migrated false, certificates verified, no stream option, 0 pins not held)" % label,
+              probes == [settled, settled], "they answered %r" % (probes,))
+    lists = r27_lists(rig)
+    rig.check("%s: after those probes the map's lists are still the rtp file's own" % label,
+              lists == ("rtp,mpegts", "rtp,udp"), "it holds %r" % (lists,))
+    ok, word = rig.ipc("get_property", "user-data/omarchy-iptv-tls")
+    rig.check("%s: and the player carries no `migrated` mark" % label, not (ok and word == "migrated"),
+              "user-data/omarchy-iptv-tls reads %r" % (word,))
+    steady = time.monotonic()
+    still = rig.playing()
+    during = census.since(steady)
+    rig.check("%s: and the rtp channel still plays (time-pos moves), on the same two group-bound UDP sockets"
+              % label, still and bool(during) and all(held == rtp_pair for held in during),
+              "plays %s; it held %s" % (still, "; then ".join(show(held) for held in during[:4])))
+    # The control: the acceptance is exact. ANOTHER client widens the
+    # protocol list by one name while the rtp file plays; the next probe
+    # must read a changed player. (The file that is open keeps what it was
+    # opened with, so the channel plays on.)
+    sent, _ = rig.ipc("change-list", "demuxer-lavf-o", "append", "protocol_whitelist=rtp,udp,tcp")
+    widened = r27_lists(rig)
+    tls = rig.probe()
+    after = r27_lists(rig)
+    ok, word = rig.ipc("get_property", "user-data/omarchy-iptv-tls")
+    rig.check("%s control: with the protocol list widened by another client (it read %r), the next probe answers"
+              " migrated true, leaves the pinned lists in the map and marks the player"
+              % (label, widened[1] if widened else None),
+              bool(sent) and widened is not None and widened[1] == "rtp,udp,tcp"
+              and tls == dict(settled, migrated=True) and pins is not None and after == pins
+              and ok and word == "migrated",
+              "sent %s; the probe answered %r; the map holds %r; the mark reads %r" % (bool(sent), tls, after, word))
+
     # C: the helper's zap back to the udp channel.
     on_udp("after the rtp zap") if not rig.alive() else None
     zapped = rig.zap("pub", "R27 udp")
@@ -2547,6 +2647,12 @@ def r27_steps(rig: Rig, label: str, census: SocketCensus, udp_url: str, rtp_url:
     lists = r27_lists(rig)
     rig.check("%s: after the rtp file the map reads the pinned lists again" % label,
               pins is not None and lists == pins, "it holds %r" % (lists,))
+    # D-HOST-24: and a probe there, on the pins, has nothing to change (the
+    # helper's load cleared the mark the control left).
+    tls = rig.probe()
+    rig.check("%s: back on the udp channel a probe answers that nothing had to change, and the map still reads the"
+              " pinned lists" % label, tls == settled and pins is not None and r27_lists(rig) == pins,
+              "it answered %r; the map holds %r" % (tls, r27_lists(rig)))
 
     # D: a stream whose RTP header carries an extension.
     tap = LogTap(rig.sock)
@@ -2605,10 +2711,30 @@ def r27_steps(rig: Rig, label: str, census: SocketCensus, udp_url: str, rtp_url:
     plays = (zapped or {}).get("ok") is True and rig.playing()
     rig.check("%s: zapped to again, the rtp channel plays" % label, plays, "got %s" % code(zapped))
 
+    # F2 (D-PLY-110, 2026-12-12): the same address written `RTP://` in the
+    # playlist. The gate admitted it and gave it the rtp load's lists, and
+    # the player, which compares a scheme exactly, could not open it.
+    on_udp("after the second rtp zap") if not rig.alive() else None
+    zapped = rig.zap("pub", "R27 rtp capitals")
+    plays = (zapped or {}).get("ok") is True and rig.playing()
+    ok, handed = rig.ipc("get_property", "path")
+    rig.check("%s: the rtp channel written RTP:// plays (time-pos moves), handed to the player as rtp:// with the"
+              " rest of the address as written" % label, plays and ok and handed == rtp_url,
+              "got %s; plays %s; the player's path reads %r; player alive %s"
+              % (code(zapped), plays, handed if ok else None, bool(rig.alive())))
+    lists = r27_lists(rig)
+    tls = rig.probe() if rig.alive() else None
+    rig.check("%s: and it holds the rtp file's own lists, which a probe leaves alone (tls.migrated false)" % label,
+              lists == ("rtp,mpegts", "rtp,udp") and tls == settled and r27_lists(rig) == lists,
+              "it holds %r; the probe answered %r" % (lists, tls))
+
     # G: a plain load of the same rtp address, with no per-file options, is
-    # refused against the pinned lists. A failed load ends this player.
+    # refused against the pinned lists. A failed load ends a player started
+    # `--idle=once`, and its last log lines with it (F-HARNESS-156), so the
+    # rig keeps this one past the load and waits for the line it counts.
     if not rig.alive():
-        on_udp("after the second rtp zap")
+        on_udp("after the RTP:// zap")
+    kept = rig.keep_past_a_failed_load()
     tap = LogTap(rig.sock)
     since = time.monotonic()
     sent, _ = rig.ipc("loadfile", rtp_url)
@@ -2618,14 +2744,16 @@ def r27_steps(rig: Rig, label: str, census: SocketCensus, udp_url: str, rtp_url:
             return any("not on whitelist" in line for line in tap.lines)
     wait_until(lambda: refused_line() or not rig.alive(), 10)
     time.sleep(0.5)
-    moving = bool(rig.alive()) and rig.playing(3.0)
+    ok, idle = rig.ipc("get_property", "idle-active")
+    moving = bool(rig.alive()) and not (ok and idle is True) and rig.playing(3.0)
     lines = tap.stop()
     refusal = [line for line in lines if "not on whitelist" in line]
     if route in ("rtp", None):
         rig.check("%s: another client's plain loadfile of the same rtp address, with no per-file options, is refused"
                   " against the pinned lists and does not play" % label,
-                  tap.ok and bool(sent) and bool(refusal) and not moving,
-                  "sent %s; %d whitelist line(s) of %d; time-pos moving %s" % (bool(sent), len(refusal), len(lines), moving))
+                  tap.ok and kept and bool(sent) and bool(refusal) and not moving,
+                  "sent %s; kept past a failed load %s; %d whitelist line(s) of %d; time-pos moving %s"
+                  % (bool(sent), kept, len(refusal), len(lines), moving))
     else:
         rig.check("%s: (not asserted on this route: file-format %r, an mpv whose stream layer opens rtp itself; the"
                   " plain load logged %d whitelist line(s) and time-pos moving reads %s)"
