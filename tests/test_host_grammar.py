@@ -77,7 +77,7 @@ class TablesTest(unittest.TestCase):
                           len(TABLES["b1"])), (19, 26, 301, 27))
         kinds = {c.get("why") for c in FIXTURE["vectors"] if not c["ok"]}
         self.assertTrue({"fold_host", "fold_userinfo", "bracket", "literal", "host", "port_text", "port_range",
-                         "case_fold"} <= kinds)
+                         "case_fold", "literal_dot"} <= kinds)
         self.assertEqual((len(TABLES["caseFoldRanges"]), len(expand(TABLES["caseFoldRanges"])), len(FIXTURE["streams"])),
                          (14, 67, 6))
         self.assertGreaterEqual(sum(1 for c in FIXTURE["vectors"] if c["ok"]), 10)
@@ -369,6 +369,42 @@ class VectorTest(unittest.TestCase):
         self.assertEqual((ok["ok"], target, auth), (True, "http://cdn.test/get.php", "u:p" + chr(0xFF1A) + "w"))
         self.assertEqual(helper.split_userinfo("http://u:p%3Aw@cdn.test/get.php")[1], "u:p:w")
         self.assertFalse(helper.validate_source_url("http://u:p" + chr(0xFF1A) + "w@cdn.test/get.php")["ok"])
+
+
+class LiteralDotTest(unittest.TestCase):
+    """D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot is an
+    address to host_class and a name to glibc's resolver (measured there
+    with AI_NUMERICHOST, which looks nothing up), so no reader of a host
+    name accepts it; a name that only ends in a number, and the literal
+    itself, are judged as before."""
+
+    def test_a_literal_followed_by_a_dot_is_refused_and_its_neighbours_are_not(self):
+        got = [(c["host"], helper.host_name_refused(c["host"])) for c in FIXTURE["literalDot"]]
+        self.assertEqual(got, [(c["host"], c["refused"]) for c in FIXTURE["literalDot"]])
+        self.assertEqual((sum(1 for c in FIXTURE["literalDot"] if c["refused"]),
+                          sum(1 for c in FIXTURE["literalDot"] if not c["refused"])), (10, 12))
+
+    def test_every_refused_shape_is_one_the_helper_reads_as_an_address(self):
+        """The rule is the disagreement itself: each refused host is a
+        literal to host_class with its dot, and each accepted host that
+        ends in a dot is not."""
+        for case in FIXTURE["literalDot"]:
+            if case["host"].endswith(".") and case["host"] != "localhost.":
+                self.assertEqual(helper.host_class(case["host"]) != "", case["refused"], case["host"])
+
+    def test_the_validator_says_why_and_names_nothing(self):
+        vectors = [c for c in FIXTURE["vectors"] if c.get("why") == "literal_dot"]
+        self.assertEqual(len(vectors), 5)
+        for case in vectors:
+            result = helper.validate_source_url(case["input"])
+            self.assertEqual((result["ok"], result["message"]),
+                             (False, "URL host is an address followed by a dot; remove the dot"), case["input"])
+
+    def test_the_connection_layers_sentence_names_the_shape(self):
+        with self.assertRaises(helper.HelperError) as caught:
+            helper.refuse_host_name("127.0.0.1.:8080", True)
+        self.assertIn("an address followed by a dot", str(caught.exception))
+        self.assertNotIn("127", str(caught.exception))
 
 
 class StateReaderTest(unittest.TestCase):
@@ -890,6 +926,9 @@ STREAMS = [
 # channel addresses whose host holds a code point the idna codec's case
 # folding writes as another name, a udp source entry among them.
 STREAMS += [(url, "D-SINK-119") for url in FIXTURE["streams"]]
+# D-SINK-129 (2026-12-12): channel addresses whose host, or whose udp source
+# entry, is an IPv4 literal followed by a dot.
+STREAMS += [(url, "D-SINK-129") for url in FIXTURE["literalDotStreams"]]
 STREAM_CONTROL = "http://cdn_x.test/live/1.ts"
 
 

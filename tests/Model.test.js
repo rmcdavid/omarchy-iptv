@@ -10118,6 +10118,15 @@ checkCall("D-SINK-117: of the ASCII characters a host name holds only a letter, 
   const accepted = GRAMMAR.tables.asciiFolds.filter(h => Model.validateSourceUrl("http://a" + String.fromCodePoint(parseInt(h, 16)) + "b.test/").ok)
   return [kept.join(""), accepted]
 }, [GRAMMAR_ASCII.split("").sort().join(""), []])
+// D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot, which the
+// helper read as the address and the system resolver reads as a name. The
+// shared fixture's `literalDot` hosts, as the helper's host_name_refused
+// judges them (tests/test_host_grammar.py), and the sentence the form says.
+checkCall("D-SINK-129: an IPv4 literal followed by a dot is no host name, a name ending in a number and the literal itself are judged as before, and the form says to remove the dot",
+  () => [GRAMMAR.literalDot.map(c => [c.host, modelFn("hostNameRefused")(c.host)]),
+    Model.validateSourceUrl("http://127.0.0.1./get.php").message, Model.validateSourceUrl("http://qqqqqq:zzzzzz@192.168.1.5.:8080/get.php").message],
+  [GRAMMAR.literalDot.map(c => [c.host, c.refused]), "Remove the dot after the address", "Remove the dot after the address"])
+
 checkCall("D-SINK-115, D-SINK-116, D-SINK-117: every vector of the shared host-grammar fixture reads as it says, and every refusal says why as the helper's read_authority does", () =>
   GRAMMAR.vectors.map(c => {
     const r = Model.validateSourceUrl(c.input, c.origin ? { origin: c.origin } : undefined)

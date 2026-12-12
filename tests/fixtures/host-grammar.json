@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest.",
+ "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache.",
  "tables": {
   "delimiterFolds": [
    "2047",
@@ -2172,6 +2172,55 @@
    "url": "http://cdn.test/a\u180eb.m3u",
    "host": "cdn.test",
    "note": "D-SINK-118: U+180E in a path; Qt's engine matched no `[\\s\\S]` at it and refused the address as having no scheme"
+  },
+  {
+   "input": "http://127.0.0.1./get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "literal_dot",
+   "note": "D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot: the helper read the address, the resolver would look the name up"
+  },
+  {
+   "input": "http://qqqqqq:zzzzzz@192.168.1.5.:8080/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "literal_dot",
+   "note": "D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot: the helper read the address, the resolver would look the name up"
+  },
+  {
+   "input": "https://93.184.216.34./get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "literal_dot",
+   "note": "D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot: the helper read the address, the resolver would look the name up"
+  },
+  {
+   "input": "http://2130706433./get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "literal_dot",
+   "note": "D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot: the helper read the address, the resolver would look the name up"
+  },
+  {
+   "input": "http://0X7F.1./get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "literal_dot",
+   "note": "D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot: the helper read the address, the resolver would look the name up"
+  },
+  {
+   "input": "http://cdn.5./get.php",
+   "ok": true,
+   "url": "http://cdn.5./get.php",
+   "host": "cdn.5.",
+   "note": "D-SINK-129 (2026-12-12): a name whose last label is a number, with its root dot: no reader takes it for an address, so it stays a name"
+  },
+  {
+   "input": "http://1.2.3.4.5./get.php",
+   "ok": true,
+   "url": "http://1.2.3.4.5./get.php",
+   "host": "1.2.3.4.5.",
+   "note": "D-SINK-129 (2026-12-12): five numeric labels are no address in any reading"
   }
  ],
  "connection": [
@@ -2288,6 +2337,42 @@
    "withPort": false,
    "refused": true,
    "note": "an invisible character"
+  },
+  {
+   "host": "127.0.0.1.",
+   "withPort": false,
+   "refused": true,
+   "note": "D-SINK-129 (2026-12-12): a loopback literal and a dot"
+  },
+  {
+   "host": "127.0.0.1.:8080",
+   "withPort": true,
+   "refused": true,
+   "note": "D-SINK-129 (2026-12-12): the same before a port"
+  },
+  {
+   "host": "127.0.0.1.",
+   "withPort": true,
+   "refused": true,
+   "note": "D-SINK-129 (2026-12-12): the same where a port may follow"
+  },
+  {
+   "host": "239.255.0.2.:5006",
+   "withPort": true,
+   "refused": true,
+   "note": "D-SINK-129 (2026-12-12): a multicast literal and a dot"
+  },
+  {
+   "host": "127.0.0.1:8080",
+   "withPort": true,
+   "refused": false,
+   "note": "D-SINK-129 (2026-12-12): the literal itself"
+  },
+  {
+   "host": "cdn.5.:8080",
+   "withPort": true,
+   "refused": false,
+   "note": "D-SINK-129 (2026-12-12): a name with its root dot"
   }
  ],
  "stateReaders": [
@@ -2422,6 +2507,23 @@
    "url": "http://qqqqqq:zzzzzz@\u03b1\u03c2\u4e2d.test/get.php",
    "note": "D-SINK-118, D-SINK-119 (the recheck of the case-fold record, 2026-11-17, lane-r5bound2): `state source add` of alpha, capital sigma, then a CJK ideograph, which is not cased, on 0.19.1 stored the final sigma (measured on 9e006be): dropped",
    "kept": false
+  },
+  {
+   "url": "http://192.168.1.5./get.php",
+   "note": "D-SINK-129 (2026-12-12): a stored source whose host is a literal followed by a dot: dropped (the lead's call)",
+   "kept": false
+  },
+  {
+   "url": "http://192.168.1.5/get.php",
+   "note": "D-SINK-129 (2026-12-12): the literal itself: kept",
+   "kept": true
+  },
+  {
+   "url": "http://cdn.test/get.php?d129",
+   "epgUrl": "http://93.184.216.34./guide.xml",
+   "note": "D-SINK-129 (2026-12-12): a kept source whose guide URL's host is a literal followed by a dot: the guide URL is cleared",
+   "kept": true,
+   "epgKept": false
   }
  ],
  "streams": [
@@ -2716,5 +2818,103 @@
     "local file"
    ]
   ]
- }
+ },
+ "literalDot": [
+  {
+   "host": "127.0.0.1.",
+   "refused": true
+  },
+  {
+   "host": "239.255.0.2.",
+   "refused": true
+  },
+  {
+   "host": "10.0.0.1.",
+   "refused": true
+  },
+  {
+   "host": "127.1.",
+   "refused": true
+  },
+  {
+   "host": "2130706433.",
+   "refused": true
+  },
+  {
+   "host": "0x7f000001.",
+   "refused": true
+  },
+  {
+   "host": "0X7F.1.",
+   "refused": true
+  },
+  {
+   "host": "0177.0.0.1.",
+   "refused": true
+  },
+  {
+   "host": "1.",
+   "refused": true
+  },
+  {
+   "host": "0x.",
+   "refused": true
+  },
+  {
+   "host": "127.0.0.1",
+   "refused": false
+  },
+  {
+   "host": "239.255.0.2",
+   "refused": false
+  },
+  {
+   "host": "127.1",
+   "refused": false
+  },
+  {
+   "host": "cdn.test.",
+   "refused": false
+  },
+  {
+   "host": "cdn.5.",
+   "refused": false
+  },
+  {
+   "host": "1.2.3.4.5.",
+   "refused": false
+  },
+  {
+   "host": "256.1.1.1.",
+   "refused": false
+  },
+  {
+   "host": "1.2.3.256.",
+   "refused": false
+  },
+  {
+   "host": "09.1.1.1.",
+   "refused": false
+  },
+  {
+   "host": "a.1.",
+   "refused": false
+  },
+  {
+   "host": "127.0.0.1..",
+   "refused": false
+  },
+  {
+   "host": "localhost.",
+   "refused": false
+  }
+ ],
+ "literalDotStreams": [
+  "rtp://239.255.0.2.:5006",
+  "udp://239.255.0.1.:5004",
+  "udp://239.0.0.1:1234?sources=10.0.0.1.",
+  "http://127.0.0.1./1.ts",
+  "rtsp://192.168.1.9.:554/live",
+  "http://qqqqqq:zzzzzz@93.184.216.34./1.ts"
+ ]
 }

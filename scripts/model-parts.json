@@ -1034,6 +1034,7 @@
         "AUTHORITY_MESSAGE_CODES",
         "NON_ASCII_RE",
         "hostNameRefused",
+        "literalBeforeDot",
         "hostNameRefusedAsWritten",
         "cutQueryAndFragment",
         "ENCODE_SENTENCE",

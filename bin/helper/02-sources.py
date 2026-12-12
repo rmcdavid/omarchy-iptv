@@ -367,9 +367,15 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     Greek letters with a subscript iota), so `stra<U+00DF>e.test`, which the
     codec writes as `strasse.test`, is refused where it stood as a
     residual. Asked as written, after the look-alike table; the fold
-    produces none of them from a code point no table refuses."""
+    produces none of them from a code point no table refuses.
+
+    D-SINK-129 (2026-12-12): and an IPv4 literal followed by one dot
+    (literal_before_dot), which host_class reads as the address and the
+    resolver reads as a name to look up."""
     name = str(text or "")
     if _host_name_refused_as_written(name, with_port):
+        return True
+    if literal_before_dot(name.partition(":")[0] if with_port else name):
         return True
     if name.isascii():
         return False
@@ -383,6 +389,22 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     import unicodedata
     folded = unicodedata.normalize("NFKD", name)
     return folded != name and (folded.count(":") > name.count(":") or _host_name_refused_as_written(folded, with_port))
+
+
+def literal_before_dot(host: str) -> bool:
+    """D-SINK-129 (2026-12-12): is `host` (no port) an IPv4 literal, in any
+    parse_ipv4_literal spelling, followed by one dot? parse_ipv4_literal
+    drops that dot, as the WHATWG parser does, so host_class answers the
+    address's class for `239.255.0.2.`; glibc says the same text is not
+    numeric (measured with AI_NUMERICHOST, which looks nothing up), so a
+    resolver handed it, the player's or this helper's own socket, would
+    look it up as a name. Two readers, two answers: the stream gate judged
+    a multicast literal and the player would have asked a name. No reader
+    of a host name accepts the shape now, and no real name has it: the
+    last label of an absolute name is a top-level domain, never a number.
+    The model's literalBeforeDot (model/sources.mjs) is the validator's half. One endswith for every
+    other host, so a 10,000-channel parse pays nothing."""
+    return len(host) > 1 and host.endswith(".") and parse_ipv4_literal(host.lower()) is not None
 
 
 def _host_name_refused_as_written(name: str, with_port: bool) -> bool:
@@ -538,6 +560,8 @@ AUTHORITY_REFUSALS = {
     # D-SINK-119, the owner's decision of 2026-11-17: a code point of
     # HOST_CASE_FOLD_RANGES, which the IDNA codec writes as another name.
     "case_fold": "URL host holds a character that cannot be part of a host name",
+    # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot.
+    "literal_dot": "URL host is an address followed by a dot; remove the dot",
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
@@ -614,6 +638,11 @@ def read_authority(body: str) -> dict[str, Any]:
         # both mirrors give one reason for a name that holds more than one.
         if not host.isascii() and not _HOST_CASE_FOLDS.isdisjoint(host):
             return refused("case_fold")
+        # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
+        # host_name_refused refuses too, so this decides the sentence and
+        # never the verdict.
+        if literal_before_dot(host):
+            return refused("literal_dot")
         # D-SINK-86: and a name holding what no name may hold
         # (host_name_refused); the bracketed literal above is judged by
         # _ipv6_url_literal instead.
@@ -2050,7 +2079,9 @@ def _plain_authority(netloc: str) -> bool:
     _PLAIN_HOST_CHARS, then at most one colon and a port port_digits
     accepts? str.strip over a set is quote's own idiom for "only these"."""
     host, _, port = netloc.rpartition("@")[2].partition(":")
-    return not host.strip(_PLAIN_HOST_CHARS) and port_digits(port)
+    # D-SINK-129: plain characters spell an IPv4 literal followed by a dot
+    # too, which the readings refuse, so it is no fast accept.
+    return not host.strip(_PLAIN_HOST_CHARS) and port_digits(port) and not literal_before_dot(host)
 
 
 def _stream_name_readings(url: str, netloc: str, scheme: str, params: list[tuple[str, str]] | None = None) -> bool:
@@ -2200,11 +2231,18 @@ def _query_reading_refused(reading: str, judged: set[str] | None = None) -> bool
 
 def _plain_reading(reading: str) -> bool:
     """Reading 3's fast accept: is the reading only _PLAIN_READING_BYTES,
-    plain host characters and commas? No entry of it can be refused: none of
-    those characters is one host_name_refused refuses or folds, and a
-    trimmed entry of them holds no colon. A shortcut held equal to
+    plain host characters and commas, with no entry that ends in a dot? No
+    entry of it can be refused: none of those characters is one
+    host_name_refused refuses or folds, a trimmed entry of them holds no
+    colon, and an entry that does not end in a dot is no literal followed
+    by one (D-SINK-129). A shortcut held equal to
     _query_entries_refused over every code point (ReadingShortcutTest, the
     dev branch's D-SINK-87 suite), not a second rule."""
+    if reading.endswith(".") or ".," in reading:
+        # D-SINK-129: an entry that ends in a dot may be an IPv4 literal
+        # followed by one, which host_name_refused refuses; the judgment
+        # with no shortcut decides.
+        return False
     return reading.isascii() and not reading.encode("ascii").translate(None, _PLAIN_READING_BYTES)
 
 

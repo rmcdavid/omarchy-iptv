@@ -1090,7 +1090,10 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # On a model without the word, three of the four red and two older checks
 # with them, the vector's argv check green on both sides by construction
 # (docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4399}
+# 4399 -> 4400 on 2026-12-12 (D-SINK-129, the daily run): the shared
+# fixture's literalDot hosts through Model.hostNameRefused and the form's
+# sentence; red on dev's model with two older fixture checks.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -1957,7 +1960,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4399}
 # uncounted. Each red on a mutant of its decision, the lane's and the tests
 # recheck's (docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42",
 # "The two rechecks and the lead's settle").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3449}
+# 3449 -> 3453 on 2026-12-12 (D-SINK-129, the daily run): LiteralDotTest's
+# four in test_host_grammar, an IPv4 literal followed by a dot refused by
+# the host-name predicate, said by the validator and by the connection
+# layer; red on dev's code, where nine of that file's tests were
+# (docs/QA-RESULTS.md, "D-SINK-129: an address followed by a dot").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3453}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -281,6 +281,8 @@ function sourceErrorMessage(code, opts) {
     url_fold_host: "The host holds a character that cannot be part of a host name",
     url_fold_userinfo: "Write a character that reads as /, ?, #, @ or : in a user name or password percent-encoded as its UTF-8 bytes (a fullwidth colon is %EF%BC%9A)",
     url_bracket: "Write [ and ] in a user name or password as %5B and %5D",
+    // D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot.
+    url_literal_dot: "Remove the dot after the address",
     user_control: innerCharSentence("username", false),
     pass_control: innerCharSentence("password", false),
     relative_path: "Use an absolute path (starts with /, not ~)",
@@ -616,8 +618,9 @@ var DELIMITER_FOLDS = [0x2047, 0x2048, 0x2049, 0x2100, 0x2101, 0x2105, 0x2106, 0
 // D-SINK-119, the owner's decision of 2026-11-17: `case_fold`, a host name
 // the helper's idna codec writes as another, shares fold_host's sentence --
 // the character cannot be part of a host name.
+// D-SINK-129 (2026-12-12): `literal_dot`, an IPv4 literal followed by a dot.
 var AUTHORITY_MESSAGE_CODES = { fold_host: "url_fold_host", fold_userinfo: "url_fold_userinfo", bracket: "url_bracket",
-  case_fold: "url_fold_host" }
+  case_fold: "url_fold_host", literal_dot: "url_literal_dot" }
 
 // One index walk over the code units, a surrogate pair read as the one code
 // point it is (a lone surrogate is none of the rule's), so linear (D-PERF-3).
@@ -658,6 +661,7 @@ var NON_ASCII_RE = /[^\x00-\x7f]/
 function hostNameRefused(host) {
   var s = str(host)
   if (hostNameRefusedAsWritten(s)) return true
+  if (literalBeforeDot(s)) return true
   if (!NON_ASCII_RE.test(s)) return false
   // D-SINK-119: a look-alike of the name its NFKC form spells.
   if (hostHoldsNfkcChange(s)) return true
@@ -667,6 +671,18 @@ function hostNameRefused(host) {
   if (hostHoldsCaseFold(s)) return true
   var folded = s.normalize("NFKD")
   return folded !== s && hostNameRefusedAsWritten(folded)
+}
+
+// D-SINK-129 (2026-12-12): is `host` (no port) an IPv4 literal, in any
+// parseIpv4Literal spelling, followed by one dot? parseIpv4Literal drops
+// that dot, so hostClass answers the address's class for `239.255.0.2.`,
+// while the system resolver reads the same text as a name to look up
+// (measured in the helper's half, literal_before_dot). No reader of a host
+// name accepts the shape, and no real name has it: an absolute name's last
+// label is a top-level domain, never a number.
+function literalBeforeDot(host) {
+  var s = str(host)
+  return s.length > 1 && s.charCodeAt(s.length - 1) === 46 && parseIpv4Literal(s) !== -1
 }
 
 // D-SINK-116 and D-SINK-117: an ASCII character outside isHostNameAscii
@@ -1008,7 +1024,7 @@ function validateSourceUrl(text, opts) {
   if (urlSpaceIndex(rest) !== -1) return innerChar()
   var read = readAuthority(rest.substring(2))
   if (!read.ok) {
-    if (read.why === "fold_host" || read.why === "fold_userinfo" || read.why === "bracket" || read.why === "case_fold") {
+    if (Object.prototype.hasOwnProperty.call(AUTHORITY_MESSAGE_CODES, read.why)) {
       var told = fail("invalid")
       told.message = sourceErrorMessage(AUTHORITY_MESSAGE_CODES[read.why], { field: field })
       return told
@@ -1043,7 +1059,7 @@ function validateSourceUrl(text, opts) {
 // `host` lower-cased (an IPv6 literal with its brackets), `port` without
 // its leading zeros ("" for none), `tail` from the first `/`, `?` or `#`
 // on; `why` one of "char", "fold_host", "fold_userinfo", "bracket",
-// "literal_open", "literal", "literal_after", "case_fold", "host", "empty",
+// "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host", "empty",
 // "port_text", "port_range" when not ok. The helper's read_authority is the same
 // reading, held to it by the shared source-urls and host-grammar fixtures.
 // It refuses what the helper's URL library refuses to read, which both
@@ -1104,6 +1120,9 @@ function readAuthority(body) {
     // read_authority does; hostNameRefused refuses it too, so this decides
     // the sentence, never the verdict.
     if (NON_ASCII_RE.test(host) && hostHoldsCaseFold(host)) return refused("case_fold")
+    // D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
+    // hostNameRefused refuses too: the sentence, never the verdict.
+    if (literalBeforeDot(host)) return refused("literal_dot")
     // D-SINK-86: and a name holding what no name may hold (hostNameRefused).
     if (/[:\[\]]/.test(host) || hostNameRefused(host)) return refused("host")
   }
@@ -3305,31 +3324,31 @@ export {
   isHostInvisibleCode, isHostNameAscii, HOST_NFKC_RANGES, isHostNfkcCode,
   hostHoldsNfkcChange, HOST_CASE_FOLD_RANGES, isHostCaseFoldCode,
   hostHoldsCaseFold, DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE,
-  hostNameRefused, hostNameRefusedAsWritten, cutQueryAndFragment,
-  ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD, runHostParts,
-  urlHostWithheld, sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP,
-  plainHttpLine, formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA,
-  lowerHost, validateSourceUrl, readAuthority, normalizeSourceUrl,
-  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
-  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
-  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
-  ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
-  urlPortOf, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
-  FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
-  fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
-  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
-  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
-  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
-  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
-  cutHostParams, hostPortOf, deriveLabel, labelKey, labelTaken, uniqueLabel,
-  labelKeySets, labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver,
-  defaultSourceLabel, validateLabel, selfStoredLabel, labelReadTaken,
-  maskQuery, maskUrl, accessibleStars, hasAddressLineTerminator,
-  hostPortSplit, isZonelessIpv6Literal, ADDRESS_NAME_RE,
-  addressAccessibleHost, LABEL_NAME_RE, labelHost, isDottedQuad,
-  addressAuthoritySplit, addressAtAfterAuthority, sourceHostWithheld,
-  sourceShownHost, addressAuthorityParts, addressAccessibleValue,
-  labelSinkText, labelReadsAsAddress, labelHoldsField,
+  hostNameRefused, literalBeforeDot, hostNameRefusedAsWritten,
+  cutQueryAndFragment, ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY,
+  HOST_WITHHELD, runHostParts, urlHostWithheld, sourceUrlWarning,
+  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
+  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, validateSourceUrl,
+  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
+  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
+  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
+  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
+  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, ownHostMatch, typedHttpHost,
+  FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
+  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
+  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
+  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
+  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
+  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
+  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, deriveLabel,
+  labelKey, labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd,
+  labelKeySetsTake, uniqueLabelOver, defaultSourceLabel, validateLabel,
+  selfStoredLabel, labelReadTaken, maskQuery, maskUrl, accessibleStars,
+  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
+  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
+  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
+  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
+  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
   labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
   labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
   labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,

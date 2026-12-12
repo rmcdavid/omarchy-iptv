@@ -539,7 +539,10 @@ class ReadingShortcutTest(unittest.TestCase):
                         wrong.append(ascii(reading))
         # The 65 plain characters and the comma, in each of the four places:
         # a shortcut that trusted nothing would be red here too.
-        self.assertEqual((accepted, wrong[:8]), (66 * 4, []))
+        # D-SINK-129 (2026-12-12): less the dot in three places, where it
+        # ends an entry (`.`, `10.0.0.1.,10.0.0.2` and `10.0.0.1,.,10.0.0.2`):
+        # an entry that ends in a dot is left to the judgment itself.
+        self.assertEqual((accepted, wrong[:8]), (66 * 4 - 3, []))
 
     def test_the_reading_is_judged_as_with_the_shortcut_off(self):
         judge = helper._query_reading_refused
@@ -557,7 +560,9 @@ class ReadingShortcutTest(unittest.TestCase):
         # form is not themselves. 153 since the owner's decision of
         # 2026-11-17: U+00DF, U+0345 and U+03C2, which the idna codec's case
         # folding writes as other letters (HOST_CASE_FOLD_RANGES).
-        self.assertEqual((wrong[:8], on.count(True)), ([], 153 * 4 + 4))
+        # One more since D-SINK-129 (2026-12-12): `10.0.0.1.,10.0.0.2`,
+        # whose first entry is an IPv4 literal followed by a dot.
+        self.assertEqual((wrong[:8], on.count(True)), ([], 153 * 4 + 4 + 1))
 
 
 class RtpDemuxerReadersTest(unittest.TestCase):
@@ -811,6 +816,12 @@ class CostTest(unittest.TestCase):
                        (self.filled(query, "block=::1&"), 1), (self.filled(query, "sources=::1,::2&block=::2,::1&"), 2)]
         return shapes
 
+    @staticmethod
+    def cut_in_a_literal(url):
+        """D-SINK-129: the two rtp fills whose first 999 bytes end inside an
+        address, after one of its dots (`+192.0.2.` and `10.0.100.`)."""
+        return url.startswith("rtp://") and url.partition("=")[2][:16] in ("+192.0.2.2,+192.", "10.0.0.1,10.0.1.")
+
     def test_a_long_source_list_costs_a_few_calls_per_line(self):
         real_name, real_params = helper.host_name_refused, helper.stream_params
         real_reading, real_decode = helper._query_reading_refused, urllib.parse.unquote_plus
@@ -841,9 +852,17 @@ class CostTest(unittest.TestCase):
                 refusal = helper.stream_entry_refusal(url, {"host": "", "local": True})[0]
                 # Only reading 3 decodes with `+` as a space: each distinct
                 # value once a decode, at most two values here, rtp's twice.
-                got.append((url[:32], len(url) > 4000, refusal, len(names) <= 3, len(params), len(readings),
+                got.append((url[:32], len(url) > 4000, refusal, len(names) <= (110 if self.cut_in_a_literal(url) else 3),
+                            len(params), len(readings),
                             len(decodes) <= 4))
-        self.assertEqual(got, [(url[:32], True, "", True, 1, count, True) for url, count in self.shapes()])
+        # D-SINK-129 (2026-12-12): four rtp lists are refused now, because
+        # the rtp demuxer's 999-byte cut ends each in an IPv4 literal
+        # followed by a dot (cut_in_a_literal), a name to the resolver; the
+        # judgment with no shortcut asks each distinct entry of those 999
+        # bytes once, at most 110 names.
+        self.assertEqual(got, [(url[:32], True, "name" if self.cut_in_a_literal(url) else "", True, 1, count, True)
+                               for url, count in self.shapes()])
+        self.assertEqual(sum(1 for url, _ in self.shapes() if self.cut_in_a_literal(url)), 4)
 
 
 class ParseTest(unittest.TestCase):
