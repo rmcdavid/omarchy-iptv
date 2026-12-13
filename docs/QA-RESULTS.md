@@ -46128,3 +46128,105 @@ not joined in one run.
 
 The gate on the lane's final commit: below, in the lane's report
 (keep18100/build/c/report.md), with its log as gate.log.
+
+## The keep18100 review's defects, settled (lane S1, 2026-12-13)
+
+The lead's calls J53 to J58 (the review of keep18100), on b1f4c834, each
+with its check seen red on the old code first. Every run outside the
+desktop: no window, no player, no name looked up (the helper's network was
+stubbed to raise), HOME and every XDG folder pointed at scratch. Crash
+journal 6 before and 6 after.
+
+Node, `tests/Model.test.js`: 4498 checks, 0 failures on b1f4c834; with the
+new checks and the fixture rows and before the fix, 4511 checks, 12
+failures, every one a new check (the adopt fixture runner failing on the
+J56 rows among them); 4511 checks, 0 failures on the fix.
+
+- J53, D-SRC-84. `adoptActiveSource` answers `keptKey`; the service sets
+  the merge's migration key to `added || keptKey`. The model check: a
+  foreign write that fills Sources holds the migration again and re-parks
+  the pair from the record kept for repair. The service check, through the
+  shipping Service.qml on the host that publishes one write behind: on the
+  old code the record was cut (`kept: [false, false]`), the marker stayed
+  set and nothing was told; now the record is kept, the marker is held and
+  the pair is pending.
+- J54, D-STATE-13. The merge judges the stored pointer over the state its
+  final parse returns. A pointer whose record that parse dropped for a
+  repeated usable address follows the address to the record that kept it
+  (red: the pointer named nothing, with no conflict); any other pointer
+  that names no record of either kind falls back to "" with the activeKey
+  conflict, as D-SRC-37 (a) says (a control, green on both).
+- J55, D-STATE-14. When the final parse drops ours' record because theirs
+  holds its usable address, the record that kept the address takes the
+  dropped record's guide text as written when it has none of either kind,
+  never replacing one; the label is not carried; the key goes into
+  `dropped.sources`, a `sources` conflict is recorded, and
+  `dropped.sameAddress` makes the journal line and the notice say the
+  other program's source with the same address was kept, naming no
+  limit. A drop at the cap reads as it read. Every existing merge check
+  green unedited.
+  The differential: 3,000 seeded base, ours and theirs triples, twice (24
+  and 8 addresses in the pool, the fixture's shapes), the merge of
+  b1f4c834 against the tree's. Outside the two classes these calls change
+  -- a drop at a repeated address, a pointer that dangled -- every output
+  equal: 2,977 and 2,992 equal, 0 different. In class: 20 and 8 drops at a
+  repeated address, 1 and 0 dangling pointers, 2 and 0 both. In every
+  triple each key the new merge reports dropped at a repeated address is
+  missing from the old merge's result too, and the new pointer names a
+  record or is empty.
+- J56, D-SRC-85 and D-SRC-86. A reused record kept for repair takes the
+  bar's guide text only into an empty slot; other text of its own stays,
+  and the bar's guide setting is told as not kept (`not-kept`, "Bar setting
+  removed"), with the playlist's notice naming no guide setting
+  (`kept-alone`). An active record's usable guide address stays over
+  refused bar text, reported as refused, as 0.22.0 reported it; kept text
+  of its own stays, told as kept when it is the same text and as not kept
+  otherwise. Eleven adopt rows in tests/fixtures/active-key.json, and the
+  row that held D-SRC-82's reading of (b) changed to J56's. The helper has
+  no adopt mirror: python reads only that fixture's parse and remove
+  sections. Through the shipping Service.qml, the reports each sub-case
+  sends:
+
+  | Sub-case | Reports | Notices |
+  |---|---|---|
+  | (a) the bar's guide empty | playlistUrl:kept | moved, "with the epgUrl beside it if one was set" |
+  | (a) an empty guide slot | playlistUrl:kept | the same; the slot takes the text |
+  | (a) a slot equal to the bar's | playlistUrl:kept | the same |
+  | (a) other text, a usable bar guide | playlistUrl:kept-alone, epgUrl:not-kept | moved, naming no guide; removed, "not kept" |
+  | (a) other text, a refused bar guide | playlistUrl:kept-alone, epgUrl:not-kept | the same |
+  | (b) no guide text of either kind | epgUrl:kept | moved, "kept with the active source" |
+  | (b) a usable guide address | epgUrl:invalid | removed |
+  | (b) kept text equal to the bar's | epgUrl:kept | moved |
+  | (b) kept text different | epgUrl:not-kept | removed, "not kept" |
+  | (c) a new record kept for repair | playlistUrl:kept | moved |
+  | (d) a usable bar guide (R21) | none | none |
+
+  No report, journal line, detached argv or stored entry held the
+  fixture's credential in any of them.
+- J57, D-SINK-132. A `bad_url` reply of the playlist and epg verbs names
+  no host, in the reply and in the status file. Run by subprocess through
+  a runner that replaces the resolver and every connect with a function
+  that raises and counts (count 0 asserted): 4 subtests red on the old
+  helper (`sourceHost` `usertoken%3apasstoken%40cdn.example.test` for the
+  encoded authority), green now; a control, a `network` refusal of an
+  accepted address, still names its host and no credential. A `bad_url`
+  raised after the typed address was accepted (a refused redirect hop's
+  host) now also prints "".
+  The sibling search, every place a reply, status file or line prints a
+  host: the fetch's sentences, the not-a-playlist and empty sentences,
+  channels.json's and the success statuses' `sourceHost`, the player
+  verbs' reading of it, and the state reply's hosts are each reached only
+  with text a validator accepted. Not cleared: the playlist and epg
+  verbs' memory refusals compute the shown host of the typed text, which a
+  MemoryError inside the validator would reach with refused text, and the
+  display readers themselves read refused text as an address (D-SINK-133,
+  open).
+- J58, D-STATE-15. A record kept for repair draws the usable record's
+  key-only lines: its guide text cleared for length, and a candidate
+  dropped for a repeated key or past the cap; a kept record draws none. By
+  subprocess over hand-made files: 3 of 4 red on the old helper (the kept
+  record's no-line test, the control, green on both), 4 green now. The
+  shared fixture's runner checked that no line names a kept key; it now
+  allows the drop line for another record stored under that key, at most
+  once for each. A repair candidate after the fiftieth usable record is
+  never collected and draws no line, as a usable record past it does not.
