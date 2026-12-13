@@ -1454,6 +1454,46 @@ class StateRepairFixtureTest(unittest.TestCase):
         self.assertIs(helper.state_as_written(helper.default_state()) is not None, True)
 
 
+class StateRepairUpdateRowsTest(unittest.TestCase):
+    """F-GATE-39 (2026-12-13, lane S2 of the keep18100 settle; the lead's
+    call J63): the shared fixture's `updates` rows, which tests/Model.test.js
+    runs through Model.updateSource and the writer, run here through the
+    shipping helper's `state source update` in a child process over a
+    scratch folder. A guide address typed over guide text kept for repair
+    replaces it, an empty one clears it, a label edit leaves it as stored.
+    Red on the helper's update without its removal of the kept text, which
+    answered ok and wrote the old refused text back over what was typed."""
+
+    def test_every_update_row_writes_as_the_fixture_says(self):
+        with open(REPAIR_FIXTURE, encoding="utf-8") as fh:
+            updates = json.load(fh)["updates"]
+        self.assertEqual(len(updates["rows"]), 4)
+        for row in updates["rows"]:
+            with self.subTest(row=row["name"]):
+                with tempfile.TemporaryDirectory() as tmp:
+                    folder = os.path.join(tmp, "state")
+                    os.makedirs(folder, mode=0o700)
+                    path = pathlib.Path(folder) / "state.json"
+                    path.write_text(json.dumps(updates["stored"]), encoding="utf-8")
+                    os.chmod(path, 0o600)
+                    argv = ["state", "--state-dir", folder, "source", "update", row["key"]]
+                    if "epgUrl" in row["set"]:
+                        argv += ["--epg-url", row["set"]["epgUrl"]]
+                    if "label" in row["set"]:
+                        argv += ["--label", row["set"]["label"]]
+                    env = dict(os.environ)
+                    env["XDG_STATE_HOME"] = os.path.join(tmp, "xdg-state")
+                    env["XDG_CACHE_HOME"] = os.path.join(tmp, "xdg-cache")
+                    done = subprocess.run([sys.executable, "-I", str(HELPER_PATH)] + argv + ["--now", "1760000000"],
+                                          capture_output=True, text=True, timeout=60, env=env)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    text = path.read_text(encoding="utf-8")
+                    record = [r for r in json.loads(text)["sources"] if r["key"] == row["key"]][0]
+                    self.assertEqual({"epgUrl": record["epgUrl"], "label": record["label"]}, row["written"])
+                    self.assertNotIn('"epgUrlKept"', text)
+                    self.assertNotIn("u:p@", done.stdout + done.stderr)
+
+
 class StateRepairWritersTest(unittest.TestCase):
     """H2: every helper verb that writes state.json, run as the shipping
     helper in a child process over a scratch folder, writes a record kept

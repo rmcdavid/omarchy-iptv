@@ -13770,6 +13770,54 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
     return { opened, emptied: [emptied.held.epg, Model.fieldDisplayText(emptied, "epg"), Model.fieldAccessibleValue(emptied, "epg")] }
   }, { opened: [true, true, false, false, true, { playlist: false, epg: true }, false, "epg", "epg", true, true, true], emptied: [false, "", ""] })
 
+  // F-GATE-39 (2026-12-13, lane S2 of the keep18100 settle; the lead's call
+  // J63). A held address field publishes one star per character on the bus,
+  // revealed or not, whatever it holds. Every refused shape above already
+  // reads as stars by the address rule; an address holding a control
+  // character is the shape only the hold covers (the address rule would
+  // publish its host and a masked user name). Red on fieldAccessibleValue
+  // without its hold line.
+  checkCall("F-GATE-39 (D-SRC-78): a held playlist field whose stored text holds a NUL or a tab publishes stars on the bus, hidden and revealed, and never a part of the address", () => {
+    const NUL = String.fromCharCode(0), TAB = String.fromCharCode(9)
+    return ["http://bob:hunter2@cdn.test/a" + NUL + "b.m3u", "http://bob:hunter2@cdn.test/a" + TAB + "b.m3u"].map(v => {
+      const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, sources: [{ key: "a7e5d0c9", url: v, epgUrl: "", kind: "http", label: "", labelCustom: false }], activeKey: "a7e5d0c9" }))
+      let g = openOn(st, "a7e5d0c9").g
+      const hidden = [g.form.held.playlist, Model.fieldAccessibleValue(g.form, "playlist") === stars(v)]
+      g = Model.toggleReveal(g, "playlist")
+      const bus = Model.fieldAccessibleValue(g.form, "playlist")
+      return hidden.concat([Model.fieldRevealed(g.form, "playlist"), bus === stars(v), /cdn|bob|hunter2|:\/\//.test(bus)])
+    })
+  }, [[true, true, true, true, false], [true, true, true, true, false]])
+
+  // F-GATE-39 (J63): the three allocation sites the review's mutations
+  // reverted one at a time -- the address edit of a usable source, the
+  // repair of a record kept for repair, the migration's new record kept for
+  // repair -- draw a key against the usable records AND the records kept for
+  // repair, so a draw that lands on a key a record kept for repair holds is
+  // never handed out again (two records with one key would share a handle
+  // and a cache folder). Each is red when its site is handed the usable
+  // records alone.
+  {
+    const HELD = "c0de0000", DRAW = 0xc0de0000
+    const r = (key, url) => ({ key, url, epgUrl: "", kind: "http", label: "", labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 })
+    const holders = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, activeKey: "",
+      sources: [r("aaaa0101", "http://cdn.test/a.m3u"), r(HELD, "http://u:p@239.255.0.2./held.m3u"), r("bbbb0101", "http://u:p@239.255.0.3./other.m3u")] }))
+    const keysOf = st => st.sources.map(x => x.key).concat((st.repairSources || []).map(x => x.key))
+    const distinct = st => new Set(keysOf(st)).size === keysOf(st).length
+    checkCall("F-GATE-39 (D-SRC-78): the draw lands on a key a record kept for repair holds -- an address edit of a usable source takes another key, and every key stays distinct", () => {
+      const out = withDraw(DRAW, () => Model.updateSource(holders, "aaaa0101", { playlistUrl: "http://cdn.test/edited.m3u" }, 10))
+      return [(holders.repairSources || []).map(x => x.key), out.ok, out.urlChanged, out.key !== HELD && out.key !== "", distinct(out.state)]
+    }, [[HELD, "bbbb0101"], true, true, true, true])
+    checkCall("F-GATE-39 (D-SRC-78): the draw lands on a key a record kept for repair holds -- the repair of ANOTHER record kept for repair takes another key, and every key stays distinct", () => {
+      const out = withDraw(DRAW, () => Model.updateSource(holders, "bbbb0101", { playlistUrl: "http://cdn.test/repaired.m3u" }, 10))
+      return [out.ok, out.replacedKey, out.key !== HELD && out.key !== "", distinct(out.state)]
+    }, [true, "bbbb0101", true, true])
+    checkCall("F-GATE-39 (D-SRC-82): the draw lands on a key a record kept for repair holds -- the migration of a refused bar playlist keeps it under another key, and every key stays distinct", () => {
+      const out = withDraw(DRAW, () => Model.adoptActiveSource(holders, { playlistUrl: "http://u:p@239.255.0.4./bar.m3u", epgUrl: "", sourceKey: "" }, 10, "", { migrating: true, adoptUrl: true, adoptEpg: false }))
+      return [out.keptForRepair, out.keptKey !== HELD && out.keptKey !== "", (out.state.repairSources || []).length, distinct(out.state)]
+    }, [true, true, 3, true])
+  }
+
   // T15: D-SRC-80. The event shapes are Service-sources.js's own: a cancel
   // and a failure name the edited record as `id`; a success names the
   // replacement's key as `id` and, for an edit, the edited record as
@@ -33667,6 +33715,47 @@ check("D-SINK-23 parity, D-SRC-78: the fixture carries every half -- records kep
                activeKey: c.activeKey ? { stored: r.st.activeKey, usable: Model.activeKeyOf(r.st), repair: (r.st.repairSources || []).some(x => x.key === r.st.activeKey) ? r.st.activeKey : "" } : null }
     }, { kept: c.kept, lostRecords: c.dropped.length, linesNamingAKeptKey: [], activeKey: c.activeKey || null })
   })
+  // F-GATE-39 (2026-12-13, lane S2 of the keep18100 settle; the lead's call
+  // J63). Case 14 pins what the writer keeps of a record kept for repair
+  // beyond its address: a usable guide address, refused guide text of each
+  // family, kind file, other origins and real numbers. The `updates` rows
+  // are an edit of a source whose guide address is kept, run here through
+  // Model.updateSource and the writer and in tests/test_state.py through the
+  // helper's `state source update`: a guide address typed over the kept text
+  // replaces it (red on copySourceRecord without its drop of the kept text,
+  // which wrote the old refused text back over what was typed), a label edit
+  // leaves it.
+  checkCall("F-GATE-39 (D-SRC-78): the shared fixture holds case 14 (records kept for repair with guide text, kind file, other origins and numbers) and the update rows (a guide address typed over kept text, emptied, a label edit, a control)", () => {
+    const c14 = cases.find(c => /^14:/.test(c.name))
+    const reps = c14 ? c14.written.sources.filter(r => c14.kept.some(k => k.key === r.key && k.as === "repair")) : []
+    return [reps.filter(r => r.epgUrl !== "").length >= 7, reps.some(r => r.kind === "file"), reps.filter(r => r.origin !== "guide").length >= 3,
+            reps.some(r => r.channelCount > 1000), (fx.updates && fx.updates.rows || []).length]
+  }, [true, true, true, true, 4])
+  {
+    const upd = expandLong(fx.updates)
+    upd.rows.forEach(u => {
+      checkCall("F-GATE-39 (D-SRC-78, shared fixture, updates): " + u.name, () => {
+        const out = Model.updateSource(Model.parseState(JSON.stringify(upd.stored)), u.key, u.set, 1760000000)
+        const text = fileTextOf(out.state)
+        const w = JSON.parse(text).sources.find(x => x.key === u.key) || {}
+        return { ok: out.ok, epgUrl: w.epgUrl, label: w.label, memoryOnly: MEMORY_ONLY.filter(n => text.indexOf('"' + n + '"') !== -1) }
+      }, { ok: true, epgUrl: u.written.epgUrl, label: u.written.label, memoryOnly: [] })
+    })
+  }
+  // F-GATE-40 (2026-12-13, lane S2 of the keep18100 settle; the lead's call
+  // J61). tests/fixtures/state-repair-text.js, which the QML spec runs in
+  // Qt's engine, is generated from this fixture by
+  // tests/gen-state-repair-text.js. The join is a call: the generator runs
+  // here over the fixture's text with the shipping model, and the file must
+  // be exactly what it writes, so an edit of the fixture, the writer or the
+  // generated file alone is red until the file is regenerated.
+  checkCall("F-GATE-40 (D-SRC-78): tests/fixtures/state-repair-text.js is exactly what tests/gen-state-repair-text.js writes from state-repair.json and the shipping model (regenerate it with node tests/gen-state-repair-text.js)", () => {
+    const want = require("./gen-state-repair-text.js").generate(Model, fs.readFileSync(path.join(__dirname, "fixtures/state-repair.json"), "utf8"))
+    const have = fs.readFileSync(path.join(__dirname, "fixtures/state-repair-text.js"), "utf8")
+    let at = 0
+    while (at < want.length && want[at] === have[at]) at++
+    return { same: want === have, firstDifference: want === have ? -1 : at }
+  }, { same: true, firstDifference: -1 })
   checkCall("D-SRC-78 T1: an address written with JSON escapes (an escaped solidus, an escaped letter) reads, writes and reads back as the same decoded string", () => {
     const text = '{"version":2,"activeKey":"","sources":[{"key":"aaaaaaa9","url":"http:\\/\\/u:p\\u0040239.255.0.2.\\/x\\u002em3u","epgUrl":"http:\\/\\/239.255.0.2.\\/g\\u002exml","kind":"http","label":"","labelCustom":false,"origin":"cli","addedAt":1,"lastUsed":1,"fetchedAt":0,"channelCount":0,"groupCount":0}]}'
     const st = Model.parseState(text)
@@ -34101,6 +34190,26 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
     return [refused, urlEnv(g.ids.epgProc.environment)]
   }, [[false, "", "active \u00b7 192.168.1.5:9981 \u00b7 9 channels in 2 groups \u00b7 EPG from playlist not used: its host is a local address"],
       { OMARCHY_IPTV_URL: OWN, OMARCHY_IPTV_ORIGIN: "user", OMARCHY_IPTV_PLAYLIST_HOST: "192.168.1.5", OMARCHY_IPTV_PLAYLIST_PORT: "9981", OMARCHY_IPTV_PLAYLIST_CLASS: "private" }])
+  // F-GATE-39 (2026-12-13, lane S2 of the keep18100 settle; the lead's call
+  // J63): D-SRC-79 through Service.qml. The active source's saved guide
+  // address is kept for repair (in memory its epgUrl is "", the text beside
+  // it), so the service hands `userRefused` to the guide resolver and to the
+  // hint row state: a playlist hint the rules would adopt is not fetched in
+  // its place, and one they would refuse gives the row no hint state. Red
+  // when either of the two `userRefused` lines in Service.qml is removed.
+  checkCall("F-GATE-39 (D-SRC-79, service): an active source whose saved guide address is kept for repair -- a playlist hint on its own host resolves no guide address and starts no guide fetch, and one on another local host gives the row no hint state", () => {
+    const KEPTG = "http://u:lenspass@239.255.0.3./g.xml"
+    const run = hint => {
+      const h = boot([rec(LAN, { epgUrl: KEPTG })])
+      h.root.channelsMeta = { epgUrlHint: hint, sourceClass: "private" }
+      h.ids.epgProc.running = false
+      h.root.runEpgHelper(false)
+      return [h.root.activeEpgRepair, h.root.epgSource.url, h.root.epgFetchUrl, h.ids.epgProc.running, h.root.epgHintState,
+              M.sourceDetail(h.root.sources[0], false).replace(/^.*\u00b7 /, ""), h.compileErrors]
+    }
+    return [run("http://192.168.1.5:9981/xmltv"), run("http://192.168.1.6/xmltv")]
+  }, [[true, "", "", false, { refused: "", host: "", plainHttp: false }, "EPG needs repair", []],
+      [true, "", "", false, { refused: "", host: "", plainHttp: false }, "EPG needs repair", []]])
   checkCall("D-SINK-40 (service): the playlist fetch and the source probe carry origin user and no playlist host of their own", () => {
     const h = boot([rec(LAN)])
     h.ids.playlistProc.running = false
