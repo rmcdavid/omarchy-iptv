@@ -500,7 +500,16 @@ def normalize_state(raw: Any) -> dict[str, Any]:
         candidates: list[dict[str, Any]] = []
         for item in sources:
             if len(state["sources"]) >= MAX_SOURCES:
-                break
+                # D-STATE-15 (the lead's call J58): past the fiftieth usable
+                # record a usable record is dropped untold, as it always
+                # was, but one with the repair shape still waits in
+                # `candidates`, so pass 2 drops it at the cap with its
+                # key-only line, in file order, rather than in silence.
+                # repair_source is asked first: it is the cheap test.
+                late = repair_source(item)
+                if late is not None and normalize_source(item) is None:
+                    candidates.append(late)
+                continue
             record = normalize_source(item)
             if record is None:
                 repair = repair_source(item)

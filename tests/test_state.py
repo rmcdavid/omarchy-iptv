@@ -2473,6 +2473,18 @@ class StateRepairLinesTest(unittest.TestCase):
         self.assertEqual(lines, ["omarchy-iptv: state: dropped source aaaa0002 (invalid url)",
                                  "omarchy-iptv: state: dropped source aaaa0003 (invalid url)"])
 
+    def test_candidates_after_the_fiftieth_usable_record_are_told_by_key(self):
+        # lane S3: the first loop used to stop at the fiftieth usable record,
+        # so a candidate stored after it was dropped with no line; a usable
+        # record past the cap stays untold, as it always was
+        usable = [dict(SRC_SECOND, key="f%07x" % i, url="http://fill%d.example.test/l.m3u" % i, label="fill%d" % i)
+                  for i in range(helper.MAX_SOURCES + 1)]
+        state, lines = self.show(usable[:helper.MAX_SOURCES] + [self.repair("aaaa0001"), usable[-1], self.repair("aaaa0002")])
+        self.assertEqual(len(state["sources"]), helper.MAX_SOURCES)
+        self.assertNotIn("repairSources", state)
+        self.assertEqual(lines, ["omarchy-iptv: state: dropped source aaaa0001 (invalid url)",
+                                 "omarchy-iptv: state: dropped source aaaa0002 (invalid url)"])
+
     def test_a_kept_record_draws_no_line(self):
         state, lines = self.show([SRC_SECOND, self.repair("aaaa0001")])
         self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001"])
