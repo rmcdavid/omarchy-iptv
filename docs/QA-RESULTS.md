@@ -45714,3 +45714,121 @@ and D-SRC-83, open at P4 (J48).
 
 The crash journal read 6 before the lane's first run and 6 after its last.
 No name was looked up, no player was started, no window was opened.
+
+## D-SRC-78: keys, the stored pointer and the migration (lane A2, 2026-12-12)
+
+Lane A2 of the keep18100 round, on lane A1's tree (8e05fb55), under the
+lead's calls J45 to J49 (the decisions log, 2026-12-12): the stored active
+pointer, the keys, the reducers, the migration (D-SRC-82, J46) and the
+helper's replies (D-SRC-81). The Sources row and the form (lane B), the
+observed checks in a cage (lane C) and the documents (lane D) come after it.
+
+What was built:
+
+- The cap counts both kinds (`sourcesFull`; the helper's `add_source_record`):
+  49 usable records and one kept for repair are fifty.
+- Every new key is drawn against both kinds (`sourceKeyHolders`, the
+  helper's `source_key_holders`): `addSource`, a re-key in `updateSource`,
+  `reconcileSources`, the migration, the probe commit in
+  Service-sources.js, and the helper's add and update.
+- The stored pointer is kept while it names a record kept for repair
+  (`storedActiveKeyOf`; `activeKeyOf` still answers "" for one, and
+  `activeRepairKey` names it). `adoptActiveSource` reads it at steps 2 to 4
+  and returns `mirrorKey`, the key the bar entry mirrors; the service's
+  adoption, the owed mirror (Service.qml) and the logo toggle
+  (Service-sources.js) write that key where they wrote `activeSourceKey`,
+  which cleared it. A stored key naming no kept record is still cleared.
+- `updateSource` on a record kept for repair builds a replacement under a
+  new key (`urlChanged`, `replacedKey` the repair key), the record kept for
+  repair left in place for the service's commit; an edit with no playlist
+  is `needs_repair`. The replacement's label is the typed one or derived
+  from the new address, never the stored one; its guide URL is the typed
+  one, else the stored one when usable, else kept beside it. Origin and
+  `addedAt` carry; the counts start at zero.
+- `removeSource` removes a record kept for repair, and the pointer is
+  settled by `storedActiveKeyOf`, so removing another source keeps a
+  pointer that names one and removing that record clears it.
+- The migration (D-SRC-82): a refused entry playlist becomes a record kept
+  for repair holding the playlist and guide texts, with the marker set and
+  `invalid` null; a refused parked pair lands the same way at its retry;
+  while Sources is full either is parked exactly as a usable one is. A
+  refused guide URL beside a usable playlist, or alone, is kept on the
+  active record as its kept guide address. The notices use the new reason
+  `kept` ("Bar setting moved", no value). The stored pointer goes to a new
+  record kept for repair only when nothing else resolves.
+- The helper's replies list a record kept for repair as `{key, origin,
+  addedAt, lastUsed}`, mark a kept guide address `epgNeedsRepair`, and name a
+  parked pair's host only for text `validate_source_url(..., origin="cli")`
+  accepts (D-SRC-81: else `""` with `needsRepair`). `state source update` on
+  a record kept for repair exits `needs_repair` and writes nothing; `state
+  source remove` removes it and clears a pointer naming it.
+
+The shared fixture tests/fixtures/active-key.json gains a refused record
+(c0ffee01), the `fill` and `pending` case fields, ten `adopt` rows (T8: the
+pointer kept with the mirror the same, a usable one and empty, and the
+control that still clears; T19 (a) to (f) and a second reconcile) with the
+row "R21a: an INVALID URL at the migration is reported" rewritten as T19
+(a), and three `remove` rows; a coverage check holds the rows.
+
+Each test, red then green. "Base" is 8e05fb55's code with this lane's
+Model.test.js, active-key.json and test_state.py copied in (`git archive`);
+a mutation is one decision broken in a copy of this lane's tree. Every
+copied node tree outside git reads two D-REL-16 build-stamp checks red
+(they ask git), base and mutants alike; they are not counted below.
+Transcripts are kept with the lane's report (red-node-base.log,
+red-py-base.log, red-node-mut-*.log, red-py-mut-*.log).
+
+| Test | Red | Green |
+|---|---|---|
+| T8 and T19 rows of the adopt and remove sections (the fixture runner) | base: both runners red (2 checks) | green |
+| T9 model (the cap, too_many, the draw, `sourceKeyHolders`, reconcile) | base: 1; mutation "holders are the usable records": 1; mutation "the cap counts usable records": 1, with the fixture's full-park row | green |
+| T9 service (a source added while the draw names the record kept for repair, lagging and echoing host) | base: 2 of 2; mutation "holders are the usable records": 2 of 2 | 2 of 2 |
+| T11 (every branch of the repair edit; the label never carried) | base: 2 of 2; mutation "the stored label is carried when labelCustom": 1 | 2 of 2 |
+| T12 removeSource on a record kept for repair | base: 1 | green |
+| S8's readers (`storedActiveKeyOf`, `activeRepairKey`, `findRepairSource`) | base: 1 | green |
+| the `kept` notice | base: 1 | green |
+| T5b (the start-up, a favourite and the logo toggle; the owed mirror after a failed save; both hosts) | base: 4 of 4; mutation "the owed mirror reads activeSourceKey": the 2 owed-mirror checks; mutation "the logo toggle reads activeSourceKey": the 2 start-up checks and the structural setShowLogos check | 4 of 4 |
+| T19 service (a 0.13.x entry with a refused playlist; the strip waits for a landed save; one notice; no leak) | base: 2 of 2 | 2 of 2 |
+| the rewritten erasure pins: D-SRC-64's pair-and-marker check, "D-SINK-19 migration ... an INVALID URL", R29d's three cases on four host shapes, the setShowLogos structural check | base: 15 of 15 | green |
+| H3 replies, update and removal as a child process, the fixture's removal rows (test_state.py) | base: 5 of 5 tests, and SessionKeyTest's shared runner; mutation "public_source prints epgUrlKept": 2 | 5 tests OK |
+| H5 the cap and the draw | base: 2 of 2 (3 subtests); mutation "the cap counts usable records": 1; mutation "add allocates over usable records": 1 | 2 tests OK |
+
+On base the node suite read 4471 checks, 33 failures (31 and the two
+D-REL-16 checks); the python run of the new tests and the shared runner,
+8 tests, 7 failures and 3 errors.
+
+The suites on this lane's tree: `node tests/Model.test.js` 4471 checks, 0
+failures (4456 before: the fixture coverage check, T9 model, T11 2, T12,
+S8's readers, the notice, and through the service T5b 4, T9 2, T19 2); the
+python suite 3514 tests (3507 before: H3 5, H5 2). Every fast static guard
+by name ended 0 (the model, helper and service splits, the build stamps,
+the defect ledger, the board staleness check, `release.py check`, the text
+format, theme name, colour, Qt revision and metric guards, the helper regex
+guard, the trim shape and model regex guards, the README notices, the SR
+register and the double-encoding guard). The gate's run is recorded in the
+lane's report.
+
+Rule 15, the search: every writer of the stored pointer and of the bar
+entry's `sourceKey` (`persistActive(`, `persistActiveLater(`, `writeActive(`,
+`sourceKey:` in Service.qml and the code-behinds) and every key draw
+(`allocateSourceKey(`, `randbits`, `Math.random`) and cap test
+(`MAX_SOURCES`, `len(sources)`). Changed: the adoption, the owed mirror, the
+logo toggle, the probe commit's draw, the model's five draws and two caps,
+the helper's add and update. Cleared: `persistActive`'s callers at the
+probe commit, `removeSource` and `switchSource` hand it a key they chose
+(lane B's sites); `writeActive` writes the key it is handed; the readers'
+cap and the merge's cap are lane A1's (S5); `randomSourceKey` and the
+player's draw are behind `allocateSourceKey` or unrelated.
+
+Departures from the specification:
+
+- The migration does not add a second record kept for repair for the same
+  refused text: a second reconcile before the marker has landed finds the
+  first and reuses it (a fixture row holds it). The specification does not
+  say; without it a restart in that window added a duplicate.
+- `reconcileOrigin` is lifted out of `reconcileSources` so the migration's
+  record kept for repair takes the same origin rule.
+
+The crash journal read 6 before the lane's first run and is read again
+after the gate (the lane's report). No name was looked up, no player was
+started, no window was opened.
