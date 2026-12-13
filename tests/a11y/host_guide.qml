@@ -39,6 +39,82 @@ Window {
   readonly property string playlistUrl: "http://prov.example:8080/get.php?username=joe&password=PLAYTOKEN4"
 
   readonly property bool wantChannels: host.scenario !== "firstrun" && host.scenario !== "rvfrsrc"
+    && (!host.repairScenario || host.scenario === "epgrepairbanner")
+
+  // ---- D-SRC-78 (lane C of keep18100, 2026-12-13): sources kept for repair ----
+  // A saved source whose address a validator now refuses stays in
+  // state.json and is listed as needing repair. These scenes build the
+  // service's state from the SHARED fixture (tests/fixtures/state-repair.json,
+  // which make_hosts.py copies beside this file) through the shipping
+  // Model.parseState, and the rows through the shipping Model.sourceViews,
+  // never a hand-made view:
+  //   repairrow        case 3 (two records kept for repair, one holding a
+  //                    full-width at-sign credential and a derived label, one
+  //                    a typed label that is a credential), Sources open
+  //   repairedit       the same, STAGED: Enter on the first row (`edit`,
+  //                    activateSourceRow, the shipping Enter), then Ctrl+R on
+  //                    the playlist field (`revealed`, toggleRevealField)
+  //   repairremove     the same, the remove dialog on the first row
+  //   repairhead       case 1 (the stored active source is kept for repair):
+  //                    the first-run form the guide opens on
+  //   epgrepairbanner  case 5 with e0000001 made active (its saved guide
+  //                    address is kept for repair), the guide with channels
+  //   repairdone       D-SRC-80: the edit form on the first row (`e`'s path,
+  //                    openEditForm), a usable address typed and submitted,
+  //                    then the fake service emits the probe's success as the
+  //                    real one does for an address edit -- the replacement's
+  //                    key as `id`, the edited key as `replacedId`
+  //   repairnul        case 7 (a well-formed host whose path holds a NUL):
+  //                    the edit form on its first row, the one record whose
+  //                    address an unheld field would read as its scheme and
+  //                    host, so the held field's stars are what is graded
+  // The fake credentials are q and z runs, as in the Sources scenes above.
+  readonly property var repairScenes: ["repairrow", "repairedit", "repairremove", "repairhead", "epgrepairbanner", "repairdone", "repairnul"]
+  readonly property bool repairScenario: host.repairScenes.indexOf(host.scenario) !== -1
+  readonly property string repairFixed: "http://127.0.0.1:9/fixed.m3u"
+  readonly property string repairNewKey: "f0000001"
+  // The fixture's case whose name opens with `prefix`, its long strings
+  // expanded as both suites expand them ([head, fill, count, tail]).
+  function repairCase(prefix) {
+    var xhr = new XMLHttpRequest()
+    xhr.open("GET", Qt.resolvedUrl("state-repair.json"), false)
+    xhr.send()
+    var fx = JSON.parse(String(xhr.responseText))
+    var expand = function (v) {
+      if (typeof v === "string" && v.indexOf("@@") === 0) {
+        var l = fx.long[v.slice(2)]
+        var fill = ""
+        for (var n = 0; n < l[2]; n++) fill += l[1]
+        return l[0] + fill + l[3]
+      }
+      if (Array.isArray(v)) return v.map(expand)
+      if (v && typeof v === "object") { var o = {}; for (var k in v) o[k] = expand(v[k]); return o }
+      return v
+    }
+    for (var i = 0; i < fx.cases.length; i++)
+      if (String(fx.cases[i].name).indexOf(prefix) === 0) return expand(fx.cases[i].stored)
+    console.warn("PROBE_REPAIR_NO_CASE " + prefix)
+    return null
+  }
+  readonly property var repairState: {
+    if (!host.repairScenario) return null
+    var stored = host.repairCase(host.scenario === "repairhead" ? "1:" : host.scenario === "epgrepairbanner" ? "5:"
+                                 : host.scenario === "repairnul" ? "7:" : "3:")
+    if (!stored) return null
+    if (host.scenario === "epgrepairbanner") stored.activeKey = "e0000001"
+    return Model.parseState(JSON.stringify(stored, null, 2) + "\n")
+  }
+  readonly property string repairActiveKey: host.repairState ? Model.activeKeyOf(host.repairState) : ""
+  // As Service.qml reads them (activeNeedsRepair, activeEpgRepair).
+  readonly property bool repairNeeds: !!host.repairState && Model.activeRepairKey(host.repairState) !== ""
+  readonly property bool repairEpg: {
+    if (!host.repairState) return false
+    var rec = Model.findSource(host.repairState.sources, host.repairActiveKey)
+    return !!rec && String(rec.epgUrlKept || "") !== ""
+  }
+  // The first record kept for repair, the one the first row shows.
+  readonly property var repairFirst: host.repairState && host.repairState.repairSources && host.repairState.repairSources.length > 0
+    ? host.repairState.repairSources[0] : null
   readonly property int scaleCount: host.scenario === "scale10k" ? 10000 : host.scenario === "reshow" ? 2000 : 3
 
   // ---- D-A11Y-13 / D-A11Y-16 (2026-12-03): the re-show path ----
@@ -108,8 +184,16 @@ Window {
     // its row shows is heard here.
     ["addrow", function (g) { g.selectSourceAbsolute(host.srcshowCount + 1) }]
   ]
-  readonly property bool staged: host.scenario === "reshow" || host.scenario === "srcshow"
-  readonly property var stageSteps: host.scenario === "srcshow" ? host.srcshowSteps : host.reshowSteps
+  // D-SRC-78: repairedit's two stages -- Enter on the first Sources row,
+  // which is kept for repair (the shipping activateSourceRow), then Ctrl+R
+  // on the playlist field (the shipping toggleRevealField).
+  readonly property var repaireditSteps: [
+    ["edit", function (g) { g.activateSourceRow(0, false) }],
+    ["revealed", function (g) { g.toggleRevealField("playlist") }]
+  ]
+  readonly property bool staged: host.scenario === "reshow" || host.scenario === "srcshow" || host.scenario === "repairedit"
+  readonly property var stageSteps: host.scenario === "srcshow" ? host.srcshowSteps
+    : host.scenario === "repairedit" ? host.repaireditSteps : host.reshowSteps
 
   // ---- D-SINK-97 / D-SINK-98 (the Sources scenarios) ----------------------
   // The fake credentials are spelled from `q` and `z` alone, so a run of two
@@ -179,9 +263,14 @@ Window {
   // The record the service would hold, and its view built by the shipping
   // Model.sourceView, so the row reads what the service would hand it. Its
   // URL's RFC host is cdn.test, so what the rows grade is the label. The `#`
-  // URL is handed to the EDIT FORM alone (sourceForEdit, below): the state
-  // reader drops a record holding it (an invalid url), so no saved row can
-  // carry one, and the form's field is the sink the scenario is about.
+  // URL is handed to the EDIT FORM alone (sourceForEdit, below), and the
+  // form's field is the sink the scenario is about. Since D-SRC-78 the state
+  // reader no longer drops a record whose url a validator refuses: it keeps
+  // it for repair, out of `sources`, and the guide lists it as a fixed-label
+  // row (`Saved source`) whose edit form holds the address in its playlist
+  // field, heard as stars. The repair scenes below (`repairScenes`) grade
+  // that row and that form over the shared fixture; these scenes keep their
+  // valid record.
   readonly property var labelRecord: ({
     key: "k9", url: host.cleanPlaylist,
     epgUrl: "", kind: "http",
@@ -200,7 +289,9 @@ Window {
   // lists a view built by the shipping Model.sourceView too, labelled
   // `Provider`, so the row it puts on the bus is the one a service hands the
   // guide (round 4d listed the hand-built record below, its host empty).
-  property var sourceFixture: host.sourcesScenario
+  property var sourceFixture: host.repairScenario
+    ? (host.repairState ? Model.sourceViews(host.repairState, host.repairActiveKey, 1789000000, {}) : [])
+    : host.sourcesScenario
     ? [Model.sourceView(host.labelRecord, "k9", 1789000000, "")]
     : host.scenario === "srcshow"
     ? (function () { var out = []; for (var i = 0; i < host.srcshowCount; i++) out.push(host.srcshowView(i)); return out })()
@@ -267,7 +358,13 @@ Window {
     property bool switching: false
     property var settingsInvalid: null
     property var sources: host.sourceFixture
-    property string activeSourceId: host.sourcesScenario ? "k9" : ""
+    property string activeSourceId: host.repairScenario ? host.repairActiveKey : host.sourcesScenario ? "k9" : ""
+    // D-SRC-78: Service.qml's two properties, from the same state.
+    property bool activeNeedsRepair: host.repairNeeds
+    property bool activeEpgRepair: host.repairEpg
+    // The real service's signal (Service.qml), so the guide's own
+    // Connections hear the probe's outcome as they do in the shell.
+    signal sourceProbeFinished(var result)
     property string sourceHost: "prov.example"
     property var chnoIndex: null
     property int numberEntryMs: 1200
@@ -292,11 +389,15 @@ Window {
     // The probing scenarios' add is accepted, so the form's probe starts.
     function addSource() { return ["probing", "probefail", "rbdotted", "rbdottedfail"].indexOf(host.scenario) !== -1 ? { ok: true, id: "k10" } : undefined }
     function removeSource() {}
-    function updateSource() {}
+    // repairdone: an address edit is accepted and probed under the edited
+    // key, as Service-sources.js updateSource answers one (startProbe hands
+    // back the edited record's key).
+    function updateSource(id) { return host.scenario === "repairdone" ? { ok: true, id: String(id) } : undefined }
     function switchSource() {}
     function retrySource() {}
     function cancelProbe() {}
     function sourceForEdit(id) {
+      if (host.repairScenario) return Model.sourceForEdit(host.repairState, id)
       if (host.scenario === "editlabel")
         return { label: host.editLabel, epgUrl: host.editEpg, playlistUrl: "http://cdn.test/live/qqqqqq/zzzzzz/1.ts" }
       if (host.sourcesScenario)
@@ -471,6 +572,57 @@ Window {
     }
   }
 
+  // D-SRC-78: what the guide holds and DRAWS in the repair scenes, as flags
+  // and fixed strings, never the stored address (rule 5: this log is a sink
+  // too). `drawn` reads the TextInput the field draws (fieldItem), the
+  // control a sighted user reads; `stars` is one `*` per character of the
+  // value the form holds, `raw` the value itself.
+  function repairReadback(item) {
+    var f = item.form
+    var drawn = {}
+    var ids = item.formFieldIds || []
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i]
+      var value = item.formValue(id)
+      var input = item.fieldItem(id)
+      var text = input ? String(input.text) : null
+      var stars = ""
+      for (var n = 0; n < value.length; n++) stars += "*"
+      drawn[id] = { found: input !== null, empty: text === "", stars: value !== "" && text === stars, raw: value !== "" && text === value }
+    }
+    var first = host.repairFirst
+    var view = item.sourceAt(item.sourceCursor)
+    return {
+      formActive: item.formActive === true,
+      formProbing: item.formProbing === true,
+      formRepair: f ? f.repair === true : null,
+      formSource: f ? String(f.sourceId) : "",
+      held: f && f.held ? { playlist: f.held.playlist === true, epg: f.held.epg === true } : null,
+      revealed: f ? Model.fieldRevealed(f, "playlist") : null,
+      drawn: drawn,
+      // The result line the form opened on, and the validator's own
+      // sentence for the value the playlist field holds, asked of the model.
+      errorField: item.formError ? String(item.formError.field || "") : "",
+      errorMessage: item.formError ? String(item.formError.message || "") : "",
+      validatorMessage: item.formActive ? String(Model.validateSourceUrl(item.formValue("playlist")).message || "") : "",
+      // Whether the playlist field still holds the stored address, unchanged.
+      playlistIntact: !!first && item.formActive && item.formValue("playlist") === String(first.url),
+      labelEmpty: item.formActive ? item.formValue("label") === "" : null,
+      pendingProbeId: String(item.pendingProbeId),
+      inSources: item.inSources === true,
+      emptyTitle: String(item.emptyTitleText),
+      emptyProse: String(item.emptyProseText),
+      confirmMessage: String(item.confirmMessage),
+      cursorLabel: view ? String(view.label) : "",
+      cursorRepair: view ? view.repair === true : null,
+      sourceNames: item.sourceList.map(function (v) { return Model.sourceAccessibleName(v) }),
+      // The footer's pairs as the guide hands them (its own hintOpts), and
+      // whether the drawn hint text carries the pair.
+      footerEnterFix: Model.footerHints(item.hintOpts).some(function (p) { return p[0] === "Enter" && p[1] === "fix" }),
+      footerTextFix: String(item.footerHintText).indexOf("fix") !== -1
+    }
+  }
+
   function readback(item, tag) {
     if (!item) return
     var selected = ""
@@ -549,6 +701,7 @@ Window {
       out.masked[id] = item.fieldMasked(id)
     }
     if (host.scenario === "reshow") out.views = host.viewReadback(item)
+    if (host.repairScenario) out.repair = host.repairReadback(item)
     if (host.scenario === "srcshow") out.sources = host.sourceReadback(item)
     console.warn("PROBE_READBACK " + JSON.stringify(out))
   }
@@ -730,11 +883,44 @@ Window {
       item.setQuery("bbc")
     } else if (which === "querynomatch") {
       item.setQuery("zzzznothing")
+    } else if (which === "repairrow" || which === "repairedit") {
+      // D-SRC-78: Sources over the records kept for repair; repairedit's
+      // stages open the form and reveal its field (repaireditSteps).
+      item.openSources()
+    } else if (which === "repairremove") {
+      item.openSources()
+      item.startRemove()
+    } else if (which === "repairnul") {
+      item.openSources()
+      item.openEditForm()
+    } else if (which === "repairdone") {
+      // D-SRC-80: the edit form on the first row, a usable address typed
+      // and submitted; the probe's success arrives from the fake service a
+      // moment later (repairDoneTimer), as the real one's does.
+      item.openSources()
+      item.openEditForm()
+      item.setFieldValue("playlist", host.repairFixed, true)
+      item.submitForm()
+      repairDoneTimer.start()
     }
     // rbfeffguide is the plain guide over the stored label (round 4c, E6).
     // firstrun, banner and scale10k need no driving: the fixture above is
     // the state, which is the point -- a scenario poked into place after
     // open() is not the state the user arrives in.
+  }
+
+  // D-SRC-80: the probe's success for repairdone's address edit, in the
+  // real service's shape (Service-sources.js handleProbeExit): the
+  // replacement's key, and the edited record as `replacedId`.
+  Timer {
+    id: repairDoneTimer
+    interval: 300
+    onTriggered: {
+      var g = guideLoader.item
+      host.readback(g, "SUBMITTED")
+      fakeService.sourceProbeFinished({ ok: true, id: host.repairNewKey, channelCount: 3, groupCount: 2, reason: "",
+                                        host: "127.0.0.1", cancelled: false, replacedId: g.pendingProbeId })
+    }
   }
 
   Timer { running: true; interval: host.staged ? 90000 : 25000; onTriggered: { console.warn("PROBE_TIMEBOX"); Qt.exit(0) } }

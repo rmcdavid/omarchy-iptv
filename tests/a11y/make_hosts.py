@@ -50,6 +50,12 @@ def main():
     shutil.copy(os.path.join(HERE, "host_guide.qml"),
                 os.path.join(TREE, "host2.qml"))
     print("[guide] host2.qml written (loads the shared GuideProbe.qml)")
+    # D-SRC-78 (lane C of keep18100): the repair scenes read the SHARED
+    # state-reader fixture, the one both model and helper suites run, and
+    # build their state through the shipping Model.parseState.
+    shutil.copy(os.path.join(REPO, "tests", "fixtures", "state-repair.json"),
+                os.path.join(TREE, "state-repair.json"))
+    print("[guide] state-repair.json copied beside it (the repair scenes' fixture)")
 
     # The model is already in the tree from make_tree.py; the bar reads
     # Model.barAccessibleName, Model.barGlyph and Model.BAR_IDLE_DARKEN from

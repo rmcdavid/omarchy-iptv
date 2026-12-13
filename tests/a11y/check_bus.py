@@ -323,6 +323,15 @@ TREE_SRCSHOW_144 = {
 }
 TREE_FLOOR.update(TREE_SRCSHOW_144)
 TREE_CEIL.update(TREE_SRCSHOW_144)
+# D-SRC-78 (lane C of keep18100, 2026-12-13): the repair scenes enter at
+# their first measured sizes, the same in the group run and the dump run of
+# that day.
+TREE_REPAIR_78 = {
+    "repairrow": 13, "repairedit-edit": 14, "repairedit-revealed": 14, "repairremove": 14,
+    "repairhead": 13, "epgrepairbanner": 18, "repairdone": 13, "repairnul": 14,
+}
+TREE_FLOOR.update(TREE_REPAIR_78)
+TREE_CEIL.update(TREE_REPAIR_78)
 
 
 def check_tree_size(name, nodes):
@@ -1882,6 +1891,216 @@ def check_srcshow():
 # It is a SINK (CLAUDE.md rule 5; parallel rule 7): it holds what the bus
 # held, so it is written 0600 into a directory only its owner can enter, and
 # a run asked to write it anywhere else refuses before it starts anything.
+# ---------------------------------------------------------------- D-SRC-78
+
+# Lane C of keep18100 (2026-12-13): sources a validator refuses, kept for
+# repair. The scenes (host_guide.qml, `repairScenes`) build the fake
+# service's state from the SHARED fixture tests/fixtures/state-repair.json
+# through the shipping Model.parseState and Model.sourceViews. What this
+# reads of the fixture is read from the file too, never typed here.
+REPAIR_STAGES = ("edit", "revealed")
+# Pieces of case 3's stored addresses and labels (a full-width at-sign
+# credential address, its derived label and a typed label holding the
+# credential): none may be on the bus in any Name, Value or Description.
+REPAIR_PIECES = ("cdn.test", "get.php", "get2.php", "＠", "qqqqqq", "zzzzzz")
+# Case 5's kept guide address, an IPv4 literal followed by a dot.
+EPG_REPAIR_PIECES = ("239.255", "g.xml")
+REPAIR_ROW_SPOKEN = "needs repair, press Enter to fix the address or x to remove it"
+
+
+def repair_case(prefix):
+    fx = json.load(open(os.path.join(REPO, "tests", "fixtures", "state-repair.json"), encoding="utf-8"))
+    for c in fx["cases"]:
+        if c["name"].startswith(prefix):
+            return c["stored"]
+    return None
+
+
+def pieces_on_bus(nodes, pieces):
+    found = []
+    for n in nodes or []:
+        for field in ("name", "description", "text"):
+            value = n.get(field) or ""
+            for piece in pieces:
+                if piece in value:
+                    found.append("%s %r carries %r on its %s" % (n["role"], shown(n.get("name") or "(unnamed)"),
+                                                                 shown(piece), field))
+    return found
+
+
+def repair_rb(rb, tag="LATE"):
+    return ((rb or {}).get(tag) or {}).get("repair") or {}
+
+
+def check_repair():
+    case3 = repair_case("3:") or {"sources": [{"url": ""}, {"url": ""}]}
+    first_url = case3["sources"][0]["url"]
+    stars = "*" * len(first_url)
+
+    # P1 repairrow: the Sources list over two records kept for repair.
+    nodes, rb = guide("repairrow")
+    if nodes:
+        r = repair_rb(rb)
+        names = r.get("sourceNames") or []
+        heard = [n["name"] for n in with_role(nodes, "list item")]
+        check("L2-REPAIR-01", len(names) == 2 and all(heard.count(nm) == 1 for nm in names)
+              and names[0].startswith("Saved source, " + REPAIR_ROW_SPOKEN)
+              and names[1].startswith("Saved source 2, " + REPAIR_ROW_SPOKEN),
+              "D-SRC-78: each source kept for repair is one Sources row on the bus, named by "
+              "Model.sourceAccessibleName with its fixed label (`Saved source`, `Saved source 2`) and "
+              "the repair words",
+              "composed %r; list items on the bus %r" % ([shown(n) for n in names], [shown(h) for h in heard]))
+        check_row_buttons("L2-REPAIR-02", nodes, "Saved source")
+        found = pieces_on_bus(nodes, REPAIR_PIECES) + cred_leaks(nodes)
+        check("L2-REPAIR-03", not found,
+              "D-SRC-78 (S9): no Name, Value or Description in the Sources list carries a piece of a stored "
+              "address or of a stored label, the typed label that is a credential included",
+              "; ".join(found))
+        check("L2-REPAIR-04", r.get("cursorRepair") is True and r.get("footerEnterFix") is True
+              and r.get("footerTextFix") is True,
+              "D-SRC-78 (S15): with the cursor on a row kept for repair, the footer offers `Enter fix`",
+              "cursor repair %r, the pairs carry Enter fix %r, the drawn hints carry it %r"
+              % (r.get("cursorRepair"), r.get("footerEnterFix"), r.get("footerTextFix")))
+
+    # P2 repairedit: Enter on that row opens its edit form; then Ctrl+R.
+    per, rbs = guide_staged("repairedit", REPAIR_STAGES)
+    edit = per.get("edit") or []
+    revealed = per.get("revealed") or []
+    re_ = repair_rb(rbs, "edit")
+    rr = repair_rb(rbs, "revealed")
+    if edit:
+        check("L2-REPAIR-05", re_.get("formActive") is True and re_.get("formRepair") is True
+              and re_.get("formSource") == case3["sources"][0]["key"],
+              "D-SRC-78 (S15): Enter on a row kept for repair opens its edit form (never a switch)",
+              "form active %r, repair %r, source %r" % (re_.get("formActive"), re_.get("formRepair"), re_.get("formSource")))
+        check_field("L2-REPAIR-06", edit, "Playlist URL or path", stars,
+                    "D-SRC-78 (S13): the held playlist field is heard as stars, one per character of the "
+                    "stored address, with no Description")
+        check_field("L2-REPAIR-07", edit, "Label, optional", "",
+                    "D-SRC-78 (S9): the form's label field is empty: a stored label is never handed over")
+        d = (re_.get("drawn") or {}).get("playlist") or {}
+        check("L2-REPAIR-08", d.get("found") is True and d.get("stars") is True and d.get("raw") is False
+              and (re_.get("held") or {}).get("playlist") is True,
+              "D-SRC-78 (S13): the held playlist field DRAWS stars while it is not revealed (its TextInput's text)",
+              "drawn %r, held %r" % (d, re_.get("held")))
+        msg = re_.get("errorMessage") or ""
+        lines = [n for n in edit if (n.get("name") or "") == msg]
+        check("L2-REPAIR-09", msg != "" and msg == re_.get("validatorMessage") and re_.get("errorField") == "playlist"
+              and len(lines) >= 1,
+              "D-SRC-78 (S13): the form opens on the validator's own sentence for the stored address, on the "
+              "playlist field, and the sentence is on the bus",
+              "result line %r (field %r), the validator says %r; nodes carrying it: %r"
+              % (shown(msg), re_.get("errorField"), shown(re_.get("validatorMessage")),
+                 [n["role"] for n in lines]))
+        found = pieces_on_bus(edit, REPAIR_PIECES) + cred_leaks(edit)
+        check("L2-REPAIR-10", not found,
+              "D-SRC-78: nothing in the edit form's tree carries a piece of the stored address or label",
+              "; ".join(found))
+    if revealed:
+        check_field("L2-REPAIR-11", revealed, "Playlist URL or path", stars,
+                    "D-SRC-78 (S13): revealed, the held playlist field is STILL heard as stars, with no "
+                    "Description (the reveal is for the eyes)")
+        d = (rr.get("drawn") or {}).get("playlist") or {}
+        check("L2-REPAIR-12", rr.get("revealed") is True and d.get("raw") is True and d.get("stars") is False,
+              "D-SRC-78 (S13): Ctrl+R draws the stored address in the field, for the user to read and fix",
+              "revealed %r, drawn %r" % (rr.get("revealed"), d))
+        found = pieces_on_bus(revealed, REPAIR_PIECES) + cred_leaks(revealed)
+        check("L2-REPAIR-13", not found and rr.get("playlistIntact") is True and re_.get("playlistIntact") is True
+              and rr.get("labelEmpty") is True,
+              "D-SRC-78: revealed, nothing on the bus carries a piece of it, and the field still holds the stored "
+              "address, character for character (before and after the reveal)",
+              "intact %r then %r, label empty %r; %s"
+              % (re_.get("playlistIntact"), rr.get("playlistIntact"), rr.get("labelEmpty"), "; ".join(found)))
+
+    # P3 repairremove: the remove dialog on that row.
+    nodes, rb = guide("repairremove")
+    if nodes:
+        composed = model_says('M.confirmRemoveMessage("Saved source", false, true)')
+        literal = "Remove “Saved source”? Its saved address is deleted."
+        check("L2-REPAIR-14", composed == literal and repair_rb(rb).get("confirmMessage") == literal
+              and len(pick(nodes, "dialog", literal)) == 1,
+              "D-SRC-78: the remove dialog on a row kept for repair is the repair sentence (the composer, the "
+              "literal, the guide and the bus agree)",
+              "composed %r, the guide %r, dialogs %r"
+              % (shown(composed), shown(repair_rb(rb).get("confirmMessage")),
+                 [shown(n["name"]) for n in with_role(nodes, "dialog")]))
+        found = pieces_on_bus(nodes, REPAIR_PIECES) + cred_leaks(nodes)
+        check("L2-REPAIR-15", not found,
+              "D-SRC-78: nothing in the remove dialog's tree carries a piece of the stored address or label",
+              "; ".join(found))
+
+    # P4 repairhead: the stored active source is kept for repair.
+    nodes, rb = guide("repairhead")
+    if nodes:
+        spoken = model_says("M.REPAIR_HEAD_SPOKEN")
+        literal = "Your saved source needs repair, open Saved sources to fix its address or remove it"
+        dialogs = [n["name"] for n in with_role(nodes, "dialog")]
+        check("L2-REPAIR-16", spoken == literal and dialogs.count(literal) == 1 and "Set up a playlist" not in dialogs,
+              "D-SRC-78 (F23): the first-run form the guide opens on, when the stored active source is kept for "
+              "repair, is named by the repair head, not `Set up a playlist`",
+              "composed %r; dialogs on the bus %r" % (shown(spoken), [shown(d) for d in dialogs]))
+        r = repair_rb(rb)
+        check("L2-REPAIR-17", r.get("emptyTitle") == model_says("M.REPAIR_HEAD_TITLE")
+              and r.get("emptyProse") == model_says("M.REPAIR_FORM_PROSE")
+              and len(pick(nodes, "push button", "Saved sources, 1")) == 1,
+              "D-SRC-78: the head and prose the form draws are the repair strings, and the saved-sources link "
+              "counts the row kept for repair",
+              "title %r, prose %r, buttons %r" % (shown(r.get("emptyTitle")), shown(r.get("emptyProse")),
+                                                   [shown(n["name"]) for n in with_role(nodes, "push button")]))
+        found = pieces_on_bus(nodes, ("239.255.0.2", "x.m3u")) + cred_leaks(nodes)
+        check("L2-REPAIR-18", not found,
+              "D-SRC-78: nothing on the first-run form carries a piece of the stored active address",
+              "; ".join(found))
+
+    # P5 epgrepairbanner: the active source's saved guide address is kept.
+    nodes, rb = guide("epgrepairbanner")
+    if nodes:
+        banner = model_says("M.EPG_REPAIR_BANNER")
+        literal = "Saved EPG address needs repair · channels still work · edit the source in Sources"
+        lt = late(rb)
+        alerts = [n["name"] for n in with_role(nodes, "alert message")]
+        check("L2-REPAIR-19", banner == literal and lt.get("bannerKind") == "epgRepair" and alerts == [literal],
+              "D-SRC-79: with the active source's saved guide address kept for repair, the banner is announced "
+              "once, in its own words",
+              "kind %r, composed %r, alert names %r" % (lt.get("bannerKind"), shown(banner), [shown(a) for a in alerts]))
+        found = pieces_on_bus(nodes, EPG_REPAIR_PIECES) + leaks(nodes)
+        check("L2-REPAIR-20", not found,
+              "D-SRC-79: nothing on the guide carries a piece of the kept guide address",
+              "; ".join(str(f) for f in found))
+
+    # P2, a second record: case 7's first address holds a NUL after a
+    # well-formed host. An address field that is not held reads such an
+    # address as its scheme and host, so this is the scene where the held
+    # field's stars are the only thing between the bus and the host.
+    case7 = repair_case("7:") or {"sources": [{"url": ""}]}
+    nodes, rb = guide("repairnul")
+    if nodes:
+        r = repair_rb(rb)
+        check_field("L2-REPAIR-22", nodes, "Playlist URL or path", "*" * len(case7["sources"][0]["url"]),
+                    "D-SRC-78 (S13): a held playlist field whose stored address has a well-formed host is heard "
+                    "as stars, not as its scheme and host")
+        found = pieces_on_bus(nodes, ("cdn.test", "a.m3u", "b.m3u"))
+        check("L2-REPAIR-23", r.get("formRepair") is True and not found,
+              "D-SRC-78 (S13): nothing on that form carries a piece of the stored address, its host included",
+              "form repair %r; %s" % (r.get("formRepair"), "; ".join(found)))
+
+    # P6 repairdone (D-SRC-80): the probe of a repair succeeds.
+    nodes, rb = guide("repairdone")
+    if nodes:
+        sub = repair_rb(rb, "SUBMITTED")
+        r = repair_rb(rb)
+        fields = [n for n in with_role(nodes, "text") if n.get("name") in ("Playlist URL or path", "Label, optional",
+                                                                             "EPG URL, optional")]
+        check("L2-REPAIR-21", sub.get("formProbing") is True and sub.get("pendingProbeId") == case3["sources"][0]["key"]
+              and r.get("formActive") is False and r.get("inSources") is True and not fields,
+              "D-SRC-80: when the probe of a repaired address succeeds -- the replacement's key as `id`, the "
+              "edited record as `replacedId` -- the form closes onto Sources and its fields leave the bus "
+              "(red: the form stays on its fetching line)",
+              "submitted: probing %r, pending %r; after: form %r, in Sources %r, field nodes %r"
+              % (sub.get("formProbing"), sub.get("pendingProbeId"), r.get("formActive"), r.get("inSources"),
+                 [shown(n["name"]) for n in fields]))
+
+
 NODE_KEYS = ("depth", "role", "name", "description", "text", "state_names")
 
 
@@ -1959,6 +2178,7 @@ def main():
                      ("scale", check_scale), ("xtream", check_xtream),
                      ("sources", check_sources), ("reshow", check_reshow),
                      ("srcshow", check_srcshow),
+                     ("repair", check_repair),
                      ("column", check_column), ("window", check_window)):
         if only and name not in only:
             continue
