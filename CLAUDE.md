@@ -128,6 +128,15 @@ same day; no reply was posted on an older request. #18100, #15671, #14817,
 #14290, #13611 and #12636 stay open, as filed. Only #18100 targets our
 HEAD, no hold follows it, and the verified snapshot stays 0.21.0 until a
 maintainer approves a request that targets our HEAD.]**
+**[2026-12-13, D-SRC-78: the maintainer blocked 10d78e8 on #18100
+(2026-12-12T23:24Z) with one finding: upgrading could erase a saved source
+a newer address rule refuses, URL and credentials included, at the next
+ordinary save; "Keep the network refusal and preserve affected saved
+entries for repair or explicit removal." The fix is on dev, unreleased
+(the keep18100 round, the lead's calls J45 to J65 under the owner's
+standing authority of 2026-11-09). Cutting 0.22.1, its request and the
+reply on #18100 wait for the owner's word; the reply's facts are in
+docs/QA-RESULTS.md, "The review of keep18100, settled (2026-12-13)".]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
@@ -488,7 +497,10 @@ requests and raise the batch.
      `scripts/a11y-probe.sh` in a headless nested cage: L2-XT-05/06 pass,
      the undamaged pair L2-XT-08/09 stays green, and since 2026-11-12
      L2-SRC-01..79 too (333 checks, 0 failures then; 337 from L2-BAR-08
-     on, and 380 since the probe's window is shown, 2026-12-03). The text-event half is
+     on, and 380 since the probe's window is shown, 2026-12-03)
+     [2026-12-13, D-SRC-78 (on dev, unreleased): 460 checks, 0 failures,
+     430 ids since the repair scenes (L2-REPAIR-01 to -23), observed by
+     the keep18100 round's lane C and again by its settle's verifier]. The text-event half is
      read, not measured: the probe walks the tree and observes no events.]**
      **[2026-11-12, round 4 of the security review (D-SINK-97..99,
      D-A11Y-12), three lessons. A hidden Item stays in Qt's accessibility
@@ -527,7 +539,8 @@ requests and raise the batch.
      its last full layout until the next one (D-A11Y-18, open). The probe
      missed most of this because its window was never shown, so Qt never
      polished it. It is shown now (380 checks, 0 failures, an empty
-     baseline), and `scripts/a11y-probe.sh` refuses, before it starts
+     baseline [2026-12-13, D-SRC-78: 460 checks, 0 failures, with the
+     repair scenes]), and `scripts/a11y-probe.sh` refuses, before it starts
      anything, a target one of its questions SHOWS to be the desk's: the
      socket `WAYLAND_DISPLAY` names, made absolute and asked of
      `qa_target_nested` with the wlroots variables unset, under the
@@ -1307,6 +1320,15 @@ requests and raise the batch.
      D-SINK-86's set, and on 2026-11-09 the fold's wider set, the
      guide-URL clear, which no cost sentence named until the review of
      3ba4044, and the six bracket and backslash folds D-SINK-92 added.
+     [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under
+     the owner's standing authority of 2026-11-09, which replaces these
+     acceptances of the drop, so the owner can overturn it): no longer so.
+     Both state readers keep such a source for repair, apart from the
+     usable ones: nothing fetches, probes or plays it, Sources lists it as
+     `Saved source` needing repair, and every save writes its address back
+     unchanged; a refused guide URL is kept beside its source, which gets
+     no guide until it is fixed or emptied. docs/ARCHITECTURE-SOURCES.md,
+     "Sources kept for repair (D-SRC-78)".]
      A channel's stream address meets the same predicate before the
      player is handed it, at the parse and at play, in every reading the
      player could take: the authority's host[:port] in SR15's form (a
@@ -1411,7 +1433,12 @@ requests and raise the batch.
      socket already hands the resolver, so no new name reaches it -- and a
      host the codec refuses is refused before any lookup; a later hop whose
      host is not ASCII (a redirect's, which urllib percent-decodes) is
-     refused at the connection (D-SINK-119). A
+     refused at the connection (D-SINK-119). [2026-12-13, D-SRC-78 (on
+     dev, unreleased; the lead's call J45 under the owner's standing
+     authority of 2026-11-09, which replaces the owner's decision of
+     2026-11-17 to drop): a stored source holding a case-fold code point is
+     no longer dropped on load; it is kept for repair, as every refused
+     shape is.] A
      refusal of a destination the provider chose (a redirect hop, a guide
      hint's hop, a proxied target, a cached channel's literal) names no
      host, and the player's status reply names none of the playing address
@@ -1421,6 +1448,18 @@ requests and raise the batch.
      final-sigma rule (D-SINK-118). A stored source holding a newly refused
      shape is dropped on load, as D-SINK-86's were: the owner's own
      decision of 2026-11-16 (the look-alikes the lead's call beside it).
+     [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under
+     the owner's standing authority of 2026-11-09, which replaces that
+     decision and the look-alike call, so the owner can overturn it): no
+     longer so. The marketplace maintainer found on #18100 against 0.22.0
+     that the drop on load was an erasure at the next save, URL and
+     credentials included. Such a source is kept for repair and its guide
+     URL kept beside it; still dropped on load are only an entry that is
+     not an object, has no usable key or no address text, is longer than
+     4,096 units, repeats a kept key or an earlier usable address, or is
+     past the fiftieth. The lesson: a refusal at a READER of the user's own
+     file is an erasure at the next writer; keep what is refused, fetch
+     none of it, and ask what the writer writes.]
      The lesson: a validator that accepts what the next reader cannot read
      is a second grammar, and that reader's refusal sentence is a sink.]**
      **[2026-12-12, D-SINK-129 (released in 0.22.0; the lead's calls DL1
@@ -1432,7 +1471,12 @@ requests and raise the batch.
      two fast accepts took the shape as plain characters and were found
      only by the new stream rows: a shortcut in front of a predicate is a
      second copy of it, so a new refusal is shown red through the
-     shortcut too.]**
+     shortcut too.]** **[2026-12-13, D-SRC-78 (on dev, unreleased; the
+     lead's call J45 under the owner's standing authority of 2026-11-09,
+     which replaces DL1 to DL3's drop on load): the refusal stands; a
+     stored source or guide URL of the shape is no longer dropped on load
+     but kept for repair, never fetched. 0.22.0 erased it at the first
+     save, and the maintainer blocked 0.22.0 on #18100 for it.]**
      **[2026-12-12, D-SINK-126 (on dev, unreleased; the lead's calls J29
      to J44 under the owner's standing authority of 2026-11-09): a
      loopback playlist's port is held with its transport. A port number is

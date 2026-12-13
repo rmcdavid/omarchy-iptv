@@ -921,6 +921,23 @@ being checked can take the last place, and yours is then refused the same
 way when its check ends (Troubleshooting); and a playlist an earlier
 version kept on the bar waits there until there is room (Settings above).
 
+**A saved source an update refuses is kept, not deleted.** When an update
+starts refusing a kind of address that a source of yours was saved with,
+the source stays in Sources as `Saved source`, marked `needs repair`, with
+its address unchanged in the plugin's file. It is never fetched or played,
+and its address and label are not shown anywhere but the edit form, where
+the address is drawn as stars until you press `Ctrl+R`. Press `Enter` on
+the row to fix the address: the corrected one is fetched first and replaces
+the entry only when that works. Or press `x` to remove it. If it was the
+active source, the guide opens on `Your saved source needs repair` and the
+bar says so too. A saved EPG address that is refused is kept the same way:
+the source still plays, its row says `EPG needs repair`, and no guide is
+fetched for it -- not even the one the playlist names -- until you fix or
+empty that field. Version 0.22.0 did not do this: if it saved while such a
+source was in the list (an address followed by a dot, such as
+`http://127.0.0.1./list.m3u`), that source is gone and has to be added
+again.
+
 One caveat if you keep **two lists from the same provider** — a full one and a
 filtered one, say. Favourites are shared across sources on purpose, and a
 channel is normally recognised by the id its provider gives it. When a playlist
@@ -1133,9 +1150,10 @@ carry channel ids — most do — are not affected at all.
   iota -- because it would be fetched under its folded name
   (`strasse.test` for a host written with the sharp s) while the Sources
   list showed it as you wrote it: write the folded name instead. A saved
-  source whose host holds one, or is such a dotted address, is dropped when
-  the shell starts after the update, a guide address with such a host is
-  cleared, and a channel with such a host is skipped. That includes a source
+  source whose host holds one, or is such a dotted address, is kept in
+  Sources as needing repair and never fetched, a saved guide address with
+  such a host is kept the same way (Sources above), and a channel with such
+  a host is skipped. That includes a source
   or guide address
   given to `state source add` or `state source update` whose host had a
   capital sigma that earlier versions saved as the final sigma. Every

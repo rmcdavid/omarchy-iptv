@@ -754,6 +754,37 @@ before write:
   save still parked). The rulings are at the end of
   `ARCHITECTURE-SOURCES.md` (round 19).]
 
+**[2026-12-13, D-SRC-78 (on dev, branch keep18100, unreleased; the lead's
+calls J45 to J65 under the owner's standing authority of 2026-11-09): the
+file has a written form and a memory form, and a record a validator refuses
+is kept.** The written form is the format above, unchanged: no new key and
+no new record field, because every reader is a whitelist and the first
+older writer would erase one. In memory, in both mirrors, `sources` holds
+validated records only and is all that anything which fetches, probes or
+plays reads; `repairSources`, present only when not empty, holds the
+records kept for repair (a source key, a non-empty `url` of at most 4,096
+UTF-16 units, and not valid); and a valid record whose stored guide
+address is refused carries it as `epgUrlKept` beside `epgUrl: ""`. Each
+mirror has one writer, `Model.stateAsWritten` (and `stateFileText`, the
+service's save) and the helper's `state_as_written` (its five `state`
+writers and `state init`): it returns the state itself when nothing is
+kept, so such an install writes exactly what it wrote before; otherwise
+the records kept for repair are written after the valid ones in `sources`
+and a kept guide address as its record's `epgUrl`, and no memory-only name
+is written. `sameState`, `stateCanonical` and the merge read through it.
+The merge of a foreign write runs over each side as written, so its
+by-key rule, the cap of fifty and the pointer rule see both kinds, and
+then: a stored pointer whose record its final parse dropped for a repeated
+usable address follows the address to the record that kept it, and any
+other pointer that names no record of either kind falls back to `""` with
+the `activeKey` conflict (D-STATE-13); and when that parse drops OURS'
+record for theirs' same usable address, the survivor takes ours' guide
+text, as written, only when it has none of either kind, the label is not
+carried, and the drop is told in the journal and by the `Not every change
+was kept` notice, naming the other program's source with the same address
+and no limit (D-STATE-14). The whole rule set, what is still dropped and
+the residuals are docs/ARCHITECTURE-SOURCES.md section 2.6.]
+
 ### mpv status (helper `status` stdout, M1 target)
 
 ```json
@@ -1175,7 +1206,12 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   judged a string another reader would resolve. A name that only ends in
   a number (`cdn.5.`) is still a name. A stored source or guide URL of
   the shape is dropped on load (the lead's call under the owner's
-  standing authority of 2026-11-09).
+  standing authority of 2026-11-09). [2026-12-13, D-SRC-78 (on dev,
+  unreleased; the lead's call J45 under the owner's standing authority of
+  2026-11-09, which replaces this one): no longer so. Such a source is
+  kept for repair and such a guide URL kept beside its source; neither is
+  fetched, and every save writes both back (`ARCHITECTURE-SOURCES.md`,
+  "Sources kept for repair (D-SRC-78)"). The refusal is unchanged.]
 - **[2026-11-16, round 5 of the security review (D-SINK-112 to -119).]**
   What a host NAME may hold is judged before any lookup, on every hop and
   by both validators: in ASCII, letters, digits, `-`, `.` and `_` only (the
@@ -1204,7 +1240,11 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   showed the name as written: refused by both validators (`case_fold`,
   with `url_fold_host`'s sentence), the stream gate at the parse and at
   play, the connection layer and the relay's authority reader, and a
-  stored source holding one is dropped on load and a guide URL cleared. A
+  stored source holding one is dropped on load and a guide URL cleared
+  [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the
+  owner's standing authority of 2026-11-09, which replaces the owner's
+  decision of 2026-11-17 to drop): no longer so; such a source is kept for
+  repair and such a guide URL kept beside its source, neither fetched]. A
   logo is counted, slotted and fetched by one reading
   (`logo_contact_host`, `Model.logoContactHost`, D-SINK-112), its written
   port held to `port_digits`, asked in three halves in the order of their
@@ -1216,7 +1256,12 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   `Model.lowerHost`, D-SINK-118). The owner's decision of 2026-11-16: a
   stored source holding a newly refused shape is dropped on load, a guide
   URL holding one cleared, such a channel skipped at the parse and refused
-  at play from an older cache (`DESTINATION_RULES` 6). One fixture,
+  at play from an older cache (`DESTINATION_RULES` 6). [2026-12-13,
+  D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's
+  standing authority of 2026-11-09, which replaces the owner's decision of
+  2026-11-16 to drop): the stored source and the guide URL are no longer
+  dropped or cleared on load but kept for repair, never fetched; the
+  channel's skip and refusal stand.] One fixture,
   `tests/fixtures/host-grammar.json`, holds both mirrors and Qt's engine.
 - Non-global is `address_class` (bin/helper/01-core.py) over an EXPLICIT
   table, mirrored by `Model.hostClass` and run with it over
@@ -2802,7 +2847,10 @@ found: "where else is the active key derived", "where else does a record leave
 the list", "who else reads the input pair". `Model.parseState` dropping
 invalid records and `Model.reconcileSources` evicting at the cap can both
 leave the file's `activeKey` dangling -> `Model.activeKeyOf` validates on
-every read (fixture section `resolve`). The helper's `remove_source_record`
+every read (fixture section `resolve`). [2026-12-13, D-SRC-78 (on dev,
+unreleased): `parseState` no longer drops a record a validator refuses; it
+keeps it for repair, and a stored `activeKey` naming one is kept as stored
+-- `activeKeyOf` still answers `""` for it, `storedActiveKeyOf` names it.] The helper's `remove_source_record`
 and its id-remap already clear or carry the pointer; unchanged, now run by the
 shared fixture. The probe-commit edit of the ACTIVE source (`Service.qml:4005`)
 removes the old record and adds the new one before `persistActive(newKey)`,

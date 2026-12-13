@@ -133,8 +133,8 @@ under ~/.config or /usr/share/omarchy was modified.
 | `entryInputs` | object `{ playlistUrl?, epgUrl? }`, optional; each slot `{ digest, at, stripped? }` | **WITHDRAWN 2026-10-13 (round 11, R21d; the round-11 rulings at the end of this file).** The key, its readers and writers and the helper's preservation of it are deleted, and both readers drop it from a file an earlier build of this chain wrote (shared fixture `tests/fixtures/state-keys.json`, `round 9 and 10 keys are dropped by both readers ...`). The text below is the round-9 and round-10 description, kept as written; the names in it are cited without the `Model.` prefix because they are no longer exports. D-SINK-19 round 10 (R20b, 2026-10-12; lane-key-z1 5b21950, lane A). WHAT THE SERVICE HAS ALREADY CONSUMED FROM THE BAR ENTRY, one slot per retired input (`Model.RETIRED_SETTINGS`). Until round 10 the only record of it was in memory (`Service.reconciledPlaylistUrl`, `reconciledEpgUrl`), so a restart began with every value on the entry fresh and adopted it again, seen NOW: a guide URL left there by a failed write (D-SRC-18) or written back by the lagging host's patch-only logo toggle (D-SINK-20's restart half) replaced a later in-app edit that had landed. `digest` is `entryInputDigest` of the consumed value: two FNV-1a 32-bit passes over the setting name and the value's ONE form (`Model.entryInputForm`), 16 lowercase hex digits -- a digest and never the value, because a REFUSED input is consumed too and can carry a credential the plugin strips from `shell.json` on purpose (rule 5), and the only question ever asked of a slot is whether the entry's value is THIS one (a collision makes one fresh input read as consumed, about 2^-64 per comparison; lane A's arithmetic). `at` is when it was consumed, in ms, recorded as R20b rules and decided on by nothing. `stripped: true` once an owned write has handed the host an entry WITHOUT that value (`entryInputsAfterWrite`); from then on the same value on the entry at the next start is the user setting it AGAIN -- an `omarchy bar set ... playlistUrl A` made while the shell was down -- and is fresh, which the lagging host, whose publish never shows our strip, would otherwise hide. The slot moves with its snapshot (`entryInputsAfterMove`), and the first reconcile after a start seeds the snapshot from it (`entryInputSeed`). It is NOT saved for its own sake: it rides the next state save, because a save issued for the slot alone held the strip behind it (R13) and reproduced the hidden re-set 308258f fixed (lane A: the R19c re-stamp case went red with an eager save). Absent when no slot is set; additive at version 2 on the `pendingEpg` precedent; read through `entryInputsOf` and `entryInputsRecord`, written through `withEntryInputs`; taught to `Model.parseState`, `Model.cloneState` (the seventh key that whitelist carries) and the helper's `normalize_state` (`normalize_entry_inputs`, which refuses a digest that is not 16 lowercase hex digits and never computes one) on the same day and the same shared fixture, and printed by the helper as it is, digests only, on the `activeKey` precedent. What a digest of a refused credential is, held in this 0600 file: a 64-bit confirmation oracle for a guess, the class `What REMAINS` item 1 in `ARCHITECTURE.md` section 6 describes for the 32-bit key in `shell.json`, and never a way back to the value. |
 | `sources[]` | array, max 50 | Ordered by `addedAt`; the UI sorts by `lastUsed` desc [UX-ASSUMPTION]. **After D-SINK-19 this array is the ONLY copy of the source list** (SR39 cost 3): `shell.json` no longer holds the active URL, so there is nothing left to rebuild a lost record from. |
 | `key` | string | `^[0-9a-f]{8}(-[0-9]{1,3})?$`, unique in the array; the cache directory name. |
-| `url` | string, 1-2048 | Normalized playlist URL (section 3.1); unique in the array; **the identity**. Carries provider credentials; the file is 0600 (README note, same class as shell.json). **Reader parity (D-SINK-23, second half; the lead's ruling, 2026-10-24).** Both readers validate a STORED `url` as origin `cli` and keep the VALIDATED form, and both DROP a record whose `url` does not validate: the helper's `normalize_source` always did (`validate_source_url`, a `state: dropped source <key> (invalid url: <code>)` line), and `Model.normalizeSourceRecord` kept the text as written with length and control checks only, so a hand-edited file -- which the README invites -- held a URL the two mirrors read, keyed and redacted differently (`http://HOST.test?password=x` was one record to the shell and `http://host.test/?password=x` to the helper). The cost, stated: a hand-edited record the shell used to keep and the helper already dropped on its next write (`http://h.test:abc/`, `./list.m3u`, a bare host, `ftp://`, `/proc/...`) is now dropped by the shell too, journaled by key (`parseState`), never by URL; a `~/path` reads as `file` in both. Shared fixture `tests/fixtures/state-reader-urls.json`, run by `Model.parseState` in `tests/Model.test.js` and by `normalize_state` in `tests/test_helper.py`. |
-| `epgUrl` | string, 0-2048 | Normalized EPG URL or `""`. Same parity rule as `url` (D-SINK-23): validated on read in both mirrors, a value that does not validate is CLEARED and the record kept (the same fixture pins it). |
+| `url` | string, 1-2048 | Normalized playlist URL (section 3.1); unique in the array; **the identity**. Carries provider credentials; the file is 0600 (README note, same class as shell.json). **Reader parity (D-SINK-23, second half; the lead's ruling, 2026-10-24).** Both readers validate a STORED `url` as origin `cli` and keep the VALIDATED form, and both DROP a record whose `url` does not validate: the helper's `normalize_source` always did (`validate_source_url`, a `state: dropped source <key> (invalid url: <code>)` line), and `Model.normalizeSourceRecord` kept the text as written with length and control checks only, so a hand-edited file -- which the README invites -- held a URL the two mirrors read, keyed and redacted differently (`http://HOST.test?password=x` was one record to the shell and `http://host.test/?password=x` to the helper). The cost, stated: a hand-edited record the shell used to keep and the helper already dropped on its next write (`http://h.test:abc/`, `./list.m3u`, a bare host, `ftp://`, `/proc/...`) is now dropped by the shell too, journaled by key (`parseState`), never by URL; a `~/path` reads as `file` in both. Shared fixture `tests/fixtures/state-reader-urls.json`, run by `Model.parseState` in `tests/Model.test.js` and by `normalize_state` in `tests/test_helper.py`. **[2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so. A record whose `url` does not validate is not dropped but kept for repair, in both readers, up to 4,096 units, and written back at every save; never fetched. Section 2.6.]** |
+| `epgUrl` | string, 0-2048 | Normalized EPG URL or `""`. Same parity rule as `url` (D-SINK-23): validated on read in both mirrors, a value that does not validate is CLEARED and the record kept (the same fixture pins it). **[2026-12-13, D-SRC-78 and D-SRC-79 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so. Such a value is kept beside its record (`epgUrlKept` in memory, `epgUrl` in the file), up to 4,096 units, and no guide is fetched for that source until it is fixed or emptied. Section 2.6.]** |
 | `epgSetAt` | epoch MILLISECONDS, optional | **WITHDRAWN 2026-10-13 (round 11, R21d; the round-11 rulings at the end of this file).** The key, its readers and writers and the helper's preservation of it are deleted, and both readers drop it from a file an earlier build of this chain wrote (shared fixture `tests/fixtures/state-keys.json`, `round 9 and 10 keys are dropped by both readers ...`). The text below is the round-9 and round-10 description, kept as written; the names in it are cited without the `Model.` prefix because they are no longer exports. D-SINK-19 round 9 (R19c). When this record's guide URL was last SET: by the add form at SUBMIT time (`Service.addSource` hands `Date.now()` to `Model.addSource`, which stamps it only when the form carries a guide URL), by the edit form when the edit CHANGES the guide URL (`Model.updateSource`; the form re-sends every field, so a label-only edit is not a guide-URL input, and a playlist-URL edit carries the stamp to the replacement record), by the adoption of a CLI input beside an active source (`Model.adoptActiveSource` with the input's `seenAt`; an input equal to the guide URL the record already holds is not re-stamped, 308258f), or by a pending value that wins (`epgByTime`). Absent when 0: a record written before R19 has none and reads as 0, older than any stamped input (`epgSetAtOf`), and a record that never had one serializes exactly as before (`Model.normalizeSourceRecord`). Milliseconds from the wall clock on both sides, so a clock stepped backwards between two inputs inverts their order -- recorded, not handled (lane A's reading (e)). Not taught to the helper's `normalize_source` either: a helper write resets every record's stamp to 0, so a value held later wins over an in-app edit at the next active move (the open item in the `pendingEpg` row) [round 10: D-SRC-20, closed by R20a, below]. **Amended 2026-10-12 (round 10, R20a; lane-key-z1 5b21950).** `normalize_source` carries `epgSetAt` when it is above 0, coerced as `Model.normalizeSourceRecord` coerces it, and absent otherwise (shared fixture: `epgSetAt kept on a record`, `coerced (1e3 -> 1000)`, `0, negative or junk is absent, never 0`, `junk text is absent`). The helper is also the third route that SETS a guide URL, which round 9's R19c search named and left unstamped: `state source add --epg-url` stamps it, and `state source update --epg-url` stamps it only when the guide URL CHANGES, as `Model.updateSource` does, in milliseconds (`--now` seconds times 1000, else the wall clock; `test_r20a_a_guide_url_the_helper_sets_is_stamped_with_its_time_and_an_unchanged_one_is_not`). That the helper's explicit-input route should stamp is lane A's reading of "never invented" as applying to the readers, for the lead to confirm. |
 | `kind` | `"http"` or `"file"` | From validation. |
 | `label` | string, 1-64 | Sanitized (section 6); default from `Model.defaultSourceLabel`. |
@@ -161,6 +161,9 @@ one CLI call would erase the history.
    keys: `Model.parseState` only picks known keys; `normalize_state` too).
 2. `version` 2: also read `sources` (records failing the field rules above
    are dropped; duplicate `url` or `key` keeps the first) and `cacheLayout`.
+   [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): a record whose
+   address alone fails is kept for repair, not dropped; a valid record
+   wins a key over it; section 2.6.]
 3. Seeding the active source: the service calls `Model.reconcileSources`
    once `stateFile` has loaded (section 4.4). With `playlistUrl` set and no
    matching record, a record is added with `origin: "migrated"` (on the very
@@ -224,7 +227,9 @@ record another program added for the same playlist meanwhile (a hand-run
 `state source add`; that record then takes the parked guide URL as its own
 when it differs, R4) -- and is dropped in the same state write that sets the
 marker; it is also dropped when the retry refuses the playlist as invalid
-(reported, marker set, as the entry's copy was); it is never dropped
+(reported, marker set, as the entry's copy was) [2026-12-13, D-SRC-82 (on
+dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so; a refused parked pair lands as a
+record kept for repair holding both strings, section 2.6, 19]; it is never dropped
 otherwise, because a drop without a landing would lose the only copy. A hold
 whose state write FAILED leaves the entry as it is (the keep rule reads the
 landed state): the entry is the backup until a later save lands the pair
@@ -396,6 +401,349 @@ verbs. `resolve_source` gains the two validation rules of D11 (new codes
 `too_long`, `bad_url` -- `bad_url` already exists for a host-less URL at
 `bin/omarchy-iptv:554`).
 
+### 2.6 Sources kept for repair (D-SRC-78)
+
+The rules of the keep18100 round, as they stand on dev (2026-12-13,
+unreleased). They are the lead's calls J45 to J65 under the owner's
+standing authority of 2026-11-09, and lanes' calls the lead confirms.
+**They REPLACE the owner's acceptances of the drop on load of 2026-11-09
+(D-SINK-86's set, the fold's wider set, the guide-URL clear and
+D-SINK-92's folds), 2026-11-16 (round 5's shapes) and 2026-11-17 (the
+case-fold code points), and the lead's calls DL1 to DL3 (D-SINK-129's
+drop, 2026-12-12), so the owner can find and overturn them.** The numbers
+below are this section's own; nothing else cites them.
+
+Why. The marketplace maintainer blocked 0.22.0 on #18100 (2026-12-12):
+both state readers were whitelists that dropped a stored record whose
+address a newer rule refuses and cleared a refused guide address, and
+every writer serialised memory, so the next ordinary save -- a favourite
+toggle, or the service's own start-up save for the active source --
+erased the address, credentials included, with no prompt. Their request:
+"Keep the network refusal and preserve affected saved entries for repair
+or explicit removal." Every refusal on the network is unchanged.
+
+**What is read, and how**
+
+1. The file format does not change. A record kept for repair is written
+   as an ordinary entry of `sources`, a kept guide address as its record's
+   `epgUrl`. No build writes a new key or a new record field, because every
+   reader is a whitelist and the first older writer would erase it.
+2. In memory there are two kinds, in both mirrors, under the same names:
+   `state.sources` holds validated records only, shape unchanged, and is
+   all that anything which fetches, probes, switches, refreshes, fetches
+   logos or plays ever reads; `state.repairSources`, present only when not
+   empty, holds the records kept for repair. A valid record whose guide
+   address is refused carries the stored text as `epgUrlKept` and
+   `epgUrl: ""`. Those two names are the only memory-only ones.
+3. The three-way rule, the same in both mirrors, on the stored string as
+   it is (not trimmed), lengths in UTF-16 units:
+   - valid: the key is a source key, `url` is a non-empty string of at most
+     2,048 units (`MAX_SOURCE_URL`) with no control character, and the
+     validator accepts it (origin `cli`);
+   - kept for repair: the key is a source key, `url` is a non-empty string
+     of at most 4,096 units (`MAX_STORED_URL`), and it is not valid -- any
+     refusal, a control character or a length of 2,049 to 4,096 included;
+   - dropped: everything else.
+   A guide address: usable under the same rule; kept when it is a
+   non-empty string of at most 4,096 units that is not usable; otherwise
+   `""`. The helper now measures the stored string, not the trimmed one, as
+   the model always did (D-STATE-12).
+4. The reader runs in two passes, so the set of usable sources is exactly
+   what it was. Pass 1 is the old loop for valid records: file order, the
+   seen-key and seen-address sets, the cap. A record that is not valid and
+   has the repair shape waits as a candidate. Pass 2 takes the candidates
+   in file order and keeps each while no kept record holds its key and the
+   kept total is under fifty. Records kept for repair are compared by key
+   only: two with one address text and two keys are both kept. A valid
+   record wins a key over a record kept for repair whatever the order.
+5. Both readers take the memory form back from a file: the input list is
+   the file's `sources` followed by a top-level `repairSources` when there
+   is one, and a record's stored guide address is its `epgUrl` when that is
+   a non-empty string, else its `epgUrlKept`. No consistent build writes
+   that form; a shell that started cold mid-update with an older
+   Service.qml beside this model would (D-REL-16).
+6. What a record kept for repair is read as: its key and `url` as stored;
+   `epgUrl` as stored when it is at most 4,096 units, else `""`; `kind`
+   `file` when stored so, else `http`; the label cleaned and capped, never
+   derived from the address (an empty label stays empty); `labelCustom`,
+   `origin` and the five numbers normalised as a valid record's are;
+   unknown fields not kept. So a save writes back its address, and guide
+   text within 4,096 units, character for character, and the rest of the
+   record as read, after the usable records (D-DOC-50).
+7. No journal line for a record that is KEPT: the shell's reader runs on
+   every state comparison and a line per parse would fill the journal. The
+   key-only lines stay for what is still dropped. The helper prints them for
+   a record of either kind (D-STATE-15): `dropped source K (invalid url)`
+   for a candidate dropped for a repeated key or at the cap (one stored
+   after the fiftieth usable record included), and `cleared the epgUrl of
+   source K (too long)` for guide text past 4,096 units. The model prints
+   neither (J51).
+
+**What is still dropped on load, and why**
+
+8. An entry that is not an object (nothing to keep); a `key` that is not a
+   source key (no handle to show, remove or cache it by); a `url` that is
+   not a string or is empty (no address to repair); a `url` longer than
+   4,096 units (no release could store one: the longest a release ever
+   stored was about twice the 2,048 cap, through one lower-casing that
+   grows a character); a later record with a key already kept; a later
+   USABLE record whose normalized address equals an earlier usable one's
+   (not a validator's refusal; the address stays in the earlier record);
+   and any kept record past the fiftieth (every release cut the list at
+   fifty, and the reader keeps the valid ones first, J50). A guide address
+   longer than 4,096 units is cleared. A saved channel reference whose id
+   holds a credential is still deleted on load (D-SINK-111, the owner's own
+   decision of 2026-11-16): not a source, out of this class.
+
+**What is written**
+
+9. One writer per mirror: `Model.stateAsWritten` and `Model.stateFileText`
+   (Service.qml's save), the helper's `state_as_written` (its five `state`
+   writers and `state init`). It returns the state itself when there is no
+   record kept for repair and no kept guide address, so an install without
+   one writes exactly the text it wrote before; otherwise `sources` is the
+   valid records in memory order followed by the records kept for repair,
+   a kept guide address is written as its record's `epgUrl`, and no
+   memory-only name is written. `sameState`, `stateCanonical` and the merge
+   go through it too. The helper's `remap_state_file` writes the raw
+   document, as it always did. The first save after a load can move a
+   record kept for repair to the end of the array; nothing reads the order.
+
+**What it does, and what nothing does with it**
+
+10. Nothing fetches, probes, switches to, refreshes, fetches logos for or
+    plays a record kept for repair, and nothing fetches a kept guide
+    address. Its address and its stored label reach two places only: the
+    file writer, and the edit form's fields through `sourceForEdit` (the
+    two addresses, never the label). No row, tooltip, notification, IPC
+    reply, helper reply, journal line or accessible Name, Value or
+    Description names its host or any part of its address. No process
+    argument or environment carries it. Its cache folder is taken by the
+    start-up prune, as on 0.22.0.
+11. The stored pointer: `activeKey` naming a record kept for repair is
+    kept as stored. `activeKeyOf` still answers `""` for it (nothing is
+    configured, nothing is fetched or played); `storedActiveKeyOf` names a
+    kept record of either kind and `activeRepairKey` one kept for repair.
+    Adoption at start, the removal of another source, the owed mirror and
+    the logo toggle read the stored pointer, so none of them clears it.
+12. A record kept for repair counts toward the cap of fifty (`sourcesFull`,
+    the helper's add, the merge), and its key is never allocated again:
+    every key allocation is handed the valid records plus one stand-in per
+    record kept for repair (`sourceKeyHolders`), in both mirrors.
+13. A refused guide address on a source that is otherwise fine: the source
+    stays ordinary and plays; NO guide is fetched for it -- not the kept
+    text, and not the playlist's own hint, because a guide address the user
+    chose wins over the provider's (D-SRC-79, the lead's call J47) -- until
+    the field is fixed or emptied. A reducer that sets a record's `epgUrl`
+    without naming `epgUrlKept` drops the kept text; an edit that does not
+    name the guide address (the helper's `state source update --label`)
+    leaves it kept.
+14. The repair goes through the existing address-change path and gets a
+    new key: `Model.updateSource` on a record kept for repair needs a valid
+    playlist address and builds an ordinary replacement under a new key;
+    the service probes it into that key's folder and, only when the probe
+    succeeds, removes the record kept for repair and saves. A cancelled or
+    failed probe leaves it exactly as it was. The repaired source becomes
+    active when the stored pointer named the record (not otherwise:
+    D-SRC-88, open). Its label is the one typed in the form, or the one
+    derived from the NEW address; the stored label is never carried. The
+    form closes when the probe succeeds (D-SRC-80: `formProbeMatches` takes
+    the success's `replacedId`).
+15. The edit form holds stored text a validator refuses: a held field is
+    maskable, draws one `*` per character unless revealed (Ctrl+R), and its
+    accessible Value is one `*` per character revealed or not, with no
+    Description; it opens with the validator's sentence on the result line;
+    the hold clears the first time the field's value validates (or, for the
+    guide field, is empty), and the field then follows the standing rules
+    for a typed address. The label field opens empty on a record kept for
+    repair.
+16. Removal: `x`, Delete or the Remove button on the row, through the
+    existing confirm dialog with its own sentence; the helper's `state
+    source remove KEY` removes one. Removing any source keeps a stored
+    pointer that still names a kept record of either kind; removing the
+    record it names clears it (key-scenario B47).
+17. The helper lists, removes and refuses the rest: `state` replies carry
+    `repairSources` as `[ { key, origin, addedAt, lastUsed } ]` (no label,
+    no host, no kind, no address); a valid record with a kept guide
+    address carries `epgNeedsRepair: true` and never the text; `state
+    source update KEY` on a record kept for repair is refused with
+    `needs_repair` ("this source needs repair: edit it in the guide's
+    Sources, or remove it"); a repair from the command line is not built. A
+    parked migration pair's hosts are printed only for text the validator
+    accepts, otherwise `""` with `needsRepair: true` (D-SRC-81). The
+    shipped IPC has no source verb; `status` lists a record kept for repair
+    by its key and fixed label with `host: ""` and `repair: true`, says
+    `activeNeedsRepair`, and gives `activeSource: null` while the pointer
+    names one. The service's properties are `activeNeedsRepair` and
+    `activeEpgRepair`; its `switchSource` and `retrySource` on such a key
+    answer `needs_repair` ("This source needs repair · edit or remove it in
+    Sources").
+18. The `playlist` and `epg` verbs' reply to an address the validator
+    refuses (`bad_url`) names no host: `sourceHost` is `""` in the reply
+    and in the status file written from it (D-SINK-132). Every other error
+    code prints what it printed. This also blanks the host of a `bad_url`
+    raised after the typed address was accepted (a refused redirect hop):
+    such a reply now names less.
+
+**The migration of a pre-0.14 bar entry (D-SRC-82)**
+
+19. Only while the one-time migration runs (`o.migrating`): a refused
+    playlist input, from the bar entry or from the pair parked in
+    state.json, is parked exactly as a usable one is while Sources is full
+    (both kinds counted); otherwise it is kept as a record kept for repair
+    under a new key, holding the text the migration read as `url` and the
+    guide input's text as `epgUrl`, the marker set and the pair dropped
+    because it has landed. The stored pointer goes to that record only when
+    nothing else resolves. The kept branch answers `keptKey`, the record's
+    key whether added or reused, and the service hands the merge
+    `migrationAddedKey` from `added` or `keptKey`, so a foreign write that
+    fills Sources while the migration's save is outstanding re-parks the
+    pair rather than cutting the record at the cap (D-SRC-84). The user is
+    told by a notice of fixed text (`Bar setting moved`) and by the row.
+20. The guide slot at the migration (J56, which replaces part of what J49
+    took; D-SRC-85, D-SRC-86). A record has one guide slot:
+    - (a) the refused playlist matches a record kept for repair that holds
+      that exact text: with no guide input, nothing more; the record's slot
+      empty, the guide input is written into it and the `kept` notice is
+      true; equal text, nothing more; different text of its own, the record
+      keeps its own, and the guide input is reported as not kept (the
+      playlist's notice then names no guide setting, `kept-alone`, and the
+      guide setting's is `not-kept`);
+    - (b) a usable playlist lands on an active valid record and the guide
+      input is refused: the record with no guide text of either kind keeps
+      it as its kept guide address (`kept`); a record holding a usable guide
+      address KEEPS it, and the input is reported as 0.22.0 reported it
+      (`invalid`, removed); a record holding kept text keeps its own, the
+      input reported `kept` when equal and `not-kept` when different;
+    - (c) a refused playlist no record holds: a new record kept for repair
+      holds both strings;
+    - (d) a usable guide input beside a playlist that lands on a valid
+      record: the entry wins (R21), unchanged.
+    No sentence the user is shown says a guide address moved or stayed when
+    it did not.
+21. Refused guide text from a bar entry is not kept in three stated cases,
+    each told by a fixed notice: a guide slot already taken (20 (a) and
+    (b) above); a guide setting with no source to belong to (`no-source`,
+    R21c); and a bar setting found after the migration (`retired`). The
+    last two are unchanged and were never a validator's doing.
+
+**The merge of a foreign write**
+
+22. The merge runs over each side as WRITTEN, so the by-key merge, the cap
+    and the pointer rule see records of both kinds; its final parse splits
+    them again. Theirs still wins every by-key conflict.
+23. The pointer is judged after the final parse (D-STATE-13, J54): one
+    whose record that parse dropped for a repeated usable address follows
+    the address to the record that kept it; any other that names no record
+    of either kind falls back to `""` with the `activeKey` conflict
+    (D-SRC-37 (a)).
+24. When the final parse drops OURS' record because theirs' record holds
+    the same usable address (D-STATE-14, J55): the surviving record takes
+    the dropped record's guide text, as written (a usable address, or
+    refused text the reader then keeps), when it has no guide text of
+    either kind, and never replaces one; the label is not carried; the drop
+    is told -- a `sources` conflict that does not name `epgUrl` when the
+    guide was carried, the key among `dropped.sources` and
+    `dropped.sameAddress`, a journal line ("the source K saved here was not
+    kept: the other program's source has the same address") and the
+    `Not every change was kept` notice in a sentence that names no limit.
+
+**Residuals, stated plainly**
+
+25. An entry an earlier save already erased is gone, and its cache folder
+    with it. A user who saved on 0.22.0 (or on 0.16.0 to 0.21.0, for the
+    shapes those releases began to refuse) lost the entry at that save; an
+    active one at the first start. Nothing brings it back. A state.json
+    0.21.0 wrote, read by this build, is kept whole.
+26. An older build still erases: a shell that was running when the update
+    landed keeps its compiled code until restarted and erases at its next
+    save, and so does a downgrade. In D-REL-16's mixed build (an old
+    Service.qml beside the new model) the record survives (5 above), but
+    the old code-behind clears the stored pointer, and an old Guide.qml
+    opening the edit form on a repair row would draw the stored address
+    unmasked on the user's own screen (its bus Value is still stars).
+    INFERRED, not run.
+27. The 4,096-unit ceiling rests on one lower-casing being the only growth
+    a release applied to a stored address (inferred); longer is dropped.
+28. Still folded or cut on load: 8 above. Whether a release ever wrote two
+    entries that only a later normalizer made equal is not known. A
+    hand-made file of more than fifty keeps the valid ones first (J50).
+    And a single file whose pointer names the second of two records with
+    one usable address loads with no source active (D-STATE-16, open).
+29. What Qt's write path stores for an unpaired surrogate in a saved string
+    is not measured (D-STATE-8's open half), for kept and valid records
+    alike; "unchanged" is UNVERIFIED for that corner.
+30. The form caps a field at 2,112 units on its first edit, so a stored
+    address longer than that is cut IN THE FORM by a partial edit; the file
+    changes only when a save succeeds. Once a held field validates it
+    follows the standing rules for a typed address, which draw some refused
+    shapes whole. A stored text the reader refuses but the form's validator
+    accepts once trimmed (a trailing line feed) opens held with no
+    sentence, and an unchanged Save repairs it (D-SRC-89, open).
+31. A repair is saved only when the corrected address answers (the probe
+    comes first). A source with a kept guide address cannot be saved from
+    the form until that field is fixed or emptied; the helper's `state
+    source update --label` can rename it meanwhile.
+32. A user whose refused guide address 0.22.0 silently replaced with the
+    playlist's own guide gets no guide for that source until they fix or
+    empty the field (D-SRC-79, J47).
+33. A record kept for repair's stored label is never shown and is not
+    carried by a repair, even when typed; the user types it again. Two
+    untyped repair rows differ by a digit. A screen-reader user hears stars
+    for a held field, revealed or not: they can replace the address or
+    remove the entry, never proofread it. The eye button keeps its name.
+34. No repair from the command line; `state source update` refuses.
+35. At the migration a refused value is kept as the migration read it
+    (trimmed, control characters removed, cut at 2,049 units), not
+    character for character; the "Sources is full" notice still ends "the
+    bar's playlist then becomes the active source", which is not true of a
+    refused one.
+36. The text-change events of a revealed held field are read in Qt's
+    source, not measured: the a11y probe walks the tree and observes no
+    events.
+37. A record kept for repair that is not the stored active source is
+    announced only in Sources; a user on the repair head who types a
+    corrected address into the first-run form adds a new source and the
+    old record stays, credential included, until repaired or removed
+    (D-SRC-87, open).
+38. The display readers (the shown host, label derivation, redaction, in
+    both mirrors) read refused text as if it were an address when called
+    with it directly; nothing hands them such text (D-SINK-133, open). The
+    helper's `memory_refusal` paths in the playlist and epg verbs compute
+    the shown host of the typed text, reachable with refused text only if
+    validation itself runs out of memory (read, not run).
+39. In the race of 19 (a foreign write fills Sources while the migration's
+    save is outstanding) the user is first told the playlist moved into
+    Sources and then that it was not; nothing is lost, the pair is parked
+    (D-SRC-90, open).
+40. The helper's reader now walks every record past the cap to find late
+    repair candidates, so a hand-made state.json of many thousands of
+    records reads slower: 20,000 records took 1.1 s where they took 0.01 s
+    (D-STATE-17, open).
+41. Observation: the gate holds the model, the helper, the service through
+    the node harness, and Qt's engine for the writer (the QML spec's round
+    trip of six fixture cases). The a11y probe's L2-REPAIR-01 to -23 and
+    key-scenario's B45 to B49 are observed in a nested cage, not in the
+    gate. The typed repair route in a live shell (K4b) is UNVERIFIED: the
+    form's closing is observed in a shown probe window over a fake service
+    (L2-REPAIR-21) and the service verb in the live shell (B48), never
+    typed (J62). No real screen reader was used.
+
+**Where it is held**
+
+The shared fixture `tests/fixtures/state-repair.json` (both mirrors; its
+`updates` section the edit rows), `tests/fixtures/active-key.json`'s adopt
+rows (the migration), `tests/fixtures/state-repair-text.js` (generated by
+`tests/gen-state-repair-text.js`, joined by a node check), the node suite's
+`D-SRC-78`, `D-STATE-13/14`, `D-SRC-84/85/86` checks, `tests/test_state.py`
+(`StateRepairFixtureTest`, `StateRepairUpdateRowsTest`,
+`StateRepairLinesTest`), `tests/test_helper.py`
+(`BadUrlReplyNamesNoHostTest`), and the observed checks named in 41
+(`docs/QA-SOURCES.md`, "Sources kept for repair (D-SRC-78)"). The runs are
+in `docs/QA-RESULTS.md`, from "D-SRC-78: saved sources a validator refuses
+are kept (lane A1, 2026-12-12)" to "The review of keep18100, settled
+(2026-12-13)".
+
 ## 3. Model.js contract (Lane 1 provides, Lane 2 consumes; frozen)
 
 All functions are pure, ES5, null-safe, ASCII-only, listed in
@@ -443,7 +791,8 @@ acceptance rule, no control character ever types) and a paste through
    (`[\u0000-\u001f\u007f-\u009f]`) anywhere in `s` -> `bad_url`
    (D-SRC-63: refused, never deleted; both state readers drop a record
    whose url holds one, so accepting it would store a source the next load
-   discards). A decoded `file:` path is checked again in step 2
+   discards) [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): the
+   readers keep such a record for repair now; the refusal stands]. A decoded `file:` path is checked again in step 2
    (`file:///a%09b` decodes to a tab).
 2. `s` starts with `/` or `~` -> `kind: "file"`, `url: s` (no `~`
    expansion, no slash collapsing: the CLI and the screen store the same
@@ -510,7 +859,10 @@ acceptance rule, no control character ever types) and a paste through
    tested alone; the pattern's `(.*)` was `([\s\S]*)` in the model, which
    Qt's engine does not match at U+180E (D-SINK-118). The costs, the
    owner's decision of 2026-11-16: a stored source holding a newly refused
-   shape is dropped on load and a guide URL holding one cleared; a user
+   shape is dropped on load and a guide URL holding one cleared
+   [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09, which replaces this
+   decision): no longer so; both are kept for repair, never fetched,
+   section 2.6]; a user
    name or password holding a raw `[`, `]` or a delimiter look-alike is
    typed percent-encoded. The accepted classes stay: the typed host in
    structured fields (R32a), D-SINK-35's dotted user name before a

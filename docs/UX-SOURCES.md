@@ -1880,7 +1880,11 @@ still does not validate when a fresh guide URL arrives beside it before
 the marker lands. Pinned in node through the shipping `Service.qml` on
 both hosts and both own-echo modes (`R29d (<tag>): ...`, three pins, each
 red on lane-sweep-c2) and in `tests/fixtures/active-key.json`, and live by
-key-scenario B40 (A keeps its own, one card, the guide URL in no file) and
+key-scenario B40 (A keeps its own, one card, the guide URL in no file)
+[2026-12-13, D-SRC-82 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09 and J60): no longer so;
+the unusable playlist is kept as a source kept for repair holding the guide
+URL beside it, B40 and K1 want that pair and the `Bar setting moved` card,
+section 5.11] and
 K1..K3, which read `playlistUrl:invalid-pair` where they read
 `epgUrl:no-source,playlistUrl:invalid` (lane A3, transcripts
 `key-20261020-184353-2546836` forward and `key-20261020-190233-2645772`
@@ -2583,6 +2587,104 @@ screen (3.2.6), nor in round 15 of the `Saving has stopped` header or the
 `Not every change was kept` notification.
 
 ---
+
+### 5.11 Sources kept for repair (D-SRC-78, D-SRC-79; 2026-12-13, on dev, unreleased)
+
+The lead's calls J45 to J65 under the owner's standing authority of
+2026-11-09; the rules are docs/ARCHITECTURE-SOURCES.md section 2.6. A saved
+source whose playlist address an update's address rules refuse is not
+erased: it stays in Sources, is never fetched or played, and is fixed or
+removed here. Every string below is the model's, quoted exactly
+(model/sources.mjs, model/view.mjs, model/settings.mjs). `·` is
+`Model.SEP`.
+
+**The row.** Label `Saved source` (`REPAIR_LABEL`), then `Saved source 2`,
+`Saved source 3` in list order: the stored label is never shown, because a
+label an old release derived from such an address can hold its user
+information. No host. The detail reads `needs repair · Enter to fix`
+(`REPAIR_ROW_TEXT`, `REPAIR_ROW_ENTER`), and on a narrow card `needs
+repair · <last used> · Enter to fix`. It has no channel count and is never
+marked active. Its accessible name is `<label>, needs repair, press Enter
+to fix the address or x to remove it, last <used>` (or `, never used`),
+from `Model.sourceAccessibleName`. It is never switched to.
+
+**Keys on the row.** `Enter`, `Space`, a click and `e` open the edit form
+on it; `x` and the remove button open the confirm dialog.
+With the cursor on such a row the footer's first hint reads `Enter fix`
+instead of `Enter switch`. A switch to one through the service (IPC, or
+any caller) answers `needs_repair`, `This source needs repair · edit or
+remove it in Sources`, and changes nothing.
+
+**The edit form on it.** The playlist field opens holding the stored
+address, HELD: drawn one `*` per character until `Ctrl+R` or the eye
+button reveals it, its accessible Value one `*` per character revealed or
+not, with no Description. The form opens with the validator's own
+sentence for that address on the result line (section 5.4), focused on
+the field. The label field opens empty; the guide field holds the stored
+guide text, held the same way when the validator refuses it. A held field
+stops being held the first time its value validates (the guide field:
+also when it is emptied), and then follows the rules of section 4.4 for a
+typed address. `Enter` checks the address as an add does: the corrected
+address is fetched first, and only when that succeeds is the entry
+replaced, by a source under a new key, active if the entry was the active
+one. Its label is the one typed in the form, or the one derived from the
+new address. A failed or cancelled check leaves the entry exactly as it
+was. The eye button keeps its name. A screen-reader user hears stars for
+a held field and can replace the address or remove the entry, never read
+it back.
+
+**The confirm dialog.** `Remove "Saved source"? Its saved address is
+deleted.` (the row's own label in the quotes), in place of the two
+sentences of section 5.7.
+
+**The head.** While the stored active source is one kept for repair,
+nothing is configured, and the first-run form's head reads `Your saved
+source needs repair` (`REPAIR_HEAD_TITLE`) with the prose `Open Saved
+sources below to fix its address or remove it` (`REPAIR_FORM_PROSE`); the
+unconfigured empty state's prose reads `Fix its address or remove it in
+Sources` (`REPAIR_EMPTY_PROSE`). On the bus the form's dialog is named
+`Your saved source needs repair, open Saved sources to fix its address or
+remove it` (`REPAIR_HEAD_SPOKEN`), not `Set up a playlist`. The `Saved
+sources` link counts the row. Typing an address into that form adds a NEW
+source; the entry stays until it is fixed or removed (D-SRC-87, open). A
+record kept for repair that is not the stored active source is told only
+in Sources.
+
+**The bar.** In that state the tooltip reads `IPTV · a saved source needs
+repair, open the guide` and the accessible name `IPTV, a saved source
+needs repair`, in place of the not-configured wording; refreshing, a
+build line and the not-loaded states read as before.
+
+**A saved guide address that is refused** (D-SRC-79). The source stays
+ordinary and plays. Its row's EPG part reads `EPG needs repair`
+(`EPG_REPAIR_ROW_TEXT`), and while it is the active source the guide shows
+the banner `Saved EPG address needs repair · channels still work · edit
+the source in Sources` (`EPG_REPAIR_BANNER`, banner kind `epgRepair`),
+announced once, above every banner but a playlist error. No guide is
+fetched for it, not even the one its playlist names, until the field is
+fixed or emptied in the edit form, which opens on the guide field, held,
+with its sentence. The form cannot be saved until then.
+
+**Notices at the one-time migration of a pre-0.14 bar entry** (beside
+section 5.9's rows, `where` reading `the guide's Sources screen`):
+
+| Reason | Title | Body |
+|---|---|---|
+| `kept`, the playlist | `Bar setting moved` | `playlistUrl in the bar settings was not a usable URL. It was moved into Sources, with the epgUrl beside it if one was set, and is listed there as needing repair. Fix or remove it in the guide's Sources screen.` |
+| `kept`, the guide address alone | `Bar setting moved` | `epgUrl in the bar settings was not a usable URL. It was kept with the active source, whose row says EPG needs repair. Fix or empty it in the guide's Sources screen.` |
+| `kept-alone` | `Bar setting moved` | `playlistUrl in the bar settings was not a usable URL. It is in Sources and is listed there as needing repair. Fix or remove it in the guide's Sources screen.` |
+| `not-kept` | `Bar setting removed` | `epgUrl in the bar settings was not kept: the source it was for already has an EPG URL of its own, and that one was kept. Check that source in the guide's Sources screen.` |
+
+`kept-alone` and `not-kept` come together: the refused playlist landed on
+an entry kept for repair that already holds other guide text, or (for
+`not-kept` alone) the active source already holds guide text of its own.
+When the guide address came from the pair parked in state.json rather
+than from the bar, `not-kept` still says "in the bar settings" (D-DOC-51,
+open). `no-source` and `retired` are unchanged: refused guide text with no
+source to belong to, or found after the migration, is not kept. In the
+race where another program fills Sources while the migration's save is
+outstanding, `Bar setting moved` is followed by section 5.9's `Sources is
+full` card; nothing is lost, the pair is parked (D-SRC-90, open).
 
 ## 6. Privacy behaviors as UI rules (R12, decision 4)
 
