@@ -46358,3 +46358,212 @@ Evidence: the settle's s3 folder beside the round's workflow scripts
 (`f4-conflict.mjs` and its outputs before and after, `f3-dup-pointer.mjs`,
 `j58-s3-red.log`, `j58-s3-green.log`, `node-red.log`, `node-green.log`,
 `j58-lines-v1-fixed.out`, `gate.log`).
+
+## The review of keep18100, settled (2026-12-13)
+
+The keep18100 round fixes D-SRC-78, the marketplace maintainer's finding on
+#18100 against 0.22.0: a saved source, or a saved EPG address, that a
+newer address rule refuses was erased from state.json at the next save.
+The lead's calls J45 to J65 under the owner's standing authority of
+2026-11-09; the rules as they stand are docs/ARCHITECTURE-SOURCES.md
+section 2.6. This section closes the round: what the review found, what
+the settle did, what the verifiers measured, and the facts a reply would
+state. The runs are in the sections from "D-SRC-78: saved sources a
+validator refuses are kept (lane A1, 2026-12-12)" to "The keep18100
+verifiers' findings, settled (lane S3, 2026-12-13)" above. Nothing here
+was posted anywhere.
+
+### The review's findings (fourteen confirmed, none refuted, one added)
+
+Four reviewers read the build at 8597265e, each through one lens (the
+data, the sinks, the user's journeys, the tests), and a rechecker for each
+lens reproduced or refuted every finding. Fourteen were confirmed and none
+refuted; the data rechecker added one.
+
+1. **D-SRC-84 (P2).** The migration's record kept for repair could be cut
+   at the cap by a foreign write that filled Sources while the
+   migration's save was outstanding. Found by the tests reviewer,
+   confirmed by its rechecker through the real Service.qml. Fixed by
+   lane S1 (J53).
+2. **F-GATE-39, m01 (P2, P3 on recheck).** No test held that a new guide
+   address drops the kept guide text. Tests reviewer and rechecker. Fixed
+   by lane S2 (J63): the shared fixture's update rows through the model.
+3. **F-GATE-39, m02 (P2, P3 on recheck).** No test held the helper
+   update's removal of the kept guide text. Tests reviewer and
+   rechecker. Fixed by lane S2: the same rows by subprocess.
+4. **F-GATE-39, m11 (P3).** Service.qml's hand-over of the refusal to the
+   guide resolver and the hint row was unheld. Tests reviewer and
+   rechecker. Fixed by lane S2: a service-harness check.
+5. **F-GATE-39, m20 to m22 (P4).** The three key allocation sites that
+   must not draw a key a record kept for repair holds were unheld. Tests
+   reviewer and rechecker. Fixed by lane S2.
+6. **F-GATE-39, m12 (P4).** A held field's stars on the bus were tested
+   only where they were redundant. Tests reviewer and rechecker. Fixed by
+   lane S2: a held field holding a NUL or a tab.
+7. **F-GATE-39, the fixture (P4).** The shared fixture's records kept for
+   repair carried no guide address, one kind, one origin and trivial
+   numbers. Tests reviewer and rechecker. Fixed by lane S2: case 14 and
+   the `updates` section.
+8. **D-DOC-49 (P4).** Shipped comments cited the specification's
+   numbers. Tests reviewer and rechecker. Fixed by lane S2 (J59), code
+   unchanged, and by lane D for the board and the documents.
+9. **D-DOC-50 (P4).** The board said a record kept for repair is written
+   back unchanged. Tests reviewer and rechecker. Fixed by lane D (J64):
+   the corrected sentence is in D-SRC-78's row and section 2.6.
+10. **D-STATE-13 (P3).** A merge could leave the stored pointer naming a
+    record its own final parse dropped, with no conflict; in 0.22.0 too.
+    Data reviewer and rechecker. Fixed by lane S1 (J54).
+11. **D-SINK-132 (P4).** The playlist and epg verbs' `bad_url` reply named
+    a host read from the refused text, the whole credential for an
+    encoded authority; command line only, in 0.22.0 too. Sinks reviewer
+    and rechecker. Fixed by lane S1 (J57); D-SINK-133 filed open beside it.
+12. **D-STATE-15 (P4).** The helper printed no key-only line for a record
+    kept for repair it cut or whose guide text it cleared. Sinks reviewer
+    and rechecker. Fixed by lane S1 (J58) and, past the fiftieth usable
+    record, by lane S3.
+13. **D-SRC-85 (P3).** The migration dropped the bar's guide address when
+    a record kept for repair already held the same playlist text, and the
+    notice said it was moved. Journeys reviewer and rechecker, through
+    the real Service.qml. Fixed by lane S1 (J56).
+14. **D-SRC-86 (P3).** At the migration a refused bar guide address
+    replaced the active record's usable one: a regression against 0.22.0
+    in this round's own migration, never released. Journeys reviewer and
+    rechecker. Fixed by lane S1 (J56).
+15. **D-STATE-14 (P3, added by the data rechecker).** When a merge's
+    final parse dropped ours' record for theirs' same address, ours' guide
+    address was lost and nothing was told; in 0.22.0 too. Fixed by lane
+    S1 (J55), its notice corrected by lane S3.
+
+Filed by the lead's calls from the review, not findings of a reviewer:
+F-GATE-40 (J61, the fixture's generator, fixed by lane S2), D-SINK-133
+(J57, open), and D-SRC-87, D-SRC-88 and D-SRC-89 (J64, from the journeys
+reviewer's list of what it did not check; open).
+
+### The verifiers
+
+Three verifiers read the settled tree. The first and second read
+a5f8f696 (after lanes S1 and S2), the third read 2f57df12 (after lane S3).
+Every run outside the desktop, no name looked up, no player started;
+crash journal 6 before and 6 after each.
+
+- The first verifier: node 4524 checks, 0 failures; python 3521 tests OK,
+  1 skipped. Eighteen mutations of its own, 16 red, 2 equivalent (each
+  gave 4,000 identical results in the merge differential). A
+  nothing-lost generator of 7,953 seeded runs through the model and the
+  real Service.qml (adoption and a save, label, guide and removal edits,
+  the repair commit, the merge, the J53 race): every lost address text on
+  a5f8f696 explained by a stated rule; the same seeds on b1f4c834 lost 79
+  at adoption and 169 at the merge without one. A merge differential of
+  4,000 triples, b1f4c834 against a5f8f696: 3,900 identical, 98 J55 drops
+  now told (30 with the guide carried), 2 J54 pointers that follow the
+  address, 0 unexplained. The two mirrors wrote the same state for 1,621
+  documents, 0 differing (a deliberate helper mutation: 1,416 differing).
+  Its findings: D-STATE-15's corner past the fiftieth usable record (fixed
+  by lane S3) and J56's "one stated case" (the documents now name three
+  cases, lane D's call J79; and D-DOC-51, open).
+- The second verifier: the fetch verbs over 47 addresses times 2 verbs, 94
+  cases with the resolver and every connect stubbed to raise, b1f4c834
+  against a5f8f696: 24 credential tokens in stdout and status files
+  before, 0 after, and no `bad_url` case reached the network. Through the
+  real Service.qml (start, refresh, switch, retry, edit, play, the J53
+  race, a J55 merge, ten J56 sub-cases): no token on any spawn's argv or
+  environment, card, journal line, bar entry or IPC reply; a record kept
+  for repair and kept guide text start no fetch. J59 changed no code
+  (an AST and lexer comparison). In a nested headless cage on a private
+  bus: the a11y probe 460 checks, 0 failures, 430 ids; key-scenario live
+  147 passed, 0 failed (638.4 s); no player started. Its findings:
+  D-STATE-15's corner (fixed by lane S3), D-STATE-16 (filed open by lane
+  S3, J74), D-STATE-14's card (fixed by lane S3) and D-SRC-90 (open).
+- The third verifier, on lane S3's fixes: both hold, each fix's mutation
+  red; `normalize_state` of a5f8f696 against 2f57df12 over 600 fuzzed
+  files kept identical states, the new head adding only key-only lines
+  (2,536 in 392 files). Its finding: D-STATE-17 (open).
+
+The final suites, from lane S3's gate on 2f57df12: node 4525 checks,
+python 3522 tests, QML spec 115, all green.
+
+UNVERIFIED, and read rather than measured:
+
+- The typed repair route in a live shell (K4b, J62): the form's closing is
+  observed over a fake service (L2-REPAIR-21) and the service verb in the
+  live shell (B48), never typed.
+- The production PanelWindow with the real Service.qml on the bus, and a
+  real screen reader: never used.
+- The text-change events of a revealed held field: read in Qt's source;
+  the probe walks the tree and observes no events.
+- What Qt's write path stores for an unpaired surrogate in a kept string
+  (D-STATE-8's open half).
+- D-REL-16's mixed build (an old Service.qml or Guide.qml beside the new
+  model): inferred, not run.
+- That one lower-casing was the only growth a release applied to a stored
+  address, on which the 4,096-unit ceiling rests: inferred.
+- The `memory_refusal` paths of the playlist and epg verbs with refused
+  text: read, not run (D-SINK-133's neighbour).
+- Logo fetches for a record kept for repair: the service harness stubs
+  them; read, keyed on the usable active source only.
+
+### Facts for a reply on #18100
+
+Plain facts for the owner, who decides whether and what to post. No
+promise and no commit hash for `main`: "the fix commit on main" is the
+commit a cut would make.
+
+- A saved source whose playlist address a newer address rule refuses is
+  no longer erased. It stays in the plugin's state.json with its address
+  unchanged and is listed in the guide's Sources screen as `Saved source`,
+  marked `needs repair`. The user can fix the address (Enter opens the
+  edit form; the address is drawn as stars until revealed; the corrected
+  address is fetched first and replaces the entry only when that works)
+  or remove it (`x`, with a confirm dialog). If it was the active source,
+  the guide opens on `Your saved source needs repair` and the bar says a
+  saved source needs repair.
+- A saved EPG address that a newer rule refuses is kept the same way,
+  beside its source. The source still plays; its row says `EPG needs
+  repair`, and no guide is fetched for that source, not even the one its
+  playlist names, until the field is fixed or emptied.
+- The network refusal is unchanged. Nothing fetches, probes, switches to,
+  refreshes, fetches logos for or plays a kept entry, and no kept guide
+  address is fetched. A kept address reaches no row, tooltip,
+  notification, IPC or helper reply, journal line, process argument,
+  environment or accessible name; the edit form is the one place it is
+  drawn, as stars until the user reveals it, and stars on the
+  accessibility bus whether revealed or not.
+- The file format is unchanged; a kept entry is written back as an
+  ordinary entry of `sources`, after the usable ones. Its address, and
+  guide text up to 4,096 characters, is written back character for
+  character; its label is cleaned and capped, its kind, origin and
+  numbers normalised, and unknown fields dropped.
+- Still dropped on load, each for a stated reason: an entry that is not an
+  object; one without a usable key; one with no address text; an address
+  longer than 4,096 characters; a later entry with a key already kept; a
+  later usable entry whose address equals an earlier usable one's (the
+  address stays in the earlier entry); and any entry past the fiftieth,
+  usable ones kept first.
+- The migration of a pre-0.14 bar setting keeps a refused playlist the
+  same way, with its guide address beside it. Refused guide text from a
+  bar setting is not kept in three stated cases, each told by a
+  notification: the source it would join already has a guide address of
+  its own (the address the source is using wins over text no release
+  could use); there is no source for it to belong to; or it is found
+  after the migration has run. The last two are unchanged from 0.22.0.
+- When another program's write and the shell's own save hold two entries
+  with the same usable address, the other program's entry is kept, the
+  shell's guide address is carried into it when it has none, the drop is
+  told in the journal and by a notification, and the active source
+  follows the address rather than being lost.
+- What a 0.22.0 user already lost cannot be brought back. An entry 0.22.0
+  refused was erased at its first save (for an active source, at its
+  first start), and its cache folder with it; the user adds it again.
+  A state.json last written by 0.21.0, read by the fix, is kept whole.
+- The `playlist` and `epg` commands no longer print a host read from an
+  address the validator refuses.
+- Residuals: a shell already running when the update lands, and a
+  downgrade, still erase at their next save; a record kept for repair
+  that is not the active source is announced only in Sources; a
+  screen-reader user hears stars for a held field and can replace or
+  remove the address, never proofread it; the typed repair in a live
+  shell was not exercised end to end.
+- The change is the commit range c6d7d5ba..HEAD of the keep18100 work,
+  for dev (c6d7d5ba is dev with 0.22.0's records); it is unreleased until
+  the owner cuts a release, and a reply would name the fix commit on main.
+
