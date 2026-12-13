@@ -757,7 +757,11 @@ function reconcileAction(input) {
 //
 // Returns { state, key, changed, moved, adoptedUrl, adoptedEpg, refusedEpg,
 // noSourceEpg, invalid, added, full, heldEpg, epgWithInvalid, marked,
-// writeEntry }. `changed` is
+// writeEntry, mirrorKey, keptForRepair, keptEpg, keptKey, epgNotKept }.
+// `keptKey` is the key of the record kept for repair the migration added or
+// reused (D-SRC-84); `epgNotKept` says the entry's guide text was not kept
+// because the record it would land on holds guide text of its own (D-SRC-85,
+// D-SRC-86). `changed` is
 // whether the state must be written; `moved` whether the active source is a
 // DIFFERENT one than before, which is the only thing that resets the status
 // line; `marked` whether this call set the marker; `writeEntry` whether the
@@ -806,7 +810,7 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var out = { state: st, key: "", changed: false, moved: false, adoptedUrl: false, adoptedEpg: false,
               refusedEpg: false, noSourceEpg: false, invalid: null, added: "", full: false, heldEpg: false,
               epgWithInvalid: false, marked: false, writeEntry: false, parked: false,
-              mirrorKey: "", keptForRepair: false, keptEpg: false }
+              mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false }
   var repairKey = ""
   // R18a: the one normaliser (entryInputForm). `url` is the sanitized text
   // reconcileSources validates; `epg` is the whole form, so a guide URL of
@@ -862,6 +866,20 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
         for (var r = 0; r < repairs.length && same === null; r++) if (repairs[r] && str(repairs[r].url) === url) same = repairs[r]
         if (same !== null) {
           repairKey = str(same.key)
+          // D-SRC-85 (2026-12-13; the lead's call J56 under the owner's
+          // standing authority of 2026-11-09): the entry's guide text rides
+          // into the reused record when its guide slot is empty. A slot
+          // holding other text of its own keeps it -- the record has one
+          // guide slot -- and the entry's guide text is told as not kept
+          // (`epgNotKept`), so no sentence says it moved beside the playlist.
+          // Until this the reused record never took the entry's guide text,
+          // and the owned write stripped it from the entry.
+          var own = str(same.epgUrl)
+          if (epg.text !== "" && own === "") {
+            out.state = withRepairSources(st, repairs.map(function (x) { return x === same ? copySourceRecord(x, { epgUrl: epg.text }) : x }))
+          } else if (epg.text !== "" && own !== epg.text) {
+            out.epgNotKept = true
+          }
         } else {
           var now = nowInt(nowSec)
           repairKey = allocateSourceKey(sourceKeyHolders(st), url)
@@ -871,6 +889,14 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
           }]))
         }
         out.keptForRepair = true
+        // D-SRC-84 (2026-12-13; the lead's call J53): the key of the record
+        // kept for repair, added or reused. The service hands it to the
+        // merge as the migration's record, so a foreign write that fills
+        // Sources before this state lands holds the migration again and
+        // re-parks the pair from the record; told nothing, the merge cut the
+        // record at the cap with the marker set, and the owned write then
+        // stripped the entry with the address in no file.
+        out.keptKey = repairKey
       }
     } else if (rec.invalid) {
       out.invalid = rec.invalid
@@ -920,7 +946,8 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var playlistUnusable = out.invalid !== null || (!adoptUrl && entryPlaylistUnusable(e.playlistUrl))
   if (out.keptForRepair) {
     // D-SRC-82: the guide input rode into the record kept for repair (its
-    // `epgUrl`); it is adopted onto no other source.
+    // `epgUrl`), or, beside a reused record's own guide text, was not kept
+    // (D-SRC-85); it is adopted onto no other source.
   } else if (epg.text !== "" && out.full) {
     out.heldEpg = true
   } else if (epg.text !== "" && playlistUnusable) {
@@ -930,13 +957,26 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
     if (!active) {
       out.noSourceEpg = true
     } else if (!epg.ok && o.migrating === true) {
-      // D-SRC-82 (S20 (b)): a refused guide input that reaches an active
-      // record at the migration is KEPT beside it (S12: `epgUrl` "", the
-      // text as `epgUrlKept`, no guide fetched until it is fixed or
-      // emptied), where it was reported and stripped. The entry wins over
-      // the record's own guide address, as a usable input does (R21).
-      out.state = replaceSource(out.state, out.key, { epgUrl: "", epgUrlKept: epg.text })
-      out.keptEpg = true
+      // D-SRC-82: a refused guide input that reaches an active record at the
+      // migration is KEPT beside it (`epgUrl` "", the text as `epgUrlKept`,
+      // no guide fetched until it is fixed or emptied), where it was
+      // reported and stripped -- when the record has no guide text of
+      // either kind. D-SRC-86 (2026-12-13; the lead's call J56, which
+      // replaces the rule D-SRC-82 was built with, that the entry wins): a
+      // record has one guide slot, and a usable guide address the source is
+      // using STAYS over text no release could use, the input reported as
+      // refused, as 0.22.0 reported it; kept text of its own stays too, and
+      // the input is told as not kept, or as kept when it is the same text.
+      if (str(active.epgUrl) !== "") {
+        out.refusedEpg = true
+      } else if (str(active.epgUrlKept) === "") {
+        out.state = replaceSource(out.state, out.key, { epgUrl: "", epgUrlKept: epg.text })
+        out.keptEpg = true
+      } else if (str(active.epgUrlKept) === epg.text) {
+        out.keptEpg = true
+      } else {
+        out.epgNotKept = true
+      }
     } else if (!epg.ok) {
       out.refusedEpg = true
     } else if (epg.url !== str(active.epgUrl)) {

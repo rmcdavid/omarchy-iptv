@@ -13396,6 +13396,7 @@ checkCall("R1/R4/R21: adoptActiveSource over every `adopt` case of the shared fi
                     epgOnActive: active ? String(active.epgUrl) : "", refusedEpg: out.refusedEpg, noSourceEpg: out.noSourceEpg,
                     epgWithInvalid: out.epgWithInvalid, marked: out.marked, migrated: Model.entryMigratedOf(Model.parseState(JSON.stringify(out.state))),
                     mirrorKey: out.mirrorKey, storedKey: Model.activeKeyText(out.state.activeKey), keptForRepair: out.keptForRepair, keptEpg: out.keptEpg,
+                    keptKey: out.keptKey, epgNotKept: out.epgNotKept,
                     full: out.full, pending: Model.migrationPendingOf(out.state),
                     repairs: (out.state.repairSources || []).map(r => [r.key, r.url, r.epgUrl]),
                     epgKeptOnActive: active && active.epgUrlKept !== undefined ? String(active.epgUrlKept) : "" }
@@ -13454,6 +13455,109 @@ check("D-SRC-78, D-SRC-82: the fixture's adopt and remove sections cover the sto
    activeKeyFixture.adopt.filter(c => c.want.keptEpg === true && c.want.epgKeptOnActive).length >= 2,
    activeKeyFixture.remove.filter(c => c.keys.indexOf("c0ffee01") !== -1).length >= 3],
   [true, true, true, true, true, true, true])
+// D-SRC-84, D-SRC-85, D-SRC-86 (2026-12-13, lane S1; the lead's calls J53
+// and J56): the adopt section holds a row for every sub-case of the
+// migration's guide slot -- (a) a reused record kept for repair with no
+// entry guide text, an empty slot, an equal one, its own different text
+// against a usable and a refused entry guide address; (b) an active record
+// with no guide text, a usable guide address, equal and different kept
+// text; (c) and (d) unchanged -- and the kept record's key is told.
+check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub-case of the migration's guide slot (J56) and the kept record's key (J53)",
+  [activeKeyFixture.adopt.filter(c => /J56 \(a\)/.test(c.name) && c.want.keptKey === "c0ffee01" && c.want.epgNotKept === false).length >= 2,
+   activeKeyFixture.adopt.filter(c => /J56 \(a\)/.test(c.name) && c.want.keptKey === "c0ffee02" && c.want.repairs[0][2] === c.entry.epgUrl).length,
+   activeKeyFixture.adopt.filter(c => /J56 \(a\)/.test(c.name) && c.want.epgNotKept === true).length,
+   activeKeyFixture.adopt.filter(c => /J56 \(b\)|J56, which replaces/.test(c.name) && c.want.refusedEpg === true && c.want.epgOnActive !== "").length,
+   activeKeyFixture.adopt.filter(c => /J56 \(b\)/.test(c.name) && c.want.keptEpg === true).length,
+   activeKeyFixture.adopt.filter(c => /J56 \(b\)/.test(c.name) && c.want.epgNotKept === true).length,
+   activeKeyFixture.adopt.filter(c => /J56 \(c\)/.test(c.name) && c.want.keptKey === DRAWN_KEY).length,
+   activeKeyFixture.adopt.filter(c => /J56 \(d\)/.test(c.name) && c.want.adoptedEpg === true).length],
+  [true, 1, 2, 2, 2, 1, 1, 1])
+
+// ---- D-SRC-84, D-SRC-85, D-SRC-86, D-STATE-13, D-STATE-14 (2026-12-13, lane S1; the lead's calls J53 to J56) ----
+//
+// The keep18100 review's findings on the migration and the merge, each by
+// calling the shipping functions. J53: the migration tells the merge the
+// key of the record it kept for repair, so a foreign write that fills
+// Sources holds the migration again rather than cutting the record. J54: the
+// merge judges the stored pointer after its final parse. J55: a record of
+// ours that the final parse drops because theirs holds the same address
+// gives the survivor its guide text when the survivor has none, and the drop
+// is told. J56: the notice words for a guide address the migration did not
+// keep.
+;(function () {
+  const fill = i => ({ key: (0x10000000 + i).toString(16), url: "http://s" + i + ".example.test/p.m3u", epgUrl: "", kind: "http", label: "s" + i, labelCustom: false,
+                       origin: "cli", addedAt: 5, lastUsed: 5, fetchedAt: 5, channelCount: 2, groupCount: 1 })
+  const P = o => Model.parseState(JSON.stringify(Object.assign({ version: 2, cacheLayout: 2 }, o)))
+  const REF = "http://alice:secretpw@10.1.2.3./get.php", REFG = "http://alice:secretpw@10.1.2.4./x.xml"
+
+  checkCall("D-SRC-84 (J53): the migration's kept branch answers keptKey, the record kept for repair's key (new or reused); with it as the migration key, a foreign write that fills Sources holds the migration again -- no marker, the pair re-parked from the record (both strings), the record not among the dropped", () => {
+    const base = P({ sources: Array.from({ length: 49 }, (_, i) => fill(i)) })
+    const a = Model.adoptActiveSource(base, { playlistUrl: REF, epgUrl: REFG, sourceKey: "" }, 200, "", { migrating: true, adoptUrl: true, adoptEpg: true })
+    const rk = (a.state.repairSources || []).map(r => r.key)
+    const theirs = P({ sources: Array.from({ length: 50 }, (_, i) => fill(i)) })
+    const m = Model.mergeForeignState(base, a.state, theirs, { migrationKey: a.added || a.keptKey })
+    // reused: the same refused text again over a state with room, the record already holding it
+    const small = Model.adoptActiveSource(P({ sources: [fill(0)] }), { playlistUrl: REF, epgUrl: "", sourceKey: "" }, 200, "", { migrating: true, adoptUrl: true, adoptEpg: false })
+    const again = Model.adoptActiveSource(small.state, { playlistUrl: REF, epgUrl: "", sourceKey: "" }, 201, "", { migrating: true, adoptUrl: true, adoptEpg: false })
+    return [a.keptForRepair, a.added, a.keptKey === rk[0] && rk.length === 1,
+            m.migrationHeld, Model.entryMigratedOf(m.state), Model.migrationPendingOf(m.state), m.dropped.sources,
+            again.keptKey === small.keptKey && small.keptKey !== "", (again.state.repairSources || []).length]
+  }, [true, "", true, "full", false, { playlistUrl: REF, epgUrl: REFG }, [], true, 1])
+
+  // dup.mjs and dup-epg.mjs of the review's recheck, as checks.
+  const A = { key: "aaaa0001", url: "http://127.0.0.1:9/a.m3u" }, U = "http://127.0.0.1:9/u.m3u", G = "http://127.0.0.1:9/g.xml"
+  const NUL = String.fromCharCode(0)
+  const R = { key: "bbbb0001", url: "http://127.0.0.1:9/c" + NUL + "d.m3u", epgUrl: G }
+  const G2 = "http://127.0.0.1:9/h.xml", KEPT = "http://u:pw@239.255.0.3./x.xml"
+  const reads = m => ({ sources: m.state.sources.map(s => [s.key, s.epgUrl, s.epgUrlKept === undefined ? null : s.epgUrlKept, s.label]),
+                        repairs: (m.state.repairSources || []).map(s => s.key), activeKey: m.state.activeKey, active: Model.activeKeyOf(m.state),
+                        conflicts: m.conflicts.map(c => [c.field, c.key]), dropped: m.dropped.sources })
+  checkCall("D-STATE-13 (J54): a merged pointer whose record the final parse drops for a repeated usable address follows the address to the record that kept it -- with a record kept for repair in the base and without one", () => {
+    return ["repair", "plain"].map(mode => {
+      const Rm = mode === "repair" ? { key: "bbbb0001", url: "http://127.0.0.1:9/c" + NUL + "d.m3u" } : { key: "bbbb0001", url: "http://127.0.0.1:9/b.m3u" }
+      const m = Model.mergeForeignState(P({ sources: [A, Rm], activeKey: "bbbb0001" }), P({ sources: [A, { key: "cccc0001", url: U }], activeKey: "cccc0001" }),
+                                        P({ sources: [A, Rm, { key: "dddd0001", url: U }], activeKey: "bbbb0001" }))
+      return [m.state.activeKey, Model.activeKeyOf(m.state), m.conflicts.filter(c => c.field === "activeKey").length]
+    })
+  }, [["dddd0001", "dddd0001", 0], ["dddd0001", "dddd0001", 0]])
+
+  checkCall("D-STATE-13 (J54), D-SRC-37 (a) unchanged: a merged pointer naming a record theirs removed still falls back to \"\" with the activeKey conflict; one naming a record kept for repair stays", () => {
+    const gone = Model.mergeForeignState(P({ sources: [A, { key: "eeee0001", url: U }], activeKey: "eeee0001" }), P({ sources: [A, { key: "eeee0001", url: U }], activeKey: "eeee0001" }),
+                                         P({ sources: [A], activeKey: "eeee0001" }))
+    const rep = Model.mergeForeignState(P({ sources: [A, R], activeKey: "aaaa0001" }), P({ sources: [A, R], activeKey: "bbbb0001" }), P({ sources: [A, R], activeKey: "aaaa0001" }))
+    return [[gone.state.activeKey, gone.conflicts], [rep.state.activeKey, Model.storedActiveKeyOf(rep.state), rep.conflicts]]
+  }, [["", [{ field: "activeKey", key: "eeee0001", fields: ["removed"] }]], ["bbbb0001", "bbbb0001", []]])
+
+  checkCall("D-STATE-14 (J55): ours' record dropped by the final parse for theirs' record with the same address -- the survivor takes ours' guide address when it has none, never ours' label; the drop is a sources conflict and among the dropped keys", () => {
+    const m = Model.mergeForeignState(P({ sources: [A, R], activeKey: "bbbb0001" }),
+                                      P({ sources: [A, { key: "cccc0001", url: U, epgUrl: G, label: "Mine", labelCustom: true }], activeKey: "cccc0001" }),
+                                      P({ sources: [A, R, { key: "dddd0001", url: U }], activeKey: "bbbb0001" }))
+    const r = reads(m)
+    return [r.sources.map(s => s.slice(0, 3)), r.sources.some(s => s[3] === "Mine"), r.activeKey, r.conflicts, r.dropped, JSON.stringify(m.state).indexOf("Mine") === -1]
+  }, [[["aaaa0001", "", null], ["dddd0001", G, null]], false, "dddd0001", [["sources", "cccc0001"]], ["cccc0001"], true])
+
+  checkCall("D-STATE-14 (J55): the survivor's own guide text is never replaced -- a usable address of its own, or kept text of its own -- and ours' refused guide text, kept for repair, lands as the survivor's kept text when it has none", () => {
+    const run = (theirsEpg, oursEpg) => reads(Model.mergeForeignState(P({ sources: [A] }), P({ sources: [A, { key: "cccc0001", url: U, epgUrl: oursEpg }] }),
+                                                                    P({ sources: [A, { key: "dddd0001", url: U, epgUrl: theirsEpg }] }))).sources[1].slice(0, 3)
+    return [run(G2, G), run(KEPT, G), run("", KEPT), run("", "")]
+  }, [["dddd0001", G2, null], ["dddd0001", "", KEPT], ["dddd0001", "", KEPT], ["dddd0001", "", null]])
+
+  checkCall("D-STATE-14 (J55): the journal line and the notice for a record dropped for a repeated address say the other program's source with the same address was kept -- no cap, no address, no label; a drop at the cap reads as before", () => {
+    const m = Model.mergeForeignState(P({ sources: [A] }), P({ sources: [A, { key: "cccc0001", url: U, epgUrl: G, label: "Mine", labelCustom: true }] }),
+                                      P({ sources: [A, { key: "dddd0001", url: U }] }))
+    const lines = Model.mergeDropLines(m.dropped), note = Model.mergeDropNotice(m.dropped), conflictNote = Model.mergeConflictNotice(m.conflicts)
+    const all = lines.join("\n") + note.title + note.body + conflictNote.body
+    const cap = Model.mergeDropNotice({ sources: ["cccc0001"], savedSearches: 0, hiddenGroups: 0 })
+    return [lines.length, /cccc0001/.test(lines[0]), /same address/.test(lines[0]), /limit/.test(lines.join(" ") + note.body), /same address/.test(note.body),
+            /127\.0\.0\.1|Mine|u\.m3u|:\/\//.test(all), /^[\x20-\x7e\n]*$/.test(all), /limit/.test(cap.body)]
+  }, [1, true, true, false, true, false, true, true])
+
+  checkCall("D-SRC-85, D-SRC-86 (J56): the notices for a migration that did not keep the bar's guide address -- the playlist's says it is in Sources and needs repair and names no guide address; the guide address's says it was not kept and the source's own was; no value, ASCII", () => {
+    const p = Model.entryInputNotice("playlistUrl", "kept-alone"), e = Model.entryInputNotice("epgUrl", "not-kept")
+    return [p.title, /needing repair/.test(p.body), /epgUrl|beside/.test(p.body), e.title, /not kept/.test(e.body), /of its own/.test(e.body),
+            /:\/\//.test(p.body + e.body), /^[\x20-\x7e]*$/.test(p.title + p.body + e.title + e.body), e.body !== Model.entryInputNotice("epgUrl", "invalid").body]
+  }, ["Bar setting moved", true, false, "Bar setting removed", true, true, false, true, true])
+})()
 
 // ---- D-SRC-78 T9, T11, T12 (2026-12-12, lane A2): keys, the cap, the edit and the removal of a record kept for repair ----
 //
@@ -19637,6 +19741,64 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }, { failed: { entry: ["playlistUrl", "epgUrl"], inFile: 0, marked: false }, kept: [[true, true]], marked: true, entry: [],
            reports: ["playlistUrl:kept"], notes: 1, pending: null, leaks: false })
     }
+  }
+
+  // ---- D-SRC-84 and D-SRC-85, D-SRC-86 (2026-12-13, lane S1; the lead's calls J53 and J56), through Service.qml ----
+  //
+  // J53: the review's race. A 0.13.x entry with a refused playlist and a
+  // guide URL, 49 usable sources, the start-up's save failing; another
+  // program then writes a 50th source, and a favourite's save lands. The
+  // refused playlist text and its guide text must end in state.json, in a
+  // parked pair, or on the bar entry -- never nowhere. Until J53 the merge
+  // was handed no key for the record kept for repair, cut it at the cap with
+  // the marker set, and the owned write stripped the entry.
+  // J56: the migration's guide slot, each sub-case the review reproduced,
+  // with the words the user is sent.
+  {
+    const BADR = "http://u:lenspass@239.255.0.5./get.php", GUIDE = "http://u:lenspass@239.255.0.6./x.xml"
+    const fillRec = i => ({ key: "f" + i.toString(16).padStart(7, "0"), url: "http://fill" + i + ".example.test/l.m3u", epgUrl: "", kind: "http", label: "fill" + i, labelCustom: false,
+                            origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 })
+    const fillText = n => JSON.stringify({ version: 2, cacheLayout: 2, favorites: ["t:bbc1.uk"], recents: [], sources: Array.from({ length: n }, (_, i) => fillRec(i)) }) + "\n"
+    // Where a string survives: the state file's text (a record or the parked pair) or the host's stored bar entry.
+    const where = (h, s) => [h.stateFile.disk.indexOf(s) !== -1, JSON.stringify(h.storedEntry()).indexOf(s) !== -1]
+    const bodies = h => h.detached.filter(a => a[0] === "omarchy-notification-send").map(a => a.join(" ")).join("\n") + "\n" + h.journal.join("\n")
+    for (const mode of ["lag", "echo"]) {
+      checkCall("D-SRC-84 (" + mode + " host): the migration's record kept for repair, its save failing, a foreign write filling Sources, then a favourite -- the refused playlist text and its guide text end in state.json, a parked pair or the bar entry, never nowhere; the migration is held, no marker", () => {
+        const h = boot({ playlistUrl: BADR, epgUrl: GUIDE, showLogos: false }, fillText(49), mode, { beforeLoad: x => { x.stateFile.writeFails = true } })
+        h.drain()
+        const told = h.root.migrationAddedKey !== ""
+        h.foreign(sf => { sf.disk = fillText(50); sf.exists = true })
+        h.drain()
+        h.stateFile.writeFails = false
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        const f = h.file()
+        const kept = [BADR, GUIDE].map(s => where(h, s).some(Boolean))
+        return { told, kept, marked: M.entryMigratedOf(f), pending: M.migrationPendingOf(f) !== null || retired(h.storedEntry()).length === 2,
+                 journal: h.journal.join("\n").indexOf("lenspass") !== -1 }
+      }, { told: true, kept: [true, true], marked: false, pending: true, journal: false })
+    }
+    const RK = "a7e5d0c1", OWN = "http://u:lenspass@239.255.0.3./own.xml", X = "http://x.example.test/guide.xml"
+    const repRec = epg => ({ key: RK, url: BADR, epgUrl: epg, kind: "http", label: "", labelCustom: false, origin: "cli", addedAt: 10, lastUsed: 20, fetchedAt: 0, channelCount: 0, groupCount: 0 })
+    const EGR = "http://u:lenspass@239.255.0.6./xmltv.php"
+    const repOf = h => (h.file().repairSources || []).filter(r => r.key === RK).map(r => r.epgUrl)
+    checkCall("D-SRC-85 (J56 (a), different text of its own): the entry's refused playlist names a record kept for repair holding other guide text -- it keeps its own, the entry's guide address is told as NOT kept and leaves the entry, and no sentence says it was moved beside the playlist", () => {
+      const h = boot({ playlistUrl: BADR, epgUrl: X, showLogos: false }, stateText([repRec(OWN)], RK), "lag")
+      h.drain()
+      return { own: repOf(h), xInFile: h.stateFile.disk.indexOf("x.example.test") !== -1, entry: retired(h.storedEntry()), marked: marked(h), reports: reports(h),
+               beside: /beside it/.test(bodies(h)), notKept: /not kept/.test(bodies(h)), leaks: leaks(h) }
+    }, { own: [OWN], xInFile: false, entry: [], marked: true, reports: ["playlistUrl:kept-alone", "epgUrl:not-kept"], beside: false, notKept: true, leaks: false })
+    checkCall("D-SRC-85 (J56 (a), an empty guide slot): the entry's refused playlist names a record kept for repair with no guide text -- it takes the entry's guide address as stored text, and the one notice says the playlist moved with its guide URL beside it", () => {
+      const h = boot({ playlistUrl: BADR, epgUrl: X, showLogos: false }, stateText([repRec("")], RK), "lag")
+      h.drain()
+      return { kept: repOf(h), entry: retired(h.storedEntry()), marked: marked(h), reports: reports(h), notes: notes(h), leaks: leaks(h) }
+    }, { kept: [X], entry: [], marked: true, reports: ["playlistUrl:kept"], notes: 1, leaks: false })
+    checkCall("D-SRC-86 (J56 (b), a usable guide address stays): a usable playlist landing on the active record that holds a usable guide address, with a refused guide URL on the entry -- the record keeps its address (0.22.0 did), the input is told as refused and leaves the entry", () => {
+      const h = boot({ playlistUrl: A, epgUrl: EGR, showLogos: false }, stateText([rec(A, { epgUrl: G })], KA), "lag")
+      h.drain()
+      const r = h.file().sources.find(x => x.key === KA) || {}
+      return { epg: [r.epgUrl, r.epgUrlKept === undefined], refusedInFile: h.stateFile.disk.indexOf("239.255.0.6") !== -1, entry: retired(h.storedEntry()), marked: marked(h),
+               reports: reports(h), leaks: leaks(h) }
+    }, { epg: [G, true], refusedInFile: false, entry: [], marked: true, reports: ["epgUrl:invalid"], leaks: false })
   }
 
   // ---- D-SRC-78 T18 (2026-12-12, lane B): THE SERVICE'S VERBS on a source kept for repair, through Service.qml ----

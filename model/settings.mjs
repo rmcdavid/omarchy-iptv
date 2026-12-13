@@ -1045,6 +1045,10 @@ function entryInputsSeenAfter(seen, values) {
 //              URL is never adopted onto another source); named from the
 //              playlist when `name` is playlistUrl, from the guide URL when it
 //              is epgUrl (the playlist was told about before)
+//   kept       D-SRC-82: a refused value the migration kept, not removed
+//   kept-alone D-SRC-85: the playlist kept, the guide setting beside it not
+//   not-kept   D-SRC-85, D-SRC-86: a guide setting not kept, because the
+//              source it was for has an EPG URL of its own
 // -> { title, body }.
 function entryInputNotice(name, reason) {
   var setting = RETIRED_SETTINGS.indexOf(str(name)) !== -1 ? str(name) : "A URL setting"
@@ -1078,6 +1082,20 @@ function entryInputNotice(name, reason) {
     }
     return { title: "Bar setting moved",
              body: setting + " in the bar settings was not a usable URL. It was moved into Sources, with the " + keptGuide + " beside it if one was set, and is listed there as needing repair. Fix or remove it in " + where + "." }
+  }
+  // D-SRC-85, D-SRC-86 (2026-12-13; the lead's call J56): the migration kept
+  // the playlist but NOT the guide setting beside it, because the record it
+  // would land on already holds guide text of its own (a record has one
+  // guide slot). The playlist's sentence names no guide setting, and the
+  // guide setting's says it was not kept: the "kept" sentences above would
+  // say it moved beside the playlist or stayed with the active source.
+  if (r === "kept-alone") {
+    return { title: "Bar setting moved",
+             body: setting + " in the bar settings was not a usable URL. It is in Sources and is listed there as needing repair. Fix or remove it in " + where + "." }
+  }
+  if (r === "not-kept") {
+    return { title: "Bar setting removed",
+             body: setting + " in the bar settings was not kept: the source it was for already has an EPG URL of its own, and that one was kept. Check that source in " + where + "." }
   }
   if (r === "invalid") {
     return { title: "Bar setting removed",

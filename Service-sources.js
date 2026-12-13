@@ -367,15 +367,23 @@
     // D-SRC-82: a refused value the migration KEPT -- the playlist as a
     // source that needs repair, or the guide URL beside the active source --
     // is told once, as kept, never as removed.
-    if (out.keptForRepair) root.reportEntryInput("playlistUrl", "kept")
+    // D-SRC-85, D-SRC-86 (the lead's call J56): a guide setting the
+    // migration did NOT keep -- the record it would land on holds guide
+    // text of its own -- is told as not kept, and the playlist's notice
+    // then names no guide setting.
+    if (out.keptForRepair) root.reportEntryInput("playlistUrl", out.epgNotKept ? "kept-alone" : "kept")
     if (out.keptEpg) root.reportEntryInput("epgUrl", "kept")
+    if (out.epgNotKept) root.reportEntryInput("epgUrl", "not-kept")
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.
     if (out.invalid) root.reportEntryInput("playlistUrl", out.epgWithInvalid ? "invalid-pair" : "invalid")
     else if (out.epgWithInvalid) root.reportEntryInput("epgUrl", "invalid-pair")
     if (out.marked) console.warn("omarchy-iptv: migrating the bar entry: its URLs are read this once, and the Sources screen is where sources are kept from now on")
-    if (out.marked) root.migrationAddedKey = out.added
+    // D-SRC-84 (the lead's call J53): or the record the migration kept for
+    // repair, so a foreign write that fills Sources holds the migration
+    // again and re-parks the pair rather than cutting that record.
+    if (out.marked) root.migrationAddedKey = out.added || out.keptKey
     // R27d (D-SRC-44): the migration did not run -- Sources is full and it
     // never evicts. The user is told ONCE (Model.entryInputNotice "full": no
     // URL, no label), and the next reconcile after a removal tries again.
