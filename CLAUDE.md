@@ -4,7 +4,14 @@ A native Omarchy shell plugin: a keyboard-first live TV guide with EPG,
 favorites, source management, and mpv playback. One plugin id,
 `io.github.rmcdavid.iptv`, with three kinds: `bar-widget`, `overlay`,
 `service`. It runs inside the single long-running `omarchy-shell`
-Quickshell process. Released through v0.22.0 (2026-12-12: the host round for Omarchy
+Quickshell process. Released through v0.22.1 (2026-12-13: D-SRC-78, the marketplace
+maintainer's finding on #18100 against 0.22.0 -- a saved source, or a saved EPG address,
+that a validator refuses is kept for repair or explicit removal, never fetched,
+where 0.22.0 erased it at the next save, and every network refusal stands -- with the
+keep18100 round's fixed rows and D-SINK-126, a loopback playlist's port held with its
+transport; `main` bd048cd9, the GitHub Release marked Latest, `[Verify]` #18219 filed the
+same day, and a reply on #18100 naming it, on the owner's word).
+Before it, v0.22.0 (2026-12-12: the host round for Omarchy
 4.6.0, Qt 6.12.1, mpv 0.42.0 and FFmpeg n9.1 -- D-SINK-120 to -125, D-HOST-19 and
 D-HOST-20, and `rtp://` playing again on mpv 0.42, D-HOST-23 and D-HOST-24 -- with
 D-SINK-129, D-PLY-48's footer line for an ignored `mpvArgs` option, the look round's
@@ -132,15 +139,27 @@ maintainer approves a request that targets our HEAD.]**
 (2026-12-12T23:24Z) with one finding: upgrading could erase a saved source
 a newer address rule refuses, URL and credentials included, at the next
 ordinary save; "Keep the network refusal and preserve affected saved
-entries for repair or explicit removal." The fix is on dev, unreleased
+entries for repair or explicit removal." The fix is released in 0.22.1
 (the keep18100 round, the lead's calls J45 to J65 under the owner's
 standing authority of 2026-11-09). Cutting 0.22.1, its request and the
-reply on #18100 wait for the owner's word; the reply's facts are in
+reply on #18100 waited for the owner's word; the reply's facts are in
 docs/QA-RESULTS.md, "The review of keep18100, settled (2026-12-13)".]**
 **[2026-12-13: the owner gave that word ("yes, cut 0.22.1 and reply on
-#18100 when green"). The cut waits only for the lead's green gate; its
-`main`, its request and the reply are recorded here by the post-cut
-sweep, which also moves this file's opening to v0.22.1.]**
+#18100 when green"). The cut waited only for the lead's green gate, and
+was made on it: 0.22.1 is `main` bd048cd9, its request is #18219, and the
+reply on #18100 names both (the bracket below, from the post-cut sweep,
+which also moved this file's opening to v0.22.1).]**
+**[2026-12-13: 0.22.1 (`main` bd048cd9) was cut on the owner's word and its
+request filed as #18219, validated with its security baseline passed the
+same day (20:33Z); a reply on #18100 names `main` bd048cd9 and #18219
+(20:34Z). We closed none: #18219, #18100, #15671, #14817, #14290, #13611
+and #12636 stay open, as filed. Only #18219 targets our HEAD, no hold
+follows it, and the verified snapshot stays 0.21.0 until a maintainer
+approves a request that targets our HEAD: `site/catalog.json`, read at
+20:37Z, gives `version` 0.22.0, `verificationCommit` ba9306b,
+`verificationCoverage` `update-unverified`, `verificationStatus`
+`unverified`, `upstreamObservedCommit` 10d78e8 (the new `main` not yet
+observed) and `repositoryRelease` v0.21.0.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
@@ -502,7 +521,7 @@ requests and raise the batch.
      the undamaged pair L2-XT-08/09 stays green, and since 2026-11-12
      L2-SRC-01..79 too (333 checks, 0 failures then; 337 from L2-BAR-08
      on, and 380 since the probe's window is shown, 2026-12-03)
-     [2026-12-13, D-SRC-78 (on dev, unreleased): 460 checks, 0 failures,
+     [2026-12-13, D-SRC-78 (released in 0.22.1): 460 checks, 0 failures,
      430 ids since the repair scenes (L2-REPAIR-01 to -23), observed by
      the keep18100 round's lane C and again by its settle's verifier]. The text-event half is
      read, not measured: the probe walks the tree and observes no events.]**
@@ -1324,7 +1343,7 @@ requests and raise the batch.
      D-SINK-86's set, and on 2026-11-09 the fold's wider set, the
      guide-URL clear, which no cost sentence named until the review of
      3ba4044, and the six bracket and backslash folds D-SINK-92 added.
-     [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under
+     [2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under
      the owner's standing authority of 2026-11-09, which replaces these
      acceptances of the drop, so the owner can overturn it): no longer so.
      Both state readers keep such a source for repair, apart from the
@@ -1437,8 +1456,8 @@ requests and raise the batch.
      socket already hands the resolver, so no new name reaches it -- and a
      host the codec refuses is refused before any lookup; a later hop whose
      host is not ASCII (a redirect's, which urllib percent-decodes) is
-     refused at the connection (D-SINK-119). [2026-12-13, D-SRC-78 (on
-     dev, unreleased; the lead's call J45 under the owner's standing
+     refused at the connection (D-SINK-119). [2026-12-13, D-SRC-78
+     (released in 0.22.1; the lead's call J45 under the owner's standing
      authority of 2026-11-09, which replaces the owner's decision of
      2026-11-17 to drop): a stored source holding a case-fold code point is
      no longer dropped on load; it is kept for repair, as every refused
@@ -1452,7 +1471,7 @@ requests and raise the batch.
      final-sigma rule (D-SINK-118). A stored source holding a newly refused
      shape is dropped on load, as D-SINK-86's were: the owner's own
      decision of 2026-11-16 (the look-alikes the lead's call beside it).
-     [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under
+     [2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under
      the owner's standing authority of 2026-11-09, which replaces that
      decision and the look-alike call, so the owner can overturn it): no
      longer so. The marketplace maintainer found on #18100 against 0.22.0
@@ -1475,13 +1494,13 @@ requests and raise the batch.
      two fast accepts took the shape as plain characters and were found
      only by the new stream rows: a shortcut in front of a predicate is a
      second copy of it, so a new refusal is shown red through the
-     shortcut too.]** **[2026-12-13, D-SRC-78 (on dev, unreleased; the
+     shortcut too.]** **[2026-12-13, D-SRC-78 (released in 0.22.1; the
      lead's call J45 under the owner's standing authority of 2026-11-09,
      which replaces DL1 to DL3's drop on load): the refusal stands; a
      stored source or guide URL of the shape is no longer dropped on load
      but kept for repair, never fetched. 0.22.0 erased it at the first
      save, and the maintainer blocked 0.22.0 on #18100 for it.]**
-     **[2026-12-12, D-SINK-126 (on dev, unreleased; the lead's calls J29
+     **[2026-12-12, D-SINK-126 (released in 0.22.1; the lead's calls J29
      to J44 under the owner's standing authority of 2026-11-09): a
      loopback playlist's port is held with its transport. A port number is
      two services, one per transport, so `srt://127.0.0.1:<the relay's TCP
