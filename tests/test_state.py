@@ -1426,10 +1426,18 @@ class StateRepairFixtureTest(unittest.TestCase):
                 extra = case["stored"].get("repairSources", []) if isinstance(case["stored"].get("repairSources"), list) else []
                 self.assertEqual(len(stored) + len(extra) - len(kept), len(case["dropped"]))
                 # S18: no line for a kept record; a guide address over the
-                # stored bound is still cleared, and says so.
-                for line in err.getvalue().splitlines():
-                    if any(k["key"] in line for k in kept):
-                        self.assertIn("cleared the epgUrl", line)
+                # stored bound is still cleared, and says so. D-STATE-15
+                # (J58): a record dropped for a key a kept record holds is
+                # told by that key, so such a line names a kept key -- at
+                # most once for each other record stored under it.
+                stored_keys = [r.get("key") for r in stored + extra if isinstance(r, dict)]
+                for k in kept:
+                    told = [line for line in err.getvalue().splitlines() if k["key"] in line]
+                    dropped_lines = [line for line in told if line.endswith("dropped source %s (invalid url)" % k["key"])]
+                    self.assertLessEqual(len(dropped_lines), stored_keys.count(k["key"]) - 1, told)
+                    for line in told:
+                        if line not in dropped_lines:
+                            self.assertIn("cleared the epgUrl", line)
                 written = written_of(state)
                 self.assertEqual(written["sources"], case["written"]["sources"])
                 text = json.dumps(written)
@@ -2363,3 +2371,69 @@ class StateRepairCapAndKeysTest(unittest.TestCase):
                 self.assertTrue(key.startswith("bbbbbbbb-"), key)
                 self.assertEqual(len(keys), len(set(keys)))
                 self.assertEqual([r["key"] for r in state["repairSources"]], ["bbbbbbbb"])
+
+
+class StateRepairLinesTest(unittest.TestCase):
+    """D-STATE-15 (the lead's call J58, 2026-12-13): a record kept for repair
+    gets the key-only lines a usable record gets (D-SRC-09) -- "cleared the
+    epgUrl of source K (too long)" for guide text past MAX_STORED_URL units,
+    and "dropped source K (invalid url)" for a repair candidate dropped for a
+    repeated key or past the cap -- and a record that is KEPT still draws no
+    line. Run as a terminal runs it, by subprocess over a hand-made file;
+    the lines name keys and nothing else."""
+
+    LONG = "http://u:lenspass@239.255.0.5./" + "g" * 4100 + ".xml"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = os.path.join(self.tmp.name, "state")
+        os.makedirs(self.dir, mode=0o700)
+        self.path = pathlib.Path(self.dir) / "state.json"
+
+    def repair(self, key, **patch):
+        record = dict(StateRepairRepliesTest.REPAIR, key=key)
+        record.update(patch)
+        return record
+
+    def show(self, sources):
+        import subprocess, sys
+        self.path.write_text(json.dumps(v2(sources=sources, activeKey="")), encoding="utf-8")
+        os.chmod(self.path, 0o600)
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        env["XDG_STATE_HOME"] = os.path.join(self.tmp.name, "xdg-state")
+        env["XDG_CACHE_HOME"] = os.path.join(self.tmp.name, "xdg-cache")
+        done = subprocess.run([sys.executable, "-I", str(HELPER_PATH), "state", "--state-dir", self.dir, "show"],
+                              capture_output=True, text=True, timeout=60, env=env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        reply = json.loads(done.stdout.strip().splitlines()[-1])
+        lines = [line for line in done.stderr.splitlines() if line.startswith("omarchy-iptv: state: ")]
+        for secret in ("lenspass", "239.255", "ggggg"):
+            self.assertNotIn(secret, done.stdout + done.stderr)
+        return reply["state"], lines
+
+    def test_a_kept_record_with_guide_text_past_the_limit_is_told_by_key(self):
+        state, lines = self.show([SRC_SECOND, self.repair("aaaa0001", epgUrl=self.LONG), self.repair("aaaa0002")])
+        self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001", "aaaa0002"])
+        self.assertEqual(lines, ["omarchy-iptv: state: cleared the epgUrl of source aaaa0001 (too long)"])
+
+    def test_a_candidate_dropped_for_a_repeated_key_is_told_by_key(self):
+        # once behind a usable record's key, once behind another candidate's
+        state, lines = self.show([SRC_SECOND, self.repair("aaaa0001"), self.repair("aaaa0001", url="http://u:lenspass@239.255.0.6./b.php"),
+                                  self.repair(SRC_SECOND["key"])])
+        self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001"])
+        self.assertEqual(lines, ["omarchy-iptv: state: dropped source aaaa0001 (invalid url)",
+                                 "omarchy-iptv: state: dropped source %s (invalid url)" % SRC_SECOND["key"]])
+
+    def test_candidates_past_the_cap_are_told_by_key(self):
+        usable = [dict(SRC_SECOND, key="f%07x" % i, url="http://fill%d.example.test/l.m3u" % i, label="fill%d" % i)
+                  for i in range(helper.MAX_SOURCES - 1)]
+        state, lines = self.show(usable + [self.repair("aaaa0001"), self.repair("aaaa0002"), self.repair("aaaa0003")])
+        self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001"])
+        self.assertEqual(lines, ["omarchy-iptv: state: dropped source aaaa0002 (invalid url)",
+                                 "omarchy-iptv: state: dropped source aaaa0003 (invalid url)"])
+
+    def test_a_kept_record_draws_no_line(self):
+        state, lines = self.show([SRC_SECOND, self.repair("aaaa0001")])
+        self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001"])
+        self.assertEqual(lines, [])

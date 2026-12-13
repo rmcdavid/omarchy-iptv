@@ -768,3 +768,84 @@ class CasefoldDiffPinTest(unittest.TestCase):
             self.assertEqual(helper.host_port_of(checked["url"]), want + ".test", name)
             self.assertEqual(helper.label_key(ch), want, name)
 
+
+
+class BadUrlReplyNamesNoHostTest(unittest.TestCase):
+    """D-SINK-132 (the lead's call J57, 2026-12-13): the `playlist` and `epg`
+    verbs' reply to an address the validator refuses (`bad_url`) printed a
+    `sourceHost` read from the refused text -- the whole percent-encoded
+    credential for an encoded authority, the user name for a semicolon
+    shape -- in the reply and in the status file written from it. A refused
+    address has no host; every other error code prints what it printed.
+
+    The helper runs as a subprocess, the way a terminal runs it, through a
+    runner that first replaces the resolver and every connect with a
+    function that raises and counts, so no name is looked up and nothing
+    connects: the count is asserted to be zero."""
+
+    RUNNER = (
+        "import os, socket, sys, runpy\n"
+        "calls = []\n"
+        "def refuse(*a, **k):\n"
+        "    calls.append(1)\n"
+        "    raise OSError('the test refuses the network')\n"
+        "socket.getaddrinfo = refuse\n"
+        "socket.create_connection = refuse\n"
+        "socket.socket.connect = lambda self, *a: refuse()\n"
+        "socket.socket.connect_ex = lambda self, *a: refuse()\n"
+        "helper = sys.argv[1]\n"
+        "sys.argv = [helper] + sys.argv[2:]\n"
+        "try:\n"
+        "    runpy.run_path(helper, run_name='__main__')\n"
+        "finally:\n"
+        "    open(os.environ['NET_CALLS_FILE'], 'w').write(str(len(calls)))\n"
+    )
+    PIECES = ("usertoken", "passtoken", "USERTOKEN", "PASSTOKEN", "%3a", "%3A", "%40")
+
+    def run_verb(self, verb, url):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ)
+            env["OMARCHY_IPTV_URL"] = url
+            env["NET_CALLS_FILE"] = os.path.join(tmp, "net-calls")
+            cache = os.path.join(tmp, "cache")
+            os.mkdir(cache, 0o700)
+            completed = subprocess.run([sys.executable, "-I", "-c", self.RUNNER, str(HELPER), verb, "--cache-dir", cache],
+                                       capture_output=True, text=True, env=env, timeout=60)
+            status_file = pathlib.Path(cache) / ("%s-status.json" % verb)
+            status_text = status_file.read_text(encoding="utf-8") if status_file.exists() else ""
+            calls = pathlib.Path(env["NET_CALLS_FILE"]).read_text(encoding="utf-8")
+            return completed, status_text, calls
+
+    def test_bad_url_reply_and_status_name_no_host(self):
+        shapes = ("http://USERTOKEN%3APASSTOKEN%40cdn.example.test/x",
+                  "http://USERTOKEN;PASSTOKEN.example.test/x.m3u")
+        for verb in ("playlist", "epg"):
+            for url in shapes:
+                with self.subTest(verb=verb, url=url):
+                    self.check_refused(verb, url)
+
+    def check_refused(self, verb, url):
+        completed, status_text, calls = self.run_verb(verb, url)
+        label = "%s %s" % (verb, url)
+        self.assertEqual(completed.returncode, 1, label)
+        reply = json.loads(completed.stdout.strip().splitlines()[-1])
+        self.assertEqual(reply["error"]["code"], "bad_url", label)
+        self.assertEqual(reply["sourceHost"], "", label)
+        self.assertTrue(status_text, label)
+        self.assertEqual(json.loads(status_text)["sourceHost"], "", label)
+        for piece in self.PIECES:
+            self.assertNotIn(piece, completed.stdout, label)
+            self.assertNotIn(piece, completed.stderr, label)
+            self.assertNotIn(piece, status_text, label)
+        self.assertEqual(calls, "0", label)
+
+    def test_another_error_code_still_names_its_host(self):
+        # The control: an address the validator accepts and the stubbed
+        # network refuses is `network`, and names its host as before.
+        completed, status_text, calls = self.run_verb("playlist", "http://u:SYNTHPW@cdn.example.test/x.m3u")
+        reply = json.loads(completed.stdout.strip().splitlines()[-1])
+        self.assertEqual(reply["error"]["code"], "network")
+        self.assertEqual(reply["sourceHost"], "cdn.example.test")
+        self.assertEqual(json.loads(status_text)["sourceHost"], "cdn.example.test")
+        self.assertNotIn("SYNTHPW", completed.stdout + completed.stderr + status_text)
+        self.assertNotEqual(calls, "0")

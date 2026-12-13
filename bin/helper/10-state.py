@@ -505,6 +505,12 @@ def normalize_state(raw: Any) -> dict[str, Any]:
             if record is None:
                 repair = repair_source(item)
                 if repair is not None:
+                    # D-STATE-15 (2026-12-13; the lead's call J58 under the
+                    # owner's standing authority of 2026-11-09): the usable
+                    # record's key-only line below, for guide text the
+                    # record kept for repair could not keep. Its key alone.
+                    if utf16_length(stored_guide_text(item)) > MAX_STORED_URL:
+                        log("state: cleared the epgUrl of source %s (too long)" % repair["key"])
                     candidates.append(repair)
                     continue
                 # D-SRC-09: by key, never by URL. S18: no line for a record
@@ -549,12 +555,15 @@ def normalize_state(raw: Any) -> dict[str, Any]:
         # D-SRC-78, pass 2: each candidate in file order, kept while no kept
         # record holds its key and the kept total is under the cap. Repair
         # records are de-duplicated by key only.
+        # D-STATE-15 (the lead's call J58): a candidate dropped here -- its
+        # key already held, or past the cap -- is told by its key, as a
+        # usable record that is dropped is (D-SRC-09); one that is kept
+        # draws no line.
         held = {record["key"] for record in state["sources"]}
         repairs: list[dict[str, Any]] = []
         for candidate in candidates:
-            if len(state["sources"]) + len(repairs) >= MAX_SOURCES:
-                break
-            if candidate["key"] in held:
+            if len(state["sources"]) + len(repairs) >= MAX_SOURCES or candidate["key"] in held:
+                log("state: dropped source %s (invalid url)" % candidate["key"])
                 continue
             held.add(candidate["key"])
             repairs.append(candidate)

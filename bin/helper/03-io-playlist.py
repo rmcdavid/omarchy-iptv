@@ -2095,9 +2095,14 @@ def cmd_playlist(args: argparse.Namespace) -> int:
         emit(status)
         return EXIT_OK
     stale = os.path.isfile(channels_path)
+    # D-SINK-132 (2026-12-13; the lead's call J57 under the owner's standing
+    # authority of 2026-11-09): an address the validator refused has no
+    # host. The display reader read one out of the refused text -- the whole
+    # percent-encoded credential of an encoded authority, the user name of a
+    # semicolon shape -- into the reply and the status file written from it.
     status = error_payload(
         "playlist", error,
-        sourceHost=shown_source_host(url) if url else "",   # no URL is not a "local file"
+        sourceHost=shown_source_host(url) if url and error.code != "bad_url" else "",   # no URL is not a "local file"
         # D-STATE-4's sibling: json.dumps wrote a previous 1e400 as `Infinity`.
         fetchedAt=(coerce_int(previous.get("fetchedAt")) or None) if isinstance(previous, dict) else None,
         stale=stale,
