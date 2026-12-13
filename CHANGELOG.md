@@ -3,6 +3,200 @@
 All notable changes to Omarchy IPTV. Versions follow semver; the plugin
 version lives in `manifest.json`.
 
+## 0.22.1 (2026-12-13)
+
+**Keeps your saved sources when an update refuses their address. A saved
+source whose address the plugin refuses now stays in Sources, marked as
+needing repair, with its address unchanged in the plugin's state file, and
+nothing fetches or plays it: fix its address there, or remove it. The
+refusal itself stands: nothing is fetched from such an address or played
+from it.** Since 0.16.0, a source saved with an address that a newer
+version began to refuse was left out when the shell started, and the
+plugin's next save -- marking a channel as a favourite, or, for the active
+source, the shell's own save as it starts -- wrote the state file without
+it, password and all. 0.22.0 did that to a source saved at a numeric
+address with a dot after it (`http://192.168.1.5./list.m3u`), so its note
+that such a source "is dropped when the shell first starts after the
+update: add it again without the dot" no longer holds: the source is kept,
+and you correct its address in Sources. A saved EPG address the plugin
+refuses is kept the same way, beside its source. What to do: **restart the
+shell** (`omarchy-restart-shell`); until you do, the shell keeps running
+the version it started with (0.21.0 and 0.22.0 say `Updated` in the bar's
+tooltip and the guide's footer), which deletes at its next save a source
+whose address it refuses and clears a saved EPG address it refuses. If a
+channel was playing when you updated, expect it to reopen once in a new
+player window, as after 0.22.0; if it cannot be put back -- its source
+now needs repair, say -- a player 0.20.0 or later started plays on in its
+own window until you change channel or stop it, one an earlier version
+started is stopped, and an `srt` channel this version refuses (see
+Changed) is stopped and told. A source an earlier version already
+deleted -- 0.22.0 deleted one at its first save after the update, an
+active one as the shell first started -- cannot be brought back by this
+release: add it again. If you come from 0.21.0 or earlier, 0.22.0's steps
+apply too: after the restart, look at the guide's footer for an `mpvArgs`
+option it names as refused, and on mpv 0.42 take a `curl-enabled` line,
+or the inclusion of another file, out of a per-protocol or per-extension
+profile of your own mpv config (with it no channel starts). This release
+also stops a playlist served from this computer from
+pointing an `srt` channel at the relay's own port number (see Changed).
+
+### Fixed
+
+- **A saved source whose address an update refuses is kept, listed in
+  Sources as `Saved source` (`Saved source 2` and on, when there are
+  several) and marked `needs repair`**, with its address unchanged in the
+  plugin's file. Nothing fetches it, switches to it or plays it; its
+  address is shown nowhere but its edit form, and the label it had is
+  shown nowhere at all. `Enter` on the row opens that form: the address is
+  drawn as stars until you press `Ctrl+R`, the result line says why it is
+  refused, and a corrected address is fetched first and replaces the entry
+  only when that fetch works, as a new source under the label you type or
+  one taken from the new address. `x` removes it, after asking
+  `Remove “Saved source”? Its saved address is deleted.` If it was the
+  active source, the guide opens on `Your saved source needs repair` and
+  the bar's tooltip reads `IPTV · a saved source needs repair, open the
+  guide`. Reported by the Omarchy plugin marketplace's maintainer against
+  0.22.0. (D-SRC-78)
+- **If you come from a version before 0.14, whose playlist and EPG address
+  were bar settings, a refused playlist address is kept as a source
+  needing repair when it is moved into Sources**, with the EPG address set
+  beside it, and the notification reads `Bar setting moved`; before, both
+  were removed. A refused EPG address set beside a usable playlist is kept
+  the same way beside the source it joins. The cases in which an EPG
+  address from the bar is not kept are under Worth knowing. (D-SRC-82)
+- **The Sources edit form now closes once a changed playlist address has
+  been fetched.** Before, it stayed on its fetching line: seen with
+  0.22.0's guide in a test window over a stand-in service; typing the
+  change into a running shell was not tried. (D-SRC-80)
+- **When another program writes a source with the same address as one you
+  have just added or fixed in the guide, before the guide's own save, the
+  other program's source is kept, your EPG address moves into it if it has
+  none of its own, the active source follows the address, and a `Not every
+  change was kept` notification says the source saved here was not
+  kept**; its label is not carried. Before, that EPG address and the
+  active source could be lost without a word. (D-STATE-13, D-STATE-14)
+- **The helper's `playlist` and `epg` commands no longer print a host read
+  from an address they refuse as unusable**: for that refusal, a refused
+  redirect included, `sourceHost` is empty in the reply and in the status
+  file written from it, and the guide goes on showing the source's own
+  host (read in the code). For an address with a percent-encoded user name
+  and password before its host, that "host" held the user name and
+  password. Only an address typed on the command line reached it; the
+  shell hands these commands no such address. (D-SINK-132)
+
+### Changed
+
+- **A source whose saved EPG address the plugin refuses gets no programme
+  guide until you fix or empty that field, not even the guide its playlist
+  names.** The source still plays; its row reads `EPG needs repair`, and
+  while it is the active source the guide says `Saved EPG address needs
+  repair · channels still work · edit the source in Sources`. Fix or empty
+  the EPG field in the source's edit form. Earlier versions cleared such an
+  address when the shell started and fetched the playlist's own guide in
+  its place (read in their code), so an EPG address you chose was silently
+  replaced by the provider's. (D-SRC-79)
+- **A playlist served from this computer (a relay such as Threadfin or
+  xTeVe on 127.0.0.1) can no longer list an `srt` channel on this computer
+  at the relay's own port number**; such a channel is skipped and counted
+  in the footer's playlist warning, and one saved by an earlier version is
+  refused at play; a playlist file, or a playlist served from another
+  computer on your local network, still can. A channel such a relay names
+  by a server name stays in the guide and is refused at play if the name
+  leads to this computer on another port, or to the relay's own port
+  number as `srt`. The footer's warning now reads "N entries skipped:
+  stream addresses on this machine that are not the playlist's own
+  server". Not changed: a relay's http, https, rtmp or rtsp channels on
+  its own port, its LAN channels, and any address you type. (D-SINK-126)
+
+### Worth knowing
+
+- **Going back to an earlier version deletes, at its next save, a source
+  needing repair whose address that version refuses, and clears a saved
+  EPG address needing repair the same way**, as a shell still running it
+  does. A state file last saved by 0.21.0 is kept whole by this version.
+- **If the guide's footer or the bar's tooltip says `Loaded mid-update`
+  after the restart, or IPTV is missing from the bar, remove Quickshell's
+  QML cache and restart again before you open a source needing repair**:
+  `rm -rf ~/.cache/quickshell/qmlcache && omarchy-restart-shell` (the
+  folder is under `$XDG_CACHE_HOME/quickshell/` instead when you set that
+  variable). A guide left over from the older version would draw its saved
+  address in full in the edit form (inferred from the code, not run).
+- **Fixing a source needing repair saves it as a new source.** Its old
+  label is not carried, so type it again; a screen reader hears its
+  address as stars, revealed or not, so it can be replaced or removed but
+  not read back; and a source whose saved EPG address needs repair cannot
+  be saved from its edit form until that field is fixed or emptied.
+- **Still dropped when the plugin reads its state file, as before**: an
+  entry with no address or no usable key, one whose address is longer
+  than 4,096 characters (a character such as an emoji counts as two), a
+  second entry with a key already used, a source needing repair whose key
+  a usable entry anywhere in the file uses, a second entry with the same
+  usable address as an earlier one (the address stays in the earlier
+  entry), any entry past the fiftieth, usable ones kept first, and
+  anything that is not a source entry at all; an EPG address longer than
+  4,096 characters, counted the same way, is cleared. Sources needing repair count
+  toward the fifty.
+- **An EPG address from a bar setting of a version before 0.14 is not kept
+  in four cases**, each told by a notification: the source it would join
+  already has an EPG address of its own, which is kept (this drops a
+  refused bar EPG address, and a usable one too when that source is one
+  needing repair that already holds the bar's playlist) (D-SRC-85,
+  D-SRC-86); there is no source for it to belong to; it is set on the bar
+  only after the playlist beside it was read, in the first moments before
+  the move into Sources is saved, when its notification says it was
+  removed with a playlist that was not usable, although that playlist is
+  in Sources needing repair (D-SRC-91); or it is found on the bar after
+  the move into Sources has already run. The last three drop it as 0.22.0
+  did.
+- For anyone scripting the plugin or running the helper by hand: the
+  helper's `state` reply lists a source needing repair under
+  `repairSources`, by key, with no address or label, and marks a source
+  whose EPG address needs repair `epgNeedsRepair`; `state source remove`
+  removes one and `state source update` refuses one (`needs_repair`). The
+  helper prints its key-only lines for such an entry it drops, as for any
+  other (D-STATE-15), names no host for a bar playlist waiting to move in
+  whose address it refuses (D-SRC-81), and measures a saved address's
+  length as the shell does, spaces included (D-STATE-12). The shell's IPC
+  `status` reply lists a source needing repair in `sources` as
+  `Saved source`, with `repair: true`, no host and a channel count of -1,
+  and reads `activeNeedsRepair: true` while the active source is one
+  needing repair.
+- **The helper's `state` commands now read every entry of a state file
+  past the fiftieth**, to find a source needing repair stored late, so a
+  hand-made file of many thousands of entries reads more slowly: 20,000
+  entries took about a second, where they took about a hundredth of one
+  before. The shell never writes more than fifty. (D-STATE-17)
+
+### Known limitations
+
+- **A source needing repair that is not the active one is announced only
+  in Sources**: the bar and the guide's opening screen say nothing of it.
+  And when the guide opens on `Your saved source needs repair`, typing an
+  address into the form below adds a new source rather than fixing the
+  saved one, which stays in Sources, password included, until you fix or
+  remove it there. (D-SRC-87)
+- **Fixing a source needing repair that was not the active source, while
+  no other source is active, leaves no source active**: pick it in Sources
+  afterwards. (D-SRC-88)
+- **If another program fills Sources while a refused playlist from a bar
+  setting is being moved in as a source needing repair, you are first told
+  that it moved and then that it did not**: it waits in the plugin's file
+  until there is room. (D-SRC-90)
+- **A saved address refused only for a line break at its end (as a
+  hand-edited state file can hold) opens in the edit form with no reason
+  given**; saving it unchanged repairs it. (D-SRC-89)
+- **A relay's playlist address typed as `0.0.0.0` (or `[::]`) instead of
+  `127.0.0.1` is not held to the relay rules above**: its channels may
+  name any port of this computer, `srt` included, and a redirect the relay
+  sends may lead to another port of this computer. Type the relay's
+  address as `127.0.0.1`. (D-SINK-130)
+- **The repair was seen in headless test sessions only**: its rows, its
+  form and what a screen reader is offered in a plain test window over a
+  stand-in service, and a kept source in a test shell. Correcting an
+  address by typing it into a running shell's form was not tried, and no
+  real screen reader was used.
+- **The limitations listed under 0.22.0 still apply.**
+
 ## 0.22.0 (2026-12-12)
 
 **Follows the system update to Omarchy 4.6.0, Qt 6.12.1, mpv 0.42 and

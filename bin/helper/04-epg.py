@@ -1709,6 +1709,10 @@ def cmd_epg(args: argparse.Namespace) -> int:
     named = source_host(url) if url else ""
     if url and DestinationPolicy.from_environment("EPG").refuses_name(host_a_label(named) or named):
         host = ""
+    # D-SINK-132 (the lead's call J57): an address the validator refused has
+    # no host, in the reply or the status file (the playlist verb's rule).
+    if url and error.code == "bad_url":
+        host = ""
     status = error_payload(
         "epg", error,
         sourceHost=host,

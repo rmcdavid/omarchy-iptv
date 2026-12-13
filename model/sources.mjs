@@ -24,7 +24,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SOURCES = "0.22.0"
+var BUILD_STAMP_SOURCES = "0.22.1"
 
 // ------------------------------------------------------------ sources (M2-01)
 //
@@ -43,6 +43,14 @@ var BUILD_STAMP_SOURCES = "0.22.0"
 var CACHE_LAYOUT = 2
 var MAX_SOURCES = 50
 var MAX_SOURCE_URL = 2048
+// D-SRC-78 (2026-12-12): the longest stored address either state reader
+// keeps. Twice the input cap, because a release has stored an address
+// longer than the cap: before D-SINK-115 an address was accepted at 1,113
+// units and stored at 2,213, its host lower-cased (U+0130 lowers to two
+// units). A stored address up to this long that a validator refuses is kept
+// for repair; one longer than this no release could have stored and is
+// dropped. The helper's MAX_STORED_URL is the same number.
+var MAX_STORED_URL = 2 * MAX_SOURCE_URL
 var MAX_LABEL = 64
 var MAX_XTREAM_SERVER = 512
 var MAX_XTREAM_FIELD = 256
@@ -305,6 +313,10 @@ function sourceErrorMessage(code, opts) {
     too_many: "Sources is full (" + formatCount(MAX_SOURCES) + ")" + SEP + "remove one first",
     busy: "Busy" + SEP + "wait for the current fetch to finish",
     unknown_source: "Source not found",
+    // D-SRC-78 (2026-12-12): a source kept for repair (its saved
+    // address is one a validator refuses) is never switched to, refreshed or
+    // edited in place; the guide's Sources screen repairs or removes it.
+    needs_repair: "This source needs repair" + SEP + "edit or remove it in Sources",
     not_ready: "Not ready yet" + SEP + "try again in a moment",
     persist_failed: "Could not save settings" + SEP + "try omarchy bar set",
     // R13 / SR25 as amended 2026-10-12: the state write is the switch, so a
@@ -1608,8 +1620,17 @@ function epgHintUrl(meta, playlistUrl) {
 // D-SINK-40: `playlistUrl` is the active playlist's, which a hint on that
 // same host may share (epgHintVerdict); without it no non-global literal
 // hint is adopted.
+// D-SRC-79 (the lead's call J47 under the owner's standing authority
+// of 2026-11-09): `userRefused` -- the active source's saved guide address
+// is kept for repair (its record's `epgUrlKept`), so its usable `epgUrl` is
+// "". That is still the user's own value, refused: it wins over the
+// playlist's hint as an invalid typed value always has, and NO guide is
+// fetched for the source until the address is fixed or emptied. Until
+// D-SRC-79 the reader cleared the value and this adopted the hint in its
+// place.
 function resolveEpgUrl(opts) {
   var o = opts || {}
+  if (o.userRefused === true) return { url: "", origin: EPG_ORIGIN_NONE, host: "", fromPlaylist: false }
   var user = str(o.userUrl)
   // D-SINK-109: `host` is printed (the guide's status when the service
   // stops a fetch at its time limit), so it is the shown host.
@@ -1627,7 +1648,8 @@ function resolveEpgUrl(opts) {
 //   -> { refused: "" | "userinfo" | "local", host, plainHttp }
 function epgHintRowState(opts) {
   var o = opts || {}
-  if (str(o.userUrl) !== "") return { refused: "", host: "", plainHttp: false }
+  // D-SRC-79: a kept guide address wins over the hint as a typed one does.
+  if (o.userRefused === true || str(o.userUrl) !== "") return { refused: "", host: "", plainHttp: false }
   var v = epgHintVerdict({ epgUrlHint: o.hint }, o.playlistUrl)
   return { refused: v.refused, host: v.refused !== "" || v.plainHttp ? v.host : "", plainHttp: v.plainHttp }
 }
@@ -2960,6 +2982,29 @@ function formatAgo(nowSec, atSec) {
   return Math.floor(diff / 86400) + " d ago"
 }
 
+// D-SRC-78 (the lead's calls J45 and J49 under the owner's
+// standing authority of 2026-11-09). The fixed words for a source kept for
+// repair -- a saved source whose address a validator refuses now -- and for
+// a saved EPG address kept that way. Every one is the plugin's own text: a
+// row, a name, a head or a banner about such a record names nothing of its
+// address and nothing of its stored label (which an old release derived
+// from the address, so it can hold a credential).
+// Exported so a node test calls them and the guide binds the same strings.
+var REPAIR_LABEL = "Saved source"
+var REPAIR_ROW_TEXT = "needs repair"
+var REPAIR_ROW_ENTER = "Enter to fix"
+var EPG_REPAIR_ROW_TEXT = "EPG needs repair"
+var REPAIR_HEAD_TITLE = "Your saved source needs repair"
+var REPAIR_FORM_PROSE = "Open Saved sources below to fix its address or remove it"
+var REPAIR_EMPTY_PROSE = "Fix its address or remove it in Sources"
+var REPAIR_HEAD_SPOKEN = "Your saved source needs repair, open Saved sources to fix its address or remove it"
+// The banner while the active source's saved EPG address is kept for
+// repair: three parts joined by the model's separator (SEP, model/build.mjs).
+// Written out rather than read from SEP because a part may not read another
+// part's declaration at the top level (ARCHITECTURE section 9, dev); a
+// node check holds the two equal.
+var EPG_REPAIR_BANNER = "Saved EPG address needs repair \u00b7 channels still work \u00b7 edit the source in Sources"
+
 // One state record -> the view object the guide binds (SR1). `kind` is the
 // UX kind (`url` | `file` | `xtream`), `host` never a URL, `channelCount`
 // -1 until the first successful fetch. `errorReason` is the session-only
@@ -2978,8 +3023,11 @@ function sourceView(source, activeKey, nowSec, errorReason, epgFromPlaylist, epg
   var kind = str(s.kind) === "file" ? "file" : (str(s.origin) === "xtream" ? "xtream" : "url")
   var fetched = Number(s.fetchedAt) > 0
   var ownEpg = str(s.epgUrl) !== ""
-  var hinted = !ownEpg && epgFromPlaylist === true && key !== "" && key === str(activeKey)
-  var hintState = !ownEpg && key !== "" && key === str(activeKey) && epgHint && typeof epgHint === "object" ? epgHint : {}
+  // D-SRC-78 / D-SRC-79: a saved guide address kept for repair is the
+  // user's own value, refused: no hint stands in for it on the row either.
+  var epgRepair = str(s.epgUrlKept) !== ""
+  var hinted = !ownEpg && !epgRepair && epgFromPlaylist === true && key !== "" && key === str(activeKey)
+  var hintState = !ownEpg && !epgRepair && key !== "" && key === str(activeKey) && epgHint && typeof epgHint === "object" ? epgHint : {}
   var refusedHint = !hinted && (hintState.refused === EPG_HINT_REFUSED_LOCAL || hintState.refused === EPG_HINT_REFUSED_USERINFO)
   return {
     id: key,
@@ -3003,7 +3051,41 @@ function sourceView(source, activeKey, nowSec, errorReason, epgFromPlaylist, epg
     epgHintRefused: refusedHint ? str(hintState.refused) : "",
     // D-SINK-113: no `epgHintHost`. Its one reader, epgHintRowText, names
     // no host since 2026-11-16, so the view carries none.
-    epgHintPlainHttp: hinted && hintState.plainHttp === true
+    epgHintPlainHttp: hinted && hintState.plainHttp === true,
+    epgRepair: epgRepair,
+    repair: false
+  }
+}
+
+// D-SRC-78: the view of a source kept for repair. It reads the
+// record's key, origin and last-used time and NOTHING else: not its address,
+// not its guide address, not its stored label, so no row, name, dialog
+// or IPC reply built from a view can carry them. `ordinal` (1, 2, ...) is its
+// place among the records kept for repair: the first is `Saved source`, the
+// next `Saved source 2`, and so on.
+function repairSourceView(rec, ordinal, nowSec) {
+  var r = rec || {}
+  var n = Math.max(1, Math.floor(Number(ordinal) || 1))
+  return {
+    id: str(r.key),
+    label: n === 1 ? REPAIR_LABEL : REPAIR_LABEL + " " + n,
+    kind: "url",
+    host: "",
+    lineHost: "",
+    hasEpg: false,
+    epgFromPlaylist: false,
+    channelCount: -1,
+    groupCount: 0,
+    cachedAt: 0,
+    lastUsedAt: Math.max(0, Math.floor(Number(r.lastUsed) || 0)),
+    lastUsedText: formatLastUsed(r.lastUsed, nowSec),
+    active: false,
+    origin: str(r.origin),
+    errorReason: "",
+    epgHintRefused: "",
+    epgHintPlainHttp: false,
+    epgRepair: false,
+    repair: true
   }
 }
 
@@ -3032,6 +3114,20 @@ function sourceViews(state, activeKey, nowSec, errors, epgFromPlaylist, epgHint)
     return a.label < b.label ? -1 : (a.label > b.label ? 1 : 0)
   })
   for (var j = 0; j < out.length; j++) delete out[j].addedAt
+  // D-SRC-78: one view per source kept for repair, in their list's
+  // order, DIRECTLY AFTER the active row -- first when no row is active -- so
+  // the row that needs the user never sits below fifty others. No usable
+  // row moves against another.
+  var repairs = asList(st.repairSources)
+  var at = out.length > 0 && out[0].active ? 1 : 0
+  var ordinal = 0
+  var made = []
+  for (var r = 0; r < repairs.length; r++) {
+    if (!repairs[r]) continue
+    ordinal += 1
+    made.push(repairSourceView(repairs[r], ordinal, nowSec))
+  }
+  if (made.length > 0) out = out.slice(0, at).concat(made, out.slice(at))
   return out
 }
 
@@ -3058,6 +3154,7 @@ var EPG_HINT_USERINFO_ROW_TEXT = "EPG from playlist not used: its address carrie
 
 function epgHintRowText(view) {
   var v = view || {}
+  if (v.epgRepair === true) return EPG_REPAIR_ROW_TEXT
   if (v.epgHintRefused === EPG_HINT_REFUSED_LOCAL) return EPG_HINT_LOCAL_ROW_TEXT
   if (v.epgHintRefused === EPG_HINT_REFUSED_USERINFO) return EPG_HINT_USERINFO_ROW_TEXT
   if (v.hasEpg) return v.epgFromPlaylist === true ? (v.epgHintPlainHttp === true ? EPG_HINT_PLAIN_ROW_TEXT : EPG_HINT_ROW_TEXT) : "EPG"
@@ -3070,6 +3167,9 @@ function epgHintRowText(view) {
 // form's result line.
 function sourceDetail(view, narrow) {
   var v = view || {}
+  // D-SRC-78: a row kept for repair says so and how, and names no
+  // host and no counts.
+  if (v.repair === true) return joinParts(narrow ? [REPAIR_ROW_TEXT, str(v.lastUsedText) || formatLastUsed(v.lastUsedAt), REPAIR_ROW_ENTER] : [REPAIR_ROW_TEXT, REPAIR_ROW_ENTER])
   var parts = []
   if (v.active) parts.push("active")
   if (narrow) parts.push(str(v.lastUsedText) || formatLastUsed(v.lastUsedAt))
@@ -3088,13 +3188,17 @@ function sourceDetail(view, narrow) {
 // UX-SOURCES 7.1 row name. D-SINK-98: the label through labelSinkText.
 function sourceAccessibleName(view) {
   var v = view || {}
+  var used = str(v.lastUsedText) || formatLastUsed(v.lastUsedAt)
+  var usedSpoken = ", " + (used === "never used" ? used : "last " + used)
+  // D-SRC-78: a row kept for repair, by its fixed label, what it needs
+  // and the two keys that act on it; no host, no counts.
+  if (v.repair === true) return labelSinkText(str(v.label)) + ", " + REPAIR_ROW_TEXT + ", press Enter to fix the address or x to remove it" + usedSpoken
   var out = labelSinkText(str(v.label)) + ", " + str(v.host)
   out += ", " + (Number(v.channelCount) >= 0 ? countsLine(v.channelCount, v.groupCount) : "not loaded yet")
   if (v.active) out += ", active"
   var epg = epgHintRowText(v)
   if (epg !== "") out += ", " + epg
-  var used = str(v.lastUsedText) || formatLastUsed(v.lastUsedAt)
-  out += ", " + (used === "never used" ? used : "last " + used)
+  out += usedSpoken
   return out
 }
 
@@ -3134,8 +3238,11 @@ function confirmLogosMessage(survey) {
 
 // Confirm dialog message (UX-SOURCES 5.7). D-SINK-98: the label through
 // labelSinkText.
-function confirmRemoveMessage(label, active) {
+// D-SRC-78: `repair` -- a row kept for repair, whose removal deletes
+// the only copy of its saved address (it has no cache to delete).
+function confirmRemoveMessage(label, active, repair) {
   var quoted = QUOTE_OPEN + labelSinkText(str(label)) + QUOTE_CLOSE
+  if (repair === true) return "Remove " + quoted + "? Its saved address is deleted."
   if (active) return "Remove " + quoted + "? It is the active source; the guide returns to setup."
   return "Remove " + quoted + "? Its cache is deleted too."
 }
@@ -3310,45 +3417,46 @@ function logoHaveLess(have, broken) {
   return out
 }
 export {
-  BUILD_STAMP_SOURCES, CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_LABEL,
-  MAX_XTREAM_SERVER, MAX_XTREAM_FIELD, SOURCES_DIR, MASK, MASK_CLEAR_PARAMS,
-  LIMITS, PAUSE_KEY, TRACKS_KEY, DETAIL_KEY, REWIND_KEY, FORWARD_KEY,
-  LIVE_KEY, REWIND_STEP_S, BEHIND_LIVE_SHOW_S, HELP_KEY, SOURCE_KEYS,
-  SOURCE_KEY_RE, SOURCE_ORIGINS, URL_FIELDS, FORM_LIMITS, MONTHS, CONTROL_RE,
-  capLength, sanitizeInput, sanitizeUrlInput, isUrlEdgeSpace, hasControlChar,
-  trimEdgeSpace, codePoints, codePointLength, capCodePoints, sanitizeTyping,
-  lowerFirst, innerCharSentence, sourceErrorMessage, sourceReason,
-  PERSIST_FAILURE_REASONS, persistFailureMessage, refusalMessage,
-  ZERO_WIDTH_RE, SOURCE_URL_SCHEMES, IPV6_LITERAL_RE, isIpv6Literal,
-  HOST_FORMAT_RANGES, isHostFormatCode, HOST_INVISIBLE_RANGES,
-  isHostInvisibleCode, isHostNameAscii, HOST_NFKC_RANGES, isHostNfkcCode,
-  hostHoldsNfkcChange, HOST_CASE_FOLD_RANGES, isHostCaseFoldCode,
-  hostHoldsCaseFold, DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE,
-  hostNameRefused, literalBeforeDot, hostNameRefusedAsWritten,
-  cutQueryAndFragment, ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY,
-  HOST_WITHHELD, runHostParts, urlHostWithheld, sourceUrlWarning,
-  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
-  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, validateSourceUrl,
-  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
-  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
-  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
-  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
-  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, ownHostMatch, typedHttpHost,
-  FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
-  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
-  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
-  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
-  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
-  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
-  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, deriveLabel,
-  labelKey, labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd,
-  labelKeySetsTake, uniqueLabelOver, defaultSourceLabel, validateLabel,
-  selfStoredLabel, labelReadTaken, maskQuery, maskUrl, accessibleStars,
-  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
-  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
-  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
-  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
-  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
+  BUILD_STAMP_SOURCES, CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL,
+  MAX_STORED_URL, MAX_LABEL, MAX_XTREAM_SERVER, MAX_XTREAM_FIELD, SOURCES_DIR,
+  MASK, MASK_CLEAR_PARAMS, LIMITS, PAUSE_KEY, TRACKS_KEY, DETAIL_KEY,
+  REWIND_KEY, FORWARD_KEY, LIVE_KEY, REWIND_STEP_S, BEHIND_LIVE_SHOW_S,
+  HELP_KEY, SOURCE_KEYS, SOURCE_KEY_RE, SOURCE_ORIGINS, URL_FIELDS,
+  FORM_LIMITS, MONTHS, CONTROL_RE, capLength, sanitizeInput, sanitizeUrlInput,
+  isUrlEdgeSpace, hasControlChar, trimEdgeSpace, codePoints, codePointLength,
+  capCodePoints, sanitizeTyping, lowerFirst, innerCharSentence,
+  sourceErrorMessage, sourceReason, PERSIST_FAILURE_REASONS,
+  persistFailureMessage, refusalMessage, ZERO_WIDTH_RE, SOURCE_URL_SCHEMES,
+  IPV6_LITERAL_RE, isIpv6Literal, HOST_FORMAT_RANGES, isHostFormatCode,
+  HOST_INVISIBLE_RANGES, isHostInvisibleCode, isHostNameAscii,
+  HOST_NFKC_RANGES, isHostNfkcCode, hostHoldsNfkcChange,
+  HOST_CASE_FOLD_RANGES, isHostCaseFoldCode, hostHoldsCaseFold,
+  DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE, hostNameRefused,
+  literalBeforeDot, hostNameRefusedAsWritten, cutQueryAndFragment,
+  ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD, runHostParts,
+  urlHostWithheld, sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP,
+  plainHttpLine, formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA,
+  lowerHost, validateSourceUrl, readAuthority, normalizeSourceUrl,
+  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
+  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
+  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
+  ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
+  urlPortOf, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
+  FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
+  fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
+  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
+  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
+  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
+  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
+  cutHostParams, hostPortOf, deriveLabel, labelKey, labelTaken, uniqueLabel,
+  labelKeySets, labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver,
+  defaultSourceLabel, validateLabel, selfStoredLabel, labelReadTaken,
+  maskQuery, maskUrl, accessibleStars, hasAddressLineTerminator,
+  hostPortSplit, isZonelessIpv6Literal, ADDRESS_NAME_RE,
+  addressAccessibleHost, LABEL_NAME_RE, labelHost, isDottedQuad,
+  addressAuthoritySplit, addressAtAfterAuthority, sourceHostWithheld,
+  sourceShownHost, addressAuthorityParts, addressAccessibleValue,
+  labelSinkText, labelReadsAsAddress, labelHoldsField,
   labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
   labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
   labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
@@ -3356,8 +3464,11 @@ export {
   LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelTokenHost,
   labelHeadIsAuthority, labelLooseName, labelTokenAuthority, encodeQueryValue,
   xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
-  formatLastUsed, formatAgo, sourceView, sourceViews, sourceRows,
-  EPG_HINT_ROW_TEXT, EPG_HINT_PLAIN_ROW_TEXT, EPG_HINT_LOCAL_ROW_TEXT,
+  formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
+  EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
+  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, EPG_REPAIR_BANNER, sourceView,
+  repairSourceView, sourceViews, sourceRows, EPG_HINT_ROW_TEXT,
+  EPG_HINT_PLAIN_ROW_TEXT, EPG_HINT_LOCAL_ROW_TEXT,
   EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText, sourceDetail,
   sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
   sourcesRowAccessibleName, confirmLogosMessage, confirmRemoveMessage,

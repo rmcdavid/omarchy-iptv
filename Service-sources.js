@@ -7,7 +7,7 @@
   // changed it, written by build_stamps.py (dev branch) at the cut. The first
   // function here, because a move appends at the end; Service.qml reads it
   // through its forwarder.
-  function buildStampSources() { return "0.22.0" }
+  function buildStampSources() { return "0.22.1" }
 
   function beginSwitch() {
     root.switchStartedAt = Date.now()
@@ -115,6 +115,11 @@
     root.probeAdd = null
     root.probeEdit = null
     var st = root.userState
+    // D-SRC-78: the STORED pointer, read before the edited record
+    // leaves the state below. It names the record kept for repair that an
+    // edit repairs, which activeSourceKey (usable records only) never does,
+    // so the repaired source becomes the active one when it was.
+    var storedActive = Model.storedActiveKeyOf(root.userState)
     var rec = pending || Model.findSource(st.sources, key)
     var host = root.hostForRecord(rec)
     var nowSec = Math.floor(Date.now() / 1000)
@@ -186,7 +191,8 @@
           // D-SINK-48: new keys are random, so the probe's own key is
           // handed back and kept while it is free -- the probe's folder IS the
           // source's cache.
-          newKey = Model.allocateSourceKey(st.sources, pending.url, pending.key)
+          // D-SRC-78: never a key a source kept for repair holds.
+          newKey = Model.allocateSourceKey(Model.sourceKeyHolders(st), pending.url, pending.key)
           var record = pending
           if (newKey !== pending.key) {
             record = {}
@@ -207,7 +213,7 @@
       // source folds the pointer into this same state, so no assignment ever
       // publishes a state with no active source (configured flickered false,
       // clearSourceData ran, and a key-less save went out before the key's).
-      var plan = Model.probeCommitPlan({ commit: commit, mode: mode, key: key, newKey: newKey, activeKey: root.activeSourceKey })
+      var plan = Model.probeCommitPlan({ commit: commit, mode: mode, key: key, newKey: newKey, activeKey: storedActive })
       st = Model.probeCommitState(st, plan, newKey)
       // beginSwitch BEFORE the key moves (switchSource's rule): with the
       // pointer folded, the assignment below is the move, and it fans out to
@@ -358,13 +364,26 @@
     // that does not validate, are reported and stripped -- never held.
     if (out.noSourceEpg) root.reportEntryInput("epgUrl", "no-source")
     if (out.refusedEpg) root.reportEntryInput("epgUrl", "invalid")
+    // D-SRC-82: a refused value the migration KEPT -- the playlist as a
+    // source that needs repair, or the guide URL beside the active source --
+    // is told once, as kept, never as removed.
+    // D-SRC-85, D-SRC-86 (the lead's call J56): a guide setting the
+    // migration did NOT keep -- the record it would land on holds guide
+    // text of its own -- is told as not kept, and the playlist's notice
+    // then names no guide setting.
+    if (out.keptForRepair) root.reportEntryInput("playlistUrl", out.epgNotKept ? "kept-alone" : "kept")
+    if (out.keptEpg) root.reportEntryInput("epgUrl", "kept")
+    if (out.epgNotKept) root.reportEntryInput("epgUrl", "not-kept")
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.
     if (out.invalid) root.reportEntryInput("playlistUrl", out.epgWithInvalid ? "invalid-pair" : "invalid")
     else if (out.epgWithInvalid) root.reportEntryInput("epgUrl", "invalid-pair")
     if (out.marked) console.warn("omarchy-iptv: migrating the bar entry: its URLs are read this once, and the Sources screen is where sources are kept from now on")
-    if (out.marked) root.migrationAddedKey = out.added
+    // D-SRC-84 (the lead's call J53): or the record the migration kept for
+    // repair, so a foreign write that fills Sources holds the migration
+    // again and re-parks the pair rather than cutting that record.
+    if (out.marked) root.migrationAddedKey = out.added || out.keptKey
     // R27d (D-SRC-44): the migration did not run -- Sources is full and it
     // never evicts. The user is told ONCE (Model.entryInputNotice "full": no
     // URL, no label), and the next reconcile after a removal tries again.
@@ -425,7 +444,10 @@
     // or a URL over the 2,048 cap), rule 5 treats whole URLs as secrets, and
     // the plugin has already reported it.
     if (out.writeEntry) {
-      var key = out.key
+      // D-SRC-78: the stored key, a source kept for repair included;
+      // out.key answers "" for one, and a mirror written from it would clear
+      // the user's pointer.
+      var key = out.mirrorKey
       // The root builds the deferred call (persistActiveLater): a closure
       // made in this file and handed to Qt.callLater can take the engine
       // down if the Service is deleted before it runs (D-REL-15).
@@ -698,9 +720,15 @@
     var gate = root.sourcesReady()
     if (gate) return gate
     var rec = Model.findSource(root.userState.sources, key)
-    if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
+    // D-SRC-78: a source kept for repair is edited too -- only into a
+    // replacement under a new key, probed first (Model.updateSource's repair
+    // branch); the record kept for repair goes at the probe's commit.
+    if (!rec && !Model.findRepairSource(root.userState, key)) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
     var updated = Model.updateSource(root.userState, key, fields || {}, Math.floor(Date.now() / 1000))
     if (!updated.ok) return root.sourceResult(false, updated.code, updated.message, updated.key, root.resultField(updated.code, updated.message))
+    // The model never answers an in-place edit of a record kept for repair;
+    // this line makes the service not depend on that.
+    if (!rec && !updated.urlChanged) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
     if (!updated.urlChanged) {
       root.userState = updated.state
       root.saveState()
@@ -725,7 +753,9 @@
     // URL change: the replacement lives in memory; nothing in the history
     // moves until the probe succeeds.
     root.probeEdit = Model.findSource(updated.state.sources, updated.key)
-    return root.startProbe(key, updated.key, "edit", key === root.activeSourceKey)
+    // D-SRC-78: the STORED pointer, so a repair of the record it names
+    // commits the switch to the repaired source.
+    return root.startProbe(key, updated.key, "edit", key === Model.storedActiveKeyOf(root.userState))
   }
 
   // Remove a source (S7): drops the record, deletes its cache directory
@@ -738,9 +768,11 @@
     if (!root.stateLoaded || !root.cacheReady) return root.sourceResult(false, "not_ready", Model.sourceErrorMessage("not_ready"), key)
     if (root.probing && (root.probingKey === key || root.probeDirKey === key)) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
     if (root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
+    // D-SRC-78: read BEFORE the removal, against the STORED pointer, so
+    // removing the record kept for repair it names settles the bar mirror too.
+    var wasActive = key === Model.storedActiveKeyOf(root.userState)
     var removed = Model.removeSource(root.userState, key)
     if (!removed.removed) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
-    var wasActive = key === root.activeSourceKey
     root.userState = removed.state
     root.saveState()
     root.sourceErrors = root.withoutKey(root.sourceErrors, key)
@@ -775,6 +807,8 @@
     var key = String(id || "")
     var gate = root.sourcesReady()
     if (gate) return gate
+    // D-SRC-78: a source kept for repair is never switched to.
+    if (Model.findRepairSource(root.userState, key)) return root.sourceResult(false, "needs_repair", Model.sourceErrorMessage("needs_repair"), key)
     var rec = Model.findSource(root.userState.sources, key)
     if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
     if (key === root.activeSourceKey) return root.sourceResult(true, "ok", "", key)
@@ -820,6 +854,8 @@
     var key = String(id || "")
     var gate = root.sourcesReady()
     if (gate) return gate
+    // D-SRC-78: nor probed.
+    if (Model.findRepairSource(root.userState, key)) return root.sourceResult(false, "needs_repair", Model.sourceErrorMessage("needs_repair"), key)
     var rec = Model.findSource(root.userState.sources, key)
     if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
     if (rec.fetchedAt > 0 && key !== root.activeSourceKey) return root.switchSource(key)
@@ -1531,7 +1567,9 @@
       console.warn("omarchy-iptv: logo setting written alone; the bar entry's source keys are left as they are (" + mode.reason + ")")
       return root.writeOwnedEntry({ showLogos: want }, "logo setting", false, true)
     }
-    return root.writeOwnedEntry({ sourceKey: root.activeSourceKey, showLogos: want }, "logo setting", false)
+    // D-SRC-78: the stored key, a source kept for repair included, so
+    // a logo toggle never clears the bar's mirror of the user's pointer.
+    return root.writeOwnedEntry({ sourceKey: Model.storedActiveKeyOf(root.userState), showLogos: want }, "logo setting", false)
   }
 
   // Drain the queue. Without this a second mark raised while the first was

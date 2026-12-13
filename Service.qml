@@ -85,7 +85,7 @@ Item {
   // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
   // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
   // names the code that is running, whichever file that unit was saved under.
-  readonly property string buildStamp: "0.22.0"
+  readonly property string buildStamp: "0.22.1"
   // Each code-behind's stamp, read through its forwarder: a code-behind holds
   // nothing but functions, and its qualifier is named nowhere else (D-REL-14).
   // A loose comment, so the inline view reads each stamp with its own.
@@ -362,8 +362,11 @@ Item {
   // LITERAL host is on this machine or a local network may be adopted (only
   // on the playlist's own host); the helper's connect-time check decides
   // the rest.
+  // D-SRC-79: `userRefused` -- the active record's saved guide address is
+  // kept for repair, so no guide is fetched and no hint stands in for it.
   readonly property var epgSource: Model.resolveEpgUrl({
     userUrl: root.activeEpgUrl,
+    userRefused: root.activeEpgRepair,
     hint: root.channelsMeta ? root.channelsMeta.epgUrlHint : "",
     playlistUrl: root.playlistUrl
   })
@@ -372,6 +375,7 @@ Item {
   // under an https playlist (Model.epgHintRowState).
   readonly property var epgHintState: Model.epgHintRowState({
     userUrl: root.activeEpgUrl,
+    userRefused: root.activeEpgRepair,
     hint: root.channelsMeta ? root.channelsMeta.epgUrlHint : "",
     playlistUrl: root.playlistUrl
   })
@@ -502,6 +506,13 @@ Item {
   // source" rather than as a cache directory nobody owns.
   readonly property string activeSourceKey: Model.activeKeyOf(root.userState)
   readonly property string activeSourceId: activeSourceKey
+  // D-SRC-78: the stored pointer names a source kept for repair
+  // (its saved address is one a validator refuses), so nothing usable is
+  // active; the guide's head and the bar say a saved source needs repair.
+  readonly property bool activeNeedsRepair: Model.activeRepairKey(root.userState) !== ""
+  // D-SRC-78: the active source's saved guide address is kept for
+  // repair: the source plays, no guide is fetched, the banner says so.
+  readonly property bool activeEpgRepair: !!root.activeSourceRecord && String(root.activeSourceRecord.epgUrlKept || "") !== ""
   readonly property string activeSourceLabel: {
     var rec = Model.findSource(root.userState.sources, root.activeSourceKey)
     return rec ? rec.label : root.sourceLabel
@@ -1824,6 +1835,8 @@ Item {
       warnings: root.playlistWarnings,
       lastError: root.lastError,
       activeSource: root.activeSourceSummary(),
+      // D-SRC-78: a boolean; the stored pointer names a source kept for repair.
+      activeNeedsRepair: root.activeNeedsRepair,
       sources: Model.sourcesSummary(root.userState, root.activeSourceKey)
     }
   }
@@ -2341,7 +2354,10 @@ Item {
     if (root.stateSavesInFlight > 0 && !root.stateVerifyDone && !root.statePrivateDone) root.stateVerifySkipped = root.stateVerifySkipped + 1
     root.stateSavePending = false
     root.stateWritesIssued = root.stateWritesIssued + 1
-    var text = JSON.stringify(root.userState, null, 2) + "\n"
+    // D-SRC-78 (2026-12-12): through the model's one writer, which puts the
+    // records kept for repair and the kept guide addresses back into the
+    // text; a plain stringify of memory erased them at every save.
+    var text = Model.stateFileText(root.userState)
     // R25a (D-SRC-30): the burst since the last landed save, which `saved`
     // clears. Capped only so a run of failed saves cannot grow it for ever.
     var saves = root.recentSaves.slice()
@@ -3350,11 +3366,13 @@ Item {
         // R19d (D-SRC-18): a mirror a failed save withheld is paid by the first
         // save that lands with nothing else outstanding -- deferred, never from
         // inside the FileView's own signal, and for the key active THEN.
+        // D-SRC-78: the STORED key, so a pointer naming a source kept
+        // for repair is mirrored as it is rather than cleared.
         if (Model.owedMirrorAction({ owed: root.entryMirrorOwed, pendingKey: root.pendingEntryKey,
                                      savePending: root.stateSavePending, savesInFlight: root.stateSavesInFlight,
                                      saveFailed: root.stateSaveFailed }) === "rewrite") {
           root.entryMirrorOwed = false
-          Qt.callLater(function() { root.persistActive(root.activeSourceKey) })
+          Qt.callLater(function() { root.persistActive(Model.storedActiveKeyOf(root.userState)) })
         }
       } finally {
         root.stateInHandler = root.stateInHandler - 1

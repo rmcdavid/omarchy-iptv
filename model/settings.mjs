@@ -27,7 +27,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SETTINGS = "0.22.0"
+var BUILD_STAMP_SETTINGS = "0.22.1"
 
 // ------------------------------------------------------------ caches
 
@@ -1045,6 +1045,10 @@ function entryInputsSeenAfter(seen, values) {
 //              URL is never adopted onto another source); named from the
 //              playlist when `name` is playlistUrl, from the guide URL when it
 //              is epgUrl (the playlist was told about before)
+//   kept       D-SRC-82: a refused value the migration kept, not removed
+//   kept-alone D-SRC-85: the playlist kept, the guide setting beside it not
+//   not-kept   D-SRC-85, D-SRC-86: a guide setting not kept, because the
+//              source it was for has an EPG URL of its own
 // -> { title, body }.
 function entryInputNotice(name, reason) {
   var setting = RETIRED_SETTINGS.indexOf(str(name)) !== -1 ? str(name) : "A URL setting"
@@ -1065,6 +1069,33 @@ function entryInputNotice(name, reason) {
     }
     return { title: "Bar setting removed",
              body: setting + " in the bar settings was not a usable URL and was removed, with the " + guide + " beside it. Add or edit sources in " + where + "." }
+  }
+  if (r === "kept") {
+    // D-SRC-82 (2026-12-12): a refused value the migration KEPT rather than
+    // removed -- the playlist as a source that needs repair (with the guide
+    // setting beside it), or the guide setting beside the active source.
+    // Composed from the setting names, never from a value (rule 5).
+    var keptGuide = RETIRED_SETTINGS[1]
+    if (setting === keptGuide) {
+      return { title: "Bar setting moved",
+               body: keptGuide + " in the bar settings was not a usable URL. It was kept with the active source, whose row says EPG needs repair. Fix or empty it in " + where + "." }
+    }
+    return { title: "Bar setting moved",
+             body: setting + " in the bar settings was not a usable URL. It was moved into Sources, with the " + keptGuide + " beside it if one was set, and is listed there as needing repair. Fix or remove it in " + where + "." }
+  }
+  // D-SRC-85, D-SRC-86 (2026-12-13; the lead's call J56): the migration kept
+  // the playlist but NOT the guide setting beside it, because the record it
+  // would land on already holds guide text of its own (a record has one
+  // guide slot). The playlist's sentence names no guide setting, and the
+  // guide setting's says it was not kept: the "kept" sentences above would
+  // say it moved beside the playlist or stayed with the active source.
+  if (r === "kept-alone") {
+    return { title: "Bar setting moved",
+             body: setting + " in the bar settings was not a usable URL. It is in Sources and is listed there as needing repair. Fix or remove it in " + where + "." }
+  }
+  if (r === "not-kept") {
+    return { title: "Bar setting removed",
+             body: setting + " in the bar settings was not kept: the source it was for already has an EPG URL of its own, and that one was kept. Check that source in " + where + "." }
   }
   if (r === "invalid") {
     return { title: "Bar setting removed",

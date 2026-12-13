@@ -235,7 +235,8 @@ def stream_lookup(url: str, source: dict[str, Any]) -> tuple[str, list[Any]]:
     Asked only where an answer could refuse: a literal or a localhost name
     is judged as written (_host_refusal) and a local playlist that is not
     on loopback may name any address -- neither is looked up. A loopback
-    relay's channel is, because its port is the rule there.
+    relay's channel is, because its port is the rule there, and with it
+    the transport its scheme connects over (D-SINK-126, 2026-12-12).
 
     A playlist that is not local is asked about its OWN host too (the
     review of D-SINK-101's first fix, the lead's call under the owner's
@@ -321,9 +322,21 @@ def stream_answer_refusal(kind: str, host: str, port: int | None, scheme: str, s
     `global` or the class its fetch connected to (`class`, sourceClass) --
     for a remote playlist, global; every other host meets the rule a
     literal meets (_class_refusal: the source's locality, a loopback
-    relay's own port, multicast for udp and rtp)."""
+    relay's own port, multicast for udp and rtp).
+
+    D-SINK-126 (2026-12-12, the lead's call J29): a loopback relay's own
+    port is its port over TCP. Where the own host's answer is on this
+    machine -- a loopback source whose fetch ended on a public host, its
+    own name answering loopback, the class its fetch connected to -- the
+    port was compared (own_host_match) and the transport is held with it
+    (_own_port_refusal, the one decision _class_refusal asks too): `port`
+    for a scheme that would connect there over UDP. `scheme` is the
+    channel's own from the play-time lookup, and from the relay the scheme
+    of the connection it proxies, `http` or `https`: TCP either way."""
     if not source.get("local") and own_host_match(host, port, source):
-        return "" if kind in ("global", source.get("class")) else "local"
+        if kind not in ("global", source.get("class")):
+            return "local"
+        return _own_port_refusal(kind, scheme, source)
     return _class_refusal(kind, host, scheme, source, port)
 
 

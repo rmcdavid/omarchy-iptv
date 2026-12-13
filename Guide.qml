@@ -56,7 +56,7 @@ Item {
   // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
   // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
   // names the code that is running, whichever file that unit was saved under.
-  readonly property string buildStamp: "0.22.0"
+  readonly property string buildStamp: "0.22.1"
   // D-REL-16 (the lead's call A1). This file reports its stamp to the service
   // it is handed: at completion, when one is there already, and at every
   // change of `service` -- the host's panel Loader assigns it in its onLoaded,
@@ -722,7 +722,8 @@ Item {
     return ""
   }
   readonly property string formAccessibleName: {
-    if (root.firstRunHead) return root.copy.accessibleFirstRun
+    // D-SRC-78: the repair head, spoken.
+    if (root.firstRunHead) return root.repairHead ? Model.REPAIR_HEAD_SPOKEN : root.copy.accessibleFirstRun
     return root.headerTitle
   }
   readonly property string confirmMessage: {
@@ -735,7 +736,7 @@ Item {
           ? root.service.logoSurvey() : {})
     }
     var view = root.sourceAt(root.sourceCursor)
-    return view ? Model.confirmRemoveMessage(view.label, view.active) : ""
+    return view ? Model.confirmRemoveMessage(view.label, view.active, view.repair === true) : ""
   }
 
   // The Sources result line lives with the list (Esc, `o`, a form or the
@@ -841,8 +842,16 @@ Item {
   // live lens found these reporting the hidden empty state's unconfigured
   // prose while the form drew another sentence), else the empty state when
   // it shows, else nothing.
-  readonly property string emptyTitleText: root.firstRunHead ? root.copy.unconfiguredTitle : (root.emptyStateShown ? emptyState.title : "")
-  readonly property string emptyProseText: root.firstRunHead ? root.copy.firstRunProse : (root.emptyStateShown ? emptyState.prose : "")
+  // D-SRC-78: the stored active source is kept for repair, so the
+  // unconfigured surfaces say that a saved source needs repair rather than
+  // their first-run words. One set of properties, read by the drawn Texts
+  // and by the two readers below alike.
+  readonly property bool repairHead: root.serviceReady && root.service.activeNeedsRepair === true
+  readonly property string unconfiguredTitleText: root.repairHead ? Model.REPAIR_HEAD_TITLE : root.copy.unconfiguredTitle
+  readonly property string firstRunProseText: root.repairHead ? Model.REPAIR_FORM_PROSE : root.copy.firstRunProse
+  readonly property string unconfiguredProseText: root.repairHead ? Model.REPAIR_EMPTY_PROSE : root.copy.unconfiguredProse
+  readonly property string emptyTitleText: root.firstRunHead ? root.unconfiguredTitleText : (root.emptyStateShown ? emptyState.title : "")
+  readonly property string emptyProseText: root.firstRunHead ? root.firstRunProseText : (root.emptyStateShown ? emptyState.prose : "")
 
   // Banner kind (R8): none | playlistError | epgError | epgPending. An EPG
   // fetch failure shows the banner even while an earlier window is still
@@ -850,6 +859,9 @@ Item {
   readonly property string bannerKind: {
     if (!root.serviceReady || !root.hasChannels) return "none"
     if (root.serviceStatus === "cached" && root.service.playlistFailed) return "playlistError"
+    // D-SRC-78 / D-SRC-79: the active source's saved EPG address is
+    // kept for repair, so no guide is fetched for it.
+    if (root.service.activeEpgRepair === true) return "epgRepair"
     if (root.epgConfigured && root.service.epgFailed) return "epgError"
     if (root.epgConfigured && root.service.epgPending && root.service.epgRefreshing) return "epgPending"
     return "none"
@@ -860,6 +872,7 @@ Item {
     }
     if (root.bannerKind === "epgError") return root.copy.bannerEpg + root.service.epgReason + ")" + Model.SEP + root.copy.bannerEpgStill + Model.SEP + root.copy.bannerRetry
     if (root.bannerKind === "epgPending") return root.copy.bannerEpgPending
+    if (root.bannerKind === "epgRepair") return Model.EPG_REPAIR_BANNER
     return ""
   }
 
@@ -972,6 +985,8 @@ Item {
     // refresh cannot make an unread state.json readable.
     return { mode: root.mode, query: root.query, empty: empty, sourcesExist: root.sourceCount > 0,
       retry: root.invalidSettingsText === "" && root.emptyKind !== "stateUnreadable", cursorKind: root.sourceCursorKind, form: root.form,
+      // D-SRC-78: Enter on a row kept for repair fixes it.
+      cursorRepair: root.sourceCursorKind === "source" && !!root.sourceAt(root.sourceCursor) && root.sourceAt(root.sourceCursor).repair === true,
       stateBlocked: root.stateBlocked,
       hasNumbers: root.hasNumbers, numberEntry: root.numberEntryActive ? { active: true } : null,
       // M2-05 section 5: `p pip` only where it can do something.
@@ -2137,6 +2152,9 @@ Item {
     root.guide = Model.withSourceCursor(root.guide, index)
     if (kind === "add") root.openAddForm()
     else if (kind === "xtream") root.openXtreamForm()
+    // D-SRC-78: a row kept for repair is never switched to; Enter,
+    // Space and a click open its edit form.
+    else if (kind === "source" && root.sourceAt(index) && root.sourceAt(index).repair === true) root.openEditForm()
     else if (kind === "source") root.switchToSource(index, stay)
   }
 
@@ -2268,7 +2286,9 @@ Item {
     // state and the edit fields, nowhere else.
     var rec = root.service.sourceForEdit(view.id)
     if (!rec) return
-    root.setGuide(Model.openEditForm(root.guide, view.id, { label: String(rec.label || ""), playlist: String(rec.playlistUrl || ""), epg: String(rec.epgUrl || "") }))
+    // D-SRC-78: Model.editFormOpts -- the held fields, a source kept
+    // for repair, and the validator's sentence on the result line.
+    root.setGuide(Model.openEditForm(root.guide, view.id, { label: String(rec.label || ""), playlist: String(rec.playlistUrl || ""), epg: String(rec.epgUrl || "") }, Model.editFormOpts(rec)))
     root.refocus()
   }
 
@@ -2351,7 +2371,8 @@ Item {
     var result
     if (f.sourceId !== "") {
       if (typeof root.service.updateSource !== "function") { root.failForm(root.resultError(null, "playlist")); return }
-      var changed = Model.normalizeSourceUrl(values.playlist) !== Model.normalizeSourceUrl(f.original.playlist)
+      // D-SRC-78: a repair is always an address change (probed first).
+      var changed = f.repair === true || Model.normalizeSourceUrl(values.playlist) !== Model.normalizeSourceUrl(f.original.playlist)
       result = root.service.updateSource(f.sourceId, { label: v.label, playlistUrl: v.playlistUrl, epgUrl: v.epgUrl })
       if (!result || result.ok !== true) { root.failForm(root.resultError(result, "playlist")); return }
       if (changed) { root.startProbe(result.id ? result.id : f.sourceId, v.host, v.kind); return }
@@ -2386,7 +2407,10 @@ Item {
     var r = result || {}
     if (!root.opened) return
     var id = String(r.id !== undefined && r.id !== null ? r.id : (r.sourceId !== undefined ? r.sourceId : ""))
-    var formProbe = root.formActive && root.formProbing && !(root.pendingProbeId !== "" && id !== "" && id !== root.pendingProbeId)
+    // D-SRC-80: Model.formProbeMatches, which also takes the success
+    // of an address edit: it names the replacement's key, and the edited
+    // record as `replacedId`.
+    var formProbe = root.formActive && root.formProbing && Model.formProbeMatches(root.pendingProbeId, r)
     if (!formProbe) { root.onSwitchProbeFinished(r, id); return }
     if (r.cancelled === true) {
       // UX-SOURCES 5.5: no line, the form thaws with its values.
@@ -2759,8 +2783,9 @@ Item {
   function fieldMasked(id) { return Model.fieldMasked(root.form, id) }
 
   // What the TextField shows: the masked rendering or the raw value.
+  // D-SRC-78: Model.fieldDisplayText, which draws a held field as stars.
   function fieldDisplay(id) {
-    return root.fieldMasked(id) ? Model.maskUrl(root.formValue(id)) : root.formValue(id)
+    return Model.fieldDisplayText(root.form, id)
   }
 
   function fieldLabelText(id) {
@@ -4627,7 +4652,7 @@ Item {
               if (root.emptyKind === "service") return root.copy.serviceTitle
               // R23e: the notification's own words (Model.stateUnreadableNotice).
               if (root.emptyKind === "stateUnreadable") return root.stateNotice.title
-              if (root.emptyKind === "unconfigured") return root.copy.unconfiguredTitle
+              if (root.emptyKind === "unconfigured") return root.unconfiguredTitleText
               if (root.emptyKind === "loading") return root.copy.loadingTitle
               if (root.emptyKind === "error") return emptyState.emptyPlaylist ? root.copy.emptyPlaylistTitle : root.copy.errorTitle
               if (root.emptyKind === "noFavorites") return root.copy.noFavoritesTitle
@@ -4637,7 +4662,7 @@ Item {
             readonly property string prose: {
               if (root.emptyKind === "service") return root.copy.serviceProse
               if (root.emptyKind === "stateUnreadable") return root.stateNotice.body
-              if (root.emptyKind === "unconfigured") return root.copy.unconfiguredProse
+              if (root.emptyKind === "unconfigured") return root.unconfiguredProseText
               if (root.emptyKind === "loading") return root.service.sourceHost !== "" ? root.copy.loadingFrom + root.service.sourceHost : root.copy.loadingProse
               if (root.emptyKind === "error") {
                 // D-SRC-06: an invalid configured URL shows the UX 5.4
@@ -5015,7 +5040,7 @@ Item {
               visible: root.firstRunHead
               width: parent.width
               textFormat: Text.PlainText
-              text: root.copy.unconfiguredTitle
+              text: root.unconfiguredTitleText
               color: root.foreground
               opacity: 0.7
               font.family: root.fontFamily
@@ -5028,7 +5053,7 @@ Item {
               visible: root.firstRunHead
               width: parent.width
               textFormat: Text.PlainText
-              text: root.copy.firstRunProse
+              text: root.firstRunProseText
               color: root.foreground
               opacity: 0.7
               font.family: root.fontFamily

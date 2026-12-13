@@ -20,7 +20,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_FORM_EDIT = "0.21.0"
+var BUILD_STAMP_FORM_EDIT = "0.22.1"
 
 // ---- form editing (D-CLIP-1) ----
 //
@@ -322,6 +322,23 @@ function withFormProbing(st, probing, opts) {
 // with no warning to explain it, while the label the save stores and the
 // `Added ...` line once the record is listed name the RFC host,
 // `host.test:25461`.
+// D-SRC-80 (the lead's call J49 under the owner's standing authority of
+// 2026-11-09): whether a sourceProbeFinished result is the probe the open
+// form is waiting for. `pendingId` is the id the service handed back when
+// the form started it (Guide.qml, pendingProbeId). An address edit probes a
+// REPLACEMENT record under a new key, and its success names the new key as
+// `id` and the edited record as `replacedId`; until D-SRC-80 the guide asked
+// only `id`, so a successful address edit -- and every repair of a source
+// kept for repair -- left the form frozen on its fetching line. A cancel or
+// a failure names the edited record as `id`, and still matches.
+function formProbeMatches(pendingId, result) {
+  var r = result || {}
+  var pending = str(pendingId)
+  var id = str(r.id !== undefined && r.id !== null ? r.id : (r.sourceId !== undefined ? r.sourceId : ""))
+  if (pending === "" || id === "" || id === pending) return true
+  return str(r.replacedId) !== "" && str(r.replacedId) === pending
+}
+
 function formProbeField(form) {
   return form && form.kind === "xtream" ? "server" : "playlist"
 }
@@ -576,8 +593,8 @@ export {
   editCapacity, editRange, fullRange, editRangeFor, cutApplies, orderedRange,
   wordBoundary, isHighSurrogate, isLowSurrogate, codePointStart, codePointEnd,
   PASTE_LINE_BREAK_RE, typedText, editInsert, editDelete, withFormError,
-  withFormProbing, formProbeField, formHostWithheld, formLineHost,
-  formFetchingLine, formProbeFailureLine, formLabelPlaceholder,
+  withFormProbing, formProbeMatches, formProbeField, formHostWithheld,
+  formLineHost, formFetchingLine, formProbeFailureLine, formLabelPlaceholder,
   URL_INPUT_FIELDS, sanitizeFieldInput, sanitizePasteInput, formSubmitValues,
   validateUrlForm, sourcesAddRows, sourcesRowCount, sourcesRowKind,
   sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove, openSources,

@@ -252,8 +252,13 @@ class RelayToken:
 class StreamPolicy:
     """bounded_create_connection's policy (DestinationPolicy's shape) for one
     upstream connection made for `entry`'s load, of `scheme` (`http` for an
-    absolute-form request, `https` for a CONNECT; the scheme matters only to
-    the multicast rule, which no proxied scheme meets).
+    absolute-form request, `https` for a CONNECT: the scheme of the
+    connection the relay makes, never the channel's. It matters to three
+    readers: the multicast rule and the label rule's reading of a udp or
+    rtp query's hosts, neither of which a proxied scheme meets, and the
+    transport a loopback playlist's own port is held with (D-SINK-126),
+    which both proxied schemes meet, being TCP, so the relay judges that
+    port by its number as before).
 
     A playlist's token is judged by the channel rule: every answer by
     stream_answer_refusal, the function the play-time lookup asks (rule 12),

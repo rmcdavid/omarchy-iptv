@@ -17,18 +17,21 @@ import {
   stripSpace
 } from "./privacy.mjs"
 import {
-  CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_LABEL, SOURCE_ORIGINS,
-  FORM_LIMITS, CONTROL_RE, capLength, sanitizeInput, sanitizeUrlInput,
-  capCodePoints, sourceErrorMessage, validateSourceUrl, isUrlField,
-  isSourceKey, findSource, findSourceByUrl, allocateSourceKey, deriveLabel,
-  uniqueLabel, validateLabel, maskUrl, accessibleStars,
+  CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_STORED_URL, MAX_LABEL,
+  SOURCE_ORIGINS, FORM_LIMITS, CONTROL_RE, capLength, sanitizeInput,
+  sanitizeUrlInput, capCodePoints, sourceErrorMessage, validateSourceUrl,
+  isUrlField, isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
+  deriveLabel, uniqueLabel, validateLabel, maskUrl, accessibleStars,
   addressAccessibleValue, labelSinkText, labelHoldsField, sourceView,
   sourceViews
 } from "./sources.mjs"
+import {
+  withFormError
+} from "./form-edit.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SOURCE_RECORDS = "0.22.0"
+var BUILD_STAMP_SOURCE_RECORDS = "0.22.1"
 
 // ---- state records and reducers (ARCHITECTURE-SOURCES 2.1, 3.5)
 
@@ -64,6 +67,9 @@ function warnState(message) {
 // its next write. `epgUrl` the same way, cleared rather than dropped.
 // Pinned by the shared state-reader-urls fixture on the dev branch, which
 // Model.parseState and the helper's normalize_state both run.
+// [2026-12-12, D-SRC-78: a record this refuses is no longer dropped, and a
+// refused guide address is no longer cleared: see repairSourceRecord and
+// guideAddressVerdict below. The refusal itself is unchanged.]
 function normalizeSourceRecord(raw) {
   if (!raw || typeof raw !== "object") return null
   // D-STATE-6: every text field through storedText, so a key, a url, a guide
@@ -77,20 +83,83 @@ function normalizeSourceRecord(raw) {
   if (!pv.ok) return null
   url = pv.url
   var kind = pv.kind
-  var epg = storedText(raw.epgUrl)
-  if (epg.length > MAX_SOURCE_URL || hasControlChars(epg)) epg = ""
-  var ev = validateSourceUrl(epg, { origin: "cli", kind: "epg" })
-  epg = ev.ok ? ev.url : ""
-  var origin = storedText(raw.origin)
-  if (SOURCE_ORIGINS.indexOf(origin) === -1) origin = "guide"
-  var label = capCodePoints(sanitizeInput(storedText(raw.label)), MAX_LABEL)
+  // D-SRC-78 (2026-12-12): a stored guide address a validator refuses is
+  // KEPT beside the record as `epgUrlKept`, never written to `epgUrl`, so
+  // nothing fetches it and the writer (stateAsWritten) puts it back. Read
+  // per storedGuideText (D-SRC-78's mixed-build reading).
+  var guide = guideAddressVerdict(storedGuideText(raw))
+  var fields = storedRecordFields(raw)
+  var label = fields.label
   if (label === "") label = deriveLabel(url, kind)
   var out = {
     key: key,
     url: url,
-    epgUrl: epg,
+    epgUrl: guide.epgUrl,
     kind: kind,
     label: label,
+    labelCustom: fields.labelCustom,
+    origin: fields.origin,
+    addedAt: fields.addedAt,
+    lastUsed: fields.lastUsed,
+    fetchedAt: fields.fetchedAt,
+    channelCount: fields.channelCount,
+    groupCount: fields.groupCount
+  }
+  if (guide.kept !== "") out.epgUrlKept = guide.kept
+  return out
+}
+
+// D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0,
+// 2026-12-12; the lead's call J45 under the owner's standing authority of
+// 2026-11-09, which replaces the decisions to drop of 2026-11-09,
+// 2026-11-16 and 2026-11-17). A stored record that normalizeSourceRecord
+// refuses used to be left out of memory, and the next save wrote
+// state.json without it, address and credentials included. Every later
+// tightening of the validators widened what an upgrade erased. Now a
+// record whose key is a source key and whose `url` is a non-empty string
+// of at most MAX_STORED_URL units, and that is not valid, is KEPT for
+// repair: held apart from `state.sources` (in `state.repairSources`, which
+// nothing that fetches, probes or plays reads) and written back unchanged
+// by the writer. The same three-way rule in the helper's repair_source;
+// the shared state-repair fixture runs both.
+//
+// Called only when normalizeSourceRecord returned null: it checks the
+// repair shape, not that the record is invalid. It reads the stored
+// strings as they are -- not trimmed, not normalized -- and never derives
+// a label: a label an old release derived from an address it can no longer
+// read may hold its user information, so an empty label stays empty and a
+// stored one is kept only to be written back, never shown.
+function repairSourceRecord(raw) {
+  if (!raw || typeof raw !== "object") return null
+  var key = storedText(raw.key)
+  var url = storedText(raw.url)
+  if (!isSourceKey(key) || url === "" || url.length > MAX_STORED_URL) return null
+  var guide = storedGuideText(raw)
+  var fields = storedRecordFields(raw)
+  return {
+    key: key,
+    url: url,
+    epgUrl: guide.length <= MAX_STORED_URL ? guide : "",
+    kind: storedText(raw.kind) === "file" ? "file" : "http",
+    label: fields.label,
+    labelCustom: fields.labelCustom,
+    origin: fields.origin,
+    addedAt: fields.addedAt,
+    lastUsed: fields.lastUsed,
+    fetchedAt: fields.fetchedAt,
+    channelCount: fields.channelCount,
+    groupCount: fields.groupCount
+  }
+}
+
+// The fields a stored record of either kind is read by, one rule for both
+// (D-SRC-78): the label sanitized and capped (never derived here), the
+// origin, the five numbers.
+function storedRecordFields(raw) {
+  var origin = storedText(raw.origin)
+  if (SOURCE_ORIGINS.indexOf(origin) === -1) origin = "guide"
+  return {
+    label: capCodePoints(sanitizeInput(storedText(raw.label)), MAX_LABEL),
     labelCustom: raw.labelCustom === true,
     origin: origin,
     addedAt: Math.max(0, storedInt(raw.addedAt)),
@@ -99,14 +168,48 @@ function normalizeSourceRecord(raw) {
     channelCount: Math.max(0, storedInt(raw.channelCount)),
     groupCount: Math.max(0, storedInt(raw.groupCount))
   }
-  return out
 }
 
+// D-SRC-78: a record's stored guide address. Its `epgUrl` when that is a
+// non-empty string, else its `epgUrlKept` when that is a string: no build
+// writes `epgUrlKept`, but a shell whose Service.qml is older than its
+// model (a cold start mid-update, D-REL-16) would stringify the memory
+// form, and both readers take it back rather than erase it.
+function storedGuideText(raw) {
+  var epg = storedText(raw.epgUrl)
+  return epg !== "" ? epg : storedText(raw.epgUrlKept)
+}
+
+// D-SRC-78: a stored guide address -> { epgUrl, kept }. Usable under the
+// rule of D-SINK-23 (at most MAX_SOURCE_URL units, no control character,
+// the validator accepts it): `epgUrl` is its validated form. Otherwise a
+// non-empty string of at most MAX_STORED_URL units is KEPT as written and
+// `epgUrl` is "" (no guide is fetched for the source); anything else is "".
+function guideAddressVerdict(text) {
+  var epg = str(text)
+  if (epg.length <= MAX_SOURCE_URL && !hasControlChars(epg)) {
+    var ev = validateSourceUrl(epg, { origin: "cli", kind: "epg" })
+    if (ev.ok) return { epgUrl: ev.url, kept: "" }
+  }
+  if (epg !== "" && epg.length <= MAX_STORED_URL) return { epgUrl: "", kept: epg }
+  return { epgUrl: "", kept: "" }
+}
+
+// D-SRC-78: the records kept for repair, [] when there are none.
+function repairSourcesOf(state) {
+  return asList(state && state.repairSources)
+}
+
+// D-SRC-78: a reducer that sets a record's `epgUrl` without naming
+// `epgUrlKept` replaces the kept guide address, so the kept text goes; an
+// own `epgUrlKept` of "" removes it too.
 function copySourceRecord(rec, patch) {
   var out = {}
   for (var k in rec) out[k] = rec[k]
   var p = patch || {}
   for (var q in p) out[q] = p[q]
+  if (hasOwnKey(p, "epgUrl") && !hasOwnKey(p, "epgUrlKept")) delete out.epgUrlKept
+  if (hasOwnKey(p, "epgUrlKept") && str(p.epgUrlKept) === "") delete out.epgUrlKept
   return out
 }
 
@@ -143,8 +246,53 @@ function reducerFail(state, code, key, opts) {
 // Model.mergeForeignState TRUNCATE a list already over the cap to
 // MAX_SOURCES -- a file written by something else -- rather than refuse an
 // addition; they share the constant, not the question.
+// D-SRC-78: the cap counts the records kept for repair too. A repair
+// record that did not count would let an add write a 51st record, which the
+// next read (parseState's cap) drops.
 function sourcesFull(state) {
-  return asList(state ? state.sources : []).length >= MAX_SOURCES
+  return asList(state ? state.sources : []).length + repairSourcesOf(state).length >= MAX_SOURCES
+}
+
+// D-SRC-78: the list every allocateSourceKey call is handed. The
+// usable records, then one `{ key }` stand-in per record kept for repair: no
+// `url`, so findSourceByUrl never matches one, and its key is never drawn
+// again (two records sharing a key would share a handle and a cache folder).
+function sourceKeyHolders(state) {
+  var out = asList(state ? state.sources : []).slice()
+  var repairs = repairSourcesOf(state)
+  for (var i = 0; i < repairs.length; i++) if (repairs[i]) out.push({ key: str(repairs[i].key) })
+  return out
+}
+
+// D-SRC-78: the record kept for repair with this key, or null.
+function findRepairSource(state, key) {
+  return findSource(repairSourcesOf(state), key)
+}
+
+// D-SRC-78: the stored active key when it names a kept record of either
+// kind, else "". activeKeyOf answers "" for a key naming a record kept for
+// repair (the plugin is unconfigured: nothing fetches or plays it); this is
+// the key the writers of the pointer and its bar mirror keep, so a pointer
+// the user set is never cleared because its record cannot be read now.
+function storedActiveKeyOf(state) {
+  var key = activeKeyText(state ? state.activeKey : "")
+  if (key === "") return ""
+  if (findSource(state ? state.sources : [], key)) return key
+  return findRepairSource(state, key) ? key : ""
+}
+
+// D-SRC-78: the stored active key when it names a record kept for
+// repair, else "".
+function activeRepairKey(state) {
+  var key = storedActiveKeyOf(state)
+  if (key === "" || activeKeyOf(state) !== "") return ""
+  return key
+}
+
+// D-SRC-78: the state with these records kept for repair, through cloneState
+// (an empty list deletes the key).
+function withRepairSources(state, list) {
+  return cloneState(state || emptyState(), { repairSources: asList(list).slice() })
 }
 
 // fields = { playlistUrl, epgUrl, label, origin }. Codes: the UX 5.4 URL
@@ -166,7 +314,7 @@ function addSource(state, fields, nowSec) {
   var origin = SOURCE_ORIGINS.indexOf(str(f.origin)) === -1 ? "guide" : str(f.origin)
   var label = lv.label !== "" ? lv.label : uniqueLabel(deriveLabel(pv.url, pv.kind), sourceLabels(st))
   var now = nowInt(nowSec)
-  var key = allocateSourceKey(st.sources, pv.url)
+  var key = allocateSourceKey(sourceKeyHolders(st), pv.url)
   var rec = {
     key: key, url: pv.url, epgUrl: ev.url, kind: pv.kind, label: label, labelCustom: lv.label !== "",
     origin: origin, addedAt: now, lastUsed: now, fetchedAt: 0, channelCount: 0, groupCount: 0
@@ -185,7 +333,11 @@ function addSource(state, fields, nowSec) {
 function updateSource(state, key, fields, nowSec) {
   var st = cloneState(state)
   var rec = findSource(st.sources, key)
-  if (!rec) return { ok: false, code: "unknown_source", message: sourceErrorMessage("unknown_source"), state: st, key: str(key), urlChanged: false, replacedKey: "" }
+  if (!rec) {
+    var rep = findRepairSource(st, key)
+    if (rep) return repairSourceUpdate(st, rep, fields, nowSec)
+    return { ok: false, code: "unknown_source", message: sourceErrorMessage("unknown_source"), state: st, key: str(key), urlChanged: false, replacedKey: "" }
+  }
   var f = fields || {}
   var patch = {}
   if (f.label !== undefined) {
@@ -208,7 +360,7 @@ function updateSource(state, key, fields, nowSec) {
       var dup = findSourceByUrl(st.sources, pv.url)
       if (dup) return { ok: false, code: "duplicate", message: sourceErrorMessage("duplicate", { label: dup.label }), state: st, key: str(dup.key), urlChanged: false, replacedKey: "" }
       urlChanged = true
-      newKey = allocateSourceKey(st.sources, pv.url)
+      newKey = allocateSourceKey(sourceKeyHolders(st), pv.url)
       var replacement = copySourceRecord(rec, patch)
       replacement.key = newKey
       replacement.url = pv.url
@@ -224,6 +376,60 @@ function updateSource(state, key, fields, nowSec) {
   return { ok: true, code: "ok", message: "", state: replaceSource(st, rec.key, patch), key: rec.key, urlChanged: urlChanged, replacedKey: "" }
 }
 
+// D-SRC-78: THE EDIT THAT REPAIRS a record kept for repair. It goes
+// through the address-change path every edit of a playlist address takes
+// (SR7 / SR23): an ordinary replacement record under a NEW key, appended to
+// `sources`, with `replacedKey` naming the record kept for repair, which is
+// left in place here -- the service probes the replacement and removes the
+// repair record only when the probe succeeds, so a cancelled or failed
+// probe leaves it exactly as it was. The playlist address must be given and
+// valid. The stored label is never read (a label an old release derived
+// from the address can hold its user information, and `labelCustom` cannot
+// tell a typed label from one that passed through the form once): the label
+// is the one typed, or one derived from the NEW address. The stored guide
+// address rides over when the edit names none: usable, it is the record's
+// `epgUrl`; refused, it is kept beside it as `epgUrlKept`. Never
+// answers `ok` with `urlChanged` false.
+function repairSourceUpdate(st, rep, fields, nowSec) {
+  var f = fields || {}
+  var fail = function (code, message, failKey) {
+    return { ok: false, code: code, message: message, state: st, key: str(failKey), urlChanged: false, replacedKey: "" }
+  }
+  if (f.playlistUrl === undefined) return fail("needs_repair", sourceErrorMessage("needs_repair"), rep.key)
+  var pv = validateSourceUrl(f.playlistUrl)
+  if (!pv.ok) return fail(pv.code, pv.message, rep.key)
+  var dup = findSourceByUrl(st.sources, pv.url)
+  if (dup) return fail("duplicate", sourceErrorMessage("duplicate", { label: dup.label }), dup.key)
+  var label = ""
+  var labelCustom = false
+  if (f.label !== undefined && str(f.label) !== "") {
+    var lv = validateLabel(f.label, sourceLabels(st), rep.key)
+    if (!lv.ok) return fail(lv.code, lv.message, rep.key)
+    label = lv.label
+    labelCustom = lv.label !== ""
+  }
+  if (!labelCustom) label = uniqueLabel(deriveLabel(pv.url, pv.kind), sourceLabels(st))
+  var epgUrl = ""
+  var epgKept = ""
+  if (f.epgUrl !== undefined) {
+    var ev = validateSourceUrl(f.epgUrl, { kind: "epg" })
+    if (!ev.ok) return fail(ev.code, ev.message, rep.key)
+    epgUrl = ev.url
+  } else {
+    var guide = guideAddressVerdict(rep.epgUrl)
+    epgUrl = guide.epgUrl
+    epgKept = guide.kept
+  }
+  var newKey = allocateSourceKey(sourceKeyHolders(st), pv.url)
+  var replacement = {
+    key: newKey, url: pv.url, epgUrl: epgUrl, kind: pv.kind, label: label, labelCustom: labelCustom,
+    origin: str(rep.origin), addedAt: Math.max(0, Math.floor(Number(rep.addedAt) || 0)), lastUsed: nowInt(nowSec),
+    fetchedAt: 0, channelCount: 0, groupCount: 0
+  }
+  if (epgKept !== "") replacement.epgUrlKept = epgKept
+  return { ok: true, code: "ok", message: "", state: cloneState(st, { sources: st.sources.concat([replacement]) }), key: newKey, urlChanged: true, replacedKey: str(rep.key) }
+}
+
 // Removing the ACTIVE record clears the pointer in the state this returns
 // (D-SINK-19 repair, R3). The helper's `remove_source_record` has done the
 // same since the key existed; this side rebuilt through cloneState, which
@@ -232,14 +438,27 @@ function updateSource(state, key, fields, nowSec) {
 // is why nothing crashed -- but a pointer that only reads as cleared is the
 // shape the review called a dangling key, and the file said otherwise. The
 // shared fixture's `remove` cases run through both implementations.
+// D-SRC-78: a key naming a record kept for repair removes that
+// record (the explicit removal the finding asks for), and the pointer is
+// settled by storedActiveKeyOf, so removing ANY source no longer clears a
+// pointer that names a record kept for repair; removing that record clears it.
 function removeSource(state, key) {
   var st = cloneState(state)
   var removed = findSource(st.sources, key)
-  if (!removed) return { state: st, removed: null }
-  var out = []
-  for (var i = 0; i < st.sources.length; i++) if (st.sources[i] !== removed) out.push(st.sources[i])
-  var next = cloneState(st, { sources: out })
-  return { state: withActiveKey(next, activeKeyOf(next)), removed: removed }
+  var next = null
+  if (removed) {
+    var out = []
+    for (var i = 0; i < st.sources.length; i++) if (st.sources[i] !== removed) out.push(st.sources[i])
+    next = cloneState(st, { sources: out })
+  } else {
+    removed = findRepairSource(st, key)
+    if (!removed) return { state: st, removed: null }
+    var repairs = repairSourcesOf(st)
+    var kept = []
+    for (var j = 0; j < repairs.length; j++) if (repairs[j] !== removed) kept.push(repairs[j])
+    next = withRepairSources(st, kept)
+  }
+  return { state: withActiveKey(next, storedActiveKeyOf(next)), removed: removed }
 }
 
 function touchSource(state, key, nowSec) {
@@ -538,7 +757,11 @@ function reconcileAction(input) {
 //
 // Returns { state, key, changed, moved, adoptedUrl, adoptedEpg, refusedEpg,
 // noSourceEpg, invalid, added, full, heldEpg, epgWithInvalid, marked,
-// writeEntry }. `changed` is
+// writeEntry, mirrorKey, keptForRepair, keptEpg, keptKey, epgNotKept }.
+// `keptKey` is the key of the record kept for repair the migration added or
+// reused (D-SRC-84); `epgNotKept` says the entry's guide text was not kept
+// because the record it would land on holds guide text of its own (D-SRC-85,
+// D-SRC-86). `changed` is
 // whether the state must be written; `moved` whether the active source is a
 // DIFFERENT one than before, which is the only thing that resets the status
 // line; `marked` whether this call set the marker; `writeEntry` whether the
@@ -586,7 +809,9 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var before = activeKeyOf(st)
   var out = { state: st, key: "", changed: false, moved: false, adoptedUrl: false, adoptedEpg: false,
               refusedEpg: false, noSourceEpg: false, invalid: null, added: "", full: false, heldEpg: false,
-              epgWithInvalid: false, marked: false, writeEntry: false, parked: false }
+              epgWithInvalid: false, marked: false, writeEntry: false, parked: false,
+              mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false }
+  var repairKey = ""
   // R18a: the one normaliser (entryInputForm). `url` is the sanitized text
   // reconcileSources validates; `epg` is the whole form, so a guide URL of
   // whitespace or control characters alone is NO input (R4's no-op).
@@ -617,7 +842,63 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
     // block below is the one place a guide URL input reaches a record,
     // whichever step resolved the key, so there is one rule and not two.
     var rec = reconcileSources(st, url, "", before, nowSec, origin, { adoptEpg: false })
-    if (rec.invalid) {
+    if (rec.invalid && o.migrating === true) {
+      // D-SRC-82 (2026-12-12; the lead's call J46 under the owner's
+      // standing authority of 2026-11-09): THE MIGRATION KEEPS WHAT A
+      // VALIDATOR REFUSES. Until this it reported the playlist (D16), set
+      // the marker, and the owned write stripped the entry once the marker
+      // landed, so the address -- the bar entry's or the parked pair's, the
+      // only copy -- was erased by the validator's refusal (#18100's class).
+      // Sources full: parked exactly as a usable playlist is. Else a record
+      // kept for repair is added, holding the playlist text the migration
+      // read and the guide text beside it; the marker is set, the pair is
+      // dropped because it has landed, and the stored pointer goes to it
+      // only when steps 2 to 4 resolve nothing. A second reconcile before
+      // the marker lands reads the same text again: the record already
+      // holding it is the one, so no second record is added.
+      if (sourcesFull(st)) {
+        out.full = true
+        out.state = withMigrationPending(st, { playlistUrl: url, epgUrl: epg.text })
+        out.parked = true
+      } else {
+        var same = null
+        var repairs = repairSourcesOf(st)
+        for (var r = 0; r < repairs.length && same === null; r++) if (repairs[r] && str(repairs[r].url) === url) same = repairs[r]
+        if (same !== null) {
+          repairKey = str(same.key)
+          // D-SRC-85 (2026-12-13; the lead's call J56 under the owner's
+          // standing authority of 2026-11-09): the entry's guide text rides
+          // into the reused record when its guide slot is empty. A slot
+          // holding other text of its own keeps it -- the record has one
+          // guide slot -- and the entry's guide text is told as not kept
+          // (`epgNotKept`), so no sentence says it moved beside the playlist.
+          // Until this the reused record never took the entry's guide text,
+          // and the owned write stripped it from the entry.
+          var own = str(same.epgUrl)
+          if (epg.text !== "" && own === "") {
+            out.state = withRepairSources(st, repairs.map(function (x) { return x === same ? copySourceRecord(x, { epgUrl: epg.text }) : x }))
+          } else if (epg.text !== "" && own !== epg.text) {
+            out.epgNotKept = true
+          }
+        } else {
+          var now = nowInt(nowSec)
+          repairKey = allocateSourceKey(sourceKeyHolders(st), url)
+          out.state = withRepairSources(st, repairs.concat([{
+            key: repairKey, url: url, epgUrl: epg.text, kind: "http", label: "", labelCustom: false,
+            origin: reconcileOrigin(st, origin), addedAt: now, lastUsed: now, fetchedAt: 0, channelCount: 0, groupCount: 0
+          }]))
+        }
+        out.keptForRepair = true
+        // D-SRC-84 (2026-12-13; the lead's call J53): the key of the record
+        // kept for repair, added or reused. The service hands it to the
+        // merge as the migration's record, so a foreign write that fills
+        // Sources before this state lands holds the migration again and
+        // re-parks the pair from the record; told nothing, the merge cut the
+        // record at the cap with the marker set, and the owned write then
+        // stripped the entry with the address in no file.
+        out.keptKey = repairKey
+      }
+    } else if (rec.invalid) {
       out.invalid = rec.invalid
     } else if (rec.full) {
       out.full = true
@@ -635,16 +916,27 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
     }
   }
   if (!resolved) {
-    // Steps 2 to 4. activeKeyOf already refuses a key that names no record,
+    // Steps 2 to 4. storedActiveKeyOf refuses a key that names no record,
     // so "names a record" is the resolver's answer and not a second check.
-    var stateKey = activeKeyOf(st)
+    // D-SRC-78: a stored key naming a record kept for repair is the
+    // user's own pointer and wins as a usable one does (until then it was
+    // resolved to "" here and the start-up save cleared it); the bar
+    // mirror is consulted only when the stored key names no kept record.
+    // D-SRC-82: a record the migration just kept for repair is pointed at
+    // only when nothing else resolves -- a refused value never displaces a
+    // source that is active.
+    var stateKey = storedActiveKeyOf(st)
     var entryKey = activeKeyText(e.sourceKey)
     var want = stateKey !== "" ? stateKey : (findSource(st.sources, entryKey) ? entryKey : "")
+    if (want === "" && repairKey !== "") want = repairKey
     // Over `out.state`, not `st`: the `full` branch has parked the pair in
     // it (D-SRC-64), and a key written over `st` would drop the park.
     out.state = withActiveKey(out.state, want)
   }
   out.key = activeKeyOf(out.state)
+  // D-SRC-78: the key the bar entry mirrors, and the service persists:
+  // the stored key, a record kept for repair included.
+  out.mirrorKey = storedActiveKeyOf(out.state)
   // R4: a guide URL input reaches the ACTIVE record on any path -- the record
   // a fresh URL just named, a state load with a guide URL on the entry, an
   // "ignore" plan that carries only a guide URL change (D-SRC-02).
@@ -652,7 +944,11 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   // just refused, or (not adopted again because it was seen) the one the
   // entry still carries.
   var playlistUnusable = out.invalid !== null || (!adoptUrl && entryPlaylistUnusable(e.playlistUrl))
-  if (epg.text !== "" && out.full) {
+  if (out.keptForRepair) {
+    // D-SRC-82: the guide input rode into the record kept for repair (its
+    // `epgUrl`), or, beside a reused record's own guide text, was not kept
+    // (D-SRC-85); it is adopted onto no other source.
+  } else if (epg.text !== "" && out.full) {
     out.heldEpg = true
   } else if (epg.text !== "" && playlistUnusable) {
     out.epgWithInvalid = true
@@ -660,6 +956,27 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
     var active = out.key !== "" ? findSource(out.state.sources, out.key) : null
     if (!active) {
       out.noSourceEpg = true
+    } else if (!epg.ok && o.migrating === true) {
+      // D-SRC-82: a refused guide input that reaches an active record at the
+      // migration is KEPT beside it (`epgUrl` "", the text as `epgUrlKept`,
+      // no guide fetched until it is fixed or emptied), where it was
+      // reported and stripped -- when the record has no guide text of
+      // either kind. D-SRC-86 (2026-12-13; the lead's call J56, which
+      // replaces the rule D-SRC-82 was built with, that the entry wins): a
+      // record has one guide slot, and a usable guide address the source is
+      // using STAYS over text no release could use, the input reported as
+      // refused, as 0.22.0 reported it; kept text of its own stays too, and
+      // the input is told as not kept, or as kept when it is the same text.
+      if (str(active.epgUrl) !== "") {
+        out.refusedEpg = true
+      } else if (str(active.epgUrlKept) === "") {
+        out.state = replaceSource(out.state, out.key, { epgUrl: "", epgUrlKept: epg.text })
+        out.keptEpg = true
+      } else if (str(active.epgUrlKept) === epg.text) {
+        out.keptEpg = true
+      } else {
+        out.epgNotKept = true
+      }
     } else if (!epg.ok) {
       out.refusedEpg = true
     } else if (epg.url !== str(active.epgUrl)) {
@@ -680,7 +997,7 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   out.moved = out.key !== before
   var carries = false
   for (var i = 0; i < RETIRED_SETTINGS.length; i++) if (str(e[RETIRED_SETTINGS[i]]) !== "") carries = true
-  out.writeEntry = carries || activeKeyText(e.sourceKey) !== out.key
+  out.writeEntry = carries || activeKeyText(e.sourceKey) !== out.mirrorKey
   return out
 }
 
@@ -1036,8 +1353,8 @@ function reconcileSources(state, playlistUrl, epgUrl, previousActiveKey, nowSec,
     return out
   }
   if (sourcesFull(st)) { out.full = true; return out }
-  var kind = str(origin) !== "" && SOURCE_ORIGINS.indexOf(str(origin)) !== -1 ? str(origin) : (st.sources.length === 0 && st.cacheLayout !== CACHE_LAYOUT ? "migrated" : "cli")
-  var key = allocateSourceKey(st.sources, pv.url)
+  var kind = reconcileOrigin(st, origin)
+  var key = allocateSourceKey(sourceKeyHolders(st), pv.url)
   var record = {
     key: key, url: pv.url, epgUrl: epg, kind: pv.kind,
     label: uniqueLabel(deriveLabel(pv.url, pv.kind), sourceLabels(st)), labelCustom: false,
@@ -1050,17 +1367,71 @@ function reconcileSources(state, playlistUrl, epgUrl, previousActiveKey, nowSec,
   return out
 }
 
+// The origin a record the migration adds is given: the caller's, when it is
+// one; else "migrated" on the very first v2 run (no history, the legacy
+// cache layout), "cli" afterwards. One rule for a usable record
+// (reconcileSources) and one kept for repair (D-SRC-82).
+function reconcileOrigin(st, origin) {
+  if (str(origin) !== "" && SOURCE_ORIGINS.indexOf(str(origin)) !== -1) return str(origin)
+  return asList(st ? st.sources : []).length === 0 && (st ? st.cacheLayout : 0) !== CACHE_LAYOUT ? "migrated" : "cli"
+}
+
+// D-SRC-78: whether the form would refuse this text in this address
+// field -- the form's own rule (validateUrlForm): the EPG field may be empty.
+function formAddressRefused(field, value) {
+  var v = str(value)
+  if (str(field) === "epg") return v !== "" && !validateSourceUrl(v, { kind: "epg" }).ok
+  return !validateSourceUrl(v).ok
+}
+
 // The only function that hands a URL to the guide: the edit form's values.
+// D-SRC-78: and the only reader, besides the writer and the
+// repair, of a source kept for repair and of a kept guide address. A record
+// kept for repair hands its two stored addresses and nothing else of itself:
+// no label (an old release derived it from the address, so it can hold
+// a credential), no host, no counts. A stored address the form would refuse
+// is HELD (`playlistHeld`, `epgHeld`): its mask is one `*` per character,
+// because maskUrl gives such text back whole.
 function sourceForEdit(state, key) {
   var rec = findSource(state ? state.sources : [], key)
-  if (!rec) return null
+  if (!rec) {
+    var rep = findRepairSource(state, key)
+    if (!rep) return null
+    var repEpg = str(rep.epgUrl)
+    var repEpgHeld = formAddressRefused("epg", repEpg)
+    return {
+      id: str(rep.key), key: str(rep.key), label: "", labelCustom: false,
+      kind: "url", host: "", origin: str(rep.origin),
+      playlistUrl: str(rep.url), epgUrl: repEpg,
+      playlistMasked: accessibleStars(rep.url), epgMasked: repEpgHeld ? accessibleStars(repEpg) : maskUrl(repEpg),
+      repair: true, playlistHeld: true, epgHeld: repEpgHeld
+    }
+  }
   var view = sourceView(rec, "", 0, "")
+  var kept = str(rec.epgUrlKept)
   return {
     id: str(rec.key), key: str(rec.key), label: str(rec.label), labelCustom: rec.labelCustom === true,
     kind: view.kind, host: view.host, origin: str(rec.origin),
-    playlistUrl: str(rec.url), epgUrl: str(rec.epgUrl),
-    playlistMasked: maskUrl(rec.url), epgMasked: maskUrl(rec.epgUrl)
+    playlistUrl: str(rec.url), epgUrl: kept !== "" ? kept : str(rec.epgUrl),
+    playlistMasked: maskUrl(rec.url), epgMasked: kept !== "" ? accessibleStars(kept) : maskUrl(rec.epgUrl),
+    repair: false, playlistHeld: false, epgHeld: kept !== ""
   }
+}
+
+// D-SRC-78: what Model.openEditForm is handed beside the values, from
+// sourceForEdit's answer: the held fields, whether the record is kept for
+// repair, and the result line the form opens on -- the validator's own
+// sentence for the first held field in form order, focused there.
+function editFormOpts(rec) {
+  var r = rec || {}
+  var held = { playlist: r.playlistHeld === true, epg: r.epgHeld === true }
+  var out = { held: held, repair: r.repair === true, field: "", message: "" }
+  var v = null
+  if (held.playlist) { v = validateSourceUrl(str(r.playlistUrl)); out.field = "playlist" }
+  else if (held.epg) { v = validateSourceUrl(str(r.epgUrl), { kind: "epg" }); out.field = "epg" }
+  if (v && !v.ok) out.message = str(v.message)
+  else out.field = ""
+  return out
 }
 
 // IPC `status` list: label / host / counts, never a URL -- the label through
@@ -1069,7 +1440,11 @@ function sourcesSummary(state, activeKey) {
   var views = sourceViews(state, activeKey, 0, null)
   var out = []
   for (var i = 0; i < views.length; i++) {
-    out.push({ id: views[i].id, key: views[i].id, label: labelSinkText(views[i].label), host: views[i].host, active: views[i].active, channelCount: views[i].channelCount, lastUsed: views[i].lastUsedAt })
+    var entry = { id: views[i].id, key: views[i].id, label: labelSinkText(views[i].label), host: views[i].host, active: views[i].active, channelCount: views[i].channelCount, lastUsed: views[i].lastUsedAt }
+    // D-SRC-78: a source kept for repair is listed by its key and its
+    // fixed label, with no host (the view carries none), and says so.
+    if (views[i].repair === true) entry.repair = true
+    out.push(entry)
   }
   return out
 }
@@ -1239,6 +1614,12 @@ function copyForm(form) {
     probeHost: str(f.probeHost),
     probeKind: str(f.probeKind),
     labelHeld: labelHeldAfter(f.labelHeld, values.label),
+    // D-SRC-78: the address fields that hold stored text a validator
+    // refuses, drawn and published as stars until the field validates.
+    held: { playlist: !!(f.held && f.held.playlist), epg: !!(f.held && f.held.epg) },
+    // D-SRC-78: the form edits a source kept for repair, so any save
+    // is an address change (the repair goes through the probe).
+    repair: f.repair === true,
     parent: f.parent ? copyForm(f.parent) : null
   }
 }
@@ -1318,8 +1699,17 @@ function openAddForm(st) {
   return openForm(st, "url", "sources", "", null)
 }
 
-function openEditForm(st, sourceId, values) {
-  return openForm(st, "url", "sources", sourceId, values)
+// D-SRC-78: `opts` from editFormOpts -- `held`, `repair`, and a
+// result line (`field`, `message`) the form opens on, focused on that field.
+function openEditForm(st, sourceId, values, opts) {
+  var next = openForm(st, "url", "sources", sourceId, values)
+  var o = opts || {}
+  var f = next.form
+  if (!f) return next
+  f.held = { playlist: !!(o.held && o.held.playlist), epg: !!(o.held && o.held.epg) }
+  f.repair = o.repair === true
+  if (str(o.message) !== "" && isFormField(f, o.field)) return withFormError(next, { code: "invalid", field: str(o.field), message: str(o.message) })
+  return next
 }
 
 function openXtreamForm(st, origin) {
@@ -1379,6 +1769,10 @@ function withFormValue(st, field, value, opts) {
   f.values[id] = capLength(str(value), formCapacity(id))
   if (id === "label") f.labelHeld = labelHeldAfter(f.labelHeld, f.values.label)
   if (isUrlField(id)) f.revealed[id] = o.typed === true && f.values[id] !== ""
+  // D-SRC-78: a held field lets go of its hold the first time its
+  // value is one the form accepts, and never takes it again; from then on
+  // it follows the standing rules for a typed address.
+  if ((id === "playlist" || id === "epg") && f.held) f.held[id] = f.held[id] === true && formAddressRefused(id, f.values[id])
   if (f.error && f.error.field === id) f.error = null
   return cur
 }
@@ -1484,7 +1878,29 @@ function fieldMaskable(form, field) {
   var id = str(field)
   if (!isUrlField(id) || !f.values) return false
   var value = str(f.values[id])
+  if (fieldHeld(f, id)) return value !== ""
   return maskUrl(value) !== value
+}
+
+// D-SRC-78: whether an address field holds stored text a validator
+// refuses and has not yet been edited into a value the form accepts.
+function fieldHeld(form, field) {
+  var f = form || {}
+  var id = str(field)
+  return (id === "playlist" || id === "epg") && !!(f.held && f.held[id] === true)
+}
+
+// What an address field DRAWS (Guide.qml, fieldDisplay): the value while it
+// is not masked; one `*` per character while it is masked and held, because
+// maskUrl gives a refused address back whole (D-SRC-78); the visual
+// mask otherwise.
+function fieldDisplayText(form, field) {
+  var f = form || {}
+  var id = str(field)
+  var value = f.values ? str(f.values[id]) : ""
+  if (!fieldMasked(f, id)) return value
+  if (fieldHeld(f, id)) return accessibleStars(value)
+  return maskUrl(value)
 }
 
 function fieldRevealed(form, field) {
@@ -1536,6 +1952,8 @@ function fieldAccessibleValue(form, field) {
   var id = str(field)
   var value = f.values ? str(f.values[id]) : ""
   if (id === "label") return labelHeldAfter(f.labelHeld, value) ? accessibleStars(value) : labelSinkText(value)
+  // D-SRC-78: a held address field is stars, revealed or not.
+  if (fieldHeld(f, id)) return accessibleStars(value)
   if (ADDRESS_FIELDS.indexOf(id) !== -1) return addressAccessibleValue(value)
   return accessibleStars(value)
 }
@@ -1565,21 +1983,25 @@ function withFormReveal(st, field, revealed) {
 }
 export {
   BUILD_STAMP_SOURCE_RECORDS, hasControlChars, warnState,
-  normalizeSourceRecord, copySourceRecord, replaceSource, nowInt,
-  sourceLabels, reducerFail, sourcesFull, addSource, updateSource,
+  normalizeSourceRecord, repairSourceRecord, storedRecordFields,
+  storedGuideText, guideAddressVerdict, repairSourcesOf, copySourceRecord,
+  replaceSource, nowInt, sourceLabels, reducerFail, sourcesFull,
+  sourceKeyHolders, findRepairSource, storedActiveKeyOf, activeRepairKey,
+  withRepairSources, addSource, updateSource, repairSourceUpdate,
   removeSource, touchSource, statusFetchedAt, sourceStatsDiffer,
   withSourceStats, activeKeyText, activeKeyOf, activeSourceRecord,
   withActiveKey, invalidInputBlocks, reconcileAction, entryPlaylistUnusable,
   adoptActiveSource, activeEpgUrlOf, pointerWritePlan, probeCommitPlan,
   probeCommitState, pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop,
-  cacheJobArgs, probeWaitsFor, reconcileSources, sourceForEdit,
-  sourcesSummary, activeSourceSummary, entryWith, DESTINATION_RULES,
+  cacheJobArgs, probeWaitsFor, reconcileSources, reconcileOrigin,
+  formAddressRefused, sourceForEdit, editFormOpts, sourcesSummary,
+  activeSourceSummary, entryWith, DESTINATION_RULES,
   cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
   FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
   formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,
   openFirstRun, openAddForm, openEditForm, openXtreamForm, closeForm,
   withFormPatch, withFormValue, labelHeldAfter, withFormFocus, moveFormFocus,
-  fieldMaskable, fieldRevealed, fieldMasked, ADDRESS_FIELDS,
-  fieldAccessibleValue, fieldAccessibleDescription, toggleReveal,
-  withFormReveal
+  fieldMaskable, fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked,
+  ADDRESS_FIELDS, fieldAccessibleValue, fieldAccessibleDescription,
+  toggleReveal, withFormReveal
 }
