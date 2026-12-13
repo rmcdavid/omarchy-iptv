@@ -32,11 +32,10 @@ import {
 } from "./epg.mjs"
 import {
   PAUSE_KEY, TRACKS_KEY, DETAIL_KEY, REWIND_KEY, FORWARD_KEY, LIVE_KEY,
-  BEHIND_LIVE_SHOW_S, HELP_KEY, SOURCE_KEYS, isUrlField, maskUrl,
-  labelSinkText
+  BEHIND_LIVE_SHOW_S, HELP_KEY, SOURCE_KEYS, labelSinkText
 } from "./sources.mjs"
 import {
-  isFormField, formHasText
+  isFormField, formHasText, fieldMaskable
 } from "./source-records.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
@@ -194,6 +193,9 @@ function barTooltip(opts) {
     if (extra.length > 0) line += "\n" + extra.join(SEP)
   }
   else if (o.refreshing) line = "IPTV" + SEP + "refreshing playlist" + ELLIPSIS
+  // D-SRC-78 (S15): the stored active source is kept for repair, so nothing
+  // is configured; the bar says what to do rather than "no playlist".
+  else if (!o.configured && o.needsRepair === true) line = "IPTV" + SEP + "a saved source needs repair, open the guide"
   else if (!o.configured) line = "IPTV" + SEP + "no playlist configured"
   else if (o.error) line = "IPTV" + SEP + "playlist error, open the guide"
   else line = "IPTV" + SEP + "click to open the guide"
@@ -241,6 +243,9 @@ function barAccessibleState(o) {
     if (behind >= BEHIND_LIVE_SHOW_S) name += ", " + spokenSpan(behind) + " behind live"
     return name
   }
+  // D-SRC-78: true only while nothing usable is active (the service's
+  // activeNeedsRepair), so it is the unconfigured bar's own wording.
+  if (o.needsRepair === true) return "IPTV, a saved source needs repair"
   if (o.error) return "IPTV, playlist error"
   return "IPTV, idle"
 }
@@ -485,17 +490,19 @@ function footerHints(opts) {
   if (mode === "sourceEdit" || mode === "sourceXtream") return formHints(o.form)
   if (mode === "sources") {
     if (o.cursorKind === "add" || o.cursorKind === "xtream") return [["j/k", "move"], ["Enter", "open"], ["Esc", "back"]]
+    // D-SRC-78 (S15): Enter on a row kept for repair opens the edit form.
+    var enter = o.cursorRepair === true ? "fix" : "switch"
     // R24f: in the no-write mode nothing can be added, so neither add key is
     // hinted; with no source row either there is nothing to move to.
     if (str(o.stateBlocked) !== "") {
       if (o.cursorKind !== "source") return [["Esc", "back"]]
-      return [["j/k", "move"], ["Enter", "switch"], [SOURCE_KEYS.edit, "edit"], [SOURCE_KEYS.remove, "remove"], [SOURCE_KEYS.logos, o.showLogos === true ? "logos off" : "logos on"], ["Esc", "back"]]
+      return [["j/k", "move"], ["Enter", enter], [SOURCE_KEYS.edit, "edit"], [SOURCE_KEYS.remove, "remove"], [SOURCE_KEYS.logos, o.showLogos === true ? "logos off" : "logos on"], ["Esc", "back"]]
     }
     // M2-04: `g logos` reads the CURRENT state, so the key says what it will
     // do rather than what is on. A hint that always reads "logos" leaves the
     // user pressing it to find out, and finding out means contacting sixty-
     // three hosts.
-    return [["j/k", "move"], ["Enter", "switch"], [SOURCE_KEYS.add, "add"], [SOURCE_KEYS.xtream, "Xtream"], [SOURCE_KEYS.edit, "edit"], [SOURCE_KEYS.remove, "remove"], [SOURCE_KEYS.logos, o.showLogos === true ? "logos off" : "logos on"], ["Esc", "back"]]
+    return [["j/k", "move"], ["Enter", enter], [SOURCE_KEYS.add, "add"], [SOURCE_KEYS.xtream, "Xtream"], [SOURCE_KEYS.edit, "edit"], [SOURCE_KEYS.remove, "remove"], [SOURCE_KEYS.logos, o.showLogos === true ? "logos off" : "logos on"], ["Esc", "back"]]
   }
   if (o.empty === "loading") return [["Esc", "close"]]
   if (o.empty) {
@@ -630,7 +637,8 @@ function formHints(form) {
   if (!isFormField(f, focus)) return [["Enter", "activate"], ["Tab", "next field"], ["Esc", esc]]
   if (f.kind === "xtream") return [["Enter", submit], ["Tab", "next field"], ["Esc", esc]]
   var value = f.values ? str(f.values[focus]) : ""
-  var maskable = isUrlField(focus) && maskUrl(value) !== value
+  // D-SRC-78 (S13): Model.fieldMaskable, so a held field offers its reveal.
+  var maskable = fieldMaskable(f, focus)
   var revealed = maskable && !!(f.revealed && f.revealed[focus])
   if (maskable && !revealed) return [["Enter", submit], ["Tab", "next field"], [SOURCE_KEYS.reveal, "reveal"], [SOURCE_KEYS.paste, "replace"], ["Esc", esc]]
   if (revealed) return [["Enter", submit], ["Tab", "next field"], [SOURCE_KEYS.reveal, "hide"], ["Esc", esc]]

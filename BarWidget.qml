@@ -103,6 +103,8 @@ BarWidget {
   readonly property bool configured: serviceReady && service.configured === true
   readonly property bool refreshing: serviceReady && service.refreshing === true
   readonly property bool hasError: serviceReady && service.status === "error"
+  // D-SRC-78 (S15): the stored active source is kept for repair.
+  readonly property bool needsRepair: serviceReady && service.activeNeedsRepair === true
   // M2-05 / PIP2: picture in picture gets ONE tooltip line and no new mouse
   // gesture - every gesture is already spoken for. Guarded for `undefined`
   // like nowPlayingChno above: a service that predates PiP reports nothing,
@@ -147,6 +149,7 @@ BarWidget {
     serviceMissing: root.service === null,
     serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
     configured: root.configured,
+    needsRepair: root.needsRepair,
     playing: root.playing,
     name: root.nowPlayingName,
     chno: root.nowPlayingChno,
@@ -219,6 +222,7 @@ BarWidget {
   // the build's notice, spoken last.
   Accessible.name: Model.barAccessibleName({ playing: root.playing, name: root.nowPlayingName,
                                              chno: root.nowPlayingChno, error: root.hasError, paused: root.paused,
+                                             needsRepair: root.needsRepair,
                                              behindS: root.behindLiveS, serviceMissing: root.service === null,
                                              serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
                                              buildNotice: root.buildNotice, cacheFolder: root.cacheFolder })

@@ -362,8 +362,11 @@ Item {
   // LITERAL host is on this machine or a local network may be adopted (only
   // on the playlist's own host); the helper's connect-time check decides
   // the rest.
+  // D-SRC-79: `userRefused` -- the active record's saved guide address is
+  // kept for repair, so no guide is fetched and no hint stands in for it.
   readonly property var epgSource: Model.resolveEpgUrl({
     userUrl: root.activeEpgUrl,
+    userRefused: root.activeEpgRepair,
     hint: root.channelsMeta ? root.channelsMeta.epgUrlHint : "",
     playlistUrl: root.playlistUrl
   })
@@ -372,6 +375,7 @@ Item {
   // under an https playlist (Model.epgHintRowState).
   readonly property var epgHintState: Model.epgHintRowState({
     userUrl: root.activeEpgUrl,
+    userRefused: root.activeEpgRepair,
     hint: root.channelsMeta ? root.channelsMeta.epgUrlHint : "",
     playlistUrl: root.playlistUrl
   })
@@ -502,6 +506,13 @@ Item {
   // source" rather than as a cache directory nobody owns.
   readonly property string activeSourceKey: Model.activeKeyOf(root.userState)
   readonly property string activeSourceId: activeSourceKey
+  // D-SRC-78 (S8, S15): the stored pointer names a source kept for repair
+  // (its saved address is one a validator refuses), so nothing usable is
+  // active; the guide's head and the bar say a saved source needs repair.
+  readonly property bool activeNeedsRepair: Model.activeRepairKey(root.userState) !== ""
+  // D-SRC-78 (S12): the active source's saved guide address is kept for
+  // repair: the source plays, no guide is fetched, the banner says so.
+  readonly property bool activeEpgRepair: !!root.activeSourceRecord && String(root.activeSourceRecord.epgUrlKept || "") !== ""
   readonly property string activeSourceLabel: {
     var rec = Model.findSource(root.userState.sources, root.activeSourceKey)
     return rec ? rec.label : root.sourceLabel
@@ -1824,6 +1835,8 @@ Item {
       warnings: root.playlistWarnings,
       lastError: root.lastError,
       activeSource: root.activeSourceSummary(),
+      // D-SRC-78: a boolean; the stored pointer names a source kept for repair.
+      activeNeedsRepair: root.activeNeedsRepair,
       sources: Model.sourcesSummary(root.userState, root.activeSourceKey)
     }
   }

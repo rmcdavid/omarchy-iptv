@@ -25,6 +25,9 @@ import {
   addressAccessibleValue, labelSinkText, labelHoldsField, sourceView,
   sourceViews
 } from "./sources.mjs"
+import {
+  withFormError
+} from "./form-edit.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -1333,17 +1336,62 @@ function reconcileOrigin(st, origin) {
   return asList(st ? st.sources : []).length === 0 && (st ? st.cacheLayout : 0) !== CACHE_LAYOUT ? "migrated" : "cli"
 }
 
+// D-SRC-78 (S13): whether the form would refuse this text in this address
+// field -- the form's own rule (validateUrlForm): the EPG field may be empty.
+function formAddressRefused(field, value) {
+  var v = str(value)
+  if (str(field) === "epg") return v !== "" && !validateSourceUrl(v, { kind: "epg" }).ok
+  return !validateSourceUrl(v).ok
+}
+
 // The only function that hands a URL to the guide: the edit form's values.
+// D-SRC-78 (S13, S16): and the only reader, besides the writer and the
+// repair, of a source kept for repair and of a kept guide address. A record
+// kept for repair hands its two stored addresses and nothing else of itself:
+// no label (S9: an old release derived it from the address, so it can hold
+// a credential), no host, no counts. A stored address the form would refuse
+// is HELD (`playlistHeld`, `epgHeld`): its mask is one `*` per character,
+// because maskUrl gives such text back whole (F8 of the design).
 function sourceForEdit(state, key) {
   var rec = findSource(state ? state.sources : [], key)
-  if (!rec) return null
+  if (!rec) {
+    var rep = findRepairSource(state, key)
+    if (!rep) return null
+    var repEpg = str(rep.epgUrl)
+    var repEpgHeld = formAddressRefused("epg", repEpg)
+    return {
+      id: str(rep.key), key: str(rep.key), label: "", labelCustom: false,
+      kind: "url", host: "", origin: str(rep.origin),
+      playlistUrl: str(rep.url), epgUrl: repEpg,
+      playlistMasked: accessibleStars(rep.url), epgMasked: repEpgHeld ? accessibleStars(repEpg) : maskUrl(repEpg),
+      repair: true, playlistHeld: true, epgHeld: repEpgHeld
+    }
+  }
   var view = sourceView(rec, "", 0, "")
+  var kept = str(rec.epgUrlKept)
   return {
     id: str(rec.key), key: str(rec.key), label: str(rec.label), labelCustom: rec.labelCustom === true,
     kind: view.kind, host: view.host, origin: str(rec.origin),
-    playlistUrl: str(rec.url), epgUrl: str(rec.epgUrl),
-    playlistMasked: maskUrl(rec.url), epgMasked: maskUrl(rec.epgUrl)
+    playlistUrl: str(rec.url), epgUrl: kept !== "" ? kept : str(rec.epgUrl),
+    playlistMasked: maskUrl(rec.url), epgMasked: kept !== "" ? accessibleStars(kept) : maskUrl(rec.epgUrl),
+    repair: false, playlistHeld: false, epgHeld: kept !== ""
   }
+}
+
+// D-SRC-78 (S13): what Model.openEditForm is handed beside the values, from
+// sourceForEdit's answer: the held fields, whether the record is kept for
+// repair, and the result line the form opens on -- the validator's own
+// sentence for the first held field in form order, focused there.
+function editFormOpts(rec) {
+  var r = rec || {}
+  var held = { playlist: r.playlistHeld === true, epg: r.epgHeld === true }
+  var out = { held: held, repair: r.repair === true, field: "", message: "" }
+  var v = null
+  if (held.playlist) { v = validateSourceUrl(str(r.playlistUrl)); out.field = "playlist" }
+  else if (held.epg) { v = validateSourceUrl(str(r.epgUrl), { kind: "epg" }); out.field = "epg" }
+  if (v && !v.ok) out.message = str(v.message)
+  else out.field = ""
+  return out
 }
 
 // IPC `status` list: label / host / counts, never a URL -- the label through
@@ -1352,7 +1400,11 @@ function sourcesSummary(state, activeKey) {
   var views = sourceViews(state, activeKey, 0, null)
   var out = []
   for (var i = 0; i < views.length; i++) {
-    out.push({ id: views[i].id, key: views[i].id, label: labelSinkText(views[i].label), host: views[i].host, active: views[i].active, channelCount: views[i].channelCount, lastUsed: views[i].lastUsedAt })
+    var entry = { id: views[i].id, key: views[i].id, label: labelSinkText(views[i].label), host: views[i].host, active: views[i].active, channelCount: views[i].channelCount, lastUsed: views[i].lastUsedAt }
+    // D-SRC-78 (S15): a source kept for repair is listed by its key and its
+    // fixed label, with no host (the view carries none), and says so.
+    if (views[i].repair === true) entry.repair = true
+    out.push(entry)
   }
   return out
 }
@@ -1522,6 +1574,12 @@ function copyForm(form) {
     probeHost: str(f.probeHost),
     probeKind: str(f.probeKind),
     labelHeld: labelHeldAfter(f.labelHeld, values.label),
+    // D-SRC-78 (S13): the address fields that hold stored text a validator
+    // refuses, drawn and published as stars until the field validates.
+    held: { playlist: !!(f.held && f.held.playlist), epg: !!(f.held && f.held.epg) },
+    // D-SRC-78 (S10): the form edits a source kept for repair, so any save
+    // is an address change (the repair goes through the probe).
+    repair: f.repair === true,
     parent: f.parent ? copyForm(f.parent) : null
   }
 }
@@ -1601,8 +1659,17 @@ function openAddForm(st) {
   return openForm(st, "url", "sources", "", null)
 }
 
-function openEditForm(st, sourceId, values) {
-  return openForm(st, "url", "sources", sourceId, values)
+// D-SRC-78 (S13): `opts` from editFormOpts -- `held`, `repair`, and a
+// result line (`field`, `message`) the form opens on, focused on that field.
+function openEditForm(st, sourceId, values, opts) {
+  var next = openForm(st, "url", "sources", sourceId, values)
+  var o = opts || {}
+  var f = next.form
+  if (!f) return next
+  f.held = { playlist: !!(o.held && o.held.playlist), epg: !!(o.held && o.held.epg) }
+  f.repair = o.repair === true
+  if (str(o.message) !== "" && isFormField(f, o.field)) return withFormError(next, { code: "invalid", field: str(o.field), message: str(o.message) })
+  return next
 }
 
 function openXtreamForm(st, origin) {
@@ -1662,6 +1729,10 @@ function withFormValue(st, field, value, opts) {
   f.values[id] = capLength(str(value), formCapacity(id))
   if (id === "label") f.labelHeld = labelHeldAfter(f.labelHeld, f.values.label)
   if (isUrlField(id)) f.revealed[id] = o.typed === true && f.values[id] !== ""
+  // D-SRC-78 (S13): a held field lets go of its hold the first time its
+  // value is one the form accepts, and never takes it again; from then on
+  // it follows the standing rules for a typed address.
+  if ((id === "playlist" || id === "epg") && f.held) f.held[id] = f.held[id] === true && formAddressRefused(id, f.values[id])
   if (f.error && f.error.field === id) f.error = null
   return cur
 }
@@ -1767,7 +1838,29 @@ function fieldMaskable(form, field) {
   var id = str(field)
   if (!isUrlField(id) || !f.values) return false
   var value = str(f.values[id])
+  if (fieldHeld(f, id)) return value !== ""
   return maskUrl(value) !== value
+}
+
+// D-SRC-78 (S13): whether an address field holds stored text a validator
+// refuses and has not yet been edited into a value the form accepts.
+function fieldHeld(form, field) {
+  var f = form || {}
+  var id = str(field)
+  return (id === "playlist" || id === "epg") && !!(f.held && f.held[id] === true)
+}
+
+// What an address field DRAWS (Guide.qml, fieldDisplay): the value while it
+// is not masked; one `*` per character while it is masked and held, because
+// maskUrl gives a refused address back whole (D-SRC-78, S13); the visual
+// mask otherwise.
+function fieldDisplayText(form, field) {
+  var f = form || {}
+  var id = str(field)
+  var value = f.values ? str(f.values[id]) : ""
+  if (!fieldMasked(f, id)) return value
+  if (fieldHeld(f, id)) return accessibleStars(value)
+  return maskUrl(value)
 }
 
 function fieldRevealed(form, field) {
@@ -1819,6 +1912,8 @@ function fieldAccessibleValue(form, field) {
   var id = str(field)
   var value = f.values ? str(f.values[id]) : ""
   if (id === "label") return labelHeldAfter(f.labelHeld, value) ? accessibleStars(value) : labelSinkText(value)
+  // D-SRC-78 (S13): a held address field is stars, revealed or not.
+  if (fieldHeld(f, id)) return accessibleStars(value)
   if (ADDRESS_FIELDS.indexOf(id) !== -1) return addressAccessibleValue(value)
   return accessibleStars(value)
 }
@@ -1859,13 +1954,14 @@ export {
   adoptActiveSource, activeEpgUrlOf, pointerWritePlan, probeCommitPlan,
   probeCommitState, pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop,
   cacheJobArgs, probeWaitsFor, reconcileSources, reconcileOrigin,
-  sourceForEdit, sourcesSummary, activeSourceSummary, entryWith,
-  DESTINATION_RULES, cacheBeforeDestinationRules, cacheStale, formFields,
-  isFormField, formLimit, FORM_SLACK, formCapacity, emptyValues, copyValues,
-  copyForm, formState, formFocusOrder, formHasText, firstFieldWithText,
-  guideWithForm, openForm, openFirstRun, openAddForm, openEditForm,
-  openXtreamForm, closeForm, withFormPatch, withFormValue, labelHeldAfter,
-  withFormFocus, moveFormFocus, fieldMaskable, fieldRevealed, fieldMasked,
+  formAddressRefused, sourceForEdit, editFormOpts, sourcesSummary,
+  activeSourceSummary, entryWith, DESTINATION_RULES,
+  cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
+  FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
+  formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,
+  openFirstRun, openAddForm, openEditForm, openXtreamForm, closeForm,
+  withFormPatch, withFormValue, labelHeldAfter, withFormFocus, moveFormFocus,
+  fieldMaskable, fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked,
   ADDRESS_FIELDS, fieldAccessibleValue, fieldAccessibleDescription,
   toggleReveal, withFormReveal
 }
