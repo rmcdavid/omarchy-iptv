@@ -4,6 +4,7 @@ import "../Model.mjs" as Model
 import "fixtures/chno-cases.js" as ChnoCases
 import "fixtures/pip-cases.js" as PipCases
 import "fixtures/form-edit.js" as FormEdit
+import "fixtures/state-repair-text.js" as StateRepairText
 import "fixtures/notify-hosts/cases.js" as NotifyHosts
 import "fixtures/notify-hosts/4.6.0/Store.js" as HostStore
 import "fixtures/notify-hosts/4.0.6/nonascii/NotificationLogic.js" as HostLogic406
@@ -549,6 +550,29 @@ TestCase {
     compare(Model.pushRecent([], { id: "x", name: "X" }, 10, 5), [{ id: "x", name: "X", at: 5 }])
     compare(Model.removeRecent({ version: 1, favorites: [], recents: [{ id: "x", name: "X", at: 1 }], lastPlayed: null }, "x").recents, [])
     compare(Model.parseState("garbage"), Model.emptyState())
+  }
+
+  // D-SRC-78 (lane C's Q1, 2026-12-13): the shell's save runs in Qt's engine,
+  // so the writer that keeps a source a validator refuses is asked here too.
+  // tests/fixtures/state-repair-text.js holds five cases of the shared fixture
+  // state-repair.json (1, 3, 5, 12a, 12b) as file texts and what node's
+  // model writes back after reading each; under V4 the read and the write
+  // must give the same text, character for character -- the refused address
+  // followed by a dot, the full-width at-sign credential and its labels, the
+  // kept guide addresses (one of 3,000 units, one holding a tab), the order
+  // of the written list -- and writing what was written changes nothing.
+  // Red on the writer returning its input (Model.stateAsWritten), which hands
+  // the memory-only list and the emptied guide address to the file.
+  function test_stateRepairRoundTripInV4() {
+    var cases = StateRepairText.CASES
+    compare(cases.length, 5)
+    var got = [], want = []
+    for (var i = 0; i < cases.length; i++) {
+      var written = Model.stateFileText(Model.parseState(cases[i].text))
+      got.push([cases[i].name, written === cases[i].written, Model.stateFileText(Model.parseState(written)) === written])
+      want.push([cases[i].name, true, true])
+    }
+    compare(got, want)
   }
 
   function test_sessionRecord() {

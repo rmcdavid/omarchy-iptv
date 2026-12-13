@@ -360,7 +360,13 @@ fail=0
 # own V4Sequence and V4ReferenceObject wrappers; red on 27e2a84 (the entry
 # read as absent, the defaults, the write refused) and on the model mutant
 # that ignores the sequence again.
-QML_SPEC_MIN=${QML_SPEC_MIN:-114}
+# 2026-12-13, lane C of keep18100 (D-SRC-78): 114 -> 115,
+# test_stateRepairRoundTripInV4 -- five cases of the shared fixture
+# state-repair.json (tests/fixtures/state-repair-text.js) read and written
+# back in V4 to the text node's model writes, the kept refused addresses
+# and guide addresses included; red on the mutation that makes
+# Model.stateAsWritten return its input.
+QML_SPEC_MIN=${QML_SPEC_MIN:-115}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
 # 2075 -> 2319 on 2026-10-12, D-SINK-19 round 10 (R20f): the chain's own
