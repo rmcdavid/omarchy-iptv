@@ -137,6 +137,10 @@ entries for repair or explicit removal." The fix is on dev, unreleased
 standing authority of 2026-11-09). Cutting 0.22.1, its request and the
 reply on #18100 wait for the owner's word; the reply's facts are in
 docs/QA-RESULTS.md, "The review of keep18100, settled (2026-12-13)".]**
+**[2026-12-13: the owner gave that word ("yes, cut 0.22.1 and reply on
+#18100 when green"). The cut waits only for the lead's green gate; its
+`main`, its request and the reply are recorded here by the post-cut
+sweep, which also moves this file's opening to v0.22.1.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target

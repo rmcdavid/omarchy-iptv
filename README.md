@@ -3,7 +3,7 @@
 Live TV that feels like it shipped with Omarchy: one keystroke opens a
 theme-native channel guide, type to find a channel, Enter plays it in mpv.
 
-Status: v0.22.0. Shipped so far: the MVP guide, Sources, the detached player
+Status: v0.22.1. Shipped so far: the MVP guide, Sources, the detached player
 that keeps playing across a shell restart, channel numbers with numeric
 tuning, picture in picture, pausing live TV and winding it back a few
 minutes, a guide that remembers which
@@ -66,7 +66,12 @@ screen until the player's window has closed or about five seconds have
 passed, because Omarchy 4.6 keeps notifications off a display with a
 full-screen window; and it keeps the guide's hidden lists from a screen
 reader -- and was checked in the test suite and in headless test sessions,
-not yet on a running 4.6.0 desktop. `CHANGELOG.md` has the release notes.
+not yet on a running 4.6.0 desktop. 0.22.1 keeps a saved source whose
+address a newer rule refuses in Sources, marked as needing repair, where
+0.22.0 deleted it at its next save -- seen in the test suite and in
+headless test sessions only -- and stops a playlist served from this
+computer from pointing an `srt` channel at its own port number.
+`CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin
 add` clones is exactly what the plugin needs to run. The design documents,
@@ -254,16 +259,27 @@ obvious when it happens to you:
   no active source to attach it to is not kept anywhere: there is nothing for
   it to guide, so it is removed with a notification saying to add the source with
   its EPG URL in Sources. A playlist URL there that the plugin cannot use
-  (a typo, a scheme it does not take) is not added and is removed, and a
-  guide-data URL set beside it is removed with it rather than attached to
-  any of your sources: one notification, titled **Bar setting removed**,
-  says `playlistUrl in the bar settings was not a usable URL and was
-  removed, with the epgUrl beside it. Add or edit sources in the guide's
-  Sources screen.` (Up to and including 0.14.3 that guide-data URL was put
-  on the source that was active, in place of that source's own, and only
-  the playlist was reported; with no source active, it was reported in a
-  notification of its own, as having no source to guide, beside the
-  playlist's.) If Sources already
+  (a typo, a scheme it does not take, an address a newer rule refuses) is
+  moved into Sources all the same, as a source needing repair (Sources,
+  below), with a guide-data URL set beside it kept in that source rather
+  than attached to any other; neither is fetched until you fix the address
+  or remove the source. One notification, titled **Bar setting moved**,
+  says `playlistUrl in the bar settings was not a usable URL. It was moved
+  into Sources, with the epgUrl beside it if one was set, and is listed
+  there as needing repair. Fix or remove it in the guide's Sources
+  screen.` A guide-data URL the plugin cannot use, set beside a playlist it
+  can, is kept the same way with that source, whose row then reads
+  `EPG needs repair`, unless the source already has a guide-data URL of
+  its own, which is kept; Troubleshooting lists every case in which a
+  guide-data URL from the bar is not kept. (Up to and including 0.22.0
+  such a playlist was not added and was removed, with the guide-data URL
+  beside it, under a **Bar setting removed** notification, and such a
+  guide-data URL beside a usable playlist was removed too. Up to and
+  including 0.14.3 a guide-data URL set beside a playlist the plugin could
+  not use was put on the source that was active, in place of that source's
+  own, and only the playlist was reported; with no source active, it was
+  reported in a notification of its own, as having no source to guide,
+  beside the playlist's.) If Sources already
   holds 50 sources and the playlist is not one of them, nothing is moved and no source is removed to
   make room: the playlist, and a guide-data URL set beside it, are kept in
   the plugin's own `state.json` (readable by you alone) and taken off the
@@ -277,7 +293,10 @@ obvious when it happens to you:
   (once a session, and again at each shell start while it lasts). Remove
   one -- in Sources, or with the helper's `state source remove` -- and the
   playlist is added with its guide-data URL and becomes the active source,
-  over whichever source was active. A playlist set on the bar with
+  over whichever source was active; a playlist the plugin cannot use is
+  added instead as a source needing repair, which becomes the active one
+  only when no other source is (the notification's last sentence does not
+  hold for it). A playlist set on the bar with
   `omarchy bar set` while the wait lasts takes the waiting playlist's place
   and keeps the waiting guide-data URL beside it (a guide-data URL set the
   same way replaces that one): nothing waiting is dropped without being
@@ -922,21 +941,23 @@ way when its check ends (Troubleshooting); and a playlist an earlier
 version kept on the bar waits there until there is room (Settings above).
 
 **A saved source an update refuses is kept, not deleted.** When an update
-starts refusing a kind of address that a source of yours was saved with,
-the source stays in Sources as `Saved source`, marked `needs repair`, with
-its address unchanged in the plugin's file. It is never fetched or played,
-and its address and label are not shown anywhere but the edit form, where
-the address is drawn as stars until you press `Ctrl+R`. Press `Enter` on
-the row to fix the address: the corrected one is fetched first and replaces
-the entry only when that works. Or press `x` to remove it. If it was the
-active source, the guide opens on `Your saved source needs repair` and the
-bar says so too. A saved EPG address that is refused is kept the same way:
-the source still plays, its row says `EPG needs repair`, and no guide is
-fetched for it -- not even the one the playlist names -- until you fix or
-empty that field. Version 0.22.0 did not do this: if it saved while such a
-source was in the list (an address followed by a dot, such as
-`http://127.0.0.1./list.m3u`), that source is gone and has to be added
-again.
+starts refusing a kind of address that a source of yours was saved with, the
+source stays in Sources as `Saved source` (numbered 2, 3 and on when there
+are several), marked `needs repair`, with its address unchanged in the
+plugin's file. It is never fetched or played; its address is shown nowhere
+but its edit form, where it is drawn as stars until you press `Ctrl+R`, and
+the label it had is shown nowhere at all, so type one when you fix it. It
+counts toward the 50 sources Sources holds. Press `Enter` on the row to fix
+the address: the corrected one is fetched first and replaces the entry only
+when that works. Or press `x` to remove it. If it was the active source, the
+guide opens on `Your saved source needs repair` and the bar says so too. A
+saved EPG address that is refused is kept the same way: the source still
+plays, its row says `EPG needs repair`, and no guide is fetched for it --
+not even the one the playlist names -- until you fix or empty that field.
+From 0.16.0 to 0.22.0 the plugin did not do this: a source saved with an
+address that version had begun to refuse, such as an address followed by a
+dot under 0.22.0 (`http://127.0.0.1./list.m3u`), was deleted at its next
+save, and has to be added again.
 
 One caveat if you keep **two lists from the same provider** — a full one and a
 filtered one, say. Favourites are shared across sources on purpose, and a
@@ -1431,27 +1452,45 @@ Nothing inside the plugin directory is written at runtime.
   a password, remove the command from your shell history too (Settings
   above).
 - A notification titled **Bar setting removed**: seen once, at the first
-  start after updating (twice in the one case at the end of this item),
-  when the configuration an earlier version kept
-  on the widget's entry could not be moved into Sources whole. `epgUrl was
+  start after updating from a version before 0.14, when a guide-data URL an
+  earlier version kept on the widget's entry could not be kept. `epgUrl was
   removed from the bar settings: no source was set up for it to guide` means
   you had a guide-data URL set but no playlist active, so there was nothing
-  to attach it to; add the source with its EPG URL in Sources. `... was not a
-  usable URL and was removed` means the old value was not one the plugin
-  accepts (a typo, a scheme it does not take); add the source again in
-  Sources. When that was the playlist and a guide-data URL was set beside
-  it, the one notification says so -- `playlistUrl in the bar settings was
-  not a usable URL and was removed, with the epgUrl beside it. Add or edit
-  sources in the guide's Sources screen.` -- and the guide-data URL is
-  removed with the playlist, attached to none of your sources. If the
-  guide-data URL was set only after that playlist had been reported, and
-  before the plugin has recorded the one-time move into Sources (the first
-  moments after the shell starts; for the whole session if that write
-  fails), it gets the second notification, from
-  its own side: `epgUrl in the bar settings came with a playlistUrl that
-  was not a usable URL, and was removed with it. Add or edit sources in the
-  guide's Sources screen.` Once the move is recorded, a guide-data URL set
-  on the bar gets **Bar setting ignored**, as above.
+  to attach it to; add the source with its EPG URL in Sources. `epgUrl in
+  the bar settings was not a usable URL and was removed` means the old
+  guide-data URL was not one the plugin accepts (a typo, a scheme it does
+  not take, an address a newer rule refuses) and the source it was for
+  already has a guide-data URL of its own, which was kept. `epgUrl in the
+  bar settings was not kept: the source it was for already has an EPG URL of
+  its own, and that one was kept` says the same when that source's own
+  guide-data URL is one needing repair, or when the source itself needs
+  repair (then whether or not the bar's guide-data URL was usable). If a
+  guide-data URL was set on the bar only after a playlist the plugin cannot
+  use had been read, and before the plugin has recorded the one-time move
+  into Sources (the first moments after the shell starts; for the whole
+  session if that write fails), it is removed with `epgUrl in the bar
+  settings came with a playlistUrl that was not a usable URL, and was
+  removed with it. Add or edit sources in the guide's Sources screen.` Since
+  0.22.1 that sentence is wrong about the playlist: it was not removed but
+  kept in Sources as a source needing repair (**Bar setting moved**, below),
+  so add the guide-data URL in its edit form when you fix it. Once the move
+  is recorded, a guide-data URL set on the bar gets **Bar setting ignored**,
+  as above. Up to and including 0.22.0 a playlist URL the plugin could not
+  use was removed here too, with the guide-data URL beside it: `playlistUrl
+  in the bar settings was not a usable URL and was removed, with the epgUrl
+  beside it. Add or edit sources in the guide's Sources screen.`
+- A notification titled **Bar setting moved**: seen once, at the first start
+  after updating from a version before 0.14, when a playlist or guide-data
+  URL an earlier version kept on the widget's entry is one the plugin cannot
+  use (a typo, a scheme it does not take, an address a newer rule refuses).
+  It was kept, not removed: a playlist is in Sources as `Saved source`,
+  marked `needs repair`, with the guide-data URL set beside it when the
+  notification says so; a guide-data URL alone is kept with the active
+  source, whose row reads `EPG needs repair`. Neither is fetched until you
+  fix it or remove it in the guide's Sources screen (Sources above). If
+  another program fills Sources before that move is saved, a **Sources is
+  full** notification follows, and the playlist waits in the plugin's own
+  file until there is room.
 - **Plugin files damaged (05-ipc-logos.py) · reinstall the plugin** (any
   part name): the helper is `bin/omarchy-iptv` and the twelve files under
   `bin/helper/` beside it, and it checks all of them before it does

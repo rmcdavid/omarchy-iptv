@@ -46546,6 +46546,12 @@ commit a cut would make.
   its own (the address the source is using wins over text no release
   could use); there is no source for it to belong to; or it is found
   after the migration has run. The last two are unchanged from 0.22.0.
+  [2026-12-13, the 0.22.1 pre-cut review: a fourth, D-SRC-91, filed
+  open. A bar guide setting that arrives after the migration has kept a
+  refused playlist for repair, and before the migration's marker lands, is
+  dropped as 0.22.0 dropped it, under a card that says it was removed
+  with that playlist, which is now in Sources needing repair. The 0.22.1
+  notes say four cases; this bullet is the settle's record as written.]
 - When another program's write and the shell's own save hold two entries
   with the same usable address, the other program's entry is kept, the
   shell's guide address is carried into it when it has none, the drop is
@@ -46567,3 +46573,143 @@ commit a cut would make.
   for dev (c6d7d5ba is dev with 0.22.0's records); it is unreleased until
   the owner cuts a release, and a reply would name the fix commit on main.
 
+
+## 0.22.1: the cut's caged run (2026-12-13)
+
+The live arm the release procedure in CLAUDE.md asks of every cut: the
+key scenario's `live` mode, the only observer of the start-up window that
+`check.sh`'s 11-check preflight does not reach. One run, on the release
+tree: the keep18100 worktree at HEAD 8a829e42 with the cut's own edits
+uncommitted on it (16 files, 190 insertions, 28 deletions: version 0.22.1
+in the manifest and the model, the build stamps of the cut on 12 runtime
+files and model/build.mjs's `BUILD_FILES`, the CHANGELOG section dated
+2026-12-13, the README's status line, and the board). The tree's
+fingerprint, the sha256 of `git diff` followed by `git status
+--porcelain`, read 183c430b84f2fce555286d654d52f4b64599deb33ce7976af3310c641eeba46c
+before the run and the same after it, with HEAD unchanged; this section
+is the only edit made after.
+
+The command is the key-scenario half of the 0.22.0 cut's script, with a
+private scratch root: `flock -o -w 3600` on the heavy lock, `nice -n 10
+env -u DISPLAY -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u
+QT_QPA_PLATFORMTHEME -u OMARCHY_IPTV_HARNESS_DIR -u WAYLAND_SOCKET`, a
+short private XDG_RUNTIME_DIR and TMPDIR, `scripts/dev-harness/private-bus.sh
+<bus folder> 1500 scripts/dev-harness/key-scenario.sh live`, the scenario
+starting its own nested headless cage on that bus. The lock was free, so
+the scenario started at once. The crash journal read 6 before the run and
+6 after it. The console and the transcript, which holds the run whole, are
+kept with the lead's session records, not in the tree.
+
+| Run | Local time (CST) | Command | Result |
+|---|---|---|---|
+| K1 | 12:59:53-13:10:19 | `key-scenario.sh live`, in its own cage | **147 passed, 0 failed**, exit 0 (146 lettered checks and the floor line, "the scenario ran every check it has (146)"), shell arm 625.4 s; no FAIL or SKIP line; REPAIR (D-SRC-78) B45 to B49 passed, five of five; B44 `notice:none mixed:none files:26 off:none` (transcript key-20261213-125953-1138745) |
+
+The count is the one the round expected: lane C's live arm on the tree
+before the cut read 147 passed, 0 failed (key-20261213-032545-109052,
+620.4 s), and this run differs from it only by the cut's edits. B44 reads
+the cut's stamps as one build: the `build` verb names every runtime file
+at its row with no notice and nothing mixed (D-REL-16). Load average
+1.05 1.12 0.83 just after the run.
+
+Not measured by this run: anything on the owner's desktop, a real
+Hyprland session, a player with a window, or a shell already running when
+the update lands. It was not repeated, and it was not shown red here: the
+REPAIR segment's red run is lane C's `--only REPAIR --baseline c6d7d5ba`
+(15 passed, 5 failed: all five, in "D-SRC-78: the observed checks (lane C,
+2026-12-13)" above), and the other segments' are their own.
+
+## 0.22.1: the pre-cut review, and what was applied (2026-12-13)
+
+Three read-only reviewers judged the release tree beside the caged run
+above: the accuracy of the 0.22.1 notes against the board and the code,
+what ships (`git diff main` over the allowlist) against what the notes and
+the README say, and the release tree against `release.py build`'s
+refusals. None found a blocker. One apply lane then took into the
+documents every finding it could confirm, by reading the code and, for the
+migration, by calling the shipping model in node; it changed no runtime
+file. Its console, the model calls and the files as they stood before it
+are kept with the lead's session records, not in the tree.
+
+What changed, by document:
+
+- CHANGELOG.md, 0.22.1: what to do names `Updated` and the player
+  reopening once (a 0.22.0 player is another build: `player_build` reads
+  the manifest version and the part table, and both change); an older
+  version, or a shell still running one, clears a saved EPG address
+  needing repair as well as deleting a source; the `Loaded mid-update`
+  item gives the command; the srt sentence says a playlist on your local
+  network, not "on the network" (`_class_refusal` answers `local` for a
+  loopback channel of a playlist that is not local); `no usable key` joins
+  the list of what is still dropped; four cases, not three, in which a
+  guide setting from an old bar entry is not kept, the D-SRC-85 one
+  covering a usable bar guide address too (its reused-record branch never
+  asks whether the text is usable); the IPC `status` reply's
+  `activeNeedsRepair` and `repair: true`; D-STATE-17's cost; the race
+  card is a refused playlist's only, cited D-SRC-90 alone (D-SRC-84 reads
+  fixed); D-SRC-89 as a known limitation; `Saved source 2` and on.
+- README.md: the Settings passage and the Troubleshooting item that still
+  said a refused playlist from a pre-0.14 bar entry is removed under
+  `Bar setting removed` now say it is moved into Sources as a source
+  needing repair under `Bar setting moved`, and Troubleshooting gains that
+  card and the `not-kept` one; the repair paragraph no longer implies the
+  old label shows in the edit form, and says the label is numbered and
+  counts toward fifty; "0.22.0 did not do this" reads "from 0.16.0 to
+  0.22.0"; the status line says how 0.22.1 was checked and names the srt
+  change.
+- docs/STATUS.md: D-SRC-91 filed open at P4; the lead's calls J85 and J88
+  appended to D-STATE-16 and D-STATE-17; the cut's row names the commit it
+  is cut from, J79 beside J84, the open rows the notes now name, the
+  review and the caged count.
+- CLAUDE.md: the #18100 bracket records the owner's word on the cut.
+
+D-SRC-91, shown by calling the shipping `Model.mjs` in node (no shell,
+no harness): a first reconcile over a bar entry holding only
+`http://192.168.1.5./list.m3u`, migrating, keeps it for repair and sets
+the marker in memory; a second, before that marker has landed, with the
+playlist already seen and `http://epg.example.test/g.xml` now on the bar,
+plans `adoptUrl` false and `adoptEpg` true, and `adoptActiveSource`
+answers `epgWithInvalid` true, `keptEpg` false, the record's guide text
+still empty; `entryInputNotice("epgUrl", "invalid-pair")` is the card that
+says it "was removed with" the playlist. The same with a refused guide
+address (`http://10.0.0.1./g.xml`). And D-SRC-85 with a usable bar guide
+address over a record kept for repair whose own guide text differs:
+`epgNotKept` true, the record keeps its own. The service's wiring
+(`migrating` read from the landed state) was read, not run. Not shown red
+on another tree: no code changed, and 0.22.0 has no record kept for repair
+to reuse.
+
+## 0.22.1: the gate, the final read and what it changed (2026-12-13)
+
+The lead's gate on the release tree (keep18100 HEAD 8a829e42 with the cut's
+uncommitted edits, tree fingerprint f0ec9bab, TMPDIR /tmp/claude-1000/g244/t,
+23 bytes): rc 0, `check.sh: all green`, node 4525 checks with 0 failures,
+python 3522 tests, QML spec 115 passed; the fingerprint was the same after
+the run, and the crash journal read 6.
+
+Beside it, two read-only readers checked the notes, the README's changes,
+the planned reply on #18100 and the new verification request's body against
+the shipped code (calling `Model.mjs` in node, reading the rest). No
+blocker: every quoted string matched the code, and no fifth case was found
+in which a bar EPG setting is not kept. Applied to the notes and the README,
+all low or nit:
+
+- **The notes' "What to do" kept only half of 0.22.0's sentence on a
+  playing channel** (low): a channel that cannot be put back plays on in the
+  older player, or, for a player older than 0.20.0, is stopped, and an `srt`
+  channel this version refuses is stopped and told (Service-player.js, read).
+  Restored, and readers coming from 0.21.0 are sent to 0.22.0's steps.
+- **The `Loaded mid-update` advice dropped "or IPTV is missing from the
+  bar"** (low; D-REL-16 is open). Restored.
+- **A README sentence beside the changed migration passage said a waiting
+  bar playlist becomes the active source once Sources has room** (low): for
+  one the plugin cannot use, it becomes the active source only when no other
+  source is (shown by calling `adoptActiveSource` in node). Corrected.
+- **Nits in the notes**: the headline no longer reads as if removal ends a
+  refusal; the still-dropped list names a source needing repair whose key a
+  usable entry uses, and counts an emoji as two characters toward 4,096.
+
+The planned reply was corrected the same way: it now says the fix takes
+effect when the shell restarts (a shell still running 0.22.0, and a
+downgrade, erase at the next save), names both state readers, and gives the
+still-dropped list as the notes do. A second gate ran on the tree with these
+edits before the cut commit.

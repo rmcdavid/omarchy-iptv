@@ -626,6 +626,16 @@ or explicit removal." Every refusal on the network is unchanged.
     (b) above); a guide setting with no source to belong to (`no-source`,
     R21c); and a bar setting found after the migration (`retired`). The
     last two are unchanged and were never a validator's doing.
+    [2026-12-13, the 0.22.1 pre-cut review (the lead's call J92 under the
+    owner's standing authority of 2026-11-09): four cases, not three. (d) A
+    guide setting that reaches the bar entry after the migration has kept
+    the entry's refused playlist for repair and before its marker lands is
+    reported `invalid` from the guide's side, whose sentence says the
+    playlist was removed with it although it is kept, and is not kept
+    (D-SRC-91, open, P4; shipped as stated in 0.22.1). And case (a) holds
+    for a USABLE bar guide address too, when the record it would join is
+    one kept for repair whose guide slot holds other text (D-SRC-85's
+    reused-record branch asks no validator).]
 
 **The merge of a foreign write**
 
