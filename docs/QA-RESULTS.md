@@ -46299,3 +46299,62 @@ scans, the defect ledger, the board's staleness, the marketplace scan,
 metric guards, the helper and model regex guards, the trim shapes, the
 README notices, the SR register, double encoding, and the host citation,
 gate file scan, helper regex and stdlib tests.
+
+## The keep18100 verifiers' findings, settled (lane S3, 2026-12-13)
+
+Two verifiers read the settled head a5f8f696 and confirmed four findings;
+lane S3 reproduced all four on a5f8f696 before changing anything. Every run
+outside the desktop: no window, no player, no name looked up (literal
+addresses and `.test` names that are never resolved), HOME and every XDG
+folder pointed at scratch. Crash journal 6 before and 6 after.
+
+- D-STATE-15, the call J58 not met for one order (both verifiers' first
+  finding, one defect). The helper's first loop stopped at the fiftieth
+  usable record, so a record with the repair shape stored after it was
+  never a candidate and was dropped, credential and all, with no line
+  (verifier 1's case `repair-after-50-usable`: out 50, no stderr line).
+  Now the loop goes on past the cap: a usable record there is dropped
+  untold, as it always was, and one with the repair shape joins the
+  candidates, so pass 2 drops it at the cap with the existing key-only
+  line, in file order. What is kept is unchanged; the model stays silent
+  (J51). New test `StateRepairLinesTest.test_candidates_after_the_fiftieth_usable_record_are_told_by_key`,
+  by subprocess over a hand-made file of fifty usable records, a repair
+  record, a fifty-first usable record and a second repair record: red on
+  a5f8f696's helper (5 tests, 1 failure: no lines), green now (5 tests,
+  OK). Verifier 1's script re-run on the fixed tree prints
+  `dropped source c0000001 (invalid url)` for that case and nothing that
+  holds a secret.
+- D-STATE-14, the conflict card (verifier 2's fourth finding). When the
+  merge carried ours' guide text into the survivor, the sources conflict
+  still listed `epgUrl`, so the "Settings merged" card said the guide kept
+  the other program's version. Reproduced on the model: fields
+  `["epgUrl","key"]` for a carried usable address and for carried refused
+  text. Now `epgUrl` is left out of that conflict's fields when the guide
+  text was carried, and kept when the survivor kept its own. The second
+  card (the drop) and the journal line are unchanged. New node check
+  "D-STATE-14 (J55, lane S3)": red on a5f8f696's model (4525 checks, 1
+  failure, that one), green now (4525 checks, 0 failures). Read, not run
+  through Service.qml again: the service passes the model's conflicts to
+  `mergeConflictNotice` as it did in the verifier's run.
+- D-STATE-16, filed open (verifier 2's third finding). Reproduced in both
+  readers: a single file with two records of one usable address and the
+  pointer on the second loads with the pointer dangling (model
+  activeKeyOf ""; the helper's `state show` keeps activeKey naming the
+  dropped key), and the same file as the other program's write merges to
+  activeKey "" with the activeKey conflict. Not fixed: letting the pointer
+  follow the address at load, or carrying the guide address, changes what
+  a load keeps and shows, which is beyond the calls J45 to J65 (lane S3's
+  call J74, for the lead to overturn).
+
+Rule 15, siblings. Searched both readers for a loop that stops at
+MAX_SOURCES before the repair shape is asked: the helper's
+normalize_state was the only one (Model.parseState's loop stops at the cap
+too, but the model is silent by J51 and keeps the same set). Searched
+mergeForeignState for every conflict pushed with `recordFieldsDiffering`
+(four sites): the other three compare the base or ours with theirs' record
+that is kept whole, so no field there is carried; cleared.
+
+Evidence: the settle's s3 folder beside the round's workflow scripts
+(`f4-conflict.mjs` and its outputs before and after, `f3-dup-pointer.mjs`,
+`j58-s3-red.log`, `j58-s3-green.log`, `node-red.log`, `node-green.log`,
+`j58-lines-v1-fixed.out`, `gate.log`).

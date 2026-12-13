@@ -1133,7 +1133,11 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-115}
 # names (docs/QA-RESULTS.md, "The keep18100 review's defects, settled
 # (lane S1, 2026-12-13)" and "The keep18100 review's test gaps and comments,
 # settled (lane S2, 2026-12-13)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4524}
+# 4524 -> 4525 on 2026-12-13 (lane S3 of the keep18100 settle): the
+# same-address drop's conflict names the guide only when it was not carried
+# (D-STATE-14). Red on a5f8f696's model, 1 failure (docs/QA-RESULTS.md,
+# "The keep18100 verifiers' findings, settled (lane S3, 2026-12-13)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4525}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2059,7 +2063,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4524}
 # shared fixture's update rows through the helper's `state source update`
 # (F-GATE-39). Red on the old helper or on the mutation each names (the
 # same two sections of docs/QA-RESULTS.md).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3521}
+# 3521 -> 3522 on 2026-12-13 (lane S3 of the keep18100 settle): a record
+# kept for repair stored after the fiftieth usable record draws its
+# key-only drop line (D-STATE-15). Red on a5f8f696's helper, 1 failure (the
+# lane S3 section of docs/QA-RESULTS.md).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3522}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
