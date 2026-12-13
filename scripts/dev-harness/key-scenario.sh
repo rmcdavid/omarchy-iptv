@@ -768,7 +768,10 @@
 # `BUILD` (B44: the plugin's `build` verb once the guide has opened and the
 # bar resolved, D-REL-16, counted in every full run; it seeds its own state,
 # and it stands alone: `--only BUILD` 16 passed, 0 failed, lane-l3cage,
-# 2026-11-25);
+# 2026-11-25), and `REPAIR` (B45 to B49: a saved source a validator refuses,
+# kept for repair across a start, a save, the guide, a switch, a removal and
+# a repair, D-SRC-78, counted in every full run; it seeds its own state and
+# stands alone: `--only REPAIR` on 2026-12-13, lane C of keep18100);
 # nothing else is accepted: a segment that leans on an earlier one's state
 # cannot be cut loose by a flag without being checked, so a new name is
 # added only with a run that shows it stands alone. A full run is untouched
@@ -843,7 +846,7 @@ BASELINE=""; TREE=""; ONLY=""
 while (( $# )); do
   case $1 in
     --only)
-      [[ ${2:-} == "" || ${2:-} == -* ]] && { echo "--only needs a segment list (A, B19, PRUNE, PRIVATE, comma separated), and got '${2:-}'" >&2; exit 2; }
+      [[ ${2:-} == "" || ${2:-} == -* ]] && { echo "--only needs a segment list (A, B19, PRUNE, PRIVATE, BUILD, REPAIR, comma separated), and got '${2:-}'" >&2; exit 2; }
       ONLY=$2; shift ;;
     --baseline)
       [[ ${2:-} == "" || ${2:-} == -* ]] && { echo "--baseline needs a git ref, and got '${2:-}'" >&2; exit 2; }
@@ -893,12 +896,12 @@ TREE_LINE="== tree $ROOT ($(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null ||
 # F-HARNESS-49: --only, refused above the transcript like the other levers.
 # How many lettered checks each selectable block holds (its ck lines, which
 # tests/test_key_scenario_only.py counts between the block's markers).
-declare -A ONLY_CHECKS=([A]=2 [B19]=1 [PRUNE]=1 [PRIVATE]=2 [BUILD]=1)
+declare -A ONLY_CHECKS=([A]=2 [B19]=1 [PRUNE]=1 [PRIVATE]=2 [BUILD]=1 [REPAIR]=5)
 if [[ -n $ONLY ]]; then
   [[ $MODE == check-tree ]] && { echo "--only selects shell-arm segments; check-tree runs the instrument arm alone" >&2; exit 2; }
   IFS=, read -r -a only_names <<<"$ONLY"
   for seg in "${only_names[@]}"; do
-    [[ -n $seg && -n ${ONLY_CHECKS[$seg]:-} ]] || { echo "--only: '$seg' is not a selectable segment (A, B19, PRUNE, PRIVATE, BUILD)" >&2; exit 2; }
+    [[ -n $seg && -n ${ONLY_CHECKS[$seg]:-} ]] || { echo "--only: '$seg' is not a selectable segment (A, B19, PRUNE, PRIVATE, BUILD, REPAIR)" >&2; exit 2; }
   done
   unset seg only_names
 fi
@@ -1276,6 +1279,10 @@ parked_is() {
 # (HarnessLib.pointerStateOf's entryInputReports; NOFIELD on a tree without).
 reports() { qa_json_field "','.join(r['setting'] + ':' + r['reason'] for r in d['entryInputReports']) or '-'" "$(ipc pointerState)"; }
 n_reports() { qa_json_field "len(d['entryInputReports'])" "$(ipc pointerState)"; }
+# D-SRC-82 (lane C of keep18100, 2026-12-13): yes when the one record in
+# state.json holding the bar's guide URL $EPG holds the refused playlist
+# $BAD -- the pair the migration kept for repair (K1, B40) -- else no.
+kept_pair() { sj "'yes' if [s.get('url') for s in d['sources'] if s.get('epgUrl') == '$EPG'] == ['$BAD'] else 'no'"; }
 # The notification SINK: the stand-in omarchy-notification-send that
 # shell_arm puts in front of PATH appends its argv to this file, one line a
 # notification. Counted by the refusal's replace id (74016), never read for
@@ -2250,6 +2257,15 @@ shell_arm() {
   # an unusable playlist is told WITH it, one notice, `playlistUrl:invalid-pair`
   # (until R29d `epgUrl:no-source,playlistUrl:invalid`, two); the loop
   # window and the strip are unchanged.
+  # D-SRC-82 (2026-12-12, lane A2 of keep18100; re-levelled here by lane C,
+  # 2026-12-13): the migration KEEPS a refused playlist -- a record kept for
+  # repair holding the text it read as `url` and the guide URL beside it as
+  # `epgUrl` -- and reports it `kept` ("Bar setting moved"), so the guide
+  # URL IS in the file now, on that record and on no other (`kept:`). Both
+  # still leave the stored entry, and the cycle must still settle. Before:
+  # `reports:playlistUrl:invalid-pair file:no on:none`, which every run of
+  # 2026-12-12 read on c6d7d5ba's code (key-20261212-134112-3121963).
+  # (kept_pair, defined beside reports(), reads that record.)
   loop_window() {
     local w0 t0 w1 t1
     sleep 2
@@ -2264,21 +2280,21 @@ shell_arm() {
   seed ""
   start_shell --playlist "$BAD" --epg "$EPG" --source-key "" || true
   verdict=$(loop_window)
-  ck "K1 the lagging host with a refused playlistUrl beside a guide URL with no source SETTLES (at most 2 entry writes and 50 CPU ticks in 5 s), both reported once, both off the stored entry, the guide URL nowhere in the file (R21c)" \
-     "$verdict host:$(qa_json_field "d['host']" "$(ipc hostEntry)") playlistUrl:$(stored_has playlistUrl) epgUrl:$(stored_has epgUrl) reports:$(reports) file:$(infile) on:$(epg_on)" \
-     "settled host:lag playlistUrl:no epgUrl:no reports:playlistUrl:invalid-pair file:no on:none"
+  ck "K1 the lagging host with a refused playlistUrl beside a guide URL with no source SETTLES (at most 2 entry writes and 50 CPU ticks in 5 s), reported once as kept, both off the stored entry, and the pair kept in the file on one record kept for repair (R21c; D-SRC-82)" \
+     "$verdict host:$(qa_json_field "d['host']" "$(ipc hostEntry)") playlistUrl:$(stored_has playlistUrl) epgUrl:$(stored_has epgUrl) reports:$(reports) file:$(infile) kept:$(kept_pair)" \
+     "settled host:lag playlistUrl:no epgUrl:no reports:playlistUrl:kept file:yes kept:yes"
   seed ""
   start_shell --host echo --playlist "$BAD" --epg "$EPG" --source-key "" || true
   verdict=$(loop_window)
-  ck "K2 the echoing host with the same entry settles too (control: the echo host settled on a bare value on every tree), both reported once and off the stored entry" \
+  ck "K2 the echoing host with the same entry settles too (control: the echo host settled on a bare value on every tree), reported once as kept and off the stored entry (D-SRC-82)" \
      "$verdict host:$(qa_json_field "d['host']" "$(ipc hostEntry)") playlistUrl:$(stored_has playlistUrl) epgUrl:$(stored_has epgUrl) reports:$(reports)" \
-     "settled host:echo playlistUrl:no epgUrl:no reports:playlistUrl:invalid-pair"
+     "settled host:echo playlistUrl:no epgUrl:no reports:playlistUrl:kept"
   seed ""
   start_shell --host echo --playlist "  $BAD " --epg "$EPG" --source-key "" || true
   verdict=$(loop_window)
-  ck "K3 the echoing host with the refused value WRAPPED IN WHITESPACE (as \`omarchy bar set\` stores it) settles, and the refused credential leaves the stored entry once reported" \
+  ck "K3 the echoing host with the refused value WRAPPED IN WHITESPACE (as \`omarchy bar set\` stores it) settles, and the refused credential leaves the stored entry once reported (as kept, D-SRC-82)" \
      "$verdict host:$(qa_json_field "d['host']" "$(ipc hostEntry)") playlistUrl:$(stored_has playlistUrl) epgUrl:$(stored_has epgUrl) reports:$(reports)" \
-     "settled host:echo playlistUrl:no epgUrl:no reports:playlistUrl:invalid-pair"
+     "settled host:echo playlistUrl:no epgUrl:no reports:playlistUrl:kept"
 
   echo "== Z: whitespace-wrapped values after the marker are refused the way any value is, compared the way adoption compares (R18a, R21b; the round-7 data-loss lens's P1-A) ($(elapsed) s)"
   # Lifted from the lens's resurrect-child.sh and loop-child.sh MODE=badws.
@@ -2498,6 +2514,99 @@ print("notice:%s mixed:%s files:%d off:%s" % (b.get("notice") or "none", ",".joi
   stop_shell
   rm -f "$STATE"
   fi   # --only BUILD ends
+
+  if seg_on REPAIR; then   # --only REPAIR begins
+  echo "== REPAIR (B45-B49): a saved source a validator refuses, kept for repair across a start, a save, the guide, a switch, a removal and a repair (D-SRC-78; lane C of keep18100's K1 to K4) ($(elapsed) s)"
+  # The seeds are the shared fixture's (tests/fixtures/state-repair.json,
+  # read from THIS script's tree, so a --baseline export that predates the
+  # fixture is seeded the same): case 1, the maintainer's finding on #18100
+  # -- the stored active source is an IPv4 literal followed by a dot,
+  # beside a favourite -- written as the file text the reader suites read,
+  # with the migration marker a migrated install carries (the bar entry is
+  # its mirror, --source-key at the same key). Nothing here is looked up:
+  # the kept address is never fetched, and the repair's address is the
+  # local fixture C.
+  R_FX="$HERE/../../tests/fixtures/state-repair.json"
+  R_KEY=bbbbbbbb
+  R_URL=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["cases"][0]["stored"]["sources"][0]["url"])' "$R_FX")
+  # $1 "case1" (the case, marked migrated) or "beside" (seed's A and C, A
+  # active, with case 1's record appended and no favourite: a working
+  # source beside one kept for repair, so the guide has a row to favourite).
+  repair_seed() {
+    seed "$KA" migrated
+    python3 -I -c 'import json, sys
+fx = json.load(open(sys.argv[1]))
+case = fx["cases"][0]["stored"]
+if sys.argv[3] == "case1":
+    out = dict(case)
+    out["entryMigrated"] = True
+else:
+    out = json.load(open(sys.argv[2]))
+    out["sources"].append(case["sources"][0])
+open(sys.argv[2], "w").write(json.dumps(out, indent=2) + "\n")' "$R_FX" "$STATE" "$1"
+    chmod 0600 "$STATE"
+  }
+  # What state.json holds of the record kept for repair, and the pointer.
+  repair_file() { sj "'url:%s epg:%s active:%s favorites:%d' % (next((s['url'] == '$R_URL' and 'kept' or 'changed' for s in d['sources'] if s.get('key') == '$R_KEY'), 'gone'), next((repr(s.get('epgUrl')) for s in d['sources'] if s.get('key') == '$R_KEY'), '-'), d.get('activeKey', 'NOFIELD') or 'none', len(d.get('favorites') or []))"; }
+
+  repair_seed case1
+  start_shell --playlist none --source-key "$R_KEY" || true
+  wait_settled || true
+  ck "B45 K1 (D-SRC-78, #18100): a start over a state.json whose active source a validator now refuses leaves the file's record and pointer as they were -- its address, its empty guide address and the active key -- and the favourite with them; before: the start dropped the record" \
+     "$(repair_file)" "url:kept epg:'' active:$R_KEY favorites:1"
+  st=$(h plugin-ipc status 2>/dev/null)
+  ipc open '{}' >/dev/null; sleep 0.8
+  gs=$(ipc state)
+  sw=$(ipc switchSource "$R_KEY")
+  want_title=$(node -e 'process.stdout.write(require(process.argv[1]).REPAIR_HEAD_TITLE || "none")' "$(qa_model_files "$PLUGIN_ROOT" | head -n 1)" 2>/dev/null)
+  want_prose=$(node -e 'process.stdout.write(require(process.argv[1]).REPAIR_FORM_PROSE || "none")' "$(qa_model_files "$PLUGIN_ROOT" | head -n 1)" 2>/dev/null)
+  ck "B46 K2 (D-SRC-78, S15): status lists the source kept for repair by its key and fixed label with no host and says so, and the active source needs repair; the guide opens on the repair head and prose (Model.REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE); a switch to it answers needs_repair" \
+     "$(qa_json_field "'row:%s label:%s host:%s repair:%s needs:%s' % (([s['key'] for s in d.get('sources', []) if s.get('key') == '$R_KEY'] or ['none'])[0], next((s.get('label') for s in d.get('sources', []) if s.get('key') == '$R_KEY'), '-'), next((repr(s.get('host')) for s in d.get('sources', []) if s.get('key') == '$R_KEY'), '-'), next((s.get('repair') for s in d.get('sources', []) if s.get('key') == '$R_KEY'), '-'), d.get('activeNeedsRepair', 'NOFIELD'))" "$st") title:$([[ $(qa_json_field "d['guide']['emptyTitle']" "$gs") == "$want_title" ]] && echo repair || echo other) prose:$([[ $(qa_json_field "d['guide']['emptyProse']" "$gs") == "$want_prose" ]] && echo repair || echo other) switch:$(qa_json_field "d['code']" "$sw")" \
+     "row:$R_KEY label:Saved source host:'' repair:True needs:True title:repair prose:repair switch:needs_repair"
+  ipc close >/dev/null
+  # K4: the repair, as the form's address edit asks it (updateSource with a
+  # usable playlist address). The probe reads the local fixture C; on its
+  # success the record kept for repair is replaced by one valid record
+  # under a new key, which is active.
+  up=$(ipc updateSource "$R_KEY" "{\"playlistUrl\": \"$C\"}")
+  for ((i = 0; i < 100; i++)); do
+    [[ $(sj "sum(1 for s in d['sources'] if s.get('url') == '$C')") == 1 && $(sj "sum(1 for s in d['sources'] if s.get('key') == '$R_KEY')") == 0 ]] && break
+    sleep 0.1
+  done
+  wait_settled || true
+  ck "B48 K4 (D-SRC-78, S14): the repair -- an address edit to a usable playlist -- probes, and on success state.json holds one valid record for the new address under a NEW key, active, and no record kept for repair" \
+     "edit:$(qa_json_field "d['ok']" "$up") $(sj "'records:%d new:%s active:%s repair:%d' % (len(d['sources']), next((('yes' if s['key'] != '$R_KEY' and s['key'] == d.get('activeKey') else 'no') for s in d['sources'] if s.get('url') == '$C'), 'none'), 'new' if d.get('activeKey') not in ('', None, '$R_KEY') else (d.get('activeKey') or 'none'), sum(1 for s in d['sources'] if s.get('key') == '$R_KEY'))")" \
+     "edit:true records:1 new:yes active:new repair:0"
+  stop_shell
+
+  # K3: the removal, of the active source kept for repair.
+  repair_seed case1
+  start_shell --playlist none --source-key "$R_KEY" || true
+  wait_settled || true
+  rm_res=$(ipc removeSource "$R_KEY")
+  for ((i = 0; i < 60; i++)); do [[ $(repair_file) == url:gone* ]] && break; sleep 0.1; done
+  wait_settled || true
+  ck "B47 K3 (D-SRC-78): removing the active source kept for repair removes its record from state.json and clears the pointer" \
+     "remove:$(qa_json_field "d['ok']" "$rm_res") $(repair_file)" "remove:true url:gone epg:- active:none favorites:1"
+  stop_shell
+
+  # K1, the save half: a source kept for repair beside a working one, and
+  # a favourite toggled in the guide, which saves the state.
+  repair_seed beside
+  start_shell --playlist none --source-key "$KA" || true
+  wait_for true 20 pf "['dirsReady']" >/dev/null || true
+  wait_settled || true
+  before=$(repair_file)
+  ipc open '{}' >/dev/null; sleep 0.8
+  ipc favorite >/dev/null
+  for ((i = 0; i < 60; i++)); do [[ $(sj "len(d.get('favorites') or [])") == 1 ]] && break; sleep 0.1; done
+  wait_settled || true
+  ipc close >/dev/null
+  ck "B49 K1 (D-SRC-78): beside a working source, a record kept for repair survives the start and a save the guide makes (a favourite toggled): state.json still holds it, its address unchanged; before: the first save wrote it away" \
+     "start:$before save:$(repair_file)" "start:url:kept epg:'' active:$KA favorites:0 save:url:kept epg:'' active:$KA favorites:1"
+  stop_shell
+  rm -f "$STATE"
+  fi   # --only REPAIR ends
 
   if seg_on A; then   # --only A begins
   echo "== A: the in-app add after a CLI epgUrl was refused, through the harness addSource verb (R21b; R17b's and R18d's rig) ($(elapsed) s)"
@@ -3717,6 +3826,12 @@ json.dump(d, open(sys.argv[1], "w"))' "$STATE" "$KA" "$AOWN"
   # playlist's. Now the guide URL goes WITH the playlist: one card naming the
   # pair (no URL), A keeps its own, and both leave the entry once the
   # marker's write has landed.
+  # D-SRC-82 (2026-12-12; re-levelled by lane C of keep18100, 2026-12-13):
+  # the pair is KEPT, not removed -- one record kept for repair holding the
+  # refused playlist and the bar's guide URL, A still active with its own
+  # -- and the one card says so ("Bar setting moved", `kept`). Before:
+  # `pair:1 file:no reports:playlistUrl:invalid-pair` on c6d7d5ba
+  # (key-20261212-134112-3121963).
   : >"$NOTIFY_LOG"
   seed "$KA"
   python3 -c 'import json, sys
@@ -3727,9 +3842,9 @@ json.dump(d, open(sys.argv[1], "w"))' "$STATE" "$KA" "$AOWN"
   chmod 0600 "$STATE"
   start_shell --playlist "$BAD" --epg "$EPG" --source-key "$KA" || true
   wait_for true 15 landed >/dev/null 2>&1; wait_for no 10 stored_has epgUrl >/dev/null 2>&1; sleep 0.5
-  ck "B40 R29d: an UNUSABLE bar playlist with a guide URL beside it, A active with its OWN guide URL -- A keeps its own (the guide URL is never adopted onto it), ONE card names the pair with no URL, the guide URL is nowhere in the file, and both leave the entry once the marker has landed" \
-     "a-epg:$(epg_of "$KA") active:$([[ $(svc "['activeSourceKey']") == "$KA" ]] && echo A || echo other) entry:$(stored_has playlistUrl)/$(stored_has epgUrl) marker:$(landed) cards:$(qa_count ' 74016 ' "$NOTIFY_LOG") pair:$(qa_count ' 74016 Bar setting removed playlistUrl in the bar settings was not a usable URL and was removed, with the epgUrl beside it' "$NOTIFY_LOG") url-in-notice:$(qa_count '://' "$NOTIFY_LOG") file:$(python3 -c 'import sys; print("yes" if sys.argv[2] in open(sys.argv[1]).read() else "no")' "$STATE" "$EPG" 2>/dev/null || echo NOFILE) reports:$(reports)" \
-     "a-epg:own active:A entry:no/no marker:true cards:1 pair:1 url-in-notice:0 file:no reports:playlistUrl:invalid-pair"
+  ck "B40 R29d: an UNUSABLE bar playlist with a guide URL beside it, A active with its OWN guide URL -- A keeps its own (the guide URL is never adopted onto it), ONE card says the pair was moved, with no URL, the pair is kept on one record kept for repair, and both leave the entry once the marker has landed (D-SRC-82)" \
+     "a-epg:$(epg_of "$KA") active:$([[ $(svc "['activeSourceKey']") == "$KA" ]] && echo A || echo other) entry:$(stored_has playlistUrl)/$(stored_has epgUrl) marker:$(landed) cards:$(qa_count ' 74016 ' "$NOTIFY_LOG") moved:$(qa_count ' 74016 Bar setting moved playlistUrl in the bar settings was not a usable URL. It was moved into Sources, with the epgUrl beside it' "$NOTIFY_LOG") url-in-notice:$(qa_count '://' "$NOTIFY_LOG") kept:$(kept_pair) reports:$(reports)" \
+     "a-epg:own active:A entry:no/no marker:true cards:1 moved:1 url-in-notice:0 kept:yes reports:playlistUrl:kept"
   stop_shell
 
   # B37: R27c (D-SRC-41) -- the probe commit re-checks the cap. 49 records,
@@ -3868,7 +3983,8 @@ instrument
 # init_pids scoped to this run), which also takes check-tree 10 -> 11;
 # 138 on 2026-10-27, D-SRC-69: B41, the PRUNE rig turned into a check;
 # 140 on 2026-11-14, D-SINK-103: B42 and B43, the PRIVATE segment;
-# 141 on 2026-11-25, D-REL-16: B44, the BUILD segment.)
+# 141 on 2026-11-25, D-REL-16: B44, the BUILD segment;
+# 146 on 2026-12-13, D-SRC-78: B45 to B49, the REPAIR segment.)
 # Every assertion is one `ck "<letter><n> ...` line, none in a loop; the
 # probe's fallback `fail` lines replace the seven I lines one for one when
 # the probe does not run, so the count holds either way; the definition of
@@ -3878,7 +3994,7 @@ instrument
 if [[ $MODE == check-tree ]]; then
   EXPECTED_CHECKS=11
 else
-  EXPECTED_CHECKS=141
+  EXPECTED_CHECKS=146
 fi
 # F-HARNESS-49: a PARTIAL run's floor is the instrument arm, the selected
 # blocks and P1, P2, T1 -- its own, never the full one, and never lowered
