@@ -186,7 +186,8 @@
           // D-SINK-48: new keys are random, so the probe's own key is
           // handed back and kept while it is free -- the probe's folder IS the
           // source's cache.
-          newKey = Model.allocateSourceKey(st.sources, pending.url, pending.key)
+          // D-SRC-78 (S7): never a key a source kept for repair holds.
+          newKey = Model.allocateSourceKey(Model.sourceKeyHolders(st), pending.url, pending.key)
           var record = pending
           if (newKey !== pending.key) {
             record = {}
@@ -358,6 +359,11 @@
     // that does not validate, are reported and stripped -- never held.
     if (out.noSourceEpg) root.reportEntryInput("epgUrl", "no-source")
     if (out.refusedEpg) root.reportEntryInput("epgUrl", "invalid")
+    // D-SRC-82: a refused value the migration KEPT -- the playlist as a
+    // source that needs repair, or the guide URL beside the active source --
+    // is told once, as kept, never as removed.
+    if (out.keptForRepair) root.reportEntryInput("playlistUrl", "kept")
+    if (out.keptEpg) root.reportEntryInput("epgUrl", "kept")
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.
@@ -425,7 +431,10 @@
     // or a URL over the 2,048 cap), rule 5 treats whole URLs as secrets, and
     // the plugin has already reported it.
     if (out.writeEntry) {
-      var key = out.key
+      // D-SRC-78 (S8): the stored key, a source kept for repair included;
+      // out.key answers "" for one, and a mirror written from it would clear
+      // the user's pointer.
+      var key = out.mirrorKey
       // The root builds the deferred call (persistActiveLater): a closure
       // made in this file and handed to Qt.callLater can take the engine
       // down if the Service is deleted before it runs (D-REL-15).
@@ -1531,7 +1540,9 @@
       console.warn("omarchy-iptv: logo setting written alone; the bar entry's source keys are left as they are (" + mode.reason + ")")
       return root.writeOwnedEntry({ showLogos: want }, "logo setting", false, true)
     }
-    return root.writeOwnedEntry({ sourceKey: root.activeSourceKey, showLogos: want }, "logo setting", false)
+    // D-SRC-78 (S8): the stored key, a source kept for repair included, so
+    // a logo toggle never clears the bar's mirror of the user's pointer.
+    return root.writeOwnedEntry({ sourceKey: Model.storedActiveKeyOf(root.userState), showLogos: want }, "logo setting", false)
   }
 
   // Drain the queue. Without this a second mark raised while the first was

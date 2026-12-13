@@ -3353,11 +3353,13 @@ Item {
         // R19d (D-SRC-18): a mirror a failed save withheld is paid by the first
         // save that lands with nothing else outstanding -- deferred, never from
         // inside the FileView's own signal, and for the key active THEN.
+        // D-SRC-78 (S8): the STORED key, so a pointer naming a source kept
+        // for repair is mirrored as it is rather than cleared.
         if (Model.owedMirrorAction({ owed: root.entryMirrorOwed, pendingKey: root.pendingEntryKey,
                                      savePending: root.stateSavePending, savesInFlight: root.stateSavesInFlight,
                                      saveFailed: root.stateSaveFailed }) === "rewrite") {
           root.entryMirrorOwed = false
-          Qt.callLater(function() { root.persistActive(root.activeSourceKey) })
+          Qt.callLater(function() { root.persistActive(Model.storedActiveKeyOf(root.userState)) })
         }
       } finally {
         root.stateInHandler = root.stateInHandler - 1

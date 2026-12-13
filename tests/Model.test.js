@@ -11335,14 +11335,20 @@ checkCall("F1: mergeForeignState -- the migration's record dropped at the cap: n
   }, [["adopt", true, true, true], ["adopt", false], ["migrate", false, false], ["migrate", false, false],
       [true, true, true, null, true, true, 50, true, false], [true, true, false, true, PAIR, false],
       [true, true, null]])
-  checkCall("D-SRC-64: the pair and the marker never coexist -- a parked pair whose playlist turns out unusable at the retry is refused, reported as invalid, the marker set and the pair DROPPED (never silently kept); a non-migrating call over a state that somehow holds both drops the pair", () => {
+  // [2026-12-12, D-SRC-82 (S20; the lead's call J46 under the owner's
+  // standing authority of 2026-11-09): this pinned the erasure -- the parked
+  // pair refused at the retry was reported, the marker set and the pair
+  // dropped, so the address left the state with nothing holding it. It is
+  // KEPT now, as a record kept for repair holding both texts; the pair and
+  // the marker still never coexist.]
+  checkCall("D-SRC-64, D-SRC-82: the pair and the marker never coexist -- a parked pair whose playlist turns out unusable at the retry lands as a record kept for repair holding both texts (nothing reported as invalid), the marker set and the pair dropped (never silently kept, never erased); a non-migrating call over a state that somehow holds both drops the pair", () => {
     const junk = Model.withMigrationPending(Model.cloneState(full50, { sources: full50.sources.slice(1), activeKey: full50.sources[2].key }), { playlistUrl: "ftp://u:zpass@h.test/x", epgUrl: EP })
     const out = Model.adoptActiveSource(junk, { playlistUrl: "", epgUrl: "", sourceKey: "" }, 999, "", { adoptUrl: true, adoptEpg: true, migrating: true })
     const both = Model.cloneState(Model.withEntryMigrated(full50), { migrationPending: PAIR })
     const over = Model.adoptActiveSource(both, { playlistUrl: "", epgUrl: "", sourceKey: "" }, 999, "", { migrating: false })
-    return [out.invalid && out.invalid.code, out.epgWithInvalid, out.marked, Model.entryMigratedOf(out.state), Model.migrationPendingOf(out.state), out.key === full50.sources[2].key,
+    return [out.invalid && out.invalid.code, out.epgWithInvalid, out.keptForRepair, (out.state.repairSources || []).map(r => [r.url, r.epgUrl]), out.marked, Model.entryMigratedOf(out.state), Model.migrationPendingOf(out.state), out.key === full50.sources[2].key,
             Model.migrationPendingOf(both) !== null, Model.migrationPendingOf(over.state), over.changed]
-  }, ["scheme", true, true, true, null, true, true, null, true])
+  }, [null, false, true, [["ftp://u:zpass@h.test/x", EP]], true, true, null, true, true, null, true])
   checkCall("D-SRC-64: mergeForeignState -- ours' pair stands over theirs and the base; the migration held AGAIN (\"full\" or \"changed\") re-parks the pair from the record it dropped (its url and epgUrl), so the retry has an input although the entry is empty; a pair ours dropped because it LANDED is gone though base and theirs still carry it; theirs' pair is kept only when the base had none", () => {
     const base = Model.cloneState(full50, { sources: full50.sources.slice(1), activeKey: full50.sources[3].key })
     const mig = { key: "0abc0001", url: PL, epgUrl: EP, kind: "http", label: "new", labelCustom: false, origin: "cli", addedAt: 9, lastUsed: 9, fetchedAt: 0, channelCount: 0, groupCount: 0 }
@@ -13242,16 +13248,21 @@ checkCall("D-SINK-19 migration 6: an activeKey naming a source that no longer ex
           viaUrl.key, viaUrl.added, viaUrl.state.sources.length]
 }, ["", true, "", 1, "42839dd5", "42839dd5", DRAWN_KEY, DRAWN_KEY, 2])
 
-checkCall("D-SINK-19 migration: an empty install stays empty, and an INVALID URL at the migration leaves the active source alone (D16)", () => {
+// [2026-12-12, D-SRC-82: an INVALID URL at the migration was reported (D16)
+// and then stripped from the entry: erased. It is kept for repair now, the
+// over-long one cut where the migration reads every value (2,049 units, R15
+// of the round's specification); the active source is still left alone.]
+checkCall("D-SINK-19 migration, D-SRC-82: an empty install stays empty, and an INVALID URL at the migration is kept for repair and leaves the active source alone", () => {
   const empty = Model.adoptActiveSource(Model.emptyState(), { playlistUrl: "", epgUrl: "", sourceKey: "" }, 1000, "")
   const bad = Model.adoptActiveSource(oldShape([srcSecond]), { playlistUrl: "ftp://h.test/x.m3u", epgUrl: "", sourceKey: "" }, 1000, "", MIG)
   const tooLong = Model.adoptActiveSource(oldShape([srcSecond]), { playlistUrl: "http://h.test/" + new Array(2100).join("a"), epgUrl: "", sourceKey: "" }, 1000, "", MIG)
+  const kept = st => (st.repairSources || []).map(r => r.url.length)
   return [empty.key, empty.changed, empty.invalid,
-          bad.key, bad.invalid.code, bad.state.sources.length,
-          tooLong.invalid.code,
+          bad.key, bad.invalid, bad.keptForRepair, bad.state.sources.length, (bad.state.repairSources || []).map(r => r.url),
+          tooLong.invalid, kept(tooLong.state),
           // a state with an active source is NOT cleared by a bad value
           Model.adoptActiveSource(oldShape([srcSecond], "42839dd5"), { playlistUrl: "ftp://h.test/x", epgUrl: "", sourceKey: "" }, 1000, "", MIG).key]
-}, ["", false, null, "", "scheme", 1, "too_long", "42839dd5"])
+}, ["", false, null, "", null, true, 1, ["ftp://h.test/x.m3u"], null, [Model.MAX_SOURCE_URL + 1], "42839dd5"])
 
 checkCall("D-SINK-19 migration: whatever the route in, the entry written afterwards carries the key and no URL", () => {
   // The migration is only finished when the credential is OUT of the host's
@@ -13349,7 +13360,10 @@ checkCall("R1: a forced reconcile at the migration over an unseen URL adopts; ov
 // R1's order, every step and every refusal, from the shared fixture.
 function fixtureState(keys, activeKey, c) {
   const recs = keys.map(k => Object.assign({ key: k, kind: "http", label: k, labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 }, activeKeyFixture.records[k]))
+  // D-SRC-78: `fill` usable records more (keys f0000000 up), and a parked pair.
+  for (let i = 0; c && i < (c.fill || 0); i++) recs.push({ key: "f" + i.toString(16).padStart(7, "0"), url: "http://fill" + i + ".example.test/l.m3u", epgUrl: "", kind: "http", label: "fill" + i, labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 })
   const doc = { version: 2, cacheLayout: 2, sources: recs }
+  if (c && c.pending) doc.migrationPending = c.pending
   if (c && c.migrated) doc.entryMigrated = true
   const st = Model.parseState(JSON.stringify(doc))
   return Model.cloneState(st, { activeKey: activeKey })
@@ -13367,11 +13381,19 @@ checkCall("R1/R4/R21: adoptActiveSource over every `adopt` case of the shared fi
     const active = Model.findSource(out.state.sources, out.key)
     // `migrated` read back through the file text the service would save (the
     // state's own whitelist, R21a)
+    // D-SRC-78 / D-SRC-82: the facts of the stored pointer, the mirror and the
+    // records kept for repair are read off the result and the state, never
+    // through a name the lane's base lacks, so the old code is red on what it
+    // DOES (the pointer cleared, the address dropped), not on a symbol.
     const facts = { key: out.key, adoptedUrl: out.adoptedUrl, adoptedEpg: out.adoptedEpg, added: out.added,
                     invalid: out.invalid ? out.invalid.code : null, moved: out.moved, changed: out.changed,
                     writeEntry: out.writeEntry, sources: out.state.sources.length,
                     epgOnActive: active ? String(active.epgUrl) : "", refusedEpg: out.refusedEpg, noSourceEpg: out.noSourceEpg,
-                    epgWithInvalid: out.epgWithInvalid, marked: out.marked, migrated: Model.entryMigratedOf(Model.parseState(JSON.stringify(out.state))) }
+                    epgWithInvalid: out.epgWithInvalid, marked: out.marked, migrated: Model.entryMigratedOf(Model.parseState(JSON.stringify(out.state))),
+                    mirrorKey: out.mirrorKey, storedKey: Model.activeKeyText(out.state.activeKey), keptForRepair: out.keptForRepair, keptEpg: out.keptEpg,
+                    full: out.full, pending: Model.migrationPendingOf(out.state),
+                    repairs: (out.state.repairSources || []).map(r => [r.key, r.url, r.epgUrl]),
+                    epgKeptOnActive: active && active.epgUrlKept !== undefined ? String(active.epgUrlKept) : "" }
     // In the fixture's own key order, so the comparison is about values.
     const got = {}
     Object.keys(c.want).forEach(k => { got[k] = facts[k] })
@@ -13411,9 +13433,110 @@ checkCall("R3: removeSource over every `remove` case of the shared fixture", () 
   return activeKeyFixture.remove.map(c => {
     const st = fixtureState(c.keys, c.activeKey)
     const out = Model.removeSource(st, c.remove)
-    return c.name + ": " + JSON.stringify({ ok: out.removed !== null, activeKey: out.state.activeKey, resolved: Model.activeKeyOf(out.state), count: out.state.sources.length })
+    return c.name + ": " + JSON.stringify({ ok: out.removed !== null, activeKey: out.state.activeKey, resolved: Model.activeKeyOf(out.state), count: out.state.sources.length,
+                                            repairs: (out.state.repairSources || []).length })
   })
-}, activeKeyFixture.remove.map(c => c.name + ": " + JSON.stringify({ ok: c.ok, activeKey: c.want.activeKey, resolved: c.want.activeKey, count: c.want.count })))
+}, activeKeyFixture.remove.map(c => c.name + ": " + JSON.stringify({ ok: c.ok, activeKey: c.want.activeKey, resolved: c.want.resolved !== undefined ? c.want.resolved : c.want.activeKey, count: c.want.count,
+                                                                     repairs: c.want.repairs !== undefined ? c.want.repairs : 0 })))
+// D-SRC-78 (T8, T19): the fixture holds the rows that pin the stored pointer
+// and the migration's keeping, so it cannot be trimmed back to green.
+check("D-SRC-78, D-SRC-82: the fixture's adopt and remove sections cover the stored pointer naming a record kept for repair (kept, its mirror, the control that still clears), removal of either kind, and every branch of the migration's keeping",
+  [activeKeyFixture.adopt.filter(c => c.activeKey === "c0ffee01" && c.want.mirrorKey === "c0ffee01" && c.want.key === "").length >= 3,
+   activeKeyFixture.adopt.filter(c => c.keys.indexOf("c0ffee01") !== -1 && c.want.storedKey === "" && c.want.changed === true).length >= 1,
+   activeKeyFixture.adopt.filter(c => c.opts && c.opts.migrating === true && c.want.keptForRepair === true && c.want.invalid === null).length >= 3,
+   activeKeyFixture.adopt.filter(c => c.opts && c.opts.migrating === true && c.want.full === true && c.want.pending).length >= 1,
+   activeKeyFixture.adopt.filter(c => c.pending && c.want.keptForRepair === true && c.want.pending === null).length >= 1,
+   activeKeyFixture.adopt.filter(c => c.want.keptEpg === true && c.want.epgKeptOnActive).length >= 2,
+   activeKeyFixture.remove.filter(c => c.keys.indexOf("c0ffee01") !== -1).length >= 3],
+  [true, true, true, true, true, true, true])
+
+// ---- D-SRC-78 T9, T11, T12 (2026-12-12, lane A2): keys, the cap, the edit and the removal of a record kept for repair ----
+//
+// A record kept for repair is in `repairSources`, never in `sources`, so
+// every place that counts or allocates over `sources` alone would lose it:
+// the cap (S6), the key draw (S7), the edit (S10) and the removal (S17).
+// Each check below runs the shipping reducer over a state that holds one.
+;(function () {
+  const REP_URL = "http://u:lenspass@239.255.0.2./get.php", REP_EPG = "http://u:lenspass@239.255.0.2./xmltv.php"
+  const repRec = (key, extra) => Object.assign({ key, url: REP_URL, epgUrl: REP_EPG, kind: "http", label: "u:lenspass@239.255.0.2.", labelCustom: true, origin: "cli",
+                                                 addedAt: 7, lastUsed: 8, fetchedAt: 30, channelCount: 9, groupCount: 2 }, extra || {})
+  const valid = i => ({ key: "f" + i.toString(16).padStart(7, "0"), url: "http://fill" + i + ".example.test/l.m3u", epgUrl: "", kind: "http", label: "fill" + i, labelCustom: false,
+                        origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 })
+  // The state as the reader builds it, from a stored document.
+  const st = (n, reps, activeKey) => Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, entryMigrated: true, sources: Array.from({ length: n }, (_, i) => valid(i)).concat(reps), activeKey: activeKey || "" }))
+  const reps = s => (s.repairSources || []).map(r => [r.key, r.url, r.epgUrl])
+
+  checkCall("D-SRC-78 T9 (S6, S7): Sources is full at 49 usable records and one kept for repair; addSource then refuses too_many; the key draw that names the record kept for repair is never handed out; sourceKeyHolders lists both kinds", () => {
+    const full = st(49, [repRec(DRAWN_KEY)])
+    const room = st(48, [repRec(DRAWN_KEY)])
+    const added = Model.addSource(room, { playlistUrl: "http://z.example.test/l.m3u", epgUrl: "", label: "", origin: "guide" }, 100)
+    const refused = Model.addSource(full, { playlistUrl: "http://z.example.test/l.m3u", epgUrl: "", label: "", origin: "guide" }, 100)
+    const reconciled = Model.reconcileSources(room, "http://y.example.test/l.m3u", "", "", 100, "cli")
+    const recKey = reconciled && reconciled.state ? (reconciled.state.sources.find(r => r.url === "http://y.example.test/l.m3u") || {}).key : "no state"
+    return [full.sources.length, Model.sourcesFull(full), Model.sourcesFull(room),
+            refused.ok, refused.code,
+            added.ok, added.key !== DRAWN_KEY, reps(added.state).map(r => r[0]),
+            Model.allocateSourceKey(Model.sourceKeyHolders(room), "http://z.example.test/l.m3u") !== DRAWN_KEY,
+            Model.sourceKeyHolders(room).length, Model.sourceKeyHolders(room).some(h => h.key === DRAWN_KEY),
+            recKey !== DRAWN_KEY]
+  }, [49, true, false, false, "too_many", true, true, [DRAWN_KEY], true, 49, true, true])
+
+  checkCall("D-SRC-78 T11 (S10): updateSource on a record kept for repair -- an edit with no playlist is needs_repair (its sentence names no address); a refused playlist is that refusal; a playlist another record holds is duplicate; a usable one builds a REPLACEMENT under a new key (urlChanged, replacedKey the repair key), the record kept for repair still there until the commit, its origin and addedAt carried, counts zeroed", () => {
+    const s = st(1, [repRec("a7e5d0c1")], "a7e5d0c1")
+    const none = Model.updateSource(s, "a7e5d0c1", { label: "x" }, 100)
+    const bad = Model.updateSource(s, "a7e5d0c1", { playlistUrl: "ftp://h.test/x" }, 100)
+    const dup = Model.updateSource(s, "a7e5d0c1", { playlistUrl: "http://fill0.example.test/l.m3u" }, 100)
+    const ok = Model.updateSource(s, "a7e5d0c1", { playlistUrl: "http://fixed.example.test/get.php", label: "" }, 100)
+    const r = ok.state.sources.find(x => x.url === "http://fixed.example.test/get.php") || {}
+    return [[none.ok, none.code, none.message.indexOf("239.255") === -1 && none.message.indexOf("lenspass") === -1],
+            [bad.ok, bad.code], [dup.ok, dup.code, dup.key],
+            [ok.ok, ok.urlChanged, ok.replacedKey, ok.key === r.key, r.key !== "a7e5d0c1", r.origin, r.addedAt, r.lastUsed, r.fetchedAt, r.channelCount, reps(ok.state).length]]
+  }, [[false, "needs_repair", true], [false, "scheme"], [false, "duplicate", "f0000000"],
+      [true, true, "a7e5d0c1", true, true, "cli", 7, 100, 0, 0, 1]])
+
+  checkCall("D-SRC-78 T11 (S10): the replacement's label is typed or derived from the NEW address, never the stored one (which held the credential), custom or not; its guide URL is the one typed, else the stored one when usable, else kept beside it (epgUrlKept), never fetched", () => {
+    const fixed = "http://fixed.example.test/get.php"
+    const run = (rep, fields) => { const out = Model.updateSource(st(1, [rep], ""), rep.key, Object.assign({ playlistUrl: fixed }, fields), 100); return out.state.sources.find(x => x.url === fixed) || {} }
+    const derived = run(repRec("a7e5d0c1"), { label: "" })
+    const derivedUncustom = run(repRec("a7e5d0c1", { labelCustom: false }), {})
+    const typed = run(repRec("a7e5d0c1"), { label: "Mine" })
+    const goodGuide = run(repRec("a7e5d0c1", { epgUrl: "http://g.example.test/x.xml" }), {})
+    const typedGuide = run(repRec("a7e5d0c1"), { epgUrl: "http://t.example.test/x.xml" })
+    const keptGuide = run(repRec("a7e5d0c1"), {})
+    return [[derived.label, derived.labelCustom], [derivedUncustom.label, derivedUncustom.labelCustom], [typed.label, typed.labelCustom],
+            [goodGuide.epgUrl, goodGuide.epgUrlKept], [typedGuide.epgUrl, typedGuide.epgUrlKept], [keptGuide.epgUrl, keptGuide.epgUrlKept],
+            [derived, derivedUncustom, typed].map(r => r.label).join(" ").indexOf("lenspass") === -1]
+  }, [["fixed.example.test", false], ["fixed.example.test", false], ["Mine", true],
+      ["http://g.example.test/x.xml", undefined], ["http://t.example.test/x.xml", undefined], ["", REP_EPG], true])
+
+  checkCall("D-SRC-78 T12 (S17): removeSource on a record kept for repair removes it (the list gone once empty), returns it, clears the pointer only when it named it, and leaves the usable records; an unknown key removes nothing", () => {
+    const two = st(2, [repRec("a7e5d0c1"), repRec("a7e5d0c2", { url: "http://u:lenspass@239.255.0.4./get.php" })], "a7e5d0c1")
+    const one = Model.removeSource(two, "a7e5d0c1")
+    const other = Model.removeSource(two, "a7e5d0c2")
+    const none = Model.removeSource(two, "0badbad0")
+    const last = Model.removeSource(one.state, "a7e5d0c2")
+    return [[one.removed && one.removed.key, Model.activeKeyText(one.state.activeKey), reps(one.state).map(r => r[0]), one.state.sources.length],
+            [Model.activeKeyText(other.state.activeKey), reps(other.state).map(r => r[0])],
+            [none.removed, reps(none.state).length],
+            [Object.prototype.hasOwnProperty.call(last.state, "repairSources"), last.state.sources.length]]
+  }, [["a7e5d0c1", "", ["a7e5d0c2"], 2], ["a7e5d0c1", ["a7e5d0c1"]], [null, 2], [false, 2]])
+
+  checkCall("D-SRC-78 (S8): storedActiveKeyOf and activeRepairKey -- the stored key while it names a kept record of either kind, the repair key only when nothing usable is active, \"\" for a dangling key", () => {
+    const s = st(1, [repRec("a7e5d0c1")], "a7e5d0c1")
+    const v = Model.withActiveKey(s, "f0000000"), d = Model.withActiveKey(s, "0badbad0")
+    return [[Model.storedActiveKeyOf(s), Model.activeRepairKey(s), Model.activeKeyOf(s)],
+            [Model.storedActiveKeyOf(v), Model.activeRepairKey(v), Model.activeKeyOf(v)],
+            [Model.storedActiveKeyOf(d), Model.activeRepairKey(d)],
+            [Model.storedActiveKeyOf(null), Model.activeRepairKey(Model.emptyState())],
+            Model.findRepairSource(s, "a7e5d0c1") !== null, Model.findRepairSource(s, "f0000000")]
+  }, [["a7e5d0c1", "a7e5d0c1", ""], ["f0000000", "", "f0000000"], ["", ""], ["", ""], true, null])
+
+  checkCall("D-SRC-82: entryInputNotice(name, \"kept\") -- the migration's notice for a refused setting it kept: \"Bar setting moved\", the playlist's says it is in Sources and needs repair, the guide URL's that it was kept with the active source; no value, ASCII, unlike the removed sentence", () => {
+    const p = Model.entryInputNotice("playlistUrl", "kept"), e = Model.entryInputNotice("epgUrl", "kept")
+    return [p.title, e.title, /needing repair/.test(p.body), /EPG needs repair/.test(e.body), /^[\x20-\x7e]*$/.test(p.title + p.body + e.title + e.body),
+            /:\/\//.test(p.body + e.body), p.body !== Model.entryInputNotice("playlistUrl", "invalid").body, /removed/.test(p.body + e.body)]
+  }, ["Bar setting moved", "Bar setting moved", true, true, true, false, true, false])
+})()
 check("R3: the stored key and the resolved key agree after a remove -- no dangling pointer, in the FILE and not only on read",
   (() => { const st = fixtureState(["d990c2e4", "42839dd5"], "d990c2e4"); const out = Model.removeSource(st, "d990c2e4"); return [out.state.activeKey, Model.activeKeyOf(out.state), st.activeKey] })(),
   ["", "", "d990c2e4"])
@@ -14324,7 +14447,9 @@ checkCall("R16 / R21 / R22a (structural): setShowLogos asks Model.ownedWriteMode
     patchWritesShowLogosAlone: /return root\.writeOwnedEntry\(\{ showLogos: want \}, "logo setting", false, true\)/.test(patchBranch),
     patchNamesNoKey: patchBranch !== "" && patchBranch.indexOf("sourceKey") === -1 && patchBranch.indexOf("activeSourceKey") === -1,
     patchLogsTheReason: /console\.warn\("omarchy-iptv: logo setting written alone[^\n]*mode\.reason/.test(patchBranch),
-    healIsTheOldWrite: /\n    return root\.writeOwnedEntry\(\{ sourceKey: root\.activeSourceKey, showLogos: want \}, "logo setting", false\)\n  \}$/.test(fn),
+    // D-SRC-78 (S8): the mirror is the STORED key, a record kept for repair
+    // included (activeSourceKey answers "" for one and the toggle cleared it).
+    healIsTheOldWrite: /\n    return root\.writeOwnedEntry\(\{ sourceKey: Model\.storedActiveKeyOf\(root\.userState\), showLogos: want \}, "logo setting", false\)\n  \}$/.test(fn),
     // R21: ONE keep decision for every owned write, over the landed marker; the
     // fourth argument no longer chooses it
     // (D-HOST-11: over the host's own bar sections, the list the writable gate above it walks)
@@ -18798,7 +18923,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     sourcesFull: "a boolean (R27c: the cap, at the probe commit)",
     migrationPendingOf: "the parked pair of a held migration, or null (D-SRC-64; its state is driven below, at the cap)",
     activeSourceSummary: "the IPC status's active source (D-SINK-98, round 4b: lifted out of Service.qml)",
-    stateFileText: "the text the save writes (D-SRC-78: its vocabulary is held below over every driven result)"
+    stateFileText: "the text the save writes (D-SRC-78: its vocabulary is held below over every driven result)",
+    sourceKeyHolders: "a list of keys to allocate against (D-SRC-78, S7: the usable records and a stand-in per record kept for repair)",
+    storedActiveKeyOf: "a key (D-SRC-78, S8: the stored pointer while it names a kept record of either kind)"
   }
   const doc = fx.document
   const S = Model.parseState(JSON.stringify(doc))
@@ -18812,8 +18939,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     addSource: () => [Model.addSource(S, { playlistUrl: "http://z.example.test/l.m3u", epgUrl: "http://z.example.test/g.xml", label: "", origin: "guide" }, 100).state],
     updateSource: () => [Model.updateSource(S, KA, { epgUrl: "http://a.example.test/g2.xml", label: "x" }, 100).state,
                          Model.updateSource(S, "c0c0c0c0", { label: "C" }, 100).state,
-                         Model.updateSource(S, KA, { playlistUrl: "http://a2.example.test/l.m3u" }, 100).state],
+                         Model.updateSource(S, KA, { playlistUrl: "http://a2.example.test/l.m3u" }, 100).state,
+                         Model.updateSource(S, "d0d0d0d0", { playlistUrl: "http://r2.example.test/l.m3u", label: "" }, 100).state],
     removeSource: () => [Model.removeSource(S, KA).state],
+    // D-SRC-78 (S10, S20): the repair branch of an edit (the record kept for
+    // repair stays until the service's probe succeeds), and the migration
+    // keeping a refused URL as one more such record, both keep d0d0d0d0.
     // D-SRC-78: c0c0c0c0 holds the kept guide address, so the reducers that
     // copy one record are driven on it too.
     touchSource: () => [Model.touchSource(S, KB, 100), Model.touchSource(S, "c0c0c0c0", 100)],
@@ -18838,7 +18969,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       Model.adoptActiveSource(S, { playlistUrl: "http://n.example.test/l.m3u", epgUrl: "http://n.example.test/g.xml" }, 100, "", { migrating: true, adoptUrl: true, adoptEpg: true }).state,
       Model.adoptActiveSource(Model.parseState(JSON.stringify(Object.assign({}, doc, { entryMigrated: undefined }))),
                               { playlistUrl: "", epgUrl: "", sourceKey: "" }, 100, "", { migrating: true }).state,
-      Model.adoptActiveSource(noActive, { playlistUrl: "", epgUrl: "http://q.example.test/g.xml", sourceKey: "" }, 100, "", { adoptEpg: true }).state],
+      Model.adoptActiveSource(noActive, { playlistUrl: "", epgUrl: "http://q.example.test/g.xml", sourceKey: "" }, 100, "", { adoptEpg: true }).state,
+      Model.adoptActiveSource(Model.parseState(JSON.stringify(Object.assign({}, doc, { entryMigrated: undefined }))),
+                              { playlistUrl: "http://239.255.0.7./l.m3u", epgUrl: "http://239.255.0.7./g.xml", sourceKey: "" }, 100, "", { migrating: true, adoptUrl: true, adoptEpg: true }).state],
     withEntryMigrated: () => [Model.withEntryMigrated(S), Model.withEntryMigrated(Model.emptyState())],
     // D-SRC-64: the hold at the cap parks the pair (the seventh top key) --
     // driven here so the key the service can serialise is in the set, and
@@ -19257,6 +19390,75 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         return { gone, afterRemove, added, texts: texts.every(t => JSON.stringify(holds(t)) === JSON.stringify(KEEPS)) && texts.length >= 2, disk: holds(h.stateFile.disk),
                  records: h.file().sources.map(s => name(s.url)).sort(), leaks: leaks(h) }
       }, { gone: true, afterRemove: KEEPS, added: true, texts: true, disk: KEEPS, records: ["A", "B", "NEW"], leaks: false })
+    }
+  }
+
+  // ---- D-SRC-78 T5b and T9 (2026-12-12, lane A2): THE STORED POINTER AND THE KEYS, through Service.qml ----
+  //
+  // S8: a pointer naming a record kept for repair is the user's choice and is
+  // kept -- the start-up's adoption, a favourite's save, the mirror a failed
+  // save leaves owing (Service.qml's owed-mirror line) and the logo toggle
+  // (Service-sources.js) all write the STORED key, where they wrote
+  // activeSourceKey, which answers "" for such a record and so cleared it.
+  // S7: the key a new source gets at the probe commit is allocated against the
+  // records kept for repair too. Run over the shared state-repair fixture's
+  // case 1, the finding's own shape (the active source an address followed by
+  // a dot, beside a favourite).
+  {
+    const repFx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/state-repair.json"), "utf8")).cases[0]
+    const RK = repFx.activeKey.stored, RURL = repFx.stored.sources[0].url
+    const text1 = JSON.stringify(repFx.stored) + "\n"
+    // The stored pointer, the bar entry's mirror, and whether the record is
+    // still kept, read off the FILE and the host's stored entry.
+    const ptr = h => [M.activeKeyText(h.file().activeKey), String(h.storedEntry().sourceKey || ""), (h.file().repairSources || []).some(r => r.key === RK && r.url === RURL)]
+    const KEPT = [RK, RK, true]
+    for (const mode of ["lag", "echo"]) {
+      checkCall("D-SRC-78 T5b (" + mode + " host): the stored pointer names a record kept for repair -- the start-up keeps it and mirrors it, a favourite's save keeps it, the logo toggle mirrors it, and nothing usable is active", () => {
+        const h = boot({ sourceKey: "", showLogos: false }, text1, mode)
+        h.drain()
+        const atStart = ptr(h)
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        const afterFavourite = ptr(h)
+        h.root.setShowLogos(true); h.drain()
+        return { atStart, afterFavourite, afterLogos: ptr(h), logos: h.storedEntry().showLogos === true, usable: h.root.activeSourceKey, leaks: leaks(h) }
+      }, { atStart: KEPT, afterFavourite: KEPT, afterLogos: KEPT, logos: true, usable: "", leaks: false })
+      checkCall("D-SRC-78 T5b (" + mode + " host): the start-up's save FAILS, so the mirror is owed (R19d) -- the first landed save pays it with the stored key, never \"\"", () => {
+        const h = boot({ sourceKey: "", showLogos: false }, text1, mode, { beforeLoad: x => { x.stateFile.writeFails = true } })
+        h.drain()
+        const failed = String(h.storedEntry().sourceKey || "")
+        h.stateFile.writeFails = false
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        return { failed, owedPaid: ptr(h), owing: h.root.entryMirrorOwed, leaks: leaks(h) }
+      }, { failed: "", owedPaid: KEPT, owing: false, leaks: false })
+      checkCall("D-SRC-78 T9 (" + mode + " host): a source added while the draw names a record kept for repair -- the probe commit gives the new record another key, and the record kept for repair keeps its own", () => {
+        const rk = DRAWN_KEY
+        const st = JSON.parse(text1)
+        st.sources[0].key = rk; st.activeKey = rk; st.entryMigrated = true
+        const h = boot({ sourceKey: rk, showLogos: false }, JSON.stringify(st) + "\n", mode)
+        h.drain()
+        const added = add(h).ok
+        h.probeExit(OK5); h.drain()
+        const f = h.file(), mine = f.sources.find(r => r.url === NEW)
+        const keys = f.sources.map(r => r.key).concat((f.repairSources || []).map(r => r.key))
+        return { added, newKey: !!mine && mine.key !== rk, distinct: new Set(keys).size === keys.length, kept: (f.repairSources || []).map(r => [r.key === rk, r.url === RURL]),
+                 active: !!mine && h.root.activeSourceKey === mine.key, leaks: leaks(h) }
+      }, { added: true, newKey: true, distinct: true, kept: [[true, true]], active: true, leaks: false })
+      // T19 through the service: a 0.13.x entry with a refused playlist and a
+      // guide URL. While the start-up's save fails the entry keeps both (the
+      // file holds neither); once a save lands, the file holds the record kept
+      // for repair and the marker, the entry is stripped, one notice was sent.
+      checkCall("D-SRC-82 T19 (" + mode + " host): a 0.13.x entry with a refused playlist -- kept for repair in the file with its guide URL and the marker, the entry stripped only after that save landed, one \"kept\" notice, no part of the address on any line, argv or entry", () => {
+        const BADR = "http://u:lenspass@239.255.0.5./get.php", GUIDE = "http://u:lenspass@239.255.0.6./x.xml"
+        const h = boot({ playlistUrl: BADR, epgUrl: GUIDE, showLogos: false }, oldText([rec(A)]), mode, { beforeLoad: x => { x.stateFile.writeFails = true } })
+        h.drain()
+        const failed = { entry: retired(h.storedEntry()), inFile: (h.file().repairSources || []).length, marked: marked(h) }
+        h.stateFile.writeFails = false
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        const f = h.file()
+        return { failed, kept: (f.repairSources || []).map(r => [r.url === BADR, r.epgUrl === GUIDE]), marked: marked(h), entry: retired(h.storedEntry()),
+                 reports: reports(h), notes: notes(h), pending: M.migrationPendingOf(f), leaks: leaks(h) }
+      }, { failed: { entry: ["playlistUrl", "epgUrl"], inFile: 0, marked: false }, kept: [[true, true]], marked: true, entry: [],
+           reports: ["playlistUrl:kept"], notes: 1, pending: null, leaks: false })
     }
   }
 
@@ -30801,26 +31003,42 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         // bar's, and the only notice was the playlist's.
         const BADP = "ftp://u:lenspass@bad.example.test/l.m3u"
         const pairTold = h => h.detached.filter(a => a[0] === "omarchy-notification-send" && a.indexOf("74016") !== -1).map(a => a.slice(-2).join(" | "))
-        const pair = M.entryInputNotice("playlistUrl", "invalid-pair")
-        checkCall("R29d (" + tag + "): an UNUSABLE bar playlist with a guide URL beside it, A active with its OWN guide URL -- the guide URL is never adopted onto A (A keeps OWN, across a restart), it is told WITH the playlist in ONE notice (\"invalid-pair\", no URL), and both leave the entry once the marker has landed", () => {
+        // [2026-12-12, D-SRC-82 (S20; the lead's call J46 under the owner's
+        // standing authority of 2026-11-09): the two cases below pinned the
+        // erasure -- the unusable playlist and its guide URL were told as
+        // removed and stripped from the entry once the marker landed, with
+        // nothing holding either. Both are KEPT now, in a record kept for
+        // repair (the guide URL inside it), told once as moved; A's own guide
+        // URL is still never replaced by the bar's.]
+        const kept = M.entryInputNotice("playlistUrl", "kept")
+        const repairsIn = st => (st.repairSources || []).map(r => [name(r.url), name(r.epgUrl)])
+        checkCall("R29d, D-SRC-82 (" + tag + "): an UNUSABLE bar playlist with a guide URL beside it, A active with its OWN guide URL -- the pair is KEPT as a record kept for repair (A keeps OWN and stays active, across a restart), told in ONE notice (\"kept\", no URL), and both leave the entry once the marker has landed", () => {
           const h = boot({ playlistUrl: BADP, epgUrl: E, showLogos: false }, stateText([rec(A, { epgUrl: OWN }), rec(B)], KA), mode, { ownEcho })
           h.drain()
           const next = restart(h)
           return { active: h.root.activeSourceKey === KA, aEpg: name(epgOf(h.file(), KA)), bEpg: name(epgOf(h.file(), KB)), reports: reports(h), told: pairTold(h),
-                   entry: retired(h.storedEntry()), marked: marked(h), leak: leaks(h), restart: [name(epgOf(next.file(), KA)), reports(next), retired(next.storedEntry())] }
-        }, { active: true, aEpg: OWN, bEpg: "-", reports: ["playlistUrl:invalid-pair"], told: [pair.title + " | " + pair.body], entry: [], marked: true, leak: false, restart: [OWN, [], []] })
-        checkCall("R29d (" + tag + "): the same entry with NO active source -- one notice for the pair (until R29d two: the guide URL's no-source and the playlist's invalid), nothing in the file carries the guide URL, both off the entry", () => {
+                   entry: retired(h.storedEntry()), marked: marked(h), leak: leaks(h), kept: repairsIn(M.parseState(h.stateFile.disk)),
+                   restart: [name(epgOf(next.file(), KA)), reports(next), retired(next.storedEntry()), repairsIn(M.parseState(next.stateFile.disk)), next.root.activeSourceKey === KA] }
+        }, { active: true, aEpg: OWN, bEpg: "-", reports: ["playlistUrl:kept"], told: [kept.title + " | " + kept.body], entry: [], marked: true, leak: false, kept: [[BADP, "E"]],
+             restart: [OWN, [], [], [[BADP, "E"]], true] })
+        checkCall("R29d, D-SRC-82 (" + tag + "): the same entry with NO active source -- one notice for the pair, the pair KEPT in the file as a record kept for repair (until D-SRC-82 nothing in the file carried either), the stored pointer naming it, both off the entry", () => {
           const h = boot({ playlistUrl: BADP, epgUrl: E, showLogos: false }, oldText([rec(A, { epgUrl: OWN }), rec(B)]), mode, { ownEcho })
           h.drain()
-          return { active: h.root.activeSourceKey, reports: reports(h), told: pairTold(h).length, inFile: h.stateFile.disk.indexOf("e.example.test"), entry: retired(h.storedEntry()), aEpg: name(epgOf(h.file(), KA)) }
-        }, { active: "", reports: ["playlistUrl:invalid-pair"], told: 1, inFile: -1, entry: [], aEpg: OWN })
+          const st = M.parseState(h.stateFile.disk)
+          const rep = (st.repairSources || [])[0]
+          return { active: h.root.activeSourceKey, reports: reports(h), told: pairTold(h).length, kept: repairsIn(st), pointer: !!rep && st.activeKey === rep.key && h.storedEntry().sourceKey === rep.key,
+                   entry: retired(h.storedEntry()), aEpg: name(epgOf(h.file(), KA)), leak: leaks(h) }
+        }, { active: "", reports: ["playlistUrl:kept"], told: 1, kept: [[BADP, "E"]], pointer: true, entry: [], aEpg: OWN, leak: false })
+        // D-SRC-82: the playlist's first report is "kept" now (it is in a
+        // record kept for repair); a NEW guide URL beside it is still R29d's
+        // pair, outside the class (S20's "unchanged" list).
         checkCall("R29d (" + tag + "), rule 15: the unusable playlist was told about already (seen, so not adopted again) and a NEW guide URL arrives beside it before the migration's write has landed -- it came with that playlist too: not adopted onto A, told once as the pair (from the guide URL's side), and off the entry with it", () => {
           const h = boot({ playlistUrl: BADP, showLogos: false }, stateText([rec(A, { epgUrl: OWN }), rec(B)], KA), mode, { ownEcho, holdEvents: true })
           const first = [reports(h), marked(h)]
           h.host.externalSet("epgUrl", E)
           h.drain()
           return { first, aEpg: name(epgOf(h.file(), KA)), memory: name(epgOf(h.root.userState, KA)), reports: reports(h), entry: retired(h.storedEntry()), marked: marked(h), leak: leaks(h) }
-        }, { first: [["playlistUrl:invalid"], false], aEpg: OWN, memory: OWN, reports: ["playlistUrl:invalid", "epgUrl:invalid-pair"], entry: [], marked: true, leak: false })
+        }, { first: [["playlistUrl:kept"], false], aEpg: OWN, memory: OWN, reports: ["playlistUrl:kept", "epgUrl:invalid-pair"], entry: [], marked: true, leak: false })
         checkCall("R27d (" + tag + "): D-SRC-44 -- held full, then a HAND-RUN `state source remove` (a foreign write): the reconcile that load runs migrates the entry's URL into the place it left", () => {
           const fifty = [rec(A), rec(B)].concat(many(48))
           const h = boot({ playlistUrl: NEW, showLogos: false }, oldText(fifty), mode, { ownEcho })

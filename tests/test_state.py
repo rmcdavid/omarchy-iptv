@@ -945,9 +945,17 @@ class SessionKeyTest(unittest.TestCase):
             fixture = json.load(fh)
         self.assertGreaterEqual(len(fixture["remove"]), 4)
         for case in fixture["remove"]:
-            state = dict(helper.default_state())
-            state["sources"] = [dict(SRC_PROVIDER if k == "d990c2e4" else SRC_SECOND) for k in case["keys"]]
-            state["activeKey"] = case["activeKey"]
+            # D-SRC-78: a row naming c0ffee01 (an address a validator
+            # refuses) is read as the reader reads it, kept for repair.
+            if "c0ffee01" in case["keys"]:
+                records = [dict(SRC_PROVIDER if k == "d990c2e4" else SRC_SECOND) if k != "c0ffee01" else
+                           dict(SRC_SECOND, key=k, url=fixture["records"][k]["url"], epgUrl=fixture["records"][k]["epgUrl"])
+                           for k in case["keys"]]
+                state = helper.normalize_state(v2(sources=records, activeKey=case["activeKey"]))
+            else:
+                state = dict(helper.default_state())
+                state["sources"] = [dict(SRC_PROVIDER if k == "d990c2e4" else SRC_SECOND) for k in case["keys"]]
+                state["activeKey"] = case["activeKey"]
             if case["ok"]:
                 helper.remove_source_record(state, case["remove"])
             else:
@@ -955,6 +963,7 @@ class SessionKeyTest(unittest.TestCase):
                     helper.remove_source_record(state, case["remove"])
             self.assertEqual(state["activeKey"], case["want"]["activeKey"], case["name"])
             self.assertEqual(len(state["sources"]), case["want"]["count"], case["name"])
+            self.assertEqual(len(state.get("repairSources", [])), case["want"].get("repairs", 0), case["name"])
             # ... and the document the real writer leaves behind agrees.
             self.assertEqual(helper.normalize_state(state)["activeKey"], case["want"]["activeKey"], case["name"])
 
@@ -2206,3 +2215,151 @@ def stat_mode(path):
 def stat_is_fifo(path):
     import stat as _stat
     return _stat.S_ISFIFO(os.lstat(path).st_mode)
+
+
+# ---- D-SRC-78 (2026-12-12, lane A2): the helper's replies, its edit and removal of a record kept for repair, its cap and its keys ----
+#
+# H3: every `state` reply lists a record kept for repair by its key, origin
+# and two times and nothing else, marks a kept guide address, and prints a
+# parked pair's host only for text the validator accepts (D-SRC-81); `source
+# update` refuses a record kept for repair as needs_repair (its repair is the
+# guide's Sources form) and `source remove` removes it. H5: the cap counts
+# both kinds, and a key draw that names a record kept for repair is never
+# handed out. The shipping helper runs as a child over a scratch folder.
+
+class StateRepairRepliesTest(unittest.TestCase):
+    """H3. Seen red on the lane's base (8e05fb55: the reply printed the
+    record whole, its address and label included; update re-keyed it; remove
+    refused it as unknown_source) -- QA-RESULTS "D-SRC-78: keys, the stored
+    pointer and the migration (lane A2, 2026-12-12)"."""
+
+    REPAIR = {"key": "bbbbbbbb", "url": "http://u:lenspass@239.255.0.2./get.php",
+              "epgUrl": "http://u:lenspass@239.255.0.2./xmltv.php", "kind": "http",
+              "label": "u:lenspass@239.255.0.2.", "labelCustom": False, "origin": "guide",
+              "addedAt": 5, "lastUsed": 6, "fetchedAt": 7, "channelCount": 8, "groupCount": 1}
+    KEPT_GUIDE = "http://u:lenspass@239.255.0.3./g.xml"
+    PAIR = {"playlistUrl": "http://u:lenspass@239.255.0.9./get.php", "epgUrl": "http://u:lenspass@239.255.0.10./x.xml"}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = os.path.join(self.tmp.name, "state")
+        os.makedirs(self.dir, mode=0o700)
+        self.path = pathlib.Path(self.dir) / "state.json"
+
+    def write(self, **patch):
+        document = v2(activeKey=self.REPAIR["key"],
+                      sources=[SRC_PROVIDER, dict(SRC_SECOND, epgUrl=self.KEPT_GUIDE), self.REPAIR], **patch)
+        self.path.write_text(json.dumps(document), encoding="utf-8")
+        os.chmod(self.path, 0o600)
+
+    def child(self, *argv):
+        import subprocess, sys
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        env["XDG_STATE_HOME"] = os.path.join(self.tmp.name, "xdg-state")
+        env["XDG_CACHE_HOME"] = os.path.join(self.tmp.name, "xdg-cache")
+        done = subprocess.run([sys.executable, "-I", str(HELPER_PATH), "state", "--state-dir", self.dir] + list(argv),
+                              capture_output=True, text=True, timeout=60, env=env)
+        return done.returncode, json.loads(done.stdout.strip().splitlines()[-1]), done.stdout + done.stderr
+
+    def test_the_reply_lists_the_record_kept_for_repair_by_key_and_prints_no_address(self):
+        self.write()
+        code, reply, text = self.child("show")
+        self.assertEqual(code, 0, text)
+        state = reply["state"]
+        self.assertEqual(state["repairSources"], [{"key": "bbbbbbbb", "origin": "guide", "addedAt": 5, "lastUsed": 6}])
+        second = [s for s in state["sources"] if s["key"] == SRC_SECOND["key"]][0]
+        self.assertEqual((second.get("epgNeedsRepair"), second["epgHost"]), (True, ""))
+        self.assertNotIn("epgNeedsRepair", [s for s in state["sources"] if s["key"] == SRC_PROVIDER["key"]][0])
+        self.assertEqual(state["activeKey"], "bbbbbbbb")
+        for secret in ("lenspass", "239.255", "epgUrlKept"):
+            self.assertNotIn(secret, text)
+
+    def test_a_refused_parked_pair_prints_no_host(self):
+        # D-SRC-81: the pair is text, never validated; a refused one prints "".
+        self.write(migrationPending=self.PAIR)
+        code, reply, text = self.child("source", "list")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(reply["state"]["migrationPending"], {"host": "", "epgHost": "", "needsRepair": True})
+        self.assertNotIn("lenspass", text)
+        self.assertNotIn("239.255", text)
+        # The control: an accepted pair still names its hosts.
+        self.write(migrationPending={"playlistUrl": "http://u:p@ok.example.test/l.m3u", "epgUrl": "http://g.example.test/x.xml"})
+        code, reply, text = self.child("source", "list")
+        self.assertEqual(reply["state"]["migrationPending"], {"host": "ok.example.test", "epgHost": "g.example.test"})
+
+    def test_update_refuses_a_record_kept_for_repair_and_writes_nothing(self):
+        self.write()
+        before = self.path.read_text(encoding="utf-8")
+        for flags in (("--url", "http://fixed.example.test/get.php"), ("--label", "X")):
+            with self.subTest(flags=flags):
+                code, reply, text = self.child("source", "update", "bbbbbbbb", *flags)
+                self.assertNotEqual(code, 0)
+                self.assertEqual(reply["error"]["code"], "needs_repair")
+                self.assertEqual(self.path.read_text(encoding="utf-8"), before)
+                self.assertNotIn("lenspass", text)
+
+    def test_remove_removes_a_record_kept_for_repair_and_the_pointer_naming_it(self):
+        self.write()
+        code, reply, text = self.child("source", "remove", "bbbbbbbb")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(reply["removed"], "bbbbbbbb")
+        written = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual([s["key"] for s in written["sources"]], [SRC_PROVIDER["key"], SRC_SECOND["key"]])
+        self.assertEqual(written["activeKey"], "")
+        self.assertNotIn("lenspass@239.255.0.2.", json.dumps(written))
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["sources"][1]["epgUrl"], self.KEPT_GUIDE)
+
+    def test_the_shared_fixtures_remove_rows_with_a_record_kept_for_repair(self):
+        """The `remove` rows of tests/fixtures/active-key.json that name
+        c0ffee01 (refused), through normalize_state and remove_source_record;
+        Model.test.js runs the same rows."""
+        with open(ROOT / "tests" / "fixtures" / "active-key.json", encoding="utf-8") as fh:
+            fixture = json.load(fh)
+        rows = [c for c in fixture["remove"] if "c0ffee01" in c["keys"]]
+        self.assertGreaterEqual(len(rows), 3)
+        for case in rows:
+            records = [dict(fixture["records"][k], key=k, kind="http", label=k, labelCustom=False, origin="cli",
+                            addedAt=1, lastUsed=1, fetchedAt=1, channelCount=1, groupCount=1) for k in case["keys"]]
+            state = helper.normalize_state(v2(sources=records, activeKey=case["activeKey"]))
+            helper.remove_source_record(state, case["remove"])
+            self.assertEqual(state["activeKey"], case["want"]["activeKey"], case["name"])
+            self.assertEqual(len(state["sources"]), case["want"]["count"], case["name"])
+            self.assertEqual(len(state.get("repairSources", [])), case["want"].get("repairs", 0), case["name"])
+
+
+class StateRepairCapAndKeysTest(unittest.TestCase):
+    """H5. Seen red on the lane's base (the cap counted the usable records
+    alone; the draw handed out the repair record's key) and on the mutations
+    named in QA-RESULTS."""
+
+    def state_with(self, usable):
+        sources = [dict(SRC_SECOND, key="f%07x" % i, url="http://fill%d.example.test/l.m3u" % i, label="fill%d" % i)
+                   for i in range(usable)]
+        repair = dict(StateRepairRepliesTest.REPAIR)
+        return helper.normalize_state(v2(sources=sources + [repair], activeKey=""))
+
+    def test_the_cap_counts_the_record_kept_for_repair(self):
+        full = self.state_with(helper.MAX_SOURCES - 1)
+        self.assertEqual(len(full["sources"]) + len(full["repairSources"]), helper.MAX_SOURCES)
+        with self.assertRaises(helper.HelperError) as caught:
+            helper.add_source_record(full, "http://z.example.test/l.m3u", None, None, "cli", 100)
+        self.assertEqual(caught.exception.code, "too_many")
+        room = self.state_with(helper.MAX_SOURCES - 2)
+        self.assertTrue(helper.add_source_record(room, "http://z.example.test/l.m3u", None, None, "cli", 100))
+
+    def test_a_draw_naming_the_record_kept_for_repair_is_not_handed_out(self):
+        from unittest import mock
+        for verb in ("add", "update"):
+            with self.subTest(verb=verb):
+                state = self.state_with(1)
+                with mock.patch("secrets.randbits", return_value=0xbbbbbbbb):
+                    if verb == "add":
+                        key = helper.add_source_record(state, "http://z.example.test/l.m3u", None, None, "cli", 100)
+                    else:
+                        key, _old = helper.update_source_record(state, "f0000000", "http://z.example.test/l.m3u", None, None, 100)
+                keys = [s["key"] for s in state["sources"]] + [r["key"] for r in state["repairSources"]]
+                self.assertNotEqual(key, "bbbbbbbb")
+                self.assertTrue(key.startswith("bbbbbbbb-"), key)
+                self.assertEqual(len(keys), len(set(keys)))
+                self.assertEqual([r["key"] for r in state["repairSources"]], ["bbbbbbbb"])

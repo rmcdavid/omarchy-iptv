@@ -1066,6 +1066,19 @@ function entryInputNotice(name, reason) {
     return { title: "Bar setting removed",
              body: setting + " in the bar settings was not a usable URL and was removed, with the " + guide + " beside it. Add or edit sources in " + where + "." }
   }
+  if (r === "kept") {
+    // D-SRC-82 (2026-12-12): a refused value the migration KEPT rather than
+    // removed -- the playlist as a source that needs repair (with the guide
+    // setting beside it), or the guide setting beside the active source.
+    // Composed from the setting names, never from a value (rule 5).
+    var keptGuide = RETIRED_SETTINGS[1]
+    if (setting === keptGuide) {
+      return { title: "Bar setting moved",
+               body: keptGuide + " in the bar settings was not a usable URL. It was kept with the active source, whose row says EPG needs repair. Fix or empty it in " + where + "." }
+    }
+    return { title: "Bar setting moved",
+             body: setting + " in the bar settings was not a usable URL. It was moved into Sources, with the " + keptGuide + " beside it if one was set, and is listed there as needing repair. Fix or remove it in " + where + "." }
+  }
   if (r === "invalid") {
     return { title: "Bar setting removed",
              body: setting + " in the bar settings was not a usable URL and was removed. Add or edit sources in " + where + "." }

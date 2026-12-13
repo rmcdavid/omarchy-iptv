@@ -564,12 +564,14 @@ def normalize_state(raw: Any) -> dict[str, Any]:
 
 
 def public_source(record: dict[str, Any]) -> dict[str, Any]:
-    """The record with `url` / `epgUrl` replaced by `host` / `epgHost`."""
+    """The record with `url` / `epgUrl` replaced by `host` / `epgHost`.
+    D-SRC-78 (S17): a guide address kept for repair (`epgUrlKept`, refused
+    text) is never printed; `epgNeedsRepair: true` stands in its place."""
     out: dict[str, Any] = {}
     for name, value in record.items():
         if name == "epgUrlKept":
-            # D-SRC-78: a kept guide address is refused text; stdout never
-            # carries it (the reply's own field for it is lane work to come).
+            if isinstance(value, str) and value != "":
+                out["epgNeedsRepair"] = True
             continue
         if name == "url":
             out["host"] = source_host(value) if record.get("kind") == "http" else "local file"
@@ -587,23 +589,42 @@ def public_state(state: dict[str, Any]) -> dict[str, Any]:
     and it is the identifier every other field here is keyed by."""
     out = dict(state)
     out["sources"] = [public_source(record) for record in state.get("sources", [])]
-    # D-SRC-78: the records kept for repair hold refused addresses and
-    # labels; `dict(state)` would print them whole. Nothing of them is
-    # printed here.
+    # D-SRC-78 (S17): the records kept for repair hold refused addresses and
+    # labels, which `dict(state)` would print whole. Each is listed by its
+    # key, origin and two times and nothing else: no label (S9: a label an
+    # old release derived from such an address can hold its user
+    # information), no host, no kind, no address.
+    repairs = state.get("repairSources")
     out.pop("repairSources", None)
+    if isinstance(repairs, list) and repairs:
+        out["repairSources"] = [
+            {"key": record.get("key"), "origin": record.get("origin"),
+             "addedAt": record.get("addedAt"), "lastUsed": record.get("lastUsed")}
+            for record in repairs if isinstance(record, dict)
+        ]
     # D-SRC-64: the parked pair of a held migration is two URLs, printed as
     # their hosts exactly as a record's are (rule 5; found by reading this
     # function while teaching the reader the key, rule 15: `dict(state)`
     # copies every top-level key, so a URL-bearing key is on stdout the day
     # it is added unless it is treated here).
+    # D-SRC-81 (2026-12-12): and only for text the validator accepts. The
+    # pair is held as text, never validated (normalize_migration_pending),
+    # and since D-SRC-82 a refused pair is an expected state (the migration
+    # parks one at the cap): what source_host makes of refused text can be
+    # its user information. Refused, the host is "" and `needsRepair` says
+    # why; a refused guide text prints "".
     pending = state.get("migrationPending")
     if isinstance(pending, dict):
         playlist = str(pending.get("playlistUrl", ""))
         epg = str(pending.get("epgUrl", ""))
-        out["migrationPending"] = {
-            "host": "local file" if playlist.startswith("/") else source_host(playlist),
-            "epgHost": "" if not epg else ("local file" if epg.startswith("/") else source_host(epg)),
-        }
+        shown: dict[str, Any] = {"host": "", "epgHost": ""}
+        if validate_source_url(playlist, origin="cli")["ok"]:
+            shown["host"] = "local file" if playlist.startswith("/") else source_host(playlist)
+        else:
+            shown["needsRepair"] = True
+        if epg and validate_source_url(epg, origin="cli")["ok"]:
+            shown["epgHost"] = "local file" if epg.startswith("/") else source_host(epg)
+        out["migrationPending"] = shown
     return out
 
 
@@ -646,7 +667,8 @@ def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any,
     existing = find_source_by_url(sources, playlist["url"])
     if existing is not None:
         raise HelperError("duplicate", "already in the source history as '%s'" % label_sink_text(existing["label"]), key=existing["key"])
-    if len(sources) >= MAX_SOURCES:
+    # D-SRC-78 (S6): the cap counts the records kept for repair too.
+    if len(sources) + len(repair_sources_of(state)) >= MAX_SOURCES:
         raise HelperError("too_many", "the source history holds at most %d sources" % MAX_SOURCES)
     labels = [record["label"] for record in sources]
     cleaned = _CONTROL_CHARS.sub("", "" if label is None else str(label)).strip(" \u00a0")
@@ -654,7 +676,7 @@ def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any,
         final_label, label_custom = check_custom_label(cleaned, labels), True
     else:
         final_label, label_custom = unique_label(derive_label(playlist["url"], playlist["kind"]), labels), False
-    key = allocate_source_key(sources, playlist["url"])
+    key = allocate_source_key(source_key_holders(state), playlist["url"])
     sources.append({
         "key": key,
         "url": playlist["url"],
@@ -759,6 +781,11 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
     sources = state["sources"]
     record = find_source(sources, check_source_key(key))
     if record is None:
+        if find_source(repair_sources_of(state), key) is not None:
+            # D-SRC-78 (S17): a source kept for repair is never edited in
+            # place (its repair is a probed replacement, the guide's; there
+            # is no command-line repair). Remove it, or fix it in the guide.
+            raise HelperError("needs_repair", "this source needs repair: edit it in the guide's Sources, or remove it")
         raise HelperError("unknown_source", "no source with that key")
     replaced = ""
     if url is not None:
@@ -772,7 +799,7 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
             replaced = record["key"]
             record["url"] = playlist["url"]
             record["kind"] = playlist["kind"]
-            record["key"] = allocate_source_key([item for item in sources if item is not record], playlist["url"])
+            record["key"] = allocate_source_key([item for item in source_key_holders(state) if item is not record], playlist["url"])
             # D-SINK-19. The active source is named by key now, so a re-key has
             # to carry the pointer with it or state.json is left naming a
             # record that no longer exists. Introduced by that change rather
@@ -794,6 +821,9 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
             if not checked["ok"]:
                 raise HelperError(checked["code"], "EPG %s" % checked["message"], field="epgUrl")
             record["epgUrl"] = checked["url"]
+        # D-SRC-78 (S12): a guide address given here replaces one kept for
+        # repair, or state_as_written would write the kept text back over it.
+        record.pop("epgUrlKept", None)
     if label is not None:
         cleaned = _CONTROL_CHARS.sub("", str(label)).strip(" \u00a0")
         others = [item["label"] for item in sources if item is not record]
@@ -806,10 +836,37 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
     return record["key"], replaced
 
 
+def repair_sources_of(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """The records kept for repair (D-SRC-78), [] when there are none."""
+    repairs = state.get("repairSources")
+    return [record for record in repairs if isinstance(record, dict)] if isinstance(repairs, list) else []
+
+
+def source_key_holders(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Mirror of Model.sourceKeyHolders (D-SRC-78, S7): what a new key is
+    allocated against -- the usable records, then one stand-in per record
+    kept for repair holding its key and an empty url, so the url lookup
+    never matches one and its key is never handed out again."""
+    return list(state["sources"]) + [{"key": record.get("key"), "url": ""} for record in repair_sources_of(state)]
+
+
 def remove_source_record(state: dict[str, Any], key: str) -> dict[str, Any]:
     record = find_source(state["sources"], check_source_key(key))
     if record is None:
-        raise HelperError("unknown_source", "no source with that key")
+        # D-SRC-78 (S17): a source kept for repair is removed here too, the
+        # explicit removal the finding asks for; the key leaves with the last.
+        repairs = repair_sources_of(state)
+        record = find_source(repairs, key)
+        if record is None:
+            raise HelperError("unknown_source", "no source with that key")
+        kept = [item for item in repairs if item is not record]
+        if kept:
+            state["repairSources"] = kept
+        else:
+            state.pop("repairSources", None)
+        if state.get("activeKey") == record["key"]:
+            state["activeKey"] = ""
+        return record
     state["sources"] = [item for item in state["sources"] if item is not record]
     # D-SINK-19, the same obligation as the re-key above: removing the ACTIVE
     # source clears the pointer. Model.activeKeyOf resolves a dangling key to

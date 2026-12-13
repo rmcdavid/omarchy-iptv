@@ -313,6 +313,10 @@ function sourceErrorMessage(code, opts) {
     too_many: "Sources is full (" + formatCount(MAX_SOURCES) + ")" + SEP + "remove one first",
     busy: "Busy" + SEP + "wait for the current fetch to finish",
     unknown_source: "Source not found",
+    // D-SRC-78 (S17, 2026-12-12): a source kept for repair (its saved
+    // address is one a validator refuses) is never switched to, refreshed or
+    // edited in place; the guide's Sources screen repairs or removes it.
+    needs_repair: "This source needs repair" + SEP + "edit or remove it in Sources",
     not_ready: "Not ready yet" + SEP + "try again in a moment",
     persist_failed: "Could not save settings" + SEP + "try omarchy bar set",
     // R13 / SR25 as amended 2026-10-12: the state write is the switch, so a
