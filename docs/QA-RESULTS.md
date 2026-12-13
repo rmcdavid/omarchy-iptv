@@ -45832,3 +45832,132 @@ Departures from the specification:
 The crash journal read 6 before the lane's first run and is read again
 after the gate (the lane's report). No name was looked up, no player was
 started, no window was opened.
+
+## D-SRC-78: the repair row, the form and the service (lane B, 2026-12-12)
+
+Lane B of the keep18100 round, on lane A2's tree (29a25d32), under the
+lead's calls J45 to J49: what a user meets of a source kept for repair and
+of a saved guide address kept for repair -- the Sources row, the edit
+form, the bar, the guide's head and banner -- and the service's verbs on
+them (D-SRC-78), the guide address that wins over the playlist's hint
+(D-SRC-79), and the form's probe that a successful address edit ends
+(D-SRC-80). The observed checks in a cage (lane C) and the documents
+(lane D) come after it.
+
+What was built:
+
+- The Sources row (`repairSourceView`): `Saved source`, `Saved source 2`
+  in the list's order, never the stored label (an older release derived
+  it from the address) and no host; its detail `needs repair` and `Enter
+  to fix` (narrow: `needs repair` and when it was used); its accessible
+  name says Enter fixes the address and x removes it; never active. The
+  rows sit directly under the active row, or first when no row is active;
+  the usable rows keep their order. The IPC summary lists one by key with
+  no host and `repair: true`. Its remove dialog is its own sentence
+  ("Its saved address is deleted."). The footer says `Enter fix` on it.
+- Enter, Space and a click on such a row open its edit form; the service
+  refuses `switchSource` and `retrySource` on one with `needs_repair` and
+  starts nothing.
+- The edit form (`sourceForEdit`, `editFormOpts`, `openEditForm`): it
+  opens on the stored addresses, the label empty, the playlist field (and
+  a kept guide address's field) HELD -- drawn as one `*` per character,
+  revealed on the usual key, published on the bus as stars revealed or
+  not -- on the validator's own sentence for the first held field. An
+  edit the validator still refuses keeps the hold; one it accepts lets go
+  of it for good, and the field reads as any address field. A submit of a
+  repair is always an address change, probed first.
+- The repair commits through the address-change path lane A2 built; the
+  service now finds a record kept for repair in `updateSource`, refuses
+  an edit with no address (`needs_repair`), and commits the replacement
+  as the active source when the STORED pointer named the record
+  (`storedActiveKeyOf`), not the usable one. `removeSource` settles the
+  pointer and the bar's mirror the same way.
+- D-SRC-80: the form's probe matches its result by `formProbeMatches`,
+  which also takes a success that names the edited record as
+  `replacedId`, so the fetching line ends after an address edit.
+- D-SRC-79 (J47): a usable source whose saved guide address is kept gets
+  no guide -- `resolveEpgUrl` and `epgHintRowState` take `userRefused` --
+  and its row says `EPG needs repair`, the guide's banner "Saved EPG
+  address needs repair, channels still work, edit the source in Sources"
+  (joined by the model's separator).
+- The words: with the stored pointer naming a record kept for repair the
+  first-run head reads "Your saved source needs repair", its prose "Open
+  Saved sources below to fix its address or remove it", the empty state's
+  "Fix its address or remove it in Sources", and the bar's tooltip and
+  accessible name say a saved source needs repair (Service.qml
+  `activeNeedsRepair`, BarWidget.qml `needsRepair`).
+
+Each test, red then green. "Base" is 29a25d32's code with this lane's
+Model.test.js copied in (`git archive`); a mutation is one decision broken
+in a copy of this lane's tree. Every copied tree outside git reads the two
+D-REL-16 build-stamp checks red; they are not counted below. Transcripts
+are kept with the lane's report (red-base-29a25d32.log, mut_*.log,
+green-node.log).
+
+| Test | Red | Green |
+|---|---|---|
+| T13 the no-leak sweep (rows, details, names, summary, dialog, transient, bar, surface, footer, every notification) | base: green, because base shows no such row at all; mutation "the stored label is shown on a row kept for repair": red | green |
+| T13 the rows, the dialog, the order (3 checks) | base: 3 of 3; mutation "the stored label ...": the rows and the dialog (the order check reads keys only), with the two T18 status checks | 3 of 3 |
+| T14 the form's hold (3 checks) | base: 3 of 3; mutation "fieldDisplayText ignores the hold": 3 of 3 | 3 of 3 |
+| T15 formProbeMatches | base: 1; mutation "formProbeMatches ignores replacedId": 1, with the two T18 repair checks | green |
+| T16 the kept guide address wins over the hint; the row (2 checks) | base: 2 of 2 | 2 of 2 |
+| T17 the words, the banner, the bar, the footer | base: 1; mutation "barAccessibleState has no repair branch": 1 | green |
+| T18 the service's verbs through Service.qml, lagging and echoing host (14 checks) | base: 14 of 14; mutation "removeSource reads the usable pointer": the 2 pointer-named removals; mutation "the repair's commit reads the usable pointer": the 2 pointer-named repairs | 14 of 14 |
+
+On base the node suite read 4498 checks, 28 failures (24 of the new
+checks, the two shape checks this lane widened -- `sourceView`'s and
+`sourceForEdit`'s new fields -- and the two D-REL-16 checks).
+
+The suites on this lane's tree: `node tests/Model.test.js` 4498 checks, 0
+failures (4471 before); the python suite 3514 tests, unchanged by this
+lane. Its whole run under the lane's scratch HOME read four failures of
+tests/test_live_state_guard.py's RedirectedHomeTest, because that HOME was
+the parent of the run's TMPDIR, so the test's sandbox sat inside "the
+user's home"; with HOME outside TMPDIR the file's 13 tests are OK. Every
+fast static guard by name ended 0, `release.py check` after one comment
+in model/sources.mjs stopped naming a docs/ path; qmllint on Guide.qml,
+BarWidget.qml, Service.qml and its inline view reads 0 errors and the
+same warnings as base apart from the new Model members (Guide.qml +2,
+Service.qml +1, the inline view +10). The gate's run is recorded in the
+lane's report.
+
+UNVERIFIED, because only a real surface shows it (lane C's cage, or the
+owner's desk): the row as drawn (its words, its place, its colours); the
+stars as drawn in a held field and the reveal; the form closing after a
+repair whose probe succeeds (D-SRC-80 is held here by the model's match
+and the service's event, never watched in the guide); the head, prose,
+banner and bar words as drawn; and everything on the accessibility bus
+(the held field's Value, the row's name, the spoken head). The guide's
+QML is not run by any check of this lane.
+
+Rule 15, the search: every reader of the active key in the service's
+source verbs (`activeKeyOf(root.userState)`, `activeSourceKey`) where a
+record kept for repair can be named -- changed: the probe commit's flag
+in `handleProbeExit` (hoisted before the removal), `updateSource`'s
+commit flag, `removeSource`'s `wasActive`; cleared: `activeSourceKey`
+itself (the usable key, by design, S8). Every path that switches to or
+probes a row by id (`switchSource`, `retrySource`, the guide's Enter,
+Space and click, the add form's duplicate retry, the IPC verbs that call
+the same functions) -- changed: the two service verbs and the guide's
+row activation. Every drawer of a form field's text (`fieldDisplay`,
+`fieldAccessibleValue`, `fieldMaskable`, the footer's reveal hint) --
+changed: all four. Every consumer of the hint (`resolveEpgUrl`,
+`epgHintRowState`, `sourceView`'s `hinted`) -- changed: all three.
+
+Departures from the specification:
+
+- The form's held fields, its repair flag and its opening sentence are
+  decided in the model (`editFormOpts`), not composed in Guide.qml, so a
+  node check reaches them (rule 12).
+- The footer's reveal hint reads `fieldMaskable`, so a held field offers
+  its reveal.
+- The banner's separator is written as an escape in model/sources.mjs,
+  because a part may not read another part's declaration at the top
+  level; T17 holds it equal to the three parts joined by `Model.SEP`.
+- The view gains `epgRepair` and `repair`, and `sourceForEdit`'s answer
+  `repair`, `playlistHeld` and `epgHeld`; the guide's hint options gain
+  `cursorRepair`.
+
+The crash journal read 6 before the lane's first run and is read again
+after the gate (the lane's report). No name was looked up, no player was
+started, no window was opened.
