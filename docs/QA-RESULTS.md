@@ -45607,3 +45607,110 @@ residual of J36 are by call and by reading; no player was run on a source
 typed at the unspecified address (D-SINK-130) or under D-SINK-131's
 record; the document-reading tests and the guards were run again after
 this paragraph, the suites were not.
+
+## D-SRC-78: saved sources a validator refuses are kept (lane A1, 2026-12-12)
+
+The marketplace maintainer's finding on #18100 against 0.22.0, built on
+branch keep18100 (cut from dev c6d7d5ba) under the lead's calls J45 to J49
+(the decisions log, 2026-12-12). Lane A1 is the readers and the writers:
+nothing that reads state.json and writes it again erases a record a
+validator refuses. The stored active pointer (lane A2), the Sources row and
+the form (lane B), the observed checks in a cage (lane C) and the documents
+(lane D, D-DOC-48) come after it, so on this lane's tree a record kept for
+repair is in the file and in memory but is not shown, and a stored pointer
+naming one is still cleared at start.
+
+What was built:
+
+- Both readers sort a stored record three ways. VALID: a source key, an
+  address of at most 2,048 units with no control character that the
+  validator accepts. KEPT FOR REPAIR: a source key and a non-empty address
+  string of at most 4,096 units (`MAX_STORED_URL`, both mirrors) that is not
+  valid; it goes to `repairSources` in memory, its address, guide address
+  and numbers exactly as stored, its label not derived. DROPPED: anything
+  else. A guide address follows the same rule on a valid record: usable,
+  or kept beside it as `epgUrlKept` with `epgUrl` empty (D-SRC-79's first
+  half), or cleared past 4,096 units.
+- The reader runs in two passes. The first is the old loop, unchanged for
+  valid records; the second keeps the set-aside records in file order while
+  no kept record holds the key and the kept total is under fifty. A top
+  level `repairSources` list and a record's `epgUrlKept` are read back too
+  (a mixed build may have written them). No journal line names a kept
+  record; a guide address cleared past the bound still says so.
+- The helper measures the stored address, not its trimmed form, against the
+  cap, as the model does (D-STATE-12).
+- One writer per mirror: `Model.stateAsWritten` / `Model.stateFileText` and
+  the helper's `state_as_written` hand a state with nothing to repair back
+  as it is, and otherwise write the valid records, then the records kept for
+  repair, each kept guide address back in its `epgUrl`, and no memory-only
+  name. Service.qml's save writes `Model.stateFileText`; the helper's five
+  `state` writers and `init_state_file` write through `state_as_written`;
+  `stateCanonical` (so `sameState`) compares the written form; the merge of
+  a foreign write runs over the written lists; `cloneState` carries
+  `repairSources`; `copySourceRecord` keeps `epgUrlKept` unless the patch
+  sets the guide address.
+- The helper's `state` replies print neither memory-only name (a stop-gap
+  until lane A2 gives the reply its own fields).
+
+The shared fixture tests/fixtures/state-repair.json (20 cases, expected
+answers written by hand, both suites expand its `long` table) holds: the
+finding (an active and a non-active source at an address followed by a
+dot), a full-width at-sign credential with a derived and a typed label, one
+record per refusal family since 0.16.0, guide addresses (refused, 3,000
+units, a tab), the 4,096-unit boundary in plain and astral text, a NUL, a
+trailing line feed and a single space, D-STATE-12's row, structural garbage,
+keys (a refused and a valid record on one key, either order; two kept
+records on one key; two with one address and two keys), the cap (11a-c),
+order (12a-b) and the memory form read back (13).
+
+Each test, red then green. "Base" is c6d7d5ba's code with this lane's tests
+and fixtures copied in (`git archive`, then the five test files and four
+fixtures); a mutation is one decision broken in a copy of this lane's tree.
+Every copied tree outside git reads two D-REL-16 build-stamp checks red
+(they ask git), base and mutants alike; they are not counted below.
+
+| Test | Red | Green |
+|---|---|---|
+| T1 round trip (Model.test.js, 20 fixture rows and the JSON-escapes row) | base: 16 of 21; mutation "the writer omits repair records": 15 | 21 of 21 |
+| T2 verdicts and console lines (20 fixture rows) | base: 16 of 20; mutation "kept for repair past `MAX_STORED_URL`": row 6 (with T1's row 6) | 20 of 20 |
+| T3 / R20a over state-keys.json (the document gains c0c0c0c0, a valid record with a refused guide address, and d0d0d0d0, a record kept for repair; `memoryOnly`; every driven reducer's result read as the save writes it) | base: 1 (both records lost); mutation "cloneState does not copy repairSources": 1, with 8 more checks of T5a and T7; mutation "copySourceRecord always drops epgUrlKept": 1 (once the reducers that copy one record were driven on c0c0c0c0 too; before that the mutation survived) | green; `stateFileText` named a reader in R20a's list |
+| T4 the writer's identity | base: 1; mutation "the writer returns its input": 1, with 30 more checks (T1, T5a, T7, R20a's vocabulary) | green |
+| T5a the save site through Service.qml (service harness, lagging and echoing host: a favourite; a foreign write over an unsaved favourite; a removal and an add) | base: 6 of 6; mutation "the save reverted to a plain stringify": 6 of 6 (a memory-only name reaches the text) | 6 of 6 |
+| T6 sameState | base: 1 | green |
+| T7 merge (base kept, theirs removed, 49 valid and one kept on every side, and S5's cap row) | base: 4 of 4; mutation "merge over the parsed lists": 2, with T5a's two foreign-write checks | 4 of 4 |
+| the rewritten drop pins: D-SINK-23 parity (state-reader-urls.json, `kept` turned into `as` and `outEpgUrlKept`), D-SINK-115..117 over host-grammar.json's `stateReaders` (`kept` turned into `as`), D-SRC-09's two rows | base: 4 of 4 | 4 of 4 |
+| H1 the fixture through normalize_state and state_as_written (test_state.py) | base: 18 of 20 subtests and the identity test; mutation "one pass, first wins": 16 subtests | 3 tests OK |
+| H2 every helper writer as a child process (favorite add and remove, clear-recents, source add, update and remove; the channel id remap; init over no file) | base: 6 of 6 `state` verbs; mutation "the writers write memory": 6 of 6. The remap edits the raw document and init writes over nothing: green on base by design, here so that stays so | 3 tests OK |
+| H4 R20a's python half (what the helper writes: the vocabulary, no memory-only name, both records string-equal) | base: 1; mutation "state_as_written returns its input": 1, with 21 H1/H2 subtests | OK |
+| the rewritten python drop pins: test_helper StateReaderParityTest, test_host_grammar StateReaderTest and the Qt-engine case-fold test, test_source's control-characters test (now "kept for repair with no log line") | base: 4 of 4 | OK |
+
+The suites on this lane's tree: `node tests/Model.test.js` 4456 checks, 0
+failures (4400 before: T1 21, T2 20 and a coverage check, T4, T6, T7 4, T5a
+6, R20a 2); the python suite, the gate's command without bwrap, Ran 3507
+tests, OK, 1 skipped (3501 before: H1 3, H2 3). Every fast static guard by
+name ended 0 (the model, helper and service splits, the build stamps, the
+defect ledger, the board staleness check, `release.py check`, the text
+format, theme name, colour, Qt revision and metric guards, the helper regex
+guard, the trim shape and model regex guards, the README notices, the SR
+register, the double-encoding guard, the mpv option guard and the model
+member check). The gate's run is recorded in the lane's report.
+
+Decisions for the lead, not taken by the lane:
+
+- S5 against T7's cap sentence. The specification's T7 says a theirs that
+  added a valid source while 49 valid and one kept for repair are held is
+  refused at the cap "as it would with 50 valid"; S5's reader keeps valid
+  records first, so such a FILE reads as fifty valid records and the record
+  kept for repair is the one past the cap (fixture row 11c, both mirrors).
+  The test pins S5. A memory that holds fifty valid records and one kept
+  for repair (reachable until lane A2's `sourcesFull` counts both kinds) is
+  re-read the same way by the merge.
+- Fixture row 4's case-fold family uses a host ending in a final sigma: a
+  capital sigma is accepted by both validators since D-SINK-118.
+
+Rows filed for the round (docs/STATUS.md): D-SRC-78, D-SRC-79, D-SRC-80,
+D-SRC-81, D-SRC-82, D-STATE-12 and D-DOC-48 as being fixed on the branch,
+and D-SRC-83, open at P4 (J48).
+
+The crash journal read 6 before the lane's first run and 6 after its last.
+No name was looked up, no player was started, no window was opened.
