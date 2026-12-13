@@ -45961,3 +45961,170 @@ Departures from the specification:
 The crash journal read 6 before the lane's first run and is read again
 after the gate (the lane's report). No name was looked up, no player was
 started, no window was opened.
+
+## D-SRC-78: the observed checks (lane C, 2026-12-13)
+
+Lane C of the keep18100 round, on lane B's tree (8597265e), under the
+lead's calls J45 to J49: the checks of the design's section 5.6 that watch
+the real engine, the bus and the live shell rather than the model alone.
+Every run below was inside a nested headless cage (`WLR_BACKENDS=headless
+WLR_RENDERER=pixman`) on `scripts/dev-harness/private-bus.sh`'s bus, with
+DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE,
+QT_QPA_PLATFORMTHEME and OMARCHY_IPTV_HARNESS_DIR unset, a private short
+TMPDIR and XDG_RUNTIME_DIR, under the heavy lock at nice 10. No name was
+looked up (the kept addresses are never fetched; the repair's address is a
+local fixture file), no player was started, nothing reached the desk. The
+crash journal read 6 before the first run and 6 after the last. Logs and
+transcripts are kept with the round's evidence (keep18100/build/c/).
+
+| Check | Where | Green | Red | Evidence |
+|---|---|---|---|---|
+| Q1 | tests/Model.spec.qml `test_stateRepairRoundTripInV4` (IN the gate) | 115 passed, 0 failed | the writer returning its input (`stateAsWritten` returns `state`): 114 passed, 1 failed, every case `false` | q1-green.log, q1-red-mutation.log |
+| P1-P6 | tests/a11y, `check_bus.py repair` (8 scenes, 53 checks) | 53 checks, 0 failures | c6d7d5ba: 20 failures; Guide.qml of 29a25d32: 17; the P6 mutation: 1 (L2-REPAIR-21); the P4 mutation: 1 (L2-REPAIR-16); the stored label on the repair view: 5; a held field drawn through maskUrl: 1 (L2-REPAIR-08); a held field read as any address field: 2 (L2-REPAIR-22, -23) | p-try3.log, p-red-*.log |
+| the whole probe | `scripts/a11y-probe.sh` | **460 checks, 0 failures, 430 distinct ids**, on baseline (407 and 377 before) | -- | probe-whole.log |
+| K1-K4 | key-scenario.sh's REPAIR segment, B45 to B49 | `--only REPAIR` 20 passed, 0 failed | `--only REPAIR --baseline c6d7d5ba` 15 passed, 5 failed: all five | key-20261213-031244-39110, key-20261213-031315-42104 |
+| the live arm | `key-scenario.sh live` | **147 passed, 0 failed** (146 lettered checks and the floor line), 620.4 s | -- | key-20261213-032545-109052 |
+| K4b | clip-scenario.sh, the typed route | UNVERIFIED | -- | below |
+
+Q1. The shell's save runs in Qt's engine, and every check of the writer
+ran in node. tests/fixtures/state-repair-text.js (generated from the
+shared fixture by the generator kept with the evidence, ASCII with escapes)
+holds five cases, 1, 3, 5, 12a and 12b, as file texts and what node's
+`Model.stateFileText(Model.parseState(text))` gives; under V4 the same
+read and write must give the same text, and writing it again must change
+nothing. A QML TestCase cannot read the JSON fixture (no file XHR in the
+gate's runner), so the arrangement is form-edit.js's. QML_SPEC_MIN 114 ->
+115.
+
+P1 to P6. host_guide.qml builds the fake service's state from the shared
+fixture (make_hosts.py copies `tests/fixtures/state-repair.json` beside
+it) through the shipping `Model.parseState`, its rows through
+`Model.sourceViews`, its `activeNeedsRepair` and `activeEpgRepair` as
+Service.qml reads them, and its `sourceForEdit` through
+`Model.sourceForEdit`; no view is made by hand. Observed on the bus:
+
+- `repairrow` (case 3: two records kept for repair, one a full-width
+  at-sign credential address with a derived label, one a typed label
+  that is a credential): two rows, `Saved source, needs repair, press
+  Enter to fix the address or x to remove it, ...` and `Saved source 2,
+  ...`, each once; only the cursor row's Edit and Remove buttons; no
+  Name, Value or Description carries `cdn.test`, `get.php`, the
+  full-width at sign or a credential run; the footer's pairs and its
+  drawn text carry `Enter fix` (L2-REPAIR-01 to -04).
+- `repairedit`, staged: Enter on the row (the guide's own
+  `activateSourceRow`) opens its edit form, the playlist field heard as 37
+  stars with no Description, the label field empty, the field DRAWING
+  stars, the validator's own sentence on the playlist field as the result
+  line and on the bus; then Ctrl+R's `toggleRevealField`: still 37 stars
+  on the bus, the stored address drawn whole for the eyes, the field
+  holding it unchanged before and after (L2-REPAIR-05 to -13).
+- `repairremove`: the dialog is `Remove "Saved source"? Its saved address
+  is deleted.` (curly quotes), as the composer and the guide say it
+  (L2-REPAIR-14, -15).
+- `repairhead` (case 1: the stored active source kept for repair): the
+  first-run form the guide opens on is the dialog `Your saved source needs
+  repair, open Saved sources to fix its address or remove it`, not `Set up
+  a playlist`; its title and prose are REPAIR_HEAD_TITLE and
+  REPAIR_FORM_PROSE; the link reads `Saved sources, 1` (L2-REPAIR-16 to
+  -18).
+- `epgrepairbanner` (case 5, e0000001 made active): one AlertMessage,
+  `Saved EPG address needs repair . channels still work . edit the source
+  in Sources` with middle dots, kind `epgRepair`, nothing of the kept
+  guide address on the bus (L2-REPAIR-19, -20).
+- `repairnul` (case 7, an address holding a NUL after a well-formed host,
+  added by the lane): the held field is stars where an unheld one reads
+  `http://cdn.test/` and an ellipsis (L2-REPAIR-22, -23). Case 3's
+  addresses cannot tell the held branch apart -- an unheld field reads
+  them as stars too, measured: the mutation that drops it left the case-3
+  checks green -- so this scene is the one that does.
+- `repairdone` (D-SRC-80): the edit form on the row, a usable address
+  set and submitted; the form is fetching under the edited key; the fake
+  service then emits `sourceProbeFinished` as the real one does for an
+  address edit (Service-sources.js `handleProbeExit`: the replacement's
+  key as `id`, the edited key as `replacedId`). Observed in a shown probe
+  window over a fake service: the form closes onto Sources, its fields
+  leave the bus and the result line reads `Saved . 3 channels in 2
+  groups` (L2-REPAIR-21). Red with Guide.qml from 29a25d32 and with the
+  one-line mutation that puts back its match (`!(pendingProbeId !== "" &&
+  id !== "" && id !== pendingProbeId)`): the form stays on its fetching
+  line.
+
+Red runs, each a scratch copy pointed at by A11Y_REPO, the probe files the
+lane's: c6d7d5ba's whole tree 20 of 49 (the rows, the form, the dialog, the
+head, the banner and P6; the leak checks pass there because nothing is
+drawn); Guide.qml from 29a25d32 17 (everything that reads the guide's
+repair handling, P6 among them); P6's mutation 1; P4's mutation
+(`formAccessibleName` returning `accessibleFirstRun` unchanged) 1; the
+repair view naming its stored label (`repairSourceView`) 5 (L2-REPAIR-01,
+-02, -03, -14, -15); `fieldDisplayText` without its held branch 1
+(L2-REPAIR-08: the field drew the address whole); `fieldAccessibleValue`
+without its held branch 2 (L2-REPAIR-22, -23). Not shown red, said so:
+L2-REPAIR-18 and -20 (nothing on the first-run form or the guide carries
+a piece of the kept address). No shipping path hands the guide those
+addresses there, and a mutation that did would be new code rather than a
+broken decision; they stand as guards. The rows read `last used 31 Dec
+1969` because the fixture's records were last used at 2 s past the epoch;
+a fixture artefact, not a finding.
+
+The comment in host_guide.qml that said the state reader drops a record
+holding an invalid url is rewritten: the reader keeps it for repair.
+Floors and ceilings: the eight scenes' trees enter at their first measured
+sizes (TREE_REPAIR_78).
+
+K1 to K4 (key-scenario.sh, REPAIR, B45 to B49; the design's K labels are
+in each check's text, since K1 to K3 are taken in the script):
+
+- B45 (K1, start): case 1 written as the file, with the migration marker a
+  migrated install carries and the bar entry's mirror at its key; after
+  the start the record's address, its empty guide address, the active key
+  and the favourite are as stored. Red on c6d7d5ba: `url:gone epg:-
+  active:none` -- the old start rewrote the file without it.
+- B46 (K2): `status` lists `bbbbbbbb` as `Saved source`, host `''`,
+  `repair: true`, `activeNeedsRepair: true`; the guide's emptyTitle and
+  emptyProse are REPAIR_HEAD_TITLE and REPAIR_FORM_PROSE as the tree's
+  model has them; `switchSource` answers `needs_repair`. Red on c6d7d5ba:
+  no row, `unknown_source`.
+- B48 (K4): `updateSource bbbbbbbb {"playlistUrl": <fixture C, a local
+  file>}` answers ok; the probe succeeds and the file holds one record,
+  for C, under a new key, active, and none kept for repair. Red on
+  c6d7d5ba: `edit:false records:0`.
+- B47 (K3): `removeSource bbbbbbbb` on a fresh seed of case 1 removes the
+  record and clears the pointer. Red on c6d7d5ba: `remove:false` (nothing
+  to remove; the file had already lost it).
+- B49 (K1, save): seed's A (active, 20 channels) and C with case 1's
+  record appended and no favourite; after the start, and after a
+  favourite toggled in the guide (`ipc favorite`, which saves), the record
+  is in the file with its address unchanged. Red on c6d7d5ba: `url:gone`
+  at both reads.
+
+Departures from the design, each the lane's: K1's favourite is toggled in
+B49's two-source seed, because case 1 has no channel to favourite and the
+harness toggles only at the guide's cursor; the fixture's case 2, the
+design's other shape, names `cdn.test`, which a start would look up. K4's
+repair address is a local fixture file, not a served address: the probe is
+the same path, and no listener or name is needed. Case 1 is seeded with
+the migration marker.
+
+K1, K2, K3 and B40, re-levelled. The first full live run on 8597265e read
+143 passed, 4 failed (key-20261213-031358-45506): the migration now keeps
+a refused bar playlist as a record kept for repair with the guide URL
+beside it, and reports it `kept` ("Bar setting moved"), which is S20 and
+D-SRC-82 (lane A2), so the four wants that said `invalid-pair`, `file:no`
+and the removal card were the old behaviour's. Their wants now read
+`reports:playlistUrl:kept`, the pair kept on one record (`kept_pair`: the
+one record holding the bar's guide URL holds the refused playlist), and
+B40's one card the moved sentence. The old wants were read on c6d7d5ba's
+code by the release's live run of 2026-12-12 (key-20261212-134112-3121963,
+142 / 0), so the new ones are red there; that run was not repeated.
+
+K4b, UNVERIFIED. The typed route (Enter on the row, a paste, Enter, the
+form closing) needs a keyboard on the real shell. clip-scenario.sh's shell
+arm has one (wtype on its nested display) but starts an unseeded shell on
+the first-run form; seeding a state.json holding a record kept for repair
+and driving Sources there is a new segment of that scenario, which the
+lane did not build. P6 observes the close at the bus over a fake service,
+and B48 observes the repair through the service's own verb; the two are
+not joined in one run.
+
+The gate on the lane's final commit: below, in the lane's report
+(keep18100/build/c/report.md), with its log as gate.log.
