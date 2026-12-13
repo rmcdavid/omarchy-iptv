@@ -313,7 +313,7 @@ function sourceErrorMessage(code, opts) {
     too_many: "Sources is full (" + formatCount(MAX_SOURCES) + ")" + SEP + "remove one first",
     busy: "Busy" + SEP + "wait for the current fetch to finish",
     unknown_source: "Source not found",
-    // D-SRC-78 (S17, 2026-12-12): a source kept for repair (its saved
+    // D-SRC-78 (2026-12-12): a source kept for repair (its saved
     // address is one a validator refuses) is never switched to, refreshed or
     // edited in place; the guide's Sources screen repairs or removes it.
     needs_repair: "This source needs repair" + SEP + "edit or remove it in Sources",
@@ -1620,7 +1620,7 @@ function epgHintUrl(meta, playlistUrl) {
 // D-SINK-40: `playlistUrl` is the active playlist's, which a hint on that
 // same host may share (epgHintVerdict); without it no non-global literal
 // hint is adopted.
-// D-SRC-79 (S12, the lead's call J47 under the owner's standing authority
+// D-SRC-79 (the lead's call J47 under the owner's standing authority
 // of 2026-11-09): `userRefused` -- the active source's saved guide address
 // is kept for repair (its record's `epgUrlKept`), so its usable `epgUrl` is
 // "". That is still the user's own value, refused: it wins over the
@@ -2982,13 +2982,13 @@ function formatAgo(nowSec, atSec) {
   return Math.floor(diff / 86400) + " d ago"
 }
 
-// D-SRC-78 (S9, S12, S15; the lead's calls J45 and J49 under the owner's
+// D-SRC-78 (the lead's calls J45 and J49 under the owner's
 // standing authority of 2026-11-09). The fixed words for a source kept for
 // repair -- a saved source whose address a validator refuses now -- and for
 // a saved EPG address kept that way. Every one is the plugin's own text: a
 // row, a name, a head or a banner about such a record names nothing of its
 // address and nothing of its stored label (which an old release derived
-// from the address, so it can hold a credential: F15 of the design).
+// from the address, so it can hold a credential).
 // Exported so a node test calls them and the guide binds the same strings.
 var REPAIR_LABEL = "Saved source"
 var REPAIR_ROW_TEXT = "needs repair"
@@ -3023,7 +3023,7 @@ function sourceView(source, activeKey, nowSec, errorReason, epgFromPlaylist, epg
   var kind = str(s.kind) === "file" ? "file" : (str(s.origin) === "xtream" ? "xtream" : "url")
   var fetched = Number(s.fetchedAt) > 0
   var ownEpg = str(s.epgUrl) !== ""
-  // D-SRC-78 / D-SRC-79 (S12): a saved guide address kept for repair is the
+  // D-SRC-78 / D-SRC-79: a saved guide address kept for repair is the
   // user's own value, refused: no hint stands in for it on the row either.
   var epgRepair = str(s.epgUrlKept) !== ""
   var hinted = !ownEpg && !epgRepair && epgFromPlaylist === true && key !== "" && key === str(activeKey)
@@ -3057,9 +3057,9 @@ function sourceView(source, activeKey, nowSec, errorReason, epgFromPlaylist, epg
   }
 }
 
-// D-SRC-78 (S15, S16): the view of a source kept for repair. It reads the
+// D-SRC-78: the view of a source kept for repair. It reads the
 // record's key, origin and last-used time and NOTHING else: not its address,
-// not its guide address, not its stored label (S9), so no row, name, dialog
+// not its guide address, not its stored label, so no row, name, dialog
 // or IPC reply built from a view can carry them. `ordinal` (1, 2, ...) is its
 // place among the records kept for repair: the first is `Saved source`, the
 // next `Saved source 2`, and so on.
@@ -3114,7 +3114,7 @@ function sourceViews(state, activeKey, nowSec, errors, epgFromPlaylist, epgHint)
     return a.label < b.label ? -1 : (a.label > b.label ? 1 : 0)
   })
   for (var j = 0; j < out.length; j++) delete out[j].addedAt
-  // D-SRC-78 (S15): one view per source kept for repair, in their list's
+  // D-SRC-78: one view per source kept for repair, in their list's
   // order, DIRECTLY AFTER the active row -- first when no row is active -- so
   // the row that needs the user never sits below fifty others. No usable
   // row moves against another.
@@ -3167,7 +3167,7 @@ function epgHintRowText(view) {
 // form's result line.
 function sourceDetail(view, narrow) {
   var v = view || {}
-  // D-SRC-78 (S15, S16): a row kept for repair says so and how, and names no
+  // D-SRC-78: a row kept for repair says so and how, and names no
   // host and no counts.
   if (v.repair === true) return joinParts(narrow ? [REPAIR_ROW_TEXT, str(v.lastUsedText) || formatLastUsed(v.lastUsedAt), REPAIR_ROW_ENTER] : [REPAIR_ROW_TEXT, REPAIR_ROW_ENTER])
   var parts = []
@@ -3190,7 +3190,7 @@ function sourceAccessibleName(view) {
   var v = view || {}
   var used = str(v.lastUsedText) || formatLastUsed(v.lastUsedAt)
   var usedSpoken = ", " + (used === "never used" ? used : "last " + used)
-  // D-SRC-78 (S15): a row kept for repair, by its fixed label, what it needs
+  // D-SRC-78: a row kept for repair, by its fixed label, what it needs
   // and the two keys that act on it; no host, no counts.
   if (v.repair === true) return labelSinkText(str(v.label)) + ", " + REPAIR_ROW_TEXT + ", press Enter to fix the address or x to remove it" + usedSpoken
   var out = labelSinkText(str(v.label)) + ", " + str(v.host)
@@ -3238,7 +3238,7 @@ function confirmLogosMessage(survey) {
 
 // Confirm dialog message (UX-SOURCES 5.7). D-SINK-98: the label through
 // labelSinkText.
-// D-SRC-78 (S15): `repair` -- a row kept for repair, whose removal deletes
+// D-SRC-78: `repair` -- a row kept for repair, whose removal deletes
 // the only copy of its saved address (it has no cache to delete).
 function confirmRemoveMessage(label, active, repair) {
   var quoted = QUOTE_OPEN + labelSinkText(str(label)) + QUOTE_CLOSE

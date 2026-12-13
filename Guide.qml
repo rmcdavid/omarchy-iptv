@@ -722,7 +722,7 @@ Item {
     return ""
   }
   readonly property string formAccessibleName: {
-    // D-SRC-78 (S15): the repair head, spoken (F23 of the design).
+    // D-SRC-78: the repair head, spoken.
     if (root.firstRunHead) return root.repairHead ? Model.REPAIR_HEAD_SPOKEN : root.copy.accessibleFirstRun
     return root.headerTitle
   }
@@ -842,7 +842,7 @@ Item {
   // live lens found these reporting the hidden empty state's unconfigured
   // prose while the form drew another sentence), else the empty state when
   // it shows, else nothing.
-  // D-SRC-78 (S15): the stored active source is kept for repair, so the
+  // D-SRC-78: the stored active source is kept for repair, so the
   // unconfigured surfaces say that a saved source needs repair rather than
   // their first-run words. One set of properties, read by the drawn Texts
   // and by the two readers below alike.
@@ -859,7 +859,7 @@ Item {
   readonly property string bannerKind: {
     if (!root.serviceReady || !root.hasChannels) return "none"
     if (root.serviceStatus === "cached" && root.service.playlistFailed) return "playlistError"
-    // D-SRC-78 / D-SRC-79 (S12): the active source's saved EPG address is
+    // D-SRC-78 / D-SRC-79: the active source's saved EPG address is
     // kept for repair, so no guide is fetched for it.
     if (root.service.activeEpgRepair === true) return "epgRepair"
     if (root.epgConfigured && root.service.epgFailed) return "epgError"
@@ -985,7 +985,7 @@ Item {
     // refresh cannot make an unread state.json readable.
     return { mode: root.mode, query: root.query, empty: empty, sourcesExist: root.sourceCount > 0,
       retry: root.invalidSettingsText === "" && root.emptyKind !== "stateUnreadable", cursorKind: root.sourceCursorKind, form: root.form,
-      // D-SRC-78 (S15): Enter on a row kept for repair fixes it.
+      // D-SRC-78: Enter on a row kept for repair fixes it.
       cursorRepair: root.sourceCursorKind === "source" && !!root.sourceAt(root.sourceCursor) && root.sourceAt(root.sourceCursor).repair === true,
       stateBlocked: root.stateBlocked,
       hasNumbers: root.hasNumbers, numberEntry: root.numberEntryActive ? { active: true } : null,
@@ -2152,7 +2152,7 @@ Item {
     root.guide = Model.withSourceCursor(root.guide, index)
     if (kind === "add") root.openAddForm()
     else if (kind === "xtream") root.openXtreamForm()
-    // D-SRC-78 (S15): a row kept for repair is never switched to; Enter,
+    // D-SRC-78: a row kept for repair is never switched to; Enter,
     // Space and a click open its edit form.
     else if (kind === "source" && root.sourceAt(index) && root.sourceAt(index).repair === true) root.openEditForm()
     else if (kind === "source") root.switchToSource(index, stay)
@@ -2286,7 +2286,7 @@ Item {
     // state and the edit fields, nowhere else.
     var rec = root.service.sourceForEdit(view.id)
     if (!rec) return
-    // D-SRC-78 (S13): Model.editFormOpts -- the held fields, a source kept
+    // D-SRC-78: Model.editFormOpts -- the held fields, a source kept
     // for repair, and the validator's sentence on the result line.
     root.setGuide(Model.openEditForm(root.guide, view.id, { label: String(rec.label || ""), playlist: String(rec.playlistUrl || ""), epg: String(rec.epgUrl || "") }, Model.editFormOpts(rec)))
     root.refocus()
@@ -2371,7 +2371,7 @@ Item {
     var result
     if (f.sourceId !== "") {
       if (typeof root.service.updateSource !== "function") { root.failForm(root.resultError(null, "playlist")); return }
-      // D-SRC-78 (S10): a repair is always an address change (probed first).
+      // D-SRC-78: a repair is always an address change (probed first).
       var changed = f.repair === true || Model.normalizeSourceUrl(values.playlist) !== Model.normalizeSourceUrl(f.original.playlist)
       result = root.service.updateSource(f.sourceId, { label: v.label, playlistUrl: v.playlistUrl, epgUrl: v.epgUrl })
       if (!result || result.ok !== true) { root.failForm(root.resultError(result, "playlist")); return }
@@ -2407,7 +2407,7 @@ Item {
     var r = result || {}
     if (!root.opened) return
     var id = String(r.id !== undefined && r.id !== null ? r.id : (r.sourceId !== undefined ? r.sourceId : ""))
-    // D-SRC-80 (S14): Model.formProbeMatches, which also takes the success
+    // D-SRC-80: Model.formProbeMatches, which also takes the success
     // of an address edit: it names the replacement's key, and the edited
     // record as `replacedId`.
     var formProbe = root.formActive && root.formProbing && Model.formProbeMatches(root.pendingProbeId, r)
@@ -2783,7 +2783,7 @@ Item {
   function fieldMasked(id) { return Model.fieldMasked(root.form, id) }
 
   // What the TextField shows: the masked rendering or the raw value.
-  // D-SRC-78 (S13): Model.fieldDisplayText, which draws a held field as stars.
+  // D-SRC-78: Model.fieldDisplayText, which draws a held field as stars.
   function fieldDisplay(id) {
     return Model.fieldDisplayText(root.form, id)
   }

@@ -322,7 +322,7 @@ function withFormProbing(st, probing, opts) {
 // with no warning to explain it, while the label the save stores and the
 // `Added ...` line once the record is listed name the RFC host,
 // `host.test:25461`.
-// D-SRC-80 (S14; the lead's call J49 under the owner's standing authority of
+// D-SRC-80 (the lead's call J49 under the owner's standing authority of
 // 2026-11-09): whether a sourceProbeFinished result is the probe the open
 // form is waiting for. `pendingId` is the id the service handed back when
 // the form started it (Guide.qml, pendingProbeId). An address edit probes a

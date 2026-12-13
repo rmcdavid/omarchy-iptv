@@ -598,7 +598,7 @@ function cloneState(state, patch) {
   // lose it between the hold and the removal that lands it.
   var pending = migrationPendingOf(st)
   if (pending !== null) out.migrationPending = pending
-  // D-SRC-78 (2026-12-12): the EIGHTH, the records kept for repair (S2), and
+  // D-SRC-78 (2026-12-12): the EIGHTH, the records kept for repair, and
   // the one this whitelist erased in the shell: they are in memory only, and
   // a reducer that dropped them would hand the writer a state without them.
   // Carried only when not empty, so a state without one clones to exactly
@@ -644,7 +644,7 @@ function parseState(text) {
   for (var s = 0; s < srcs.length && state.sources.length < MAX_SOURCES; s++) {
     var rec = normalizeSourceRecord(srcs[s])
     if (!rec) {
-      // D-SRC-78 (S18): no line for a record that is kept for repair. This
+      // D-SRC-78: no line for a record that is kept for repair. This
       // reader runs on every state comparison, so a line per parse for a
       // record that stays would fill the journal.
       var repair = repairSourceRecord(srcs[s])
@@ -1482,7 +1482,7 @@ function stateCanonical(state) {
   return JSON.stringify(sortedKeys(stateAsWritten(parseState(text))))
 }
 
-// D-SRC-78 (2026-12-12), S3: THE WRITER. What state.json is written from:
+// D-SRC-78 (2026-12-12): THE WRITER. What state.json is written from:
 // the state itself when it holds no record kept for repair and no kept
 // guide address (so every install without one writes exactly what it
 // wrote before), else a copy whose `sources` is the usable records in

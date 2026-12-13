@@ -195,12 +195,12 @@ function guideAddressVerdict(text) {
   return { epgUrl: "", kept: "" }
 }
 
-// D-SRC-78: the records kept for repair (S2), [] when there are none.
+// D-SRC-78: the records kept for repair, [] when there are none.
 function repairSourcesOf(state) {
   return asList(state && state.repairSources)
 }
 
-// D-SRC-78 (S12): a reducer that sets a record's `epgUrl` without naming
+// D-SRC-78: a reducer that sets a record's `epgUrl` without naming
 // `epgUrlKept` replaces the kept guide address, so the kept text goes; an
 // own `epgUrlKept` of "" removes it too.
 function copySourceRecord(rec, patch) {
@@ -246,14 +246,14 @@ function reducerFail(state, code, key, opts) {
 // Model.mergeForeignState TRUNCATE a list already over the cap to
 // MAX_SOURCES -- a file written by something else -- rather than refuse an
 // addition; they share the constant, not the question.
-// D-SRC-78 (S6): the cap counts the records kept for repair too. A repair
+// D-SRC-78: the cap counts the records kept for repair too. A repair
 // record that did not count would let an add write a 51st record, which the
 // next read (parseState's cap) drops.
 function sourcesFull(state) {
   return asList(state ? state.sources : []).length + repairSourcesOf(state).length >= MAX_SOURCES
 }
 
-// D-SRC-78 (S7): the list every allocateSourceKey call is handed. The
+// D-SRC-78: the list every allocateSourceKey call is handed. The
 // usable records, then one `{ key }` stand-in per record kept for repair: no
 // `url`, so findSourceByUrl never matches one, and its key is never drawn
 // again (two records sharing a key would share a handle and a cache folder).
@@ -269,7 +269,7 @@ function findRepairSource(state, key) {
   return findSource(repairSourcesOf(state), key)
 }
 
-// D-SRC-78 (S8): the stored active key when it names a kept record of either
+// D-SRC-78: the stored active key when it names a kept record of either
 // kind, else "". activeKeyOf answers "" for a key naming a record kept for
 // repair (the plugin is unconfigured: nothing fetches or plays it); this is
 // the key the writers of the pointer and its bar mirror keep, so a pointer
@@ -281,7 +281,7 @@ function storedActiveKeyOf(state) {
   return findRepairSource(state, key) ? key : ""
 }
 
-// D-SRC-78 (S8): the stored active key when it names a record kept for
+// D-SRC-78: the stored active key when it names a record kept for
 // repair, else "".
 function activeRepairKey(state) {
   var key = storedActiveKeyOf(state)
@@ -376,19 +376,19 @@ function updateSource(state, key, fields, nowSec) {
   return { ok: true, code: "ok", message: "", state: replaceSource(st, rec.key, patch), key: rec.key, urlChanged: urlChanged, replacedKey: "" }
 }
 
-// D-SRC-78 (S10): THE EDIT THAT REPAIRS a record kept for repair. It goes
+// D-SRC-78: THE EDIT THAT REPAIRS a record kept for repair. It goes
 // through the address-change path every edit of a playlist address takes
 // (SR7 / SR23): an ordinary replacement record under a NEW key, appended to
 // `sources`, with `replacedKey` naming the record kept for repair, which is
 // left in place here -- the service probes the replacement and removes the
 // repair record only when the probe succeeds, so a cancelled or failed
 // probe leaves it exactly as it was. The playlist address must be given and
-// valid. The stored label is never read (S9: a label an old release derived
+// valid. The stored label is never read (a label an old release derived
 // from the address can hold its user information, and `labelCustom` cannot
 // tell a typed label from one that passed through the form once): the label
 // is the one typed, or one derived from the NEW address. The stored guide
 // address rides over when the edit names none: usable, it is the record's
-// `epgUrl`; refused, it is kept beside it as `epgUrlKept` (S12). Never
+// `epgUrl`; refused, it is kept beside it as `epgUrlKept`. Never
 // answers `ok` with `urlChanged` false.
 function repairSourceUpdate(st, rep, fields, nowSec) {
   var f = fields || {}
@@ -438,7 +438,7 @@ function repairSourceUpdate(st, rep, fields, nowSec) {
 // is why nothing crashed -- but a pointer that only reads as cleared is the
 // shape the review called a dangling key, and the file said otherwise. The
 // shared fixture's `remove` cases run through both implementations.
-// D-SRC-78 (S8, S10): a key naming a record kept for repair removes that
+// D-SRC-78: a key naming a record kept for repair removes that
 // record (the explicit removal the finding asks for), and the pointer is
 // settled by storedActiveKeyOf, so removing ANY source no longer clears a
 // pointer that names a record kept for repair; removing that record clears it.
@@ -843,7 +843,7 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
     // whichever step resolved the key, so there is one rule and not two.
     var rec = reconcileSources(st, url, "", before, nowSec, origin, { adoptEpg: false })
     if (rec.invalid && o.migrating === true) {
-      // D-SRC-82 (S20 (a), 2026-12-12; the lead's call J46 under the owner's
+      // D-SRC-82 (2026-12-12; the lead's call J46 under the owner's
       // standing authority of 2026-11-09): THE MIGRATION KEEPS WHAT A
       // VALIDATOR REFUSES. Until this it reported the playlist (D16), set
       // the marker, and the owned write stripped the entry once the marker
@@ -918,7 +918,7 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   if (!resolved) {
     // Steps 2 to 4. storedActiveKeyOf refuses a key that names no record,
     // so "names a record" is the resolver's answer and not a second check.
-    // D-SRC-78 (S8): a stored key naming a record kept for repair is the
+    // D-SRC-78: a stored key naming a record kept for repair is the
     // user's own pointer and wins as a usable one does (until then it was
     // resolved to "" here and the start-up save cleared it); the bar
     // mirror is consulted only when the stored key names no kept record.
@@ -934,7 +934,7 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
     out.state = withActiveKey(out.state, want)
   }
   out.key = activeKeyOf(out.state)
-  // D-SRC-78 (S8): the key the bar entry mirrors, and the service persists:
+  // D-SRC-78: the key the bar entry mirrors, and the service persists:
   // the stored key, a record kept for repair included.
   out.mirrorKey = storedActiveKeyOf(out.state)
   // R4: a guide URL input reaches the ACTIVE record on any path -- the record
@@ -1376,7 +1376,7 @@ function reconcileOrigin(st, origin) {
   return asList(st ? st.sources : []).length === 0 && (st ? st.cacheLayout : 0) !== CACHE_LAYOUT ? "migrated" : "cli"
 }
 
-// D-SRC-78 (S13): whether the form would refuse this text in this address
+// D-SRC-78: whether the form would refuse this text in this address
 // field -- the form's own rule (validateUrlForm): the EPG field may be empty.
 function formAddressRefused(field, value) {
   var v = str(value)
@@ -1385,13 +1385,13 @@ function formAddressRefused(field, value) {
 }
 
 // The only function that hands a URL to the guide: the edit form's values.
-// D-SRC-78 (S13, S16): and the only reader, besides the writer and the
+// D-SRC-78: and the only reader, besides the writer and the
 // repair, of a source kept for repair and of a kept guide address. A record
 // kept for repair hands its two stored addresses and nothing else of itself:
-// no label (S9: an old release derived it from the address, so it can hold
+// no label (an old release derived it from the address, so it can hold
 // a credential), no host, no counts. A stored address the form would refuse
 // is HELD (`playlistHeld`, `epgHeld`): its mask is one `*` per character,
-// because maskUrl gives such text back whole (F8 of the design).
+// because maskUrl gives such text back whole.
 function sourceForEdit(state, key) {
   var rec = findSource(state ? state.sources : [], key)
   if (!rec) {
@@ -1418,7 +1418,7 @@ function sourceForEdit(state, key) {
   }
 }
 
-// D-SRC-78 (S13): what Model.openEditForm is handed beside the values, from
+// D-SRC-78: what Model.openEditForm is handed beside the values, from
 // sourceForEdit's answer: the held fields, whether the record is kept for
 // repair, and the result line the form opens on -- the validator's own
 // sentence for the first held field in form order, focused there.
@@ -1441,7 +1441,7 @@ function sourcesSummary(state, activeKey) {
   var out = []
   for (var i = 0; i < views.length; i++) {
     var entry = { id: views[i].id, key: views[i].id, label: labelSinkText(views[i].label), host: views[i].host, active: views[i].active, channelCount: views[i].channelCount, lastUsed: views[i].lastUsedAt }
-    // D-SRC-78 (S15): a source kept for repair is listed by its key and its
+    // D-SRC-78: a source kept for repair is listed by its key and its
     // fixed label, with no host (the view carries none), and says so.
     if (views[i].repair === true) entry.repair = true
     out.push(entry)
@@ -1614,10 +1614,10 @@ function copyForm(form) {
     probeHost: str(f.probeHost),
     probeKind: str(f.probeKind),
     labelHeld: labelHeldAfter(f.labelHeld, values.label),
-    // D-SRC-78 (S13): the address fields that hold stored text a validator
+    // D-SRC-78: the address fields that hold stored text a validator
     // refuses, drawn and published as stars until the field validates.
     held: { playlist: !!(f.held && f.held.playlist), epg: !!(f.held && f.held.epg) },
-    // D-SRC-78 (S10): the form edits a source kept for repair, so any save
+    // D-SRC-78: the form edits a source kept for repair, so any save
     // is an address change (the repair goes through the probe).
     repair: f.repair === true,
     parent: f.parent ? copyForm(f.parent) : null
@@ -1699,7 +1699,7 @@ function openAddForm(st) {
   return openForm(st, "url", "sources", "", null)
 }
 
-// D-SRC-78 (S13): `opts` from editFormOpts -- `held`, `repair`, and a
+// D-SRC-78: `opts` from editFormOpts -- `held`, `repair`, and a
 // result line (`field`, `message`) the form opens on, focused on that field.
 function openEditForm(st, sourceId, values, opts) {
   var next = openForm(st, "url", "sources", sourceId, values)
@@ -1769,7 +1769,7 @@ function withFormValue(st, field, value, opts) {
   f.values[id] = capLength(str(value), formCapacity(id))
   if (id === "label") f.labelHeld = labelHeldAfter(f.labelHeld, f.values.label)
   if (isUrlField(id)) f.revealed[id] = o.typed === true && f.values[id] !== ""
-  // D-SRC-78 (S13): a held field lets go of its hold the first time its
+  // D-SRC-78: a held field lets go of its hold the first time its
   // value is one the form accepts, and never takes it again; from then on
   // it follows the standing rules for a typed address.
   if ((id === "playlist" || id === "epg") && f.held) f.held[id] = f.held[id] === true && formAddressRefused(id, f.values[id])
@@ -1882,7 +1882,7 @@ function fieldMaskable(form, field) {
   return maskUrl(value) !== value
 }
 
-// D-SRC-78 (S13): whether an address field holds stored text a validator
+// D-SRC-78: whether an address field holds stored text a validator
 // refuses and has not yet been edited into a value the form accepts.
 function fieldHeld(form, field) {
   var f = form || {}
@@ -1892,7 +1892,7 @@ function fieldHeld(form, field) {
 
 // What an address field DRAWS (Guide.qml, fieldDisplay): the value while it
 // is not masked; one `*` per character while it is masked and held, because
-// maskUrl gives a refused address back whole (D-SRC-78, S13); the visual
+// maskUrl gives a refused address back whole (D-SRC-78); the visual
 // mask otherwise.
 function fieldDisplayText(form, field) {
   var f = form || {}
@@ -1952,7 +1952,7 @@ function fieldAccessibleValue(form, field) {
   var id = str(field)
   var value = f.values ? str(f.values[id]) : ""
   if (id === "label") return labelHeldAfter(f.labelHeld, value) ? accessibleStars(value) : labelSinkText(value)
-  // D-SRC-78 (S13): a held address field is stars, revealed or not.
+  // D-SRC-78: a held address field is stars, revealed or not.
   if (fieldHeld(f, id)) return accessibleStars(value)
   if (ADDRESS_FIELDS.indexOf(id) !== -1) return addressAccessibleValue(value)
   return accessibleStars(value)

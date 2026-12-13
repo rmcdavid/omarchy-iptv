@@ -103,7 +103,7 @@ BarWidget {
   readonly property bool configured: serviceReady && service.configured === true
   readonly property bool refreshing: serviceReady && service.refreshing === true
   readonly property bool hasError: serviceReady && service.status === "error"
-  // D-SRC-78 (S15): the stored active source is kept for repair.
+  // D-SRC-78: the stored active source is kept for repair.
   readonly property bool needsRepair: serviceReady && service.activeNeedsRepair === true
   // M2-05 / PIP2: picture in picture gets ONE tooltip line and no new mouse
   // gesture - every gesture is already spoken for. Guarded for `undefined`

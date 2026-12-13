@@ -388,7 +388,7 @@ def guide_address_verdict(text: str) -> dict[str, str]:
 
 
 def state_as_written(state: Any) -> Any:
-    """Mirror of Model.stateAsWritten (D-SRC-78, S3): what state.json is
+    """Mirror of Model.stateAsWritten (D-SRC-78): what state.json is
     written from. The state itself when it holds no record kept for repair
     and no kept guide address; else a copy whose `sources` is the usable
     records in their order followed by the repair records in theirs, a kept
@@ -489,7 +489,7 @@ def normalize_state(raw: Any) -> dict[str, Any]:
     # storedInt; `==` read the string "2" as no layout where the shell read 2.
     state["cacheLayout"] = CACHE_LAYOUT if coerce_int(raw.get("cacheLayout")) == CACHE_LAYOUT else 0
     sources = raw.get("sources")
-    # D-SRC-78 (S5, S21): the file's `sources`, then a top-level
+    # D-SRC-78: the file's `sources`, then a top-level
     # `repairSources` list if there is one (the memory form a mixed build may
     # have written). Pass 1, the loop below, is unchanged for valid records;
     # a record it refuses that has the repair shape waits in `candidates`
@@ -513,7 +513,7 @@ def normalize_state(raw: Any) -> dict[str, Any]:
                         log("state: cleared the epgUrl of source %s (too long)" % repair["key"])
                     candidates.append(repair)
                     continue
-                # D-SRC-09: by key, never by URL. S18: no line for a record
+                # D-SRC-09: by key, never by URL. No line for a record
                 # kept for repair, only for one still dropped.
                 key = item.get("key") if isinstance(item, dict) else None
                 if isinstance(key, str) and SOURCE_KEY_RE.match(key):
@@ -574,7 +574,7 @@ def normalize_state(raw: Any) -> dict[str, Any]:
 
 def public_source(record: dict[str, Any]) -> dict[str, Any]:
     """The record with `url` / `epgUrl` replaced by `host` / `epgHost`.
-    D-SRC-78 (S17): a guide address kept for repair (`epgUrlKept`, refused
+    D-SRC-78: a guide address kept for repair (`epgUrlKept`, refused
     text) is never printed; `epgNeedsRepair: true` stands in its place."""
     out: dict[str, Any] = {}
     for name, value in record.items():
@@ -598,9 +598,9 @@ def public_state(state: dict[str, Any]) -> dict[str, Any]:
     and it is the identifier every other field here is keyed by."""
     out = dict(state)
     out["sources"] = [public_source(record) for record in state.get("sources", [])]
-    # D-SRC-78 (S17): the records kept for repair hold refused addresses and
+    # D-SRC-78: the records kept for repair hold refused addresses and
     # labels, which `dict(state)` would print whole. Each is listed by its
-    # key, origin and two times and nothing else: no label (S9: a label an
+    # key, origin and two times and nothing else: no label (a label an
     # old release derived from such an address can hold its user
     # information), no host, no kind, no address.
     repairs = state.get("repairSources")
@@ -676,7 +676,7 @@ def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any,
     existing = find_source_by_url(sources, playlist["url"])
     if existing is not None:
         raise HelperError("duplicate", "already in the source history as '%s'" % label_sink_text(existing["label"]), key=existing["key"])
-    # D-SRC-78 (S6): the cap counts the records kept for repair too.
+    # D-SRC-78: the cap counts the records kept for repair too.
     if len(sources) + len(repair_sources_of(state)) >= MAX_SOURCES:
         raise HelperError("too_many", "the source history holds at most %d sources" % MAX_SOURCES)
     labels = [record["label"] for record in sources]
@@ -791,7 +791,7 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
     record = find_source(sources, check_source_key(key))
     if record is None:
         if find_source(repair_sources_of(state), key) is not None:
-            # D-SRC-78 (S17): a source kept for repair is never edited in
+            # D-SRC-78: a source kept for repair is never edited in
             # place (its repair is a probed replacement, the guide's; there
             # is no command-line repair). Remove it, or fix it in the guide.
             raise HelperError("needs_repair", "this source needs repair: edit it in the guide's Sources, or remove it")
@@ -830,7 +830,7 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
             if not checked["ok"]:
                 raise HelperError(checked["code"], "EPG %s" % checked["message"], field="epgUrl")
             record["epgUrl"] = checked["url"]
-        # D-SRC-78 (S12): a guide address given here replaces one kept for
+        # D-SRC-78: a guide address given here replaces one kept for
         # repair, or state_as_written would write the kept text back over it.
         record.pop("epgUrlKept", None)
     if label is not None:
@@ -852,7 +852,7 @@ def repair_sources_of(state: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def source_key_holders(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """Mirror of Model.sourceKeyHolders (D-SRC-78, S7): what a new key is
+    """Mirror of Model.sourceKeyHolders (D-SRC-78): what a new key is
     allocated against -- the usable records, then one stand-in per record
     kept for repair holding its key and an empty url, so the url lookup
     never matches one and its key is never handed out again."""
@@ -862,7 +862,7 @@ def source_key_holders(state: dict[str, Any]) -> list[dict[str, Any]]:
 def remove_source_record(state: dict[str, Any], key: str) -> dict[str, Any]:
     record = find_source(state["sources"], check_source_key(key))
     if record is None:
-        # D-SRC-78 (S17): a source kept for repair is removed here too, the
+        # D-SRC-78: a source kept for repair is removed here too, the
         # explicit removal the finding asks for; the key leaves with the last.
         repairs = repair_sources_of(state)
         record = find_source(repairs, key)

@@ -115,7 +115,7 @@
     root.probeAdd = null
     root.probeEdit = null
     var st = root.userState
-    // D-SRC-78 (S8, S10): the STORED pointer, read before the edited record
+    // D-SRC-78: the STORED pointer, read before the edited record
     // leaves the state below. It names the record kept for repair that an
     // edit repairs, which activeSourceKey (usable records only) never does,
     // so the repaired source becomes the active one when it was.
@@ -191,7 +191,7 @@
           // D-SINK-48: new keys are random, so the probe's own key is
           // handed back and kept while it is free -- the probe's folder IS the
           // source's cache.
-          // D-SRC-78 (S7): never a key a source kept for repair holds.
+          // D-SRC-78: never a key a source kept for repair holds.
           newKey = Model.allocateSourceKey(Model.sourceKeyHolders(st), pending.url, pending.key)
           var record = pending
           if (newKey !== pending.key) {
@@ -444,7 +444,7 @@
     // or a URL over the 2,048 cap), rule 5 treats whole URLs as secrets, and
     // the plugin has already reported it.
     if (out.writeEntry) {
-      // D-SRC-78 (S8): the stored key, a source kept for repair included;
+      // D-SRC-78: the stored key, a source kept for repair included;
       // out.key answers "" for one, and a mirror written from it would clear
       // the user's pointer.
       var key = out.mirrorKey
@@ -720,7 +720,7 @@
     var gate = root.sourcesReady()
     if (gate) return gate
     var rec = Model.findSource(root.userState.sources, key)
-    // D-SRC-78 (S10): a source kept for repair is edited too -- only into a
+    // D-SRC-78: a source kept for repair is edited too -- only into a
     // replacement under a new key, probed first (Model.updateSource's repair
     // branch); the record kept for repair goes at the probe's commit.
     if (!rec && !Model.findRepairSource(root.userState, key)) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
@@ -753,7 +753,7 @@
     // URL change: the replacement lives in memory; nothing in the history
     // moves until the probe succeeds.
     root.probeEdit = Model.findSource(updated.state.sources, updated.key)
-    // D-SRC-78 (S8): the STORED pointer, so a repair of the record it names
+    // D-SRC-78: the STORED pointer, so a repair of the record it names
     // commits the switch to the repaired source.
     return root.startProbe(key, updated.key, "edit", key === Model.storedActiveKeyOf(root.userState))
   }
@@ -768,7 +768,7 @@
     if (!root.stateLoaded || !root.cacheReady) return root.sourceResult(false, "not_ready", Model.sourceErrorMessage("not_ready"), key)
     if (root.probing && (root.probingKey === key || root.probeDirKey === key)) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
     if (root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
-    // D-SRC-78 (S8): read BEFORE the removal, against the STORED pointer, so
+    // D-SRC-78: read BEFORE the removal, against the STORED pointer, so
     // removing the record kept for repair it names settles the bar mirror too.
     var wasActive = key === Model.storedActiveKeyOf(root.userState)
     var removed = Model.removeSource(root.userState, key)
@@ -807,7 +807,7 @@
     var key = String(id || "")
     var gate = root.sourcesReady()
     if (gate) return gate
-    // D-SRC-78 (S16): a source kept for repair is never switched to.
+    // D-SRC-78: a source kept for repair is never switched to.
     if (Model.findRepairSource(root.userState, key)) return root.sourceResult(false, "needs_repair", Model.sourceErrorMessage("needs_repair"), key)
     var rec = Model.findSource(root.userState.sources, key)
     if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
@@ -854,7 +854,7 @@
     var key = String(id || "")
     var gate = root.sourcesReady()
     if (gate) return gate
-    // D-SRC-78 (S16): nor probed.
+    // D-SRC-78: nor probed.
     if (Model.findRepairSource(root.userState, key)) return root.sourceResult(false, "needs_repair", Model.sourceErrorMessage("needs_repair"), key)
     var rec = Model.findSource(root.userState.sources, key)
     if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
@@ -1567,7 +1567,7 @@
       console.warn("omarchy-iptv: logo setting written alone; the bar entry's source keys are left as they are (" + mode.reason + ")")
       return root.writeOwnedEntry({ showLogos: want }, "logo setting", false, true)
     }
-    // D-SRC-78 (S8): the stored key, a source kept for repair included, so
+    // D-SRC-78: the stored key, a source kept for repair included, so
     // a logo toggle never clears the bar's mirror of the user's pointer.
     return root.writeOwnedEntry({ sourceKey: Model.storedActiveKeyOf(root.userState), showLogos: want }, "logo setting", false)
   }

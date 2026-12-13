@@ -506,11 +506,11 @@ Item {
   // source" rather than as a cache directory nobody owns.
   readonly property string activeSourceKey: Model.activeKeyOf(root.userState)
   readonly property string activeSourceId: activeSourceKey
-  // D-SRC-78 (S8, S15): the stored pointer names a source kept for repair
+  // D-SRC-78: the stored pointer names a source kept for repair
   // (its saved address is one a validator refuses), so nothing usable is
   // active; the guide's head and the bar say a saved source needs repair.
   readonly property bool activeNeedsRepair: Model.activeRepairKey(root.userState) !== ""
-  // D-SRC-78 (S12): the active source's saved guide address is kept for
+  // D-SRC-78: the active source's saved guide address is kept for
   // repair: the source plays, no guide is fetched, the banner says so.
   readonly property bool activeEpgRepair: !!root.activeSourceRecord && String(root.activeSourceRecord.epgUrlKept || "") !== ""
   readonly property string activeSourceLabel: {
@@ -3366,7 +3366,7 @@ Item {
         // R19d (D-SRC-18): a mirror a failed save withheld is paid by the first
         // save that lands with nothing else outstanding -- deferred, never from
         // inside the FileView's own signal, and for the key active THEN.
-        // D-SRC-78 (S8): the STORED key, so a pointer naming a source kept
+        // D-SRC-78: the STORED key, so a pointer naming a source kept
         // for repair is mirrored as it is rather than cleared.
         if (Model.owedMirrorAction({ owed: root.entryMirrorOwed, pendingKey: root.pendingEntryKey,
                                      savePending: root.stateSavePending, savesInFlight: root.stateSavesInFlight,

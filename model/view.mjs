@@ -193,7 +193,7 @@ function barTooltip(opts) {
     if (extra.length > 0) line += "\n" + extra.join(SEP)
   }
   else if (o.refreshing) line = "IPTV" + SEP + "refreshing playlist" + ELLIPSIS
-  // D-SRC-78 (S15): the stored active source is kept for repair, so nothing
+  // D-SRC-78: the stored active source is kept for repair, so nothing
   // is configured; the bar says what to do rather than "no playlist".
   else if (!o.configured && o.needsRepair === true) line = "IPTV" + SEP + "a saved source needs repair, open the guide"
   else if (!o.configured) line = "IPTV" + SEP + "no playlist configured"
@@ -490,7 +490,7 @@ function footerHints(opts) {
   if (mode === "sourceEdit" || mode === "sourceXtream") return formHints(o.form)
   if (mode === "sources") {
     if (o.cursorKind === "add" || o.cursorKind === "xtream") return [["j/k", "move"], ["Enter", "open"], ["Esc", "back"]]
-    // D-SRC-78 (S15): Enter on a row kept for repair opens the edit form.
+    // D-SRC-78: Enter on a row kept for repair opens the edit form.
     var enter = o.cursorRepair === true ? "fix" : "switch"
     // R24f: in the no-write mode nothing can be added, so neither add key is
     // hinted; with no source row either there is nothing to move to.
@@ -637,7 +637,7 @@ function formHints(form) {
   if (!isFormField(f, focus)) return [["Enter", "activate"], ["Tab", "next field"], ["Esc", esc]]
   if (f.kind === "xtream") return [["Enter", submit], ["Tab", "next field"], ["Esc", esc]]
   var value = f.values ? str(f.values[focus]) : ""
-  // D-SRC-78 (S13): Model.fieldMaskable, so a held field offers its reveal.
+  // D-SRC-78: Model.fieldMaskable, so a held field offers its reveal.
   var maskable = fieldMaskable(f, focus)
   var revealed = maskable && !!(f.revealed && f.revealed[focus])
   if (maskable && !revealed) return [["Enter", submit], ["Tab", "next field"], [SOURCE_KEYS.reveal, "reveal"], [SOURCE_KEYS.paste, "replace"], ["Esc", esc]]
