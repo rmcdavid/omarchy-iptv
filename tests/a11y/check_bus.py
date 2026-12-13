@@ -1902,7 +1902,7 @@ REPAIR_STAGES = ("edit", "revealed")
 # Pieces of case 3's stored addresses and labels (a full-width at-sign
 # credential address, its derived label and a typed label holding the
 # credential): none may be on the bus in any Name, Value or Description.
-REPAIR_PIECES = ("cdn.test", "get.php", "get2.php", "＠", "qqqqqq", "zzzzzz")
+REPAIR_PIECES = ("cdn.test", "get.php", "get2.php", "\uff20", "qqqqqq", "zzzzzz")
 # Case 5's kept guide address, an IPv4 literal followed by a dot.
 EPG_REPAIR_PIECES = ("239.255", "g.xml")
 REPAIR_ROW_SPOKEN = "needs repair, press Enter to fix the address or x to remove it"
@@ -2016,7 +2016,7 @@ def check_repair():
     nodes, rb = guide("repairremove")
     if nodes:
         composed = model_says('M.confirmRemoveMessage("Saved source", false, true)')
-        literal = "Remove “Saved source”? Its saved address is deleted."
+        literal = "Remove \u201cSaved source\u201d? Its saved address is deleted."
         check("L2-REPAIR-14", composed == literal and repair_rb(rb).get("confirmMessage") == literal
               and len(pick(nodes, "dialog", literal)) == 1,
               "D-SRC-78: the remove dialog on a row kept for repair is the repair sentence (the composer, the "
@@ -2056,7 +2056,7 @@ def check_repair():
     nodes, rb = guide("epgrepairbanner")
     if nodes:
         banner = model_says("M.EPG_REPAIR_BANNER")
-        literal = "Saved EPG address needs repair · channels still work · edit the source in Sources"
+        literal = "Saved EPG address needs repair \u00b7 channels still work \u00b7 edit the source in Sources"
         lt = late(rb)
         alerts = [n["name"] for n in with_role(nodes, "alert message")]
         check("L2-REPAIR-19", banner == literal and lt.get("bannerKind") == "epgRepair" and alerts == [literal],
