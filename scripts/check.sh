@@ -1120,7 +1120,20 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-115}
 # source kept for repair (T18, 14 = 7 x 2). Red on 29a25d32's model and
 # service and on the mutations each names (docs/QA-RESULTS.md, "D-SRC-78:
 # the repair row, the form and the service (lane B, 2026-12-12)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4498}
+# 4498 -> 4524 on 2026-12-13 (the keep18100 settle, the lead's calls J53 to
+# J63): lane S1's 13 -- the migration's kept key (D-SRC-84, in the model and
+# through Service.qml), the merge's pointer and same-address drop
+# (D-STATE-13, D-STATE-14), the migration's guide slot and its words
+# (D-SRC-85, D-SRC-86, through Service.qml too) and the adopt fixture's
+# coverage -- and lane S2's 13: the shared fixture's case 14 (T1, T2) and
+# its four update rows with their coverage check, the held field's stars
+# for a control character, the three key allocation sites, the service's
+# two `userRefused` lines (F-GATE-39), and the generated V4 text's join to
+# its generator (F-GATE-40). Each red on the old code or on the mutation it
+# names (docs/QA-RESULTS.md, "The keep18100 review's defects, settled
+# (lane S1, 2026-12-13)" and "The keep18100 review's test gaps and comments,
+# settled (lane S2, 2026-12-13)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4524}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2040,7 +2053,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4498}
 # as a child process and the fixture's removal rows (H3, 5), the cap and the
 # key draw (H5, 2). Red on 8e05fb55's helper and on the mutations each names
 # (the same section of docs/QA-RESULTS.md).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3514}
+# 3514 -> 3521 on 2026-12-13 (the keep18100 settle): lane S1's 6 -- a
+# `bad_url` reply names no host (D-SINK-132, 2) and a record kept for
+# repair draws the key-only lines (D-STATE-15, 4) -- and lane S2's 1, the
+# shared fixture's update rows through the helper's `state source update`
+# (F-GATE-39). Red on the old helper or on the mutation each names (the
+# same two sections of docs/QA-RESULTS.md).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3521}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -46230,3 +46230,72 @@ J56 rows among them); 4511 checks, 0 failures on the fix.
   allows the drop line for another record stored under that key, at most
   once for each. A repair candidate after the fiftieth usable record is
   never collected and draws no line, as a usable record past it does not.
+
+## The keep18100 review's test gaps and comments, settled (lane S2, 2026-12-13)
+
+The lead's calls J59, J61 and J63 (the review of keep18100), on c671fcf7,
+and the floors. Every run outside the desktop: no window, no player, no
+name looked up, HOME and every XDG folder pointed at scratch; the one QML
+run (the spec) under gdb, offscreen. Crash journal 6 before and 6 after.
+Each mutation was applied in a scratch copy of the tree, never in the
+worktree, and the copy put back before the next.
+
+Node, `tests/Model.test.js`: 4511 checks, 0 failures on c671fcf7; 4524, 0
+failures with the new checks. Python `test_state`: 133 tests on c671fcf7,
+134 now, OK. QML spec: 115 passed, 0 failed, the V4 round trip now over six
+cases.
+
+- J63, F-GATE-39. Each line a surviving mutation named has a check the
+  mutation turns red, and nothing else does:
+
+  | Mutation | Line | Red | New check |
+  |---|---|---|---|
+  | m01 | copySourceRecord drops the kept guide text when `epgUrl` is set | node 4524, 2 failures | the shared fixture's update rows U1 and U2 through Model.updateSource and the writer |
+  | m02 | the helper's `source update` removes the kept guide text (sealed) | test_state 134, 2 failures | the same rows through `state source update` as a child process |
+  | m11, line 369 | Service.qml hands `userRefused` to the guide resolver | node 4524, 1 failure | through Service.qml: the hint on the playlist's own host was fetched in the kept text's place |
+  | m11, line 378 | Service.qml hands `userRefused` to the hint row state | node 4524, 1 failure | the same check: the row read a refused local hint |
+  | m12 | a held field is stars on the bus | node 4524, 1 failure | a held playlist field holding a NUL or a tab, hidden and revealed |
+  | m20 | an address edit draws against the records kept for repair too | node 4524, 1 failure | the draw landing on a key a record kept for repair holds |
+  | m21 | the repair of a record kept for repair, the same | node 4524, 1 failure | the same, repairing another record kept for repair |
+  | m22 | the migration's new record kept for repair, the same | node 4524, 1 failure | the same, migrating a refused bar playlist |
+
+  The shared fixture `tests/fixtures/state-repair.json` gains case 14
+  (records kept for repair carrying a usable guide address, refused guide
+  text of the five refusal families and of 3,000 units, kind file, the
+  xtream, migrated and cli origins, real numbers, and one record whose
+  kind, origin, numbers, label and an unknown field no release writes) and
+  an `updates` section (four rows: a guide address typed over kept text,
+  emptied, a label edit, a control). Both mirrors run every row. Case 14
+  red: the model's reader forcing a kept record's kind to http, node 2
+  failures (case 14's round trip and the generated text's join); the
+  helper's, test_state 1 failure (case 14); the helper's dropping a kept
+  record's guide text (the review's m28), test_state 8 failures, case 14
+  among them. The expected answers are written by hand; node's model was
+  then asked and agreed.
+- J61, F-GATE-40. The generator of `tests/fixtures/state-repair-text.js`
+  is `tests/gen-state-repair-text.js`; it writes lane C's five cases
+  byte for byte as lane C's generator did (compared over the old fixture)
+  and case 14 as a sixth, which the V4 spec now runs. A node check
+  regenerates the text and requires it equal: red, 1 failure, on a
+  one-character edit of the fixture and on one of the generated file, and
+  on the kind mutation above (the writer changed, the text not
+  regenerated).
+- J59, D-DOC-49. Every comment a shipped file gained since c6d7d5ba that
+  cited the specification's S or F numbers (77 lines in BarWidget.qml,
+  Guide.qml, Service-sources.js, Service.qml, bin/helper/10-state.py and
+  five model parts) now names its D- id and says the rule in words. A
+  comment-stripped comparison with c671fcf7 reads identical for all ten
+  files (Python by its token stream with docstrings read as comments,
+  JavaScript and QML with comments removed outside literals); it reads
+  DIFFERENT on a changed operator or an added term, so it can tell. The
+  stub carries 10-state.py's new seal. Test files' check names and the
+  fixture's case names still carry the numbers; they ship nothing.
+
+The static guards these edits can touch, each by name, green: the model,
+helper and service split checks, the build stamp check, the model member
+guard over Service.qml, Guide.qml and BarWidget.qml, the ASCII and control
+scans, the defect ledger, the board's staleness, the marketplace scan,
+`release.py check`, the text format, theme name, colour, Qt revision and
+metric guards, the helper and model regex guards, the trim shapes, the
+README notices, the SR register, double encoding, and the host citation,
+gate file scan, helper regex and stdlib tests.
