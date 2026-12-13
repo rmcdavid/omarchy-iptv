@@ -81,8 +81,9 @@ class TablesTest(unittest.TestCase):
         self.assertEqual((len(TABLES["caseFoldRanges"]), len(expand(TABLES["caseFoldRanges"])), len(FIXTURE["streams"])),
                          (14, 67, 6))
         self.assertGreaterEqual(sum(1 for c in FIXTURE["vectors"] if c["ok"]), 10)
-        self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["kept"]), 5)
-        self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if not c["kept"]), 5)
+        self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["as"] == "valid"), 5)
+        self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["as"] == "repair"), 5)
+        self.assertEqual({c["as"] for c in FIXTURE["stateReaders"]}, {"valid", "repair"})
 
     def test_the_invisible_table_is_cf_b1_and_the_default_ignorables(self):
         cf = {c for c in range(0x110000) if unicodedata.category(chr(c)) == "Cf"}
@@ -273,9 +274,14 @@ CASE_FOLD_V4_BODY = r"""
                                                savedSearches: [], hiddenGroups: [], sources: records }))
     var byKey = {}
     for (var m = 0; m < st.sources.length; m++) byKey[st.sources[m].key] = st.sources[m]
+    var rep = {}, reps = st.repairSources || []
+    for (var w = 0; w < reps.length; w++) rep[reps[w].key] = reps[w]
     var state = STATE.map(function (c, n) {
       var x = byKey[(0xa0000000 + n).toString(16)]
-      return [x !== undefined, x ? x.url === c.url : null, x ? x.epgUrl !== "" : null]
+      var y = rep[(0xa0000000 + n).toString(16)], g = c.epgUrl || ""
+      return [x !== undefined, x ? x.url === c.url : null, x ? x.epgUrl !== "" : null,
+              y ? (y.url === c.url && y.epgUrl === g) : null,
+              x ? String(x.epgUrlKept === undefined ? "" : x.epgUrlKept) === (x.epgUrl === "" ? g : "") : null]
     })
     console.log("RESULT " + JSON.stringify({ ranges: ranges.map(function (p) { return [hex4(p[0]), hex4(p[1])] }),
       kept: kept, made: made.slice(0, 8), madeCount: made.length, vectors: vectors, state: state }))
@@ -318,7 +324,11 @@ class CaseFoldEngineTest(unittest.TestCase):
         self.assertNotIn("probeError", result)
         want_vectors = [[c["ok"], "ok" if c["ok"] else c["code"], c.get("host", ""), "" if c["ok"] else "fold",
                          "" if c["ok"] else "fold"] for c in vectors]
-        want_state = [[c["kept"], True if c["kept"] else None, c.get("epgKept", False) if c["kept"] else None]
+        # D-SRC-78: a row the decision dropped is kept for repair, exactly as
+        # stored, and a guide url it cleared is kept beside its record.
+        want_state = [[c["as"] == "valid", True if c["as"] == "valid" else None,
+                       c.get("epgKept", False) if c["as"] == "valid" else None,
+                       True if c["as"] == "repair" else None, True if c["as"] == "valid" else None]
                       for c in state]
         self.assertEqual((result["ranges"], result["kept"], result["made"], result["vectors"], result["state"]),
                          (TABLES["caseFoldRanges"], [], [], want_vectors, want_state))
@@ -411,7 +421,14 @@ class StateReaderTest(unittest.TestCase):
     """The owner's decision of 2026-11-16: on the first load after the
     update, normalize_state drops a stored source whose address holds a
     newly refused shape and clears a kept source's guide URL holding one;
-    every other source is kept as it was stored."""
+    every other source is kept as it was stored.
+
+    [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100
+    against 0.22.0; the lead's call J45 under the owner's standing authority
+    of 2026-11-09, replacing that decision's drop): such a source is kept for
+    repair (`repairSources`), its url and guide url exactly as stored, and a
+    refused guide url is kept beside its record (`epgUrlKept`). Seen red on
+    the lane's base, which dropped and cleared them.]"""
 
     def test_each_stored_shape_is_dropped_or_kept_as_the_fixture_says(self):
         records = []
@@ -421,13 +438,21 @@ class StateReaderTest(unittest.TestCase):
                             "addedAt": 1, "lastUsed": 1, "fetchedAt": 0, "channelCount": 0, "groupCount": 0})
         state = helper.normalize_state({"version": 2, "cacheLayout": "sources", "sources": records})
         kept = {s["key"]: s for s in state["sources"]}
+        repair = {s["key"]: s for s in state.get("repairSources", [])}
         got, want = [], []
         for index, case in enumerate(FIXTURE["stateReaders"]):
-            record = kept.get("%08x" % (0xA0000000 + index))
+            key = "%08x" % (0xA0000000 + index)
+            record, held = kept.get(key), repair.get(key)
             got.append((ascii(case["url"]), record is not None, record["url"] if record else "",
-                        (record["epgUrl"] != "") if record else None))
-            want.append((ascii(case["url"]), case["kept"], case["url"] if case["kept"] else "",
-                         case.get("epgKept", False) if case["kept"] else None))
+                        (record["epgUrl"] != "") if record else None,
+                        (held["url"], held["epgUrl"]) if held else None,
+                        record.get("epgUrlKept", "") if record else None))
+            valid = case["as"] == "valid"
+            guide_usable = case.get("epgKept", False)
+            want.append((ascii(case["url"]), valid, case["url"] if valid else "",
+                         guide_usable if valid else None,
+                         None if valid else (case["url"], case.get("epgUrl", "")),
+                         ("" if guide_usable else case.get("epgUrl", "")) if valid else None))
         self.assertEqual(got, want)
 
 

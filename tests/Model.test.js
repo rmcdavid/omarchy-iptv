@@ -10150,14 +10150,26 @@ checkCall("D-SINK-115: a guide address from the playlist that the helper cannot 
   ["http://epg" + String.fromCharCode(0xff03) + ".test/x.xml", "http://qqqqqq:zz[zz]@epg.test/x.xml", "http://[::1:]/x.xml", "http://epg!.test/x.xml"]
     .map(h => Model.epgHintVerdict({ epgUrlHint: h }, "https://cdn.test/get.php").url),
   ["", "", "", ""])
-checkCall("D-SINK-115, D-SINK-116, D-SINK-117 (the owner's decision of 2026-11-16): Model.parseState drops a stored source whose address holds a newly refused shape, clears a kept source's guide URL holding one, and keeps every other source as stored", () => {
+// [2026-12-12, D-SRC-78: the drop and the clear this row pinned are replaced
+// by the keeping (the lead's call J45): a refused source is kept for repair
+// exactly as stored, a refused guide URL beside its record. Seen red on the
+// lane's base.]
+checkCall("D-SINK-115, D-SINK-116, D-SINK-117, D-SRC-78: Model.parseState keeps a stored source whose address holds a newly refused shape for repair, exactly as stored, keeps a refused guide URL beside its record, and keeps every other source as stored", () => {
   const records = GRAMMAR.stateReaders.map((c, i) => ({ key: (0xa0000000 + i).toString(16), url: c.url, epgUrl: c.epgUrl || "", kind: "http",
     label: "S" + i, labelCustom: true, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 0, channelCount: 0, groupCount: 0 }))
   const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: "sources", favorites: [], recents: [], savedSearches: [], hiddenGroups: [], sources: records }))
   const byKey = {}
   for (const r of st.sources) byKey[r.key] = r
-  return GRAMMAR.stateReaders.map((c, i) => { const r = byKey[(0xa0000000 + i).toString(16)]; return [c.url.slice(0, 50), !!r, r ? r.url : "", r ? r.epgUrl !== "" : null] })
-}, GRAMMAR.stateReaders.map(c => [c.url.slice(0, 50), c.kept, c.kept ? c.url : "", c.kept ? (c.epgKept === true) : null]))
+  const held = {}
+  for (const r of st.repairSources || []) held[r.key] = r
+  return GRAMMAR.stateReaders.map((c, i) => {
+    const k = (0xa0000000 + i).toString(16), r = byKey[k], h = held[k]
+    return [c.url.slice(0, 50), !!r, r ? r.url : "", r ? r.epgUrl !== "" : null, h ? [h.url, h.epgUrl] : null, r ? (r.epgUrlKept === undefined ? "" : r.epgUrlKept) : null]
+  })
+}, GRAMMAR.stateReaders.map(c => {
+  const valid = c.as === "valid", usable = c.epgKept === true
+  return [c.url.slice(0, 50), valid, valid ? c.url : "", valid ? usable : null, valid ? null : [c.url, c.epgUrl || ""], valid ? (usable ? "" : (c.epgUrl || "")) : null]
+}))
 checkCall("D-SINK-88 (the review of 95f1bb9): a name the codec hands on holding `=` because B.2 keeps it from composing with U+0338 is refused, though its NFKC holds no `=`", () => {
   const seq = String.fromCharCode(0x345, 0x338)
   const names = [0x207c, 0x208c, 0xfe66, 0xff1d].map(c => "h" + String.fromCharCode(c) + seq + ".test")
@@ -13040,8 +13052,12 @@ check("D-SRC-06: the error-state hint drops `r` when the configured value cannot
 check("D-SRC-08: an Xtream server with a fragment is server_path (xtream-expect E05), credentials still win", [Model.xtreamUrls("http://h.test/#frag", "u", "p").code, Model.xtreamUrls("http://h.test#frag", "u", "p").code, Model.xtreamUrls("http://h.test/?x=1#f", "u", "p").code, Model.xtreamUrls("http://u:p@h.test/#frag", "u", "p").code, Model.xtreamUrls("http://h.test/", "u", "p").ok], ["server_path", "server_path", "server_path", "server_userinfo", true])
 check("D-SRC-08: a refused fragment carries no URL fields", (() => { const r = Model.xtreamUrls("http://h.test/#frag", "u", "p"); return [r.playlistUrl, r.epgUrl, r.base, r.host, r.field] })(), ["", "", "", "", "server"])
 check("D-SRC-09: hasControlChars (search, not a stateful global test)", [Model.hasControlChars("http://h.test/a" + NUL + "b"), Model.hasControlChars("http://h.test/a" + NUL + "b"), Model.hasControlChars("http://h.test/ab"), Model.hasControlChars("a" + NEL + "b"), Model.hasControlChars("")], [true, true, false, true, false])
-check("D-SRC-09: parseState drops a record whose url carries a control character, keeps the rest", Model.parseState(JSON.stringify({ version: 2, sources: [{ key: "deadbeef", url: "http://127.0.0.1:9/c" + NUL + "d.m3u" }, { key: "deadbee1", url: "/srv/tv/a" + String.fromCharCode(9) + "b.m3u" }, recNas] })).sources.map(s => s.key), ["11111111"])
-check("D-SRC-09: a control character in epgUrl clears that field only", Model.parseState(JSON.stringify({ version: 2, sources: [{ key: "deadbee2", url: "http://h.test/ok.m3u", epgUrl: "http://e.test/" + NUL + "x.xml" }] })).sources.map(s => [s.key, s.url, s.epgUrl]), [["deadbee2", "http://h.test/ok.m3u", ""]])
+// [2026-12-12, D-SRC-78: these two pinned the drop and the clear; a record
+// whose url carries a control character is now kept for repair exactly as
+// stored, never usable, and such a guide URL is kept beside its record.
+// Seen red on the lane's base.]
+check("D-SRC-09, D-SRC-78: parseState never makes a record whose url carries a control character usable; it keeps it for repair exactly as stored, and keeps the rest", (() => { const st = Model.parseState(JSON.stringify({ version: 2, sources: [{ key: "deadbeef", url: "http://127.0.0.1:9/c" + NUL + "d.m3u" }, { key: "deadbee1", url: "/srv/tv/a" + String.fromCharCode(9) + "b.m3u" }, recNas] })); return [st.sources.map(s => s.key), (st.repairSources || []).map(s => [s.key, s.url])] })(), [["11111111"], [["deadbeef", "http://127.0.0.1:9/c" + NUL + "d.m3u"], ["deadbee1", "/srv/tv/a" + String.fromCharCode(9) + "b.m3u"]]])
+check("D-SRC-09, D-SRC-78: a control character in epgUrl empties the usable field only, and the stored text is kept beside it", Model.parseState(JSON.stringify({ version: 2, sources: [{ key: "deadbee2", url: "http://h.test/ok.m3u", epgUrl: "http://e.test/" + NUL + "x.xml" }] })).sources.map(s => [s.key, s.url, s.epgUrl, s.epgUrlKept]), [["deadbee2", "http://h.test/ok.m3u", "", "http://e.test/" + NUL + "x.xml"]])
 check("D-SRC-09: normalizeSourceRecord returns null for a control character in url", Model.normalizeSourceRecord({ key: "deadbeef", url: "http://h.test/" + String.fromCharCode(13) + "x" }), null)
 check("D-SRC-05: openFirstRun clears the query (header reads the placeholder again)", (() => { const st = Model.withQuery(Model.guideState("all"), "Harness Live"); const fr = Model.openFirstRun(st); return [fr.query, fr.mode, fr.form.origin, fr.cursorIndex] })(), ["", "sourceEdit", "firstRun", 0])
 check("D-SRC-05: afterRemove of the last source and closeSources to an unconfigured guide both land with an empty query", (() => { const q = Model.withQuery(Model.guideState("all"), "Harness Live"); const src = Model.openSources(q, []); return [Model.afterRemove(src, 0).query, Model.closeSources(src, { configured: false }).query, Model.closeSources(src, { configured: true }).query] })(), ["", "", "Harness Live"])
@@ -18781,7 +18797,8 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     sameState: "a boolean (R25a: whether memory is the base)",
     sourcesFull: "a boolean (R27c: the cap, at the probe commit)",
     migrationPendingOf: "the parked pair of a held migration, or null (D-SRC-64; its state is driven below, at the cap)",
-    activeSourceSummary: "the IPC status's active source (D-SINK-98, round 4b: lifted out of Service.qml)"
+    activeSourceSummary: "the IPC status's active source (D-SINK-98, round 4b: lifted out of Service.qml)",
+    stateFileText: "the text the save writes (D-SRC-78: its vocabulary is held below over every driven result)"
   }
   const doc = fx.document
   const S = Model.parseState(JSON.stringify(doc))
@@ -18794,10 +18811,14 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     stateOnLoad: () => [Model.stateOnLoad(S, S, { loadedBefore: false, maxRecents: 10 }).state],
     addSource: () => [Model.addSource(S, { playlistUrl: "http://z.example.test/l.m3u", epgUrl: "http://z.example.test/g.xml", label: "", origin: "guide" }, 100).state],
     updateSource: () => [Model.updateSource(S, KA, { epgUrl: "http://a.example.test/g2.xml", label: "x" }, 100).state,
+                         Model.updateSource(S, "c0c0c0c0", { label: "C" }, 100).state,
                          Model.updateSource(S, KA, { playlistUrl: "http://a2.example.test/l.m3u" }, 100).state],
     removeSource: () => [Model.removeSource(S, KA).state],
-    touchSource: () => [Model.touchSource(S, KB, 100)],
-    withSourceStats: () => [Model.withSourceStats(S, KB, { ok: true, channelCount: 3, groupCount: 1, fetchedAt: 99 }, 100)],
+    // D-SRC-78: c0c0c0c0 holds the kept guide address, so the reducers that
+    // copy one record are driven on it too.
+    touchSource: () => [Model.touchSource(S, KB, 100), Model.touchSource(S, "c0c0c0c0", 100)],
+    withSourceStats: () => [Model.withSourceStats(S, KB, { ok: true, channelCount: 3, groupCount: 1, fetchedAt: 99 }, 100),
+                            Model.withSourceStats(S, "c0c0c0c0", { ok: true, channelCount: 3, groupCount: 1, fetchedAt: 99 }, 100)],
     withActiveKey: () => [Model.withActiveKey(S, KB)],
     // D-SRC-14: the probe commit's fold of the pointer (a reducer the commit
     // hands the state to), driven both ways.
@@ -18829,6 +18850,16 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
   }, [])
   const want = k => fx.keys[k].concat(Object.keys((fx.serviceOnly || {})[k] || {})).slice().sort()
   const seen = { top: new Set(), source: new Set(), played: new Set(), savedSearch: new Set(), pending: new Set() }
+  // D-SRC-78 (2026-12-12): every driven result is read as the SAVE writes it,
+  // through Model.stateFileText (a plain stringify on a tree without it), so
+  // the set is the WRITTEN vocabulary: a memory-only name in it is red, and
+  // so is a reducer that loses the record kept for repair (d0d0d0d0) or the
+  // guide address kept beside c0c0c0c0. Seen red on the lane's base (the
+  // records are gone) and on the mutations "cloneState does not copy
+  // repairSources" and "copySourceRecord always drops epgUrlKept".
+  const asWritten = st => JSON.parse(typeof Model.stateFileText === "function" ? Model.stateFileText(st) : JSON.stringify(st, null, 2) + "\n")
+  const REPAIR_DOC = doc.sources.find(r => r.key === "d0d0d0d0"), KEPT_DOC = doc.sources.find(r => r.key === "c0c0c0c0")
+  const lost = []
   const collect = st => {
     Object.keys(st).forEach(k => seen.top.add(k))
     if (st.migrationPending) Object.keys(st.migrationPending).forEach(k => seen.pending.add(k))
@@ -18838,14 +18869,27 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
   }
   // A tree without one of these (lane-key-z2 has no withEntryMigrated) is
   // driven over what it has, so it fails on the KEYS, not on a symbol.
-  Object.keys(DRIVE).filter(n => typeof Model[n] === "function").forEach(n => DRIVE[n]().forEach(st => collect(JSON.parse(JSON.stringify(st)))))
+  Object.keys(DRIVE).filter(n => typeof Model[n] === "function").forEach(n => DRIVE[n]().forEach((st, i) => {
+    const w = asWritten(st)
+    collect(w)
+    // A result built from the document (not emptyState's) keeps both records.
+    if ((w.sources || []).some(r => r.key === KB)) {
+      const r = w.sources.find(x => x.key === "d0d0d0d0"), c = w.sources.find(x => x.key === "c0c0c0c0")
+      if (!r || r.url !== REPAIR_DOC.url || r.epgUrl !== REPAIR_DOC.epgUrl) lost.push(n + "[" + i + "]: the record kept for repair")
+      if (!c || c.epgUrl !== KEPT_DOC.epgUrl) lost.push(n + "[" + i + "]: the kept guide address")
+    }
+  }))
+  checkCall("R20a, D-SRC-78: every driven reducer's written text keeps the record kept for repair and the kept guide address, string-equal", () => lost, [])
+  checkCall("R20a, D-SRC-78: the document carries both records, and no memory-only name is a key the file may carry", () =>
+    [!!REPAIR_DOC && !!KEPT_DOC, (fx.memoryOnly || []).slice().sort(), (fx.memoryOnly || []).filter(n => Object.keys(fx.keys).some(g => fx.keys[g].indexOf(n) !== -1))],
+    [true, ["epgUrlKept", "repairSources"], []])
   Object.keys(seen).forEach(k => {
     checkCall("R20a: the keys the service can serialise (" + k + ") are exactly the shared fixture's, which the helper preserves", () => [...seen[k]].sort(), want(k))
   })
   // The fixture's document is the whole vocabulary: through the service's
   // own reader and serialiser it comes back key for key.
   checkCall("R20a: the fixture's document carries every listed key, and parseState plus the service's serialiser keep every one of them", () => {
-    const back = JSON.parse(JSON.stringify(S, null, 2))
+    const back = asWritten(S)
     return { top: Object.keys(back).sort(), source: Object.keys(back.sources[0]).sort(), marker: back.entryMigrated, pending: Object.keys(back.migrationPending).sort() }
   }, { top: fx.keys.top.slice().sort(), source: fx.keys.source.slice().sort(), marker: true, pending: fx.keys.pending.slice().sort() })
 })()
@@ -19147,6 +19191,74 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const reason = finished(h)[0][2]
     return [reason, /Error|Errno|\/run\/|tmp-/.test(reason)]
   }, ["Helper failed unexpectedly", false])
+
+  // ---- D-SRC-78 T5a (2026-12-12, lane A1): THE SAVE SITE, through Service.qml ----
+  //
+  // The marketplace maintainer's finding on #18100 against 0.22.0: a saved
+  // source a validator refuses was left out of memory at load and the next
+  // ordinary save (a favourite) wrote state.json without it, address and
+  // credentials included. Service.qml's save now writes Model.stateFileText,
+  // the model's one writer. These run the shipping Service.qml over a state
+  // holding a record kept for repair (REP, an address followed by a dot, a
+  // credential in it) and a valid record whose guide address is refused
+  // (KEPTE on B): every text handed to the state FileView must hold both
+  // strings exactly as stored and no memory-only name. Seen red on the
+  // lane's base (IPTV_SERVICE_QML / IPTV_MODEL at c6d7d5ba: the record is
+  // gone from the first text) and on Service.qml's save reverted to a plain
+  // stringify of memory (a memory-only name reaches the text).
+  {
+    const REPKEY = "a7e5d0c1"
+    const REP = { key: REPKEY, url: "http://u:lenspass@239.255.0.2./get.php", epgUrl: "http://u:lenspass@239.255.0.2./xmltv.php", kind: "http",
+                  label: "u:lenspass@239.255.0.2.", labelCustom: false, origin: "cli", addedAt: 10, lastUsed: 20, fetchedAt: 30, channelCount: 9, groupCount: 2 }
+    const KEPTE = "http://u:lenspass@239.255.0.3./x.xml"
+    const MEMORY_ONLY = ["repairSources", "epgUrlKept"]
+    const start = () => migratedText([rec(A), rec(B, { epgUrl: KEPTE }), REP], KA, { favorites: ["t:bbc1.uk"] })
+    // Every text the service hands its state FileView, from the moment this
+    // is called (the start-up's own save is read off the disk instead).
+    const recordTexts = h => { const out = []; const sf = h.stateFile, set = sf.setText.bind(sf); sf.setText = t => { out.push(t); set(t) }; return out }
+    // What one written text holds of the two stored strings, and whether a
+    // memory-only name is in it.
+    const holds = text => {
+      let doc = null
+      try { doc = JSON.parse(text) } catch (e) { return "unparsable" }
+      const srcs = Array.isArray(doc.sources) ? doc.sources : []
+      const r = srcs.find(x => x && x.key === REPKEY), b = srcs.find(x => x && x.key === KB)
+      return [!!r && r.url === REP.url && r.epgUrl === REP.epgUrl, !!b && b.epgUrl === KEPTE, MEMORY_ONLY.filter(n => text.indexOf('"' + n + '"') !== -1)]
+    }
+    const KEEPS = [true, true, []]
+    for (const mode of ["lag", "echo"]) {
+      checkCall("D-SRC-78 T5a (" + mode + " host): a favourite toggled after the start-up writes the record kept for repair and the kept guide address back exactly as stored, in every text handed to the FileView, with no memory-only name", () => {
+        const h = boot({ sourceKey: KA, showLogos: false }, start(), mode)
+        const atStart = holds(h.stateFile.disk)
+        const texts = recordTexts(h)
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        return { atStart, texts: texts.length > 0 ? texts.map(holds) : ["no text"], disk: holds(h.stateFile.disk), favourite: h.file().favorites.indexOf("t:x.uk") !== -1, leaks: leaks(h) }
+      }, { atStart: KEEPS, texts: [KEEPS], disk: KEEPS, favourite: true, leaks: false })
+      checkCall("D-SRC-78 T5a (" + mode + " host): a foreign write that keeps the record, landing over an unsaved favourite, merges to a text that holds the record, the kept guide address and both favourites", () => {
+        const h = boot({ sourceKey: KA, showLogos: false }, start(), mode)
+        const texts = recordTexts(h)
+        h.stateFile.writeFails = true
+        h.root.toggleFavorite("t:ours.uk"); h.drain()
+        h.stateFile.writeFails = false
+        h.foreign(sf => { const st = JSON.parse(sf.disk); st.favorites.push("t:theirs.uk"); sf.disk = JSON.stringify(st) + "\n"; sf.exists = true })
+        h.drain()
+        h.root.toggleFavorite("t:more.uk"); h.drain()
+        const favs = h.file().favorites
+        // The failed write is handed a text too, so every one is asked.
+        return { texts: texts.length >= 2 && texts.every(t => JSON.stringify(holds(t)) === JSON.stringify(KEEPS)), disk: holds(h.stateFile.disk), favourites: ["t:ours.uk", "t:theirs.uk", "t:more.uk"].map(f => favs.indexOf(f) !== -1), leaks: leaks(h) }
+      }, { texts: true, disk: KEEPS, favourites: [true, true, true], leaks: false })
+      checkCall("D-SRC-78 T5a (" + mode + " host): a source removed and a source added (its probe succeeding) leave the record kept for repair and the kept guide address in the text", () => {
+        const h = boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A), rec(B, { epgUrl: KEPTE }), rec(F), REP], KA), mode)
+        const texts = recordTexts(h)
+        const gone = h.root.removeSource(keyOf(F)).ok; h.drain()
+        const afterRemove = holds(h.stateFile.disk)
+        const added = add(h).ok
+        h.probeExit(OK5); h.drain()
+        return { gone, afterRemove, added, texts: texts.every(t => JSON.stringify(holds(t)) === JSON.stringify(KEEPS)) && texts.length >= 2, disk: holds(h.stateFile.disk),
+                 records: h.file().sources.map(s => name(s.url)).sort(), leaks: leaks(h) }
+      }, { gone: true, afterRemove: KEEPS, added: true, texts: true, disk: KEEPS, records: ["A", "B", "NEW"], leaks: false })
+    }
+  }
 
   // ---- D-SRC-70 (2026-10-27): a cancelled re-check of the ACTIVE source keeps the active source's folder ----
   //
@@ -32831,21 +32943,145 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
 // hand-edited state.json held a URL the two mirrors read, keyed and redacted
 // differently. One shared fixture, run by tests/test_helper.py too.
 const stateReaderFixture = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/state-reader-urls.json"), "utf8"))
-checkCall("D-SINK-23 parity: parseState keeps the VALIDATED url and epgUrl of a stored record and drops one whose url does not validate, exactly as the helper's normalize_source does", () =>
+// [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100
+// against 0.22.0): the rows that pinned the DROP now pin the keeping. A
+// record whose url does not validate is kept for repair, its strings exactly
+// as stored; a refused guide URL is kept beside its record as epgUrlKept.
+// Seen red on the lane's base, which dropped both.]
+checkCall("D-SINK-23 parity, D-SRC-78: parseState keeps the VALIDATED url and epgUrl of a stored record, keeps a refused guide URL beside it, and keeps a record whose url does not validate for repair exactly as stored, as the helper's normalize_state does", () =>
   stateReaderFixture.cases.map(c => {
     const rec = { key: "aaaaaaa1", url: c.url, epgUrl: c.epgUrl, kind: "http", label: "", labelCustom: false, origin: "guide",
       addedAt: 1, lastUsed: 1, fetchedAt: 0, channelCount: 0, groupCount: 0 }
     const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], savedSearches: [], hiddenGroups: [], sources: [rec] }))
-    const s = st.sources[0]
-    return c.why + " -> " + show([st.sources.length === 1, s ? s.url : "", s ? s.epgUrl : "", s ? s.kind : ""])
+    const s = st.sources[0], r = (st.repairSources || [])[0]
+    const got = s ? ["valid", s.url, s.epgUrl, s.kind, s.epgUrlKept === undefined ? "" : s.epgUrlKept] : r ? ["repair", r.url, r.epgUrl] : ["dropped"]
+    return c.why + " -> " + show(got)
   }),
-  stateReaderFixture.cases.map(c => c.why + " -> " + show([c.kept, c.outUrl, c.outEpgUrl, c.kind])))
-check("D-SINK-23 parity: the fixture carries both halves of the cost -- rows the shell used to keep and now drops, and rows it re-reads in validated form -- so it cannot be trimmed to green", [
-  stateReaderFixture.cases.filter(c => c.kept === false).length >= 4,
-  stateReaderFixture.cases.filter(c => c.kept === true && c.url !== c.outUrl).length >= 4,
-  stateReaderFixture.cases.filter(c => c.kept === true && c.epgUrl !== "" && c.epgUrl !== c.outEpgUrl).length >= 2,
-  stateReaderFixture.cases.every(c => c.kept === (c.outUrl !== ""))
-], [true, true, true, true])
+  stateReaderFixture.cases.map(c => c.why + " -> " + show(c.as === "valid" ? ["valid", c.outUrl, c.outEpgUrl, c.kind, c.outEpgUrlKept || ""] : ["repair", c.url, c.epgUrl])))
+check("D-SINK-23 parity, D-SRC-78: the fixture carries every half -- records kept for repair, records re-read in validated form, guide URLs normalized and guide URLs kept -- so it cannot be trimmed to green", [
+  stateReaderFixture.cases.filter(c => c.as === "repair").length >= 4,
+  stateReaderFixture.cases.filter(c => c.as === "valid" && c.url !== c.outUrl).length >= 4,
+  stateReaderFixture.cases.filter(c => c.as === "valid" && c.epgUrl !== "" && c.epgUrl !== c.outEpgUrl && c.outEpgUrl !== "").length >= 1,
+  stateReaderFixture.cases.filter(c => c.as === "valid" && (c.outEpgUrlKept || "") !== "").length >= 2,
+  stateReaderFixture.cases.every(c => (c.as === "valid") === (c.outUrl !== "") && (c.as === "valid" || c.as === "repair"))
+], [true, true, true, true, true])
+
+// ---- D-SRC-78 (2026-12-12, lane A1): a saved source a validator refuses is KEPT ----
+//
+// The marketplace maintainer's finding on #18100 against 0.22.0: a stored
+// record a newer address rule refuses was left out of memory at load, and the
+// next ordinary save wrote state.json without it, address and credentials
+// included. Now both readers keep it for repair (in `repairSources`, which
+// nothing that fetches reads), a refused guide address is kept beside its
+// record (`epgUrlKept`), and one writer per mirror puts both back
+// (Model.stateAsWritten / stateFileText, the helper's state_as_written). The
+// shared fixture tests/fixtures/state-repair.json holds the expected answers,
+// written by hand; tests/test_state.py runs it through the helper. A tree
+// without the writer is driven through a plain stringify, so its red is the
+// erasure, not a missing symbol.
+;(function () {
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/state-repair.json"), "utf8"))
+  const expandLong = v => {
+    if (typeof v === "string" && v.indexOf("@@") === 0) { const l = fx.long[v.slice(2)]; return l[0] + l[1].repeat(l[2]) + l[3] }
+    if (Array.isArray(v)) return v.map(expandLong)
+    if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = expandLong(v[k]); return o }
+    return v
+  }
+  const writtenOf = st => typeof Model.stateAsWritten === "function" ? Model.stateAsWritten(st) : st
+  const fileTextOf = st => typeof Model.stateFileText === "function" ? Model.stateFileText(st) : JSON.stringify(st, null, 2) + "\n"
+  const keptOf = st => st.sources.map(r => ({ key: r.key, as: "valid" })).concat((st.repairSources || []).map(r => ({ key: r.key, as: "repair" })))
+  const MEMORY_ONLY = ["repairSources", "epgUrlKept"]
+  const quietParse = text => {
+    const lines = [], warn = console.warn
+    console.warn = (...a) => lines.push(a.join(" "))
+    try { return { st: Model.parseState(text), lines } } finally { console.warn = warn }
+  }
+  const cases = fx.cases.map(expandLong)
+  checkCall("D-SRC-78: the shared fixture covers every row of the specification -- the finding, the refusal families, guide addresses, the 4,096-unit boundary in plain and astral text, control characters, structure, keys, the cap, order and the memory form read back", () =>
+    [cases.length >= 20, cases.some(c => c.kept.some(k => k.as === "repair")), cases.some(c => c.dropped.length > 0),
+     cases.filter(c => /^1[0-3]/.test(c.name)).length >= 8], [true, true, true, true])
+  cases.forEach(c => {
+    // T1: read, write, read again -- nothing lost, every kept address string-equal.
+    checkCall("D-SRC-78 T1 (shared fixture, round trip): " + c.name, () => {
+      const st = Model.parseState(JSON.stringify(c.stored))
+      const again = Model.parseState(fileTextOf(st))
+      return { written: writtenOf(st).sources, again: JSON.stringify(again) === JSON.stringify(st), memoryOnly: MEMORY_ONLY.filter(n => fileTextOf(st).indexOf('"' + n + '"') !== -1) }
+    }, { written: c.written.sources, again: true, memoryOnly: [] })
+    // T2: what is kept, as which kind, and that no console line names a kept key.
+    checkCall("D-SRC-78 T2 (shared fixture, verdicts): " + c.name, () => {
+      const r = quietParse(JSON.stringify(c.stored))
+      const kept = keptOf(r.st)
+      const keys = new Set(kept.map(k => k.key))
+      return { kept, lostRecords: c.stored.sources.length + (c.stored.repairSources || []).length - kept.length,
+               linesNamingAKeptKey: r.lines.filter(l => [...keys].some(k => l.indexOf(k) !== -1)),
+               activeKey: c.activeKey ? { stored: r.st.activeKey, usable: Model.activeKeyOf(r.st), repair: (r.st.repairSources || []).some(x => x.key === r.st.activeKey) ? r.st.activeKey : "" } : null }
+    }, { kept: c.kept, lostRecords: c.dropped.length, linesNamingAKeptKey: [], activeKey: c.activeKey || null })
+  })
+  checkCall("D-SRC-78 T1: an address written with JSON escapes (an escaped solidus, an escaped letter) reads, writes and reads back as the same decoded string", () => {
+    const text = '{"version":2,"activeKey":"","sources":[{"key":"aaaaaaa9","url":"http:\\/\\/u:p\\u0040239.255.0.2.\\/x\\u002em3u","epgUrl":"http:\\/\\/239.255.0.2.\\/g\\u002exml","kind":"http","label":"","labelCustom":false,"origin":"cli","addedAt":1,"lastUsed":1,"fetchedAt":0,"channelCount":0,"groupCount":0}]}'
+    const st = Model.parseState(text)
+    const back = JSON.parse(fileTextOf(st)).sources.find(r => r.key === "aaaaaaa9")
+    return back ? [back.url, back.epgUrl] : ["gone"]
+  }, ["http://u:p@239.255.0.2./x.m3u", "http://239.255.0.2./g.xml"])
+  const DOT = "http://u:p@239.255.0.2./x.m3u"
+  const rec = (key, url, extra) => Object.assign({ key, url, epgUrl: "", kind: "http", label: "", labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 2, fetchedAt: 0, channelCount: 0, groupCount: 0 }, extra || {})
+  const doc = (sources, extra) => Object.assign({ version: 2, cacheLayout: 2, favorites: ["t:a"], recents: [], sources, activeKey: "" }, extra || {})
+  // T4: the writer is the identity for a state with nothing to repair.
+  checkCall("D-SRC-78 T4: for a state with nothing to repair the writer hands back the state itself and the text is exactly the plain stringify; for one with, the text holds no memory-only name", () => {
+    const plain = Model.parseState(JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u", { label: "cdn.test" })])))
+    const kept = Model.parseState(JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u", { epgUrl: "http://239.255.0.2./g.xml" }), rec("bbbbbbb1", DOT)])))
+    const keptText = Model.stateFileText(kept)
+    return [Model.stateAsWritten(plain) === plain, Model.stateFileText(plain) === JSON.stringify(plain, null, 2) + "\n",
+            Model.stateAsWritten(Model.emptyState()) !== null, Model.stateAsWritten(null), Model.stateFileText(Model.emptyState()) === JSON.stringify(Model.emptyState(), null, 2) + "\n",
+            MEMORY_ONLY.filter(n => keptText.indexOf('"' + n + '"') !== -1), kept.repairSources.length, kept.sources[0].epgUrlKept,
+            JSON.parse(keptText).sources.map(r => [r.key, r.url, r.epgUrl])]
+  }, [true, true, true, null, true, [], 1, "http://239.255.0.2./g.xml",
+      [["aaaaaaa1", "http://cdn.test/a.m3u", "http://239.255.0.2./g.xml"], ["bbbbbbb1", DOT, ""]]])
+  // T6: sameState asks what a save would write.
+  checkCall("D-SRC-78 T6: sameState(file, memory) is true for the memory the file reads as, and FALSE for that memory without its record kept for repair (on 0.22.0 the two read alike, so a memory that had left the record out matched the file)", () => {
+    const text = JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u"), rec("bbbbbbb1", DOT)], { activeKey: "bbbbbbb1" }))
+    const st = Model.parseState(text)
+    const without = Object.assign({}, st); delete without.repairSources
+    const keptGuide = Model.parseState(JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u", { epgUrl: "http://239.255.0.2./g.xml" })])))
+    const guideGone = Object.assign({}, keptGuide, { sources: keptGuide.sources.map(r => { const o = Object.assign({}, r); delete o.epgUrlKept; return o }) })
+    return [Model.sameState(text, st), Model.sameState(text, without), Model.sameState(keptGuide, guideGone), Model.sameState(Model.stateFileText(st), st)]
+  }, [true, false, false, true])
+  // T7: the merge runs over the written lists.
+  checkCall("D-SRC-78 T7: mergeForeignState -- base holds a record kept for repair, ours toggles a favourite, theirs is the base: the merge, as written, holds the record and the favourite; a stored active key naming it survives", () => {
+    const base = Model.parseState(JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u"), rec("bbbbbbb1", DOT)], { activeKey: "bbbbbbb1" })))
+    const ours = Model.withFavorites(base, ["t:a", "t:ours"])
+    const m = Model.mergeForeignState(base, ours, base, {})
+    const w = Model.stateAsWritten(m.state)
+    return [w.sources.map(r => [r.key, r.url]), w.favorites, m.state.activeKey, m.conflicts]
+  }, [[["aaaaaaa1", "http://cdn.test/a.m3u"], ["bbbbbbb1", DOT]], ["t:a", "t:ours"], "bbbbbbb1", []])
+  checkCall("D-SRC-78 T7: mergeForeignState -- theirs removed the record kept for repair: it stays removed", () => {
+    const base = Model.parseState(JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u"), rec("bbbbbbb1", DOT)])))
+    const theirs = Model.parseState(JSON.stringify(doc([rec("aaaaaaa1", "http://cdn.test/a.m3u")])))
+    const m = Model.mergeForeignState(base, Model.withFavorites(base, ["t:a", "t:ours"]), theirs, {})
+    return [Model.stateAsWritten(m.state).sources.map(r => r.key), m.state.favorites]
+  }, [["aaaaaaa1"], ["t:a", "t:ours"]])
+  // The cap. S5 and fixture case 11c: at the cap a valid record beats a
+  // record kept for repair, in the reader, so a theirs FILE holding 49 valid,
+  // the record kept for repair and a new valid one reads as 50 valid, and the
+  // merge (which cannot see what the read dropped) keeps that. The
+  // specification's T7 sentence says the cap refuses theirs' addition; that
+  // contradicts S5 and is raised to the lead. What is pinned: at the cap,
+  // 49 valid and one kept for repair on every side merge to all fifty.
+  checkCall("D-SRC-78 T7: mergeForeignState -- the cap counts both kinds: 49 valid and one kept for repair on every side, ours and theirs each toggling a favourite, merge to all fifty, the kept record string-equal", () => {
+    const valid = Array.from({ length: 49 }, (_, i) => rec((0xb0000000 + i).toString(16), "http://h" + i + ".test/a.m3u"))
+    const base = Model.parseState(JSON.stringify(doc(valid.concat([rec("bbbbbbb1", DOT)]))))
+    const m = Model.mergeForeignState(base, Model.withFavorites(base, ["t:a", "t:ours"]), Model.withFavorites(base, ["t:a", "t:theirs"]), {})
+    const w = Model.stateAsWritten(m.state).sources
+    return [w.length, w.some(r => r.key === "bbbbbbb1" && r.url === DOT), m.dropped.sources]
+  }, [50, true, []])
+  checkCall("D-SRC-78 T7 (S5, case 11c): theirs' file holding 49 valid, the record kept for repair and a new valid record reads as fifty valid records; the merge keeps what the read kept", () => {
+    const valid = Array.from({ length: 49 }, (_, i) => rec((0xb0000000 + i).toString(16), "http://h" + i + ".test/a.m3u"))
+    const base = Model.parseState(JSON.stringify(doc(valid.concat([rec("bbbbbbb1", DOT)]))))
+    const theirs = Model.parseState(JSON.stringify(doc(valid.concat([rec("bbbbbbb1", DOT), rec("cccccc01", "http://new.test/a.m3u")]))))
+    const m = Model.mergeForeignState(base, base, theirs, {})
+    return [(theirs.repairSources || []).length, theirs.sources.length, Model.stateAsWritten(m.state).sources.map(r => r.key).indexOf("bbbbbbb1")]
+  }, [0, 50, -1])
+})()
 
 // ---- D-SINK-14: the plain-http disclosure, where the URL is typed ----
 // A LOGO must be https by ruling, and nothing said that an http:// playlist

@@ -616,34 +616,46 @@ class StateV2Test(unittest.TestCase):
         state = helper.normalize_state({"version": 2, "sources": sources})
         self.assertEqual(len(state["sources"]), helper.MAX_SOURCES)
 
-    def test_control_characters_in_urls_drop_or_clear_with_a_redacted_log_line(self):
-        # D-SRC-09 (SRC-SEC-21): a NUL inside `url` drops the record (the
-        # validator would strip it and keep a record whose key no longer
-        # matches), one inside `epgUrl` clears that field; stderr names the
-        # key only, never the URL.
-        self.write({"version": 2, "cacheLayout": 2, "favorites": [], "recents": [], "lastPlayed": None, "sources": [
+    def test_control_characters_in_urls_are_kept_for_repair_with_no_log_line(self):
+        # D-SRC-09 (SRC-SEC-21): a NUL inside `url` is never handed to the
+        # validator, which would strip it and keep a record whose key no
+        # longer matches; one inside `epgUrl` is never fetched. [2026-12-12,
+        # D-SRC-78 (the marketplace maintainer's finding on #18100 against
+        # 0.22.0): such a record is no longer DROPPED and such a guide url no
+        # longer CLEARED. Both are kept exactly as stored (`repairSources`,
+        # `epgUrlKept`), the next write puts them back, and no line names a
+        # kept record (S18). This test pinned the drop and its log line until
+        # then; seen red on the lane's base.]
+        records = [
             dict(SOURCE, key="deadbeef", url="http://127.0.0.1:9/c\x00d.m3u"),
             dict(SOURCE, key="deadbee1", url="/srv/tv/a\rb.m3u"),
             dict(SOURCE, key="deadbee2", url="http://h.test/ok.m3u", epgUrl="http://e.test/\x00x.xml"),
             SOURCE,
-        ]})
+        ]
+        self.write({"version": 2, "cacheLayout": 2, "favorites": [], "recents": [], "lastPlayed": None, "sources": records})
         code, payload, stderr = self.state("show")
         self.assertEqual(code, 0)
         self.assertEqual([s["key"] for s in payload["state"]["sources"]], ["deadbee2", "d5977d8a"])
         self.assertEqual(payload["state"]["sources"][0]["epgHost"], "")
-        self.assertIn("dropped source deadbeef (control characters in url)", stderr)
-        self.assertIn("dropped source deadbee1 (control characters in url)", stderr)
-        self.assertIn("cleared the epgUrl of source deadbee2", stderr)
-        for needle in ("127.0.0.1:9", "d.m3u", "e.test", "/srv/tv", "\x00"):
+        for needle in ("deadbeef", "deadbee1", "deadbee2", "127.0.0.1:9", "d.m3u", "e.test", "/srv/tv", "\x00"):
             self.assertNotIn(needle, stderr)
         self.assertNotIn("\x00", json.dumps(payload))
-        # Pure function, same verdict without the CLI (its log line captured).
+        # A write keeps every record and both addresses exactly as stored.
+        code, _, stderr = self.state("favorite", "add", "t:itv.uk")
+        self.assertEqual(code, 0)
+        written = {r["key"]: r for r in json.loads(self.path.read_text(encoding="utf-8"))["sources"]}
+        self.assertEqual(sorted(written), sorted(r["key"] for r in records))
+        self.assertEqual(written["deadbeef"]["url"], "http://127.0.0.1:9/c\x00d.m3u")
+        self.assertEqual(written["deadbee1"]["url"], "/srv/tv/a\rb.m3u")
+        self.assertEqual(written["deadbee2"]["epgUrl"], "http://e.test/\x00x.xml")
+        self.assertNotIn("deadbee", stderr)
+        # Pure function, same verdict without the CLI, and no line.
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             state = helper.normalize_state({"version": 2, "sources": [dict(SOURCE, key="deadbeef", url="http://h.test/a\x00b")]})
         self.assertEqual(state["sources"], [])
-        self.assertIn("dropped source deadbeef", err.getvalue())
-        self.assertNotIn("h.test", err.getvalue())
+        self.assertEqual([(r["key"], r["url"]) for r in state.get("repairSources", [])], [("deadbeef", "http://h.test/a\x00b")])
+        self.assertEqual(err.getvalue(), "")
 
 
 class StateSourceCommandTest(unittest.TestCase):

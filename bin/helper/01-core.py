@@ -500,6 +500,11 @@ STATE_VERSION = 2
 CACHE_LAYOUT = 2
 MAX_SOURCES = 50
 MAX_SOURCE_URL = 2048
+# D-SRC-78 (2026-12-12): the longest stored address either state reader
+# keeps for repair; Model.MAX_STORED_URL. A release stored an address longer
+# than the input cap (before D-SINK-115, one accepted at 1,113 units was
+# stored at 2,213, its host lower-cased), never one longer than this.
+MAX_STORED_URL = 2 * MAX_SOURCE_URL
 MAX_LABEL = 64
 # D-CLIP-1 (R8): the `clipboard` verb is the ONE process allowed to hold
 # clipboard bytes, briefly, and die. The shell used to collect wl-paste's

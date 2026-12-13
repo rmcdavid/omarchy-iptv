@@ -263,36 +263,93 @@ def normalize_source(raw: Any) -> dict[str, Any] | None:
     log line naming the key only (D-SRC-09, mirrors Model.parseState); the
     validator would otherwise strip the character and keep a record whose
     key no longer matches its URL. The same character in `epgUrl` clears
-    that field only."""
+    that field only.
+
+    [2026-12-12, D-SRC-78: None no longer means dropped. A record this
+    refuses is offered to repair_source, and normalize_state keeps it for
+    repair when it has the shape; a refused guide address is kept beside a
+    valid record as `epgUrlKept` rather than cleared (guide_address_verdict).
+    The log lines are normalize_state's now, and name only what is still
+    dropped. D-STATE-12: the stored `url` is measured as it is stored, before
+    any trimming, as Model.normalizeSourceRecord measures it: a 2,050-unit
+    address ending in spaces was valid here and dropped there.]"""
     if not isinstance(raw, dict):
         return None
     key = raw.get("key")
     if not isinstance(key, str) or not SOURCE_KEY_RE.match(key):
         return None
     url = raw.get("url")
-    if not isinstance(url, str):
-        return None
-    if _CONTROL_CHARS.search(url):
-        log("state: dropped source %s (control characters in url)" % key)
+    if not isinstance(url, str) or url == "" or utf16_length(url) > MAX_SOURCE_URL or _CONTROL_CHARS.search(url):
         return None
     playlist = validate_source_url(url, origin="cli")
     if not playlist["ok"]:
-        log("state: dropped source %s (invalid url: %s)" % (key, playlist["code"]))
         return None
-    raw_epg = raw.get("epgUrl")
-    if isinstance(raw_epg, str) and _CONTROL_CHARS.search(raw_epg):
-        log("state: cleared the epgUrl of source %s (control characters)" % key)
-        raw_epg = ""
-    epg = validate_source_url(raw_epg, origin="cli") if isinstance(raw_epg, str) else None
-    # SR22: the helper truncates an over-cap label on read, never errors.
-    label = cap_code_points(sanitize_input(stored_text(raw.get("label")), MAX_SOURCE_URL), MAX_LABEL) or derive_label(playlist["url"], playlist["kind"])
-    origin = raw.get("origin")
+    guide = guide_address_verdict(stored_guide_text(raw))
+    fields = stored_record_fields(raw)
     record = {
         "key": key,
         "url": playlist["url"],
-        "epgUrl": epg["url"] if epg is not None and epg["ok"] else "",
+        "epgUrl": guide["epgUrl"],
         "kind": playlist["kind"],
-        "label": label,
+        # SR22: the helper truncates an over-cap label on read, never errors.
+        "label": fields["label"] or derive_label(playlist["url"], playlist["kind"]),
+        "labelCustom": fields["labelCustom"],
+        "origin": fields["origin"],
+        "addedAt": fields["addedAt"],
+        "lastUsed": fields["lastUsed"],
+        "fetchedAt": fields["fetchedAt"],
+        "channelCount": fields["channelCount"],
+        "groupCount": fields["groupCount"],
+    }
+    if guide["kept"]:
+        record["epgUrlKept"] = guide["kept"]
+    return record
+
+
+def repair_source(raw: Any) -> dict[str, Any] | None:
+    """Mirror of Model.repairSourceRecord (D-SRC-78, the marketplace
+    maintainer's finding on #18100 against 0.22.0; the lead's call J45 under
+    the owner's standing authority of 2026-11-09): a stored record whose key
+    is a source key and whose `url` is a non-empty string of at most
+    MAX_STORED_URL units, called only when normalize_source refused it, is
+    KEPT for repair -- held apart from `sources`, never fetched, written back
+    unchanged by state_as_written. The strings are kept as stored, not
+    trimmed, not normalized; an empty label is never derived (a label an old
+    release derived from an address it cannot read now may hold its user
+    information), and a stored one is kept only to be written back."""
+    if not isinstance(raw, dict):
+        return None
+    key = raw.get("key")
+    if not isinstance(key, str) or not SOURCE_KEY_RE.match(key):
+        return None
+    url = raw.get("url")
+    if not isinstance(url, str) or url == "" or utf16_length(url) > MAX_STORED_URL:
+        return None
+    guide = stored_guide_text(raw)
+    fields = stored_record_fields(raw)
+    return {
+        "key": key,
+        "url": url,
+        "epgUrl": guide if utf16_length(guide) <= MAX_STORED_URL else "",
+        "kind": "file" if raw.get("kind") == "file" else "http",
+        "label": fields["label"],
+        "labelCustom": fields["labelCustom"],
+        "origin": fields["origin"],
+        "addedAt": fields["addedAt"],
+        "lastUsed": fields["lastUsed"],
+        "fetchedAt": fields["fetchedAt"],
+        "channelCount": fields["channelCount"],
+        "groupCount": fields["groupCount"],
+    }
+
+
+def stored_record_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """The fields a stored record of either kind is read by, one rule for
+    both (D-SRC-78): the label sanitized and capped (never derived here),
+    the origin, the five numbers. Mirrors Model's storedRecordFields."""
+    origin = raw.get("origin")
+    return {
+        "label": cap_code_points(sanitize_input(stored_text(raw.get("label")), MAX_SOURCE_URL), MAX_LABEL),
         "labelCustom": raw.get("labelCustom") is True,
         "origin": origin if origin in SOURCE_ORIGINS else "guide",
         "addedAt": non_negative_int(raw.get("addedAt")),
@@ -301,7 +358,65 @@ def normalize_source(raw: Any) -> dict[str, Any] | None:
         "channelCount": non_negative_int(raw.get("channelCount")),
         "groupCount": non_negative_int(raw.get("groupCount")),
     }
-    return record
+
+
+def stored_guide_text(raw: dict[str, Any]) -> str:
+    """A record's stored guide address (D-SRC-78): its `epgUrl` when that is
+    a non-empty string, else its `epgUrlKept` when that is a string. No
+    build writes `epgUrlKept`; a shell whose Service.qml is older than its
+    model would, and both readers take it back rather than erase it."""
+    epg = stored_text(raw.get("epgUrl"))
+    return epg if epg != "" else stored_text(raw.get("epgUrlKept"))
+
+
+def guide_address_verdict(text: str) -> dict[str, str]:
+    """Mirror of Model's guideAddressVerdict (D-SRC-78): a stored guide
+    address -> {"epgUrl", "kept"}. Usable (at most MAX_SOURCE_URL units as
+    stored, no control character, the validator accepts it or reads it as
+    empty): `epgUrl` is its validated form. Otherwise a non-empty string of
+    at most MAX_STORED_URL units is kept as written, `epgUrl` ""."""
+    if utf16_length(text) <= MAX_SOURCE_URL and not _CONTROL_CHARS.search(text):
+        verdict = validate_source_url(text, origin="cli")
+        if verdict["ok"]:
+            return {"epgUrl": verdict["url"], "kept": ""}
+        if verdict["code"] == "empty":
+            # Model.validateSourceUrl answers an empty guide address as ok.
+            return {"epgUrl": "", "kept": ""}
+    if text != "" and utf16_length(text) <= MAX_STORED_URL:
+        return {"epgUrl": "", "kept": text}
+    return {"epgUrl": "", "kept": ""}
+
+
+def state_as_written(state: Any) -> Any:
+    """Mirror of Model.stateAsWritten (D-SRC-78, S3): what state.json is
+    written from. The state itself when it holds no record kept for repair
+    and no kept guide address; else a copy whose `sources` is the usable
+    records in their order followed by the repair records in theirs, a kept
+    guide address written back as its record's `epgUrl`, and no memory-only
+    name (`repairSources`, `epgUrlKept`). Applied where a NORMALIZED state is
+    written (cmd_state's writers and init_state_file); write_state_file
+    stays payload in, text out, because remap_state_file hands it the raw
+    document on purpose."""
+    if not isinstance(state, dict):
+        return state
+    sources = state.get("sources")
+    sources = sources if isinstance(sources, list) else []
+    kept_guide = any(isinstance(record, dict) and "epgUrlKept" in record for record in sources)
+    if "repairSources" not in state and not kept_guide:
+        return state
+    out = {name: value for name, value in state.items() if name != "repairSources"}
+    written = []
+    for record in sources:
+        if isinstance(record, dict) and "epgUrlKept" in record:
+            copy = {name: value for name, value in record.items() if name != "epgUrlKept"}
+            if isinstance(record["epgUrlKept"], str) and record["epgUrlKept"] != "":
+                copy["epgUrl"] = record["epgUrlKept"]
+            written.append(copy)
+        else:
+            written.append(record)
+    repairs = state.get("repairSources")
+    out["sources"] = written + (list(repairs) if isinstance(repairs, list) else [])
+    return out
 
 
 def normalize_state(raw: Any) -> dict[str, Any]:
@@ -374,11 +489,32 @@ def normalize_state(raw: Any) -> dict[str, Any]:
     # storedInt; `==` read the string "2" as no layout where the shell read 2.
     state["cacheLayout"] = CACHE_LAYOUT if coerce_int(raw.get("cacheLayout")) == CACHE_LAYOUT else 0
     sources = raw.get("sources")
-    if isinstance(sources, list):
+    # D-SRC-78 (S5, S21): the file's `sources`, then a top-level
+    # `repairSources` list if there is one (the memory form a mixed build may
+    # have written). Pass 1, the loop below, is unchanged for valid records;
+    # a record it refuses that has the repair shape waits in `candidates`
+    # for pass 2, so the set of usable sources is exactly what it was.
+    repair_input = raw.get("repairSources")
+    if isinstance(sources, list) or isinstance(repair_input, list):
+        sources = (sources if isinstance(sources, list) else []) + (repair_input if isinstance(repair_input, list) else [])
+        candidates: list[dict[str, Any]] = []
         for item in sources:
+            if len(state["sources"]) >= MAX_SOURCES:
+                break
             record = normalize_source(item)
-            if record is None or len(state["sources"]) >= MAX_SOURCES:
+            if record is None:
+                repair = repair_source(item)
+                if repair is not None:
+                    candidates.append(repair)
+                    continue
+                # D-SRC-09: by key, never by URL. S18: no line for a record
+                # kept for repair, only for one still dropped.
+                key = item.get("key") if isinstance(item, dict) else None
+                if isinstance(key, str) and SOURCE_KEY_RE.match(key):
+                    log("state: dropped source %s (invalid url)" % key)
                 continue
+            if utf16_length(stored_guide_text(item)) > MAX_STORED_URL:
+                log("state: cleared the epgUrl of source %s (too long)" % record["key"])
             if find_source(state["sources"], record["key"]) or find_source_by_url(state["sources"], record["url"]):
                 continue
             # D-SINK-17, the half the first fix missed. derive_label's output
@@ -410,6 +546,20 @@ def normalize_state(raw: Any) -> dict[str, Any]:
             if not record.get("labelCustom"):
                 record["label"] = unique_label_over(derive_label(record["url"], record["kind"]), keys)
                 label_keys_add(keys, record["label"])
+        # D-SRC-78, pass 2: each candidate in file order, kept while no kept
+        # record holds its key and the kept total is under the cap. Repair
+        # records are de-duplicated by key only.
+        held = {record["key"] for record in state["sources"]}
+        repairs: list[dict[str, Any]] = []
+        for candidate in candidates:
+            if len(state["sources"]) + len(repairs) >= MAX_SOURCES:
+                break
+            if candidate["key"] in held:
+                continue
+            held.add(candidate["key"])
+            repairs.append(candidate)
+        if repairs:
+            state["repairSources"] = repairs
     return state
 
 
@@ -417,6 +567,10 @@ def public_source(record: dict[str, Any]) -> dict[str, Any]:
     """The record with `url` / `epgUrl` replaced by `host` / `epgHost`."""
     out: dict[str, Any] = {}
     for name, value in record.items():
+        if name == "epgUrlKept":
+            # D-SRC-78: a kept guide address is refused text; stdout never
+            # carries it (the reply's own field for it is lane work to come).
+            continue
         if name == "url":
             out["host"] = source_host(value) if record.get("kind") == "http" else "local file"
         elif name == "epgUrl":
@@ -433,6 +587,10 @@ def public_state(state: dict[str, Any]) -> dict[str, Any]:
     and it is the identifier every other field here is keyed by."""
     out = dict(state)
     out["sources"] = [public_source(record) for record in state.get("sources", [])]
+    # D-SRC-78: the records kept for repair hold refused addresses and
+    # labels; `dict(state)` would print them whole. Nothing of them is
+    # printed here.
+    out.pop("repairSources", None)
     # D-SRC-64: the parked pair of a held migration is two URLs, printed as
     # their hosts exactly as a record's are (rule 5; found by reading this
     # function while teaching the reader the key, rule 15: `dict(state)`
@@ -810,7 +968,8 @@ def init_state_file(path: str, state: dict[str, Any]) -> bool:
         chmod_if_kind(path, 0o600, stat.S_ISREG)
         return False
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(state, ensure_ascii=False, separators=(",", ":")) + "\n")
+        # D-SRC-78: through the one writer, like every normalized write.
+        handle.write(json.dumps(state_as_written(state), ensure_ascii=False, separators=(",", ":")) + "\n")
         os.fchmod(handle.fileno(), 0o600)
     return True
 
@@ -1446,18 +1605,18 @@ def cmd_state(args: argparse.Namespace) -> int:
                     state["favorites"].append(key)
             else:
                 state["favorites"] = [item for item in state["favorites"] if item != key]
-            write_state_file(path, target, state)
+            write_state_file(path, target, state_as_written(state))
         elif action == "clear-recents":
             state["recents"] = []
-            write_state_file(path, target, state)
+            write_state_file(path, target, state_as_written(state))
         elif action == "source":
             now = int(args.now) if getattr(args, "now", 0) else int(time.time())
             if args.op == "add":
                 extra["key"] = add_source_record(state, args.url, args.epg_url, args.label, args.origin, now)
-                write_state_file(path, target, state)
+                write_state_file(path, target, state_as_written(state))
             elif args.op == "update":
                 extra["key"], extra["replacedKey"] = update_source_record(state, args.key, args.url, args.epg_url, args.label, now)
-                write_state_file(path, target, state)
+                write_state_file(path, target, state_as_written(state))
                 # D-SRC-11: the write happened, and for the active source the
                 # shell owns what was written. Say so on stderr AND in the
                 # payload, so neither a human nor a script can read "ok": true
@@ -1480,7 +1639,7 @@ def cmd_state(args: argparse.Namespace) -> int:
                         log("state source update: %s" % note)
             elif args.op == "remove":
                 extra["removed"] = remove_source_record(state, args.key)["key"]
-                write_state_file(path, target, state)
+                write_state_file(path, target, state_as_written(state))
         payload: dict[str, Any] = {"ok": True, "kind": "state", "action": action}
         payload.update(extra)
         payload["state"] = public_state(state)

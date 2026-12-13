@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1247,8 +1248,22 @@ class SessionKeyTest(unittest.TestCase):
             self.assertEqual(got, case["expect"], case["name"])
 
     def test_r20a_the_helper_emits_exactly_the_shared_vocabulary(self):
+        # [2026-12-12, D-SRC-78 (H4): what the helper WRITES -- the state
+        # through state_as_written -- carries exactly the vocabulary and no
+        # name `memoryOnly` lists, and the document's record kept for repair
+        # (d0d0d0d0) and kept guide address (c0c0c0c0) come back string-equal.
+        # Seen red on the lane's base (both gone) and on the mutation
+        # "state_as_written returns its input" (a memory-only name written).]
         fixture = self._state_keys_fixture()
-        state = helper.normalize_state(json.loads(json.dumps(fixture["document"])))
+        memory = helper.normalize_state(json.loads(json.dumps(fixture["document"])))
+        state = written_of(memory)
+        text = json.dumps(state)
+        self.assertEqual([n for n in fixture["memoryOnly"] if '"%s"' % n in text], [])
+        by_key = {r["key"]: r for r in state["sources"]}
+        stored = {r["key"]: r for r in fixture["document"]["sources"]}
+        self.assertEqual((by_key.get("d0d0d0d0", {}).get("url"), by_key.get("d0d0d0d0", {}).get("epgUrl")),
+                         (stored["d0d0d0d0"]["url"], stored["d0d0d0d0"]["epgUrl"]))
+        self.assertEqual(by_key.get("c0c0c0c0", {}).get("epgUrl"), stored["c0c0c0c0"]["epgUrl"])
         keys = fixture["keys"]
         only = fixture.get("helperOnly", {})
 
@@ -1340,6 +1355,164 @@ class SessionKeyTest(unittest.TestCase):
         record = [r for r in json.loads(self.path.read_text(encoding="utf-8"))["sources"] if r["key"] == key][0]
         self.assertEqual(record["epgUrl"], "http://z.example.test/g2.xml")
         self.assertNotIn("epgSetAt", record, "the update")
+
+# ---- D-SRC-78 (2026-12-12, lane A1): saved sources a validator refuses are KEPT ----
+#
+# The marketplace maintainer's finding on #18100 against 0.22.0: a stored
+# record a newer address rule refuses was dropped when state.json was read,
+# and the next write erased it, address and credentials included. The shared
+# fixture tests/fixtures/state-repair.json (expected answers written by hand;
+# tests/Model.test.js runs the same rows through Model.parseState) through
+# normalize_state and state_as_written, and every helper verb that writes the
+# file, run as the shipping helper in a child process over a scratch folder.
+
+REPAIR_FIXTURE = ROOT / "tests" / "fixtures" / "state-repair.json"
+
+
+def repair_fixture():
+    with open(REPAIR_FIXTURE, encoding="utf-8") as fh:
+        fixture = json.load(fh)
+    long_ = fixture["long"]
+
+    def expand(value):
+        if isinstance(value, str) and value.startswith("@@"):
+            head, fill, count, tail = long_[value[2:]]
+            return head + fill * count + tail
+        if isinstance(value, list):
+            return [expand(v) for v in value]
+        if isinstance(value, dict):
+            return {k: expand(v) for k, v in value.items()}
+        return value
+    return [expand(c) for c in fixture["cases"]]
+
+
+def written_of(state):
+    """The state as the helper writes it; a tree without the writer writes
+    memory as it is, so its red is the erasure, not a missing name."""
+    writer = getattr(helper, "state_as_written", None)
+    return writer(state) if writer else state
+
+
+class StateRepairFixtureTest(unittest.TestCase):
+    """H1: the shared fixture through normalize_state and state_as_written.
+    Seen red on the lane's base (every repair row: the record is gone) and
+    on the mutation "one pass, first wins" (rows 10 and 12)."""
+
+    def test_the_fixture_covers_the_specification(self):
+        cases = repair_fixture()
+        self.assertGreaterEqual(len(cases), 20)
+        self.assertTrue(any(k["as"] == "repair" for c in cases for k in c["kept"]))
+        self.assertTrue(any(c["dropped"] for c in cases))
+
+    def test_every_case_reads_and_writes_as_the_fixture_says(self):
+        for case in repair_fixture():
+            with self.subTest(case=case["name"]):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    state = helper.normalize_state(json.loads(json.dumps(case["stored"])))
+                kept = [{"key": r["key"], "as": "valid"} for r in state["sources"]] + \
+                       [{"key": r["key"], "as": "repair"} for r in state.get("repairSources", [])]
+                self.assertEqual(kept, case["kept"])
+                stored = case["stored"].get("sources", []) if isinstance(case["stored"].get("sources"), list) else []
+                extra = case["stored"].get("repairSources", []) if isinstance(case["stored"].get("repairSources"), list) else []
+                self.assertEqual(len(stored) + len(extra) - len(kept), len(case["dropped"]))
+                # S18: no line for a kept record; a guide address over the
+                # stored bound is still cleared, and says so.
+                for line in err.getvalue().splitlines():
+                    if any(k["key"] in line for k in kept):
+                        self.assertIn("cleared the epgUrl", line)
+                written = written_of(state)
+                self.assertEqual(written["sources"], case["written"]["sources"])
+                text = json.dumps(written)
+                for name in ("repairSources", "epgUrlKept"):
+                    self.assertNotIn('"%s"' % name, text)
+                # read again: the same memory
+                self.assertEqual(helper.normalize_state(json.loads(text)), state)
+                if case.get("activeKey"):
+                    self.assertEqual(state["activeKey"], case["activeKey"]["stored"])
+
+    def test_the_writer_hands_back_a_state_with_nothing_to_repair_itself(self):
+        state = helper.normalize_state(v2(sources=[SRC_PROVIDER]))
+        self.assertIs(helper.state_as_written(state), state)
+        self.assertIs(helper.state_as_written(helper.default_state()) is not None, True)
+
+
+class StateRepairWritersTest(unittest.TestCase):
+    """H2: every helper verb that writes state.json, run as the shipping
+    helper in a child process over a scratch folder, writes a record kept
+    for repair and a kept guide address back exactly as stored, and names
+    neither on stderr. Seen red on the lane's base for every verb (the
+    record is gone from the first write) and on the mutation "the writers
+    write memory" for the five `state` verbs. The channel id remap
+    (`playlist --state-dir`) edits the raw document and was green before:
+    it is here so that stays so."""
+
+    REPAIR = {"key": "bbbbbbbb", "url": "http://u:lenspass@239.255.0.2./get.php",
+              "epgUrl": "http://u:lenspass@239.255.0.2./xmltv.php", "kind": "http", "label": "",
+              "labelCustom": False, "origin": "cli", "addedAt": 1, "lastUsed": 2, "fetchedAt": 0,
+              "channelCount": 0, "groupCount": 0}
+    KEPT_GUIDE = "http://u:lenspass@239.255.0.3./g.xml"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = os.path.join(self.tmp.name, "state")
+        os.makedirs(self.dir, mode=0o700)
+        self.path = pathlib.Path(self.dir) / "state.json"
+        document = v2(favorites=["u:9d5090b0"], activeKey=SRC_PROVIDER["key"],
+                      sources=[SRC_PROVIDER, dict(SRC_SECOND, epgUrl=self.KEPT_GUIDE), self.REPAIR])
+        self.path.write_text(json.dumps(document), encoding="utf-8")
+        os.chmod(self.path, 0o600)
+
+    def child(self, *argv):
+        env = dict(os.environ)
+        env["XDG_STATE_HOME"] = os.path.join(self.tmp.name, "xdg-state")
+        env["XDG_CACHE_HOME"] = os.path.join(self.tmp.name, "xdg-cache")
+        return subprocess.run([sys.executable, "-I", str(HELPER_PATH)] + list(argv),
+                              capture_output=True, text=True, timeout=60, env=env)
+
+    def holds(self, stderr):
+        written = json.loads(self.path.read_text(encoding="utf-8"))
+        by_key = {r["key"]: r for r in written["sources"]}
+        rep, second = by_key.get("bbbbbbbb"), by_key.get(SRC_SECOND["key"])
+        text = json.dumps(written)
+        return [rep is not None and (rep["url"], rep["epgUrl"]) == (self.REPAIR["url"], self.REPAIR["epgUrl"]),
+                second is not None and second["epgUrl"] == self.KEPT_GUIDE,
+                [n for n in ("repairSources", "epgUrlKept") if '"%s"' % n in text],
+                "lenspass" in stderr or "bbbbbbbb" in stderr]
+
+    def test_each_state_verb_that_writes_keeps_both(self):
+        verbs = [("favorite", "add", "t:itv.uk"), ("favorite", "remove", "t:itv.uk"), ("clear-recents",),
+                 ("source", "add", "--url", "http://third.example.test/list.m3u"),
+                 ("source", "update", SRC_PROVIDER["key"], "--label", "Renamed"),
+                 ("source", "remove", "__ADDED__")]
+        added = ""
+        for verb in verbs:
+            verb = tuple(added if v == "__ADDED__" else v for v in verb)
+            with self.subTest(verb=verb):
+                done = self.child("state", "--state-dir", self.dir, *verb)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                reply = json.loads(done.stdout.strip().splitlines()[-1])
+                if verb[:2] == ("source", "add"):
+                    added = reply["key"]
+                self.assertEqual(self.holds(done.stderr), [True, True, [], False])
+                self.assertNotIn("lenspass", done.stdout)
+
+    def test_the_channel_id_remap_keeps_both(self):
+        done = self.child("playlist", "--url", str(ROOT / "tests" / "fixtures" / "basic.m3u"),
+                          "--cache-dir", os.path.join(self.tmp.name, "cache"), "--state-dir", self.dir)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["favorites"], ["n:858057a4"])
+        self.assertEqual(self.holds(done.stderr), [True, True, [], False])
+
+    def test_init_over_no_file_writes_the_empty_state(self):
+        # init_state_file writes only where nothing was: through the writer,
+        # which hands an empty state back as it is.
+        self.path.unlink()
+        done = self.child("state", "--state-dir", self.dir, "init")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), helper.default_state())
+
 
 if __name__ == "__main__":
     unittest.main()

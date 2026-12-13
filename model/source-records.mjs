@@ -17,11 +17,11 @@ import {
   stripSpace
 } from "./privacy.mjs"
 import {
-  CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_LABEL, SOURCE_ORIGINS,
-  FORM_LIMITS, CONTROL_RE, capLength, sanitizeInput, sanitizeUrlInput,
-  capCodePoints, sourceErrorMessage, validateSourceUrl, isUrlField,
-  isSourceKey, findSource, findSourceByUrl, allocateSourceKey, deriveLabel,
-  uniqueLabel, validateLabel, maskUrl, accessibleStars,
+  CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_STORED_URL, MAX_LABEL,
+  SOURCE_ORIGINS, FORM_LIMITS, CONTROL_RE, capLength, sanitizeInput,
+  sanitizeUrlInput, capCodePoints, sourceErrorMessage, validateSourceUrl,
+  isUrlField, isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
+  deriveLabel, uniqueLabel, validateLabel, maskUrl, accessibleStars,
   addressAccessibleValue, labelSinkText, labelHoldsField, sourceView,
   sourceViews
 } from "./sources.mjs"
@@ -64,6 +64,9 @@ function warnState(message) {
 // its next write. `epgUrl` the same way, cleared rather than dropped.
 // Pinned by the shared state-reader-urls fixture on the dev branch, which
 // Model.parseState and the helper's normalize_state both run.
+// [2026-12-12, D-SRC-78: a record this refuses is no longer dropped, and a
+// refused guide address is no longer cleared: see repairSourceRecord and
+// guideAddressVerdict below. The refusal itself is unchanged.]
 function normalizeSourceRecord(raw) {
   if (!raw || typeof raw !== "object") return null
   // D-STATE-6: every text field through storedText, so a key, a url, a guide
@@ -77,20 +80,83 @@ function normalizeSourceRecord(raw) {
   if (!pv.ok) return null
   url = pv.url
   var kind = pv.kind
-  var epg = storedText(raw.epgUrl)
-  if (epg.length > MAX_SOURCE_URL || hasControlChars(epg)) epg = ""
-  var ev = validateSourceUrl(epg, { origin: "cli", kind: "epg" })
-  epg = ev.ok ? ev.url : ""
-  var origin = storedText(raw.origin)
-  if (SOURCE_ORIGINS.indexOf(origin) === -1) origin = "guide"
-  var label = capCodePoints(sanitizeInput(storedText(raw.label)), MAX_LABEL)
+  // D-SRC-78 (2026-12-12): a stored guide address a validator refuses is
+  // KEPT beside the record as `epgUrlKept`, never written to `epgUrl`, so
+  // nothing fetches it and the writer (stateAsWritten) puts it back. Read
+  // per storedGuideText (D-SRC-78's mixed-build reading).
+  var guide = guideAddressVerdict(storedGuideText(raw))
+  var fields = storedRecordFields(raw)
+  var label = fields.label
   if (label === "") label = deriveLabel(url, kind)
   var out = {
     key: key,
     url: url,
-    epgUrl: epg,
+    epgUrl: guide.epgUrl,
     kind: kind,
     label: label,
+    labelCustom: fields.labelCustom,
+    origin: fields.origin,
+    addedAt: fields.addedAt,
+    lastUsed: fields.lastUsed,
+    fetchedAt: fields.fetchedAt,
+    channelCount: fields.channelCount,
+    groupCount: fields.groupCount
+  }
+  if (guide.kept !== "") out.epgUrlKept = guide.kept
+  return out
+}
+
+// D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0,
+// 2026-12-12; the lead's call J45 under the owner's standing authority of
+// 2026-11-09, which replaces the decisions to drop of 2026-11-09,
+// 2026-11-16 and 2026-11-17). A stored record that normalizeSourceRecord
+// refuses used to be left out of memory, and the next save wrote
+// state.json without it, address and credentials included. Every later
+// tightening of the validators widened what an upgrade erased. Now a
+// record whose key is a source key and whose `url` is a non-empty string
+// of at most MAX_STORED_URL units, and that is not valid, is KEPT for
+// repair: held apart from `state.sources` (in `state.repairSources`, which
+// nothing that fetches, probes or plays reads) and written back unchanged
+// by the writer. The same three-way rule in the helper's repair_source;
+// the shared state-repair fixture runs both.
+//
+// Called only when normalizeSourceRecord returned null: it checks the
+// repair shape, not that the record is invalid. It reads the stored
+// strings as they are -- not trimmed, not normalized -- and never derives
+// a label: a label an old release derived from an address it can no longer
+// read may hold its user information, so an empty label stays empty and a
+// stored one is kept only to be written back, never shown.
+function repairSourceRecord(raw) {
+  if (!raw || typeof raw !== "object") return null
+  var key = storedText(raw.key)
+  var url = storedText(raw.url)
+  if (!isSourceKey(key) || url === "" || url.length > MAX_STORED_URL) return null
+  var guide = storedGuideText(raw)
+  var fields = storedRecordFields(raw)
+  return {
+    key: key,
+    url: url,
+    epgUrl: guide.length <= MAX_STORED_URL ? guide : "",
+    kind: storedText(raw.kind) === "file" ? "file" : "http",
+    label: fields.label,
+    labelCustom: fields.labelCustom,
+    origin: fields.origin,
+    addedAt: fields.addedAt,
+    lastUsed: fields.lastUsed,
+    fetchedAt: fields.fetchedAt,
+    channelCount: fields.channelCount,
+    groupCount: fields.groupCount
+  }
+}
+
+// The fields a stored record of either kind is read by, one rule for both
+// (D-SRC-78): the label sanitized and capped (never derived here), the
+// origin, the five numbers.
+function storedRecordFields(raw) {
+  var origin = storedText(raw.origin)
+  if (SOURCE_ORIGINS.indexOf(origin) === -1) origin = "guide"
+  return {
+    label: capCodePoints(sanitizeInput(storedText(raw.label)), MAX_LABEL),
     labelCustom: raw.labelCustom === true,
     origin: origin,
     addedAt: Math.max(0, storedInt(raw.addedAt)),
@@ -99,14 +165,48 @@ function normalizeSourceRecord(raw) {
     channelCount: Math.max(0, storedInt(raw.channelCount)),
     groupCount: Math.max(0, storedInt(raw.groupCount))
   }
-  return out
 }
 
+// D-SRC-78: a record's stored guide address. Its `epgUrl` when that is a
+// non-empty string, else its `epgUrlKept` when that is a string: no build
+// writes `epgUrlKept`, but a shell whose Service.qml is older than its
+// model (a cold start mid-update, D-REL-16) would stringify the memory
+// form, and both readers take it back rather than erase it.
+function storedGuideText(raw) {
+  var epg = storedText(raw.epgUrl)
+  return epg !== "" ? epg : storedText(raw.epgUrlKept)
+}
+
+// D-SRC-78: a stored guide address -> { epgUrl, kept }. Usable under the
+// rule of D-SINK-23 (at most MAX_SOURCE_URL units, no control character,
+// the validator accepts it): `epgUrl` is its validated form. Otherwise a
+// non-empty string of at most MAX_STORED_URL units is KEPT as written and
+// `epgUrl` is "" (no guide is fetched for the source); anything else is "".
+function guideAddressVerdict(text) {
+  var epg = str(text)
+  if (epg.length <= MAX_SOURCE_URL && !hasControlChars(epg)) {
+    var ev = validateSourceUrl(epg, { origin: "cli", kind: "epg" })
+    if (ev.ok) return { epgUrl: ev.url, kept: "" }
+  }
+  if (epg !== "" && epg.length <= MAX_STORED_URL) return { epgUrl: "", kept: epg }
+  return { epgUrl: "", kept: "" }
+}
+
+// D-SRC-78: the records kept for repair (S2), [] when there are none.
+function repairSourcesOf(state) {
+  return asList(state && state.repairSources)
+}
+
+// D-SRC-78 (S12): a reducer that sets a record's `epgUrl` without naming
+// `epgUrlKept` replaces the kept guide address, so the kept text goes; an
+// own `epgUrlKept` of "" removes it too.
 function copySourceRecord(rec, patch) {
   var out = {}
   for (var k in rec) out[k] = rec[k]
   var p = patch || {}
   for (var q in p) out[q] = p[q]
+  if (hasOwnKey(p, "epgUrl") && !hasOwnKey(p, "epgUrlKept")) delete out.epgUrlKept
+  if (hasOwnKey(p, "epgUrlKept") && str(p.epgUrlKept) === "") delete out.epgUrlKept
   return out
 }
 
@@ -1565,9 +1665,10 @@ function withFormReveal(st, field, revealed) {
 }
 export {
   BUILD_STAMP_SOURCE_RECORDS, hasControlChars, warnState,
-  normalizeSourceRecord, copySourceRecord, replaceSource, nowInt,
-  sourceLabels, reducerFail, sourcesFull, addSource, updateSource,
-  removeSource, touchSource, statusFetchedAt, sourceStatsDiffer,
+  normalizeSourceRecord, repairSourceRecord, storedRecordFields,
+  storedGuideText, guideAddressVerdict, repairSourcesOf, copySourceRecord,
+  replaceSource, nowInt, sourceLabels, reducerFail, sourcesFull, addSource,
+  updateSource, removeSource, touchSource, statusFetchedAt, sourceStatsDiffer,
   withSourceStats, activeKeyText, activeKeyOf, activeSourceRecord,
   withActiveKey, invalidInputBlocks, reconcileAction, entryPlaylistUnusable,
   adoptActiveSource, activeEpgUrlOf, pointerWritePlan, probeCommitPlan,

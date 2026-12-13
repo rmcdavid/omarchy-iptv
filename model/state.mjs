@@ -32,7 +32,7 @@ import {
   labelKeySets, labelKeySetsAdd, uniqueLabelOver, sameDay
 } from "./sources.mjs"
 import {
-  warnState, normalizeSourceRecord, activeKeyText
+  warnState, normalizeSourceRecord, repairSourceRecord, activeKeyText
 } from "./source-records.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
@@ -597,9 +597,18 @@ function cloneState(state, patch) {
   // lose it between the hold and the removal that lands it.
   var pending = migrationPendingOf(st)
   if (pending !== null) out.migrationPending = pending
+  // D-SRC-78 (2026-12-12): the EIGHTH, the records kept for repair (S2), and
+  // the one this whitelist erased in the shell: they are in memory only, and
+  // a reducer that dropped them would hand the writer a state without them.
+  // Carried only when not empty, so a state without one clones to exactly
+  // the shape it had before; a patch may carry the list, and an empty one
+  // deletes the key.
+  var repairs = asList(st.repairSources)
+  if (repairs.length > 0) out.repairSources = repairs.slice()
   var p = patch || {}
   // D-SG-3: own keys only, so nothing inherited is ever written to state.json.
   for (var key in p) if (key !== "version" && key !== "__proto__" && hasOwnKey(p, key)) out[key] = p[key]
+  if (hasOwnKey(out, "repairSources") && asList(out.repairSources).length === 0) delete out.repairSources
   return out
 }
 
@@ -610,12 +619,22 @@ function withCacheLayout(state, layout) {
 // v1 (no `sources`) and v2 text both yield a v2 object (ARCHITECTURE-SOURCES
 // 2.2); records failing the field rules are dropped, duplicate `url` or
 // `key` keeps the first, the array is capped at MAX_SOURCES.
+// [2026-12-12, D-SRC-78: a record the validator refuses is not dropped. It
+// is kept in `repairSources` (repairSourceRecord), in a second pass, so the
+// set of usable sources is exactly what it was: a valid record wins a key
+// whatever the file's order, repair records are de-duplicated by key only,
+// and the cap counts both kinds. The file's `sources` is read, then a
+// top-level `repairSources` list if there is one (the memory form a mixed
+// build may have written). The writer, stateAsWritten, puts them back.]
 function parseState(text) {
   var state = emptyState()
   var parsed = parseJsonObject(text)
   if (!parsed) return state
   state.cacheLayout = storedInt(parsed.cacheLayout) === CACHE_LAYOUT ? CACHE_LAYOUT : 0
-  var srcs = asList(parsed.sources)
+  var srcs = asList(parsed.sources).concat(asList(parsed.repairSources))
+  // D-SRC-78: pass 1 is the loop below, unchanged for valid records; a
+  // record it refuses that has the repair shape waits here for pass 2.
+  var candidates = []
   // D-SG-3: a hand-edited or foreign state.json chooses these strings (the
   // JS reader keeps a record's url as written), and a url spelled
   // `constructor` read as already seen on a plain `{}`.
@@ -624,6 +643,11 @@ function parseState(text) {
   for (var s = 0; s < srcs.length && state.sources.length < MAX_SOURCES; s++) {
     var rec = normalizeSourceRecord(srcs[s])
     if (!rec) {
+      // D-SRC-78 (S18): no line for a record that is kept for repair. This
+      // reader runs on every state comparison, so a line per parse for a
+      // record that stays would fill the journal.
+      var repair = repairSourceRecord(srcs[s])
+      if (repair) { candidates.push(repair); continue }
       // Logged by key (D-SRC-09); a record without a usable key is silent.
       var badKey = srcs[s] && typeof srcs[s] === "object" ? storedText(srcs[s].key) : ""
       if (isSourceKey(badKey)) warnState("dropped source " + badKey + " (invalid url)")
@@ -664,6 +688,18 @@ function parseState(text) {
     seenKey[rec.key] = true
     state.sources.push(rec)
   }
+  // D-SRC-78, pass 2: the repair candidates in file order, each kept while
+  // no kept record holds its key and the kept total is under the cap. Two
+  // with one address text and two keys are both kept: an address the
+  // plugin cannot read is not compared, and dropping one would be the
+  // defect this keeps from happening.
+  var repairs = []
+  for (var c = 0; c < candidates.length && state.sources.length + repairs.length < MAX_SOURCES; c++) {
+    if (seenKey[candidates[c].key]) continue
+    seenKey[candidates[c].key] = true
+    repairs.push(candidates[c])
+  }
+  if (repairs.length > 0) state.repairSources = repairs
   var labelSets = labelKeySets(state.sources.filter(function (r) { return r.labelCustom === true }), "")
   for (var p = 0; p < state.sources.length; p++) {
     var placed = state.sources[p]
@@ -1435,9 +1471,53 @@ function sortedKeys(value) {
 // the same state whatever their bytes -- the helper writes compact JSON, the
 // service indents it, and `state init` writes its own empty default where a
 // fresh install's memory is parseState(""): R24c's identity, pinned.
+// [2026-12-12, D-SRC-78: through the writer on both sides, so the canonical
+// form of a state IS what a save of it writes, records kept for repair
+// included: sameState(file, memory) is true exactly when a save would write
+// the same records. Before this a memory that had left a refused record
+// out read as the file it was read from.]
 function stateCanonical(state) {
-  var text = typeof state === "string" ? state : JSON.stringify(state === undefined ? null : state)
-  return JSON.stringify(sortedKeys(parseState(text)))
+  var text = typeof state === "string" ? state : JSON.stringify(stateAsWritten(state === undefined ? null : state))
+  return JSON.stringify(sortedKeys(stateAsWritten(parseState(text))))
+}
+
+// D-SRC-78 (2026-12-12), S3: THE WRITER. What state.json is written from:
+// the state itself when it holds no record kept for repair and no kept
+// guide address (so every install without one writes exactly what it
+// wrote before), else a copy whose `sources` is the usable records in
+// their order followed by the repair records in theirs, a usable record's
+// kept guide address written back as its `epgUrl`, and no memory-only
+// name (`repairSources`, `epgUrlKept`). Every serializer of the state goes
+// through it: Service.qml's save (stateFileText), stateCanonical and the
+// merge. The helper's state_as_written is the same algorithm; the shared
+// state-repair fixture runs both.
+function stateAsWritten(state) {
+  if (!state || typeof state !== "object") return state
+  var srcs = asList(state.sources)
+  var keptGuide = false
+  for (var i = 0; i < srcs.length && !keptGuide; i++) keptGuide = !!srcs[i] && typeof srcs[i] === "object" && hasOwnKey(srcs[i], "epgUrlKept")
+  if (!hasOwnKey(state, "repairSources") && !keptGuide) return state
+  var out = {}
+  for (var k in state) if (k !== "repairSources" && k !== "__proto__" && hasOwnKey(state, k)) out[k] = state[k]
+  var written = []
+  for (var j = 0; j < srcs.length; j++) written.push(writtenSourceRecord(srcs[j]))
+  out.sources = written.concat(asList(state.repairSources))
+  return out
+}
+
+// One record as it is written: a kept guide address back in `epgUrl`, the
+// memory-only `epgUrlKept` gone.
+function writtenSourceRecord(rec) {
+  if (!rec || typeof rec !== "object" || !hasOwnKey(rec, "epgUrlKept")) return rec
+  var out = {}
+  for (var k in rec) if (k !== "epgUrlKept" && k !== "__proto__" && hasOwnKey(rec, k)) out[k] = rec[k]
+  if (typeof rec.epgUrlKept === "string" && rec.epgUrlKept !== "") out.epgUrl = rec.epgUrlKept
+  return out
+}
+
+// D-SRC-78: the text the service hands its state FileView.
+function stateFileText(state) {
+  return JSON.stringify(stateAsWritten(state), null, 2) + "\n"
 }
 
 function sameState(a, b) {
@@ -1569,11 +1649,16 @@ var MERGE_WHOLE_FIELDS = ["recents", "activeKey", "lastPlayed", "session", "cach
 // to whoever still holds it.
 // -> { state, conflicts, dropped, migrationHeld }
 function mergeForeignState(base, ours, theirs, opts) {
-  var b = parseState(JSON.stringify(base || emptyState()))
-  var o = parseState(JSON.stringify(ours || emptyState()))
-  var t = parseState(JSON.stringify(theirs || emptyState()))
+  // D-SRC-78: each side as WRITTEN, so the by-key merge, the cap and the
+  // dangling-pointer rule below run over the records of both kinds; the
+  // final parseState splits them again.
+  var b = parseState(JSON.stringify(stateAsWritten(base || emptyState())))
+  var o = parseState(JSON.stringify(stateAsWritten(ours || emptyState())))
+  var t = parseState(JSON.stringify(stateAsWritten(theirs || emptyState())))
+  var wb = asList(stateAsWritten(b).sources), wo = asList(stateAsWritten(o).sources), wt = asList(stateAsWritten(t).sources)
   var conflicts = []
   var out = cloneState(t)
+  delete out.repairSources
   var dropped = { sources: [], savedSearches: 0, hiddenGroups: 0 }
   out.favorites = mergeSetField(b.favorites, o.favorites, t.favorites, function (x) { return str(x) })
   out.hiddenGroups = mergeSetField(b.hiddenGroups, o.hiddenGroups, t.hiddenGroups, function (x) { return str(x) })
@@ -1588,10 +1673,10 @@ function mergeForeignState(base, ours, theirs, opts) {
     out.savedSearches = out.savedSearches.slice(0, MAX_SAVED_SEARCHES)
   }
   var byKey = function (list) { var m = keyedMap(); for (var i = 0; i < list.length; i++) m[list[i].key] = list[i]; return m }
-  var mb = byKey(b.sources), mo = byKey(o.sources), mt = byKey(t.sources)
+  var mb = byKey(wb), mo = byKey(wo), mt = byKey(wt)
   var sources = [], i, r, k
-  for (i = 0; i < t.sources.length; i++) {
-    r = t.sources[i]; k = r.key
+  for (i = 0; i < wt.length; i++) {
+    r = wt[i]; k = r.key
     var rb = mb[k], ro = mo[k]
     var theirsChanged = !rb || canonValue(r) !== canonValue(rb)
     if (rb && !ro) {
@@ -1610,8 +1695,8 @@ function mergeForeignState(base, ours, theirs, opts) {
     }
     sources.push(r)   // theirs added it
   }
-  for (i = 0; i < o.sources.length; i++) {
-    r = o.sources[i]; k = r.key
+  for (i = 0; i < wo.length; i++) {
+    r = wo[i]; k = r.key
     if (mt[k]) continue
     if (!mb[k]) { sources.push(r); continue }   // ours added it
     // theirs removed it since the base; ours changed it too: a conflict, theirs (the removal) wins
@@ -2319,7 +2404,8 @@ export {
   normalizeFailed, prunedFailed, knownIdSet, failedIndex, failedDocument,
   failedWhen, withFailed, failedAfterHealthy, withoutFailed, stateSaveLanded,
   stateSaveOutcome, countReload, reloadDisposition, sortedKeys,
-  stateCanonical, sameState, canonValue, mergeSetField, recordFieldsDiffering,
+  stateCanonical, stateAsWritten, writtenSourceRecord, stateFileText,
+  sameState, canonValue, mergeSetField, recordFieldsDiffering,
   MERGE_WHOLE_FIELDS, mergeForeignState, mergeLeavesNothingUnsaved,
   MERGE_LINE_HEAD, mergeConflictLine, MERGE_CONFLICT_TITLE,
   MERGE_CONFLICT_FIELDS, mergeConflictSentence, mergeConflictNotice,

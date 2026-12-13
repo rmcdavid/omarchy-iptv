@@ -646,23 +646,38 @@ class StateReaderParityTest(unittest.TestCase):
     has to match."""
 
     def test_normalize_state_reads_every_fixture_row_as_the_fixture_says(self):
+        # [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on
+        # #18100 against 0.22.0): the rows that pinned the DROP now pin the
+        # keeping -- a record whose url fails is kept for repair, exactly as
+        # stored, and a refused guide url is kept beside its record. Seen red
+        # on the lane's base, which dropped and cleared them.]
         fixture = FIXTURES / "state-reader-urls.json"
         self.assertTrue(fixture.exists(), "tests/fixtures/state-reader-urls.json is missing")
         cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
         self.assertGreaterEqual(len(cases), 15)
-        self.assertGreaterEqual(sum(1 for c in cases if c["kept"] is False), 4)
-        self.assertGreaterEqual(sum(1 for c in cases if c["kept"] and c["url"] != c["outUrl"]), 4)
+        self.assertGreaterEqual(sum(1 for c in cases if c["as"] == "repair"), 4)
+        self.assertGreaterEqual(sum(1 for c in cases if c["as"] == "valid" and c["url"] != c["outUrl"]), 4)
+        self.assertGreaterEqual(sum(1 for c in cases if c["as"] == "valid" and c.get("outEpgUrlKept", "")), 2)
         for c in cases:
             record = {"key": "aaaaaaa1", "url": c["url"], "epgUrl": c["epgUrl"], "kind": "http", "label": "",
                       "labelCustom": False, "origin": "guide", "addedAt": 1, "lastUsed": 1, "fetchedAt": 0,
                       "channelCount": 0, "groupCount": 0}
             state = helper.normalize_state({"version": 2, "cacheLayout": 2, "sources": [record]})
-            sources = state["sources"]
-            self.assertEqual(len(sources) == 1, c["kept"], c["why"])
-            if c["kept"]:
+            sources, repair = state["sources"], state.get("repairSources", [])
+            if c["as"] == "valid":
+                self.assertEqual((len(sources), len(repair)), (1, 0), c["why"])
                 self.assertEqual(sources[0]["url"], c["outUrl"], c["why"])
                 self.assertEqual(sources[0]["epgUrl"], c["outEpgUrl"], c["why"])
                 self.assertEqual(sources[0]["kind"], c["kind"], c["why"])
+                self.assertEqual(sources[0].get("epgUrlKept", ""), c.get("outEpgUrlKept", ""), c["why"])
+            else:
+                self.assertEqual((len(sources), len(repair)), (0, 1), c["why"])
+                self.assertEqual((repair[0]["url"], repair[0]["epgUrl"]), (c["url"], c["epgUrl"]), c["why"])
+            # and the writer puts every record back, exactly as stored
+            written = helper.state_as_written(state)["sources"] if hasattr(helper, "state_as_written") else sources
+            self.assertEqual(len(written), 1, c["why"])
+            if c["as"] == "repair":
+                self.assertEqual(written[0]["url"], c["url"], c["why"])
 
 
 class CasefoldDiffPinTest(unittest.TestCase):

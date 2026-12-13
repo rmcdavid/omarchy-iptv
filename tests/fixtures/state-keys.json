@@ -21,7 +21,16 @@
     "Round 7 (D-SRC-64, 2026-10-22) added `migrationPending`: the pair a migration held at the",
     "MAX_SOURCES cap has parked, `{ playlistUrl, epgUrl }` (group `pending`), present only when",
     "it reads as a pair. The only copy of that credential while the hold lasts; a reader not",
-    "taught it would erase it. `cases` pin its reading through both readers like the marker's."
+    "taught it would erase it. `cases` pin its reading through both readers like the marker's.",
+    "",
+    "D-SRC-78 (2026-12-12, the marketplace maintainer's finding on #18100 against 0.22.0): the",
+    "document gains a valid record whose guide address a validator refuses (c0c0c0c0) and a record",
+    "whose playlist address one refuses (d0d0d0d0). Both readers keep them in MEMORY under the names",
+    "`memoryOnly` lists -- `repairSources` (top) and `epgUrlKept` (source) -- and the writers",
+    "(Model.stateFileText, the helper's state_as_written) put both back into the file's own",
+    "vocabulary: `keys` is still the whole of what is WRITTEN, and a `memoryOnly` name in a written",
+    "text is red on both sides. The node suite also holds every driven reducer's written text to",
+    "carry both records' addresses, string-equal."
   ],
   "keys": {
     "top": [
@@ -68,6 +77,10 @@
   },
   "serviceOnly": {},
   "helperOnly": {},
+  "memoryOnly": [
+    "repairSources",
+    "epgUrlKept"
+  ],
   "document": {
     "version": 2,
     "cacheLayout": 2,
@@ -112,6 +125,34 @@
         "epgUrl": "",
         "kind": "http",
         "label": "b.example.test",
+        "labelCustom": false,
+        "origin": "cli",
+        "addedAt": 10,
+        "lastUsed": 20,
+        "fetchedAt": 30,
+        "channelCount": 9,
+        "groupCount": 2
+      },
+      {
+        "key": "c0c0c0c0",
+        "url": "http://c.example.test/list.m3u",
+        "epgUrl": "http://u:keyspass@239.255.0.2./g.xml",
+        "kind": "http",
+        "label": "c.example.test",
+        "labelCustom": false,
+        "origin": "cli",
+        "addedAt": 10,
+        "lastUsed": 20,
+        "fetchedAt": 30,
+        "channelCount": 9,
+        "groupCount": 2
+      },
+      {
+        "key": "d0d0d0d0",
+        "url": "http://u:keyspass@239.255.0.2./list.m3u",
+        "epgUrl": "http://u:keyspass@239.255.0.2./g.xml",
+        "kind": "http",
+        "label": "",
         "labelCustom": false,
         "origin": "cli",
         "addedAt": 10,

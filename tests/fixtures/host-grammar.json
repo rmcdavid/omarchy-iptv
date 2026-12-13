@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache.",
+ "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache. [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0; the lead's call J45 under the owner's standing authority of 2026-11-09, which REPLACES the owner's acceptances of the drop of 2026-11-09, 2026-11-16 and 2026-11-17 and the lead's DL1 to DL3): no `stateReaders` row is dropped or cleared any more. `kept` is replaced by `as`: `valid` (the record is usable, in `sources`) or `repair` (kept for repair in `repairSources`, its url and guide url exactly as stored); `epgKept` still says whether a valid record's guide url is usable, and one that is not is kept beside it as `epgUrlKept`, exactly as stored. The notes below that say dropped or cleared record what the decision they name did.]",
  "tables": {
   "delimiterFolds": [
    "2047",
@@ -2378,151 +2378,151 @@
  "stateReaders": [
   {
    "url": "http://qqqqqq\uff1azzzzzz@cdn.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://qqqqqq:zz[zz]@cdn.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://[::1:]/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://cdn!.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://a\u2474.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://cdn\u034f.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://cdn\ufe0f.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://cdn.test/get.php",
    "epgUrl": "http://epg\uff03.test/x.xml",
-   "kept": true,
+   "as": "valid",
    "epgKept": false
   },
   {
    "url": "http://cdn.test/live.m3u",
    "epgUrl": "http://epg$.test/x.xml",
-   "kept": true,
+   "as": "valid",
    "epgKept": false
   },
   {
    "url": "http://qqqqqq:zz[zz]@[::1]/get.php",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "http://u:p%EF%BC%9Aw@cdn.test/get.php",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "https://b\u00fccher.test/x.m3u",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "http://cdn_x.test/get.php",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "http://provider.example.test:8080/get.php?username=u&password=p&type=m3u_plus",
    "epgUrl": "http://provider.example.test:8080/xmltv.php?username=u&password=p",
-   "kept": true,
+   "as": "valid",
    "epgKept": true
   },
   {
    "url": "http://\uff43\uff44\uff4e.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://cdn\u2024test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://b\u00fccher.test/get.php",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "http://\u05d0a.test/get.php",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "http://cdn.test/get.php?u=2",
    "epgUrl": "http://epg\ufe52test/x.xml",
-   "kept": true,
+   "as": "valid",
    "epgKept": false
   },
   {
    "url": "http://qqqqqq:zzzzzz@stra\u00dfe.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://\u1f80x.test/get.php",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://a\u0345b.test/live.m3u",
-   "kept": false
+   "as": "repair"
   },
   {
    "url": "http://cdn.test/get.php?u=6",
    "epgUrl": "http://epg\u03c2.test/x.xml",
-   "kept": true,
+   "as": "valid",
    "epgKept": false
   },
   {
    "url": "http://qqqqqq:zzzzzz@strasse.test/get.php",
    "epgUrl": "http://qqqqqq:zzzzzz@strasse.test/xmltv.php",
-   "kept": true,
+   "as": "valid",
    "epgKept": true
   },
   {
    "url": "http://\u03c3\u03b1\u03c3.test/get.php",
-   "kept": true
+   "as": "valid"
   },
   {
    "url": "http://qqqqqq:zzzzzz@\u03b1\u03c2-1.test/get.php",
-   "note": "D-SINK-118, D-SINK-119 (the review of the case-fold decision, 2026-11-17): the record as the command line stored `state source add` of a host whose capital sigma's nearest character before it, passing over case-ignorable ones, is cased and whose nearest after it, if there is one, is not (alpha, capital sigma, then -1.test; cased is Unicode's Cased property: an uppercase, lowercase or titlecase letter, or one of the other characters Unicode counts as uppercase or lowercase, such as U+00AA, U+24D0 and U+2160), on 0.19.1 and every release since 0.14.0: Python's str.lower writes that sigma as the final one (Unicode's Final_Sigma rule; corrected 2026-11-17 by lane-r5bound2, which said \"ends a word\"). 0.19.1's reader kept it; under the owner's decision of 2026-11-17 it is dropped, and the user adds it again",
-   "kept": false
+   "as": "repair",
+   "note": "D-SINK-118, D-SINK-119 (the review of the case-fold decision, 2026-11-17): the record as the command line stored `state source add` of a host whose capital sigma's nearest character before it, passing over case-ignorable ones, is cased and whose nearest after it, if there is one, is not (alpha, capital sigma, then -1.test; cased is Unicode's Cased property: an uppercase, lowercase or titlecase letter, or one of the other characters Unicode counts as uppercase or lowercase, such as U+00AA, U+24D0 and U+2160), on 0.19.1 and every release since 0.14.0: Python's str.lower writes that sigma as the final one (Unicode's Final_Sigma rule; corrected 2026-11-17 by lane-r5bound2, which said \"ends a word\"). 0.19.1's reader kept it; under the owner's decision of 2026-11-17 it is dropped, and the user adds it again"
   },
   {
    "url": "http://qqqqqq:zzzzzz@\u03b1\u03c3-1.test/get.php",
-   "note": "D-SINK-118, D-SINK-119 (the review of the case-fold decision, 2026-11-17): the same address as the Sources form stored it, in Qt's engine, which writes no final sigma, and as the command line stores it since D-SINK-118: kept",
-   "kept": true
+   "as": "valid",
+   "note": "D-SINK-118, D-SINK-119 (the review of the case-fold decision, 2026-11-17): the same address as the Sources form stored it, in Qt's engine, which writes no final sigma, and as the command line stores it since D-SINK-118: kept"
   },
   {
    "url": "http://qqqqqq:zzzzzz@\u03b1\u03c2.1x/get.php",
-   "note": "D-SINK-118, D-SINK-119 (the recheck of the case-fold record, 2026-11-17, lane-r5bound2): `state source add` of alpha, capital sigma, then .1x on 0.19.1 stored the final sigma, because a dot is case-ignorable and the 1 after it is not cased (measured on 9e006be): dropped",
-   "kept": false
+   "as": "repair",
+   "note": "D-SINK-118, D-SINK-119 (the recheck of the case-fold record, 2026-11-17, lane-r5bound2): `state source add` of alpha, capital sigma, then .1x on 0.19.1 stored the final sigma, because a dot is case-ignorable and the 1 after it is not cased (measured on 9e006be): dropped"
   },
   {
    "url": "http://qqqqqq:zzzzzz@\u03b1\u03c2\u4e2d.test/get.php",
-   "note": "D-SINK-118, D-SINK-119 (the recheck of the case-fold record, 2026-11-17, lane-r5bound2): `state source add` of alpha, capital sigma, then a CJK ideograph, which is not cased, on 0.19.1 stored the final sigma (measured on 9e006be): dropped",
-   "kept": false
+   "as": "repair",
+   "note": "D-SINK-118, D-SINK-119 (the recheck of the case-fold record, 2026-11-17, lane-r5bound2): `state source add` of alpha, capital sigma, then a CJK ideograph, which is not cased, on 0.19.1 stored the final sigma (measured on 9e006be): dropped"
   },
   {
    "url": "http://192.168.1.5./get.php",
-   "note": "D-SINK-129 (2026-12-12): a stored source whose host is a literal followed by a dot: dropped (the lead's call)",
-   "kept": false
+   "as": "repair",
+   "note": "D-SINK-129 (2026-12-12): a stored source whose host is a literal followed by a dot: dropped (the lead's call)"
   },
   {
    "url": "http://192.168.1.5/get.php",
-   "note": "D-SINK-129 (2026-12-12): the literal itself: kept",
-   "kept": true
+   "as": "valid",
+   "note": "D-SINK-129 (2026-12-12): the literal itself: kept"
   },
   {
    "url": "http://cdn.test/get.php?d129",
    "epgUrl": "http://93.184.216.34./guide.xml",
+   "as": "valid",
    "note": "D-SINK-129 (2026-12-12): a kept source whose guide URL's host is a literal followed by a dot: the guide URL is cleared",
-   "kept": true,
    "epgKept": false
   }
  ],

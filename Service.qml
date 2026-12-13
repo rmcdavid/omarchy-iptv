@@ -2341,7 +2341,10 @@ Item {
     if (root.stateSavesInFlight > 0 && !root.stateVerifyDone && !root.statePrivateDone) root.stateVerifySkipped = root.stateVerifySkipped + 1
     root.stateSavePending = false
     root.stateWritesIssued = root.stateWritesIssued + 1
-    var text = JSON.stringify(root.userState, null, 2) + "\n"
+    // D-SRC-78 (2026-12-12): through the model's one writer, which puts the
+    // records kept for repair and the kept guide addresses back into the
+    // text; a plain stringify of memory erased them at every save.
+    var text = Model.stateFileText(root.userState)
     // R25a (D-SRC-30): the burst since the last landed save, which `saved`
     // clears. Capped only so a run of failed saves cannot grow it for ever.
     var saves = root.recentSaves.slice()
