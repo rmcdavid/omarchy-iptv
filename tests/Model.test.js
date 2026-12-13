@@ -13552,6 +13552,16 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
             /127\.0\.0\.1|Mine|u\.m3u|:\/\//.test(all), /^[\x20-\x7e\n]*$/.test(all), /limit/.test(cap.body)]
   }, [1, true, true, false, true, false, true, true])
 
+  checkCall("D-STATE-14 (J55, lane S3): the sources conflict for a record dropped for a repeated address names epgUrl only when ours' guide text was NOT carried -- carried (a usable address, or refused text kept for repair), the notice does not say the guide kept the other program's version; the survivor's own guide kept, it does", () => {
+    const run = (theirsEpg, oursEpg) => {
+      const m = Model.mergeForeignState(P({ sources: [A] }), P({ sources: [A, { key: "cccc0001", url: U, epgUrl: oursEpg, label: "Mine", labelCustom: true }] }),
+                                        P({ sources: [A, { key: "dddd0001", url: U, epgUrl: theirsEpg }] }))
+      return [m.conflicts.map(c => c.fields), /epgUrl/.test(Model.mergeConflictNotice(m.conflicts).body)]
+    }
+    return [run("", G), run("", KEPT), run(G2, G), run(KEPT, G)]
+  }, [[[["key", "label", "labelCustom"]], false], [[["key", "label", "labelCustom"]], false],
+      [[["epgUrl", "key", "label", "labelCustom"]], true], [[["epgUrl", "key", "label", "labelCustom"]], true]])
+
   checkCall("D-SRC-85, D-SRC-86 (J56): the notices for a migration that did not keep the bar's guide address -- the playlist's says it is in Sources and needs repair and names no guide address; the guide address's says it was not kept and the source's own was; no value, ASCII", () => {
     const p = Model.entryInputNotice("playlistUrl", "kept-alone"), e = Model.entryInputNotice("epgUrl", "not-kept")
     return [p.title, /needing repair/.test(p.body), /epgUrl|beside/.test(p.body), e.title, /not kept/.test(e.body), /of its own/.test(e.body),

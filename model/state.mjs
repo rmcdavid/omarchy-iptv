@@ -1775,14 +1775,19 @@ function mergeForeignState(base, ours, theirs, opts) {
     var guide = str(w.epgUrl)
     var target = -1
     for (var j = 0; j < out.sources.length; j++) if (out.sources[j].key === survivor.key) target = j
-    conflicts.push({ field: "sources", key: w.key, fields: recordFieldsDiffering(w, target === -1 ? {} : out.sources[target]) })
+    var differing = recordFieldsDiffering(w, target === -1 ? {} : out.sources[target])
     if (guide !== "" && target !== -1 && str(survivor.epgUrl) === "" && !hasOwnKey(survivor, "epgUrlKept") && str(out.sources[target].epgUrl) === "") {
       var copy = {}
       for (var name in out.sources[target]) if (name !== "__proto__" && hasOwnKey(out.sources[target], name)) copy[name] = out.sources[target][name]
       copy.epgUrl = guide
       out.sources[target] = copy
       patched = true
+      // The guide text was carried, so the conflict does not name it: its
+      // sentence says the field kept the other program's version, which is
+      // false for a guide that is now the survivor's (D-STATE-14).
+      differing = differing.filter(function (f) { return f !== "epgUrl" })
     }
+    conflicts.push({ field: "sources", key: w.key, fields: differing })
   }
   if (patched) merged = parseState(JSON.stringify(out))
   if (sameAddress.length > 0) {
