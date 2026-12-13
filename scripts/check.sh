@@ -1100,7 +1100,15 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # (T5a, 6) and R20a's written vocabulary (2). Red on c6d7d5ba's model and
 # service and on the mutations each names (docs/QA-RESULTS.md, "D-SRC-78:
 # saved sources a validator refuses are kept (lane A1, 2026-12-12)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4456}
+# 4456 -> 4471 on 2026-12-12 (D-SRC-78 and D-SRC-82, lane A2 of the
+# keep18100 round): the stored pointer, the cap, the keys, the edit and the
+# removal of a record kept for repair in the model (T9, T11 2, T12, S8's
+# readers, the "kept" notice, the fixture's coverage of its new rows), and
+# through Service.qml on both hosts the pointer and its mirrors (T5b 2), the
+# probe commit's key (T9) and the migration (T19). Red on 8e05fb55's model
+# and service and on the mutations each names (docs/QA-RESULTS.md, "D-SRC-78:
+# keys, the stored pointer and the migration (lane A2, 2026-12-12)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4471}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2015,7 +2023,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4456}
 # state_as_written (H1, 3) and every helper writer as a child process (H2,
 # 3). Red on c6d7d5ba's helper and on the mutations each names (the same
 # section of docs/QA-RESULTS.md).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3507}
+# 3507 -> 3514 on 2026-12-12 (D-SRC-78, D-SRC-81, lane A2 of the keep18100
+# round): the helper's replies, edit and removal of a record kept for repair
+# as a child process and the fixture's removal rows (H3, 5), the cap and the
+# key draw (H5, 2). Red on 8e05fb55's helper and on the mutations each names
+# (the same section of docs/QA-RESULTS.md).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3514}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
