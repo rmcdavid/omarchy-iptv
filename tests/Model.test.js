@@ -10492,7 +10492,10 @@ check("sourceView carries the UX names and never the URL", viewProvider, { id: "
   lineHost: "tv.example.net:8080", hasEpg: true, epgFromPlaylist: false, channelCount: 1475, groupCount: 28, cachedAt: 200, lastUsedAt: local(2026, 9, 13, 21, 30), lastUsedText: "used 21:30", active: true, origin: "xtream", errorReason: "",
   // D-SINK-40: the guide hint's refusal and plain-http state; D-SINK-113:
   // no host, which the row no longer prints.
-  epgHintRefused: "", epgHintPlainHttp: false })
+  epgHintRefused: "", epgHintPlainHttp: false,
+  // D-SRC-78 (S12, S15): no saved guide address kept for repair, and not a
+  // row kept for repair.
+  epgRepair: false, repair: false })
 check("sourceView never fetched: channelCount -1, file host is 'local file'", [Model.sourceView(recCli, "", nowSep).channelCount, Model.sourceView(recCli, "", nowSep).cachedAt, Model.sourceView(recFile, "", nowSep).host, Model.sourceView(recFile, "", nowSep).kind, Model.sourceView(recNas, "", nowSep).kind], [-1, 0, "local file", "file", "url"])
 check("sourceView null-safe", Model.sourceView(null, "", 0).id, "")
 check("sourceView attaches the session error", Model.sourceView(recCli, "", nowSep, "Connection refused").errorReason, "Connection refused")
@@ -11429,7 +11432,9 @@ check("SR11: a CLI `~` record still resolves by URL; a second reconcile of the s
 check("the forms still refuse `~` (SR11): addSource, updateSource, validateUrlForm", [Model.addSource(tildeRec.state, { playlistUrl: "~/other.m3u" }).code, Model.updateSource(tildeRec.state, "d990c2e4", { playlistUrl: "~/other.m3u" }).code, Model.validateUrlForm({ label: "", playlist: "~/list.m3u", epg: "" }, [], "").error.code, recordKeyForUrl(tildeRec.state, "./list.m3u")], ["relative_path", "relative_path", "relative_path", ""])
 check("reconcileSources: a `~` path that is a form-only refusal elsewhere still fails the CLI rules it shares (relative ./, unsafe /proc)", [Model.reconcileSources(twoState, "./list.m3u", "", "", 1).invalid.code, Model.reconcileSources(twoState, "/proc/x", "", "", 1).invalid.code], ["relative_path", "unsafe_path"])
 
-check("sourceForEdit is the only URL carrier: masked and raw forms", Model.sourceForEdit(twoState, "d990c2e4"), { id: "d990c2e4", key: "d990c2e4", label: "provider.example.test", labelCustom: false, kind: "xtream", host: "provider.example.test", origin: "xtream", playlistUrl: "http://provider.example.test/get.php?username=u&password=p&type=m3u_plus&output=ts", epgUrl: "http://provider.example.test/xmltv.php?username=u&password=p", playlistMasked: "http://provider.example.test/get.php?username=****&password=****&type=m3u_plus&output=ts", epgMasked: "http://provider.example.test/xmltv.php?username=****&password=****" })
+check("sourceForEdit is the only URL carrier: masked and raw forms", Model.sourceForEdit(twoState, "d990c2e4"), { id: "d990c2e4", key: "d990c2e4", label: "provider.example.test", labelCustom: false, kind: "xtream", host: "provider.example.test", origin: "xtream", playlistUrl: "http://provider.example.test/get.php?username=u&password=p&type=m3u_plus&output=ts", epgUrl: "http://provider.example.test/xmltv.php?username=u&password=p", playlistMasked: "http://provider.example.test/get.php?username=****&password=****&type=m3u_plus&output=ts", epgMasked: "http://provider.example.test/xmltv.php?username=****&password=****",
+  // D-SRC-78 (S13): a usable record holds nothing for repair, so no field is held.
+  repair: false, playlistHeld: false, epgHeld: false })
 check("sourceForEdit unknown", [Model.sourceForEdit(twoState, "nope"), Model.sourceForEdit(null, "x")], [null, null])
 check("sourcesSummary carries no URL", (() => { const s = Model.sourcesSummary(twoState, "d990c2e4"); return [JSON.stringify(s).indexOf("://"), s[0], s.length] })(), [-1, { id: "d990c2e4", key: "d990c2e4", label: "provider.example.test", host: "provider.example.test", active: true, channelCount: -1, lastUsed: 1000 }, 2])
 check("entryWith keeps foreign keys, applies the patch, forces id", Model.entryWith({ id: "io.github.rmcdavid.iptv", refreshMinutes: 30, mpvArgs: "--x", playlistUrl: "old" }, { playlistUrl: "new", epgUrl: "" }), { id: "io.github.rmcdavid.iptv", refreshMinutes: 30, mpvArgs: "--x", playlistUrl: "new", epgUrl: "" })
@@ -13536,6 +13541,176 @@ check("D-SRC-78, D-SRC-82: the fixture's adopt and remove sections cover the sto
     return [p.title, e.title, /needing repair/.test(p.body), /EPG needs repair/.test(e.body), /^[\x20-\x7e]*$/.test(p.title + p.body + e.title + e.body),
             /:\/\//.test(p.body + e.body), p.body !== Model.entryInputNotice("playlistUrl", "invalid").body, /removed/.test(p.body + e.body)]
   }, ["Bar setting moved", "Bar setting moved", true, true, true, false, true, false])
+})()
+
+// ---- D-SRC-78 T13 to T17 (2026-12-12, lane B): the row, the form, the probe's match, the kept guide address and the words ----
+//
+// A source kept for repair (its saved address is one a validator refuses)
+// and a saved guide address kept that way reach the user through the
+// Sources list, its row's name, the remove dialog, the IPC summary, the edit
+// form, the bar and the guide's head and banner. The rule (S16): nothing of
+// the address, and nothing of the stored label (an old release derived it
+// from the address, F15), anywhere but the file and the form's own fields.
+// Each check calls the shipping function (rule 14), over the shared
+// state-repair fixture's case 3 (a credential behind a full-width at-sign,
+// its derived label, and a typed label holding the credential).
+;(function () {
+  const repairFx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/state-repair.json"), "utf8"))
+  const c3 = repairFx.cases.find(c => c.name.indexOf("3:") === 0)
+  const c5 = repairFx.cases.find(c => c.name.indexOf("5:") === 0)
+  // Every part of case 3's two addresses and labels: the user name, the
+  // password, the host, the paths, and the full-width at-sign.
+  const PARTS = ["qqqqqq", "zzzzzz", "cdn.test", "get.php", "get2.php", String.fromCharCode(0xff20)]
+  const leaked = v => { const t = JSON.stringify(v); return PARTS.filter(p => t.indexOf(p) !== -1) }
+  const NOW = 1789353000
+  const valid = (key, host, lastUsed) => ({ key, url: "http://" + host + "/l.m3u", epgUrl: "", kind: "http", label: host, labelCustom: false, origin: "guide",
+                                           addedAt: 1, lastUsed, fetchedAt: 5, channelCount: 3, groupCount: 1 })
+  const bare = Model.parseState(JSON.stringify(c3.stored))
+  const withValid = Model.parseState(JSON.stringify(Object.assign({}, c3.stored, {
+    sources: [valid("a1a1a1a1", "one.example.test", 50), valid("b2b2b2b2", "two.example.test", 40), valid("c3c3c3c3", "three.example.test", 30)].concat(c3.stored.sources),
+    activeKey: "b2b2b2b2" })))
+  const viewsOf = st => Model.sourceViews(st, Model.activeKeyOf(st), NOW, {}, false, {})
+  // Everything a view reaches, for every row of the state.
+  const sweep = st => {
+    const views = viewsOf(st)
+    const repairViews = views.filter(v => v.repair === true)
+    const out = { views, wide: views.map(v => Model.sourceDetail(v, false)), narrow: views.map(v => Model.sourceDetail(v, true)),
+                  names: views.map(v => Model.sourceAccessibleName(v)), summary: Model.sourcesSummary(st, Model.activeKeyOf(st)),
+                  remove: repairViews.map(v => Model.confirmRemoveMessage(v.label, v.active, v.repair === true)),
+                  removed: repairViews.map(v => Model.sourceTransient("removed", { label: v.label, wasActive: false })),
+                  bar: [Model.barTooltip({ configured: false, needsRepair: true }), Model.barAccessibleName({ needsRepair: true })],
+                  surface: Model.guideSurface({ serviceReady: true, configured: false, sources: views.length }),
+                  hints: Model.footerHints({ mode: "sources", cursorKind: "source", cursorRepair: true }),
+                  notes: [] }
+    for (const ev of Object.keys(Model.NOTIFY_IDS)) for (const v of views) out.notes.push(Model.notifyArgv(ev, { name: v.label, reason: Model.sourceDetail(v, false), label: v.label, host: v.host }))
+    return out
+  }
+
+  checkCall("D-SRC-78 T13 (S9, S16): every row, detail, accessible name, IPC summary entry, remove dialog, removal transient, bar line, surface, footer and notification built over two sources kept for repair holds no part of their addresses and none of their stored labels, with and without usable sources beside them", () =>
+    [leaked(sweep(bare)), leaked(sweep(withValid))], [[], []])
+
+  checkCall("D-SRC-78 T13 (S9, S15): the rows kept for repair are `Saved source` and `Saved source 2` in their list's order, say `needs repair` and how to fix it, and are never active; the summary lists them by key with no host and `repair: true`", () => {
+    const views = viewsOf(bare)
+    return { rows: views.map(v => [v.id, v.label, v.repair, v.active, v.host, v.channelCount]),
+             wide: Model.sourceDetail(views[0], false), name: Model.sourceAccessibleName(views[1]),
+             summary: Model.sourcesSummary(bare, "").map(e => [e.key, e.label, e.host, e.active, e.repair === true]) }
+  }, { rows: [["cccccccc", "Saved source", true, false, "", -1], ["cccccccd", "Saved source 2", true, false, "", -1]],
+       wide: "needs repair" + Model.SEP + "Enter to fix",
+       name: "Saved source 2, needs repair, press Enter to fix the address or x to remove it, last " + Model.formatLastUsed(2, NOW),
+       summary: [["cccccccc", "Saved source", "", false, true], ["cccccccd", "Saved source 2", "", false, true]] })
+
+  checkCall("D-SRC-78 T13 (S15): the remove dialog for a row kept for repair is its own sentence; a usable row's two are unchanged", () => {
+    const v = viewsOf(bare)[0]
+    return [Model.confirmRemoveMessage(v.label, v.active, v.repair === true), Model.confirmRemoveMessage("one.example.test", true, false), Model.confirmRemoveMessage("one.example.test", false)]
+  }, ["Remove " + Model.QUOTE_OPEN + "Saved source" + Model.QUOTE_CLOSE + "? Its saved address is deleted.",
+      "Remove " + Model.QUOTE_OPEN + "one.example.test" + Model.QUOTE_CLOSE + "? It is the active source; the guide returns to setup.",
+      "Remove " + Model.QUOTE_OPEN + "one.example.test" + Model.QUOTE_CLOSE + "? Its cache is deleted too."])
+
+  checkCall("D-SRC-78 T13 (S15): the rows kept for repair sit directly under the active row (index 1), or first when no row is active, and no usable row moves against another", () => {
+    const ids = st => viewsOf(st).map(v => v.id)
+    const without = st => Model.withRepairSources(st, [])
+    const noActive = Model.withActiveKey(withValid, "")
+    return { underActive: ids(withValid), usableOrder: ids(withValid).filter(k => k[0] !== "c" || k === "c3c3c3c3"), usableAlone: ids(without(withValid)),
+             noActive: ids(noActive), noActiveUsable: ids(without(noActive)), bare: ids(bare) }
+  }, { underActive: ["b2b2b2b2", "cccccccc", "cccccccd", "a1a1a1a1", "c3c3c3c3"], usableOrder: ["b2b2b2b2", "a1a1a1a1", "c3c3c3c3"], usableAlone: ["b2b2b2b2", "a1a1a1a1", "c3c3c3c3"],
+       noActive: ["cccccccc", "cccccccd", "a1a1a1a1", "b2b2b2b2", "c3c3c3c3"], noActiveUsable: ["a1a1a1a1", "b2b2b2b2", "c3c3c3c3"], bare: ["cccccccc", "cccccccd"] })
+
+  // T14: the edit form on a source kept for repair, and on a usable source
+  // whose saved guide address is kept. The stored text is the form's to
+  // hold; what it DRAWS is stars until revealed (S13), and what it publishes
+  // on the bus is stars, revealed or not.
+  const openOn = (st, key) => {
+    const rec = Model.sourceForEdit(st, key)
+    return { rec, g: Model.openEditForm(Model.guideState("all"), key, { label: String(rec.label || ""), playlist: String(rec.playlistUrl || ""), epg: String(rec.epgUrl || "") }, Model.editFormOpts(rec)) }
+  }
+  const stars = s => new Array(String(s).length + 1).join("*")
+  const REP0 = c3.stored.sources[0]
+
+  checkCall("D-SRC-78 T14 (S9, S13): sourceForEdit on a record kept for repair hands its stored addresses and nothing else of it -- no label, no host -- with the playlist held and masked as stars; the form opens on the validator's own sentence, focused on the playlist", () => {
+    const { rec, g } = openOn(bare, "cccccccc")
+    const f = g.form
+    return { rec: [rec.playlistUrl === REP0.url, rec.epgUrl, rec.label, rec.host, rec.repair, rec.playlistHeld, rec.epgHeld, rec.playlistMasked === stars(REP0.url)],
+             form: [f.held, f.repair, f.focus, f.error && f.error.field, f.error && f.error.message === Model.validateSourceUrl(REP0.url).message, f.values.label],
+             sentenceLeaks: leaked(f.error), maskable: Model.fieldMaskable(f, "playlist"), masked: Model.fieldMasked(f, "playlist"),
+             drawn: Model.fieldDisplayText(f, "playlist") === stars(REP0.url), bus: Model.fieldAccessibleValue(f, "playlist") === stars(REP0.url),
+             placeholder: Model.formLabelPlaceholder(f), hints: Model.footerHints({ mode: "sourceEdit", form: Object.assign({}, f, { focus: "playlist" }) }).map(p => p[1]) }
+  }, { rec: [true, "", "", "", true, true, false, true],
+       form: [{ playlist: true, epg: false }, true, "playlist", "playlist", true, ""],
+       sentenceLeaks: [], maskable: true, masked: true, drawn: true, bus: true, placeholder: "", hints: ["save", "next field", "reveal", "replace", "cancel"] })
+
+  checkCall("D-SRC-78 T14 (S13): revealed, a held field DRAWS the stored text and still publishes stars; an edit that is still refused keeps the hold; one the form accepts lets go of it for good, and the standing rules come back", () => {
+    let g = openOn(bare, "cccccccc").g
+    g = Model.toggleReveal(g, "playlist")
+    const revealed = [Model.fieldDisplayText(g.form, "playlist") === REP0.url, Model.fieldAccessibleValue(g.form, "playlist") === stars(REP0.url)]
+    const STILL = "http://239.255.0.2./y.m3u"
+    g = Model.withFormValue(g, "playlist", STILL)
+    const still = [g.form.held.playlist, Model.fieldDisplayText(g.form, "playlist") === stars(STILL), Model.fieldAccessibleValue(g.form, "playlist") === stars(STILL)]
+    const GOOD = "http://u:p@cdn2.example.test/l.m3u?token=t0k"
+    g = Model.withFormValue(g, "playlist", GOOD)
+    const standing = { values: { playlist: GOOD } }
+    const good = [g.form.held.playlist, Model.fieldDisplayText(g.form, "playlist") === Model.maskUrl(GOOD), Model.fieldAccessibleValue(g.form, "playlist") === Model.fieldAccessibleValue(standing, "playlist")]
+    g = Model.withFormValue(g, "playlist", REP0.url)
+    const back = [g.form.held.playlist, Model.fieldAccessibleValue(g.form, "playlist") === Model.fieldAccessibleValue({ values: { playlist: REP0.url } }, "playlist")]
+    return { revealed, still, good, back }
+  }, { revealed: [true, true], still: [true, true, true], good: [false, true, true], back: [false, true] })
+
+  checkCall("D-SRC-78 T14 (S12, S13): a usable source whose saved guide address is kept -- the EPG field opens on the kept text, held, as stars drawn and on the bus, on the validator's EPG sentence; emptied, it lets go and is empty", () => {
+    const st5 = Model.parseState(JSON.stringify(c5.stored))
+    const KEPT = c5.stored.sources[0].epgUrl
+    const { rec, g } = openOn(st5, "e0000001")
+    const f = g.form
+    const opened = [rec.epgUrl === KEPT, rec.epgHeld, rec.playlistHeld, rec.repair, rec.epgMasked === stars(KEPT), f.held, f.repair, f.focus, f.error && f.error.field,
+                    f.error && f.error.message === Model.validateSourceUrl(KEPT, { kind: "epg" }).message,
+                    Model.fieldDisplayText(f, "epg") === stars(KEPT), Model.fieldAccessibleValue(f, "epg") === stars(KEPT)]
+    const emptied = Model.withFormValue(g, "epg", "").form
+    return { opened, emptied: [emptied.held.epg, Model.fieldDisplayText(emptied, "epg"), Model.fieldAccessibleValue(emptied, "epg")] }
+  }, { opened: [true, true, false, false, true, { playlist: false, epg: true }, false, "epg", "epg", true, true, true], emptied: [false, "", ""] })
+
+  // T15: D-SRC-80. The event shapes are Service-sources.js's own: a cancel
+  // and a failure name the edited record as `id`; a success names the
+  // replacement's key as `id` and, for an edit, the edited record as
+  // `replacedId`.
+  checkCall("D-SRC-80 T15 (S14): formProbeMatches -- the form's own probe ends it whether it names the pending id, the edited record as replacedId, or no id; another probe never does", () => {
+    const P = "a7e5d0c1"
+    return [Model.formProbeMatches(P, { ok: true, id: "5eed0000", replacedId: P }),
+            Model.formProbeMatches(P, { ok: false, id: P, cancelled: true, replacedId: "" }),
+            Model.formProbeMatches(P, { ok: false, id: P, reason: "HTTP 404", replacedId: "" }),
+            Model.formProbeMatches(P, { ok: true, id: P, replacedId: "" }),
+            Model.formProbeMatches(P, { ok: true, sourceId: P }),
+            Model.formProbeMatches("", { ok: true, id: "5eed0000", replacedId: "" }),
+            Model.formProbeMatches(P, { ok: true, id: "", replacedId: "" }),
+            Model.formProbeMatches(P, { ok: true, id: "5eed0000", replacedId: "" }),
+            Model.formProbeMatches(P, { ok: true, id: "5eed0000", replacedId: "0badbad0" }),
+            Model.formProbeMatches(P, null)]
+  }, [true, true, true, true, true, true, true, false, false, true])
+
+  // T16: D-SRC-79. Red on the lane's base: resolveEpgUrl adopted the
+  // playlist's hint for a source whose saved guide address it had cleared.
+  const HINT = "http://guide.example.test/xmltv.xml"
+  checkCall("D-SRC-79 T16 (S12): a saved guide address kept for repair wins over the playlist's hint -- resolveEpgUrl answers no address and epgHintRowState no hint state", () =>
+    [Model.resolveEpgUrl({ userUrl: "", userRefused: true, hint: HINT, playlistUrl: "http://a5.test/a.m3u" }),
+     Model.epgHintRowState({ userUrl: "", userRefused: true, hint: "http://u:p@guide.example.test/x.xml", playlistUrl: "http://a5.test/a.m3u" }),
+     Model.resolveEpgUrl({ userUrl: "", hint: HINT, playlistUrl: "http://a5.test/a.m3u" }).url],
+    [{ url: "", origin: "", host: "", fromPlaylist: false }, { refused: "", host: "", plainHttp: false }, HINT])
+  checkCall("D-SRC-79 T16 (S12): the row of a usable source whose saved guide address is kept says `EPG needs repair`, never `EPG from playlist`, even as the active source with an adopted hint", () => {
+    const st5 = Model.withActiveKey(Model.parseState(JSON.stringify(c5.stored)), "e0000001")
+    const v = Model.sourceViews(st5, "e0000001", NOW, {}, true, { refused: "", host: "", plainHttp: true }).find(x => x.id === "e0000001")
+    return [v.epgRepair, v.hasEpg, v.epgFromPlaylist, Model.sourceDetail(v, false).split(Model.SEP).pop(), /EPG needs repair, /.test(Model.sourceAccessibleName(v)), leaked(v).length]
+  }, [true, false, false, "EPG needs repair", true, 0])
+
+  // T17: the words, from the constants and composers that hold them.
+  checkCall("D-SRC-78 T17 (S15): the head, the two proses, the spoken head, the banner, the bar's two lines and the footer's `Enter fix`, as the guide and the bar bind them", () =>
+    [Model.REPAIR_HEAD_TITLE, Model.REPAIR_FORM_PROSE, Model.REPAIR_EMPTY_PROSE, Model.REPAIR_HEAD_SPOKEN,
+     Model.EPG_REPAIR_BANNER === ["Saved EPG address needs repair", "channels still work", "edit the source in Sources"].join(Model.SEP),
+     Model.barTooltip({ configured: false, needsRepair: true }), Model.barAccessibleName({ needsRepair: true }),
+     Model.barTooltip({ configured: false }), Model.barAccessibleName({}),
+     Model.footerHints({ mode: "sources", cursorKind: "source", cursorRepair: true })[1], Model.footerHints({ mode: "sources", cursorKind: "source", cursorRepair: true, stateBlocked: "unreadable" })[1],
+     Model.footerHints({ mode: "sources", cursorKind: "source" })[1]],
+    ["Your saved source needs repair", "Open Saved sources below to fix its address or remove it", "Fix its address or remove it in Sources",
+     "Your saved source needs repair, open Saved sources to fix its address or remove it", true,
+     "IPTV" + Model.SEP + "a saved source needs repair, open the guide", "IPTV, a saved source needs repair",
+     "IPTV" + Model.SEP + "no playlist configured", "IPTV, idle",
+     ["Enter", "fix"], ["Enter", "fix"], ["Enter", "switch"]])
 })()
 check("R3: the stored key and the resolved key agree after a remove -- no dangling pointer, in the FILE and not only on read",
   (() => { const st = fixtureState(["d990c2e4", "42839dd5"], "d990c2e4"); const out = Model.removeSource(st, "d990c2e4"); return [out.state.activeKey, Model.activeKeyOf(out.state), st.activeKey] })(),
@@ -18925,7 +19100,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     activeSourceSummary: "the IPC status's active source (D-SINK-98, round 4b: lifted out of Service.qml)",
     stateFileText: "the text the save writes (D-SRC-78: its vocabulary is held below over every driven result)",
     sourceKeyHolders: "a list of keys to allocate against (D-SRC-78, S7: the usable records and a stand-in per record kept for repair)",
-    storedActiveKeyOf: "a key (D-SRC-78, S8: the stored pointer while it names a kept record of either kind)"
+    storedActiveKeyOf: "a key (D-SRC-78, S8: the stored pointer while it names a kept record of either kind)",
+    activeRepairKey: "a key (D-SRC-78, S8: the stored pointer while it names a record kept for repair; activeNeedsRepair)",
+    findRepairSource: "a record kept for repair, unchanged, or null (D-SRC-78: the service's switch, retry and edit refusals)"
   }
   const doc = fx.document
   const S = Model.parseState(JSON.stringify(doc))
@@ -19459,6 +19636,99 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
                  reports: reports(h), notes: notes(h), pending: M.migrationPendingOf(f), leaks: leaks(h) }
       }, { failed: { entry: ["playlistUrl", "epgUrl"], inFile: 0, marked: false }, kept: [[true, true]], marked: true, entry: [],
            reports: ["playlistUrl:kept"], notes: 1, pending: null, leaks: false })
+    }
+  }
+
+  // ---- D-SRC-78 T18 (2026-12-12, lane B): THE SERVICE'S VERBS on a source kept for repair, through Service.qml ----
+  //
+  // S10, S15, S16: the service never switches to or probes a source kept for
+  // repair (needs_repair, nothing started); it removes one, clearing the
+  // stored pointer and the bar's mirror when they named it; and it repairs
+  // one through the address-change path -- a replacement under a new key,
+  // probed first, which replaces the record kept for repair only when the
+  // probe succeeds, and becomes the active source when the stored pointer
+  // named the record. A failed or cancelled probe leaves the record exactly
+  // as stored. Seen red on the lane's base (29a25d32: unknown_source, and a
+  // removal that left the mirror naming the record).
+  {
+    const RK = "a7e5d0c1"
+    const RURL = "http://u:lenspass@239.255.0.2./get.php", REPG = "http://u:lenspass@239.255.0.2./xmltv.php"
+    const REPR = { key: RK, url: RURL, epgUrl: REPG, kind: "http", label: "u:lenspass@239.255.0.2.", labelCustom: true, origin: "cli",
+                   addedAt: 10, lastUsed: 20, fetchedAt: 30, channelCount: 9, groupCount: 2 }
+    const pointed = () => migratedText([REPR], RK, { favorites: ["t:bbc1.uk"] })
+    const beside = () => migratedText([rec(A), REPR], KA, { favorites: ["t:bbc1.uk"] })
+    // Whether the FILE still holds the record kept for repair, both strings as stored.
+    const keptIn = h => (h.file().repairSources || []).filter(r => r.key === RK).map(r => [r.url === RURL, r.epgUrl === REPG])
+    const started = h => [h.root.probing, h.root.probingKey, h.root.switching]
+    for (const mode of ["lag", "echo"]) {
+      checkCall("D-SRC-78 T18 (" + mode + " host): switchSource and retrySource on a source kept for repair answer needs_repair and start nothing; status lists it by key with no host and says the stored source needs repair", () => {
+        const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+        h.drain()
+        const sw1 = h.root.switchSource(RK), rt = h.root.retrySource(RK)
+        h.drain()
+        const status = h.root.statusSummary()
+        return { switched: [sw1.ok, sw1.code, sw1.message === M.sourceErrorMessage("needs_repair")], retried: [rt.ok, rt.code], started: started(h),
+                 kept: keptIn(h), active: h.root.activeSourceKey, needsRepair: h.root.activeNeedsRepair,
+                 status: [status.activeNeedsRepair, status.activeSource, status.sources.map(e => [e.key, e.label, e.host, e.repair === true])],
+                 leaks: leaks(h) || JSON.stringify(status).indexOf("lenspass") !== -1 || JSON.stringify(status).indexOf("239.255") !== -1 }
+      }, { switched: [false, "needs_repair", true], retried: [false, "needs_repair"], started: [false, "", false], kept: [[true, true]], active: "", needsRepair: true,
+           status: [true, null, [[RK, "Saved source", "", true]]], leaks: false })
+      checkCall("D-SRC-78 T18 (" + mode + " host): removeSource on the source kept for repair that the stored pointer names -- the record leaves the file, the pointer clears, the bar's mirror settles to none", () => {
+        const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+        h.drain()
+        const before = [M.activeKeyText(h.file().activeKey), String(h.storedEntry().sourceKey || "")]
+        const r = h.root.removeSource(RK); h.drain()
+        const f = h.file()
+        return { before, removed: [r.ok, r.code], file: [M.activeKeyText(f.activeKey), (f.repairSources || []).length, f.sources.length, h.stateFile.disk.indexOf("lenspass") === -1],
+                 mirror: String(h.storedEntry().sourceKey || ""), needsRepair: h.root.activeNeedsRepair, leaks: leaks(h) }
+      }, { before: [RK, RK], removed: [true, "ok"], file: ["", 0, 0, true], mirror: "", needsRepair: false, leaks: false })
+      checkCall("D-SRC-78 T18 (" + mode + " host): removeSource on a source kept for repair that is NOT the active one leaves the active source, its pointer and its mirror alone", () => {
+        const h = boot({ sourceKey: KA, showLogos: false }, beside(), mode)
+        h.drain()
+        const r = h.root.removeSource(RK); h.drain()
+        const f = h.file()
+        return { removed: r.ok, file: [M.activeKeyText(f.activeKey), (f.repairSources || []).length, f.sources.map(s => s.key)], mirror: String(h.storedEntry().sourceKey || ""), leaks: leaks(h) }
+      }, { removed: true, file: [KA, 0, [KA]], mirror: KA, leaks: false })
+      checkCall("D-SRC-78 T18 (" + mode + " host): the repair -- updateSource on the source kept for repair the stored pointer names, with a usable address, probed; on success the file holds one usable record under a new key, active and mirrored, and the record kept for repair is gone; the success names the record it replaced, which ends the form's probe (D-SRC-80)", () => {
+        const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+        h.drain()
+        const u = h.root.updateSource(RK, { label: "", playlistUrl: NEW, epgUrl: "" })
+        const probing = started(h)
+        h.probeExit(OK5); h.drain()
+        const f = h.file()
+        const fin = h.signals.filter(s => s[0] === "sourceProbeFinished").map(s => s[1])
+        const mine = f.sources.find(s => s.url === NEW)
+        return { asked: [u.ok, u.id], probing: [probing[0], probing[1]], records: f.sources.map(s => [s.key !== RK, s.url === NEW, s.labelCustom]), kept: (f.repairSources || []).length,
+                 active: !!mine && M.activeKeyText(f.activeKey) === mine.key && h.root.activeSourceKey === mine.key, mirror: !!mine && String(h.storedEntry().sourceKey || "") === mine.key,
+                 finished: fin.map(r => [r.ok, r.replacedId, M.formProbeMatches(u.id, r)]), needsRepair: h.root.activeNeedsRepair,
+                 noOldText: h.stateFile.disk.indexOf("lenspass") === -1, leaks: leaks(h) }
+      }, { asked: [true, RK], probing: [true, RK], records: [[true, true, false]], kept: 0, active: true, mirror: true, finished: [[true, RK, true]], needsRepair: false, noOldText: true, leaks: false })
+      checkCall("D-SRC-78 T18 (" + mode + " host): the repair of a source kept for repair that is NOT the active one replaces it and leaves the active source where it was", () => {
+        const h = boot({ sourceKey: KA, showLogos: false }, beside(), mode)
+        h.drain()
+        const u = h.root.updateSource(RK, { label: "", playlistUrl: NEW, epgUrl: "" })
+        h.probeExit(OK5); h.drain()
+        const f = h.file()
+        return { asked: u.ok, records: f.sources.map(s => name(s.url)).sort(), kept: (f.repairSources || []).length, active: h.root.activeSourceKey, mirror: String(h.storedEntry().sourceKey || ""), leaks: leaks(h) }
+      }, { asked: true, records: ["A", "NEW"], kept: 0, active: KA, mirror: KA, leaks: false })
+      for (const [how, end] of [["fails", h => h.probeExit(FAIL404)], ["is cancelled", h => { h.root.cancelProbe(); h.probeExit("") }]]) {
+        checkCall("D-SRC-78 T18 (" + mode + " host): the repair's probe " + how + " -- the record kept for repair stays in the file with both its strings as stored, the pointer and the mirror still naming it, and no usable record is added", () => {
+          const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+          h.drain()
+          const u = h.root.updateSource(RK, { label: "", playlistUrl: NEW, epgUrl: "" })
+          end(h); h.drain()
+          h.root.toggleFavorite("t:x.uk"); h.drain()
+          const f = h.file()
+          return { asked: u.ok, kept: keptIn(h), usable: f.sources.length, pointer: M.activeKeyText(f.activeKey), mirror: String(h.storedEntry().sourceKey || ""), leaks: leaks(h) }
+        }, { asked: true, kept: [[true, true]], usable: 0, pointer: RK, mirror: RK, leaks: false })
+      }
+      checkCall("D-SRC-78 T18 (" + mode + " host): an edit of a source kept for repair with no new address is needs_repair, and starts nothing", () => {
+        const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+        h.drain()
+        const u = h.root.updateSource(RK, { label: "Mine" })
+        h.drain()
+        return { asked: [u.ok, u.code], started: started(h), kept: keptIn(h), leaks: leaks(h) }
+      }, { asked: [false, "needs_repair"], started: [false, "", false], kept: [[true, true]], leaks: false })
     }
   }
 

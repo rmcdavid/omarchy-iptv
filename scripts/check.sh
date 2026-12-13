@@ -1108,7 +1108,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # probe commit's key (T9) and the migration (T19). Red on 8e05fb55's model
 # and service and on the mutations each names (docs/QA-RESULTS.md, "D-SRC-78:
 # keys, the stored pointer and the migration (lane A2, 2026-12-12)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4471}
+# 4471 -> 4498 (D-SRC-78, lane B, 2026-12-12): 27 checks of the row, the
+# form, the probe's match, the kept guide address and the words (T13 to
+# T17, 13), and through Service.qml on both hosts the service's verbs on a
+# source kept for repair (T18, 14 = 7 x 2). Red on 29a25d32's model and
+# service and on the mutations each names (docs/QA-RESULTS.md, "D-SRC-78:
+# the repair row, the form and the service (lane B, 2026-12-12)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4498}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
