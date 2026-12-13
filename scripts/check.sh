@@ -1093,7 +1093,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-114}
 # 4399 -> 4400 on 2026-12-12 (D-SINK-129, the daily run): the shared
 # fixture's literalDot hosts through Model.hostNameRefused and the form's
 # sentence; red on dev's model with two older fixture checks.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
+# 4400 -> 4456 on 2026-12-12 (D-SRC-78, lane A1 of the keep18100 round): the
+# shared fixture state-repair.json through Model.parseState and the writer
+# (T1 21, T2 20 and its coverage check), the writer's identity (T4), sameState
+# (T6), the merge (T7, 4), the save site through Service.qml on both hosts
+# (T5a, 6) and R20a's written vocabulary (2). Red on c6d7d5ba's model and
+# service and on the mutations each names (docs/QA-RESULTS.md, "D-SRC-78:
+# saved sources a validator refuses are kept (lane A1, 2026-12-12)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4456}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2003,7 +2010,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4400}
 # rows of the shared fixture's `streamHosts` ride the two existing readers
 # of test_destinations, red on the first two mutants too (the same section,
 # "The settle of the recheck (J34 to J39)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3501}
+# 3501 -> 3507 on 2026-12-12 (D-SRC-78, lane A1 of the keep18100 round):
+# the shared fixture state-repair.json through normalize_state and
+# state_as_written (H1, 3) and every helper writer as a child process (H2,
+# 3). Red on c6d7d5ba's helper and on the mutations each names (the same
+# section of docs/QA-RESULTS.md).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3507}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
