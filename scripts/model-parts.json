@@ -1250,6 +1250,7 @@
         "invalidInputBlocks",
         "reconcileAction",
         "entryPlaylistUnusable",
+        "keptBeside",
         "adoptActiveSource",
         "activeEpgUrlOf",
         "pointerWritePlan",

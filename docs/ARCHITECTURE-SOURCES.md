@@ -636,7 +636,12 @@ or explicit removal." Every refusal on the network is unchanged.
     the entry's refused playlist for repair and before its marker lands is
     reported `invalid` from the guide's side, whose sentence says the
     playlist was removed with it although it is kept, and is not kept
-    (D-SRC-91, open, P4; shipped as stated in 0.22.1). And case (a) holds
+    (D-SRC-91, P4; shipped as stated in 0.22.1) [2026-12-14, fixed on dev,
+    the lead's call J95: such a guide setting goes beside the playlist,
+    into the record kept for repair that holds it, by (a)'s slot rule --
+    an empty slot takes it (`kept-beside`), the same text changes nothing,
+    other text stays and the input is `not-kept` -- so the stated cases are
+    three again]. And case (a) holds
     for a USABLE bar guide address too, when the record it would join is
     one kept for repair whose guide slot holds other text (D-SRC-85's
     reused-record branch asks no validator).]

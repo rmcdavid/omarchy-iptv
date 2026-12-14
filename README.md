@@ -1468,14 +1468,19 @@ Nothing inside the plugin directory is written at runtime.
   guide-data URL was set on the bar only after a playlist the plugin cannot
   use had been read, and before the plugin has recorded the one-time move
   into Sources (the first moments after the shell starts; for the whole
-  session if that write fails), it is removed with `epgUrl in the bar
-  settings came with a playlistUrl that was not a usable URL, and was
-  removed with it. Add or edit sources in the guide's Sources screen.` Since
-  0.22.1 that sentence is wrong about the playlist: it was not removed but
-  kept in Sources as a source needing repair (**Bar setting moved**, below),
-  so add the guide-data URL in its edit form when you fix it. Once the move
-  is recorded, a guide-data URL set on the bar gets **Bar setting ignored**,
-  as above. Up to and including 0.22.0 a playlist URL the plugin could not
+  session if that write fails), it goes beside that playlist, which is in
+  Sources as a source needing repair: **Bar setting moved**, `epgUrl in the
+  bar settings was moved into Sources beside the playlistUrl that is listed
+  there as needing repair`, or the not-kept sentence above when that source
+  already holds a guide-data URL of its own. (In 0.22.1 it was removed
+  instead, with `epgUrl in the bar settings came with a playlistUrl that was
+  not a usable URL, and was removed with it`, which was wrong about the
+  playlist: that was kept in Sources.) Once the move is recorded, a
+  guide-data URL set on the bar gets **Bar setting ignored**, as above.
+  When Sources was full at the move, the bar's settings are held in the
+  plugin's own file and taken off the bar; a notification about them then
+  says `from the bar settings, held while Sources was full,` where these
+  say `in the bar settings`. Up to and including 0.22.0 a playlist URL the plugin could not
   use was removed here too, with the guide-data URL beside it: `playlistUrl
   in the bar settings was not a usable URL and was removed, with the epgUrl
   beside it. Add or edit sources in the guide's Sources screen.`

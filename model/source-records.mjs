@@ -778,6 +778,20 @@ function entryPlaylistUnusable(raw) {
   return !validateSourceUrl(text, { origin: "cli" }).ok
 }
 
+// D-SRC-91 (2026-12-14; the lead's call J95): the record kept for repair
+// that holds the entry's playlist text, while the migration is running and
+// that playlist was not read again this time (seen); null otherwise. The
+// text is compared as the migration stored it (entryInputForm's), so it is
+// the record the first reconcile added or reused.
+function keptBeside(state, rawPlaylist, adoptUrl, migrating) {
+  if (!migrating || adoptUrl) return null
+  var text = entryInputForm("playlistUrl", rawPlaylist).text
+  if (text === "") return null
+  var repairs = repairSourcesOf(state)
+  for (var i = 0; i < repairs.length; i++) if (repairs[i] && str(repairs[i].url) === text) return repairs[i]
+  return null
+}
+
 // D-SRC-64 (round 7, 2026-10-22, the owner's decision): A HELD MIGRATION
 // PARKS BOTH URLS IN THE STATE. With step 1 `full`, the pair step 1 read --
 // the playlist's text and the guide URL's form text, which R28b holds
@@ -811,7 +825,7 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
               refusedEpg: false, noSourceEpg: false, invalid: null, added: "", full: false, heldEpg: false,
               epgWithInvalid: false, marked: false, writeEntry: false, parked: false,
               mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false,
-              playlistParked: false, epgParked: false }
+              playlistParked: false, epgParked: false, keptEpgBeside: false }
   var repairKey = ""
   // R18a: the one normaliser (entryInputForm). `url` is the sanitized text
   // reconcileSources validates; `epg` is the whole form, so a guide URL of
@@ -952,12 +966,31 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   // just refused, or (not adopted again because it was seen) the one the
   // entry still carries.
   var playlistUnusable = out.invalid !== null || (!adoptUrl && entryPlaylistUnusable(e.playlistUrl))
+  // D-SRC-91: the record kept for repair an unusable, seen playlist names.
+  var beside = epg.text !== "" && playlistUnusable ? keptBeside(out.state, e.playlistUrl, adoptUrl, o.migrating === true) : null
   if (out.keptForRepair) {
     // D-SRC-82: the guide input rode into the record kept for repair (its
     // `epgUrl`), or, beside a reused record's own guide text, was not kept
     // (D-SRC-85); it is adopted onto no other source.
   } else if (epg.text !== "" && out.full) {
     out.heldEpg = true
+  } else if (beside !== null) {
+    // D-SRC-91 (2026-12-14; the lead's call J95 under the owner's standing
+    // authority of 2026-11-09): the unusable playlist on the entry is one
+    // the migration already KEPT for repair (seen, so not read again) and a
+    // guide setting arrives beside it before the marker lands. It came with
+    // that playlist, so it goes where the playlist went, by D-SRC-85's rule
+    // for that record's one guide slot: an empty slot takes it
+    // (`keptEpgBeside`), the same text changes nothing, other text of its
+    // own stays and the input is told as not kept. Until this it was told
+    // as removed WITH the playlist, which was in Sources, and was lost.
+    var slot = str(beside.epgUrl)
+    if (slot === "") {
+      out.state = withRepairSources(out.state, repairSourcesOf(out.state).map(function (x) { return x === beside ? copySourceRecord(x, { epgUrl: epg.text }) : x }))
+      out.keptEpgBeside = true
+    } else if (slot !== epg.text) {
+      out.epgNotKept = true
+    }
   } else if (epg.text !== "" && playlistUnusable) {
     out.epgWithInvalid = true
   } else if (epg.text !== "") {
@@ -1999,11 +2032,11 @@ export {
   removeSource, touchSource, statusFetchedAt, sourceStatsDiffer,
   withSourceStats, activeKeyText, activeKeyOf, activeSourceRecord,
   withActiveKey, invalidInputBlocks, reconcileAction, entryPlaylistUnusable,
-  adoptActiveSource, activeEpgUrlOf, pointerWritePlan, probeCommitPlan,
-  probeCommitState, pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop,
-  cacheJobArgs, probeWaitsFor, reconcileSources, reconcileOrigin,
-  formAddressRefused, sourceForEdit, editFormOpts, sourcesSummary,
-  activeSourceSummary, entryWith, DESTINATION_RULES,
+  keptBeside, adoptActiveSource, activeEpgUrlOf, pointerWritePlan,
+  probeCommitPlan, probeCommitState, pruneArgs, pruneKeeps, cacheJobKey,
+  cacheJobDrop, cacheJobArgs, probeWaitsFor, reconcileSources,
+  reconcileOrigin, formAddressRefused, sourceForEdit, editFormOpts,
+  sourcesSummary, activeSourceSummary, entryWith, DESTINATION_RULES,
   cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
   FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
   formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,

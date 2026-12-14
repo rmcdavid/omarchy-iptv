@@ -377,6 +377,9 @@
     if (out.keptForRepair) root.reportEntryInput("playlistUrl", Model.entryInputReason(out.epgNotKept ? "kept-alone" : "kept", out.playlistParked))
     if (out.keptEpg) root.reportEntryInput("epgUrl", Model.entryInputReason("kept", out.epgParked))
     if (out.epgNotKept) root.reportEntryInput("epgUrl", Model.entryInputReason("not-kept", out.epgParked))
+    // D-SRC-91 (the lead's call J95): a guide setting put beside a playlist
+    // the migration had already kept for repair.
+    if (out.keptEpgBeside) root.reportEntryInput("epgUrl", "kept-beside")
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.

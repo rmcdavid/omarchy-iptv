@@ -13577,6 +13577,37 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
     }
     return [out, ["no-source", "retired", "full", ""].map(r => Model.entryInputReason(r, true)), Model.entryInputReason("not-kept", "yes")]
   }, [Array(10).fill(true), ["no-source", "retired", "full", ""], "not-kept"])
+
+  // ---- D-SRC-91 (2026-12-14; the lead's call J95): a guide setting that arrives beside a playlist the migration already kept for repair ----
+  checkCall("D-SRC-91 (J95): the bar's refused playlist kept for repair at the first reconcile, then a guide setting before the marker lands -- an empty guide slot takes it (`keptEpgBeside`, the notice \"kept-beside\"), the same text changes nothing, other text stays and the input is told as not kept; never `epgWithInvalid`; a usable and a refused guide setting alike", () => {
+    const PL = "http://u:lenspass@192.168.1.5./list.m3u", G1 = "http://epg.example.test/g.xml", G2 = "http://u:lenspass@10.0.0.1./g.xml", OTHER = "http://other.example.test/x.xml"
+    const empty = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], sources: [] }))
+    const r1 = Model.adoptActiveSource(empty, { playlistUrl: PL, epgUrl: "", sourceKey: "" }, 1000, "", { adoptUrl: true, adoptEpg: false, migrating: true })
+    const seen = Model.entryInputsSeenAfter({}, { playlistUrl: PL, epgUrl: "" })
+    const second = (st, guide) => {
+      const plan = Model.reconcileAction({ playlist: PL, epg: guide, migrating: true, seen })
+      const out = Model.adoptActiveSource(st, { playlistUrl: PL, epgUrl: guide, sourceKey: r1.mirrorKey }, 1000, "", { adoptUrl: plan.adoptUrl, adoptEpg: plan.adoptEpg, migrating: true })
+      const rep = Model.repairSourcesOf(out.state)
+      return [plan.adoptUrl, out.keptEpgBeside, out.epgNotKept, out.epgWithInvalid, out.changed, rep.length, rep.map(r => r.epgUrl).join(",")]
+    }
+    const withSlot = text => Model.withRepairSources(r1.state, Model.repairSourcesOf(r1.state).map(r => Object.assign({}, r, { epgUrl: text })))
+    return [r1.keptForRepair, second(r1.state, G1), second(r1.state, G2), second(withSlot(G1), G1), second(withSlot(OTHER), G1)]
+  }, [true, [false, true, false, false, true, 1, "http://epg.example.test/g.xml"], [false, true, false, false, true, 1, "http://u:lenspass@10.0.0.1./g.xml"],
+      [false, false, false, false, false, 1, "http://epg.example.test/g.xml"], [false, false, true, false, false, 1, "http://other.example.test/x.xml"]])
+  checkCall("D-SRC-91 (J95): what stays R29d's pair -- the unusable seen playlist names no record kept for repair, or the migration is over (the marker landed) -- `epgWithInvalid`, nothing put on a record", () => {
+    const PL = "ftp://u:lenspass@bad.example.test/l.m3u", G1 = "http://epg.example.test/g.xml"
+    const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], sources: [] }))
+    const run = (state, migrating) => {
+      const out = Model.adoptActiveSource(state, { playlistUrl: PL, epgUrl: G1, sourceKey: "" }, 1000, "", { adoptUrl: false, adoptEpg: true, migrating })
+      return [out.epgWithInvalid, out.keptEpgBeside, Model.repairSourcesOf(out.state).map(r => r.epgUrl).join(",")]
+    }
+    const kept = Model.adoptActiveSource(st, { playlistUrl: PL, epgUrl: "", sourceKey: "" }, 1000, "", { adoptUrl: true, adoptEpg: false, migrating: true }).state
+    return [run(st, true), run(kept, false)]
+  }, [[true, false, ""], [true, false, ""]])
+  checkCall("D-SRC-91 (J95): the \"kept-beside\" notice -- \"Bar setting moved\", says the guide setting was moved into Sources beside the playlist that needs repair, names the playlist setting by its constant, no value, ASCII", () => {
+    const n = Model.entryInputNotice("epgUrl", "kept-beside")
+    return [n.title, /^epgUrl in the bar settings was moved into Sources beside the playlistUrl that is listed there as needing repair\./.test(n.body), /:\/\//.test(n.body), /^[\x20-\x7e]*$/.test(n.body)]
+  }, ["Bar setting moved", true, false, true])
 })()
 
 // ---- D-SRC-78 T9, T11, T12 (2026-12-12, lane A2): keys, the cap, the edit and the removal of a record kept for repair ----
@@ -31542,15 +31573,19 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
                    entry: retired(h.storedEntry()), aEpg: name(epgOf(h.file(), KA)), leak: leaks(h) }
         }, { active: "", reports: ["playlistUrl:kept"], told: 1, kept: [[BADP, "E"]], pointer: true, entry: [], aEpg: OWN, leak: false })
         // D-SRC-82: the playlist's first report is "kept" now (it is in a
-        // record kept for repair); a NEW guide URL beside it is still R29d's
-        // pair, outside the class (S20's "unchanged" list).
-        checkCall("R29d (" + tag + "), rule 15: the unusable playlist was told about already (seen, so not adopted again) and a NEW guide URL arrives beside it before the migration's write has landed -- it came with that playlist too: not adopted onto A, told once as the pair (from the guide URL's side), and off the entry with it", () => {
+        // record kept for repair). [2026-12-14, D-SRC-91 (the lead's call
+        // J95 under the owner's standing authority of 2026-11-09): a NEW
+        // guide URL beside it was R29d's pair here, told as removed with the
+        // playlist that was in Sources, and lost; it now goes beside that
+        // playlist, into the record kept for repair.]
+        checkCall("R29d, D-SRC-91 (" + tag + "), rule 15: the unusable playlist was kept for repair already (seen, so not adopted again) and a NEW guide URL arrives beside it before the migration's write has landed -- it came with that playlist: not adopted onto A, put beside the playlist in the record kept for repair, told once as moved there, and off the entry", () => {
           const h = boot({ playlistUrl: BADP, showLogos: false }, stateText([rec(A, { epgUrl: OWN }), rec(B)], KA), mode, { ownEcho, holdEvents: true })
           const first = [reports(h), marked(h)]
           h.host.externalSet("epgUrl", E)
           h.drain()
-          return { first, aEpg: name(epgOf(h.file(), KA)), memory: name(epgOf(h.root.userState, KA)), reports: reports(h), entry: retired(h.storedEntry()), marked: marked(h), leak: leaks(h) }
-        }, { first: [["playlistUrl:kept"], false], aEpg: OWN, memory: OWN, reports: ["playlistUrl:kept", "epgUrl:invalid-pair"], entry: [], marked: true, leak: false })
+          return { first, aEpg: name(epgOf(h.file(), KA)), memory: name(epgOf(h.root.userState, KA)), reports: reports(h), entry: retired(h.storedEntry()), marked: marked(h), leak: leaks(h),
+                   kept: repairsIn(M.parseState(h.stateFile.disk)) }
+        }, { first: [["playlistUrl:kept"], false], aEpg: OWN, memory: OWN, reports: ["playlistUrl:kept", "epgUrl:kept-beside"], entry: [], marked: true, leak: false, kept: [[BADP, "E"]] })
         checkCall("R27d (" + tag + "): D-SRC-44 -- held full, then a HAND-RUN `state source remove` (a foreign write): the reconcile that load runs migrates the entry's URL into the place it left", () => {
           const fifty = [rec(A), rec(B)].concat(many(48))
           const h = boot({ playlistUrl: NEW, showLogos: false }, oldText(fifty), mode, { ownEcho })

@@ -1052,6 +1052,8 @@ function entryInputsSeenAfter(seen, values) {
 //   kept-alone D-SRC-85: the playlist kept, the guide setting beside it not
 //   not-kept   D-SRC-85, D-SRC-86: a guide setting not kept, because the
 //              source it was for has an EPG URL of its own
+//   kept-beside D-SRC-91: a guide setting put beside a playlist the
+//              migration had already kept for repair
 // D-DOC-51 (2026-12-14; the lead's call J94): the reason the service hands
 // entryInputNotice for a value adoptActiveSource read from the parked pair
 // (`playlistParked`, `epgParked`) -- the reason with PARKED_SUFFIX -- and the
@@ -1117,6 +1119,13 @@ function entryInputNotice(name, reason) {
   if (r === "kept-alone") {
     return { title: "Bar setting moved",
              body: setting + inBar + " was not a usable URL. It is in Sources and is listed there as needing repair. Fix or remove it in " + where + "." }
+  }
+  // D-SRC-91 (2026-12-14; the lead's call J95): a guide setting that came
+  // after the migration had kept the bar's playlist for repair, put beside
+  // that playlist in Sources (an empty guide slot).
+  if (r === "kept-beside") {
+    return { title: "Bar setting moved",
+             body: setting + inBar + " was moved into Sources beside the " + RETIRED_SETTINGS[0] + " that is listed there as needing repair. Fix or remove that source in " + where + "." }
   }
   if (r === "not-kept") {
     return { title: "Bar setting removed",
