@@ -760,8 +760,9 @@
     // moves until the probe succeeds.
     root.probeEdit = Model.findSource(updated.state.sources, updated.key)
     // D-SRC-78: the STORED pointer, so a repair of the record it names
-    // commits the switch to the repaired source.
-    return root.startProbe(key, updated.key, "edit", key === Model.storedActiveKeyOf(root.userState))
+    // commits the switch to the repaired source; D-SRC-88: so does a repair
+    // while the pointer names nothing (Model.editProbeCommits).
+    return root.startProbe(key, updated.key, "edit", Model.editProbeCommits(root.userState, key))
   }
 
   // Remove a source (S7): drops the record, deletes its cache directory

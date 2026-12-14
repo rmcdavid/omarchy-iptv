@@ -1255,6 +1255,7 @@
         "activeEpgUrlOf",
         "pointerWritePlan",
         "probeCommitPlan",
+        "editProbeCommits",
         "probeCommitState",
         "pruneArgs",
         "pruneKeeps",

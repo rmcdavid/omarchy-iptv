@@ -11126,6 +11126,15 @@ check("addSource result never carries a URL on failure", JSON.stringify(Model.ad
 const K1 = "d990c2e4", K2 = "b0eed9fb"
 const twoStateDrawn = Model.addSource(addOk.state, { playlistUrl: "/srv/tv/local.m3u" }, 2000).state
 const twoState = Model.cloneState(twoStateDrawn, { sources: twoStateDrawn.sources.map((r, i) => Object.assign({}, r, { key: [K1, K2][i] })) })
+checkCall("D-SRC-88 (J96): editProbeCommits -- the edit of the source the stored pointer names commits (a usable one or one kept for repair); a repair commits when the pointer names nothing; an edit of an inactive usable source, a repair while another source is active and an unknown key do not", () => {
+  const U = { key: "0000aaaa", url: "http://a.example.test/l.m3u", epgUrl: "", kind: "http", label: "a", labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 }
+  const V = Object.assign({}, U, { key: "0000bbbb", url: "http://b.example.test/l.m3u", label: "b" })
+  const Rp = Object.assign({}, U, { key: "0000cccc", url: "http://u:lenspass@239.255.0.2./get.php", label: "", fetchedAt: 0 })
+  const st = active => Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], sources: [U, V, Rp], activeKey: active, entryMigrated: true }))
+  return [Model.editProbeCommits(st("0000aaaa"), "0000aaaa"), Model.editProbeCommits(st("0000cccc"), "0000cccc"), Model.editProbeCommits(st(""), "0000cccc"),
+          Model.editProbeCommits(st("0000aaaa"), "0000bbbb"), Model.editProbeCommits(st(""), "0000bbbb"), Model.editProbeCommits(st("0000aaaa"), "0000cccc"),
+          Model.editProbeCommits(st(""), "0000dddd"), Model.editProbeCommits(st(""), "")]
+}, [true, true, true, false, false, false, false, false])
 check("updateSource label only: labelCustom, state otherwise intact", (() => { const r = Model.updateSource(twoState, K1, { label: "Provider" }, 3000); return [r.ok, r.urlChanged, r.replacedKey, r.state.sources[0].label, r.state.sources[0].labelCustom, r.state.sources.length] })(), [true, false, "", "Provider", true, 2])
 check("updateSource empty label re-derives and clears labelCustom", (() => { const r = Model.updateSource(Model.updateSource(twoState, K1, { label: "Custom" }).state, K1, { label: "" }); return [r.state.sources[0].label, r.state.sources[0].labelCustom] })(), ["provider.example.test", false])
 check("updateSource label_taken against another record, not itself", [Model.updateSource(twoState, K1, { label: "LOCAL.m3u" }).code, Model.updateSource(twoState, K1, { label: "provider.example.test" }).ok], ["label_taken", true])
@@ -19305,7 +19314,8 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     sourceKeyHolders: "a list of keys to allocate against (D-SRC-78, S7: the usable records and a stand-in per record kept for repair)",
     storedActiveKeyOf: "a key (D-SRC-78, S8: the stored pointer while it names a kept record of either kind)",
     activeRepairKey: "a key (D-SRC-78, S8: the stored pointer while it names a record kept for repair; activeNeedsRepair)",
-    findRepairSource: "a record kept for repair, unchanged, or null (D-SRC-78: the service's switch, retry and edit refusals)"
+    findRepairSource: "a record kept for repair, unchanged, or null (D-SRC-78: the service's switch, retry and edit refusals)",
+    editProbeCommits: "a boolean (D-SRC-88: whether an edit's probe commits the switch)"
   }
   const doc = fx.document
   const S = Model.parseState(JSON.stringify(doc))
@@ -19984,6 +19994,17 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         const f = h.file()
         return { asked: u.ok, records: f.sources.map(s => name(s.url)).sort(), kept: (f.repairSources || []).length, active: h.root.activeSourceKey, mirror: String(h.storedEntry().sourceKey || ""), leaks: leaks(h) }
       }, { asked: true, records: ["A", "NEW"], kept: 0, active: KA, mirror: KA, leaks: false })
+      checkCall("D-SRC-88 (" + mode + " host; the lead's call J96): the repair of a source kept for repair while NO source is active -- on success the repaired source is active and mirrored, as an add would be; until J96 the pointer stayed empty", () => {
+        const h = boot({ showLogos: false }, migratedText([REPR], "", { favorites: ["t:bbc1.uk"] }), mode)
+        h.drain()
+        const before = [M.activeKeyText(h.file().activeKey), h.root.activeSourceKey]
+        const u = h.root.updateSource(RK, { label: "", playlistUrl: NEW, epgUrl: "" })
+        h.probeExit(OK5); h.drain()
+        const f = h.file()
+        const mine = f.sources.find(s => s.url === NEW)
+        return { before, asked: u.ok, kept: (f.repairSources || []).length, active: !!mine && M.activeKeyText(f.activeKey) === mine.key && h.root.activeSourceKey === mine.key,
+                 mirror: !!mine && String(h.storedEntry().sourceKey || "") === mine.key, leaks: leaks(h) }
+      }, { before: ["", ""], asked: true, kept: 0, active: true, mirror: true, leaks: false })
       for (const [how, end] of [["fails", h => h.probeExit(FAIL404)], ["is cancelled", h => { h.root.cancelProbe(); h.probeExit("") }]]) {
         checkCall("D-SRC-78 T18 (" + mode + " host): the repair's probe " + how + " -- the record kept for repair stays in the file with both its strings as stored, the pointer and the mirror still naming it, and no usable record is added", () => {
           const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)

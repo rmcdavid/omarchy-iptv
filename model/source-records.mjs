@@ -1166,6 +1166,21 @@ function probeCommitPlan(input) {
   return { wasActive: wasActive, act: act }
 }
 
+// D-SRC-88 (2026-12-14; the lead's call J96 under the owner's standing
+// authority of 2026-11-09): whether an edit's probe commits the switch to
+// the replacement (startProbe's `commit`). An edit of the source the STORED
+// pointer names does, as it always has (D-SRC-78: a record kept for repair
+// it names included); so does the repair of a record kept for repair while
+// the pointer names nothing, as an add does, because a repaired source is
+// the user's only usable one at that moment. An edit of any other source
+// leaves the active source where it is.
+function editProbeCommits(state, key) {
+  var k = str(key)
+  var stored = storedActiveKeyOf(state)
+  if (k !== "" && k === stored) return true
+  return stored === "" && k !== "" && !!findRepairSource(state, k)
+}
+
 // The state the commit publishes: the pointer folded in when the active
 // source was edited, the state as it is otherwise.
 function probeCommitState(state, plan, newKey) {
@@ -2033,8 +2048,8 @@ export {
   withSourceStats, activeKeyText, activeKeyOf, activeSourceRecord,
   withActiveKey, invalidInputBlocks, reconcileAction, entryPlaylistUnusable,
   keptBeside, adoptActiveSource, activeEpgUrlOf, pointerWritePlan,
-  probeCommitPlan, probeCommitState, pruneArgs, pruneKeeps, cacheJobKey,
-  cacheJobDrop, cacheJobArgs, probeWaitsFor, reconcileSources,
+  probeCommitPlan, editProbeCommits, probeCommitState, pruneArgs, pruneKeeps,
+  cacheJobKey, cacheJobDrop, cacheJobArgs, probeWaitsFor, reconcileSources,
   reconcileOrigin, formAddressRefused, sourceForEdit, editFormOpts,
   sourcesSummary, activeSourceSummary, entryWith, DESTINATION_RULES,
   cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,

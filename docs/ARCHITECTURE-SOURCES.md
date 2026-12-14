@@ -548,8 +548,10 @@ or explicit removal." Every refusal on the network is unchanged.
     the service probes it into that key's folder and, only when the probe
     succeeds, removes the record kept for repair and saves. A cancelled or
     failed probe leaves it exactly as it was. The repaired source becomes
-    active when the stored pointer named the record (not otherwise:
-    D-SRC-88, open). Its label is the one typed in the form, or the one
+    active when the stored pointer named the record, or named nothing (as
+    an add does: D-SRC-88, fixed on dev 2026-12-14, the lead's call J96,
+    `Model.editProbeCommits`); while another source is active it stays
+    active. Its label is the one typed in the form, or the one
     derived from the NEW address; the stored label is never carried. The
     form closes when the probe succeeds (D-SRC-80: `formProbeMatches` takes
     the success's `replacedId`).
