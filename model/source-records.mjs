@@ -345,6 +345,14 @@ function updateSource(state, key, fields, nowSec) {
     if (!lv.ok) return { ok: false, code: lv.code, message: lv.message, state: st, key: rec.key, urlChanged: false, replacedKey: "" }
     patch.label = lv.label !== "" ? lv.label : uniqueLabel(deriveLabel(rec.url, rec.kind), sourceLabels(st), rec.key)
     patch.labelCustom = lv.label !== ""
+    // D-SRC-83 (2026-12-14; the lead's call J97 under the owner's standing
+    // authority of 2026-11-09): the Sources form prefills the stored label
+    // and hands it back on every submit, so a DERIVED label that comes back
+    // unchanged stays derived. Read as typed, it was frozen: D-SINK-17's
+    // heal on load re-derives only a label the user did not choose, and a
+    // changed address no longer re-derived it. The helper's `--label` is a
+    // value the user gave on purpose and is unchanged.
+    if (lv.label !== "" && rec.labelCustom !== true && lv.label === str(rec.label)) patch.labelCustom = false
   }
   if (f.epgUrl !== undefined) {
     var ev = validateSourceUrl(f.epgUrl, { kind: "epg" })

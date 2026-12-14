@@ -11135,6 +11135,19 @@ checkCall("D-SRC-88 (J96): editProbeCommits -- the edit of the source the stored
           Model.editProbeCommits(st("0000aaaa"), "0000bbbb"), Model.editProbeCommits(st(""), "0000bbbb"), Model.editProbeCommits(st("0000aaaa"), "0000cccc"),
           Model.editProbeCommits(st(""), "0000dddd"), Model.editProbeCommits(st(""), "")]
 }, [true, true, true, false, false, false, false, false])
+checkCall("D-SRC-83 (J97): updateSource -- a derived label handed back unchanged (the Sources form's prefill) stays derived, with a guide edit and with an address change (the replacement re-derives it); a changed label, a typed label handed back and an empty label behave as before", () => {
+  const D = { key: "0000aaaa", url: "http://a.example.test/l.m3u", epgUrl: "", kind: "http", label: "a.example.test", labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 1, channelCount: 1, groupCount: 1 }
+  const T = Object.assign({}, D, { key: "0000bbbb", url: "http://b.example.test/l.m3u", label: "Mine", labelCustom: true })
+  const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], sources: [D, T], activeKey: "0000aaaa", entryMigrated: true }))
+  const derived = Model.findSource(st.sources, "0000aaaa").label
+  const pick = (r, key) => { const x = Model.findSource(r.state.sources, key) || {}; return [x.label, x.labelCustom] }
+  const g = Model.updateSource(st, "0000aaaa", { label: derived, epgUrl: "http://a.example.test/g.xml" }, 10)
+  const moved = Model.updateSource(st, "0000aaaa", { label: derived, playlistUrl: "http://c.example.test/l.m3u" }, 10)
+  return [pick(g, "0000aaaa"), pick(moved, moved.key),
+          pick(Model.updateSource(st, "0000aaaa", { label: "Other" }, 10), "0000aaaa"),
+          pick(Model.updateSource(st, "0000bbbb", { label: "Mine" }, 10), "0000bbbb"),
+          pick(Model.updateSource(st, "0000aaaa", { label: "" }, 10), "0000aaaa")]
+}, [["a.example.test", false], ["c.example.test", false], ["Other", true], ["Mine", true], ["a.example.test", false]])
 check("updateSource label only: labelCustom, state otherwise intact", (() => { const r = Model.updateSource(twoState, K1, { label: "Provider" }, 3000); return [r.ok, r.urlChanged, r.replacedKey, r.state.sources[0].label, r.state.sources[0].labelCustom, r.state.sources.length] })(), [true, false, "", "Provider", true, 2])
 check("updateSource empty label re-derives and clears labelCustom", (() => { const r = Model.updateSource(Model.updateSource(twoState, K1, { label: "Custom" }).state, K1, { label: "" }); return [r.state.sources[0].label, r.state.sources[0].labelCustom] })(), ["provider.example.test", false])
 check("updateSource label_taken against another record, not itself", [Model.updateSource(twoState, K1, { label: "LOCAL.m3u" }).code, Model.updateSource(twoState, K1, { label: "provider.example.test" }).ok], ["label_taken", true])
