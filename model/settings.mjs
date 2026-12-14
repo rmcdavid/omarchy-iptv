@@ -961,6 +961,9 @@ var OWNED_SETTINGS = ["sourceKey", "showLogos"]
 // landed-state comparison (R17a's held/consumed rule and R20c's patch rule
 // are withdrawn): it is retiredInputsToKeep, over the marker.
 var RETIRED_SETTINGS = ["playlistUrl", "epgUrl"]
+// D-DOC-51 (2026-12-14; the lead's call J94): the suffix entryInputReason
+// puts on a reason whose value came from the parked pair (entryInputNotice).
+var PARKED_SUFFIX = "-parked"
 
 // D-SINK-19 round 11, R21b. WHAT THIS SESSION HAS ALREADY HANDLED.
 //
@@ -1049,11 +1052,33 @@ function entryInputsSeenAfter(seen, values) {
 //   kept-alone D-SRC-85: the playlist kept, the guide setting beside it not
 //   not-kept   D-SRC-85, D-SRC-86: a guide setting not kept, because the
 //              source it was for has an EPG URL of its own
+// D-DOC-51 (2026-12-14; the lead's call J94): the reason the service hands
+// entryInputNotice for a value adoptActiveSource read from the parked pair
+// (`playlistParked`, `epgParked`) -- the reason with PARKED_SUFFIX -- and the
+// reason itself otherwise. Only the reasons whose sentence places the value
+// "in the bar settings" take it; the rest are returned as they are.
+function entryInputReason(reason, parked) {
+  var r = str(reason)
+  if (parked !== true) return r
+  return ["invalid", "invalid-pair", "kept", "kept-alone", "not-kept"].indexOf(r) !== -1 ? r + PARKED_SUFFIX : r
+}
+
+// A reason ending in PARKED_SUFFIX (D-DOC-51) is the same reason for a value
+// the migration read from the pair parked in state.json while Sources was
+// full, not from the bar entry: its sentence names the setting as from the
+// bar settings and held, never as in them.
 // -> { title, body }.
 function entryInputNotice(name, reason) {
   var setting = RETIRED_SETTINGS.indexOf(str(name)) !== -1 ? str(name) : "A URL setting"
   var where = "the guide's Sources screen"
   var r = str(reason)
+  // D-DOC-51 (2026-12-14; the lead's call J94): `inBar` is the subject's
+  // place, the one phrase that differs for a value from the parked pair.
+  var inBar = " in the bar settings"
+  if (r.length > PARKED_SUFFIX.length && r.slice(-PARKED_SUFFIX.length) === PARKED_SUFFIX) {
+    r = r.slice(0, -PARKED_SUFFIX.length)
+    inBar = " from the bar settings, held while Sources was full,"
+  }
   if (r === "no-source") {
     return { title: "Bar setting removed",
              body: setting + " was removed from the bar settings: no source was set up for it to guide. Add the source with its EPG URL in " + where + "." }
@@ -1065,10 +1090,10 @@ function entryInputNotice(name, reason) {
     var playlist = RETIRED_SETTINGS[0], guide = RETIRED_SETTINGS[1]
     if (setting === guide) {
       return { title: "Bar setting removed",
-               body: guide + " in the bar settings came with a " + playlist + " that was not a usable URL, and was removed with it. Add or edit sources in " + where + "." }
+               body: guide + inBar + " came with a " + playlist + " that was not a usable URL, and was removed with it. Add or edit sources in " + where + "." }
     }
     return { title: "Bar setting removed",
-             body: setting + " in the bar settings was not a usable URL and was removed, with the " + guide + " beside it. Add or edit sources in " + where + "." }
+             body: setting + inBar + " was not a usable URL and was removed, with the " + guide + " beside it. Add or edit sources in " + where + "." }
   }
   if (r === "kept") {
     // D-SRC-82 (2026-12-12): a refused value the migration KEPT rather than
@@ -1078,10 +1103,10 @@ function entryInputNotice(name, reason) {
     var keptGuide = RETIRED_SETTINGS[1]
     if (setting === keptGuide) {
       return { title: "Bar setting moved",
-               body: keptGuide + " in the bar settings was not a usable URL. It was kept with the active source, whose row says EPG needs repair. Fix or empty it in " + where + "." }
+               body: keptGuide + inBar + " was not a usable URL. It was kept with the active source, whose row says EPG needs repair. Fix or empty it in " + where + "." }
     }
     return { title: "Bar setting moved",
-             body: setting + " in the bar settings was not a usable URL. It was moved into Sources, with the " + keptGuide + " beside it if one was set, and is listed there as needing repair. Fix or remove it in " + where + "." }
+             body: setting + inBar + " was not a usable URL. It was moved into Sources, with the " + keptGuide + " beside it if one was set, and is listed there as needing repair. Fix or remove it in " + where + "." }
   }
   // D-SRC-85, D-SRC-86 (2026-12-13; the lead's call J56): the migration kept
   // the playlist but NOT the guide setting beside it, because the record it
@@ -1091,15 +1116,15 @@ function entryInputNotice(name, reason) {
   // say it moved beside the playlist or stayed with the active source.
   if (r === "kept-alone") {
     return { title: "Bar setting moved",
-             body: setting + " in the bar settings was not a usable URL. It is in Sources and is listed there as needing repair. Fix or remove it in " + where + "." }
+             body: setting + inBar + " was not a usable URL. It is in Sources and is listed there as needing repair. Fix or remove it in " + where + "." }
   }
   if (r === "not-kept") {
     return { title: "Bar setting removed",
-             body: setting + " in the bar settings was not kept: the source it was for already has an EPG URL of its own, and that one was kept. Check that source in " + where + "." }
+             body: setting + inBar + " was not kept: the source it was for already has an EPG URL of its own, and that one was kept. Check that source in " + where + "." }
   }
   if (r === "invalid") {
     return { title: "Bar setting removed",
-             body: setting + " in the bar settings was not a usable URL and was removed. Add or edit sources in " + where + "." }
+             body: setting + inBar + " was not a usable URL and was removed. Add or edit sources in " + where + "." }
   }
   // R27d (D-SRC-44): the migration did not run because Sources is full. The
   // URL rests in state.json's parked pair since D-SRC-64 (on the bar entry
@@ -1393,7 +1418,8 @@ export {
   settingOf, boolSetting, clampInt, clampSetting, settingsFrom,
   entryInputText, entryInputForm, sameEntryInput, ownWriteInForce,
   settingsWithOwnWrite, ownWriteOf, OWNED_SETTINGS, RETIRED_SETTINGS,
-  MAX_SEEN_INPUTS, entryInputSeen, entryInputLast, entryInputsSeenAfter,
-  entryInputNotice, ownedEntryPatch, barEntryWritable, entryFlushDisposition,
-  owedMirrorAction, ownedWriteMode, retiredInputsToKeep, sameOwnWrite
+  PARKED_SUFFIX, MAX_SEEN_INPUTS, entryInputSeen, entryInputLast,
+  entryInputsSeenAfter, entryInputReason, entryInputNotice, ownedEntryPatch,
+  barEntryWritable, entryFlushDisposition, owedMirrorAction, ownedWriteMode,
+  retiredInputsToKeep, sameOwnWrite
 }

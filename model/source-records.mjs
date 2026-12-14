@@ -810,7 +810,8 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var out = { state: st, key: "", changed: false, moved: false, adoptedUrl: false, adoptedEpg: false,
               refusedEpg: false, noSourceEpg: false, invalid: null, added: "", full: false, heldEpg: false,
               epgWithInvalid: false, marked: false, writeEntry: false, parked: false,
-              mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false }
+              mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false,
+              playlistParked: false, epgParked: false }
   var repairKey = ""
   // R18a: the one normaliser (entryInputForm). `url` is the sanitized text
   // reconcileSources validates; `epg` is the whole form, so a guide URL of
@@ -835,7 +836,14 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var fromParked = adoptUrl && entryUrl === "" && parked !== null
   var url = fromParked ? entryInputForm("playlistUrl", parked.playlistUrl).text : entryUrl
   var epg = adoptEpg ? entryInputForm("epgUrl", e.epgUrl) : entryInputForm("epgUrl", "")
-  if (parked !== null && epg.text === "") epg = entryInputForm("epgUrl", parked.epgUrl)
+  // D-DOC-51 (2026-12-14; the lead's call J94): which input came from the
+  // parked pair rather than the bar entry, so a notice about it does not
+  // say it is "in the bar settings" (the hold took it off the bar).
+  out.playlistParked = fromParked
+  if (parked !== null && epg.text === "") {
+    epg = entryInputForm("epgUrl", parked.epgUrl)
+    out.epgParked = epg.text !== ""
+  }
   var resolved = false
   if (url !== "") {
     // Step 1. The guide URL is NOT handed to reconcileSources here: the R4

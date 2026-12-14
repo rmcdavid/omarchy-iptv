@@ -13567,6 +13567,16 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
     return [p.title, /needing repair/.test(p.body), /epgUrl|beside/.test(p.body), e.title, /not kept/.test(e.body), /of its own/.test(e.body),
             /:\/\//.test(p.body + e.body), /^[\x20-\x7e]*$/.test(p.title + p.body + e.title + e.body), e.body !== Model.entryInputNotice("epgUrl", "invalid").body]
   }, ["Bar setting moved", true, false, "Bar setting removed", true, true, false, true, true])
+  checkCall("D-DOC-51 (J94): entryInputReason marks a parked value's reason only where the sentence places the value in the bar settings, and entryInputNotice then says from the bar settings and held -- the same title, the rest of the sentence unchanged, no value, ASCII", () => {
+    const rs = ["invalid", "invalid-pair", "kept", "kept-alone", "not-kept"]
+    const out = []
+    for (const s of ["playlistUrl", "epgUrl"]) for (const r of rs) {
+      const plain = Model.entryInputNotice(s, Model.entryInputReason(r, false)), held = Model.entryInputNotice(s, Model.entryInputReason(r, true))
+      out.push([held.title === plain.title, held.body === plain.body.replace(" in the bar settings", " from the bar settings, held while Sources was full,"),
+                held.body !== plain.body, /^[\x20-\x7e]*$/.test(held.body)].every(Boolean))
+    }
+    return [out, ["no-source", "retired", "full", ""].map(r => Model.entryInputReason(r, true)), Model.entryInputReason("not-kept", "yes")]
+  }, [Array(10).fill(true), ["no-source", "retired", "full", ""], "not-kept"])
 })()
 
 // ---- D-SRC-78 T9, T11, T12 (2026-12-12, lane A2): keys, the cap, the edit and the removal of a record kept for repair ----
@@ -19857,6 +19867,18 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       return { epg: [r.epgUrl, r.epgUrlKept === undefined], refusedInFile: h.stateFile.disk.indexOf("239.255.0.6") !== -1, entry: retired(h.storedEntry()), marked: marked(h),
                reports: reports(h), leaks: leaks(h) }
     }, { epg: [G, true], refusedInFile: false, entry: [], marked: true, reports: ["epgUrl:invalid"], leaks: false })
+    // D-DOC-51 (2026-12-14; the lead's call J94): the same two cases as
+    // D-SRC-85's first, but the bar's pair was parked in state.json while
+    // Sources was full and the retry reads it from there -- the notices
+    // name the settings as from the bar settings and held, never as in them.
+    checkCall("D-DOC-51 (J94): a parked pair retried onto a record kept for repair holding other guide text -- the two notices say the settings came from the bar settings and were held while Sources was full, never that they are in the bar settings", () => {
+      const h = boot({ showLogos: false }, stateText([repRec(OWN)], RK, { migrationPending: { playlistUrl: BADR, epgUrl: X } }), "lag")
+      h.drain()
+      const b = bodies(h)
+      return { own: repOf(h), reports: reports(h), held: (b.match(/from the bar settings, held while Sources was full,/g) || []).length > 0,
+               inBar: /(playlistUrl|epgUrl) in the bar settings/.test(b), notKept: /epgUrl from the bar settings, held while Sources was full, was not kept/.test(b),
+               pending: M.migrationPendingOf(h.file()), leaks: leaks(h) }
+    }, { own: [OWN], reports: ["playlistUrl:kept-alone-parked", "epgUrl:not-kept-parked"], held: true, inBar: false, notKept: true, pending: null, leaks: false })
   }
 
   // ---- D-SRC-78 T18 (2026-12-12, lane B): THE SERVICE'S VERBS on a source kept for repair, through Service.qml ----

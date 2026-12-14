@@ -362,8 +362,11 @@
     root.settingsInvalid = out.invalid
     // R21c: a guide URL the migration found with no source to guide, and one
     // that does not validate, are reported and stripped -- never held.
+    // D-DOC-51 (the lead's call J94): a value the migration read from the
+    // pair parked in state.json, not from the bar entry, is told as from
+    // the bar settings and held, never as in them (Model.entryInputReason).
     if (out.noSourceEpg) root.reportEntryInput("epgUrl", "no-source")
-    if (out.refusedEpg) root.reportEntryInput("epgUrl", "invalid")
+    if (out.refusedEpg) root.reportEntryInput("epgUrl", Model.entryInputReason("invalid", out.epgParked))
     // D-SRC-82: a refused value the migration KEPT -- the playlist as a
     // source that needs repair, or the guide URL beside the active source --
     // is told once, as kept, never as removed.
@@ -371,14 +374,14 @@
     // migration did NOT keep -- the record it would land on holds guide
     // text of its own -- is told as not kept, and the playlist's notice
     // then names no guide setting.
-    if (out.keptForRepair) root.reportEntryInput("playlistUrl", out.epgNotKept ? "kept-alone" : "kept")
-    if (out.keptEpg) root.reportEntryInput("epgUrl", "kept")
-    if (out.epgNotKept) root.reportEntryInput("epgUrl", "not-kept")
+    if (out.keptForRepair) root.reportEntryInput("playlistUrl", Model.entryInputReason(out.epgNotKept ? "kept-alone" : "kept", out.playlistParked))
+    if (out.keptEpg) root.reportEntryInput("epgUrl", Model.entryInputReason("kept", out.epgParked))
+    if (out.epgNotKept) root.reportEntryInput("epgUrl", Model.entryInputReason("not-kept", out.epgParked))
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.
-    if (out.invalid) root.reportEntryInput("playlistUrl", out.epgWithInvalid ? "invalid-pair" : "invalid")
-    else if (out.epgWithInvalid) root.reportEntryInput("epgUrl", "invalid-pair")
+    if (out.invalid) root.reportEntryInput("playlistUrl", Model.entryInputReason(out.epgWithInvalid ? "invalid-pair" : "invalid", out.playlistParked))
+    else if (out.epgWithInvalid) root.reportEntryInput("epgUrl", Model.entryInputReason("invalid-pair", out.epgParked))
     if (out.marked) console.warn("omarchy-iptv: migrating the bar entry: its URLs are read this once, and the Sources screen is where sources are kept from now on")
     // D-SRC-84 (the lead's call J53): or the record the migration kept for
     // repair, so a foreign write that fills Sources holds the migration

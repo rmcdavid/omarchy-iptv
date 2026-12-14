@@ -107,8 +107,9 @@ export {
   entryInputText, entryInputForm, sameEntryInput, ownWriteInForce,
   settingsWithOwnWrite, ownWriteOf, OWNED_SETTINGS, RETIRED_SETTINGS,
   MAX_SEEN_INPUTS, entryInputSeen, entryInputLast, entryInputsSeenAfter,
-  entryInputNotice, ownedEntryPatch, barEntryWritable, entryFlushDisposition,
-  owedMirrorAction, ownedWriteMode, retiredInputsToKeep, sameOwnWrite
+  entryInputReason, entryInputNotice, ownedEntryPatch, barEntryWritable,
+  entryFlushDisposition, owedMirrorAction, ownedWriteMode,
+  retiredInputsToKeep, sameOwnWrite
 } from "./model/settings.mjs"
 export {
   optInSetting, logoSurvey, compareCodePoints, logoScheme, logoContactHost,

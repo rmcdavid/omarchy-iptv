@@ -2678,9 +2678,13 @@ section 5.9's rows, `where` reading `the guide's Sources screen`):
 `kept-alone` and `not-kept` come together: the refused playlist landed on
 an entry kept for repair that already holds other guide text, or (for
 `not-kept` alone) the active source already holds guide text of its own.
-When the guide address came from the pair parked in state.json rather
-than from the bar, `not-kept` still says "in the bar settings" (D-DOC-51,
-open). `no-source` and `retired` are unchanged: refused guide text with no
+When the value came from the pair parked in state.json while Sources was
+full, rather than from the bar entry, each of these four, `invalid` and
+`invalid-pair` reads `<setting> from the bar settings, held while Sources
+was full,` where it reads `<setting> in the bar settings`, the rest of the
+sentence and the title unchanged: the hold took the value off the bar
+(D-DOC-51, fixed on dev 2026-12-14, the lead's call J94; the reason the
+harness records carries `-parked`, `Model.entryInputReason`). `no-source` and `retired` are unchanged: refused guide text with no
 source to belong to, or found after the migration, is not kept. In the
 race where another program fills Sources while the migration's save is
 outstanding, `Bar setting moved` is followed by section 5.9's `Sources is
