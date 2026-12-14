@@ -2485,6 +2485,46 @@ class StateRepairLinesTest(unittest.TestCase):
         self.assertEqual(lines, ["omarchy-iptv: state: dropped source aaaa0001 (invalid url)",
                                  "omarchy-iptv: state: dropped source aaaa0002 (invalid url)"])
 
+    def test_records_past_the_cap_are_read_only_to_a_bound(self):
+        # D-STATE-17 (the lead's call J93): past the fiftieth usable record
+        # the reader asks at most MAX_SOURCES_PAST_CAP more records; the
+        # rest are not read, and one line says how many, with no key.
+        # Before the bound every one was asked: aaaa0099 below was told.
+        usable = [dict(SRC_SECOND, key="f%07x" % i, url="http://fill%d.example.test/l.m3u" % i, label="fill%d" % i)
+                  for i in range(helper.MAX_SOURCES)]
+        late = [self.repair("aaaa%04d" % i) for i in range(helper.MAX_SOURCES_PAST_CAP + 3)]
+        state, lines = self.show(usable + late)
+        self.assertEqual(len(state["sources"]), helper.MAX_SOURCES)
+        self.assertNotIn("repairSources", state)
+        told = ["omarchy-iptv: state: dropped source aaaa%04d (invalid url)" % i
+                for i in range(helper.MAX_SOURCES_PAST_CAP)]
+        # the count is told while the records are read, the keys after
+        self.assertEqual(lines, ["omarchy-iptv: state: did not read 3 source records "
+                                 "stored after the first %d past the limit" % helper.MAX_SOURCES_PAST_CAP] + told)
+
+    def test_the_bound_counts_records_of_every_kind(self):
+        # a usable record past the cap counts toward the bound as well
+        usable = [dict(SRC_SECOND, key="f%07x" % i, url="http://fill%d.example.test/l.m3u" % i, label="fill%d" % i)
+                  for i in range(helper.MAX_SOURCES + helper.MAX_SOURCES_PAST_CAP)]
+        state, lines = self.show(usable + [self.repair("aaaa0001"), "junk"])
+        self.assertEqual(len(state["sources"]), helper.MAX_SOURCES)
+        self.assertEqual(lines, ["omarchy-iptv: state: did not read 2 source records "
+                                 "stored after the first %d past the limit" % helper.MAX_SOURCES_PAST_CAP])
+
+    def test_a_long_file_asks_a_bounded_number_of_records(self):
+        # 20,000 records past the cap took 0.5 s to 1.1 s before the bound,
+        # one repair_source call each; counted, not timed, so load cannot
+        # turn it red
+        from unittest import mock
+        usable = [dict(SRC_SECOND, key="f%07x" % i, url="http://fill%d.example.test/l.m3u" % i, label="fill%d" % i)
+                  for i in range(helper.MAX_SOURCES)]
+        records = usable + [self.repair("b%07x" % i) for i in range(20000)]
+        real = helper.repair_source
+        with mock.patch.object(helper, "repair_source", side_effect=real) as asked:
+            state = helper.normalize_state(v2(sources=records, activeKey=""))
+        self.assertEqual(asked.call_count, helper.MAX_SOURCES_PAST_CAP)
+        self.assertEqual(len(state["sources"]), helper.MAX_SOURCES)
+
     def test_a_kept_record_draws_no_line(self):
         state, lines = self.show([SRC_SECOND, self.repair("aaaa0001")])
         self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001"])

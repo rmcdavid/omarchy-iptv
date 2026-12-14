@@ -498,8 +498,20 @@ def normalize_state(raw: Any) -> dict[str, Any]:
     if isinstance(sources, list) or isinstance(repair_input, list):
         sources = (sources if isinstance(sources, list) else []) + (repair_input if isinstance(repair_input, list) else [])
         candidates: list[dict[str, Any]] = []
-        for item in sources:
+        past_cap = 0
+        for index, item in enumerate(sources):
             if len(state["sources"]) >= MAX_SOURCES:
+                # D-STATE-17 (2026-12-14; the lead's call J93 under the
+                # owner's standing authority of 2026-11-09): at most
+                # MAX_SOURCES_PAST_CAP records are asked past the cap, of
+                # any kind; the rest are not read, and one line says how
+                # many, naming no key. Walking every one took a second over
+                # 20,000 records.
+                if past_cap >= MAX_SOURCES_PAST_CAP:
+                    log("state: did not read %d source records stored after the first %d past the limit"
+                        % (len(sources) - index, MAX_SOURCES_PAST_CAP))
+                    break
+                past_cap += 1
                 # D-STATE-15 (the lead's call J58): past the fiftieth usable
                 # record a usable record is dropped untold, as it always
                 # was, but one with the repair shape still waits in

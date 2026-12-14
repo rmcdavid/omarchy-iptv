@@ -499,6 +499,13 @@ CHANNEL_ID_SCHEME = 2
 STATE_VERSION = 2
 CACHE_LAYOUT = 2
 MAX_SOURCES = 50
+# D-STATE-17 (2026-12-14; the lead's call J93): past the fiftieth usable
+# record the state reader asks at most this many more records, to tell a
+# record kept for repair that is dropped there by its key (D-STATE-15), and
+# reads no further. The shell writes at most MAX_SOURCES records, so only a
+# hand-made file or a foreign writer reaches it. The model's reader stops at
+# the cap and asks none.
+MAX_SOURCES_PAST_CAP = MAX_SOURCES
 MAX_SOURCE_URL = 2048
 # D-SRC-78 (2026-12-12): the longest stored address either state reader
 # keeps for repair; Model.MAX_STORED_URL. A release stored an address longer

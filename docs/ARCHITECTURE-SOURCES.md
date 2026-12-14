@@ -477,7 +477,11 @@ or explicit removal." Every refusal on the network is unchanged.
    for a candidate dropped for a repeated key or at the cap (one stored
    after the fiftieth usable record included), and `cleared the epgUrl of
    source K (too long)` for guide text past 4,096 units. The model prints
-   neither (J51).
+   neither (J51). Past the fiftieth usable record the helper asks at most
+   fifty more records of any kind (`MAX_SOURCES_PAST_CAP`) and reads no
+   further; one line, `did not read N source records stored after the first
+   50 past the limit`, names the count and no key (D-STATE-17, the lead's
+   call J93).
 
 **What is still dropped on load, and why**
 
@@ -726,10 +730,11 @@ or explicit removal." Every refusal on the network is unchanged.
     save is outstanding) the user is first told the playlist moved into
     Sources and then that it was not; nothing is lost, the pair is parked
     (D-SRC-90, open).
-40. The helper's reader now walks every record past the cap to find late
-    repair candidates, so a hand-made state.json of many thousands of
-    records reads slower: 20,000 records took 1.1 s where they took 0.01 s
-    (D-STATE-17, open).
+40. The helper's reader asks at most fifty records past the cap to find
+    late repair candidates, and says how many it did not read; a record
+    kept for repair stored later than that is dropped with that count and
+    no key line. Before the bound (0.22.1) it walked every one, and 20,000
+    records took 1.1 s where they took 0.01 s (D-STATE-17, fixed on dev).
 41. Observation: the gate holds the model, the helper, the service through
     the node harness, and Qt's engine for the writer (the QML spec's round
     trip of six fixture cases). The a11y probe's L2-REPAIR-01 to -23 and
