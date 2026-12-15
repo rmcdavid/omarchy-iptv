@@ -1441,11 +1441,18 @@ function urlPortOf(url) {
 // relay on 127.0.0.1:34400 is its own host and 127.0.0.1:631 is not; a LAN or
 // public home keeps any port. `home` is { host: hostKey, port, loopback }. A
 // port that is not known matches none. Mirror of own_host_match.
+// D-SINK-130: the address classes a connect reaches THIS machine at -- the
+// unspecified address (0.0.0.0, `::`) is this machine on Linux, as loopback
+// is. Mirror of on_this_machine.
+function onThisMachine(kind) {
+  return kind === "loopback" || kind === "unspecified"
+}
+
 function ownHostMatch(host, port, home) {
   var h = home && typeof home === "object" ? home : {}
   var key = str(h.host)
   if (key === "" || hostKey(host) !== key) return false
-  if (h.loopback !== true && hostClass(host) !== "loopback") return true
+  if (h.loopback !== true && !onThisMachine(hostClass(host))) return true
   return typeof port === "number" && isFinite(port) && port === h.port
 }
 
@@ -1598,7 +1605,7 @@ function epgHintVerdict(meta, playlistUrl) {
   if (kind !== "" && kind !== "global") {
     // D-SINK-57: the playlist's own host, and on loopback its own PORT.
     var own = { host: home === "" ? "" : hostKey(home), port: urlPortOf(validateSourceUrl(playlistUrl).url),
-                loopback: hostClass(home) === "loopback" }
+                loopback: onThisMachine(hostClass(home)) }
     if (!ownHostMatch(v.host, urlPortOf(v.url), own))
       return { url: "", refused: EPG_HINT_REFUSED_LOCAL, host: shown, plainHttp: false }
   }
@@ -3441,7 +3448,7 @@ export {
   IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
   ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
   ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
-  urlPortOf, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
+  urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
   FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
   fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
   EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,

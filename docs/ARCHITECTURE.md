@@ -1498,10 +1498,12 @@ still can. What it does not hold (the settle of the round's recheck, J36):
 a name is judged at the helper's play-time lookup only, and a local
 relay's rtmp, rtsp and srt names reach the player unpinned, an existing
 residual this rule does not widen (docs/ARCHITECTURE-PLAYER.md 20.1's
-bracket and 20.9). Open beside it: D-SINK-130 (a source typed at the unspecified
-address, `http://0.0.0.0:P/`, reaches this machine and is read as a local
-source that is not loopback, so neither this rule nor D-SINK-57's holds for
-it: measured through the `playlist` verb). D-SINK-131, beside it here until
+bracket and 20.9). D-SINK-130 is fixed on dev (2026-12-15, the lead's call
+J99): a source typed at the unspecified address, `http://0.0.0.0:P/`, or
+whose first hop connected there, reached this machine and was read as a
+local source that is not loopback, so neither this rule nor D-SINK-57's held
+for it; both readers now read the unspecified class as this machine
+(`on_this_machine`, and `onThisMachine` in model/sources.mjs). D-SINK-131, beside it here until
 2026-12-15, is fixed on dev (the lead's call J98): a typed `--url` of a scheme
 that does not connect over TCP hands the relay no port, so no proxied TCP
 connection under its load to that port number on this machine gets the

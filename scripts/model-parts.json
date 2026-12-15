@@ -1079,6 +1079,7 @@
         "dotlessHost",
         "URL_DEFAULT_PORTS",
         "urlPortOf",
+        "onThisMachine",
         "ownHostMatch",
         "typedHttpHost",
         "FETCH_ORIGIN_ENV",

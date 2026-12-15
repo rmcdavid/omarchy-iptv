@@ -204,6 +204,42 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(got, [(r["name"], r["same"]) for r in FIXTURE["ownHosts"]])
         self.assertGreaterEqual(len(got), 15)
 
+    def test_d_sink_130_a_source_at_the_unspecified_address_is_on_this_machine(self):
+        """D-SINK-130 (the lead's call J99): a connect to 0.0.0.0 or `::`
+        reaches this machine, so a source typed at it, or whose first hop
+        connected there, reads as on loopback -- at the parse
+        (playlist_source) and from a cache (cached_source) -- and its
+        channels on this machine are held to its own port and transport;
+        a redirect to another port of this machine is not its own host."""
+        typed = ("http://0.0.0.0:8080/list.m3u", "http://[::]:8080/list.m3u",
+                 "http://[::ffff:0.0.0.0]:8080/list.m3u")
+        for url in typed:
+            for connected in ("unspecified", "global"):
+                with self.subTest(url=url, connected=connected):
+                    source = helper.playlist_source("http", url, connected, "unspecified")
+                    self.assertTrue(source["loopback"])
+                    got = [helper.stream_entry_refusal(u, source)[0] for u in (
+                        "http://127.0.0.1:631/admin", "http://0.0.0.0:631/admin", "srt://127.0.0.1:8080",
+                        "srt://0.0.0.0:8080", "http://127.0.0.1:8080/x.ts")]
+                    if connected == "unspecified":
+                        self.assertEqual(got, ["port", "port", "port", "port", ""])
+                    else:
+                        # A fetch that ended on a public host: not local, so
+                        # nothing on this machine passes but its own host.
+                        self.assertEqual([bool(r) for r in got], [True] * 5)
+        own = helper.playlist_source("http", typed[0], "global", "unspecified")
+        self.assertEqual([helper.stream_entry_refusal(u, own)[0] for u in (
+            "http://0.0.0.0:8080/x.ts", "http://0.0.0.0:631/x.ts", "srt://0.0.0.0:8080")], ["", "local", "port"])
+        named = helper.playlist_source("http", "http://relay.test:8080/list.m3u", "unspecified", "unspecified")
+        self.assertTrue(named["loopback"])
+        cached = helper.cached_source({"sourceHost": "relay.test", "sourceClass": "unspecified",
+                                       "sourcePort": 8080})
+        self.assertTrue(cached["loopback"])
+        policy = helper.DestinationPolicy("playlist", helper.ORIGIN_USER)
+        policy.connected("0.0.0.0", "unspecified", True, 8080)
+        self.assertEqual([policy.permits("0.0.0.0", "unspecified", False, port) for port in (8080, 8081)],
+                         [True, False])
+
     def test_a_url_port_is_the_named_one_or_the_schemes_default(self):
         got = [(r["url"], helper.url_port(r["url"])) for r in FIXTURE["urlPorts"]]
         self.assertEqual(got, [(r["url"], r["port"]) for r in FIXTURE["urlPorts"]])

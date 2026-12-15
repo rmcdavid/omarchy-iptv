@@ -563,10 +563,10 @@ class DestinationPolicy:
         if first and self.origin == ORIGIN_USER:
             return True
         if self.first_host != "" and kind == self.first_class and own_host_match(
-                host, port, {"host": self.first_host, "port": self.first_port, "loopback": kind == "loopback"}):
+                host, port, {"host": self.first_host, "port": self.first_port, "loopback": on_this_machine(kind)}):
             return True
         return (self.home != "" and self.home_class != "" and kind == self.home_class and own_host_match(
-            host, port, {"host": self.home, "port": self.home_port, "loopback": kind == "loopback"}))
+            host, port, {"host": self.home, "port": self.home_port, "loopback": on_this_machine(kind)}))
 
     def connected(self, host: str, kind: str, first: bool, port: int | None = None) -> None:
         if first:

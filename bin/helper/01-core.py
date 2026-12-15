@@ -3404,6 +3404,20 @@ def url_port(url: str) -> int | None:
     return port if port is not None else URL_DEFAULT_PORTS.get(parts.scheme.lower())
 
 
+# D-SINK-130 (2026-12-15; the lead's call J99 under the owner's standing
+# authority of 2026-11-09): the address classes a connect reaches THIS
+# machine at. The unspecified address (0.0.0.0, `::`) is this machine to a
+# connect on Linux, so a source typed at it, or whose first hop connected
+# there, is read as on loopback, and its own host is host AND port.
+THIS_MACHINE_CLASSES = ("loopback", "unspecified")
+
+
+def on_this_machine(klass: Any) -> bool:
+    """Is `klass`, an address class (host_class, or the class a hop
+    connected to), one a connect reaches this machine at? D-SINK-130."""
+    return klass in THIS_MACHINE_CLASSES
+
+
 def own_host_match(host: Any, port: Any, home: dict[str, Any]) -> bool:
     """Is `host` (at `port`) the playlist's OWN host? D-SINK-57 (owner,
     2026-10-29): the host keys are equal (host_key), and when the home is on
@@ -3416,7 +3430,7 @@ def own_host_match(host: Any, port: Any, home: dict[str, Any]) -> bool:
     key = str(home.get("host") or "")
     if key == "" or host_key(host) != key:
         return False
-    if not home.get("loopback") and host_class(host) != "loopback":
+    if not home.get("loopback") and not on_this_machine(host_class(host)):
         return True
     want = home.get("port")
     return isinstance(port, int) and not isinstance(port, bool) and port == want

@@ -2528,7 +2528,7 @@ def playlist_source(kind: str, url: str, connected_class: str = "", first_class:
         return {"host": "", "port": None, "loopback": False, "local": True}
     host = url_host(url)
     return {"host": host_key(host), "port": url_port(url),
-            "loopback": first_class == "loopback" or host_class(host) == "loopback",
+            "loopback": on_this_machine(first_class) or on_this_machine(host_class(host)),
             "local": connected_class not in ("", "global", "unresolved")}
 
 
@@ -2593,7 +2593,7 @@ def _own_port_refusal(kind: str, scheme: str, source: dict[str, Any]) -> str:
     whose fetch ended on a public host, which is the same port comparison,
     own_host_match) and stream_answer_refusal's own-host answer
     (08-player-verbs.py). A scheme the table does not hold is refused."""
-    if (kind in ("loopback", "unspecified") and source.get("loopback")
+    if (on_this_machine(kind) and source.get("loopback")
             and STREAM_SCHEME_TRANSPORTS.get(scheme) != PLAYLIST_TRANSPORT):
         return "port"
     return ""
@@ -2610,7 +2610,7 @@ def _class_refusal(kind: str, host: str, scheme: str, source: dict[str, Any], po
     if kind == "multicast" and scheme in MULTICAST_ONLY_SCHEMES:
         return ""
     if source.get("local"):
-        if kind in ("loopback", "unspecified") and source.get("loopback"):
+        if on_this_machine(kind) and source.get("loopback"):
             want = source.get("port")
             same = (isinstance(port, int) and not isinstance(port, bool)
                     and isinstance(want, int) and not isinstance(want, bool) and port == want)

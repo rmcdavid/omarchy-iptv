@@ -136,7 +136,7 @@ def cached_source(document: dict[str, Any]) -> dict[str, Any]:
     # which a remote playlist's own host is held to at play time
     # (stream_lookup_refusal, D-SINK-101).
     return {"host": host_key(host), "port": port,
-            "loopback": klass == "loopback" or host_class(host) == "loopback", "local": local, "class": klass}
+            "loopback": on_this_machine(klass) or on_this_machine(host_class(host)), "local": local, "class": klass}
 
 
 # D-SINK-101 (the marketplace maintainer on #14817, against 0.19.0; fixed on
