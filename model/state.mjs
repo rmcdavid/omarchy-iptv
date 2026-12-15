@@ -641,6 +641,9 @@ function parseState(text) {
   // `constructor` read as already seen on a plain `{}`.
   var seenUrl = keyedMap()
   var seenKey = keyedMap()
+  // D-STATE-16: a dropped record's key -> the key of the kept record whose
+  // address it repeats, for the pointer below.
+  var followed = keyedMap()
   for (var s = 0; s < srcs.length && state.sources.length < MAX_SOURCES; s++) {
     var rec = normalizeSourceRecord(srcs[s])
     if (!rec) {
@@ -654,7 +657,11 @@ function parseState(text) {
       if (isSourceKey(badKey)) warnState("dropped source " + badKey + " (invalid url)")
       continue
     }
-    if (seenUrl[rec.url] || seenKey[rec.key]) continue
+    if (seenKey[rec.key]) continue
+    if (seenUrl[rec.url]) {
+      if (!followed[rec.key]) followed[rec.key] = seenUrl[rec.url]
+      continue
+    }
     // D-SINK-17, the half the first fix missed. `deriveLabel`'s output is
     // STORED, so repairing the derivation does nothing for a record written
     // before the repair: an install that added
@@ -685,7 +692,7 @@ function parseState(text) {
     // alike stay alike until one is edited (a typed label is the user's and
     // is never rewritten). One reading a label, so O(n) per load; the
     // helper's normalize_state does the same.
-    seenUrl[rec.url] = true
+    seenUrl[rec.url] = rec.key
     seenKey[rec.key] = true
     state.sources.push(rec)
   }
@@ -725,6 +732,12 @@ function parseState(text) {
   // and resolved to "" by activeKeyOf, because dropping it at parse time
   // would hide the case the migration has to decide about.
   state.activeKey = activeKeyText(parsed.activeKey)
+  // D-STATE-16 (2026-12-15; the lead's call J100 under the owner's standing
+  // authority of 2026-11-09): a pointer naming a record dropped because it
+  // repeats a kept record's address follows that address to the record
+  // kept, unless a kept record (valid or kept for repair) holds the key
+  // itself. The helper's normalize_state does the same.
+  if (followed[state.activeKey] && !seenKey[state.activeKey]) state.activeKey = followed[state.activeKey]
   // D-SINK-19 round 11, R21a: the migration marker. Absent unless exactly
   // true (entryMigratedOf).
   if (parsed.entryMigrated === true) state.entryMigrated = true

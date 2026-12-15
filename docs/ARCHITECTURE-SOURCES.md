@@ -689,8 +689,10 @@ or explicit removal." Every refusal on the network is unchanged.
 28. Still folded or cut on load: 8 above. Whether a release ever wrote two
     entries that only a later normalizer made equal is not known. A
     hand-made file of more than fifty keeps the valid ones first (J50).
-    And a single file whose pointer names the second of two records with
-    one usable address loads with no source active (D-STATE-16, open).
+    A single file whose pointer names the second of two records with one
+    usable address loads with the first active: the pointer follows the
+    address (D-STATE-16, fixed 2026-12-15, the lead's call J100); the
+    second's guide address is not carried.
 29. What Qt's write path stores for an unpaired surrogate in a saved string
     is not measured (D-STATE-8's open half), for kept and valid records
     alike; "unchanged" is UNVERIFIED for that corner.

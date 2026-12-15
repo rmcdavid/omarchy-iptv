@@ -499,6 +499,9 @@ def normalize_state(raw: Any) -> dict[str, Any]:
         sources = (sources if isinstance(sources, list) else []) + (repair_input if isinstance(repair_input, list) else [])
         candidates: list[dict[str, Any]] = []
         past_cap = 0
+        # D-STATE-16: a dropped record's key -> the key of the kept record
+        # whose address it repeats, for the pointer below.
+        followed: dict[str, str] = {}
         for index, item in enumerate(sources):
             if len(state["sources"]) >= MAX_SOURCES:
                 # D-STATE-17 (2026-12-14; the lead's call J93 under the
@@ -542,7 +545,11 @@ def normalize_state(raw: Any) -> dict[str, Any]:
                 continue
             if utf16_length(stored_guide_text(item)) > MAX_STORED_URL:
                 log("state: cleared the epgUrl of source %s (too long)" % record["key"])
-            if find_source(state["sources"], record["key"]) or find_source_by_url(state["sources"], record["url"]):
+            if find_source(state["sources"], record["key"]):
+                continue
+            twin = find_source_by_url(state["sources"], record["url"])
+            if twin is not None:
+                followed.setdefault(record["key"], twin["key"])
                 continue
             # D-SINK-17, the half the first fix missed. derive_label's output
             # is STORED, so repairing the derivation does nothing for a record
@@ -590,6 +597,14 @@ def normalize_state(raw: Any) -> dict[str, Any]:
             repairs.append(candidate)
         if repairs:
             state["repairSources"] = repairs
+        # D-STATE-16 (2026-12-15; the lead's call J100 under the owner's
+        # standing authority of 2026-11-09): a pointer naming a record
+        # dropped because it repeats a kept record's address follows that
+        # address to the record kept, unless a kept record (valid or kept
+        # for repair) holds the key itself. Model.parseState does the same.
+        active = state["activeKey"]
+        if active in followed and active not in held:
+            state["activeKey"] = followed[active]
     return state
 
 

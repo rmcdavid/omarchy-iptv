@@ -122,7 +122,7 @@ HELPER_PARTS = (
     ("07-player.py", 153592, 0xfefabac7),
     ("08-player-verbs.py", 188307, 0x98c8d9ec),
     ("09-cache.py", 27452, 0x5b4704f4),
-    ("10-state.py", 92120, 0xc86c32eb),
+    ("10-state.py", 92938, 0x1596fab4),
     ("11-cli.py", 50015, 0x5eac0331),
     ("12-relay.py", 60232, 0x4f9cb543),
 )
