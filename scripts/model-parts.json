@@ -1268,6 +1268,7 @@
         "reconcileOrigin",
         "formAddressRefused",
         "sourceForEdit",
+        "HELD_TRIMMED_MESSAGE",
         "editFormOpts",
         "sourcesSummary",
         "activeSourceSummary",

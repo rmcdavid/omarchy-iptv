@@ -701,8 +701,9 @@ or explicit removal." Every refusal on the network is unchanged.
     changes only when a save succeeds. Once a held field validates it
     follows the standing rules for a typed address, which draw some refused
     shapes whole. A stored text the reader refuses but the form's validator
-    accepts once trimmed (a trailing line feed) opens held with no
-    sentence, and an unchanged Save repairs it (D-SRC-89, open).
+    accepts once trimmed (a line break or tab at an end) opens held on the
+    sentence that Save removes it, and an unchanged Save repairs it
+    (D-SRC-89, fixed 2026-12-15, the lead's call J101).
 31. A repair is saved only when the corrected address answers (the probe
     comes first). A source with a kept guide address cannot be saved from
     the form until that field is fixed or emptied; the helper's `state

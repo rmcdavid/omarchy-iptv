@@ -1482,18 +1482,29 @@ function sourceForEdit(state, key) {
   }
 }
 
+// D-SRC-89 (2026-12-15; the lead's call J101 under the owner's standing
+// authority of 2026-11-09): the result line for a held field whose stored
+// text the reader refuses for a control character the form's validator
+// trims away -- a line break or a tab at an end. The validator has no
+// sentence for it, so without this the form opened with none, and an
+// unchanged Save stored the trimmed address with nothing said.
+var HELD_TRIMMED_MESSAGE = "Saved with a line break or tab at an end; Save removes it"
+
 // D-SRC-78: what Model.openEditForm is handed beside the values, from
 // sourceForEdit's answer: the held fields, whether the record is kept for
 // repair, and the result line the form opens on -- the validator's own
-// sentence for the first held field in form order, focused there.
+// sentence for the first held field in form order, focused there; or, for
+// a held field the validator accepts once trimmed, HELD_TRIMMED_MESSAGE.
 function editFormOpts(rec) {
   var r = rec || {}
   var held = { playlist: r.playlistHeld === true, epg: r.epgHeld === true }
   var out = { held: held, repair: r.repair === true, field: "", message: "" }
   var v = null
-  if (held.playlist) { v = validateSourceUrl(str(r.playlistUrl)); out.field = "playlist" }
-  else if (held.epg) { v = validateSourceUrl(str(r.epgUrl), { kind: "epg" }); out.field = "epg" }
+  var text = ""
+  if (held.playlist) { text = str(r.playlistUrl); v = validateSourceUrl(text); out.field = "playlist" }
+  else if (held.epg) { text = str(r.epgUrl); v = validateSourceUrl(text, { kind: "epg" }); out.field = "epg" }
   if (v && !v.ok) out.message = str(v.message)
+  else if (v && hasControlChars(text)) out.message = HELD_TRIMMED_MESSAGE
   else out.field = ""
   return out
 }
@@ -2058,14 +2069,14 @@ export {
   keptBeside, adoptActiveSource, activeEpgUrlOf, pointerWritePlan,
   probeCommitPlan, editProbeCommits, probeCommitState, pruneArgs, pruneKeeps,
   cacheJobKey, cacheJobDrop, cacheJobArgs, probeWaitsFor, reconcileSources,
-  reconcileOrigin, formAddressRefused, sourceForEdit, editFormOpts,
-  sourcesSummary, activeSourceSummary, entryWith, DESTINATION_RULES,
-  cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
-  FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
-  formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,
-  openFirstRun, openAddForm, openEditForm, openXtreamForm, closeForm,
-  withFormPatch, withFormValue, labelHeldAfter, withFormFocus, moveFormFocus,
-  fieldMaskable, fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked,
-  ADDRESS_FIELDS, fieldAccessibleValue, fieldAccessibleDescription,
-  toggleReveal, withFormReveal
+  reconcileOrigin, formAddressRefused, sourceForEdit, HELD_TRIMMED_MESSAGE,
+  editFormOpts, sourcesSummary, activeSourceSummary, entryWith,
+  DESTINATION_RULES, cacheBeforeDestinationRules, cacheStale, formFields,
+  isFormField, formLimit, FORM_SLACK, formCapacity, emptyValues, copyValues,
+  copyForm, formState, formFocusOrder, formHasText, firstFieldWithText,
+  guideWithForm, openForm, openFirstRun, openAddForm, openEditForm,
+  openXtreamForm, closeForm, withFormPatch, withFormValue, labelHeldAfter,
+  withFormFocus, moveFormFocus, fieldMaskable, fieldHeld, fieldDisplayText,
+  fieldRevealed, fieldMasked, ADDRESS_FIELDS, fieldAccessibleValue,
+  fieldAccessibleDescription, toggleReveal, withFormReveal
 }

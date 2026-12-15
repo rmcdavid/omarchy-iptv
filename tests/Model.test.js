@@ -13843,6 +13843,20 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
     return { opened, emptied: [emptied.held.epg, Model.fieldDisplayText(emptied, "epg"), Model.fieldAccessibleValue(emptied, "epg")] }
   }, { opened: [true, true, false, false, true, { playlist: false, epg: true }, false, "epg", "epg", true, true, true], emptied: [false, "", ""] })
 
+  // D-SRC-89 (2026-12-15; the lead's call J101): stored text the reader
+  // refuses for a line break or a tab at an end, which the form's validator
+  // trims away, opens held on a sentence that says Save removes it, focused
+  // there -- for the playlist of a record kept for repair and for a usable
+  // record's kept guide address. Before, it opened on no sentence at all.
+  checkCall("D-SRC-89: a held field whose stored text the validator accepts once trimmed opens on a sentence saying Save removes the line break or tab", () => {
+    const rec = (key, url, epgUrl) => ({ key, url, epgUrl, kind: "http", label: "", labelCustom: false, origin: "guide", addedAt: 1, lastUsed: 2, fetchedAt: 0, channelCount: 0, groupCount: 0 })
+    const st = Model.parseState(JSON.stringify({ version: 2, sources: [rec("d8900001", "http://cdn.test/a.m3u" + String.fromCharCode(10), ""),
+                                                                   rec("d8900002", "http://cdn2.test/b.m3u", "http://g.test/x.xml" + String.fromCharCode(9))], activeKey: "d8900002" }))
+    const shown = key => { const f = openOn(st, key).g.form; return [f.repair, f.held, f.focus, f.error && f.error.field, f.error && f.error.message] }
+    return { repair: shown("d8900001"), epg: shown("d8900002") }
+  }, { repair: [true, { playlist: true, epg: false }, "playlist", "playlist", "Saved with a line break or tab at an end; Save removes it"],
+       epg: [false, { playlist: false, epg: true }, "epg", "epg", "Saved with a line break or tab at an end; Save removes it"] })
+
   // F-GATE-39 (2026-12-13, lane S2 of the keep18100 settle; the lead's call
   // J63). A held address field publishes one star per character on the bus,
   // revealed or not, whatever it holds. Every refused shape above already
