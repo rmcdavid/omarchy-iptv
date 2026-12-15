@@ -911,6 +911,25 @@ class PinnedSchemeTest(unittest.TestCase):
                          [(None, None), (None, None), ("tcp", "rtsp_transport=tcp"), ("tcp", "rtsp_transport=tcp"),
                           (None, None)])
 
+    def test_a_typed_url_of_a_udp_scheme_gives_the_relay_no_port(self):
+        """D-SINK-131: a port number is two services, one per transport, and
+        the relay carries TCP alone, so a typed srt, udp or rtp address on
+        this machine names no port its first hop could use; a TCP scheme
+        keeps its own."""
+        # udp and rtp to a loopback unicast address are listening forms the
+        # gate refuses (D-SINK-42), so those two are asked at a group.
+        for written, host, port in (("srt://127.0.0.1:9000", "127.0.0.1", None),
+                                    ("udp://@239.255.0.2:9000", "239.255.0.2", None),
+                                    ("rtp://239.255.0.2:9000", "239.255.0.2", None),
+                                    ("rtsp://127.0.0.1:9000/s", "127.0.0.1", 9000),
+                                    ("http://127.0.0.1:9000/x.ts", "127.0.0.1", 9000)):
+            with self.subTest(written=written):
+                relay = self.lk.helper.player_target("", written, self.root)["relay"]
+                self.assertEqual(relay, {"origin": "user", "host": host, "port": port})
+                policy = self.lk.helper.RelayTypedPolicy(self.lk.helper.relay_policy_record(relay))
+                if host == "127.0.0.1":
+                    self.assertEqual(policy.typed_first(host, "loopback", True, 9000), port is not None)
+
     # D-PLY-110 (2026-12-12; the lead's call J21 under the owner's standing
     # authority of 2026-11-09). One address per scheme the gate admits, in
     # capitals or mixed case, each with capitals after the scheme that must

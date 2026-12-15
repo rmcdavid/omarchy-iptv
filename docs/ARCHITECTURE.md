@@ -1501,10 +1501,11 @@ residual this rule does not widen (docs/ARCHITECTURE-PLAYER.md 20.1's
 bracket and 20.9). Open beside it: D-SINK-130 (a source typed at the unspecified
 address, `http://0.0.0.0:P/`, reaches this machine and is read as a local
 source that is not loopback, so neither this rule nor D-SINK-57's holds for
-it: measured through the `playlist` verb) and D-SINK-131 (a typed `--url` of
-a UDP scheme gives the relay the same record as an http one, so the first
-proxied TCP connection to that port number on this machine gets the first
-hop's freedom: by call, nothing played).
+it: measured through the `playlist` verb). D-SINK-131, beside it here until
+2026-12-15, is fixed on dev (the lead's call J98): a typed `--url` of a scheme
+that does not connect over TCP hands the relay no port, so no proxied TCP
+connection under its load to that port number on this machine gets the
+first hop's freedom.
 
 **[2026-10-29, D-SINK-58 -- two residuals the section above did not state.]**
 (1) Non-global is an ADDRESS class, so a device on the user's LAN that has a

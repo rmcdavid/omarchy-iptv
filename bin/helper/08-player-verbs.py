@@ -475,7 +475,14 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
             transport = "tcp" if scheme == "rtsp" else ""
         relay = {key: source[key] for key in ("host", "port", "loopback", "local", "class") if key in source}
     else:
-        relay = {"origin": ORIGIN_USER, "host": url_host(url), "port": url_port(url)}
+        # D-SINK-131 (2026-12-15; the lead's call J98 under the owner's
+        # standing authority of 2026-11-09): a port number is two services,
+        # one per transport (D-SINK-126), and the relay carries TCP alone, so
+        # a typed address whose scheme does not connect over TCP hands it no
+        # port. On this machine own_host_match then grants no connection the
+        # first hop's freedom; elsewhere it compares the host only, as before.
+        tcp = STREAM_SCHEME_TRANSPORTS.get(scheme) == PLAYLIST_TRANSPORT
+        relay = {"origin": ORIGIN_USER, "host": url_host(url), "port": url_port(url) if tcp else None}
     # D-PLY-110 (2026-12-12; the lead's call J21 under the owner's standing
     # authority of 2026-11-09): the player is handed the scheme in lower
     # case, the form every rule above judged it in. mpv and FFmpeg compare a
