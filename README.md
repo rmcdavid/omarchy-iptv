@@ -1246,18 +1246,19 @@ carry channel ids — most do — are not affected at all.
   option can lower the number an address carries. One that asks for more
   than 200 MiB -- the most the player's own cache keeps by default --
   that is, a `fifo_size` above 1,115,506 (packets of 188 bytes) or an `ffs`
-  above 139,810 (packets of up to 1,500 bytes), or one not written as a
-  plain number (`max`, `1e7`, `10M`), is skipped from any playlist, a file
-  or one on your own network included, and counted in the guide footer's
-  `Playlist warning: ...`. The values seen in practice, such as
-  `fifo_size=1000000`, are kept. If a playlist of your own carries a larger
-  number, lower it or remove it in the file. A channel list saved by an
-  earlier version keeps such a channel in the guide until its next
-  refresh; when it is the channel that starts the player, its failure card
-  says `Unsupported URL`, and as a change of channel while another plays,
-  the player stays where it was, with a line in the shell's journal and no
-  card. An address you play yourself with the
-  helper's `play --url` is your own, and its numbers are not checked.
+  above 139,810 (packets of up to 1,500 bytes; the SRT library keeps a
+  little of its own beside each, so a full buffer of that many is about
+  216 MiB), or one not written as a plain number (`max`, `1e7`, `10M`), is
+  skipped from any playlist, a file or one on your own network included,
+  and counted in the guide footer's `Playlist warning: ...`. The values
+  seen in practice, such as `fifo_size=1000000`, are kept. If a playlist
+  of your own carries a larger number, lower it or remove it in the file.
+  A channel list saved by an earlier version keeps such a channel in the
+  guide until its next refresh; when it is the channel that starts the
+  player, its failure card says `Unsupported URL`, and as a change of
+  channel while another plays, the player stays where it was, with a line
+  in the shell's journal and no card. An address you play yourself with
+  the helper's `play --url` is your own, and its numbers are not checked.
 - A channel whose server answers with a playlist instead of a stream -- a
   plain `.m3u` or `.pls` "redirector" -- is not played: its entries were
   never checked by any of the above, and could make the player listen on

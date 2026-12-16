@@ -3896,10 +3896,12 @@ Performance budget (10k channels):
    owner's standing authority of 2026-11-09): and a stream URL's own query
    may not ask the player for an outsized receive buffer.** FFmpeg reads a
    udp address's `fifo_size` and an srt address's `ffs` from the query,
-   ahead of any option the player is given, and allocates by them: udp
-   multiplies `fifo_size` by 188 with no check, up to about 2 GiB. One
-   budget, `STREAM_BUFFER_BYTES` = 200 MiB (mpv 0.42's own default cache),
-   bounds them at 1,115,506 and 139,810; a value past it, or not 1 to 12
+   after any option the player is given, so none can lower them, and
+   allocates by them: udp multiplies `fifo_size` by 188 with no check, up
+   to about 2 GiB. One budget, `STREAM_BUFFER_BYTES` = 200 MiB (mpv 0.42's
+   own default cache), bounds them at 1,115,506 and 139,810 (srt's counts
+   1,500 bytes a packet; with libsrt's own bookkeeping beside each, a full
+   buffer there is about 216 MiB, measured); a value past it, or not 1 to 12
    ASCII digits once decoded, refuses the channel -- never a rewrite of the
    address -- from every playlist, at the parse (counted: `N entries
    skipped: their addresses set the player's receive buffers (udp
@@ -3908,7 +3910,8 @@ Performance budget (10k channels):
    own and is not judged. Verified by calling the shipping predicate, the
    parse and `player_target` over the `streamBuffers` rows of
    tests/fixtures/destinations.json, and at the sink by the relay rig's
-   R30, which reads the ring's mapping in a real player.]**
+   R30, which reads the ring's mapping in a real player beside a control
+   on the same group with no size.]**
 4. Source URLs: `http`, `https`, `file` or absolute path only; local files must
    resolve to a regular file outside `/proc`, `/sys`, `/dev`; 64 MB cap;
    20 s network timeout; no redirects to other schemes (urllib default).

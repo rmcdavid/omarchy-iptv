@@ -1519,26 +1519,35 @@ requests and raise the batch.
      (docs/ARCHITECTURE-PLAYER.md 19.2 (a) and 20.9), not widened; by call
      and by reading, no name was looked up. The lesson: where a number
      stands for a service, say which transport, and ask it at every place
-     the number admits. Open beside it: D-SINK-130, D-SINK-131.]**
+     the number admits. Open beside it: D-SINK-130, D-SINK-131.
+     [2026-12-15: both fixed on dev (the daily run; the lead's calls J98
+     and J99), unreleased.]]**
      **[2026-12-15, D-SINK-127 (on dev, unreleased; the lead's calls J102
      to J117 under the owner's standing authority of 2026-11-09): what a
      stream address may ask the player to HOLD. FFmpeg reads a udp
      address's `fifo_size` and an srt address's `ffs` from its query,
-     ahead of every option the player is given (READ avio.c:432 then
-     454), and allocates by them: udp's ring is `fifo_size` x 188 bytes
-     with no check (READ n9.1 udp.c:715-741, 925-927), up to about 2 GiB,
-     mapped whole at open and resident as the stream writes it (measured
-     once by hand at 200,000 packets). One budget, `STREAM_BUFFER_BYTES`
+     after every option the player is given, so none can lower them (READ
+     avio.c:432 then 454), and allocates by them: udp's ring is
+     `fifo_size` x 188 bytes with no check (READ n9.1 udp.c:715-741,
+     925-927), up to about 2 GiB, mapped whole at open and resident as the
+     stream writes it (measured once by hand at 200,000 packets). One
+     budget, `STREAM_BUFFER_BYTES`
      = 200 MiB, mpv 0.42's own default cache, bounds them at 1,115,506 and
-     139,810 (x 1,500, the largest MSS); every such pair the address
-     carries, as FFmpeg reads the name, decoded once, must be 1 to 12
-     ASCII digits no larger, so `max`, `1e7`, `10M` and FFmpeg's other
-     expressions are refused, and a channel past it is refused, never
+     139,810 (x 1,500, the largest MSS; libsrt keeps about 117 bytes more
+     beside each packet it holds, so srt's full buffer is about 216 MiB,
+     measured); every such pair the address carries, under every spelling
+     FFmpeg reads as the name and some it does not, decoded once, must be
+     1 to 12 ASCII digits no larger, so `max`, `1e7`, `10M` and FFmpeg's
+     other expressions are refused, and a channel past it is refused, never
      rewritten (J102). From every playlist, a file and the LAN included,
      at the parse (reason `buffer`, counted in its own sentence, asked
      last and outside the parse's memo) and at play from a cache
      (`unsupported_scheme`, which holds an older cache; `DESTINATION_RULES`
      stays 6). A typed `--url` is the user's own and is not judged (PO-5).
+     An rtp channel is not judged by it: the udp address rtp builds is held
+     by D-SINK-87's name rule and the listening rule, which refuse a
+     `sources`, `block` or `localaddr` that would carry the option into it,
+     so relaxing either rule is a change to this bound.
      srt's `rcvbuf` is bounded through `ffs` only while FFmpeg sets the
      window first and libsrt clamps to it (READ libsrt.c:354 then 364,
      socketconfig.cpp:68-70, 146). The relay rig's R30 watches the ring in

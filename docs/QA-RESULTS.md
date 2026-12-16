@@ -46737,13 +46737,16 @@ process and 6 after the last.
 
 FFmpeg's udp protocol reads `fifo_size` from the address's query,
 multiplies it by 188 with no check and allocates the product for its
-receive ring (READ, n9.1 udp.c:715-741, 925-927); libsrt sizes its receive
-buffer and loss lists from the flight window FFmpeg hands it as `ffs`
-(READ, libsrt.c:354; core.cpp:5979-5982). Both numbers are the playlist's,
+receive ring (READ, n9.1 udp.c:715-741, 925-927); libsrt caps its receive
+buffer, and sizes its receive loss list, by the flight window FFmpeg hands
+it as `ffs` (READ, libsrt.c:354; core.cpp:5979, 5982; the send loss list,
+5981, is sized from the server's window, D-SINK-134). Both numbers are the
+playlist's,
 and the gate let both through. The board row said `fifo_size=1000000` was
 common in real playlists, so the gate could not refuse the name. The
-round's survey counted no size option of any kind in 13,957 public playlist
-entries (iptv-org and Free-TV) or in 242 ISP multicast lines (Init7); the
+round's survey counted no size option of any kind in 13,715 public playlist
+entries (iptv-org's 11,525 and Free-TV's 2,190) or in 242 ISP multicast
+lines (Init7); the
 value is common in ffmpeg command lines, whose reader is an encoder. The
 row carries the correction in a dated bracket.
 
@@ -46754,6 +46757,9 @@ row carries the correction in a dated bracket.
   `STREAM_BUFFER_UNITS` (bin/helper/01-core.py) holds (udp, fifo_size) at
   188 bytes and (srt, ffs) at 1,500, the largest MSS (READ libsrt.c:123), so
   the maxima are 1,115,506 and 139,810. They admit 1,000,000 and 2^20.
+  udp's is exact. srt's counts the packets' bytes alone: libsrt keeps about
+  117 bytes of its own beside each packet it holds, so a full receive
+  buffer at 139,810 is about 216 MiB (measured by the fix lane, below).
 - `stream_buffer_refused(scheme, params)` (bin/helper/02-sources.py) judges
   every pair `stream_params` reads whose name the table holds for the
   scheme: the value decoded once with `unquote_plus`, then 1 to 12
@@ -46774,8 +46780,10 @@ row carries the correction in a dated bracket.
   with `STREAM_BUFFER_REFUSAL`, "refused a stream whose address sets the
   player's receive buffer above 200 MiB, or not as a plain number; not
   played". So a cache written before the rule lists such a channel until
-  its next refresh and refuses it at play with the `Unsupported URL` card,
-  and `DESTINATION_RULES` stays 6 (J110, J117).
+  its next refresh and refuses it at play: with the `Unsupported URL` card
+  when it is the channel that starts the player, and with a line in the
+  shell's journal and no card as a change of channel while another plays
+  (D-PLY-42). `DESTINATION_RULES` stays 6 (J110, J117).
 - Every playlist, a file and the LAN included (J106). A typed `play --url`
   is not judged (J107): the check is in neither `is_stream_url` nor
   `stream_form_ok`, and `player_target`'s typed branch does not reach it.
@@ -46785,10 +46793,12 @@ row carries the correction in a dated bracket.
 
 ### The tests, red first
 
-tests/test_stream_buffers.py, new, 15 tests in five classes, over a new
-`streamBuffers` section of tests/fixtures/destinations.json (the budget,
-both maxima, the units, the three sentences and 51 rows, 34 refused, each
-with a note; joined by value, J116, the model mirrors no stream gate):
+tests/test_stream_buffers.py, new, 15 tests in five classes (16 since the
+fix lane, below), over a new `streamBuffers` section of
+tests/fixtures/destinations.json (the budget, both maxima, the units, the
+three sentences and 51 rows, 34 refused, each with a note; 54 and 36 since
+the fix lane, with 9 `otherRules` rows; joined by value, J116, the model
+mirrors no stream gate):
 the fixture against the helper's constants and sentences, and the README's
 numbers; the predicate over every row, and 5,000 digits without raising;
 the parse of every row from a remote, a LAN and a file playlist, the whole
@@ -46800,8 +46810,9 @@ one and many; play from three caches with a stated resolver, over the bound
 refused and never looked up, within it played with its query unchanged, a
 typed address of every row played and never asked, 5,000 digits from a
 cache refused without raising. Beside them, tests/test_parse_margin.py gains
-`test_the_receive_buffer_is_asked_after_every_other_rule` (eight lines
-another rule refuses keep that rule's reason, with and without the memo)
+`test_the_receive_buffer_is_asked_after_every_other_rule` (seven lines
+another rule refuses keep that rule's reason, with and without the memo,
+and the one only this rule refuses reads `buffer`)
 and two query tails in the memo's pool, and tests/test_reply_bounds.py the
 two buffer sentences, written out.
 
@@ -46825,7 +46836,7 @@ and runs the same 26 tests. Twenty-three mutants, none survived.
 | M1 | `<` for `<=` at the maximum | 4 | the within-bound play control |
 | M2 | only the first judged pair is asked | 4 | the predicate over the rows (`fifo_size=1&fifo_size=99999999`) |
 | M3 | only the last judged pair is asked | 4 | the same, the other order |
-| M4 | the value as written, not decoded | 4 | the `%31%30%30` row kept, `%31%31%31%35%35%30%37` refused |
+| M4 | the value as written, not decoded | 4 | the kept `%31%30%30` row (100) is refused; the refused `%31%31%31%35%35%30%37` row stays refused under M4 (undecoded, it is not digits) |
 | M5 | the names as written, not as `stream_params` reads them | 3 | `fifo%5Fsize`, `FIFO_SIZE`, `fifo_size%00x`, `%20fifo_size` |
 | M6 | `isdigit()` without `isascii()` | 4 | the fullwidth digits row |
 | M7 | the table read by name on every scheme | 4 | srt's `fifo_size` and udp's `ffs` kept rows |
@@ -46865,7 +46876,11 @@ ffmpeg sends MPEG-TS to the group from port 15012.
 - (b) `player start` on the channel at the bound plays; the player's
   largest anonymous mapping is at least 1,115,506 x 188 bytes and under
   twice that (215,957,504 bytes, 206.0 MiB, on this run; 209,715,200 on the
-  old helper's).
+  old helper's). [The fix lane, K-6 of the tests check: and a control
+  first, a start on the same group with no size, whose largest anonymous
+  mapping must be above zero and under the ring (134,705,152 bytes, 128.5
+  MiB, in the fix lane's whole run), so the size (b) reads is the ring's
+  and not one of the player's own.]
 - (c) The over-bound channel, put into the cache as one written before the
   rule, answers `unsupported_scheme` at `player start`, and the running
   player's `path` is still the channel at the bound, playing.
@@ -46874,12 +46889,13 @@ ffmpeg sends MPEG-TS to the group from port 15012.
   the typed number is the user's.
 
 `relay_rig.py --only R30` on the tree: 11 passed, 0 failed (the case's 9
-and the teardown's 2). On 3f97a97a's helper (`--tree` over the archive): 8
-passed, 3 failed: (a) the cache held the entry and the warnings were empty;
-(c) the start answered `ok`/`playing`, and the path then named the other
-channel. `relay-scenario.sh check-tree` on the tree: 318 passed, 0 failed
-(317 in the rig and the crash journal), 33 mpv and 33 relays started.
-`RELAY_SCENARIO_MIN` 309 -> 318.
+and the teardown's 2) [13 since the fix lane's control and its premise]. On
+3f97a97a's helper (`--tree` over the archive): 8 passed, 3 failed: (a) the
+cache held the entry and the warnings were empty; (c) the start answered
+`ok`/`playing`, and the path then named the other channel.
+`relay-scenario.sh check-tree` on the tree: 318 passed, 0 failed (317 in
+the rig and the crash journal), 33 mpv and 33 relays started.
+`RELAY_SCENARIO_MIN` 309 -> 318 [-> 320, the fix lane's run below].
 
 ### The ring's residency, measured once by hand
 
@@ -46887,13 +46903,16 @@ Inside `unshare -rn` with multicast routed to lo, ffprobe under gdb (fault
 signals stopped and not passed, then killed) and `prlimit --core=0`, read
 `udp://<group>?<query>&timeout=4000000&overrun_nonfatal=1` with
 `-show_packets`, while ffmpeg sent an 81,745,972-byte MPEG-TS clip (40
-Mbit/s) at its own rate with `-re`. Sampled every 2 s from /proc: the
+Mbit/s) at its own rate with `-re`. Sampled from /proc: the
 reader's VmRSS and the residency of each anonymous mapping of 1 MiB or more
-(smaps). The namespace's UDP counters read 62,303 datagrams of 1,316 bytes
-delivered per case (81,990,748 bytes), no receive-buffer errors. Load
-0.2-0.9.
+(smaps). The namespace's UDP counters read 62,303 datagrams delivered per
+case, sent with `pkt_size=1316` (so 62,303 x 1,316 = 81,990,748 bytes,
+derived, not counted), no receive-buffer errors. The samples fell about
+every 2.3 s (a 2 s sleep and the read); the one-minute load the runs
+printed read 0.58 and 0.35 around the first and 0.21 after the second, the
+one tabled.
 
-| Query | Ring mapping | Resident before | After 2 s | 4 s | 6 s | 8 s to the end | VmRSS before -> after |
+| Query | Ring mapping | Resident before | 1st sample | 2nd | 3rd | 4th to the end | VmRSS before -> after |
 |---|---|---|---|---|---|---|---|
 | none (the default, 28,672 packets) | 5,268 KiB | 4 KiB | 5,268 KiB | 5,268 | 5,268 | 5,268 | 44,864 -> 60,880 KiB |
 | `fifo_size=200000` | 36,720 KiB | 4 KiB | 13,616 KiB | 24,928 | 36,244 | 36,720 | 44,864 -> 92,332 KiB |
@@ -46964,4 +46983,178 @@ host's notifications Service.qml and its bindings, and is red the same, 11
 problems, on a `git archive` of 3f97a97a: omarchy 4.6.1-1 was installed on
 this machine at 16:55 on 2026-12-15, and the manifest was measured on
 4.6.0-1. `PY_TESTS_MIN` 3522 -> 3543. The crash journal read 6 before and
-after every run above.
+after every run above. [Not so, K-1 of the tests check and of the records
+check: that run read tests/test_stream_buffers.py while it was untracked,
+and the host-citation net reads only `git ls-files`, so it missed a second
+failure, the round's own. On the committed tree
+`test_host_citations.DocumentJoinCase.test_no_line_number_near_a_host_name_goes_unaccounted`
+is red: the README test's line named README.md, a host file's name, beside
+a `// 1048576`. The fix lane takes the number off that line (below).]
+
+### The three checks and the fix lane (2026-12-15)
+
+Three independent checks read and ran the build at 5dbb5904: the
+predicate, the tests, and the records and the sink. Their reports are kept
+with the round's evidence, beside the build lane's transcripts. The fix
+lane verified each finding itself before acting, on the same tree, with the
+same rules: every player and ffprobe inside `unshare -rn` on a scratch
+socket or none, literal addresses only, nothing looked up, gdb and
+`prlimit --core=0` around anything that could crash. The crash journal read
+6 before and after every run below. The ids are the checks' own, K-n with
+the check's name.
+
+Applied:
+
+- **Predicate K-1** (srt's bound is about 216 MiB, not 200), in part.
+  Reproduced inside `unshare -rn`: an ffmpeg SRT listener on 127.0.0.1:9000
+  sending rawvideo in nut, and an ffprobe caller under gdb with
+  `prlimit --core=0 --as=4294967296`. At
+  `ffs=139810&rcvbuf=2147483647&latency=60000000` the caller held 238,068
+  kB anonymous (RssAnon), flat from 2 s to the end; with the same query
+  without `rcvbuf` (the default buffer of 8,192 packets), 30,276 kB. That is
+  207,792 kB for 131,618 more packets, about 1,617 bytes a packet: the
+  1,500-byte buffer and libsrt's own bookkeeping beside it. So a full srt
+  buffer at the bound is about 216 MiB, 8% past the budget; udp's ring is
+  exact. J103's unit is kept as called (the lead's to change; the doubt is
+  in the lane's report, with 1,617 bytes giving 129,692, or 2^17); the
+  records now say the cost: the comment on `STREAM_BUFFER_UNITS`
+  (bin/helper/01-core.py, resealed), the README, ARCHITECTURE-PLAYER 19.1
+  and 19.2 (c), ARCHITECTURE section 8 and CLAUDE.md.
+- **Predicate K-2** (rtp's bound is D-SINK-87's name rule). A new
+  `otherRules` list in the fixture's `streamBuffers`, 9 rows: a size
+  option carried inside rtp's `sources` or `block`, encoded once, encoded
+  twice (`%2526`), two pairs in one entry, in the second entry of a list,
+  behind `sources%00x`, an encoded `&` with a raw `=`, inside rtp's
+  `localaddr`, and inside udp's own `sources`; each with the reason of the
+  rule that refuses it, `name` or `listener`. The rtp control became
+  `test_a_fifo_size_inside_another_option_stays_refused_by_that_options_rule`,
+  which runs every row through the predicate (not judged), the parse from
+  every playlist kind with and without the memo, and play from every cache
+  (`unsupported_scheme`, nothing looked up, never the buffer sentence; the
+  name rule's sentence for `name` rows). 19.2 (f) states that rtp's bound
+  IS those two rules.
+- **Predicate K-3 and tests K-7** (`0 <` decides nothing). Dropped:
+  `''.isdigit()` is False. The docstring counts three string tests and
+  says why plus as a space cannot change the verdict and is kept as
+  FFmpeg's reading. Resealed. The other equivalent mutant (`unquote` for
+  `unquote_plus`) is kept as written, with that sentence.
+- **Tests K-1 and records K-1** (the round's own red in the host-citation
+  net). Confirmed: `DocumentJoinCase` read `// 1048576` on the README
+  test's line, which names README.md, a host file's name. The budget's
+  words are now one module constant, `BUDGET_WORDS = "%d MiB" %
+  (FIXTURE["budget"] >> 20)`, away from any host name; `DocumentJoinCase`
+  is green. `HostPinCase` stays red, 11 lines, as on 3f97a97a (omarchy
+  4.6.1-1).
+- **Tests K-2** (no loopback playlist). A fourth playlist kind, a
+  loopback relay's (`http://127.0.0.1:34400/list.m3u`), and a fourth cache
+  (`lk.RELAY`): every row through the parse, the verb's sources and play.
+- **Tests K-3** (the play-time order untested).
+  `test_the_receive_buffer_is_asked_after_the_host_and_label_rules_at_play`,
+  over a cache from a public playlist: `srt://10.0.0.5:9000?ffs=139811`
+  answers `local_address` with the literal sentence,
+  `srt://cdn:9000?ffs=139811` `local_address` with the one-label sentence,
+  `srt://93.184.216.34:9000?ffs=139811` `unsupported_scheme` with the
+  buffer sentence, and nothing is looked up.
+- **Tests K-4** (the 12-character boundary). Rows `fifo_size=000001000000`
+  (12 characters, kept) and `fifo_size=0000001000000` (13, refused for its
+  length alone).
+- **Tests K-5** ("decoded once"). Row `fifo_size=%2531%2530%2530`, refused:
+  one decode reads `%31%30%30`, which is not digits.
+- **Tests K-6** (R30's (b) read an absolute size). R30 now lists the group
+  with no size too, and starts it first: it must play, and the player's
+  largest anonymous mapping must be above zero and under the ring
+  (134,705,152 bytes, 128.5 MiB, on the fix lane's whole run), before the
+  start at the bound must show the ring (209,715,200 bytes). A rig mutant
+  whose control asks `fifo_size=1115505` turns that check alone red (12
+  passed, 1 failed: 209,850,368 bytes). R30 alone: 13 passed on the tree,
+  10 passed and 3 failed on 3f97a97a's helper ((a) and both (c) checks).
+  `relay-scenario.sh check-tree`: 320 passed, 0 failed (319 in the rig and
+  the crash journal), 33 mpv and 33 relays; `RELAY_SCENARIO_MIN` 318 ->
+  320.
+- **Records K-2.** D-SINK-134's row: around 1e8 that is about 2.4 GB (it
+  said 3e8 and 3.6 GB, which its own formula makes 7.2 GB).
+- **Records K-3.** The survey: 13,715 public playlist entries (iptv-org's
+  11,525 and Free-TV's 2,190); 13,957 had counted Init7's 242 twice. Here
+  and in the D-SINK-127 row.
+- **Records K-4.** The rule-order test has seven lines another rule
+  refuses and one only this rule refuses.
+- **Records K-5.** The M4 row names the kept `%31%30%30` row only.
+- **Records K-6.** `ffs` caps the receive buffer and sizes the RECEIVE
+  loss list (core.cpp:5979, 5982); the send loss list (5981) is the
+  server's window. Here, 19.1, the shipped comment (resealed) and the test
+  module's docstring.
+- **Records K-7.** The card: `Unsupported URL` when the over-bound
+  channel is the one that starts the player; a change of channel into it
+  is refused with a journal line and no card (D-PLY-42). Here, in the
+  D-SINK-127 row and the decisions log; the README and 19.2 already said
+  so. The proposed CHANGELOG line is corrected in the lane's report.
+- **Records K-8.** (a) The address's query is read AFTER every option the
+  player is given, so none can lower it (CLAUDE.md, ARCHITECTURE section
+  8, 19.1). (b) The names are judged under every spelling FFmpeg reads as
+  the name and some it does not (CLAUDE.md, 19.1).
+- **Records K-9.** CLAUDE.md's D-SINK-126 bracket: D-SINK-130 and -131
+  were fixed on dev the same day (calls J98 and J99), unreleased.
+- **Records K-10.** The residency paragraph: the byte figure is datagrams
+  x 1,316, derived; the samples fell about every 2.3 s; the load quoted is
+  the one the runs printed.
+
+Rejected:
+
+- **Tests K-8** (written copies of the sentences and bounds). Each copy
+  fails loudly on a change, as the check itself says; R30's independent
+  copy is by design, test_reply_bounds writes every counted sentence out
+  as its house style, and the literals 1115507 and 139811 are inputs, not
+  expectations. No change.
+
+Every new or changed test, red first (rule 11). The three test modules
+(test_stream_buffers, test_parse_margin, test_reply_bounds; 57 tests on
+the tree, 56 on 5dbb5904) were run on three bases: the tree; the tree's
+helper with 5dbb5904's tests; and 3f97a97a's helper with the tree's tests
+and README.
+
+| Mutant | The decision broken | 5dbb5904's tests | The tree's tests |
+|---|---|---|---|
+| none | | 0 red | 0 red |
+| KM41 | a loopback playlist exempt at the parse | 0 | 2 tests (37 failures) |
+| KM42 | a loopback playlist exempt at play | 0 | 2 |
+| KM33 | the play check before the label rule | 0 | 1, the play-time order test |
+| KM40 | the play check before the host rule | 0 | 1, the same |
+| KM07 | the length `<` 12 | 0 | 4 (13 failures) |
+| KM08 | the length `<=` 13 | 0 | 4 (13 failures) |
+| KM13 | the value decoded twice | 0 | 4 (13 failures) |
+| KML | `localaddr` dropped from the listening names | 0 | 1, the `otherRules` test |
+| M22 | the query reading's refusal dropped | 4 (7 failures) | 4 (11 failures), the `otherRules` test among them |
+
+On 3f97a97a's helper the tree's tests are 14 red of 57, failures=167, the
+play-time order test among them (its third address played). One mutant
+is equivalent and was not counted: the play check before the remote-scheme
+rule, which refuses only mms and mmsh, neither in the table.
+
+Siblings (rule 15), searched again for the fix lane's changes: every
+caller of `stream_buffer_refused` (the parse and `player_target`'s cached
+branch, the only two), every playlist kind the tests can make (public,
+LAN, loopback, file), and every option rtp writes into the udp address it
+builds (READ rtpproto.c:188-207 in the read round's excerpt). Cleared: no
+other caller; no other kind; and of rtp's options only the host (the
+authority, held by the name rule), `sources`, `block` and `localaddr` are
+written as text, the rest as numbers (`%d`), so none of them can carry a
+pair.
+
+Checks run by name, each green: `split-helper.py --check` (after
+`--seal`), `split-model.mjs --check`, `split-service.py --check`,
+`build_stamps.py --check`, `check-defect-ledger.py`,
+`check-board-staleness.py`, `release.py check`, `check-mpv-options.py`,
+`check-helper-regex.py` (80 calls, as before), `check-trim-shapes.py`,
+`check-readme-notices.py`, `check-sr-register.py`,
+`check-double-encoding.py`, `check-marketplace-capabilities.py`, and the
+ASCII, control-byte, private-id and dev-path scans over every changed
+file; `test_host_citations`: 45 tests, `HostPinCase` alone red, as on
+3f97a97a. `node tests/Model.test.js`: 4541 checks, 0 failures (it reads
+the shared fixture; no model file changed). test_destinations and the
+three modules above: 120 tests, OK. The whole python suite under the heavy
+lock: 3544 tests, 1 skipped, 2 failures: `HostPinCase`, and
+`test_redaction_cost.MarkBudgetTests.test_the_cost_does_not_square_when_the_input_doubles`,
+a timing check (`redact_urls` 2.72 ms -> 24.14 ms for a doubled input,
+late in a 17-minute run) of code this round does not touch, green alone
+six times of six under the same lock. `PY_TESTS_MIN` 3543 -> 3544 (the
+loader's count on the tree).

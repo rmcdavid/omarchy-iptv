@@ -5422,41 +5422,51 @@ what it lets into channels.json and what it lets through `player_target`.
   2026-11-09), from EVERY playlist, at parse time AND at play time.**
   FFmpeg's udp protocol reads `fifo_size` from the address's query and
   allocates that many 188-byte packets for its receive ring with no check
-  (READ n9.1 udp.c:715-741, 925-927), and libsrt sizes its receive buffer
-  and loss lists from the flight window FFmpeg hands it as `ffs` (READ
-  libsrt.c:354; core.cpp:5979-5982). The address's query beats any
-  dictionary value (READ avio.c:432 then 454), so no player option can
-  lower either: the gate is the only place to bound them. One budget,
-  `STREAM_BUFFER_BYTES` = 200 MiB, mpv 0.42's own default demuxer cache
-  (150 MiB ahead and 50 behind, READ demux.c:141-142), bounds `fifo_size`
-  at 1,115,506 and `ffs` at 139,810 (x 1,500, the largest MSS, READ
-  libsrt.c:123), held in `STREAM_BUFFER_UNITS` for those two (scheme,
-  name) pairs alone (bin/helper/01-core.py). `stream_buffer_refused`
-  (bin/helper/02-sources.py) judges every pair of those names that
-  `stream_params` reads, as FFmpeg reads them (after the first `?`, a
-  decoded NUL ending the name), each value decoded once with plus as a
-  space and held to 1 to 12 ASCII digits no larger than the maximum, so
-  every expression FFmpeg's option reader would take (`max`, `default`,
-  `1e7`, `10M`, `1Gi`, `2^24`, `0x..`, a sign; READ opt.c:486-500) is
-  refused: stricter than FFmpeg, never looser, and refused rather than
-  rewritten (J102). At parse time it is asked last in
-  `stream_entry_refusal`, outside the (scheme, netloc) memo, only when no
-  other rule refused the line: reason `buffer`, counted as `N entries
-  skipped: their addresses set the player's receive buffers (udp fifo_size
-  or srt ffs) above 200 MiB, or not as plain numbers`. At play time it is
-  asked in `player_target`'s cached branch after the label rule and before
-  the lookup and the pin, answering `unsupported_scheme` with
+  (READ n9.1 udp.c:715-741, 925-927), and libsrt caps its receive buffer,
+  and sizes its receive loss list, by the flight window FFmpeg hands it as
+  `ffs` (READ libsrt.c:354; core.cpp:5979, 5982; the send loss list, 5981,
+  is sized from the SERVER's window, (d) of 19.2). The address's query is
+  read after any dictionary value (READ avio.c:432 then 454), so no player
+  option can lower either: the gate is the only place to bound them. One
+  budget, `STREAM_BUFFER_BYTES` = 200 MiB, mpv 0.42's own default demuxer
+  cache (150 MiB ahead and 50 behind, READ demux.c:141-142), bounds
+  `fifo_size` at 1,115,506 and `ffs` at 139,810 (x 1,500, the largest MSS,
+  READ libsrt.c:123), held in `STREAM_BUFFER_UNITS` for those two (scheme,
+  name) pairs alone (bin/helper/01-core.py). udp's maximum is exact: the
+  ring is `fifo_size` x 188 bytes. srt's counts the packets' bytes alone:
+  libsrt keeps about 117 bytes of its own beside each packet it holds, so
+  a full receive buffer at 139,810 is about 216 MiB, 8% past the budget
+  (MEASURED by the fix lane, 2026-12-15: an ffprobe caller held 238,068 kB
+  anonymous at `ffs=139810` with `rcvbuf` past it, against 30,276 kB with
+  the default 8,192-packet buffer, 1,617 bytes for each of the 131,618
+  more packets). `stream_buffer_refused` (bin/helper/02-sources.py) judges
+  every pair of those names that `stream_params` reads, under every
+  spelling FFmpeg reads as those names and some it does not (after the
+  first `?`, a decoded NUL ending the name; trimmed and case-folded, which
+  FFmpeg does not do), each value decoded once with plus as a space and
+  held to 1 to 12 ASCII digits no larger than the maximum, so every
+  expression FFmpeg's option reader would take (`max`, `default`, `1e7`,
+  `10M`, `1Gi`, `2^24`, `0x..`, a sign; READ opt.c:486-500) is refused:
+  stricter than FFmpeg, never looser, and refused rather than rewritten
+  (J102). At parse time it is asked last in `stream_entry_refusal`,
+  outside the (scheme, netloc) memo, only when no other rule refused the
+  line: reason `buffer`, counted as `N entries skipped: their addresses
+  set the player's receive buffers (udp fifo_size or srt ffs) above 200
+  MiB, or not as plain numbers`. At play time it is asked in
+  `player_target`'s cached branch after the label rule and before the
+  lookup and the pin, answering `unsupported_scheme` with
   `STREAM_BUFFER_REFUSAL`, which is what holds a cache written before it
-  (`DESTINATION_RULES` stays 6, J110). A local playlist is held too (J106):
-  the number is the provider's however the list arrives, and the harm is
-  to this machine, as with a listening form. A typed `--url` is not judged
-  (J107, PO-5): the check is in neither `is_stream_url` nor
+  (`DESTINATION_RULES` stays 6, J110). A local playlist is held too
+  (J106): the number is the provider's however the list arrives, and the
+  harm is to this machine, as with a listening form. A typed `--url` is
+  not judged (J107, PO-5): the check is in neither `is_stream_url` nor
   `stream_form_ok`. Observed by the relay rig's R30 (udp): the channel at
-  the bound plays with its 200 MiB ring mapped, the one over it is skipped
-  at the parse and refused from a cache, and a typed address asking twice
-  the bound plays. Cost: a playlist, a file of the user's own included,
-  can no longer ask for a ring past 200 MiB; the README says to lower or
-  remove the number.
+  the bound plays with its 200 MiB ring mapped, where a control on the
+  same group with no size holds no mapping that large, the one over it is
+  skipped at the parse and refused from a cache, and a typed address
+  asking twice the bound plays. Cost: a playlist, a file of the user's own
+  included, can no longer ask for a ring past 200 MiB; the README says to
+  lower or remove the number.
 
 **[2026-10-29, lane-p1b: the player now closes what the gate cannot reach
 of the nested route, the paste and the drop, and a server's own SDP answer.]**
@@ -5634,31 +5644,38 @@ one, made FFmpeg open listeners the protocol list had to admit.
   the helper did not load the channel's per-file headers (D-SINK-63, pinned
   off, 4.11).]**
 
-- **What the receive-buffer bound does not hold (D-SINK-127, 2026-12-15).**
-  (a) A typed `--url` is the user's own and is not judged (PO-5): R30
-  plays one asking 400 MiB. (b) A channel list saved before the rule lists
-  an over-bound channel until its next refresh; it is refused at every
-  play, with the `Unsupported URL` card when it starts the player and,
-  as a change of channel, untold but in the journal (D-PLY-42) (J117).
-  (c) srt's `rcvbuf` is not bounded by name: libsrt clamps its packet
-  count to the flight window, and FFmpeg sets that window (`ffs`) before
-  it (READ libsrt.c:354 then 364; socketconfig.cpp:68-70, 146), so it
-  holds at most 139,810 packets of at most 1,500 bytes. That rests on
-  FFmpeg's order and libsrt's clamp, and an update of either is read for
-  it again. (d) An srt SERVER's handshake answer sizes the caller's send
-  loss list from the server's own flight window (READ core.cpp:4976,
-  5981): not a number in the address, so no gate reaches it (D-SINK-134,
-  open; J112). (e) Within the bound the ring is still the playlist's to
-  fill: it is mapped whole at open and becomes resident as the stream
-  writes it, 200 MiB after 200 MiB of stream at the bound (measured once
-  by hand at 200,000 packets: QA-RESULTS "D-SINK-127"). No memory limit is
-  put on the player (J112): an address-space limit breaks a GPU driver's
-  reservations, and a service-manager scope is what the marketplace's
-  scanner reads as a capability. (f) An rtp channel is not judged by the
-  rule: FFmpeg writes `fifo_size=0` into the udp address it builds and
-  appends `sources` and `block` after it (READ rtpproto.c:201-207), and an
-  entry that would smuggle a `&fifo_size=` past it needs a `&` and a `=`
-  in a host name, which D-SINK-87's name rule refuses.
+- **What the receive-buffer bound does not hold (D-SINK-127,
+  2026-12-15).** (a) A typed `--url` is the user's own and is not judged
+  (PO-5): R30 plays one asking 400 MiB. (b) A channel list saved before
+  the rule lists an over-bound channel until its next refresh; it is
+  refused at every play, with the `Unsupported URL` card when it starts
+  the player and, as a change of channel, untold but in the journal
+  (D-PLY-42) (J117). (c) srt's `rcvbuf` is not bounded by name: libsrt
+  clamps its packet count to the flight window, and FFmpeg sets that
+  window (`ffs`) before it (READ libsrt.c:354 then 364;
+  socketconfig.cpp:68-70, 146), so it holds at most 139,810 packets of at
+  most 1,500 bytes, about 216 MiB with libsrt's own bookkeeping (19.1).
+  That rests on FFmpeg's order and libsrt's clamp, and an update of either
+  is read for it again. (d) An srt SERVER's handshake answer sizes the
+  caller's send loss list from the server's own flight window (READ
+  core.cpp:4976, 5981): not a number in the address, so no gate reaches it
+  (D-SINK-134, open; J112). (e) Within the bound the ring is still the
+  playlist's to fill: it is mapped whole at open and becomes resident as
+  the stream writes it, 200 MiB after 200 MiB of stream at the bound
+  (measured once by hand at 200,000 packets: QA-RESULTS "D-SINK-127"). No
+  memory limit is put on the player (J112): an address-space limit breaks
+  a GPU driver's reservations, and a service-manager scope is what the
+  marketplace's scanner reads as a capability. (f) An rtp channel is not
+  judged by the rule: FFmpeg writes `fifo_size=0` into the udp address it
+  builds and appends `sources`, `block` and `localaddr` after it (READ
+  rtpproto.c:201-207), and an entry that would smuggle a `&fifo_size=`
+  past it needs a `&` and a `=` in a host name, which D-SINK-87's name
+  rule refuses (in rtp's reading, decoded once, and in udp's, decoded
+  twice), while `localaddr` is a listening form under any value. So rtp's
+  bound IS those two rules: a change that lets a `&` or a `=` into a
+  source entry, or `localaddr` past the listening rule, is a change to
+  this bound too, and the fixture's `otherRules` rows (19.3) go red for
+  it.
 
 ### 19.3 The fixture
 
@@ -5672,10 +5689,14 @@ play's one, and vectors the shipping `stream_entry_refusal` runs
 (tests/test_relay_player.py; 20.5).]**
 **[2026-12-15, D-SINK-127: and `streamBuffers`, the python suite's alone
 (the model mirrors no stream gate, J116): the budget, the units and both
-maxima, the parse's two sentences and play's one, and 51 address rows,
+maxima, the parse's two sentences and play's one, and 54 address rows,
 each with its verdict and a note, which tests/test_stream_buffers.py runs
-through the predicate, the parse from three kinds of playlist, the shipping
-`playlist` verb and play from three caches.]**
+through the predicate, the parse from four kinds of playlist (public, LAN,
+a loopback relay's, a file), the shipping `playlist` verb and play from
+four caches; and 9 `otherRules` rows, a size option carried inside rtp's
+`sources`, `block` or `localaddr` (and one inside udp's `sources`), each
+with the reason of the rule that refuses it, `name` or `listener`, at the
+parse from every playlist and at play from every cache.]**
 
 ## 20. The relay (D-SINK-102, 2026-11-14)
 
