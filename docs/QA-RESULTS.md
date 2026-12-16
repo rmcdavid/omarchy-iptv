@@ -47198,3 +47198,55 @@ function, then down by the new function's length, then up by what
 and kept its pattern; none fell inside changed text. The manifest's
 `host` now reads 4.6.1-1, and the contract carries two dated brackets.
 `test_host_citations` after the move: 45 tests, OK.
+
+## D-SRC-90 and F-HARNESS-157: the migration's notices wait for its write (2026-12-16)
+
+The daily run of 2026-12-16; the lead's call J119 under the owner's standing
+authority of 2026-11-09.
+
+**D-SRC-90.** Every notice `adoptActive` sends for the bar entry's migration
+now goes through `reportMigrationInput` (Service-sources.js): while the
+landed state carries no migration marker it is owed, in order and once per
+setting and reason, and `tellOwedMigrationInputs` tells it when a landed save
+or a foreign file read carries the marker; a hold of the migration
+(`merged.migrationHeld`) drops what is owed. Four service checks through
+Service.qml, `D-SRC-90 (lag host)` and `(echo host)`, two each:
+
+- the race (the migration's save failing, a foreign write filling Sources,
+  then a favourite): the user is told `playlistUrl:full` alone, no `Bar
+  setting moved` body; after a removal the retry tells its own `kept`
+  (`kept-parked` on the echoing host, D-DOC-51's words) and the marker lands;
+- the ordinary failing save: nothing told while it fails, `playlistUrl:kept`
+  told once when a later save lands, and not again on the next.
+
+Seen red: all four on 45150a0d (the old service, the new test copied in).
+Mutant: without the tell after the last landed save, the four go red and so
+do 20 existing migration checks (D-SRC-82 T19, D-SRC-85, D-SRC-86, D-DOC-51,
+R21e, R29d). The R29d / D-SRC-91 check's first reading changed from the
+playlist's `kept` to nothing while the migration's write is in the air; its
+final reading is unchanged. Three key-scenario mutation patches
+(r25a-keep-landed, r25b-silent-drop, r25d-a5-base-not-moved) were re-made on
+the moved context as the same one-line decisions. Rule 15: every migration
+notice is sent from `adoptActive`, the retry after a removal included; the
+one other sender, `reconcile`'s `retired` report, runs only once the marker
+has landed.
+
+**F-HARNESS-157.** The full gate on b79e7ac7 went red at clip-scenario's
+P7 alone: `editable.qml before/peak/growth MB: 252 261 8` against a band of
+less than 8 MB. Three runs of `clip-scenario.sh check-tree` on the same tree
+straight after, each in its own headless cage under the heavy lock:
+
+| run | read-only | editable | no field | pasting (control) | P7 |
+|---|---|---|---|---|---|
+| gate | +3 | +8 | +3 | +89 | FAIL |
+| 1 | +3 | +4 | +3 | +82 | PASS |
+| 2 | +3 | +4 | +3 | +73 | PASS |
+| 3 | +3 | +4 | +3 | +86 | PASS |
+
+qt6-base 6.12.1-1, as recorded for D-HOST-19 (+4 and +5). The crash journal
+read 6 before and after.
+
+The gate itself now needs about 32 minutes on this machine (node 5.5, python
+17), past the 1,500 s bound the daily run's brief gives it: two runs of this
+round were cut at the harness predicates by that bound, and the one that
+finished took a bound of 3,000 s.

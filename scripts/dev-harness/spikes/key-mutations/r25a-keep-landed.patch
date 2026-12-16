@@ -1,11 +1,11 @@
 diff --git a/Service.qml b/Service.qml
-index 0000000..0000000 100644
+index 0a664ebe..a9ac762d 100644
 --- a/Service.qml
 +++ b/Service.qml
-@@ -6886,7 +6886,7 @@
-           root.stateSaveFailed = false
+@@ -3352,7 +3352,7 @@ Item {
            root.statePrivateTold = ""         // D-STATE-11: the episode is over
            root.landedState = root.lastSaveState   // R21a: what the disk holds now, the marker included
+           root.tellOwedMigrationInputs()          // D-SRC-90: the migration's notices are true now
 -          root.recentSaves = []                   // R25a: nothing in flight, so no later reload is an echo
 +          // MUTATION (lane A, round 15): the record is not cleared when a save lands (the eight-text record)
            // R27a: a save held for this write now reads, from a turn of its own.

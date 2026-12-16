@@ -1,8 +1,8 @@
 diff --git a/Service.qml b/Service.qml
-index 8114630..061011a 100644
+index 0a664ebe..129aa379 100644
 --- a/Service.qml
 +++ b/Service.qml
-@@ -2557,7 +2557,7 @@ Item {
+@@ -2258,7 +2258,7 @@ Item {
      // user told once for the whole merge.
      var drops = Model.mergeDropLines(merged.dropped)
      for (var j = 0; j < drops.length; j++) console.warn("omarchy-iptv: " + drops[j])
@@ -10,4 +10,4 @@ index 8114630..061011a 100644
 +    // MUTATION (lane A, round 15): the drop is not told
      root.landedState = theirs
      root.userState = merged.state
-     // D-SRC-43: the merge equals the other program's file and nothing of
+     root.tellOwedMigrationInputs()   // D-SRC-90: their file may carry our marker
