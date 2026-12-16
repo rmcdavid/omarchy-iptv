@@ -2075,7 +2075,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4525}
 # test_parse_margin's rule-order test. Thirteen of the sixteen are red on
 # 3f97a97a's helper; the other three are controls, each red on a mutant of
 # its decision (the D-SINK-127 section of docs/QA-RESULTS.md).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3543}
+# 3543 -> 3544 the same day (D-SINK-127, the fix lane after the round's
+# three checks): tests/test_stream_buffers.py's play-time order test, the
+# buffer asked after the host and label rules from a cache, red on
+# 3f97a97a's helper and on the check moved before either rule; counted
+# with the loader on the tree.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3544}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
@@ -2324,7 +2329,14 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # plays with a 400 MiB ring. R30 alone: 11 passed on the tree; 8 passed, 3
 # failed with 3f97a97a's helper (the entry kept, the start played it, the
 # path moved). The tree 318 passed.
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-318}
+# 318 -> 320 the same day (D-SINK-127, the fix lane, K-6 of the tests
+# check): R30 first starts the same group with no size, which plays, and
+# whose largest anonymous mapping is above zero and under the ring, so the
+# size (b) reads is the ring's and not one of the player's own. R30 alone:
+# 13 passed on the tree; 10 passed, 3 failed with 3f97a97a's helper; the
+# control set to fifo_size=1115505 turns only the control red. The tree
+# 320 passed.
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-320}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
