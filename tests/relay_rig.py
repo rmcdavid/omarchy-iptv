@@ -53,14 +53,15 @@ Servers (threads of this process, so nothing of theirs outlives it):
                                    NUMBER, bound while R29 runs, which answers
                                    nothing and counts every datagram
 
-Senders (R27 only, started when it begins and stopped when it ends; every
-address a multicast literal on this namespace's loopback):
+Senders (R27 and R30, each started when its case begins and stopped when it
+ends; every address a multicast literal on this namespace's loopback):
   udp     ffmpeg, MPEG-TS to udp://239.255.0.1:5004 from port 15004
   rtp     ffmpeg, rtp_mpegts to rtp://239.255.0.2:5006 from port 15006, its
           RTCP sender reports to port 5007 from port 15007
   ext     a thread of this process: each of rtp's datagrams sent on to
           239.255.0.3:5008 from port 15008 with a header extension added
           (first byte 0x90, a 0x47 in the extension)
+  r30     ffmpeg, MPEG-TS to udp://239.255.0.5:5012 from port 15012 (R30)
 
 Checks, each asserting the FIXED behaviour (relay-scenario.sh --baseline
 9e006be reds R1..R8, R10, R11 and the relay-only checks; the controls stay
@@ -299,9 +300,32 @@ green):
        for an address a name answers is held by call, with a stated
        resolver (tests/test_stream_transport.py), because nothing here
        looks a name up (the settle of the round's recheck, J36).
+  R30  D-SINK-127 (2026-12-15; the lead's calls J102 to J117 under the
+       owner's standing authority of 2026-11-09): the receive buffer a udp
+       channel's address asks for. FFmpeg's udp protocol multiplies the
+       address's `fifo_size` by 188 and allocates the product, and the
+       helper now refuses one over 1,115,506 (200 MiB), or not written as
+       plain digits, from every playlist, at the parse and at play; a typed
+       `play --url` is the user's own and is not judged. A public playlist
+       lists the same multicast channel at the bound and one over it: (a)
+       the helper's `playlist` keeps the first and skips the second,
+       counting it in its own sentence. With ffmpeg sending MPEG-TS to the
+       group, (b) the helper's `player start` on the channel at the bound
+       plays, and the player's largest anonymous mapping (/proc/<pid>/maps)
+       is at least 1,115,506 x 188 bytes and under twice that: the ring the
+       number asks for, observed in the player. (c) The over-bound channel
+       is put into the cache, as one written before the rule holds it, and
+       a `player start` on it answers unsupported_scheme while the player
+       plays on, its `path` unchanged. (d) The helper's `play --url` of the
+       same group asking twice the bound plays, and the largest anonymous
+       mapping is then at least twice the bound's ring and under four
+       times it: the typed number is the user's. With a helper from before
+       the rule, (a) keeps the entry and (c) starts it. It speaks for the
+       mpv and FFmpeg installed where it runs; whether the ring becomes
+       resident as the stream fills it is measured by hand, not here.
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-       [--only R26|R27|R28|R29]   that case alone, for work on it: the
+       [--only R26|R27|R28|R29|R30]   that case alone, for work on it: the
                       scenario never passes it, and its count is far below
                       the gate's floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
@@ -360,6 +384,21 @@ R29_SRT = "srt://%s:%d" % (LO_IP, PORTS["lpl"])
 R29_HTTP_NAME, R29_SRT_NAME = "R29 http on the list's port", "R29 srt on the list's port number"
 R29_SENTENCE = "1 entry skipped: a stream address on this machine that is not the playlist's own server"
 R29_ARRIVE_S, R29_QUIET_S = 3.0, 6.0
+# R30 (D-SINK-127): a multicast group of this namespace's loopback and its
+# sender's own port; the bound the rule holds udp's fifo_size to (200 MiB
+# over 188 bytes a packet, written out here, never read from the helper);
+# the public playlist's two entries, at the bound and one over it, a typed
+# address asking twice the bound, and the sentence the parse counts the
+# skipped entry in.
+R30_GROUP = ("239.255.0.5", 5012)
+R30_SENDER_PORT = 15012
+R30_MAX, R30_UNIT = 1115506, 188
+R30_AT = "udp://%s:%d?fifo_size=%d" % (R30_GROUP + (R30_MAX,))
+R30_OVER = "udp://%s:%d?fifo_size=%d" % (R30_GROUP + (R30_MAX + 1,))
+R30_TYPED = "udp://%s:%d?fifo_size=%d" % (R30_GROUP + (2 * R30_MAX,))
+R30_AT_NAME, R30_OVER_NAME = "R30 udp at the bound", "R30 udp one over the bound"
+R30_SENTENCE = ("1 entry skipped: its address sets the player's receive buffer (udp fifo_size or srt ffs) above "
+                "200 MiB, or not as a plain number")
 KEY_HEX = "00112233445566778899aabbccddeeff"
 IV_HEX = "0f0e0d0c0b0a09080706050403020100"
 SKIP = 77
@@ -917,6 +956,10 @@ def routes(names: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
     r29_list = "#EXTM3U\n#EXTINF:-1,%s\n%s/r29/stream.ts\n#EXTINF:-1,%s\n%s\n" % (
         R29_HTTP_NAME, LPL, R29_SRT_NAME, R29_SRT)
     R["lpl", "/r29/list.m3u"] = (200, [("Content-Type", "audio/x-mpegurl")], r29_list.encode())
+    # R30 (D-SINK-127): a public list of its own, a udp channel at the
+    # receive-buffer bound and the same one over it.
+    r30_list = "#EXTM3U\n#EXTINF:-1,%s\n%s\n#EXTINF:-1,%s\n%s\n" % (R30_AT_NAME, R30_AT, R30_OVER_NAME, R30_OVER)
+    R["pub", "/r30/list.m3u"] = (200, [("Content-Type", "audio/x-mpegurl")], r30_list.encode())
     # R27 (D-HOST-23): multicast channels of the public playlist.
     chan("R27 udp", "udp://%s:%d" % R27_UDP)
     chan("R27 rtp", "rtp://%s:%d" % R27_RTP)
@@ -1402,7 +1445,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
-    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29"))
+    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29", "R30"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1443,6 +1486,8 @@ def main() -> int:
             r28(rig)
         elif opts.only == "R29":
             r29(rig)
+        elif opts.only == "R30":
+            r30(rig)
         else:
             cases(rig, playlists)
     finally:
@@ -1797,6 +1842,9 @@ def f_gate_37_cases(rig: Rig) -> None:
     # R29 (D-SINK-126, J32): a loopback playlist's srt channel on its own
     # port number, observed at a UDP socket there.
     r29(rig)
+    # R30 (D-SINK-127, J113): the receive buffer a udp channel's address
+    # asks for, observed in the player's own mappings.
+    r30(rig)
 
 
 class Account:
@@ -3133,6 +3181,130 @@ def r29(rig: Rig) -> None:
     finally:
         rig.stop()
         sink.stop()
+
+
+def largest_anonymous(pid: int) -> int:
+    """R30: the size in bytes of the largest mapping of `pid` that names no
+    file and no kernel region (/proc/<pid>/maps: five fields), 0 when the
+    file cannot be read."""
+    best = 0
+    try:
+        with open("/proc/%d/maps" % pid) as fh:
+            for line in fh:
+                fields = line.split()
+                if len(fields) != 5:
+                    continue
+                start, _, end = fields[0].partition("-")
+                best = max(best, int(end, 16) - int(start, 16))
+    except (OSError, ValueError):
+        return 0
+    return best
+
+
+def r30_mpv(rig: Rig) -> int:
+    """The one live mpv of this run, or 0."""
+    live = [pid for pid, what in rig.seen.items() if what == "mpv" and rig.ours(pid) == "mpv"]
+    return live[0] if len(live) == 1 else 0
+
+
+def r30(rig: Rig) -> None:
+    label = "R30 receive buffer"
+    ring = R30_MAX * R30_UNIT
+    mib = 1024 * 1024
+    done = [run(argv, timeout=10) for argv in (["ip", "link", "set", "lo", "multicast", "on"],
+                                               ["ip", "route", "replace", "224.0.0.0/4", "dev", "lo"])]
+    rig.check("%s premise: this namespace's loopback carries multicast (the flag is set and 224.0.0.0/4 routes"
+              " to it)" % label, all(d.returncode == 0 for d in done),
+              "; ".join(d.stderr.strip()[-120:] for d in done))
+
+    # (a) The parse of the public list.
+    reply, document = r29_parse(rig, "r30", PUB + "/r30/list.m3u")
+    channels = document.get("channels", []) if isinstance(document.get("channels"), list) else []
+    over = [c for c in channels if isinstance(c, dict) and c.get("url") == R30_OVER]
+    warnings = reply.get("warnings") if isinstance(reply.get("warnings"), list) else []
+    rig.check("%s premise: the playlist at %s/r30/list.m3u parsed as a public source, with its channel at the"
+              " bound" % (label, PUB),
+              code(reply) == "ok" and R30_AT_NAME in rig.ids["r30"] and document.get("sourceLocal") is False,
+              "got %s; sourceLocal %r; channels %r" % (code(reply), document.get("sourceLocal"), sorted(rig.ids["r30"])))
+    rig.check("%s (a): the parse skipped the entry one over the bound and counted it (%r)" % (label, R30_SENTENCE),
+              not over and R30_SENTENCE in warnings,
+              "the cache holds %d such channel(s); the warnings read %r" % (len(over), warnings))
+
+    clip = os.path.join(WWW, "r27.ts")
+    sender = None
+    try:
+        sender = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-re", "-i", clip,
+                                   "-map", "0", "-c", "copy", "-f", "mpegts",
+                                   "udp://%s:%d?pkt_size=1316&localport=%d" % (R30_GROUP + (R30_SENDER_PORT,))],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  preexec_fn=no_core)
+        # (b) The channel at the bound plays, and the ring is mapped.
+        started = rig.start("r30", R30_AT_NAME)
+        plays = first_state(started) == "playing" and rig.playing()
+        rig.check("%s (b): a start on the channel at the bound plays, with ffmpeg sending to the group" % label,
+                  plays, "got %s/%s" % (code(started), first_state(started)))
+        pid = r30_mpv(rig)
+        size = largest_anonymous(pid) if pid else 0
+        rig.check("%s (b): the player's largest anonymous mapping holds the ring the address asks for: at least"
+                  " %d x %d bytes and under twice that" % (label, R30_MAX, R30_UNIT),
+                  ring <= size < 2 * ring, "mpv %d; %d bytes" % (pid, size))
+        print("NOTE %s: at the bound, mpv %d's largest anonymous mapping is %d bytes (%.1f MiB; the ring %.1f MiB)"
+              % (label, pid, size, size / mib, ring / mib), flush=True)
+        ok, before = rig.ipc("get_property", "path")
+
+        # (c) The over-bound channel, as a cache written before the rule
+        # holds it: refused at the start, and the player plays on.
+        cache_file = os.path.join(rig.caches["r30"], "channels.json")
+        if R30_OVER_NAME not in rig.ids["r30"] and channels:
+            at = [c for c in channels if isinstance(c, dict) and c.get("url") == R30_AT]
+            if at:
+                planted = dict(at[0], url=R30_OVER, name=R30_OVER_NAME, id=str(at[0].get("id")) + "-over")
+                document["channels"] = channels + [planted]
+                if isinstance(document.get("count"), int):
+                    document["count"] = len(document["channels"])
+                with open(cache_file, "w") as fh:
+                    json.dump(document, fh)
+                rig.ids["r30"][R30_OVER_NAME] = planted["id"]
+        try:
+            with open(cache_file) as fh:
+                held = [c for c in json.load(fh).get("channels", []) if c.get("url") == R30_OVER]
+        except (OSError, ValueError, AttributeError):
+            held = []
+        rig.check("%s premise: the cache holds the channel one over the bound (%s)"
+                  % (label, "the parse kept it" if over else "put back"), len(held) == 1)
+        refusal = rig.start("r30", R30_OVER_NAME)
+        ok2, after = rig.ipc("get_property", "path")
+        rig.check("%s (c): the start on that cached channel answered unsupported_scheme" % label,
+                  code(refusal) == "unsupported_scheme", "got %s/%s" % (code(refusal), first_state(refusal)))
+        rig.check("%s (c): the running player's path is unchanged, the channel at the bound, and it plays on" % label,
+                  ok and ok2 and before == after == R30_AT and rig.playing(),
+                  "path %s before, %s after" % ("the bound's" if before == R30_AT else "another",
+                                                "the bound's" if after == R30_AT else "another"))
+
+        # (d) A typed address asking twice the bound is the user's own.
+        _, typed, _ = rig.helper_run(["play", "--socket", rig.sock, "--url", R30_TYPED])
+        plays = code(typed) == "ok" and rig.playing()
+        ok3, path = rig.ipc("get_property", "path")
+        pid = r30_mpv(rig)
+        wait_until(lambda: largest_anonymous(pid) >= 2 * ring, 5)
+        size = largest_anonymous(pid) if pid else 0
+        rig.check("%s (d): the helper's play of a typed --url asking twice the bound plays, and the player's largest"
+                  " anonymous mapping is then at least %d x %d bytes and under four times the bound's ring"
+                  % (label, 2 * R30_MAX, R30_UNIT),
+                  plays and ok3 and path == R30_TYPED and 2 * ring <= size < 4 * ring,
+                  "the play answered %s; path %s; mpv %d; %d bytes"
+                  % (code(typed), "the typed one" if path == R30_TYPED else "another", pid, size))
+        print("NOTE %s: typed at twice the bound, mpv %d's largest anonymous mapping is %d bytes (%.1f MiB)"
+              % (label, pid, size, size / mib), flush=True)
+    finally:
+        rig.stop()
+        if sender is not None:
+            sender.terminate()
+            try:
+                sender.wait(5)
+            except subprocess.TimeoutExpired:
+                sender.kill()
+                sender.wait(5)
 
 
 def r22(rig: Rig, label: str, extra: tuple) -> None:

@@ -2313,7 +2313,18 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # alone: 14 passed on the tree; 11 passed, 3 failed with 0364730a's helper
 # (the entry kept, the start not refused, 12 handshakes arrived). The tree
 # 309 passed, twice.
-RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-309}
+# 309 -> 318 on 2026-12-15 (D-SINK-127, the build lane, the lead's call
+# J113): R30's nine, the receive-buffer bound at the sink. Multicast on the
+# rig's loopback (the premise); a public playlist of its own parsed with
+# its udp channel at the bound; the parse skipped the same channel one
+# over the bound and counted it; ffmpeg sending, the start at the bound
+# plays and the player maps the 200 MiB ring; the over-bound channel is
+# back in the cache; the start on it answers unsupported_scheme; the
+# player plays on at its old path; a typed --url asking twice the bound
+# plays with a 400 MiB ring. R30 alone: 11 passed on the tree; 8 passed, 3
+# failed with 3f97a97a's helper (the entry kept, the start played it, the
+# path moved). The tree 318 passed.
+RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-318}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
