@@ -276,6 +276,9 @@ ADDRESS_CLASSES = ("global", "loopback", "private", "shared", "link-local",
 # its next swap, and each shows its old cache until that refetch lands -- or,
 # if it fails, until a later one succeeds (Model.cacheBeforeDestinationRules,
 # read by Service.qml's applyFreshness for the active cache only).
+# D-SINK-127's receive-buffer bound (2026-12-15) leaves it at 6, as D-SINK-126
+# and D-SINK-129 did: player_target refuses such a cached channel at every
+# play, so an older cache lists it until its next refresh and plays nothing.
 DESTINATION_RULES = 6
 # The same for a guide window (its meta line's `guideRules`): 1 is the fold
 # that keeps a URL's run whole (D-SINK-79: a window written before it can hold
@@ -403,6 +406,39 @@ PARSE_REMOTE_SCHEME_ONE = ("%d entry skipped: an mms or mmsh stream, whose conne
                            "from a playlist that is not on this machine or a local network")
 PARSE_REMOTE_SCHEME_MANY = ("%d entries skipped: mms or mmsh streams, whose connections nothing here can judge, "
                             "from a playlist that is not on this machine or a local network")
+# D-SINK-127 (2026-12-15; the lead's calls J102 to J117 under the owner's
+# standing authority of 2026-11-09): the receive buffer a channel's address
+# may ask the player for. FFmpeg's udp protocol reads `fifo_size` off the
+# address's query, multiplies it by 188 with no check and allocates the
+# product (n9.1 udp.c:715-741, 925-927), and libsrt sizes its receive
+# buffer and loss lists from srt's `ffs`, the flight window, in packets of
+# up to 1,500 bytes (libsrt.c:123, 354; libsrt 1.5.7 core.cpp:5979-5982).
+# No mpv option can lower either: the address's query is read after every
+# dictionary option (avio.c:432 then 454). One budget bounds both, mpv
+# 0.42.0's own default demuxer cache, 150 MiB ahead plus 50 MiB behind
+# (demux.c:141-142), so a playlist can at most double what the player
+# already budgets; each option's maximum is the budget over what one unit
+# costs. srt's `rcvbuf` needs no bound of its own: libsrt clamps it to the
+# flight window as that stands when it is set, and FFmpeg sets the window
+# first (libsrt.c:354 then 364; socketconfig.cpp:68-70, 146). A channel
+# over the bound, or whose number is not plain digits, is REFUSED, never
+# rewritten (J102), from every playlist (J106), at the parse and at play;
+# a typed `play --url` is the user's own number and is not judged (J107).
+STREAM_BUFFER_BYTES = 200 * 1024 * 1024
+STREAM_BUFFER_UNITS = {("udp", "fifo_size"): 188, ("srt", "ffs"): 1500}
+STREAM_BUFFER_LIMITS = {key: STREAM_BUFFER_BYTES // unit for key, unit in STREAM_BUFFER_UNITS.items()}
+# The longest value read as a number, in characters, asked before int():
+# int() reads fullwidth digits, `1_000` and surrounding spaces, and raises
+# past 4,300 digits. Twelve digits hold every maximum above.
+STREAM_BUFFER_DIGITS = 12
+# The parse's sentences for such an entry, and play time's refusal; each
+# names the budget from the constant, and no host and no value.
+PARSE_BUFFER_ONE = ("%d entry skipped: its address sets the player's receive buffer (udp fifo_size or srt ffs) "
+                    "above " + str(STREAM_BUFFER_BYTES // 1048576) + " MiB, or not as a plain number")
+PARSE_BUFFER_MANY = ("%d entries skipped: their addresses set the player's receive buffers (udp fifo_size or srt "
+                     "ffs) above " + str(STREAM_BUFFER_BYTES // 1048576) + " MiB, or not as plain numbers")
+STREAM_BUFFER_REFUSAL = ("refused a stream whose address sets the player's receive buffer above "
+                         + str(STREAM_BUFFER_BYTES // 1048576) + " MiB, or not as a plain number; not played")
 # And the schemes that never ask an HTTP proxy but can be handed the
 # address the helper judged: from a playlist that is not local, their host
 # name is replaced by the first address its play-time lookup answered

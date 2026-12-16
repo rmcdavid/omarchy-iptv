@@ -378,6 +378,14 @@ class CountedSentenceTest(unittest.TestCase):
             self.assertEqual(warnings(three), ["group count capped at 2; 1 channel listed under %s" % helper.UNGROUPED])
         with mock.patch.object(helper, "MAX_GROUPS", 1):
             self.assertEqual(warnings(three), ["group count capped at 1; 2 channels listed under %s" % helper.UNGROUPED])
+        # D-SINK-127: a receive buffer over the bound, or not plain digits.
+        self.assertEqual(warnings("#EXTM3U\n#EXTINF:-1,A\nudp://@239.1.1.1:1234?fifo_size=1115507\n"),
+                         ["1 entry skipped: its address sets the player's receive buffer (udp fifo_size or srt ffs)"
+                          " above 200 MiB, or not as a plain number"])
+        self.assertEqual(warnings("#EXTM3U\n#EXTINF:-1,A\nudp://@239.1.1.1:1234?fifo_size=max\n"
+                                  "#EXTINF:-1,B\nsrt://93.184.216.34:9000?ffs=139811\n"),
+                         ["2 entries skipped: their addresses set the player's receive buffers (udp fifo_size or srt"
+                          " ffs) above 200 MiB, or not as plain numbers"])
 
 
 # ---------------------------------------------------------------- rule 15

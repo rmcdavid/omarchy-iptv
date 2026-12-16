@@ -394,6 +394,18 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
     a zap into a running player, is D-PLY-42's untold refusal (open, the
     owner's call): no card and no mark.
 
+    D-SINK-127 (2026-12-15; the lead's calls J102 to J117 under the owner's
+    standing authority of 2026-11-09): and a cached channel only, from ANY
+    playlist, local ones included, whose address asks the player for a
+    receive buffer over STREAM_BUFFER_BYTES -- a udp `fifo_size` or srt
+    `ffs` over STREAM_BUFFER_LIMITS -- or asks in any form but plain digits
+    (stream_buffer_refused), asked after the label rule and before the
+    lookup, so such a name is never looked up. Refused as
+    `unsupported_scheme` with one fixed sentence, STREAM_BUFFER_REFUSAL,
+    routed as D-SINK-87's is; a cache written before the rule lists such a
+    channel until its next refresh and refuses it here at every play. A
+    typed `--url` is the user's own number and is not judged (PO-5).
+
     D-SINK-101 (2026-11-13): and a cached channel only, last, whose host is
     a NAME: looked up here and every address judged as a literal would be
     (stream_lookup_refusal). An address that would be refused refuses it as
@@ -447,6 +459,10 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
             raise HelperError("local_address", STREAM_LITERAL_REFUSAL)
         if stream_label_refused(url, url_host(url), stream_scheme(url), source):
             raise HelperError("local_address", STREAM_LABEL_REFUSAL)
+        # D-SINK-127: a receive buffer over the bound, or not plain digits,
+        # from any playlist, before the lookup and the pin.
+        if stream_buffer_refused(scheme, stream_params(url)):
+            raise HelperError("unsupported_scheme", STREAM_BUFFER_REFUSAL)
         # D-SINK-101: last, so a name every rule above refuses is never
         # looked up (D-SINK-83's lesson: the lookup is a disclosure).
         resolved, answers = stream_lookup(url, source)

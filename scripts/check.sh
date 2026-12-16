@@ -2067,7 +2067,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4525}
 # kept for repair stored after the fiftieth usable record draws its
 # key-only drop line (D-STATE-15). Red on a5f8f696's helper, 1 failure (the
 # lane S3 section of docs/QA-RESULTS.md).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3522}
+# 3522 -> 3543 on 2026-12-15 (D-SINK-127, the build lane, the lead's calls
+# J102 to J117): the whole suite counted on the tree, 3543 run (one
+# skipped). That is 3f97a97a's 3527 -- five tests dev gained after the
+# floor was last set, counted with the loader on a `git archive` of it --
+# and this round's sixteen: tests/test_stream_buffers.py's fifteen and
+# test_parse_margin's rule-order test. Thirteen of the sixteen are red on
+# 3f97a97a's helper; the other three are controls, each red on a mutant of
+# its decision (the D-SINK-127 section of docs/QA-RESULTS.md).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3543}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

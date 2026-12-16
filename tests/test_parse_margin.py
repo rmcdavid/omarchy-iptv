@@ -179,7 +179,10 @@ NETLOCS = ["cdn.test", "cdn.test:8080", "u:p@cdn.test", "CDN.TEST", "cdn", "cdn:
            "stra" + chr(0xdf) + "e.test", "c" + chr(0xad) + "dn.test", chr(0xff43) + "dn.test"]
 SCHEMES = ["http", "https", "HTTP", "rtmp", "rtmps", "rtsp", "srt", "mms", "mmsh", "udp", "rtp", "UDP"]
 TAILS = ["/live/1.ts", "/x", "", "?sources=a.test", "?sources=a%25b.test", "?sources=cdn", "?mode=listener",
-         "?localport=1", "/a?block=10.0.0.1,10.0.0.2", "#f", "?sources=%5B::1%5Dx"]
+         "?localport=1", "/a?block=10.0.0.1,10.0.0.2", "#f", "?sources=%5B::1%5Dx",
+         # D-SINK-127: a query the answer reads past the memo's key, for
+         # udp and for srt, whose answers the memo keeps.
+         "?fifo_size=1115507", "?ffs=139811"]
 
 
 def pool(seed, count):
@@ -475,6 +478,26 @@ class RuleOrderTest(unittest.TestCase):
                                                          remote)[0], "name")
             parsed = helper.parse_m3u("#EXTM3U\n#EXTINF:-1,A\n" + both + "\n", remote)
             self.assertEqual((parsed["channels"], parsed["warnings"]), ([], [zone]))
+
+    def test_the_receive_buffer_is_asked_after_every_other_rule(self):
+        """D-SINK-127 (J108): `buffer` is asked last, so a line another rule
+        refuses too keeps that rule's reason and its sentence."""
+        remote = helper.playlist_source("http", "http://provider.example.test/list.m3u", "global", "global")
+        local = "1 entry skipped: a stream address on this machine or a local network, from a playlist that is not"
+        over = "?ffs=200000"
+        self.assertEqual(helper.stream_entry_refusal("srt://93.184.216.34:9000" + over, remote)[0], "buffer")
+        for url, reason in (("srt://10.0.0.5:9000" + over, "local"),
+                            ("srt://cdn:9000" + over, "label"),
+                            ("srt://93.184.216.34:9000" + over + "&mode=listener", "listener"),
+                            ("udp://@239.1.1.1:1234?fifo_size=max&localport=1", "listener"),
+                            ("udp://10.0.0.5:1234?fifo_size=max", "listener"),
+                            ("udp://@239.1.1.1:1234?sources=a%25b.test&fifo_size=max", "name"),
+                            ("mms://media.example.test/x?fifo_size=max", "remote")):
+            with self.subTest(url=url):
+                self.assertEqual(helper.stream_entry_refusal(url, remote)[0], reason)
+                self.assertEqual(helper.stream_entry_refusal(url, remote, {})[0], reason)
+        parsed = helper.parse_m3u("#EXTM3U\n#EXTINF:-1,A\nsrt://10.0.0.5:9000" + over + "\n", remote)
+        self.assertEqual((parsed["channels"], parsed["warnings"]), ([], [local]))
 
 
 if __name__ == "__main__":

@@ -1883,6 +1883,35 @@ def _listen_refusal(url: str, scheme: str, host: str, params: list[tuple[str, st
     return ""
 
 
+def stream_buffer_refused(scheme: str, params: list[tuple[str, str]]) -> bool:
+    """D-SINK-127: whether a channel's address asks the player for a receive
+    buffer over STREAM_BUFFER_BYTES, or asks in any form but plain digits.
+    `scheme` lower-cased, `params` stream_params' pairs. Only the (scheme,
+    name) pairs of STREAM_BUFFER_LIMITS are judged -- udp's `fifo_size`,
+    srt's `ffs` -- and EVERY pair with such a name, where FFmpeg keeps the
+    last (n9.1 utils.c:653-703): stricter, never looser.
+
+    The value is decoded once with plus-as-space, as FFmpeg decodes it
+    (utils.c:690), and must then be 1 to STREAM_BUFFER_DIGITS ASCII digits
+    no larger than the maximum. FFmpeg reads an int option as an EXPRESSION
+    (opt.c:486-500: `max`, `default`, `1e7`, `10M`, `1Gi`, `2^24`, `0x..`),
+    which the helper does not evaluate, so every other spelling -- a sign,
+    a space, an empty value, a bare name, a decoded NUL -- is refused. A
+    run of ASCII digits is the decimal number FFmpeg reads (its hex form
+    needs `0x`; leading zeros are not octal). Length and ASCII are asked
+    before int(), which reads fullwidth digits and `1_000` and raises past
+    4,300 digits. No pattern: four string tests and one int()."""
+    for name, value in params:
+        limit = STREAM_BUFFER_LIMITS.get((scheme, name))
+        if limit is None:
+            continue
+        text = urllib.parse.unquote_plus(value)
+        if not (0 < len(text) <= STREAM_BUFFER_DIGITS and text.isascii() and text.isdigit()
+                and int(text) <= limit):
+            return True
+    return False
+
+
 # D-SINK-87 (the owner, 2026-11-08): no channel stream address that names a
 # host the player would read in a form host_name_refused refuses is handed to
 # the player, which reads the host itself and looks it up. The helper cannot
@@ -2422,7 +2451,10 @@ def stream_entry_refusal(url: str, source: dict[str, Any],
     asked last, in that order: the rules before them classify a literal and
     look nothing up, so a line two rules refuse keeps the older reason, and
     the parse's host rule still answers row for row as play time's does
-    (the destinations fixture, dev branch)."""
+    (the destinations fixture, dev branch). `buffer` (D-SINK-127: a udp
+    `fifo_size` or srt `ffs` over STREAM_BUFFER_LIMITS, or not plain digits,
+    stream_buffer_refused) is asked after all of them, outside the memo,
+    from every playlist, local ones included."""
     if url.startswith("-") or _CONTROL_CHARS.search(url):
         return "scheme", ""
     try:
@@ -2450,13 +2482,19 @@ def stream_entry_refusal(url: str, source: dict[str, Any],
     # -- and a list naming one host pays for it once (EntryMemoTest). A
     # netloc longer than PARSE_MEMO_KEY_CHARS is asked every time.
     if memo is None or scheme in STREAM_QUERY_HOST_SCHEMES or len(parts.netloc) > PARSE_MEMO_KEY_CHARS:
-        return _authority_refusal(url, parts, host, scheme, source, params), host
-    key = (scheme, parts.netloc)
-    refusal = memo.get(key)
-    if refusal is None:
         refusal = _authority_refusal(url, parts, host, scheme, source, params)
-        if len(memo) < PARSE_MEMO_ENTRIES:
-            memo[key] = refusal
+    else:
+        key = (scheme, parts.netloc)
+        refusal = memo.get(key)
+        if refusal is None:
+            refusal = _authority_refusal(url, parts, host, scheme, source, params)
+            if len(memo) < PARSE_MEMO_ENTRIES:
+                memo[key] = refusal
+    # D-SINK-127: the receive buffer the address asks for, last and OUTSIDE
+    # the memo, whose key holds no query (srt's is remembered), and only
+    # where no other rule refused the line, so an older reason keeps winning.
+    if refusal == "" and stream_buffer_refused(scheme, params):
+        refusal = "buffer"
     return refusal, host
 
 
@@ -3171,6 +3209,7 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
     skipped_listen = 0
     skipped_local = 0
     skipped_port = 0
+    skipped_buffer = 0
     dropped_sign_in = 0
     # F-HARNESS-73: this parse's memos, of the authority's rules by scheme
     # and netloc (stream_entry_refusal) and of the group text's reading
@@ -3264,6 +3303,12 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
             skipped_local += 1                # D-SINK-41: a LAN literal from a public list
         elif refusal == "port":
             skipped_port += 1                 # D-SINK-57, D-SINK-126: this machine, not the relay's own server
+        elif refusal == "buffer":
+            skipped_buffer += 1               # D-SINK-127: a receive buffer over the bound, or not plain digits
+        elif refusal:
+            # D-M3U-6 (J111): a reason with no arm of its own is counted as an
+            # unsupported scheme, never kept: the chain fails closed.
+            skipped_scheme += 1
         elif len(channels) >= MAX_CHANNELS:
             over_cap += 1
         else:
@@ -3304,6 +3349,9 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
     if skipped_listen:
         warnings.append(counted_sentence(skipped_listen, "%d entry skipped: the stream would listen on this machine for anyone to send to",
                                          "%d entries skipped: the streams would listen on this machine for anyone to send to"))
+    if skipped_buffer:
+        # D-SINK-127: a count and the fixed words, never a host or a value.
+        warnings.append(counted_sentence(skipped_buffer, PARSE_BUFFER_ONE, PARSE_BUFFER_MANY))
     if skipped_local:
         warnings.append(counted_sentence(skipped_local, "%d entry skipped: a stream address on this machine or a local network, from a playlist that is not",
                                          "%d entries skipped: stream addresses on this machine or a local network, from a playlist that is not"))

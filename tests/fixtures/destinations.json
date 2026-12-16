@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-40, D-SINK-41, D-SINK-42 (2026-10-29): where provider data may send this machine. One file, two implementations (CLAUDE.md: a rule in two languages gets one shared fixture). `hosts`: every spelling of a URL host, its class (bin/helper 01-core.py host_class / Model.hostClass; one of `classes`, or \"\" for a name only a lookup can classify) and its key (host_key / Model.hostKey: what \"the same host\" compares) -- run by tests/test_destinations.py and tests/Model.test.js. `streams`: the helper's stream gate (stream_listen_refusal and is_stream_url; the model has none) -- the python suite. `streamHosts`: the helper's parse-time host rule for a channel URL against the playlist it came from (stream_host_refused; `source` is playlist_source's shape) -- the python suite. `hints`: the model's guide-hint verdict (Model.epgHintVerdict, with the active playlist's URL) -- the node suite (a host of one DNS label off the playlist's host is no hint at all, not a refusal, since D-SINK-83: tests/fixtures/provider-hosts.json); the helper's connect-time check is the binding layer behind it and is observed by tests/test_destinations.py against 127.0.0.1 servers. `refusals`: the reply the real helper gives for a redirect into a local address, a hinted guide on one, and a proxied target the playlist chose that cannot be resolved (tests/test_destinations.py composes each from a run of the shipping helper and compares), and the sentence the shell shows for it (Model.statusReason; Model.failureFromHost keeps the playlist's or the guide's own host) -- both suites. Since D-SINK-113 (2026-11-16) each helper message names no host and no verb: the refused host is the provider's choice. `env` and `destinationRules` are the names and the cache version the shell and the helper share. D-SINK-57 (owner, 2026-10-29): on LOOPBACK the playlist's own host is host AND port. `ownHosts`: own_host_match / Model.ownHostMatch, a host at a port against the playlist's {host key, port, loopback} -- both suites. `urlPorts`: url_port / Model.urlPortOf, a URL's port or its scheme's default (http 80 = no port) -- both suites. `streamHosts` sources carry `port` and `loopback` (playlist_source's shape) and `hints` carry loopback rows with ports. D-SINK-57's scope (the lead, 2026-10-29, after the owner's \"on this machine, only the relay's own port is the playlist's host\"): a LOOPBACK source is a local source, whose LAN channels pass, but its channel whose literal host is loopback must be on the source's own port (any loopback spelling); another port, or a source that records none, is refused at parse time (`reason` `port`, counted apart) and at play time. rc-p1c (2026-10-29): an unspecified literal (0.0.0.0, `::`) is this machine to a connect, so under a loopback source it is held to the source's port the same way. `remoteSchemes` (D-SINK-102, 2026-11-14): the schemes a playlist that is not local may not list, the parse's and play's fixed sentences for them, and vectors through stream_entry_refusal -- the python suite (tests/test_relay_player.py). `redirectPorts` (D-SINK-117, 2026-11-16, the critique's finding 2): Locations whose port is not one to five ASCII digits up to 65535, after a name or an IPv6 literal, which the redirect handler refuses before the next hop exists, and the controls it hands back -- the python suite (tests/test_destinations.py), in process, never connecting. `redirectHosts` (D-SINK-119, the review of round 5's build, 2026-11-17): Locations whose host, percent-encoded, urllib decodes into a next hop's host that is not ASCII, which the connection layer refuses before any lookup, for the playlist's opener and the logo's, and the same hosts as their A-labels, which are followed -- the python suite (tests/test_destinations.py), in process, with the resolver, the connection and http.client's header writer replaced by stand-ins that record. D-SINK-126 (2026-12-12, the lead's call J29): the port rule holds the transport too. The thirteen `streamHosts` rows before the last three: a loopback source's channel on this machine at the source's own port number passes only when its scheme connects to that port over TCP (the helper's STREAM_SCHEME_TRANSPORTS), so `srt` there is refused, `reason` `port`, in every spelling of this machine and from a loopback source whose fetch ended on a public host (its own-host exception is the same port rule); rtsp, rtmp and https on that port, the LAN at the same number, and a LAN or a file playlist's `srt` channel on this machine pass as before. The last three (the settle of the round's recheck, the lead's call J34): the scheme written in capitals is read as the scheme it is, at the parse and at play time alike -- `HTTP://` and `RTSP://` on the source's own port pass, `SRT://` there is refused, `reason` `port` (a scheme the table does not hold is refused, so a reading that took the scheme as written would refuse the first two as well). D-SINK-130 (2026-12-15, the lead's call J99): the unspecified address (0.0.0.0, `::`) is this machine to a connect, so a source typed at it, or whose first hop connected there, is read as on loopback, and its own host is host AND port: the `ownHosts` rows that name D-SINK-130 and the last two `hints` rows.",
+ "about": "D-SINK-40, D-SINK-41, D-SINK-42 (2026-10-29): where provider data may send this machine. One file, two implementations (CLAUDE.md: a rule in two languages gets one shared fixture). `hosts`: every spelling of a URL host, its class (bin/helper 01-core.py host_class / Model.hostClass; one of `classes`, or \"\" for a name only a lookup can classify) and its key (host_key / Model.hostKey: what \"the same host\" compares) -- run by tests/test_destinations.py and tests/Model.test.js. `streams`: the helper's stream gate (stream_listen_refusal and is_stream_url; the model has none) -- the python suite. `streamHosts`: the helper's parse-time host rule for a channel URL against the playlist it came from (stream_host_refused; `source` is playlist_source's shape) -- the python suite. `hints`: the model's guide-hint verdict (Model.epgHintVerdict, with the active playlist's URL) -- the node suite (a host of one DNS label off the playlist's host is no hint at all, not a refusal, since D-SINK-83: tests/fixtures/provider-hosts.json); the helper's connect-time check is the binding layer behind it and is observed by tests/test_destinations.py against 127.0.0.1 servers. `refusals`: the reply the real helper gives for a redirect into a local address, a hinted guide on one, and a proxied target the playlist chose that cannot be resolved (tests/test_destinations.py composes each from a run of the shipping helper and compares), and the sentence the shell shows for it (Model.statusReason; Model.failureFromHost keeps the playlist's or the guide's own host) -- both suites. Since D-SINK-113 (2026-11-16) each helper message names no host and no verb: the refused host is the provider's choice. `env` and `destinationRules` are the names and the cache version the shell and the helper share. D-SINK-57 (owner, 2026-10-29): on LOOPBACK the playlist's own host is host AND port. `ownHosts`: own_host_match / Model.ownHostMatch, a host at a port against the playlist's {host key, port, loopback} -- both suites. `urlPorts`: url_port / Model.urlPortOf, a URL's port or its scheme's default (http 80 = no port) -- both suites. `streamHosts` sources carry `port` and `loopback` (playlist_source's shape) and `hints` carry loopback rows with ports. D-SINK-57's scope (the lead, 2026-10-29, after the owner's \"on this machine, only the relay's own port is the playlist's host\"): a LOOPBACK source is a local source, whose LAN channels pass, but its channel whose literal host is loopback must be on the source's own port (any loopback spelling); another port, or a source that records none, is refused at parse time (`reason` `port`, counted apart) and at play time. rc-p1c (2026-10-29): an unspecified literal (0.0.0.0, `::`) is this machine to a connect, so under a loopback source it is held to the source's port the same way. `remoteSchemes` (D-SINK-102, 2026-11-14): the schemes a playlist that is not local may not list, the parse's and play's fixed sentences for them, and vectors through stream_entry_refusal -- the python suite (tests/test_relay_player.py). `redirectPorts` (D-SINK-117, 2026-11-16, the critique's finding 2): Locations whose port is not one to five ASCII digits up to 65535, after a name or an IPv6 literal, which the redirect handler refuses before the next hop exists, and the controls it hands back -- the python suite (tests/test_destinations.py), in process, never connecting. `redirectHosts` (D-SINK-119, the review of round 5's build, 2026-11-17): Locations whose host, percent-encoded, urllib decodes into a next hop's host that is not ASCII, which the connection layer refuses before any lookup, for the playlist's opener and the logo's, and the same hosts as their A-labels, which are followed -- the python suite (tests/test_destinations.py), in process, with the resolver, the connection and http.client's header writer replaced by stand-ins that record. D-SINK-126 (2026-12-12, the lead's call J29): the port rule holds the transport too. The thirteen `streamHosts` rows before the last three: a loopback source's channel on this machine at the source's own port number passes only when its scheme connects to that port over TCP (the helper's STREAM_SCHEME_TRANSPORTS), so `srt` there is refused, `reason` `port`, in every spelling of this machine and from a loopback source whose fetch ended on a public host (its own-host exception is the same port rule); rtsp, rtmp and https on that port, the LAN at the same number, and a LAN or a file playlist's `srt` channel on this machine pass as before. The last three (the settle of the round's recheck, the lead's call J34): the scheme written in capitals is read as the scheme it is, at the parse and at play time alike -- `HTTP://` and `RTSP://` on the source's own port pass, `SRT://` there is refused, `reason` `port` (a scheme the table does not hold is refused, so a reading that took the scheme as written would refuse the first two as well). D-SINK-130 (2026-12-15, the lead's call J99): the unspecified address (0.0.0.0, `::`) is this machine to a connect, so a source typed at it, or whose first hop connected there, is read as on loopback, and its own host is host AND port: the `ownHosts` rows that name D-SINK-130 and the last two `hints` rows. `streamBuffers` (D-SINK-127, 2026-12-15, the lead's calls J102 to J117): the receive buffer a channel's address may ask the player for -- the budget, each bounded option's maximum, the parse's and play's fixed sentences, and rows through stream_buffer_refused, the parse and play time -- the python suite (tests/test_stream_buffers.py); `destinationRules` stays 6 (J110).",
  "classes": [
   "global",
   "loopback",
@@ -2242,5 +2242,295 @@
    "host": "xn--o1a.test",
    "note": "D-SINK-119: the Cyrillic host as its A-label, through the logo opener"
   }
- ]
+ ],
+ "streamBuffers": {
+  "_comment": [
+   "D-SINK-127 (2026-12-15; the lead's calls J102 to J117 under the owner's standing authority of",
+   "2026-11-09): the receive buffer a channel's address may ask the player for. One budget, mpv 0.42's own",
+   "default demuxer cache (150 MiB ahead plus 50 MiB behind); each bounded option's maximum is the budget",
+   "over what one unit costs (udp fifo_size: 188 bytes; srt ffs: 1,500, the largest MSS). A value must",
+   "decode once to 1 to 12 ASCII digits no larger than its maximum; every pair is judged; no other scheme",
+   "and no other name is. Refused, never rewritten, from every playlist, at the parse (stream_entry_refusal's",
+   "`buffer`, counted apart) and at play (player_target, `unsupported_scheme`); a typed play --url is not",
+   "judged. The model has no stream gate, so the python suite alone reads this (tests/test_stream_buffers.py):",
+   "the budget, the maxima and the sentences are the helper's constants, joined here by value (rule 13);",
+   "each row meets stream_buffer_refused, parse_m3u from a public and a local playlist, and player_target."
+  ],
+  "budget": 209715200,
+  "units": [
+   {
+    "scheme": "udp",
+    "name": "fifo_size",
+    "bytes": 188,
+    "maximum": 1115506
+   },
+   {
+    "scheme": "srt",
+    "name": "ffs",
+    "bytes": 1500,
+    "maximum": 139810
+   }
+  ],
+  "digits": 12,
+  "parseOne": "%d entry skipped: its address sets the player's receive buffer (udp fifo_size or srt ffs) above 200 MiB, or not as a plain number",
+  "parseMany": "%d entries skipped: their addresses set the player's receive buffers (udp fifo_size or srt ffs) above 200 MiB, or not as plain numbers",
+  "play": "refused a stream whose address sets the player's receive buffer above 200 MiB, or not as a plain number; not played",
+  "rows": [
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1115507",
+    "refused": true,
+    "note": "one over udp's maximum (209,715,200 // 188 = 1,115,506)"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=max",
+    "refused": true,
+    "note": "fifo_size=max: FFmpeg's constant for the option's maximum, INT_MAX"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=default",
+    "refused": true,
+    "note": "fifo_size=default: FFmpeg's constant for the option's default"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1e7",
+    "refused": true,
+    "note": "fifo_size=1e7: an exponent, which av_expr reads"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=10M",
+    "refused": true,
+    "note": "fifo_size=10M: an SI suffix, which av_strtod reads"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1Gi",
+    "refused": true,
+    "note": "fifo_size=1Gi: a binary suffix, which av_strtod reads"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=2^24",
+    "refused": true,
+    "note": "fifo_size=2^24: an expression"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=0x10",
+    "refused": true,
+    "note": "fifo_size=0x10: hex, which av_strtod reads; small, and still not plain digits"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=11422785",
+    "refused": true,
+    "note": "fifo_size=11422785: INT_MAX // 188, the largest product that fits an int"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=2147483647",
+    "refused": true,
+    "note": "fifo_size=2147483647: INT_MAX, whose product wraps"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1_000",
+    "refused": true,
+    "note": "fifo_size=1_000: Python's int() reads the underscore; FFmpeg does not"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=+1000",
+    "refused": true,
+    "note": "fifo_size=+1000: a plus decodes to a space"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1000%20",
+    "refused": true,
+    "note": "fifo_size=1000%20: a trailing space, percent-encoded"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=",
+    "refused": true,
+    "note": "fifo_size=: an empty value"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=100%00999",
+    "refused": true,
+    "note": "fifo_size=100%00999: a decoded NUL inside the digits"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=\uff11\uff10\uff10\uff10",
+    "refused": true,
+    "note": "fifo_size=fullwidth 1000: fullwidth digits, which Python's isdigit() and int() read"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=%31%31%31%35%35%30%37",
+    "refused": true,
+    "note": "fifo_size=%31%31%31%35%35%30%37: 1115507, percent-encoded"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=00000000000001",
+    "refused": true,
+    "note": "fifo_size=00000000000001: fourteen characters, over STREAM_BUFFER_DIGITS"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size",
+    "refused": true,
+    "note": "a bare name, with no value"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo%5Fsize=99999999",
+    "refused": true,
+    "note": "the name percent-encoded, which FFmpeg decodes"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?FIFO_SIZE=99999999",
+    "refused": true,
+    "note": "the name in capitals, read case-folded (stricter than FFmpeg)"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size%00x=99999999",
+    "refused": true,
+    "note": "a decoded NUL ends the name FFmpeg looks up"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?%20fifo_size=99999999",
+    "refused": true,
+    "note": "a leading space, read trimmed (stricter than FFmpeg)"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1&fifo_size=99999999",
+    "refused": true,
+    "note": "every pair is judged: the second, which FFmpeg keeps, is over"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=99999999&fifo_size=1",
+    "refused": true,
+    "note": "every pair is judged: the first is over, though FFmpeg keeps the last"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234#?fifo_size=2000000",
+    "refused": true,
+    "note": "the query after the first `?`, a `#` before it included"
+   },
+   {
+    "url": "UDP://@239.1.1.1:1234?fifo_size=99999999",
+    "refused": true,
+    "note": "the scheme read lower-cased"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=139811",
+    "refused": true,
+    "note": "one over srt's maximum (209,715,200 // 1,500 = 139,810)"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=max",
+    "refused": true,
+    "note": "ffs=max: INT_MAX"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=1e8",
+    "refused": true,
+    "note": "ffs=1e8: an exponent"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=-1",
+    "refused": true,
+    "note": "ffs=-1: a sign, though -1 is FFmpeg's default"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=25600000",
+    "refused": true,
+    "note": "ffs=25600000: a number written in bytes: libsrt reads packets"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?FFS=200000",
+    "refused": true,
+    "note": "the name in capitals"
+   },
+   {
+    "url": "srt://srt.example.test:9000?ffs=200000",
+    "refused": true,
+    "note": "a host NAME: refused at play before any lookup"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1115506",
+    "refused": false,
+    "note": "udp's maximum itself"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1000000&overrun_nonfatal=1",
+    "refused": false,
+    "note": "the value ffmpeg command lines carry most"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1048576",
+    "refused": false,
+    "note": "2^20, written as digits"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=1073440",
+    "refused": false,
+    "note": "seen working in a player"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=0",
+    "refused": false,
+    "note": "no ring at all"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=0001000000",
+    "refused": false,
+    "note": "leading zeros: FFmpeg reads a decimal number, never octal"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=%31%30%30",
+    "refused": false,
+    "note": "100, percent-encoded: decoded once, as FFmpeg decodes it"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234",
+    "refused": false,
+    "note": "no query"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?buffer_size=2147483647",
+    "refused": false,
+    "note": "SO_RCVBUF, which the kernel caps"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?ffs=99999999",
+    "refused": false,
+    "note": "srt's name on udp: not judged"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=139810",
+    "refused": false,
+    "note": "srt's maximum itself"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?ffs=128000&rcvbuf=100058624&latency=3000000",
+    "refused": false,
+    "note": "OBS's values"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?rcvbuf=2147483647",
+    "refused": false,
+    "note": "rcvbuf: libsrt clamps it to the flight window, set first"
+   },
+   {
+    "url": "srt://93.184.216.34:9000?fifo_size=99999999",
+    "refused": false,
+    "note": "udp's name on srt: not judged"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?fifo_size=99999999",
+    "refused": false,
+    "note": "rtp writes fifo_size=0 into every udp address it opens"
+   },
+   {
+    "url": "http://cdn.example.test/live/1.ts?fifo_size=99999999&ffs=max&rcvbuf=max",
+    "refused": false,
+    "note": "FFmpeg reads no option from an http address"
+   },
+   {
+    "url": "rtsp://cdn.example.test/live?fifo_size=99999999&ffs=max&rcvbuf=max",
+    "refused": false,
+    "note": "FFmpeg reads no option from an rtsp address"
+   }
+  ]
+ }
 }
