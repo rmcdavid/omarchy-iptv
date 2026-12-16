@@ -46989,7 +46989,8 @@ and the host-citation net reads only `git ls-files`, so it missed a second
 failure, the round's own. On the committed tree
 `test_host_citations.DocumentJoinCase.test_no_line_number_near_a_host_name_goes_unaccounted`
 is red: the README test's line named README.md, a host file's name, beside
-a `// 1048576`. The fix lane takes the number off that line (below).]
+a `// 1048576`. The fix lane takes the number off that line (below).] [And the host's eleven lines are D-HOST-25, re-read the same day
+("D-HOST-25: omarchy 4.6.1-1 re-read", below).]
 
 ### The three checks and the fix lane (2026-12-15)
 
@@ -47158,3 +47159,42 @@ a timing check (`redact_urls` 2.72 ms -> 24.14 ms for a doubled input,
 late in a 17-minute run) of code this round does not touch, green alone
 six times of six under the same lock. `PY_TESTS_MIN` 3543 -> 3544 (the
 loader's count on the tree).
+
+## D-HOST-25: omarchy 4.6.1-1 re-read (2026-12-15)
+
+The system update of 2026-12-15 (16:51 to 16:56 CST, pacman's log) moved
+omarchy and omarchy-settings from 4.6.0-1 to 4.6.1-1, hyprland from
+0.57.2-12 to -12.1, linux-omarchy from 7.3.6-11 to -17 and nvidia-utils from
+620.73.04 to 620.85.02. Qt, Quickshell, mpv, FFmpeg, python and
+at-spi2-core are the versions D-HOST-19's round measured, so the
+accessibility premise, the mpv option guard and the clip rig's pins are
+not reopened; their checks run in the gate.
+
+On committed dev 3f97a97a thirteen of the sixteen test modules that read
+the host tree (the gate runs all sixteen) ran 176 tests with one failure:
+`test_host_citations.HostPinCase.test_every_pinned_line_carries_what_its_sentence_says`,
+eleven citations in docs/OMARCHY-PLUGIN-CONTRACT.md, ten into the
+notification service's Service.qml and one into the bindings'
+utilities.lua.
+
+The two packages' trees were diffed whole (the 4.6.0-1 and 4.6.1-1
+packages of omarchy and omarchy-settings from pacman's cache, extracted
+side by side). Under `shell/` only six files changed: the notification
+service gains `dismissBySummary`, which the `dismiss` IPC verb now calls so
+that it also closes a card still being posted, and every line after it
+moves down; the menu ranks an entry marked `important` first among equal
+matches; the media service's skip OSD is rewritten; the bluetooth panel
+changed. Under `default/`, the bindings gain two `gpio-keys` lid switches
+in utilities.lua, uwsm's environment sets `HYPRLAND_EGL_NO_MODIFIERS` on
+older AMD graphics only, and the menu file, the CLI strings, the bash
+completions and a games rule changed. READ: none of them is a surface the
+plugin uses or a rule here reads; the plugin calls no `dismiss`, and its
+player publishes nothing on MPRIS, so the media service never sees it.
+
+Every cited line moved word for word, so each citation was moved by the
+two hunks' line map (the notification service: unchanged up to its new
+function, then down by the new function's length, then up by what
+`dismiss` lost; the bindings: down by the two switches and their comment)
+and kept its pattern; none fell inside changed text. The manifest's
+`host` now reads 4.6.1-1, and the contract carries two dated brackets.
+`test_host_citations` after the move: 45 tests, OK.

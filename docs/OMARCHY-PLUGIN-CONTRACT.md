@@ -90,7 +90,7 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   Existing overlay bindings for reference: `SUPER CTRL + V` clipboard, `SUPER CTRL + E` emojis.
   READ on omarchy-settings 4.5.0-3 (2026-11-06, D-DOC-35), in
   `/usr/share/omarchy/default/hypr/bindings/`: `SUPER + SHIFT + T` is stock
-  "Activity" (`utilities.lua:127`; on 4.0.6 Activity was `SUPER + CTRL + T`, which
+  "Activity" (`utilities.lua:130`; on 4.0.6 Activity was `SUPER + CTRL + T`, which
   is now "Theme menu", `utilities.lua:19`), `SUPER + SHIFT + I` is "Switch input
   language back" (`input-method.lua:20`), `SUPER + SHIFT + Q` is "Calculator"
   (`applications.lua:16`, inside `o.preinstalled_bindings_enabled()`, on by
@@ -102,7 +102,7 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   4.5.0-3 are H J K L R U V Z (4.0.6: H I J K L Q R T U V Z), and `SUPER + ALT + T`
   is free on 4.0.4, 4.0.6 and 4.5.0. On omarchy-settings 4.6.0-1 (2026-12-09) the
   same eight letters and `SUPER + ALT + T` are free, read over both files of
-  `bindings/regions/`, where 4.6.0 keeps the region's app hotkeys (F-GATE-35). `tests/test_host_bindings.py` parses every
+  `bindings/regions/`, where 4.6.0 keeps the region's app hotkeys (F-GATE-35). [2026-12-15, D-HOST-25: on omarchy-settings 4.6.1-1 the only change to the bindings is two lid switches for `gpio-keys` in `utilities.lua`, which move Activity's line; no chord changed, so the same letters and `SUPER + ALT + T` are free.] `tests/test_host_bindings.py` parses every
   stock `o.bind`, `o.rebind`, `o.bind_toggle` and `o.bind_hold` chord, the
   `code:NN` loops included, and is red when a chord `contrib/bindings.lua` binds,
   suggests or calls free, or `README.md` names for the plugin, is stock-bound.
@@ -554,7 +554,7 @@ and MEASURED in Qt 6.12.0's engine over the installed files by
   { card.linkOpened(); Security.openExternalUrl(url) }` (`Toast.qml:567`),
   and `openExternalUrl` calls `Qt.openUrlExternally` only for what
   `safeExternalUrl` returns (`Security.js:45-48`).
-- A click on the CARD runs `activate` (`Service.qml:1163-1189`): the sender's
+- A click on the CARD runs `activate` (`Service.qml:1191-1217`): the sender's
   own default action, else its window, else the source's site, else
   `row.link`, the first URL `Detect.links` finds in the summary and the body
   that `safeHttpUrl` accepts (`Detect.js:78-89`, taken by `Store.snapshot`),
@@ -563,11 +563,16 @@ and MEASURED in Qt 6.12.0's engine over the installed files by
   classes without regard to case, so a click on one of this plugin's cards,
   app `IPTV`, focuses the player's `omarchy-iptv` window when one is open:
   READ 2026-12-09, not clicked). `notifications.act` (SUPER + comma) runs
-  that click when it is the card's one offer (`Service.qml:918-928`). The
+  that click when it is the card's one offer (`Service.qml:946-956`). The
   plugin posts as app `IPTV`, which is no dotted host, so its cards have no
   source site (`Markup.hostname("IPTV")` is empty, measured).
 - The server still advertises `bodyMarkupSupported` and
-  `bodyHyperlinksSupported` (`Service.qml:1452-1453`).
+  `bodyHyperlinksSupported` (`Service.qml:1480-1481`).
+  [2026-12-15, D-HOST-25: this section's line numbers in the notification
+  service were re-read on omarchy 4.6.1-1. Its one change is `dismissBySummary`,
+  which the `dismiss` IPC verb now calls so that it also closes a card still
+  being posted; that moved every later line, and nothing this section reads
+  changed. The plugin calls no `dismiss`.]
 
 So on 4.5.0 escaping a body's entities no longer neutralises its markup.
 The host-round map measured it (Qt 6.12.0 offscreen, 45 adversarial bodies
@@ -629,9 +634,9 @@ migration `1792648436.sh:14` writes `"codesBypassQuiet":true` into
 `quiet.json` when it carries 4.0's DND over, and no file of the 4.5.0 shell
 reads that key, grep), gains a Copy code deed (`Delivery.deeds`, `Delivery.js:21-33`);
 `notifications.act` (SUPER + comma) with that one deed and no click target
-runs it (`Service.qml:925`), copying the digits with `wl-copy --sensitive`
-(`Service.qml:1206-1212`, cleared after 60 s when the clipboard still holds them,
-`Service.qml:1215-1231`) and closing the card 0.9 s later (`:1245-1247`); and its
+runs it (`Service.qml:953`), copying the digits with `wl-copy --sensitive`
+(`Service.qml:1234-1240`, cleared after 60 s when the clipboard still holds them,
+`Service.qml:1243-1259`) and closing the card 0.9 s later (`:1273-1275`); and its
 stored live and history rows read `Verification notification` /
 `[redacted]` with every other string field, the app name included, blanked
 (`Store.sanitiseForPersistence`, `Store.js:326-344`). So the plugin's own
@@ -648,16 +653,16 @@ reopens the question.
 **Persistence (READ, 2026-11-06).** The host keeps three files in
 `~/.local/state/omarchy/notifications/`: `live.json` (the cards on screen,
 restored after a restart), `history.json` (closed cards, newest first) and
-`quiet.json` (Do Not Disturb), `Service.qml:1257-1264`. A once-only step
+`quiet.json` (Do Not Disturb), `Service.qml:1285-1292`. A once-only step
 makes the directory 0700 and each file 0600 before anything writes it, and
-the FileViews write atomically, keeping that mode (`Service.qml:1378-1424`).
+the FileViews write atomically, keeping that mode (`Service.qml:1406-1452`).
 History keeps at most 100 rows and 24 hours (`HISTORY_LIMIT`,
 `RETENTION_HOURS`, `Store.js:170-172`), a history row cut to 4,096
 characters and a live row to 16,384 (`Store.js:175-176`). A row is stored as SENT
 (summary, body and the raw body), and a restore re-renders it through the
 grammar above (`Store.js:140`, `:146-159`), so a stored body draws its links
 again. A card sent with the freedesktop `transient` hint is kept out of all
-three files (`Service.qml:1273-1284`).
+three files (`Service.qml:1301-1312`).
 
 **Fullscreen quiet (D-HOST-20, READ on omarchy 4.6.0-1, 2026-12-10).** Since
 4.6.0 a card is kept off the screen while a window in real fullscreen is on

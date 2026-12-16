@@ -1,6 +1,6 @@
 {
  "comment": "D-DOC-33: every living citation of a host line, pinned or dated. tests/test_host_citations.py reads this; its docstring says what each field means.",
- "host": "4.6.0-1",
+ "host": "4.6.1-1",
  "records": {
   "docs/QA-RESULTS.md": "dated evidence: each section says what was read or measured on its own date",
   "docs/STATUS.md": "the board and the decisions log: each row and entry carries its own date",
@@ -1961,9 +1961,9 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "utilities.lua:127",
+   "cite": "utilities.lua:130",
    "count": 1,
-   "lines": "127",
+   "lines": "130",
    "path": "default/hypr/bindings/utilities.lua",
    "expect": "\"SUPER \\+ SHIFT \\+ T\", \"Activity\""
   },
@@ -2313,9 +2313,9 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1163-1189",
+   "cite": "Service.qml:1191-1217",
    "count": 1,
-   "lines": "1163-1189",
+   "lines": "1191-1217",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?=.*?(?:function activate\\(key, instant\\)))"
   },
@@ -2329,17 +2329,17 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:918-928",
+   "cite": "Service.qml:946-956",
    "count": 1,
-   "lines": "918-928",
+   "lines": "946-956",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?=.*?(?:function actOnNewest\\(\\)))"
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1452-1453",
+   "cite": "Service.qml:1480-1481",
    "count": 1,
-   "lines": "1452-1453",
+   "lines": "1480-1481",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "bodyHyperlinksSupported: true"
   },
@@ -2489,33 +2489,33 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:925",
+   "cite": "Service.qml:953",
    "count": 1,
-   "lines": "925",
+   "lines": "953",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "runDeed\\(key, 0\\)"
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1206-1212",
+   "cite": "Service.qml:1234-1240",
    "count": 1,
-   "lines": "1206-1212",
+   "lines": "1234-1240",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?:.*\\n){3}(?=.*?(?:wl-copy.*--sensitive|--sensitive))"
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1215-1231",
+   "cite": "Service.qml:1243-1259",
    "count": 1,
-   "lines": "1215-1231",
+   "lines": "1243-1259",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?:.*\\n){1}(?=.*?(?:interval: 60000))"
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": ":1245-1247",
+   "cite": ":1273-1275",
    "count": 1,
-   "lines": "1245-1247",
+   "lines": "1273-1275",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?:.*\\n){2}(?=.*?(?:interval: 900))"
   },
@@ -2529,17 +2529,17 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1257-1264",
+   "cite": "Service.qml:1285-1292",
    "count": 1,
-   "lines": "1257-1264",
+   "lines": "1285-1292",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?:.*\\n){3}(?=.*?(?:quiet\\.json))"
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1378-1424",
+   "cite": "Service.qml:1406-1452",
    "count": 1,
-   "lines": "1378-1424",
+   "lines": "1406-1452",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?:.*\\n){5}(?=.*?(?:atomicWrites: true))"
   },
@@ -2569,9 +2569,9 @@
   },
   {
    "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
-   "cite": "Service.qml:1273-1284",
+   "cite": "Service.qml:1301-1312",
    "count": 1,
-   "lines": "1273-1284",
+   "lines": "1301-1312",
    "path": "shell/plugins/notifications/Service.qml",
    "expect": "\\A(?:.*\\n){5}(?=.*?(?:if \\(row\\.transient\\)))"
   },
