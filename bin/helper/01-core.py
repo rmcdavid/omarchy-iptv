@@ -410,17 +410,22 @@ PARSE_REMOTE_SCHEME_MANY = ("%d entries skipped: mms or mmsh streams, whose conn
 # standing authority of 2026-11-09): the receive buffer a channel's address
 # may ask the player for. FFmpeg's udp protocol reads `fifo_size` off the
 # address's query, multiplies it by 188 with no check and allocates the
-# product (n9.1 udp.c:715-741, 925-927), and libsrt sizes its receive
-# buffer and loss lists from srt's `ffs`, the flight window, in packets of
-# up to 1,500 bytes (libsrt.c:123, 354; libsrt 1.5.7 core.cpp:5979-5982).
+# product (n9.1 udp.c:715-741, 925-927), and libsrt caps its receive
+# buffer, and sizes its receive loss list, by srt's `ffs`, the flight
+# window, in packets of up to 1,500 bytes (libsrt.c:123, 354; libsrt 1.5.7
+# core.cpp:5979, 5982; the send loss list at 5981 is the SERVER's window).
 # No mpv option can lower either: the address's query is read after every
 # dictionary option (avio.c:432 then 454). One budget bounds both, mpv
 # 0.42.0's own default demuxer cache, 150 MiB ahead plus 50 MiB behind
 # (demux.c:141-142), so a playlist can at most double what the player
 # already budgets; each option's maximum is the budget over what one unit
-# costs. srt's `rcvbuf` needs no bound of its own: libsrt clamps it to the
-# flight window as that stands when it is set, and FFmpeg sets the window
-# first (libsrt.c:354 then 364; socketconfig.cpp:68-70, 146). A channel
+# costs. udp's is exact. srt's counts each packet's 1,500 bytes alone:
+# libsrt keeps about 117 more of its own beside each packet it holds, so
+# a receive buffer of `ffs` packets, full, holds about 216 MiB at srt's
+# maximum (measured in an ffprobe caller, 2026-12-15). srt's `rcvbuf`
+# needs no bound of its own: libsrt clamps it to the flight window as that
+# stands when it is set, and FFmpeg sets the window first (libsrt.c:354
+# then 364; socketconfig.cpp:68-70, 146). A channel
 # over the bound, or whose number is not plain digits, is REFUSED, never
 # rewritten (J102), from every playlist (J106), at the parse and at play;
 # a typed `play --url` is the user's own number and is not judged (J107).

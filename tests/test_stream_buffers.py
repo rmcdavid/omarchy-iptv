@@ -4,9 +4,9 @@ the lead's calls J102 to J117 under the owner's standing authority of
 
 FFmpeg's udp protocol reads `fifo_size` off a stream address's query,
 multiplies it by 188 with no check and allocates the product for the
-player's receive ring, and libsrt sizes its receive buffer and loss lists
-from srt's `ffs`, so a playlist's number was the player's memory, up to
-about 2 GiB. No mpv option can lower it: the address's query is read after
+player's receive ring, and libsrt caps its receive buffer, and sizes its
+receive loss list, by srt's `ffs`, so a playlist's number was the player's
+memory, up to about 2 GiB. No mpv option can lower it: the address's query is read after
 every dictionary option. Now one budget, STREAM_BUFFER_BYTES (mpv 0.42's own
 default demuxer cache, 200 MiB), bounds both: udp `fifo_size` at most
 1,115,506 packets of 188 bytes, srt `ffs` at most 139,810 packets of 1,500.
@@ -22,9 +22,9 @@ own number and is not judged.
 
 How this module observes it. The shipping functions are called (rule 12):
 stream_buffer_refused over the rows of tests/fixtures/destinations.json
-`streamBuffers`, parse_m3u from a public, a LAN and a file playlist,
-player_target over caches as the parse writes them, and the `playlist` verb
-as a subprocess over a file. NOTHING HERE ASKS A REAL RESOLVER: the helper
+`streamBuffers`, parse_m3u from a public, a LAN, a loopback relay's and a
+file playlist, player_target over caches as the parse writes them, and the
+`playlist` verb as a subprocess over a file. NOTHING HERE ASKS A REAL RESOLVER: the helper
 is tests/test_stream_lookup.py's, loaded without the suite's stand-in, and
 every lookup is a Resolver's whose answers each test states. Nothing starts
 a player: tests/relay_rig.py's R30 is the check at the sink.
@@ -54,6 +54,9 @@ FIXTURE = json.loads((pathlib.Path(__file__).resolve().parent / "fixtures" / "de
 ROWS = FIXTURE["rows"]
 REFUSED = [row["url"] for row in ROWS if row["refused"]]
 KEPT = [row["url"] for row in ROWS if not row["refused"]]
+# The budget as the sentences and the README write it. Computed here, once:
+# a line-shaped number beside a host file's name is a citation to the gate.
+BUDGET_WORDS = "%d MiB" % (FIXTURE["budget"] >> 20)
 # The only name a kept row may be looked up by (from a public playlist).
 ANSWERS = {"cdn.example.test": [lk.GLOBAL]}
 SCHEME_ONE = "1 entry skipped: unsupported URL scheme"
@@ -70,15 +73,17 @@ def judged(url):
 
 def sources():
     """playlist_source's own records: a public playlist, one on the LAN, a
-    file."""
+    loopback relay's (the class with the most rules of its own: D-SINK-57,
+    D-SINK-126), a file."""
     make = helper.playlist_source
     return {"remote": make("http", "http://prov.example.test/list.m3u", "global", "global"),
             "lan": make("http", "http://192.168.1.5/list.m3u", "private", "private"),
+            "loopback": make("http", "http://127.0.0.1:34400/list.m3u", "loopback", "loopback"),
             "file": make("file", "/nonexistent/list.m3u")}
 
 
-# The same three as the cache records them, for play time.
-CACHED = {"remote": lk.REMOTE, "lan": lk.LAN, "file": lk.FILE}
+# The same four as the cache records them, for play time.
+CACHED = {"remote": lk.REMOTE, "lan": lk.LAN, "loopback": lk.RELAY, "file": lk.FILE}
 
 
 def listing(urls):
@@ -110,7 +115,7 @@ class FixtureTest(unittest.TestCase):
         budget in MiB, from the constant, and no address and no other number;
         the parse's two take the count as their only `%`, and name both
         options."""
-        budget = "%d MiB" % (FIXTURE["budget"] // 1048576)
+        budget = BUDGET_WORDS
         one, many, play = (str(getattr(helper, name, "")) for name in
                            ("PARSE_BUFFER_ONE", "PARSE_BUFFER_MANY", "STREAM_BUFFER_REFUSAL"))
         for sentence in (one, many, play):
@@ -125,8 +130,7 @@ class FixtureTest(unittest.TestCase):
 
     def test_the_readme_names_the_budget_and_both_maxima(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for words in ["%d MiB" % (FIXTURE["budget"] // 1048576), "fifo_size", "ffs"] + \
-                     [format(unit["maximum"], ",") for unit in FIXTURE["units"]]:
+        for words in [BUDGET_WORDS, "fifo_size", "ffs"] + [format(unit["maximum"], ",") for unit in FIXTURE["units"]]:
             self.assertIn(words, readme)
 
 
@@ -193,23 +197,33 @@ class ParseTest(unittest.TestCase):
             parsed = helper.parse_m3u(listing(["http://h.test/a"]), sources()["remote"])
         self.assertEqual((parsed["channels"], parsed["warnings"]), ([], [SCHEME_ONE]))
 
-    def test_an_rtp_source_entry_holding_the_option_stays_refused_by_its_name_rule(self):
-        """A control: rtp writes `fifo_size=0` into the udp address it
-        builds and appends `sources` after it, so a decoded `&fifo_size=`
-        in a source entry would be udp's later pair. The host-name rule's
-        reading of a source entry refuses the `&` and the `=` (D-SINK-87),
-        and that, not this rule, is what holds it."""
-        url = "rtp://@239.1.1.1:5004?sources=192.0.2.1%26fifo_size%3D99999999"
-        self.assertFalse(judged(url))
-        for kind, source in sources().items():
-            with self.subTest(kind=kind):
-                self.assertEqual(helper.stream_entry_refusal(url, source)[0], "name")
-        with tempfile.TemporaryDirectory() as root:
-            ids = lk.write_cache(root, [url], lk.FILE)
-            with self.assertRaises(helper.HelperError) as caught:
-                helper.player_target(ids[0], "", root)
-        self.assertEqual((caught.exception.code, caught.exception.message),
-                         ("unsupported_scheme", helper.STREAM_HOST_NAME_REFUSAL))
+    def test_a_fifo_size_inside_another_option_stays_refused_by_that_options_rule(self):
+        """A control, over the fixture's `otherRules`: rtp writes
+        `fifo_size=0` into the udp address it builds and appends `sources`,
+        `block` and `localaddr` after it, decoded, so a decoded `&fifo_size=`
+        in one would be udp's last pair. stream_buffer_refused does not
+        judge rtp; the host-name rule's reading of a source entry, which
+        refuses the `&` and the `=` (D-SINK-87), and the listening rule,
+        which refuses `localaddr` under any value, are what hold it -- at
+        the parse from every playlist, and at play from every cache."""
+        for row in FIXTURE["otherRules"]:
+            url = row["url"]
+            with self.subTest(url=url):
+                self.assertFalse(judged(url))
+                for kind, source in sources().items():
+                    self.assertEqual((kind, helper.stream_entry_refusal(url, source)[0]), (kind, row["reason"]))
+                    self.assertEqual((kind, helper.stream_entry_refusal(url, source, {})[0]), (kind, row["reason"]))
+                for kind, cached in CACHED.items():
+                    with tempfile.TemporaryDirectory() as root:
+                        ids = lk.write_cache(root, [url], cached)
+                        resolver, patch = lk.resolving(ANSWERS)
+                        with patch, self.assertRaises(helper.HelperError) as caught:
+                            helper.player_target(ids[0], "", root)
+                    message = caught.exception.message
+                    self.assertEqual((kind, caught.exception.code, resolver.asked), (kind, "unsupported_scheme", []))
+                    self.assertNotEqual(message, FIXTURE["play"])
+                    if row["reason"] == "name":
+                        self.assertEqual((kind, message), (kind, helper.STREAM_HOST_NAME_REFUSAL))
 
 
 class VerbTest(unittest.TestCase):
@@ -291,6 +305,30 @@ class PlayTest(unittest.TestCase):
         got, asked = self.outcomes(lk.FILE, REFUSED + KEPT, typed=True)
         self.assertEqual(got, [(url, "played", True) for url in REFUSED + KEPT])
         self.assertEqual(asked, [])
+
+    def test_the_receive_buffer_is_asked_after_the_host_and_label_rules_at_play(self):
+        """J108 at play: a cached channel the literal rule or the one-label
+        rule refuses too keeps that rule's code and sentence (the guide's
+        card and the failed mark follow the code), and nothing is looked
+        up. The parse's order is test_parse_margin's RuleOrderTest."""
+        over = "?ffs=%d" % (FIXTURE["units"][1]["maximum"] + 1)
+        self.assertEqual(FIXTURE["units"][1]["name"], "ffs")
+        cases = [("srt://10.0.0.5:9000" + over, "local_address", helper.STREAM_LITERAL_REFUSAL),
+                 ("srt://cdn:9000" + over, "local_address", helper.STREAM_LABEL_REFUSAL),
+                 ("srt://93.184.216.34:9000" + over, "unsupported_scheme", FIXTURE["play"])]
+        directory = os.path.join(self.root, "order")
+        ids = lk.write_cache(directory, [url for url, _, _ in cases], lk.REMOTE)
+        resolver, patch = lk.resolving(ANSWERS)
+        got = []
+        with patch:
+            for cid, (url, _, _) in zip(ids, cases):
+                try:
+                    helper.player_target(cid, "", directory)
+                    got.append((url, "played", ""))
+                except helper.HelperError as error:
+                    got.append((url, error.code, error.message))
+        self.assertEqual(got, cases)
+        self.assertEqual(resolver.asked, [])
 
     def test_thousands_of_digits_in_a_cache_are_refused_without_raising(self):
         urls = ["udp://@239.1.1.1:1234?fifo_size=" + "9" * 5000, "srt://93.184.216.34:9000?ffs=" + "1" * 5000]

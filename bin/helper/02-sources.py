@@ -1900,13 +1900,16 @@ def stream_buffer_refused(scheme: str, params: list[tuple[str, str]]) -> bool:
     run of ASCII digits is the decimal number FFmpeg reads (its hex form
     needs `0x`; leading zeros are not octal). Length and ASCII are asked
     before int(), which reads fullwidth digits and `1_000` and raises past
-    4,300 digits. No pattern: four string tests and one int()."""
+    4,300 digits. No pattern: three string tests and one int(). An empty
+    value fails isdigit(), so the length needs no lower end; and since only
+    ASCII digits pass, reading `+` as a space changes no verdict -- it is
+    FFmpeg's reading, kept so the value judged is the one FFmpeg reads."""
     for name, value in params:
         limit = STREAM_BUFFER_LIMITS.get((scheme, name))
         if limit is None:
             continue
         text = urllib.parse.unquote_plus(value)
-        if not (0 < len(text) <= STREAM_BUFFER_DIGITS and text.isascii() and text.isdigit()
+        if not (len(text) <= STREAM_BUFFER_DIGITS and text.isascii() and text.isdigit()
                 and int(text) <= limit):
             return True
     return False

@@ -2254,7 +2254,14 @@
    "`buffer`, counted apart) and at play (player_target, `unsupported_scheme`); a typed play --url is not",
    "judged. The model has no stream gate, so the python suite alone reads this (tests/test_stream_buffers.py):",
    "the budget, the maxima and the sentences are the helper's constants, joined here by value (rule 13);",
-   "each row meets stream_buffer_refused, parse_m3u from a public and a local playlist, and player_target."
+   "each row meets stream_buffer_refused, parse_m3u from a public, a LAN, a loopback relay's and a file",
+   "playlist, and player_target from the caches those write. `otherRules` are the size options another option",
+   "of the address could carry INTO the udp address FFmpeg builds: rtp writes fifo_size=0 into it and appends",
+   "its decoded sources, block and localaddr after that, where a decoded `&fifo_size=` would be udp's last",
+   "pair (rtpproto.c:201-207). stream_buffer_refused does not judge rtp, so these are held by another rule:",
+   "D-SINK-87's reading of a source entry (`name`), which refuses a `&` or a `=` in one, and the listening",
+   "rule (`listener`), which refuses localaddr under any value; each is refused by that rule from every",
+   "playlist at the parse, and at play from every cache."
   ],
   "budget": 209715200,
   "units": [
@@ -2367,6 +2374,16 @@
     "note": "fifo_size=00000000000001: fourteen characters, over STREAM_BUFFER_DIGITS"
    },
    {
+    "url": "udp://@239.1.1.1:1234?fifo_size=0000001000000",
+    "refused": true,
+    "note": "fifo_size=0000001000000: thirteen characters, one over STREAM_BUFFER_DIGITS; 1,000,000, within the bound, refused for its length alone"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?fifo_size=%2531%2530%2530",
+    "refused": true,
+    "note": "decoded once it reads %31%30%30, not plain digits: the value is decoded once, never twice"
+   },
+   {
     "url": "udp://@239.1.1.1:1234?fifo_size",
     "refused": true,
     "note": "a bare name, with no value"
@@ -2477,6 +2494,11 @@
     "note": "leading zeros: FFmpeg reads a decimal number, never octal"
    },
    {
+    "url": "udp://@239.1.1.1:1234?fifo_size=000001000000",
+    "refused": false,
+    "note": "fifo_size=000001000000: twelve characters, STREAM_BUFFER_DIGITS itself; 1,000,000"
+   },
+   {
     "url": "udp://@239.1.1.1:1234?fifo_size=%31%30%30",
     "refused": false,
     "note": "100, percent-encoded: decoded once, as FFmpeg decodes it"
@@ -2530,6 +2552,53 @@
     "url": "rtsp://cdn.example.test/live?fifo_size=99999999&ffs=max&rcvbuf=max",
     "refused": false,
     "note": "FFmpeg reads no option from an rtsp address"
+   }
+  ],
+  "otherRules": [
+   {
+    "url": "rtp://@239.1.1.1:5004?sources=192.0.2.1%26fifo_size%3D99999999",
+    "reason": "name",
+    "note": "rtp decodes a sources entry and appends it after the fifo_size=0 it writes, so this would be udp's last fifo_size"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?block=192.0.2.1%26fifo_size%3D99999999",
+    "reason": "name",
+    "note": "the same through block"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?sources=192.0.2.1%2526fifo_size%253D99999999",
+    "reason": "name",
+    "note": "encoded twice: rtp's reading and udp's are both judged"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?sources=192.0.2.1%26fifo_size%3D1%26fifo_size%3D99999999",
+    "reason": "name",
+    "note": "two pairs in one entry"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?sources=192.0.2.1,192.0.2.2%26fifo_size%3D99999999",
+    "reason": "name",
+    "note": "in the second entry of a list"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?sources%00x=192.0.2.1%26fifo_size%3D99999999",
+    "reason": "name",
+    "note": "under a name FFmpeg reads as sources, up to its NUL"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?sources=192.0.2.1%26fifo_size=99999999",
+    "reason": "name",
+    "note": "an encoded & and a raw =: the value runs to the next raw &"
+   },
+   {
+    "url": "rtp://@239.1.1.1:5004?localaddr=192.0.2.1%26fifo_size%3D99999999",
+    "reason": "listener",
+    "note": "rtp appends localaddr last, and it is a listening form under any value"
+   },
+   {
+    "url": "udp://@239.1.1.1:1234?sources=192.0.2.1%26fifo_size%3D99999999",
+    "reason": "name",
+    "note": "udp decodes a sources value once and never reads it as a query, but the name rule judges its reading"
    }
   ]
  }
