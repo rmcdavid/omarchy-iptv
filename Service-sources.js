@@ -325,6 +325,38 @@
     root.writeOwnedEntry({}, "refused bar setting", false, true)
   }
 
+  // D-SRC-90 (2026-12-16; the lead's call J119 under the owner's standing
+  // authority of 2026-11-09). A notice the migration sends -- moved, kept,
+  // removed -- is true only once the write carrying its marker has LANDED:
+  // until then a foreign write that fills Sources can hold the migration
+  // again (D-SRC-84), and the user was told the playlist moved and then
+  // that it did not. So while the landed state carries no marker the notice
+  // is OWED, in order and once per setting and reason, and told by
+  // tellOwedMigrationInputs when a landed state carries the marker; a hold
+  // drops what is owed (dropOwedMigrationInputs), and the retry, or the one
+  // "Sources is full" card, tells what is true then. A save that never lands
+  // tells nothing: the bar entry still holds both URLs (R13).
+  function reportMigrationInput(setting, reason) {
+    if (Model.entryMigratedOf(root.landedState)) return root.reportEntryInput(setting, reason)
+    var owed = root.migrationInputsOwed.slice()
+    var id = String(setting) + ":" + String(reason)
+    for (var i = 0; i < owed.length; i++) if (owed[i].setting + ":" + owed[i].reason === id) return
+    owed.push({ setting: String(setting), reason: String(reason) })
+    root.migrationInputsOwed = owed
+  }
+
+  function tellOwedMigrationInputs() {
+    if (root.migrationInputsOwed.length === 0 || !Model.entryMigratedOf(root.landedState)) return
+    var owed = root.migrationInputsOwed
+    root.migrationInputsOwed = []
+    for (var i = 0; i < owed.length; i++) root.reportEntryInput(owed[i].setting, owed[i].reason)
+  }
+
+  function dropOwedMigrationInputs() {
+    if (root.migrationInputsOwed.length > 0) console.warn("omarchy-iptv: the bar entry's migration is held again; " + root.migrationInputsOwed.length + " notice(s) about it were not sent")
+    root.migrationInputsOwed = []
+  }
+
   // R21b. The one report of a value taken off the bar entry without being
   // adopted: a desktop notification and a console line, both the sentence
   // Model.entryInputNotice composes from the setting's NAME and the reason --
@@ -365,8 +397,8 @@
     // D-DOC-51 (the lead's call J94): a value the migration read from the
     // pair parked in state.json, not from the bar entry, is told as from
     // the bar settings and held, never as in them (Model.entryInputReason).
-    if (out.noSourceEpg) root.reportEntryInput("epgUrl", "no-source")
-    if (out.refusedEpg) root.reportEntryInput("epgUrl", Model.entryInputReason("invalid", out.epgParked))
+    if (out.noSourceEpg) root.reportMigrationInput("epgUrl", "no-source")
+    if (out.refusedEpg) root.reportMigrationInput("epgUrl", Model.entryInputReason("invalid", out.epgParked))
     // D-SRC-82: a refused value the migration KEPT -- the playlist as a
     // source that needs repair, or the guide URL beside the active source --
     // is told once, as kept, never as removed.
@@ -374,17 +406,17 @@
     // migration did NOT keep -- the record it would land on holds guide
     // text of its own -- is told as not kept, and the playlist's notice
     // then names no guide setting.
-    if (out.keptForRepair) root.reportEntryInput("playlistUrl", Model.entryInputReason(out.epgNotKept ? "kept-alone" : "kept", out.playlistParked))
-    if (out.keptEpg) root.reportEntryInput("epgUrl", Model.entryInputReason("kept", out.epgParked))
-    if (out.epgNotKept) root.reportEntryInput("epgUrl", Model.entryInputReason("not-kept", out.epgParked))
+    if (out.keptForRepair) root.reportMigrationInput("playlistUrl", Model.entryInputReason(out.epgNotKept ? "kept-alone" : "kept", out.playlistParked))
+    if (out.keptEpg) root.reportMigrationInput("epgUrl", Model.entryInputReason("kept", out.epgParked))
+    if (out.epgNotKept) root.reportMigrationInput("epgUrl", Model.entryInputReason("not-kept", out.epgParked))
     // D-SRC-91 (the lead's call J95): a guide setting put beside a playlist
     // the migration had already kept for repair.
-    if (out.keptEpgBeside) root.reportEntryInput("epgUrl", "kept-beside")
+    if (out.keptEpgBeside) root.reportMigrationInput("epgUrl", "kept-beside")
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.
-    if (out.invalid) root.reportEntryInput("playlistUrl", Model.entryInputReason(out.epgWithInvalid ? "invalid-pair" : "invalid", out.playlistParked))
-    else if (out.epgWithInvalid) root.reportEntryInput("epgUrl", Model.entryInputReason("invalid-pair", out.epgParked))
+    if (out.invalid) root.reportMigrationInput("playlistUrl", Model.entryInputReason(out.epgWithInvalid ? "invalid-pair" : "invalid", out.playlistParked))
+    else if (out.epgWithInvalid) root.reportMigrationInput("epgUrl", Model.entryInputReason("invalid-pair", out.epgParked))
     if (out.marked) console.warn("omarchy-iptv: migrating the bar entry: its URLs are read this once, and the Sources screen is where sources are kept from now on")
     // D-SRC-84 (the lead's call J53): or the record the migration kept for
     // repair, so a foreign write that fills Sources holds the migration

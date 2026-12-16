@@ -606,6 +606,11 @@ or explicit removal." Every refusal on the network is unchanged.
     fills Sources while the migration's save is outstanding re-parks the
     pair rather than cutting the record at the cap (D-SRC-84). The user is
     told by a notice of fixed text (`Bar setting moved`) and by the row.
+    Every notice the migration sends is owed until a landed state carries
+    its marker (`reportMigrationInput`, `tellOwedMigrationInputs` in
+    Service-sources.js), and a hold of the migration drops what is owed, so
+    the race above tells only `Sources is full` (D-SRC-90, the lead's call
+    J119).
 20. The guide slot at the migration (J56, which replaces part of what J49
     took; D-SRC-85, D-SRC-86). A record has one guide slot:
     - (a) the refused playlist matches a record kept for repair that holds

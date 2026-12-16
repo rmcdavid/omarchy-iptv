@@ -932,6 +932,9 @@ Item {
   // migration again rather than landing its marker (Model.mergeForeignState).
   // A source key, never a URL.
   property string migrationAddedKey: ""
+  // D-SRC-90 (the lead's call J119): the migration's notices owed until the
+  // write carrying its marker has landed ({ setting, reason }, never a URL).
+  property var migrationInputsOwed: []
   property bool stateWriteWaiting: false
   property bool stateWriteWaitExpired: false
   property double stateWriteWaitAt: 0
@@ -2248,6 +2251,7 @@ Item {
       console.warn("omarchy-iptv: " + Model.migrationHeldAgainLine(merged.migrationHeld))
       root.migrationHeldFull = true
       root.migrationAddedKey = ""
+      root.dropOwedMigrationInputs()
     }
     // R25b (D-SRC-31): an in-app addition the merge dropped at a cap is never
     // dropped silently -- one journal line each (a key, never a URL), and the
@@ -2257,6 +2261,7 @@ Item {
     if (drops.length > 0) root.notify("mergeDropped", { dropped: merged.dropped })
     root.landedState = theirs
     root.userState = merged.state
+    root.tellOwedMigrationInputs()   // D-SRC-90: their file may carry our marker
     // D-SRC-43: the merge equals the other program's file and nothing of
     // ours is in the air -- the disk holds memory, so a failure flag the
     // save that never landed raised has nothing left to be about: cleared
@@ -2839,6 +2844,9 @@ Item {
   function stripEntryInputs() { return ServiceSources.stripEntryInputs() }
 
   function reportEntryInput(setting, reason) { return ServiceSources.reportEntryInput(setting, reason) }
+  function reportMigrationInput(setting, reason) { return ServiceSources.reportMigrationInput(setting, reason) }
+  function tellOwedMigrationInputs() { return ServiceSources.tellOwedMigrationInputs() }
+  function dropOwedMigrationInputs() { return ServiceSources.dropOwedMigrationInputs() }
 
   function adoptActive(playlist, epg, plan) { return ServiceSources.adoptActive(playlist, epg, plan) }
 
@@ -3343,6 +3351,7 @@ Item {
           root.stateSaveFailed = false
           root.statePrivateTold = ""         // D-STATE-11: the episode is over
           root.landedState = root.lastSaveState   // R21a: what the disk holds now, the marker included
+          root.tellOwedMigrationInputs()          // D-SRC-90: the migration's notices are true now
           root.recentSaves = []                   // R25a: nothing in flight, so no later reload is an echo
           // R27a: a save held for this write now reads, from a turn of its own.
           root.stateWriteWaitExpired = false
@@ -3354,6 +3363,7 @@ Item {
           // The later write is still in flight: nothing else moves.
           root.landedState = outcome.state
           root.recentSaves = outcome.remaining
+          root.tellOwedMigrationInputs()
         }
         // D-SRC-49 / D-SINK-22 (b)(c): the landed save was the last asked for
         // and nothing is in flight -- the file at the path is ours now, with

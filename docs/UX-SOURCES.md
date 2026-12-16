@@ -2688,8 +2688,11 @@ sentence and the title unchanged: the hold took the value off the bar
 harness records carries `-parked`, `Model.entryInputReason`). `no-source` and `retired` are unchanged: refused guide text with no
 source to belong to, or found after the migration, is not kept. In the
 race where another program fills Sources while the migration's save is
-outstanding, `Bar setting moved` is followed by section 5.9's `Sources is
-full` card; nothing is lost, the pair is parked (D-SRC-90, open).
+outstanding, the user is told only section 5.9's `Sources is full` card;
+nothing is lost, the pair is parked. Every notice in this table that the
+migration sends waits until the state write carrying its marker has landed,
+and one the hold overtakes is never sent (D-SRC-90, fixed on dev
+2026-12-16, the lead's call J119); the retry after a removal sends its own.
 
 ## 6. Privacy behaviors as UI rules (R12, decision 4)
 

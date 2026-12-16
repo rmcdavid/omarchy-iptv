@@ -123,7 +123,9 @@ class ThisTree(unittest.TestCase):
         # D-PLY-28 (2026-11-28): the player's 56th, startQueuedBehindProbe.
         # D-PLY-80 (2026-11-28): its 57th to 60th, settleOlderStop,
         # holdForForeign, endForeignHold and pollForeignHold.
-        self.assertEqual(counts, [24, 60, 17, 66])
+        # D-SRC-90 (2026-12-16): the sources' 67th to 69th, reportMigrationInput,
+        # tellOwedMigrationInputs and dropOwedMigrationInputs.
+        self.assertEqual(counts, [24, 60, 17, 69])
 
     def test_a_service_qml_path_reads_the_same_as_its_root(self):
         self.assertEqual(service_files.service_text(os.path.join(ROOT, "Service.qml")), service_files.service_text(ROOT))

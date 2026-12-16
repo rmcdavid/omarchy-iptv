@@ -920,7 +920,9 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
        // D-PLY-28 (2026-11-28): the player's 56th, startQueuedBehindProbe.
        // D-PLY-80 (2026-11-28): and four more, settleOlderStop, holdForForeign,
        // endForeignHold and pollForeignHold.
-       moved: [24, 60, 17, 66], own: true, anchored: true, closes: true, viaPath: true })
+       // D-SRC-90 (2026-12-16): the sources' 67th to 69th, reportMigrationInput,
+       // tellOwedMigrationInputs and dropOwedMigrationInputs.
+       moved: [24, 60, 17, 69], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
@@ -19912,6 +19914,38 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         return { told, kept, marked: M.entryMigratedOf(f), pending: M.migrationPendingOf(f) !== null || retired(h.storedEntry()).length === 2,
                  journal: h.journal.join("\n").indexOf("lenspass") !== -1 }
       }, { told: true, kept: [true, true], marked: false, pending: true, journal: false })
+      // D-SRC-90 (2026-12-16; the lead's call J119): the same race, read by
+      // what the user is told. Until J119 the migration's "Bar setting moved"
+      // card went out while its save was outstanding, and the foreign write
+      // that filled Sources then held the migration under "Sources is full":
+      // moved, then not moved. A notice of the migration is owed until the
+      // marker has landed, and a hold drops what is owed.
+      checkCall("D-SRC-90 (" + mode + " host): the migration's save failing and a foreign write filling Sources -- the user is told only that Sources is full, never first that the playlist was moved into Sources", () => {
+        const h = boot({ playlistUrl: BADR, epgUrl: GUIDE, showLogos: false }, fillText(49), mode, { beforeLoad: x => { x.stateFile.writeFails = true } })
+        h.drain()
+        const before = reports(h)
+        h.foreign(sf => { sf.disk = fillText(50); sf.exists = true })
+        h.drain()
+        h.stateFile.writeFails = false
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        const after = reports(h), moved = /Bar setting moved|was moved into Sources|It was moved into Sources/.test(bodies(h)), full = /were not moved into Sources/.test(bodies(h))
+        // A removal makes room: the retry migrates, and its notice is told once its marker lands.
+        h.root.removeSource("f0000000"); h.drain()
+        // The retry reads the pair from the bar entry on the lagging host and
+        // from where the hold parked it on the echoing one (D-DOC-51's words).
+        return { before, after, moved, full, retried: reports(h), marked: M.entryMigratedOf(h.file()) }
+      }, { before: [], after: ["playlistUrl:full"], moved: false, full: true,
+           retried: ["playlistUrl:full", mode === "lag" ? "playlistUrl:kept" : "playlistUrl:kept-parked"], marked: true })
+      checkCall("D-SRC-90 (" + mode + " host): the migration's notice is owed while its save fails and told once, in order, when a later save carrying the marker lands", () => {
+        const h = boot({ playlistUrl: BADR, epgUrl: GUIDE, showLogos: false }, fillText(3), mode, { beforeLoad: x => { x.stateFile.writeFails = true } })
+        h.drain()
+        const before = reports(h)
+        h.stateFile.writeFails = false
+        h.root.toggleFavorite("t:x.uk"); h.drain()
+        const once = reports(h)
+        h.root.toggleFavorite("t:y.uk"); h.drain()
+        return { before, once, again: reports(h), marked: M.entryMigratedOf(h.file()) }
+      }, { before: [], once: ["playlistUrl:kept"], again: ["playlistUrl:kept"], marked: true })
     }
     const RK = "a7e5d0c1", OWN = "http://u:lenspass@239.255.0.3./own.xml", X = "http://x.example.test/guide.xml"
     const repRec = epg => ({ key: RK, url: BADR, epgUrl: epg, kind: "http", label: "", labelCustom: false, origin: "cli", addedAt: 10, lastUsed: 20, fetchedAt: 0, channelCount: 0, groupCount: 0 })
@@ -31625,7 +31659,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         // J95 under the owner's standing authority of 2026-11-09): a NEW
         // guide URL beside it was R29d's pair here, told as removed with the
         // playlist that was in Sources, and lost; it now goes beside that
-        // playlist, into the record kept for repair.]
+        // playlist, into the record kept for repair.] [2026-12-16, D-SRC-90
+        // (the lead's call J119): the playlist's "kept" is owed until the
+        // migration's write lands, so nothing is told while it is in the
+        // air; both notices are told, in order, once it lands.]
         checkCall("R29d, D-SRC-91 (" + tag + "), rule 15: the unusable playlist was kept for repair already (seen, so not adopted again) and a NEW guide URL arrives beside it before the migration's write has landed -- it came with that playlist: not adopted onto A, put beside the playlist in the record kept for repair, told once as moved there, and off the entry", () => {
           const h = boot({ playlistUrl: BADP, showLogos: false }, stateText([rec(A, { epgUrl: OWN }), rec(B)], KA), mode, { ownEcho, holdEvents: true })
           const first = [reports(h), marked(h)]
@@ -31633,7 +31670,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
           h.drain()
           return { first, aEpg: name(epgOf(h.file(), KA)), memory: name(epgOf(h.root.userState, KA)), reports: reports(h), entry: retired(h.storedEntry()), marked: marked(h), leak: leaks(h),
                    kept: repairsIn(M.parseState(h.stateFile.disk)) }
-        }, { first: [["playlistUrl:kept"], false], aEpg: OWN, memory: OWN, reports: ["playlistUrl:kept", "epgUrl:kept-beside"], entry: [], marked: true, leak: false, kept: [[BADP, "E"]] })
+        }, { first: [[], false], aEpg: OWN, memory: OWN, reports: ["playlistUrl:kept", "epgUrl:kept-beside"], entry: [], marked: true, leak: false, kept: [[BADP, "E"]] })
         checkCall("R27d (" + tag + "): D-SRC-44 -- held full, then a HAND-RUN `state source remove` (a foreign write): the reconcile that load runs migrates the entry's URL into the place it left", () => {
           const fifty = [rec(A), rec(B)].concat(many(48))
           const h = boot({ playlistUrl: NEW, showLogos: false }, oldText(fifty), mode, { ownEcho })
