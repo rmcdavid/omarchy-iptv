@@ -1520,6 +1520,34 @@ requests and raise the batch.
      and by reading, no name was looked up. The lesson: where a number
      stands for a service, say which transport, and ask it at every place
      the number admits. Open beside it: D-SINK-130, D-SINK-131.]**
+     **[2026-12-15, D-SINK-127 (on dev, unreleased; the lead's calls J102
+     to J117 under the owner's standing authority of 2026-11-09): what a
+     stream address may ask the player to HOLD. FFmpeg reads a udp
+     address's `fifo_size` and an srt address's `ffs` from its query,
+     ahead of every option the player is given (READ avio.c:432 then
+     454), and allocates by them: udp's ring is `fifo_size` x 188 bytes
+     with no check (READ n9.1 udp.c:715-741, 925-927), up to about 2 GiB,
+     mapped whole at open and resident as the stream writes it (measured
+     once by hand at 200,000 packets). One budget, `STREAM_BUFFER_BYTES`
+     = 200 MiB, mpv 0.42's own default cache, bounds them at 1,115,506 and
+     139,810 (x 1,500, the largest MSS); every such pair the address
+     carries, as FFmpeg reads the name, decoded once, must be 1 to 12
+     ASCII digits no larger, so `max`, `1e7`, `10M` and FFmpeg's other
+     expressions are refused, and a channel past it is refused, never
+     rewritten (J102). From every playlist, a file and the LAN included,
+     at the parse (reason `buffer`, counted in its own sentence, asked
+     last and outside the parse's memo) and at play from a cache
+     (`unsupported_scheme`, which holds an older cache; `DESTINATION_RULES`
+     stays 6). A typed `--url` is the user's own and is not judged (PO-5).
+     srt's `rcvbuf` is bounded through `ffs` only while FFmpeg sets the
+     window first and libsrt clamps to it (READ libsrt.c:354 then 364,
+     socketconfig.cpp:68-70, 146). The relay rig's R30 watches the ring in
+     a real player. The board row's premise that large values are common
+     in real playlists was wrong (J114): the lists the round counted carry
+     none; ffmpeg command lines do. The lesson: a number in an address is
+     an allocation the provider makes in this machine's memory; ask what
+     each number SIZES, not only where each name points. Open beside it:
+     D-SINK-134.]**
      The lesson of the whole entry: a
      scheme allowlist answers "what kind of thing is this", never "where
      does it go", and the second question is the one a provider abuses.
@@ -1566,8 +1594,17 @@ requests and raise the batch.
      name any host, this machine's port 80 included (measured, relay rig
      R25); both are refused as tokens and removed before every load and
      on adoption. An opener handed no options carries none of the pins:
-     ask which opens get the map, not only what the map holds.]** Most of
-     these were
+     ask which opens get the map, not only what the map holds.]**
+     **[2026-12-15, D-SINK-134 (P4, open; the lead's call J112 under the
+     owner's standing authority of 2026-11-09): an srt server's handshake
+     answer sizes a list the player allocates and writes at connect -- its
+     flight window, times two, times 12 bytes (READ libsrt 1.5.7
+     core.cpp:4976, 5981). A stock libsrt listener sends at most 1,458,888
+     (measured in an ffprobe caller: about +34 MB); a server that is not libsrt
+     can send any 32-bit number (INFERRED). Not a number in the address,
+     so D-SINK-127's bound does not reach it, no gate reads a handshake,
+     and no memory limit is put on the player.]**
+     Most of these were
      found while building or checking an earlier fix, and that is the
      lesson: **a protocol list bounds where bytes come from,
      not what a content-sniffed demuxer decides to open** -- ask which
@@ -1769,10 +1806,11 @@ requests and raise the batch.
      to J28); the shell's reload was READ, never observed. By scheme
      alone the probe also accepts those lists where ANOTHER client of
      the socket set them for a file of that scheme; the next load
-     writes the pins first. Open beside it: D-SINK-127, and D-PLY-111
+     writes the pins first. Open beside it: D-PLY-111
      (every probe writes neutral header values over the playing
-     channel's own; no effect seen on an open file). D-SINK-128 is
-     accepted and said in the README.]**
+     channel's own; no effect seen on an open file). D-SINK-127 is fixed
+     on dev (2026-12-15, the bracket under "Where provider data sends
+     this machine"). D-SINK-128 is accepted and said in the README.]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.

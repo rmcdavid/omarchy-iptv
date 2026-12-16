@@ -1509,6 +1509,16 @@ that does not connect over TCP hands the relay no port, so no proxied TCP
 connection under its load to that port number on this machine gets the
 first hop's freedom.
 
+**[2026-12-15, D-SINK-127 -- a number a local playlist may not carry
+either (the lead's calls J102 to J117 under the owner's standing authority
+of 2026-11-09).]** Trust in a local playlist is about where its channels may
+point, not about what they may ask of the player: a `udp://` channel's
+`fifo_size` or an `srt://` channel's `ffs` past 200 MiB of receive buffer
+(1,115,506 and 139,810), or not written as plain digits, is refused from
+every playlist, a file and the LAN included, at the parse and at play, and a
+typed `--url` is not judged. Section 8, item 3, and
+docs/ARCHITECTURE-PLAYER.md 19.1 have the rule.
+
 **[2026-10-29, D-SINK-58 -- two residuals the section above did not state.]**
 (1) Non-global is an ADDRESS class, so a device on the user's LAN that has a
 GLOBAL IPv6 address -- often the router at `<prefix>::1`, and this machine's
@@ -3882,6 +3892,23 @@ Performance budget (10k channels):
 3. Stream URLs are allow-listed by scheme (`http https rtmp rtmps rtsp udp rtp
    mms mmsh srt`); `file:`, `plugin:`, `javascript:` and option-looking lines
    (`-...`) are dropped and counted.
+   **[2026-12-15, D-SINK-127 (the lead's calls J102 to J117 under the
+   owner's standing authority of 2026-11-09): and a stream URL's own query
+   may not ask the player for an outsized receive buffer.** FFmpeg reads a
+   udp address's `fifo_size` and an srt address's `ffs` from the query,
+   ahead of any option the player is given, and allocates by them: udp
+   multiplies `fifo_size` by 188 with no check, up to about 2 GiB. One
+   budget, `STREAM_BUFFER_BYTES` = 200 MiB (mpv 0.42's own default cache),
+   bounds them at 1,115,506 and 139,810; a value past it, or not 1 to 12
+   ASCII digits once decoded, refuses the channel -- never a rewrite of the
+   address -- from every playlist, at the parse (counted: `N entries
+   skipped: their addresses set the player's receive buffers (udp
+   fifo_size or srt ffs) above 200 MiB, or not as plain numbers`) and at
+   play from a cache (`unsupported_scheme`). A typed `--url` is the user's
+   own and is not judged. Verified by calling the shipping predicate, the
+   parse and `player_target` over the `streamBuffers` rows of
+   tests/fixtures/destinations.json, and at the sink by the relay rig's
+   R30, which reads the ring's mapping in a real player.]**
 4. Source URLs: `http`, `https`, `file` or absolute path only; local files must
    resolve to a regular file outside `/proc`, `/sys`, `/dev`; 64 MB cap;
    20 s network timeout; no redirects to other schemes (urllib default).
