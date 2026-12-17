@@ -47250,3 +47250,22 @@ The gate itself now needs about 32 minutes on this machine (node 5.5, python
 17), past the 1,500 s bound the daily run's brief gives it: two runs of this
 round were cut at the harness predicates by that bound, and the one that
 finished took a bound of 3,000 s.
+
+**F-GATE-41 and F-HARNESS-154 (2026-12-17, the nightly).** The full gate on
+b2e80921 (F-HARNESS-154: four key-scenario starts settle before they read)
+went red at one python test alone: tests/test_epg.py's
+`test_fetch_2000_channels_streams_quickly` read 2066 ms against its 2000 ms
+bound, the shape 2026-12-05's first gate saw (2127 ms, above, never filed).
+That commit changes only key-scenario.sh and the board, which no python test
+runs. The same test alone on the same tree straight after: 3 passes in 3,
+load average 0.8. Filed P4 as F-GATE-41: a wall-clock bound in the python
+suite with about 3% headroom under the full gate's load, which reads red
+about once in a few gates on this machine and says nothing about the change
+under test.
+
+F-HARNESS-154's live run, before that gate: `key-scenario.sh live` in its
+own nested headless cage on private-bus.sh's bus (the release step's
+command, nice 10, a short private runtime folder and TMPDIR): 147 passed,
+0 failed, 628.2 s; R5, Z2, B1 and B3 each printed "wait_settled: settled
+after 5 reads; held back by: nothing", and no settle gave up (transcript
+key-20261217-033941-1583107). The crash journal read 6 before and after.
