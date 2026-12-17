@@ -1929,6 +1929,10 @@ shell_arm() {
   stop_shell
   start_shell --playlist none --source-key "" || true
   sleep 1.0
+  # F-HARNESS-154: start_shell returns before the start's own later work
+  # (dirsReady, the prune, the migration, the start's save and its mode
+  # repair), so the check waits for it, bounded, before it reads.
+  wait_settled || true
   ck "R5 a start over that stays unconfigured with the one record (control)" "$(svc "['configured']") $(sj "json.dumps(d.get('activeKey', 'absent'))") $(sj "len(d['sources'])")" 'false "" 1'
 
   echo "== O: the interrupted order -- a NEW URL on the entry, the shell killed between the two writes (R5, review P2) ($(elapsed) s)"
@@ -2321,6 +2325,10 @@ shell_arm() {
   echo "   restarting over the entry as stored: playlist $([[ ${seed_args[1]} == none ]] && echo none || echo '(the refused value, as stored)'), sourceKey $seed_key"
   start_shell "${seed_args[@]}" || true
   sleep 1.0
+  # F-HARNESS-154: start_shell returns before the start's own later work
+  # (dirsReady, the prune, the migration, the start's save and its mode
+  # repair), so the check waits for it, bounded, before it reads.
+  wait_settled || true
   ck "Z2 the next start over that entry resurrects nothing: no record for B, A active, nothing to report" \
      "records:$(file_count "$B") active:$(svc "['activeSourceKey']") reports:$(reports)" "records:0 active:$KA reports:-"
   seed "$KA" migrated
@@ -2938,8 +2946,13 @@ SLOW
   chmod 0000 "$STATE"
   start_shell --playlist none --source-key "$KA" || true
   sleep 1.0
+  # F-HARNESS-154: the mode is read first, because the start's after-save
+  # repair restores modes too and would hide the init's own restore; the
+  # rest waits, bounded, for the start's later work before it reads.
+  b_mode=$(stat -c %a "$STATE" 2>/dev/null)
+  wait_settled || true
   ck "B1 state.json 0000 while the shell was down: the helper restores 0600 and the start READS it -- both records, the active key and the marker survive, nothing is reported" \
-     "records:$(sj "len(d['sources'])") active:$(sj "d.get('activeKey', 'absent')") marker:$(sj "d.get('entryMigrated', 'absent')") mode:$(stat -c %a "$STATE" 2>/dev/null) memory:$(svc "['activeSourceKey']") blocked:$(pf "['stateWriteBlocked']") told:$(qa_count ' 74017 ' "$NOTIFY_LOG")" \
+     "records:$(sj "len(d['sources'])") active:$(sj "d.get('activeKey', 'absent')") marker:$(sj "d.get('entryMigrated', 'absent')") mode:$b_mode memory:$(svc "['activeSourceKey']") blocked:$(pf "['stateWriteBlocked']") told:$(qa_count ' 74017 ' "$NOTIFY_LOG")" \
      "records:2 active:$KA marker:true mode:600 memory:$KA blocked: told:0"
   stop_shell
   start_shell --playlist none --source-key "$KA" || true
@@ -2949,8 +2962,13 @@ SLOW
   chmod 0000 "$(dirname "$STATE")"
   start_shell --playlist none --source-key "$KA" || true
   sleep 1.0
+  # F-HARNESS-154: the mode is read first, because the start's after-save
+  # repair restores modes too and would hide the init's own restore; the
+  # rest waits, bounded, for the start's later work before it reads.
+  b_dir=$(stat -c %a "$(dirname "$STATE")" 2>/dev/null)
+  wait_settled || true
   ck "B3 the state DIRECTORY 0000 while the shell was down (FileView: FileNotFound): the helper found the file there, restored 0700, and the start READ it -- both records, the cache layout and the marker survive" \
-     "records:$(sj "len(d['sources'])") layout:$(sj "d.get('cacheLayout')") marker:$(sj "d.get('entryMigrated', 'absent')") dir:$(stat -c %a "$(dirname "$STATE")" 2>/dev/null) memory:$(svc "['activeSourceKey']") found:$(pf "['stateInitFound']") told:$(qa_count ' 74017 ' "$NOTIFY_LOG")" \
+     "records:$(sj "len(d['sources'])") layout:$(sj "d.get('cacheLayout')") marker:$(sj "d.get('entryMigrated', 'absent')") dir:$b_dir memory:$(svc "['activeSourceKey']") found:$(pf "['stateInitFound']") told:$(qa_count ' 74017 ' "$NOTIFY_LOG")" \
      "records:2 layout:2 marker:true dir:700 memory:$KA found:present told:0"
   stop_shell
   chmod 0700 "$(dirname "$STATE")"
