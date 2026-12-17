@@ -311,9 +311,12 @@ runsh_cache_word() { grep -a -o '^\[run.sh\] cache [a-z]*' "$WORK/start.log" | h
 # The state of the shader cache the instant the shell was spawned, read by
 # start_shell before it waits for the shell to settle: in seeded mode every
 # seeded file present at its size, in wiped mode no file at all. Against
-# run.sh's own word for the same start.
+# run.sh's own word for the same start. The seeded form is read only for a
+# shell started over a seed (SEED_ARGS set): the warm-up shell starts wiped,
+# before the list exists, and reading the list then printed a traceback into
+# every transcript (F-HARNESS-155).
 cache_state_at_spawn() {
-  if (( SHADER_SEED )); then echo "$(shader_cache_holds "$SCRATCH/cache" "$SEED_LIST") run.sh:$(runsh_cache_word)"
+  if (( SHADER_SEED && ${#SEED_ARGS[@]} )); then echo "$(shader_cache_holds "$SCRATCH/cache" "$SEED_LIST") run.sh:$(runsh_cache_word)"
   else echo "files:$(shader_cache_files "$SCRATCH/cache") run.sh:$(runsh_cache_word)"; fi
 }
 # The warm-up: one throwaway shell (started wiped, like every shell before

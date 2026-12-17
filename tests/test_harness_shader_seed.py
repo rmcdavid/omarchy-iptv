@@ -32,6 +32,11 @@ by a grep for the strings they were written to contain:
      run.sh the option run.sh's parser accepts, and the env switch the
      scenario's header names is the one it reads.
 
+  5. open-scenario.sh's `cache_state_at_spawn` (F-HARNESS-155), extracted with
+     the readers it calls: the warm-up's start, with no seed taken and no
+     list, reads the wiped form with nothing on stderr; a seeded start reads
+     the list.
+
 Nothing here starts a shell, a cage or a bus; every invocation dies in the
 parser or runs an extracted function over a temporary directory, with the
 display variables cleared.
@@ -268,6 +273,49 @@ cmd=$2; shift 2
             # a wiped scratch: everything missing, never "all"
             rc, out, _ = self.call("shader_cache_holds", pathlib.Path(tmp) / "wiped", listing)
             self.assertEqual((rc, out), (0, "missing 3 of 3"))
+
+
+class CacheStateAtSpawnTest(unittest.TestCase):
+    """F-HARNESS-155: open-scenario.sh's cache_state_at_spawn, extracted with
+    the readers it calls and run over a fake scratch. The warm-up shell starts
+    with the seed switch on and no seed taken yet, so no list exists: the
+    reading must be the wiped form, with nothing on stderr, and the seeded
+    form only once SEED_ARGS names a seed."""
+
+    DRIVER = r'''
+set -u
+eval "$1"
+SHADER_SEED=1; SCRATCH=$2; WORK=$3; SEED_LIST=$4
+if [[ $5 == seeded ]]; then SEED_ARGS=(--seed-cache "$WORK/shader-seed"); else SEED_ARGS=(); fi
+cache_state_at_spawn
+'''
+
+    def call(self, scratch, work, listing, mode):
+        one_line = [re.search(r"^%s\(\) \{ .*\}\n" % n, OPEN_SH_TEXT, re.M) for n in
+                    ("shader_cache_files", "runsh_cache_word")]
+        self.assertTrue(all(one_line), "open-scenario.sh lost a one-line reader")
+        fns = (bash_function(OPEN_SH_TEXT, "shader_cache_holds") + "".join(m.group(0) for m in one_line)
+               + bash_function(OPEN_SH_TEXT, "cache_state_at_spawn"))
+        done = subprocess.run(["bash", "-c", self.DRIVER, "spawn", fns, str(scratch), str(work), str(listing), mode],
+                              capture_output=True, text=True, timeout=30, cwd=str(ROOT))
+        return done.returncode, done.stdout.strip(), done.stderr
+
+    def test_the_warm_up_start_reads_the_wiped_form_without_a_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            write(tmp / "work" / "start.log", "[run.sh] cache wiped\n")
+            (tmp / "scratch" / "cache").mkdir(parents=True)
+            rc, out, err = self.call(tmp / "scratch", tmp / "work", tmp / "work" / "shader-seed.list", "none")
+            self.assertEqual((rc, out, err), (0, "files:0 run.sh:wiped", ""))
+
+    def test_a_seeded_start_reads_the_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            write(tmp / "work" / "start.log", "[run.sh] cache seeded\n")
+            write(tmp / "scratch" / "cache" / "mesa_shader_cache" / "index", "idx\n")
+            write(tmp / "work" / "shader-seed.list", "4 mesa_shader_cache/index\n")
+            rc, out, err = self.call(tmp / "scratch", tmp / "work", tmp / "work" / "shader-seed.list", "seeded")
+            self.assertEqual((rc, out, err), (0, "all 1 run.sh:seeded", ""))
 
 
 class NamesJoinTest(unittest.TestCase):
