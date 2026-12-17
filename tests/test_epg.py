@@ -607,6 +607,32 @@ class QaEpgFixtureTest(unittest.TestCase):
             self.assertEqual(status["error"]["code"], "bad_xml")
 
 
+def timed_fetch(test, bound, source, cache_dir):
+    """The best of up to three runs of the helper's epg fetch (F-GATE-41).
+
+    One wall-clock reading under the full gate's load read 2066 and 2127 ms
+    against a 2,000 ms bound on commits that touched no helper code, so a
+    run over the bound is retried, at most twice, and the fastest is judged,
+    as the --now-only cases above take the best of 3. A real regression is a
+    multiple and is slow every time, so it stays red. Each run gets an empty
+    cache folder of its own and must report a real fetch: a second run over
+    the first one's cache answers from it in about 30 ms (`fromCache`), which
+    would time the shortcut, not the fetch. Returns the best time, and the
+    last run's reply and cache folder."""
+    elapsed = float("inf")
+    for attempt in range(3):
+        cache = os.path.join(cache_dir, "run%d" % attempt)
+        os.mkdir(cache)
+        started = time.perf_counter()
+        code, status, stderr = run("epg", "--url", source, "--cache-dir", cache, "--now", str(NOW))
+        elapsed = min(elapsed, time.perf_counter() - started)
+        test.assertEqual(code, 0, stderr)
+        test.assertIs(status.get("fromCache"), False, "attempt %d answered from a cache" % attempt)
+        if elapsed < bound:
+            break
+    return elapsed, status, cache
+
+
 class EpgPerformanceTest(unittest.TestCase):
     def test_now_only_10k_channels_is_fast(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -707,13 +733,11 @@ class EpgPerformanceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = os.path.join(tmp, "big.xml")
             generate_xmltv(source, 2000, 24, NOW - 2 * H)
-            started = time.perf_counter()
-            code, status, stderr = run("epg", "--url", source, "--cache-dir", tmp, "--now", str(NOW))
-            elapsed = time.perf_counter() - started
-            self.assertEqual(code, 0, stderr)
+            elapsed, status, _ = timed_fetch(self, 2.0, source, tmp)
             self.assertEqual(status["programmeCount"], 48000)
             self.assertEqual(status["nowCount"], 2000)
-            self.assertLess(elapsed, 2.0, "epg fetch took %.0f ms for 48k programmes" % (elapsed * 1000))
+            self.assertLess(elapsed, 2.0, "epg fetch took %.0f ms (best of up to 3) for 48k programmes"
+                            % (elapsed * 1000))
 
     def test_fetch_2000_detail_bearing_channels_streams_quickly(self):
         """The same guide with the M4-02 fields filled to the caps.
@@ -735,21 +759,18 @@ class EpgPerformanceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = os.path.join(tmp, "big.xml")
             generate_xmltv(source, 2000, 24, NOW - 2 * H, detail=True)
-            started = time.perf_counter()
-            code, status, stderr = run("epg", "--url", source, "--cache-dir", tmp, "--now", str(NOW))
-            elapsed = time.perf_counter() - started
-            self.assertEqual(code, 0, stderr)
+            elapsed, status, cache = timed_fetch(self, 6.0, source, tmp)
             self.assertEqual(status["programmeCount"], 48000)
             self.assertEqual(status["nowCount"], 2000)
             # The detail really is in the cache, so the timing above is not
             # measuring a guide whose fields were silently dropped.
-            doc = read(os.path.join(tmp, "epg-now.json"))
+            doc = read(os.path.join(cache, "epg-now.json"))
             entry = doc["channels"]["chan1999.tv"]["now"]
             self.assertEqual(len(entry["desc"]), helper.EPG_MAX_DESC)
             self.assertEqual(len(entry["category"]), helper.EPG_MAX_CATEGORY)
             self.assertEqual(len(entry["episode"]), helper.EPG_MAX_EPISODE)
             self.assertLess(elapsed, 6.0,
-                            "epg fetch took %.0f ms for 48k detail-bearing programmes"
+                            "epg fetch took %.0f ms (best of up to 3) for 48k detail-bearing programmes"
                             % (elapsed * 1000))
 
     def test_a_runs_forever_stop_does_not_destroy_every_channels_guide(self):

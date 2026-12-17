@@ -47269,3 +47269,12 @@ command, nice 10, a short private runtime folder and TMPDIR): 147 passed,
 0 failed, 628.2 s; R5, Z2, B1 and B3 each printed "wait_settled: settled
 after 5 reads; held back by: nothing", and no settle gave up (transcript
 key-20261217-033941-1583107). The crash journal read 6 before and after.
+
+**F-GATE-41, fixed (2026-12-17, the nightly).** The EPG fetch tests now take
+the best of up to three fetches, each into an empty cache folder of its own.
+Measured on this machine, three fetches of the 2,000 x 24 guide into ONE
+folder: 973, 33 and 31 ms, the last two `fromCache`; so a best of 3 over one
+folder would time the cached answer. With the bound lowered to 0.3 s the
+fixed test is red after three tries (969 ms best), and with one shared
+folder it is red at the `fromCache` assertion. Both performance cases pass
+at their committed bounds.
