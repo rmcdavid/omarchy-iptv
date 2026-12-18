@@ -47278,3 +47278,29 @@ folder would time the cached answer. With the bound lowered to 0.3 s the
 fixed test is red after three tries (969 ms best), and with one shared
 folder it is red at the `fromCache` assertion. Both performance cases pass
 at their committed bounds.
+
+## F-HARNESS-157: P7 asks the editable probe once more at the band's edge (2026-12-18)
+
+The daily run, the lead's call J120 under the owner's standing authority of
+2026-11-09 (the row's own candidate). `clip-scenario.sh`'s P7 now takes its
+editable reading through `p7_editable`: a first growth at `PROBE_BAND_MB` (8)
+or less than `P7_RECHECK_MB` (4) past it -- +8 to +11 MB -- starts the probe
+once more and P7 judges the second reading; both are in the transcript. A
+reading under the band, one of 12 MB or more, a full read and an unmeasured
+probe are judged at once, as before. The band, P4 and P5 are unchanged:
+widening the band would move the line between "reads nothing" and a partial
+read for every probe, and the one red seen was a single reading at the edge
+that three runs alone did not repeat. What the rig still catches: a Qt that
+reads the offer again reads +25 MB or more and is red on the first reading;
+a partial read of 12 MB or more is red at once; one of 8 to 11 MB is red
+when it repeats.
+
+Held by `tests/test_clip_p7.py`, which extracts `p7_editable` and
+`p7_verdict` with the two constants and runs them with `probe` replaced by a
+stand-in that hands out listed readings and counts its calls (7 tests). Red
+on dev 8daeb67f (no `p7_editable`: 7 errors), and against four mutants of the
+decision: no second probe (3 of 7), the first reading kept (3 of 7), `>` for
+`>=` at the band (2 of 7), `<=` for `<` at the margin (1 of 7). Rule 15: the
+other judgments against a band in the scenario are P4 and P5 (+3 in every
+run on record, five below the band) and the shell arm's L4 and L10 against
+SHELL_BAND_MB (16; +0 to +7 on record); none was seen red, so none changes.

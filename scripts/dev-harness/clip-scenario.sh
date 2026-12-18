@@ -85,7 +85,9 @@
 #       Qt 6.12.1 it reads nothing by itself, so a field that pastes as soon
 #       as it may, spikes/clip-offer/pasting.qml, stands where it stood)
 #   P7  the editable probe, left alone, does what the installed Qt is
-#       recorded to do: reads everything before 6.12.1, nothing from it on
+#       recorded to do: reads everything before 6.12.1, nothing from it on;
+#       a growth at the band or within P7_RECHECK_MB past it is asked once
+#       more, and the second reading is judged (F-HARNESS-157)
 #   P4  the read-only probe grew by less than PROBE_BAND_MB   <- reads nothing
 #   P5  the no-field probe grew by less than PROBE_BAND_MB    <- nothing below
 #                                                          the control reads
@@ -213,6 +215,13 @@ OFFER_MB=${CLIP_OFFER_MB:-}
 # offer itself; the fixed tree measured +0, +0 and +7 MB over three runs
 # with the helper's own peak at 32 MB.
 PROBE_BAND_MB=8
+# F-HARNESS-157: P7 asks the editable probe once more when its growth lands
+# at the band or less than this far past it. On Qt 6.12.1 that probe reads
+# +4 or +5 MB by itself, and one full gate read +8 (2026-12-16), where three
+# runs alone straight after read +4. A second reading settles that edge; a
+# probe that reads again past it, or reads more than this past the band at
+# all, is judged on what it read. The band itself is unchanged.
+P7_RECHECK_MB=4
 SHELL_BAND_MB=16
 # How long P2's consumer waits for the producer's offer to be listed on the
 # nested display before it reads (F-HARNESS-124; probe()).
@@ -634,6 +643,29 @@ reads_nothing() {
   if [[ $r =~ ^-?[0-9]+$ ]]; then (( r < PROBE_BAND_MB )) && echo reads-nothing || echo "grew +$r MB"; else echo "not measured: $r"; fi
 }
 
+# P7's verdict on one growth reading of the editable probe, against what the
+# installed Qt is recorded to do (`want`, printed by p7_want).
+p7_verdict() {
+  local r=$1
+  if [[ ! $r =~ ^-?[0-9]+$ ]]; then echo "not-measured:$r"
+  elif (( r >= OFFER_MB )); then echo reads-everything
+  elif (( r < PROBE_BAND_MB )); then echo reads-nothing
+  else echo "grew-+${r}-MB-on-${OFFER_MB}-MB"; fi
+}
+# F-HARNESS-157: the editable probe, asked a second time only when the first
+# growth sits at the band or within P7_RECHECK_MB past it. Leaves the
+# reading P7 judges in ED_RESULT, and both readings in the transcript.
+ED_RESULT=""
+p7_editable() {
+  local r
+  probe editable; ED_RESULT=$PROBE_RESULT
+  r=${ED_RESULT##* }
+  if [[ $r =~ ^[0-9]+$ ]] && (( r >= PROBE_BAND_MB && r < PROBE_BAND_MB + P7_RECHECK_MB )); then
+    echo "   editable.qml  before/peak/growth MB: $ED_RESULT (first reading, within ${P7_RECHECK_MB} MB past the ${PROBE_BAND_MB} MB band: asked once more, F-HARNESS-157)"
+    probe editable; ED_RESULT=$PROBE_RESULT
+  fi
+}
+
 # ------------------------------------------------------------- the probe arm
 probes() {
   local r rd ed nf ps verdict want
@@ -643,7 +675,7 @@ probes() {
   CONSUMER_BYTES=""
   warm_start
   probe readonly; rd=$PROBE_RESULT; echo "   readonly.qml  before/peak/growth MB: $rd"
-  probe editable; ed=$PROBE_RESULT; echo "   editable.qml  before/peak/growth MB: $ed"
+  p7_editable; ed=$ED_RESULT; echo "   editable.qml  before/peak/growth MB: $ed"
   probe nofield;  nf=$PROBE_RESULT; echo "   nofield.qml   before/peak/growth MB: $nf"
   probe pasting;  ps=$PROBE_RESULT; echo "   pasting.qml   before/peak/growth MB: $ps"
   ck "P2 a consumer on the nested display reads the whole offer (bytes)" "$CONSUMER_BYTES" "$((OFFER_MB * 1024 * 1024))"
@@ -662,10 +694,7 @@ probes() {
   # 6.12.1 that reads again is red, and so is an older one that does not.
   r=${ed##* }
   if qt_reads_offers; then want=reads-everything; else want=reads-nothing; fi
-  if [[ ! $r =~ ^-?[0-9]+$ ]]; then verdict="not-measured:$r"
-  elif (( r >= OFFER_MB )); then verdict=reads-everything
-  elif (( r < PROBE_BAND_MB )); then verdict=reads-nothing
-  else verdict="grew-+${r}-MB-on-${OFFER_MB}-MB"; fi
+  verdict=$(p7_verdict "$r")
   ck "P7 the editable probe, left alone, does what Qt $QT_VERSION is recorded to do with a foreign offer" "$verdict" "$want"
   cage_stop
   ck "P6 probes, producer, keyboard and compositor gone, socket removed" "$STOP_VERDICT" "gone"
