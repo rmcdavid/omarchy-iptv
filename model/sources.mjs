@@ -252,8 +252,20 @@ function innerCharSentence(noun, withSpace) {
   return "Remove the " + (withSpace ? "space, " : "") + "tab, line break or control character inside the " + noun
 }
 
+// D-SRC-87 (2026-12-18; the lead's call J126 under the owner's standing
+// authority of 2026-11-09): the tail a `duplicate` refusal of a REPAIR
+// carries -- the repair head's, or a Sources repair form's -- because the
+// record that already holds the address is usually the user's own earlier
+// add beside the source kept for repair (0.22.1's head added instead of
+// repairing), and removing the kept record is then the way out. Declared
+// above sourceErrorMessage, which names it (split-model's declared-first
+// rule).
+var REPAIR_DUPLICATE_TAIL = "remove this saved source instead"
+
 // D-SINK-98: a label in a sentence is labelSinkText of it (round 4b; it
 // says why), here as in every composer that names a source by its label.
+// D-SRC-87: `opts.repair === true` appends REPAIR_DUPLICATE_TAIL to the
+// `duplicate` sentence, and to no other.
 function sourceErrorMessage(code, opts) {
   var o = opts || {}
   var c = str(code)
@@ -296,7 +308,7 @@ function sourceErrorMessage(code, opts) {
     relative_path: "Use an absolute path (starts with /, not ~)",
     unsafe_path: "Path not allowed",
     too_long: "Too long" + SEP + "max " + formatCount(MAX_SOURCE_URL) + " characters",
-    duplicate: label !== "" ? "Already in Sources as " + quoted : "Already in Sources",
+    duplicate: (label !== "" ? "Already in Sources as " + quoted : "Already in Sources") + (o.repair === true ? SEP + REPAIR_DUPLICATE_TAIL : ""),
     label_too_long: "Label too long" + SEP + "max " + formatCount(MAX_LABEL) + " characters",
     label_taken: "A source named " + quoted + " already exists",
     server_empty: "Enter the server URL",
@@ -3002,9 +3014,18 @@ var REPAIR_ROW_TEXT = "needs repair"
 var REPAIR_ROW_ENTER = "Enter to fix"
 var EPG_REPAIR_ROW_TEXT = "EPG needs repair"
 var REPAIR_HEAD_TITLE = "Your saved source needs repair"
-var REPAIR_FORM_PROSE = "Open Saved sources below to fix its address or remove it"
+// D-SRC-87 (2026-12-18; the lead's calls J121 and J125 under the owner's
+// standing authority of 2026-11-09): the repair head's form REPAIRS the
+// record the stored pointer names (Model.formRepairsHead, the service's
+// repairActiveSource), so its prose and its spoken name say that typing
+// fixes it; its submit is `Fix`, and the Xtream form its link opens is
+// titled REPAIR_XTREAM_TITLE. Until then the head said to open Saved
+// sources while its Enter ADDED a source beside the kept record.
+var REPAIR_FORM_PROSE = "Paste or type its corrected address, then press Enter, or fix or remove it in Saved sources below"
 var REPAIR_EMPTY_PROSE = "Fix its address or remove it in Sources"
-var REPAIR_HEAD_SPOKEN = "Your saved source needs repair, open Saved sources to fix its address or remove it"
+var REPAIR_HEAD_SPOKEN = "Your saved source needs repair, paste or type its corrected address, or fix or remove it in Saved sources"
+var REPAIR_XTREAM_TITLE = "Fix with Xtream login"
+var REPAIR_FIX_BUTTON = "Fix"
 // The banner while the active source's saved EPG address is kept for
 // repair: three parts joined by the model's separator (SEP, model/build.mjs).
 // Written out rather than read from SEP because a part may not read another
@@ -3228,9 +3249,36 @@ function sourcesHeaderRight(n, stateBlocked, path, midSession) {
   return sourcesHeaderCount(n)
 }
 
-// Pinned column row name (UX-SOURCES 7.1).
-function sourcesRowAccessibleName(n) {
-  return "Sources, " + formatCount(n) + " saved"
+// D-SRC-87 (2026-12-18; the lead's call J127 under the owner's standing
+// authority of 2026-11-09): how many rows of the Sources list need the
+// user -- a source kept for repair, or a usable source whose saved EPG
+// address is kept for repair. It reads the two booleans of each view and
+// nothing else, so no composer below is handed a label, a host or an
+// address.
+function sourcesNeedingRepair(views) {
+  var list = asList(views)
+  var n = 0
+  for (var i = 0; i < list.length; i++) if (list[i] && (list[i].repair === true || list[i].epgRepair === true)) n++
+  return n
+}
+
+function repairCountOf(k) {
+  return Math.max(0, Math.floor(Number(k) || 0))
+}
+
+// D-SRC-87 (J127): the pinned `Sources` row's count -- `3`, or `3` SEP `1 to
+// fix` while rows need repair. Integers only.
+function sourcesPinnedCountText(n, k) {
+  var fix = repairCountOf(k)
+  return formatCount(n) + (fix > 0 ? SEP + formatCount(fix) + " to fix" : "")
+}
+
+// Pinned column row name (UX-SOURCES 7.1). D-SRC-87 (J127): with `k` rows
+// needing repair, `, 1 needs repair` / `, 2 need repair`; unchanged without.
+function sourcesRowAccessibleName(n, k) {
+  var fix = repairCountOf(k)
+  var tail = fix === 0 ? "" : ", " + formatCount(fix) + (fix === 1 ? " needs repair" : " need repair")
+  return "Sources, " + formatCount(n) + " saved" + tail
 }
 
 // M2-04 / ruling rule 6. The message the logo switch is thrown against.
@@ -3432,38 +3480,38 @@ export {
   FORM_LIMITS, MONTHS, CONTROL_RE, capLength, sanitizeInput, sanitizeUrlInput,
   isUrlEdgeSpace, hasControlChar, trimEdgeSpace, codePoints, codePointLength,
   capCodePoints, sanitizeTyping, lowerFirst, innerCharSentence,
-  sourceErrorMessage, sourceReason, PERSIST_FAILURE_REASONS,
-  persistFailureMessage, refusalMessage, ZERO_WIDTH_RE, SOURCE_URL_SCHEMES,
-  IPV6_LITERAL_RE, isIpv6Literal, HOST_FORMAT_RANGES, isHostFormatCode,
-  HOST_INVISIBLE_RANGES, isHostInvisibleCode, isHostNameAscii,
-  HOST_NFKC_RANGES, isHostNfkcCode, hostHoldsNfkcChange,
-  HOST_CASE_FOLD_RANGES, isHostCaseFoldCode, hostHoldsCaseFold,
-  DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE, hostNameRefused,
-  literalBeforeDot, hostNameRefusedAsWritten, cutQueryAndFragment,
-  ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD, runHostParts,
-  urlHostWithheld, sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP,
-  plainHttpLine, formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA,
-  lowerHost, validateSourceUrl, readAuthority, normalizeSourceUrl,
-  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
-  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
-  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
-  ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
-  urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
-  FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
-  fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
-  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
-  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
-  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
-  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
-  cutHostParams, hostPortOf, deriveLabel, labelKey, labelTaken, uniqueLabel,
-  labelKeySets, labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver,
-  defaultSourceLabel, validateLabel, selfStoredLabel, labelReadTaken,
-  maskQuery, maskUrl, accessibleStars, hasAddressLineTerminator,
-  hostPortSplit, isZonelessIpv6Literal, ADDRESS_NAME_RE,
-  addressAccessibleHost, LABEL_NAME_RE, labelHost, isDottedQuad,
-  addressAuthoritySplit, addressAtAfterAuthority, sourceHostWithheld,
-  sourceShownHost, addressAuthorityParts, addressAccessibleValue,
-  labelSinkText, labelReadsAsAddress, labelHoldsField,
+  REPAIR_DUPLICATE_TAIL, sourceErrorMessage, sourceReason,
+  PERSIST_FAILURE_REASONS, persistFailureMessage, refusalMessage,
+  ZERO_WIDTH_RE, SOURCE_URL_SCHEMES, IPV6_LITERAL_RE, isIpv6Literal,
+  HOST_FORMAT_RANGES, isHostFormatCode, HOST_INVISIBLE_RANGES,
+  isHostInvisibleCode, isHostNameAscii, HOST_NFKC_RANGES, isHostNfkcCode,
+  hostHoldsNfkcChange, HOST_CASE_FOLD_RANGES, isHostCaseFoldCode,
+  hostHoldsCaseFold, DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE,
+  hostNameRefused, literalBeforeDot, hostNameRefusedAsWritten,
+  cutQueryAndFragment, ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY,
+  HOST_WITHHELD, runHostParts, urlHostWithheld, sourceUrlWarning,
+  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
+  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, validateSourceUrl,
+  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
+  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
+  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
+  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
+  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, onThisMachine, ownHostMatch,
+  typedHttpHost, FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
+  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
+  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
+  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
+  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
+  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
+  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, deriveLabel,
+  labelKey, labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd,
+  labelKeySetsTake, uniqueLabelOver, defaultSourceLabel, validateLabel,
+  selfStoredLabel, labelReadTaken, maskQuery, maskUrl, accessibleStars,
+  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
+  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
+  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
+  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
+  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
   labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
   labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
   labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
@@ -3473,11 +3521,12 @@ export {
   xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
   formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
   EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
-  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, EPG_REPAIR_BANNER, sourceView,
-  repairSourceView, sourceViews, sourceRows, EPG_HINT_ROW_TEXT,
-  EPG_HINT_PLAIN_ROW_TEXT, EPG_HINT_LOCAL_ROW_TEXT,
-  EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText, sourceDetail,
-  sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
+  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
+  REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,
+  sourceViews, sourceRows, EPG_HINT_ROW_TEXT, EPG_HINT_PLAIN_ROW_TEXT,
+  EPG_HINT_LOCAL_ROW_TEXT, EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText,
+  sourceDetail, sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
+  sourcesNeedingRepair, repairCountOf, sourcesPinnedCountText,
   sourcesRowAccessibleName, confirmLogosMessage, confirmRemoveMessage,
   fetchingLine, sourcesProbeLine, PROBE_LOCAL_REFUSALS, failureFromHost,
   probeFailureLine, sourceTransient, CLIPBOARD_TIMEOUT_MS,

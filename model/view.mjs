@@ -35,7 +35,7 @@ import {
   BEHIND_LIVE_SHOW_S, HELP_KEY, SOURCE_KEYS, labelSinkText
 } from "./sources.mjs"
 import {
-  isFormField, formHasText, fieldMaskable
+  isFormField, formHasText, formRepairsHead, fieldMaskable
 } from "./source-records.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
@@ -487,7 +487,9 @@ function footerHints(opts) {
   if (mode === "detail" || mode === "help") {
     return [["j/k", "scroll"], ["PgUp/PgDn", "page"], ["Home/End", "ends"], ["Esc", "back"]]
   }
-  if (mode === "sourceEdit" || mode === "sourceXtream") return formHints(o.form)
+  // D-SRC-87: `repairHead` (the guide's binding of the service's
+  // activeNeedsRepair) makes the head's submit verb `fix`.
+  if (mode === "sourceEdit" || mode === "sourceXtream") return formHints(o.form, { repairHead: o.repairHead === true })
   if (mode === "sources") {
     if (o.cursorKind === "add" || o.cursorKind === "xtream") return [["j/k", "move"], ["Enter", "open"], ["Esc", "back"]]
     // D-SRC-78: Enter on a row kept for repair opens the edit form.
@@ -623,11 +625,16 @@ function scopeVerb(opts) {
 // Hints for an open form (UX-SOURCES 2.3 / 5.3): the submit verb is `load`
 // on the first-run URL form, `save` elsewhere; Esc reads `cancel` for forms
 // from Sources and `clear` / `back` / `close` for the first-run rule.
-function formHints(form) {
+// D-SRC-87 (the lead's call J125): `fix` on the repair head's form and on
+// the Xtream form its link opened (Model.formRepairsHead), which repair the
+// saved source rather than load a new one. `opts.repairHead` is the guide's
+// binding of the service's activeNeedsRepair; keyboardMap passes no opts.
+function formHints(form, opts) {
   var f = form || {}
   if (f.probing) return [["Esc", "cancel"]]
   var firstRun = f.origin === "firstRun"
   var submit = firstRun && f.kind !== "xtream" ? "load" : "save"
+  if (formRepairsHead(f, !!opts && opts.repairHead === true)) submit = "fix"
   var esc = "cancel"
   if (firstRun) {
     if (formHasText(f)) esc = "clear"

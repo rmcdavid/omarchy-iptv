@@ -339,6 +339,20 @@ function formProbeMatches(pendingId, result) {
   return str(r.replacedId) !== "" && str(r.replacedId) === pending
 }
 
+// D-SRC-87 (2026-12-18; the lead's call J125 under the owner's standing
+// authority of 2026-11-09): which transient a successful form probe ends on,
+// lifted out of Guide.qml's onProbeFinished (rule 12). `saved` for an edit
+// and for a repair -- the success of a probe that REPLACED a record names it
+// as `replacedId`, which is how the repair head's success reads -- so the
+// head's repair says `Saved ...`, not the first run's bare counts; `loaded`
+// for any other first-run probe; `added` for an add from Sources.
+function formFinishEvent(form, result) {
+  var f = form || {}
+  var r = result || {}
+  if (str(f.sourceId) !== "" || str(r.replacedId) !== "") return "saved"
+  return f.origin === "firstRun" ? "loaded" : "added"
+}
+
 function formProbeField(form) {
   return form && form.kind === "xtream" ? "server" : "playlist"
 }
@@ -524,12 +538,24 @@ function openSources(st, views) {
 // stayed open, or the CLI cleared the playlist meanwhile, UX 1.7 / SR8):
 // the guide behind Sources is first run now, so the return lands in the
 // first-run form (with its `Saved sources (n)` link) instead of a guide mode.
+// D-SRC-92 (2026-12-18; the lead's call J131 under the owner's standing
+// authority of 2026-11-09): and the other way round. Sources opened from the
+// first-run form (returnMode `sourceEdit`) whose list has meanwhile made a
+// source active -- a repair of the record kept for repair, or a Space-switch
+// to a usable row -- returns to the guide (`search`, no form) when
+// `opts.configured === true`, never to the first-run form over a configured
+// guide. An absent or false `configured` keeps the return to the form.
 function closeSources(st, opts) {
   var cur = copyGuide(st)
   var o = opts || {}
   var back = cur.returnMode
   cur.returnMode = ""
   if (back === "sourceEdit" || back === "sourceXtream") {
+    if (o.configured === true) {
+      cur.form = null
+      cur.mode = "search"
+      return cur
+    }
     if (cur.form) { cur.mode = cur.form.kind === "xtream" ? "sourceXtream" : "sourceEdit"; return cur }
     return openFirstRun(cur)
   }
@@ -593,11 +619,11 @@ export {
   editCapacity, editRange, fullRange, editRangeFor, cutApplies, orderedRange,
   wordBoundary, isHighSurrogate, isLowSurrogate, codePointStart, codePointEnd,
   PASTE_LINE_BREAK_RE, typedText, editInsert, editDelete, withFormError,
-  withFormProbing, formProbeMatches, formProbeField, formHostWithheld,
-  formLineHost, formFetchingLine, formProbeFailureLine, formLabelPlaceholder,
-  URL_INPUT_FIELDS, sanitizeFieldInput, sanitizePasteInput, formSubmitValues,
-  validateUrlForm, sourcesAddRows, sourcesRowCount, sourcesRowKind,
-  sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove, openSources,
-  closeSources, withSourceCursor, startRemove, startLogosConsent, afterRemove,
-  afterSwitch
+  withFormProbing, formProbeMatches, formFinishEvent, formProbeField,
+  formHostWithheld, formLineHost, formFetchingLine, formProbeFailureLine,
+  formLabelPlaceholder, URL_INPUT_FIELDS, sanitizeFieldInput,
+  sanitizePasteInput, formSubmitValues, validateUrlForm, sourcesAddRows,
+  sourcesRowCount, sourcesRowKind, sourcesAddAllowed, sourcesInitialCursor,
+  cursorAfterRemove, openSources, closeSources, withSourceCursor, startRemove,
+  startLogosConsent, afterRemove, afterSwitch
 }

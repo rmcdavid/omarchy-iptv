@@ -407,7 +407,8 @@ function repairSourceUpdate(st, rep, fields, nowSec) {
   var pv = validateSourceUrl(f.playlistUrl)
   if (!pv.ok) return fail(pv.code, pv.message, rep.key)
   var dup = findSourceByUrl(st.sources, pv.url)
-  if (dup) return fail("duplicate", sourceErrorMessage("duplicate", { label: dup.label }), dup.key)
+  // D-SRC-87 (the lead's call J126): a repair's duplicate says the way out.
+  if (dup) return fail("duplicate", sourceErrorMessage("duplicate", { label: dup.label, repair: true }), dup.key)
   var label = ""
   var labelCustom = false
   if (f.label !== undefined && str(f.label) !== "") {
@@ -429,9 +430,13 @@ function repairSourceUpdate(st, rep, fields, nowSec) {
     epgKept = guide.kept
   }
   var newKey = allocateSourceKey(sourceKeyHolders(st), pv.url)
+  // D-SRC-87 (the lead's call J123): a repair made from the repair head's
+  // Xtream form records origin `xtream`, as an Xtream add does; every other
+  // repair keeps the stored origin. JS only: the helper's `state source
+  // update` takes no origin.
   var replacement = {
     key: newKey, url: pv.url, epgUrl: epgUrl, kind: pv.kind, label: label, labelCustom: labelCustom,
-    origin: str(rep.origin), addedAt: Math.max(0, Math.floor(Number(rep.addedAt) || 0)), lastUsed: nowInt(nowSec),
+    origin: str(f.origin) === "xtream" ? "xtream" : str(rep.origin), addedAt: Math.max(0, Math.floor(Number(rep.addedAt) || 0)), lastUsed: nowInt(nowSec),
     fetchedAt: 0, channelCount: 0, groupCount: 0
   }
   if (epgKept !== "") replacement.epgUrlKept = epgKept
@@ -1695,6 +1700,12 @@ function copyForm(form) {
     // D-SRC-78: the form edits a source kept for repair, so any save
     // is an address change (the repair goes through the probe).
     repair: f.repair === true,
+    // D-SRC-87 (the lead's call J123): an Xtream form the repair head's
+    // `Use Xtream login instead` opened (Model.openXtreamForm), which
+    // repairs as the head does. An Xtream form opened from Sources has
+    // origin firstRun too when Sources was entered through the head's link,
+    // so the origin alone cannot tell them apart.
+    fromHead: f.fromHead === true,
     parent: f.parent ? copyForm(f.parent) : null
   }
 }
@@ -1787,10 +1798,46 @@ function openEditForm(st, sourceId, values, opts) {
   return next
 }
 
+// D-SRC-87 (J123): `fromHead` is set when the form is opened from the
+// first-run URL form itself (mode sourceEdit), never from Sources (mode
+// sources), whose `c` and Add Xtream row keep that form as their parent.
 function openXtreamForm(st, origin) {
   var cur = copyGuide(st)
   var from = str(origin) || (cur.form ? cur.form.origin : "sources")
-  return openForm(cur, "xtream", from, "", null)
+  var next = openForm(cur, "xtream", from, "", null)
+  if (next.form) next.form.fromHead = cur.mode === "sourceEdit" && !!cur.form && cur.form.kind === "url" && cur.form.origin === "firstRun"
+  return next
+}
+
+// D-SRC-87 (2026-12-18; the lead's calls J121 and J123 under the owner's
+// standing authority of 2026-11-09): whether this form's submit REPAIRS the
+// record the stored pointer names rather than adding a source. True only
+// on the repair head (`activeNeedsRepair`, the service's flag the guide
+// binds as repairHead): its first-run URL form, or the Xtream form that
+// form's link opened (`fromHead`). The guide and the service read the
+// pointer at the moment of submit, so the head's words and Enter's action
+// agree.
+function formRepairsHead(form, activeNeedsRepair) {
+  var f = form || {}
+  if (activeNeedsRepair !== true || f.origin !== "firstRun" || str(f.sourceId) !== "") return false
+  if (f.kind === "xtream") return f.fromHead === true
+  return f.kind === "url"
+}
+
+// D-SRC-87 (J121, J122, J123): the fields the head's repair hands
+// updateSource's repair branch. The typed playlist address; the EPG
+// address only when one was typed -- an empty field leaves the key out, so
+// the saved EPG address rides over (usable as epgUrl, refused as
+// epgUrlKept) rather than being cleared; the label only when one was
+// typed (else the repair derives it from the NEW address, never the stored
+// one); and origin `xtream` for the head's Xtream form.
+function repairHeadFields(fields) {
+  var f = fields || {}
+  var out = { playlistUrl: str(f.playlistUrl) }
+  if (str(f.epgUrl) !== "") out.epgUrl = str(f.epgUrl)
+  if (str(f.label) !== "") out.label = str(f.label)
+  if (f.kind === "xtream") out.origin = "xtream"
+  return out
 }
 
 // Leave a form. "cancel" returns to the parent form (values kept), to
@@ -2075,8 +2122,9 @@ export {
   isFormField, formLimit, FORM_SLACK, formCapacity, emptyValues, copyValues,
   copyForm, formState, formFocusOrder, formHasText, firstFieldWithText,
   guideWithForm, openForm, openFirstRun, openAddForm, openEditForm,
-  openXtreamForm, closeForm, withFormPatch, withFormValue, labelHeldAfter,
-  withFormFocus, moveFormFocus, fieldMaskable, fieldHeld, fieldDisplayText,
-  fieldRevealed, fieldMasked, ADDRESS_FIELDS, fieldAccessibleValue,
-  fieldAccessibleDescription, toggleReveal, withFormReveal
+  openXtreamForm, formRepairsHead, repairHeadFields, closeForm, withFormPatch,
+  withFormValue, labelHeldAfter, withFormFocus, moveFormFocus, fieldMaskable,
+  fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked, ADDRESS_FIELDS,
+  fieldAccessibleValue, fieldAccessibleDescription, toggleReveal,
+  withFormReveal
 }

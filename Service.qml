@@ -1881,6 +1881,7 @@ Item {
   function switchSource(id) { return ServiceSources.switchSource(id) }
 
   function buildXtreamSource(fields) { return ServiceSources.buildXtreamSource(fields) }
+  function repairActiveSource(fields) { return ServiceSources.repairActiveSource(fields) }
 
   function sourceForEdit(id) { return ServiceSources.sourceForEdit(id) }
 

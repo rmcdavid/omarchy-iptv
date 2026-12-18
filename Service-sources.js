@@ -874,11 +874,35 @@
   // xmltv.php URLs (no scheme guessing, no userinfo, credentials never
   // truncated) and they are added as an ordinary source. The password lives
   // only inside the URLs from here on; it is never stored or logged on its own.
+  // D-SRC-87 (the lead's call J123): `repair: true` is the repair head's
+  // Xtream form, whose URLs repair the record the stored pointer names, as
+  // the head's own Enter does (repairActiveSource); the built xmltv URL
+  // replaces its saved EPG address.
   function buildXtreamSource(fields) {
     var f = fields || {}
     var built = Model.xtreamUrls(f.server, f.username, f.password)
     if (!built.ok) return root.sourceResult(false, built.code, built.message, "", built.field)
+    if (f.repair === true) return root.repairActiveSource({ playlistUrl: built.playlistUrl, epgUrl: built.epgUrl, label: f.label, kind: "xtream" })
     return root.addSource({ playlistUrl: built.playlistUrl, epgUrl: built.epgUrl, label: f.label, kind: "xtream" })
+  }
+
+  // D-SRC-87 (2026-12-18; the lead's calls J121-J124 under the owner's
+  // standing authority of 2026-11-09): the repair head's submit. It repairs
+  // the record kept for repair that the STORED pointer names, read now, at
+  // submit (Model.activeRepairKey, the test activeNeedsRepair binds), through
+  // updateSource's repair branch: a replacement under a new key, probed
+  // first, which replaces the kept record and becomes active only when the
+  // probe succeeds (editProbeCommits: the pointer names it). It never adds,
+  // so the cap does not refuse it (an edit removes the old record before the
+  // new one is counted). Model.repairHeadFields leaves an empty EPG field
+  // out, so the saved EPG address rides over. `unknown_source` when the
+  // pointer names no such record (a usable source is active, or none is).
+  function repairActiveSource(fields) {
+    var gate = root.sourcesReady()
+    if (gate) return gate
+    var key = Model.activeRepairKey(root.userState)
+    if (key === "") return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), "")
+    return root.updateSource(key, Model.repairHeadFields(fields))
   }
 
   // The only call that hands a URL to the guide: the edit form binds

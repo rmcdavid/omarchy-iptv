@@ -922,7 +922,8 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
        // endForeignHold and pollForeignHold.
        // D-SRC-90 (2026-12-16): the sources' 67th to 69th, reportMigrationInput,
        // tellOwedMigrationInputs and dropOwedMigrationInputs.
-       moved: [24, 60, 17, 69], own: true, anchored: true, closes: true, viaPath: true })
+       // D-SRC-87 (2026-12-18): their 70th, repairActiveSource.
+       moved: [24, 60, 17, 70], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
@@ -13762,6 +13763,21 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
                   hints: Model.footerHints({ mode: "sources", cursorKind: "source", cursorRepair: true }),
                   notes: [] }
     for (const ev of Object.keys(Model.NOTIFY_IDS)) for (const v of views) out.notes.push(Model.notifyArgv(ev, { name: v.label, reason: Model.sourceDetail(v, false), label: v.label, host: v.host }))
+    // D-SRC-87 (2026-12-18): the pinned Sources row's count and name, the
+    // repair head's words and footer (its URL form and its Xtream form), a
+    // repair's duplicate tail over every row kept for repair, and the
+    // repair's own duplicate refusal of each record kept for repair repaired
+    // to the first usable row's address (the sentence names the record that
+    // holds the address, never the one being repaired).
+    const fixing = Model.sourcesNeedingRepair(views)
+    const headForm = Model.openFirstRun(Model.guideState("all"))
+    const usable = (st.sources || [])[0]
+    out.pinned = [Model.sourcesPinnedCountText(views.length, fixing), Model.sourcesRowAccessibleName(views.length, fixing)]
+    out.head = [Model.REPAIR_FORM_PROSE, Model.REPAIR_HEAD_SPOKEN, Model.REPAIR_XTREAM_TITLE, Model.REPAIR_FIX_BUTTON, Model.REPAIR_DUPLICATE_TAIL,
+                Model.footerHints({ mode: "sourceEdit", form: headForm.form, repairHead: true }),
+                Model.footerHints({ mode: "sourceXtream", form: Model.openXtreamForm(headForm, "firstRun").form, repairHead: true })]
+    out.dupTail = views.map(v => Model.sourceErrorMessage("duplicate", { label: v.label, repair: true }))
+    out.dupRepair = repairViews.map(v => Model.updateSource(st, v.id, Model.repairHeadFields({ playlistUrl: usable ? usable.url : "http://fresh.example.test/l.m3u" }), NOW).message)
     return out
   }
 
@@ -13947,11 +13963,168 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
      Model.barTooltip({ configured: false }), Model.barAccessibleName({}),
      Model.footerHints({ mode: "sources", cursorKind: "source", cursorRepair: true })[1], Model.footerHints({ mode: "sources", cursorKind: "source", cursorRepair: true, stateBlocked: "unreadable" })[1],
      Model.footerHints({ mode: "sources", cursorKind: "source" })[1]],
-    ["Your saved source needs repair", "Open Saved sources below to fix its address or remove it", "Fix its address or remove it in Sources",
-     "Your saved source needs repair, open Saved sources to fix its address or remove it", true,
+    // D-SRC-87 (2026-12-18; the lead's call J121): the form prose and the
+    // spoken head say that typing on the head fixes the saved source, which
+    // it now does (Model.formRepairsHead). They said to open Saved sources.
+    ["Your saved source needs repair", "Paste or type its corrected address, then press Enter, or fix or remove it in Saved sources below", "Fix its address or remove it in Sources",
+     "Your saved source needs repair, paste or type its corrected address, or fix or remove it in Saved sources", true,
      "IPTV" + Model.SEP + "a saved source needs repair, open the guide", "IPTV, a saved source needs repair",
      "IPTV" + Model.SEP + "no playlist configured", "IPTV, idle",
      ["Enter", "fix"], ["Enter", "fix"], ["Enter", "switch"]])
+})()
+// ---- D-SRC-87 (2026-12-18; the lead's calls J121-J136 under the owner's standing authority of 2026-11-09): the repair head repairs in place ----
+//
+// Until this round Enter on `Your saved source needs repair` ADDED a source
+// beside the record kept for repair (D-SRC-78 T9 below pins that add at the
+// service), so the kept record went on holding its address with nothing but
+// a Sources row to say so, and a repair of it to the same corrected address
+// was then refused as a duplicate. The head's form, and the Xtream form its
+// link opens, now repair the record the stored pointer names in place
+// (Model.formRepairsHead decides; the service's repairActiveSource reads the
+// pointer at submit and hands Model.repairHeadFields to updateSource's
+// repair branch); an empty EPG field keeps the saved EPG address; the head
+// says `Fix` and lands on `Saved ...`; a repair's duplicate says to remove
+// the kept record; the pinned Sources row counts the rows that need repair;
+// and Esc from Sources opened on the head returns to the guide once a source
+// is active (D-SRC-92). Each check calls the shipping function (rule 14) and
+// was seen red on 47703324's model (rule 11; counts in QA-RESULTS).
+;(function () {
+  const fx87 = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/state-repair.json"), "utf8"))
+  const expand87 = v => {
+    if (typeof v === "string" && v.indexOf("@@") === 0) { const l = fx87.long[v.slice(2)]; return l[0] + l[1].repeat(l[2]) + l[3] }
+    if (Array.isArray(v)) return v.map(expand87)
+    if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = expand87(v[k]); return o }
+    return v
+  }
+  const caseOf = n => expand87(fx87.cases.find(c => c.name.indexOf(n + ":") === 0))
+  const stateOf = n => Model.parseState(JSON.stringify(caseOf(n).stored))
+  const NOW87 = 1789353000
+  const viewsOf87 = st => Model.sourceViews(st, Model.activeKeyOf(st), NOW87, {}, false, {})
+  const head = Model.openFirstRun(Model.guideState("all"))
+  const headXtream = Model.openXtreamForm(head, "firstRun")
+  // Sources entered through the head's `Saved sources (n)` link, and its
+  // `c` / Add Xtream row: the Xtream form there inherits origin firstRun.
+  const viaSources = Model.openSources(head, [])
+  const sourcesXtream = Model.openXtreamForm(viaSources, "firstRun")
+  const addForm = Model.openAddForm(Model.withMode(Model.guideState("all"), "sources"))
+  const editForm = Model.openEditForm(Model.withMode(Model.guideState("all"), "sources"), "bbbbbbbb", { label: "", playlist: "", epg: "" }, { repair: true, held: { playlist: true } })
+
+  // N1
+  checkCall("D-SRC-87 N1 (J121, J123): formRepairsHead -- the head's URL form and the Xtream form its link opened repair while the stored pointer names a record kept for repair; an Xtream form from Sources (origin firstRun too), a Sources add, a Sources repair edit, a missing form and a head with nothing to repair do not", () => {
+    const t = (g, needs) => Model.formRepairsHead(g ? g.form : null, needs)
+    return { headNeeds: t(head, true), headNoNeed: t(head, false), headStringTrue: t(head, "true"), headUndefined: t(head, undefined),
+             headXtream: [t(headXtream, true), headXtream.form.fromHead, headXtream.form.origin],
+             headXtreamNoNeed: t(headXtream, false),
+             sourcesXtream: [t(sourcesXtream, true), sourcesXtream.form.fromHead, sourcesXtream.form.origin],
+             sourcesAdd: t(addForm, true), sourcesRepairEdit: t(editForm, true), none: t(null, true),
+             firstRunWithId: Model.formRepairsHead(Object.assign({}, head.form, { sourceId: "bbbbbbbb" }), true),
+             fromHeadSurvivesCopy: Model.copyForm(headXtream.form).fromHead }
+  }, { headNeeds: true, headNoNeed: false, headStringTrue: false, headUndefined: false,
+       headXtream: [true, true, "firstRun"], headXtreamNoNeed: false,
+       sourcesXtream: [false, false, "firstRun"],
+       sourcesAdd: false, sourcesRepairEdit: false, none: false, firstRunWithId: false, fromHeadSurvivesCopy: true })
+
+  // N2
+  const KEPT_EPG = "http://u:headpass@239.255.0.9./g.xml"
+  const c1 = caseOf("1")
+  const c1WithGuide = Model.parseState(JSON.stringify(Object.assign({}, c1.stored, { sources: [Object.assign({}, c1.stored.sources[0], { epgUrl: KEPT_EPG })] })))
+  const FIXED = "http://fixed.example.test/list.m3u", TYPED_EPG = "http://g.example.test/new.xml"
+  const repaired = (st, key, fields) => {
+    const out = Model.updateSource(st, key, Model.repairHeadFields(fields), NOW87)
+    const r = out.ok ? Model.findSource(out.state.sources, out.key) : null
+    return [out.ok, out.urlChanged, out.replacedKey, r ? [r.url, r.epgUrl, r.epgUrlKept === undefined ? null : r.epgUrlKept, r.origin, r.label, r.labelCustom] : out.code,
+            out.ok ? Model.repairSourcesOf(out.state).length : -1]
+  }
+  // The record kept for repair is still in the state updateSource returns
+  // (the service removes it only when the probe succeeds, SR7), so the last
+  // number is the kept records' count before that commit.
+  checkCall("D-SRC-87 N2 (J122, J123): repairHeadFields leaves out an empty EPG field and an empty label, and marks an Xtream repair; through updateSource's repair branch (fixture case 1 with a kept guide address) the saved guide text rides over as epgUrlKept, a typed EPG address replaces it, a usable saved guide address rides over as epgUrl (case 14), the label is derived from the NEW address, the Xtream repair records origin xtream, and the kept record stays until the probe's commit", () => {
+    const c14 = stateOf("14")
+    return { shapes: [Model.repairHeadFields({ label: "", playlistUrl: FIXED, epgUrl: "", kind: "url" }), Model.repairHeadFields({ label: "Mine", playlistUrl: FIXED, epgUrl: TYPED_EPG, kind: "xtream" }), Model.repairHeadFields(null)],
+             carried: repaired(c1WithGuide, "bbbbbbbb", { label: "", playlistUrl: FIXED, epgUrl: "", kind: "url" }),
+             typed: repaired(c1WithGuide, "bbbbbbbb", { label: "", playlistUrl: FIXED, epgUrl: TYPED_EPG, kind: "url" }),
+             usableCarried: repaired(c14, "f4000002", { label: "", playlistUrl: FIXED, epgUrl: "", kind: "url" }),
+             xtream: repaired(c1WithGuide, "bbbbbbbb", { label: "", playlistUrl: FIXED, epgUrl: TYPED_EPG, kind: "xtream" }),
+             typedLabel: repaired(c1WithGuide, "bbbbbbbb", { label: "Mine", playlistUrl: FIXED, epgUrl: "", kind: "url" }) }
+  }, { shapes: [{ playlistUrl: FIXED }, { playlistUrl: FIXED, epgUrl: TYPED_EPG, label: "Mine", origin: "xtream" }, { playlistUrl: "" }],
+       carried: [true, true, "bbbbbbbb", [FIXED, "", KEPT_EPG, "guide", "fixed.example.test", false], 1],
+       typed: [true, true, "bbbbbbbb", [FIXED, TYPED_EPG, null, "guide", "fixed.example.test", false], 1],
+       usableCarried: [true, true, "f4000002", [FIXED, "http://g.example.test/guide.xml", null, "xtream", "fixed.example.test", false], 7],
+       xtream: [true, true, "bbbbbbbb", [FIXED, TYPED_EPG, null, "xtream", "fixed.example.test", false], 1],
+       typedLabel: [true, true, "bbbbbbbb", [FIXED, "", KEPT_EPG, "guide", "Mine", true], 1] })
+
+  // N8
+  checkCall("D-SRC-92 N8 (J131): Esc or `o` in Sources opened from the first-run form lands in the guide (search, no form) once a source is active -- with the first-run form kept, after a repair closed its edit form (form null), and after a Space-switch moved the cursor; with configured false or absent the return to the first-run form is unchanged", () => {
+    const back = (g, opts) => { const s = Model.closeSources(g, opts); return [s.mode, s.form ? [s.form.origin, s.form.kind] : null, s.returnMode] }
+    const esc = (g, opts) => { const o = Model.onEscape(g, opts); return [o.state.mode, o.state.form ? o.state.form.origin : null, o.close] }
+    const afterRepair = Model.closeForm(Model.openEditForm(viaSources, "bbbbbbbb", { label: "", playlist: "", epg: "" }, { repair: true }), "saved").state
+    const afterSwitch = Model.withSourceCursor(viaSources, 1)
+    return { kept: [back(viaSources, { configured: true }), esc(viaSources, { configured: true })],
+             afterRepair: [afterRepair.mode, afterRepair.form, afterRepair.returnMode, back(afterRepair, { configured: true }), esc(afterRepair, { configured: true })],
+             afterSwitch: [back(afterSwitch, { configured: true }), esc(afterSwitch, { configured: true })],
+             unconfigured: [back(viaSources, { configured: false }), back(viaSources, {}), back(afterRepair, { configured: false })] }
+  }, { kept: [["search", null, ""], ["search", null, false]],
+       afterRepair: ["sources", null, "sourceEdit", ["search", null, ""], ["search", null, false]],
+       afterSwitch: [["search", null, ""], ["search", null, false]],
+       unconfigured: [["sourceEdit", ["firstRun", "url"], ""], ["sourceEdit", ["firstRun", "url"], ""], ["sourceEdit", ["firstRun", "url"], ""]] })
+
+  // N9
+  checkCall("D-SRC-87 N9 (J125): formFinishEvent -- an edit is `saved`; a first-run probe that replaced a record (the head's repair) is `saved`, its Xtream form's too; any other first run is `loaded`; an add from Sources is `added`", () =>
+    [Model.formFinishEvent(editForm.form, { ok: true, id: "n1", replacedId: "bbbbbbbb" }), Model.formFinishEvent(editForm.form, { ok: true, id: "n1" }),
+     Model.formFinishEvent(head.form, { ok: true, id: "n1", replacedId: "bbbbbbbb" }), Model.formFinishEvent(headXtream.form, { ok: true, id: "n1", replacedId: "bbbbbbbb" }),
+     Model.formFinishEvent(head.form, { ok: true, id: "n1" }), Model.formFinishEvent(head.form, { ok: true, id: "n1", replacedId: "" }),
+     Model.formFinishEvent(addForm.form, { ok: true, id: "n1" }), Model.formFinishEvent(null, null)],
+    ["saved", "saved", "saved", "saved", "loaded", "loaded", "added", "added"])
+
+  // N10
+  checkCall("D-SRC-87 N10 (J126): a repair's duplicate refusal says to remove the saved source -- sourceErrorMessage with repair; updateSource's repair branch on fixture case 2 (the kept record repaired to the active usable source's address); every other sentence, and a duplicate that is no repair, are unchanged", () => {
+    const c2 = stateOf("2")
+    const dup = Model.updateSource(c2, "bbbbbbbb", Model.repairHeadFields({ playlistUrl: "http://cdn.test/a.m3u" }), NOW87)
+    return { repair: Model.sourceErrorMessage("duplicate", { label: "BBC", repair: true }), plain: Model.sourceErrorMessage("duplicate", { label: "BBC" }),
+             noLabel: Model.sourceErrorMessage("duplicate", { repair: true }),
+             others: ["too_many", "needs_repair", "label_taken", "invalid"].every(c => Model.sourceErrorMessage(c, { label: "BBC", repair: true }) === Model.sourceErrorMessage(c, { label: "BBC" })),
+             viaUpdate: [dup.ok, dup.code, dup.key, dup.message], add: Model.addSource(c2, { playlistUrl: "http://cdn.test/a.m3u" }, NOW87).message }
+  }, { repair: "Already in Sources as " + Model.QUOTE_OPEN + "BBC" + Model.QUOTE_CLOSE + Model.SEP + "remove this saved source instead",
+       plain: "Already in Sources as " + Model.QUOTE_OPEN + "BBC" + Model.QUOTE_CLOSE,
+       noLabel: "Already in Sources" + Model.SEP + "remove this saved source instead", others: true,
+       viaUpdate: [false, "duplicate", "aaaaaaaa", "Already in Sources as " + Model.QUOTE_OPEN + "cdn.test" + Model.QUOTE_CLOSE + Model.SEP + "remove this saved source instead"],
+       add: "Already in Sources as " + Model.QUOTE_OPEN + "cdn.test" + Model.QUOTE_CLOSE })
+
+  // N11
+  const focused = (g, field) => Model.withFormFocus(g, field)
+  checkCall("D-SRC-87 N11 (J125): the head's footer says `Enter fix` in its Playlist and EPG fields and on its Xtream form; without the repair head the verbs are `load` and `save`; an Xtream form from Sources, a Sources repair edit and formHints with no options (the `?` map's call) are unchanged", () => {
+    const fh = (mode, g, repairHead) => Model.footerHints({ mode, form: g.form, repairHead })
+    return { headPlaylist: fh("sourceEdit", head, true), headEpg: fh("sourceEdit", focused(head, "epg"), true), headXtream: fh("sourceXtream", headXtream, true),
+             headPlain: fh("sourceEdit", head, false)[0], headXtreamPlain: fh("sourceXtream", headXtream, false)[0],
+             sourcesXtream: fh("sourceXtream", sourcesXtream, true)[0], repairEdit: fh("sourceEdit", editForm, true)[0],
+             noOpts: Model.formHints(head.form)[0], headButton: fh("sourceEdit", focused(head, "load"), true), probing: fh("sourceEdit", Model.withFormProbing(head, true, { host: "x.test", kind: "url" }), true) }
+  }, { headPlaylist: [["Enter", "fix"], ["Tab", "next field"], ["Ctrl+V", "paste"], ["Esc", "close"]],
+       headEpg: [["Enter", "fix"], ["Tab", "next field"], ["Ctrl+V", "paste"], ["Esc", "close"]],
+       headXtream: [["Enter", "fix"], ["Tab", "next field"], ["Esc", "back"]],
+       headPlain: ["Enter", "load"], headXtreamPlain: ["Enter", "save"], sourcesXtream: ["Enter", "save"], repairEdit: ["Enter", "save"],
+       noOpts: ["Enter", "load"], headButton: [["Enter", "activate"], ["Tab", "next field"], ["Esc", "close"]], probing: [["Esc", "cancel"]] })
+
+  // N12
+  checkCall("D-SRC-87 N12 (J127): sourcesNeedingRepair counts the rows kept for repair and the usable rows whose saved EPG address is kept (fixture cases 1, 2, 5 and 14); the pinned row reads `N` and `Sources, N saved` with none, `N` SEP `K to fix` and `Sources, N saved, K needs repair` / `need repair` with some; a count that is no number reads as none", () => {
+    const n = c => { const v = viewsOf87(stateOf(c)); return [v.length, Model.sourcesNeedingRepair(v)] }
+    return { counts: [n("1"), n("2"), n("5"), n("14")], none: Model.sourcesNeedingRepair(null),
+             zero: [Model.sourcesPinnedCountText(3, 0), Model.sourcesRowAccessibleName(3, 0), Model.sourcesRowAccessibleName(3)],
+             one: [Model.sourcesPinnedCountText(3, 1), Model.sourcesRowAccessibleName(3, 1)],
+             two: [Model.sourcesPinnedCountText(8, 7), Model.sourcesRowAccessibleName(8, 7)],
+             big: Model.sourcesPinnedCountText(1500, 1200),
+             odd: [Model.sourcesPinnedCountText(3, undefined), Model.sourcesPinnedCountText(3, -1), Model.sourcesRowAccessibleName(3, "x")] }
+  }, { counts: [[1, 1], [2, 1], [3, 3], [8, 7]], none: 0,
+       zero: ["3", "Sources, 3 saved", "Sources, 3 saved"],
+       one: ["3" + Model.SEP + "1 to fix", "Sources, 3 saved, 1 needs repair"],
+       two: ["8" + Model.SEP + "7 to fix", "Sources, 8 saved, 7 need repair"],
+       big: Model.formatCount(1500) + Model.SEP + Model.formatCount(1200) + " to fix",
+       odd: ["3", "3", "Sources, 3 saved"] })
+
+  checkCall("D-SRC-87 (J121, J123, J125, J126): the head's words and the new constants, as the guide binds them", () =>
+    [Model.REPAIR_FORM_PROSE, Model.REPAIR_HEAD_SPOKEN, Model.REPAIR_XTREAM_TITLE, Model.REPAIR_FIX_BUTTON, Model.REPAIR_DUPLICATE_TAIL],
+    ["Paste or type its corrected address, then press Enter, or fix or remove it in Saved sources below",
+     "Your saved source needs repair, paste or type its corrected address, or fix or remove it in Saved sources",
+     "Fix with Xtream login", "Fix", "remove this saved source instead"])
 })()
 check("R3: the stored key and the resolved key agree after a remove -- no dangling pointer, in the FILE and not only on read",
   (() => { const st = fixtureState(["d990c2e4", "42839dd5"], "d990c2e4"); const out = Model.removeSource(st, "d990c2e4"); return [out.state.activeKey, Model.activeKeyOf(out.state), st.activeKey] })(),
@@ -19849,6 +20022,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         h.root.toggleFavorite("t:x.uk"); h.drain()
         return { failed, owedPaid: ptr(h), owing: h.root.entryMirrorOwed, leaks: leaks(h) }
       }, { failed: "", owedPaid: KEPT, owing: false, leaks: false })
+      // [2026-12-18, D-SRC-87 (the lead's call J121): an EXPLICIT add -- from
+      // Sources, or from the ordinary first-run head while the pointer names
+      // nothing (J129) -- still keeps the record kept for repair beside the
+      // new source, as this check holds. The repair head no longer calls
+      // addSource: its Enter and its Xtream form call repairActiveSource,
+      // which repairs the record in place (N3-N7 in the T18 block below).]
       checkCall("D-SRC-78 T9 (" + mode + " host): a source added while the draw names a record kept for repair -- the probe commit gives the new record another key, and the record kept for repair keeps its own", () => {
         const rk = DRAWN_KEY
         const st = JSON.parse(text1)
@@ -20084,6 +20263,78 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         h.drain()
         return { asked: [u.ok, u.code], started: started(h), kept: keptIn(h), leaks: leaks(h) }
       }, { asked: [false, "needs_repair"], started: [false, "", false], kept: [[true, true]], leaks: false })
+      // ---- D-SRC-87 N3-N7 (2026-12-18; the lead's calls J121-J124): the repair head's own verb, repairActiveSource ----
+      //
+      // The head's Enter and its Xtream form call repairActiveSource, which
+      // reads the STORED pointer at the moment of the call and repairs the
+      // record kept for repair it names through updateSource's repair branch
+      // -- never addSource, whose add is T9's outcome above (the kept record
+      // left beside the new one). Red on 47703324: no such verb.
+      checkCall("D-SRC-87 N3 (" + mode + " host): repairActiveSource while the stored pointer names a record kept for repair -- probed under the kept key; on success one usable record under a new key, active and mirrored, the kept record gone, its guide text carried (an empty EPG field keeps it, so the active source's EPG needs repair), the success naming the record it replaced, which formFinishEvent reads as `saved`", () => {
+        const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+        h.drain()
+        const r = h.root.repairActiveSource({ label: "", playlistUrl: NEW, epgUrl: "", kind: "url" })
+        const probing = started(h)
+        const whileProbing = [(h.file().repairSources || []).length, h.file().sources.length, M.activeKeyText(h.file().activeKey)]
+        h.probeExit(OK5); h.drain()
+        const f = h.file()
+        const fin = h.signals.filter(s => s[0] === "sourceProbeFinished").map(s => s[1])
+        const mine = f.sources.find(s => s.url === NEW)
+        return { asked: [r.ok, r.id], probing: [probing[0], probing[1]], whileProbing,
+                 records: f.sources.map(s => [s.key !== RK, s.url === NEW, s.epgUrlKept === REPG, s.origin]), kept: (f.repairSources || []).length,
+                 active: !!mine && M.activeKeyText(f.activeKey) === mine.key && h.root.activeSourceKey === mine.key, mirror: !!mine && String(h.storedEntry().sourceKey || "") === mine.key,
+                 epgRepair: h.root.activeEpgRepair, needsRepair: h.root.activeNeedsRepair,
+                 finished: fin.map(x => [x.ok, x.replacedId, M.formFinishEvent(M.openFirstRun(M.guideState("all")).form, x)]), leaks: leaks(h) }
+      }, { asked: [true, RK], probing: [true, RK], whileProbing: [1, 0, RK], records: [[true, true, true, "cli"]], kept: 0, active: true, mirror: true,
+           epgRepair: true, needsRepair: false, finished: [[true, RK, "saved"]], leaks: false })
+      for (const [how, end] of [["fails", h => h.probeExit(FAIL404)], ["is cancelled", h => { h.root.cancelProbe(); h.probeExit("") }]]) {
+        checkCall("D-SRC-87 N4 (" + mode + " host): repairActiveSource's probe " + how + " -- the record kept for repair stays in the file with both its strings as stored, the pointer and the mirror still naming it, and no usable record is added", () => {
+          const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+          h.drain()
+          const r = h.root.repairActiveSource({ label: "", playlistUrl: NEW, epgUrl: "", kind: "url" })
+          end(h); h.drain()
+          h.root.toggleFavorite("t:x.uk"); h.drain()
+          const f = h.file()
+          return { asked: r.ok, kept: keptIn(h), usable: f.sources.length, pointer: M.activeKeyText(f.activeKey), mirror: String(h.storedEntry().sourceKey || ""), needsRepair: h.root.activeNeedsRepair, leaks: leaks(h) }
+        }, { asked: true, kept: [[true, true]], usable: 0, pointer: RK, mirror: RK, needsRepair: true, leaks: false })
+      }
+      checkCall("D-SRC-87 N5 (" + mode + " host): repairActiveSource while a usable source is active beside a record kept for repair, or while the pointer names nothing, answers unknown_source and starts nothing; the kept record stays", () => {
+        const besideH = boot({ sourceKey: KA, showLogos: false }, beside(), mode)
+        besideH.drain()
+        const b = besideH.root.repairActiveSource({ label: "", playlistUrl: NEW, epgUrl: "", kind: "url" })
+        besideH.drain()
+        const noneH = boot({ showLogos: false }, migratedText([REPR], "", { favorites: ["t:bbc1.uk"] }), mode)
+        noneH.drain()
+        const n = noneH.root.repairActiveSource({ label: "", playlistUrl: NEW, epgUrl: "", kind: "url" })
+        noneH.drain()
+        return { beside: [b.ok, b.code, b.message === M.sourceErrorMessage("unknown_source")], besideStarted: started(besideH), besideKept: keptIn(besideH), besideActive: besideH.root.activeSourceKey,
+                 none: [n.ok, n.code], noneStarted: started(noneH), noneKept: keptIn(noneH), leaks: leaks(besideH) || leaks(noneH) }
+      }, { beside: [false, "unknown_source", true], besideStarted: [false, "", false], besideKept: [[true, true]], besideActive: KA,
+           none: [false, "unknown_source"], noneStarted: [false, "", false], noneKept: [[true, true]], leaks: false })
+      checkCall("D-SRC-87 N6 (" + mode + " host; J124): Sources is full at 49 usable records and the record kept for repair the pointer names -- addSource refuses too_many, repairActiveSource repairs it, and the file then holds fifty usable records and none kept for repair", () => {
+        const many = []
+        for (let i = 0; i < 49; i++) many.push(rec("http://h" + i + ".example.test/l.m3u"))
+        const h = boot({ sourceKey: RK, showLogos: false }, migratedText(many.concat([REPR]), RK, { favorites: ["t:bbc1.uk"] }), mode)
+        h.drain()
+        const a = h.root.addSource({ playlistUrl: NEW, epgUrl: "", label: "" })
+        const r = h.root.repairActiveSource({ label: "", playlistUrl: NEW, epgUrl: "", kind: "url" })
+        h.probeExit(OK5); h.drain()
+        const f = h.file()
+        const mine = f.sources.find(s => s.url === NEW)
+        return { add: [a.ok, a.code], repair: r.ok, usable: f.sources.length, kept: (f.repairSources || []).length, active: !!mine && h.root.activeSourceKey === mine.key, leaks: leaks(h) }
+      }, { add: [false, "too_many"], repair: true, usable: 50, kept: 0, active: true, leaks: false })
+      for (const repair of [true, false]) {
+        checkCall("D-SRC-87 N7 (" + mode + " host; J123): buildXtreamSource " + (repair ? "with the repair head's flag REPAIRS the record kept for repair -- one usable record, origin xtream, its guide the built xmltv URL, the kept record gone" : "without the flag ADDS beside the record kept for repair, as before"), () => {
+          const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
+          h.drain()
+          const r = h.root.buildXtreamSource({ server: "http://x.example.test:8080", username: "u", password: "p", label: "", repair })
+          h.probeExit(OK5); h.drain()
+          const f = h.file()
+          return { asked: r.ok, records: f.sources.map(s => [s.origin, s.url.indexOf("http://x.example.test:8080/get.php?") === 0, s.epgUrl.indexOf("http://x.example.test:8080/xmltv.php?") === 0]),
+                   kept: keptIn(h), needsRepair: h.root.activeNeedsRepair, leaks: leaks(h) }
+        }, repair ? { asked: true, records: [["xtream", true, true]], kept: [], needsRepair: false, leaks: false }
+                  : { asked: true, records: [["xtream", true, true]], kept: [[true, true]], needsRepair: false, leaks: false })
+      }
     }
   }
 

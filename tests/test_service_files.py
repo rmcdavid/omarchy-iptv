@@ -125,7 +125,8 @@ class ThisTree(unittest.TestCase):
         # holdForForeign, endForeignHold and pollForeignHold.
         # D-SRC-90 (2026-12-16): the sources' 67th to 69th, reportMigrationInput,
         # tellOwedMigrationInputs and dropOwedMigrationInputs.
-        self.assertEqual(counts, [24, 60, 17, 69])
+        # D-SRC-87 (2026-12-18): their 70th, repairActiveSource.
+        self.assertEqual(counts, [24, 60, 17, 70])
 
     def test_a_service_qml_path_reads_the_same_as_its_root(self):
         self.assertEqual(service_files.service_text(os.path.join(ROOT, "Service.qml")), service_files.service_text(ROOT))
