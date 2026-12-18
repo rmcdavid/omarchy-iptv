@@ -2012,9 +2012,11 @@ is "F and L each set their own log mark before the call they count, U and Y befo
 # more (enter, g, confirm) in the no-write mode. Round 14: B15 opens Sources
 # the same way in that mode (enter: 1 more; its `a` is not a setShowLogos
 # key and is not counted). Round 15: B22 opens Sources in a MID-session
-# block the same way (enter: 1 more).
+# block the same way (enter: 1 more). D-SRC-87 (2026-12-18): B51 opens
+# Sources from the repair head the same way (enter: 1 more; its `e` and
+# `o` are not setShowLogos keys and are not counted).
 is "L, U and Y reach setShowLogos through the guide's Sources key path, and F, U, Z, Y and H restart over the observed key as O does" \
-   "$(qa_count '^  ipc sourcesKey (enter|g|confirm) >/dev/null' "$KS") $(qa_count '^  start_shell "\$\{seed_args\[@\]\}" \|\| true$' "$KS")" "16 7"
+   "$(qa_count '^  ipc sourcesKey (enter|g|confirm) >/dev/null' "$KS") $(qa_count '^  start_shell "\$\{seed_args\[@\]\}" \|\| true$' "$KS")" "17 7"
 # Round 10 (Y4): the stored entry's showLogos is read through hostEntry's
 # storedShowLogos, which HarnessLib.storedOwnedValue answers for the two
 # OWNED keys only -- a retired URL key reads null through it -- and Y4 is

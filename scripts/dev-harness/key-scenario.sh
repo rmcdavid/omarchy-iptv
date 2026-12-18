@@ -768,10 +768,12 @@
 # `BUILD` (B44: the plugin's `build` verb once the guide has opened and the
 # bar resolved, D-REL-16, counted in every full run; it seeds its own state,
 # and it stands alone: `--only BUILD` 16 passed, 0 failed, lane-l3cage,
-# 2026-11-25), and `REPAIR` (B45 to B49: a saved source a validator refuses,
+# 2026-11-25), and `REPAIR` (B45 to B51: a saved source a validator refuses,
 # kept for repair across a start, a save, the guide, a switch, a removal and
-# a repair, D-SRC-78, counted in every full run; it seeds its own state and
-# stands alone: `--only REPAIR` on 2026-12-13, lane C of keep18100);
+# a repair, D-SRC-78, and repaired from the repair head, D-SRC-87 and
+# D-SRC-92, counted in every full run; it seeds its own state and stands
+# alone: `--only REPAIR` on 2026-12-13, lane C of keep18100, and on
+# 2026-12-18, the dsrc87 lane);
 # nothing else is accepted: a segment that leans on an earlier one's state
 # cannot be cut loose by a flag without being checked, so a new name is
 # added only with a run that shows it stands alone. A full run is untouched
@@ -896,7 +898,7 @@ TREE_LINE="== tree $ROOT ($(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null ||
 # F-HARNESS-49: --only, refused above the transcript like the other levers.
 # How many lettered checks each selectable block holds (its ck lines, which
 # tests/test_key_scenario_only.py counts between the block's markers).
-declare -A ONLY_CHECKS=([A]=2 [B19]=1 [PRUNE]=1 [PRIVATE]=2 [BUILD]=1 [REPAIR]=5)
+declare -A ONLY_CHECKS=([A]=2 [B19]=1 [PRUNE]=1 [PRIVATE]=2 [BUILD]=1 [REPAIR]=7)
 if [[ -n $ONLY ]]; then
   [[ $MODE == check-tree ]] && { echo "--only selects shell-arm segments; check-tree runs the instrument arm alone" >&2; exit 2; }
   IFS=, read -r -a only_names <<<"$ONLY"
@@ -2524,7 +2526,7 @@ print("notice:%s mixed:%s files:%d off:%s" % (b.get("notice") or "none", ",".joi
   fi   # --only BUILD ends
 
   if seg_on REPAIR; then   # --only REPAIR begins
-  echo "== REPAIR (B45-B49): a saved source a validator refuses, kept for repair across a start, a save, the guide, a switch, a removal and a repair (D-SRC-78; lane C of keep18100's K1 to K4) ($(elapsed) s)"
+  echo "== REPAIR (B45-B51): a saved source a validator refuses, kept for repair across a start, a save, the guide, a switch, a removal and a repair, and repaired from the repair head (D-SRC-78; lane C of keep18100's K1 to K4; D-SRC-87, D-SRC-92) ($(elapsed) s)"
   # The seeds are the shared fixture's (tests/fixtures/state-repair.json,
   # read from THIS script's tree, so a --baseline export that predates the
   # fixture is seeded the same): case 1, the maintainer's finding on #18100
@@ -2612,6 +2614,58 @@ open(sys.argv[2], "w").write(json.dumps(out, indent=2) + "\n")' "$R_FX" "$STATE"
   ipc close >/dev/null
   ck "B49 K1 (D-SRC-78): beside a working source, a record kept for repair survives the start and a save the guide makes (a favourite toggled): state.json still holds it, its address unchanged; before: the first save wrote it away" \
      "start:$before save:$(repair_file)" "start:url:kept epg:'' active:$KA favorites:0 save:url:kept epg:'' active:$KA favorites:1"
+  stop_shell
+
+  # B50 (D-SRC-87, the lead's call J121): the repair HEAD's own Enter. The
+  # guide opens on case 1's head and the fixture C is typed into its
+  # playlist field and submitted (formSubmit, the guide's own
+  # writeFormValue and submitForm, F-HARNESS-158). Before: the head's Enter
+  # added C as a second source beside the record kept for repair.
+  repair_seed case1
+  start_shell --playlist none --source-key "$R_KEY" || true
+  wait_settled || true
+  ipc open '{}' >/dev/null; sleep 0.8
+  fs=$(ipc formSubmit "{\"playlist\": \"$C\"}")
+  for ((i = 0; i < 100; i++)); do
+    [[ $(sj "sum(1 for s in d['sources'] if s.get('url') == '$C')") == 1 && $(sj "sum(1 for s in d['sources'] if s.get('key') == '$R_KEY')") == 0 ]] && break
+    sleep 0.1
+  done
+  wait_settled || true
+  for ((i = 0; i < 30; i++)); do [[ $(qa_json_field "d['guide']['mode']" "$(ipc state)") == search ]] && break; sleep 0.1; done
+  st=$(h plugin-ipc status 2>/dev/null)
+  gs=$(ipc state)
+  ck "B50 (D-SRC-87, J121): Enter on the repair head with a usable address typed fixes the saved source in place -- state.json holds one valid record for the new address under a NEW key, active, and no record kept for repair; the active source no longer needs repair, and the guide lands on its channels saying Saved; before: the address was added beside the record kept for repair" \
+     "submit:$fs $(sj "'records:%d new:%s active:%s repair:%d' % (len(d['sources']), next((('yes' if s['key'] != '$R_KEY' and s['key'] == d.get('activeKey') else 'no') for s in d['sources'] if s.get('url') == '$C'), 'none'), 'new' if d.get('activeKey') not in ('', None, '$R_KEY') else (d.get('activeKey') or 'none'), sum(1 for s in d['sources'] if s.get('key') == '$R_KEY'))") needs:$(qa_json_field "d.get('activeNeedsRepair', 'NOFIELD')" "$st") mode:$(qa_json_field "d['guide']['mode']" "$gs") transient:$(qa_json_field "d['guide'].get('lastTransient', 'NOFIELD') or 'none'" "$gs")" \
+     "submit:ok records:1 new:yes active:new repair:0 needs:false mode:search transient:Saved"
+  ipc close >/dev/null
+  stop_shell
+
+  # B51 (D-SRC-92, the lead's call J131): Sources opened from the repair
+  # head, the record kept for repair fixed there through its edit form (`e`,
+  # then the fixture C submitted), and Sources left (`o`). The source is
+  # active and the guide configured by then, so leaving Sources returns to
+  # the guide, not to the setup form it was opened from; before: the setup
+  # form, over a guide that had channels.
+  repair_seed case1
+  start_shell --playlist none --source-key "$R_KEY" || true
+  wait_settled || true
+  ipc open '{}' >/dev/null; sleep 0.8
+  ipc sourcesKey enter >/dev/null; sleep 0.3
+  ipc sourcesKey e >/dev/null; sleep 0.3
+  em=$(qa_json_field "'%s/%s' % (d['guide']['mode'], d['guide'].get('formOrigin', 'NOFIELD') or 'none')" "$(ipc state)")
+  fs=$(ipc formSubmit "{\"playlist\": \"$C\"}")
+  for ((i = 0; i < 100; i++)); do
+    [[ $(sj "sum(1 for s in d['sources'] if s.get('url') == '$C')") == 1 && $(sj "sum(1 for s in d['sources'] if s.get('key') == '$R_KEY')") == 0 ]] && break
+    sleep 0.1
+  done
+  wait_settled || true
+  for ((i = 0; i < 30; i++)); do [[ $(qa_json_field "d['guide']['mode']" "$(ipc state)") == sources ]] && break; sleep 0.1; done
+  sm=$(qa_json_field "d['guide']['mode']" "$(ipc state)")
+  ipc sourcesKey o >/dev/null; sleep 0.5
+  ck "B51 (D-SRC-92, J131): from the repair head's Sources, the record kept for repair fixed through its edit form, then Sources left: the guide returns to its channels (search), not to the setup form it was opened from; before: the setup form" \
+     "edit:$em submit:$fs after:$sm back:$(qa_json_field "d['guide']['mode']" "$(ipc state)")" \
+     "edit:sourceEdit/sources submit:ok after:sources back:search"
+  ipc close >/dev/null
   stop_shell
   rm -f "$STATE"
   fi   # --only REPAIR ends
@@ -4002,7 +4056,8 @@ instrument
 # 138 on 2026-10-27, D-SRC-69: B41, the PRUNE rig turned into a check;
 # 140 on 2026-11-14, D-SINK-103: B42 and B43, the PRIVATE segment;
 # 141 on 2026-11-25, D-REL-16: B44, the BUILD segment;
-# 146 on 2026-12-13, D-SRC-78: B45 to B49, the REPAIR segment.)
+# 146 on 2026-12-13, D-SRC-78: B45 to B49, the REPAIR segment;
+# 148 on 2026-12-18, D-SRC-87 and D-SRC-92: B50 and B51, in REPAIR.)
 # Every assertion is one `ck "<letter><n> ...` line, none in a loop; the
 # probe's fallback `fail` lines replace the seven I lines one for one when
 # the probe does not run, so the count holds either way; the definition of
@@ -4012,7 +4067,7 @@ instrument
 if [[ $MODE == check-tree ]]; then
   EXPECTED_CHECKS=11
 else
-  EXPECTED_CHECKS=146
+  EXPECTED_CHECKS=148
 fi
 # F-HARNESS-49: a PARTIAL run's floor is the instrument arm, the selected
 # blocks and P1, P2, T1 -- its own, never the full one, and never lowered

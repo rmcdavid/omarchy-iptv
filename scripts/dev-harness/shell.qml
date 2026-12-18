@@ -54,6 +54,10 @@ ShellRoot {
   readonly property bool floatingGuide: Quickshell.env("OMARCHY_IPTV_HARNESS_WINDOW") === "floating"
   readonly property string pluginId: "io.github.rmcdavid.iptv"
   property string lastTooltip: ""
+  // F-HARNESS-158 (D-SRC-87): the first word of the last transient the guide
+  // showed (`Saved`, `Loaded`, `Added` ...), kept after the guide clears it;
+  // never the rest, which names a label or a host.
+  property string lastTransientHead: ""
   // The last 20 source signal payloads (URL-free by contract), for `signals()`.
   property var signalLog: []
   // `failPersist true` takes `updateEntryInline` off the fake shell api, the
@@ -1101,6 +1105,15 @@ ShellRoot {
   // answer (clipboardText) is deliberately not observed: it may carry
   // credentials.
   Connections {
+    target: guideLoader.item
+    ignoreUnknownSignals: true
+    function onTransientTextChanged() {
+      var t = guideLoader.item ? String(guideLoader.item.transientText || "") : ""
+      if (t !== "") harness.lastTransientHead = t.split(" ")[0]
+    }
+  }
+
+  Connections {
     target: serviceLoader.item
     function onSourceProbeFinished(result) { harness.record("sourceProbeFinished", result) }
     function onSourceSwitched(id) { harness.record("sourceSwitched", { id: id, channels: serviceLoader.item ? serviceLoader.item.channels.length : -1 }) }
@@ -1574,6 +1587,24 @@ ShellRoot {
       var r = harness.heldKeys
       return JSON.stringify(r ? { n: r.keys.length, sent: r.sent } : { n: 0, sent: 0 })
     }
+    // F-HARNESS-158 (D-SRC-87): fill the open form the way typing does and
+    // press Enter on it -- the guide's own writeFormValue for each field the
+    // JSON object names (playlist, epg, label; nothing else), then its own
+    // submitForm, which routes the repair head, the add and the edit forms
+    // alike. "ok", or "no" with no guide, no open form or bad JSON. The
+    // reply carries no value.
+    function formSubmit(json: string): string {
+      var g = guideLoader.item
+      if (!g || !g.formActive) return "no"
+      var fields = null
+      try { fields = JSON.parse(json || "{}") } catch (e) { return "no" }
+      if (!fields || typeof fields !== "object") return "no"
+      var ids = ["playlist", "epg", "label"]
+      for (var i = 0; i < ids.length; i++)
+        if (fields[ids[i]] !== undefined) g.writeFormValue(ids[i], String(fields[ids[i]]), true)
+      g.submitForm()
+      return "ok"
+    }
     function sourcesKey(text: string): string {
       var g = guideLoader.item
       if (!g) return "no"
@@ -1862,6 +1893,10 @@ ShellRoot {
           invalidSettingsText: g.invalidSettingsText !== undefined ? g.invalidSettingsText : "",
           footerHint: g.footerHintText !== undefined ? String(g.footerHintText).replace(/<[^>]*>/g, "") : "",
           form: harness.formSnapshot(g),
+          // F-HARNESS-158: the open form's origin ("" with none) and the
+          // first word of the last transient (lastTransientHead); no values.
+          formOrigin: g.form ? String(g.form.origin || "") : "",
+          lastTransient: harness.lastTransientHead,
           // M2-03 10.6: the guide's own number state, so a scenario can read
           // the entry and the column without a screenshot.
           hasNumbers: g.hasNumbers === undefined ? null : g.hasNumbers,
