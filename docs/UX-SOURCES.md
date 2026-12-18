@@ -382,7 +382,7 @@ round-8/9 node pins are deleted (R21d).]
 | closed | `open()` configured | `search` | shipped |
 | `list` | `o` | `sources` | `returnMode = "list"` |
 | `search` | Sources row click | `sources` | `returnMode = "search"` |
-| `sourceEdit[firstRun]` | `Saved sources (n)` | `sources` | `returnMode = "sourceEdit"`; `Esc` in Sources returns to the form |
+| `sourceEdit[firstRun]` | `Saved sources (n)` | `sources` | `returnMode = "sourceEdit"`; `Esc` in Sources returns to the form while nothing is configured, and to the guide (`search`, no form) once a source is active, after a repair or a switch there (D-SRC-92, 2026-12-18, on dev) |
 | `sources` | `Esc`, `o` | `returnMode` | view restored |
 | `sources` | `Enter`, click | `search` | switched; query cleared; transient |
 | `sources` | `Space` | `sources` | switched in place |
@@ -2588,7 +2588,7 @@ screen (3.2.6), nor in round 15 of the `Saving has stopped` header or the
 
 ---
 
-### 5.11 Sources kept for repair (D-SRC-78, D-SRC-79; 2026-12-13, on dev, unreleased)
+### 5.11 Sources kept for repair (D-SRC-78, D-SRC-79; released in 0.22.1, 2026-12-13; D-SRC-87, D-SRC-92 on dev, 2026-12-18)
 
 The lead's calls J45 to J65 under the owner's standing authority of
 2026-11-09; the rules are docs/ARCHITECTURE-SOURCES.md section 2.6. A saved
@@ -2639,16 +2639,42 @@ sentences of section 5.7.
 
 **The head.** While the stored active source is one kept for repair,
 nothing is configured, and the first-run form's head reads `Your saved
-source needs repair` (`REPAIR_HEAD_TITLE`) with the prose `Open Saved
-sources below to fix its address or remove it` (`REPAIR_FORM_PROSE`); the
-unconfigured empty state's prose reads `Fix its address or remove it in
-Sources` (`REPAIR_EMPTY_PROSE`). On the bus the form's dialog is named
-`Your saved source needs repair, open Saved sources to fix its address or
-remove it` (`REPAIR_HEAD_SPOKEN`), not `Set up a playlist`. The `Saved
-sources` link counts the row. Typing an address into that form adds a NEW
-source; the entry stays until it is fixed or removed (D-SRC-87, open). A
-record kept for repair that is not the stored active source is told only
-in Sources.
+source needs repair` (`REPAIR_HEAD_TITLE`) with the prose `Paste or type
+its corrected address, then press Enter, or fix or remove it in Saved
+sources below` (`REPAIR_FORM_PROSE`); the unconfigured empty state's prose
+reads `Fix its address or remove it in Sources` (`REPAIR_EMPTY_PROSE`). On
+the bus the form's dialog is named `Your saved source needs repair, paste
+or type its corrected address, or fix or remove it in Saved sources`
+(`REPAIR_HEAD_SPOKEN`), not `Set up a playlist`. The `Saved sources` link
+counts the row. Since D-SRC-87 (2026-12-18, on dev; the lead's calls J121
+to J126) the head FIXES the saved source rather than adding one beside it:
+its fields start empty, its submit button reads `Fix` (`REPAIR_FIX_BUTTON`)
+and its footer `Enter fix · Tab next field · Ctrl+V paste · Esc close`, and
+Enter checks the typed address as an edit does and, only when that
+succeeds, replaces the saved source by one under a new key, active,
+labelled from the new address unless a label was typed. An empty EPG field
+keeps the saved EPG address (a refused one stays kept, and its banner
+shows); a typed one replaces it. `Use Xtream login instead` opens `Fix with
+Xtream login` (`REPAIR_XTREAM_TITLE`), which fixes it the same way with a
+login. Neither is refused while Sources is full. Success reads `Saved ·
+<n> channels in <m> groups`. A failed or cancelled check leaves the saved
+source exactly as it was. With no stored pointer and only sources kept for
+repair, the head is the ordinary first-run head and its Load adds (J129).
+
+**The pinned Sources row** (D-SRC-87, J127). The row under the group
+column counts the saved sources that need the user -- every row kept for
+repair, and every usable source whose saved EPG address is kept -- so one
+set aside while another plays is told on the guide itself: its count reads
+`3 · 1 to fix` (`Model.sourcesPinnedCountText`) and its name `Sources, 3
+saved, 1 needs repair` (`, 2 need repair` for more; `Model.sourcesRowAccessibleName`).
+With none it reads `3` and `Sources, 3 saved`, as before. The bar speaks
+for the active source only (J128).
+
+**A repair that names an address already saved.** The duplicate refusal of
+a repair, on the head or in a Sources edit form on a row kept for repair,
+reads `Already in Sources as "<label>" · remove this saved source instead`
+(`REPAIR_DUPLICATE_TAIL`), the label being the source that already holds
+the address.
 
 **The bar.** In that state the tooltip reads `IPTV · a saved source needs
 repair, open the guide` and the accessible name `IPTV, a saved source
@@ -2776,7 +2802,7 @@ harness's own: `bar`, `firstrun`, `banner`, `query`, `scale`, `xtream`.
 | Surface | `Accessible.role` | `Accessible.name` / notes | Verified |
 |---|---|---|---|
 | Header title (sources, forms) | `Accessible.Heading` | the title; the search line's `EditableText` role applies only in search / list | **UNVERIFIED.** No scenario asserts the heading node |
-| Pinned Sources row | `Accessible.Button` | `Sources, 3 saved` | **OBSERVED-ONCE** (prototype, as `Sources, 1 saved`); text also **COMPOSED** (`Model.sourcesRowAccessibleName`, SRC-A11Y-06 neighbours) |
+| Pinned Sources row | `Accessible.Button` | `Sources, 3 saved`; with rows that need repair `Sources, 3 saved, 1 needs repair` (`, 2 need repair`; D-SRC-87) | **OBSERVED-ONCE** (prototype, as `Sources, 1 saved`); text also **COMPOSED** (`Model.sourcesRowAccessibleName`, SRC-A11Y-06 neighbours); the repair count **OBSERVED** in a nested cage (L2-REPAIR-27, `repairbeside`) |
 | Sources list | `Accessible.List` | `Sources` | **OBSERVED-ONCE** (prototype) |
 | Source row | `Accessible.ListItem` | `<label>, <host>, <n> channels in <m> groups` + `, active` + `, EPG` + `, last used <x>` / `, never used` / `, not loaded yet`; `Accessible.focused` = hasCursor; `Accessible.selected` = active | **COMPOSED only** (`Model.sourceAccessibleName`, SRC-A11Y-06). The prototype asserted the rows around it and never this one, so the richest name the Sources screen composes has never been seen becoming a node. `focused` and `selected` are **UNVERIFIED** |
 | Action rows | `Accessible.ListItem` | `Add source`, `Add Xtream login` | **OBSERVED-ONCE** (prototype, both rows) |

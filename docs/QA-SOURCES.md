@@ -406,16 +406,25 @@ helper and the service harness (section 2.6, "Where it is held").
 | SRC-REP-06 | the repair rows on the bus | P L2-REPAIR-01 to -04 | each row is one list item named `Saved source, needs repair, ...` (`Saved source 2` for the second) with its buttons; no Name, Value or Description carries a piece of a stored address or label; the cursor on one says `Enter fix` in the footer |
 | SRC-REP-07 | the edit form on a record kept for repair | P L2-REPAIR-05 to -13 | the form opens in repair mode; the held playlist field is heard as one `*` per character with no Description, revealed (Ctrl+R) or not; the label field is empty; the field draws stars until revealed and the address after; the result line holds the validator's own sentence; nothing in the form's tree carries a piece of the address or label; the stored text is intact. The text-change EVENTS of a reveal are read in Qt's source, not observed (the probe walks the tree) |
 | SRC-REP-08 | the remove dialog | P L2-REPAIR-14, -15 | the dialog's name is `Remove "Saved source"? Its saved address is deleted.` (composer, literal, guide and bus agree); nothing in it carries a piece of the address |
-| SRC-REP-09 | the repair head | P L2-REPAIR-16 to -18 | with the stored pointer on a record kept for repair the first-run form is named by the repair head, not `Set up a playlist`, draws `Your saved source needs repair` and its prose, and the saved-sources link counts the row; nothing on it carries a piece of the address |
+| SRC-REP-09 | the repair head | P L2-REPAIR-16 to -18 | with the stored pointer on a record kept for repair the first-run form is named by the repair head (`Your saved source needs repair, paste or type its corrected address, or fix or remove it in Saved sources`, since D-SRC-87), not `Set up a playlist`, draws `Your saved source needs repair` and its prose, its submit button reads `Fix`, not `Load`, and the saved-sources link counts the row; nothing on it carries a piece of the address. Red on 47703324 for the name and `Fix` |
 | SRC-REP-10 | the kept guide address | P L2-REPAIR-19, -20 | the banner `Saved EPG address needs repair · channels still work · edit the source in Sources` (kind `epgRepair`) is announced once; nothing on the guide carries a piece of the kept text |
 | SRC-REP-11 | the close of the form after a repaired probe (D-SRC-80) | P L2-REPAIR-21 | the success's `replacedId` closes the form onto Sources and its fields leave the bus. Observed over a fake service; the live service is held by H B48, the typed route by neither (UNVERIFIED) |
 | SRC-REP-12 | a held field whose stored address has a well-formed host before a NUL | P L2-REPAIR-22, -23 | heard as stars, not as its scheme and host; nothing on the form carries the host |
+| SRC-REP-13 | the repair head's Enter repairs in place (D-SRC-87) | H B50 | case 1's head, the fixture C typed and submitted through the guide's own submit (`formSubmit`, F-HARNESS-158): state.json holds one valid record for C under a NEW key, active, and no record kept for repair; status reads `activeNeedsRepair` False; the guide lands in search and its transient opens `Saved`. Red on 47703324 (C added beside the kept record). The typed-key route stays UNVERIFIED (J62) |
+| SRC-REP-14 | leaving Sources opened from the repair head after a repair there (D-SRC-92) | H B51 | the head, Sources (`enter`), the kept row's edit form (`e`), C submitted, then `o`: the guide lands in search, not on the setup form. Red on 47703324 (`sourceEdit`) |
+| SRC-REP-15 | the head's Xtream form (D-SRC-87, J123) | P L2-REPAIR-24, -25 | the head's `Use Xtream login instead` opens a dialog and heading named `Fix with Xtream login`, nothing reads `Add Xtream login`, the submit reads `Fix`; nothing on it carries a piece of the stored address. Red on 47703324 (`Add Xtream login`) |
+| SRC-REP-16 | the head's submit asks for a repair (D-SRC-87, J121) | P L2-REPAIR-26 | over the probe's fake service (rule 10: it refuses `unknown_source` as the real one does), the head's Enter calls `repairActiveSource`, never `addSource`, and the dialog keeps the head's name while it fetches. Red on 47703324 (`add`) |
+| SRC-REP-17 | the pinned Sources row counts the rows that need repair (D-SRC-87, J127) | P L2-REPAIR-27, -28 | case 2 (a usable source active beside a record kept for repair), the guide with channels: the pinned push button is named `Sources, 2 saved, 1 needs repair`; nothing on the guide carries a piece of the kept address. Red on 47703324 (`Sources, 2 saved`) |
 
 The probe read 460 checks, 0 failures, 430 ids, and key-scenario live 147
 passed, 0 failed (638.4 s), on the verifiers' tree a5f8f696, before lane S3's
 change, which touched neither scene (docs/QA-RESULTS.md, "The review of
 keep18100, settled (2026-12-13)"). No real screen reader was used, and the
 production PanelWindow with the real Service.qml was not probed.
+[2026-12-18, D-SRC-87: the probe reads 477 checks, 0 failures, 447 ids,
+and key-scenario live 149 passed, 0 failed (680.4 s), on the dsrc87
+round's tree, with SRC-REP-13 to -17 (docs/QA-RESULTS.md, "D-SRC-87: the
+repair head repairs in place (2026-12-18)").]
 
 #### Performance (ARCH 7; PLAN G3)
 

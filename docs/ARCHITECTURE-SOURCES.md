@@ -403,9 +403,12 @@ verbs. `resolve_source` gains the two validation rules of D11 (new codes
 
 ### 2.6 Sources kept for repair (D-SRC-78)
 
-The rules of the keep18100 round, as they stand on dev (2026-12-13,
-unreleased). They are the lead's calls J45 to J65 under the owner's
-standing authority of 2026-11-09, and lanes' calls the lead confirms.
+The rules of the keep18100 round, released in 0.22.1 (2026-12-13), with
+the later changes made on dev dated where they stand. They are the lead's
+calls J45 to J65 under the owner's standing authority of 2026-11-09, and
+lanes' calls the lead confirms; the repair head's own route (14, 37, 42)
+is the lead's calls J121 to J136 under the same authority (2026-12-18,
+D-SRC-87, on dev, unreleased).
 **They REPLACE the owner's acceptances of the drop on load of 2026-11-09
 (D-SINK-86's set, the fold's wider set, the guide-URL clear and
 D-SINK-92's folds), 2026-11-16 (round 5's shapes) and 2026-11-17 (the
@@ -555,6 +558,23 @@ or explicit removal." Every refusal on the network is unchanged.
     derived from the NEW address; the stored label is never carried. The
     form closes when the probe succeeds (D-SRC-80: `formProbeMatches` takes
     the success's `replacedId`).
+    The repair head takes the same path (D-SRC-87, the lead's calls J121
+    to J126, 2026-12-18, on dev). While the stored pointer names a record
+    kept for repair and nothing usable is active, the first-run form's
+    Enter and its `Fix` button, and the Xtream form its `Use Xtream login
+    instead` link opens (marked `fromHead`, `Model.formRepairsHead`), call
+    the service's `repairActiveSource`, which reads the pointer at submit
+    time (`Model.activeRepairKey`) and hands `Model.updateSource` the typed
+    fields (`Model.repairHeadFields`); it answers `unknown_source` when the
+    pointer names no such record, and never adds. An empty EPG field is
+    left out, so the saved guide address rides over (usable as `epgUrl`,
+    refused as `epgUrlKept`); a typed one replaces it. An Xtream repair
+    records origin `xtream`. Neither the repair nor the opening of the
+    head's Xtream form is refused at the cap, since an edit never counts
+    against it. The head's success is told as `Saved` (`Model.formFinishEvent`
+    reads the success's `replacedId`). A duplicate refusal on any repair,
+    the head's or a Sources repair form's, ends `remove this saved source
+    instead` (`Model.REPAIR_DUPLICATE_TAIL`).
 15. The edit form holds stored text a validator refuses: a held field is
     maskable, draws one `*` per character unless revealed (Ctrl+R), and its
     accessible Value is one `*` per character revealed or not, with no
@@ -730,11 +750,20 @@ or explicit removal." Every refusal on the network is unchanged.
 36. The text-change events of a revealed held field are read in Qt's
     source, not measured: the a11y probe walks the tree and observes no
     events.
-37. A record kept for repair that is not the stored active source is
-    announced only in Sources; a user on the repair head who types a
-    corrected address into the first-run form adds a new source and the
-    old record stays, credential included, until repaired or removed
-    (D-SRC-87, open).
+37. A record kept for repair that is not the stored active source, and a
+    usable source whose saved guide address is kept for repair, are
+    counted on the pinned Sources row under the group column: its count
+    reads `N · K to fix` and its name `Sources, N saved, K needs repair`
+    (`Model.sourcesNeedingRepair`, `Model.sourcesPinnedCountText`,
+    `Model.sourcesRowAccessibleName`; integers only, J127). The bar speaks
+    for the stored active source only (J128). With no pointer and only
+    records kept for repair (case (e)), the head is the ordinary first-run
+    head and its Enter adds; the pinned row then tells (J129). In case (c)
+    Sources marks no row the head means (J130), and the head shows no
+    refusal sentence when it opens (J134). Until 2026-12-18 such a record
+    was announced only in Sources, and a user on the repair head who typed
+    a corrected address added a new source beside the old record (D-SRC-87,
+    fixed on dev by 14).
 38. The display readers (the shown host, label derivation, redaction, in
     both mirrors) read refused text as if it were an address when called
     with it directly; nothing hands them such text (D-SINK-133, open). The
@@ -744,7 +773,8 @@ or explicit removal." Every refusal on the network is unchanged.
 39. In the race of 19 (a foreign write fills Sources while the migration's
     save is outstanding) the user is first told the playlist moved into
     Sources and then that it was not; nothing is lost, the pair is parked
-    (D-SRC-90, open).
+    (D-SRC-90, fixed on dev 2026-12-16, the lead's call J119: the
+    migration's notices wait until its save has landed).
 40. The helper's reader asks at most fifty records past the cap to find
     late repair candidates, and says how many it did not read; a record
     kept for repair stored later than that is dropped with that count and
@@ -752,12 +782,20 @@ or explicit removal." Every refusal on the network is unchanged.
     records took 1.1 s where they took 0.01 s (D-STATE-17, fixed on dev).
 41. Observation: the gate holds the model, the helper, the service through
     the node harness, and Qt's engine for the writer (the QML spec's round
-    trip of six fixture cases). The a11y probe's L2-REPAIR-01 to -23 and
-    key-scenario's B45 to B49 are observed in a nested cage, not in the
+    trip of six fixture cases). The a11y probe's L2-REPAIR-01 to -28 and
+    key-scenario's B45 to B51 are observed in a nested cage, not in the
     gate. The typed repair route in a live shell (K4b) is UNVERIFIED: the
     form's closing is observed in a shown probe window over a fake service
     (L2-REPAIR-21) and the service verb in the live shell (B48), never
-    typed (J62). No real screen reader was used.
+    typed (J62); since 2026-12-18 the guide's own submit is driven in the
+    live shell too (B50, B51: the harness's `formSubmit`, F-HARNESS-158),
+    still without key handling. No real screen reader was used.
+42. Leaving Sources (Esc or `o`) that was opened from the first-run form
+    returns to that form only while the guide is not configured; once a
+    source is active -- after a repair from Sources, or a Space-switch
+    there -- it lands in the guide (search, no form): `Model.closeSources`
+    with `{configured: true}` (D-SRC-92, fixed on dev 2026-12-18, the
+    lead's call J131).
 
 **Where it is held**
 

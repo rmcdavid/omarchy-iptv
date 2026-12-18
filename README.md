@@ -950,7 +950,11 @@ the label it had is shown nowhere at all, so type one when you fix it. It
 counts toward the 50 sources Sources holds. Press `Enter` on the row to fix
 the address: the corrected one is fetched first and replaces the entry only
 when that works. Or press `x` to remove it. If it was the active source, the
-guide opens on `Your saved source needs repair` and the bar says so too. A
+guide opens on `Your saved source needs repair`: paste or type its corrected
+address there and press `Enter` to fix it in place (its saved EPG address is
+kept unless you type one, and `Use Xtream login instead` fixes it with a
+login), and the bar says so too. A source that needs repair while another
+one plays is counted on the `Sources` row under the group list. A
 saved EPG address that is refused is kept the same way: the source still
 plays, its row says `EPG needs repair`, and no guide is fetched for it --
 not even the one the playlist names -- until you fix or empty that field.

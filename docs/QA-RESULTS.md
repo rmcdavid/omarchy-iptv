@@ -47304,3 +47304,126 @@ decision: no second probe (3 of 7), the first reading kept (3 of 7), `>` for
 other judgments against a band in the scenario are P4 and P5 (+3 in every
 run on record, five below the band) and the shell arm's L4 and L10 against
 SHELL_BAND_MB (16; +0 to +7 on record); none was seen red, so none changes.
+
+## D-SRC-87: the repair head repairs in place (2026-12-18)
+
+The dsrc87 round, built on branch `dsrc87` from dev 47703324 under the
+lead's calls J121 to J136 under the owner's standing authority of
+2026-11-09 (docs/STATUS.md's decisions log, 2026-12-18). The design round
+(three designs and a judge) chose repair in place; the board rows are
+D-SRC-87 (fixed), D-SRC-92 (filed and fixed), D-SRC-93 (filed, open) and
+F-HARNESS-158 (filed and fixed).
+
+**What changed.** On the repair head (the first-run form while the stored
+pointer names a record kept for repair and nothing usable is active), Enter
+and the `Fix` button call the service's new `repairActiveSource`, which
+reads the pointer at submit time (`Model.activeRepairKey`) and hands
+`updateSource`'s repair branch the typed fields (`Model.repairHeadFields`:
+an empty EPG field and an empty label are left out, so the saved guide
+text rides over). The head's `Use Xtream login instead` opens a form marked
+`fromHead` (`Model.openXtreamForm`), titled `Fix with Xtream login`, whose
+`buildXtreamSource` call carries `repair: true`; the repair records origin
+`xtream`. `Model.formRepairsHead` is the one predicate the guide's submit,
+title, button, footer (`formHints`' `fix`) and the Xtream form's cap check
+read. Success is told `Saved` (`Model.formFinishEvent`, which reads the
+success's `replacedId`); a repair's duplicate refusal ends `remove this
+saved source instead`; the pinned Sources row counts the rows that need
+repair (`Model.sourcesNeedingRepair`, `sourcesPinnedCountText`,
+`sourcesRowAccessibleName(n, k)`). D-SRC-92: `Model.closeSources` with
+`{configured: true}` lands in the guide from a Sources opened by the
+first-run form. F-HARNESS-158: scripts/dev-harness/shell.qml's
+`formSubmit` verb.
+
+**Red first, node (rules 11 and 14).** `node tests/Model.test.js` with this
+round's test file over a scratch export of 47703324 (the model, the service
+and the views of that commit; the test file alone copied in): 4567 checks,
+25 failures. Two are the scratch copy's, not the round's: both D-REL-16
+build-stamp checks ask `build_stamps.py --json`, which needs git, and the
+export has none (they read the same in the mutation runs' unmutated arm,
+below, and pass in the worktree). The 23 that are the round's: D-REL-14 C4
+(the view cut 69 functions moved, the test wants 70), D-SRC-78 T13 and T17,
+N1, N2, N8 (D-SRC-92), N9, N10, N11, N12, the constants check (`the head's
+words and the new constants, as the guide binds them`), and N3, N4 (fails),
+N4 (cancelled), N5, N6 and N7 on each of the lag and echo hosts. The branch:
+4567 checks, 0 failures. `tests/test_service_files.py` on the same export:
+1 failure of 20 (`[24, 60, 17, 69] != [24, 60, 17, 70]`); on the branch, 20
+tests, OK.
+
+**Mutations.** One edit each to the branch's own code in a scratch copy,
+the whole node suite run each time (4567 checks every run); the counts
+below leave out the copy's two D-REL-16 readings, which every arm shows:
+
+| Mutation | What breaks | Red |
+|---|---|---|
+| m0, none | -- | nothing |
+| m1, `formRepairsHead` true for any first-run form | the Xtream form opened from Sources reads as the head's | N1, N11 |
+| m2, `formRepairsHead` returns false | the head's forms add again | N1, N11 |
+| m3, `repairHeadFields` always sets `epgUrl` | an empty EPG field clears the kept guide address | N2, N3 (lag, echo) |
+| m4, `repairActiveSource` through `addSource` | the head adds beside the kept record | N3, N6, N7 (lag, echo) |
+| m5, the kept record removed at the verb, before the probe | a failed or cancelled probe loses the record | N4 fails and cancelled (lag, echo), and R20a (the mutant's own `withRepairSources` call is a reader the check does not list) |
+| m6a, the verb's empty-key guard removed | none: `updateSource("")` answers `unknown_source` itself | nothing (survives; the guard is a second layer) |
+| m6b, the stored pointer read with `storedActiveKeyOf` in place of `activeRepairKey` | the verb repairs a usable active source | N5 (lag, echo) |
+| m7, `buildXtreamSource`'s repair branch removed | the head's Xtream login adds | N7 (lag, echo) |
+| m8, `formFinishEvent` ignores `replacedId` | the head's repair is told `Loaded` | N9, N3 (lag, echo) |
+| m9, `sourcesNeedingRepair` counts `repair` alone | a kept EPG address is not counted | N12 |
+| m10, the repair duplicate names the kept record's label | the refusal names the wrong source | T13, N10 |
+
+The plan's mutation for T13, a view's label appended to
+`sourcesPinnedCountText`, cannot be written: the composer takes two
+integers and no view. m10 is the label that sweep can see. m6a is recorded
+as the plan named it; m6b is the decision N5 holds.
+
+**The probe.** `python3 tests/a11y/check_bus.py repair` in a nested
+headless cage on `private-bus.sh`'s bus (`env -u DISPLAY -u WAYLAND_DISPLAY
+-u WAYLAND_SOCKET -u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME`,
+a short private TMPDIR and XDG_RUNTIME_DIR, `WLR_BACKENDS=headless
+WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`, under the heavy lock at
+nice 10):
+
+| Tree | Result |
+|---|---|
+| 47703324, this round's check_bus.py and host_guide.qml copied in | 72 checks, 5 failures, all new against the recorded baseline: L2-REPAIR-16, -17, -24, -26, -27 |
+| the branch | 72 checks, 0 failures, 72 distinct ids |
+
+The three new scenes measured 14 (`repairheadxtream`), 13
+(`repairheadsubmit`) and 17 (`repairbeside`) nodes, the same on both trees,
+and TREE_REPAIR_78 holds each at that size, floor and ceiling. The read-back
+gave `lastSourceCall` `repair`, `formRepairs` true and `repairRowCount` 1
+for the head's submit, and `formRepairs` true for its Xtream form. The
+whole probe, `scripts/a11y-probe.sh`, in the same kind of cage on the
+branch: **477 checks, 0 failures, 447 distinct ids**, on its baseline
+(460 and 430 before this round). The crash journal read 6 before and after
+each run.
+
+**key-scenario.** Each run under the heavy lock at nice 10, `env -u
+DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u HYPRLAND_INSTANCE_SIGNATURE
+-u QT_QPA_PLATFORMTHEME -u OMARCHY_IPTV_HARNESS_DIR` with the software-GPU
+lever (`OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1`), a short private
+XDG_RUNTIME_DIR and TMPDIR, `scripts/dev-harness/private-bus.sh <bus
+folder> <bound> scripts/dev-harness/key-scenario.sh ...`, the scenario
+starting its own nested headless cage on that bus; the working tree of this
+round, before its commits:
+
+| Run | Result | Transcript |
+|---|---|---|
+| `live`, first | 148 passed, 1 failed, 682.1 s: B50 alone, its want written `needs:False` where the harness prints JSON's `false` (got `submit:ok records:1 new:yes active:new repair:0 needs:false mode:search transient:Saved`); the want corrected, nothing else changed | key-20261218-102345-3007190 |
+| `live` | **149 passed, 0 failed**, 680.4 s ("the scenario ran every check it has (148)"); no FAIL or SKIP line | key-20261218-103520-3071642 |
+| `live --baseline 47703324 --only REPAIR` | 20 passed, 2 failed, 61.4 s: B50 got `records:2 new:yes active:new repair:1 ... transient:7` (C added beside the kept record, told by its count alone), B51 got `back:sourceEdit` (the setup form over a configured guide) | key-20261218-104651-3135880 |
+
+The crash journal read 6 before and after each run. The transcripts are
+kept with the lead's session records, not in the tree. What stays
+UNVERIFIED: the typed-key route on the head (J62; B50 and B51 drive the
+guide's own submit through `formSubmit`, not its key handling), a real
+screen reader, and the production PanelWindow with the real Service.qml
+under the probe.
+
+**Rule 15.** The other places that submit a source form or open one:
+`submitForm`'s edit branch (`form.sourceId`, the Sources repair route of
+D-SRC-78, unchanged), `submitXtream` (now carries the repair flag), the
+add route from Sources (`openAddForm`, still refused at the cap) and the
+first-run form while nothing is kept for repair (`formRepairsHead` is
+false, so it adds as before; N1). The other readers of the pinned row's
+count: the guide's group column only (the bar reads `activeNeedsRepair`,
+J128). The callers of `Model.closeSources`: the guide's `leaveSources`
+(`o`, and Enter on the active row) and `Model.onEscape` (Esc), both handed
+`configured` by the guide (N8, B51).
