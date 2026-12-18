@@ -39,7 +39,7 @@ Window {
   readonly property string playlistUrl: "http://prov.example:8080/get.php?username=joe&password=PLAYTOKEN4"
 
   readonly property bool wantChannels: host.scenario !== "firstrun" && host.scenario !== "rvfrsrc"
-    && (!host.repairScenario || host.scenario === "epgrepairbanner")
+    && (!host.repairScenario || host.scenario === "epgrepairbanner" || host.scenario === "repairbeside")
 
   // ---- D-SRC-78 (lane C of keep18100, 2026-12-13): sources kept for repair ----
   // A saved source whose address a validator now refuses stays in
@@ -68,8 +68,18 @@ Window {
   //                    the edit form on its first row, the one record whose
   //                    address an unheld field would read as its scheme and
   //                    host, so the held field's stars are what is graded
+  //   repairheadxtream D-SRC-87: case 1's head, then its Xtream link (the
+  //                    shipping openXtreamForm): the form that fixes the
+  //                    saved source with an Xtream login
+  //   repairheadsubmit D-SRC-87: case 1's head, a usable address typed and
+  //                    submitted (the shipping submitForm); the fake service
+  //                    records which verb the guide called, never a value
+  //   repairbeside     D-SRC-87: case 2 (a usable source active beside a
+  //                    record kept for repair), the guide with channels: the
+  //                    pinned Sources row counts the row that needs repair
   // The fake credentials are q and z runs, as in the Sources scenes above.
-  readonly property var repairScenes: ["repairrow", "repairedit", "repairremove", "repairhead", "epgrepairbanner", "repairdone", "repairnul"]
+  readonly property var repairScenes: ["repairrow", "repairedit", "repairremove", "repairhead", "epgrepairbanner", "repairdone", "repairnul",
+                                       "repairheadxtream", "repairheadsubmit", "repairbeside"]
   readonly property bool repairScenario: host.repairScenes.indexOf(host.scenario) !== -1
   readonly property string repairFixed: "http://127.0.0.1:9/fixed.m3u"
   readonly property string repairNewKey: "f0000001"
@@ -98,8 +108,9 @@ Window {
   }
   readonly property var repairState: {
     if (!host.repairScenario) return null
-    var stored = host.repairCase(host.scenario === "repairhead" ? "1:" : host.scenario === "epgrepairbanner" ? "5:"
-                                 : host.scenario === "repairnul" ? "7:" : "3:")
+    var head = host.scenario === "repairhead" || host.scenario === "repairheadxtream" || host.scenario === "repairheadsubmit"
+    var stored = host.repairCase(head ? "1:" : host.scenario === "epgrepairbanner" ? "5:"
+                                 : host.scenario === "repairnul" ? "7:" : host.scenario === "repairbeside" ? "2:" : "3:")
     if (!stored) return null
     if (host.scenario === "epgrepairbanner") stored.activeKey = "e0000001"
     return Model.parseState(JSON.stringify(stored, null, 2) + "\n")
@@ -386,8 +397,23 @@ Window {
     function togglePip() {}
     function removeRecent() {}
     function requestClipboard() {}
+    // D-SRC-87: which of the source verbs the guide called last -- `add`,
+    // `repair` or none -- read back by name, never with what it was handed.
+    property string lastSourceCall: ""
     // The probing scenarios' add is accepted, so the form's probe starts.
-    function addSource() { return ["probing", "probefail", "rbdotted", "rbdottedfail"].indexOf(host.scenario) !== -1 ? { ok: true, id: "k10" } : undefined }
+    function addSource() {
+      fakeService.lastSourceCall = "add"
+      return ["probing", "probefail", "rbdotted", "rbdottedfail"].indexOf(host.scenario) !== -1 ? { ok: true, id: "k10" } : undefined
+    }
+    // D-SRC-87 (rule 10): Service-sources.js repairActiveSource -- it
+    // refuses `unknown_source` unless the stored pointer names a record
+    // kept for repair (activeRepairKey), and otherwise answers as
+    // updateSource does for a repair: probed under the kept key.
+    function repairActiveSource(fields) {
+      fakeService.lastSourceCall = "repair"
+      if (!host.repairNeeds) return { ok: false, code: "unknown_source", message: Model.sourceErrorMessage("unknown_source") }
+      return { ok: true, id: Model.activeRepairKey(host.repairState) }
+    }
     function removeSource() {}
     // repairdone: an address edit is accepted and probed under the edited
     // key, as Service-sources.js updateSource answers one (startProbe hands
@@ -405,7 +431,13 @@ Window {
                  playlistUrl: host.scenario === "editstored" ? host.storedPlaylist : host.labelRecord.url }
       return { label: "Provider", playlistUrl: host.playlistUrl, epgUrl: "" }
     }
-    function buildXtreamSource() { return null }
+    // D-SRC-87: with the repair head's flag the real verb repairs through
+    // repairActiveSource; without it, it adds (no scene submits one).
+    function buildXtreamSource(o) {
+      if (o && o.repair === true) return fakeService.repairActiveSource({})
+      fakeService.lastSourceCall = "add"
+      return null
+    }
   }
 
   QtObject {
@@ -619,7 +651,13 @@ Window {
       // The footer's pairs as the guide hands them (its own hintOpts), and
       // whether the drawn hint text carries the pair.
       footerEnterFix: Model.footerHints(item.hintOpts).some(function (p) { return p[0] === "Enter" && p[1] === "fix" }),
-      footerTextFix: String(item.footerHintText).indexOf("fix") !== -1
+      footerTextFix: String(item.footerHintText).indexOf("fix") !== -1,
+      // D-SRC-87: the verb the guide called (`add`, `repair` or ""), the
+      // form's mode and whether the guide reads it as the repair head's.
+      lastSourceCall: String(fakeService.lastSourceCall),
+      mode: String(item.mode),
+      formRepairs: item.formRepairs === true,
+      repairRowCount: Number(item.repairRowCount)
     }
   }
 
@@ -893,6 +931,13 @@ Window {
     } else if (which === "repairnul") {
       item.openSources()
       item.openEditForm()
+    } else if (which === "repairheadxtream") {
+      // D-SRC-87: the head's Xtream link.
+      item.openXtreamForm()
+    } else if (which === "repairheadsubmit") {
+      // D-SRC-87: Enter on the head with a usable address typed.
+      item.setFieldValue("playlist", host.repairFixed, true)
+      item.submitForm()
     } else if (which === "repairdone") {
       // D-SRC-80: the edit form on the first row, a usable address typed
       // and submitted; the probe's success arrives from the fake service a

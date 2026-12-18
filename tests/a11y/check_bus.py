@@ -329,6 +329,10 @@ TREE_CEIL.update(TREE_SRCSHOW_144)
 TREE_REPAIR_78 = {
     "repairrow": 13, "repairedit-edit": 14, "repairedit-revealed": 14, "repairremove": 14,
     "repairhead": 13, "epgrepairbanner": 18, "repairdone": 13, "repairnul": 14,
+    # D-SRC-87 (2026-12-18): the three scenes of the repair head's own
+    # route, at their first measured sizes (the dsrc87 lane's repair run in
+    # a nested cage); `repairhead` stays 13, a renamed node adds none.
+    "repairheadxtream": 14, "repairheadsubmit": 13, "repairbeside": 17,
 }
 TREE_FLOOR.update(TREE_REPAIR_78)
 TREE_CEIL.update(TREE_REPAIR_78)
@@ -2033,23 +2037,82 @@ def check_repair():
     nodes, rb = guide("repairhead")
     if nodes:
         spoken = model_says("M.REPAIR_HEAD_SPOKEN")
-        literal = "Your saved source needs repair, open Saved sources to fix its address or remove it"
+        # D-SRC-87 (2026-12-18; the lead's call J121): the head's words say
+        # that typing here fixes the saved source, which it now does.
+        literal = ("Your saved source needs repair, paste or type its corrected address, or fix or remove it "
+                   "in Saved sources")
         dialogs = [n["name"] for n in with_role(nodes, "dialog")]
         check("L2-REPAIR-16", spoken == literal and dialogs.count(literal) == 1 and "Set up a playlist" not in dialogs,
-              "D-SRC-78 (F23): the first-run form the guide opens on, when the stored active source is kept for "
-              "repair, is named by the repair head, not `Set up a playlist`",
+              "D-SRC-78 (F23), D-SRC-87: the first-run form the guide opens on, when the stored active source is "
+              "kept for repair, is named by the repair head, not `Set up a playlist`",
               "composed %r; dialogs on the bus %r" % (shown(spoken), [shown(d) for d in dialogs]))
         r = repair_rb(rb)
         check("L2-REPAIR-17", r.get("emptyTitle") == model_says("M.REPAIR_HEAD_TITLE")
               and r.get("emptyProse") == model_says("M.REPAIR_FORM_PROSE")
-              and len(pick(nodes, "push button", "Saved sources, 1")) == 1,
-              "D-SRC-78: the head and prose the form draws are the repair strings, and the saved-sources link "
-              "counts the row kept for repair",
+              and len(pick(nodes, "push button", "Saved sources, 1")) == 1
+              and model_says("M.REPAIR_FIX_BUTTON") == "Fix" and len(pick(nodes, "push button", "Fix")) == 1
+              and not pick(nodes, "push button", "Load"),
+              "D-SRC-78, D-SRC-87 (J125): the head and prose the form draws are the repair strings, the "
+              "saved-sources link counts the row kept for repair, and the submit button reads `Fix`, not `Load`",
               "title %r, prose %r, buttons %r" % (shown(r.get("emptyTitle")), shown(r.get("emptyProse")),
                                                    [shown(n["name"]) for n in with_role(nodes, "push button")]))
         found = pieces_on_bus(nodes, ("239.255.0.2", "x.m3u")) + cred_leaks(nodes)
         check("L2-REPAIR-18", not found,
               "D-SRC-78: nothing on the first-run form carries a piece of the stored active address",
+              "; ".join(found))
+
+    # D-SRC-87 (2026-12-18; the lead's calls J121 to J127): the repair head
+    # fixes the saved source in place, by its URL form and by its Xtream
+    # form, and the pinned Sources row counts the rows that need repair.
+    head_pieces = ("239.255.0.2", "x.m3u")
+    nodes, rb = guide("repairheadxtream")
+    if nodes:
+        title = model_says("M.REPAIR_XTREAM_TITLE")
+        literal = "Fix with Xtream login"
+        r = repair_rb(rb)
+        named = [n for n in nodes if (n.get("name") or "") == "Add Xtream login"]
+        check("L2-REPAIR-24", title == literal and len(pick(nodes, "dialog", literal)) == 1
+              and len(pick(nodes, "heading", literal)) == 1 and not named
+              and len(pick(nodes, "push button", "Fix")) == 1 and r.get("formRepairs") is True,
+              "D-SRC-87 (J123, J125): the head's Xtream link opens the form that fixes the saved source: its "
+              "dialog and heading read `Fix with Xtream login`, nothing reads `Add Xtream login`, and its submit "
+              "button reads `Fix`",
+              "composed %r; dialogs %r, headings %r, buttons %r, `Add Xtream login` on %r, the guide repairs %r"
+              % (shown(title), [shown(n["name"]) for n in with_role(nodes, "dialog")],
+                 [shown(n["name"]) for n in with_role(nodes, "heading")],
+                 [shown(n["name"]) for n in with_role(nodes, "push button")],
+                 [n["role"] for n in named], r.get("formRepairs")))
+        found = pieces_on_bus(nodes, head_pieces) + cred_leaks(nodes)
+        check("L2-REPAIR-25", not found,
+              "D-SRC-87: nothing on the head's Xtream form carries a piece of the stored active address",
+              "; ".join(found))
+    nodes, rb = guide("repairheadsubmit")
+    if nodes:
+        r = repair_rb(rb)
+        spoken = model_says("M.REPAIR_HEAD_SPOKEN")
+        found = pieces_on_bus(nodes, head_pieces) + cred_leaks(nodes)
+        check("L2-REPAIR-26", r.get("lastSourceCall") == "repair" and r.get("formProbing") is True
+              and r.get("formRepairs") is True and len(pick(nodes, "dialog", spoken)) == 1 and not found,
+              "D-SRC-87 (J121): Enter on the repair head with an address typed asks the service to REPAIR the "
+              "saved source (repairActiveSource), never to add one beside it, and the form keeps the repair "
+              "head's name while it fetches",
+              "the guide called %r, fetching %r, repairs %r, dialogs %r; %s"
+              % (r.get("lastSourceCall"), r.get("formProbing"), r.get("formRepairs"),
+                 [shown(n["name"]) for n in with_role(nodes, "dialog")], "; ".join(found)))
+    nodes, rb = guide("repairbeside")
+    if nodes:
+        r = repair_rb(rb)
+        composed = model_says("M.sourcesRowAccessibleName(2, 1)")
+        literal = "Sources, 2 saved, 1 needs repair"
+        check("L2-REPAIR-27", composed == literal and r.get("repairRowCount") == 1
+              and len(pick(nodes, "push button", literal)) == 1 and not pick(nodes, "push button", "Sources, 2 saved"),
+              "D-SRC-87 (J127): with a usable source active beside a record kept for repair, the pinned Sources "
+              "row under the group list counts the row that needs repair",
+              "composed %r, the guide counts %r; buttons %r"
+              % (shown(composed), r.get("repairRowCount"), [shown(n["name"]) for n in with_role(nodes, "push button")]))
+        found = pieces_on_bus(nodes, head_pieces) + cred_leaks(nodes)
+        check("L2-REPAIR-28", not found,
+              "D-SRC-87: nothing on the guide carries a piece of the address kept for repair",
               "; ".join(found))
 
     # P5 epgrepairbanner: the active source's saved guide address is kept.
