@@ -47427,3 +47427,22 @@ count: the guide's group column only (the bar reads `activeNeedsRepair`,
 J128). The callers of `Model.closeSources`: the guide's `leaveSources`
 (`o`, and Enter on the active row) and `Model.onEscape` (Esc), both handed
 `configured` by the guide (N8, B51).
+
+**The lead's review of the build (2026-12-18).** The review read the
+model, service and guide diff of the four commits. One defect: J126's tail
+was unreachable from both URL forms. `submitForm` runs the form's own
+check, `Model.validateUrlForm`, before it asks the service, and that check
+composed its `duplicate` sentence without the repair flag, so the repair
+head and a Sources repair edit said `Already in Sources as "X"` and never
+`remove this saved source instead`. Only the head's Xtream form, whose
+submit has no duplicate check of its own, reached the service's sentence.
+N10 held the model's two composers and could not see the guide's order.
+The fix (J138): `validateUrlForm` takes `{ repair }`, and the guide passes
+it for `form.repair` or `formRepairs`. Node N10b: red on the build's head
+9585d1b4 (4568 checks, 1 failure, N10b alone: `repair` got the plain
+sentence), green on the fix (4568 checks, 0 failures). J137 adopts the
+build's proposal: `repairActiveSource` keeps its own refusal of an empty
+pointer. Rule 15, the search the build's list missed: every place a form
+composes a `duplicate` sentence, `validateUrlForm` (fixed),
+`repairSourceUpdate` (J126), the guide's `resultError` (carries the flag
+since the build) and `addSource` (an add, unchanged).

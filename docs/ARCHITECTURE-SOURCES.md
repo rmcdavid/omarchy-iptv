@@ -407,7 +407,7 @@ The rules of the keep18100 round, released in 0.22.1 (2026-12-13), with
 the later changes made on dev dated where they stand. They are the lead's
 calls J45 to J65 under the owner's standing authority of 2026-11-09, and
 lanes' calls the lead confirms; the repair head's own route (14, 37, 42)
-is the lead's calls J121 to J136 under the same authority (2026-12-18,
+is the lead's calls J121 to J138 under the same authority (2026-12-18,
 D-SRC-87, on dev, unreleased).
 **They REPLACE the owner's acceptances of the drop on load of 2026-11-09
 (D-SINK-86's set, the fold's wider set, the guide-URL clear and
@@ -574,7 +574,11 @@ or explicit removal." Every refusal on the network is unchanged.
     against it. The head's success is told as `Saved` (`Model.formFinishEvent`
     reads the success's `replacedId`). A duplicate refusal on any repair,
     the head's or a Sources repair form's, ends `remove this saved source
-    instead` (`Model.REPAIR_DUPLICATE_TAIL`).
+    instead` (`Model.REPAIR_DUPLICATE_TAIL`), the form's own check
+    (`Model.validateUrlForm` with `repair`) as well as the service's
+    (J138). `repairActiveSource` keeps its own `unknown_source` refusal of
+    an empty pointer although `updateSource` refuses an empty key too
+    (J137).
 15. The edit form holds stored text a validator refuses: a held field is
     maskable, draws one `*` per character unless revealed (Ctrl+R), and its
     accessible Value is one `*` per character revealed or not, with no

@@ -2385,7 +2385,8 @@ Item {
     if (!f || f.probing) return
     if (f.kind === "xtream") { root.submitXtream(); return }
     var values = Model.formSubmitValues(f)
-    var v = Model.validateUrlForm(values, root.sourceList, f.sourceId)
+    // D-SRC-87 (J138): a repair's duplicate says to remove the saved source.
+    var v = Model.validateUrlForm(values, root.sourceList, f.sourceId, { repair: f.repair === true || root.formRepairs })
     if (!v.ok) { root.failForm(v.error); return }
     if (!root.sourcesApi) { root.failForm(root.resultError(null, "playlist")); return }
     var result

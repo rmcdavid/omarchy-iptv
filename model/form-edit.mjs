@@ -457,8 +457,14 @@ function formSubmitValues(form) {
 // form order. `existing` is the source view list (labels + ids), `selfId`
 // the source being edited. Returns the normalized URLs and the label to
 // send to the service (empty label = let the service derive it).
-function validateUrlForm(values, existing, selfId) {
+// D-SRC-87 (2026-12-18; the lead's call J138 under the owner's standing
+// authority of 2026-11-09): `opts.repair === true` when the form repairs a
+// source kept for repair (the repair head, or a Sources repair edit). This
+// check runs before the service's, so a duplicate there says the way out
+// here too (J126's tail), or the form would never show it.
+function validateUrlForm(values, existing, selfId, opts) {
   var v = values || {}
+  var repair = !!opts && opts.repair === true
   var lv = validateLabel(v.label, existing, selfId)
   if (!lv.ok) return { ok: false, error: { code: lv.code, field: "label", message: lv.message } }
   var pv = validateSourceUrl(v.playlist)
@@ -471,7 +477,7 @@ function validateUrlForm(values, existing, selfId) {
     var item = list[i]
     if (item && typeof item === "object" && str(item.url) !== "" && normalizeSourceUrl(item.url) === pv.url && str(item.id !== undefined ? item.id : item.key) !== str(selfId)) dup = item
   }
-  if (dup) return { ok: false, error: { code: "duplicate", field: "playlist", message: sourceErrorMessage("duplicate", { label: dup.label }) } }
+  if (dup) return { ok: false, error: { code: "duplicate", field: "playlist", message: sourceErrorMessage("duplicate", { label: dup.label, repair: repair }) } }
   return { ok: true, error: null, label: lv.label, playlistUrl: pv.url, epgUrl: ev.url, kind: pv.kind === "file" ? "file" : "url", host: pv.host }
 }
 

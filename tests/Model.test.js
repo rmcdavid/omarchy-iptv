@@ -14090,6 +14090,19 @@ check("D-SRC-84, D-SRC-85, D-SRC-86: the fixture's adopt section holds every sub
        viaUpdate: [false, "duplicate", "aaaaaaaa", "Already in Sources as " + Model.QUOTE_OPEN + "cdn.test" + Model.QUOTE_CLOSE + Model.SEP + "remove this saved source instead"],
        add: "Already in Sources as " + Model.QUOTE_OPEN + "cdn.test" + Model.QUOTE_CLOSE })
 
+  // N10b: the guide's own check runs first (Guide.qml submitForm), so the
+  // tail must reach the form through validateUrlForm, not only updateSource.
+  checkCall("D-SRC-87 N10b (J138): the form's own duplicate refusal carries the repair tail when the form repairs -- validateUrlForm with { repair: true }, which the guide passes for the repair head and a Sources repair edit; without it, or for another refusal, unchanged", () => {
+    const views = [{ id: "k1", label: "BBC", url: "http://cdn.test/a.m3u" }]
+    const vals = { label: "", playlist: "http://cdn.test/a.m3u", epg: "" }
+    return { repair: Model.validateUrlForm(vals, views, "", { repair: true }).error.message,
+             plain: Model.validateUrlForm(vals, views, "").error.message,
+             off: Model.validateUrlForm(vals, views, "", { repair: false }).error.message,
+             other: Model.validateUrlForm({ label: "", playlist: "", epg: "" }, views, "", { repair: true }).error.code }
+  }, { repair: "Already in Sources as " + Model.QUOTE_OPEN + "BBC" + Model.QUOTE_CLOSE + Model.SEP + "remove this saved source instead",
+       plain: "Already in Sources as " + Model.QUOTE_OPEN + "BBC" + Model.QUOTE_CLOSE,
+       off: "Already in Sources as " + Model.QUOTE_OPEN + "BBC" + Model.QUOTE_CLOSE, other: "empty" })
+
   // N11
   const focused = (g, field) => Model.withFormFocus(g, field)
   checkCall("D-SRC-87 N11 (J125): the head's footer says `Enter fix` in its Playlist and EPG fields and on its Xtream form; without the repair head the verbs are `load` and `save`; an Xtream form from Sources, a Sources repair edit and formHints with no options (the `?` map's call) are unchanged", () => {
