@@ -48748,3 +48748,13 @@ What the lane did not do, and its proposals: no call beyond J229 was
 taken; CHANGELOG.md, manifest.json, the build stamps and check.sh are the
 cut's and the lead's, untouched. The mpv option guard was not run by this
 lane, because it starts mpv and ffmpeg; the lead's full gate runs it.
+
+Checks run by the lane on the settled tree: every other fast static guard
+of check.sh by name before each commit (0 failing); the node suite (4,623
+checks, 0 failures); 20 python modules, 585 tests, OK (test_host_grammar,
+test_source, test_state, test_helper, test_epg_window_key,
+test_refused_readers, test_host_names, test_stream_host_names,
+test_epg_fold, test_proto_v4, test_host_citations and the nine that read
+the edited documents), Qt's engine for the V4 classes run under gdb; and
+the QML spec once, offscreen under gdb (116 passed, 0 failed). Not the
+full gate, which is the lead's.
