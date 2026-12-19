@@ -33575,12 +33575,14 @@ checkCall("R32a' (D-SINK-29), THE SINK PATH, the notification: the stream-failur
 // The pattern as it shipped, kept here and ONLY here as the oracle. Its
 // `([^\/?#]*)([^?#]*)` are two unbounded runs over overlapping classes with
 // nothing between them, retried from every split when the tail failed --
-// and the tail fails exactly when a line terminator follows the `#`. Short
-// ordinary strings only, by the input rule.
+// and the tail failed exactly when a line terminator followed the `#`. Short
+// ordinary strings only, by the input rule. D-SINK-141 (2026-12-19, the
+// lead's call J210): its fragment is read as `#[\s\S]*`, as D-PERF-3's
+// oracles read a line, so a fragment holding a line terminator is masked.
 function maskUrlAsShipped(url) {
   const MASK = "****"
   const text = String(url === undefined || url === null ? "" : url)
-  const m = text.match(/^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^\/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/)
+  const m = text.match(/^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^\/?#]*)([^?#]*)(\?[^#]*)?(#[\s\S]*)?$/)
   if (!m) return text
   if (m[1].toLowerCase() === "file") return text
   let authority = m[2]
@@ -33614,9 +33616,24 @@ checkCall("D-PERF-11: maskUrl's index walks answer exactly what the old two-run 
   const withBreakBeforeHash = corpus.filter(u => /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^#]*[\n\r\u2028\u2029][^#]*#[^\n\r\u2028\u2029]*$/.test(u)).length
   return [corpus.length > 4500, withBreakAfterHash > 100, withBreakBeforeHash > 20, bad]
 }, [true, true, true, []])
-check("D-PERF-11: a fragment holding a line terminator is the one shape the old pattern did not match, and that text still comes back unchanged; one before the `#` masks as before", [
+// D-SINK-141 (2026-12-19, the lead's call J210): this check read "that text
+// still comes back unchanged" for the first two until the validator round.
+check("D-PERF-11, D-SINK-141: a fragment holding a line terminator, the one shape the old pattern did not match, is masked like any other; one before the `#` masks as before", [
   Model.maskUrl("http://u:p@h.test/a#fr\nag"), Model.maskUrl("http://u:p@h.test/a#f\u2028"), Model.maskUrl("http://u:p@h.test/a\nb?x=1#f"), Model.maskUrl("http://u:p@h.test/a\nb?x=1")
-], ["http://u:p@h.test/a#fr\nag", "http://u:p@h.test/a#f\u2028", "http://****@h.test/a\nb?x=****#****", "http://****@h.test/a\nb?x=****"])
+], ["http://****@h.test/a#****", "http://****@h.test/a#****", "http://****@h.test/a\nb?x=****#****", "http://****@h.test/a\nb?x=****"])
+checkCall("D-SINK-141: a copied line -- an address with user information, a query and a fragment, then a line feed, a carriage return and line feed, or U+2028 -- is masked, offers the eye, and draws no credential", () => {
+  const tails = ["\n", "\r\n", "\u2028", "\u2029", "\r"]
+  return tails.map(t => {
+    const typed = "http://qqqqqq:zzzzzz@h.test/get.php?password=zzzzzz#f" + t
+    // Through the form's own readers, as the field is drawn (Guide.qml's
+    // fieldDisplay): maskable, so the eye is offered, and drawn masked.
+    const form = { values: { playlist: typed } }
+    const shown = Model.fieldDisplayText(form, "playlist")
+    return [shown, Model.fieldMaskable(form, "playlist"), /qqqqqq|zzzzzz/.test(shown)]
+  })
+}, [["http://****@h.test/get.php?password=****#****", true, false], ["http://****@h.test/get.php?password=****#****", true, false],
+    ["http://****@h.test/get.php?password=****#****", true, false], ["http://****@h.test/get.php?password=****#****", true, false],
+    ["http://****@h.test/get.php?password=****#****", true, false]])
 
 // ---- D-SINK-24: a refused mpvArgs token reaches the journal by its NAME, redacted ----
 checkCall("D-SINK-24 (R32b): mpvRejectedLine names a refused option and prints the word <token> for anything else -- never a value, never a bare token", () => {

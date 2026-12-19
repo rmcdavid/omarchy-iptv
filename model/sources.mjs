@@ -2369,19 +2369,24 @@ function maskQuery(query) {
 // retried every split of the authority and the path, about k*k/2 steps for
 // k characters of user text. The three index walks below are the same
 // parse: the authority ends at the first `/`, `?` or `#`, the path at the
-// first `?` or `#`, the query at the first `#`, and a fragment holding a line
-// terminator is the one shape the old pattern did not match, so that text
-// comes back unchanged as it always did. Held equal to the old pattern by
-// an oracle in the node suite (dev branch) over the fixtures and seeded
-// ordinary URLs with line breaks before and after a `#`.
+// first `?` or `#`, the query at the first `#`. Held equal to the old
+// pattern, its fragment read as `#[\s\S]*`, by an oracle in the node suite
+// (dev branch) over the fixtures and seeded ordinary URLs with line breaks
+// before and after a `#`.
+//
+// D-SINK-141 (2026-12-19, the validator round; the lead's call J210 under
+// the owner's standing authority of 2026-11-09): a fragment holding a line
+// terminator is masked like any other. The old pattern's `.` stopped at one,
+// so such a text came back unchanged -- the form drew a typed address with
+// its user information and query values unmasked and offered no eye button
+// -- and D-PERF-11 kept that answer on purpose. A copied line ends in a line
+// feed, so the shape is an ordinary paste, not only a U+2028.
 function maskUrl(url) {
   var text = str(url)
   var m = text.match(/^([A-Za-z][A-Za-z0-9+.-]*):\/\//)
   if (!m) return text
   if (m[1].toLowerCase() === "file") return text
   var body = text.substring(m[0].length)
-  var hash = body.indexOf("#")
-  if (hash !== -1 && /[\n\r\u2028\u2029]/.test(body.substring(hash))) return text
   var cut = body.search(/[\/?#]/)
   var authority = cut === -1 ? body : body.substring(0, cut)
   var rest = cut === -1 ? "" : body.substring(cut)
@@ -2416,7 +2421,7 @@ function accessibleStars(value) {
 // D-SINK-97 rule a: LF, VT, FF, CR, U+0085, U+2028 and U+2029. A value that
 // holds one is stars whatever else it holds: the readers below cut at `/`,
 // `?` and `#` and none of them at a line, and maskUrl gave a URL with one
-// after its `#` back whole.
+// after its `#` back whole (until D-SINK-141, 2026-12-19; the rule stands).
 function hasAddressLineTerminator(text) {
   var s = str(text)
   for (var i = 0; i < s.length; i++) {

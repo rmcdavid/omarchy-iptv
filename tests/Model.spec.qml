@@ -1281,7 +1281,10 @@ TestCase {
     compare(Model.validateSourceUrl("http://myuser:pa#ss@cdn.test/x").message, Model.sourceErrorMessage("invalid") + ". " + Model.ENCODE_SENTENCE)
     compare(Model.validateSourceUrl("http://h.test:pa/ss").message, Model.sourceErrorMessage("invalid"))
     compare(Model.sourceUrlWarning("http://myuser:pa#ss@cdn.test/x"), "")
-    compare(Model.maskUrl("http://u:p@h.test/a#fr\nag"), "http://u:p@h.test/a#fr\nag")
+    // D-SINK-141 (2026-12-19, the lead's call J210): a fragment holding a
+    // line terminator is masked; this read the text back whole until then.
+    compare(Model.maskUrl("http://u:p@h.test/a#fr\nag"), "http://****@h.test/a#****")
+    compare(Model.maskUrl("http://qqqqqq:zzzzzz@h.test/get.php?password=zzzzzz#f\n"), "http://****@h.test/get.php?password=****#****")
     compare(Model.maskUrl("http://u:p@h.test:8080/a/b?x=1&type=m3u#frag"), "http://****@h.test:8080/a/b?x=****&type=m3u#****")
     compare(Model.mpvRejectedLine(Model.splitMpvArgs("--u:pw@h=1 --Authorization:Bearer-SECRET=1").rejected),
             "omarchy-iptv: ignoring mpvArgs tokens: <token> <token>")
