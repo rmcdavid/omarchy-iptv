@@ -29,8 +29,10 @@ def truncate_utf16(text: str, limit: int) -> str:
 def sanitize_input(value: Any, limit: int) -> str:
     """Model.sanitizeInput: one leading byte-order mark (a paste artefact,
     SR15) dropped, control characters (CR, LF, TAB included) removed, ASCII
-    space and NBSP trimmed, capped at `limit` UTF-16 units. Applied at every
-    field boundary and again inside validate_source_url."""
+    space and NBSP trimmed, capped at `limit` UTF-16 units. Applied at a
+    name's boundary. [2026-12-19, J231: validate_source_url has not read
+    through it since D-SRC-63 (R32a''', 2026-10-22), which this said it
+    did; a URL's edges are url_edges_off's.]"""
     text = "" if value is None else str(value)
     if text.startswith("\ufeff"):
         text = text[1:]
@@ -54,10 +56,11 @@ _URL_EDGE_SPACE = URL_DELIMITER_CHARS + "\xa0"
 def url_edges_off(value: Any) -> str:
     """The validator's own edges of a typed URL taken off, and nothing else:
     one leading byte-order mark (SR15), then _URL_EDGE_SPACE off both ends.
-    _sanitize_url_input reads a URL through it, and the fetch verbs'
-    url_from and resolve_source read one through url_edges_once, which
-    takes it exactly once (J190, below). It is not idempotent: a second
-    pass takes a second mark.
+    validate_source_url reads a URL through it and measures what it gives
+    before anything is cut (D-SRC-100, J227), and the fetch verbs' url_from
+    and resolve_source read one through url_edges_once, which takes it
+    exactly once (J190, below). It is not idempotent: a second pass takes a
+    second mark.
 
     D-SINK-138 (2026-12-19; the lead's call J175 under the owner's standing
     authority of 2026-11-09): D-SRC-76 gave url_from and resolve_source the
@@ -88,37 +91,18 @@ def url_edges_once(value: Any) -> str:
 
     D-SINK-138 (2026-12-19; the lead's call J190 under the owner's standing
     authority of 2026-11-09, which completes J175): url_from,
-    resolve_source and the validator's own _sanitize_url_input each took
-    the edges, and url_edges_off is not idempotent, so a text of two marks
-    was fetched as its http source while source_host, url_port and
-    playlist_source read url_from's text with one mark left: channels.json
-    said `local file`, and play time skipped D-SINK-101's lookup. Now the
-    fetch verbs act on, and every reader is handed, the text the validator
-    is handed: one it reads unchanged, or one it refuses."""
+    resolve_source and the validator's own boundary (then a function of its
+    own, removed by J231) each took the edges, and url_edges_off is not
+    idempotent, so a text of two marks was fetched as its http source while
+    source_host, url_port and playlist_source read url_from's text with one
+    mark left: channels.json said `local file`, and play time skipped
+    D-SINK-101's lookup. Now the fetch verbs act on, and every reader is
+    handed, the text the validator is handed: one it reads unchanged, or one
+    it refuses."""
     edged = url_edges_off(value)
     if url_edges_off(edged) == edged:
         return edged
     return "" if value is None else str(value)
-
-
-def _sanitize_url_input(value: Any, limit: int) -> str:
-    """Model.sanitizeUrlInput, the boundary rule for a URL (D-SRC-63,
-    R32a''', 2026-10-22): NOTHING inside the text is deleted. sanitize_input
-    served validate_source_url until then and rewrote the URL --
-    `http://u:pa<TAB>ss@h.test/x` validated as the password `pass`, here as
-    in the model, and a multi-line value collapsed into one URL nobody
-    typed. A reader REFUSES whitespace and control characters, and it can
-    only refuse what reaches it. What is taken off: one leading byte-order
-    mark (SR15), and the six ASCII whitespace characters plus NBSP off both
-    ENDS (a trailing newline, a tab-indented line); then the cap in UTF-16
-    units. The shared source-urls fixture holds both mirrors to it. The
-    edges are url_edges_off's, which the fetch verbs read a URL through.
-
-    [2026-12-19, D-SRC-100 (J227): validate_source_url no longer reads
-    through this. A cap that drops a whole surrogate pair is no place to
-    measure from, so the validator measures url_edges_off's text first;
-    this stays the boundary rule's mirror of Model.sanitizeUrlInput.]"""
-    return truncate_utf16(url_edges_off(value), limit)
 
 
 def _validate_path(path: str) -> dict[str, Any]:

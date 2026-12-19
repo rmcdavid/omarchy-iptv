@@ -949,7 +949,14 @@ server) and on the CLI path (`entryInputForm`, `reconcileSources`, where
 is still judged by `sanitizeInput`'s emptiness). `editInsert` inserts
 text as given: typed text has been through `typedText` (Qt's own
 acceptance rule, no control character ever types) and a paste through
-`sanitizeFieldInput`. The helper's `_sanitize_url_input` is the mirror.
+`sanitizeFieldInput`. The helper's `_sanitize_url_input` was the mirror.
+**[2026-12-19, J231 (the lead's call under the owner's standing authority
+of 2026-11-09): the helper has no mirror of it now. Its
+`validate_source_url` takes the same edges with `url_edges_off` and
+measures the edged text before anything cuts it (D-SRC-100, J227), where
+the cut dropped a whole surrogate pair; `_sanitize_url_input` had no
+caller left and is removed. The shared source-urls fixture holds both
+validators to the same answers.]**
 
 `validateSourceUrl(text)` -> `{ ok, code, message, kind, url, host }`:
 

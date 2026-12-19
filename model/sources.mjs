@@ -150,9 +150,10 @@ function sanitizeInput(text, limit) {
 // value the user meant is unambiguous. Then capped at `limit` UTF-16
 // units. Applied to every paste into a URL field (Guide.qml through
 // sanitizeFieldInput), on submit, inside validateSourceUrl, and on the CLI
-// path (entryInputForm, reconcileSources). The helper's
-// _sanitize_url_input is the mirror; the shared source-urls fixture holds
-// both to it.
+// path (entryInputForm, reconcileSources). [2026-12-19, J231: the helper
+// has no mirror of it. Its validator takes the same edges (url_edges_off)
+// and measures the edged text before any cut (D-SRC-100, J227); the shared
+// source-urls fixture holds both validators to the same answers.]
 function sanitizeUrlInput(text, limit) {
   var s = str(text)
   if (s.charCodeAt(0) === 0xfeff) s = s.substring(1)

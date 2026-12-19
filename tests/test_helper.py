@@ -1114,8 +1114,10 @@ class BomLedUrlTest(unittest.TestCase):
                         self.assertEqual(caught.exception.code, "unsupported_scheme")
                         self.assertNotIn("h.test", caught.exception.message)
                     else:
+                        # J231: the validator reads a URL through
+                        # url_edges_off (the removed _sanitize_url_input was
+                        # its edges and a cap), so this row is its read.
                         self.assertEqual(helper.url_edges_off(out), out)
-                        self.assertEqual(helper._sanitize_url_input(out, 10 ** 6), out)
                         for origin in ("cli", "form"):
                             self.assertEqual(helper.validate_source_url(out, origin), helper.validate_source_url(raw, origin))
                         if spelling in fixed:
@@ -1180,7 +1182,7 @@ class BomLedUrlTest(unittest.TestCase):
             with self.subTest(raw=ascii(raw)):
                 self.assertEqual(helper.url_from(ns(url=raw)), want)
         for raw in (bom + chr(0xA0) + url + "\r\n", url + bom):
-            self.assertEqual(helper.url_from(ns(url=raw)), helper._sanitize_url_input(raw, 10 ** 6))
+            self.assertEqual(helper.url_from(ns(url=raw)), helper.url_edges_off(raw))
         # A --url handed on as typed is not absent: the environment is not
         # read in its place.
         with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": url}):

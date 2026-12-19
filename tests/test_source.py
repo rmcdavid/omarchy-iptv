@@ -363,17 +363,28 @@ class ResolveSourceTest(unittest.TestCase):
         control character, so `http://u:pa<TAB>ss@h.test/x` validated as the
         password `pass` -- in this helper as in the model, whatever the board
         row said -- and the user learned of it only as a wrong-password
-        failure. The URL boundary (_sanitize_url_input) takes a leading BOM
-        and the six ASCII whitespace characters plus NBSP off the ENDS and
-        deletes nothing inside; the reader refuses a tab, a line break, an
-        information separator or U+0085 as whitespace and any other control
-        character as such, in a path, a file URL and an http URL alike. The
-        shared source-urls fixture pins the same shapes in the model."""
-        self.assertEqual(helper._sanitize_url_input(" \t\r\nhttp://h.test/a\tb\x07c\n\xa0 ", 100), "http://h.test/a\tb\x07c")
-        self.assertEqual(helper._sanitize_url_input("\ufeff\ufeffhttp://h.test/x", 100), "\ufeffhttp://h.test/x")
-        self.assertEqual(helper._sanitize_url_input("\u3000http://h.test/x\u2028", 100), "\u3000http://h.test/x\u2028")
-        self.assertEqual(helper._sanitize_url_input("abcdef", 3), "abc")
-        self.assertEqual(helper._sanitize_url_input(None, 3), "")
+        failure. The URL boundary (url_edges_off, which validate_source_url
+        reads a URL through) takes a leading BOM and the six ASCII whitespace
+        characters plus NBSP off the ENDS and deletes nothing inside; the
+        reader refuses a tab, a line break, an information separator or
+        U+0085 as whitespace and any other control character as such, in a
+        path, a file URL and an http URL alike. The shared source-urls
+        fixture pins the same shapes in the model.
+
+        [2026-12-19, J231 (the lead's call under the owner's standing
+        authority of 2026-11-09): these rows asked _sanitize_url_input, which
+        J227 had left with no shipping caller and J231 removed. They ask the
+        validator's own read now: its edges, and its length measured on the
+        edged text, uncut (D-SRC-100), where the old row cut "abcdef" at 3.]"""
+        self.assertEqual(helper.url_edges_off(" \t\r\nhttp://h.test/a\tb\x07c\n\xa0 "), "http://h.test/a\tb\x07c")
+        self.assertEqual(helper.url_edges_off("\ufeff\ufeffhttp://h.test/x"), "\ufeffhttp://h.test/x")
+        self.assertEqual(helper.url_edges_off("\u3000http://h.test/x\u2028"), "\u3000http://h.test/x\u2028")
+        self.assertEqual(helper.url_edges_off(None), "")
+        at_cap = "http://h.test/" + "a" * (helper.MAX_SOURCE_URL - len("http://h.test/"))
+        self.assertEqual(helper.validate_source_url(" \t" + at_cap + "\r\n\xa0")["url"], at_cap)
+        self.assertEqual(helper.validate_source_url("\ufeff" + at_cap)["url"], at_cap)
+        self.assertEqual(helper.validate_source_url(at_cap + "a")["code"], "too_long")
+        self.assertEqual(helper.validate_source_url(None)["code"], "empty")
         for text, message in [("http://u:pa\tss@h.test/x", "URL contains whitespace"),
                               ("http://u:pa\x1css@h.test/x", "URL contains whitespace"),
                               ("http://u:pa\x85ss@h.test/x", "URL contains whitespace"),
