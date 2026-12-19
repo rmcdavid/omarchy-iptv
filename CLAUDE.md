@@ -1573,6 +1573,34 @@ requests and raise the batch.
      an allocation the provider makes in this machine's memory; ask what
      each number SIZES, not only where each name points. Open beside it:
      D-SINK-134.]**
+     **[2026-12-19, D-SINK-136, D-SRC-95 and D-SRC-97 (on dev, unreleased;
+     the lead's calls J192 to J217 under the owner's standing authority of
+     2026-11-09): what a host name may hold beyond ASCII is a class, not a
+     list. A name holds, beyond ASCII, only a letter, a mark or a digit --
+     the General Categories both engines' Unicode data know, with RFC
+     5892's exceptions, less its ignorable blocks, Old Hangul jamo and the
+     overlay marks -- read into one literal table (`HOST_LETTER_RANGES`,
+     held by each suite to its own engine) and asked of the name as
+     written, never of its NFKD fold, where every Hangul syllable is jamo.
+     The source validators, both state readers (a saved source or guide
+     address so written is kept for repair, D-SRC-78), the stream gate at
+     the parse and at play, the relay's target reader and the free-text
+     withholding ask it, and the connection layer asks it on every hop as
+     the second layer. A division slash (U+2215), a fraction slash
+     (U+2044) or a big solidus (U+29F8) has no compatibility form, so the
+     fold tables missed it, and a URL whose path was written with one made
+     its user name and password part of the host: the fetch handed the
+     resolver its A-label, whose ASCII letters Punycode writes first and
+     in clear, and a playlist's rtmp, rtsp, srt or udp channel handed the
+     play-time lookup the name's UTF-8 bytes (OBSERVED with stand-ins).
+     Still accepted: letters that look like delimiters (D-SINK-142). And a
+     `file:` address is accepted only when the cli gate reads its decoded
+     path back as itself: a path starting `//` was saved as text the gate
+     refuses, and one ending in a space as another file. The lesson: a
+     list of look-alikes is the shape of the last finding; ask what the
+     next reader accepts as a name, compute that from the platform's data
+     and refuse the rest, and ask a validator's output whether the next
+     reader reads it as itself.]**
      The lesson of the whole entry: a
      scheme allowlist answers "what kind of thing is this", never "where
      does it go", and the second question is the one a provider abuses.

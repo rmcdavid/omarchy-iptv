@@ -832,6 +832,32 @@ or explicit removal." Every refusal on the network is unchanged.
     there -- it lands in the guide (search, no form): `Model.closeSources`
     with `{configured: true}` (D-SRC-92, fixed on dev 2026-12-18, the
     lead's call J131).
+43. What the validator round moves to repair (2026-12-19, on dev,
+    unreleased; the lead's calls J192 to J203 and J216 under the owner's
+    standing authority of 2026-11-09). A saved source or guide address
+    whose host holds, beyond ASCII, anything but a letter, a mark or a
+    digit (D-SINK-136): an emoji or symbol host such as
+    `http://i<U+2764>.ws/...`, which 0.22.1 fetched as `xn--i-7iq.ws`; a
+    look-alike of `/` or an overlay mark (`cdn.example.test<U+2215>...`,
+    `<U+0338>`); a U+3002 dot; a private-use, noncharacter or unassigned
+    code point (`cdn<U+E000>.test`). A stored `file:` address whose
+    decoded path starts `//`, and a stored file path the cli gate would
+    read as another file (an edge the gate takes, such as a trailing
+    space or no-break space: D-SRC-95, D-SRC-97), kept at the first load
+    and written back as stored, where 0.22.1 read `/srv/c.m3u ` as
+    `/srv/c.m3u` and could drop the record naming `/srv/c.m3u` as its
+    duplicate. Real international names do not move: Japanese, Korean,
+    Cyrillic, Hindi, Hebrew, Tibetan and U+20000 hosts are kept usable, and
+    the repair of an emoji host is its `xn--` A-label, typed in the form.
+    A valid source whose guide address so moves stays usable with its
+    guide kept as `epgUrlKept`. What Sources says is 2.6's (a `Saved
+    source` row needing repair under a fixed label with no host). The
+    cost: a source that moves loses its cache folder at the next start-up
+    prune (its channels, guide and logos) until it is repaired and
+    fetched again (J216; read, not measured by the round). No migration
+    and no `GUIDE_RULES` bump (J213). Held by the shared host-grammar
+    fixture's `stateReaders` (seven rows) and `fileEdgeStates` (six),
+    both readers, load, write and load again.
 
 **Where it is held**
 
@@ -912,7 +938,26 @@ acceptance rule, no control character ever types) and a paste through
    `bin/omarchy-iptv:561-563`); the path is percent-decoded
    (`decodeURIComponent`, a throw -> `bad_url`), must start with `/`, then
    step 2 applies. `file:///srv/tv/local.m3u` and `/srv/tv/local.m3u` are the
-   same source.
+   same source. **[2026-12-19, D-SRC-95, D-SRC-96 and D-SRC-97 (on dev,
+   unreleased; the lead's calls J202 to J204 under the owner's standing
+   authority of 2026-11-09).]** The path ends at the first `?` or `#`,
+   whatever comes between, in both mirrors: the model started its search
+   after the last line terminator, U+2028 and U+2029 included, so
+   `file://h.test/a.m3u?token=z<U+2028>next` named another file in the
+   shell than in the helper (D-SRC-96). And a decoded path is accepted
+   only when this validator at origin `cli` -- the gate the state readers
+   and the fetch read a stored path through -- reads it back as itself,
+   asked after step 2 so `unsafe_path` keeps its order; otherwise
+   `invalid`, the helper's sentence "file URL path cannot be saved as
+   written: it starts with // or ends in a space". A path starting `//`
+   (four slashes, or an encoded slash after the third) was saved as text
+   the gate refuses (D-SRC-95), and one ending in an encoded space or
+   no-break space as another file, the gate taking the edge (D-SRC-97).
+   The refusal is a call, not a list: over the file corpus of
+   tests/test_host_grammar.py the two shapes are what it refuses today.
+   A stored file-kind source whose stored text the gate's own edge pass
+   changes is kept for repair, written back as stored (2.6, 6), so the
+   record naming the right file is never the one dropped as a duplicate.
 5. `http` / `https` (scheme lowercased; `HTTP://` accepted like the helper):
    the rest must start with `//` (`bad_url`); authority = up to the first
    `/`, `?` or `#`; userinfo = part before the last `@` (kept verbatim);
@@ -971,6 +1016,33 @@ acceptance rule, no control character ever types) and a paste through
    typed percent-encoded. The accepted classes stay: the typed host in
    structured fields (R32a), D-SINK-35's dotted user name before a
    digits-only password prefix, D-SRC-12's 28 code points.]
+   **[2026-12-19, D-SINK-136 (on dev, unreleased; the lead's calls J192 to
+   J201 under the owner's standing authority of 2026-11-09): what a host
+   name holds beyond ASCII is a class, not a list.]** Beyond ASCII it holds
+   only a letter, a mark or a digit: `HOST_LETTER_RANGES` in both mirrors
+   (143,746 code points in 781 ranges), the General Categories Lu, Ll, Lo,
+   Lm, Mn, Mc and Nd that both engines' Unicode data know (the helper's
+   16.0 and the shell's 17.0: the intersection, J194), with RFC 5892's
+   exceptions (PVALID and CONTEXTO added, DISALLOWED removed), less its
+   ignorable blocks and Old Hangul jamo, and less the 20 overlay marks of
+   canonical combining class 1 (J198). It is asked of the name as written
+   after the ASCII return, never of its NFKD fold, where every Hangul
+   syllable is conjoining jamo (J193). A refusal is `invalid` with the why
+   `letter`, asked after `case_fold`, and says "The host holds a character
+   that is not a letter, a mark or a digit", then `ENCODE_SENTENCE` when the
+   host read is a user name cut at `?` or `#` (`urlHostWithheld`), or
+   "Write an international name in its xn-- form." otherwise (J200); the
+   helper says the same in its own words (`AUTHORITY_REFUSALS`,
+   `LETTER_FIXES`). An invisible character, refused before, now reads why
+   `letter`; the verdict is unchanged. A division slash (U+2215), a
+   fraction slash (U+2044) or a big solidus (U+29F8) has no compatibility
+   form, so the fold tables never saw it, and a URL whose path was written
+   with one kept its user information in the host. D-SRC-12's 28 code
+   points are no longer an accepted class: each is a Unicode 17 letter
+   Python's 16.0 reads as unassigned, refused by both mirrors
+   (`letterBeyondPython` in the shared host-grammar fixture). Still
+   accepted: letters and marks that look like delimiters (D-SINK-142), and
+   names the idna codec refuses for its label rules (D-SRC-99).
    **D-SINK-25 / D-SINK-27, ruling R32a (2026-10-21, round 3).** No URL is
    refused for an `@` after its authority, in either mirror. A password
    holding an unencoded `/`, `?` or `#` ends the authority early, and the
@@ -2304,6 +2376,24 @@ edit the control's copy and the next bound write would overwrite it.
    `validate_source_url` inside `resolve_source`. Local paths under
    `/proc`, `/sys`, `/dev` are refused in both places; realpath, regular
    file, 64 MB cap stay in `read_local_source`.
+   **[2026-12-19, the validator round (D-SINK-136, D-SRC-95, D-SRC-97; on
+   dev, unreleased; the lead's calls J192 to J203 under the owner's
+   standing authority of 2026-11-09).]** Two of this surface's rules are
+   classes computed by call now, not lists. A host name's code points
+   beyond ASCII are the letter class `HOST_LETTER_RANGES` (3.1, step 5),
+   computed from Unicode data and held by each suite to its own engine --
+   Python's `unicodedata`, node's `\p{...}` and Qt's engine through the V4
+   spec -- so a Unicode upgrade on either side is red until the table is
+   re-derived; the validators, both state readers, the connection layer on
+   every hop, the relay's target reader, the stream gate at the parse and
+   at play, and the free-text withholding ask it. And a `file:` path is
+   accepted only when the cli gate reads it back as itself (3.1, step 4).
+   The `/proc`, `/sys` and `/dev` test stays lexical: a dot segment passes
+   it and the opener's realpath refuses the file at read (D-SRC-98, open).
+   A source saved under an older release that either rule refuses is kept
+   for repair (2.6) and loses its cache folder -- channels, guide and logos
+   -- at the next start-up prune until it is fixed and fetched again
+   (J216).
 3. No shell anywhere: every process is an argv array (`playlist`, `cache`,
    `state`, `clipboard` -- and inside that verb `wl-paste`, a
    `subprocess.Popen` of `CLIPBOARD_ARGV` with no shell); the URL is not an argv item at all but travels in

@@ -1270,6 +1270,31 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   dropped or cleared on load but kept for repair, never fetched; the
   channel's skip and refusal stand.] One fixture,
   `tests/fixtures/host-grammar.json`, holds both mirrors and Qt's engine.
+  [2026-12-19, D-SINK-136 (on dev, unreleased; the lead's calls J192 to
+  J201 under the owner's standing authority of 2026-11-09): and beyond
+  ASCII, only a letter, a mark or a digit. The lists above caught what
+  FOLDS to a delimiter, and a division slash (U+2215), a fraction slash
+  (U+2044) or a big solidus (U+29F8) folds to nothing, so a URL whose path
+  was written with one kept its user name and password in the host, and
+  the first hop handed the resolver its A-label. The class is
+  `HOST_LETTER_RANGES` in both mirrors (143,746 code points in 781
+  ranges): General Category Lu, Ll, Lo, Lm, Mn, Mc or Nd in BOTH engines'
+  Unicode data (Python's 16.0, node's and Qt's 17.0), with RFC 5892's
+  exceptions, less its ignorable blocks, Old Hangul jamo and the 20
+  overlay marks of canonical combining class 1. It is asked of the name as
+  written after the ASCII return in `host_name_refused` and
+  `Model.hostNameRefused`, never of the NFKD fold, where every Hangul
+  syllable is conjoining jamo; `read_authority` and `Model.readAuthority`
+  give the why `letter`. So the source validators, both state readers
+  (which keep such a source for repair), the connection layer on every
+  hop, the relay's target reader, the stream gate at the parse and at
+  play (before the play-time lookup, which was handed the name's UTF-8
+  bytes) and the free-text withholding all refuse it before any lookup.
+  Real international names are kept: both mirrors accept the same 139,832
+  code points in `http://cdn.test<c>q/x`, where e62b0843 accepted
+  1,102,661. Still accepted: letters and marks that look like delimiters
+  (D-SINK-142), and names the idna codec refuses for its label rules,
+  which every fetch refuses `bad_url` (D-SRC-99).]
 - Non-global is `address_class` (bin/helper/01-core.py) over an EXPLICIT
   table, mirrored by `Model.hostClass` and run with it over
   `tests/fixtures/destinations.json`: loopback, private (RFC 1918, ULA,

@@ -1157,7 +1157,11 @@ carry channel ids — most do — are not affected at all.
   library cannot read, the error names only the kind of failure
   (`BadStatusLine`, `InvalidURL`), never the text of it. A refusal of an
   address the provider chose names no host.
-- A host name may hold letters, digits, `-`, `.` and `_` in ASCII, no
+- A host name may hold letters, digits, `-`, `.` and `_` in ASCII and,
+  beyond ASCII, only letters, combining marks and digits: an international
+  name in any script is accepted, and a symbol, an emoji, a look-alike of
+  `/` such as a division or fraction slash, or a private-use or unassigned
+  character is not (write such a name in its `xn--` form). It holds no
   invisible character and no character that is another one written
   differently (a fullwidth letter, a circled digit); a source, guide,
   redirect, logo or channel host holding anything else is refused before
@@ -1175,8 +1179,10 @@ carry channel ids — most do — are not affected at all.
   iota -- because it would be fetched under its folded name
   (`strasse.test` for a host written with the sharp s) while the Sources
   list showed it as you wrote it: write the folded name instead. A saved
-  source whose host holds one, or is such a dotted address, is kept in
-  Sources as needing repair and never fetched, a saved guide address with
+  source whose host holds one, or any other character refused above, or is
+  such a dotted address, is kept in Sources as needing repair and never
+  fetched (its cached channels, guide and logos are cleared at the next
+  start until it is fixed and fetched again), a saved guide address with
   such a host is kept the same way (Sources above), and a channel with such
   a host is skipped. That includes a source
   or guide address

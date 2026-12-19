@@ -48229,3 +48229,405 @@ F-HARNESS-160. So this round's calls written J186 to J188 are J188 to
 J190 wherever they are cited, its two unpushed commit messages included
 (their trees unchanged). dev was merged into the branch. Only the board
 conflicted, and both stand-in race rows are kept, each naming the other.
+
+## The validator round: classes, not lists (2026-12-19)
+
+The valround round, built on branch `valround` from dev e62b0843 under the
+lead's calls J192 to J217 under the owner's standing authority of
+2026-11-09 (docs/STATUS.md's decisions log, 2026-12-19), from the design
+round wf_9cc23929-492 (two designs, a judge's spec and a critique, K1 to
+K10) that J189 and J191 asked for. Board rows: D-SINK-136, D-SINK-141,
+D-SRC-95, D-SRC-96, D-SRC-97, D-EPG-19, D-EPG-20 and F-HARNESS-161 fixed;
+D-SINK-140, D-SINK-142, D-SRC-98 and D-SRC-99 filed open. Nothing here ran
+on the owner's desktop, player or install, and nothing was looked up:
+every resolver the tests reach is stubbed or replaced to refuse any name,
+and the servers bind the literal 127.0.0.1. Qt's engine ran offscreen
+under gdb with decoy folders. The crash journal read 6 before and after
+every heavy run.
+
+### What changed
+
+- **D-SINK-136.** Beyond ASCII a host name holds only a letter, a mark or
+  a digit: `HOST_LETTER_RANGES` in both mirrors, asked of the name as
+  written after the ASCII return in `host_name_refused` and
+  `Model.hostNameRefused` (never of the NFKD fold), with the why `letter`
+  from `read_authority` and `Model.readAuthority`, asked after `case_fold`
+  and before `literal_dot` and `host`. Every reader that asks the
+  predicate asks the class: the source validators, both state readers
+  (which keep such a source for repair, D-SRC-78), the connection layer on
+  every hop, the relay's target reader, the stream gate at the parse and
+  at play, and the free-text withholding. A letter refusal says "The host
+  holds a character that is not a letter, a mark or a digit", then the
+  encoding sentence when the host read is a user name cut at `?` or `#`,
+  else "Write an international name in its xn-- form." (J200); the helper
+  says it in its own words. The shipped comments beside
+  `SLASH_ALIKE_CODES` and its helper mirror now say that U+30CE, U+4E3F
+  and U+2CC6 are letters the class keeps, D-SINK-142 (J198).
+- **D-SRC-95, D-SRC-97.** Both file branches accept a decoded path only
+  when the cli gate reads it back as itself, asked after the `/proc` rule;
+  both state readers keep for repair a stored file-kind source whose
+  stored text the gate's own edge pass changes, written back as stored.
+- **D-SRC-96.** The model cuts a file URL at its first `?` or `#`,
+  whatever comes between, as the helper does.
+- **D-EPG-19, D-EPG-20.** The epg verb asks `fetch_address` -- the
+  fetch's whole judgment before any contact, factored out of
+  `fetch_bytes` -- before its cached window, and keys the window on the
+  validated target, encoded `surrogatepass`, with no strip.
+- **D-SINK-141.** `maskUrl` masks a fragment holding a line terminator;
+  the D-PERF-11 oracle reads it as `#[\s\S]*` (F-HARNESS-161 whole).
+
+### The class, as derived
+
+`HOST_LETTER_RANGES` is 143,746 code points in 781 ranges: General
+Category Lu, Ll, Lo, Lm, Mn, Mc or Nd in BOTH Python 3.14's Unicode 16.0
+and node 26's 17.0 (J194, the intersection), plus RFC 5892's PVALID and
+CONTEXTO exceptions, less its DISALLOWED exceptions, its ignorable blocks
+(U+20D0..U+20FF, U+1D100..U+1D24F) and Old Hangul jamo, and less the 20
+overlay marks of canonical combining class 1 (J198). `letterBeyondPython`
+is 4,696 code points in 27 ranges, each asserted Cn in Python's data and
+left out of both tables. The shared host-grammar fixture holds the table,
+`letterBeyondPython`, `overlayMarks` and `rfc5892`; H1 derives the table
+from each engine's data (python: `unicodedata`; node:
+`/^[\p{Lu}\p{Ll}\p{Lo}\p{Lm}\p{Mn}\p{Mc}\p{Nd}]$/u`) and asserts it equals
+the fixture and the shipped table, so a Unicode upgrade on either side is
+red until the table is re-derived. H3 holds the accepted set to IDNA2008's
+PVALID union CONTEXTO, computed per code point, apart from exactly the
+1,325 case-unstable letters (accepted, J196), U+00DF and U+03C2 (refused,
+`case_fold`) and the 20 overlay marks (refused). Qt's engine is held by
+`test_hostLetterClassInV4` through `hostNameRefused`, `readAuthority` and
+`validateSourceUrl` at sampled range edges (U+00BF and U+00C0, U+00D6 and
+U+00D7, U+2FFFF and U+30000, U+3134A and U+3134B, U+323AF and U+323B0)
+and on U+2215, U+2764, U+0338, a lone surrogate, U+20000, U+10428,
+U+30CE, a Latin and a Hangul letter.
+
+### The sweeps, every code point, before and after
+
+One shape, `http://cdn.test<c>q/x` for every code point from U+0080 to
+U+10FFFF but the surrogates, through `validate_source_url` and
+`Model.validateSourceUrl` (scratch scripts over each tree, outputs kept in
+the round's scratch):
+
+| Tree | helper accepted | node accepted | sha256 of the accepted list |
+|---|---|---|---|
+| e62b0843 | 1,102,661 | 1,102,661 | 4ef8f099... (both) |
+| valround | 139,832 | 139,832 | a95f7665... (both) |
+
+The fixture's `letterSweep` pins the after row for two shapes (the second
+with user information and a port: the same 139,832). H2 and H4 run them
+in each suite.
+
+### Where the credential shape went, and where it goes now
+
+Read by call through the shipping functions (`LetterReachTest`):
+- the fetch: `fetch_bytes` on `http://cdn.example.test<U+2215>user...`
+  (and the U+2044, U+29F8, U+0337 and U+0338 spellings) is `bad_url` with
+  nothing asked of the replaced resolver; on e62b0843 the connection was
+  asked for the lowered host's A-label (the judge's
+  `cdn.example.xn--testusertokenpasstoken-uo5nja`);
+- play from a remote cache, `stream_resolve` replaced by a recorder: every
+  refused `streams` row is `unsupported_scheme` with
+  `STREAM_HOST_NAME_REFUSAL` and the recorder is handed nothing; both
+  `streamsAccepted` rows (a Cyrillic and a Hangul rtsp host) are handed on
+  as `stream_lookup_name`;
+- the parse keeps `streamsAccepted` and skips the refused rows under the
+  counted `name` warning;
+- `relay_authority` answers None for the refused hosts and `(host, port)`
+  for the IDNs.
+
+### D-SRC-95, D-SRC-96 and D-SRC-97
+
+- The differential's file corpus (`atoms.fileAuthorities`,
+  `atoms.filePieces` and D-SRC-96's four shapes over every line terminator
+  and space either engine reads, `FileDifferentialTest`): on e62b0843's
+  code 48 mirror disagreements and 2,348 accepted texts that are no fixed
+  point of the cli gate; 0 and 0 after.
+- J153 is the fixed point with no exception in both suites; its floors
+  re-levelled to the tree (node `accepted >= 406`, was 526; python
+  `>= 203`, was 263), because D-SINK-136's flips leave fewer accepted rows.
+- D-SRC-96: a node check over every code point in four shapes, 4,448,256
+  cuts, 8 wrong on e62b0843, 0 after; twelve source-urls.json rows.
+- J203's comparison (the state rule): a stored file-kind source moves to
+  repair when the gate's own edge pass -- `url_edges_off` in the helper,
+  `sanitizeUrlInput` in the model: one leading byte-order mark, then the
+  six ASCII whitespace characters and NBSP off both ends -- changes its
+  stored text. Evidence, read on a v0.22.1 archive in scratch: its form's
+  validator stored `file:///srv/c.m3u%20` as `/srv/c.m3u ` and its readers
+  read that through the cli gate as `/srv/c.m3u`. A spelling the readers
+  read as the same file (`file:///srv/a.m3u`, a host the scheme drops, an
+  encoded letter, a query, `~`, an ideographic space inside) has no edge
+  and stays usable. `fileEdgeStates` (six rows, both readers, load, write,
+  load) holds it.
+
+### D-EPG-19 and D-EPG-20, at a counting server
+
+tests/test_epg_window_key.py runs the verb in process against a
+`ThreadingHTTPServer` on 127.0.0.1 that counts GETs, the resolver
+replaced to pass only the literal with AI_NUMERICHOST and to record any
+other name (none was asked), a fixed `--now`:
+- E2: 90 texts (each of Python's 29 `strip()` code points as a lead and a
+  tail, U+FEFF as each, two U+FEFF, U+FEFF before each of the 29), the
+  expectation computed by calling `url_edges_once` and
+  `validate_source_url`: 68 refused (33 `bad_url`, 35
+  `unsupported_scheme`), each answering its refusal with `sourceHost` ""
+  and 0 requests; 22 read as the seed and answered from its window with 0
+  requests. The same 90 on e62b0843's code (a scratch run of the test's own
+  setup): 66 of the 68 refused texts answered `ok` from the seed's window,
+  2 refused, 0 requests.
+- E3: a local guide file with each of the 29 as a tail: on e62b0843 22
+  were answered from the seed file's window (5 refused texts and 17
+  accepted other files); 0 after.
+- E4 (the upgrade): a window whose key is e62b0843's formula, for an
+  address and for a path, still answers with 0 requests -- green on both
+  trees by design. E5: a window keyed on `http://cdn<U+2764>.test/g.xml`
+  answers `bad_url`, 0 requests, where e62b0843 answered `ok` from it.
+  E6: a guide file whose name holds the byte 0xFF is fetched and then
+  answered from its window; e62b0843 answered `internal` twice. E7:
+  `HTTP://127.0.0.1:P/guide.xml` reads the seed's window (e62b0843
+  refetched). E8: a comma-joined list the playlist chose is `bad_url`, 0
+  requests, whatever window its text keys.
+
+### D-SINK-141
+
+`maskUrl("http://qqqqqq:zzzzzz@h.test/get.php?password=zzzzzz#f" + LF)`
+gave the text back whole on e62b0843, so `fieldMaskable` was false and the
+form drew it unmasked. A node check through `Model.fieldDisplayText` and
+`Model.fieldMaskable` with LF, CR LF, U+2028, U+2029 and CR tails reads
+the masked text, the eye offered and no fake token, all five red on
+e62b0843; the V4 pin moved the same way.
+
+### Red first: the new tests against e62b0843's code
+
+Every changed test file was copied into a scratch tree holding e62b0843's
+code (its `bin/` and `model/` equal to `git archive e62b0843`'s) and run
+one module at a time; each count is from that module's log:
+
+| Suite | e62b0843 | valround |
+|---|---|---|
+| test_host_grammar | 59 run, 19 failures | 59 OK |
+| test_host_names | 18 run, 1 failure | 18 OK |
+| test_refused_readers | 7 run, 5 failures | 7 OK |
+| test_stream_host_names | 26 run, 1 failure | 26 OK |
+| test_source | 51 run, 3 failures | 51 OK |
+| test_epg_fold | 20 run, 2 failures | 20 OK |
+| test_helper | 44 run, 1 failure (the D-SRC-12 reach) | 44 OK |
+| test_proto_v4 | 12 run, 1 failure (the D-PERF-3 pin) | 12 OK |
+| test_epg_window_key (new) | 8 run, 6 failures (E1 and E4 green by design) | 8 OK |
+| test_state | 138 OK | 138 OK |
+| node tests/Model.test.js | 4,617 checks, 82 failures, 2 of them the D-REL-16 checks that need a `.git` (the copy had none) | 4,617 checks, 0 failures |
+| Qt's V4 spec (offscreen, gdb) | 116 run, 2 failed (`test_hostLetterClassInV4`, `test_r32a_urlAuthority`'s moved maskUrl pin) | 116 passed |
+
+Two node checks pass on e62b0843 by design and are held by mutants
+instead: H1's derivation (M4) and the format and invisible table edges
+(MEDGE).
+
+### Mutants, each on a scratch copy of the built tree
+
+| Id | Mutation | Red |
+|---|---|---|
+| M1, M11, M15 | the change removed (e62b0843's code for that function) | the red-first runs above |
+| M2 | the class asked only in `read_authority` | test_host_grammar 5 (play from a remote cache, the relay, play from an older cache, the parse skips, the connection layer); test_host_names 1; test_stream_host_names 1 (ReadingShortcut) |
+| M3 | the model walks UTF-16 units, not code points | node 6 (J153, the U+1342F and U+13440 rows, the per-code-point check, the vectors, H2/H4) |
+| M4 | node-only letters added (the union) | node 6 (the U+088F row, the per-code-point check, the vectors, H2/H4, J200, D-SRC-12) |
+| M5 | RFC 5892's DISALLOWED exceptions not applied | test_host_grammar 7 (both validators alike, the message, H2, H3, H4, the why, the vectors) |
+| M6 | its ignorable blocks not applied | test_host_grammar 7, the same |
+| M7 | Old Hangul jamo not applied | test_host_grammar 7, the same |
+| M8 | the class also asked of the NFKD fold | test_host_grammar 9 (Hangul refused: the play row, the parse keeps letters, the relay, the vectors, the connection layer among them) |
+| M9 | PVALID and CONTEXTO not added | test_host_grammar 5 |
+| M10 | the why `letter` not asked | test_host_grammar 2 (the message, the why) |
+| M22 | canonical combining class 1 not subtracted | test_host_grammar 13 (the credential shape through the fetch among them) |
+| MEDGE | a format range widened by one at its edge | test_host_names 2 |
+| M12 | refuse any `//` in a file path instead of the fixed point | test_source 1 (the shared fixture); test_host_grammar 2 |
+| M13 | collapse the leading slashes instead of refusing | test_source 1; test_host_grammar 2 (incl. D-SRC-97's kept-for-repair row) |
+| M14 | the fixed point asked before `_validate_path` | test_source 3 (`unsafe_path` keeps its order: D-SRC-63's reader, the inline vectors, the shared fixture); test_host_grammar 0 |
+| M25 | the helper's stored half removed (a re-pointed file source read as usable) | test_host_grammar 1 (D-SRC-97); test_state 0 |
+| M26 | the model's stored half removed | node 1 (D-SRC-97, J203) |
+| M16 | the judgment removed from `cmd_epg` (a key-only fix) | E5, E7, E8 |
+| M17 | the judgment asked only when the window is refetched | E5, E7, E8 |
+| M18 | the key is the stripped target | E3 (17 accepted paths with a Unicode-space tail key the seed's window) |
+| M19 | the key is `url_from`'s text, not the target | E7 |
+| M20 | `surrogatepass` removed | E6 |
+| M21 | `resolve_source` alone in `cmd_epg` | E8 |
+| M23 | maskUrl's early return kept for U+2028 and U+2029 | node 3 (the D-PERF-11 oracle, its fixed check, the five line endings) |
+| M24 | a fragment holding a line terminator dropped, not masked | node 3, the same |
+
+Node mutant runs on a copy without `.git` also fail the two D-REL-16
+checks; they are not counted above. Spec 4.4 expected M16 red on E2 and E3
+as well: the mutant keeps the new unstripped key, so a refused edge text
+keys no window and reaches the fetch, which refuses it; it is the
+key-only fix's shape that E5 and E8 exist for.
+
+### The accepted digest, re-taken (J207)
+
+`acceptedDigest` in the refused-readers fixture is re-taken on fb7eec35's
+readers (a `git archive` copy in scratch), over the texts the NEW
+validator accepts: 316 accepted http texts, where fb7eec35 accepted 392;
+the 76 that moved all hold the piece `cdn.test<U+2215>live`
+(`movedPieces`), so accepted-now is fb7eec35's set less the moved texts,
+held by `test_j207_accepted_now_is_fb7eec35s_less_the_moved_pieces` and
+its node twin. Never re-taken on the new tree. The generated corpus now
+reads 15,014 refused (was 14,938) and 316 accepted.
+
+### Free text (J212)
+
+Over every code point beyond ASCII but the surrogates (1,111,936), through
+`redact_urls` and `Model.redactUrls` on e62b0843 and on the built tree:
+- `err http://cdn.test<c>q/x end` and `err http://h<c>.test:8080/get.php?username=u end`:
+  962,851 outputs change in each mirror, every one to the withheld host
+  (`[host withheld]`, the helper's `http://[host withheld]`), none to
+  anything else;
+- `err http://u<c>p@cdn.test/x end` (the code point in the user
+  information): 0 change.
+The 76 moved texts of the readers' corpus change no free text: the
+authority reader judges the text cut at the look-alike (`cdn.test`). The
+cost reaches the guide's programme text: a U+FFFD in a description's URL
+host is withheld now (tests/fixtures/epg-fold.json's two F11 rows moved).
+
+### What moves to repair
+
+Both state readers, load, write and load again, every address written
+back exactly as stored and nothing dropped (the fixture's seven new
+`stateReaders` rows and six `fileEdgeStates` rows): an emoji host
+(`http://i<U+2764>.ws/...`, which e62b0843 fetched as `xn--i-7iq.ws`), the
+division-slash and U+0338 credential shapes, a U+3002 dot and a
+private-use host move to repair; a Cyrillic source beside a guide
+`http://guide<U+2603>.test/x.xml` stays usable with its guide kept as
+`epgUrlKept`; `http://xn--i-7iq.ws/get.php`, the repair, stays usable; a
+stored four-slash `file:` path and a stored path the gate would re-point
+are kept at the first load. The cost (J216, read in the prune and not
+measured by this round): a source that moves loses its cache folder at
+the next start-up prune -- channels, guide and logos -- until it is
+repaired and fetched again. No migration, no `GUIDE_RULES` bump (J213).
+
+### Cost
+
+Medians of 7 interleaved runs, e62b0843 against the built tree, at a load
+average of 0.0 to 0.3 (`perf.py`, `perf.mjs` in the round's scratch):
+
+| Measure | e62b0843 | valround |
+|---|---|---|
+| helper parse, 10,000 rtsp channels, 10,000 distinct Cyrillic IDN hosts, local playlist | 547.1 ms | 633.1 ms |
+| helper `host_name_refused` x10,000 of those names | 42.5 ms | 100.6 ms |
+| model `validateSourceUrl` x10,000, Cyrillic host | 41.0 ms | 51.0 ms |
+| model `validateSourceUrl` x10,000, ASCII host | 20.4 ms | 20.5 ms |
+
+The parse stays under J199's 900 ms, so the helper keeps the `bisect`
+lookup. `02-sources.py` is 222,480 bytes and `model/sources.mjs` about
+216 KB, under the 448 KiB ceiling.
+
+### Rule 15: the search, re-run on the built tree
+
+By shape: the callers of `host_name_refused`, `hostNameRefused`,
+`read_authority`, `readAuthority` and `refuse_host_name` (six, one,
+three, three and seven call sites; in 01-core, 02-sources,
+03-io-playlist, 05-ipc-logos, 08-player-verbs, 12-relay, model/logos and
+model/sources); every `?` and `#` cut and line-terminator decision
+(`2028`, `re.S`, `search(/[?#]/)`); every text-keyed cache (`hashlib`,
+`sha256`, `fnv1a32`).
+
+| Place | Verdict |
+|---|---|
+| Validators, both state readers, `epgHintVerdict`, the logo reading | reached by call (the predicate and the authority reader) |
+| `refuse_host_name` on every hop (03-io-playlist, 05-ipc-logos, 12-relay) | reached; a redirect's non-ASCII host was already refused |
+| The stream gate at the parse and at play; the relay's target reader | reached (`LetterReachTest`) |
+| Free-text withholding (`runHostParts`, `run_host_parts`) | reached; counted above (J212) |
+| The label reader (`labelSinkText`, `label_sink_text`) | NOT reached: a schemeless `cdn.example.test<U+2215>qqqqqq<U+2215>zzzzzz` label prints whole where `<U+FF0F>` gives `[host withheld]`, in both mirrors. D-SINK-140, open |
+| `maskUrl` via `fieldMaskable` / `fieldDisplayText` | was not reached; fixed, D-SINK-141 |
+| Letters that look like delimiters (U+30CE, U+4E3F, U+2CC6, U+02D0, U+0294) | accepted by the class; the overlays U+0334..U+0338 refused (J198). D-SINK-142, open |
+| The idna codec's label rules (`cdn..test`, a label over 63, 60 x U+00E9, `<U+05D0>a.test`) | validators accept, every fetch refuses `bad_url` naming no host (IDN_REFUSED). D-SRC-99, open |
+| `filePath` / `_validate_path` against `read_local_source` | lexical: `file:///./proc/self/environ`, `file:///srv/../proc/self/environ`, `file:///./dev/null` accepted, refused at read after realpath; `//proc` closed by D-SRC-95. D-SRC-98, open |
+| The D-PERF-3 and D-PERF-11 oracles | both `[\s\S]` now (F-HARNESS-161) |
+| `MPV_ARG_RE`, model/mpv.mjs, the `_SCHEME_RE` family (`re.S` already) | cleared |
+| The EPG window key | changed (D-EPG-19) |
+| The logo cache name (fnv1a32 of the exact address), source keys, `u:` channel ids | cleared: none answers a fetch before the address is judged |
+| `--now-only` | names no source; cleared |
+| Lone surrogates | a host one refused by the class; a path one reached `source_key`, D-EPG-20, fixed |
+| `host_shaped` / `last_hosted_at`, the M3U attribute parser (02-sources) (J215) | cleared: it reads any label beyond ASCII as host-shaped, which is the protective direction (a run is cut sooner, never later) |
+| `SLASH_ALIKE_CODES` and the helper's `SLASH_ALIKE_CHARS` (J215) | the redactors' printed-host cut, a named list beside the class; unchanged (J198), their comments now point U+30CE, U+4E3F and U+2CC6 at D-SINK-142 |
+| `DestinationPolicy.from_environment`'s `.strip()` (J215) | cleared: its four values are the shell's own -- the origin word, the playlist's host as `typedHttpHost` read it from a validated URL, a class word and a port -- never a guide address and never a window key; a host the validators accept holds no edge for the strip to take |
+| README.md's host-name sentence (J215) | gains the class |
+| QML files | judged through Model only, not re-verified per call site |
+
+The documents that enumerate what a host may hold gain the class:
+docs/ARCHITECTURE.md section 6, docs/ARCHITECTURE-PLAYER.md's stream
+name rule, docs/ARCHITECTURE-SOURCES.md 3.1 and 6, the README, and
+CLAUDE.md rule 5.
+
+### Moved pins
+
+Each moved with a dated note where it stands:
+- tests/fixtures/source-urls.json: 32 rows flipped to invalid (22 of
+  D-SINK-86's, 10 of D-SINK-116's neighbours: U+088F, a Cn beside a format
+  range, flips too, which spec 3.2 counted as 31); their range edges are
+  held by direct calls of the format and invisible tables instead (J208,
+  `test_d_sink_136_the_format_and_invisible_edges_are_held_by_a_direct_call`
+  and the node twin).
+- tests/fixtures/host-grammar.json: six vectors' `why` moved from `host`
+  to `letter` (U+A7F1 among them, which spec counted as five); the
+  `streams` count pin 6 to 12.
+- tests/fixtures/refused-readers.json: the division-slash row reads `ok`,
+  not `host` -- the judged text is cut at the look-alike to `cdn.test`,
+  which the authority reader accepts -- and its residual is gone (its
+  cells: source readers `""` and `unknown source`, free text `err cdn.test
+  end` in the model and `err http://cdn.test end` in the helper); two
+  rows' reading moved from `host` to `letter` (U+2066, U+00AD); the
+  generated counts and the digest as above.
+- tests/fixtures/epg-fold.json: the two F11 rows (U+FFFD in a URL host)
+  now withhold the host.
+- test_source: the D-SINK-86 vector pins `>= 71, >= 9` (were 45 and 31)
+  and the D-SINK-115 to -117 pins `>= 69, >= 9` (were 54 and 19).
+- test_refused_readers and the node suite: J153's floors (above).
+- test_stream_host_names: ReadingShortcut `153*4+4+1` to `363*4+4+1`
+  (210 more code points below U+0800 are refused).
+- test_host_names and the node per-code-point check: "the rule" includes
+  the class (the node check's count `0x110000 - 0x800 - 0x80 - 143746`).
+- test_helper and the node D-SRC-12 check: the 28 disagreement code points
+  are refused by both validators now (J194).
+- The node lone-surrogate check: U+1D172 is in the Musical Symbols
+  ignorable block, so its row is refused now.
+- test_host_grammar's case-fold tripwire mocks the letter rule off and
+  keeps 67 (J214); the 27 Greek titlecase letters are refused twice.
+- test_proto_v4 and the node and V4 D-PERF-3 pins: `[\s\S]` (J204).
+- The D-PERF-11 node check and the V4 maskUrl pin: masked (J210).
+
+### Deviations from the spec, and the build's proposed calls
+
+The lead takes or overturns each; none is recorded as taken.
+- J218 (proposed): an invisible character in a host now reads why
+  `letter`, not `host`, because the class is asked before `host` in the
+  authority reader, in the spec's order; the verdict and the code are
+  unchanged.
+- J219 (proposed): D-SRC-12's host half is closed by J194 (all 28 code
+  points refused); its id-fold half stays D-ID-6's.
+- J220 (proposed): the guide's programme text withholds a URL host
+  holding U+FFFD (the epg-fold F11 rows), J212's cost in another reader.
+- J221 (proposed): the division-slash refused-readers row reads `ok` and
+  prints `cdn.test`, the host before the look-alike; no credential is in
+  it.
+- J222 (proposed): the new names (`HOST_LETTER_RANGES`,
+  `isHostLetterCode`, `hostHoldsNonLetter`, `XN_SENTENCE`) stay private
+  to their part; the node checks reach the class through the exported
+  `hostNameRefused`, `readAuthority`, `validateSourceUrl` and tables and
+  through literals, and hold the shipped table by the per-code-point
+  check, because Model.mjs's export list is generated and public.
+- J223 (proposed): the credential-shape reach is held through
+  `fetch_bytes`, which validates first, rather than the first hop's
+  A-label path, which only ever sees a validated host (K10).
+- J224 (proposed): the README bullet's repair sentence names the class
+  too, since it otherwise named only the case-fold letters as moving to
+  repair.
+- Counted differently from the spec: 32 flips, not 31; six why moves, not
+  five; 781 ranges, not 785; 139,832 accepted, not B's 144,547 (the
+  intersection and the overlays).
+- The V4 D-PERF-3 pin lives in tests/test_proto_v4.py, not the spec file.
+- Spec 4.1's V4 row asks `isHostLetterCode` at each range's first and
+  last code point; that name is private (J222), so the V4 check asks the
+  exported readers at sampled edges instead, and the node per-code-point
+  check holds every code point.
+
+### Checks run
+
+Every changed python module alone on the built tree (the table above),
+the node suite (4,617 checks, 0 failures), Qt's V4 spec (116 passed),
+every module that reaches the epg verb (23 more, all OK), every fast
+static guard of check.sh by name (0 failing), and the full gate on the
+round's head, its log kept with the round's workflow files.

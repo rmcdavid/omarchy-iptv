@@ -5766,6 +5766,18 @@ hop and judged against the address actually connected to:
   literal refused at play is `local_address` with one fixed sentence that
   names no host (`STREAM_LITERAL_REFUSAL`, D-SINK-113), and the `status`
   reply names nothing of the playing address (D-SINK-114).]
+  [2026-12-19, D-SINK-136 (on dev, unreleased; the lead's calls J192 to
+  J201 under the owner's standing authority of 2026-11-09): and, beyond
+  ASCII, anything but a letter, a mark or a digit (`HOST_LETTER_RANGES`,
+  asked of the name as written). A remote playlist's rtmp, rtsp or srt
+  channel, or a udp `sources` entry, whose host held a division slash or
+  another symbol was handed to the play-time lookup as the name's UTF-8
+  bytes (rtmps, rtp and a `block` entry are read by the same predicate;
+  the shared host-grammar fixture's `streams` rows hold the four); it is now skipped at the parse under the
+  counted `name` warning and refused at play from an older cache
+  (`unsupported_scheme`, `STREAM_HOST_NAME_REFUSAL`) before any lookup,
+  and the relay's target reader answers no authority for it. An
+  international stream host (Cyrillic, Hangul) is still handed on.]
 - From a LOCAL playlist the LAN is allowed, a loopback relay's channels are
   held to its own port (D-SINK-57), and a local file may name any address.
   **[2026-12-12, D-SINK-126 (on dev, unreleased; the lead's calls J29 to J33
