@@ -1440,7 +1440,9 @@ TestCase {
     var cases = [
       ["http://qqqqqq:1234/zzzz@cdn.test/get.php", true, W],
       ["http://qqqqqq.x:1234/zzzz@cdn.test/get.php", true, W],
-      ["http://user.name:pa/ss@h.test/x", true, W],
+      // D-SINK-133 (2026-12-18, J160): the source validator refuses this
+      // one (its port is text), so the printer names no host: shown "".
+      ["http://user.name:pa/ss@h.test/x", true, ""],
       ["http://host.test:25461/playlist/me@mail.test/pw/m3u_plus", true, W],
       ["file:///home/x/a@b.m3u", true, "local file"],
       ["http://qqqqqq:zzzzzz@cdn.test/get.php", false, "cdn.test"],
@@ -3498,7 +3500,11 @@ TestCase {
     var S = String.fromCharCode
     var astral = String.fromCodePoint(0x1f130)
     compare(Model.codePointLength(astral), 1)
-    var derived = Model.deriveLabel("http://" + "q".repeat(63) + astral + "q.test/", "")
+    // D-SINK-133 (2026-12-18, J139): a derived label reads a host only from
+    // an address the source validator accepts, and it refuses U+1F130 in a
+    // host (its NFKC form is `A`, a look-alike), so the host's astral
+    // character is U+20000, which it accepts; the cap is what this checks.
+    var derived = Model.deriveLabel("http://" + "q".repeat(63) + String.fromCodePoint(0x20000) + "q.test/", "")
     var last = derived.charCodeAt(derived.length - 1)
     compare([Model.codePointLength(derived), last >= 0xdc00 && last <= 0xdfff], [64, true])
     compare(Model.validateLabel("q".repeat(63) + astral, [], "").ok, true)
