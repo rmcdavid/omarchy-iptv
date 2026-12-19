@@ -1469,6 +1469,13 @@ Key names at opacity 0.7, verbs at 0.45, as shipped.
 | `user_too_long` / `pass_too_long` | over `LIMITS.user` / `LIMITS.pass`, 256 | `Username too long - max 256 characters` / `Password too long - max 256 characters` (256 since D-DOC-24, 2026-10-22; this row said 128) | |
 
 One error at a time, first failing field in form order; focus moves to it.
+**[2026-12-19, D-SRC-101 (on dev, unreleased; the lead's call J230 under
+the owner's standing authority of 2026-11-09): and one held line at a time.
+An edit form on a source kept for repair opens on its playlist's line; when
+its guide is held too for a reason the validator accepts once trimmed, the
+guide's line is shown once, on the guide field and focused there, at the
+first Save whose values validate, which saves nothing; the next Save goes
+on (section 5.11, "The edit form on it").]**
 No `https://` auto-prefix and no Xtream URL auto-parse (8).
 
 **Warning (R32a, 2026-10-21; R32a' and R32a'', 2026-10-22; not an error,
@@ -2624,7 +2631,23 @@ the field. The label field opens empty; the guide field holds the stored
 guide text, held the same way when the validator refuses it. A held field
 stops being held the first time its value validates (the guide field:
 also when it is emptied), and then follows the rules of section 4.4 for a
-typed address. `Enter` checks the address as an add does: the corrected
+typed address. **[2026-12-19, D-SRC-101 (on dev, unreleased; the lead's
+call J230 under the owner's standing authority of 2026-11-09): the guide
+field is held too when the validator accepts the stored guide only once
+trimmed -- a line break or tab at an end, or a path whose last character
+is a space or a no-break space, which names another file --
+exactly as a usable source's saved guide is kept. Its line, `Saved with a
+line break or tab at an end; Save removes it` or `Saved with a space or an
+invisible character at its end, which names another file; Save removes
+it`, is not on the result line when the form opens, which shows the
+playlist's (one line at a time, section 5.4). The first `Enter` whose
+values validate stops instead: that line shows on the guide field, focused
+there, and nothing is saved. The next `Enter` goes on and saves the guide
+trimmed, as the line says. A guide field edited to another value drops the
+stop for good, even if it is put back. Before, the guide opened unheld,
+drawn with its edge invisible and with no line, and the first Enter saved
+it trimmed: for a path, another file. 0.22.1 does the same.]** `Enter`
+checks the address as an add does: the corrected
 address is fetched first, and only when that succeeds is the entry
 replaced, by a source under a new key, active if the entry was the active
 one. Its label is the one typed in the form, or the one derived from the

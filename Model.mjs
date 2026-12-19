@@ -283,8 +283,8 @@ export {
   withFormError, withFormProbing, formProbeMatches, formFinishEvent,
   formHostWithheld, formLineHost, formFetchingLine, formProbeFailureLine,
   formLabelPlaceholder, sanitizeFieldInput, sanitizePasteInput,
-  formSubmitValues, validateUrlForm, sourcesRowCount, sourcesRowKind,
-  sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove, openSources,
-  closeSources, withSourceCursor, startRemove, startLogosConsent, afterRemove,
-  afterSwitch
+  formSubmitValues, validateUrlForm, formHeldStop, sourcesRowCount,
+  sourcesRowKind, sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove,
+  openSources, closeSources, withSourceCursor, startRemove, startLogosConsent,
+  afterRemove, afterSwitch
 } from "./model/form-edit.mjs"

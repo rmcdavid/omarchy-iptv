@@ -2388,6 +2388,12 @@ Item {
     // D-SRC-87 (J138): a repair's duplicate says to remove the saved source.
     var v = Model.validateUrlForm(values, root.sourceList, f.sourceId, { repair: f.repair === true || root.formRepairs })
     if (!v.ok) { root.failForm(v.error); return }
+    // D-SRC-101 (2026-12-19; the lead's call J230 under the owner's standing
+    // authority of 2026-11-09): a held guide line this form has not shown --
+    // a source kept for repair opens on its playlist's line -- stops this
+    // Save once, on the guide field; the next Save goes on (Model.formHeldStop).
+    var held = Model.formHeldStop(root.guide, v)
+    if (held) { root.setGuide(held); root.refocus(); return }
     if (!root.sourcesApi) { root.failForm(root.resultError(null, "playlist")); return }
     var result
     if (f.sourceId !== "") {

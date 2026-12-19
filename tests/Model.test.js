@@ -10573,6 +10573,95 @@ checkCall("D-SRC-97 (J226): the edit form opens the repair record `/srv/c.m3u ` 
     [false, "epg", "Saved with a space or an invisible character at its end, which names another file; Save removes it"],
     [false, "epg", "EPG: use an absolute path (starts with /, not ~)"],
     [false, "", ""], [false, "", ""]])
+// D-SRC-101 (2026-12-19; the lead's call J230 under the owner's standing
+// authority of 2026-11-09, the fix verifier's F1): a source kept for repair
+// holds its guide exactly when a usable record's guide would be kept (the
+// reader's guideAddressVerdict), drawn and published as stars; the form
+// opens on the playlist's line, one line at a time, and keeps the guide's as
+// its pending held line, which stops the first Save whose values validate,
+// once, on the guide field; the next Save stores the trimmed guide, as the
+// line says. A Save here is the way Guide.qml's submitForm runs one:
+// formSubmitValues, validateUrlForm, formHeldStop, updateSource. Red on
+// 2c92cb06 (no formHeldStop; each guide opened unheld, with no line, and the
+// first valid Save stored the trimmed guide, as 0.22.1 does), with the
+// repair branch's hold dropped, with the stop dropped, and with the edit's
+// drop of the pending line removed (the edited-and-restored row).
+{
+  const NB = String.fromCharCode(0xa0), LF = String.fromCharCode(10), KEY = "0a1b2c3d"
+  const REPOINTED = "Saved with a space or an invisible character at its end, which names another file; Save removes it"
+  const TRIMMED = "Saved with a line break or tab at an end; Save removes it"
+  const stateOf = (url, epg) => Model.parseState(JSON.stringify({ version: 2, cacheLayout: "sources", favorites: [], recents: [], savedSearches: [], hiddenGroups: [],
+    sources: [{ key: KEY, url: url, epgUrl: epg, kind: url.indexOf("http") === 0 ? "http" : "file", label: "", labelCustom: false, origin: "cli",
+      addedAt: 1, lastUsed: 1, fetchedAt: 0, channelCount: 0, groupCount: 0 }] }))
+  const stars = s => new Array(String(s).length + 1).join("*")
+  const line = g => [g.form.focus, g.form.error ? g.form.error.field : null, g.form.error ? g.form.error.message : null]
+  const opened = st => {
+    const rec = Model.sourceForEdit(st, KEY)
+    return { rec: rec, g: Model.openEditForm(Model.guideState("all"), KEY, { label: "", playlist: String(rec.playlistUrl), epg: String(rec.epgUrl) }, Model.editFormOpts(rec)) }
+  }
+  // One Save: refused on a field, stopped on a held line, or the record stored.
+  const save = (st, g) => {
+    const f = g.form
+    const v = Model.validateUrlForm(Model.formSubmitValues(f), [], f.sourceId, { repair: f.repair === true })
+    if (!v.ok) return { g: Model.withFormError(g, v.error), stored: null }
+    const held = Model.formHeldStop(g, v)
+    if (held) return { g: held, stored: null }
+    const u = Model.updateSource(st, f.sourceId, { label: v.label, playlistUrl: v.playlistUrl, epgUrl: v.epgUrl }, 100)
+    const r = u.ok ? u.state.sources.find(x => x.key === u.key) : null
+    return { g: g, stored: r ? [r.url, r.epgUrl] : ["refused", u.code] }
+  }
+  // `fixed`: the playlist typed after an unchanged Save is refused on it.
+  const run = (url, epg, fixed) => {
+    const st = stateOf(url, epg)
+    let { rec, g } = opened(st)
+    const open = [rec.repair, rec.epgHeld, g.form.held, line(g), g.form.pendingHeld,
+      Model.fieldDisplayText(g.form, "epg") === stars(epg), Model.fieldAccessibleValue(g.form, "epg") === stars(epg)]
+    const saves = []
+    if (fixed) {
+      const s0 = save(st, g)
+      saves.push([line(s0.g), s0.stored, s0.g.form.pendingHeld !== null])
+      g = Model.withFormValue(s0.g, "playlist", fixed)
+    }
+    const s1 = save(st, g)
+    saves.push([line(s1.g), s1.stored, s1.g.form.pendingHeld])
+    saves.push(save(st, s1.g).stored)
+    return { open, saves }
+  }
+  const msg = url => Model.validateSourceUrl(url).message
+  const FOUR = "file:////srv/b.m3u", EDGED = "/srv/c.m3u ", LETTER = "http://cdn" + String.fromCharCode(0x2215) + "x.test/a.m3u", DOT = "http://239.255.0.2./y.m3u"
+  const want = (playlistLine, guideLine, fixedUrl, stored) => {
+    const open = [true, true, { playlist: true, epg: true }, ["playlist", "playlist", playlistLine], { field: "epg", message: guideLine }, true, true]
+    const saves = fixedUrl ? [[["playlist", "playlist", playlistLine], null, true]] : []
+    saves.push([["epg", "epg", guideLine], null, null])
+    saves.push(stored)
+    return { open, saves }
+  }
+  checkCall("D-SRC-101 (J230): a source kept for repair (a four-slash file: playlist, an edged playlist, a letter-class host, its no-break-space twin, a guide ending in a line break) opens its guide held as stars, on the playlist's line; the first Save whose values validate stops once at the guide's line, and the next stores the trimmed guide", () => [
+    run(FOUR, "/srv/e.xml ", "/srv/fixed.m3u"),
+    run(EDGED, "/srv/e.xml ", ""),
+    run(LETTER, "/srv/e.xml ", "/srv/fixed.m3u"),
+    run(LETTER, "/srv/e.xml" + NB, "/srv/fixed.m3u"),
+    run(DOT, "http://g.test/x.xml" + LF, "/srv/fixed.m3u")
+  ], [
+    want(msg(FOUR), REPOINTED, "/srv/fixed.m3u", ["/srv/fixed.m3u", "/srv/e.xml"]),
+    want(REPOINTED, REPOINTED, "", ["/srv/c.m3u", "/srv/e.xml"]),
+    want(msg(LETTER), REPOINTED, "/srv/fixed.m3u", ["/srv/fixed.m3u", "/srv/e.xml"]),
+    want(msg(LETTER), REPOINTED, "/srv/fixed.m3u", ["/srv/fixed.m3u", "/srv/e.xml"]),
+    want(msg(DOT), TRIMMED, "/srv/fixed.m3u", ["/srv/fixed.m3u", "http://g.test/x.xml"])
+  ])
+  checkCall("D-SRC-101 (J230): no stop where the guide's line has been shown or the guide was edited -- a usable record's kept guide opens on its own line and its first Save stores; a repair's guide edited to another value saves at once, and so does one edited and then put back", () => {
+    const usable = stateOf("/srv/a.m3u", "/srv/e.xml ")
+    const u = opened(usable)
+    const repair = stateOf(EDGED, "/srv/e.xml ")
+    const edited = Model.withFormValue(opened(repair).g, "epg", "/srv/other.xml")
+    const restored = Model.withFormValue(edited, "epg", "/srv/e.xml ")
+    return [[line(u.g), u.g.form.pendingHeld, save(usable, u.g).stored],
+      [edited.form.pendingHeld, save(repair, edited).stored],
+      [restored.form.pendingHeld, save(repair, restored).stored]]
+  }, [[["epg", "epg", REPOINTED], null, ["/srv/a.m3u", "/srv/e.xml"]],
+    [null, ["/srv/c.m3u", "/srv/other.xml"]],
+    [null, ["/srv/c.m3u", "/srv/e.xml"]]])
+}
 checkCall("D-SINK-88 (the review of 95f1bb9): a name the codec hands on holding `=` because B.2 keeps it from composing with U+0338 is refused, though its NFKC holds no `=`", () => {
   const seq = String.fromCharCode(0x345, 0x338)
   const names = [0x207c, 0x208c, 0xfe66, 0xff1d].map(c => "h" + String.fromCharCode(c) + seq + ".test")

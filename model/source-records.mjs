@@ -1490,13 +1490,22 @@ function formAddressRefused(field, value) {
 // a credential), no host, no counts. A stored address the form would refuse
 // is HELD (`playlistHeld`, `epgHeld`): its mask is one `*` per character,
 // because maskUrl gives such text back whole.
+// [2026-12-19, D-SRC-101 (the lead's call J230 under the owner's standing
+// authority of 2026-11-09): a record kept for repair holds its guide
+// exactly when a usable record's guide would be kept -- the form refuses
+// it, OR the state reader's own predicate keeps it (guideAddressVerdict: a
+// line break or tab at an end, D-SRC-89, or a path whose last character
+// names another file, J226). Held for the form's refusal alone, such a
+// guide opened drawn through maskUrl with its edge invisible and no line,
+// and an unchanged Save stored the trimmed guide: for a path, another file.
+// The same on 0.22.1.]
 function sourceForEdit(state, key) {
   var rec = findSource(state ? state.sources : [], key)
   if (!rec) {
     var rep = findRepairSource(state, key)
     if (!rep) return null
     var repEpg = str(rep.epgUrl)
-    var repEpgHeld = formAddressRefused("epg", repEpg)
+    var repEpgHeld = formAddressRefused("epg", repEpg) || guideAddressVerdict(repEpg).kept !== ""
     return {
       id: str(rep.key), key: str(rep.key), label: "", labelCustom: false,
       kind: "url", host: "", origin: str(rep.origin),
@@ -1539,19 +1548,43 @@ var HELD_REPOINTED_MESSAGE = "Saved with a space or an invisible character at it
 // a held field the validator accepts once trimmed, HELD_TRIMMED_MESSAGE;
 // or, for a held path a state reader kept as naming another file,
 // HELD_REPOINTED_MESSAGE (D-SRC-97, J226).
+// [2026-12-19, D-SRC-101 (the lead's call J230 under the owner's standing
+// authority of 2026-11-09): still one line at a time (UX-SOURCES 5.4), and
+// `pending` beside it, null or { field: "epg", message }: when the playlist
+// is held and the guide is held for a reason the validator accepts once
+// trimmed (HELD_TRIMMED_MESSAGE or HELD_REPOINTED_MESSAGE), that guide line
+// is the form's pending held line, which formHeldStop shows once at the
+// first Save whose values validate. A guide the validator refuses needs
+// none: the Save is refused on it with the validator's own sentence.]
 function editFormOpts(rec) {
   var r = rec || {}
   var held = { playlist: r.playlistHeld === true, epg: r.epgHeld === true }
-  var out = { held: held, repair: r.repair === true, field: "", message: "" }
-  var v = null
-  var text = ""
-  if (held.playlist) { text = str(r.playlistUrl); v = validateSourceUrl(text); out.field = "playlist" }
-  else if (held.epg) { text = str(r.epgUrl); v = validateSourceUrl(text, { kind: "epg" }); out.field = "epg" }
-  if (v && !v.ok) out.message = str(v.message)
-  else if (v && hasControlChars(text)) out.message = HELD_TRIMMED_MESSAGE
-  else if (v && storedPathRepointed(text, v.kind)) out.message = HELD_REPOINTED_MESSAGE
+  var out = { held: held, repair: r.repair === true, field: "", message: "", pending: null }
+  var line = null
+  if (held.playlist) { line = heldFieldLine("playlist", r.playlistUrl); out.field = "playlist" }
+  else if (held.epg) { line = heldFieldLine("epg", r.epgUrl); out.field = "epg" }
+  if (line && line.message !== "") out.message = line.message
   else out.field = ""
+  if (held.playlist && held.epg) {
+    var guide = heldFieldLine("epg", r.epgUrl)
+    if (guide.accepted && guide.message !== "") out.pending = { field: "epg", message: guide.message }
+  }
   return out
+}
+
+// D-SRC-101 (J230): a held address field's line, from its stored text ->
+// { message, accepted }: the validator's own sentence (accepted false);
+// HELD_TRIMMED_MESSAGE for text it accepts once a line break or tab at an
+// end is trimmed (D-SRC-89); HELD_REPOINTED_MESSAGE for a path a state
+// reader kept as naming another file (D-SRC-97, J226); else "". Lifted out
+// of editFormOpts, which asks it of the first held field and of the guide.
+function heldFieldLine(field, text) {
+  var t = str(text)
+  var v = str(field) === "epg" ? validateSourceUrl(t, { kind: "epg" }) : validateSourceUrl(t)
+  if (!v.ok) return { message: str(v.message), accepted: false }
+  if (hasControlChars(t)) return { message: HELD_TRIMMED_MESSAGE, accepted: true }
+  if (storedPathRepointed(t, v.kind)) return { message: HELD_REPOINTED_MESSAGE, accepted: true }
+  return { message: "", accepted: true }
 }
 
 // IPC `status` list: label / host / counts, never a URL -- the label through
@@ -1737,6 +1770,12 @@ function copyForm(form) {
     // D-SRC-78: the address fields that hold stored text a validator
     // refuses, drawn and published as stars until the field validates.
     held: { playlist: !!(f.held && f.held.playlist), epg: !!(f.held && f.held.epg) },
+    // D-SRC-101 (2026-12-19; the lead's call J230 under the owner's
+    // standing authority of 2026-11-09): the held guide line the form has
+    // not shown yet (editFormOpts' `pending`), null once formHeldStop has
+    // shown it or the guide field is edited to another value.
+    pendingHeld: f.pendingHeld && str(f.pendingHeld.field) !== "" && str(f.pendingHeld.message) !== ""
+      ? { field: str(f.pendingHeld.field), message: str(f.pendingHeld.message) } : null,
     // D-SRC-78: the form edits a source kept for repair, so any save
     // is an address change (the repair goes through the probe).
     repair: f.repair === true,
@@ -1827,6 +1866,8 @@ function openAddForm(st) {
 
 // D-SRC-78: `opts` from editFormOpts -- `held`, `repair`, and a
 // result line (`field`, `message`) the form opens on, focused on that field.
+// [2026-12-19, D-SRC-101 (J230): and `pending`, the held guide line the
+// form keeps for its first Save whose values validate (formHeldStop).]
 function openEditForm(st, sourceId, values, opts) {
   var next = openForm(st, "url", "sources", sourceId, values)
   var o = opts || {}
@@ -1834,6 +1875,8 @@ function openEditForm(st, sourceId, values, opts) {
   if (!f) return next
   f.held = { playlist: !!(o.held && o.held.playlist), epg: !!(o.held && o.held.epg) }
   f.repair = o.repair === true
+  var p = o.pending
+  f.pendingHeld = p && isFormField(f, p.field) && str(p.message) !== "" ? { field: str(p.field), message: str(p.message) } : null
   if (str(o.message) !== "" && isFormField(f, o.field)) return withFormError(next, { code: "invalid", field: str(o.field), message: str(o.message) })
   return next
 }
@@ -1935,6 +1978,9 @@ function withFormValue(st, field, value, opts) {
   // value is one the form accepts, and never takes it again; from then on
   // it follows the standing rules for a typed address.
   if ((id === "playlist" || id === "epg") && f.held) f.held[id] = f.held[id] === true && formAddressRefused(id, f.values[id])
+  // D-SRC-101 (J230): the pending held line is about the text the form
+  // opened with; an edit of its field to another value drops it for good.
+  if (f.pendingHeld && f.pendingHeld.field === id && f.values[id] !== str(f.original ? f.original[id] : "")) f.pendingHeld = null
   if (f.error && f.error.field === id) f.error = null
   return cur
 }
@@ -2158,13 +2204,14 @@ export {
   pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop, cacheJobArgs,
   probeWaitsFor, reconcileSources, reconcileOrigin, formAddressRefused,
   sourceForEdit, HELD_TRIMMED_MESSAGE, HELD_REPOINTED_MESSAGE, editFormOpts,
-  sourcesSummary, activeSourceSummary, entryWith, DESTINATION_RULES,
-  cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
-  FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
-  formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,
-  openFirstRun, openAddForm, openEditForm, openXtreamForm, formRepairsHead,
-  repairHeadFields, closeForm, withFormPatch, withFormValue, labelHeldAfter,
-  withFormFocus, moveFormFocus, fieldMaskable, fieldHeld, fieldDisplayText,
-  fieldRevealed, fieldMasked, ADDRESS_FIELDS, fieldAccessibleValue,
-  fieldAccessibleDescription, toggleReveal, withFormReveal
+  heldFieldLine, sourcesSummary, activeSourceSummary, entryWith,
+  DESTINATION_RULES, cacheBeforeDestinationRules, cacheStale, formFields,
+  isFormField, formLimit, FORM_SLACK, formCapacity, emptyValues, copyValues,
+  copyForm, formState, formFocusOrder, formHasText, firstFieldWithText,
+  guideWithForm, openForm, openFirstRun, openAddForm, openEditForm,
+  openXtreamForm, formRepairsHead, repairHeadFields, closeForm, withFormPatch,
+  withFormValue, labelHeldAfter, withFormFocus, moveFormFocus, fieldMaskable,
+  fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked, ADDRESS_FIELDS,
+  fieldAccessibleValue, fieldAccessibleDescription, toggleReveal,
+  withFormReveal
 }

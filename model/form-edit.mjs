@@ -481,6 +481,32 @@ function validateUrlForm(values, existing, selfId, opts) {
   return { ok: true, error: null, label: lv.label, playlistUrl: pv.url, epgUrl: ev.url, kind: pv.kind === "file" ? "file" : "url", host: pv.host }
 }
 
+// D-SRC-101 (2026-12-19; the lead's call J230 under the owner's standing
+// authority of 2026-11-09): the one stop a URL form's Save makes for a held
+// line it has not shown. An edit form over a source kept for repair opens
+// on its playlist's line, one line at a time (UX-SOURCES 5.4), and may hold
+// its guide too for a reason the validator accepts once trimmed -- a line
+// break or tab at an end, or a path whose last character names another
+// file -- whose line is then the form's `pendingHeld` (editFormOpts). When
+// `validation` (validateUrlForm's answer) is ok, that line is still
+// pending, and its field still holds the text the form opened with, this
+// answers the guide state with the line shown on that field, focused
+// there, and the pending line cleared, and Guide.qml's submitForm stops
+// there; the next Save goes on, and stores the trimmed guide the line says
+// it will. Otherwise null, and the Save goes on. Before, the Save stored
+// the trimmed guide with nothing said: for a path, another file.
+function formHeldStop(st, validation) {
+  var f = st && st.form ? st.form : null
+  if (!f || f.kind !== "url" || !validation || validation.ok !== true) return null
+  var p = f.pendingHeld
+  if (!p || str(p.message) === "" || !isFormField(f, p.field)) return null
+  var id = str(p.field)
+  if (str(f.values ? f.values[id] : "") !== str(f.original ? f.original[id] : "")) return null
+  var next = withFormError(st, { code: "invalid", field: id, message: str(p.message) })
+  next.form.pendingHeld = null
+  return next
+}
+
 // Sources list rows: every source, then `Add source`, then `Add Xtream login`.
 // D-SINK-19 round 14, R24f (D-SRC-28): in the no-write mode (`stateBlocked`,
 // the service's stateWriteBlocked reason, "" when writes are allowed)
@@ -628,8 +654,8 @@ export {
   withFormProbing, formProbeMatches, formFinishEvent, formProbeField,
   formHostWithheld, formLineHost, formFetchingLine, formProbeFailureLine,
   formLabelPlaceholder, URL_INPUT_FIELDS, sanitizeFieldInput,
-  sanitizePasteInput, formSubmitValues, validateUrlForm, sourcesAddRows,
-  sourcesRowCount, sourcesRowKind, sourcesAddAllowed, sourcesInitialCursor,
-  cursorAfterRemove, openSources, closeSources, withSourceCursor, startRemove,
-  startLogosConsent, afterRemove, afterSwitch
+  sanitizePasteInput, formSubmitValues, validateUrlForm, formHeldStop,
+  sourcesAddRows, sourcesRowCount, sourcesRowKind, sourcesAddAllowed,
+  sourcesInitialCursor, cursorAfterRemove, openSources, closeSources,
+  withSourceCursor, startRemove, startLogosConsent, afterRemove, afterSwitch
 }

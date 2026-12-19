@@ -733,10 +733,33 @@ or explicit removal." Every refusal on the network is unchanged.
     accepts once trimmed (a line break or tab at an end) opens held on the
     sentence that Save removes it, and an unchanged Save repairs it
     (D-SRC-89, fixed 2026-12-15, the lead's call J101).
+    [2026-12-19, D-SRC-101 (on dev, unreleased; the lead's call J230
+    under the owner's standing authority of 2026-11-09): on a record kept
+    for repair the guide field is held exactly when a usable record's guide
+    would be kept -- the form refuses it, or `guideAddressVerdict` keeps it
+    (a line break or tab at an end, or a path `storedPathRepointed` names
+    another file) -- where `sourceForEdit`'s repair branch held it for the
+    form's refusal alone, so such a guide opened drawn through `maskUrl`
+    with its edge invisible and no line, and the first valid Save stored it
+    trimmed: for a path, another file (OBSERVED by call on 0.22.1, 87ffe883,
+    and on 2c92cb06). The form still opens on one line, the playlist's;
+    `editFormOpts` carries the guide's line as `pending` when the playlist
+    is held and the validator accepts the guide once trimmed, the form state
+    keeps it as `pendingHeld` (`copyForm`), and `Model.formHeldStop`, which
+    Guide.qml's submit calls once after `validateUrlForm`, shows it on the
+    guide field and saves nothing at the first Save whose values validate
+    while the guide still holds the text the form opened with; the next
+    Save goes on and stores the guide trimmed, as the line says. An edit of
+    the guide to another value drops the pending line for good
+    (`withFormValue`). Node checks "D-SRC-101 (J230)".]
 31. A repair is saved only when the corrected address answers (the probe
     comes first). A source with a kept guide address cannot be saved from
     the form until that field is fixed or emptied; the helper's `state
-    source update --label` can rename it meanwhile.
+    source update --label` can rename it meanwhile. [2026-12-19, D-SRC-101
+    (J230): a guide address the validator refuses. One it accepts once
+    trimmed (D-SRC-89, J226) is saved trimmed by the Save its line names;
+    on a record kept for repair that Save is the second whose values
+    validate (item 30).]
 32. A user whose refused guide address 0.22.0 silently replaced with the
     playlist's own guide gets no guide for that source until they fix or
     empty the field (D-SRC-79, J47).
@@ -856,7 +879,10 @@ or explicit removal." Every refusal on the network is unchanged.
     written that back on every save since 0.22.1. The edit form opens such
     a path, playlist or guide, at its field with "Saved with a space or an
     invisible character at its end, which names another file; Save removes
-    it".] Real international names do not move: Japanese, Korean,
+    it".] [2026-12-19, D-SRC-101 (J230): on a record kept for repair the
+    guide is held so too, and since the form opens on the playlist's line,
+    the guide's is shown once, at the first Save whose values validate
+    (item 30).] Real international names do not move: Japanese, Korean,
     Cyrillic, Hindi, Hebrew, Tibetan and U+20000 hosts are kept usable, and
     the repair of an emoji host is its `xn--` A-label, typed in the form.
     A valid source whose guide address so moves stays usable with its
