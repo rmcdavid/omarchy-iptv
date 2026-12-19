@@ -47626,7 +47626,16 @@ none deleted.**
   demonstration cut moves to `http://user`, which still prints `user`);
   R32a' (D-SINK-28) `http://h.test;sid=SECRET` (now `[host withheld]`).
 - QML spec: tests/Model.spec.qml lines 1252, 1308 and 1309 (the
-  `[host withheld]` forms of the D-SINK-28 and D-SINK-34 vectors there).
+  `[host withheld]` forms of the D-SINK-28 and D-SINK-34 vectors there),
+  which the spec named; and two it did not, red in the gate's first run
+  (g89: 113 passed, 2 failed) and amended with dated notes:
+  `test_sourceShownHostInV4`'s `http://user.name:pa/ss@h.test/x`, shown
+  `""` now as source-host-withheld.json's row says, and
+  `test_engineCodePointsInV4`'s label cap, whose host held U+1F130, a
+  look-alike the validator refuses, so the derived label was `""`; its host
+  holds U+20000 now, which the validator accepts, and the cap reads 64 code
+  points ending in a low surrogate as before. 115 passed, 0 failed after,
+  offscreen under gdb with a decoy home, and in the gate.
 - Python: test_helper's shared-vector checks (every shared vector,
   F-SINK-15's display pins, R32a''' exact `py`, and the whitespace class's
   "swallowed" check, which now reads `see http://[host withheld]` for all
@@ -47732,3 +47741,21 @@ provider description naming `h.test;jsessionid=...` shows `[host
 withheld]`; and an EPG cache written by an older helper keeps its cleaned
 text until its next fetch (J167; the shell reads it through the new
 readers).
+
+**F-HARNESS-159, found by this round's gate.** Both gate runs (g89, g90)
+were red in the harness predicates, 914 passed and 1 failed, on the clip
+stand-in run's second case: a producer that exits before it serves read
+`got [0]` where it wants `not read: the producer exited before its offer
+was listed`. Not this round's: the suite alone was red the same way on
+fb7eec35's tree, and nothing of this round is read by it. The section
+alone (a scratch driver that sources qa-lib.sh and runs the stand-in run
+over the tree) printed `P2: the producer's offer was listed on wayland-9
+after a wait of 10 ms` and then `got [0]`: the first run's later producers
+are stopped at once and can be stopped before their `rm`, so the first
+producer's `ready` outlived the run, and the second run's producer wrote
+its pid before it removed that file. A 0.3 s pause put into that gap made
+P2 read the stale offer whole. The stand-in now removes `ready` first:
+the section alone 5 of 5 green (two with the pause after the pid), 6 of 6
+red before (four plain, two with the pause); 8 of 9 runs of the suite or
+the section were red on 2026-12-18 before the fix. Fixed by the build
+lane to make the gate green; the call is proposed to the lead (J172).
