@@ -1034,6 +1034,13 @@ a tab or a line break INSIDE a password ends the run, so the username and
 the password's tail print, in both mirrors, and the shared fixture pins
 that output for each of the six and the HOST for every other member of
 the union. A display sink and validation read the RFC host unconditionally.
+[2026-12-18, D-SINK-133 (the lead's call J162 under the owner's standing
+authority of 2026-11-09): narrowed. The redactors now withhold a run whose
+host and port the authority reader refuses, so the username prints only
+when the password's head before the delimiter is digits or empty; the
+password's tail still prints. And a display sink reads a host only from
+text the source validator accepts, not unconditionally
+(ARCHITECTURE-SOURCES.md item 38).]
 Both rules, the costs and the shared fixture are in
 `ARCHITECTURE-SOURCES.md` 3.1. **[2026-11-12, D-SINK-95 and D-SINK-96
 (round 3 of the security review): a URL's mark is no longer only an

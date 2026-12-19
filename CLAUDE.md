@@ -1485,6 +1485,19 @@ requests and raise the batch.
      none of it, and ask what the writer writes.]
      The lesson: a validator that accepts what the next reader cannot read
      is a second grammar, and that reader's refusal sentence is a sink.]**
+     **[2026-12-18, D-SINK-133 (on dev, unreleased; the lead's calls J139
+     to J169 under the owner's standing authority of 2026-11-09): a reader
+     that names a host of a source address for display asks the source
+     validator itself and names none from text it refuses -- a host reader
+     answers "", a source label `unknown source`, a derived label ""
+     (`source` once unique) -- whoever calls it, and the validator's kind,
+     never the caller's, picks its branch; so a failure reply names none on
+     any code, a typed address over 2,048 characters included (D-SINK-135).
+     A free-text redactor withholds a run whose host and port, as written
+     after the user information and cut at a slash look-alike, the
+     authority reader refuses. The lesson: a reader its caller must
+     remember to guard is a sink waiting for its next caller; let the
+     reader ask the question the fetch asks.]**
      **[2026-12-12, D-SINK-129 (released in 0.22.0; the lead's calls DL1
      to DL3 under the owner's standing authority of 2026-11-09): an IPv4
      literal followed by one dot (`239.255.0.2.`, `127.0.0.1.`) is refused

@@ -768,12 +768,28 @@ or explicit removal." Every refusal on the network is unchanged.
     was announced only in Sources, and a user on the repair head who typed
     a corrected address added a new source beside the old record (D-SRC-87,
     fixed on dev by 14).
-38. The display readers (the shown host, label derivation, redaction, in
-    both mirrors) read refused text as if it were an address when called
-    with it directly; nothing hands them such text (D-SINK-133, open). The
-    helper's `memory_refusal` paths in the playlist and epg verbs compute
-    the shown host of the typed text, reachable with refused text only if
-    validation itself runs out of memory (read, not run).
+38. The display readers ask the question the fetch asks (D-SINK-133, fixed
+    on dev 2026-12-18, the lead's calls J139 to J169). Every reader of a
+    source address -- the Sources row's host (`hostPortOf`,
+    `host_port_of`), the derived label (`deriveLabel`, `derive_label`),
+    `sourceLabel` and `hostOf`, the shown host (`sourceShownHost`,
+    `source_host`, `shown_source_host`) -- asks the source validator at
+    origin `cli` itself, once, and reads no host from text it refuses: the
+    host readers answer `""`, `sourceLabel` and `hostOf` `unknown source`,
+    a derived label `""` (`source` once unique). A host is read only for
+    the validator's kind `http`; the caller's `kind` is not read (J141). So
+    a record kept for repair names no host wherever it is shown, and the
+    helper's failure replies, their status files and its memory refusal
+    name none for refused text on any reply code: the `too_long` path, a
+    typed address over 2,048 characters refused before its authority is
+    read, which J57's `bad_url` guard missed (D-SINK-135), and the memory
+    path J87 recorded are both closed. D-SINK-132's caller guard stays as a
+    second layer. The free-text redactors, on their print path, withhold a
+    run whose host and port as written the authority reader refuses
+    (3.1, R32a'', the bracket of 2026-12-18). No accepted address reads
+    otherwise (2,298 accepted http texts, raw and normalized, through every
+    reader in both mirrors, 0 changed). Held by
+    `tests/fixtures/refused-readers.json`, run by both suites.
 39. In the race of 19 (a foreign write fills Sources while the migration's
     save is outstanding) the user is first told the playlist moved into
     Sources and then that it was not; nothing is lost, the pair is parked
@@ -1088,6 +1104,29 @@ acceptance rule, no control character ever types) and a paste through
    RFC host (`rfcHost`, `displayMustNotAppear`) where the two differ -- and
    under R32a' they differ ONLY by withholding or by an accepted cost,
    which the node suite asserts.
+   **[2026-12-18, D-SINK-133 (the lead's calls J144 to J148 under the
+   owner's standing authority of 2026-11-09): the printing path asks the
+   authority reader too.** `runHostParts` and `run_host_parts`, printing,
+   judge the host and port as written -- the authority after its last `@`,
+   cut at its first slash look-alike, the user information left out -- by
+   `readAuthority` / `read_authority`, and a refused one withholds the run,
+   a bracketed literal included, whenever the printed host is not empty; a
+   judged text of exactly `[redacted]`, the helper's word for a run with no
+   host, prints as itself (J145). So an encoded, folded or entity-spelt
+   `@`, or a port that is a password, prints `[host withheld]`, never the
+   user name or the encoded credential. The predicate (`urlHostWithheld`,
+   `host_withheld`, no `printing`), the form's warning and
+   `fallback_channel_name` do not move (J146). THE COSTS, accepted (J147):
+   a host the fetch refuses is withheld in free text even where it holds
+   no credential -- a glued parameter (`h.test;jsessionid=...`), a port
+   that is not digits, a case-fold, look-alike, NBSP or Cf host, a
+   bracketed non-literal, a zone without `%25`, a port above 65535, a word
+   joined by U+2028, and a `file://` authority the reader refuses. D-SINK-34
+   is narrowed, not closed (J162): the user name prints only when the
+   password's head before the delimiter is digits or empty, and the tail
+   after it still prints. D-SINK-35's accepted class is unchanged: it
+   validates, is fetched there, and is named. No fast path stands in front
+   of the reading (J148).]
    The sink path is pinned as well as the function: the helper's player
    suite drives mpv's error line for the P1's URL into the `player start`
    reply's reason, and the node suite drives that reason shape through

@@ -47446,3 +47446,289 @@ pointer. Rule 15, the search the build's list missed: every place a form
 composes a `duplicate` sentence, `validateUrlForm` (fixed),
 `repairSourceUpdate` (J126), the guide's `resultError` (carries the flag
 since the build) and `addSource` (an add, unchanged).
+
+## D-SINK-133: the display readers judge what they read (2026-12-18)
+
+The dsink133 round, built on branch `dsink133` from dev fb7eec35 under the
+lead's calls J139 to J169 under the owner's standing authority of
+2026-11-09 (docs/STATUS.md's decisions log, 2026-12-18). The design round
+wf_29624dfe-248 (two designs and a judge) chose design B's rule with the
+judge's corrections; the board rows are D-SINK-133 and D-SINK-135 (fixed),
+D-SINK-136, D-SINK-137 and D-SRC-94 (filed, open). Nothing here ran on the
+owner's desktop, player or install, and nothing was looked up: every
+resolver in these runs is stubbed to refuse, and the servers are on
+127.0.0.1.
+
+**What changed.** Every display reader of a source address asks the
+source validator at origin `cli` itself, once, and reads no host from text
+it refuses, and reads a host only for its kind `http` (J139, J141, J142):
+the model's `hostPortOf`, `deriveLabel`, `sourceLabel` (and `hostOf`
+through it) and `sourceShownHost`; the helper's `host_port_of`,
+`derive_label`, `source_host` and `shown_source_host`. Each reads through
+an unexported reader of its own after the one validation
+(`hostPortOfRead`, `sourceLabelRead`, `hostOfRead`, `_host_port_read`,
+`_source_host_read`). The no-host values: `""` for the host readers,
+`unknown source` for `sourceLabel` and `hostOf`, `""` for a derived label
+(`source` once unique), J140. The free-text redactors' print path
+(`runHostParts` / `run_host_parts` with `printing`) judges the host and
+port as written -- the authority after its last `@`, cut at its first
+slash look-alike -- by `readAuthority` / `read_authority`, and withholds a
+run it refuses whenever the printed host is not empty, a bracketed literal
+included; a judged text of exactly `[redacted]` prints as itself (J144,
+J145). The predicates do not move (J146). `memory_refusal` is unchanged
+(J149); its host comes from the gated reader, so `sourceHost` is `""` on
+every reply code for refused text (J150), which closes the `too_long` path
+(D-SINK-135) and J87's memory path.
+
+**The shared fixture** (`tests/fixtures/refused-readers.json`, J152), run
+by tests/Model.test.js (five checks after the D-SINK-109 block) and by
+tests/test_refused_readers.py (five tests), both calling the shipping
+functions through Model.mjs and the stub:
+- 59 rows, 44 refused and 15 accepted, each pinning every reader's cell in
+  each mirror (nine cells in the model, nine in the helper), the cli
+  validator's code and the authority reader's verdict on the judged text,
+  with the fake tokens no cell may hold. Four rows carry a stated residual:
+  `whitespace-in-pass` and `digits-head-split` (D-SINK-34),
+  `division-slash-host` (D-SINK-136), `typo-slash-in-pass-dotted`
+  (D-SINK-35's accepted class).
+- A generated corpus: 4 schemes x 19 user pieces x 8 at-sign spellings x 14
+  hosts x 2 tails = 17,024 texts, 14,938 refused and 392 accepted as kind
+  http.
+- `acceptedDigest`: per mirror and per reader, the sha256 of every accepted
+  http text's output, TAKEN ON fb7eec35 (a `git archive` copy under
+  scratch) with the runners' own code, never re-taken. The file-kind label
+  is not digested: J141 moves it by design.
+
+The corpus, per reader, refused texts whose output holds a fake letter
+(source readers) and free-text outputs holding one outside the three
+stated classes (no `://`, one of the six delimiters, or no at-sign with the
+letters the host):
+
+| Mirror | Reader | fb7eec35 | new |
+|---|---|---|---|
+| model | Sources row host (`hostPortOf`, through `sourceView`) | 8,782 | 0 |
+| model | `deriveLabel`, kind http | 13,200 | 0 |
+| model | `deriveLabel`, kind file | 8,204 | 0 |
+| model | `sourceLabel` | 6,696 | 0 |
+| model | `hostOf` | 6,696 | 0 |
+| model | `sourceShownHost` | 6,360 | 0 |
+| model | free text outside the classes (`redactUrls`, `shownText`) | 14,700 | 0 |
+| helper | `host_port_of` | 8,782 | 0 |
+| helper | `derive_label`, kind http | 13,200 | 0 |
+| helper | `derive_label`, kind file | 8,204 | 0 |
+| helper | `source_host` | 3,720 | 0 |
+| helper | `shown_source_host` | 3,384 | 0 |
+| helper | `memory_refusal`'s sentence | 3,384 | 0 |
+| helper | free text outside the classes (`redact_urls`, `shown_text`) | 14,700 | 0 |
+
+Free text inside the classes, new tree, the model: 8,160 outputs
+(`redactUrls` 4,332, `shownText` 3,828): 6,496 with no `://`, the
+D-SINK-137 class; 1,652 with a delimiter, D-SINK-34; 12 with the letters
+as the host.
+
+**The accepted sweep (J139's "no accepted output moves").** B's corpus
+(85,120 texts) and every string in tests/fixtures/*.json (68 files), 101,200
+texts, of which 2,298 are accepted as kind http under either origin, raw or
+normalized; all 2,298 are accepted at origin `cli` too. Read on fb7eec35
+and on the new tree by every reader -- the model's Sources row host,
+derived label, `sourceLabel`, `hostOf`, `sourceShownHost`, `redactUrls`,
+`shownText`, `urlHostWithheld` and `sinkText`; the helper's `host_port_of`,
+`derive_label`, `source_host`, `shown_source_host`, `redact_urls`,
+`shown_text`, `memory_refusal`, `host_withheld` and `clean_detail`: 0
+changed in either mirror. J153's check holds the same by call over
+source-urls.json (both suites).
+
+**Red first (rules 10, 11).**
+- The model's five checks, run over a fb7eec35 copy with the new fixture:
+  2 red (the rows, 464 bad cells; the corpus, 64,638 bad outputs), 3 green
+  (the digest, taken there; J153; the table's own wholeness). On the new
+  tree 5 of 5 green. J153 is red on a validator mutant whose `cli` origin
+  refuses an address holding `?` (MU13 below), and the wholeness check
+  (every refused row without a stated residual names both fake tokens and
+  pins the source readers to no host) on a fixture copy with `zzzzzz` taken
+  out of one such row.
+- tests/test_refused_readers.py on the fb7eec35 copy: 2 of 5 red (the rows,
+  416 bad cells; the corpus, 55,374 bad outputs); 5 of 5 green on the new
+  tree; J153 red on MU13.
+- tests/test_helper.py `BadUrlReplyNamesNoHostTest`
+  `test_d_sink_135_too_long_and_a_refused_scheme_name_no_host` (J154): the
+  three too_long shapes (an encoded authority, a semicolon, a port that is
+  a password, each padded past 2,048 characters) and an ftp address, both
+  verbs, reply and status file, by subprocess, through J57's `check_refused`
+  (given the code now), whose stubbed network counts its calls (0
+  asserted): 8 subtests red on fb7eec35 (`sourceHost`
+  `usertoken%3apasstoken%40cdn.example.test`, `usertoken`, `usertoken`,
+  `local file`, in each verb), green now. J57's control, an accepted
+  address the stubbed network refuses as `network`, still names
+  `cdn.example.test`.
+- tests/test_shown_source_host.py `MemoryRefusalNamesNoHostTest`: the
+  memory refusal of both verbs, in process, MemoryError raised at
+  `resolve_source`, an encoded authority: 2 subtests red on fb7eec35
+  (`playlist from usertoken%3apasstoken%40cdn.example.test needs more than
+  the memory available`, and `EPG from ...`), green now; the control, an
+  accepted address, names `cdn.example.test` on both trees.
+- The whole node suite on the new code: 15 failures before the pins below
+  were amended; 4,568 checks and 0 failures after them, and 4,573 with the
+  five new checks. The whole python suite (3,561 tests) under a scratch TMPDIR: 9
+  failures, all in test_harness_home, where the harness refused to start
+  because its folder under that TMPDIR was 66 bytes and its IPC socket's
+  path would need 113 of the 108 a socket name holds; the gate runs under
+  a short TMPDIR.
+
+**Mutations (rule 11; spec section 6).** Each applied alone to a git-less
+copy of the built tree (the helper resealed), the whole node suite and 16
+python modules run (test_refused_readers, test_shown_source_host,
+test_redaction_cost, test_url_marks, test_source, test_epg_fold,
+test_logos, test_harness_redact, test_shown_text, test_reply_shown,
+test_cut_urls, test_host_grammar, test_attr_grammar, test_group_split,
+test_reply_bounds, test_helper; 432 tests). The git-less copy fails two
+D-REL-16 checks that read git on every run, mutated or not; they are left
+out of the counts. Python's baseline there is 0.
+
+| # | Mutation | node red | python red | Among them |
+|---|---|---|---|---|
+| MU1 | `hostPortOf` / `host_port_of` without the gate | 3 | 4 | the rows, the corpus, D-SINK-17's row host, test_source's label path, test_logos's parameter host |
+| MU2 | `sourceLabel` without the gate | 5 | 0 (no helper mirror) | the rows, the corpus, D-SINK-1, F-SINK-15, D-SINK-30 |
+| MU3 | `sourceShownHost` / `shown_source_host` without the gate | 3 | 15 | the rows, the corpus, D-SINK-109; the memory refusal (2) and too_long (8) integration tests |
+| MU4 | `source_host` without the gate | - | 6 | the rows, the corpus, F-SINK-15's display pins, the printer test (3) |
+| MU5 | `deriveLabel` / `derive_label` without their `!ok` return | 0 | 0 | none: an equivalent mutant (below) |
+| MU5b | that return gone AND the host read from the handed text | 3 | 3 | the rows, the corpus, D-SINK-17's default label |
+| MU6 | the caller's `kind` read again (J141 reverted) | 1 | 1 | the rows (the caller-kind row) |
+| MU7 | free text drops `refused` | 10 | 13 | the rows, the corpus, the shared vectors, D-EPG-18, R32a''', the url-mark vectors and fuzz, F-SINK-11, M4-02, R32a' |
+| MU8 | free text judges the whole authority | 11 | 10 | the rows, the accepted digest (true hosts withheld), R32a''' (D-SINK-36's union), D-SINK-79's stored texts, F-SINK-11 |
+| MU9 | free text judges the host after the `;=&` cut | 5 | 8 | the rows (the entity-`@` row prints `qqqqqq`), the corpus, the shared vectors, R32a', F-SINK-11 |
+| MU10 | no `[redacted]` exemption | 2 | 3 | the rows (`http://[redacted]`), D-EPG-18 in both mirrors, the idempotence test |
+| MU11 | the predicate asks the reading too | 12 | 5 | the rows (`warns`), the source-urls fixture's warning rows, R32a'' (D-SINK-35), D-SRC-63, D-SINK-115 |
+| MU12 | the gates ask origin `form` | 3, +1 | 1, +1 | F-SINK-15, `sourceLabel` of a path, `reconcileSources`'s `~` path, `derive_label`; the `~` row added after this run (+1 each, below) |
+| MU13 | the validator's `cli` origin refuses an address holding `?` (J153's mutant) | 2 | 2 | the rows, J153 (the five new checks and tests only) |
+
+MU5 is an equivalent mutant, so the spec's "deriveLabel's own gate a live
+decision" (J142) does not hold: the validator's refusal carries `kind` ""
+and `url` "", and the reader is handed the validator's `url`, so without
+the return it reads "" and answers "" all the same. The return is kept as
+the reader's statement of J139 (J170, proposed); MU5b, which also reads
+the handed text, is red in both mirrors. MU12 was red only through older
+checks, because neither the rows nor the corpus held a `~` path, and the
+accepted digest cannot see it (every http text `cli` accepts, the form's
+origin accepts); the row `~/tv/list.m3u` was added to the fixture and is
+red on MU12 in both mirrors (5 cells each).
+
+**The pins that moved (J155), each amended with a dated D-SINK-133 note,
+none deleted.**
+- Node, the fifteen checks red before the amendments: D-SINK-1's "every
+  shared vector" and "sourceLabel and hostOf obey the authority rule";
+  D-EPG-18 (redacting its own output); R32a''' exact `js`; D-SINK-95/96's
+  vectors and its fuzz (542 -> 541 and 442 -> 441 leaking positions: the
+  fullwidth-`@` residual closed, J159); D-SINK-109's `sourceShownHost`;
+  F-SINK-15; F-SINK-11 (the oracle gains the withheld clause by calling
+  `Model.readAuthority`, J156); D-SINK-30; D-SINK-17's host and label;
+  "deriveLabel on junk" (now `""`, `source` once unique); M4-02 (the
+  demonstration cut moves to `http://user`, which still prints `user`);
+  R32a' (D-SINK-28) `http://h.test;sid=SECRET` (now `[host withheld]`).
+- QML spec: tests/Model.spec.qml lines 1252, 1308 and 1309 (the
+  `[host withheld]` forms of the D-SINK-28 and D-SINK-34 vectors there).
+- Python: test_helper's shared-vector checks (every shared vector,
+  F-SINK-15's display pins, R32a''' exact `py`, and the whitespace class's
+  "swallowed" check, which now reads `see http://[host withheld]` for all
+  24 non-delimiter members); test_redaction_cost (its oracle calls
+  `read_authority`, J156, and its r32a row); test_url_marks (541 / 441 /
+  541); test_epg_fold (`clean_detail` of an NBSP-joined host now
+  `A [host withheld]`, J147); test_shown_source_host's fixture test (two
+  refused vectors, shown host `""`); and two the spec did not name, red
+  under the change and amended for the same reason: test_logos
+  (`host_port_of` of `https://cdn.test:8443;sid=SECRET/x`, refused, now
+  `""`) and test_harness_redact (the harness's label row
+  `http://h.test;sid=SECRET/x` now `http://[host withheld]`).
+- Fixtures: source-labels.json's six refused rows (`hostPort` and label
+  `""`, J157); redaction-vectors.json (`refused: true` on five vectors, the
+  three parameter vectors and the two space-split vectors withheld, the
+  refused display pins `unknown source`, J158); url-mark.json (the
+  fullwidth-`@` vector closed, `userinfo@20` emptied, totals 541 / 441 /
+  541, J159); source-host-withheld.json (`refused: true` on its two refused
+  vectors, J160).
+
+**Performance (rule 7; J148, J168).** 10,000 calls a pass, the median of
+nine passes; fb7eec35 and the new tree loaded into one process and run in
+turn three times each, the range over those three; the mutation driver
+held the second core (load about 2).
+
+| Call | fb7eec35 | new | per call |
+|---|---|---|---|
+| node `sinkText`, URL-bearing name | 13.7-14.1 ms | 19.8-20.4 ms | +0.6 us |
+| node `sinkText`, plain name | 0.7 ms | 0.7 ms | 0 |
+| node `sourceShownHost` | 17.0-17.6 ms | 38.5-42.0 ms | +2.3 us |
+| node `sourceLabel` | 4.7-5.1 ms | 24.8-25.1 ms | +2.0 us |
+| node `deriveLabel` | 30 ms | 30 ms | 0 |
+| node Sources row host (`sourceView`) | 21.2-21.6 ms | 62.8-66.0 ms | +4.3 us |
+| CPython `redact_urls`, URL-bearing | 103-104 ms | 176-181 ms | +7.5 us |
+| CPython `redact_urls`, plain | 2 ms | 2 ms | 0 |
+| CPython `clean_detail`, URL-bearing | 162-163 ms | 240-244 ms | +8 us |
+| CPython `shown_source_host` | 110-111 ms | 393-395 ms | +28 us |
+| CPython `source_host` | 60-61 ms | 307-309 ms | +25 us |
+| CPython `host_port_of` | 16-17 ms | 215-216 ms | +20 us |
+| CPython `derive_label` | 242-245 ms | 240-244 ms | 0 |
+| Qt V4 `sinkText`, URL-bearing name (J168) | 188-189 ms | 265-268 ms | +7.8 us |
+| Qt V4 `sinkText`, plain name | 20 ms | 20 ms | 0 |
+
+The Qt V4 row is qmltestrunner (Qt 6.12.1), offscreen, under gdb (`handle
+all nopass`, then `kill`), `prlimit --core=0`, a decoy HOME and XDG folders
+under scratch, the display variables and QT_QPA_PLATFORMTHEME unset, the
+median of nine passes over 10,000 names; recorded, asserted nowhere. The
+inferior exited normally each time, and the crash journal read 6 before
+and after. The source readers run per source (at most fifty) or per reply,
+never per channel. A text with no URL mark costs nothing more (the plain
+rows): `redactionCanChange` and `redaction_can_change` stay in front of
+the reading. The spec's estimate for the Sources row host was about 2.5
+us; it measures 4.3 us, and its comment says so.
+
+**Siblings (rule 15), searched again by this lane.** By shape:
+`lastIndexOf("@")`, `indexOf("@")` and `split("@")` over model/*.mjs, the
+QML and the code-behinds (24 lines, all in the model); `rfind("@")`,
+`rpartition("@")`, `.netloc`, `.hostname`, `find("@")` and `index("@")`
+over bin/helper/*.py (42 lines in six parts); and every line naming a
+changed reader, comments aside (27 in the model, QML and code-behinds, 31
+in the helper). Each is one of these:
+
+| Where | What | Verdict |
+|---|---|---|
+| `hostPortOf`, `deriveLabel`, `sourceShownHost`, `runHostParts` (sources.mjs); `sourceLabel`, `hostOf` (privacy.mjs); `source_host`, `shown_source_host`, `run_host_parts` (01-core); `host_port_of`, `derive_label` (02-sources) | the readers | changed |
+| `defaultSourceLabel`, `redactUrls`, `sinkText`, `scrubUrls`, `shownText`, the notification reason, `urlShown`; `redact_urls`, `shown_text`, `_url_shown`, `log()`; `memory_refusal` and both verbs' failure replies and status files; `public_source` and the state reply (10-state, validated records only); Service.qml's `sourceLabel` and shown host, Service-pip.js, BarWidget.qml, the guide's sink calls | callers | change through the readers, no edit |
+| `urlHostWithheld`, `sourceHostWithheld`, `formHostWithheld`, `host_withheld`, `source_host_withheld`, `at_after_authority`, `fallback_channel_name` | predicates | cleared (J146) |
+| `readAuthority`, `read_authority` | the judge | unchanged |
+| `urlPortOf`, `typedHttpHost`, `hostKey`, `epgHintVerdict` (its `hostOf(v.url)` reads a URL the validator accepted), `xtreamUrls`, `url_host` and its callers, `split_userinfo`, `split_hostname`, `a_label_target`, `bounded_handlers` | decisions or validated input | cleared |
+| the stream gate (`stream_form_ok`, `stream_host_name_refused`, `stream_zone_refused`, `stream_entry_refusal`, `_authority_refusal`, `_plain_authority`), `player_target`, the relay's target reader | decisions; their refusals name no host | cleared |
+| `labelHost`, `labelSlashAuthority`, `labelUserinfoAt`, `labelHostPath`, `labelHeadIsAuthority`, `labelTokenAuthority`, `labelCarriesDelimiter`; the helper's label readings; `group_parts` | label text, which no validator judges | cleared |
+| `addressAuthorityParts`, `addressAtAfterAuthority`, `fieldAccessibleValue` | a strict name rule, else stars (D-SINK-97) | cleared |
+| `maskUrl`, `fieldDisplayText`, `fieldMaskable` | the user's own echo | filed, D-SRC-94 (J166) |
+| `redactionCanChange`, `credentialSpans` (privacy.mjs) and their helper mirrors | free-text tokens with no `://` | filed, D-SINK-137 (J165) |
+| `logoAuthorityWritten` (logos.mjs) and the logo verbs' authority readers (05-ipc-logos) | refuse `@` and `%` | cleared |
+| `resolveEpgUrl` (its `host`); form-edit's `formLineHost` and `formLabelPlaceholder`; settings' `statusHost` | print `sourceShownHost`, the helper's `sourceHost` or a derived label | change through the readers, no edit |
+
+**A correction to J57's search record** ("The keep18100 review's defects,
+settled (lane S1, 2026-12-13)" above, its J57 item). That search listed
+every place a reply, status file or line prints a host, cleared each as
+reached only with text a validator accepted, and left two not cleared: the
+memory refusals and the display readers themselves. It missed a third:
+the validator refuses a typed address over 2,048 characters as `too_long`
+before it reads the authority, so J57's `bad_url` guard did not apply, and
+both verbs' reply and status file named the host the reader took from the
+refused text -- the encoded credential or the user name -- and `local
+file` for an ftp address, refused as `unsupported_scheme` (D-SINK-135;
+found by this round's design A and confirmed by the judge on fb7eec35, and
+red on fb7eec35 in the test above). All three are closed by the readers
+now; J57's guard stays as a second layer.
+
+**Stays open** (J162 to J167; the spec's section 14): D-SINK-34's digits
+or empty password head and the tail after the space; the dotted user name
+before a digits-only password head and an unencoded `/`, which validates,
+is fetched there and is named (the spec calls it R32a's; it is D-SINK-35's
+accepted class, and the fixture's row says so); D-SINK-136, D-SINK-137 and
+D-SRC-94; the shown-host difference between the mirrors on 786 accepted
+`file://...@[name]` texts (`local file` in the model, `""` in the helper
+where urllib cannot read it), older than this round; a truncated address
+that ends inside its user name (`http://user` prints `user`, M4-02's
+moved demonstration); over-withholding in free text, J147's costs, so a
+provider description naming `h.test;jsessionid=...` shows `[host
+withheld]`; and an EPG cache written by an older helper keeps its cleaned
+text until its next fetch (J167; the shell reads it through the new
+readers).
