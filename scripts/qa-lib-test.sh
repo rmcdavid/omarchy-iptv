@@ -4329,6 +4329,13 @@ is "a producer pid of 0 or written with a leading zero: 2, nothing asked" \
 # removes it only once it serves, so one stopped before that leaves it
 # behind (F-HARNESS-125); and only a run's first producer ever serves, so
 # the later ones are always stopped holding their buffers.
+# F-HARNESS-159 (2026-12-18): a producer withdraws the selection before it
+# names its pid. A later producer of the first run, stopped at once (its
+# probe draws nothing), can be stopped before its `rm`, so the first
+# producer's `ready` outlives that run; the second run's producer named its
+# pid first, and a consumer asking between that and its `rm` was served,
+# then read 0 bytes: P2 read `got [0]`, red in 8 of 9 runs on 2026-12-18,
+# both gate runs of the dsink133 round and fb7eec35's own tree among them.
 OS=$SP/os; mkdir -p "$OS/bin" "$OS/run" "$OS/tmp"
 cat >"$OS/bin/cage" <<'OSC'
 #!/bin/bash
@@ -4339,8 +4346,8 @@ printf '#!/bin/bash\nexec sleep 30\n' >"$OS/bin/wtype"
 printf '#!/bin/bash\nexit 0\n' >"$OS/bin/qml"
 cat >"$OS/bin/wl-copy" <<OSW
 #!/bin/bash
-echo \$\$ >"$OS/producer.pid"
 rm -f "$OS/ready"
+echo \$\$ >"$OS/producer.pid"
 n=\$(( \$(cat "$OS/nprod" 2>/dev/null || echo 0) + 1 )); echo "\$n" >"$OS/nprod"
 b=\${TMPDIR:-/tmp}/wl-copy-buffer-\$\$; mkdir -p "\$b"
 cat >"\$b/stdin"
