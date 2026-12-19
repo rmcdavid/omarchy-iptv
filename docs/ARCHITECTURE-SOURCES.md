@@ -769,7 +769,7 @@ or explicit removal." Every refusal on the network is unchanged.
     a corrected address added a new source beside the old record (D-SRC-87,
     fixed on dev by 14).
 38. The display readers ask the question the fetch asks (D-SINK-133, fixed
-    on dev 2026-12-18, the lead's calls J139 to J169). Every reader of a
+    on dev 2026-12-18, the lead's calls J139 to J185). Every reader of a
     source address -- the Sources row's host (`hostPortOf`,
     `host_port_of`), the derived label (`deriveLabel`, `derive_label`),
     `sourceLabel` and `hostOf`, the shown host (`sourceShownHost`,
@@ -786,10 +786,21 @@ or explicit removal." Every refusal on the network is unchanged.
     path J87 recorded are both closed. D-SINK-132's caller guard stays as a
     second layer. The free-text redactors, on their print path, withhold a
     run whose host and port as written the authority reader refuses
-    (3.1, R32a'', the bracket of 2026-12-18). No accepted address reads
-    otherwise (2,298 accepted http texts, raw and normalized, through every
-    reader in both mirrors, 0 changed). Held by
+    (3.1, R32a'', the bracket of 2026-12-18). No accepted http address
+    reads otherwise (2,298 accepted http texts, raw and normalized, through
+    every reader in both mirrors, 0 changed); an accepted `file://` address
+    reads "" as a Sources row host (J141) and is withheld in free text
+    where the reader refuses its authority (J147). Held by
     `tests/fixtures/refused-readers.json`, run by both suites.
+    [2026-12-19, the review and the lead's calls J175 to J185 under the
+    owner's standing authority of 2026-11-09: "No accepted address" was
+    corrected to http; a typed `--url` led by U+FEFF is now read through
+    the validator's own edges (D-SINK-138); the inner readers each gated
+    reader reads through are held to their owners by a caller census in
+    both suites (J176). Open beside it: D-SRC-95, a file URL whose decoded
+    path starts with `//`, which both validators accept and normalize to
+    text the cli gate refuses (J153's one named exception), and D-SRC-96,
+    the mirrors' query cut in a file URL holding U+2028 or U+2029.]
 39. In the race of 19 (a foreign write fills Sources while the migration's
     save is outstanding) the user is first told the playlist moved into
     Sources and then that it was not; nothing is lost, the pair is parked
@@ -1121,12 +1132,27 @@ acceptance rule, no control character ever types) and a paste through
    no credential -- a glued parameter (`h.test;jsessionid=...`), a port
    that is not digits, a case-fold, look-alike, NBSP or Cf host, a
    bracketed non-literal, a zone without `%25`, a port above 65535, a word
-   joined by U+2028, and a `file://` authority the reader refuses. D-SINK-34
-   is narrowed, not closed (J162): the user name prints only when the
-   password's head before the delimiter is digits or empty, and the tail
-   after it still prints. D-SINK-35's accepted class is unchanged: it
-   validates, is fetched there, and is named. No fast path stands in front
-   of the reading (J148).]
+   joined by U+2028, and a `file://` authority the reader refuses; and,
+   wider than that list (J182, 2026-12-19), a glyph glued after a host, a
+   port or a bracketed literal -- an ellipsis, `'s`, CJK fullwidth
+   punctuation, `*`, `|`, `+`, `$`, `}` -- which joins the judged text, so
+   `cdn.test<U+2026>`, `cdn.test:8080's` and `[2001:db8::1]<U+2026>` print
+   `[host withheld]`; a glued glyph after a port is the non-digit-port
+   class. Narrowing it for a bracketed literal is not done: judging only the
+   literal printed a zoned literal's zone, a user name behind an encoded
+   `@` (`[fe80::1%25USERTOKEN]%3APASSTOKEN%40cdn.test`), and printing less
+   is the safe direction. Beside J145 (J185, 2026-12-19): the helper writes
+   `http://[redacted]]` itself for a host-less run followed by a `]`, and
+   its judged text is not exactly `[redacted]`, so a second pass prints
+   `[host withheld]`; neither tree was idempotent there, and no credential
+   is involved. D-SINK-34 is narrowed, not closed (J162): the user name
+   prints only when the password's head before the delimiter is digits or
+   empty, and the tail after it still prints. A user information holding a
+   slash look-alike before an encoded or entity `@` prints its user name
+   too, the cut at the look-alike leaving a bare name the reader accepts
+   (D-SINK-139, open, older than D-SINK-133; J177). D-SINK-35's accepted
+   class is unchanged: it validates, is fetched there, and is named. No
+   fast path stands in front of the reading (J148).]
    The sink path is pinned as well as the function: the helper's player
    suite drives mpv's error line for the P1's URL into the `player start`
    reply's reason, and the node suite drives that reason shape through

@@ -47467,7 +47467,14 @@ through it) and `sourceShownHost`; the helper's `host_port_of`,
 `derive_label`, `source_host` and `shown_source_host`. Each reads through
 an unexported reader of its own after the one validation
 (`hostPortOfRead`, `sourceLabelRead`, `hostOfRead`, `_host_port_read`,
-`_source_host_read`). The no-host values: `""` for the host readers,
+`_source_host_read`). [2026-12-19, corrected by the lead's call J176 under
+the owner's standing authority of 2026-11-09: not unexported. Every model
+part exports its top-level names (split-model.mjs writes the export and,
+for any part that names one, the import), and the helper's parts share
+one namespace, so these and `labelAfterScheme` are inner readers any
+caller could reach; a caller census in both suites holds them to the
+gated readers that own them. "D-SINK-133: the review and the lead's
+settle (2026-12-19)", J176.] The no-host values: `""` for the host readers,
 `unknown source` for `sourceLabel` and `hostOf`, `""` for a derived label
 (`source` once unique), J140. The free-text redactors' print path
 (`runHostParts` / `run_host_parts` with `printing`) judges the host and
@@ -47606,7 +47613,9 @@ MU5 is an equivalent mutant, so the spec's "deriveLabel's own gate a live
 decision" (J142) does not hold: the validator's refusal carries `kind` ""
 and `url` "", and the reader is handed the validator's `url`, so without
 the return it reads "" and answers "" all the same. The return is kept as
-the reader's statement of J139 (J170, proposed); MU5b, which also reads
+the reader's statement of J139 (J170, proposed [taken by the lead,
+2026-12-18 ~23:35 CST, under the owner's standing authority of
+2026-11-09]); MU5b, which also reads
 the handed text, is red in both mirrors. MU12 was red only through older
 checks, because neither the rows nor the corpus held a `~` path, and the
 accepted digest cannot see it (every http text `cli` accepts, the form's
@@ -47688,7 +47697,9 @@ and after. The source readers run per source (at most fifty) or per reply,
 never per channel. A text with no URL mark costs nothing more (the plain
 rows): `redactionCanChange` and `redaction_can_change` stay in front of
 the reading. The spec's estimate for the Sources row host was about 2.5
-us; it measures 4.3 us, and its comment says so.
+us; the row measures 4.3 us, two calls of about 2.1 us, and hostPortOf's
+comment says so [2026-12-19, corrected: this said "it measures 4.3 us",
+and the comment called the row's two calls one call's cost].
 
 **Siblings (rule 15), searched again by this lane.** By shape:
 `lastIndexOf("@")`, `indexOf("@")` and `split("@")` over model/*.mjs, the
@@ -47740,7 +47751,13 @@ moved demonstration); over-withholding in free text, J147's costs, so a
 provider description naming `h.test;jsessionid=...` shows `[host
 withheld]`; and an EPG cache written by an older helper keeps its cleaned
 text until its next fetch (J167; the shell reads it through the new
-readers).
+readers) [2026-12-19, J184: that reason does not reach the user-name
+class. A user name an older helper printed into the EPG cache as a
+well-formed host stays shown until the next EPG fetch; the new readers do
+not withhold it. Only a shape stored with its delimiter intact, an
+encoded or fullwidth `@`, is withheld on re-read. And beside the
+`file://...@[name]` class, a second pre-existing shown-host mirror class:
+see "D-SINK-133: the review and the lead's settle (2026-12-19)"].
 
 **F-HARNESS-159, found by this round's gate.** Both gate runs (g89, g90)
 were red in the harness predicates, 914 passed and 1 failed, on the clip
@@ -47758,4 +47775,236 @@ P2 read the stale offer whole. The stand-in now removes `ready` first:
 the section alone 5 of 5 green (two with the pause after the pid), 6 of 6
 red before (four plain, two with the pause); 8 of 9 runs of the suite or
 the section were red on 2026-12-18 before the fix. Fixed by the build
-lane to make the gate green; the call is proposed to the lead (J172).
+lane to make the gate green; the call is proposed to the lead (J172)
+[taken by the lead, 2026-12-18 ~23:35 CST, as its call J172 under the
+owner's standing authority of 2026-11-09].
+
+## D-SINK-133: the review and the lead's settle (2026-12-19)
+
+The review of the dsink133 round's build (branch `dsink133` at 97e960e3,
+its gate g91 green): wf_a229a86b-891, four lenses (the sinks, the two
+mirrors' parity, the callers, the tests), each finding rechecked by a
+second agent; no P1 or P2; 20 findings, 19 confirmed and 1 refuted, and 2
+added by the rechecks. The lead took J175 to J185 on 2026-12-19 at about
+01:35 CST under the owner's standing authority of 2026-11-09, and the fix
+lane did them on the same branch. Nothing ran on the owner's desktop,
+player or install, and nothing was looked up: every resolver is stubbed
+to refuse or to record and raise, and the servers are on 127.0.0.1. The
+crash journal read 6 before and after every heavy run.
+
+**What the review found, and what became of it.**
+
+| Finding (lens) | Verdict | Call |
+|---|---|---|
+| A typed URL led by U+FEFF is fetched as its http source but cached as a local file, so play time skips D-SINK-101's lookup (parity F2) | confirmed, P3, pre-existing (v0.22.1 the same) | J175, D-SINK-138, fixed |
+| The ungated inner readers have no guard on their callers (callers F1) | confirmed, P4 (test gap) | J176, a caller census |
+| A user name before a slash look-alike and an encoded `@` prints in free text (tests F1) | confirmed, P3 as a test gap, the behaviour pre-existing | J177, rows; D-SINK-139 filed P4 |
+| The judged text's last `@` is pinned by no row (tests F2) | confirmed, P4 | J177, rows |
+| The decisions log stops at J169; J170 and J172 read "proposed" (tests F3) | confirmed, P4 | records, below |
+| "No accepted address reads otherwise" overstates for `file://` (tests F4) | confirmed, P4 | records, below |
+| hostPortOf's cost comment quotes the row's two calls as one (tests F5) | confirmed, P4 | records, below |
+| CLAUDE.md's bracket names nothing that stays open (tests F6) | confirmed, P4 | records, below |
+| acceptedDigest leaves out four free-text readers (tests F7) | confirmed as a gap, P4 | J178 |
+| An environment variable can point the new checks at another model (tests F8) | refuted: the file's established idiom for a red-first run | no change |
+| test_logos says the `;=&` cut "still serves accepted text" (tests F9) | confirmed (wording), P4 | records, below |
+| A file URL whose decoded path starts with `//` normalizes to text the cli gate refuses (parity F1, and the recheck's A1: a hand-edited record usable at its first load) | confirmed, P3, pre-existing | J179, D-SRC-95 filed |
+| The validators disagree on U+2028 or U+2029 after `?` or `#` in a file URL (parity F3) | confirmed, P4, pre-existing | J180, D-SRC-96 filed |
+| `[redacted]` followed by `]` reads as a withheld host (parity F4) | confirmed, P4 | J185, stated |
+| The EPG verb's whole-verb cost is not recorded (parity F5) | confirmed as a record gap, P4 | recorded, below |
+| A second pre-existing shown-host mirror class (parity recheck F6) | confirmed, P4 | recorded, below |
+| D-SINK-136 hands the look-alike host, credential letters included, to the resolver (sinks F1) | confirmed, P3 | J181, re-rated |
+| `scope_reading` decides by `shown_text`'s printed output (sinks F2) | confirmed, P4; the reviewer's alternative fix refuted | J183, recorded |
+| Free text withholds a correct host when a glyph is glued after it (sinks F3) | confirmed, P4; the proposed narrowing refuted as unsafe | J182, accepted |
+| J167's reason does not reach the user-name class (sinks F4) | confirmed, P4 | J184, reworded |
+
+**J175, D-SINK-138: a typed URL is read through the validator's own
+edges.** The validator takes one leading U+FEFF off a typed address (SR15,
+`_sanitize_url_input`); `url_from` and `resolve_source` took only
+`_URL_EDGE_SPACE` off the edges (D-SRC-76), so the playlist and epg verbs
+handed the mark on and `source_host` read the text through urllib as
+`local file`. `url_edges_off` (bin/helper/02-sources.py) takes off exactly
+the validator's edges, one leading mark and then the edge space, and the
+validator's sanitizer, `url_from` (the argument and the environment) and
+`resolve_source` all read a URL through it: a join by call, so the
+validator's own behaviour is byte for byte what it was. The function sits
+beside the validator's boundary in 02-sources.py, not in 03-io-playlist.py
+as the call named, so that the sanitizer can call it too. Not by making
+`source_host` read the validator's URL, which moves accepted digests.
+tests/test_helper.py `BomLedUrlTest`, over its loopback server: the
+mark-led run's reply and channels.json equal the plain run's (127.0.0.1,
+its port, 2 channels), through `--url` and through the environment;
+`url_from` takes exactly the validator's edges on both branches (one mark,
+a mark after a space, a mark before NBSP and a CR LF, a mark at the end
+kept), each equal to `_sanitize_url_input`; `resolve_source` reads a
+home path behind the mark. On 97e960e3: 3 failures and 1 error of 3 tests
+(`local file` and 1 channel against 127.0.0.1 and 2; `url_from` returned
+the mark; `resolve_source` refused the home path); 0 now.
+Rule 15, searched by what takes a typed URL's edges: `url_from`, both
+branches, and `resolve_source`, fixed (the epg verb and the guide hint's
+path read through `url_from`); `state source add` and `update` take
+`--url` and `--epg-url` through `validate_source_url` and store its `url`,
+cleared; `player_target`'s typed `--url` is a stream address, stripped and
+handed to the stream gate, which refuses a mark-led address whole
+(`is_stream_url` False), cleared; `DestinationPolicy.from_environment`
+reads the shell's own words and no URL, cleared; both state readers
+normalize through the validator, cleared.
+
+**J176: the caller census.** J142 asked for an unexported inner reader,
+and the code cannot give one: split-model.mjs exports every top-level
+name of a part and writes the import for any part whose code names one,
+and the helper's parts share one namespace. So the inner readers are held
+to their owners instead: `hostPortOfRead` {hostPortOf, deriveLabel},
+`sourceLabelRead` {sourceLabel, hostOfRead}, `hostOfRead`
+{sourceShownHost}, `labelAfterScheme` {hostOf, hostOfRead},
+`_host_port_read` {host_port_of, derive_label}, `_source_host_read`
+{source_host, shown_source_host}. tests/Model.test.js reads every model
+part (split-model.mjs's own lexer blanks comments and literal contents),
+Model.mjs, the code-behinds and the QML, drops the generated import and
+export blocks, and counts every reference by the top-level declaration it
+sits in; tests/test_refused_readers.py walks the stub and every part
+through `ast`, counting a name, an attribute and a string constant that
+is the name. Each is red both ways: a reference outside the owners, and
+an owner that no longer reads its name. Shown red on mutants built in git
+archive copies, each relinked or sealed so the split guards were green:
+epgHintVerdict reading `hostOfRead` (the check names model/sources.mjs in
+epgHintVerdict); hostOf reading `hostPortOfRead` from another part (names
+model/privacy.mjs in hostOf); deriveLabel reading `hostPortOf` (stale:
+deriveLabel no longer reads `hostPortOfRead`); the guide verb reading
+`_source_host_read` (names bin/helper/04-epg.py in cmd_epg); derive_label
+reading `host_port_of` (stale). In node each mutant was 3 failures of
+4,574 checks where the archive copy alone is 2 (the two D-REL-16 checks
+need a git checkout), but the second, which changes hostOf's output and is
+15; in python 1 failure of 21 (test_refused_readers and
+test_shown_source_host). 0 on the tree.
+
+**J177: the last `@`, and what still prints.** Four rows in
+refused-readers.json (63 now). `http://aa@bb<U+2215>cc@qqqqqq%3Azzzzzz%40cdn.test/a.m3u`
+is withheld in free text because the judged text starts after the LAST
+`@`: a judged text taken from the first one is `bb`, which the reader
+accepts, and the run then prints the encoded credential as its host.
+`http://qqqqqq@zz[zz@cdn.test/a.m3u` is refused, names no host in the
+source readers, and prints `cdn.test` in free text. Both red on that
+mutation, 8 cells in each mirror (the model's runHostParts and the
+helper's run_host_parts judging from the first `@`). Two residual rows,
+`http://qqqqqq<U+2215>zzzzzz%40cdn.test/a.m3u` and its U+FF0F twin, print
+`qqqqqq` (`http://qqqqqq` in the helper) and never `zzzzzz`: filed as
+D-SINK-139, older than this round (fb7eec35 printed the same, and the
+`&#64;` form too); red on the mutation that drops the look-alike cut, 4
+cells in each mirror. The comment above runHostParts, and its helper twin,
+no longer say a user name read as a host is always withheld: "So no
+free-text sink prints a host out of a host and port the reader refuses as
+written; a user name still prints where its head reads as a host:
+D-SINK-34's digits head, and a user information holding a slash
+look-alike before an encoded or entity `@`" (D-SINK-139).
+
+**J178: four more readers digested.** acceptedDigest also holds
+`sinkText`, `scrubUrls` and `notifyReasonText` (the model) and
+`clean_detail` at EPG_MAX_DESC (the helper), their cells taken on a git
+archive of fb7eec35 with the fixture's own corpus and the runners' call
+shapes; the eight earlier cells of each mirror, re-taken the same way,
+equal the fixture's, which shows the harness reads as the runners do. Of
+the 392 accepted http texts, 0 read differently through the four on the
+new tree, so no cell needed J141's or J147's reason. Red on a mutation of
+each reader: the model's digest check names `sinkText`, `scrubUrls` and
+`notifyReasonText` (and `shownText`, which reads through `sinkText`); the
+helper's names `clean_detail`.
+
+**J179, D-SRC-95, and J180, D-SRC-96.** `file:////srv/share/a.m3u`,
+`file://host//a.m3u`, `file:///%2Fsrv/a.m3u` and
+`file://localhost//srv/a.m3u` are accepted at both origins in both
+mirrors and normalized to `//...`, which the cli gate refuses as `scheme`
+(keys 3bb0c951, baf144b3, eb546fa1, eb546fa1, the same in both mirrors).
+Four rows in tests/fixtures/source-urls.json pin them, and J153's check
+carries them as its one named exception: the excepted addresses must be
+exactly the rows whose note opens with D-SRC-95, so the check is red the
+day the shape is fixed and the exception left standing. Red on 97e960e3's
+check (16 refusals in the model, four spellings under four option sets; 8
+in the helper, under two), on a row whose name is dropped (4 and 2), and
+on the exception widened to an ordinary file row (5 named against 4).
+D-SRC-96 is a row only: the model's `cutQueryAndFragment` starts its `?`
+and `#` search after the last line terminator, U+2028 and U+2029
+included, where the helper cuts at the first `?` or `#`; the recorded fix
+aligns the model to the helper, in a validator round.
+
+**J181.** D-SINK-136's row is corrected and re-rated P3: with the resolver
+stubbed to record, the playlist verb hands it
+`cdn.example.xn--testusertokenpasstoken-uo5nja` for
+`http://cdn.example.test<U+2215>USERTOKEN<U+2215>PASSTOKEN/live.m3u`
+(U+2044 and U+29F8 the same), the user name's and the password's letters
+copied into the A-label. Still its own round; since D-SRC-78 refusing the
+look-alikes moves a stored record to repair and erases nothing.
+
+**J182.** Free text's over-withholding is wider than J147's list: a glyph
+glued after a host, a port or a bracketed literal -- an ellipsis, `'s`,
+CJK fullwidth punctuation, `*`, `|`, `+`, `$`, `}` -- joins the judged
+text, so `cdn.example.test<U+2026>`, `cdn.example.test:8080's`,
+`127.0.0.1*` and `[2001:db8::1]<U+2026>` print `[host withheld]`, in both
+mirrors (the sinks recheck: 59 of 100 compositions per printer changed);
+a glued glyph after a port is the non-digit-port class. Accepted as J147's
+cost and listed in ARCHITECTURE-SOURCES 3.1 and the comment above
+runHostParts. Not narrowed for a bracketed literal: judging only the
+literal printed a zoned literal's zone, `[fe80::1%25USERTOKEN]`, a user
+name behind an encoded `@`, and printing less is the safe direction.
+
+**J183.** In the sibling table's words:
+
+| Where | What | Verdict |
+|---|---|---|
+| `scope_reading` (03-io-playlist.py), the stash's `launchedFrom` in the probe and status replies | a decision taken on `shown_text`'s printed output (D-SINK-104: print nothing the printer would change) | changes through the reader, no edit: a zap-ring scope whose URL run is now withheld is dropped, and a reattach falls back to the channel's first group (D-SINK-104's cost); partly a closure, since `g:http://usertoken%40cdn.test`, printed whole by fb7eec35 and v0.22.1, is no longer printed. Not the predicate: `host_withheld` is False for that scope, its `&#64;` form and `g:http://usertoken:passtoken/x`, so a scope taken from it would print them again |
+
+**J184.** J167's reason, reworded: a user name an older helper printed
+into the EPG cache as a well-formed host (`http://usertoken`, stored from
+`http://USERTOKEN:PASSTOKEN/x`, an entity, fullwidth or look-alike
+delimiter) stays shown until the next EPG fetch; the new readers do not
+withhold it. Only a shape stored with its delimiter intact, an encoded or
+a fullwidth `@`, is withheld on re-read. The new helper stores
+`http://[host withheld]` for all of them.
+
+**J185.** Beside J145: the helper writes `http://[redacted]]` itself for a
+host-less run followed by a `]` (`see [http:///x]`), and its judged text,
+`[redacted]]`, is not exactly the exempt word, so a second pass, or the
+shell reading the cached line (D-EPG-18's read-back), prints `[host
+withheld]`. Neither tree was idempotent there (fb7eec35 dropped the
+bracket), and no credential is involved. No code change.
+
+**The EPG verb's whole-verb cost** (the parity recheck, the epg verb on
+fb7eec35 and 97e960e3 alternating, medians of three, under the heavy lock,
+48,000 programmes): one URL per description 3,495 -> 4,036 ms (+0.54 s,
++15%); ten URLs a programme (eight in the description, the sub-title and
+the category) 8,388 -> 10,276 ms (+1.89 s, +22%); no URL 1,723 -> 1,722
+ms. The reviewer's own run, ten URLs: 5,615 -> 6,795 ms. The spec's +0.4 s
+holds for its own premise; the cost grows with the URL-bearing fields of
+a programme. No rule-7 budget covers the EPG fetch.
+
+**A second pre-existing shown-host mirror class.** Beside the
+`file://...@[name]` class the entry's open list names (`local file` in
+the model against `""` in the helper), raw `file://` text that both
+validators accept and urllib reads oddly reads `local file` in the model
+against `[host withheld]` in the helper (`source_host_withheld` True):
+`file://[cdn.test]:65536/x@y'` and `file://cdn.test]:-1/q@z.test`, 24
+texts of the parity lens's first corpus. The same on fb7eec35 and
+97e960e3; a normalized path reads `local file` in both mirrors.
+
+**Records corrected in this entry and its neighbours.** The entry above:
+"unexported" (J176), "(J170, proposed)" and "the call is proposed to the
+lead (J172)" (taken by the lead, 2026-12-18 ~23:35 CST), hostPortOf's
+cost (the row measures 4.3 us, two calls of about 2.1 us), and J167's
+reason (J184), each with a dated bracket. docs/STATUS.md: the decisions
+log of 2026-12-18 now names J139 to J185, J170 to J174 in the tests
+reviewer's words and J175 to J185 in the lead's; F-HARNESS-159 is the
+lead's call J172; D-SINK-133's "No accepted address" is http, with the
+`file://` costs of J141 and J147 named; D-SINK-136 is P3.
+docs/ARCHITECTURE-SOURCES.md: item 38 the same, and 3.1 lists J182's
+classes, D-SINK-139 and J185. model/sources.mjs: hostPortOf's cost, about 2.1 us a
+call and 4.3 us for the Sources row's two. tests/test_logos.py: the cut no
+longer changes any output of host_port_of (D-SINK-86 refuses the three in
+a host); cut_host_params keeps its own pin. CLAUDE.md: the bracket names
+what stays open. Refuted, no change: the IPTV_MODEL hook, which the file
+uses for every section's red-first run.
+
+**Checks before the gate**, on the tree: node 4,578 checks, 0 failures;
+python, the modules this round touches and their neighbours
+(test_helper, test_logos, test_refused_readers, test_shown_source_host,
+test_shown_text, test_redaction_cost, test_url_marks, test_source,
+test_epg_fold, test_harness_redact, test_state, test_fetch_url_edges),
+399 tests, OK.
