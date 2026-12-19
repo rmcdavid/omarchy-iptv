@@ -178,10 +178,12 @@ WHITESPACE_BODY = r"""
       var was = /^\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%25[A-Za-z0-9._~-]+)?\]$/.test(hosts[h])
       if (Model.isIpv6Literal(hosts[h]) !== was) ipv6.push(hosts[h])
     }
+    // D-SRC-96 (2026-12-19; the lead's call J204): the pin is `[\s\S]`, the
+    // first `?` or `#` whatever comes between, as the helper reads it.
     var cuts = ["/a/b", "/a?b", "/a#b", "/a?b#c", "?", "#", "/a\u2028?b", "/a?b\u2028c", "/a?b\u2028c#d",
                 "/a\u2029b?c", "/a\nb?c", "/a?b\rc", "", "/a/b/c.m3u"]
     var cut = []
-    for (var c = 0; c < cuts.length; c++) if (Model.cutQueryAndFragment(cuts[c]) !== cuts[c].replace(/[?#].*$/, "")) cut.push(cuts[c])
+    for (var c = 0; c < cuts.length; c++) if (Model.cutQueryAndFragment(cuts[c]) !== cuts[c].replace(/[?#][\s\S]*$/, "")) cut.push(cuts[c])
     console.log("RESULT " + JSON.stringify({ count: inputs.length, bad: bad, ipv6: ipv6, cut: cut,
       hasTrimEnd: typeof "".trimEnd, hasTrimStart: typeof "".trimStart }))
 """

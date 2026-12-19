@@ -2764,5 +2764,113 @@
   "ok": false,
   "code": "invalid",
   "note": "D-SINK-118, restated by the owner's decision of 2026-11-17 (D-SINK-119): a final sigma written as one is refused, since the idna codec writes it as the small sigma"
+ },
+ {
+  "input": "file:///srv/a.m3u?b\u2028c",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u",
+  "host": "",
+  "key": "04a39442",
+  "origin": "form",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a query holding a line separator is cut at its `?`"
+ },
+ {
+  "input": "file:///srv/a.m3u?b\u2028c",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u",
+  "host": "",
+  "key": "04a39442",
+  "origin": "cli",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a query holding a line separator is cut at its `?`"
+ },
+ {
+  "input": "file:///srv/a.m3u#b\u2028/c",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u",
+  "host": "",
+  "key": "04a39442",
+  "origin": "form",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a fragment holding a line separator and a slash is cut at its `#`"
+ },
+ {
+  "input": "file:///srv/a.m3u#b\u2028/c",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u",
+  "host": "",
+  "key": "04a39442",
+  "origin": "cli",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a fragment holding a line separator and a slash is cut at its `#`"
+ },
+ {
+  "input": "file://#f\u2028/",
+  "ok": false,
+  "code": "invalid",
+  "origin": "form",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a fragment straight after the authority leaves no path, whatever follows its line separator"
+ },
+ {
+  "input": "file://#f\u2028/",
+  "ok": false,
+  "code": "invalid",
+  "origin": "cli",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a fragment straight after the authority leaves no path, whatever follows its line separator"
+ },
+ {
+  "input": "file:///srv/a.m3u\u2028b?c",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u\u2028b",
+  "host": "",
+  "key": "7b98ee0e",
+  "origin": "form",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a line separator before the `?` stays in the path"
+ },
+ {
+  "input": "file:///srv/a.m3u\u2028b?c",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u\u2028b",
+  "host": "",
+  "key": "7b98ee0e",
+  "origin": "cli",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a line separator before the `?` stays in the path"
+ },
+ {
+  "input": "file://h.test/a.m3u?token=z\u2028next",
+  "ok": true,
+  "kind": "file",
+  "url": "/a.m3u",
+  "host": "",
+  "key": "81462fb8",
+  "origin": "form",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a query token and the line after it are not the path"
+ },
+ {
+  "input": "file://h.test/a.m3u?token=z\u2028next",
+  "ok": true,
+  "kind": "file",
+  "url": "/a.m3u",
+  "host": "",
+  "key": "81462fb8",
+  "origin": "cli",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: a query token and the line after it are not the path"
+ },
+ {
+  "input": "file://QQqq:z&#64;cdn.test.:0000000080/\u2028next",
+  "ok": false,
+  "code": "invalid",
+  "origin": "form",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: an authority whose `?`-free run would end after a line separator is no path"
+ },
+ {
+  "input": "file://QQqq:z&#64;cdn.test.:0000000080/\u2028next",
+  "ok": false,
+  "code": "invalid",
+  "origin": "cli",
+  "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: an authority whose `?`-free run would end after a line separator is no path"
  }
 ]

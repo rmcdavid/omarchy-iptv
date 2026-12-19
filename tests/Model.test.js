@@ -33287,8 +33287,25 @@ checkCall("D-SG-3: player entry owners and failure marks answer nothing for an i
     hosts.filter(h => Model.isIpv6Literal(h) !== /^\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%25[A-Za-z0-9._~-]+)?\]$/.test(h)), [])
   const cuts = ["/a/b", "/a?b", "/a#b", "/a?b#c", "?", "#", "/a\u2028?b", "/a?b\u2028c", "/a?b\u2028c#d", "/a\u2029b?c",
                 "/a\nb?c", "/a?b\rc", "", "/a/b/c.m3u", "?#?", "/x?\n?y"]
-  checkCall("D-PERF-3: cutQueryAndFragment is `replace(/[?#].*$/, \"\")`, line terminators included", () =>
-    cuts.filter(c => Model.cutQueryAndFragment(c) !== c.replace(/[?#].*$/, "")).map(JSON.stringify), [])
+  // D-SRC-96 (2026-12-19; the lead's call J204): the pin moves from the old
+  // pattern's `.` to `[\s\S]`. The cut is the first `?` or `#`, whatever
+  // comes between, as the helper's `re.S` reads it; `.` stopped at a line
+  // terminator, which was the old pattern's artefact (F-HARNESS-161).
+  checkCall("D-PERF-3, D-SRC-96: cutQueryAndFragment is `replace(/[?#][\\s\\S]*$/, \"\")`, the first `?` or `#` whatever comes between", () =>
+    cuts.filter(c => Model.cutQueryAndFragment(c) !== c.replace(/[?#][\s\S]*$/, "")).map(JSON.stringify), [])
+  checkCall("D-SRC-96: for every code point c, the cut of `a?b<c>c`, `a#b<c>/c`, `h<c>#x/a` and `a<c>b?c` is the first `?` or `#`", () => {
+    const bad = []
+    let n = 0
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue
+      const c = String.fromCodePoint(cp)
+      for (const x of ["a?b" + c + "c", "a#b" + c + "/c", "h" + c + "#x/a", "a" + c + "b?c"]) {
+        n++
+        if (Model.cutQueryAndFragment(x) !== x.replace(/[?#][\s\S]*$/, "") && bad.length < 4) bad.push(JSON.stringify(x))
+      }
+    }
+    return [n, bad]
+  }, [4 * (0x110000 - 0x800), []])
 })()
 
 // ---- R32a (D-SINK-25, D-SINK-27): the authority decides; the form warns ----

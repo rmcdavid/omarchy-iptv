@@ -732,21 +732,20 @@ function hostNameRefusedAsWritten(s) {
   return false
 }
 
-// D-PERF-3 (R30g). `text.replace(/[?#].*$/, "")`, which is what the file
-// branch below did, without the regex: `.` stops at a line terminator and `$`
-// is the end of the text, so the match was the first `?` or `#` AFTER the
-// last line terminator -- and finding it by retrying `.*$` from every `?` or
-// `#` before one was quadratic. Two index walks give the same cut.
+// D-PERF-3 (R30g). The text before the first `?` or `#`, by one walk. This
+// was `text.replace(/[?#].*$/, "")`, then two index walks that kept that
+// pattern's answer: `.` stops at a line terminator and `$` is the end of the
+// text, so the cut was the first `?` or `#` AFTER the last LF, CR, U+2028 or
+// U+2029, an artefact of `.` and not of the URL grammar.
+// D-SRC-96 (2026-12-19; the lead's call J204 under the owner's standing
+// authority of 2026-11-09): the cut is the first `?` or `#` whatever comes
+// between, which is how the helper's validator reads it (`re.S`), so a
+// `file:` address holding a line separator names the same file in both.
 function cutQueryAndFragment(text) {
   var s = str(text)
-  var from = 0
-  for (var i = s.length - 1; i >= 0; i--) {
+  for (var i = 0; i < s.length; i++) {
     var c = s.charCodeAt(i)
-    if (c === 10 || c === 13 || c === 0x2028 || c === 0x2029) { from = i + 1; break }
-  }
-  for (var j = from; j < s.length; j++) {
-    var d = s.charCodeAt(j)
-    if (d === 63 || d === 35) return s.substring(0, j)
+    if (c === 63 || c === 35) return s.substring(0, i)
   }
   return s
 }
