@@ -2643,8 +2643,9 @@ it`, is not on the result line when the form opens, which shows the
 playlist's (one line at a time, section 5.4). The first `Enter` whose
 values validate stops instead: that line shows on the guide field, focused
 there, and nothing is saved. The next `Enter` goes on and saves the guide
-trimmed, as the line says. A guide field edited to another value drops the
-stop for good, even if it is put back. Before, the guide opened unheld,
+trimmed, as the line says. A guide field left edited saves at once; one
+edited and then put back stops once, as an untouched one does (J232: the
+stop asks the field's text at the Save). Before, the guide opened unheld,
 drawn with its edge invisible and with no line, and the first Enter saved
 it trimmed: for a path, another file. 0.22.1 does the same.]** `Enter`
 checks the address as an add does: the corrected

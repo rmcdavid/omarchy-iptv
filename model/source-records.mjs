@@ -1492,8 +1492,8 @@ function formAddressRefused(field, value) {
 // because maskUrl gives such text back whole.
 // [2026-12-19, D-SRC-101 (the lead's call J230 under the owner's standing
 // authority of 2026-11-09): a record kept for repair holds its guide
-// exactly when a usable record's guide would be kept -- the form refuses
-// it, OR the state reader's own predicate keeps it (guideAddressVerdict: a
+// when the form refuses it OR a usable record's guide would be kept, by
+// the state reader's own predicate (guideAddressVerdict: a
 // line break or tab at an end, D-SRC-89, or a path whose last character
 // names another file, J226). Held for the form's refusal alone, such a
 // guide opened drawn through maskUrl with its edge invisible and no line,
@@ -1978,9 +1978,10 @@ function withFormValue(st, field, value, opts) {
   // value is one the form accepts, and never takes it again; from then on
   // it follows the standing rules for a typed address.
   if ((id === "playlist" || id === "epg") && f.held) f.held[id] = f.held[id] === true && formAddressRefused(id, f.values[id])
-  // D-SRC-101 (J230): the pending held line is about the text the form
-  // opened with; an edit of its field to another value drops it for good.
-  if (f.pendingHeld && f.pendingHeld.field === id && f.values[id] !== str(f.original ? f.original[id] : "")) f.pendingHeld = null
+  // D-SRC-101 (J230, J232): the pending held line is about the text the
+  // form opened with, and an edit leaves it where it is: formHeldStop asks
+  // the field's text at the Save, so a guide edited and then put back stops
+  // once as an untouched one does, and one left edited never stops.
   if (f.error && f.error.field === id) f.error = null
   return cur
 }

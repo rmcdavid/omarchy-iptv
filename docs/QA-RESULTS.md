@@ -47844,7 +47844,11 @@ its port, 2 channels), through `--url` and through the environment;
 `url_from` takes exactly the validator's edges on both branches (one mark,
 a mark after a space, a mark before NBSP and a CR LF, a mark at the end
 kept), each equal to `_sanitize_url_input`; `resolve_source` reads a
-home path behind the mark. On 97e960e3: 3 failures and 1 error of 3 tests
+home path behind the mark. [2026-12-19, J231 and J234 (the lead's calls
+under the owner's standing authority of 2026-11-09): `_sanitize_url_input`,
+named three times in this entry, had no shipping caller after J227 and was
+removed; these rows now ask `url_edges_off`, and the at-cap rows
+`validate_source_url`. See "J231" in the validator round's settle.] On 97e960e3: 3 failures and 1 error of 3 tests
 (`local file` and 1 channel against 127.0.0.1 and 2; `url_from` returned
 the mark; `resolve_source` refused the home path); 0 now.
 Rule 15, searched by what takes a typed URL's edges: `url_from`, both
@@ -48033,6 +48037,7 @@ after every heavy run.
 **J190, D-SINK-138 completed: the edges come off exactly once.**
 `url_edges_off` is not idempotent: a second pass takes a second mark. J175
 had `url_from`, `resolve_source` and the validator's `_sanitize_url_input`
+[2026-12-19, J231 and J234: removed, with no shipping caller after J227]
 each take it, while `source_host`, `url_port`, `playlist_source` and
 `shown_source_host` read `url_from`'s once-edged text, so a typed URL that
 still opened with a mark after one pass was fetched as its http source and
@@ -48687,6 +48692,9 @@ journal read 6 before and 6 after.
 | -- | files F7 refuted (J202 keeps `invalid()`'s message) | J202 stands | -- |
 | J230 | the fix verifier's F1 (P3, pre-existing; on 0.22.1 by call): a source kept for repair held its guide only when the form's validator refused it, so a guide the state reader keeps -- a path whose last character is an edge the gate takes (J226), a line break or tab at an end (D-SRC-89) -- opened unheld behind the playlist's line, drawn with its edge invisible, and an unchanged Save stored the trimmed guide: for a path, another file | D-SRC-101 filed and fixed: the repair branch holds the guide when `guideAddressVerdict` keeps it; the form still shows one line, the playlist's, and carries the guide's as its pending line (`editFormOpts`, through `copyForm`) when the validator accepts the guide once trimmed; the first Save whose values validate stops once on the guide field with that line (`Model.formHeldStop`, one call from `submitForm`), and the next stores the trimmed guide, as the line says; an edit of the guide to another value drops the stop for good | 2cdf9716 |
 | J231 | the fix verifier's F2 (P4): J227 left `_sanitize_url_input` no shipping caller, three boundary tests held it rather than the validator's read, and its cut no longer matched `Model.sanitizeUrlInput` (2,047 units against 2,048 for 2,047 `a` and U+1F600) | removed; the tests ask `url_edges_off` and `validate_source_url` at the same boundaries, and the cap at 2,048 units, one past it, a byte-order mark and None; `url_edges_off`'s, `url_edges_once`'s and `sanitize_input`'s docstrings, `sanitizeUrlInput`'s comment and ARCHITECTURE-SOURCES 3.1 name no helper mirror of it | 8ee4c189 |
+| J232 | the second fix verifier's F1 (P3): `withFormValue` dropped the pending line at any edit, so a guide revealed, edited and put back opened no line and the next Save stored it trimmed, D-SRC-101's own state; `formHeldStop`'s text check could never fire | the stop follows the text at the Save: the edit leaves the pending line, the text check decides; the second node check's put-back row stops once, then stores | the lead's settle |
+| J233 | its F2 (P4): "exactly when a usable record's guide would be kept" is false for `~/e.xml`, which the form refuses and a repair record holds | "when the form refuses it or a usable record's guide would be kept", in the model's comment, the node check's comment, ARCHITECTURE-SOURCES item 30 and the decisions log | the lead's settle |
+| J234 | its F3 (P4): four dated mentions of `_sanitize_url_input` in the D-SINK-133 settle carried no pointer to its removal | a dated bracket in the J175 entry and in the J190 entry | the lead's settle |
 
 Red first. Each changed test was copied into a `git archive` of 0c326d65
 and run against that code; a check a mutant must redden ran from a
@@ -48823,3 +48831,21 @@ test_defect_ledger, test_board_staleness, test_model_members and five
 that read the edited documents), Qt's engine for the V4 classes run under
 gdb; and the QML spec once, offscreen under gdb (116 passed, 0 failed).
 No call beyond J231 was taken. Not the full gate, which is the lead's.
+
+**The third settle, the lead's (2026-12-19).** The second fix verifier
+(review/fix2-verify, over 35061faa) cleared J230 over 297 rows, 270 of them
+records kept for repair, and J231 under six sealed helper mutants, and
+found three things, settled by the lead's calls J232 to J234 under the
+owner's standing authority of 2026-11-09 (table above). J232 changes one
+line of model/source-records.mjs: `withFormValue` no longer clears
+`pendingHeld`, so `formHeldStop`'s check that the guide holds the text the
+form opened with decides at the Save. Red first: the second D-SRC-101 node
+check, re-written for J232, run from a `git archive` of 35061faa fails on
+its put-back row (the edit had dropped the line, so the put-back guide
+saved trimmed with no stop: 4,625 checks, 3 failures, two of them
+D-REL-16's, which read git), and with `formHeldStop`'s text check removed
+on the settled tree it fails on the edited row (an edited guide stopped
+and saved nothing: 3 failures, the same two D-REL-16's beside it). The
+settled tree: 4,625 checks, 0 failures. Nothing the a11y probe or the harness observes changes: no
+seeded record kept for repair has a guide, and no scene edits one. The
+lead's full gate ran on the settled tree before the merge.

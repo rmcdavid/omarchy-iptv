@@ -735,10 +735,10 @@ or explicit removal." Every refusal on the network is unchanged.
     (D-SRC-89, fixed 2026-12-15, the lead's call J101).
     [2026-12-19, D-SRC-101 (on dev, unreleased; the lead's call J230
     under the owner's standing authority of 2026-11-09): on a record kept
-    for repair the guide field is held exactly when a usable record's guide
-    would be kept -- the form refuses it, or `guideAddressVerdict` keeps it
-    (a line break or tab at an end, or a path `storedPathRepointed` names
-    another file) -- where `sourceForEdit`'s repair branch held it for the
+    for repair the guide field is held when the form refuses it or a usable
+    record's guide would be kept -- `guideAddressVerdict` keeps it (a line
+    break or tab at an end, or a path `storedPathRepointed` names another
+    file) -- where `sourceForEdit`'s repair branch held it for the
     form's refusal alone, so such a guide opened drawn through `maskUrl`
     with its edge invisible and no line, and the first valid Save stored it
     trimmed: for a path, another file (OBSERVED by call on 0.22.1, 87ffe883,
@@ -749,9 +749,11 @@ or explicit removal." Every refusal on the network is unchanged.
     Guide.qml's submit calls once after `validateUrlForm`, shows it on the
     guide field and saves nothing at the first Save whose values validate
     while the guide still holds the text the form opened with; the next
-    Save goes on and stores the guide trimmed, as the line says. An edit of
-    the guide to another value drops the pending line for good
-    (`withFormValue`). Node checks "D-SRC-101 (J230)".]
+    Save goes on and stores the guide trimmed, as the line says. The stop
+    asks the guide's text at the Save and an edit leaves the pending line in
+    place (J232), so a guide left edited saves at once and one edited and
+    then put back stops once, as an untouched one does. Node checks
+    "D-SRC-101 (J230)" and "D-SRC-101 (J230, J232)".]
 31. A repair is saved only when the corrected address answers (the probe
     comes first). A source with a kept guide address cannot be saved from
     the form until that field is fixed or emptied; the helper's `state

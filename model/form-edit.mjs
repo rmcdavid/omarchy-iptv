@@ -489,7 +489,8 @@ function validateUrlForm(values, existing, selfId, opts) {
 // break or tab at an end, or a path whose last character names another
 // file -- whose line is then the form's `pendingHeld` (editFormOpts). When
 // `validation` (validateUrlForm's answer) is ok, that line is still
-// pending, and its field still holds the text the form opened with, this
+// pending, and its field holds the text the form opened with at this Save
+// (an edit put back included, J232: an edit does not drop the line), this
 // answers the guide state with the line shown on that field, focused
 // there, and the pending line cleared, and Guide.qml's submitForm stops
 // there; the next Save goes on, and stores the trimmed guide the line says
