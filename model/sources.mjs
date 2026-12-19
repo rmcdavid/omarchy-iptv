@@ -1882,9 +1882,12 @@ function cutHostParams(hostport) {
 // validator's file branch never reads, came back whole. Nothing handed it
 // such text; the next caller could. It validates once and reads the text it
 // was handed through hostPortOfRead, so an accepted address reads exactly
-// as before, byte for byte. It costs a validation per call, about 4.3 us in
-// node (measured through sourceView, 2026-12-18): it runs per source (at
-// most fifty), never per channel. The helper's host_port_of is the mirror.
+// as before, byte for byte. It costs a validation per call, about 2.1 us in
+// node; the Sources row, which calls it twice, about 4.3 us (measured
+// through sourceView, 2026-12-18; corrected 2026-12-19, the lead's call
+// under the owner's standing authority of 2026-11-09): it runs per source
+// (at most fifty), never per channel. The helper's host_port_of is the
+// mirror.
 function hostPortOf(url) {
   var v = validateSourceUrl(url, { origin: "cli" })
   return v.ok && v.kind === "http" ? hostPortOfRead(url) : ""

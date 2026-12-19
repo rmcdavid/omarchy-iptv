@@ -388,8 +388,10 @@ class LogoSurveyFixtureTest(unittest.TestCase):
         may hold one, the fetch refuses such a logo before any lookup, and
         since D-SINK-112 the survey reads a logo as the fetch does: no host
         at all, counted refused, and the refusal lines name no host. The
-        Sources row keeps the cut (host_port_of, cut_host_params) [for
-        accepted text since D-SINK-133, 2026-12-18]."""
+        Sources row keeps the cut (host_port_of, cut_host_params) [since
+        D-SINK-133, 2026-12-18, host_port_of reads only accepted text, so the
+        cut no longer changes any of its output; cut_host_params keeps its
+        own pin below]."""
         for raw in ("https://cdn.test;sid=SECRET/a.png", "https://cdn.test:8443;sid=SECRET/b.png",
                     "https://cdn.test;sid=SECRET:8443/e.png", "https://cdn.test=SECRET/c.png",
                     "https://cdn.test&k=SECRET/d.png", "https://[::1]:8443;sid=SECRET/f.png",
@@ -398,8 +400,11 @@ class LogoSurveyFixtureTest(unittest.TestCase):
         # D-SINK-133 (2026-12-18; the lead's call J157 under the owner's
         # standing authority of 2026-11-09): the Sources row's reader asks the
         # source validator first, which refuses this text (D-SINK-86), so it
-        # reads no host from it ("" where it read `cdn.test:8443`); the cut
-        # itself still serves accepted text.
+        # reads no host from it ("" where it read `cdn.test:8443`). The cut no
+        # longer changes any output of host_port_of (D-SINK-86 refuses the
+        # three in a host); cut_host_params keeps its own pin (2026-12-19,
+        # the lead's call under the owner's standing authority of
+        # 2026-11-09).
         self.assertEqual(helper.host_port_of("https://cdn.test:8443;sid=SECRET/x"), "")
         self.assertEqual(helper.cut_host_params("cdn.test:8443;sid=SECRET"), "cdn.test:8443")
         survey = helper.logo_survey([{"logo": "https://cdn.test;sid=SECRET/a.png"},
