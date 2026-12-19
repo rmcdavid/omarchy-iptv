@@ -847,8 +847,13 @@ var HOST_REDACTED = "[redacted]"
 // behind it -- and readAuthority refusing it withholds the run, a bracketed
 // literal included: an encoded, folded or entity-spelt `@`, a port that is
 // not digits, a case-fold, look-alike or invisible character, a bracket
-// that holds no IPv6 address. So no free-text sink prints a host read out of
-// a refused authority, and a user name read as a host is withheld. The one
+// that holds no IPv6 address. So no free-text sink prints a host out of a
+// host and port the reader refuses as written. A user name still prints
+// where its head reads as a host: D-SINK-34's digits head, and a user
+// information holding a slash look-alike before an encoded or entity `@`
+// (D-SINK-139, open; the lead's call J177 under the owner's standing
+// authority of 2026-11-09), which the cut at the look-alike leaves as a
+// bare name the reader accepts. The password never prints. The one
 // exemption is exact: a run whose judged text is HOST_REDACTED, the helper's
 // word for a run with no host, prints as itself (J145). Not the `;`, `=`
 // and `&` cut: it would throw away an entity-spelt `@` and print the user
@@ -859,7 +864,10 @@ var HOST_REDACTED = "[redacted]"
 // credential -- a glued parameter, a port that is not digits, a case-fold,
 // look-alike, NBSP or Cf host, a bracketed non-literal, a zone without
 // `%25`, a port above 65535, a word joined by U+2028, and a `file://`
-// authority the reader refuses. No fast path stands in front of the reading
+// authority the reader refuses; and, the same cost wider than that list
+// (J182), a glyph glued after a host, a port or a bracketed literal -- an
+// ellipsis, `'s`, CJK fullwidth punctuation, `*`, `|`, `+` -- which joins
+// the judged text. No fast path stands in front of the reading
 // (J148, D-SINK-129's lesson). The predicate (urlHostWithheld, no
 // `printing`) does not ask it, so the Sources form does not move (J146).
 // The helper's run_host_parts is the mirror.

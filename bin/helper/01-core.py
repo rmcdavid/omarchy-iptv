@@ -2351,8 +2351,15 @@ def run_host_parts(body: str, printing: bool = False) -> tuple[str, bool]:
     left out -- and a refused one withholds the run, a bracketed literal
     included: an encoded, folded or entity-spelt `@`, a port that is not
     digits, a case-fold, look-alike or invisible character, a bracket that
-    holds no IPv6 address. The one exemption is exact: a run whose judged
-    text is HOST_REDACTED prints as itself (J145). The cost, accepted and
+    holds no IPv6 address. So no free-text sink prints a host out of a host
+    and port the reader refuses as written. A user name still prints where
+    its head reads as a host: D-SINK-34's digits head, and a user
+    information holding a slash look-alike before an encoded or entity `@`
+    (D-SINK-139, open; the lead's call J177 under the owner's standing
+    authority of 2026-11-09), which the cut at the look-alike leaves as a
+    bare name the reader accepts. The password never prints. The one
+    exemption is exact: a run whose judged text is HOST_REDACTED prints as
+    itself (J145). The cost, accepted and
     stated in ARCHITECTURE-SOURCES 3.1 (J147): a host the fetch refuses is
     withheld in free text even where it holds no credential. No fast path
     stands in front of the reading (J148). The predicate (host_withheld, no
