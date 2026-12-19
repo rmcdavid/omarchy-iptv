@@ -6319,20 +6319,30 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       DIGESTED.forEach(k => { got[k] = crypto.createHash("sha256").update(JSON.stringify(outs[k])).digest("hex") })
       return [outs.warns.length, got]
     }, [F.acceptedDigest.count, F.acceptedDigest.js])
-  checkCall("D-SINK-133 (J153): every address tests/fixtures/source-urls.json accepts, under either origin and either field, the cli gate the readers ask accepts once normalized",
+  // J179 (2026-12-19; the lead's call under the owner's standing authority
+  // of 2026-11-09): one named exception, D-SRC-95 (P3, open) -- a file URL
+  // whose decoded path starts with `//` normalizes to text the cli gate
+  // refuses. The excepted addresses must be exactly the fixture's rows whose
+  // note opens with D-SRC-95, so the check is red the day that is fixed and
+  // the exception is left standing, and red on any other refusal.
+  checkCall("D-SINK-133 (J153): every address tests/fixtures/source-urls.json accepts, under either origin and either field, the cli gate the readers ask accepts once normalized, but for D-SRC-95's named rows",
     () => {
-      const inputs = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8")).map(c => c.input)
+      const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8"))
+      const named = cases.filter(c => String(c.note || "").startsWith("D-SRC-95")).map(c => c.input).sort()
       let accepted = 0
-      const bad = []
-      inputs.forEach(u => [{ origin: "form" }, { origin: "cli" }, { origin: "form", kind: "epg" }, { origin: "cli", kind: "epg" }].forEach(o => {
+      const bad = [], excepted = new Set()
+      cases.map(c => c.input).forEach(u => [{ origin: "form" }, { origin: "cli" }, { origin: "form", kind: "epg" }, { origin: "cli", kind: "epg" }].forEach(o => {
         const v = M.validateSourceUrl(u, o)
         // An empty guide address is accepted as "no guide" and names nothing.
         if (!v.ok || v.url === "") return
         accepted++
-        if (!M.validateSourceUrl(v.url, { origin: "cli" }).ok) bad.push([u, o])
+        if (M.validateSourceUrl(v.url, { origin: "cli" }).ok) return
+        if (named.indexOf(u) !== -1) excepted.add(u)
+        else bad.push([u, o])
       }))
-      return [accepted >= 400, bad]
-    }, [true, []])
+      return [accepted >= 400, bad, [...excepted].sort(), named.length]
+    }, [true, [], JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8"))
+      .filter(c => String(c.note || "").startsWith("D-SRC-95")).map(c => c.input).sort(), 4])
   // D-SINK-133 (2026-12-19; the lead's call J176 under the owner's standing
   // authority of 2026-11-09): the caller census of the ungated inner readers.
   // J142 asked for an UNEXPORTED inner reader, which the part convention

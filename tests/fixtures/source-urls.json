@@ -1130,6 +1130,42 @@
   "note": "a space inside a PATH is legal and kept (unchanged by D-SRC-63; only control characters are refused in a path)"
  },
  {
+  "input": "file:////srv/share/a.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "//srv/share/a.m3u",
+  "host": "",
+  "key": "3bb0c951",
+  "note": "D-SRC-95 (P3, open): a file URL whose decoded path starts with `//` is accepted and normalized to text the cli validator refuses (code scheme), the one named exception to J153's check"
+ },
+ {
+  "input": "file://host//a.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "//a.m3u",
+  "host": "",
+  "key": "baf144b3",
+  "note": "D-SRC-95 (P3, open): the same through a host the file scheme drops"
+ },
+ {
+  "input": "file:///%2Fsrv/a.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "//srv/a.m3u",
+  "host": "",
+  "key": "eb546fa1",
+  "note": "D-SRC-95 (P3, open): the same through an encoded slash the path decodes"
+ },
+ {
+  "input": "file://localhost//srv/a.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "//srv/a.m3u",
+  "host": "",
+  "key": "eb546fa1",
+  "note": "D-SRC-95 (P3, open): the same through localhost"
+ },
+ {
   "input": "http://h.test/a\u2029b",
   "ok": false,
   "code": "invalid",

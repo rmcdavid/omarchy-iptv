@@ -183,20 +183,35 @@ class RefusedReadersTest(unittest.TestCase):
     def test_j153_the_cli_gate_accepts_every_address_the_validator_accepts_once_normalized(self):
         """Every address tests/fixtures/source-urls.json accepts under either
         origin, the cli gate the readers ask accepts once normalized: a stored
-        or hinted address is never refused by the gate a reader asks."""
-        inputs = [c["input"] for c in json.loads((ROOT / "tests" / "fixtures" / "source-urls.json").read_text(encoding="utf-8"))]
+        or hinted address is never refused by the gate a reader asks.
+
+        J179 (2026-12-19; the lead's call under the owner's standing
+        authority of 2026-11-09): one named exception, D-SRC-95 (P3, open)
+        -- a file URL whose decoded path starts with `//` normalizes to text
+        the cli gate refuses. The excepted addresses must be exactly the
+        fixture's rows whose note opens with D-SRC-95, so the test is red
+        the day that is fixed and the exception is left standing, and red
+        on any other refusal."""
+        cases = json.loads((ROOT / "tests" / "fixtures" / "source-urls.json").read_text(encoding="utf-8"))
+        named = sorted(c["input"] for c in cases if str(c.get("note", "")).startswith("D-SRC-95"))
         accepted = 0
         bad = []
-        for text in inputs:
+        excepted = set()
+        for text in (c["input"] for c in cases):
             for origin in ("form", "cli"):
                 checked = helper.validate_source_url(text, origin=origin)
                 if not checked["ok"] or checked["url"] == "":
                     continue
                 accepted += 1
-                if not helper.validate_source_url(checked["url"], origin="cli")["ok"]:
+                if helper.validate_source_url(checked["url"], origin="cli")["ok"]:
+                    continue
+                if text in named:
+                    excepted.add(text)
+                else:
                     bad.append((ascii(text), origin))
         self.assertGreaterEqual(accepted, 200)
         self.assertEqual(bad, [])
+        self.assertEqual((sorted(excepted), len(named)), (named, 4))
 
     def test_j176_only_the_gated_readers_read_the_ungated_ones(self):
         """J176 (2026-12-19; the lead's call under the owner's standing
