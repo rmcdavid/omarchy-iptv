@@ -228,5 +228,34 @@ class EpgWindowKeyTest(unittest.TestCase):
                          (False, None, "bad_url", "", 0))
 
 
+    # J229 (7) (2026-12-19; the lead's call under the owner's standing
+    # authority of 2026-11-09, the review's tests findings): E7 seeds the
+    # window with the canonical address, so a window keyed on the text it
+    # was handed (mutant P7, `source_key(url)` in fetch_window) still
+    # matched it; and E6 asked one file, so an encoding that folds two
+    # names into one (mutant P14, `replace` for `surrogatepass`) passed.
+    def test_e9_a_non_canonical_text_fetched_with_no_window_is_answered_from_its_own_window(self):
+        got = []
+        for text in ("HTTP" + self.address[4:], self.address + "#f"):
+            shutil.rmtree(self.cache, True)
+            for _ in range(2):
+                code, reply, gets = self.epg(text)
+                got.append((code, reply["ok"], reply.get("fromCache"), gets))
+        self.assertEqual(got, [(0, True, False, 1), (0, True, True, 0)] * 2)
+
+    def test_e10_two_guide_files_whose_names_differ_in_a_byte_that_is_not_utf8_keep_their_own_windows(self):
+        names = [os.path.join(self.root, "g" + chr(code) + ".xml") for code in (0xDCFE, 0xDCFF)]
+        for name in names:
+            with open(os.fsencode(name), "wb") as fh:
+                fh.write(GUIDE)
+        # One window per cache folder: the second name is fetched, not
+        # answered from the first's window, and is then its own window.
+        got = []
+        for name in names + names[1:]:
+            code, reply, gets = self.epg(name)
+            got.append((code, reply["ok"], reply.get("fromCache"), (reply.get("error") or {}).get("code")))
+        self.assertEqual(got, [(0, True, False, None)] * 2 + [(0, True, True, None)])
+
+
 if __name__ == "__main__":
     unittest.main()

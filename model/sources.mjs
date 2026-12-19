@@ -1380,9 +1380,12 @@ function validateSourceUrl(text, opts) {
 // `host` lower-cased (an IPv6 literal with its brackets), `port` without
 // its leading zeros ("" for none), `tail` from the first `/`, `?` or `#`
 // on; `why` one of "char", "fold_host", "fold_userinfo", "bracket",
-// "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host", "empty",
-// "port_text", "port_range" when not ok. The helper's read_authority is the same
-// reading, held to it by the shared source-urls and host-grammar fixtures.
+// "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host",
+// "letter", "empty", "port_text", "port_range" when not ok ("letter" since
+// D-SINK-136: a host name past ASCII holding a code point that is no letter,
+// mark or digit of HOST_LETTER_RANGES; J229 (1)). The helper's read_authority
+// is the same reading, held to it by the shared source-urls and host-grammar
+// fixtures.
 // It refuses what the helper's URL library refuses to read, which both
 // validators accepted until then and every fetch then ended as an internal
 // error quoting the authority, user information included: a code point
