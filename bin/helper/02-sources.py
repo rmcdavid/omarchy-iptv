@@ -500,13 +500,51 @@ def host_letter_code(code: int) -> bool:
     return at >= 0 and code <= HOST_LETTER_RANGES[at][1]
 
 
+# D-SINK-136 (2026-12-19; the lead's call J228 under the owner's standing
+# authority of 2026-11-09): HOST_LETTER_RANGES' Basic Multilingual Plane as
+# one byte per code point, 1 for a letter, mark or digit. Built from the
+# table by _host_letter_bmp on the first name that holds a code point past
+# ASCII, never at start-up, so a helper that meets only ASCII hosts never
+# pays its 64 KiB or its build.
+_HOST_LETTER_BMP = None
+
+
+def _host_letter_bmp() -> bytearray:
+    global _HOST_LETTER_BMP
+    table = _HOST_LETTER_BMP
+    if table is None:
+        table = bytearray(0x10000)
+        for first, last in HOST_LETTER_RANGES:
+            if first > 0xFFFF:
+                break
+            last = min(last, 0xFFFF)
+            table[first:last + 1] = b"\x01" * (last + 1 - first)
+        _HOST_LETTER_BMP = table
+    return table
+
+
 def host_holds_non_letter(name: str) -> bool:
     """D-SINK-136: does `name` hold a code point at or above U+0080 that is
     no letter, mark or digit of HOST_LETTER_RANGES? A lone surrogate is in
-    no range, so it is refused."""
-    for ch in name:
+    no range, so it is refused.
+
+    [2026-12-19, J228 (the review's mirrors F2): each DISTINCT code point is
+    asked once, a BMP one of _host_letter_bmp's table and an astral one by
+    host_letter_code's bisect. The walk bisected every character, and on
+    10,000 distinct hosts of 85 letters the in-process parse rose from 860
+    to 1,224 ms, over constraint 7's second. The every-code-point checks
+    (test_host_grammar H1, test_host_names) hold it to the table.]"""
+    if name.isascii():
+        return False
+    table = _host_letter_bmp()
+    for ch in set(name):
         code = ord(ch)
-        if code >= 0x80 and not host_letter_code(code):
+        if code < 0x80:
+            continue
+        if code <= 0xFFFF:
+            if not table[code]:
+                return True
+        elif not host_letter_code(code):
             return True
     return False
 # What an IPv6 literal's zone may hold: _IPV6_LITERAL's `%25[A-Za-z0-9._~-]+`.

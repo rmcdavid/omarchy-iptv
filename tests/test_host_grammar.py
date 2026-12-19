@@ -301,6 +301,30 @@ class LetterClassTest(unittest.TestCase):
                           len(TABLES["letterBeyondPython"]), beyond & table), ([], 4696, 27, set()))
         self.assertEqual((len(table), len(TABLES["hostLetterRanges"]), len(letters & beyond)), (143746, 781, 0))
 
+    def test_j228_the_walk_reads_a_lazy_table_and_agrees_with_it_on_every_code_point(self):
+        """D-SINK-136 (2026-12-19; the lead's call J228 under the owner's
+        standing authority of 2026-11-09, the review's mirrors F2): the walk
+        reads a BMP table built on the first name past ASCII, never at
+        start-up, and asks each distinct code point once. Over every code
+        point at or above U+0080 it answers as the table does, and in a name
+        it finds the one code point that is no letter wherever it stands,
+        among repeated letters, an astral letter and ASCII. Red on 0c326d65
+        (no table) and under a mutant whose table drops each range's last
+        code point."""
+        fresh = load_helper()
+        before = getattr(fresh, "_HOST_LETTER_BMP", "absent")
+        fresh.host_holds_non_letter("cdn.example.test")
+        after_ascii = getattr(fresh, "_HOST_LETTER_BMP", "absent")
+        fresh.host_holds_non_letter("x" + chr(0x430))
+        built = type(getattr(fresh, "_HOST_LETTER_BMP", None)).__name__
+        table = expand(TABLES["hostLetterRanges"])
+        wrong = [hex(c) for c in range(0x80, 0x110000) if fresh.host_holds_non_letter(chr(c)) == (c in table)]
+        cy = chr(0x430) * 40
+        names = [cy + chr(0x2215), chr(0x2215) + cy, cy + "." + chr(0x20000) * 3 + chr(0x1F600),
+                 "a" + chr(0x20000) + chr(0xDC00), cy + "-" + chr(0x20000), cy + "." + chr(0x431) * 45]
+        self.assertEqual((before, after_ascii, built, wrong[:8], [fresh.host_holds_non_letter(n) for n in names]),
+                         (None, None, "bytearray", [], [True, True, True, True, False, False]))
+
     def test_h2_every_code_point_is_accepted_exactly_when_the_class_and_the_other_rules_say(self):
         """The validator accepts a code point exactly when it is in the
         class and the rules before this round accept it: those are asked by
