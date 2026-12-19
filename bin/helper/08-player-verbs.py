@@ -1380,7 +1380,17 @@ def apply_channel(client: MpvIpc, target: dict[str, Any], stash: dict[str, Any] 
     # word, which reads "not marked". Last, so that a connection lost first
     # leaves the mark standing: the cost of that is one more re-establish at
     # a later shell start, never a migrated player read as settled.
-    for prop, value in ((USER_DATA_STASH, dict(stash, entryId=entry_id) if stash is not None else None),
+    #
+    # D-PLY-109: a load with no stash of its own (a bare `play`, the CLI's
+    # form) leaves the player's stash naming the entry id of the file before
+    # it, and the rewind zero point keyed to that id would read as this
+    # file's, so `behindLive` counted the earlier file's play too. The
+    # zero point is cleared to an empty map, which is no zero point
+    # (rewind_node_valid), and the next read inside a range takes one for
+    # this file. A load with a stash moves the entry id, which retires the
+    # old point already.
+    for prop, value in ((USER_DATA_REWIND, {} if stash is None else None),
+                        (USER_DATA_STASH, dict(stash, entryId=entry_id) if stash is not None else None),
                         (USER_DATA_OWNER, owner), (USER_DATA_TLS, "")):
         if value is None:
             continue

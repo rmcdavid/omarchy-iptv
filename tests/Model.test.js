@@ -18384,7 +18384,51 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         { bad: badShape.length, first: badShape.slice(0, 3) }, { bad: 0, first: [] })
   check("M4-04: the map is ordered sections with the channel list first and real content throughout",
         [sections.map(function (s) { return s.title }), rowCount > 40],
-        [["Channel list", "Search", "Channel numbers", "Audio and subtitles", "Programme and Keys panels", "Sources", "Source forms", "Confirmations and errors"], true])
+        [["Channel list", "Search", "Channel numbers", "Audio and subtitles", "Programme and Keys panels", "Sources", "Source forms", "First-run form", "Confirmations and errors"], true])
+
+  // D-SRC-93: the map names every VERB the Sources and form tables give, in
+  // the section it files them under, not only every key. The key check above
+  // passed while `Enter fix` (a row kept for repair, and the repair head's
+  // form) and the first-run form's `load`, `clear`, `back` and `close` were
+  // on no screen of the map: their keys were already rows, with other words.
+  // The grid is built here, over the switches footerHints and formHints read,
+  // the two D-SRC-78 and D-SRC-87 added included (cursorRepair, repairHead,
+  // fromHead).
+  ;(function () {
+    function inSection(map, titles, key, verb) {
+      return map.some(function (s) {
+        return titles.indexOf(s.title) !== -1 && s.rows.some(function (r) { return r[0] === key && r[1].split(" / ").indexOf(verb) !== -1 })
+      })
+    }
+    const missing = []
+    function note(where, p) { if (!missing.some(function (m) { return m[0] === where && m[1] === p[0] && m[2] === p[1] })) missing.push([where, p[0], p[1]]) }
+    ;[true, false].forEach(function (showLogos) {
+      const map = Model.keyboardMap({ showLogos: showLogos })
+      ;["source", "add", "xtream"].forEach(function (cursorKind) { [true, false].forEach(function (cursorRepair) {
+        ["", "readonly"].forEach(function (stateBlocked) {
+          Model.footerHints({ mode: "sources", cursorKind: cursorKind, cursorRepair: cursorRepair, stateBlocked: stateBlocked, showLogos: showLogos })
+            .forEach(function (p) { if (!inSection(map, ["Sources"], p[0], p[1])) note("sources", p) })
+        })
+      }) })
+    })
+    const map = Model.keyboardMap({})
+    let forms = 0
+    ;["m3u", "url", "xtream"].forEach(function (kind) { ["guide", "firstRun"].forEach(function (origin) {
+      [true, false].forEach(function (probing) { [true, false].forEach(function (parent) { [true, false].forEach(function (fromHead) {
+        ["label", "playlist", "epg", "server", "submit"].forEach(function (focus) {
+          [{}, { playlist: "http://u:p@h/get.php", label: "L", server: "s" }].forEach(function (values) {
+            [null, { playlist: true }].forEach(function (revealed) { [true, false].forEach(function (repairHead) {
+              forms++
+              Model.formHints({ kind: kind, origin: origin, probing: probing, parent: parent, fromHead: fromHead, focus: focus, values: values, revealed: revealed }, { repairHead: repairHead })
+                .forEach(function (p) { if (!inSection(map, ["Source forms", "First-run form"], p[0], p[1])) note("form", p) })
+            }) })
+          })
+        })
+      }) }) })
+    }) })
+    check("D-SRC-93: every key and verb the Sources and form tables give, repair and first run included, is in the map's own section",
+          { forms: forms, missing: missing }, { forms: 1920, missing: [] })
+  })()
 
   // `x` and Delete read out of hideAction over its WHOLE action vocabulary,
   // including the two actions the footer is deliberately silent about.
