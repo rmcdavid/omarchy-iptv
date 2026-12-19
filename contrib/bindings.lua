@@ -25,8 +25,11 @@ o.bind("SUPER + ALT + T", "IPTV", "omarchy-shell shell toggle io.github.rmcdavid
 -- { ipc = "target.method" } in o.bind, but it splits that string at the
 -- FIRST dot, and this plugin's id has dots in it:
 -- { ipc = "io.github.rmcdavid.iptv.toggle" } asks a target named "io" for a
--- method named "github.rmcdavid.iptv.toggle", which nothing answers. Keep
--- the string form.
+-- method named "github.rmcdavid.iptv.toggle", which nothing answers.
+-- Omarchy 4.6.0 and later split it at the LAST dot, so a verb with no
+-- argument could be reached that way there (read in the host's binding
+-- helper, not tried), but a verb with an argument, such as `pip toggle`,
+-- cannot. Keep the string form, which binds the same on both.
 
 -- Optional: channel up / down from anywhere. J and K because that is what
 -- they mean inside the guide (j next, k previous) and both are free.
