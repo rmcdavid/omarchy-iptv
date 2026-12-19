@@ -1159,9 +1159,11 @@ carry channel ids — most do — are not affected at all.
   address the provider chose names no host.
 - A host name may hold letters, digits, `-`, `.` and `_` in ASCII and,
   beyond ASCII, only letters, combining marks and digits: an international
-  name in any script is accepted, and a symbol, an emoji, a look-alike of
+  name is accepted (except one using a letter newer than Unicode 16, or
+  Korean written as separate jamo), and a symbol, an emoji, a look-alike of
   `/` such as a division or fraction slash, or a private-use or unassigned
-  character is not (write such a name in its `xn--` form). It holds no
+  character is not (type a look-alike of `/` as `/` itself; write an emoji
+  or symbol name in its `xn--` form). It holds no
   invisible character and no character that is another one written
   differently (a fullwidth letter, a circled digit); a source, guide,
   redirect, logo or channel host holding anything else is refused before

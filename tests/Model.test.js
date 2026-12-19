@@ -10461,11 +10461,26 @@ checkCall("D-SINK-136 (H2, H4): over every code point beyond ASCII in each lette
     return [sweep.shape, outside.slice(0, 8), accepted.length, crypto.createHash("sha256").update(accepted.map(c => c.toString(16)).join(",")).digest("hex")]
   })
 }, (GRAMMAR.letterSweep || [{ shape: "letterSweep" }]).map(s => [s.shape, [], s.accepted, s.sha256]))
-checkCall("D-SINK-136 (J200, the critique's K4 and K9): a letter refusal says its own sentence, then the encoding sentence where the host read is a user name cut at ? or #, and the xn-- one otherwise; neither names a host", () => {
+// [2026-12-19, J225 (the review's reach R1 and mirrors F1; the lead's call
+// under the owner's standing authority of 2026-11-09): the xn-- sentence says
+// first to type a delimiter's look-alike as the delimiter, pinned here and in
+// tests/test_host_grammar.py by the literal, and the credential-shape vectors
+// must name the delimiter: the old sentence told their user to convert the
+// host, and the A-label that made carried the user name and password to the
+// resolver. Red on 0c326d65.]
+checkCall("D-SINK-136 (J200, J225, the critique's K4 and K9): a letter refusal says its own sentence, then the encoding sentence where the host read is a user name cut at ? or #, and otherwise one that says to type a delimiter's look-alike as itself and an international name in its xn-- form; neither names a host", () => {
   const rows = GRAMMAR.vectors.filter(c => c.why === "letter" && c.fix)
   return [rows.length >= 30, rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message])]
 }, [true, GRAMMAR.vectors.filter(c => c.why === "letter" && c.fix).map(c => [c.input.slice(0, 50),
-  Model.sourceErrorMessage("url_letter") + ". " + (c.fix === "encode" ? Model.ENCODE_SENTENCE : "Write an international name in its xn-- form.")])])
+  "The host holds a character that is not a letter, a mark or a digit. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
+    : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")])])
+checkCall("D-SINK-136 (J225): every credential-shape vector's refusal names the delimiter its look-alike stands for and says to type it, so following the advice cannot put the user name and password into an A-label", () => {
+  const rows = GRAMMAR.vectors.filter(c => /^D-SINK-136 \(2026-12-19\): the credential shape/.test(c.note || ""))
+  return [rows.length, rows.map(c => {
+    const m = Model.validateSourceUrl(c.input).message
+    return [c.input.slice(0, 30), m.indexOf("stands for /,") !== -1, m.indexOf("type that character itself") !== -1, /usertoken|passtoken|cdn/.test(m)]
+  })]
+}, [5, GRAMMAR.vectors.filter(c => /^D-SINK-136 \(2026-12-19\): the credential shape/.test(c.note || "")).map(c => [c.input.slice(0, 30), true, true, false])])
 checkCall("D-SINK-136: the shared fixture's connection rows for the class, with no port, read in Model.hostNameRefused as in the helper's host_name_refused (a Korean name passes: the class is asked as written, never of the NFKD fold, J193)", () =>
   GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, Model.hostNameRefused(c.host)]),
   GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, c.refused]))

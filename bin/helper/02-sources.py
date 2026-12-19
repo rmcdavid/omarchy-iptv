@@ -780,7 +780,8 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
             # D-SINK-136 (J200, the critique's K4): and how to fix it, as
             # Model.validateSourceUrl says it: where the host read is a user
             # name cut at `?` or `#` (host_withheld), how to encode the
-            # password; otherwise the xn-- form. Neither names a host.
+            # password; otherwise a delimiter's look-alike typed as itself,
+            # else the xn-- form (J225). Neither names a host.
             fix = LETTER_FIXES["encode" if host_withheld(value) else "xn"]
             return _validation(False, "invalid", AUTHORITY_REFUSALS["letter"] + "; " + fix)
         return _validation(False, "invalid", AUTHORITY_REFUSALS[read["why"]])
@@ -834,9 +835,17 @@ AUTHORITY_REFUSALS = {
 
 # D-SINK-136 (J200): the fix a `letter` refusal names, by whether the host
 # read is a user name cut at `?` or `#` (host_withheld).
+# [2026-12-19, J225 (the review's reach R1 and mirrors F1; the lead's call
+# under the owner's standing authority of 2026-11-09): the `xn` fix says
+# first to type a delimiter's look-alike as the delimiter. Its old words,
+# "write an international name in its xn-- form", told the user whose path
+# was written with a division slash to convert the host, and the A-label
+# that made, user name and password inside it, is an ASCII name both
+# validators accept and the resolver is asked for. No list is consulted:
+# the sentence is true of every refused character.]
 LETTER_FIXES = {
     "encode": "if a password holds /, ? or #, write them as %2F, %3F and %23",
-    "xn": "write an international name in its xn-- form",
+    "xn": "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form",
 }
 
 

@@ -341,17 +341,40 @@ class LetterClassTest(unittest.TestCase):
     def test_a_letter_refusal_says_its_own_sentence_and_the_fix_naming_no_host(self):
         """J200 (the critique's K4 and K9): `letter` has its own sentence,
         and then the fix: the encoding sentence where the host read is a
-        user name cut at `?` or `#`, the xn-- one otherwise."""
-        fixes = getattr(helper, "LETTER_FIXES", {})
+        user name cut at `?` or `#`, the xn-- one otherwise.
+
+        [2026-12-19, J225 (the review's reach R1 and mirrors F1; the lead's
+        call under the owner's standing authority of 2026-11-09): pinned by
+        the LITERAL sentences, where the expectation was built from the
+        helper's own LETTER_FIXES and could not go red on its wording. The
+        xn-- fix says first to type a delimiter's look-alike as itself.
+        Red on 0c326d65.]"""
+        letter = "URL host holds a character that is not a letter, a mark or a digit"
+        fixes = {"encode": "if a password holds /, ? or #, write them as %2F, %3F and %23",
+                 "xn": "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form"}
         got, want = [], []
         for case in FIXTURE["vectors"]:
             if case.get("why") != "letter" or "fix" not in case:
                 continue
             message = helper.validate_source_url(case["input"])["message"]
             got.append((ascii(case["input"][:50]), message))
-            want.append((ascii(case["input"][:50]), helper.AUTHORITY_REFUSALS.get("letter", "?") + "; " + fixes.get(case["fix"], "?")))
+            want.append((ascii(case["input"][:50]), letter + "; " + fixes[case["fix"]]))
         self.assertEqual(got, want)
         self.assertEqual(sorted({c["fix"] for c in FIXTURE["vectors"] if "fix" in c}), ["encode", "xn"])
+
+    def test_j225_a_credential_shape_refusal_names_the_delimiter_to_type(self):
+        """J225: every credential-shape vector's refusal says to type the
+        delimiter its look-alike stands for, so following it cannot put the
+        user name and password into an A-label the validators accept, and it
+        names nothing of the address. tests/Model.test.js holds the model's
+        sentence the same way. Red on 0c326d65."""
+        rows = [c for c in FIXTURE["vectors"] if c.get("note", "").startswith("D-SINK-136 (2026-12-19): the credential shape")]
+        got = []
+        for case in rows:
+            message = helper.validate_source_url(case["input"])["message"]
+            got.append((ascii(case["input"][:30]), "stands for /," in message, "type that character itself" in message,
+                        any(word in message for word in ("usertoken", "passtoken", "cdn"))))
+        self.assertEqual((len(rows), got), (5, [(ascii(c["input"][:30]), True, True, False) for c in rows]))
 
 
 NFKC_V4_BODY = r"""

@@ -1031,9 +1031,13 @@ acceptance rule, no control character ever types) and a paste through
    `letter`, asked after `case_fold`, and says "The host holds a character
    that is not a letter, a mark or a digit", then `ENCODE_SENTENCE` when the
    host read is a user name cut at `?` or `#` (`urlHostWithheld`), or
-   "Write an international name in its xn-- form." otherwise (J200); the
-   helper says the same in its own words (`AUTHORITY_REFUSALS`,
-   `LETTER_FIXES`). An invisible character, refused before, now reads why
+   "If it stands for /, ?, # or :, type that character itself; otherwise
+   write the name in its xn-- form." otherwise (J200, its wording J225's:
+   the first wording, "Write an international name in its xn-- form.",
+   told the user whose path was written with a division slash to convert
+   the host, and the A-label that made, user name and password inside it,
+   is a name both validators accept); the helper says the same in its own
+   words (`AUTHORITY_REFUSALS`, `LETTER_FIXES`). An invisible character, refused before, now reads why
    `letter`; the verdict is unchanged. A division slash (U+2215), a
    fraction slash (U+2044) or a big solidus (U+29F8) has no compatibility
    form, so the fold tables never saw it, and a URL whose path was written

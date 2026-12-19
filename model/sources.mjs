@@ -1008,7 +1008,14 @@ var ENCODE_SENTENCE = "If a password holds /, ? or #, write them as %2F, %3F and
 // D-SINK-136 (J200): the fix a `letter` refusal names when the host read is
 // the host: an international name is typed as the A-label the resolver is
 // asked for. Names no host.
-var XN_SENTENCE = "Write an international name in its xn-- form."
+// [2026-12-19, J225 (the review's reach R1 and mirrors F1; the lead's call
+// under the owner's standing authority of 2026-11-09): and first, a
+// delimiter's look-alike is typed as the delimiter. The old sentence alone
+// told the user whose path was written with a division slash to convert the
+// host, and the A-label that made, user name and password inside it, is an
+// ASCII name both validators accept. The helper's LETTER_FIXES["xn"] says
+// the same; no list is consulted.]
+var XN_SENTENCE = "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form."
 var WARN_AT_AFTER_AUTHORITY = "The host before the first / has no dot and an @ follows it. " + ENCODE_SENTENCE
 // The token a free-text redactor prints in place of a withheld host. Owned
 // here; the helper's HOST_WITHHELD is its mirror and the shared redaction
@@ -1331,7 +1338,8 @@ function validateSourceUrl(text, opts) {
     // D-SINK-136 (J200, the critique's K4): a `letter` refusal says what the
     // host holds, and then how to fix it: where the host read is a user
     // name cut at `?` or `#` (urlHostWithheld), the encoding sentence;
-    // otherwise that an international name is written in its xn-- form.
+    // otherwise XN_SENTENCE: a delimiter's look-alike typed as itself, else
+    // the name in its xn-- form (J225).
     if (read.why === "letter") {
       var lettered = fail("invalid")
       lettered.message = sourceErrorMessage("url_letter", { field: field }) + ". " + (urlHostWithheld(s) ? ENCODE_SENTENCE : XN_SENTENCE)
