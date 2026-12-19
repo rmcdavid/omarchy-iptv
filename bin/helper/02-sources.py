@@ -112,7 +112,12 @@ def _sanitize_url_input(value: Any, limit: int) -> str:
     mark (SR15), and the six ASCII whitespace characters plus NBSP off both
     ENDS (a trailing newline, a tab-indented line); then the cap in UTF-16
     units. The shared source-urls fixture holds both mirrors to it. The
-    edges are url_edges_off's, which the fetch verbs read a URL through."""
+    edges are url_edges_off's, which the fetch verbs read a URL through.
+
+    [2026-12-19, D-SRC-100 (J227): validate_source_url no longer reads
+    through this. A cap that drops a whole surrogate pair is no place to
+    measure from, so the validator measures url_edges_off's text first;
+    this stays the boundary rule's mirror of Model.sanitizeUrlInput.]"""
     return truncate_utf16(url_edges_off(value), limit)
 
 
@@ -705,7 +710,15 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
     cli = origin == "cli"
     # D-SRC-63 (R32a'''): the URL boundary rule deletes nothing inside the
     # text, so what sanitize_input used to rewrite is refused below instead.
-    value = _sanitize_url_input(text, MAX_SOURCE_URL + 1)
+    # D-SRC-100 (2026-12-19; the lead's call J227 under the owner's standing
+    # authority of 2026-11-09): the edged text is MEASURED before anything
+    # cuts it, as Model.validateSourceUrl measures it. It was cut at
+    # MAX_SOURCE_URL + 1 units first, and truncate_utf16 drops a whole
+    # surrogate pair that straddles the cut, so a 2,050-unit text ending in
+    # an astral character passed the length test and was accepted as its
+    # first 2,048 units: another address or another file, which
+    # `state source add` stored.
+    value = url_edges_off(text)
     if value == "":
         return _validation(False, "empty", "no source URL or path given")
     if utf16_length(value) > MAX_SOURCE_URL:
