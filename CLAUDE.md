@@ -1486,7 +1486,7 @@ requests and raise the batch.
      The lesson: a validator that accepts what the next reader cannot read
      is a second grammar, and that reader's refusal sentence is a sink.]**
      **[2026-12-18, D-SINK-133 (on dev, unreleased; the lead's calls J139
-     to J185 under the owner's standing authority of 2026-11-09): a reader
+     to J188 under the owner's standing authority of 2026-11-09): a reader
      that names a host of a source address for display asks the source
      validator itself and names none from text it refuses -- a host reader
      answers "", a source label `unknown source`, a derived label ""

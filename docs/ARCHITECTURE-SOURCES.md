@@ -769,7 +769,7 @@ or explicit removal." Every refusal on the network is unchanged.
     a corrected address added a new source beside the old record (D-SRC-87,
     fixed on dev by 14).
 38. The display readers ask the question the fetch asks (D-SINK-133, fixed
-    on dev 2026-12-18, the lead's calls J139 to J185). Every reader of a
+    on dev 2026-12-18, the lead's calls J139 to J188). Every reader of a
     source address -- the Sources row's host (`hostPortOf`,
     `host_port_of`), the derived label (`deriveLabel`, `derive_label`),
     `sourceLabel` and `hostOf`, the shown host (`sourceShownHost`,
@@ -792,10 +792,15 @@ or explicit removal." Every refusal on the network is unchanged.
     reads "" as a Sources row host (J141) and is withheld in free text
     where the reader refuses its authority (J147). Held by
     `tests/fixtures/refused-readers.json`, run by both suites.
-    [2026-12-19, the review and the lead's calls J175 to J185 under the
+    [2026-12-19, the review and the lead's calls J175 to J188 under the
     owner's standing authority of 2026-11-09: "No accepted address" was
     corrected to http; a typed `--url` led by U+FEFF is now read through
-    the validator's own edges (D-SINK-138); the inner readers each gated
+    the validator's own edges, taken exactly once, and one a second pass
+    would change (two or three marks, a mark after an edge space), which
+    both validators refuse, is refused before any request, naming no host
+    (D-SINK-138; J175 alone took the edges up to three times, so 04db250e
+    fetched such a text and cached it as `local file`, and J188 completes
+    it); the inner readers each gated
     reader reads through are held to their owners by a caller census in
     both suites (J176). Open beside it: D-SRC-95, a file URL whose decoded
     path starts with `//`, which both validators accept and normalize to

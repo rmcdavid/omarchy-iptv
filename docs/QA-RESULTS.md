@@ -47796,7 +47796,7 @@ crash journal read 6 before and after every heavy run.
 
 | Finding (lens) | Verdict | Call |
 |---|---|---|
-| A typed URL led by U+FEFF is fetched as its http source but cached as a local file, so play time skips D-SINK-101's lookup (parity F2) | confirmed, P3, pre-existing (v0.22.1 the same) | J175, D-SINK-138, fixed |
+| A typed URL led by U+FEFF is fetched as its http source but cached as a local file, so play time skips D-SINK-101's lookup (parity F2) | confirmed, P3, pre-existing (v0.22.1 the same) | J175, D-SINK-138, fixed (completed by J188, below) |
 | The ungated inner readers have no guard on their callers (callers F1) | confirmed, P4 (test gap) | J176, a caller census |
 | A user name before a slash look-alike and an encoded `@` prints in free text (tests F1) | confirmed, P3 as a test gap, the behaviour pre-existing | J177, rows; D-SINK-139 filed P4 |
 | The judged text's last `@` is pinned by no row (tests F2) | confirmed, P4 | J177, rows |
@@ -47826,7 +47826,15 @@ handed the mark on and `source_host` read the text through urllib as
 the validator's edges, one leading mark and then the edge space, and the
 validator's sanitizer, `url_from` (the argument and the environment) and
 `resolve_source` all read a URL through it: a join by call, so the
-validator's own behaviour is byte for byte what it was. The function sits
+validator's own behaviour is byte for byte what it was. [2026-12-19,
+corrected by the lead's call J188 under the owner's standing authority of
+2026-11-09: reading through it was not taking the edges once.
+`url_edges_off` is not idempotent, and `url_from`, `resolve_source` and the
+validator's sanitizer each took it, so a typed text that still opened with
+a mark after one pass -- two or three marks, a mark after an edge space --
+was fetched and cached as `local file`; the test's row "a mark after a
+space", equal to `_sanitize_url_input`, held exactly such a text. See
+"J188" below.] The function sits
 beside the validator's boundary in 02-sources.py, not in 03-io-playlist.py
 as the call named, so that the sanitizer can call it too. Not by making
 `source_host` read the validator's URL, which moves accepted digests.
@@ -48008,3 +48016,160 @@ python, the modules this round touches and their neighbours
 test_shown_text, test_redaction_cost, test_url_marks, test_source,
 test_epg_fold, test_harness_redact, test_state, test_fetch_url_edges),
 399 tests, OK.
+
+**After the fix lane: its recheck and the lead's calls J186 to J188
+(2026-12-19).** The recheck of the fix lane (branch `dsink133` at
+04db250e, its gate g92 green) found J176 to J185 and the records done
+right, and J175 done as worded but not as meant: one new defect, P3,
+folded into D-SINK-138. The lead took J186 to J188 at about 04:10 CST
+under the owner's standing authority of 2026-11-09; J186 (the node census
+reads the code-behinds and the QML as written, kept) and J187 (D-SRC-95,
+D-SRC-96 and D-SINK-136's look-alike refusal are one later validator
+round) change no code. A second fix lane did J188 on the same branch.
+Nothing ran on the owner's desktop, player or install, nothing was looked
+up (the servers on 127.0.0.1), and the crash journal read 6 before and
+after every heavy run.
+
+**J188, D-SINK-138 completed: the edges come off exactly once.**
+`url_edges_off` is not idempotent: a second pass takes a second mark. J175
+had `url_from`, `resolve_source` and the validator's `_sanitize_url_input`
+each take it, while `source_host`, `url_port`, `playlist_source` and
+`shown_source_host` read `url_from`'s once-edged text, so a typed URL that
+still opened with a mark after one pass was fetched as its http source and
+cached as `local file`. `url_edges_once` (bin/helper/02-sources.py, beside
+`url_edges_off`) takes the edges exactly once: `url_edges_off(text)` when
+a second pass would change nothing, and otherwise the text as typed. It is
+idempotent. `url_from` reads `--url` and $OMARCHY_IPTV_URL through it, and
+so does `resolve_source`, where on `url_from`'s output it is the identity;
+the validator's own pass inside `resolve_source` takes nothing more from a
+text it accepts. A text handed on as typed opens, once the validator has
+taken its edges, with a mark, which no scheme, path or `~` does, so both
+validators refuse it (`scheme` for these http URLs, `relative_path` where
+no `.` or `:` comes before the first `/`), and `resolve_source`, the first
+step of every fetch, answers it as `unsupported_scheme` before any
+request. The readers that name a host (`shown_source_host`,
+`source_host`) are handed that same text and, gated by the validator
+(J139), name none: the reply and the status file say `sourceHost` `""`.
+
+Two departures from the call's wording, each by its own rule. The call
+refuses in `url_from` and asks for a unit test that `url_from`'s output is
+a fixed point of `url_edges_off` for every row. `cmd_epg`
+(bin/helper/04-epg.py, a part outside this lane's files) reads `url_from`
+before its status block, so a refusal raised there would reach `main()`,
+whose reply carries no `sourceHost` and which writes no epg-status.json.
+Handed on as typed, the text is refused by the one gate every fetch passes,
+inside both verbs' blocks, with the validator's own answer, and
+`--now-only`, which reads no URL, answers from its cache as before. The
+unit test holds the rule instead: each row's output is a fixed point the
+validator answers on exactly as on the typed text, or the typed text
+unchanged, which both validators and `resolve_source` refuse. And
+`resolve_source` reads through `url_edges_once` rather than through
+nothing, so a direct caller's `~` behind an edge the validator takes is
+still expanded (D-SRC-76's tests/test_fetch_url_edges.py, unchanged and
+green); on every caller's text -- `fetch_bytes` from `cmd_playlist` and
+`fetch_window`, and `cmd_playlist` itself, each handing it `url_from`'s
+output -- it takes nothing.
+
+Each spelling of `http://127.0.0.1:PORT/list.m3u` (the playlist verb) and
+`/guide.xml` (the epg verb, `--force`), driven as a subprocess (`python3
+-I`) over a loopback server on 127.0.0.1 that counts requests, through
+`--url` and through $OMARCHY_IPTV_URL. The two channels and the two verbs
+gave the same answer and host on every tree; channels.json is (sourceHost,
+sourcePort, sourceLocal, count), and a loopback source is local.
+
+| Typed text | 97e960e3 | 04db250e | this head | both validators (cli and form, both mirrors) |
+|---|---|---|---|---|
+| the URL | ok, 127.0.0.1, 1 request; (127.0.0.1, its port, true, 2) | the same | the same | ok |
+| mark, URL | ok, `local file`, 1 request; (`local file`, null, true, 1) | equal to the URL's run | equal to the URL's run | ok |
+| mark, NBSP, URL, CR LF | ok, `local file`; (`local file`, null, true, 1) | equal to the URL's run | equal to the URL's run | ok |
+| two marks, URL | `unsupported_scheme`, `""`, 0 requests | ok, `local file`, 1 request; (`local file`, null, true, 1) | `unsupported_scheme`, `""`, 0 requests | `scheme` |
+| three marks, URL | `unsupported_scheme`, `""`, 0 | ok, `""`, 1; (`""`, null, true, 1) | `unsupported_scheme`, `""`, 0 | `scheme` |
+| space, mark, URL | ok, `local file`, 1; (`local file`, null, true, 1) | the same as 97e960e3 | `unsupported_scheme`, `""`, 0 | `scheme` |
+| mark, space, mark, URL | `unsupported_scheme`, `""`, 0 | ok, `local file`, 1; (`local file`, null, true, 1) | `unsupported_scheme`, `""`, 0 | `scheme` |
+| mark, NBSP, mark, URL | `unsupported_scheme`, `""`, 0 | ok, `local file`, 1; (`local file`, null, true, 1) | `unsupported_scheme`, `""`, 0 | `scheme` |
+| a mark in the path | `bad_url`, `""`, 0 | the same | the same | `invalid` |
+
+The host is the reply's and the status file's `sourceHost`, equal in
+every run. tests/test_helper.py `BomLedUrlTest` holds it, 9
+tests, each verb a subprocess over the suite's loopback server: the epg
+verb's reply, status file and window, with one mark and with a mark, NBSP
+and CR LF, equal the plain run's through both channels; every refused
+spelling above, in both verbs and both channels, answers the validators'
+own code (asserted against `validate_source_url` at both origins),
+`sourceHost` `""` in the reply and the status file, no `127.0.0.1` in
+either, no request (the server's request log empty), and no channels.json
+or window; over a cached window the epg refusal names no host, the cached
+window's included, says `stale`, and leaves the window as it was;
+`url_from`'s output for every row, through both branches, is a fixed point
+the validator answers on as on the typed text, or the typed text, refused
+by both validators and by `resolve_source` (`unsupported_scheme`, no host
+in the message), and `url_from` of its own output is itself; the rule is
+sound over 1,020 texts (up to three leading pieces of mark, space, NBSP
+and tab, and a trailing piece, around an http URL, an absolute path and a
+home path); both state readers keep for repair exactly the texts
+`url_from` hands on as typed, and a usable record's url is a fixed point.
+J175's `url_from` test is rewritten: two marks and a mark after a space
+are handed on as typed, and such a `--url` is not absent. Red: a git
+archive of 04db250e with the new file, 35 failures and 16 errors of 9
+tests (every second-pass spelling fetched in both verbs, `url_from`
+returned a mark, the state readers disagreed, `url_edges_once` absent);
+of 97e960e3, 20 failures and 14 errors (one mark cached as `local file`,
+space-mark fetched). Two sealed mutants of this head: `resolve_source`
+reading through `url_edges_off` again, 28 failures and 8 errors (two
+marks, space-mark, mark-space-mark and mark-NBSP-mark fetched in both
+verbs; three marks still refused, three passes away); `url_from` reading
+through `url_edges_off`, J175's form, 33 failures and 13 errors. This
+head: 9 tests, OK.
+
+Rule 15, every place the helper takes a typed or environment URL, and
+what each does with these spellings now:
+
+- The `playlist` verb, which is both the refresh and the source probe
+  (the shell hands the probe's URL in the environment, without
+  `--state-dir`): `url_from`, then `url_edges_once`. One mark is taken; a
+  second-pass spelling is refused at `resolve_source`, `unsupported_scheme`,
+  `sourceHost` `""`, no request.
+- The `epg` verb, the guide hint the playlist chose included (handed in
+  the same variable beside ORIGIN_ENV): the same. `--now-only` reads no
+  URL. For a provider's URL the D-SINK-82 list and attribute tests in
+  `fetch_bytes` run before `resolve_source` and refuse as `bad_url` or
+  pass the text on; no request either way.
+- `state source add` and `state source update` (`--url`, `--epg-url`):
+  `validate_source_url` itself, whose normalized `url` is stored. One mark
+  is taken; a second-pass spelling is refused as `scheme`. Cleared.
+- `logos` takes no URL (it reads channels.json). Cleared.
+- `player` `--url` (a raw stream address, `player_target`): stripped and
+  handed to the stream gate, which refuses a mark-led address whole
+  (`is_stream_url` False), as J175 found. Cleared.
+- `DestinationPolicy.from_environment` reads the shell's host, class and
+  port, and no URL. Cleared.
+- Both state readers: a stored `url` one mark leads is usable as the
+  validator's normalized form, with no mark, a fixed point; one led by two
+  marks, space-mark, mark-space-mark or mark-NBSP-mark is refused by
+  `normalize_source` and kept for repair (D-SRC-78), never fetched, and a
+  guide address of those shapes is kept beside its record, never fetched.
+  So no usable stored url starts with a mark after `normalize_state`, and
+  the readers and the new rule agree: what they keep for repair is what
+  `url_from` hands on as typed (the last test above).
+
+Pre-existing, not closed by J188, and proposed to the lead: the epg verb
+decides from its cached window before any validation. `needs_refetch`
+compares the window's `sourceKey` with `source_key(url)`, which hashes the
+text after Python's `strip()`, so a typed text whose stripped form keys a
+window is answered `ok` from the cache, naming the window's host, with no
+request and no validation: a U+2028 or U+0085 tail on the URL the window
+was fetched from (OBSERVED on 97e960e3, 04db250e and this head: ok,
+`fromCache` true, 0 requests), and on this head space-mark over a window
+that a helper before J175 wrote from a one-mark fetch (OBSERVED, the
+window written by 97e960e3). Nothing is fetched. The fix is in
+bin/helper/04-epg.py.
+
+Checks before the gate, on this tree: python (test_helper,
+test_refused_readers, test_shown_source_host, test_source, test_state,
+test_fetch_url_edges, test_playlist, test_url_marks, test_shown_text,
+test_epg_fold) 389 tests, OK (one skipped); test_host_citations 45, OK; node 4,578
+checks, 0 failures; every fast static guard green by name. Records
+corrected: the D-SINK-138 row, the D-SINK-133 row's bracket, the decisions
+log of 2026-12-18 (its title, J175's sentence, J186 to J188), this entry's
+table row and its J175 paragraph, docs/ARCHITECTURE-SOURCES.md item 38,
+and CLAUDE.md's call range (J139 to J188), each dated where its record is.
