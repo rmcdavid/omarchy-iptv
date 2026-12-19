@@ -51,6 +51,27 @@ def _validation(ok: bool, code: str, message: str, kind: str = "", url: str = ""
 _URL_EDGE_SPACE = URL_DELIMITER_CHARS + "\xa0"
 
 
+def url_edges_off(value: Any) -> str:
+    """The validator's own edges of a typed URL taken off, and nothing else:
+    one leading byte-order mark (SR15), then _URL_EDGE_SPACE off both ends.
+    _sanitize_url_input reads a URL through it, and so do the fetch verbs'
+    url_from and resolve_source, so the text the readers read is the text
+    the validator read.
+
+    D-SINK-138 (2026-12-19; the lead's call J175 under the owner's standing
+    authority of 2026-11-09): D-SRC-76 gave url_from and resolve_source the
+    _URL_EDGE_SPACE strip and left the byte-order mark the validator takes
+    first, so a typed `--url` or $OMARCHY_IPTV_URL that started with U+FEFF
+    was fetched as its http source while source_host read the text with the
+    mark as `local file`. channels.json then said `local file`, and play
+    time judged a remote playlist's channels as a local file's: D-SINK-101's
+    lookup was skipped."""
+    text = "" if value is None else str(value)
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    return text.strip(_URL_EDGE_SPACE)
+
+
 def _sanitize_url_input(value: Any, limit: int) -> str:
     """Model.sanitizeUrlInput, the boundary rule for a URL (D-SRC-63,
     R32a''', 2026-10-22): NOTHING inside the text is deleted. sanitize_input
@@ -61,11 +82,9 @@ def _sanitize_url_input(value: Any, limit: int) -> str:
     only refuse what reaches it. What is taken off: one leading byte-order
     mark (SR15), and the six ASCII whitespace characters plus NBSP off both
     ENDS (a trailing newline, a tab-indented line); then the cap in UTF-16
-    units. The shared source-urls fixture holds both mirrors to it."""
-    text = "" if value is None else str(value)
-    if text.startswith("\ufeff"):
-        text = text[1:]
-    return truncate_utf16(text.strip(_URL_EDGE_SPACE), limit)
+    units. The shared source-urls fixture holds both mirrors to it. The
+    edges are url_edges_off's, which the fetch verbs read a URL through."""
+    return truncate_utf16(url_edges_off(value), limit)
 
 
 def _validate_path(path: str) -> dict[str, Any]:

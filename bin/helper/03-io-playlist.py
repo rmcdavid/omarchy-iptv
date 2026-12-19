@@ -22,8 +22,10 @@ def resolve_source(url: str, label: str = "playlist") -> tuple[str, str]:
     with an information separator, U+0085 or a Unicode space at an end was
     fetched here while the validator, handed the same text by `state source
     add` or the guide's form, refuses it (D-SRC-63: refused, never
-    deleted)."""
-    value = (url or "").strip(_URL_EDGE_SPACE)
+    deleted). D-SINK-138: and the one leading byte-order mark the validator
+    takes first (url_edges_off), so a `~` behind it is expanded as the
+    validator would read it."""
+    value = url_edges_off(url or "")
     if value.startswith("~"):
         value = os.path.expanduser(value)
     result = validate_source_url(value)
@@ -1944,11 +1946,16 @@ def url_from(args: argparse.Namespace) -> str:
     """
     # D-SRC-76: the validator's edges and no more (resolve_source), so a
     # --url of nothing but those is absent, and anything else whitespace
-    # leaves at an end reaches the validator, which refuses it.
-    explicit = (getattr(args, "url", None) or "").strip(_URL_EDGE_SPACE)
+    # leaves at an end reaches the validator, which refuses it. D-SINK-138
+    # (2026-12-19): url_edges_off, which takes the validator's leading
+    # byte-order mark too, so the URL every reader of this verb reads --
+    # source_host for channels.json's `sourceHost`, url_port, the parse's
+    # playlist_source -- is the one the validator accepted and the fetch
+    # fetched.
+    explicit = url_edges_off(getattr(args, "url", None) or "")
     if explicit:
         return explicit
-    return (os.environ.get(URL_ENV) or "").strip(_URL_EDGE_SPACE)
+    return url_edges_off(os.environ.get(URL_ENV) or "")
 
 
 def cmd_playlist(args: argparse.Namespace) -> int:

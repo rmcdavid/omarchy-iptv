@@ -3,6 +3,7 @@
 Network tests talk to throw-away servers on 127.0.0.1 only, never the
 network.
 """
+import argparse
 import gzip
 import http.server
 import json
@@ -16,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 from helper_loader import load_helper
 
@@ -891,3 +893,90 @@ class BadUrlReplyNamesNoHostTest(unittest.TestCase):
         self.assertEqual(json.loads(status_text)["sourceHost"], "cdn.example.test")
         self.assertNotIn("SYNTHPW", completed.stdout + completed.stderr + status_text)
         self.assertNotEqual(calls, "0")
+
+
+class BomLedUrlTest(unittest.TestCase):
+    """D-SINK-138 (2026-12-19; the lead's call J175 under the owner's
+    standing authority of 2026-11-09): the validator takes one leading
+    byte-order mark off a URL (SR15) and url_from and resolve_source did
+    not, so a typed `--url` or $OMARCHY_IPTV_URL that started with U+FEFF
+    was fetched as its http source while source_host read the text with the
+    mark as `local file`. channels.json said `sourceHost` `local file` and
+    `sourcePort` null, so play time (cached_source) judged a remote
+    playlist's channels as a local file's and skipped D-SINK-101's lookup,
+    and the parse refused the playlist's own-port channel. Both readers now
+    go through url_edges_off, the validator's own edges. Over the suite's
+    loopback server (127.0.0.1, nothing looked up), the run with the mark
+    must equal the run without it. Red on 97e960e3: `local file`, null and
+    one channel where the plain run reads 127.0.0.1, its port and two."""
+
+    BOM = chr(0xFEFF)
+
+    @staticmethod
+    def serve_two_channels(handler):
+        # One channel on the playlist's own host and port, which a loopback
+        # playlist may list (D-SINK-40), and one elsewhere, never looked up.
+        port = handler.server.server_address[1]
+        body = ("#EXTM3U\n#EXTINF:-1,Own port\nhttp://127.0.0.1:%d/live/1.ts\n"
+                "#EXTINF:-1,Elsewhere\nhttp://stream.example.test/x.m3u8\n" % port).encode("ascii")
+        handler.send_response(200)
+        handler.send_header("Content-Type", "audio/x-mpegurl")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+
+    def setUp(self):
+        self.server = LocalHttp({"/list.m3u": self.serve_two_channels})
+        self.addCleanup(self.server.close)
+
+    def fetch(self, url, through):
+        with tempfile.TemporaryDirectory() as tmp:
+            if through == "argv":
+                code, reply, _ = run("playlist", "--url", url, "--cache-dir", tmp)
+            else:
+                code, reply, _ = run("playlist", "--cache-dir", tmp, env={"OMARCHY_IPTV_URL": url})
+            folder = pathlib.Path(tmp)
+            status = json.loads((folder / "playlist-status.json").read_text(encoding="utf-8"))
+            written = json.loads((folder / "channels.json").read_text(encoding="utf-8"))
+        for doc in (reply, status):
+            doc.pop("fetchedAt", None)
+            doc.pop("durationMs", None)
+        written.pop("generatedAt", None)
+        return code, reply, status, written
+
+    def test_a_mark_led_url_reads_as_the_url_without_it(self):
+        url = self.server.url("/list.m3u")
+        for through in ("argv", "environment"):
+            with self.subTest(through=through):
+                plain = self.fetch(url, through)
+                # The plain run is what the comparison means: it names the
+                # loopback host and port and keeps both channels.
+                self.assertEqual(plain[0], 0)
+                self.assertEqual(plain[1]["sourceHost"], "127.0.0.1")
+                self.assertEqual((plain[3]["sourceHost"], plain[3]["sourcePort"], plain[3]["count"]),
+                                 ("127.0.0.1", self.server.port, 2))
+                self.assertEqual(self.fetch(self.BOM + url, through), plain)
+
+    def test_url_from_takes_exactly_the_validator_s_edges_on_both_branches(self):
+        url = "http://h.test/a.m3u"
+        bom = self.BOM
+        ns = argparse.Namespace
+        with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": bom + " " + url + "\n"}):
+            self.assertEqual(helper.url_from(ns(url=bom + url)), url)
+            self.assertEqual(helper.url_from(ns(url="")), url)
+            # A --url of nothing but the validator's edges is absent.
+            self.assertEqual(helper.url_from(ns(url=bom + " \t")), url)
+        with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": bom + url}):
+            self.assertEqual(helper.url_from(ns(url="")), url)
+        # One mark, and only where it opens the text: what the validator
+        # leaves, url_from leaves, for the validator to refuse.
+        for raw, want in ((bom + bom + url, bom + url), (" " + bom + url, bom + url),
+                          (bom + chr(0xA0) + url + "\r\n", url), (url + bom, url + bom)):
+            with self.subTest(raw=ascii(raw)):
+                self.assertEqual(helper.url_from(ns(url=raw)), want)
+                self.assertEqual(helper.url_from(ns(url=raw)), helper._sanitize_url_input(raw, 10 ** 6))
+
+    def test_resolve_source_reads_a_home_path_behind_the_mark(self):
+        # The validator reads `~/tv/a.m3u` behind the mark; resolve_source
+        # expands a leading `~` only once the mark is off.
+        self.assertEqual(helper.resolve_source(self.BOM + "~/tv/a.m3u"), ("file", os.path.expanduser("~/tv/a.m3u")))
