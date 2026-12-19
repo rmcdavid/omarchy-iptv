@@ -81,6 +81,19 @@ function normalizeSourceRecord(raw) {
   if (!isSourceKey(key) || url === "" || url.length > MAX_SOURCE_URL || hasControlChars(url)) return null
   var pv = validateSourceUrl(url, { origin: "cli" })
   if (!pv.ok) return null
+  // D-SRC-97 (2026-12-19; the lead's call J203 under the owner's standing
+  // authority of 2026-11-09): a stored source of the file kind whose stored
+  // text the gate's own edge pass changes (sanitizeUrlInput: one leading
+  // byte-order mark, then the six ASCII whitespace characters and NBSP off
+  // both ends) names a file the gate does not read: 0.22.x's form stored
+  // `file:///srv/c.m3u%20` as `/srv/c.m3u `, and this reader then read it
+  // as `/srv/c.m3u`, another file, and dropped a record that named
+  // `/srv/c.m3u` as its duplicate. It is kept for repair instead
+  // (repairSourceRecord), never fetched, written back as stored. A spelling
+  // this reader reads as the same file -- `file:///srv/a.m3u`, a host the
+  // file scheme drops, an encoded letter, a query -- has no edge, and stays
+  // usable. The helper's normalize_source asks the same.
+  if (pv.kind === "file" && sanitizeUrlInput(url, MAX_SOURCE_URL) !== url) return null
   url = pv.url
   var kind = pv.kind
   // D-SRC-78 (2026-12-12): a stored guide address a validator refuses is

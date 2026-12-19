@@ -6319,30 +6319,29 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       DIGESTED.forEach(k => { got[k] = crypto.createHash("sha256").update(JSON.stringify(outs[k])).digest("hex") })
       return [outs.warns.length, got]
     }, [F.acceptedDigest.count, F.acceptedDigest.js])
-  // J179 (2026-12-19; the lead's call under the owner's standing authority
-  // of 2026-11-09): one named exception, D-SRC-95 (P3, open) -- a file URL
-  // whose decoded path starts with `//` normalizes to text the cli gate
-  // refuses. The excepted addresses must be exactly the fixture's rows whose
-  // note opens with D-SRC-95, so the check is red the day that is fixed and
-  // the exception is left standing, and red on any other refusal.
-  checkCall("D-SINK-133 (J153): every address tests/fixtures/source-urls.json accepts, under either origin and either field, the cli gate the readers ask accepts once normalized, but for D-SRC-95's named rows",
+  // J209 (2026-12-19, the validator round; the lead's call under the
+  // owner's standing authority of 2026-11-09): the cli gate reads every
+  // accepted address back as ITSELF, with no exception. J179's named
+  // exception, D-SRC-95's four rows, is gone with the fix, and so is
+  // D-SRC-97's shape (a path ending in an encoded space, which the gate
+  // accepted as another file and the old check could not see). Red on
+  // e62b0843 for both. The floor is the count on the validator round's tree.
+  const J153_ACCEPTED_FLOOR = 526
+  checkCall("D-SINK-133 (J153, J209): every address tests/fixtures/source-urls.json accepts, under either origin and either field, the cli gate the readers ask reads back as itself",
     () => {
       const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8"))
-      const named = cases.filter(c => String(c.note || "").startsWith("D-SRC-95")).map(c => c.input).sort()
       let accepted = 0
-      const bad = [], excepted = new Set()
+      const bad = []
       cases.map(c => c.input).forEach(u => [{ origin: "form" }, { origin: "cli" }, { origin: "form", kind: "epg" }, { origin: "cli", kind: "epg" }].forEach(o => {
         const v = M.validateSourceUrl(u, o)
         // An empty guide address is accepted as "no guide" and names nothing.
         if (!v.ok || v.url === "") return
         accepted++
-        if (M.validateSourceUrl(v.url, { origin: "cli" }).ok) return
-        if (named.indexOf(u) !== -1) excepted.add(u)
-        else bad.push([u, o])
+        const again = M.validateSourceUrl(v.url, { origin: "cli" })
+        if (!again.ok || again.url !== v.url) bad.push([u, o, again.ok ? again.url : again.code])
       }))
-      return [accepted >= 400, bad, [...excepted].sort(), named.length]
-    }, [true, [], JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8"))
-      .filter(c => String(c.note || "").startsWith("D-SRC-95")).map(c => c.input).sort(), 4])
+      return [accepted >= J153_ACCEPTED_FLOOR, bad]
+    }, [true, []])
   // D-SINK-133 (2026-12-19; the lead's call J176 under the owner's standing
   // authority of 2026-11-09): the caller census of the ungated inner readers.
   // J142 asked for an UNEXPORTED inner reader, which the part convention
@@ -10419,6 +10418,21 @@ checkCall("D-SINK-115, D-SINK-116, D-SINK-117, D-SRC-78: Model.parseState keeps 
   const valid = c.as === "valid", usable = c.epgKept === true
   return [c.url.slice(0, 50), valid, valid ? c.url : "", valid ? usable : null, valid ? null : [c.url, c.epgUrl || ""], valid ? (usable ? "" : (c.epgUrl || "")) : null]
 }))
+// D-SRC-97 (2026-12-19, the validator round; the lead's call J203 under the
+// owner's standing authority of 2026-11-09): a stored source of the file
+// kind whose stored text the gate's own edge pass changes is kept for repair
+// and written back as stored, so the record naming the right file is never
+// the one dropped as a duplicate; a spelling read as the same file stays
+// usable, and an http address is not judged by it. tests/test_host_grammar.py
+// runs the same `fileEdgeStates` through normalize_state. Red on e62b0843.
+checkCall("D-SRC-97 (J203): a stored file path the gate would read as another file is kept for repair and written back as stored; the same file's other spellings stay usable", () =>
+  GRAMMAR.fileEdgeStates.map(c => {
+    const records = c.sources.map(([key, url]) => ({ key: key, url: url, epgUrl: "", kind: url.indexOf("http") === 0 ? "http" : "file",
+      label: "", labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 0, channelCount: 0, groupCount: 0 }))
+    const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: "sources", favorites: [], recents: [], savedSearches: [], hiddenGroups: [], sources: records }))
+    const written = JSON.parse(Model.stateFileText(st)).sources
+    return [c.name, st.sources.map(r => [r.key, r.url]), (st.repairSources || []).map(r => [r.key, r.url]), written.map(r => [r.key, r.url])]
+  }), GRAMMAR.fileEdgeStates.map(c => [c.name, c.usable, c.repair, c.usable.concat(c.repair)]))
 checkCall("D-SINK-88 (the review of 95f1bb9): a name the codec hands on holding `=` because B.2 keeps it from composing with U+0338 is refused, though its NFKC holds no `=`", () => {
   const seq = String.fromCharCode(0x345, 0x338)
   const names = [0x207c, 0x208c, 0xfe66, 0xff1d].map(c => "h" + String.fromCharCode(c) + seq + ".test")

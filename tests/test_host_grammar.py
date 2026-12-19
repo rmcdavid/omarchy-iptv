@@ -456,6 +456,33 @@ class StateReaderTest(unittest.TestCase):
         self.assertEqual(got, want)
 
 
+    def test_d_src_97_a_stored_path_the_gate_reads_as_another_file_is_kept_for_repair(self):
+        """D-SRC-97 (2026-12-19, the validator round; the lead's call J203
+        under the owner's standing authority of 2026-11-09): a stored source
+        of the file kind whose stored text the validator's own edge pass
+        changes is kept for repair and written back as stored, so the
+        record that names the right file is never the one dropped as a
+        duplicate; a spelling read as the same file stays usable, and an
+        http address is not judged by it. `fileEdgeStates`, which
+        tests/Model.test.js runs through parseState and stateFileText. Red
+        on e62b0843, which read `/srv/c.m3u ` as `/srv/c.m3u` and dropped
+        the record beside it that named `/srv/c.m3u`."""
+        import contextlib
+        import io
+        got, want = [], []
+        for case in FIXTURE["fileEdgeStates"]:
+            records = [{"key": key, "url": url, "epgUrl": "", "kind": "http" if url.startswith("http") else "file",
+                        "label": "", "labelCustom": False, "origin": "cli", "addedAt": 1, "lastUsed": 1,
+                        "fetchedAt": 0, "channelCount": 0, "groupCount": 0} for key, url in case["sources"]]
+            with contextlib.redirect_stderr(io.StringIO()):
+                state = helper.normalize_state({"version": 2, "cacheLayout": "sources", "sources": records})
+            written = helper.state_as_written(state)
+            got.append((case["name"], [[r["key"], r["url"]] for r in state["sources"]],
+                        [[r["key"], r["url"]] for r in state.get("repairSources", [])],
+                        [[r["key"], r["url"]] for r in written["sources"]]))
+            want.append((case["name"], case["usable"], case["repair"], case["usable"] + case["repair"]))
+        self.assertEqual(got, want)
+
 def corpus():
     """The differential's addresses: each seed's share of corpusSize built
     from the atoms (one optional insert, in the user information, the host,
@@ -665,6 +692,89 @@ class DifferentialTest(unittest.TestCase):
             if form[0] and again != form:
                 wrong.append((ascii(self.urls[i][:70]), "stored", again))
         self.assertEqual((len(chosen) >= 1000, len(wrong), wrong[:6]), (True, 0, []))
+
+
+def file_corpus():
+    """F-HARNESS-161 (2026-12-19, the validator round): the differential's
+    file addresses, which it never held until then: `file://` + each of
+    `atoms.fileAuthorities` + `/` or nothing + one or two of
+    `atoms.filePieces`; and D-SRC-96's four shapes (`file:///a?b<c>c`,
+    `file:///a#b<c>/c`, `file:///h<c>#x/a`, `file:///a<c>b?c`) for every
+    code point either engine reads as a line terminator or whitespace:
+    str.splitlines's, the reader's space union (URL_SPACE_CHARS) and
+    U+FEFF, which JavaScript's \\s holds. Deterministic."""
+    atoms = FIXTURE["atoms"]
+    out = []
+    pieces = atoms["filePieces"]
+    tails = pieces + [a + b for a in pieces for b in pieces]
+    for authority in atoms["fileAuthorities"]:
+        for lead in ("/", ""):
+            for tail in tails:
+                out.append("file://" + authority + lead + tail)
+    breaks = {code for code in range(0x110000)
+              if not 0xD800 <= code <= 0xDFFF and len(("a" + chr(code) + "b").splitlines()) > 1}
+    breaks |= {ord(ch) for ch in helper.URL_SPACE_CHARS} | {0xFEFF}
+    for code in sorted(breaks):
+        c = chr(code)
+        out += ["file:///a?b" + c + "c", "file:///a#b" + c + "/c", "file:///h" + c + "#x/a", "file:///a" + c + "b?c"]
+    return list(dict.fromkeys(out))
+
+
+FILE_NODE_SCRIPT = (
+    'const M=require(process.env.HOST_GRAMMAR_MODEL);'
+    'const urls=JSON.parse(require("fs").readFileSync(0,"utf8"));'
+    'const v=r=>[r.ok,r.code,r.url,r.host];'
+    'const again=r=>r.ok?v(M.validateSourceUrl(r.url,{origin:"cli"})):null;'
+    'process.stdout.write(JSON.stringify(urls.map(u=>{'
+    'const f=M.validateSourceUrl(u),c=M.validateSourceUrl(u,{origin:"cli"});'
+    'return [v(f),v(c),again(f),again(c)]})))')
+
+
+class FileDifferentialTest(unittest.TestCase):
+    """F-HARNESS-161, D-SRC-95, D-SRC-96, D-SRC-97 (2026-12-19, the
+    validator round; the lead's calls J202 to J204 under the owner's
+    standing authority of 2026-11-09): both validators' file branches over
+    file_corpus(), held equal at each origin, and every address either
+    accepts read back as itself by the cli gate a state reader and the
+    fetch ask. Red on e62b0843: the four-slash and encoded-slash paths, the
+    paths ending in a space or a no-break space, and the model's cut after
+    a line terminator."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.urls = file_corpus()
+        cls.helper = []
+        for url in cls.urls:
+            form = helper.validate_source_url(url, "form")
+            cli = helper.validate_source_url(url, "cli")
+            cls.helper.append([verdict(form), verdict(cli),
+                               verdict(helper.validate_source_url(form["url"], "cli")) if form["ok"] else None,
+                               verdict(helper.validate_source_url(cli["url"], "cli")) if cli["ok"] else None])
+        model = os.environ.get("HOST_GRAMMAR_MODEL") or str(ROOT / "Model.mjs")
+        done = subprocess.run(["node", "-e", FILE_NODE_SCRIPT], input=json.dumps(cls.urls), capture_output=True,
+                              text=True, cwd=ROOT, timeout=300, env=dict(os.environ, HOST_GRAMMAR_MODEL=model))
+        if done.returncode != 0:
+            raise AssertionError(done.stderr[-800:])
+        cls.node = json.loads(done.stdout)
+
+    def test_the_corpus_is_the_size_it_says(self):
+        accepted = sum(1 for h in self.helper if h[0][0] or h[1][0])
+        self.assertEqual((len(self.urls) > 5000, accepted > 1000), (True, True), (len(self.urls), accepted))
+
+    def test_both_validators_answer_alike_at_each_origin(self):
+        wrong = [(ascii(url[:70]), origin, mine, theirs)
+                 for url, h, n in zip(self.urls, self.helper, self.node)
+                 for origin, mine, theirs in (("form", h[0], n[0]), ("cli", h[1], n[1])) if mine != theirs]
+        self.assertEqual((len(wrong), wrong[:6]), (0, []))
+
+    def test_every_address_either_accepts_reads_back_as_itself(self):
+        wrong = []
+        for url, h, n in zip(self.urls, self.helper, self.node):
+            for mirror, row in (("helper", h), ("node", n)):
+                for origin, first, again in (("form", row[0], row[2]), ("cli", row[1], row[3])):
+                    if first[0] and (not again[0] or again[2] != first[2]):
+                        wrong.append((ascii(url[:70]), mirror, origin, again[1] if not again[0] else ascii(again[2])))
+        self.assertEqual((len(wrong), wrong[:6]), (0, []))
 
 
 PROVIDER = json.loads((ROOT / "tests" / "fixtures" / "provider-hosts.json").read_text(encoding="ascii"))

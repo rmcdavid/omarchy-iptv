@@ -39,6 +39,9 @@ FIXTURE = json.loads((ROOT / "tests" / "fixtures" / "refused-readers.json").read
 SOURCE_READERS = ("host_port_of", "derive_label", "derive_label_file_kind", "source_host", "shown_source_host", "memory_refusal")
 DIGESTED = ("host_port_of", "derive_label", "source_host", "shown_source_host", "redact", "shown_text", "memory_refusal", "warns",
             "clean_detail")
+# J209 (2026-12-19, the validator round): the J153 fixed point's floor, the
+# count of accepted (address, origin) pairs on the validator round's tree.
+J153_ACCEPTED_FLOOR = 263
 FAKE = re.compile("[qzQZ]")
 DELIMITERS = re.compile("[\t\n\x0b\x0c\r ]")
 
@@ -180,38 +183,34 @@ class RefusedReadersTest(unittest.TestCase):
         self.assertEqual(count, FIXTURE["acceptedDigest"]["count"])
         self.assertEqual(digest, FIXTURE["acceptedDigest"]["py"])
 
-    def test_j153_the_cli_gate_accepts_every_address_the_validator_accepts_once_normalized(self):
+    def test_j153_the_cli_gate_reads_every_address_the_validator_accepts_back_as_itself(self):
         """Every address tests/fixtures/source-urls.json accepts under either
         origin, the cli gate the readers ask accepts once normalized: a stored
         or hinted address is never refused by the gate a reader asks.
 
-        J179 (2026-12-19; the lead's call under the owner's standing
-        authority of 2026-11-09): one named exception, D-SRC-95 (P3, open)
-        -- a file URL whose decoded path starts with `//` normalizes to text
-        the cli gate refuses. The excepted addresses must be exactly the
-        fixture's rows whose note opens with D-SRC-95, so the test is red
-        the day that is fixed and the exception is left standing, and red
-        on any other refusal."""
+        J209 (2026-12-19, the validator round; the lead's call under the
+        owner's standing authority of 2026-11-09): and it reads it back as
+        ITSELF, with no exception. J179's named exception, D-SRC-95's four
+        rows (a file URL whose decoded path starts with `//`, normalized to
+        text the gate refuses), is gone with the fix, and so is D-SRC-97's
+        shape (a path ending in an encoded space, normalized to text the
+        gate reads as another file), which the old check could not see
+        because the gate accepted it. Red on e62b0843 for both. The floor is
+        the count on the validator round's tree."""
         cases = json.loads((ROOT / "tests" / "fixtures" / "source-urls.json").read_text(encoding="utf-8"))
-        named = sorted(c["input"] for c in cases if str(c.get("note", "")).startswith("D-SRC-95"))
         accepted = 0
         bad = []
-        excepted = set()
         for text in (c["input"] for c in cases):
             for origin in ("form", "cli"):
                 checked = helper.validate_source_url(text, origin=origin)
                 if not checked["ok"] or checked["url"] == "":
                     continue
                 accepted += 1
-                if helper.validate_source_url(checked["url"], origin="cli")["ok"]:
-                    continue
-                if text in named:
-                    excepted.add(text)
-                else:
-                    bad.append((ascii(text), origin))
-        self.assertGreaterEqual(accepted, 200)
+                again = helper.validate_source_url(checked["url"], origin="cli")
+                if not again["ok"] or again["url"] != checked["url"]:
+                    bad.append((ascii(text), origin, again["code"] if not again["ok"] else ascii(again["url"])))
+        self.assertGreaterEqual(accepted, J153_ACCEPTED_FLOOR)
         self.assertEqual(bad, [])
-        self.assertEqual((sorted(excepted), len(named)), (named, 4))
 
     def test_j176_only_the_gated_readers_read_the_ungated_ones(self):
         """J176 (2026-12-19; the lead's call under the owner's standing

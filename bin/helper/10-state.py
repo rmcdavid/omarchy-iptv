@@ -284,6 +284,19 @@ def normalize_source(raw: Any) -> dict[str, Any] | None:
     playlist = validate_source_url(url, origin="cli")
     if not playlist["ok"]:
         return None
+    # D-SRC-97 (2026-12-19; the lead's call J203 under the owner's standing
+    # authority of 2026-11-09): a stored source of the file kind whose
+    # stored text the validator's own edge pass changes (url_edges_off: one
+    # leading byte-order mark, then _URL_EDGE_SPACE off both ends) names a
+    # file the validator does not read: 0.22.x stored
+    # `file:///srv/c.m3u%20` as `/srv/c.m3u `, and this reader read it as
+    # `/srv/c.m3u`, another file, dropping a record that named `/srv/c.m3u`
+    # as its duplicate. It is kept for repair instead (repair_source),
+    # never fetched, written back as stored. A spelling read as the same
+    # file has no edge and stays usable. Model.normalizeSourceRecord asks
+    # the same.
+    if playlist["kind"] == "file" and url_edges_off(url) != url:
+        return None
     guide = guide_address_verdict(stored_guide_text(raw))
     fields = stored_record_fields(raw)
     record = {

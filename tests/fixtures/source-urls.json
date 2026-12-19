@@ -1131,39 +1131,27 @@
  },
  {
   "input": "file:////srv/share/a.m3u",
-  "ok": true,
-  "kind": "file",
-  "url": "//srv/share/a.m3u",
-  "host": "",
-  "key": "3bb0c951",
-  "note": "D-SRC-95 (P3, open): a file URL whose decoded path starts with `//` is accepted and normalized to text the cli validator refuses (code scheme), the one named exception to J153's check"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-95 (fixed 2026-12-19): a file URL whose decoded path starts with `//` was accepted and normalized to text the cli gate refuses (code scheme); refused now, because the path does not read back as itself"
  },
  {
   "input": "file://host//a.m3u",
-  "ok": true,
-  "kind": "file",
-  "url": "//a.m3u",
-  "host": "",
-  "key": "baf144b3",
-  "note": "D-SRC-95 (P3, open): the same through a host the file scheme drops"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-95 (fixed 2026-12-19): the same through a host the file scheme drops was accepted and normalized to text the cli gate refuses (code scheme); refused now, because the path does not read back as itself"
  },
  {
   "input": "file:///%2Fsrv/a.m3u",
-  "ok": true,
-  "kind": "file",
-  "url": "//srv/a.m3u",
-  "host": "",
-  "key": "eb546fa1",
-  "note": "D-SRC-95 (P3, open): the same through an encoded slash the path decodes"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-95 (fixed 2026-12-19): the same through an encoded slash the path decodes was accepted and normalized to text the cli gate refuses (code scheme); refused now, because the path does not read back as itself"
  },
  {
   "input": "file://localhost//srv/a.m3u",
-  "ok": true,
-  "kind": "file",
-  "url": "//srv/a.m3u",
-  "host": "",
-  "key": "eb546fa1",
-  "note": "D-SRC-95 (P3, open): the same through localhost"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-95 (fixed 2026-12-19): the same through localhost was accepted and normalized to text the cli gate refuses (code scheme); refused now, because the path does not read back as itself"
  },
  {
   "input": "http://h.test/a\u2029b",
@@ -2872,5 +2860,75 @@
   "code": "invalid",
   "origin": "cli",
   "note": "D-SRC-96 (fixed 2026-12-19): the model cut at the first `?` or `#` after the LAST line terminator and the helper at the first; both now cut at the first: an authority whose `?`-free run would end after a line separator is no path"
+ },
+ {
+  "input": "file:///%2F%2Fsrv/a.m3u",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-95 (fixed 2026-12-19): two encoded slashes after the third decode to a path starting `//`"
+ },
+ {
+  "input": "file:///srv/a.m3u%20",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-97 (fixed 2026-12-19): a path ending in an encoded space was saved as `/srv/a.m3u ` and read back as `/srv/a.m3u`, another file"
+ },
+ {
+  "input": "file:///srv/a.m3u%C2%A0",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-97 (fixed 2026-12-19): the same with an encoded no-break space"
+ },
+ {
+  "input": "file:///srv/a.m3u%20?x",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-97 (fixed 2026-12-19): the same before a query"
+ },
+ {
+  "input": "file:///srv/a.m3u%20#x",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SRC-97 (fixed 2026-12-19): the same before a fragment"
+ },
+ {
+  "input": "file:///srv/a.m3u%20",
+  "ok": false,
+  "code": "invalid",
+  "origin": "cli",
+  "note": "D-SRC-97 (fixed 2026-12-19): the same from the command line"
+ },
+ {
+  "input": "file:///proc/x%20",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-97 (fixed 2026-12-19): a path under /proc is refused as unsafe_path first: the read-back is asked after the path rule"
+ },
+ {
+  "input": "file:///srv//tv/a.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv//tv/a.m3u",
+  "host": "",
+  "key": "1331ce1a",
+  "note": "D-SRC-97 (fixed 2026-12-19): a `//` inside the path reads back as itself and is accepted"
+ },
+ {
+  "input": "file:///srv/a.m3u%E3%80%80",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a.m3u\u3000",
+  "host": "",
+  "key": "c4bb892b",
+  "note": "D-SRC-97 (fixed 2026-12-19): an ideographic space at the end is no edge the gate takes, so the path reads back as itself"
+ },
+ {
+  "input": "file:///srv/a%20b.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "/srv/a b.m3u",
+  "host": "",
+  "key": "157b33c0",
+  "note": "D-SRC-97 (fixed 2026-12-19): a space inside the path reads back as itself"
  }
 ]

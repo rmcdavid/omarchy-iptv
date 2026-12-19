@@ -1078,7 +1078,19 @@ function validateSourceUrl(text, opts) {
     var decoded
     try { decoded = decodeURIComponent(after.substring(slash)) } catch (e) { return invalid() }
     if (decoded.charAt(0) !== "/") return invalid()
-    return filePath(decoded)
+    // D-SRC-95, D-SRC-97 (2026-12-19; the lead's call J202 under the
+    // owner's standing authority of 2026-11-09): a stored file source is its
+    // decoded path, which the state readers and the fetch read back through
+    // this validator at origin cli; accept only a path that reads back as
+    // itself. A path starting `//` read back as text the gate refuses
+    // (`scheme`), and one ending in a space or a no-break space as another
+    // file, its edge taken. Asked after filePath, so `unsafe_path` keeps its
+    // order; the helper's validate_source_url asks the same.
+    var checked = filePath(decoded)
+    if (!checked.ok) return checked
+    var again = validateSourceUrl(checked.url, { origin: "cli" })
+    if (!again.ok || again.url !== checked.url) return invalid()
+    return checked
   }
   // The `file` branch is above; the other schemes are SOURCE_URL_SCHEMES's.
   if (SOURCE_URL_SCHEMES.indexOf(scheme) === -1) return fail("scheme")

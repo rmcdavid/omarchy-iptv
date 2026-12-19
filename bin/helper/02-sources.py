@@ -561,7 +561,21 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
             return _validation(False, "invalid", "file URL path is not valid UTF-8")
         if not path.startswith("/"):
             return _validation(False, "invalid", "file URL path is not absolute")
-        return _validate_path(path)
+        # D-SRC-95, D-SRC-97 (2026-12-19; the lead's call J202 under the
+        # owner's standing authority of 2026-11-09): a stored file source is
+        # its decoded path, which the state readers and the fetch read back
+        # through this validator at origin cli; accept only a path that reads
+        # back as itself. A path starting `//` read back as text the gate
+        # refuses (`scheme`), and one ending in a space or a no-break space
+        # as another file, its edge taken. Asked after _validate_path, so
+        # `unsafe_path` keeps its order; Model.validateSourceUrl asks the same.
+        checked = _validate_path(path)
+        if not checked["ok"]:
+            return checked
+        again = validate_source_url(checked["url"], "cli")
+        if not again["ok"] or again["url"] != checked["url"]:
+            return _validation(False, "invalid", "file URL path cannot be saved as written: it starts with // or ends in a space")
+        return checked
     if scheme not in ("http", "https"):
         return _validation(False, "scheme", "unsupported source scheme%s (use http, https or an absolute path)" % scheme_phrase(scheme))
     if not rest.startswith("//"):

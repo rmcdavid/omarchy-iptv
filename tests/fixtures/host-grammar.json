@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache. [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0; the lead's call J45 under the owner's standing authority of 2026-11-09, which REPLACES the owner's acceptances of the drop of 2026-11-09, 2026-11-16 and 2026-11-17 and the lead's DL1 to DL3): no `stateReaders` row is dropped or cleared any more. `kept` is replaced by `as`: `valid` (the record is usable, in `sources`) or `repair` (kept for repair in `repairSources`, its url and guide url exactly as stored); `epgKept` still says whether a valid record's guide url is usable, and one that is not is kept beside it as `epgUrlKept`, exactly as stored. The notes below that say dropped or cleared record what the decision they name did.]",
+ "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache. [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0; the lead's call J45 under the owner's standing authority of 2026-11-09, which REPLACES the owner's acceptances of the drop of 2026-11-09, 2026-11-16 and 2026-11-17 and the lead's DL1 to DL3): no `stateReaders` row is dropped or cleared any more. `kept` is replaced by `as`: `valid` (the record is usable, in `sources`) or `repair` (kept for repair in `repairSources`, its url and guide url exactly as stored); `epgKept` still says whether a valid record's guide url is usable, and one that is not is kept beside it as `epgUrlKept`, exactly as stored. The notes below that say dropped or cleared record what the decision they name did.] [2026-12-19, the validator round (D-SRC-95, D-SRC-96, D-SRC-97, F-HARNESS-161; the lead's calls J202 to J204 and J209 under the owner's standing authority of 2026-11-09): `atoms.fileAuthorities` and `atoms.filePieces` build the differential's file addresses, `file://` + an authority + `/` or nothing + one or two pieces, beside the http corpus: both validators answer alike at each origin, and every address either accepts reads back as itself through the cli gate. The pieces are the shapes the file branch decodes or cuts: slashes plain and encoded, spaces and no-break spaces plain and encoded, the byte-order mark, `?` and `#` plain and encoded, the line separators, `~`, dot segments, an encoded tab, the ideographic space and U+0085. `fileEdgeStates` are stored sources (key, url) both state readers load and write back: a file-kind source whose stored text the gate's own edge pass changes is kept for repair, written back as stored, and a spelling the readers read as the same file stays usable; `usable` and `repair` list (key, url) in the order each reader holds them.]",
  "tables": {
   "delimiterFolds": [
    "2047",
@@ -2714,6 +2714,39 @@
    "abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.abcdefg.cdn.test",
    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.test",
    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.test"
+  ],
+  "fileAuthorities": [
+   "",
+   "localhost",
+   "host",
+   "u:p@h.test",
+   "HOST"
+  ],
+  "filePieces": [
+   "/",
+   "%2F",
+   "%2f",
+   " ",
+   "%20",
+   "%C2%A0",
+   "\u00a0",
+   "%EF%BB%BF",
+   "\ufeff",
+   "?q",
+   "#f",
+   "%3F",
+   "%23",
+   "\u2028",
+   "\u2029",
+   "%E2%80%A8",
+   "~",
+   ".",
+   "..",
+   "a",
+   "%09",
+   "\u3000",
+   "%E3%80%80",
+   "\u0085"
   ]
  },
  "seeds": [
@@ -2916,5 +2949,138 @@
   "http://127.0.0.1./1.ts",
   "rtsp://192.168.1.9.:554/live",
   "http://qqqqqq:zzzzzz@93.184.216.34./1.ts"
+ ],
+ "fileEdgeStates": [
+  {
+   "name": "an edged path first, the exact path second",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "/srv/c.m3u "
+    ],
+    [
+     "bbbbbbbb",
+     "/srv/c.m3u"
+    ]
+   ],
+   "usable": [
+    [
+     "bbbbbbbb",
+     "/srv/c.m3u"
+    ]
+   ],
+   "repair": [
+    [
+     "aaaaaaaa",
+     "/srv/c.m3u "
+    ]
+   ]
+  },
+  {
+   "name": "the exact path first, the edged path second",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "/srv/d.m3u"
+    ],
+    [
+     "bbbbbbbb",
+     "/srv/d.m3u\u00a0"
+    ]
+   ],
+   "usable": [
+    [
+     "aaaaaaaa",
+     "/srv/d.m3u"
+    ]
+   ],
+   "repair": [
+    [
+     "bbbbbbbb",
+     "/srv/d.m3u\u00a0"
+    ]
+   ]
+  },
+  {
+   "name": "a path led by a byte-order mark",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "\ufeff/srv/f.m3u"
+    ]
+   ],
+   "usable": [],
+   "repair": [
+    [
+     "aaaaaaaa",
+     "\ufeff/srv/f.m3u"
+    ]
+   ]
+  },
+  {
+   "name": "spellings the readers read as the same file stay usable",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "file:///srv/g.m3u"
+    ],
+    [
+     "bbbbbbbb",
+     "file://localhost/srv/h%2Em3u"
+    ],
+    [
+     "cccccccc",
+     "~/tv/a.m3u"
+    ],
+    [
+     "dddddddd",
+     "/srv/i.m3u\u3000"
+    ]
+   ],
+   "usable": [
+    [
+     "aaaaaaaa",
+     "/srv/g.m3u"
+    ],
+    [
+     "bbbbbbbb",
+     "/srv/h.m3u"
+    ],
+    [
+     "cccccccc",
+     "~/tv/a.m3u"
+    ],
+    [
+     "dddddddd",
+     "/srv/i.m3u\u3000"
+    ]
+   ],
+   "repair": []
+  },
+  {
+   "name": "a leading space before a path moves; an http address with an edge does not",
+   "sources": [
+    [
+     "aaaaaaaa",
+     " /srv/x.m3u"
+    ],
+    [
+     "bbbbbbbb",
+     "http://cdn.test/a.m3u "
+    ]
+   ],
+   "usable": [
+    [
+     "bbbbbbbb",
+     "http://cdn.test/a.m3u"
+    ]
+   ],
+   "repair": [
+    [
+     "aaaaaaaa",
+     " /srv/x.m3u"
+    ]
+   ]
+  }
  ]
 }
