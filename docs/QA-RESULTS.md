@@ -48663,6 +48663,14 @@ refuse, and the servers bind the literal 127.0.0.1); every qml run was
 offscreen under gdb with decoy folders; the crash journal read 6 before
 and 6 after.
 
+The fix verifier then read the settled tree (2c92cb06) against 0c326d65,
+e62b0843 and 0.22.1 and raised two findings, which the lead settled as
+J230 and J231 at a second settle. The fix lane built them on `valround`
+over 2c92cb06, one commit per call and one for these records, under the
+same limits: nothing looked up, no player, no window, no probe or harness
+run, every qml run offscreen under gdb with decoy folders, and the crash
+journal read 6 before and 6 after.
+
 | Call | The review's findings | Settled | Commit |
 |---|---|---|---|
 | J225 | reach R1 and mirrors F1 (P3): following the letter refusal's "write an international name in its xn-- form" turned D-SINK-136's credential shape into an A-label both validators accept, and the resolver was handed the user name and password in it; reach R2 (P4): D-SINK-142's reach unstated | both mirrors say "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form"; both suites pin both sentences by literal and the five credential-shape vectors must name the delimiter; README, ARCHITECTURE-SOURCES 3.1 and D-SINK-142's row state the reach | ec2d6898 |
@@ -48677,6 +48685,8 @@ and 6 after.
 | J229 (6) | files F3 refuted (it is D-SRC-94) | D-SRC-94's row gains an invisible-led address, a U+200B inside the scheme and a schemeless paste, all `scheme`, credential and query drawn in clear (by call on the tree) | records |
 | J229 (7) | tests F1, F2 and F7 (P4): mutants P7 and P14 and an emptied `fileEdgeStates` passed | E9, E10 and the count pin | 313595bf, 6aa6a334 |
 | -- | files F7 refuted (J202 keeps `invalid()`'s message) | J202 stands | -- |
+| J230 | the fix verifier's F1 (P3, pre-existing; on 0.22.1 by call): a source kept for repair held its guide only when the form's validator refused it, so a guide the state reader keeps -- a path whose last character is an edge the gate takes (J226), a line break or tab at an end (D-SRC-89) -- opened unheld behind the playlist's line, drawn with its edge invisible, and an unchanged Save stored the trimmed guide: for a path, another file | D-SRC-101 filed and fixed: the repair branch holds the guide when `guideAddressVerdict` keeps it; the form still shows one line, the playlist's, and carries the guide's as its pending line (`editFormOpts`, through `copyForm`) when the validator accepts the guide once trimmed; the first Save whose values validate stops once on the guide field with that line (`Model.formHeldStop`, one call from `submitForm`), and the next stores the trimmed guide, as the line says; an edit of the guide to another value drops the stop for good | 2cdf9716 |
+| J231 | the fix verifier's F2 (P4): J227 left `_sanitize_url_input` no shipping caller, three boundary tests held it rather than the validator's read, and its cut no longer matched `Model.sanitizeUrlInput` (2,047 units against 2,048 for 2,047 `a` and U+1F600) | removed; the tests ask `url_edges_off` and `validate_source_url` at the same boundaries, and the cap at 2,048 units, one past it, a byte-order mark and None; `url_edges_off`'s, `url_edges_once`'s and `sanitize_input`'s docstrings, `sanitizeUrlInput`'s comment and ARCHITECTURE-SOURCES 3.1 name no helper mirror of it | 8ee4c189 |
 
 Red first. Each changed test was copied into a `git archive` of 0c326d65
 and run against that code; a check a mutant must redden ran from a
@@ -48698,6 +48708,15 @@ they are counted below and are not the tests'.
 | J229 (7) | mutant P7: `source_key(url)` in `fetch_window` | test_epg_window_key 10 tests, 1 failure: E9 (E7 stays green, as the review found) | 10 tests OK |
 | J229 (7) | mutant P14: `replace` for `surrogatepass` in `source_key` | 10 tests, 1 failure: E10 (E6 stays green) | -- |
 | J229 (7) | the rule removed in both mirrors and `fileEdgeStates` emptied | python 1 failure, `(0, []) != (9, [])`; node `[0,[]]` against `[9,[]]`, and the edit-form check (+ 2 D-REL-16) | -- |
+| J230 | by call, before the fix: 0.22.1 (87ffe883) and 2c92cb06 | a source kept for repair (`http://239.255.0.2./y.m3u`) with the guide `/srv/e.xml ` or `http://g.test/x.xml` and a line feed opens with the guide unheld and no line for it, and an unchanged Save stores `/srv/e.xml` and `http://g.test/x.xml`; on 2c92cb06 so do a four-slash `file:` playlist, an edged one and a letter-class host with the edged guide (0.22.1 reads those playlists as usable) | -- |
+| J230 | node, 2c92cb06's code | 4,625 checks, 4 failures: the two D-SRC-101 checks (`Model.formHeldStop` is not a function) (+ 2 D-REL-16) | 4,625, 0 |
+| J230 | mutant M1: the repair branch holds the guide only when the form refuses it | 4,625 checks, 3 failures: the first D-SRC-101 check (+ 2 D-REL-16) | -- |
+| J230 | mutant M2: `formHeldStop` answers null | 4,625 checks, 3 failures: the first D-SRC-101 check (+ 2 D-REL-16) | -- |
+| J230 | mutant M3: `withFormValue` keeps the pending line after an edit | 4,625 checks, 3 failures: the second D-SRC-101 check, its row that edits the guide and puts it back (+ 2 D-REL-16) | -- |
+| J231 | test_source's D-SRC-63 test and test_helper's BomLedUrlTest, 2c92cb06's code | 10 tests OK: the rows ask the read the validator already made there; no behaviour moved | 10 tests OK |
+| J231 | mutant: `url_edges_off` leaves the no-break space | 10 tests, 8 failures and 3 errors, subtests counted (the D-SRC-63 test among them) | -- |
+| J231 | mutant: `validate_source_url` skips `url_edges_off` | 10 tests, 6 failures and 1 error (the D-SRC-63 test at its cap row) | -- |
+| J231 | mutant: `url_edges_off` keeps a leading byte-order mark | 10 tests, 10 failures and 6 errors (the D-SRC-63 test among them) | -- |
 
 Cost, J228. Medians of 7 interleaved runs, in process (the mirrors
 recheck's f2 and f2c shape: `parse_m3u` of 10,000 rtsp channels from a
@@ -48731,7 +48750,7 @@ model's `capLength` cuts at a code unit and leaves N + 1.
 | Place | Verdict |
 |---|---|
 | `validate_source_url` (02-sources) | fixed: measures `url_edges_off`'s text first |
-| `_sanitize_url_input` (02-sources) | no shipping caller now; the boundary rule's mirror of `Model.sanitizeUrlInput`, which test_source and test_helper call |
+| `_sanitize_url_input` (02-sources) | no shipping caller now; the boundary rule's mirror of `Model.sanitizeUrlInput`, which test_source and test_helper call [J231: not its mirror at an astral cut (2,047 units against 2,048), and removed; the tests ask `url_edges_off` and `validate_source_url`] |
 | `add_source_record`, `update_source_record` (10-state): `sanitize_input(epg_url, MAX_SOURCE_URL + 1)` | cleared: only asks whether the text is empty, and a cut at 2,049 units cannot empty a text (the review's files recheck cleared them too) |
 | `check_custom_label` (10-state): a cut at 2,048 units, then `len(custom) > MAX_LABEL` | cleared: 2,048 units hold at least 1,024 code points, so the refusal is the same |
 | `saved_query_cut` (10-state) | cleared: cuts to its own cap and is never measured against it |
@@ -48743,6 +48762,39 @@ model's `capLength` cuts at a code unit and leaves N + 1.
 Where D-SRC-100 is reached: the helper's own command line only (the
 playlist verb's `--url`, `state source add`, `state source update`); the
 shell hands the helper text the model validated.
+
+Rule 15 for D-SRC-101 (J230): every other place that opens a form on
+stored text and decides what is held, and every way into the fixed one.
+
+| Place | Verdict |
+|---|---|
+| `sourceForEdit`'s usable branch: a kept guide (`epgUrlKept`) | cleared: held when the reader kept it, and with the playlist unheld its line is the one the form opens on, so nothing is pending (the second node check's first row) |
+| The repair head's first-run form (J121) | cleared: opens empty; an empty EPG field leaves the guide out of the update (`repairHeadFields`), and `repairSourceUpdate` rides the stored text over through `guideAddressVerdict`, kept as `epgUrlKept`, never trimmed |
+| The repair head's Xtream form (J123) | cleared: no guide field, the same ride-over |
+| Sources' repair entry (Enter, `e` or a click on a row kept for repair) | the fixed path: `openEditForm` over `editFormOpts(sourceForEdit(...))` |
+| An Xtream form opened from that edit form | cleared: `copyForm` carries the pending line in the parent copy, so a cancel back keeps it |
+| The helper's `state source update` | cleared: refuses a source kept for repair (`needs_repair`); it has no form |
+
+Harness and probe: the a11y repair scenes read
+tests/fixtures/state-repair.json's cases 1, 2, 3, 5 and 7, and no record
+kept for repair in them carries a guide at all (case 5's refused guides,
+one holding a tab inside it, sit on usable records, which J230 does not
+change). The two scenes that call the shipping `submitForm` -- `repairdone`
+on case 3's edit form and `repairheadsubmit` on case 1's head -- open no
+pending line, so `formHeldStop` answers null and the Save goes on as
+before. key-scenario's REPAIR segment (B45 to B51) seeds case 1, whose
+guide is empty, and its saves (B48, B50, B51) are the same. So nothing
+they observe changes; neither was run.
+
+Rule 15 for J231: `_sanitize_url_input` and any claim of a helper mirror
+of `Model.sanitizeUrlInput`, over the whole tree, documents included. Left
+standing: the dated records above (2026-12-18 and 2026-12-19) that name
+it as it then was, and this table's row, which now says J231. The shared
+fixture tests/fixtures/source-urls.json never ran it (its python half
+asks `validate_source_url`). Corrected: `url_edges_off`'s and
+`url_edges_once`'s docstrings, `sanitize_input`'s (which still said the
+validator read through it, untrue since D-SRC-63), `sanitizeUrlInput`'s
+comment in model/sources.mjs, and ARCHITECTURE-SOURCES 3.1.
 
 What the lane did not do, and its proposals: no call beyond J229 was
 taken; CHANGELOG.md, manifest.json, the build stamps and check.sh are the
@@ -48758,3 +48810,16 @@ test_epg_fold, test_proto_v4, test_host_citations and the nine that read
 the edited documents), Qt's engine for the V4 classes run under gdb; and
 the QML spec once, offscreen under gdb (116 passed, 0 failed). Not the
 full gate, which is the lead's.
+
+Checks run by the lane on the second settle's tree (8ee4c189 and these
+records): every fast static guard of check.sh by name but the mpv option
+guard over each commit's tree before it was made (0 failing), and qmllint
+on Guide.qml, whose one new warning is `formHeldStop` among the Model
+members (664 warnings, 289 of them Model members, against 663 and 288 on
+2c92cb06); the node suite (4,625 checks, 0 failures); 15 python modules,
+563 tests, OK (test_source, test_helper, test_host_grammar, test_state,
+test_refused_readers, test_proto_v4, test_host_citations,
+test_defect_ledger, test_board_staleness, test_model_members and five
+that read the edited documents), Qt's engine for the V4 classes run under
+gdb; and the QML spec once, offscreen under gdb (116 passed, 0 failed).
+No call beyond J231 was taken. Not the full gate, which is the lead's.
