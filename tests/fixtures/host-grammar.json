@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache. [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0; the lead's call J45 under the owner's standing authority of 2026-11-09, which REPLACES the owner's acceptances of the drop of 2026-11-09, 2026-11-16 and 2026-11-17 and the lead's DL1 to DL3): no `stateReaders` row is dropped or cleared any more. `kept` is replaced by `as`: `valid` (the record is usable, in `sources`) or `repair` (kept for repair in `repairSources`, its url and guide url exactly as stored); `epgKept` still says whether a valid record's guide url is usable, and one that is not is kept beside it as `epgUrlKept`, exactly as stored. The notes below that say dropped or cleared record what the decision they name did.] [2026-12-19, the validator round (D-SRC-95, D-SRC-96, D-SRC-97, F-HARNESS-161; the lead's calls J202 to J204 and J209 under the owner's standing authority of 2026-11-09): `atoms.fileAuthorities` and `atoms.filePieces` build the differential's file addresses, `file://` + an authority + `/` or nothing + one or two pieces, beside the http corpus: both validators answer alike at each origin, and every address either accepts reads back as itself through the cli gate. The pieces are the shapes the file branch decodes or cuts: slashes plain and encoded, spaces and no-break spaces plain and encoded, the byte-order mark, `?` and `#` plain and encoded, the line separators, `~`, dot segments, an encoded tab, the ideographic space and U+0085. `fileEdgeStates` are stored sources (key, url) both state readers load and write back: a file-kind source whose stored text the gate's own edge pass changes is kept for repair, written back as stored, and a spelling the readers read as the same file stays usable; `usable` and `repair` list (key, url) in the order each reader holds them.] [2026-12-19, D-SINK-136 (the validator round; the lead's calls J192 to J201 under the owner's standing authority of 2026-11-09): beyond ASCII a host name holds only a letter, a mark or a digit. `tables.hostLetterRanges` is the class, both mirrors' HOST_LETTER_RANGES: General Category Lu, Ll, Lo, Lm, Mn, Mc or Nd in BOTH engines' data, plus `tables.rfc5892`'s exceptions that are PVALID or CONTEXTO, less its DISALLOWED ones, its `ignorableBlocks` and `oldHangulJamo`, and less `tables.overlayMarks` (canonical combining class 1, which node cannot read, so the python suite derives it). `tables.letterBeyondPython` lists the code points node's Unicode 17.0 reads as letters and Python's 16.0 as unassigned, refused by both (J194): python asserts each Cn, node subtracts them. `letterSweep` is the accepted code points of each shape over U+0080 to U+10FFFF, counted and hashed (`%x` joined by commas, sha256), the same in both suites. The vectors whose `why` is `letter` carry `fix`, the sentence each mirror appends: `encode` where the host read is a user name cut at `?` or `#`, `xn` otherwise (J200). `connection`, `streams` (refused `name` at the parse and at play from an older cache), `streamsAccepted` and `stateReaders` gain the class's rows; `fileEdgeStates` gains D-SRC-95's stored four-slash path.]",
+ "about": "D-SINK-115, D-SINK-116, D-SINK-117 (2026-11-16, round 5 of the security review): how a source address's authority and host name are read, one file for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture). `tables` are the shipped tables as both mirrors must hold them: `delimiterFolds` (the code points whose compatibility form holds / ? # @ or :, which CPython's urlsplit refuses in an authority), `invisibleRanges` (Cf, Default_Ignorable_Code_Point and stringprep's B.1), `hostAscii` (the ASCII a host name may hold), and two lists each held to the engine that can compute them: `defaultIgnorable` (node's \\p{Default_Ignorable_Code_Point}, which Python's unicodedata lacks; the python suite builds the invisible table from it) and `b1` (stringprep's B.1, which node lacks; the node suite does the same), and `asciiFolds` (the code points whose NFKD holds ASCII outside hostAscii, each runtime's own fold held to it). D-SINK-119 (2026-11-16): `nfkcRanges`, the code points whose NFKC form is not themselves, the union of node's (Unicode 17.0) and Python's (16.0), which differ only at `nfkcBeyondPython` (U+A7F1, unassigned in 16.0); the table is the rule, each suite holds it to its own engine, and Qt's engine is held to it in tests/test_host_grammar.py. `vectors` run through validate_source_url (tests/test_host_grammar.py) and Model.validateSourceUrl (tests/Model.test.js), `why` being read_authority's and Model.readAuthority's reason. `connection` runs through the helper's host_name_refused (the connection layer) only. `stateReaders` are stored sources through both state readers (normalize_state, Model.parseState): the owner's decision of 2026-11-16 drops a source whose address holds a newly refused shape and clears a guide URL holding one, and keeps every other source as stored. `atoms` and `seeds` are the differential's generator classes (tests/test_host_grammar.py): helper and model over the same corpus, with the invariants the URL library itself checks. Every value is hex or an escape: the file is ASCII. D-SINK-118 (2026-11-16): `engine`, how a host is lowered and read in every engine, Qt's included: `lowerHost` pairs (lower_host, Model.lowerHost: a capital sigma is the small sigma wherever it stands, since Qt's engine applies no Final_Sigma rule), `hostKey` triples (host_key, Model.hostKey: whether two hosts are one; a final sigma written as one is not the small sigma), `labelKey` triples (label_key, and Model.labelTaken, which compares by labelKey), and `sourceHost` pairs (source_host over a stored url, Model.hostOf: the host a status names, a literal with its brackets); and four `vectors` that only Qt's engine read otherwise (a capital sigma, a written final sigma, U+180E in a path). D-SINK-119, the owner's decision of 2026-11-17 (\"refuse and drop\"): `caseFoldRanges`, the 67 code points the idna codec's nameprep writes as another name than lower_host's (the sharp s, the capital sharp s, U+0345, the final sigma and the 63 Greek letters with a subscript or adscript iota), which both validators refuse with the reason `case_fold` and the Sources form says cannot be part of a host name; the python suite recomputes it from encodings.idna.nameprep over every code point, the node suite and Qt's engine hold the model's copy to it; its `vectors`, `stateReaders` rows (a source dropped, a guide URL cleared, a valid source kept) and `streams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache (the parse and play are the helper's alone). D-SINK-112 (the review of the column fix, 2026-11-17): `atoms.longHosts`, whole host names at and past DNS's length (253 characters, 254 with a trailing dot, 255, 2,000 in short labels, a 64-character label, a 1,995-character label), which the logo differential's generator puts in place of the host of 400 more logos per seed, each with user information, a port, a target and an insert as it picks them for the rest. D-SINK-129 (2026-12-12): an IPv4 literal followed by one dot (`127.0.0.1.`, `239.255.0.2.`, `127.1.`, `0x7f.1.`), which the helper's host_class read as the address and glibc's resolver reads as a name to look up, is refused by both validators with the reason `literal_dot` and by the connection layer; its `vectors`, `connection` rows and `stateReaders` rows (a source dropped, a guide URL cleared: the lead's call under the owner's standing authority of 2026-11-09), `literalDot`, hosts through host_name_refused and Model.hostNameRefused with no port, and `literalDotStreams`, channel addresses the helper's parse skips as `name` and its play refuses from an older cache. [2026-12-12, D-SRC-78 (the marketplace maintainer's finding on #18100 against 0.22.0; the lead's call J45 under the owner's standing authority of 2026-11-09, which REPLACES the owner's acceptances of the drop of 2026-11-09, 2026-11-16 and 2026-11-17 and the lead's DL1 to DL3): no `stateReaders` row is dropped or cleared any more. `kept` is replaced by `as`: `valid` (the record is usable, in `sources`) or `repair` (kept for repair in `repairSources`, its url and guide url exactly as stored); `epgKept` still says whether a valid record's guide url is usable, and one that is not is kept beside it as `epgUrlKept`, exactly as stored. The notes below that say dropped or cleared record what the decision they name did.] [2026-12-19, the validator round (D-SRC-95, D-SRC-96, D-SRC-97, F-HARNESS-161; the lead's calls J202 to J204 and J209 under the owner's standing authority of 2026-11-09): `atoms.fileAuthorities` and `atoms.filePieces` build the differential's file addresses, `file://` + an authority + `/` or nothing + one or two pieces, beside the http corpus: both validators answer alike at each origin, and every address either accepts reads back as itself through the cli gate. The pieces are the shapes the file branch decodes or cuts: slashes plain and encoded, spaces and no-break spaces plain and encoded, the byte-order mark, `?` and `#` plain and encoded, the line separators, `~`, dot segments, an encoded tab, the ideographic space and U+0085. `fileEdgeStates` are stored sources (key, url) both state readers load and write back: a file-kind source whose stored text the gate's own edge pass changes is kept for repair, written back as stored, and a spelling the readers read as the same file stays usable; `usable` and `repair` list (key, url) in the order each reader holds them.] [2026-12-19, J226 (the review's files F1, F2 and F5; the lead's call under the owner's standing authority of 2026-11-09): narrowed to the file kind whose text, its edges taken, starts with `/` or `~` and whose LAST code unit is an edge the gate takes (storedPathRepointed, stored_path_repointed): a leading edge, a leading byte-order mark and the edges around a `file:` URL name the same file and stay usable, as 0.22.1 read them; and the guide field is judged the same way. A source may carry a third item, its stored guide; `guides` lists (key, epgUrl, epgUrlKept) of each usable record and `writtenGuides` (key, epgUrl) as written, each \"\" when absent. Both suites pin the row count inside the comparison (J229 (7)).] [2026-12-19, D-SINK-136 (the validator round; the lead's calls J192 to J201 under the owner's standing authority of 2026-11-09): beyond ASCII a host name holds only a letter, a mark or a digit. `tables.hostLetterRanges` is the class, both mirrors' HOST_LETTER_RANGES: General Category Lu, Ll, Lo, Lm, Mn, Mc or Nd in BOTH engines' data, plus `tables.rfc5892`'s exceptions that are PVALID or CONTEXTO, less its DISALLOWED ones, its `ignorableBlocks` and `oldHangulJamo`, and less `tables.overlayMarks` (canonical combining class 1, which node cannot read, so the python suite derives it). `tables.letterBeyondPython` lists the code points node's Unicode 17.0 reads as letters and Python's 16.0 as unassigned, refused by both (J194): python asserts each Cn, node subtracts them. `letterSweep` is the accepted code points of each shape over U+0080 to U+10FFFF, counted and hashed (`%x` joined by commas, sha256), the same in both suites. The vectors whose `why` is `letter` carry `fix`, the sentence each mirror appends: `encode` where the host read is a user name cut at `?` or `#`, `xn` otherwise (J200). `connection`, `streams` (refused `name` at the parse and at play from an older cache), `streamsAccepted` and `stateReaders` gain the class's rows; `fileEdgeStates` gains D-SRC-95's stored four-slash path.]",
  "tables": {
   "delimiterFolds": [
    "2047",
@@ -6826,20 +6826,21 @@
    ]
   },
   {
-   "name": "a path led by a byte-order mark",
+   "name": "a path led by a byte-order mark names the same file and stays usable",
    "sources": [
     [
      "aaaaaaaa",
      "\ufeff/srv/f.m3u"
     ]
    ],
-   "usable": [],
-   "repair": [
+   "usable": [
     [
      "aaaaaaaa",
-     "\ufeff/srv/f.m3u"
+     "/srv/f.m3u"
     ]
-   ]
+   ],
+   "repair": [],
+   "note": "J226 (2026-12-19): was kept for repair under J203; a leading mark is SR15's paste artefact and names the same file, as 0.22.1 read it"
   },
   {
    "name": "spellings the readers read as the same file stay usable",
@@ -6882,7 +6883,7 @@
    "repair": []
   },
   {
-   "name": "a leading space before a path moves; an http address with an edge does not",
+   "name": "a leading space before a path, and an http address with an edge, stay usable",
    "sources": [
     [
      "aaaaaaaa",
@@ -6895,16 +6896,16 @@
    ],
    "usable": [
     [
+     "aaaaaaaa",
+     "/srv/x.m3u"
+    ],
+    [
      "bbbbbbbb",
      "http://cdn.test/a.m3u"
     ]
    ],
-   "repair": [
-    [
-     "aaaaaaaa",
-     " /srv/x.m3u"
-    ]
-   ]
+   "repair": [],
+   "note": "J226 (2026-12-19): the path was kept for repair under J203; only a trailing edge on a bare or ~ path names another file"
   },
   {
    "name": "a four-slash file URL is kept for repair at the first load and written back as stored (D-SRC-95)",
@@ -6919,6 +6920,148 @@
     [
      "aaaaaaaa",
      "file:////srv/b.m3u"
+    ]
+   ]
+  },
+  {
+   "name": "a ~ path with a trailing space is kept for repair",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "~/tv/b.m3u "
+    ]
+   ],
+   "usable": [],
+   "repair": [
+    [
+     "aaaaaaaa",
+     "~/tv/b.m3u "
+    ]
+   ]
+  },
+  {
+   "name": "the edges around a file: URL name the same file and stay usable",
+   "note": "J226 (2026-12-19): a space in a file URL's path is written %20, so an edge around the URL is no part of it",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "file:///srv/j.m3u "
+    ],
+    [
+     "bbbbbbbb",
+     " file:///srv/k.m3u"
+    ],
+    [
+     "cccccccc",
+     "\ufefffile:///srv/l.m3u"
+    ],
+    [
+     "dddddddd",
+     "file:///srv/m.m3u\u00a0"
+    ]
+   ],
+   "usable": [
+    [
+     "aaaaaaaa",
+     "/srv/j.m3u"
+    ],
+    [
+     "bbbbbbbb",
+     "/srv/k.m3u"
+    ],
+    [
+     "cccccccc",
+     "/srv/l.m3u"
+    ],
+    [
+     "dddddddd",
+     "/srv/m.m3u"
+    ]
+   ],
+   "repair": []
+  },
+  {
+   "name": "a guide path with a trailing edge is kept beside its source and written back as stored; a guide with a leading edge or a file: URL's edge stays usable",
+   "note": "J226 (2026-12-19), D-SRC-97's guide half: 0.22.1's form stored file:///srv/e.xml%20 as `/srv/e.xml `, and both readers trimmed it to another file and wrote that back",
+   "sources": [
+    [
+     "aaaaaaaa",
+     "/srv/a.m3u",
+     "/srv/e.xml "
+    ],
+    [
+     "bbbbbbbb",
+     "/srv/b.m3u",
+     "~/e.xml\u00a0"
+    ],
+    [
+     "cccccccc",
+     "/srv/c.m3u",
+     " /srv/e.xml"
+    ],
+    [
+     "dddddddd",
+     "/srv/d.m3u",
+     "file:///srv/f.xml "
+    ]
+   ],
+   "usable": [
+    [
+     "aaaaaaaa",
+     "/srv/a.m3u"
+    ],
+    [
+     "bbbbbbbb",
+     "/srv/b.m3u"
+    ],
+    [
+     "cccccccc",
+     "/srv/c.m3u"
+    ],
+    [
+     "dddddddd",
+     "/srv/d.m3u"
+    ]
+   ],
+   "repair": [],
+   "guides": [
+    [
+     "aaaaaaaa",
+     "",
+     "/srv/e.xml "
+    ],
+    [
+     "bbbbbbbb",
+     "",
+     "~/e.xml\u00a0"
+    ],
+    [
+     "cccccccc",
+     "/srv/e.xml",
+     ""
+    ],
+    [
+     "dddddddd",
+     "/srv/f.xml",
+     ""
+    ]
+   ],
+   "writtenGuides": [
+    [
+     "aaaaaaaa",
+     "/srv/e.xml "
+    ],
+    [
+     "bbbbbbbb",
+     "~/e.xml\u00a0"
+    ],
+    [
+     "cccccccc",
+     "/srv/e.xml"
+    ],
+    [
+     "dddddddd",
+     "/srv/f.xml"
     ]
    ]
   }

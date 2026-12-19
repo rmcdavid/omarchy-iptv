@@ -19,11 +19,11 @@ import {
 import {
   CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_STORED_URL, MAX_LABEL,
   SOURCE_ORIGINS, FORM_LIMITS, CONTROL_RE, capLength, sanitizeInput,
-  sanitizeUrlInput, capCodePoints, sourceErrorMessage, validateSourceUrl,
-  isUrlField, isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
-  deriveLabel, uniqueLabel, validateLabel, maskUrl, accessibleStars,
-  addressAccessibleValue, labelSinkText, labelHoldsField, sourceView,
-  sourceViews
+  sanitizeUrlInput, isUrlEdgeSpace, capCodePoints, sourceErrorMessage,
+  validateSourceUrl, isUrlField, isSourceKey, findSource, findSourceByUrl,
+  allocateSourceKey, deriveLabel, uniqueLabel, validateLabel, maskUrl,
+  accessibleStars, addressAccessibleValue, labelSinkText, labelHoldsField,
+  sourceView, sourceViews
 } from "./sources.mjs"
 import {
   withFormError
@@ -81,19 +81,11 @@ function normalizeSourceRecord(raw) {
   if (!isSourceKey(key) || url === "" || url.length > MAX_SOURCE_URL || hasControlChars(url)) return null
   var pv = validateSourceUrl(url, { origin: "cli" })
   if (!pv.ok) return null
-  // D-SRC-97 (2026-12-19; the lead's call J203 under the owner's standing
-  // authority of 2026-11-09): a stored source of the file kind whose stored
-  // text the gate's own edge pass changes (sanitizeUrlInput: one leading
-  // byte-order mark, then the six ASCII whitespace characters and NBSP off
-  // both ends) names a file the gate does not read: 0.22.x's form stored
-  // `file:///srv/c.m3u%20` as `/srv/c.m3u `, and this reader then read it
-  // as `/srv/c.m3u`, another file, and dropped a record that named
-  // `/srv/c.m3u` as its duplicate. It is kept for repair instead
-  // (repairSourceRecord), never fetched, written back as stored. A spelling
-  // this reader reads as the same file -- `file:///srv/a.m3u`, a host the
-  // file scheme drops, an encoded letter, a query -- has no edge, and stays
-  // usable. The helper's normalize_source asks the same.
-  if (pv.kind === "file" && sanitizeUrlInput(url, MAX_SOURCE_URL) !== url) return null
+  // D-SRC-97 (2026-12-19; the lead's calls J203 and J226 under the owner's
+  // standing authority of 2026-11-09): a stored path the gate would read as
+  // another file is kept for repair (repairSourceRecord), never fetched,
+  // written back as stored (storedPathRepointed).
+  if (storedPathRepointed(url, pv.kind)) return null
   url = pv.url
   var kind = pv.kind
   // D-SRC-78 (2026-12-12): a stored guide address a validator refuses is
@@ -193,16 +185,40 @@ function storedGuideText(raw) {
   return epg !== "" ? epg : storedText(raw.epgUrlKept)
 }
 
+// D-SRC-97 (2026-12-19, the validator round; the lead's calls J203 and
+// J226 under the owner's standing authority of 2026-11-09): does a stored
+// address the validator reads as `kind` name a file other than the one the
+// cli gate reads? Only a bare or `~` path whose LAST code unit is an edge
+// the gate takes (isUrlEdgeSpace) does: 0.22.x's form stored
+// `file:///srv/c.m3u%20` as `/srv/c.m3u `, and both state readers read that
+// as `/srv/c.m3u`, another file, and could drop a record that named
+// `/srv/c.m3u` as its duplicate; the guide field the same way, the trimmed
+// path written back on every save. A leading edge, a leading byte-order
+// mark and the edges around a `file:` URL name the same file (a space in a
+// file URL's path is written %20), so they stay usable, as 0.22.1 read them
+// (J226 narrowed J203, which kept every edged file text). Asked by
+// normalizeSourceRecord, guideAddressVerdict and editFormOpts; the helper's
+// stored_path_repointed is its mirror.
+function storedPathRepointed(text, kind) {
+  var t = str(text)
+  if (kind !== "file" || t === "" || !isUrlEdgeSpace(t.charCodeAt(t.length - 1))) return false
+  var first = sanitizeUrlInput(t, MAX_SOURCE_URL).charAt(0)
+  return first === "/" || first === "~"
+}
+
 // D-SRC-78: a stored guide address -> { epgUrl, kept }. Usable under the
 // rule of D-SINK-23 (at most MAX_SOURCE_URL units, no control character,
 // the validator accepts it): `epgUrl` is its validated form. Otherwise a
 // non-empty string of at most MAX_STORED_URL units is KEPT as written and
 // `epgUrl` is "" (no guide is fetched for the source); anything else is "".
+// [2026-12-19, D-SRC-97's guide half (J226): a stored guide path the gate
+// would read as another file (storedPathRepointed) is kept too, never
+// re-pointed or rewritten.]
 function guideAddressVerdict(text) {
   var epg = str(text)
   if (epg.length <= MAX_SOURCE_URL && !hasControlChars(epg)) {
     var ev = validateSourceUrl(epg, { origin: "cli", kind: "epg" })
-    if (ev.ok) return { epgUrl: ev.url, kept: "" }
+    if (ev.ok && !storedPathRepointed(epg, ev.kind)) return { epgUrl: ev.url, kept: "" }
   }
   if (epg !== "" && epg.length <= MAX_STORED_URL) return { epgUrl: "", kept: epg }
   return { epgUrl: "", kept: "" }
@@ -1507,12 +1523,22 @@ function sourceForEdit(state, key) {
 // sentence for it, so without this the form opened with none, and an
 // unchanged Save stored the trimmed address with nothing said.
 var HELD_TRIMMED_MESSAGE = "Saved with a line break or tab at an end; Save removes it"
+// D-SRC-97 (2026-12-19; the lead's call J226 under the owner's standing
+// authority of 2026-11-09): the result line for a held path, playlist or
+// guide, that a state reader keeps because its last character is an edge
+// the gate takes, so it names another file (storedPathRepointed): true of a
+// space, a no-break space and an invisible edge alike. The validator
+// accepts the text once trimmed, so without it the form opened with no line
+// and an unchanged Save re-pointed the source to the trimmed file.
+var HELD_REPOINTED_MESSAGE = "Saved with a space or an invisible character at its end, which names another file; Save removes it"
 
 // D-SRC-78: what Model.openEditForm is handed beside the values, from
 // sourceForEdit's answer: the held fields, whether the record is kept for
 // repair, and the result line the form opens on -- the validator's own
 // sentence for the first held field in form order, focused there; or, for
-// a held field the validator accepts once trimmed, HELD_TRIMMED_MESSAGE.
+// a held field the validator accepts once trimmed, HELD_TRIMMED_MESSAGE;
+// or, for a held path a state reader kept as naming another file,
+// HELD_REPOINTED_MESSAGE (D-SRC-97, J226).
 function editFormOpts(rec) {
   var r = rec || {}
   var held = { playlist: r.playlistHeld === true, epg: r.epgHeld === true }
@@ -1523,6 +1549,7 @@ function editFormOpts(rec) {
   else if (held.epg) { text = str(r.epgUrl); v = validateSourceUrl(text, { kind: "epg" }); out.field = "epg" }
   if (v && !v.ok) out.message = str(v.message)
   else if (v && hasControlChars(text)) out.message = HELD_TRIMMED_MESSAGE
+  else if (v && storedPathRepointed(text, v.kind)) out.message = HELD_REPOINTED_MESSAGE
   else out.field = ""
   return out
 }
@@ -2119,25 +2146,25 @@ function withFormReveal(st, field, revealed) {
 export {
   BUILD_STAMP_SOURCE_RECORDS, hasControlChars, warnState,
   normalizeSourceRecord, repairSourceRecord, storedRecordFields,
-  storedGuideText, guideAddressVerdict, repairSourcesOf, copySourceRecord,
-  replaceSource, nowInt, sourceLabels, reducerFail, sourcesFull,
-  sourceKeyHolders, findRepairSource, storedActiveKeyOf, activeRepairKey,
-  withRepairSources, addSource, updateSource, repairSourceUpdate,
-  removeSource, touchSource, statusFetchedAt, sourceStatsDiffer,
-  withSourceStats, activeKeyText, activeKeyOf, activeSourceRecord,
-  withActiveKey, invalidInputBlocks, reconcileAction, entryPlaylistUnusable,
-  keptBeside, adoptActiveSource, activeEpgUrlOf, pointerWritePlan,
-  probeCommitPlan, editProbeCommits, probeCommitState, pruneArgs, pruneKeeps,
-  cacheJobKey, cacheJobDrop, cacheJobArgs, probeWaitsFor, reconcileSources,
-  reconcileOrigin, formAddressRefused, sourceForEdit, HELD_TRIMMED_MESSAGE,
-  editFormOpts, sourcesSummary, activeSourceSummary, entryWith,
-  DESTINATION_RULES, cacheBeforeDestinationRules, cacheStale, formFields,
-  isFormField, formLimit, FORM_SLACK, formCapacity, emptyValues, copyValues,
-  copyForm, formState, formFocusOrder, formHasText, firstFieldWithText,
-  guideWithForm, openForm, openFirstRun, openAddForm, openEditForm,
-  openXtreamForm, formRepairsHead, repairHeadFields, closeForm, withFormPatch,
-  withFormValue, labelHeldAfter, withFormFocus, moveFormFocus, fieldMaskable,
-  fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked, ADDRESS_FIELDS,
-  fieldAccessibleValue, fieldAccessibleDescription, toggleReveal,
-  withFormReveal
+  storedGuideText, storedPathRepointed, guideAddressVerdict, repairSourcesOf,
+  copySourceRecord, replaceSource, nowInt, sourceLabels, reducerFail,
+  sourcesFull, sourceKeyHolders, findRepairSource, storedActiveKeyOf,
+  activeRepairKey, withRepairSources, addSource, updateSource,
+  repairSourceUpdate, removeSource, touchSource, statusFetchedAt,
+  sourceStatsDiffer, withSourceStats, activeKeyText, activeKeyOf,
+  activeSourceRecord, withActiveKey, invalidInputBlocks, reconcileAction,
+  entryPlaylistUnusable, keptBeside, adoptActiveSource, activeEpgUrlOf,
+  pointerWritePlan, probeCommitPlan, editProbeCommits, probeCommitState,
+  pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop, cacheJobArgs,
+  probeWaitsFor, reconcileSources, reconcileOrigin, formAddressRefused,
+  sourceForEdit, HELD_TRIMMED_MESSAGE, HELD_REPOINTED_MESSAGE, editFormOpts,
+  sourcesSummary, activeSourceSummary, entryWith, DESTINATION_RULES,
+  cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
+  FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
+  formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,
+  openFirstRun, openAddForm, openEditForm, openXtreamForm, formRepairsHead,
+  repairHeadFields, closeForm, withFormPatch, withFormValue, labelHeldAfter,
+  withFormFocus, moveFormFocus, fieldMaskable, fieldHeld, fieldDisplayText,
+  fieldRevealed, fieldMasked, ADDRESS_FIELDS, fieldAccessibleValue,
+  fieldAccessibleDescription, toggleReveal, withFormReveal
 }

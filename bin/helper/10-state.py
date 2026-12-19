@@ -284,18 +284,11 @@ def normalize_source(raw: Any) -> dict[str, Any] | None:
     playlist = validate_source_url(url, origin="cli")
     if not playlist["ok"]:
         return None
-    # D-SRC-97 (2026-12-19; the lead's call J203 under the owner's standing
-    # authority of 2026-11-09): a stored source of the file kind whose
-    # stored text the validator's own edge pass changes (url_edges_off: one
-    # leading byte-order mark, then _URL_EDGE_SPACE off both ends) names a
-    # file the validator does not read: 0.22.x stored
-    # `file:///srv/c.m3u%20` as `/srv/c.m3u `, and this reader read it as
-    # `/srv/c.m3u`, another file, dropping a record that named `/srv/c.m3u`
-    # as its duplicate. It is kept for repair instead (repair_source),
-    # never fetched, written back as stored. A spelling read as the same
-    # file has no edge and stays usable. Model.normalizeSourceRecord asks
-    # the same.
-    if playlist["kind"] == "file" and url_edges_off(url) != url:
+    # D-SRC-97 (2026-12-19; the lead's calls J203 and J226 under the owner's
+    # standing authority of 2026-11-09): a stored path the cli gate would
+    # read as another file is kept for repair (repair_source), never
+    # fetched, written back as stored (stored_path_repointed).
+    if stored_path_repointed(url, playlist["kind"]):
         return None
     guide = guide_address_verdict(stored_guide_text(raw))
     fields = stored_record_fields(raw)
@@ -382,15 +375,39 @@ def stored_guide_text(raw: dict[str, Any]) -> str:
     return epg if epg != "" else stored_text(raw.get("epgUrlKept"))
 
 
+def stored_path_repointed(text: str, kind: str) -> bool:
+    """D-SRC-97 (2026-12-19, the validator round; the lead's calls J203 and
+    J226 under the owner's standing authority of 2026-11-09): does a stored
+    address the validator reads as `kind` name a file other than the one
+    the cli gate reads? Only a bare or `~` path whose LAST code unit is an
+    edge the gate takes (_URL_EDGE_SPACE) does: 0.22.x's form stored
+    `file:///srv/c.m3u%20` as `/srv/c.m3u `, and both state readers read
+    that as `/srv/c.m3u`, another file, and could drop a record that named
+    `/srv/c.m3u` as its duplicate; the guide field the same way, the trimmed
+    path written back on every save. A leading edge, a leading byte-order
+    mark and the edges around a `file:` URL name the same file (a space in
+    a file URL's path is written %20), so they stay usable, as 0.22.1 read
+    them (J226 narrowed J203, which kept every edged file text). Both
+    normalize_source and guide_address_verdict ask it, and
+    Model.storedPathRepointed is its mirror."""
+    if kind != "file" or text == "" or text[-1] not in _URL_EDGE_SPACE:
+        return False
+    return url_edges_off(text)[:1] in ("/", "~")
+
+
 def guide_address_verdict(text: str) -> dict[str, str]:
     """Mirror of Model's guideAddressVerdict (D-SRC-78): a stored guide
     address -> {"epgUrl", "kept"}. Usable (at most MAX_SOURCE_URL units as
     stored, no control character, the validator accepts it or reads it as
     empty): `epgUrl` is its validated form. Otherwise a non-empty string of
-    at most MAX_STORED_URL units is kept as written, `epgUrl` ""."""
+    at most MAX_STORED_URL units is kept as written, `epgUrl` "".
+
+    [2026-12-19, D-SRC-97's guide half (J226): a stored guide path the cli
+    gate would read as another file (stored_path_repointed) is kept too,
+    never re-pointed or rewritten.]"""
     if utf16_length(text) <= MAX_SOURCE_URL and not _CONTROL_CHARS.search(text):
         verdict = validate_source_url(text, origin="cli")
-        if verdict["ok"]:
+        if verdict["ok"] and not stored_path_repointed(text, verdict["kind"]):
             return {"epgUrl": verdict["url"], "kept": ""}
         if verdict["code"] == "empty":
             # Model.validateSourceUrl answers an empty guide address as ok.

@@ -10537,14 +10537,42 @@ checkCall("D-SINK-115, D-SINK-116, D-SINK-117, D-SRC-78: Model.parseState keeps 
 // the one dropped as a duplicate; a spelling read as the same file stays
 // usable, and an http address is not judged by it. tests/test_host_grammar.py
 // runs the same `fileEdgeStates` through normalize_state. Red on e62b0843.
-checkCall("D-SRC-97 (J203): a stored file path the gate would read as another file is kept for repair and written back as stored; the same file's other spellings stay usable", () =>
-  GRAMMAR.fileEdgeStates.map(c => {
-    const records = c.sources.map(([key, url]) => ({ key: key, url: url, epgUrl: "", kind: url.indexOf("http") === 0 ? "http" : "file",
+// [2026-12-19, J226 (the review's files F1, F2 and F5; the lead's call under
+// the owner's standing authority of 2026-11-09): only a trailing edge on a
+// bare or `~` path is kept; the guide field is judged the same way (a
+// source's optional third item), its kept text written back as stored. And
+// J229 (7): the row count is pinned inside the comparison, so an emptied
+// fixture is red. The J226 rows are red on 0c326d65.]
+checkCall("D-SRC-97 (J203, J226): a stored file path, playlist or guide, the gate would read as another file is kept and written back as stored; the same file's other spellings stay usable", () =>
+  [GRAMMAR.fileEdgeStates.length, GRAMMAR.fileEdgeStates.map(c => {
+    const records = c.sources.map(([key, url, epg]) => ({ key: key, url: url, epgUrl: epg || "", kind: url.indexOf("http") === 0 ? "http" : "file",
       label: "", labelCustom: false, origin: "cli", addedAt: 1, lastUsed: 1, fetchedAt: 0, channelCount: 0, groupCount: 0 }))
     const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: "sources", favorites: [], recents: [], savedSearches: [], hiddenGroups: [], sources: records }))
     const written = JSON.parse(Model.stateFileText(st)).sources
-    return [c.name, st.sources.map(r => [r.key, r.url]), (st.repairSources || []).map(r => [r.key, r.url]), written.map(r => [r.key, r.url])]
-  }), GRAMMAR.fileEdgeStates.map(c => [c.name, c.usable, c.repair, c.usable.concat(c.repair)]))
+    return [c.name, st.sources.map(r => [r.key, r.url]), (st.repairSources || []).map(r => [r.key, r.url]), written.map(r => [r.key, r.url]),
+      st.sources.map(r => [r.key, r.epgUrl, r.epgUrlKept === undefined ? "" : r.epgUrlKept]), written.map(r => [r.key, r.epgUrl])]
+  })], [9, GRAMMAR.fileEdgeStates.map(c => [c.name, c.usable, c.repair, c.usable.concat(c.repair),
+    c.guides || c.usable.map(([key]) => [key, "", ""]), c.writtenGuides || c.usable.concat(c.repair).map(([key]) => [key, ""])])])
+// D-SRC-97 (2026-12-19; the lead's call J226 under the owner's standing
+// authority of 2026-11-09, the review's files F2): the edit form opens a path
+// a state reader kept as naming another file, playlist or guide, at its field
+// with a sentence of its own, where it opened with no line and an unchanged
+// Save re-pointed it to the trimmed file. Red on 0c326d65.
+checkCall("D-SRC-97 (J226): the edit form opens the repair record `/srv/c.m3u ` (a space, a no-break space) at its playlist field, and a usable record's kept guide `/srv/e.xml ` at its guide field, each with the sentence that its end names another file", () => {
+  const rec = (url, epg) => ({ key: "0a1b2c3d", url: url, epgUrl: epg, kind: "file", label: "", labelCustom: false, origin: "cli",
+    addedAt: 1, lastUsed: 1, fetchedAt: 0, channelCount: 0, groupCount: 0 })
+  const opened = (url, epg) => {
+    const st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: "sources", favorites: [], recents: [], savedSearches: [], hiddenGroups: [], sources: [rec(url, epg)] }))
+    const o = Model.editFormOpts(Model.sourceForEdit(st, "0a1b2c3d"))
+    return [o.repair, o.field, o.message]
+  }
+  return [opened("/srv/c.m3u ", ""), opened("/srv/c.m3u" + String.fromCharCode(0xa0), ""), opened("/srv/a.m3u", "/srv/e.xml "),
+    opened("/srv/a.m3u", "~/e.xml" + String.fromCharCode(0xa0)), opened(" /srv/c.m3u", ""), opened("/srv/a.m3u", "file:///srv/e.xml ")]
+}, [[true, "playlist", "Saved with a space or an invisible character at its end, which names another file; Save removes it"],
+    [true, "playlist", "Saved with a space or an invisible character at its end, which names another file; Save removes it"],
+    [false, "epg", "Saved with a space or an invisible character at its end, which names another file; Save removes it"],
+    [false, "epg", "EPG: use an absolute path (starts with /, not ~)"],
+    [false, "", ""], [false, "", ""]])
 checkCall("D-SINK-88 (the review of 95f1bb9): a name the codec hands on holding `=` because B.2 keeps it from composing with U+0338 is refused, though its NFKC holds no `=`", () => {
   const seq = String.fromCharCode(0x345, 0x338)
   const names = [0x207c, 0x208c, 0xfe66, 0xff1d].map(c => "h" + String.fromCharCode(c) + seq + ".test")

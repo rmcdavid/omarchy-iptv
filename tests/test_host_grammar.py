@@ -645,19 +645,31 @@ class StateReaderTest(unittest.TestCase):
         the record beside it that named `/srv/c.m3u`."""
         import contextlib
         import io
+        # [2026-12-19, J226 (the review's files F1, F2 and F5; the lead's
+        # call under the owner's standing authority of 2026-11-09): only a
+        # trailing edge on a bare or `~` path is kept; the guide field is
+        # judged the same way (a source's optional third item), its kept
+        # text written back as stored. And J229 (7): the row count is pinned
+        # inside the comparison, so an emptied fixture is red. The J226 rows
+        # are red on 0c326d65.]
         got, want = [], []
         for case in FIXTURE["fileEdgeStates"]:
-            records = [{"key": key, "url": url, "epgUrl": "", "kind": "http" if url.startswith("http") else "file",
+            records = [{"key": source[0], "url": source[1], "epgUrl": source[2] if len(source) > 2 else "",
+                        "kind": "http" if source[1].startswith("http") else "file",
                         "label": "", "labelCustom": False, "origin": "cli", "addedAt": 1, "lastUsed": 1,
-                        "fetchedAt": 0, "channelCount": 0, "groupCount": 0} for key, url in case["sources"]]
+                        "fetchedAt": 0, "channelCount": 0, "groupCount": 0} for source in case["sources"]]
             with contextlib.redirect_stderr(io.StringIO()):
                 state = helper.normalize_state({"version": 2, "cacheLayout": "sources", "sources": records})
             written = helper.state_as_written(state)
             got.append((case["name"], [[r["key"], r["url"]] for r in state["sources"]],
                         [[r["key"], r["url"]] for r in state.get("repairSources", [])],
-                        [[r["key"], r["url"]] for r in written["sources"]]))
-            want.append((case["name"], case["usable"], case["repair"], case["usable"] + case["repair"]))
-        self.assertEqual(got, want)
+                        [[r["key"], r["url"]] for r in written["sources"]],
+                        [[r["key"], r["epgUrl"], r.get("epgUrlKept", "")] for r in state["sources"]],
+                        [[r["key"], r["epgUrl"]] for r in written["sources"]]))
+            want.append((case["name"], case["usable"], case["repair"], case["usable"] + case["repair"],
+                         case.get("guides", [[key, "", ""] for key, _url in case["usable"]]),
+                         case.get("writtenGuides", [[key, ""] for key, _url in case["usable"] + case["repair"]])))
+        self.assertEqual((len(FIXTURE["fileEdgeStates"]), got), (9, want))
 
 def corpus():
     """The differential's addresses: each seed's share of corpusSize built
