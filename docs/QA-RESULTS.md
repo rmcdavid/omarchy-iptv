@@ -47796,7 +47796,7 @@ crash journal read 6 before and after every heavy run.
 
 | Finding (lens) | Verdict | Call |
 |---|---|---|
-| A typed URL led by U+FEFF is fetched as its http source but cached as a local file, so play time skips D-SINK-101's lookup (parity F2) | confirmed, P3, pre-existing (v0.22.1 the same) | J175, D-SINK-138, fixed (completed by J188, below) |
+| A typed URL led by U+FEFF is fetched as its http source but cached as a local file, so play time skips D-SINK-101's lookup (parity F2) | confirmed, P3, pre-existing (v0.22.1 the same) | J175, D-SINK-138, fixed (completed by J190, below) |
 | The ungated inner readers have no guard on their callers (callers F1) | confirmed, P4 (test gap) | J176, a caller census |
 | A user name before a slash look-alike and an encoded `@` prints in free text (tests F1) | confirmed, P3 as a test gap, the behaviour pre-existing | J177, rows; D-SINK-139 filed P4 |
 | The judged text's last `@` is pinned by no row (tests F2) | confirmed, P4 | J177, rows |
@@ -47827,14 +47827,14 @@ the validator's edges, one leading mark and then the edge space, and the
 validator's sanitizer, `url_from` (the argument and the environment) and
 `resolve_source` all read a URL through it: a join by call, so the
 validator's own behaviour is byte for byte what it was. [2026-12-19,
-corrected by the lead's call J188 under the owner's standing authority of
+corrected by the lead's call J190 under the owner's standing authority of
 2026-11-09: reading through it was not taking the edges once.
 `url_edges_off` is not idempotent, and `url_from`, `resolve_source` and the
 validator's sanitizer each took it, so a typed text that still opened with
 a mark after one pass -- two or three marks, a mark after an edge space --
 was fetched and cached as `local file`; the test's row "a mark after a
 space", equal to `_sanitize_url_input`, held exactly such a text. See
-"J188" below.] The function sits
+"J190" below.] The function sits
 beside the validator's boundary in 02-sources.py, not in 03-io-playlist.py
 as the call named, so that the sanitizer can call it too. Not by making
 `source_host` read the validator's URL, which moves accepted digests.
@@ -48017,20 +48017,20 @@ test_shown_text, test_redaction_cost, test_url_marks, test_source,
 test_epg_fold, test_harness_redact, test_state, test_fetch_url_edges),
 399 tests, OK.
 
-**After the fix lane: its recheck and the lead's calls J186 to J188
+**After the fix lane: its recheck and the lead's calls J188 to J190
 (2026-12-19).** The recheck of the fix lane (branch `dsink133` at
 04db250e, its gate g92 green) found J176 to J185 and the records done
 right, and J175 done as worded but not as meant: one new defect, P3,
-folded into D-SINK-138. The lead took J186 to J188 at about 04:10 CST
-under the owner's standing authority of 2026-11-09; J186 (the node census
-reads the code-behinds and the QML as written, kept) and J187 (D-SRC-95,
+folded into D-SINK-138. The lead took J188 to J190 at about 04:10 CST
+under the owner's standing authority of 2026-11-09; J188 (the node census
+reads the code-behinds and the QML as written, kept) and J189 (D-SRC-95,
 D-SRC-96 and D-SINK-136's look-alike refusal are one later validator
-round) change no code. A second fix lane did J188 on the same branch.
+round) change no code. A second fix lane did J190 on the same branch.
 Nothing ran on the owner's desktop, player or install, nothing was looked
 up (the servers on 127.0.0.1), and the crash journal read 6 before and
 after every heavy run.
 
-**J188, D-SINK-138 completed: the edges come off exactly once.**
+**J190, D-SINK-138 completed: the edges come off exactly once.**
 `url_edges_off` is not idempotent: a second pass takes a second mark. J175
 had `url_from`, `resolve_source` and the validator's `_sanitize_url_input`
 each take it, while `source_host`, `url_port`, `playlist_source` and
@@ -48152,7 +48152,7 @@ what each does with these spellings now:
   the readers and the new rule agree: what they keep for repair is what
   `url_from` hands on as typed (the last test above).
 
-Pre-existing, not closed by J188, and proposed to the lead: the epg verb
+Pre-existing, not closed by J190, and proposed to the lead: the epg verb
 decides from its cached window before any validation. `needs_refetch`
 compares the window's `sourceKey` with `source_key(url)`, which hashes the
 text after Python's `strip()`, so a typed text whose stripped form keys a
@@ -48170,6 +48170,62 @@ test_fetch_url_edges, test_playlist, test_url_marks, test_shown_text,
 test_epg_fold) 389 tests, OK (one skipped); test_host_citations 45, OK; node 4,578
 checks, 0 failures; every fast static guard green by name. Records
 corrected: the D-SINK-138 row, the D-SINK-133 row's bracket, the decisions
-log of 2026-12-18 (its title, J175's sentence, J186 to J188), this entry's
+log of 2026-12-18 (its title, J175's sentence, J188 to J190), this entry's
 table row and its J175 paragraph, docs/ARCHITECTURE-SOURCES.md item 38,
-and CLAUDE.md's call range (J139 to J188), each dated where its record is.
+and CLAUDE.md's call range (J139 to J185 and J188 to J190), each dated where its record is.
+
+**The second fix lane's recheck (2026-12-19), the merge of dev, and the
+lead's call J191.** The recheck worked in a scratch worktree on the
+second fix lane's head, gate g93 green on it (node 4,578, python 3,571,
+spec 115, harness predicates 915, relay 320). It found J190 done right.
+A sweep of 158,271 typed texts over four trees (fb7eec35, 97e960e3,
+04db250e, the head) put every edge piece the validator takes -- U+FEFF,
+space, NBSP, TAB, CR, LF, VT, FF, U+2028, U+0085, U+3000, U+001C -- up to
+three deep before and up to two after an http, HTTP, absolute-path, `~/`,
+`file://` or userinfo address. At the head, the cli validator refuses
+and `resolve_source` fetches 0 of them (04db250e 7,208; 97e960e3 and
+fb7eec35 4,830). A refused text read with a host: 0 (04db250e 6,840). An
+accepted text where `url_from` hands on other text than the validator
+reads: 0. It then made 772 verb runs, the playlist and epg verbs on
+`--url` and `OMARCHY_IPTV_URL`, the playlist-hint origin, `--state-dir`,
+and `state source add` and `update`, against a loopback server on
+127.0.0.1 that counted requests. Every refused spelling made 0 requests,
+named no host in the reply or the status file and wrote no cache.
+Every accepted one read as its plain spelling. Both validator mirrors
+agree at both origins on all 101 texts the verbs were given. Its own
+mutant (`url_edges_once` stripping to a fixed point) is red: 34
+failures, 15 errors.
+
+It found one new P4 defect, D-EPG-19. The epg verb answers from a
+cached window before any validation. `source_key` hashes Python's
+`strip()` of the text, and `needs_refetch` compares that key before
+`resolve_source` runs.
+
+- First run: `epg --url http://127.0.0.1:P/guide.xml --cache-dir D --now
+  1797638400`.
+- (a) Then `OMARCHY_IPTV_URL` set to U+FEFF, the same address and a
+  U+2028 (or U+0085) tail, without `--force`. On the head and 04db250e
+  the answer is `ok`, `fromCache` true, `sourceHost` 127.0.0.1, 0
+  requests. On 97e960e3 and fb7eec35 it is `bad_url`. Both validators
+  refuse the text.
+- (b) Seed a window from an absolute path, then ask with the same path
+  and a U+3000 (or U+2028) tail. Both validators accept it as another
+  file, and a forced fetch answers `not_found`. Unforced, the head and
+  fb7eec35 answer `ok` from the first path's window.
+
+The plain address with such a tail predates the round. J175 widened the
+refused half to a byte-order-mark spelling, and J190 kept it. Nothing is
+fetched and no credential is shown.
+
+The lead's call J191 under the owner's standing authority of 2026-11-09:
+filed, not fixed in this round, and taken with J189's later validator
+round. The fix keys the window on the text the validator reads and
+answers from the cache only after `resolve_source` accepts the text.
+
+The merge: the nightly of 2026-12-19 pushed four commits to dev while
+this branch was unmerged. It took the calls J186 (D-SRC-93) and J187
+(D-PLY-109), and it found and fixed F-HARNESS-159's race again as
+F-HARNESS-160. So this round's calls written J186 to J188 are J188 to
+J190 wherever they are cited, its two unpushed commit messages included
+(their trees unchanged). dev was merged into the branch. Only the board
+conflicted, and both stand-in race rows are kept, each naming the other.

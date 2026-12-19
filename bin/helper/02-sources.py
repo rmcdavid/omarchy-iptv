@@ -56,7 +56,7 @@ def url_edges_off(value: Any) -> str:
     one leading byte-order mark (SR15), then _URL_EDGE_SPACE off both ends.
     _sanitize_url_input reads a URL through it, and the fetch verbs'
     url_from and resolve_source read one through url_edges_once, which
-    takes it exactly once (J188, below). It is not idempotent: a second
+    takes it exactly once (J190, below). It is not idempotent: a second
     pass takes a second mark.
 
     D-SINK-138 (2026-12-19; the lead's call J175 under the owner's standing
@@ -86,7 +86,7 @@ def url_edges_once(value: Any) -> str:
     Idempotent: on its own output it is the identity, so resolve_source,
     handed url_from's text, takes nothing a second time.
 
-    D-SINK-138 (2026-12-19; the lead's call J188 under the owner's standing
+    D-SINK-138 (2026-12-19; the lead's call J190 under the owner's standing
     authority of 2026-11-09, which completes J175): url_from,
     resolve_source and the validator's own _sanitize_url_input each took
     the edges, and url_edges_off is not idempotent, so a text of two marks

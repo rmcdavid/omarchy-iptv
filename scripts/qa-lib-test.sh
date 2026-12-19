@@ -4336,6 +4336,8 @@ is "a producer pid of 0 or written with a leading zero: 2, nothing asked" \
 # pid first, and a consumer asking between that and its `rm` was served,
 # then read 0 bytes: P2 read `got [0]`, red in 8 of 9 runs on 2026-12-18,
 # both gate runs of the dsink133 round and fb7eec35's own tree among them.
+# The same race as F-HARNESS-160 (2026-12-19), whose fix below also
+# clears the late run's mark before the quit run.
 OS=$SP/os; mkdir -p "$OS/bin" "$OS/run" "$OS/tmp"
 cat >"$OS/bin/cage" <<'OSC'
 #!/bin/bash

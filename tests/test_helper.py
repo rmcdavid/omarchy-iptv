@@ -910,7 +910,7 @@ class BomLedUrlTest(unittest.TestCase):
     must equal the run without it. Red on 97e960e3: `local file`, null and
     one channel where the plain run reads 127.0.0.1, its port and two.
 
-    J188 (2026-12-19; the lead's call under the owner's standing authority
+    J190 (2026-12-19; the lead's call under the owner's standing authority
     of 2026-11-09, which completes J175): url_edges_off is not idempotent,
     and url_from, resolve_source and the validator each took the edges, so
     a text a second pass changes -- two or three marks, a mark after an
@@ -1167,7 +1167,7 @@ class BomLedUrlTest(unittest.TestCase):
             self.assertEqual(helper.url_from(ns(url=bom + " \t")), url)
         with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": bom + url}):
             self.assertEqual(helper.url_from(ns(url="")), url)
-        # One mark, and only where it opens the text. J188: where a second
+        # One mark, and only where it opens the text. J190: where a second
         # pass would take another, the text is handed on as typed, for the
         # validator to refuse; a mark at the end is no edge, and stays.
         for raw, want in ((bom + bom + url, bom + bom + url), (" " + bom + url, " " + bom + url),
