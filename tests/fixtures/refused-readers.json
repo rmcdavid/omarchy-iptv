@@ -1638,6 +1638,38 @@
    ]
   },
   {
+   "why": "a `~` path, which only the cli origin accepts (SR11): the readers' gate asks origin cli, so the label is the file name and the source label and shown host `local file`; a gate that asked the form's origin would refuse it and print `unknown source` and \"\" here",
+   "text": "~/tv/list.m3u",
+   "valid": "ok",
+   "reading": "-",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "list.m3u",
+    "deriveLabelFileKind": "list.m3u",
+    "sourceLabel": "local file",
+    "hostOf": "local file",
+    "sourceShownHost": "local file",
+    "redact": "err ~/tv/list.m3u end",
+    "shownText": "x ~/tv/list.m3u",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "list.m3u",
+    "derive_label_file_kind": "list.m3u",
+    "source_host": "local file",
+    "shown_source_host": "local file",
+    "redact": "err ~/tv/list.m3u end",
+    "shown_text": "x ~/tv/list.m3u",
+    "memory_refusal": "playlist from local file needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
    "why": "past 2,048 characters with an encoded authority (D-SINK-135): too_long before the address is read; no reader names a host",
    "build": {
     "prefix": "http://qqqqqq%3Azzzzzz%40cdn.test/",
