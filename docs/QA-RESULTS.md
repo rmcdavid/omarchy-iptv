@@ -48260,7 +48260,9 @@ every heavy run.
   holds a character that is not a letter, a mark or a digit", then the
   encoding sentence when the host read is a user name cut at `?` or `#`,
   else "Write an international name in its xn-- form." (J200); the helper
-  says it in its own words. The shipped comments beside
+  says it in its own words. [Settled: J225 replaced the xn sentence with
+  "If it stands for /, ?, # or :, type that character itself; otherwise
+  write the name in its xn-- form.", below.] The shipped comments beside
   `SLASH_ALIKE_CODES` and its helper mirror now say that U+30CE, U+4E3F
   and U+2CC6 are letters the class keeps, D-SINK-142 (J198).
 - **D-SRC-95, D-SRC-97.** Both file branches accept a decoded path only
@@ -48356,7 +48358,11 @@ Read by call through the shipping functions (`LetterReachTest`):
   read as the same file (`file:///srv/a.m3u`, a host the scheme drops, an
   encoded letter, a query, `~`, an ideographic space inside) has no edge
   and stays usable. `fileEdgeStates` (six rows, both readers, load, write,
-  load) holds it.
+  load) holds it. [Settled: the review found that false for a leading
+  edge, a leading byte-order mark and the edges around a `file:` URL, which
+  name the same file and moved to repair, and found the guide field never
+  judged; J226 narrowed the predicate to a trailing edge on a bare or `~`
+  path and applied it to the guide, below.]
 
 ### D-EPG-19 and D-EPG-20, at a counting server
 
@@ -48393,7 +48399,10 @@ gave the text back whole on e62b0843, so `fieldMaskable` was false and the
 form drew it unmasked. A node check through `Model.fieldDisplayText` and
 `Model.fieldMaskable` with LF, CR LF, U+2028, U+2029 and CR tails reads
 the masked text, the eye offered and no fake token, all five red on
-e62b0843; the V4 pin moved the same way.
+e62b0843; the V4 pin moved the same way. [Settled, J229 (2): defence in
+depth. No paste, key press or stored value puts a line terminator into
+an unheld address field, so the shape is reached only by a value built
+directly, below.]
 
 ### Red first: the new tests against e62b0843's code
 
@@ -48493,7 +48502,9 @@ private-use host move to repair; a Cyrillic source beside a guide
 `http://guide<U+2603>.test/x.xml` stays usable with its guide kept as
 `epgUrlKept`; `http://xn--i-7iq.ws/get.php`, the repair, stays usable; a
 stored four-slash `file:` path and a stored path the gate would re-point
-are kept at the first load. The cost (J216, read in the prune and not
+are kept at the first load [since J226 only a bare or `~` path whose last
+character is an edge the gate takes, and a guide path of that shape
+beside its source; nine `fileEdgeStates` rows]. The cost (J216, read in the prune and not
 measured by this round): a source that moves loses its cache folder at
 the next start-up prune -- channels, guide and logos -- until it is
 repaired and fetched again. No migration, no `GUIDE_RULES` bump (J213).
@@ -48511,7 +48522,12 @@ average of 0.0 to 0.3 (`perf.py`, `perf.mjs` in the round's scratch):
 | model `validateSourceUrl` x10,000, ASCII host | 20.4 ms | 20.5 ms |
 
 The parse stays under J199's 900 ms, so the helper keeps the `bisect`
-lookup. `02-sources.py` is 222,480 bytes and `model/sources.mjs` about
+lookup. [Settled, J228 restating J199: that trigger was read on short
+hosts. On 10,000 distinct hosts of two labels of 40 and 45 letters, which
+the idna codec accepts, the parse went from 851.6 to 1,211.0 ms on this
+build, over constraint 7's second; with the walk over each distinct code
+point and a lazily built BMP table it reads 962.6 ms. Every figure is in
+the settle's cost table, below.] `02-sources.py` is 222,480 bytes and `model/sources.mjs` about
 216 KB, under the 448 KiB ceiling.
 
 ### Rule 15: the search, re-run on the built tree
@@ -48595,7 +48611,9 @@ The lead takes or overturns each; none is recorded as taken.
 - J218 (proposed): an invisible character in a host now reads why
   `letter`, not `host`, because the class is asked before `host` in the
   authority reader, in the spec's order; the verdict and the code are
-  unchanged.
+  unchanged. [Taken as J229 (1) restated it: 3,937 of the 4,207 invisible
+  code points at or above U+0080 read `letter`; the 265 the class holds
+  still read `host`; U+200B-U+200D, U+2060 and U+FEFF read `char`.]
 - J219 (proposed): D-SRC-12's host half is closed by J194 (all 28 code
   points refused); its id-fold half stays D-ID-6's.
 - J220 (proposed): the guide's programme text withholds a URL host
@@ -48631,3 +48649,102 @@ the node suite (4,617 checks, 0 failures), Qt's V4 spec (116 passed),
 every module that reaches the epg verb (23 more, all OK), every fast
 static guard of check.sh by name (0 failing), and the full gate on the
 round's head, its log kept with the round's workflow files.
+
+### The review, settled (2026-12-19)
+
+The review of 0c326d65 (four lenses -- reach, mirrors, files, tests --
+each rechecked by a second reader) confirmed seventeen findings and
+refuted two, and the lead settled them as J225 to J229 under the owner's standing
+authority of 2026-11-09. The fix lane built them on branch `valround`
+over 0c326d65, one commit per call and one for these records. Nothing
+ran on the owner's desktop, player or install; nothing was looked up (the
+resolvers the tests and the measurement reach are replaced to record and
+refuse, and the servers bind the literal 127.0.0.1); every qml run was
+offscreen under gdb with decoy folders; the crash journal read 6 before
+and 6 after.
+
+| Call | The review's findings | Settled | Commit |
+|---|---|---|---|
+| J225 | reach R1 and mirrors F1 (P3): following the letter refusal's "write an international name in its xn-- form" turned D-SINK-136's credential shape into an A-label both validators accept, and the resolver was handed the user name and password in it; reach R2 (P4): D-SINK-142's reach unstated | both mirrors say "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form"; both suites pin both sentences by literal and the five credential-shape vectors must name the delimiter; README, ARCHITECTURE-SOURCES 3.1 and D-SINK-142's row state the reach | ec2d6898 |
+| J226 | files F1 (P3): a stored guide path ending in a space was trimmed to another file and written back, on every tree since 0.22.1; files F2 (P4): the edit form opened such a repair record with no line and an unchanged Save re-pointed it; files F5 (P4): J203 moved same-file spellings to repair | one predicate per mirror (`stored_path_repointed`, `storedPathRepointed`): the file kind, the edged text starting `/` or `~`, its last code unit an edge the gate takes; asked by both readers of the playlist and the guide (`epgUrlKept`); the edit form's sentence "Saved with a space or an invisible character at its end, which names another file; Save removes it" | 313595bf |
+| J227 | files F4 (P3, pre-existing): the helper accepted 2,050 units ending in an astral character as its first 2,048 | D-SRC-100 filed and fixed: the helper measures the edged text before it cuts | 2e6b2ec7 |
+| J228 | mirrors F2 (P4): 10,000 distinct long hosts parsed in 1,211 ms, over constraint 7's second; J199's trigger was read on short hosts | each distinct code point asked once, BMP ones from a table built on the first name past ASCII | df4afc59 |
+| J229 (1) | mirrors F3, tests F3 (P4): J218 overreached | restated with the counts (3,937 `letter`, 265 `host`, 5 `char`, by call on the tree); `readAuthority`'s comment names `letter` | 6aa6a334, records |
+| J229 (2) | files F6 (P4): D-SINK-141's "an ordinary paste" | defence in depth, in its row and here | records |
+| J229 (3) | tests F4 (P4): "held to Qt's engine through the V4 spec" | ARCHITECTURE-SOURCES section 6, ARCHITECTURE section 6 and CLAUDE.md say Python's and node's data, the shell's engine held to node's answers | records |
+| J229 (4) | tests F5 (P4): README's "any script" | README names the Unicode 16 and jamo exceptions | ec2d6898 |
+| J229 (5) | tests F6 (P4): the CHANGELOG line omits logos | the lead's line in the round's calls names logos; CHANGELOG.md is the cut's | -- |
+| J229 (6) | files F3 refuted (it is D-SRC-94) | D-SRC-94's row gains an invisible-led address, a U+200B inside the scheme and a schemeless paste, all `scheme`, credential and query drawn in clear (by call on the tree) | records |
+| J229 (7) | tests F1, F2 and F7 (P4): mutants P7 and P14 and an emptied `fileEdgeStates` passed | E9, E10 and the count pin | 313595bf, 6aa6a334 |
+| -- | files F7 refuted (J202 keeps `invalid()`'s message) | J202 stands | -- |
+
+Red first. Each changed test was copied into a `git archive` of 0c326d65
+and run against that code; a check a mutant must redden ran from a
+`git archive` of the commit that added it, the mutant applied and sealed
+(or relinked), in scratch, never in the worktree. The node suite run from
+an archive also fails D-REL-16's two build-stamp checks, which read git;
+they are counted below and are not the tests'.
+
+| Call | Run | Red | On the tree |
+|---|---|---|---|
+| J225 | node, 0c326d65's code | 4,618 checks, 4 failures: the two J225 checks (+ 2 D-REL-16) | 4,618, 0 |
+| J225 | test_host_grammar LetterClassTest, 0c326d65's code | 6 tests, 2 failures | test_host_grammar 60 tests OK |
+| J226 | node, 0c326d65's code | 4,619 checks, 6 failures: `fileEdgeStates` and the edit-form check (+ the two J225 checks, + 2 D-REL-16) | 4,619, 0 |
+| J226 | test_host_grammar StateReaderTest, 0c326d65's code | 2 tests, 1 failure: 4 of the 9 rows (the byte-order mark, the leading space, the `file:` edges, the guide) | OK |
+| J227 | test_source, 0c326d65's code | 51 tests, 1 failure: the helper accepted all four new rows (the model refused all four `too_long`) | node 4,623, 0; test_source, test_host_names, test_refused_readers, test_helper 120 tests OK |
+| J228 | the new LetterClassTest check, 0c326d65's code | 1 test, 1 failure (no table) | OK |
+| J228 | mutant M1: the table drops each range's last code point | 19 tests, 2 failures: the new check and test_host_names' every-code-point check | -- |
+| J228 | mutant M2: the table built at start-up | 19 tests, 1 failure: the new check | -- |
+| J229 (7) | mutant P7: `source_key(url)` in `fetch_window` | test_epg_window_key 10 tests, 1 failure: E9 (E7 stays green, as the review found) | 10 tests OK |
+| J229 (7) | mutant P14: `replace` for `surrogatepass` in `source_key` | 10 tests, 1 failure: E10 (E6 stays green) | -- |
+| J229 (7) | the rule removed in both mirrors and `fileEdgeStates` emptied | python 1 failure, `(0, []) != (9, [])`; node `[0,[]]` against `[9,[]]`, and the edit-form check (+ 2 D-REL-16) | -- |
+
+Cost, J228. Medians of 7 interleaved runs, in process (the mirrors
+recheck's f2 and f2c shape: `parse_m3u` of 10,000 rtsp channels from a
+local playlist; the walk and `host_name_refused` over the same 10,000
+names), e62b0843 (no letter rule), the round's build 0c326d65 (a bisect
+per character) and the tree, at a load average of 0.7 to 1.1; the first
+name of each non-ASCII input encoded by the idna codec; no lookup
+recorded:
+
+| Input, 10,000 channels | parse e62b0843 | parse 0c326d65 | parse tree | walk 0c326d65 | walk tree | `host_name_refused` e62b0843 / 0c326d65 / tree |
+|---|---|---|---|---|---|---|
+| distinct short Cyrillic hosts | 552.3 ms | 635.7 | 600.2 | 53.5 | 26.3 | 43.9 / 98.4 / 72.4 |
+| distinct hosts of two labels of 40 and 45 letters | 851.6 | 1,211.0 | 962.6 | 325.5 | 85.4 | 266.1 / 595.3 / 358.0 |
+| one shared host | 344.6 | 340.4 | 338.7 | 53.5 | 23.8 | 42.5 / 95.1 / 67.9 |
+| 50 distinct hosts | 344.1 | 341.8 | 343.8 | 55.7 | 26.8 | 43.1 / 100.8 / 71.6 |
+| ASCII hosts | 394.0 | 391.2 | 388.6 | 8.9 | 0.8 | 7.9 / 7.9 / 8.0 |
+
+Each tree's parse ranged within 15 ms of its median. The table's build,
+on the first name past ASCII, is 0.23 ms (median of 7 fresh loads; 64 KiB,
+50,179 code points set). J199 restated: the long-host parse reads 962.6
+ms, under constraint 7's second, so the negated character class J228
+named as the next step was not needed and no regex was added; short,
+shared, 50-host and ASCII parses read no slower than the build's.
+`02-sources.py` is 225,440 bytes, under the 448 KiB ceiling.
+
+Rule 15 for D-SRC-100 (J227): every place that cuts a text and then
+measures it. The helper's `truncate_utf16` drops a whole surrogate pair at
+its cut, so a cut at N + 1 can leave N units and hide the excess; the
+model's `capLength` cuts at a code unit and leaves N + 1.
+
+| Place | Verdict |
+|---|---|
+| `validate_source_url` (02-sources) | fixed: measures `url_edges_off`'s text first |
+| `_sanitize_url_input` (02-sources) | no shipping caller now; the boundary rule's mirror of `Model.sanitizeUrlInput`, which test_source and test_helper call |
+| `add_source_record`, `update_source_record` (10-state): `sanitize_input(epg_url, MAX_SOURCE_URL + 1)` | cleared: only asks whether the text is empty, and a cut at 2,049 units cannot empty a text (the review's files recheck cleared them too) |
+| `check_custom_label` (10-state): a cut at 2,048 units, then `len(custom) > MAX_LABEL` | cleared: 2,048 units hold at least 1,024 code points, so the refusal is the same |
+| `saved_query_cut` (10-state) | cleared: cuts to its own cap and is never measured against it |
+| `derive_label`, `label_key`, `label_read_key`, `unique_label_over` (02-sources), `stored_record_fields`' label (10-state) | cleared: cut, then capped to MAX_LABEL code points or lowered, never measured against the cut |
+| The model: `validateSourceUrl`, `sourceUrlWarning`, `xtreamUrls` (server and both fields), `formHostWithheld`, `entryInputForm`, `reconcileSources` | cleared by construction: `capLength` never drops a pair, so a text over its cap still measures over it |
+| Both state readers' stored-length tests and `guide_address_verdict` | cleared: they measure the stored text uncut |
+| An Xtream builder in the helper | none: the Xtream form is the model's |
+
+Where D-SRC-100 is reached: the helper's own command line only (the
+playlist verb's `--url`, `state source add`, `state source update`); the
+shell hands the helper text the model validated.
+
+What the lane did not do, and its proposals: no call beyond J229 was
+taken; CHANGELOG.md, manifest.json, the build stamps and check.sh are the
+cut's and the lead's, untouched. The mpv option guard was not run by this
+lane, because it starts mpv and ffmpeg; the lead's full gate runs it.

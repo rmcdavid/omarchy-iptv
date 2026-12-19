@@ -842,11 +842,21 @@ or explicit removal." Every refusal on the network is unchanged.
     `<U+0338>`); a U+3002 dot; a private-use, noncharacter or unassigned
     code point (`cdn<U+E000>.test`). A stored `file:` address whose
     decoded path starts `//`, and a stored file path the cli gate would
-    read as another file (an edge the gate takes, such as a trailing
-    space or no-break space: D-SRC-95, D-SRC-97), kept at the first load
+    read as another file (D-SRC-95, D-SRC-97), kept at the first load
     and written back as stored, where 0.22.1 read `/srv/c.m3u ` as
     `/srv/c.m3u` and could drop the record naming `/srv/c.m3u` as its
-    duplicate. Real international names do not move: Japanese, Korean,
+    duplicate. [2026-12-19, J226: such a path is a bare or `~` path whose
+    LAST character is an edge the gate takes -- a space, a no-break space,
+    another ASCII whitespace character -- and nothing else
+    (`storedPathRepointed`, `stored_path_repointed`). A leading edge, a
+    leading byte-order mark and the edges around a `file:` URL name the
+    same file and stay usable, as 0.22.1 read them. A stored guide path of
+    that shape is kept beside its source as `epgUrlKept`, never re-pointed
+    or rewritten, where both readers had trimmed it to another file and
+    written that back on every save since 0.22.1. The edit form opens such
+    a path, playlist or guide, at its field with "Saved with a space or an
+    invisible character at its end, which names another file; Save removes
+    it".] Real international names do not move: Japanese, Korean,
     Cyrillic, Hindi, Hebrew, Tibetan and U+20000 hosts are kept usable, and
     the repair of an emoji host is its `xn--` A-label, typed in the form.
     A valid source whose guide address so moves stays usable with its
@@ -856,8 +866,9 @@ or explicit removal." Every refusal on the network is unchanged.
     prune (its channels, guide and logos) until it is repaired and
     fetched again (J216; read, not measured by the round). No migration
     and no `GUIDE_RULES` bump (J213). Held by the shared host-grammar
-    fixture's `stateReaders` (seven rows) and `fileEdgeStates` (six),
-    both readers, load, write and load again.
+    fixture's `stateReaders` (seven rows) and `fileEdgeStates` (nine since
+    J226, the count pinned in the comparison), both readers, load, write
+    and load again.
 
 **Where it is held**
 
@@ -1037,8 +1048,12 @@ acceptance rule, no control character ever types) and a paste through
    told the user whose path was written with a division slash to convert
    the host, and the A-label that made, user name and password inside it,
    is a name both validators accept); the helper says the same in its own
-   words (`AUTHORITY_REFUSALS`, `LETTER_FIXES`). An invisible character, refused before, now reads why
-   `letter`; the verdict is unchanged. A division slash (U+2215), a
+   words (`AUTHORITY_REFUSALS`, `LETTER_FIXES`). An invisible character
+   outside the class, refused before, now reads why `letter`: 3,937 of the
+   4,207 invisible code points at or above U+0080. The 265 the class holds
+   (U+034F, U+17B4-17B5, U+180B-180D, U+180F, U+3164, U+FE00-FE0F, U+FFA0,
+   U+E0100-E01EF) still read `host`, and U+200B-U+200D, U+2060 and U+FEFF
+   read `char`, as before; no verdict moves (J218 as J229 restated it). A division slash (U+2215), a
    fraction slash (U+2044) or a big solidus (U+29F8) has no compatibility
    form, so the fold tables never saw it, and a URL whose path was written
    with one kept its user information in the host. D-SRC-12's 28 code
@@ -1046,7 +1061,13 @@ acceptance rule, no control character ever types) and a paste through
    Python's 16.0 reads as unassigned, refused by both mirrors
    (`letterBeyondPython` in the shared host-grammar fixture). Still
    accepted: letters and marks that look like delimiters (D-SINK-142), and
-   names the idna codec refuses for its label rules (D-SRC-99).
+   names the idna codec refuses for its label rules (D-SRC-99). [J225: a
+   slash-shaped LETTER in the first `/`'s place (U+30CE, U+4E3F, U+2CC7,
+   the stored form of U+2CC6, U+A718, arguably U+02CA) is accepted, and
+   the resolver is handed the A-label with the user name and password in
+   clear; the `?` and `:` look-alikes carry no credential in the real
+   address shapes. A complete list needs UTS #39's confusables, which the
+   platform does not carry.]
    **D-SINK-25 / D-SINK-27, ruling R32a (2026-10-21, round 3).** No URL is
    refused for an `@` after its authority, in either mirror. A password
    holding an unencoded `/`, `?` or `#` ends the authority early, and the
@@ -2385,10 +2406,12 @@ edit the control's copy and the next bound write would overwrite it.
    standing authority of 2026-11-09).]** Two of this surface's rules are
    classes computed by call now, not lists. A host name's code points
    beyond ASCII are the letter class `HOST_LETTER_RANGES` (3.1, step 5),
-   computed from Unicode data and held by each suite to its own engine --
-   Python's `unicodedata`, node's `\p{...}` and Qt's engine through the V4
-   spec -- so a Unicode upgrade on either side is red until the table is
-   re-derived; the validators, both state readers, the connection layer on
+   computed from Unicode data and held to Python's `unicodedata` and
+   node's `\p{...}` (H1 in each suite), so a Unicode upgrade on either side
+   is red until the table is re-derived; the shell's engine runs the same
+   literal table, its answers held to node's by the V4 spec (J229 (3): this
+   said each suite held the table to its own engine, Qt's included, and
+   Qt's data derives nothing here); the validators, both state readers, the connection layer on
    every hop, the relay's target reader, the stream gate at the parse and
    at play, and the free-text withholding ask it. And a `file:` path is
    accepted only when the cli gate reads it back as itself (3.1, step 4).
@@ -2397,7 +2420,10 @@ edit the control's copy and the next bound write would overwrite it.
    A source saved under an older release that either rule refuses is kept
    for repair (2.6) and loses its cache folder -- channels, guide and logos
    -- at the next start-up prune until it is fixed and fetched again
-   (J216).
+   (J216). [J226: of a stored file path, only a bare or `~` path whose last
+   character is an edge the gate takes names another file and is kept, a
+   guide path of that shape beside its source (`epgUrlKept`); 2.6, item
+   43.]
 3. No shell anywhere: every process is an argv array (`playlist`, `cache`,
    `state`, `clipboard` -- and inside that verb `wl-paste`, a
    `subprocess.Popen` of `CLIPBOARD_ARGV` with no shell); the URL is not an argv item at all but travels in

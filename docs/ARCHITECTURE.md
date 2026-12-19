@@ -1279,7 +1279,8 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   the first hop handed the resolver its A-label. The class is
   `HOST_LETTER_RANGES` in both mirrors (143,746 code points in 781
   ranges): General Category Lu, Ll, Lo, Lm, Mn, Mc or Nd in BOTH engines'
-  Unicode data (Python's 16.0, node's and Qt's 17.0), with RFC 5892's
+  Unicode data (Python's 16.0, node's 17.0; J229 (3): the shell's engine
+  runs the same literal table, its answers held to node's), with RFC 5892's
   exceptions, less its ignorable blocks, Old Hangul jamo and the 20
   overlay marks of canonical combining class 1. It is asked of the name as
   written after the ASCII return in `host_name_refused` and
@@ -1294,7 +1295,11 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   code points in `http://cdn.test<c>q/x`, where e62b0843 accepted
   1,102,661. Still accepted: letters and marks that look like delimiters
   (D-SINK-142), and names the idna codec refuses for its label rules,
-  which every fetch refuses `bad_url` (D-SRC-99).]
+  which every fetch refuses `bad_url` (D-SRC-99). A letter refusal tells
+  the user to type the delimiter a look-alike stands for, else to write
+  the name in its `xn--` form (J225: the first sentence named only the
+  `xn--` form, and following it made the credential shape's A-label,
+  which both validators accept).]
 - Non-global is `address_class` (bin/helper/01-core.py) over an EXPLICIT
   table, mirrored by `Model.hostClass` and run with it over
   `tests/fixtures/destinations.json`: loopback, private (RFC 1918, ULA,
