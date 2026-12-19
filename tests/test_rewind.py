@@ -612,6 +612,37 @@ class SeekVerbTest(RewindPlayerTestCase):
         self.assertEqual(payload["rewind"]["entryId"], 8)
         self.assertEqual(payload["rewind"]["behindLive"], 10.0)
 
+    def test_a_bare_play_leaves_no_zero_point_of_the_file_before_it(self):
+        """D-PLY-109. A zap sent as a bare `play --id`, the CLI's form, writes
+        no stash of its own, so the player's stash keeps the entry id of the
+        file before it, and the zero point keyed to that id read as the new
+        file's: `behindLive` too large by the time the earlier file had
+        played (measured once on mpv 0.42.0: 16.4 where a fresh start read
+        3.0). The load clears the zero point, so the next read takes one for
+        the file actually playing."""
+        server = self.playing()
+        # A player of this build holds its relay's pin, which `play` reads
+        # back before it loads (D-SINK-102).
+        server.props["http-proxy"] = "http://127.0.0.1:%d" % self.relay_for(self.sock).port
+        code, payload, _, stderr = run("status", "--socket", self.sock, "--ipc-timeout", "1")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(server.user_data["omarchy-iptv-rewind"], {"schema": 1, "entryId": 7, "wall0": 1000.0, "pos0": 400.617})
+        self.clock = 1030.0
+        server.props["time-pos"] = 30.0
+        server.props["demuxer-cache-state"]["seekable-ranges"] = [{"start": 0.0, "end": 45.0}]
+        code, payload, _, stderr = run("play", "--id", "t:espn.us", "--socket", self.sock, "--cache-dir", self.cache,
+                                       "--ipc-timeout", "1")
+        self.assertEqual(code, 0, stderr)
+        self.assertNotIn("entryId", payload)
+        self.assertEqual(server.user_data["omarchy-iptv"]["entryId"], 7)
+        self.assertFalse(helper.rewind_node_valid(server.user_data.get("omarchy-iptv-rewind"), 7))
+        self.clock = 1040.0
+        server.props["time-pos"] = 40.0
+        code, payload, _, stderr = run("status", "--socket", self.sock, "--ipc-timeout", "1")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(server.user_data["omarchy-iptv-rewind"], {"schema": 1, "entryId": 7, "wall0": 1040.0, "pos0": 40.0})
+        self.assertEqual(payload["rewind"]["behindLive"], 0.0)
+
     def test_without_an_entry_id_there_is_no_zero_point_and_no_osd_line(self):
         # D-DEAD-1: null, never 0. The seek itself still lands.
         server = self.playing(entry_id=None)

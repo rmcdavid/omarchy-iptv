@@ -136,6 +136,9 @@ def relay_proxy(relay, at=-1):
 # the probe's migration mark (migrate_tls) to the empty word. Spelled out like
 # the prelude above, so a change to the tail has to be a change here too.
 MARK_CLEAR = ["set_property", "user-data/omarchy-iptv-tls", ""]
+# D-PLY-109: a load with no stash of its own (a bare `play`) clears the
+# rewind zero point, before the mark clear.
+REWIND_CLEAR = ["set_property", "user-data/omarchy-iptv-rewind", {}]
 
 
 def last_load(server):
@@ -765,6 +768,8 @@ class PlayTest(MpvTestCase):
             # another host and is dropped at parse time; the rest arrive.
             ["loadfile", "http://stream.example.test/live/espn.m3u8", "replace", -1,
              dict(load_options("VLC/3.0.20", "http://ref.example.test/", ["X-Forwarded-For: 1.2.3.4"]))],
+            # D-PLY-109: no stash of its own, so the zero point goes first.
+            REWIND_CLEAR,
             # D-SINK-72: the load passed every assertion, so the probe's
             # migration mark is spent; last, after any stash and claim.
             MARK_CLEAR,
@@ -854,6 +859,7 @@ class PlayTest(MpvTestCase):
             ["set_property", "http-header-fields", []],
             ["loadfile", "http://stream.example.test/live/bbc1.m3u8", "replace", -1,
              dict(load_options("mpv-default-ua"))],
+            REWIND_CLEAR,
             MARK_CLEAR,
         ])
         self.assertEqual(last_load(server)[4].pairs, load_options("mpv-default-ua", proxy=self.proxy()))
@@ -969,7 +975,7 @@ class PlayTest(MpvTestCase):
         server = self.start(event_first=True)
         code, payload, _, stderr = self.play("--id", "t:espn.us")
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(server.commands[-2:], [last_load(server), MARK_CLEAR])
+        self.assertEqual(server.commands[-3:], [last_load(server), REWIND_CLEAR, MARK_CLEAR])
 
     def test_header_failure_aborts_before_loadfile(self):
         server = self.start(refuse={"http-header-fields"})
@@ -985,7 +991,7 @@ class PlayTest(MpvTestCase):
         self.assertEqual(code, 0)
         self.assertTrue(payload["ok"])
         self.assertIn("refused to set title", stderr)
-        self.assertEqual(server.commands[-2:], [last_load(server), MARK_CLEAR])
+        self.assertEqual(server.commands[-3:], [last_load(server), REWIND_CLEAR, MARK_CLEAR])
 
     def test_silent_mpv_times_out(self):
         self.start(silent=True)
