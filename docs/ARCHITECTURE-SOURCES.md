@@ -760,8 +760,8 @@ or explicit removal." Every refusal on the network is unchanged.
     source update --label` can rename it meanwhile. [2026-12-19, D-SRC-101
     (J230): a guide address the validator refuses. One it accepts once
     trimmed (D-SRC-89, J226) is saved trimmed by the Save its line names;
-    on a record kept for repair that Save is the second whose values
-    validate (item 30).]
+    on a record kept for repair that is the Save after the one that shows
+    its line (item 30; J235).]
 32. A user whose refused guide address 0.22.0 silently replaced with the
     playlist's own guide gets no guide for that source until they fix or
     empty the field (D-SRC-79, J47).
@@ -884,7 +884,8 @@ or explicit removal." Every refusal on the network is unchanged.
     it".] [2026-12-19, D-SRC-101 (J230): on a record kept for repair the
     guide is held so too, and since the form opens on the playlist's line,
     the guide's is shown once, at the first Save whose values validate
-    (item 30).] Real international names do not move: Japanese, Korean,
+    while the guide holds the text the form opened with (item 30; J232,
+    J235).] Real international names do not move: Japanese, Korean,
     Cyrillic, Hindi, Hebrew, Tibetan and U+20000 hosts are kept usable, and
     the repair of an emoji host is its `xn--` A-label, typed in the form.
     A valid source whose guide address so moves stays usable with its

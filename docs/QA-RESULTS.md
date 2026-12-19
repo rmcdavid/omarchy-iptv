@@ -48695,6 +48695,8 @@ journal read 6 before and 6 after.
 | J232 | the second fix verifier's F1 (P3): `withFormValue` dropped the pending line at any edit, so a guide revealed, edited and put back opened no line and the next Save stored it trimmed, D-SRC-101's own state; `formHeldStop`'s text check could never fire | the stop follows the text at the Save: the edit leaves the pending line, the text check decides; the second node check's put-back row stops once, then stores | the lead's settle |
 | J233 | its F2 (P4): "exactly when a usable record's guide would be kept" is false for `~/e.xml`, which the form refuses and a repair record holds | "when the form refuses it or a usable record's guide would be kept", in the model's comment, the node check's comment, ARCHITECTURE-SOURCES item 30 and the decisions log | the lead's settle |
 | J234 | its F3 (P4): four dated mentions of `_sanitize_url_input` in the D-SINK-133 settle carried no pointer to its removal | a dated bracket in the J175 entry and in the J190 entry | the lead's settle |
+| J235 | the third fix verifier's F1 (P4): copyForm's comment said an edit nulls the pending line; five places said the stop comes at "the first Save whose values validate", and item 31 "the second", where after an edited Save whose probe fails and a put-back the trimming Save is the third | the comment says an edit leaves it; the five say "while the guide holds the text the form opened with"; item 31 "the Save after the one that shows its line" | the lead's settle |
+| J236 | its F2 (P4): the put-back row wrote with a bare withFormValue, so mutants dropping the line at Ctrl+R or at an emptied field, or comparing trimmed text, passed the whole suite | a third node check drives Guide.qml's routes | the lead's settle |
 
 Red first. Each changed test was copied into a `git archive` of 0c326d65
 and run against that code; a check a mutant must redden ran from a
@@ -48849,3 +48851,24 @@ and saved nothing: 3 failures, the same two D-REL-16's beside it). The
 settled tree: 4,625 checks, 0 failures. Nothing the a11y probe or the harness observes changes: no
 seeded record kept for repair has a guide, and no scene edits one. The
 lead's full gate ran on the settled tree before the merge.
+
+**The fourth settle, the lead's (2026-12-19).** The third fix verifier
+(review/fix3-verify, over 74d63d2e) cleared J232 by call on every route
+Guide.qml's keys take -- a reveal and a key and Backspace, Ctrl+U or a
+masked Backspace and a retype, a put-back after the validator refused the
+guide and after an edited Save whose probe failed -- each stopping once
+and then storing the trimmed guide; and over a seeded random walk of 17
+reducer operations on 9 records, 36,000 forms, it found no form that
+stopped twice, stopped without an unshown line and the opened text, or
+stored the untouched original trimmed (13 such stores on 35061faa). Usable,
+add, first-run, repair-head and Xtream forms are as on 35061faa, and no
+form opened from tests/fixtures/state-repair.json (203) carries a pending
+line. It found two P4s, settled by the lead's calls J235 and J236 (table
+above). J236's check, "D-SRC-101 (J236)", drives six routes. The full node
+suite, run on a copy of the settled tree with each of the verifier's three
+mutants applied and relinked, fails it and nothing else of the model's:
+Ctrl+R dropping the pending line (its two reveal rows store at once),
+an emptied field dropping it (its masked Backspace and Ctrl+U rows store
+at once), and a trimmed comparison (its edge-only and paste rows stop),
+each 4,626 checks, 3 failures, two of them D-REL-16's, which read git. On
+the settled tree, 4,626 checks, 0 failures.

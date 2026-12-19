@@ -1554,7 +1554,8 @@ var HELD_REPOINTED_MESSAGE = "Saved with a space or an invisible character at it
 // is held and the guide is held for a reason the validator accepts once
 // trimmed (HELD_TRIMMED_MESSAGE or HELD_REPOINTED_MESSAGE), that guide line
 // is the form's pending held line, which formHeldStop shows once at the
-// first Save whose values validate. A guide the validator refuses needs
+// first Save whose values validate while the guide holds the text the form
+// opened with (J232, J235). A guide the validator refuses needs
 // none: the Save is refused on it with the validator's own sentence.]
 function editFormOpts(rec) {
   var r = rec || {}
@@ -1773,7 +1774,8 @@ function copyForm(form) {
     // D-SRC-101 (2026-12-19; the lead's call J230 under the owner's
     // standing authority of 2026-11-09): the held guide line the form has
     // not shown yet (editFormOpts' `pending`), null once formHeldStop has
-    // shown it or the guide field is edited to another value.
+    // shown it; an edit leaves it, and formHeldStop asks the field's text
+    // at the Save (J232, J235).
     pendingHeld: f.pendingHeld && str(f.pendingHeld.field) !== "" && str(f.pendingHeld.message) !== ""
       ? { field: str(f.pendingHeld.field), message: str(f.pendingHeld.message) } : null,
     // D-SRC-78: the form edits a source kept for repair, so any save
@@ -1867,7 +1869,8 @@ function openAddForm(st) {
 // D-SRC-78: `opts` from editFormOpts -- `held`, `repair`, and a
 // result line (`field`, `message`) the form opens on, focused on that field.
 // [2026-12-19, D-SRC-101 (J230): and `pending`, the held guide line the
-// form keeps for its first Save whose values validate (formHeldStop).]
+// form keeps for its first Save whose values validate while the guide holds
+// the text the form opened with (formHeldStop; J232, J235).]
 function openEditForm(st, sourceId, values, opts) {
   var next = openForm(st, "url", "sources", sourceId, values)
   var o = opts || {}

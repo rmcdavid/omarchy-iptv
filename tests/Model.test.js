@@ -10664,6 +10664,61 @@ checkCall("D-SRC-97 (J226): the edit form opens the repair record `/srv/c.m3u ` 
   }, [[["epg", "epg", REPOINTED], null, ["/srv/a.m3u", "/srv/e.xml"]],
     [false, ["/srv/c.m3u", "/srv/other.xml"]],
     [false, ["epg", "epg", REPOINTED], null, null, ["/srv/c.m3u", "/srv/e.xml"]]])
+  // J236 (the third fix verifier's F2): the routes Guide.qml takes, where the
+  // check above writes with a bare withFormValue -- Ctrl+R (toggleReveal);
+  // a key through editRangeFor and editInsert or editDelete, written
+  // {typed: true} (applyEdit), so a masked field's Backspace clears it whole;
+  // Ctrl+U, an empty typed write (setFieldValue); a paste through
+  // sanitizePasteInput, written untyped (pasteFromProcess). Each row is a
+  // repair record's edged guide, routed, then up to two Saves: the stop's
+  // line and the stored pair, or no line and the pair the first Save stored.
+  // Red with toggleReveal dropping the pending line (the reveal rows), with
+  // an emptied field dropping it (the masked Backspace and Ctrl+U rows), and
+  // with formHeldStop comparing trimmed text (the edge-only and paste rows).
+  checkCall("D-SRC-101 (J236): the stop holds on the routes the guide's keys take -- Ctrl+R alone, a revealed key and Backspace, a masked Backspace and a retype, Ctrl+U and a retype each stop once and then store the trimmed guide; an edit of the edge alone and a paste over the masked field save at once", () => {
+    const rangeAt = (g, id) => { const v = g.form.values[id]; return Model.editRangeFor(Model.fieldMasked(g.form, id), v, v.length, v.length, v.length) }
+    const focus = (g, id) => Model.withFormFocus(g, id)
+    const key = (g, id, ch) => {
+      g = focus(g, id)
+      const r = rangeAt(g, id), e = Model.editInsert(g.form.values[id], r.start, r.end, ch, Model.formCapacity(id))
+      return e.changed ? Model.withFormValue(g, id, e.value, { typed: true }) : g
+    }
+    const typeAll = (g, id, text) => { for (const ch of text) g = key(g, id, ch); return g }
+    const backspace = (g, id) => {
+      g = focus(g, id)
+      const r = rangeAt(g, id), e = Model.editDelete(g.form.values[id], r.start, r.end, -1, false, false)
+      return e.changed ? Model.withFormValue(g, id, e.value, { typed: true }) : g
+    }
+    const ctrlU = (g, id) => Model.withFormValue(focus(g, id), id, Model.sanitizeTyping("", Model.formCapacity(id)), { typed: true })
+    const paste = (g, id, text) => {
+      g = focus(g, id)
+      const r = rangeAt(g, id), cap = Model.formCapacity(id)
+      const e = Model.editInsert(g.form.values[id], r.start, r.end, Model.sanitizePasteInput(id, text, cap), cap)
+      return e.changed ? Model.withFormValue(g, id, e.value, false) : g
+    }
+    const reveal = (g, id) => Model.toggleReveal(focus(g, id), id)
+    const route = (epg, ops) => {
+      const st = stateOf(EDGED, epg)
+      let g = opened(st).g
+      for (const op of ops) g = op(g)
+      const s1 = save(st, g)
+      return s1.stored ? [null, s1.stored] : [line(s1.g), save(st, s1.g).stored]
+    }
+    const SP = "/srv/e.xml ", NBG = "/srv/e.xml" + NB
+    return [
+      route(SP, [g => reveal(g, "epg")]),
+      route(SP, [g => reveal(g, "epg"), g => key(g, "epg", "x"), g => backspace(g, "epg")]),
+      route(SP, [g => backspace(g, "epg"), g => typeAll(g, "epg", SP)]),
+      route(NBG, [g => ctrlU(g, "epg"), g => typeAll(g, "epg", NBG)]),
+      route(NBG, [g => reveal(g, "epg"), g => backspace(g, "epg"), g => key(g, "epg", " ")]),
+      route(SP, [g => paste(g, "epg", SP)])
+    ]
+  }, [[["epg", "epg", REPOINTED], ["/srv/c.m3u", "/srv/e.xml"]],
+    [["epg", "epg", REPOINTED], ["/srv/c.m3u", "/srv/e.xml"]],
+    [["epg", "epg", REPOINTED], ["/srv/c.m3u", "/srv/e.xml"]],
+    [["epg", "epg", REPOINTED], ["/srv/c.m3u", "/srv/e.xml"]],
+    [null, ["/srv/c.m3u", "/srv/e.xml"]],
+    [null, ["/srv/c.m3u", "/srv/e.xml"]]])
 }
 checkCall("D-SINK-88 (the review of 95f1bb9): a name the codec hands on holding `=` because B.2 keeps it from composing with U+0338 is refused, though its NFKC holds no `=`", () => {
   const seq = String.fromCharCode(0x345, 0x338)

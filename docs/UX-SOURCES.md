@@ -1474,8 +1474,9 @@ the owner's standing authority of 2026-11-09): and one held line at a time.
 An edit form on a source kept for repair opens on its playlist's line; when
 its guide is held too for a reason the validator accepts once trimmed, the
 guide's line is shown once, on the guide field and focused there, at the
-first Save whose values validate, which saves nothing; the next Save goes
-on (section 5.11, "The edit form on it").]**
+first Save whose values validate while the guide holds the text the form
+opened with, which saves nothing; the next Save goes on (section 5.11,
+"The edit form on it"; J232, J235).]**
 No `https://` auto-prefix and no Xtream URL auto-parse (8).
 
 **Warning (R32a, 2026-10-21; R32a' and R32a'', 2026-10-22; not an error,
