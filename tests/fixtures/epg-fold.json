@@ -2449,12 +2449,12 @@
   },
   {
    "kind": "ordinary",
-   "why": "F11: U+2028 in a URL's host becomes U+FFFD, so no row breaks a line (title)",
+   "why": "F11: U+2028 in a URL's host becomes U+FFFD, so no row breaks a line (title) [2026-12-19, D-SINK-136: U+FFFD is no letter, mark or digit, so a reader withholds the host]",
    "field": "title",
    "raw": "Show http://a\u2028b tail",
    "stored": "Show http://a\ufffdb tail",
-   "helper": "Show http://a\ufffdb tail",
-   "shell": "Show a\ufffdb tail"
+   "helper": "Show http://[host withheld] tail",
+   "shell": "Show [host withheld] tail"
   },
   {
    "kind": "ordinary",
@@ -2728,12 +2728,12 @@
   },
   {
    "kind": "ordinary",
-   "why": "F11: U+2028 in a URL's host becomes U+FFFD, so no row breaks a line (description)",
+   "why": "F11: U+2028 in a URL's host becomes U+FFFD, so no row breaks a line (description) [2026-12-19, D-SINK-136: U+FFFD is no letter, mark or digit, so a reader withholds the host]",
    "field": "desc",
    "raw": "Show http://a\u2028b tail",
-   "stored": "Show http://a\ufffdb tail",
-   "helper": "Show http://a\ufffdb tail",
-   "shell": "Show a\ufffdb tail"
+   "stored": "Show http://[host withheld] tail",
+   "helper": "Show http://[host withheld] tail",
+   "shell": "Show [host withheld] tail"
   },
   {
    "kind": "ordinary",

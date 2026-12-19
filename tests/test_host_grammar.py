@@ -77,9 +77,10 @@ class TablesTest(unittest.TestCase):
                           len(TABLES["b1"])), (19, 26, 301, 27))
         kinds = {c.get("why") for c in FIXTURE["vectors"] if not c["ok"]}
         self.assertTrue({"fold_host", "fold_userinfo", "bracket", "literal", "host", "port_text", "port_range",
-                         "case_fold", "literal_dot"} <= kinds)
+                         "case_fold", "literal_dot", "letter"} <= kinds)
+        # D-SINK-136 (2026-12-19): six stream rows more (the class's).
         self.assertEqual((len(TABLES["caseFoldRanges"]), len(expand(TABLES["caseFoldRanges"])), len(FIXTURE["streams"])),
-                         (14, 67, 6))
+                         (14, 67, 12))
         self.assertGreaterEqual(sum(1 for c in FIXTURE["vectors"] if c["ok"]), 10)
         self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["as"] == "valid"), 5)
         self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["as"] == "repair"), 5)
@@ -118,12 +119,23 @@ class TablesTest(unittest.TestCase):
         lowered form stands and as its NFC form, the same 67 either way, so
         nameprep's composition adds none. A tripwire for a Python upgrade
         that moves stringprep, its Unicode 3.2 tables or str.lower; and every
-        code point of it is refused."""
+        code point of it is refused.
+
+        D-SINK-136 (2026-12-19; the lead's call J214 under the owner's
+        standing authority of 2026-11-09, the critique's K3): the letter rule
+        is mocked off here as the table is emptied, so the recomputation
+        still asks nameprep about every code point the OTHER rules accept and
+        keeps 67. With the letter rule on it would find 40: the 27 Greek
+        titlecase letters (U+1F88 to U+1F8F, U+1F98 to U+1F9F, U+1FA8 to
+        U+1FAF, U+1FBC, U+1FCC, U+1FFC; Lt, outside the class) are refused
+        twice now, and a count of 40 would let a Python upgrade that moves one
+        of them pass without a word."""
         from encodings.idna import nameprep
         from unittest import mock
         shipped = helper_ranges(getattr(helper, "HOST_CASE_FOLD_RANGES", ()))
         raw, composed = set(), set()
-        with mock.patch.object(helper, "_HOST_CASE_FOLDS", frozenset(), create=True):
+        with mock.patch.object(helper, "_HOST_CASE_FOLDS", frozenset(), create=True), \
+                mock.patch.object(helper, "host_holds_non_letter", lambda name: False, create=True):
             for c in range(0x80, 0x110000):
                 if 0xD800 <= c <= 0xDFFF:
                     continue
@@ -198,6 +210,148 @@ class TablesTest(unittest.TestCase):
         self.assertEqual(mine, codes(TABLES["asciiFolds"]))
         accepted = [hex(c) for c in sorted(mine) if helper.validate_source_url("http://a%sb.test/" % chr(c))["ok"]]
         self.assertEqual(accepted, [])
+
+
+LETTER_CATEGORIES = ("Lu", "Ll", "Lo", "Lm", "Mn", "Mc", "Nd")
+
+
+def as_ranges(points):
+    """Sorted code points -> the fixture's form, [["XXXX", "XXXX"], ...]."""
+    out = []
+    for code in sorted(points):
+        if out and out[-1][1] == code - 1:
+            out[-1][1] = code
+        else:
+            out.append([code, code])
+    return [["%04X" % first, "%04X" % last] for first, last in out]
+
+
+def derive_letter_table():
+    """D-SINK-136, H1: the class from Python's own Unicode data and the
+    fixture's RFC 5892 tables -> (table, overlay marks, Python's letters).
+    The seven categories, plus the exceptions that are PVALID or CONTEXTO,
+    less the DISALLOWED ones, the ignorable blocks and Old Hangul jamo, and
+    less canonical combining class 1 (J198). Node cannot read combining
+    classes, so it reads `overlayMarks`, which this derives."""
+    rfc = TABLES["rfc5892"]
+    letters = {c for c in range(0x80, 0x110000)
+               if not 0xD800 <= c <= 0xDFFF and unicodedata.category(chr(c)) in LETTER_CATEGORIES}
+    table = set(letters)
+    for code, prop in rfc["exceptions"].items():
+        if prop in ("PVALID", "CONTEXTO"):
+            table.add(int(code, 16))
+        else:
+            table.discard(int(code, 16))
+    table -= expand(rfc["ignorableBlocks"]) | expand(rfc["oldHangulJamo"])
+    overlay = {c for c in table if unicodedata.combining(chr(c)) == 1}
+    return table - overlay, overlay, letters
+
+
+def idna2008_property(code, exceptions, blocks, dicp):
+    """RFC 5892 section 3's derived property of one code point at or above
+    U+0080, from Python's data (H3's yardstick, never the rule)."""
+    if code in exceptions:
+        return exceptions[code]
+    ch = chr(code)
+    category = unicodedata.category(ch)
+    nonchar = 0xFDD0 <= code <= 0xFDEF or (code & 0xFFFE) == 0xFFFE
+    if category == "Cn" and not nonchar:
+        return "UNASSIGNED"
+    if code in (0x200C, 0x200D):
+        return "CONTEXTJ"
+    if unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", ch).casefold()) != ch:
+        return "DISALLOWED"
+    if code in dicp or ch.isspace() or nonchar or code in blocks:
+        return "DISALLOWED"
+    return "PVALID" if category in LETTER_CATEGORIES else "DISALLOWED"
+
+
+def sweep_digest(points):
+    import hashlib
+    return hashlib.sha256(",".join("%x" % c for c in sorted(points)).encode("ascii")).hexdigest()
+
+
+class LetterClassTest(unittest.TestCase):
+    """D-SINK-136 (2026-12-19, the validator round; the lead's calls J192 to
+    J199 under the owner's standing authority of 2026-11-09): beyond ASCII a
+    host name holds only a letter, a mark or a digit (HOST_LETTER_RANGES).
+    H1 derives the table from Python's data; H2 holds the validator over
+    every code point to the table and the other rules; H3 holds it to RFC
+    5892's derived property, apart from exactly the stated differences; H4
+    holds its accepted set to the one tests/Model.test.js finds in node.
+    Red on e62b0843, which has no table and accepts every symbol."""
+
+    @classmethod
+    def setUpClass(cls):
+        shape = FIXTURE["letterSweep"][0]["shape"]
+        cls.accepted = {c for c in range(0x80, 0x110000) if not 0xD800 <= c <= 0xDFFF
+                        and helper.validate_source_url(shape.replace("{c}", chr(c)))["ok"]}
+
+    def test_h1_the_table_is_derived_from_the_data(self):
+        table, overlay, letters = derive_letter_table()
+        beyond = expand(TABLES["letterBeyondPython"])
+        derived = as_ranges(table)
+        self.assertEqual(TABLES["hostLetterRanges"], derived,
+                         "re-derive the class: HOST_LETTER_RANGES in model/sources.mjs and bin/helper/02-sources.py "
+                         "and tables.hostLetterRanges are %s" % json.dumps(derived))
+        self.assertEqual([[first, last] for first, last in getattr(helper, "HOST_LETTER_RANGES", ())],
+                         [[int(first, 16), int(last, 16)] for first, last in TABLES["hostLetterRanges"]])
+        self.assertEqual((["%04X" % c for c in sorted(overlay)], len(overlay)), (TABLES["overlayMarks"], 20))
+        self.assertEqual(([hex(c) for c in sorted(beyond) if unicodedata.category(chr(c)) != "Cn"], len(beyond),
+                          len(TABLES["letterBeyondPython"]), beyond & table), ([], 4696, 27, set()))
+        self.assertEqual((len(table), len(TABLES["hostLetterRanges"]), len(letters & beyond)), (143746, 781, 0))
+
+    def test_h2_every_code_point_is_accepted_exactly_when_the_class_and_the_other_rules_say(self):
+        """The validator accepts a code point exactly when it is in the
+        class and the rules before this round accept it: those are asked by
+        call with the letter rule mocked off, over the class's own code
+        points, and nothing outside the class is accepted."""
+        from unittest import mock
+        table = expand(TABLES["hostLetterRanges"])
+        shape = FIXTURE["letterSweep"][0]["shape"]
+        with mock.patch.object(helper, "host_holds_non_letter", lambda name: False, create=True):
+            others = {c for c in table if helper.validate_source_url(shape.replace("{c}", chr(c)))["ok"]}
+        self.assertEqual((sorted(hex(c) for c in self.accepted - table)[:8], sorted(hex(c) for c in others ^ self.accepted)[:8]),
+                         ([], []))
+
+    def test_h3_the_accepted_set_is_rfc_5892s_but_for_the_stated_differences(self):
+        """PVALID and CONTEXTO, computed per code point from Python's data,
+        against what the validator accepts. Apart from exactly: the 1,325
+        case-unstable letters, accepted and lowered (J196); U+00DF and U+03C2,
+        refused by the case-fold table (the owner's decision of 2026-11-17);
+        and the 20 overlay marks (J198). Node's Unicode 17.0 letters are
+        unassigned here and refused by both mirrors (J194), so they are no
+        difference."""
+        rfc = TABLES["rfc5892"]
+        exceptions = {int(code, 16): prop for code, prop in rfc["exceptions"].items()}
+        blocks = expand(rfc["ignorableBlocks"]) | expand(rfc["oldHangulJamo"])
+        dicp = expand(TABLES["defaultIgnorable"])
+        valid = {c for c in range(0x80, 0x110000) if not 0xD800 <= c <= 0xDFFF
+                 and idna2008_property(c, exceptions, blocks, dicp) in ("PVALID", "CONTEXTO")}
+        extra, missing = self.accepted - valid, valid - self.accepted
+        unstable = [hex(c) for c in sorted(extra) if unicodedata.normalize("NFKC", chr(c)) != chr(c)
+                    or chr(c).casefold() == chr(c)]
+        self.assertEqual((len(extra), unstable, sorted(missing)),
+                         (1325, [], sorted({0xDF, 0x3C2} | codes(TABLES["overlayMarks"]))))
+
+    def test_h4_the_accepted_set_is_the_one_node_finds(self):
+        sweep = FIXTURE["letterSweep"][0]
+        self.assertEqual((len(self.accepted), sweep_digest(self.accepted)), (sweep["accepted"], sweep["sha256"]))
+
+    def test_a_letter_refusal_says_its_own_sentence_and_the_fix_naming_no_host(self):
+        """J200 (the critique's K4 and K9): `letter` has its own sentence,
+        and then the fix: the encoding sentence where the host read is a
+        user name cut at `?` or `#`, the xn-- one otherwise."""
+        fixes = getattr(helper, "LETTER_FIXES", {})
+        got, want = [], []
+        for case in FIXTURE["vectors"]:
+            if case.get("why") != "letter" or "fix" not in case:
+                continue
+            message = helper.validate_source_url(case["input"])["message"]
+            got.append((ascii(case["input"][:50]), message))
+            want.append((ascii(case["input"][:50]), helper.AUTHORITY_REFUSALS.get("letter", "?") + "; " + fixes.get(case["fix"], "?")))
+        self.assertEqual(got, want)
+        self.assertEqual(sorted({c["fix"] for c in FIXTURE["vectors"] if "fix" in c}), ["encode", "xn"])
 
 
 NFKC_V4_BODY = r"""
@@ -454,7 +608,6 @@ class StateReaderTest(unittest.TestCase):
                          None if valid else (case["url"], case.get("epgUrl", "")),
                          ("" if guide_usable else case.get("epgUrl", "")) if valid else None))
         self.assertEqual(got, want)
-
 
     def test_d_src_97_a_stored_path_the_gate_reads_as_another_file_is_kept_for_repair(self):
         """D-SRC-97 (2026-12-19, the validator round; the lead's call J203
@@ -1059,8 +1212,10 @@ STREAMS = [
 ]
 # D-SINK-119, the owner's decision of 2026-11-17: the shared fixture's
 # channel addresses whose host holds a code point the idna codec's case
-# folding writes as another name, a udp source entry among them.
-STREAMS += [(url, "D-SINK-119") for url in FIXTURE["streams"]]
+# folding writes as another name, a udp source entry among them; and since
+# D-SINK-136 (2026-12-19) its rows whose host holds, beyond ASCII, what is no
+# letter, mark or digit (rtsp, udp, rtmp and srt, which passed until then).
+STREAMS += [(url, "D-SINK-119" if index < 6 else "D-SINK-136") for index, url in enumerate(FIXTURE["streams"])]
 # D-SINK-129 (2026-12-12): channel addresses whose host, or whose udp source
 # entry, is an IPv4 literal followed by a dot.
 STREAMS += [(url, "D-SINK-129") for url in FIXTURE["literalDotStreams"]]
@@ -1071,17 +1226,24 @@ CYRILLIC = "".join(chr(c) for c in (0x43F, 0x440, 0x438, 0x43C, 0x435, 0x440)) +
 IDN_FETCHED = ["http://b" + chr(0xFC) + "cher.test/get.php", "http://" + CYRILLIC + "/get.php?username=a&password=b",
                "https://" + chr(0x4F8B) + chr(0x3048) + ".test/get.php", "http://qqqqqq:zzzzzz@b" + chr(0xFC) + "cher.test:8080/get.php",
                "http://CDN.test/get.php", "http://xn--bcher-kva.test/x", "https://[2606:4700::1111]:8443/x"]
-IDN_REFUSED = ["http://" + chr(0x5D0) + "a.test/get.php", "http://" + chr(0xE000) + "x.test/get.php",
-               "http://" + chr(0xFDD0) + "x.test/get.php", "http://" + chr(0xE9) * 60 + ".test/get.php",
-               "http://" + "q" * 64 + ".test/get.php", "http://a.cdn" + chr(0x3002) + "test/get.php",
-               "http://cdn..test/get.php", "http://" + chr(0xFFFC) + "x.test/get.php"]
+IDN_REFUSED = ["http://" + chr(0x5D0) + "a.test/get.php", "http://" + chr(0xE9) * 60 + ".test/get.php",
+               "http://" + "q" * 64 + ".test/get.php", "http://cdn..test/get.php"]
+# D-SINK-136 (2026-12-19; the lead's call J208): four of IDN_REFUSED's hosts
+# hold what is no letter, mark or digit, so the validator refuses them now
+# too; the fetch, called directly, still refuses them before any lookup.
+# The four above stay as D-SRC-99's evidence: the codec's label rules, which
+# the validators do not ask.
+IDN_VALIDATOR_REFUSED = ["http://" + chr(0xE000) + "x.test/get.php", "http://" + chr(0xFDD0) + "x.test/get.php",
+                         "http://a.cdn" + chr(0x3002) + "test/get.php", "http://" + chr(0xFFFC) + "x.test/get.php"]
 
 
-def fetch_handed(url, label="playlist"):
+def fetch_handed(url, label="playlist", through_fetch=False):
     """-> (code, message, [(host, port)] the connection was asked for,
     [names looked up], [Host header values]) of one read_http_source, with
     the connection, the resolver and http.client's header writer replaced
-    by stand-ins that record (the first two refuse), and no proxy."""
+    by stand-ins that record (the first two refuse), and no proxy.
+    `through_fetch` asks fetch_bytes instead, the verbs' own entry, which
+    validates the address first (resolve_source)."""
     import http.client
     import socket
     from unittest import mock
@@ -1102,7 +1264,10 @@ def fetch_handed(url, label="playlist"):
                      "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
             os.environ.pop(name, None)
         try:
-            helper.read_http_source(url, 1.0, label, helper.DestinationPolicy(label, "user"))
+            if through_fetch:
+                helper.fetch_bytes(url, 1.0, label, helper.DestinationPolicy(label, "user"))
+            else:
+                helper.read_http_source(url, 1.0, label, helper.DestinationPolicy(label, "user"))
             code, message = "ok", ""
         except helper.HelperError as error:
             code, message = error.code, error.message
@@ -1145,6 +1310,16 @@ class IdnFetchTest(unittest.TestCase):
             got.append((ascii(url), code, message, asked, looked_up, hosts))
         sentence = "EPG " + getattr(helper, "HOST_IDNA_REFUSAL", "<none>")
         self.assertEqual(got, [(ascii(url), "bad_url", sentence, [], [], []) for url in IDN_REFUSED])
+
+    def test_d_sink_136_four_the_codec_refuses_are_refused_by_the_validator_and_the_fetch(self):
+        """D-SINK-136 (J208): U+E000, U+FDD0, U+3002 and U+FFFC are no
+        letter, mark or digit, so the validator refuses them now; and the
+        fetch, called directly, still refuses each before any lookup."""
+        got = []
+        for url in IDN_VALIDATOR_REFUSED:
+            code, message, asked, looked_up, hosts = fetch_handed(url, "EPG")
+            got.append((ascii(url), helper.validate_source_url(url)["ok"], code, asked, looked_up, hosts))
+        self.assertEqual(got, [(ascii(url), False, "bad_url", [], [], []) for url in IDN_VALIDATOR_REFUSED])
 
     def test_the_playlists_own_host_is_its_a_label_on_both_sides(self):
         """The policy's home, the playlist's host the shell sets, is written
@@ -1193,6 +1368,76 @@ class StreamTest(unittest.TestCase):
                         got.append((error.code, error.message))
         refusal = (getattr(helper, "STREAM_HOST_NAME_REFUSAL", ""))
         self.assertEqual(got, [("unsupported_scheme", refusal)] * len(STREAMS) + [STREAM_CONTROL])
+
+
+CREDENTIAL_MARKS = (0x2215, 0x2044, 0x29F8, 0x0337, 0x0338)
+REMOTE_CACHE = {"sourceHost": "prov.example.test", "sourceClass": "global", "sourceLocal": False, "sourcePort": 80}
+
+
+def credential_shape(mark):
+    return "http://cdn.example.test%susertoken%spasstoken/live.m3u" % (chr(mark), chr(mark))
+
+
+class LetterReachTest(unittest.TestCase):
+    """D-SINK-136 (2026-12-19, the validator round; the lead's calls J192
+    to J201 under the owner's standing authority of 2026-11-09): the readers
+    that inherit the class by call. Nothing resolves: the connection, the
+    resolver and the play-time lookup are stand-ins that record what they
+    are handed. Red on e62b0843, whose fetch asked the connection for the
+    A-label holding the user name's and password's letters and whose play
+    handed the lookup the name's UTF-8 bytes."""
+
+    def test_the_fetch_refuses_the_credential_shape_before_any_connection(self):
+        got = []
+        for mark in CREDENTIAL_MARKS:
+            code, message, asked, looked_up, hosts = fetch_handed(credential_shape(mark), "playlist", through_fetch=True)
+            got.append((hex(mark), code, asked, looked_up, hosts, "token" in message))
+        self.assertEqual(got, [(hex(mark), "bad_url", [], [], [], False) for mark in CREDENTIAL_MARKS])
+
+    def test_play_refuses_the_class_from_a_remote_cache_before_the_lookup(self):
+        import tempfile
+        from unittest import mock
+        refused = ["rtsp://cdn.example.test%susertoken%spasstoken:554/live" % (chr(mark), chr(mark))
+                   for mark in CREDENTIAL_MARKS] + FIXTURE["streams"][6:]
+        accepted = FIXTURE["streamsAccepted"]
+        handed = []
+
+        def lookup(name, port):
+            handed.append(name)
+            return [(2, 1, 6, "", ("93.184.216.34", int(port or 0)))]
+
+        with tempfile.TemporaryDirectory() as root:
+            cache = os.path.join(root, "cache")
+            os.mkdir(cache, 0o700)
+            rows = [{"id": "r%d" % i, "name": "R%d" % i, "url": url} for i, url in enumerate(refused + accepted)]
+            with open(os.path.join(cache, "channels.json"), "w", encoding="utf-8") as handle:
+                json.dump(dict(REMOTE_CACHE, version=1, channels=rows), handle)
+            got = []
+            with mock.patch.object(helper, "cache_dir", lambda d: d), mock.patch.object(helper, "stream_resolve", lookup):
+                for row in rows:
+                    try:
+                        helper.player_target(row["id"], "", cache)
+                        got.append("played")
+                    except helper.HelperError as error:
+                        got.append((error.code, error.message))
+        refusal = ("unsupported_scheme", getattr(helper, "STREAM_HOST_NAME_REFUSAL", ""))
+        self.assertEqual((got, handed),
+                         ([refusal] * len(refused) + ["played"] * len(accepted),
+                          [helper.stream_lookup_name(urllib.parse.urlsplit(url).netloc) for url in accepted]))
+
+    def test_the_parse_keeps_the_letters_beside_the_refused_rows(self):
+        lines = ["#EXTM3U"]
+        for index, url in enumerate(FIXTURE["streamsAccepted"]):
+            lines += ["#EXTINF:-1,A%d" % index, url]
+        result = helper.parse_m3u("\n".join(lines) + "\n", {"host": "", "local": True})
+        self.assertEqual([c["url"] for c in result["channels"]], FIXTURE["streamsAccepted"])
+
+    def test_the_relay_reads_no_authority_the_class_refuses(self):
+        refused = ["cdn" + chr(0x2764) + ".test:443", "cdn.test" + chr(0x2215) + "a:443", "cam" + chr(0x0338) + "user.test:80",
+                   "a" + chr(0xE000) + ".test:443"]
+        accepted = ["b" + chr(0xFC) + "cher.test:8080", chr(0xD55C) + chr(0xAD6D) + ".test:443"]
+        self.assertEqual([helper.relay_authority(a, True) for a in refused + accepted],
+                         [None] * len(refused) + [tuple([a.rpartition(":")[0], int(a.rpartition(":")[2])]) for a in accepted])
 
 
 # ------------------------------------------------------------- D-SINK-118

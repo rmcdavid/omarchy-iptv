@@ -779,15 +779,20 @@ class CasefoldDiffPinTest(unittest.TestCase):
         self.assertEqual(len(diff), 28)
         self.assertIn("U+A7CE", diff)
         self.assertIn("U+16EA0", diff)
-        # (3) every pinned code point reaches the shipping folders as a call
+        # (3) every pinned code point reaches the shipping folders as a call.
+        # D-SINK-136 (2026-12-19; the lead's call J194 under the owner's
+        # standing authority of 2026-11-09): a host holds beyond ASCII only
+        # a letter, a mark or a digit BOTH runtimes know, and all 28 are
+        # letters this CPython's Unicode leaves unassigned, so the validator
+        # refuses each in both mirrors (the host half of the disagreement is
+        # closed); the label folder still reads them, as before.
         for name in diff:
             cp = int(name[2:], 16)
             ch = chr(cp)
             want = "".join(chr(int(c[2:], 16)) for c in python_table.get(name, name).split(" "))
             checked = helper.validate_source_url("http://" + ch + ".test/", origin="cli")
-            self.assertTrue(checked["ok"], name)
-            self.assertEqual(checked["host"], want + ".test", name)
-            self.assertEqual(helper.host_port_of(checked["url"]), want + ".test", name)
+            self.assertEqual((checked["ok"], checked["code"]), (False, "invalid"), name)
+            self.assertEqual(helper.read_authority(ch + ".test")["why"], "letter", name)
             self.assertEqual(helper.label_key(ch), want, name)
 
 

@@ -305,6 +305,30 @@ TestCase {
              Model.hostNameRefused("a" + String.fromCharCode(0xa7f1) + ".test")], [false, true, true, false, true])
   }
 
+  // D-SINK-136 (2026-12-19; the lead's calls J192 to J198 under the owner's
+  // standing authority of 2026-11-09) in the shell's own engine: beyond ASCII
+  // a host name holds only a letter, a mark or a digit of the shared table,
+  // searched by halves over code points. A surrogate pair is read as one code
+  // point and a lone surrogate is refused; each range edge answers as node's
+  // (the node suite holds the whole table code point by code point).
+  function test_hostLetterClassInV4() {
+    var h = function (codes) { return Model.hostNameRefused("h" + String.fromCharCode.apply(null, codes) + ".test") }
+    // the division slash (Sm), a heart (So), an overlay mark (ccc 1, J198),
+    // a lone high and a lone low surrogate
+    compare([h([0x2215]), h([0x2764]), h([0x0338]), h([0xd840]), h([0xdc00])], [true, true, true, true, true])
+    // U+20000 and U+10428 beyond the BMP, katakana NO (a letter, D-SINK-142),
+    // u with diaeresis, a Korean syllable
+    compare([h([0xd840, 0xdc00]), h([0xd801, 0xdc28]), h([0x30ce]), h([0xfc]), h([0xd55c])], [false, false, false, false, false])
+    // the edges: U+00BF | U+00C0..U+00D6 | U+00D7, U+2FFFF | U+30000..U+3134A |
+    // U+3134B, U+323AF | U+323B0
+    compare([h([0xbf]), h([0xc0]), h([0xd6]), h([0xd7]), h([0xd87f, 0xdfff]), h([0xd880, 0xdc00]),
+             h([0xd884, 0xdf4a]), h([0xd884, 0xdf4b]), h([0xd888, 0xdfaf]), h([0xd888, 0xdfb0])],
+            [true, false, false, true, true, false, false, true, false, true])
+    compare([Model.validateSourceUrl("http://cdn.test" + String.fromCharCode(0x2215) + "a/x").code,
+             Model.readAuthority("i" + String.fromCharCode(0x2764) + ".ws").why,
+             Model.validateSourceUrl("http://" + String.fromCharCode(0x30ce) + ".test/x").ok], ["invalid", "letter", true])
+  }
+
   function test_displayNameNeverUrl() {
     var rows = Model.prepareChannels([{ name: "http://h.test/x", tvgName: "Arte", url: "http://h.test/x" }, { name: "", url: "u2" }])
     compare(rows[0].name, "Arte")

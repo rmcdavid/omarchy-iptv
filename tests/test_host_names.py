@@ -352,11 +352,47 @@ class PredicateTest(unittest.TestCase):
         case_folds = {code for first, last in GRAMMAR["tables"]["caseFoldRanges"]
                       for code in range(int(first, 16), int(last, 16) + 1)}
         self.assertEqual((len(case_folds), len(case_folds - REFUSED_CHARS - folds - lookalikes)), (67, 67))
+        # D-SINK-136 (2026-12-19, the validator round; the lead's calls J192
+        # to J198 under the owner's standing authority of 2026-11-09): and
+        # every code point at or above U+0080 outside the letter class (the
+        # shared fixture's hostLetterRanges, which test_host_grammar derives
+        # from Python's data), surrogates included, asked of the name as
+        # written: 970,238 of the whole range, of which 964,908 the rules
+        # above did not refuse.
+        letters = {code for first, last in GRAMMAR["tables"]["hostLetterRanges"]
+                   for code in range(int(first, 16), int(last, 16) + 1)}
+        non_letters = {c for c in range(0x80, 0x110000) if c not in letters}
+        self.assertEqual((len(non_letters), len(non_letters - REFUSED_CHARS - folds - lookalikes - case_folds)),
+                         (970238, 964908))
         for with_port, form in ((False, "h%s.test"), (True, "h%s.test:8080")):
             wrong = [hex(c) for c in range(0x110000)
                      if predicate(form % chr(c), with_port) != (c in REFUSED_CHARS or c in folds or c in lookalikes
-                                                                or c in case_folds)]
+                                                                or c in case_folds or c in non_letters)]
             self.assertEqual(wrong[:8], [], "with_port=%s" % with_port)
+
+    def test_d_sink_136_the_format_and_invisible_edges_are_held_by_a_direct_call(self):
+        """D-SINK-136 (2026-12-19; the lead's call J208 under the owner's
+        standing authority of 2026-11-09): the source-urls rows that held
+        each format and invisible range's edge by an ACCEPTED neighbour --
+        `h<U+00AC>.test` beside U+00AD, `h<U+115E>.test` beside U+115F --
+        are refused by the letter class now, so the edge moves here: the
+        neighbour is outside the table's predicate, called directly, and the
+        code point across the edge is inside it. 32 rows, both suites
+        (tests/Model.test.js reads Model.HOST_FORMAT_RANGES and
+        Model.HOST_INVISIBLE_RANGES, the tables those two read, at the same
+        rows)."""
+        rows = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        moved = [r for r in rows if "D-SINK-136" in r.get("note", "") and "range's edge is held by" in r["note"]]
+        got, want = [], []
+        for r in moved:
+            code = ord(r["input"][len("http://h")])
+            if "format range" in r["note"]:
+                inside = helper._host_format_code
+            else:
+                inside = lambda c: helper._host_name_refused_as_written("h%s.test" % chr(c), False)
+            got.append((hex(code), inside(code), inside(code - 1) or inside(code + 1), r["ok"]))
+            want.append((hex(code), False, True, False))
+        self.assertEqual((len(moved), got), (32, want))
 
     def test_nameprep_adds_no_refused_character_the_decomposed_form_lacks(self):
         """Why NFKD is enough, held over every code point rather than

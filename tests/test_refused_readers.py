@@ -41,7 +41,7 @@ DIGESTED = ("host_port_of", "derive_label", "source_host", "shown_source_host", 
             "clean_detail")
 # J209 (2026-12-19, the validator round): the J153 fixed point's floor, the
 # count of accepted (address, origin) pairs on the validator round's tree.
-J153_ACCEPTED_FLOOR = 263
+J153_ACCEPTED_FLOOR = 203
 FAKE = re.compile("[qzQZ]")
 DELIMITERS = re.compile("[\t\n\x0b\x0c\r ]")
 
@@ -182,6 +182,24 @@ class RefusedReadersTest(unittest.TestCase):
         count, digest = accepted_digest()
         self.assertEqual(count, FIXTURE["acceptedDigest"]["count"])
         self.assertEqual(digest, FIXTURE["acceptedDigest"]["py"])
+
+    def test_j207_accepted_now_is_fb7eec35s_less_the_moved_pieces(self):
+        """J207 (2026-12-19, the validator round; the lead's call under the
+        owner's standing authority of 2026-11-09): the digest is taken on
+        fb7eec35 over the texts the new validator accepts, so the set it
+        covers must be fb7eec35's 392 less the 76 holding a moved piece
+        (`cdn.test<U+2215>live`, which the letter class refuses, D-SINK-136):
+        no text holding a moved piece is accepted now, and the count is the
+        difference. Red on e62b0843, which accepts the 76."""
+        a = FIXTURE["acceptedDigest"]
+        accepted = moved = 0
+        for text, _user, _at in corpus():
+            checked = helper.validate_source_url(text, origin="cli")
+            if not checked["ok"] or checked["kind"] != "http":
+                continue
+            accepted += 1
+            moved += any(piece in text for piece in a["movedPieces"])
+        self.assertEqual((accepted, moved), (a["acceptedAtFb7eec35"] - a["movedTexts"], 0))
 
     def test_j153_the_cli_gate_reads_every_address_the_validator_accepts_back_as_itself(self):
         """Every address tests/fixtures/source-urls.json accepts under either

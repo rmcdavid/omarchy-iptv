@@ -946,7 +946,9 @@ function isLetterCode(c) {
 // The slash look-alikes a provider's text draws as `/`: each reads as a
 // slash, and the host a redactor prints is cut at the first of them
 // (runHostParts). The helper's SLASH_ALIKE_CHARS is the mirror. U+30CE,
-// U+4E3F and U+2CC6 are left out: they are common letters.
+// U+4E3F and U+2CC6 are left out: they are common letters, which a host
+// name may hold (D-SINK-136's letter class keeps them); whether a letter
+// that looks like a delimiter is refused is D-SINK-142, open (J198).
 var SLASH_ALIKE_CODES = [0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27cb, 0x29f8, 0x2f03, 0x3033, 0x31d3, 0xff0f]
 // Whether a text holds one, natively: one character class built from the
 // list, never global (no lastIndex), so it is asked with test() alone.

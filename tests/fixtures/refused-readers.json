@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-133 (2026-12-18; the lead's calls J139 to J160 under the owner's standing authority of 2026-11-09): what every display reader prints for an address the source validator refuses, held equal in both mirrors by one table (CLAUDE.md: a rule in two languages gets one shared fixture). tests/Model.test.js runs it through Model.mjs and tests/test_refused_readers.py through the helper's stub; both call the shipping functions. The rule: the source readers ask validateSourceUrl / validate_source_url at origin `cli` once, at their own entry, and read no host from refused text -- the Sources row's host and the derived label \"\", sourceLabel and hostOf `unknown source`, sourceShownHost, source_host and shown_source_host \"\" -- and read a host only for the validator's kind `http`, never the caller's kind (J141); the free-text redactors, on their print path only, withhold a run whose host and port as written -- the authority after its last `@`, cut at its first slash look-alike -- the authority reader refuses, when the printed host is not empty, except a run whose judged text is exactly the helper's own `[redacted]` (J145); the predicate the Sources form warns with does not move (J146). A row's cells: in `js`, hostPortOf is read as the Sources row shows it (Model.sourceView's `host` for a record of kind url), deriveLabel with kind http and deriveLabelFileKind with kind file, redact is Model.redactUrls over `err <text> end`, shownText Model.shownText over `x <text>`, warns Model.urlHostWithheld; in `py` the helper's host_port_of, derive_label (http, file), source_host, shown_source_host, redact_urls over `err <text> end`, shown_text over `x <text>`, memory_refusal(\"playlist\", shown_source_host(text), {}).message and host_withheld. `valid` is the cli validator's code, `reading` the authority reader's `why` (or ok) over the judged text of the text's first `://` run, `-` where it has none. `build` makes a row's text as prefix plus pad repeated count times. No cell may hold a `mustNotAppear` piece; `residual` names a stated, open cost (D-SINK-34's space split, D-SINK-136's look-alike slash, D-SINK-35's dotted user name before a digits-only password head, D-SINK-139's user name before a slash look-alike and an encoded or entity `@`). [2026-12-19, the lead's call J177 under the owner's standing authority of 2026-11-09: four rows -- the last `@` the judged text starts after, pinned by an encoded credential a judged text from the first `@` prints and by a `[` in the middle user information, and D-SINK-139's two residual rows.] The generated corpus and the accepted digest are described in their own `about`. [2026-12-19, the lead's call J178 under the owner's standing authority of 2026-11-09: acceptedDigest also holds sinkText, scrubUrls and notifyReasonText (js) and clean_detail (py, at EPG_MAX_DESC), their cells taken on a fb7eec35 archive with this corpus and the runners' own call shapes, never re-taken from the new code; the eight earlier cells of each mirror were re-taken the same way and equal the fixture's. Of the 392 accepted http texts, 0 read differently through these four on the new tree, so no cell needs J141's or J147's reason.]",
+ "about": "D-SINK-133 (2026-12-18; the lead's calls J139 to J160 under the owner's standing authority of 2026-11-09): what every display reader prints for an address the source validator refuses, held equal in both mirrors by one table (CLAUDE.md: a rule in two languages gets one shared fixture). tests/Model.test.js runs it through Model.mjs and tests/test_refused_readers.py through the helper's stub; both call the shipping functions. The rule: the source readers ask validateSourceUrl / validate_source_url at origin `cli` once, at their own entry, and read no host from refused text -- the Sources row's host and the derived label \"\", sourceLabel and hostOf `unknown source`, sourceShownHost, source_host and shown_source_host \"\" -- and read a host only for the validator's kind `http`, never the caller's kind (J141); the free-text redactors, on their print path only, withhold a run whose host and port as written -- the authority after its last `@`, cut at its first slash look-alike -- the authority reader refuses, when the printed host is not empty, except a run whose judged text is exactly the helper's own `[redacted]` (J145); the predicate the Sources form warns with does not move (J146). A row's cells: in `js`, hostPortOf is read as the Sources row shows it (Model.sourceView's `host` for a record of kind url), deriveLabel with kind http and deriveLabelFileKind with kind file, redact is Model.redactUrls over `err <text> end`, shownText Model.shownText over `x <text>`, warns Model.urlHostWithheld; in `py` the helper's host_port_of, derive_label (http, file), source_host, shown_source_host, redact_urls over `err <text> end`, shown_text over `x <text>`, memory_refusal(\"playlist\", shown_source_host(text), {}).message and host_withheld. `valid` is the cli validator's code, `reading` the authority reader's `why` (or ok) over the judged text of the text's first `://` run, `-` where it has none. `build` makes a row's text as prefix plus pad repeated count times. No cell may hold a `mustNotAppear` piece; `residual` names a stated, open cost (D-SINK-34's space split, D-SINK-136's look-alike slash, D-SINK-35's dotted user name before a digits-only password head, D-SINK-139's user name before a slash look-alike and an encoded or entity `@`). [2026-12-19, the lead's call J177 under the owner's standing authority of 2026-11-09: four rows -- the last `@` the judged text starts after, pinned by an encoded credential a judged text from the first `@` prints and by a `[` in the middle user information, and D-SINK-139's two residual rows.] The generated corpus and the accepted digest are described in their own `about`. [2026-12-19, the lead's call J178 under the owner's standing authority of 2026-11-09: acceptedDigest also holds sinkText, scrubUrls and notifyReasonText (js) and clean_detail (py, at EPG_MAX_DESC), their cells taken on a fb7eec35 archive with this corpus and the runners' own call shapes, never re-taken from the new code; the eight earlier cells of each mirror were re-taken the same way and equal the fixture's. Of the 392 accepted http texts, 0 read differently through these four on the new tree, so no cell needs J141's or J147's reason.] [2026-12-19, D-SINK-136: a host holding, beyond ASCII, what is no letter, mark or digit reads `letter` in the reading column, asked after `case_fold` and before `host`, as the authority reader asks it; two rows (U+2066, U+00AD) moved from `host`, their cells unchanged.]",
  "credentialsAreFake": true,
  "rows": [
   {
@@ -195,34 +195,68 @@
    ]
   },
   {
-   "why": "a division slash (U+2215) in the host: accepted today, and the source readers print the look-alike path whole",
+   "why": "a division slash (U+2215) in the host: refused since D-SINK-136 (2026-12-19; the lead's call J208), being no letter, mark or digit, so the source readers print no host; free text prints the authority up to the look-alike, as the judged text reads it",
    "text": "http://cdn.test\u2215qqqqqq\u2215zzzzzz/a.m3u",
-   "valid": "ok",
+   "valid": "invalid",
    "reading": "ok",
    "js": {
-    "hostPortOf": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "deriveLabel": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "deriveLabelFileKind": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "sourceLabel": "http://cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "hostOf": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "sourceShownHost": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
     "redact": "err cdn.test end",
     "shownText": "x cdn.test",
     "warns": false
    },
    "py": {
-    "host_port_of": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "derive_label": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "derive_label_file_kind": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "source_host": "cdn.test\u2215qqqqqq\u2215zzzzzz",
-    "shown_source_host": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
     "redact": "err http://cdn.test end",
     "shown_text": "x http://cdn.test",
-    "memory_refusal": "playlist from cdn.test\u2215qqqqqq\u2215zzzzzz needs more than the memory available",
+    "memory_refusal": "playlist from the source needs more than the memory available",
     "warns": false
    },
-   "mustNotAppear": [],
-   "residual": "D-SINK-136"
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a heart (U+2764) in a host, the fake tokens beside it: no letter, mark or digit (D-SINK-136), so no reader prints the host and free text withholds the run, as `see http://i<U+2764>.ws/x end` reads `see [host withheld] end` (spec P21)",
+   "text": "http://qqqqqq\u2764zzzzzz.ws/x",
+   "valid": "invalid",
+   "reading": "letter",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
   },
   {
    "why": "a division slash in the user information",
@@ -644,7 +678,7 @@
    "why": "a text-direction control (U+2066) in the host",
    "text": "http://qqqqqq:zzzzzz@cdn\u2066.test/a.m3u",
    "valid": "invalid",
-   "reading": "host",
+   "reading": "letter",
    "js": {
     "hostPortOf": "",
     "deriveLabel": "",
@@ -676,7 +710,7 @@
    "why": "a soft hyphen (U+00AD) in the host",
    "text": "http://qqqqqq:zzzzzz@cdn\u00ad.test/a.m3u",
    "valid": "invalid",
-   "reading": "host",
+   "reading": "letter",
    "js": {
     "hostPortOf": "",
     "deriveLabel": "",
@@ -2027,7 +2061,7 @@
   }
  ],
  "generated": {
-  "about": "Every text scheme + user + at + host + tail, the last piece varying fastest: 4 x 19 x 8 x 14 x 2 = 17,024 texts (design B's corpus pieces, reduced). `refused` texts the cli validator refuses, `acceptedHttp` texts it accepts as kind http. Held in both mirrors: the counts; no source reader's output for a refused text holds a fake letter (q, z, either case); and a free-text output for a refused text holds one only in the three stated classes -- `noMark`, the text holds no `://` (a scheme-less token whose `@` is spelt otherwise, D-SINK-137); `whitespace`, the text holds one of the six ASCII delimiters (D-SINK-34's split); `hostLetters`, the at-sign piece is empty and the user piece is all letters, digits, `.` and `-`, so the letters are the host. On fb7eec35 the source readers leaked in 6,360 to 13,200 of the 14,938 refused texts per reader in the model and 3,384 to 13,200 in the helper, and free text in 14,700 outputs outside the three classes in both mirrors.",
+  "about": "Every text scheme + user + at + host + tail, the last piece varying fastest: 4 x 19 x 8 x 14 x 2 = 17,024 texts (design B's corpus pieces, reduced). `refused` texts the cli validator refuses, `acceptedHttp` texts it accepts as kind http. Held in both mirrors: the counts; no source reader's output for a refused text holds a fake letter (q, z, either case); and a free-text output for a refused text holds one only in the three stated classes -- `noMark`, the text holds no `://` (a scheme-less token whose `@` is spelt otherwise, D-SINK-137); `whitespace`, the text holds one of the six ASCII delimiters (D-SINK-34's split); `hostLetters`, the at-sign piece is empty and the user piece is all letters, digits, `.` and `-`, so the letters are the host. On fb7eec35 the source readers leaked in 6,360 to 13,200 of the 14,938 refused texts per reader in the model and 3,384 to 13,200 in the helper, and free text in 14,700 outputs outside the three classes in both mirrors. [2026-12-19, D-SINK-136 (the lead's calls J192 to J208 under the owner's standing authority of 2026-11-09): refused 14,938 -> 15,014 and acceptedHttp 392 -> 316, the 76 texts that moved all holding the host piece `cdn.test<U+2215>live`, which the letter class refuses.]",
   "schemes": [
    "http://",
    "https://",
@@ -2086,35 +2120,40 @@
    ""
   ],
   "count": 17024,
-  "refused": 14938,
-  "acceptedHttp": 392
+  "refused": 15014,
+  "acceptedHttp": 316
  },
  "acceptedDigest": {
-  "about": "Per mirror and per reader, the sha256 (hex) of the outputs of every text of the generated corpus the cli validator accepts as kind http, in corpus order, serialized as JSON.stringify(outputs) in the model's runner and json.dumps(outputs) (ASCII, default separators) in the helper's. TAKEN ON fb7eec35, with this runner's own code, and never re-taken from a later tree: the new code must print exactly what fb7eec35 printed for every accepted address. The file-kind label is not digested, because J141 moves it by design (an http address handed kind `file` derives its host where fb7eec35 derived its last path segment).",
-  "count": 392,
+  "about": "Per mirror and per reader, the sha256 (hex) of the outputs of every text of the generated corpus the cli validator accepts as kind http, in corpus order, serialized as JSON.stringify(outputs) in the model's runner and json.dumps(outputs) (ASCII, default separators) in the helper's. TAKEN ON fb7eec35, with this runner's own code, and never re-taken from a later tree: the new code must print exactly what fb7eec35 printed for every accepted address. The file-kind label is not digested, because J141 moves it by design (an http address handed kind `file` derives its host where fb7eec35 derived its last path segment). [2026-12-19, D-SINK-136 (the lead's call J207 under the owner's standing authority of 2026-11-09): re-taken ON fb7eec35, with fb7eec35's readers, over the texts the validator round's validator accepts as kind http, which are the 392 fb7eec35 accepted less the 76 holding a piece of `movedPieces`; both suites hold that count, and that no text holding a moved piece is accepted now. Never re-taken on the new tree.]",
+  "count": 316,
   "js": {
-   "hostPortOf": "7f4c7e1bbf0e3721fc1a4606aec79b4451e9d3a3411c425aa5c9ff935a65d88f",
-   "deriveLabel": "5168d73a61a12772040aa61e86957e186353a88e8f836ec872312bcfc47e3136",
-   "sourceLabel": "711f753a8d1f6824128dcf60ada7a24702633a74fa9a20a7c689a81527bd8722",
-   "hostOf": "f26b704cf1b8aa87e6b9eb1de3ef74f10ad96e529967e2527c22e880ec2485c3",
-   "sourceShownHost": "f26b704cf1b8aa87e6b9eb1de3ef74f10ad96e529967e2527c22e880ec2485c3",
-   "redact": "6887b5c64f438015475d35c2504265e07cea5e375ea8d0c2ce5e1516ea444626",
-   "shownText": "6f3f5c13b56a1907d3e63aa5a5b6ae51c6194de9572380d93d88ec0aa0133b9a",
-   "warns": "783a076610bc14b87b14f0336bdcde19589c76064795f19dfce916f229fff217",
-   "sinkText": "6887b5c64f438015475d35c2504265e07cea5e375ea8d0c2ce5e1516ea444626",
-   "scrubUrls": "6887b5c64f438015475d35c2504265e07cea5e375ea8d0c2ce5e1516ea444626",
-   "notifyReasonText": "6f3f5c13b56a1907d3e63aa5a5b6ae51c6194de9572380d93d88ec0aa0133b9a"
+   "hostPortOf": "7fb9fcd8e73da24f22bd7e5f6a1a317bd0e46efe072699eda8fb5621acff1ae5",
+   "deriveLabel": "43da450edeb15722a89ce151b8f7f0be3b53de0401226df07215e39dfe78e01b",
+   "sourceLabel": "37803e63f776376148033f76ac88ac617f6e332f337cf85e882dfdcc2e57a4b4",
+   "hostOf": "cbd07bbfeaef4cf7d52468be4d9db2e7821ba061ae60022325991e2b839cc215",
+   "sourceShownHost": "cbd07bbfeaef4cf7d52468be4d9db2e7821ba061ae60022325991e2b839cc215",
+   "redact": "491362a23d1a5da1cdc4b437ec6b01260f9926194f7215ee68f486737b14289e",
+   "shownText": "7043a5048a73773e2bfaa165fa816125ebfbbf3f6668a19b0edceace53d11d3d",
+   "warns": "0ad21a2c13c4f7a031213b8e3c28960358bae872732f144e58cc8ec9f129b066",
+   "sinkText": "491362a23d1a5da1cdc4b437ec6b01260f9926194f7215ee68f486737b14289e",
+   "scrubUrls": "491362a23d1a5da1cdc4b437ec6b01260f9926194f7215ee68f486737b14289e",
+   "notifyReasonText": "7043a5048a73773e2bfaa165fa816125ebfbbf3f6668a19b0edceace53d11d3d"
   },
   "py": {
-   "host_port_of": "e9ad4f79efb90a439f4ca93d3e9690cb2d2ac2bc7f4a4e7ac4e4a5c75cf11d54",
-   "derive_label": "90668e0ff4918179fbba180e2d2f2c41888ea54216e175b8bb9c4036d4abd6a9",
-   "source_host": "721b621458253c8feeec5b5355cfb63742e0be4261d5525095fb316347765ec8",
-   "shown_source_host": "721b621458253c8feeec5b5355cfb63742e0be4261d5525095fb316347765ec8",
-   "redact": "3669bf18925c7d4ba1c4d814c9114cb146570b8a9c21f9ee0ea60e713b4a57d4",
-   "shown_text": "bd966d60623afe8a1aa9dda13db5534d7bfeb8ec43d76b1e9b66900df529536c",
-   "memory_refusal": "6b896827c813eefbb65b9109b114eadd445b72bcbc20a46c0d45d5ba1f3ec66a",
-   "warns": "3ea4c54ebe098a98605ea5d47e610bf597ba4dcdead4af8268e20bbac56171f7",
-   "clean_detail": "3669bf18925c7d4ba1c4d814c9114cb146570b8a9c21f9ee0ea60e713b4a57d4"
-  }
+   "host_port_of": "8db53517ebad7ae99e8f68171ad51eef4a18775687d2aafc2fe30ec68ab930c8",
+   "derive_label": "858ab83be302e97e97fe8e5e36d9519b049a44fcca1d92bbdf6fe7f12ea41fbc",
+   "source_host": "effa639f0a23bc28fa00430a74d6254a1684422a0348089d3db77b63e8bae5c2",
+   "shown_source_host": "effa639f0a23bc28fa00430a74d6254a1684422a0348089d3db77b63e8bae5c2",
+   "redact": "7b712698b88dea761f0be205b8207b76dd808c1b13fec9edc867fb6145ef77fd",
+   "shown_text": "31485d1d4b2fa0ce0a5d78f092bce03629e0c229672eb61d593999bd74baa550",
+   "memory_refusal": "698794618a44db02fecd158a66c9e9342500eea4db3d4f3d5118414f4ba42cd4",
+   "warns": "943d7267e7e893f1d2cdaeaa6774a516707d311801c9e0293894fcfee45829eb",
+   "clean_detail": "7b712698b88dea761f0be205b8207b76dd808c1b13fec9edc867fb6145ef77fd"
+  },
+  "acceptedAtFb7eec35": 392,
+  "movedPieces": [
+   "cdn.test\u2215live"
+  ],
+  "movedTexts": 76
  }
 }

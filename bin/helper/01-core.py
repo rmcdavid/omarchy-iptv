@@ -1059,7 +1059,9 @@ def url_mark_start(text: str, pos: int = 0) -> int:
 # The slash look-alikes a provider's text draws as `/`: each reads as a
 # slash, and the host a redactor prints is cut at the first of them
 # (run_host_parts). Model.SLASH_ALIKE_CODES is the mirror. U+30CE, U+4E3F
-# and U+2CC6 are left out: they are common letters.
+# and U+2CC6 are left out: they are common letters, which a host name may
+# hold (D-SINK-136's letter class keeps them); whether a letter that looks
+# like a delimiter is refused is D-SINK-142, open (J198).
 SLASH_ALIKE_CHARS = "".join(map(chr, (0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27CB,
                                       0x29F8, 0x2F03, 0x3033, 0x31D3, 0xFF0F)))
 # The reader's space union above U+009F: FILLER, never a STAND_IN. Derived

@@ -562,7 +562,11 @@ class ReadingShortcutTest(unittest.TestCase):
         # folding writes as other letters (HOST_CASE_FOLD_RANGES).
         # One more since D-SINK-129 (2026-12-12): `10.0.0.1.,10.0.0.2`,
         # whose first entry is an IPv4 literal followed by a dot.
-        self.assertEqual((wrong[:8], on.count(True)), ([], 153 * 4 + 4 + 1))
+        # 363 since D-SINK-136 (2026-12-19; the lead's calls J192 to J198
+        # under the owner's standing authority of 2026-11-09): 210 more below
+        # U+0800 that are no letter, mark or digit (HOST_LETTER_RANGES), the
+        # 246 the class leaves out less the 36 refused already.
+        self.assertEqual((wrong[:8], on.count(True)), ([], 363 * 4 + 4 + 1))
 
 
 class RtpDemuxerReadersTest(unittest.TestCase):

@@ -226,8 +226,12 @@ class ValidateSourceUrlTest(unittest.TestCase):
         # that id's vectors (test_d_sink_115_to_117_...). 31 since D-SINK-119
         # (the same day): U+2070, beside U+206F, is a superscript whose NFKC
         # form is `0`, refused as a look-alike, and the range has no neighbour
-        # whose NFKC form is itself to take its place.
-        self.assertEqual((sum(1 for c in cases if not c["ok"]) >= 45, sum(1 for c in cases if c["ok"]) >= 31),
+        # whose NFKC form is itself to take its place. 9 since D-SINK-136
+        # (2026-12-19; the lead's call J208 under the owner's standing
+        # authority of 2026-11-09): 22 of the controls are no letter, mark or
+        # digit, refused by the letter class, and their range edges are held
+        # by a direct call (test_host_names, test_d_sink_136_...).
+        self.assertEqual((sum(1 for c in cases if not c["ok"]) >= 71, sum(1 for c in cases if c["ok"]) >= 9),
                          (True, True), "the fixture cannot be trimmed to green")
         wrong = []
         for case in cases:
@@ -253,8 +257,11 @@ class ValidateSourceUrlTest(unittest.TestCase):
         # U+3165 beside U+3164, U+FF9F and U+FFA1 beside U+FFA0 and U+2070
         # beside U+206F are compatibility characters whose NFKC form is not
         # themselves, refused as look-alikes; none of those ranges has a
-        # neighbour whose NFKC form is itself.
-        self.assertEqual((sum(1 for c in cases if not c["ok"]) >= 54, sum(1 for c in cases if c["ok"]) >= 19),
+        # neighbour whose NFKC form is itself. 9 since D-SINK-136 (2026-12-19;
+        # the lead's call J208): 10 of the controls are no letter, mark or
+        # digit, refused by the letter class, their edges held by a direct
+        # call (test_host_names, test_d_sink_136_...).
+        self.assertEqual((sum(1 for c in cases if not c["ok"]) >= 69, sum(1 for c in cases if c["ok"]) >= 9),
                          (True, True), "the fixture cannot be trimmed to green")
         wrong = []
         for case in cases:

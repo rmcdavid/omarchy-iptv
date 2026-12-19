@@ -1450,57 +1450,39 @@
  },
  {
   "input": "http://h\u00ac.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u00ac.test/x",
-  "host": "h\u00ac.test",
-  "key": "fac6e7a8",
-  "note": "D-SINK-86: U+00AC (Sm) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+00AC (Sm) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u00ae.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u00ae.test/x",
-  "host": "h\u00ae.test",
-  "key": "f36098f6",
-  "note": "D-SINK-86: U+00AE (So) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+00AE (So) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u05ff.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u05ff.test/x",
-  "host": "h\u05ff.test",
-  "key": "186b8a00",
-  "note": "D-SINK-86: U+05FF (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+05FF (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u0606.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u0606.test/x",
-  "host": "h\u0606.test",
-  "key": "e26fad20",
-  "note": "D-SINK-86: U+0606 (Sm) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+0606 (Sm) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u061b.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u061b.test/x",
-  "host": "h\u061b.test",
-  "key": "65caa19d",
-  "note": "D-SINK-86: U+061B (Po) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+061B (Po) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u061d.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u061d.test/x",
-  "host": "h\u061d.test",
-  "key": "7c484127",
-  "note": "D-SINK-86: U+061D (Po) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+061D (Po) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u06dc.test/x",
@@ -1513,21 +1495,15 @@
  },
  {
   "input": "http://h\u06de.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u06de.test/x",
-  "host": "h\u06de.test",
-  "key": "6f92784d",
-  "note": "D-SINK-86: U+06DE (So) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+06DE (So) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u070e.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u070e.test/x",
-  "host": "h\u070e.test",
-  "key": "9341c9d4",
-  "note": "D-SINK-86: U+070E (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+070E (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u0710.test/x",
@@ -1540,21 +1516,15 @@
  },
  {
   "input": "http://h\u088f.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u088f.test/x",
-  "host": "h\u088f.test",
-  "key": "7fdc0a41",
-  "note": "D-SINK-86: U+088F (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+088F (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u0892.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u0892.test/x",
-  "host": "h\u0892.test",
-  "key": "de1b89bc",
-  "note": "D-SINK-86: U+0892 (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+0892 (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u08e1.test/x",
@@ -1588,12 +1558,9 @@
  },
  {
   "input": "http://h\u2010.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u2010.test/x",
-  "host": "h\u2010.test",
-  "key": "a5bbda42",
-  "note": "D-SINK-86: U+2010 (Pd) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+2010 (Pd) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\u2065.test/x",
@@ -1609,21 +1576,15 @@
  },
  {
   "input": "http://h\ufefe.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ufefe.test/x",
-  "host": "h\ufefe.test",
-  "key": "c6392dd0",
-  "note": "D-SINK-86: U+FEFE (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+FEFE (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\uff00.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\uff00.test/x",
-  "host": "h\uff00.test",
-  "key": "f4a494eb",
-  "note": "D-SINK-86: U+FF00 (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+FF00 (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ufff8.test/x",
@@ -1633,48 +1594,33 @@
  },
  {
   "input": "http://h\ufffc.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ufffc.test/x",
-  "host": "h\ufffc.test",
-  "key": "126d6b2a",
-  "note": "D-SINK-86: U+FFFC (So) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+FFFC (So) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud804\udcbc.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud804\udcbc.test/x",
-  "host": "h\ud804\udcbc.test",
-  "key": "9711114d",
-  "note": "D-SINK-86: U+110BC (Po) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+110BC (Po) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud804\udcbe.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud804\udcbe.test/x",
-  "host": "h\ud804\udcbe.test",
-  "key": "9c656fcb",
-  "note": "D-SINK-86: U+110BE (Po) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+110BE (Po) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud804\udccc.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud804\udccc.test/x",
-  "host": "h\ud804\udccc.test",
-  "key": "8e8b15ca",
-  "note": "D-SINK-86: U+110CC (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+110CC (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud804\udcce.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud804\udcce.test/x",
-  "host": "h\ud804\udcce.test",
-  "key": "608fa6cc",
-  "note": "D-SINK-86: U+110CE (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+110CE (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud80d\udc2f.test/x",
@@ -1696,39 +1642,27 @@
  },
  {
   "input": "http://h\ud82f\udc9f.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud82f\udc9f.test/x",
-  "host": "h\ud82f\udc9f.test",
-  "key": "ccfc1f2c",
-  "note": "D-SINK-86: U+1BC9F (Po) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+1BC9F (Po) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud82f\udca4.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud82f\udca4.test/x",
-  "host": "h\ud82f\udca4.test",
-  "key": "4ccf23a3",
-  "note": "D-SINK-86: U+1BCA4 (Cn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+1BCA4 (Cn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud834\udd72.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud834\udd72.test/x",
-  "host": "h\ud834\udd72.test",
-  "key": "46e5c02e",
-  "note": "D-SINK-86: U+1D172 (Mc) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+1D172 (Mc) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\ud834\udd7b.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ud834\udd7b.test/x",
-  "host": "h\ud834\udd7b.test",
-  "key": "f4f0f6f7",
-  "note": "D-SINK-86: U+1D17B (Mn) beside a format range is no format character"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-86: U+1D17B (Mn) beside a format range is no format character [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its format range's edge is held by a read of Model.HOST_FORMAT_RANGES and a call of the helper's _host_format_code]"
  },
  {
   "input": "http://h\udb40\udc00.test/x",
@@ -2476,21 +2410,15 @@
  },
  {
   "input": "http://h\u115e.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u115e.test/x",
-  "host": "h\u115e.test",
-  "key": "55ef9fbc",
-  "note": "D-SINK-116: U+115E beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+115E beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\u1161.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u1161.test/x",
-  "host": "h\u1161.test",
-  "key": "64afa1bf",
-  "note": "D-SINK-116: U+1161 beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+1161 beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\u17b3.test/x",
@@ -2512,30 +2440,21 @@
  },
  {
   "input": "http://h\u1805.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u1805.test/x",
-  "host": "h\u1805.test",
-  "key": "4f39afd8",
-  "note": "D-SINK-116: U+1805 beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+1805 beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\u1807.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u1807.test/x",
-  "host": "h\u1807.test",
-  "key": "9510e1e6",
-  "note": "D-SINK-116: U+1807 beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+1807 beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\u180a.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\u180a.test/x",
-  "host": "h\u180a.test",
-  "key": "af4a7c73",
-  "note": "D-SINK-116: U+180A beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+180A beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\u1810.test/x",
@@ -2560,12 +2479,9 @@
  },
  {
   "input": "http://h\ufdff.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ufdff.test/x",
-  "host": "h\ufdff.test",
-  "key": "da6493f5",
-  "note": "D-SINK-116: U+FDFF beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+FDFF beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\uff9f.test/x",
@@ -2581,39 +2497,27 @@
  },
  {
   "input": "http://h\uffef.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\uffef.test/x",
-  "host": "h\uffef.test",
-  "key": "fd7d757d",
-  "note": "D-SINK-116: U+FFEF beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+FFEF beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\ufffc.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\ufffc.test/x",
-  "host": "h\ufffc.test",
-  "key": "126d6b2a",
-  "note": "D-SINK-116: U+FFFC beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+FFFC beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\udb3f\udfff.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\udb3f\udfff.test/x",
-  "host": "h\udb3f\udfff.test",
-  "key": "56c6c86a",
-  "note": "D-SINK-116: U+DFFFF beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+DFFFF beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\udb44\udc00.test/x",
-  "ok": true,
-  "kind": "http",
-  "url": "http://h\udb44\udc00.test/x",
-  "host": "h\udb44\udc00.test",
-  "key": "27462aae",
-  "note": "D-SINK-116: U+E1000 beside an invisible range is not invisible"
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-116: U+E1000 beside an invisible range is not invisible [2026-12-19, D-SINK-136: refused since by the letter rule, being no letter, mark or digit of both engines (J208); its invisible range's edge is held by a read of Model.HOST_INVISIBLE_RANGES and a call of the helper's _host_name_refused_as_written]"
  },
  {
   "input": "http://h\u2070.test/x",
@@ -2930,5 +2834,53 @@
   "host": "",
   "key": "157b33c0",
   "note": "D-SRC-97 (fixed 2026-12-19): a space inside the path reads back as itself"
+ },
+ {
+  "input": "http://cdn.example.test\u2215qqqqqq\u2215zzzzzz/live.m3u",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-136 (2026-12-19): the credential shape written with a division slash (U+2215): refused by the letter rule, where it kept the user name and password in the host and the first hop handed the resolver an A-label holding their letters"
+ },
+ {
+  "input": "http://cdn.example.test\u2044qqqqqq\u2044zzzzzz/live.m3u",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-136 (2026-12-19): the credential shape written with a fraction slash (U+2044): refused by the letter rule, where it kept the user name and password in the host and the first hop handed the resolver an A-label holding their letters"
+ },
+ {
+  "input": "http://cdn.example.test\u29f8qqqqqq\u29f8zzzzzz/live.m3u",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-136 (2026-12-19): the credential shape written with a big solidus (U+29F8): refused by the letter rule, where it kept the user name and password in the host and the first hop handed the resolver an A-label holding their letters"
+ },
+ {
+  "input": "http://cdn.test\u2236q/x",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-136 (2026-12-19): U+2236 RATIO, a colon look-alike no delimiter fold catches: refused by the letter rule"
+ },
+ {
+  "input": "http://i\u2764.ws/get.php",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-136 (2026-12-19): an emoji host (U+2764): refused by the letter rule; written as its A-label, xn--i-7iq.ws, it is accepted"
+ },
+ {
+  "input": "http://xn--i-7iq.ws/get.php",
+  "ok": true,
+  "kind": "http",
+  "url": "http://xn--i-7iq.ws/get.php",
+  "host": "xn--i-7iq.ws",
+  "key": "a12364b9",
+  "note": "D-SINK-136 (2026-12-19): the same host written as its A-label, the repair the refusal names"
+ },
+ {
+  "input": "http://\u30ce.test/x",
+  "ok": true,
+  "kind": "http",
+  "url": "http://\u30ce.test/x",
+  "host": "\u30ce.test",
+  "key": "704f8bb6",
+  "note": "D-SINK-136 (2026-12-19): U+30CE KATAKANA LETTER NO, a letter that looks like a slash: accepted by the class (a letter), open as D-SINK-142"
  }
 ]

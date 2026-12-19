@@ -6319,6 +6319,22 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       DIGESTED.forEach(k => { got[k] = crypto.createHash("sha256").update(JSON.stringify(outs[k])).digest("hex") })
       return [outs.warns.length, got]
     }, [F.acceptedDigest.count, F.acceptedDigest.js])
+  // J207 (2026-12-19, the validator round; the lead's call under the owner's
+  // standing authority of 2026-11-09): the digest is taken on fb7eec35 over
+  // the texts the new validator accepts, so that set must be fb7eec35's 392
+  // less the 76 holding a moved piece (`cdn.test<U+2215>live`, refused by the
+  // letter class, D-SINK-136). Red on e62b0843, which accepts the 76.
+  checkCall("D-SINK-133 (J207): the accepted http texts are fb7eec35's less those holding a moved piece, and none holding one is accepted now",
+    () => {
+      let accepted = 0, moved = 0
+      corpus.forEach(x => {
+        const v = M.validateSourceUrl(x.text, { origin: "cli" })
+        if (!v.ok || v.kind !== "http") return
+        accepted++
+        if (F.acceptedDigest.movedPieces.some(p => x.text.indexOf(p) !== -1)) moved++
+      })
+      return [accepted, moved]
+    }, [F.acceptedDigest.acceptedAtFb7eec35 - F.acceptedDigest.movedTexts, 0])
   // J209 (2026-12-19, the validator round; the lead's call under the
   // owner's standing authority of 2026-11-09): the cli gate reads every
   // accepted address back as ITSELF, with no exception. J179's named
@@ -6326,7 +6342,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // D-SRC-97's shape (a path ending in an encoded space, which the gate
   // accepted as another file and the old check could not see). Red on
   // e62b0843 for both. The floor is the count on the validator round's tree.
-  const J153_ACCEPTED_FLOOR = 526
+  const J153_ACCEPTED_FLOOR = 406
   checkCall("D-SINK-133 (J153, J209): every address tests/fixtures/source-urls.json accepts, under either origin and either field, the cli gate the readers ask reads back as itself",
     () => {
       const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8"))
@@ -10331,8 +10347,15 @@ checkCall("D-SINK-115: DELIMITER_FOLDS is the fixture's table, and the code poin
   const shipped = (Model.DELIMITER_FOLDS || []).slice().sort((a, b) => a - b)
   return [JSON.stringify(shipped), JSON.stringify(mine)]
 }, [JSON.stringify([...grammarCodes(GRAMMAR.tables.delimiterFolds)].sort((a, b) => a - b)), JSON.stringify([...grammarCodes(GRAMMAR.tables.delimiterFolds)].sort((a, b) => a - b))])
-checkCall("D-SINK-86, D-SINK-88, D-SINK-92, D-SINK-116, D-SINK-117: hostNameRefused refuses a name holding ASCII other than a letter, a digit, -, . or _, a reader's whitespace or an invisible character, or one whose NFKD form does, and no other code point", () => {
+checkCall("D-SINK-86, D-SINK-88, D-SINK-92, D-SINK-116, D-SINK-117, D-SINK-136: hostNameRefused refuses a name holding ASCII other than a letter, a digit, -, . or _, a reader's whitespace or an invisible character, or one whose NFKD form does, or beyond ASCII anything the shared letter table does not hold, and no other code point", () => {
   const space = new Set(Model.URL_SPACE_CODES)
+  // D-SINK-136 (2026-12-19; the lead's calls J192 to J198 under the owner's
+  // standing authority of 2026-11-09): beyond ASCII a host name holds only a
+  // letter, a mark or a digit of the shared fixture's table, asked of the
+  // code point as written (never its NFKD fold, J193), which H1 below
+  // derives from node's own properties. This is the shipped table's hold.
+  const letters = grammarRanges(GRAMMAR.tables.hostLetterRanges || [])
+  let nonLetters = 0
   const refusedChar = ch => {
     const c = ch.codePointAt(0)
     return (c < 0x80 && GRAMMAR_ASCII.indexOf(ch) === -1) || space.has(c) || /\p{Cf}/u.test(ch) ||
@@ -10351,15 +10374,17 @@ checkCall("D-SINK-86, D-SINK-88, D-SINK-92, D-SINK-116, D-SINK-117: hostNameRefu
     // D-SINK-119: and a code point of the NFKC table, a look-alike; and,
     // the owner's decision of 2026-11-17, one the codec's case folding
     // writes as another name.
-    const want = refusedChar(ch) || folded || GRAMMAR_NFKC.has(c) || GRAMMAR_CASEFOLD.has(c)
+    const nonLetter = c >= 0x80 && !letters.has(c)
+    if (nonLetter) nonLetters++
+    const want = refusedChar(ch) || folded || GRAMMAR_NFKC.has(c) || GRAMMAR_CASEFOLD.has(c) || nonLetter
     if (Model.hostNameRefused("h" + ch + ".test") !== want) wrong.push(c.toString(16))
   }
   // 286, the count test_host_names takes in Python's NFKD: the code points
   // that are not refused themselves and fold to one that is. Of them, the
   // ones folding to ASCII outside the allowlist are the fixture's 301 less
   // the 15 refused themselves (a no-break space folds to a space).
-  return [wrong, folds, JSON.stringify(asciiFolds) === JSON.stringify([...grammarCodes(GRAMMAR.tables.asciiFolds)])]
-}, [[], 286, true])
+  return [wrong, folds, JSON.stringify(asciiFolds) === JSON.stringify([...grammarCodes(GRAMMAR.tables.asciiFolds)]), nonLetters]
+}, [[], 286, true, 0x110000 - 0x800 - 0x80 - 143746])
 checkCall("D-SINK-117: of the ASCII characters a host name holds only a letter, a digit, -, . and _, and every code point that folds to another is refused by the validator", () => {
   const kept = []
   for (let c = 0; c < 0x80; c++) if (!Model.hostNameRefused("a" + String.fromCharCode(c) + "b.test")) kept.push(String.fromCharCode(c))
@@ -10382,6 +10407,78 @@ checkCall("D-SINK-115, D-SINK-116, D-SINK-117: every vector of the shared host-g
     return [c.input.slice(0, 60), c.ok ? [r.ok, r.url, r.host] : [r.ok, r.code], why]
   }),
   GRAMMAR.vectors.map(c => [c.input.slice(0, 60), c.ok ? [true, c.url, c.host] : [false, c.code], c.why]))
+// D-SINK-136 (2026-12-19, the validator round; the lead's calls J192 to J200
+// and J208 under the owner's standing authority of 2026-11-09): beyond ASCII
+// a host name holds only a letter, a mark or a digit (HOST_LETTER_RANGES).
+// H1 derives the table from node's own Unicode properties as the python
+// suite derives it from unicodedata: node's letters, marks and digits less
+// the code points Python's Unicode reads as unassigned (letterBeyondPython,
+// J194), with RFC 5892's exceptions, its ignorable blocks and Old Hangul jamo
+// applied, less the overlay marks (canonical combining class 1, J198, which
+// node cannot read: the python suite derives the list). A Unicode update
+// turns it red until the table is derived again; its answer prints the
+// derived ranges in the fixture's form. H2 and H4 sweep every code point
+// beyond ASCII in each letterSweep shape. Red on e62b0843, which has no table.
+const LETTER_TABLE = grammarRanges(GRAMMAR.tables.hostLetterRanges || [])
+checkCall("D-SINK-136 (H1): the shared fixture's letter table is node's letters, marks and digits less those Python's Unicode leaves unassigned, with RFC 5892's exceptions, ignorable blocks and Old Hangul jamo and the overlay marks applied (the shipped table is held to it code point by code point through hostNameRefused below)", () => {
+  const re = /^[\p{Lu}\p{Ll}\p{Lo}\p{Lm}\p{Mn}\p{Mc}\p{Nd}]$/u
+  const beyond = grammarRanges(GRAMMAR.tables.letterBeyondPython || [])
+  const rfc = GRAMMAR.tables.rfc5892 || { exceptions: {}, ignorableBlocks: [], oldHangulJamo: [] }
+  const derived = new Set()
+  for (let c = 0x80; c < 0x110000; c++) {
+    if (c >= 0xd800 && c <= 0xdfff) continue
+    if (re.test(String.fromCodePoint(c)) && !beyond.has(c)) derived.add(c)
+  }
+  const beyondNotLetters = [...beyond].filter(c => !re.test(String.fromCodePoint(c))).map(c => c.toString(16))
+  for (const [h, prop] of Object.entries(rfc.exceptions)) {
+    if (prop === "PVALID" || prop === "CONTEXTO") derived.add(parseInt(h, 16))
+    else derived.delete(parseInt(h, 16))
+  }
+  for (const c of grammarRanges(rfc.ignorableBlocks)) derived.delete(c)
+  for (const c of grammarRanges(rfc.oldHangulJamo)) derived.delete(c)
+  for (const c of grammarCodes(GRAMMAR.tables.overlayMarks || [])) derived.delete(c)
+  const hex4 = n => n.toString(16).toUpperCase().padStart(4, "0")
+  const runs = []
+  for (const c of [...derived].sort((a, b) => a - b)) {
+    if (runs.length && runs[runs.length - 1][1] === c - 1) runs[runs.length - 1][1] = c
+    else runs.push([c, c])
+  }
+  const derivedText = JSON.stringify(runs.map(r => [hex4(r[0]), hex4(r[1])]))
+  const fixtureText = JSON.stringify(GRAMMAR.tables.hostLetterRanges)
+  return [derivedText === fixtureText ? "derived as the fixture" : derivedText, beyondNotLetters, beyond.size,
+    (GRAMMAR.tables.overlayMarks || []).length, derived.size]
+}, ["derived as the fixture", [], 4696, 20, 143746])
+checkCall("D-SINK-136 (H2, H4): over every code point beyond ASCII in each letterSweep shape, the validator accepts only code points of the class, and exactly the set the python suite finds (its count and sha256)", () => {
+  const crypto = require("crypto")
+  return (GRAMMAR.letterSweep || []).map(sweep => {
+    const accepted = [], outside = []
+    for (let c = 0x80; c < 0x110000; c++) {
+      if (c >= 0xd800 && c <= 0xdfff) continue
+      if (!Model.validateSourceUrl(sweep.shape.replace("{c}", String.fromCodePoint(c))).ok) continue
+      accepted.push(c)
+      if (!LETTER_TABLE.has(c)) outside.push(c.toString(16))
+    }
+    return [sweep.shape, outside.slice(0, 8), accepted.length, crypto.createHash("sha256").update(accepted.map(c => c.toString(16)).join(",")).digest("hex")]
+  })
+}, (GRAMMAR.letterSweep || [{ shape: "letterSweep" }]).map(s => [s.shape, [], s.accepted, s.sha256]))
+checkCall("D-SINK-136 (J200, the critique's K4 and K9): a letter refusal says its own sentence, then the encoding sentence where the host read is a user name cut at ? or #, and the xn-- one otherwise; neither names a host", () => {
+  const rows = GRAMMAR.vectors.filter(c => c.why === "letter" && c.fix)
+  return [rows.length >= 30, rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message])]
+}, [true, GRAMMAR.vectors.filter(c => c.why === "letter" && c.fix).map(c => [c.input.slice(0, 50),
+  Model.sourceErrorMessage("url_letter") + ". " + (c.fix === "encode" ? Model.ENCODE_SENTENCE : "Write an international name in its xn-- form.")])])
+checkCall("D-SINK-136: the shared fixture's connection rows for the class, with no port, read in Model.hostNameRefused as in the helper's host_name_refused (a Korean name passes: the class is asked as written, never of the NFKD fold, J193)", () =>
+  GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, Model.hostNameRefused(c.host)]),
+  GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, c.refused]))
+checkCall("D-SINK-136 (J208): the source-urls rows that held a format or invisible range's edge by an accepted neighbour are refused by the class now, and the edge is held on the shipped table itself, Model.HOST_FORMAT_RANGES or Model.HOST_INVISIBLE_RANGES, which isHostFormatCode and isHostInvisibleCode read", () => {
+  const moved = fixture.filter(c => /D-SINK-136/.test(String(c.note || "")) && /range's edge is held by/.test(c.note))
+  return [moved.length, moved.map(c => {
+    const code = c.input.codePointAt(8)
+    const table = /format range/.test(c.note) ? Model.HOST_FORMAT_RANGES : Model.HOST_INVISIBLE_RANGES
+    const inside = x => table.some(r => r[0] <= x && x <= r[1])
+    return [code.toString(16), inside(code), inside(code - 1) || inside(code + 1), c.ok]
+  })]
+}, [32, fixture.filter(c => /D-SINK-136/.test(String(c.note || "")) && /range's edge is held by/.test(c.note))
+  .map(c => [c.input.codePointAt(8).toString(16), false, true, false])])
 checkCall("D-SINK-115: an authority the helper cannot read is refused with the sentence for where the character is, the EPG field's too, and no sentence names the address", () => {
   const m = u => Model.validateSourceUrl(u).message
   const fields = [m("http://qqqqqq" + String.fromCharCode(0xff1a) + "zzzzzz@cdn.test/get.php"),
@@ -10439,11 +10536,20 @@ checkCall("D-SINK-88 (the review of 95f1bb9): a name the codec hands on holding 
   return [names.map(n => Model.hostNameRefused(n)), names.map(n => n.normalize("NFKC").indexOf("=") !== -1),
     Model.validateSourceUrl("http://sid" + String.fromCharCode(0xff1d) + seq + "qqqqqq.test/list.m3u").code]
 }, [[true, true, true, true], [false, false, false, false], "invalid"])
-checkCall("D-SINK-86: a format character beyond the BMP is read as one code point, and a lone surrogate is none", () =>
-  [Model.hostNameRefused("h" + String.fromCodePoint(0xe0041) + ".test"), Model.hostNameRefused("h" + String.fromCodePoint(0x1d173)),
-   Model.hostNameRefused("h" + String.fromCodePoint(0x1d172) + ".test"), Model.hostNameRefused("h" + String.fromCharCode(0xdb40) + ".test"),
-   Model.hostNameRefused("h" + String.fromCharCode(0xdc41) + ".test"), Model.hostNameRefused("h.test")],
-  [true, true, false, false, false, false])
+// D-SINK-136 (2026-12-19; the lead's calls J195 and J208 under the owner's
+// standing authority of 2026-11-09): U+1D172 sits in the Musical Symbols
+// block, which RFC 5892 makes DISALLOWED, and a lone surrogate is no letter,
+// so hostNameRefused refuses all three now; that the format table reads
+// U+E0041 as one code point and U+1D172 and the surrogates as none is held
+// on the table itself, which is the format rule's own read.
+checkCall("D-SINK-86: a format character beyond the BMP is read as one code point, and a lone surrogate is none", () => {
+  const format = c => Model.HOST_FORMAT_RANGES.some(r => r[0] <= c && c <= r[1])
+  const codeAt = (s, i) => s.codePointAt(i)
+  return [Model.hostNameRefused("h" + String.fromCodePoint(0xe0041) + ".test"), Model.hostNameRefused("h" + String.fromCodePoint(0x1d173)),
+    Model.hostNameRefused("h" + String.fromCodePoint(0x1d172) + ".test"), Model.hostNameRefused("h" + String.fromCharCode(0xdb40) + ".test"),
+    Model.hostNameRefused("h" + String.fromCharCode(0xdc41) + ".test"), Model.hostNameRefused("h.test"),
+    [codeAt(String.fromCodePoint(0xe0041), 0), 0x1d172, 0xdb40, 0xdc41].map(format)]
+}, [true, true, true, true, true, false, [true, false, false, false]])
 checkCall("D-SINK-86: the rule's vectors are in the fixture, so it cannot be trimmed to green, and every refusal names no URL and no host", () => {
   const rule = fixture.filter(c => /^D-SINK-86/.test(String(c.note || "")))
   const named = rule.filter(c => !c.ok).filter(c => {
@@ -10455,7 +10561,11 @@ checkCall("D-SINK-86: the rule's vectors are in the fixture, so it cannot be tri
   // that id's vectors. 31 since D-SINK-119 (the same day): U+2070, beside
   // U+206F, is a superscript whose NFKC form is `0`, refused as a
   // look-alike, and the range has no neighbour whose NFKC form is itself.
-  return [rule.filter(c => !c.ok).length >= 45, rule.filter(c => c.ok).length >= 31, named]
+  // 9 since D-SINK-136 (2026-12-19; the lead's call J208 under the owner's
+  // standing authority of 2026-11-09): 22 of those neighbours are no letter,
+  // mark or digit, refused by the letter class now; their edges are held by
+  // a read of the shipped format table below (J208).
+  return [rule.filter(c => !c.ok).length >= 71, rule.filter(c => c.ok).length >= 9, named]
 }, [true, true, []])
 // D-SINK-118 (2026-11-16, round 5 of the security review): how a host is
 // lowered, compared and named, the shared host-grammar fixture's `engine`
@@ -34796,11 +34906,17 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
   const diff = casefoldDiff(py, nd)
   const ownKeys = Object.keys(own), ndKeys = Object.keys(nd)
   const tableSame = ownKeys.length === ndKeys.length && ownKeys.every(k => own[k] === nd[k])
+  // D-SINK-136 (2026-12-19; the lead's call J194 under the owner's standing
+  // authority of 2026-11-09): a host holds beyond ASCII only a letter, a mark
+  // or a digit both runtimes know, and all 28 are letters the helper's
+  // Unicode leaves unassigned, so the validator refuses each in both mirrors
+  // (the host half of the disagreement is closed); labelTaken still reads
+  // them, as before.
   const reach = diff.map(name => {
     const ch = String.fromCodePoint(parseInt(name.slice(2), 16))
     const want = (nd[name] || name).split(" ").map(c => String.fromCodePoint(parseInt(c.slice(2), 16))).join("")
     const v = Model.validateSourceUrl("http://" + ch + ".test/")
-    return v.ok && v.host === want + ".test" && Model.sourceView({ key: "k", url: v.url, label: "" }, "k", 0, "", false).host === want + ".test"
+    return !v.ok && v.code === "invalid" && Model.readAuthority(ch + ".test").why === "letter"
       && Model.labelTaken(ch, [want]) === true
   })
   return [tableSame, ownKeys.length > 1000, diff.length, diff.indexOf("U+A7CE") !== -1, diff.indexOf("U+16EA0") !== -1,
