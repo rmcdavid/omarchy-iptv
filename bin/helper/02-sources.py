@@ -54,9 +54,10 @@ _URL_EDGE_SPACE = URL_DELIMITER_CHARS + "\xa0"
 def url_edges_off(value: Any) -> str:
     """The validator's own edges of a typed URL taken off, and nothing else:
     one leading byte-order mark (SR15), then _URL_EDGE_SPACE off both ends.
-    _sanitize_url_input reads a URL through it, and so do the fetch verbs'
-    url_from and resolve_source, so the text the readers read is the text
-    the validator read.
+    _sanitize_url_input reads a URL through it, and the fetch verbs'
+    url_from and resolve_source read one through url_edges_once, which
+    takes it exactly once (J188, below). It is not idempotent: a second
+    pass takes a second mark.
 
     D-SINK-138 (2026-12-19; the lead's call J175 under the owner's standing
     authority of 2026-11-09): D-SRC-76 gave url_from and resolve_source the
@@ -70,6 +71,34 @@ def url_edges_off(value: Any) -> str:
     if text.startswith("\ufeff"):
         text = text[1:]
     return text.strip(_URL_EDGE_SPACE)
+
+
+def url_edges_once(value: Any) -> str:
+    """A typed or environment URL with the validator's edges taken off
+    exactly ONCE: url_edges_off(value) when a second pass would change
+    nothing, and otherwise `value` as given, unchanged. That is a text of
+    two or three leading marks, a mark after an edge space, mark-space-mark
+    or mark-NBSP-mark: the text the validator reads from it still opens
+    with a byte-order mark, which no scheme, path or `~` does, so the
+    validator refuses it (`scheme` when a `.` or `:` comes before the first
+    `/`, else `relative_path`; `too_long` or `invalid` first, as for any
+    text), and so does resolve_source, which reads through this too.
+    Idempotent: on its own output it is the identity, so resolve_source,
+    handed url_from's text, takes nothing a second time.
+
+    D-SINK-138 (2026-12-19; the lead's call J188 under the owner's standing
+    authority of 2026-11-09, which completes J175): url_from,
+    resolve_source and the validator's own _sanitize_url_input each took
+    the edges, and url_edges_off is not idempotent, so a text of two marks
+    was fetched as its http source while source_host, url_port and
+    playlist_source read url_from's text with one mark left: channels.json
+    said `local file`, and play time skipped D-SINK-101's lookup. Now the
+    fetch verbs act on, and every reader is handed, the text the validator
+    is handed: one it reads unchanged, or one it refuses."""
+    edged = url_edges_off(value)
+    if url_edges_off(edged) == edged:
+        return edged
+    return "" if value is None else str(value)
 
 
 def _sanitize_url_input(value: Any, limit: int) -> str:

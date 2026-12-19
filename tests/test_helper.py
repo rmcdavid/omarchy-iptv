@@ -908,9 +908,52 @@ class BomLedUrlTest(unittest.TestCase):
     go through url_edges_off, the validator's own edges. Over the suite's
     loopback server (127.0.0.1, nothing looked up), the run with the mark
     must equal the run without it. Red on 97e960e3: `local file`, null and
-    one channel where the plain run reads 127.0.0.1, its port and two."""
+    one channel where the plain run reads 127.0.0.1, its port and two.
+
+    J188 (2026-12-19; the lead's call under the owner's standing authority
+    of 2026-11-09, which completes J175): url_edges_off is not idempotent,
+    and url_from, resolve_source and the validator each took the edges, so
+    a text a second pass changes -- two or three marks, a mark after an
+    edge space, mark-space-mark, mark-NBSP-mark -- was fetched on 04db250e
+    and cached as `local file` (or ""), where both validators refuse it.
+    url_edges_once takes them exactly once, and hands such a text on as
+    typed, for the validator to refuse at resolve_source, before any
+    request: the reply and the status file say the validator's own answer
+    and name no host."""
 
     BOM = chr(0xFEFF)
+    NBSP = chr(0xA0)
+    NOW = "1797638400"
+    GUIDE = (b'<?xml version="1.0"?><tv><channel id="a.test"><display-name>Alpha</display-name></channel>'
+             b'<programme start="20261219000000 +0000" stop="20261230000000 +0000" channel="a.test">'
+             b'<title>T</title></programme></tv>\n')
+
+    @classmethod
+    def accepted(cls, url):
+        # What the validator reads as the URL itself: one mark, and one mark
+        # before a no-break space with a CR LF after.
+        return [("mark", cls.BOM + url), ("mark NBSP .. CR LF", cls.BOM + cls.NBSP + url + "\r\n")]
+
+    @classmethod
+    def refused(cls, url):
+        # (spelling, text, what the verb answers): a second pass would change
+        # the first five, and the validators refuse them as `scheme`; a mark
+        # inside the text is no edge, and they refuse it as `invalid`.
+        m, nb = cls.BOM, cls.NBSP
+        return [("two marks", m + m + url, "unsupported_scheme"),
+                ("three marks", m + m + m + url, "unsupported_scheme"),
+                ("space mark", " " + m + url, "unsupported_scheme"),
+                ("mark space mark", m + " " + m + url, "unsupported_scheme"),
+                ("mark NBSP mark", m + nb + m + url, "unsupported_scheme"),
+                ("mark in the middle", url[:-4] + m + url[-4:], "bad_url")]
+
+    def serve_guide(self, handler):
+        self.hits += 1
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/xml")
+        handler.send_header("Content-Length", str(len(self.GUIDE)))
+        handler.end_headers()
+        handler.wfile.write(self.GUIDE)
 
     @staticmethod
     def serve_two_channels(handler):
@@ -926,7 +969,8 @@ class BomLedUrlTest(unittest.TestCase):
         handler.wfile.write(body)
 
     def setUp(self):
-        self.server = LocalHttp({"/list.m3u": self.serve_two_channels})
+        self.hits = 0
+        self.server = LocalHttp({"/list.m3u": self.serve_two_channels, "/guide.xml": self.serve_guide})
         self.addCleanup(self.server.close)
 
     def fetch(self, url, through):
@@ -955,7 +999,162 @@ class BomLedUrlTest(unittest.TestCase):
                 self.assertEqual(plain[1]["sourceHost"], "127.0.0.1")
                 self.assertEqual((plain[3]["sourceHost"], plain[3]["sourcePort"], plain[3]["count"]),
                                  ("127.0.0.1", self.server.port, 2))
-                self.assertEqual(self.fetch(self.BOM + url, through), plain)
+                for spelling, text in self.accepted(url):
+                    with self.subTest(spelling=spelling):
+                        self.assertEqual(self.fetch(text, through), plain)
+
+    def run_verb(self, verb, url, through, folder):
+        # The verb as a subprocess over the loopback server; -> its exit
+        # code, its reply, its status file, the file it writes (channels.json
+        # or the guide window, None when absent) and the paths it requested.
+        args = [verb, "--cache-dir", folder] + (["--force", "--now", self.NOW] if verb == "epg" else [])
+        self.server.seen.clear()
+        if through == "argv":
+            code, reply, _ = run(*args, "--url", url)
+        else:
+            code, reply, _ = run(*args, env={"OMARCHY_IPTV_URL": url})
+        requested = sorted(self.server.seen)
+        folder = pathlib.Path(folder)
+        status = json.loads((folder / ("playlist-status.json" if verb == "playlist" else "epg-status.json"))
+                            .read_text(encoding="utf-8"))
+        written = folder / ("channels.json" if verb == "playlist" else "epg-window.txt")
+        written = written.read_text(encoding="utf-8") if written.exists() else None
+        return code, reply, status, written, requested
+
+    def test_the_guide_verb_reads_a_mark_led_url_as_the_url_without_it(self):
+        url = self.server.url("/guide.xml")
+        for through in ("argv", "environment"):
+            runs = []
+            for text in [url] + [text for _, text in self.accepted(url)]:
+                with tempfile.TemporaryDirectory() as tmp:
+                    code, reply, status, written, requested = self.run_verb("epg", text, through, tmp)
+                for doc in (reply, status):
+                    doc.pop("durationMs", None)
+                runs.append((code, reply, status, written, requested))
+            with self.subTest(through=through):
+                self.assertEqual(runs[0][0], 0)
+                self.assertEqual((runs[0][1]["sourceHost"], runs[0][2]["sourceHost"]), ("127.0.0.1", "127.0.0.1"))
+                self.assertEqual(runs[0][4], ["/guide.xml"])
+                for run_ in runs[1:]:
+                    self.assertEqual(run_, runs[0])
+
+    def test_a_text_a_second_pass_would_change_is_refused_before_any_request(self):
+        for verb, path in (("playlist", "/list.m3u"), ("epg", "/guide.xml")):
+            url = self.server.url(path)
+            for spelling, text, answer in self.refused(url):
+                # The validators' own answer, at both origins, mapped as
+                # resolve_source maps it: what the reply must say.
+                for origin in ("cli", "form"):
+                    verdict = helper.validate_source_url(text, origin)
+                    self.assertFalse(verdict["ok"], (spelling, origin))
+                    self.assertEqual(helper._RESOLVE_CODES.get(verdict["code"], verdict["code"]), answer, (spelling, origin))
+                for through in ("argv", "environment"):
+                    with self.subTest(verb=verb, spelling=spelling, through=through):
+                        with tempfile.TemporaryDirectory() as tmp:
+                            code, reply, status, written, requested = self.run_verb(verb, text, through, tmp)
+                        self.assertEqual(code, 1)
+                        self.assertEqual((reply["ok"], reply["error"]["code"]), (False, answer))
+                        self.assertEqual((status["ok"], status["error"]["code"]), (False, answer))
+                        self.assertEqual((reply["sourceHost"], status["sourceHost"]), ("", ""))
+                        self.assertNotIn("127.0.0.1", json.dumps(reply) + json.dumps(status))
+                        self.assertEqual(requested, [])
+                        self.assertIsNone(written)
+
+    def test_a_refused_guide_text_names_no_host_over_a_cached_window(self):
+        # The guide verb keeps its cached window when a refetch is refused;
+        # the refusal still names no host, the cached window's included.
+        url = self.server.url("/guide.xml")
+        with tempfile.TemporaryDirectory() as tmp:
+            code, reply, _, window, _ = self.run_verb("epg", url, "argv", tmp)
+            self.assertEqual((code, reply["sourceHost"]), (0, "127.0.0.1"))
+            for spelling, text, answer in self.refused(url):
+                for through in ("argv", "environment"):
+                    with self.subTest(spelling=spelling, through=through):
+                        code, reply, status, written, requested = self.run_verb("epg", text, through, tmp)
+                        self.assertEqual((code, reply["error"]["code"], status["error"]["code"]), (1, answer, answer))
+                        self.assertEqual((reply["sourceHost"], status["sourceHost"]), ("", ""))
+                        self.assertEqual((reply["stale"], status["stale"]), (True, True))
+                        self.assertEqual(requested, [])
+                        self.assertEqual(written, window)
+
+    def test_url_from_hands_on_a_fixed_point_or_the_text_as_typed(self):
+        # Every row, through both branches: url_from's output is either a
+        # fixed point of url_edges_off -- the validator then reads exactly
+        # it, and answers on it as on the typed text -- or, where a second
+        # pass would change it, the typed text unchanged, which both
+        # validators and resolve_source refuse. Read twice, it is the same.
+        url = "http://h.test/a.m3u"
+        ns = argparse.Namespace
+        fixed = {"plain": url}
+        fixed.update(self.accepted(url))
+        typed = {spelling: text for spelling, text, answer in self.refused(url) if answer == "unsupported_scheme"}
+        rows = dict(fixed)
+        rows.update(typed)
+        rows["mark in the middle"] = self.refused(url)[-1][1]
+        for spelling, raw in rows.items():
+            for branch in ("argv", "environment"):
+                with self.subTest(spelling=spelling, branch=branch):
+                    if branch == "argv":
+                        out = helper.url_from(ns(url=raw))
+                    else:
+                        with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": raw}):
+                            out = helper.url_from(ns(url=""))
+                    self.assertEqual(helper.url_from(ns(url=out)), out)
+                    if spelling in typed:
+                        self.assertEqual(out, raw)
+                        for origin in ("cli", "form"):
+                            self.assertFalse(helper.validate_source_url(out, origin)["ok"], origin)
+                        with self.assertRaises(helper.HelperError) as caught:
+                            helper.resolve_source(out)
+                        self.assertEqual(caught.exception.code, "unsupported_scheme")
+                        self.assertNotIn("h.test", caught.exception.message)
+                    else:
+                        self.assertEqual(helper.url_edges_off(out), out)
+                        self.assertEqual(helper._sanitize_url_input(out, 10 ** 6), out)
+                        for origin in ("cli", "form"):
+                            self.assertEqual(helper.validate_source_url(out, origin), helper.validate_source_url(raw, origin))
+                        if spelling in fixed:
+                            self.assertEqual(out, url)
+
+    def test_the_rule_is_sound_over_every_short_spelling(self):
+        # Up to three leading pieces of mark, space, NBSP and tab, and a
+        # trailing piece, around an http URL, an absolute path and a home
+        # path: what url_edges_once hands on is a fixed point the validator
+        # answers on as on the typed text, or the typed text, refused.
+        pieces = [self.BOM, " ", self.NBSP, "\t"]
+        heads = [""] + pieces + [a + b for a in pieces for b in pieces] + [a + b + c for a in pieces for b in pieces for c in pieces]
+        for base in ("http://h.test/a.m3u", "/srv/tv/a.m3u", "~/tv/a.m3u"):
+            for head in heads:
+                for tail in ("", "\n", " ", self.BOM):
+                    raw = head + base + tail
+                    out = helper.url_edges_once(raw)
+                    self.assertEqual(helper.url_edges_once(out), out, ascii(raw))
+                    if helper.url_edges_off(out) == out:
+                        for origin in ("cli", "form"):
+                            self.assertEqual(helper.validate_source_url(out, origin), helper.validate_source_url(raw, origin), ascii(raw))
+                    else:
+                        self.assertEqual(out, raw)
+                        for origin in ("cli", "form"):
+                            self.assertFalse(helper.validate_source_url(raw, origin)["ok"], ascii(raw))
+
+    def test_the_state_readers_keep_for_repair_what_url_from_hands_on_as_typed(self):
+        # A stored url is the validator's normalized form, a fixed point that
+        # opens with no mark; the texts url_from hands on as typed are the
+        # ones both state readers keep for repair, never fetched (D-SRC-78).
+        url = "http://h.test/a.m3u"
+        key = helper.allocate_source_key([], url)
+        ns = argparse.Namespace
+        rows = [("plain", url)] + self.accepted(url)[:1] + [(spelling, text) for spelling, text, answer in self.refused(url)
+                                                              if answer == "unsupported_scheme"]
+        for spelling, raw in rows:
+            with self.subTest(spelling=spelling):
+                usable = helper.normalize_source({"key": key, "url": raw})
+                if helper.url_from(ns(url=raw)) == raw and raw != url:
+                    self.assertIsNone(usable)
+                    self.assertIsNotNone(helper.repair_source({"key": key, "url": raw}))
+                else:
+                    self.assertEqual(usable["url"], url)
+                    self.assertEqual(helper.url_edges_off(usable["url"]), usable["url"])
 
     def test_url_from_takes_exactly_the_validator_s_edges_on_both_branches(self):
         url = "http://h.test/a.m3u"
@@ -968,13 +1167,19 @@ class BomLedUrlTest(unittest.TestCase):
             self.assertEqual(helper.url_from(ns(url=bom + " \t")), url)
         with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": bom + url}):
             self.assertEqual(helper.url_from(ns(url="")), url)
-        # One mark, and only where it opens the text: what the validator
-        # leaves, url_from leaves, for the validator to refuse.
-        for raw, want in ((bom + bom + url, bom + url), (" " + bom + url, bom + url),
+        # One mark, and only where it opens the text. J188: where a second
+        # pass would take another, the text is handed on as typed, for the
+        # validator to refuse; a mark at the end is no edge, and stays.
+        for raw, want in ((bom + bom + url, bom + bom + url), (" " + bom + url, " " + bom + url),
                           (bom + chr(0xA0) + url + "\r\n", url), (url + bom, url + bom)):
             with self.subTest(raw=ascii(raw)):
                 self.assertEqual(helper.url_from(ns(url=raw)), want)
-                self.assertEqual(helper.url_from(ns(url=raw)), helper._sanitize_url_input(raw, 10 ** 6))
+        for raw in (bom + chr(0xA0) + url + "\r\n", url + bom):
+            self.assertEqual(helper.url_from(ns(url=raw)), helper._sanitize_url_input(raw, 10 ** 6))
+        # A --url handed on as typed is not absent: the environment is not
+        # read in its place.
+        with mock.patch.dict(os.environ, {"OMARCHY_IPTV_URL": url}):
+            self.assertEqual(helper.url_from(ns(url=bom + bom)), bom + bom)
 
     def test_resolve_source_reads_a_home_path_behind_the_mark(self):
         # The validator reads `~/tv/a.m3u` behind the mark; resolve_source

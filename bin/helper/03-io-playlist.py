@@ -23,9 +23,15 @@ def resolve_source(url: str, label: str = "playlist") -> tuple[str, str]:
     fetched here while the validator, handed the same text by `state source
     add` or the guide's form, refuses it (D-SRC-63: refused, never
     deleted). D-SINK-138: and the one leading byte-order mark the validator
-    takes first (url_edges_off), so a `~` behind it is expanded as the
-    validator would read it."""
-    value = url_edges_off(url or "")
+    takes first, so a `~` behind it is expanded as the validator would read
+    it. J188 (2026-12-19): read through url_edges_once, so the edges come
+    off exactly once, or not at all where a second pass would change the
+    text, which the validator then refuses. Every caller hands it
+    url_from's output (fetch_bytes, from cmd_playlist and fetch_window, and
+    cmd_playlist itself), on which url_edges_once is the identity: nothing
+    is taken a second time, and the validator's own pass takes nothing
+    more from a text it accepts."""
+    value = url_edges_once(url or "")
     if value.startswith("~"):
         value = os.path.expanduser(value)
     result = validate_source_url(value)
@@ -1951,11 +1957,17 @@ def url_from(args: argparse.Namespace) -> str:
     # byte-order mark too, so the URL every reader of this verb reads --
     # source_host for channels.json's `sourceHost`, url_port, the parse's
     # playlist_source -- is the one the validator accepted and the fetch
-    # fetched.
-    explicit = url_edges_off(getattr(args, "url", None) or "")
+    # fetched. J188 (2026-12-19): url_edges_once, so they come off exactly
+    # once; a text a second pass would change (two marks, or a mark after an
+    # edge space) is handed on as typed, and resolve_source, the first step
+    # of every fetch, refuses it with the validator's own answer, inside
+    # each verb's status block, so the reply and the status file carry it.
+    # Every reader is handed that same text, and names no host for it. Such
+    # a --url is not absent: the environment is not read for it.
+    explicit = url_edges_once(getattr(args, "url", None) or "")
     if explicit:
         return explicit
-    return url_edges_off(os.environ.get(URL_ENV) or "")
+    return url_edges_once(os.environ.get(URL_ENV) or "")
 
 
 def cmd_playlist(args: argparse.Namespace) -> int:
