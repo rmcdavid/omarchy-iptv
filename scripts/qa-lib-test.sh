@@ -4339,8 +4339,8 @@ printf '#!/bin/bash\nexec sleep 30\n' >"$OS/bin/wtype"
 printf '#!/bin/bash\nexit 0\n' >"$OS/bin/qml"
 cat >"$OS/bin/wl-copy" <<OSW
 #!/bin/bash
-echo \$\$ >"$OS/producer.pid"
 rm -f "$OS/ready"
+echo \$\$ >"$OS/producer.pid"
 n=\$(( \$(cat "$OS/nprod" 2>/dev/null || echo 0) + 1 )); echo "\$n" >"$OS/nprod"
 b=\${TMPDIR:-/tmp}/wl-copy-buffer-\$\$; mkdir -p "\$b"
 cat >"\$b/stdin"
@@ -4373,6 +4373,13 @@ os_run "$OS/late.out"
 is "clip check-tree, the read-only probe drawing nothing and the offer served 1.5 s late: P2 waits for it and reads all 1 MiB" \
    "$(qa_count '^FAIL P4 .*got \[not measured: no-frame\]' "$OS/late.out") $(qa_count '^   \(P2: the producer.s offer was listed on wayland-9 after a wait of [0-9]+ ms\)$' "$OS/late.out") $(qa_count '^PASS P2 a consumer on the nested display reads the whole offer \(bytes\): 1048576$' "$OS/late.out") $(qa_count '^PASS P6 ' "$OS/late.out")" \
    "1 1 1 1"
+# F-HARNESS-160: the late run's producer took the selection and left its
+# `ready` mark; with it still there, the next producer's pid was written
+# before it cleared the mark, and a consumer asking in that instant was
+# listed an offer and then read nothing from a producer that had quit: P2
+# read 0 bytes, 3 runs in 3 on 2026-12-19. So the mark goes with the run
+# that made it, and the stand-in clears it before it names its pid.
+rm -f "$OS/ready" "$OS/offer"
 : >"$OS/quit"
 os_run "$OS/quit.out"
 is "and a producer that exits before it serves: P2 is red and says so, never a count of 0 bytes" \
