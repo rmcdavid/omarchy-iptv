@@ -546,8 +546,20 @@ def match_xmltv_channel(index: dict[str, Any], cid: str,
 
 
 def source_key(url: str) -> str:
+    """The cached window's key for a guide address: the first 16 hex digits
+    of the sha256 of the validated target the fetch reads (fetch_address).
+
+    D-EPG-19 (2026-12-19, the validator round; the lead's call J205 under
+    the owner's standing authority of 2026-11-09): no strip. The key was
+    the hash of the text stripped by Python's whole whitespace set, so a
+    text the fetch refuses, or a local path with an edge, keyed the window
+    of the address it stripped to and was answered from it. A stored
+    address is its own validated target, so its window keeps its key.
+    D-EPG-20 (J206): encoded with surrogatepass, so a guide file whose name
+    is not UTF-8 (a lone surrogate, as surrogateescape reads its byte) is
+    keyed and fetched, where it ended `internal` at every fetch."""
     import hashlib
-    return hashlib.sha256(url.strip().encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(str(url).encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 # The last epoch second that still fits ten digits: 2286-11-20T17:46:39Z.
@@ -1261,7 +1273,8 @@ def window_channels(window: dict[str, Any]) -> dict[str, str]:
 
 
 def needs_refetch(window: dict[str, Any], url: str, now: int, ttl: float, channels_path: str) -> str:
-    """Empty string when the cached window is still good, else the reason."""
+    """Empty string when the cached window is still good, else the reason.
+    `url` is the validated target (fetch_address), D-EPG-19."""
     if window.get("sourceKey") != source_key(url):
         return "source changed"
     # D-STATE-4's sibling: coerce_int, because int() raised on a damaged meta
@@ -1281,6 +1294,8 @@ def needs_refetch(window: dict[str, Any], url: str, now: int, ttl: float, channe
 
 def fetch_window(url: str, timeout: float, now: int, directory: str) -> dict[str, Any]:
     channels_path = os.path.join(directory, CHANNELS_FILE)
+    # D-EPG-19 (J205): the window is keyed on the validated target.
+    _kind, target = fetch_address(url, "EPG")
     data = fetch_bytes(url, timeout, "EPG")
     channels_doc = read_json(channels_path)
     mtime = channels_mtime(channels_path)
@@ -1310,7 +1325,7 @@ def fetch_window(url: str, timeout: float, now: int, directory: str) -> dict[str
         # D-SINK-109: read only by the guide's statuses and epg-now.json's
         # head, which print it, so it is the shown host.
         "sourceHost": shown_source_host(url),
-        "sourceKey": source_key(url),
+        "sourceKey": source_key(target),
         "channelsMtime": mtime,
         # D-SINK-79: the version of the rules this window was written under.
         "guideRules": GUIDE_RULES,
@@ -1594,7 +1609,11 @@ def cmd_epg(args: argparse.Namespace) -> int:
                 else:
                     if not url:
                         raise HelperError("no_source", "no EPG URL configured")
-                    reason = "forced" if args.force else ("no cache" if window is None else needs_refetch(window, url, now, args.ttl, channels_path))
+                    # D-EPG-19 (J205): the fetch's whole judgment first, so a
+                    # text it refuses is refused here and the cached window
+                    # is asked about the target the fetch would read.
+                    _kind, target = fetch_address(url, "EPG")
+                    reason = "forced" if args.force else ("no cache" if window is None else needs_refetch(window, target, now, args.ttl, channels_path))
                     if reason:
                         window = fetch_window(url, args.timeout, now, directory)
                         from_cache = False

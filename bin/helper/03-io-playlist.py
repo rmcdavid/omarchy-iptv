@@ -1305,7 +1305,27 @@ def fetch_bytes(url: str, timeout: float, label: str = "playlist",
                 policy: DestinationPolicy | None = None) -> bytes:
     # D-SINK-82: the policy is the environment's when none is given, read
     # here (read_http_source read it itself until now; the same values), so
-    # the list rule below can ask where the URL came from.
+    # the list rule in fetch_address can ask where the URL came from.
+    if policy is None:
+        policy = DestinationPolicy.from_environment(label)
+    kind, target = fetch_address(url, label, policy)
+    if kind == "file":
+        return read_local_source(target, label)
+    return read_http_source(target, timeout, label, policy)
+
+
+def fetch_address(url: str, label: str, policy: DestinationPolicy | None = None) -> tuple[str, str]:
+    """The fetch's whole judgment of an address before any contact: the two
+    refusals of an address the playlist chose, then resolve_source's
+    validation. -> (kind, target), the validated target the fetch reads,
+    or a HelperError naming no host.
+
+    D-EPG-19 (2026-12-19, the validator round; the lead's call J205 under
+    the owner's standing authority of 2026-11-09): factored out of
+    fetch_bytes so the epg verb asks it BEFORE its cached window, and keys
+    the window on the target. Until then the verb answered a refused text
+    from the window of the address it stripped to, and a local path with an
+    edge from another file's window."""
     if policy is None:
         policy = DestinationPolicy.from_environment(label)
     if policy.origin == ORIGIN_PLAYLIST and hint_first_entry(url) != url:
@@ -1332,10 +1352,7 @@ def fetch_bytes(url: str, timeout: float, label: str = "playlist",
         # it, and no DNS name or address literal holds a `,`. Refused as
         # read, before any lookup, naming no host and no URL (rule 5).
         raise HelperError("bad_url", "%s address the playlist chose is not one URL; not used" % label)
-    kind, target = resolve_source(url, label)
-    if kind == "file":
-        return read_local_source(target, label)
-    return read_http_source(target, timeout, label, policy)
+    return resolve_source(url, label)
 
 
 def too_large_inflated(label: str) -> HelperError:
