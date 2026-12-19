@@ -5467,8 +5467,13 @@ checkCall("R32a''': every vector carrying an exact `js` output gets it; there is
           // still prints (D-SINK-34); the other five end the URL's run before
           // its `@`, so the URL holds the colon and not the `@`, and the
           // token is withheld whole.
+          // D-SINK-133 (2026-12-18; the lead's call J162 under the owner's
+          // standing authority of 2026-11-09): D-SINK-34 NARROWED -- the
+          // space vector's run reads host and port `myuser:pa`, which the
+          // authority reader refuses, so its host is withheld where it was
+          // `myuser`; the text after the space still prints.
           [" "].every(function (ch) {
-            return exact.some(function (v) { return v.accepted === "D-SINK-34" && inPassword(v, ch) && v.host === "myuser" }) })
+            return exact.some(function (v) { return v.accepted === "D-SINK-34" && inPassword(v, ch) && v.host === Model.HOST_WITHHELD && v.mustNotAppear.indexOf("myuser") >= 0 }) })
             && ["\t", "\n", "\u000b", "\u000c", "\r"].every(function (ch) {
               return exact.some(function (v) { return v.accepted === undefined && inPassword(v, ch) && v.host === "[host withheld]" && v.js === "Failed to open [host withheld]." }) }),
           exact.filter(function (v) { return v.accepted === "D-SINK-34" }).length === 1,
@@ -5648,9 +5653,12 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // the notification's body: the leak sets are the fixture's exactly, which
   // tests/test_url_marks.py holds the helper to as well, so the two mirrors
   // leak at the same inputs. 0.18.0 leaked 1,142,679 of the 3,428,136 plain
-  // inputs; cbd6679, 567; 4d13d71, 557; this tree, 542 (the review of
-  // 4d13d71: a TAB, LF, VT, FF or CR in the userinfo's password no longer
-  // leaks, the URL holding the colon and not the `@`).
+  // inputs; cbd6679, 567; 4d13d71, 557; 542 after the review of 4d13d71 (a
+  // TAB, LF, VT, FF or CR in the userinfo's password no longer leaks, the URL
+  // holding the colon and not the `@`); this tree, 541 (D-SINK-133,
+  // 2026-12-18; the lead's call J159 under the owner's standing authority of
+  // 2026-11-09: a space just before the `@` no longer leaks, the run before it
+  // reading host and port `qqqqqq:zzzzzz`, which the authority reader refuses).
   checkCall("D-SINK-95, D-SINK-96: the position fuzz -- every BMP code unit at 54 positions -- leaks exactly the fixture's sets through sinkText and through the notification's body: printable ASCII and the six delimiters only", function () {
     const fuzz = marks.fuzz
     const bad = []
@@ -5676,7 +5684,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       })
     })
     return [plain, del, bad.slice(0, 6)]
-  }, [542, 442, []])
+  }, [541, 441, []])
   // The review of cbd6679 (its still-shows findings 1 and 2): `X//` with X
   // any code unit, inserted at every position of a scheme-less credential,
   // started a URL inside it, so the token arm, which read only the text
@@ -6156,10 +6164,16 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     () => F.vectors.map(v => [v.url, M.sourceHostWithheld(v.url),
       [M.urlHostWithheld(v.url) ? "rfc" : "", M.addressAtAfterAuthority(v.url) ? "at" : ""].filter(Boolean).join(" ")]),
     F.vectors.map(v => [v.url, v.withheld, v.arms]))
+  // D-SINK-133 (2026-12-18; the lead's call J160 under the owner's standing
+  // authority of 2026-11-09): a vector the source validator refuses carries
+  // `refused: true`, and sourceShownHost shows "" for it (two of them); the
+  // form's predicate does not move.
   checkCall("D-SINK-109: Model.sourceShownHost says `local file` for a path or a file URL, `[host withheld]` where the predicate holds, and hostOf otherwise; the form's own predicate reads the fixture's http vectors alike",
     () => F.vectors.map(v => {
       const host = M.hostOf(v.url)
-      const want = host === "local file" ? "local file" : (v.withheld ? W : host)
+      const refused = v.url !== "" && !M.validateSourceUrl(v.url, { origin: "cli" }).ok
+      if ((v.refused === true) !== refused) return [v.url, "refused " + refused, true]
+      const want = refused ? "" : host === "local file" ? "local file" : (v.withheld ? W : host)
       const form = /^https?:/i.test(v.url) ? M.formHostWithheld({ kind: "url", values: { playlist: v.url } }) === v.withheld : true
       return [v.url, M.sourceShownHost(v.url) === want, form]
     }), F.vectors.map(v => [v.url, true, true]))
@@ -6194,6 +6208,119 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
               M.probeFailureLine("Network error", r.hostForRecord(b.rec), "url", "network")]
     }), [[0, W, W, W, W, W, "Network error from " + W], [0, W, W, W, W, "", "Network error from " + W],
          [0, "cdn.test", "cdn.test", "cdn.test", "cdn.test", "epg.test", "Network error from cdn.test"]])
+})()
+
+// D-SINK-133 (2026-12-18; the lead's calls J139 to J160 under the owner's
+// standing authority of 2026-11-09): no display reader names a host it read
+// out of text the source validator refuses. The source readers ask the
+// validator first and read a host only for its kind `http`; the free-text
+// redactors withhold a run whose host and port as written the authority
+// reader refuses. tests/fixtures/refused-readers.json holds both mirrors to
+// one table (tests/test_refused_readers.py is the helper's runner): its rows
+// pin every reader's cell, its generated corpus holds the leak properties
+// over 17,024 texts, and its acceptedDigest holds every accepted http text's
+// output to what fb7eec35 printed, taken there with these checks' own code.
+;(function () {
+  const fs = require("fs"), path = require("path"), crypto = require("crypto")
+  const M = process.env.IPTV_MODEL ? require(path.resolve(process.env.IPTV_MODEL)) : Model
+  const F = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/refused-readers.json"), "utf8"))
+  const textOf = r => r.build ? r.build.prefix + r.build.pad.repeat(r.build.count) : r.text
+  const alike = new Set(M.SLASH_ALIKE_CODES || [])
+  // The judged text of a text's first `://` run: after the mark, to the
+  // first of the six ASCII delimiters, its authority to the first `/`, `?`
+  // or `#`, after its last `@`, cut at its first slash look-alike. Only the
+  // row's `reading` column, which documents why a row reads as it does, is
+  // computed from it; every cell is the shipping reader's own answer.
+  function judged(t) {
+    const i = t.indexOf("://")
+    if (i === -1) return null
+    let s = t.substring(i + 3)
+    const d = s.search(/[\t\n\v\f\r ]/)
+    if (d !== -1) s = s.substring(0, d)
+    const c = s.search(/[\/?#]/)
+    const a = c === -1 ? s : s.substring(0, c)
+    const h = a.substring(a.lastIndexOf("@") + 1)
+    for (let k = 0; k < h.length; k++) if (alike.has(h.charCodeAt(k))) return h.substring(0, k)
+    return h
+  }
+  function cells(t) {
+    return {
+      hostPortOf: M.sourceView({ key: "k", url: t, label: "" }, "k", 0, "", false).host,
+      deriveLabel: M.deriveLabel(t, "http"), deriveLabelFileKind: M.deriveLabel(t, "file"),
+      sourceLabel: M.sourceLabel(t), hostOf: M.hostOf(t), sourceShownHost: M.sourceShownHost(t),
+      redact: M.redactUrls("err " + t + " end"), shownText: M.shownText("x " + t), warns: M.urlHostWithheld(t)
+    }
+  }
+  const SOURCE_READERS = ["hostPortOf", "deriveLabel", "deriveLabelFileKind", "sourceLabel", "hostOf", "sourceShownHost"]
+  const DIGESTED = ["hostPortOf", "deriveLabel", "sourceLabel", "hostOf", "sourceShownHost", "redact", "shownText", "warns"]
+  const fake = /[qzQZ]/
+  const g = F.generated
+  const corpus = []
+  for (const s of g.schemes) for (const u of g.users) for (const a of g.ats) for (const h of g.hosts) for (const t of g.tails) corpus.push({ text: s + u + a + h + t, user: u, at: a })
+  checkCall("D-SINK-133: every row of refused-readers.json -- the cli validator's code, the authority reader's verdict on its judged text, and every reader's cell -- reads as the fixture says, and no cell holds a piece the row names",
+    () => {
+      const bad = []
+      F.rows.forEach(r => {
+        const t = textOf(r)
+        const v = M.validateSourceUrl(t, { origin: "cli" })
+        const j = judged(t)
+        const reading = j === null ? "-" : (M.readAuthority(j).ok ? "ok" : M.readAuthority(j).why)
+        if ((v.ok ? "ok" : v.code) !== r.valid) bad.push([r.why, "valid", v.ok ? "ok" : v.code])
+        if (reading !== r.reading) bad.push([r.why, "reading", reading])
+        const got = cells(t)
+        Object.keys(got).forEach(k => {
+          if (got[k] !== r.js[k]) bad.push([r.why, k, got[k]])
+          r.mustNotAppear.forEach(p => { if (String(got[k]).indexOf(p) !== -1) bad.push([r.why, k, "holds " + p]) })
+        })
+      })
+      return [F.rows.length >= 58, bad.length, bad.slice(0, 6)]
+    }, [true, 0, []])
+  checkCall("D-SINK-133: the table is whole -- every refused row without a stated residual names both fake tokens, and pins the source readers to no host (\"\" or `unknown source`)",
+    () => F.rows.filter(r => r.valid !== "ok" && r.residual === undefined &&
+      (r.mustNotAppear.indexOf("qqqqqq") === -1 || r.mustNotAppear.indexOf("zzzzzz") === -1 ||
+       SOURCE_READERS.some(k => r.js[k] !== "" && r.js[k] !== "unknown source"))).map(r => r.why), [])
+  checkCall("D-SINK-133: over the generated corpus (17,024 texts), the refused count, no source reader's output for a refused text holding a fake letter, and a free-text output holding one only where the text has no `://`, holds a delimiter (D-SINK-34) or has no at-sign and the letters are the host",
+    () => {
+      let refused = 0
+      const bad = []
+      corpus.forEach(x => {
+        if (M.validateSourceUrl(x.text, { origin: "cli" }).ok) return
+        refused++
+        const c = cells(x.text)
+        SOURCE_READERS.forEach(k => { if (fake.test(c[k])) bad.push([k, x.text, c[k]]) })
+        const classed = x.text.indexOf("://") === -1 || /[\t\n\v\f\r ]/.test(x.text) || (x.at === "" && /^[A-Za-z0-9.-]+$/.test(x.user))
+        ;["redact", "shownText"].forEach(k => { if (fake.test(c[k]) && !classed) bad.push([k, x.text, c[k]]) })
+      })
+      return [corpus.length, refused, bad.length, bad.slice(0, 4)]
+    }, [g.count, g.refused, 0, []])
+  checkCall("D-SINK-133: every accepted http text of the generated corpus reads, through every digested reader, exactly as fb7eec35 read it (acceptedDigest, taken there); a mismatch names the reader",
+    () => {
+      const outs = {}
+      DIGESTED.forEach(k => { outs[k] = [] })
+      corpus.forEach(x => {
+        const v = M.validateSourceUrl(x.text, { origin: "cli" })
+        if (!v.ok || v.kind !== "http") return
+        const c = cells(x.text)
+        DIGESTED.forEach(k => outs[k].push(c[k]))
+      })
+      const got = {}
+      DIGESTED.forEach(k => { got[k] = crypto.createHash("sha256").update(JSON.stringify(outs[k])).digest("hex") })
+      return [outs.warns.length, got]
+    }, [F.acceptedDigest.count, F.acceptedDigest.js])
+  checkCall("D-SINK-133 (J153): every address tests/fixtures/source-urls.json accepts, under either origin and either field, the cli gate the readers ask accepts once normalized",
+    () => {
+      const inputs = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/source-urls.json"), "utf8")).map(c => c.input)
+      let accepted = 0
+      const bad = []
+      inputs.forEach(u => [{ origin: "form" }, { origin: "cli" }, { origin: "form", kind: "epg" }, { origin: "cli", kind: "epg" }].forEach(o => {
+        const v = M.validateSourceUrl(u, o)
+        // An empty guide address is accepted as "no guide" and names nothing.
+        if (!v.ok || v.url === "") return
+        accepted++
+        if (!M.validateSourceUrl(v.url, { origin: "cli" }).ok) bad.push([u, o])
+      }))
+      return [accepted >= 400, bad]
+    }, [true, []])
 })()
 
 // D-SINK-100 and D-SINK-108 (2026-11-16): a label as it READS, held equal in
@@ -6267,24 +6394,38 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
 // own userinfo group stopped and the host group printed the username -- so
 // the display check could not see it. Red on dev 2727179 with the two
 // F-SINK-15 vectors (`http://u5er` both times).
+// D-SINK-133 (2026-12-18; the lead's calls J139 and J158 under the owner's
+// standing authority of 2026-11-09): a vector the source validator refuses
+// carries `refused: true`, and sourceLabel and hostOf name no host from it:
+// both read `unknown source`. Five bare vectors are refused: the unknown
+// scheme, D-SINK-35's two and F-SINK-15's two. Red on fb7eec35, which read
+// the RFC host (or the free-text host) out of each.
 checkCall("D-SINK-1: sourceLabel and hostOf obey the authority rule too, on every bare-URL vector", function () {
   const bare = redactionVectors.vectors.filter(function (v) { return /^[a-z][a-z0-9+.-]*:\/\//i.test(v.text) })
   return [bare.length >= 3, bare.filter(function (v) {
     const label = Model.sourceLabel(v.text)
     const host = Model.hostOf(v.text)
+    if (v.refused === true) return label !== "unknown source" || host !== "unknown source" || Model.validateSourceUrl(v.text, { origin: "cli" }).ok
+    if (!Model.validateSourceUrl(v.text, { origin: "cli" }).ok) return true
     const want = v.rfcHost !== undefined ? v.rfcHost : v.host
     if (label.indexOf(want) < 0 || host !== want) return true
     return (v.displayMustNotAppear || v.mustNotAppear).some(function (frag) { return label.indexOf(frag) >= 0 || host.indexOf(frag) >= 0 })
   }).map(function (v) { return v.why + " -> " + Model.sourceLabel(v.text) })]
 }, [true, []])
+// D-SINK-133 (2026-12-18; the lead's call J139 under the owner's standing
+// authority of 2026-11-09): both whitespace vectors are text the source
+// validator refuses (whitespace in an address), so sourceLabel and hostOf
+// read `unknown source` for them -- no host, the user name least of all --
+// and so does `http://h.test x@y.test/z`, which read `http://y.test`. The
+// file and path branches, and the bracketed literal, are unchanged.
 checkCall("F-SINK-15: the bare vectors include a userinfo holding an ASCII space and one holding U+3000, and sourceLabel and hostOf print the RFC host for both -- the host hostPortOf prints from the same authority -- never the username; the file and path branches are unchanged", function () {
   const ws = redactionVectors.vectors.filter(function (v) { return /^[a-z][a-z0-9+.-]*:\/\/[^\/?#]*\s[^\/?#]*@/i.test(v.text) })
   return [ws.length, ws.map(function (v) { return [Model.sourceLabel(v.text), Model.hostOf(v.text)] }),
           [Model.sourceLabel("file:///home/u/list.m3u"), Model.sourceLabel("/home/u/list.m3u"), Model.sourceLabel("~/list.m3u"),
            Model.sourceLabel("http://"), Model.sourceLabel("nonsense"), Model.sourceLabel(""), Model.sourceLabel("HTTPS://U:P@[::1]:8/x"),
            Model.sourceLabel("http://h.test x@y.test/z"), Model.sourceLabel("http://u:p@ h.test/x")]]
-}, [2, [["http://cdn.test", "cdn.test"], ["http://cdn.test", "cdn.test"]],
-    ["local file", "local file", "local file", "unknown source", "unknown source", "", "https://[::1]", "http://y.test", "unknown source"]])
+}, [2, [["unknown source", "unknown source"], ["unknown source", "unknown source"]],
+    ["local file", "local file", "local file", "unknown source", "unknown source", "", "https://[::1]", "unknown source", "unknown source"]])
 checkCall("R32a': the vectors where the free-text host and the RFC host differ are present, each names both, and the free-text side is always the withheld token -- never a host after a later at-sign", function () {
   const split = redactionVectors.vectors.filter(function (v) { return v.rfcHost !== undefined })
   return [split.length >= 8, split.filter(function (v) { return v.host !== Model.HOST_WITHHELD && !v.accepted }).map(function (v) { return v.text }),
@@ -6361,6 +6502,14 @@ checkCall("D-SINK-1: the doubled-at URL reads the same host through all three sp
 // withheld token is a URL a redactor already printed, and it is the token
 // again, nothing past its `]` consumed; a credential whose run starts inside
 // that token is withheld right after it.
+// D-SINK-133 (2026-12-18; the lead's calls J144 to J147 and J156 under the
+// owner's standing authority of 2026-11-09): one more clause, on the print
+// path. The host and port as written -- the authority after its last `@`,
+// cut at its first look-alike -- are asked of the shipping authority reader
+// (Model.readAuthority, called, never mirrored: the reader is the rule), and
+// a refusal withholds a non-empty printed host, a bracketed literal included;
+// the helper's own `[redacted]` is never asked, and an empty host keeps its
+// `[url]`.
 const SA_AS_RULED = String.fromCharCode(0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27cb, 0x29f8, 0x2f03, 0x3033, 0x31d3, 0xff0f)
 const SPACES_AS_RULED = String.fromCharCode(0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
   0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff)
@@ -6383,15 +6532,20 @@ function alikeCutAsRuled(host) {
   for (let i = 0; i < host.length; i++) if (SA_AS_RULED.indexOf(host.charAt(i)) !== -1) return host.substring(0, i)
   return host
 }
-function hostAsRuled(whole) {
+function hostAsRuled(whole, note) {
   const cut = trailingAsRuled(whole)
   const run = cut[1]
   const trailing = cut[2]
   const m = run.match(/^([^\/?#]*)([\s\S]*)$/)
   const hostport = m[1].replace(/^[\s\S]*@/, "")
+  const judged = alikeCutAsRuled(hostport)
+  const refused = judged !== "[redacted]" && !Model.readAuthority(judged).ok
+  const held = function () { if (note) note.refused = true; return "[host withheld]" + trailing }
   if (hostport.charAt(0) === "[") {
     const lit = hostport.match(/^\[[^\]]*\]/)
-    return (lit ? alikeCutAsRuled(lit[0]) || "[url]" : "[url]") + trailing
+    const shown = lit ? alikeCutAsRuled(lit[0]) : ""
+    if (refused && shown !== "") return held()
+    return (shown || "[url]") + trailing
   }
   const host = hostport.replace(/[:;=&][\s\S]*$/, "")
   const port = (hostport.match(/^[^:;=&]*:([^;=&]*)/) || ["", ""])[1]
@@ -6402,6 +6556,7 @@ function hostAsRuled(whole) {
   // too, at a redactor's print.
   if (badPort && m[1].indexOf("@") !== -1) return "[host withheld]" + trailing
   const shown = alikeCutAsRuled(host)
+  if (refused && shown !== "") return held()
   return (shown !== "" ? shown : "[url]") + trailing
 }
 // Every credential of `s` given the matches' spans, a code unit at a time:
@@ -6487,19 +6642,20 @@ function asRuledParts(text) {
     if (m[0].length === 0) URL_RUN_AS_RULED.lastIndex++
   }
   const held = credentialsAsRuled(s, matches)
+  const note = { refused: false }
   let out = ""
   let pos = 0
   let wide = false
   matches.forEach(function (x) {
     if (held.some(function (h) { return h[0] <= x.index && x.index < h[2] })) return
     held.forEach(function (h) { if (pos < h[1] && h[0] < x.index) { out += s.substring(pos, Math.max(pos, h[0])) + "[host withheld]"; pos = h[1] } })
-    out += s.substring(pos, x.index) + (x[4] === "[host withheld]" ? "[host withheld]" : hostAsRuled(x[4]))
+    out += s.substring(pos, x.index) + (x[4] === "[host withheld]" ? "[host withheld]" : hostAsRuled(x[4], note))
     if (x[2] + x[3] !== "://" || /[^ -~]/.test(x[1])) wide = true
     for (const ch of x[4]) if (SA_AS_RULED.indexOf(ch) !== -1) wide = true
     pos = x.index + x[0].length
   })
   held.forEach(function (h) { if (pos < h[1]) { out += s.substring(pos, Math.max(pos, h[0])) + "[host withheld]"; pos = h[1] } })
-  return { out: out + s.substring(pos), wide: wide, token: held.length > 0 }
+  return { out: out + s.substring(pos), wide: wide, token: held.length > 0, refused: note.refused }
 }
 function redactUrlsAsShipped(text) {
   return asRuledParts(text).out
@@ -6629,12 +6785,14 @@ function redactUrlsBeforeDSink23(text) {
     // URL whose mark or scheme is no plain `scheme://` (D-SINK-95), or a
     // withheld `a:b@c` token in the text between URLs (D-SINK-96); or, since
     // the review of cbd6679, a non-numeric port behind a userinfo, withheld
-    // at a redactor's print with no later `@`. An
+    // at a redactor's print with no later `@`; or, since D-SINK-133
+    // (2026-12-18), a host and port as written that the authority reader
+    // refuses, withheld at a redactor's print. An
     // `@` after a `/` alone is NOT a disagreement any more: the RFC
     // authority never crosses a `/` (D-SINK-29). Anything else that differs
     // is a change this round did not mean to make. Every `\s` below is the
     // base's own class, which is what the base's run ended at.
-    const explained = s => asRuledParts(s).wide || asRuledParts(s).token || /:\/\/[^\/?#\s]*@[^\/?#\s@:;=&]*:[^\/?#\s;=&]*[^0-9\/?#\s;=&]|:\/\/[^\/\s]*[?#][^\/\s]*@|:\/\/(?:[^\/\s]*@)?[^\/\s?#:@]*[&=;]|:\/\/(?:[^\/?#\s]*@)?\[|:\/\/(?:[^\/?#\s]*@)?[^\/?#\s.:;=&@\[][^\/?#\s.:;=&@]*(?:[:;=&][^\/?#\s]*)?[\/?#][^\s]*@|:\/\/(?:[^\/?#\s]*@)?[^\/?#\s:@\[]*:[^\/?#\s;=&]*[^0-9\/?#\s;=&][^\/?#\s]*[\/?#][^\s]*@|:\/\/[^\s]*[.,;:!?)\]'"<>](?=\s|$)|:\/\/[^\t\n\v\f\r ]*[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/.test(s)
+    const explained = s => asRuledParts(s).wide || asRuledParts(s).token || asRuledParts(s).refused || /:\/\/[^\/?#\s]*@[^\/?#\s@:;=&]*:[^\/?#\s;=&]*[^0-9\/?#\s;=&]|:\/\/[^\/\s]*[?#][^\/\s]*@|:\/\/(?:[^\/\s]*@)?[^\/\s?#:@]*[&=;]|:\/\/(?:[^\/?#\s]*@)?\[|:\/\/(?:[^\/?#\s]*@)?[^\/?#\s.:;=&@\[][^\/?#\s.:;=&@]*(?:[:;=&][^\/?#\s]*)?[\/?#][^\s]*@|:\/\/(?:[^\/?#\s]*@)?[^\/?#\s:@\[]*:[^\/?#\s;=&]*[^0-9\/?#\s;=&][^\/?#\s]*[\/?#][^\s]*@|:\/\/[^\s]*[.,;:!?)\]'"<>](?=\s|$)|:\/\/[^\t\n\v\f\r ]*[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/.test(s)
     let differ = 0
     const unexplained = []
     for (let i = 0; i < edges.length; i++) {
@@ -9575,11 +9733,17 @@ check("hostOf", [Model.hostOf("http://u:p@h.test/x"), Model.hostOf("/x"), Model.
 // by the shared source-labels fixture above) took the authority whole. The
 // free-text redactor had cut at the four since R32a'. The printed host now
 // ends at the first `;`, `=` or `&`; validation is unchanged (D-SINK-27).
+// D-SINK-133 (2026-12-18; the lead's call J139 under the owner's standing
+// authority of 2026-11-09): every one of the six is refused by the source
+// validator since D-SINK-86 (no host name holds `;`, `=` or `&`), so
+// sourceLabel and hostOf now read `unknown source` for each: no parameter
+// prints, and no host is read out of refused text either. The cut itself
+// stays and still serves accepted text (the path and query keep theirs).
 checkCall("D-SINK-30: sourceLabel and hostOf end the host at `;`, `=` and `&`, keep a port and a bracketed literal", () =>
   ["http://h.test;sid=SECRET/x", "http://h.test=SECRET/x", "http://h.test&p=SECRET/x", "http://u:p@h.test;sid=SECRET/x",
    "http://h.test:8080;sid=SECRET/x", "http://[::1]:8080;sid=SECRET/x"].map(u => Model.sourceLabel(u) + " | " + Model.hostOf(u)),
-  ["http://h.test | h.test", "http://h.test | h.test", "http://h.test | h.test", "http://h.test | h.test",
-   "http://h.test | h.test", "http://[::1] | [::1]"])
+  ["unknown source | unknown source", "unknown source | unknown source", "unknown source | unknown source", "unknown source | unknown source",
+   "unknown source | unknown source", "unknown source | unknown source"])
 checkCall("D-SINK-30: the label fixture carries the parameter-delimiter cases, so it cannot be trimmed to green", () => {
   const labelFixture = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/source-labels.json"), "utf8"))
   return [labelFixture.cases.filter(c => /;/.test(c.url)).length >= 2, labelFixture.cases.filter(c => /^[^?]*=/.test(c.url)).length >= 1,
@@ -10378,7 +10542,12 @@ check("sourceCacheDir", [Model.sourceCacheDir("/c/omarchy-iptv/", "d5977d8a"), M
 check("deriveLabel host with port, www stripped, lowercased", [Model.deriveLabel("http://www.NAS.local:9981/playlist"), Model.deriveLabel("https://tv.example.net/get.php?u=1"), Model.deriveLabel("http://192.168.1.10:9981/x"), Model.deriveLabel("http://h.test:80/x")], ["nas.local:9981", "tv.example.net", "192.168.1.10:9981", "h.test"])
 check("deriveLabel file name for paths and file URLs", [Model.deriveLabel("/home/dag/tv/channels.m3u"), Model.deriveLabel("file:///srv/tv/a%20b.m3u", "file"), Model.deriveLabel("/", "file")], ["channels.m3u", "a b.m3u", "local file"])
 check("deriveLabel never exceeds LIMITS.label", Model.deriveLabel("http://" + "h".repeat(100) + ".test/x").length, 64)
-check("deriveLabel on junk is the junk, capped", Model.deriveLabel("weird"), "weird")
+// D-SINK-133 (2026-12-18; the lead's calls J140 and J143 under the owner's
+// standing authority of 2026-11-09): text the source validator refuses
+// derives no label, "" (uniqueLabel names it `source`). The junk came back
+// as itself, and so did a refused address with its credentials.
+check("deriveLabel on junk is \"\" (D-SINK-133; it was the junk, capped), and defaultSourceLabel names it `source`",
+  [Model.deriveLabel("weird"), Model.defaultSourceLabel("weird", "http", []), Model.deriveLabel("http://qqqqqq:zzzzzz@/a.m3u")], ["", "source", ""])
 check("uniqueLabel appends 2, 3 case-insensitively", [Model.uniqueLabel("tv.example.net", ["TV.example.net"]), Model.uniqueLabel("tv.example.net", ["tv.example.net", "tv.example.net 2"]), Model.uniqueLabel("fresh", ["other"])], ["tv.example.net 2", "tv.example.net 3", "fresh"])
 check("uniqueLabel accepts records and skips selfId", [Model.uniqueLabel("A", [{ id: "1", label: "a" }], "1"), Model.uniqueLabel("A", [{ key: "1", label: "a" }], "2")], ["A", "A 2"])
 check("uniqueLabel keeps the suffix inside the cap", Model.uniqueLabel("x".repeat(64), ["x".repeat(64)]).length, 64)
@@ -17964,10 +18133,17 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
   // inside a URL, and half a URL redacts to its USERINFO -- this check shows
   // redactUrls doing exactly that to a mid-URL cut, and shows that
   // epgDetailText does not, because it redacts first.
+  // D-SINK-133 (2026-12-18; the lead's call J155 under the owner's standing
+  // authority of 2026-11-09): the cut at 14, `http://user:pw`, reads host and
+  // port `user:pw`, which the authority reader refuses, so free text now
+  // withholds it; the demonstration moves to the cut at 11, `http://user`,
+  // a cut inside the user name, which still prints it. The order is still
+  // the property: a cut before redaction can publish what follows it.
   check("M4-02: a cut inside a URL would publish the username, so the cut comes AFTER redaction", [
+    Model.redactUrls("http://user:pw@host/secret".substring(0, 11)),
     Model.redactUrls("http://user:pw@host/secret".substring(0, 14)),
     Model.epgDetailText("http://user:pw@host/" + "a".repeat(2000), 14)
-  ], ["user", "host"])
+  ], ["user", Model.HOST_WITHHELD, "host"])
   // The cheap exit must give the SAME answer as redactUrls, not an
   // approximation of it: redactUrls can only rewrite text containing "://".
   check("M4-02: skipping redaction when there is no '://' changes no answer",
@@ -33047,9 +33223,13 @@ checkCall("R32a' (D-SINK-28): a dotless RFC host with an at-sign after the autho
    "http://nas:8000/files/me@home/x", "http://localhost:8080/me@mail.test/x", "http://nas:8080?u=me@b.test", "http://u:p@nas:8080/me@x",
    "http://u:p@nas/x", "http://host?password=x", "http://[2001:db8::7]/live/me@mail.test/1.ts", "http://h.test;sid=SECRET", "http://a@b@c@h.test/me@x"]
     .map(Model.redactUrls),
+  // D-SINK-133 (2026-12-18; the lead's calls J144 and J147 under the owner's
+  // standing authority of 2026-11-09): `http://h.test;sid=SECRET` reads host
+  // and port `h.test;sid=SECRET`, which the authority reader refuses, so the
+  // host is withheld with the parameter (it printed `h.test`).
   ["Failed to open " + Model.HOST_WITHHELD + ".", Model.HOST_WITHHELD, Model.HOST_WITHHELD, Model.HOST_WITHHELD,
    Model.HOST_WITHHELD, Model.HOST_WITHHELD, Model.HOST_WITHHELD, Model.HOST_WITHHELD,
-   "nas", "host", "[2001:db8::7]", "h.test", "h.test"])
+   "nas", "host", "[2001:db8::7]", Model.HOST_WITHHELD, "h.test"])
 check("R32a': the withheld token is one fixed word with no URL characters a redactor could be fooled by, and it is what the helper's HOST_WITHHELD mirrors (the shared fixture holds both)", [Model.HOST_WITHHELD, /^\[[a-z ]+\]$/.test(Model.HOST_WITHHELD)], ["[host withheld]", true])
 checkCall("R32a': urlHostWithheld is the ONE predicate, computed independently of validation -- it holds on the ruling's own invalid example (port `pa`), on the valid typo shape and on a LAN name, and not on a dotted host, a bracketed literal, a userinfo-only at-sign, a value with no `://`, or an empty value", () =>
   ["http://myuser:pa#ss@cdn.test/x", "http://myuser:pa?ss@cdn.test/x", "http://myuser:pa/ss@cdn.test/x", "http://user:2024/ab@host.test/list.m3u", "http://nas:8000/files/me@home/x",

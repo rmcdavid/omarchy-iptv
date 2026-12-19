@@ -260,7 +260,13 @@ class FoldSpaceTest(unittest.TestCase):
         # after it makes that a space: no credential is left for it to split.
         # `x` is no named scheme, so the helper prints the host alone (the
         # review of cbd6679).
-        self.assertEqual(helper.clean_detail(text, 400), "A b c" + REPL + "d")
+        # D-SINK-133 (2026-12-18; the lead's calls J144 and J147 under the
+        # owner's standing authority of 2026-11-09): the run still goes on
+        # through U+00A0, and the host it reads, `b<U+00A0>c<U+FFFD>d`, is
+        # refused by the authority reader, so the redaction withholds it
+        # where it printed `b c<U+FFFD>d` (an NBSP host is one J147 accepts
+        # withholding); the fold still turns the leading NBSP into a space.
+        self.assertEqual(helper.clean_detail(text, 400), "A " + helper.HOST_WITHHELD)
 
     def test_d_sink_95_and_96_a_detail_with_a_broken_mark_or_a_token_is_stored_redacted(self):
         # clean_detail's exit was `"://" not in text`, so a detail whose mark

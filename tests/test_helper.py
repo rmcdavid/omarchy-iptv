@@ -500,14 +500,23 @@ class SharedRedactionVectors(unittest.TestCase):
         ended its userinfo at JS whitespace and printed the USERNAME for the
         two F-SINK-15 vectors; this side never did, and the test keeps the
         two mirrors on one reading. Mutation-checked: a source_host that cut
-        the userinfo at whitespace goes red on both."""
+        the userinfo at whitespace goes red on both.
+
+        D-SINK-133 (2026-12-18; the lead's calls J139 and J158 under the
+        owner's standing authority of 2026-11-09): a vector the source
+        validator refuses carries `refused: true`, and source_host reads no
+        host from it, "" (four bare http vectors: D-SINK-35's two and
+        F-SINK-15's two, which the node suite reads as `unknown source`)."""
         bare = [v for v in self.vectors() if re.match(r"^https?://", v["text"], re.I)]
         self.assertGreaterEqual(len(bare), 20)
         self.assertEqual(2, sum(1 for v in bare if re.match(r"^https?://[^/?#]*\s[^/?#]*@", v["text"])))
+        self.assertEqual(4, sum(1 for v in bare if v.get("refused") is True))
         bad = []
         for v in bare:
             host = helper.source_host(v["text"])
-            want = v.get("rfcHost", v["host"]).lower()
+            if (v.get("refused") is True) == helper.validate_source_url(v["text"], origin="cli")["ok"]:
+                bad.append("%s -> refused is %r" % (v["why"], v.get("refused")))
+            want = "" if v.get("refused") is True else v.get("rfcHost", v["host"]).lower()
             leaked = [f for f in v.get("displayMustNotAppear", v["mustNotAppear"]) if f in host]
             if host != want or leaked:
                 bad.append("%s -> %r %r" % (v["why"], host, leaked))
@@ -534,8 +543,13 @@ class SharedRedactionVectors(unittest.TestCase):
         # still prints (D-SINK-34); the other five end the URL's run before
         # its `@`, so the URL holds the colon and not the `@`, and the token
         # is withheld whole.
-        self.assertTrue(any(v.get("accepted") == "D-SINK-34" and "pa ss@" in v["text"] and v["host"] == "myuser"
-                            for v in exact))
+        # D-SINK-133 (2026-12-18; the lead's call J162 under the owner's
+        # standing authority of 2026-11-09): D-SINK-34 NARROWED -- the space
+        # vector's run reads host and port `myuser:pa`, which the authority
+        # reader refuses, so its host is withheld where it was `myuser`; the
+        # text after the space still prints.
+        self.assertTrue(any(v.get("accepted") == "D-SINK-34" and "pa ss@" in v["text"] and v["host"] == helper.HOST_WITHHELD
+                            and "myuser" in v["mustNotAppear"] for v in exact))
         for ch in ["\t", "\n", "\x0b", "\x0c", "\r"]:
             self.assertTrue(any("accepted" not in v and "pa" + ch + "ss@" in v["text"] and v["host"] == helper.HOST_WITHHELD
                                 and v["py"] == "Failed to open [host withheld]." for v in exact), repr(ch))
@@ -591,8 +605,14 @@ class SharedRedactionVectors(unittest.TestCase):
         split = [hex(c) for c in sorted(want - delims)
                  if helper.redact_urls("x http://myuser:pa%sss@h.test/x y" % chr(c)) != "x http://h.test y"]
         self.assertEqual([], split)
+        # D-SINK-133 (2026-12-18; the lead's calls J144 and J147 under the
+        # owner's standing authority of 2026-11-09): the run still goes on
+        # through each of them, and the host and port it reads,
+        # `h.test<c>next`, are refused by the authority reader, so the host is
+        # withheld where it printed whole; a run that ENDED at one would
+        # print `http://h.test` and the rest.
         swallowed = [hex(c) for c in sorted(want - delims)
-                     if helper.redact_urls("see http://h.test%snext" % chr(c)) != "see http://h.test%snext" % chr(c)]
+                     if helper.redact_urls("see http://h.test%snext" % chr(c)) != "see http://" + helper.HOST_WITHHELD]
         self.assertEqual([], swallowed)
         for c in sorted(delims):
             self.assertEqual(helper.redact_urls("http://u:p@h.test/x%sSECRET@tail" % chr(c)), "http://h.test%sSECRET@tail" % chr(c), hex(c))
@@ -824,12 +844,34 @@ class BadUrlReplyNamesNoHostTest(unittest.TestCase):
                 with self.subTest(verb=verb, url=url):
                     self.check_refused(verb, url)
 
-    def check_refused(self, verb, url):
+    def test_d_sink_135_too_long_and_a_refused_scheme_name_no_host(self):
+        """D-SINK-135 (2026-12-18; the lead's calls J150, J151 and J154 under
+        the owner's standing authority of 2026-11-09): J57's guard read
+        `bad_url` alone, and the validator refuses an address past 2,048
+        characters as `too_long` before it reads the authority, and an ftp
+        address as `unsupported_scheme`. Both replies and both status files
+        then named the host the reader took from the refused text -- the
+        percent-encoded credential, the user name, `local file` for ftp.
+        The readers now name no host from refused text on any code, so the
+        reply's `sourceHost` is "" on each, with no caller guard needed.
+        Red on fb7eec35 for all eight (the too_long shapes print the encoded
+        credential or `usertoken`; ftp prints `local file`)."""
+        pad = "x" * 2100
+        shapes = (("http://USERTOKEN%3APASSTOKEN%40cdn.example.test/" + pad, "too_long"),
+                  ("http://USERTOKEN;PASSTOKEN.example.test/" + pad, "too_long"),
+                  ("http://USERTOKEN:PASSTOKEN/" + pad, "too_long"),
+                  ("ftp://USERTOKEN:PASSTOKEN@cdn.example.test/x", "unsupported_scheme"))
+        for verb in ("playlist", "epg"):
+            for url, code in shapes:
+                with self.subTest(verb=verb, url=url[:48], code=code):
+                    self.check_refused(verb, url, code)
+
+    def check_refused(self, verb, url, code="bad_url"):
         completed, status_text, calls = self.run_verb(verb, url)
-        label = "%s %s" % (verb, url)
+        label = "%s %s" % (verb, url[:64])
         self.assertEqual(completed.returncode, 1, label)
         reply = json.loads(completed.stdout.strip().splitlines()[-1])
-        self.assertEqual(reply["error"]["code"], "bad_url", label)
+        self.assertEqual(reply["error"]["code"], code, label)
         self.assertEqual(reply["sourceHost"], "", label)
         self.assertTrue(status_text, label)
         self.assertEqual(json.loads(status_text)["sourceHost"], "", label)

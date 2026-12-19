@@ -1249,7 +1249,7 @@ TestCase {
     compare(Model.redactUrls("http://nas:8000/files/me@home/x"), "[host withheld]")
     compare(Model.redactUrls("http://u:p@nas/x"), "nas")
     compare(Model.redactUrls("http://h.test?u=me@b.test&p=SECRET"), "h.test")
-    compare(Model.redactUrls("http://h.test;sid=SECRET"), "h.test")
+    compare(Model.redactUrls("http://h.test;sid=SECRET"), "[host withheld]") // D-SINK-133 (2026-12-18, J147): the host and port as written are refused
     compare(Model.redactUrls("open http://[2001:db8::7]:8080/me@x now"), "open [2001:db8::7] now")
     compare(Model.redactUrls("open http://[2001:db8::5 now"), "open [url] now")
     compare(Model.urlHostWithheld("http://myuser:pa#ss@cdn.test/x"), true)
@@ -1305,8 +1305,8 @@ TestCase {
     // holds the colon and not the `@`, and the token is withheld; a space
     // still splits it (D-SINK-34).
     compare(Model.redactUrls("http://myuser:pa\tss@h.test/x"), "[host withheld]")
-    compare(Model.redactUrls("http://myuser:pa ss@h.test/x"), "myuser ss@h.test/x")
-    compare(Model.redactUrls("see http://h.test\u2028next"), "see h.test\u2028next")
+    compare(Model.redactUrls("http://myuser:pa ss@h.test/x"), "[host withheld] ss@h.test/x") // D-SINK-133 (2026-12-18, J162): D-SINK-34 narrowed
+    compare(Model.redactUrls("see http://h.test\u2028next"), "see [host withheld]") // D-SINK-133 (2026-12-18, J147): a U+2028-joined word
     compare(Model.redactUrls("see 'http://u:p@h.test/x', <http://a.test> and \"http://b.test\"."), "see 'h.test', <a.test> and \"b.test\".")
     compare(Model.redactUrls("x http://[2001:db8::5]. y"), "x [2001:db8::5]. y")
     compare(Model.trailingPunctuationLength("h.test/x.,;:!?)]'\"<>"), 12)

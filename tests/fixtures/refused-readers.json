@@ -1,0 +1,1956 @@
+{
+ "about": "D-SINK-133 (2026-12-18; the lead's calls J139 to J160 under the owner's standing authority of 2026-11-09): what every display reader prints for an address the source validator refuses, held equal in both mirrors by one table (CLAUDE.md: a rule in two languages gets one shared fixture). tests/Model.test.js runs it through Model.mjs and tests/test_refused_readers.py through the helper's stub; both call the shipping functions. The rule: the source readers ask validateSourceUrl / validate_source_url at origin `cli` once, at their own entry, and read no host from refused text -- the Sources row's host and the derived label \"\", sourceLabel and hostOf `unknown source`, sourceShownHost, source_host and shown_source_host \"\" -- and read a host only for the validator's kind `http`, never the caller's kind (J141); the free-text redactors, on their print path only, withhold a run whose host and port as written -- the authority after its last `@`, cut at its first slash look-alike -- the authority reader refuses, when the printed host is not empty, except a run whose judged text is exactly the helper's own `[redacted]` (J145); the predicate the Sources form warns with does not move (J146). A row's cells: in `js`, hostPortOf is read as the Sources row shows it (Model.sourceView's `host` for a record of kind url), deriveLabel with kind http and deriveLabelFileKind with kind file, redact is Model.redactUrls over `err <text> end`, shownText Model.shownText over `x <text>`, warns Model.urlHostWithheld; in `py` the helper's host_port_of, derive_label (http, file), source_host, shown_source_host, redact_urls over `err <text> end`, shown_text over `x <text>`, memory_refusal(\"playlist\", shown_source_host(text), {}).message and host_withheld. `valid` is the cli validator's code, `reading` the authority reader's `why` (or ok) over the judged text of the text's first `://` run, `-` where it has none. `build` makes a row's text as prefix plus pad repeated count times. No cell may hold a `mustNotAppear` piece; `residual` names a stated, open cost (D-SINK-34's space split, D-SINK-136's look-alike slash, D-SINK-35's dotted user name before a digits-only password head). The generated corpus and the accepted digest are described in their own `about`.",
+ "credentialsAreFake": true,
+ "rows": [
+  {
+   "why": "an encoded user information before a real `@`: the host after it prints",
+   "text": "http://qqqqqq%3Azzzzzz%40x@cdn.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test",
+    "deriveLabel": "cdn.test",
+    "deriveLabelFileKind": "cdn.test",
+    "sourceLabel": "http://cdn.test",
+    "hostOf": "cdn.test",
+    "sourceShownHost": "cdn.test",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test",
+    "derive_label": "cdn.test",
+    "derive_label_file_kind": "cdn.test",
+    "source_host": "cdn.test",
+    "shown_source_host": "cdn.test",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from cdn.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "the whole authority percent-encoded, so no ASCII `@`: the host and port as written are the credential",
+   "text": "http://qqqqqq%3Azzzzzz%40cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "the same, with no path",
+   "text": "http://qqqqqq%3Azzzzzz%40cdn.test",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a fullwidth `@` (U+FF20) between the password and the host",
+   "text": "http://qqqqqq:zzzzzz\uff20cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "fold_host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a fullwidth `@` after a user name alone",
+   "text": "http://qqqqqq\uff20cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "fold_host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a small `@` (U+FE6B) between the password and the host",
+   "text": "http://qqqqqq:zzzzzz\ufe6bcdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "fold_host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a division slash (U+2215) in the host: accepted today, and the source readers print the look-alike path whole",
+   "text": "http://cdn.test\u2215qqqqqq\u2215zzzzzz/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "deriveLabel": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "deriveLabelFileKind": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "sourceLabel": "http://cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "hostOf": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "sourceShownHost": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "derive_label": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "derive_label_file_kind": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "source_host": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "shown_source_host": "cdn.test\u2215qqqqqq\u2215zzzzzz",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from cdn.test\u2215qqqqqq\u2215zzzzzz needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [],
+   "residual": "D-SINK-136"
+  },
+  {
+   "why": "a division slash in the user information",
+   "text": "http://qqqqqq\u2215zzzzzz@cdn.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test",
+    "deriveLabel": "cdn.test",
+    "deriveLabelFileKind": "cdn.test",
+    "sourceLabel": "http://cdn.test",
+    "hostOf": "cdn.test",
+    "sourceShownHost": "cdn.test",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test",
+    "derive_label": "cdn.test",
+    "derive_label_file_kind": "cdn.test",
+    "source_host": "cdn.test",
+    "shown_source_host": "cdn.test",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from cdn.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a fullwidth slash (U+FF0F) in the password",
+   "text": "http://qqqqqq:zz\uff0fzz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a backslash in the password",
+   "text": "http://qqqqqq:zz\\zz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a backslash in the host",
+   "text": "http://cdn.test\\qqqqqq:zzzzzz@x/a.m3u",
+   "valid": "invalid",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err x end",
+    "shownText": "x x",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://x end",
+    "shown_text": "x http://x",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a `[` in the password: refused, so the source readers name no host; free text judges the host after the `@` and prints it",
+   "text": "http://qqqqqq:zz[zz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a bracketed host that is no IPv6 address",
+   "text": "http://qqqqqq:zzzzzz@[cdn.test]/a.m3u",
+   "valid": "invalid",
+   "reading": "literal",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a bracketed credential that is no IPv6 address",
+   "text": "http://[qqqqqq:zzzzzz]/a.m3u",
+   "valid": "invalid",
+   "reading": "literal",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a host the idna codec folds (U+00DF)",
+   "text": "http://qqqqqq:zzzzzz@stra\u00dfe.test/a.m3u",
+   "valid": "invalid",
+   "reading": "case_fold",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "the same with no user information",
+   "text": "http://stra\u00dfe.test/a.m3u",
+   "valid": "invalid",
+   "reading": "case_fold",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an IPv4 literal and one dot (D-SINK-129)",
+   "text": "http://qqqqqq:zzzzzz@127.0.0.1./a.m3u",
+   "valid": "invalid",
+   "reading": "literal_dot",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an invisible character (U+200B) in the host",
+   "text": "http://qqqqqq:zzzzzz@cdn\u200b.test/a.m3u",
+   "valid": "invalid",
+   "reading": "char",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a text-direction control (U+2066) in the host",
+   "text": "http://qqqqqq:zzzzzz@cdn\u2066.test/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a soft hyphen (U+00AD) in the host",
+   "text": "http://qqqqqq:zzzzzz@cdn\u00ad.test/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a port that is not digits",
+   "text": "http://qqqqqq:zzzzzz@cdn.test:pa/a.m3u",
+   "valid": "invalid",
+   "reading": "port_text",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "no `@` at all: the host is the user name and the port the password",
+   "text": "http://qqqqqq:zzzzzz/a.m3u",
+   "valid": "invalid",
+   "reading": "port_text",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a `#` in the password ends the authority before the `@`",
+   "text": "http://qqqqqq:zz#zz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "port_text",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": true
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": true
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a dotted user name before a password holding `/` whose head is digits (R32a's accepted class)",
+   "text": "http://qqqqqq.x:12/zz@cdn.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "qqqqqq.x:12",
+    "deriveLabel": "qqqqqq.x:12",
+    "deriveLabelFileKind": "qqqqqq.x:12",
+    "sourceLabel": "http://qqqqqq.x",
+    "hostOf": "qqqqqq.x",
+    "sourceShownHost": "[host withheld]",
+    "redact": "err qqqqqq.x end",
+    "shownText": "x qqqqqq.x",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "qqqqqq.x:12",
+    "derive_label": "qqqqqq.x:12",
+    "derive_label_file_kind": "qqqqqq.x:12",
+    "source_host": "qqqqqq.x",
+    "shown_source_host": "[host withheld]",
+    "redact": "err http://qqqqqq.x end",
+    "shown_text": "x http://qqqqqq.x",
+    "memory_refusal": "playlist from [host withheld] needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "zz@",
+    "cdn.test"
+   ],
+   "residual": "D-SINK-35's accepted class: a dotted user name before a digits-only password head and an unencoded `/` validates, is fetched there and is named (accepted, open)"
+  },
+  {
+   "why": "a `;` glued to the host (D-SINK-86)",
+   "text": "http://cdn.test;sid=zzzzzz/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a `;` glued to a user name",
+   "text": "http://qqqqqq;zzzzzz=x/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an `=` glued to the host",
+   "text": "http://cdn.test=zzzzzz/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an `&` glued to the host",
+   "text": "http://cdn.test&p=zzzzzz/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a percent-encoded `@` in the host",
+   "text": "http://cdn.test%40qqqqqq/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "two `@`: the user information ends at the last",
+   "text": "http://qqqqqq@x:zzzzzz@cdn.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test",
+    "deriveLabel": "cdn.test",
+    "deriveLabelFileKind": "cdn.test",
+    "sourceLabel": "http://cdn.test",
+    "hostOf": "cdn.test",
+    "sourceShownHost": "cdn.test",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test",
+    "derive_label": "cdn.test",
+    "derive_label_file_kind": "cdn.test",
+    "source_host": "cdn.test",
+    "shown_source_host": "cdn.test",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from cdn.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an empty host after the user information",
+   "text": "http://qqqqqq:zzzzzz@/a.m3u",
+   "valid": "invalid",
+   "reading": "empty",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [url] end",
+    "shownText": "x [url]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[redacted] end",
+    "shown_text": "x http://[redacted]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "the same, with no path",
+   "text": "http://qqqqqq:zzzzzz@",
+   "valid": "invalid",
+   "reading": "empty",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [url] end",
+    "shownText": "x [url]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[redacted] end",
+    "shown_text": "x http://[redacted]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "no scheme: the label fallback printed it whole",
+   "text": "qqqqqq:zzzzzz@cdn.test/a.m3u",
+   "valid": "scheme",
+   "reading": "-",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err [host withheld] end",
+    "shown_text": "x [host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a single slash after the scheme",
+   "text": "http:/qqqqqq:zzzzzz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "-",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err [host withheld] end",
+    "shown_text": "x [host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a fullwidth colon (U+FF1A) in the scheme's mark",
+   "text": "http\uff1a//qqqqqq:zzzzzz@cdn.test/a.m3u",
+   "valid": "relative_path",
+   "reading": "-",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an ftp address, a scheme the sources refuse",
+   "text": "ftp://qqqqqq:zzzzzz@cdn.test/a.m3u",
+   "valid": "scheme",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err ftp://cdn.test end",
+    "shown_text": "x ftp://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an rtsp address whose authority is percent-encoded",
+   "text": "rtsp://qqqqqq%3Azzzzzz%40cdn.test/a",
+   "valid": "scheme",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err rtsp://[host withheld] end",
+    "shown_text": "x rtsp://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a space splits the password: the user name no longer prints, the tail still does (D-SINK-34 narrowed)",
+   "text": "http://qqqqqq:zz zz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "port_text",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] zz@cdn.test/a.m3u end",
+    "shownText": "x [host withheld] zz@cdn.test/a.m3u",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] zz@cdn.test/a.m3u end",
+    "shown_text": "x http://[host withheld] zz@cdn.test/a.m3u",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq"
+   ],
+   "residual": "D-SINK-34"
+  },
+  {
+   "why": "a tab in the password: the token is withheld whole",
+   "text": "http://qqqqqq:zz\tzz@cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "port_text",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err [host withheld] end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a port above 65535",
+   "text": "http://qqqqqq:zzzzzz@cdn.test:99999/a.m3u",
+   "valid": "invalid",
+   "reading": "port_range",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "an entity `@` (&#64;) between the password and the host",
+   "text": "http://qqqqqq:zzzzzz&#64;cdn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "port_text",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a fullwidth letter (U+FF43) in the host",
+   "text": "http://qqqqqq:zzzzzz@\uff43dn.test/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "past 2,048 characters with an ordinary authority: too_long before the address is read, so the source readers name no host; free text prints the host",
+   "build": {
+    "prefix": "http://qqqqqq:zzzzzz@cdn.test/",
+    "pad": "x",
+    "count": 2100
+   },
+   "valid": "too_long",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a control character in the host",
+   "text": "http://qqqqqq:zzzzzz@cdn\u0001.test/a.m3u",
+   "valid": "invalid",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: user information and a host",
+   "text": "http://qqqqqq:zzzzzz@cdn.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test",
+    "deriveLabel": "cdn.test",
+    "deriveLabelFileKind": "cdn.test",
+    "sourceLabel": "http://cdn.test",
+    "hostOf": "cdn.test",
+    "sourceShownHost": "cdn.test",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test",
+    "derive_label": "cdn.test",
+    "derive_label_file_kind": "cdn.test",
+    "source_host": "cdn.test",
+    "shown_source_host": "cdn.test",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from cdn.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: an IPv6 literal and a port",
+   "text": "http://qqqqqq:zzzzzz@[::1]:8080/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "[::1]:8080",
+    "deriveLabel": "[::1]:8080",
+    "deriveLabelFileKind": "[::1]:8080",
+    "sourceLabel": "http://[::1]",
+    "hostOf": "[::1]",
+    "sourceShownHost": "[::1]",
+    "redact": "err [::1] end",
+    "shownText": "x [::1]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "[::1]:8080",
+    "derive_label": "[::1]:8080",
+    "derive_label_file_kind": "[::1]:8080",
+    "source_host": "[::1]",
+    "shown_source_host": "[::1]",
+    "redact": "err http://[::1] end",
+    "shown_text": "x http://[::1]",
+    "memory_refusal": "playlist from [::1] needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: a port, capitals and www.",
+   "text": "https://qqqqqq:zzzzzz@WWW.Cdn.Test:8443/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "www.cdn.test:8443",
+    "deriveLabel": "cdn.test:8443",
+    "deriveLabelFileKind": "cdn.test:8443",
+    "sourceLabel": "https://WWW.Cdn.Test",
+    "hostOf": "WWW.Cdn.Test",
+    "sourceShownHost": "WWW.Cdn.Test",
+    "redact": "err WWW.Cdn.Test end",
+    "shownText": "x WWW.Cdn.Test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "www.cdn.test:8443",
+    "derive_label": "cdn.test:8443",
+    "derive_label_file_kind": "cdn.test:8443",
+    "source_host": "www.cdn.test",
+    "shown_source_host": "www.cdn.test",
+    "redact": "err https://www.cdn.test end",
+    "shown_text": "x https://www.cdn.test",
+    "memory_refusal": "playlist from www.cdn.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: a host that is not ASCII",
+   "text": "http://b\u00fccher.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "b\u00fccher.test",
+    "deriveLabel": "b\u00fccher.test",
+    "deriveLabelFileKind": "b\u00fccher.test",
+    "sourceLabel": "http://b\u00fccher.test",
+    "hostOf": "b\u00fccher.test",
+    "sourceShownHost": "b\u00fccher.test",
+    "redact": "err b\u00fccher.test end",
+    "shownText": "x b\u00fccher.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "b\u00fccher.test",
+    "derive_label": "b\u00fccher.test",
+    "derive_label_file_kind": "b\u00fccher.test",
+    "source_host": "b\u00fccher.test",
+    "shown_source_host": "b\u00fccher.test",
+    "redact": "err http://b\u00fccher.test end",
+    "shown_text": "x http://b\u00fccher.test",
+    "memory_refusal": "playlist from b\u00fccher.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: an `@` in the path",
+   "text": "http://cdn.test/live/qqqqqq@zzzzzz/1.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test",
+    "deriveLabel": "cdn.test",
+    "deriveLabelFileKind": "cdn.test",
+    "sourceLabel": "http://cdn.test",
+    "hostOf": "cdn.test",
+    "sourceShownHost": "[host withheld]",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test",
+    "derive_label": "cdn.test",
+    "derive_label_file_kind": "cdn.test",
+    "source_host": "cdn.test",
+    "shown_source_host": "[host withheld]",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from [host withheld] needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: a file URL",
+   "text": "file:///home/u/tv.m3u",
+   "valid": "ok",
+   "reading": "empty",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "tv.m3u",
+    "deriveLabelFileKind": "tv.m3u",
+    "sourceLabel": "local file",
+    "hostOf": "local file",
+    "sourceShownHost": "local file",
+    "redact": "err [url] end",
+    "shownText": "x [url]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "tv.m3u",
+    "derive_label_file_kind": "tv.m3u",
+    "source_host": "local file",
+    "shown_source_host": "local file",
+    "redact": "err file://[redacted] end",
+    "shown_text": "x file://[redacted]",
+    "memory_refusal": "playlist from local file needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: a path",
+   "text": "/home/u/tv.m3u",
+   "valid": "ok",
+   "reading": "-",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "tv.m3u",
+    "deriveLabelFileKind": "tv.m3u",
+    "sourceLabel": "local file",
+    "hostOf": "local file",
+    "sourceShownHost": "local file",
+    "redact": "err /home/u/tv.m3u end",
+    "shownText": "x /home/u/tv.m3u",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "tv.m3u",
+    "derive_label_file_kind": "tv.m3u",
+    "source_host": "local file",
+    "shown_source_host": "local file",
+    "redact": "err /home/u/tv.m3u end",
+    "shown_text": "x /home/u/tv.m3u",
+    "memory_refusal": "playlist from local file needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "past 2,048 characters with an encoded authority (D-SINK-135): too_long before the address is read; no reader names a host",
+   "build": {
+    "prefix": "http://qqqqqq%3Azzzzzz%40cdn.test/",
+    "pad": "x",
+    "count": 2100
+   },
+   "valid": "too_long",
+   "reading": "host",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "the helper's own empty-host word reads as itself (J145)",
+   "text": "http://[redacted]",
+   "valid": "invalid",
+   "reading": "literal",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [redacted] end",
+    "shownText": "x [redacted]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[redacted] end",
+    "shown_text": "x http://[redacted]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "the empty-host word with a port is not the word: withheld (J145's exemption is exact)",
+   "text": "http://[redacted]:80/x",
+   "valid": "invalid",
+   "reading": "literal",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "U+FEFF in the password: refused, so the source readers name no host; free text judges the host after the `@` and prints it",
+   "text": "http://qqqqqq:zz\ufeffzz@cdn.test/x",
+   "valid": "invalid",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "a space after a password head of digits: the user name still prints with the tail (D-SINK-34's open half)",
+   "text": "http://qqqqqq:12 34@cdn.test/x",
+   "valid": "invalid",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err qqqqqq 34@cdn.test/x end",
+    "shownText": "x qqqqqq 34@cdn.test/x",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://qqqqqq 34@cdn.test/x end",
+    "shown_text": "x http://qqqqqq 34@cdn.test/x",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "zzzzzz"
+   ],
+   "residual": "D-SINK-34"
+  },
+  {
+   "why": "the caller's kind is not read (J141): an http address handed kind `file` derives its host, where fb7eec35 derived the query",
+   "text": "http://cdn.test/get.php?username=qqqqqq&password=zzzzzz",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "cdn.test",
+    "deriveLabel": "cdn.test",
+    "deriveLabelFileKind": "cdn.test",
+    "sourceLabel": "http://cdn.test",
+    "hostOf": "cdn.test",
+    "sourceShownHost": "cdn.test",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "cdn.test",
+    "derive_label": "cdn.test",
+    "derive_label_file_kind": "cdn.test",
+    "source_host": "cdn.test",
+    "shown_source_host": "cdn.test",
+    "redact": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test",
+    "memory_refusal": "playlist from cdn.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  },
+  {
+   "why": "accepted: a file URL with user information -- the Sources row's host reads nothing from it (J141), the label is the file's name",
+   "text": "file://qqqqqq:zzzzzz@cdn.test/a.m3u",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "a.m3u",
+    "deriveLabelFileKind": "a.m3u",
+    "sourceLabel": "local file",
+    "hostOf": "local file",
+    "sourceShownHost": "local file",
+    "redact": "err cdn.test end",
+    "shownText": "x cdn.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "a.m3u",
+    "derive_label_file_kind": "a.m3u",
+    "source_host": "local file",
+    "shown_source_host": "local file",
+    "redact": "err file://cdn.test end",
+    "shown_text": "x file://cdn.test",
+    "memory_refusal": "playlist from local file needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
+  }
+ ],
+ "generated": {
+  "about": "Every text scheme + user + at + host + tail, the last piece varying fastest: 4 x 19 x 8 x 14 x 2 = 17,024 texts (design B's corpus pieces, reduced). `refused` texts the cli validator refuses, `acceptedHttp` texts it accepts as kind http. Held in both mirrors: the counts; no source reader's output for a refused text holds a fake letter (q, z, either case); and a free-text output for a refused text holds one only in the three stated classes -- `noMark`, the text holds no `://` (a scheme-less token whose `@` is spelt otherwise, D-SINK-137); `whitespace`, the text holds one of the six ASCII delimiters (D-SINK-34's split); `hostLetters`, the at-sign piece is empty and the user piece is all letters, digits, `.` and `-`, so the letters are the host. On fb7eec35 the source readers leaked in 6,360 to 13,200 of the 14,938 refused texts per reader in the model and 3,384 to 13,200 in the helper, and free text in 14,700 outputs outside the three classes in both mirrors.",
+  "schemes": [
+   "http://",
+   "https://",
+   "http:/",
+   "file://"
+  ],
+  "users": [
+   "qqqqqq:zzzzzz",
+   "qqqqqq.qq:zzzzzz",
+   "qqqqqq",
+   "qqqqqq:12zzzzzz",
+   "qqqqqq.qq:12zzzzzz",
+   "qqqqqq%3Azzzzzz",
+   "qqqqqq:zz[zz",
+   "qqqqqq:zz\\zz",
+   "qqqqqq:zz/zz",
+   "qqqqqq:zz#zz",
+   "qqqqqq:zz?zz",
+   "qqqqqq:zz zz",
+   "qqqqqq:zz\tzz",
+   "qqqqqq:zz\uff20zz",
+   "qqqqqq:zz\uff0fzz",
+   "qqqqqq:zz\u2215zz",
+   "qqqqqq\uff1azzzzzz",
+   "qqqqqq:zz;zz",
+   "qqqqqq:zz%zz"
+  ],
+  "ats": [
+   "@",
+   "%40",
+   "\uff20",
+   "\ufe6b",
+   "&#64;",
+   "&commat;",
+   "",
+   "@@"
+  ],
+  "hosts": [
+   "cdn.test",
+   "cdn.test:8080",
+   "cdn.test:pa",
+   "cdn.test:99999",
+   "[cdn.test]",
+   "stra\u00dfe.test",
+   "127.0.0.1.",
+   "cdn\u200b.test",
+   "cdn.test;sid=x",
+   "",
+   "\uff43dn.test",
+   "[::1]",
+   "cdn.test\u2215live",
+   "cdn.test:080"
+  ],
+  "tails": [
+   "/a.m3u",
+   ""
+  ],
+  "count": 17024,
+  "refused": 14938,
+  "acceptedHttp": 392
+ },
+ "acceptedDigest": {
+  "about": "Per mirror and per reader, the sha256 (hex) of the outputs of every text of the generated corpus the cli validator accepts as kind http, in corpus order, serialized as JSON.stringify(outputs) in the model's runner and json.dumps(outputs) (ASCII, default separators) in the helper's. TAKEN ON fb7eec35, with this runner's own code, and never re-taken from a later tree: the new code must print exactly what fb7eec35 printed for every accepted address. The file-kind label is not digested, because J141 moves it by design (an http address handed kind `file` derives its host where fb7eec35 derived its last path segment).",
+  "count": 392,
+  "js": {
+   "hostPortOf": "7f4c7e1bbf0e3721fc1a4606aec79b4451e9d3a3411c425aa5c9ff935a65d88f",
+   "deriveLabel": "5168d73a61a12772040aa61e86957e186353a88e8f836ec872312bcfc47e3136",
+   "sourceLabel": "711f753a8d1f6824128dcf60ada7a24702633a74fa9a20a7c689a81527bd8722",
+   "hostOf": "f26b704cf1b8aa87e6b9eb1de3ef74f10ad96e529967e2527c22e880ec2485c3",
+   "sourceShownHost": "f26b704cf1b8aa87e6b9eb1de3ef74f10ad96e529967e2527c22e880ec2485c3",
+   "redact": "6887b5c64f438015475d35c2504265e07cea5e375ea8d0c2ce5e1516ea444626",
+   "shownText": "6f3f5c13b56a1907d3e63aa5a5b6ae51c6194de9572380d93d88ec0aa0133b9a",
+   "warns": "783a076610bc14b87b14f0336bdcde19589c76064795f19dfce916f229fff217"
+  },
+  "py": {
+   "host_port_of": "e9ad4f79efb90a439f4ca93d3e9690cb2d2ac2bc7f4a4e7ac4e4a5c75cf11d54",
+   "derive_label": "90668e0ff4918179fbba180e2d2f2c41888ea54216e175b8bb9c4036d4abd6a9",
+   "source_host": "721b621458253c8feeec5b5355cfb63742e0be4261d5525095fb316347765ec8",
+   "shown_source_host": "721b621458253c8feeec5b5355cfb63742e0be4261d5525095fb316347765ec8",
+   "redact": "3669bf18925c7d4ba1c4d814c9114cb146570b8a9c21f9ee0ea60e713b4a57d4",
+   "shown_text": "bd966d60623afe8a1aa9dda13db5534d7bfeb8ec43d76b1e9b66900df529536c",
+   "memory_refusal": "6b896827c813eefbb65b9109b114eadd445b72bcbc20a46c0d45d5ba1f3ec66a",
+   "warns": "3ea4c54ebe098a98605ea5d47e610bf597ba4dcdead4af8268e20bbac56171f7"
+  }
+ }
+}

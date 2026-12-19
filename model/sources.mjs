@@ -15,8 +15,8 @@ import {
   FETCH_URL_ENV, fetchEnvironment
 } from "./mpv.mjs"
 import {
-  hostOf, isUrlSpaceAt, urlSpaceIndex, URL_DELIMITER_CODES, urlDelimiterIndex,
-  slashAlikeCut, redactUrls, sinkText
+  hostOf, hostOfRead, isUrlSpaceAt, urlSpaceIndex, URL_DELIMITER_CODES,
+  urlDelimiterIndex, slashAlikeCut, redactUrls, sinkText
 } from "./privacy.mjs"
 import {
   formatClock, formatCount, pluralChannels, joinParts
@@ -791,6 +791,13 @@ var WARN_AT_AFTER_AUTHORITY = "The host before the first / has no dot and an @ f
 // here; the helper's HOST_WITHHELD is its mirror and the shared redaction
 // fixture holds both to it.
 var HOST_WITHHELD = "[host withheld]"
+// D-SINK-133 (2026-12-18; the lead's call J145 under the owner's standing
+// authority of 2026-11-09): the helper's own word for a URL run that names
+// no host (its _url_shown). A line the helper wrote is redacted again by the
+// shell, and a run whose host and port read exactly this word prints as
+// itself, not as a withheld host (D-EPG-18's read-back). The helper's
+// HOST_REDACTED is its mirror.
+var HOST_REDACTED = "[redacted]"
 
 // R32a'. The RFC authority of the text after one `scheme://` and what a
 // free-text redactor prints for it: `host` is what follows the authority's
@@ -831,6 +838,31 @@ var HOST_WITHHELD = "[host withheld]"
 // retried. The helper's `run_host_parts` is the mirror. D-SINK-95: the host
 // it RETURNS stops at its first slash look-alike (slashAlikeCut); `withheld`
 // is asked of the host before that cut, so urlHostWithheld does not move.
+// D-SINK-133 (2026-12-18; the lead's calls J144 to J148 under the owner's
+// standing authority of 2026-11-09): PRINTING, a host is named only from a
+// host and port the source validator's own authority reader accepts. The
+// text it judges is the authority after its last `@`, cut at its first slash
+// look-alike -- the host and port as written, the user information left
+// out, so a malformed user information does not withhold the true host
+// behind it -- and readAuthority refusing it withholds the run, a bracketed
+// literal included: an encoded, folded or entity-spelt `@`, a port that is
+// not digits, a case-fold, look-alike or invisible character, a bracket
+// that holds no IPv6 address. So no free-text sink prints a host read out of
+// a refused authority, and a user name read as a host is withheld. The one
+// exemption is exact: a run whose judged text is HOST_REDACTED, the helper's
+// word for a run with no host, prints as itself (J145). Not the `;`, `=`
+// and `&` cut: it would throw away an entity-spelt `@` and print the user
+// name before it (measured). Not the whole authority either: it withheld
+// true hosts behind a malformed user information (measured). The cost,
+// accepted and stated in ARCHITECTURE-SOURCES 3.1 (J147): a host the
+// fetch refuses is withheld in free text even where it holds no
+// credential -- a glued parameter, a port that is not digits, a case-fold,
+// look-alike, NBSP or Cf host, a bracketed non-literal, a zone without
+// `%25`, a port above 65535, a word joined by U+2028, and a `file://`
+// authority the reader refuses. No fast path stands in front of the reading
+// (J148, D-SINK-129's lesson). The predicate (urlHostWithheld, no
+// `printing`) does not ask it, so the Sources form does not move (J146).
+// The helper's run_host_parts is the mirror.
 function runHostParts(body, printing) {
   var s = str(body)
   var sp = urlDelimiterIndex(s)
@@ -839,9 +871,12 @@ function runHostParts(body, printing) {
   var authority = cut === -1 ? s : s.substring(0, cut)
   var rest = cut === -1 ? "" : s.substring(cut)
   var hostport = authority.substring(authority.lastIndexOf("@") + 1)
+  var judged = slashAlikeCut(hostport)
+  var refused = printing === true && judged !== HOST_REDACTED && !readAuthority(judged).ok
   if (hostport.charAt(0) === "[") {
     var close = hostport.indexOf("]")
-    return { host: slashAlikeCut(close === -1 ? "" : hostport.substring(0, close + 1)), withheld: false }
+    var literal = slashAlikeCut(close === -1 ? "" : hostport.substring(0, close + 1))
+    return { host: literal, withheld: refused && literal !== "" }
   }
   var end = hostport.search(/[:;=&]/)
   var host = end === -1 ? hostport : hostport.substring(0, end)
@@ -864,7 +899,9 @@ function runHostParts(body, printing) {
   // does the host a stored record shows. The helper's run_host_parts is the
   // mirror.
   if (printing === true && badPort && authority.indexOf("@") !== -1) return { host: slashAlikeCut(host), withheld: true }
-  return { host: slashAlikeCut(host), withheld: laterAt && (dotless || badPort) }
+  var shown = slashAlikeCut(host)
+  if (refused && shown !== "") return { host: shown, withheld: true }
+  return { host: shown, withheld: laterAt && (dotless || badPort) }
 }
 
 // R32a': the predicate alone, over a whole URL (or any text holding one).
@@ -1826,7 +1863,28 @@ function cutHostParams(hostport) {
   return end === -1 ? s : s.substring(0, end)
 }
 
+// D-SINK-133 (2026-12-18; the lead's calls J139, J141 and J142 under the
+// owner's standing authority of 2026-11-09): the Sources row's host[:port]
+// of a SOURCE address, which asks validateSourceUrl (origin cli, its
+// widest) itself and reads no host from text it refuses, nor from any text
+// but its kind `http`: "" for those, whoever calls it. It printed the
+// authority after the last `@` of whatever it was handed, so an encoded
+// authority came back as `qqqqqq%3azzzzzz%40cdn.test` and a port that was a
+// password as `qqqqqq:zzzzzz`, and a `file://` URL's authority, which the
+// validator's file branch never reads, came back whole. Nothing handed it
+// such text; the next caller could. It validates once and reads the text it
+// was handed through hostPortOfRead, so an accepted address reads exactly
+// as before, byte for byte. It costs a validation per call, about 4.3 us in
+// node (measured through sourceView, 2026-12-18): it runs per source (at
+// most fifty), never per channel. The helper's host_port_of is the mirror.
 function hostPortOf(url) {
+  var v = validateSourceUrl(url, { origin: "cli" })
+  return v.ok && v.kind === "http" ? hostPortOfRead(url) : ""
+}
+
+// The reading itself, ungated and internal: only hostPortOf and deriveLabel
+// call it, each over text the validator accepted as kind `http`.
+function hostPortOfRead(url) {
   var m = str(url).match(/^[a-z][a-z0-9+.-]*:\/\/([^\/?#]*)/i)
   if (!m) return ""
   var authority = m[1]
@@ -1837,17 +1895,25 @@ function hostPortOf(url) {
 
 // Default label: the host (lowercase, leading `www.` dropped, `:port` kept
 // when present) for URLs and the Xtream server; the file name for paths.
+// D-SINK-133 (2026-12-18; the lead's calls J139 to J143 under the owner's
+// standing authority of 2026-11-09): "" for text validateSourceUrl (origin
+// cli) refuses, which uniqueLabel then names `source`. The VALIDATOR's kind
+// picks the branch; `kind` stays in the signature and is not read, because a
+// caller's `file` over an accepted http address derived the label from its
+// query, `get.php?username=...&password=...`. And the old last resort, the
+// text itself when no host read out of it, is gone: it returned a refused
+// address whole, credentials included, to a direct call. One validation per
+// call: the host is read from the validated URL by hostPortOfRead. The
+// helper's derive_label is the mirror.
 function deriveLabel(url, kind) {
-  var text = str(url)
-  var k = str(kind)
-  var v = validateSourceUrl(text, { origin: "cli" })
-  if (k === "file" || v.kind === "file") {
-    var path = v.ok ? v.url : text
-    var name = path.replace(/\/+$/, "").split("/").pop()
+  var v = validateSourceUrl(str(url), { origin: "cli" })
+  if (!v.ok) return ""
+  if (v.kind === "file") {
+    var name = v.url.replace(/\/+$/, "").split("/").pop()
     return capCodePoints(sanitizeInput(name), MAX_LABEL) || "local file"
   }
-  var hostport = hostPortOf(v.ok ? v.url : text)
-  if (hostport === "") return capCodePoints(sanitizeInput(text), MAX_LABEL)
+  var hostport = v.kind === "http" ? hostPortOfRead(v.url) : ""
+  if (hostport === "") return ""
   return capCodePoints(sanitizeInput(hostport.replace(/^www\./, "")), MAX_LABEL)
 }
 
@@ -2228,8 +2294,15 @@ function sourceHostWithheld(url) {
 // sourceHostWithheld holds, and otherwise hostOf. Display only. The helper's
 // shown_source_host is the mirror (its printer lower-cases and drops an IPv6
 // literal's brackets, so only the decision is shared).
+// D-SINK-133 (2026-12-18; the lead's calls J139, J140 and J142 under the
+// owner's standing authority of 2026-11-09): "" for text validateSourceUrl
+// (origin cli) refuses, whoever calls it -- hostOf's reading of refused text
+// named a user name, a percent-encoded credential or `unknown source` --
+// and one validation per call: the host is hostOfRead's, hostOf's ungated
+// reading, over text the validator accepted.
 function sourceShownHost(url) {
-  var host = hostOf(url)
+  if (!validateSourceUrl(url, { origin: "cli" }).ok) return ""
+  var host = hostOfRead(url)
   if (host === "local file") return host
   return sourceHostWithheld(url) ? HOST_WITHHELD : host
 }
@@ -3489,24 +3562,25 @@ export {
   hostHoldsCaseFold, DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE,
   hostNameRefused, literalBeforeDot, hostNameRefusedAsWritten,
   cutQueryAndFragment, ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY,
-  HOST_WITHHELD, runHostParts, urlHostWithheld, sourceUrlWarning,
-  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
-  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, validateSourceUrl,
-  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
-  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
-  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
-  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
-  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, onThisMachine, ownHostMatch,
-  typedHttpHost, FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
-  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
-  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
-  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
-  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
-  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
-  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, deriveLabel,
-  labelKey, labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd,
-  labelKeySetsTake, uniqueLabelOver, defaultSourceLabel, validateLabel,
-  selfStoredLabel, labelReadTaken, maskQuery, maskUrl, accessibleStars,
+  HOST_WITHHELD, HOST_REDACTED, runHostParts, urlHostWithheld,
+  sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP, plainHttpLine,
+  formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost,
+  validateSourceUrl, readAuthority, normalizeSourceUrl, ADDRESS_CLASSES,
+  ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE,
+  parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class,
+  hostClass, hostKey, HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE,
+  absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS, urlPortOf, onThisMachine,
+  ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV,
+  FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV, fetchEnvironmentFor,
+  EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
+  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
+  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
+  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
+  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
+  cutHostParams, hostPortOf, hostPortOfRead, deriveLabel, labelKey,
+  labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd, labelKeySetsTake,
+  uniqueLabelOver, defaultSourceLabel, validateLabel, selfStoredLabel,
+  labelReadTaken, maskQuery, maskUrl, accessibleStars,
   hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
   ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
   isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,

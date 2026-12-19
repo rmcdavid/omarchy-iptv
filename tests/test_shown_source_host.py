@@ -111,11 +111,21 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(got, [(v["url"], v["arms"]) for v in FIXTURE["vectors"]])
 
     def test_the_printer_says_local_file_then_withheld_then_the_rfc_host(self):
+        """D-SINK-133 (2026-12-18; the lead's call J160 under the owner's
+        standing authority of 2026-11-09): a vector the source validator
+        refuses carries `refused: true`, and the printer shows "" for it --
+        no host read from refused text, the withheld word included; the
+        predicate itself does not move (the two tests above)."""
+        self.assertEqual(sum(1 for v in FIXTURE["vectors"] if v.get("refused") is True), 2)
         for v in FIXTURE["vectors"]:
             url = v["url"]
             with self.subTest(url=url):
                 shown = helper.shown_source_host(url)
-                if helper.source_host(url) == "local file":
+                # An empty address names nothing and is not a refused one.
+                self.assertEqual(v.get("refused") is True, url != "" and not helper.validate_source_url(url, origin="cli")["ok"])
+                if v.get("refused") is True:
+                    self.assertEqual((shown, helper.source_host(url)), ("", ""))
+                elif helper.source_host(url) == "local file":
                     self.assertEqual(shown, "local file")
                 elif v["withheld"]:
                     self.assertEqual(shown, WITHHELD)
@@ -269,6 +279,81 @@ class OneLabelRuleTest(Fetches):
                         [name for name in resolver.lookups if name != "127.0.0.1"]))
             self.assert_nothing_private(stdout, stderr, self.written(helper.EPG_STATUS_FILE))
         self.assertEqual(got, [(1, "local_address", "", "", []), (1, "local_address", WITHHELD, WITHHELD, [])])
+
+
+
+class MemoryRefusalNamesNoHostTest(unittest.TestCase):
+    """D-SINK-133 and D-SINK-135 (2026-12-18; the lead's calls J149 and J150
+    under the owner's standing authority of 2026-11-09): the memory refusal
+    of both verbs names the host shown_source_host reads, and for an address
+    the validator refuses that reader read one out of the refused text -- the
+    whole percent-encoded credential of an encoded authority -- into the
+    sentence, the reply's `sourceHost` and the status file. The reader now
+    asks the validator first, so a refused address names no host on this
+    path either, and memory_refusal is unchanged.
+
+    In process, in the shape of test_m3u_bounds's MemoryError test, with the
+    error placed at resolve_source, the first step of the fetch: patching
+    the validator instead would raise again inside the handler, which asks
+    it too. Nothing connects; the resolver is replaced by a refusal that
+    counts, and the count is asserted to be zero. Red on fb7eec35 for both
+    verbs (the sentence and both `sourceHost` fields held the encoded
+    authority)."""
+
+    PIECES = ("usertoken", "passtoken", "USERTOKEN", "PASSTOKEN", "%3a", "%3A", "%40")
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = work.name
+
+    def refuse_under_memory(self, verb, url):
+        cache = tempfile.mkdtemp(dir=self.work)
+        lookups = []
+
+        def refuse(*args, **kwargs):
+            lookups.append(args[:1])
+            raise OSError("the test refuses the network")
+
+        args = [verb, "--cache-dir", cache] + (["--force"] if verb == "epg" else [])
+        with mock.patch.object(helper, "resolve_source", side_effect=MemoryError()), \
+                mock.patch.object(socket, "getaddrinfo", refuse), \
+                mock.patch.dict(os.environ, {helper.URL_ENV: url}):
+            rc, stdout, reply, stderr = run(*args)
+        name = helper.PLAYLIST_STATUS_FILE if verb == "playlist" else helper.EPG_STATUS_FILE
+        status_text = pathlib.Path(cache, name).read_text(encoding="utf-8")
+        return rc, stdout, reply, stderr, status_text, lookups
+
+    def test_a_refused_address_names_no_host_in_the_memory_refusal(self):
+        url = "http://USERTOKEN%3APASSTOKEN%40cdn.example.test/a.m3u"
+        self.assertFalse(helper.validate_source_url(url)["ok"])
+        for verb, label in (("playlist", "playlist"), ("epg", "EPG")):
+            with self.subTest(verb=verb):
+                rc, stdout, reply, stderr, status_text, lookups = self.refuse_under_memory(verb, url)
+                self.assertEqual(rc, 1, stderr)
+                self.assertEqual(reply["error"]["code"], "too_large", stdout)
+                self.assertTrue(reply["error"]["message"].startswith(label + " from the source needs more than "),
+                                reply["error"]["message"])
+                self.assertEqual(reply["sourceHost"], "")
+                self.assertEqual(json.loads(status_text)["sourceHost"], "")
+                for piece in self.PIECES:
+                    self.assertNotIn(piece, stdout + stderr + status_text, (verb, piece))
+                self.assertEqual(lookups, [])
+
+    def test_an_accepted_address_still_names_its_host(self):
+        # The control: the same refusal over an address the validator
+        # accepts names its host, as it did before.
+        url = "http://u:SYNTHPW@cdn.example.test/a.m3u"
+        for verb, label in (("playlist", "playlist"), ("epg", "EPG")):
+            with self.subTest(verb=verb):
+                rc, stdout, reply, stderr, status_text, lookups = self.refuse_under_memory(verb, url)
+                self.assertEqual((rc, reply["error"]["code"]), (1, "too_large"), stdout)
+                self.assertTrue(reply["error"]["message"].startswith(label + " from cdn.example.test needs more than "),
+                                reply["error"]["message"])
+                self.assertEqual(reply["sourceHost"], "cdn.example.test")
+                self.assertEqual(json.loads(status_text)["sourceHost"], "cdn.example.test")
+                self.assertNotIn("SYNTHPW", stdout + stderr + status_text)
+                self.assertEqual(lookups, [])
 
 
 if __name__ == "__main__":

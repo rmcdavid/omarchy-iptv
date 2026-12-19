@@ -25,7 +25,7 @@ import {
   formatCount, pluralChannels
 } from "./epg.mjs"
 import {
-  CONTROL_RE, HOST_WITHHELD, runHostParts
+  CONTROL_RE, HOST_WITHHELD, runHostParts, validateSourceUrl
 } from "./sources.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
@@ -629,9 +629,25 @@ function playerCardStep(list, counted, now) {
 // validateSourceUrl and the helper's urllib read; the round-2 reading that
 // showed the host after a later at-sign is withdrawn. The free-text
 // redactor below reads differently, on purpose, and says why.
+// D-SINK-133 (2026-12-18; the lead's calls J139, J140 and J142 under the
+// owner's standing authority of 2026-11-09): text validateSourceUrl (origin
+// cli) refuses reads as `unknown source`, the label's own no-host answer,
+// whoever calls it, and hostOf with it. It named the user name of a port
+// that was a password, an encoded authority whole, and the host of an
+// `rtsp://` or `ftp://` address no source may hold. Empty text stays "". One
+// validation per call: the reading itself is sourceLabelRead, ungated, which
+// hostOfRead serves to sourceShownHost after its own validation.
 function sourceLabel(url) {
   var text = str(url).trim()
   if (text === "") return ""
+  if (!validateSourceUrl(url, { origin: "cli" }).ok) return "unknown source"
+  return sourceLabelRead(text)
+}
+
+// sourceLabel's reading of trimmed, non-empty text, ungated and internal:
+// only sourceLabel and hostOfRead call it, each over text the validator
+// accepted.
+function sourceLabelRead(text) {
   if (/^file:/i.test(text)) return "local file"
   // D-SINK-1's authority rule, which this spelling did not get when
   // redactUrls got it: userinfo runs to the LAST `@` of the authority
@@ -668,7 +684,17 @@ function sourceLabel(url) {
 }
 
 function hostOf(url) {
-  var label = sourceLabel(url)
+  return labelAfterScheme(sourceLabel(url))
+}
+
+// hostOf's reading, ungated and internal: sourceShownHost's, which has
+// already asked the validator (D-SINK-133, J142).
+function hostOfRead(url) {
+  var text = str(url).trim()
+  return labelAfterScheme(text === "" ? "" : sourceLabelRead(text))
+}
+
+function labelAfterScheme(label) {
   var at = label.indexOf("://")
   return at === -1 ? label : label.substring(at + 3)
 }
@@ -1685,15 +1711,16 @@ export {
   NOTIFY_POST_TIMEOUT_MS, notifyReplaceId, notifyReplyId, notifySlot,
   withNotifySlot, notifyPost, notifyAnswered, PLAYER_CARD_KINDS,
   PLAYER_CARD_WAIT_MS, PLAYER_CARD_POLL_MS, playerCardHeld, playerCardHold,
-  playerCardStep, sourceLabel, hostOf, SPACE_RE, isSpaceAt, URL_SPACE_CODES,
-  isUrlSpaceAt, urlSpaceIndex, stripSpace, URL_DELIMITER_CODES,
-  isUrlDelimiterAt, urlDelimiterIndex, trailingPunctuationLength,
-  isSchemeRestCode, isLetterCode, SLASH_ALIKE_CODES, SLASH_ALIKE_RE,
-  isSlashAlikeCode, slashAlikeCut, isUrlSlashCode, isCrossableCode,
-  isUrlFillerCode, isMarkStandInCode, nextUrlSlash, wideCount, urlSchemeStart,
-  urlFrom, urlAt, urlList, redactionCanChange, lastUrlBefore, urlHolding,
-  eligibleColon, SPACELESS_RANGES, isSpacelessCode, countedEnds,
-  tokenCredential, NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential,
-  credentialSpans, redactTokens, urlAlreadyWithheld, urlShownEnd, urlShown,
-  redactUrls, scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
+  playerCardStep, sourceLabel, sourceLabelRead, hostOf, hostOfRead,
+  labelAfterScheme, SPACE_RE, isSpaceAt, URL_SPACE_CODES, isUrlSpaceAt,
+  urlSpaceIndex, stripSpace, URL_DELIMITER_CODES, isUrlDelimiterAt,
+  urlDelimiterIndex, trailingPunctuationLength, isSchemeRestCode,
+  isLetterCode, SLASH_ALIKE_CODES, SLASH_ALIKE_RE, isSlashAlikeCode,
+  slashAlikeCut, isUrlSlashCode, isCrossableCode, isUrlFillerCode,
+  isMarkStandInCode, nextUrlSlash, wideCount, urlSchemeStart, urlFrom, urlAt,
+  urlList, redactionCanChange, lastUrlBefore, urlHolding, eligibleColon,
+  SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
+  NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
+  redactTokens, urlAlreadyWithheld, urlShownEnd, urlShown, redactUrls,
+  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
 }

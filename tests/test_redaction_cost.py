@@ -114,6 +114,14 @@ _AUTHORITY_END_AS_RULED = re.compile("[/?#" + _WS + "]")
 _HOST_END_AS_RULED = re.compile(r"[:;=&]")
 _PORT_AS_RULED = re.compile(r"^[^:;=&]*:([^;=&]*)")
 HOST_WITHHELD = "[host withheld]"
+# D-SINK-133 (2026-12-18; the lead's calls J144 to J147 and J156 under the
+# owner's standing authority of 2026-11-09): one more clause, on the print
+# path. The host and port as written -- the authority after its last `@`,
+# cut at its first look-alike -- are asked of the shipping authority reader
+# (helper.read_authority, called, never mirrored: the reader is the rule),
+# and a refusal withholds a non-empty printed host, a bracketed literal
+# included; the helper's own `[redacted]` is never asked, and an empty host
+# keeps its `[redacted]`.
 
 
 def host_as_ruled(body):
@@ -124,9 +132,12 @@ def host_as_ruled(body):
     # Python's own whitespace: R32a''').
     rest = re.split("[" + _WS + "]", rest, 1)[0]
     hostport = authority[authority.rfind("@") + 1:]
+    judged = look_alike_cut(hostport)
+    refused = judged != "[redacted]" and not helper.read_authority(judged)["ok"]
     if hostport.startswith("["):
         close = hostport.find("]")
-        return look_alike_cut(hostport[:close + 1].lower() if close != -1 else "")
+        literal = look_alike_cut(hostport[:close + 1].lower() if close != -1 else "")
+        return HOST_WITHHELD if refused and literal else literal
     end = _HOST_END_AS_RULED.search(hostport)
     host = hostport if end is None else hostport[:end.start()]
     port = _PORT_AS_RULED.match(hostport)
@@ -138,7 +149,10 @@ def host_as_ruled(body):
     # too, at a redactor's print.
     if bad_port and "@" in authority:
         return HOST_WITHHELD
-    return look_alike_cut(host.lower())
+    shown = look_alike_cut(host.lower())
+    if refused and shown:
+        return HOST_WITHHELD
+    return shown
 
 
 def look_alike_cut(host):
@@ -437,7 +451,12 @@ class RedactionIsUnchangedTests(unittest.TestCase):
             ("http://user:2024/ab@host.test/list.m3u", "http://[host withheld]"),
             ("http://host?password=x", "http://host"),
             ("http://h.test?u=me@b.test&p=SECRET", "http://h.test"),
-            ("http://h.test;sid=SECRET", "http://h.test"),
+            # D-SINK-133 (2026-12-18; the lead's calls J144 and J147 under the
+            # owner's standing authority of 2026-11-09): the host and port as
+            # written, `h.test;sid=SECRET`, are refused by the authority
+            # reader, so the host is withheld with the parameter (it printed
+            # `http://h.test`).
+            ("http://h.test;sid=SECRET", "http://[host withheld]"),
             ("http://host.test:25461/playlist/me@mail.test/pw/m3u_plus", "http://host.test"),
             ("http://nas:8000/files/me@home/x", "http://[host withheld]"),
             ("http://localhost:8080/me@mail.test/x", "http://[host withheld]"),

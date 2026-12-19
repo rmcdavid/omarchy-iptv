@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-95 and D-SINK-96 (2026-11-11): where both free-text redactors read a URL and a credential token, one fixture for the two mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_url_marks.py (bin/helper's next_url, redact_urls, player_title_text, fold_space) and tests/Model.test.js (Model.urlAt, Model.redactUrls, Model.sinkText). `slashAlike` is the list both mirrors' SLASH_ALIKE constant must equal (Model.SLASH_ALIKE_CODES, SLASH_ALIKE_CHARS). The classes, recomputed by both suites from this file and url-whitespace.json over every code unit (node) and every code point (python): CROSSABLE is everything outside U+0020..U+007E; FILLER is CROSSABLE but no slash look-alike; STAND_IN is FILLER above U+009F that is not a member of url-whitespace.json's `codePoints` union (`standInExcludes`). Since the review of cbd6679 (2026-11-12): a WIDE code point is one above U+009F (a surrogate pair one), and each stretch the reading crosses holds at most one -- a FILLER stretch of a mark's P between its colons, the FILLER between its slashes, each CROSSABLE run the scheme walk crosses; an empty run is a URL in both mirrors; the helper prints a scheme only from NAMED_SCHEMES; a credential is a run of characters other than U+0020 across its URLs, holding an ASCII `:` outside every URL with an ASCII `@` after it and at most one COUNTED code point (above U+009F, no slash look-alike) outside the URLs between them, withheld from the run's start or after the last counted code point before the `:` when there are two or more; and a non-numeric port behind a userinfo is withheld at a redactor's print. `vectors`: `text`, the model's output `js` (Model.redactUrls and sinkText) and the helper's `py` (redact_urls); `jsDeleting` and `pyDeleting` where the sinks that delete control characters first (Model.notifyReasonText, which Model.notifyArgv composes the body with, and player_title_text) read otherwise; `pyFold` where fold_space then redact_urls reads otherwise. `fuzz`: every BMP code point but the surrogates and `qzQZ`, inserted at each listed position of each url, wrapped as `wrap` says; `leaks` is the exact set of code points whose output still holds a `q` or a `z`, per sink (`plain`: the redactors; `deleting`: after the controls are deleted; `fold`: fold_space then redact_urls, the helper's only). Measured on 2026-11-11 against 0.18.0's 1,142,679 plain, and again on 2026-11-12 after the review of cbd6679 (567 plain at cbd6679: the five delimiters TAB..CR inside the username at positions 10 and 13 no longer leak, the token being read across the URL the delimiter ends).",
+ "about": "D-SINK-95 and D-SINK-96 (2026-11-11): where both free-text redactors read a URL and a credential token, one fixture for the two mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_url_marks.py (bin/helper's next_url, redact_urls, player_title_text, fold_space) and tests/Model.test.js (Model.urlAt, Model.redactUrls, Model.sinkText). `slashAlike` is the list both mirrors' SLASH_ALIKE constant must equal (Model.SLASH_ALIKE_CODES, SLASH_ALIKE_CHARS). The classes, recomputed by both suites from this file and url-whitespace.json over every code unit (node) and every code point (python): CROSSABLE is everything outside U+0020..U+007E; FILLER is CROSSABLE but no slash look-alike; STAND_IN is FILLER above U+009F that is not a member of url-whitespace.json's `codePoints` union (`standInExcludes`). Since the review of cbd6679 (2026-11-12): a WIDE code point is one above U+009F (a surrogate pair one), and each stretch the reading crosses holds at most one -- a FILLER stretch of a mark's P between its colons, the FILLER between its slashes, each CROSSABLE run the scheme walk crosses; an empty run is a URL in both mirrors; the helper prints a scheme only from NAMED_SCHEMES; a credential is a run of characters other than U+0020 across its URLs, holding an ASCII `:` outside every URL with an ASCII `@` after it and at most one COUNTED code point (above U+009F, no slash look-alike) outside the URLs between them, withheld from the run's start or after the last counted code point before the `:` when there are two or more; and a non-numeric port behind a userinfo is withheld at a redactor's print. `vectors`: `text`, the model's output `js` (Model.redactUrls and sinkText) and the helper's `py` (redact_urls); `jsDeleting` and `pyDeleting` where the sinks that delete control characters first (Model.notifyReasonText, which Model.notifyArgv composes the body with, and player_title_text) read otherwise; `pyFold` where fold_space then redact_urls reads otherwise. `fuzz`: every BMP code point but the surrogates and `qzQZ`, inserted at each listed position of each url, wrapped as `wrap` says; `leaks` is the exact set of code points whose output still holds a `q` or a `z`, per sink (`plain`: the redactors; `deleting`: after the controls are deleted; `fold`: fold_space then redact_urls, the helper's only). Measured on 2026-11-11 against 0.18.0's 1,142,679 plain, and again on 2026-11-12 after the review of cbd6679 (567 plain at cbd6679: the five delimiters TAB..CR inside the username at positions 10 and 13 no longer leak, the token being read across the URL the delimiter ends). D-SINK-133 (2026-12-18; the lead's call J159 under the owner's standing authority of 2026-11-09): a space just before the userinfo's `@` (userinfo@20) no longer leaks -- the run before it reads host and port `qqqqqq:zzzzzz`, which the authority reader refuses, so the host is withheld -- so the totals are 541, 441 and 541 where they were 542, 442 and 542; and the fullwidth `@` residual is closed.",
  "credentialsAreFake": "Every credential here is the fake qqqqqq / zzzzzz on cdn.test, under the reserved .test TLD.",
  "slashAlike": [
   "U+1735",
@@ -320,10 +320,10 @@
    "py": "http\u2215//cdn.test/live/qqqqqq/zzzzzz/1.ts"
   },
   {
-   "why": "residual found by shape, pre-existing, for the lead to file: a fullwidth '@' in a URL's userinfo prints the username as host [0.18.0 the same]",
+   "why": "residual found by shape, pre-existing, for the lead to file: a fullwidth '@' in a URL's userinfo prints the username as host [0.18.0 the same] [2026-12-18, D-SINK-133 (the lead's call J159 under the owner's standing authority of 2026-11-09): CLOSED -- the run's host and port, `qqqqqq:zzzzzz\uff20cdn.test`, are refused by the authority reader, so both mirrors withhold the host where they printed the user name]",
    "text": "http://qqqqqq:zzzzzz\uff20cdn.test/x",
-   "js": "qqqqqq",
-   "py": "http://qqqqqq"
+   "js": "[host withheld]",
+   "py": "http://[host withheld]"
   },
   {
    "why": "residual: a look-alike colon inside a scheme-less token is not counted (counting U+FF1A and U+FF20 would withhold whole space-less Japanese sentences) [0.18.0 the same]",
@@ -1048,9 +1048,9 @@
    ]
   },
   "totals": {
-   "plain": 542,
-   "deleting": 442,
-   "fold": 542
+   "plain": 541,
+   "deleting": 441,
+   "fold": 541
   },
   "leaks": {
    "userinfo@0": {
@@ -1128,15 +1128,9 @@
     ]
    },
    "userinfo@20": {
-    "plain": [
-     32
-    ],
-    "deleting": [
-     32
-    ],
-    "fold": [
-     32
-    ]
+    "plain": [],
+    "deleting": [],
+    "fold": []
    },
    "userinfo@21": {
     "plain": [],

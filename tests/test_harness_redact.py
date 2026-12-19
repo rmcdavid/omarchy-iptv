@@ -60,7 +60,12 @@ LABELS = [
     ("http://u5er:p4/ss@prov.test/x", "http://[host withheld]"),
     ("http://u5er:p4#ss@prov.test/x", "http://[host withheld]"),
     ("http://u5er:p4?ss@prov.test/x", "http://[host withheld]"),
-    ("http://h.test;sid=SECRET/x", "http://h.test"),
+    # D-SINK-133 (2026-12-18; the lead's calls J144 and J147 under the
+    # owner's standing authority of 2026-11-09): the host and port as
+    # written, `h.test;sid=SECRET`, are refused by the shipping authority
+    # reader, so the redactor withholds the host with the parameter (it
+    # printed `http://h.test`).
+    ("http://h.test;sid=SECRET/x", "http://[host withheld]"),
     ("https://u5er:p4ss@Prov.Test:8443/live/1.ts", "https://prov.test"),
     ("file:///tmp/a.m3u", "local file"),
     ("/tmp/a.m3u", "local file"),

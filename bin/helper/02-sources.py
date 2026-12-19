@@ -779,7 +779,30 @@ def host_port_of(url: str) -> str:
     `:`, `;`, `=` and `&` since R32a'. The printed host[:port] now ends at
     the first of the three (the `:` port is kept); validation is unchanged
     (D-SINK-27). The cut is `cut_host_params`, shared with `logo_host`.
+
+    D-SINK-133 (2026-12-18; the lead's calls J139, J141 and J142 under the
+    owner's standing authority of 2026-11-09): it asks validate_source_url
+    (origin cli, its widest) itself and reads no host from text it
+    refuses, nor from any text but its kind `http`: "" for those, whoever
+    calls it. It printed the authority after the last `@` of whatever it
+    was handed -- an encoded authority whole, a user name before a port
+    that was a password, a `file://` URL's authority, which the
+    validator's file branch never reads. It validates once and reads the
+    text it was handed through _host_port_read, so an accepted address
+    reads exactly as before. It runs per source, never per channel.
     """
+    if not isinstance(url, str):
+        return ""
+    checked = validate_source_url(url, origin="cli")
+    if not checked["ok"] or checked["kind"] != "http":
+        return ""
+    return _host_port_read(url)
+
+
+def _host_port_read(url: str) -> str:
+    """host_port_of's reading, ungated: called by host_port_of and
+    derive_label only, each over text validate_source_url accepted as kind
+    `http`."""
     match = re.match(r"^[A-Za-z][A-Za-z0-9+.\-]*://([^/?#]*)", url)
     if not match:
         return ""
@@ -792,16 +815,28 @@ def host_port_of(url: str) -> str:
 def derive_label(url: str, kind: str) -> str:
     """Model.deriveLabel (UX-SOURCES.md 5.6): host (lower-case, leading www.
     removed, :port kept when it is not the default) for http(s); the file
-    name for paths; capped at MAX_LABEL code points (SR19, SR20, SR22)."""
+    name for paths; capped at MAX_LABEL code points (SR19, SR20, SR22).
+
+    D-SINK-133 (2026-12-18; the lead's calls J139 to J143 under the
+    owner's standing authority of 2026-11-09): "" for text
+    validate_source_url (origin cli) refuses, which unique_label names
+    `source`. The VALIDATOR's kind picks the branch; `kind` stays in the
+    signature and is not read, because a caller's `file` over an accepted
+    http address derived the label from its query, credentials included.
+    The old last resort, the text itself when no host read out of it, is
+    gone: it returned a refused address whole to a direct call. One
+    validation per call: the host is _host_port_read's, over the validated
+    URL. Model.deriveLabel is the mirror."""
     text = "" if url is None else str(url)
     checked = validate_source_url(text, origin="cli")
-    if kind == "file" or checked["kind"] == "file":
-        source = checked["url"] if checked["ok"] else text
-        name = source.rstrip("/").rsplit("/", 1)[-1]
+    if not checked["ok"]:
+        return ""
+    if checked["kind"] == "file":
+        name = checked["url"].rstrip("/").rsplit("/", 1)[-1]
         return cap_code_points(sanitize_input(name, MAX_SOURCE_URL), MAX_LABEL) or "local file"
-    hostport = host_port_of(checked["url"] if checked["ok"] else text)
+    hostport = _host_port_read(checked["url"]) if checked["kind"] == "http" else ""
     if hostport == "":
-        return cap_code_points(sanitize_input(text, MAX_SOURCE_URL), MAX_LABEL)
+        return ""
     if hostport.startswith("www."):
         hostport = hostport[4:]
     return cap_code_points(sanitize_input(hostport, MAX_SOURCE_URL), MAX_LABEL)

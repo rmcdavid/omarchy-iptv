@@ -966,6 +966,13 @@ _PORT_END = re.compile(r"[;=&]")
 # The token a free-text redactor prints in place of a withheld host (R32a').
 # Model.HOST_WITHHELD owns it; the shared redaction fixture holds both to it.
 HOST_WITHHELD = "[host withheld]"
+# D-SINK-133 (2026-12-18; the lead's call J145 under the owner's standing
+# authority of 2026-11-09): this helper's own word for a URL run that names
+# no host (_url_shown). A line it wrote is redacted again by the shell or by
+# a later pass, and a run whose host and port read exactly this word prints
+# as itself, not as a withheld host (D-EPG-18's read-back).
+# Model.HOST_REDACTED is the mirror.
+HOST_REDACTED = "[redacted]"
 # D-STATE-2: the whitespace clean_name takes off a name, enumerated as the
 # folds' class below enumerates it (_PUNCT, D-ID-5): the 29 code points
 # CPython 3.14's str.isspace() holds, so it answers as the bare strip() did
@@ -2245,7 +2252,28 @@ def source_host(url: str) -> str:
     `::1` where the Sources row reads `[::1]`, flipping after the first
     fetch. Nothing that decides by it reads the brackets: host_key,
     host_class and dotless_host take a literal with or without them
-    (cached_source, the guide status's one-label test)."""
+    (cached_source, the guide status's one-label test).
+
+    D-SINK-133 (2026-12-18; the lead's calls J139, J140 and J142 under the
+    owner's standing authority of 2026-11-09): "" for text
+    validate_source_url (origin cli) refuses, whoever calls it. urllib's
+    reading of such text named a user name (a port that was a password) or
+    a percent-encoded credential whole, or `local file` for a scheme no
+    source may hold. It validates once and reads the text it was handed
+    through _source_host_read, so an accepted address reads as it did, byte
+    for byte, and channels.json's `sourceHost`, written only after a
+    validated fetch, does not move. It costs a validation per call: it runs
+    per reply and per source, never per channel. 01-core calls forward into
+    02-sources here (J161): the stub compiles every part before any runs,
+    and no part calls a reader at load."""
+    if not isinstance(url, str) or not validate_source_url(url, origin="cli")["ok"]:
+        return ""
+    return _source_host_read(url)
+
+
+def _source_host_read(url: str) -> str:
+    """source_host's reading, ungated: called by source_host and
+    shown_source_host only, each over text validate_source_url accepted."""
     try:
         parts = urllib.parse.urlsplit(url)
     except ValueError:
@@ -2314,7 +2342,21 @@ def run_host_parts(body: str, printing: bool = False) -> tuple[str, bool]:
     run: one search per class, no retry; the shared redaction fixture (dev
     branch) holds both mirrors to it. The host it RETURNS is cut at its first
     slash look-alike (slash_alike_cut, D-SINK-95); `withheld` is asked of
-    the host before that cut."""
+    the host before that cut.
+
+    D-SINK-133 (2026-12-18; the lead's calls J144 to J148 under the
+    owner's standing authority of 2026-11-09): PRINTING, a host is named
+    only from a host and port read_authority accepts -- the authority after
+    its last `@`, cut at its first slash look-alike, the user information
+    left out -- and a refused one withholds the run, a bracketed literal
+    included: an encoded, folded or entity-spelt `@`, a port that is not
+    digits, a case-fold, look-alike or invisible character, a bracket that
+    holds no IPv6 address. The one exemption is exact: a run whose judged
+    text is HOST_REDACTED prints as itself (J145). The cost, accepted and
+    stated in ARCHITECTURE-SOURCES 3.1 (J147): a host the fetch refuses is
+    withheld in free text even where it holds no credential. No fast path
+    stands in front of the reading (J148). The predicate (host_withheld, no
+    `printing`) does not ask it (J146). Model.runHostParts is the mirror."""
     space = _URL_DELIMITER.search(body)
     if space is not None:
         body = body[:space.start()]
@@ -2322,9 +2364,12 @@ def run_host_parts(body: str, printing: bool = False) -> tuple[str, bool]:
     authority = body if cut is None else body[:cut.start()]
     rest = "" if cut is None else body[cut.start():]
     hostport = authority[authority.rfind("@") + 1:]
+    judged = slash_alike_cut(hostport)
+    refused = printing and judged != HOST_REDACTED and not read_authority(judged)["ok"]
     if hostport.startswith("["):
         close = hostport.find("]")
-        return slash_alike_cut(lower_host(hostport[:close + 1]) if close != -1 else ""), False
+        literal = slash_alike_cut(lower_host(hostport[:close + 1]) if close != -1 else "")
+        return literal, refused and literal != ""
     end = _RUN_HOST_END.search(hostport)
     host = hostport if end is None else hostport[:end.start()]
     port = ""
@@ -2346,7 +2391,10 @@ def run_host_parts(body: str, printing: bool = False) -> tuple[str, bool]:
     # the host a stored record shows.
     if printing and bad_port and "@" in authority:
         return slash_alike_cut(lower_host(host)), True
-    return slash_alike_cut(lower_host(host)), later_at and (dotless or bad_port)
+    shown = slash_alike_cut(lower_host(host))
+    if refused and shown != "":
+        return shown, True
+    return shown, later_at and (dotless or bad_port)
 
 
 def slash_alike_cut(host: str) -> str:
@@ -2416,8 +2464,19 @@ def shown_source_host(url: str) -> str:
     source_host_withheld holds, and otherwise source_host's RFC host
     (D-SINK-109). Display only: nothing decides by it -- channels.json's
     `sourceHost`, which play-time rules read (cached_source), and the host
-    D-SINK-83's rule judges keep source_host."""
-    host = source_host(url)
+    D-SINK-83's rule judges keep source_host.
+
+    D-SINK-133 (2026-12-18; the lead's calls J139, J142 and J150 under the
+    owner's standing authority of 2026-11-09): "" for text
+    validate_source_url (origin cli) refuses, whoever calls it, so a
+    failure reply, its status file and memory_refusal's sentence name no
+    host read out of such text, on every reply code: a typed URL over 2,048
+    characters, refused as `too_long` before its authority is read, named
+    the encoded credential or the user name there (D-SINK-135). One
+    validation per call: the host is _source_host_read's."""
+    if not isinstance(url, str) or not validate_source_url(url, origin="cli")["ok"]:
+        return ""
+    host = _source_host_read(url)
     if host == "local file":
         return host
     return HOST_WITHHELD if source_host_withheld(url) else host
@@ -2476,7 +2535,7 @@ def _url_shown(s: str, url: tuple[int, int, int, int], plain: bool) -> tuple[str
         # the same text read differently.
         return "[url]" + run, end
     host, withheld = run_host_parts(run[:keep], True)
-    shown = HOST_WITHHELD if withheld else host or "[redacted]"
+    shown = HOST_WITHHELD if withheld else host or HOST_REDACTED
     scheme = (s[start:mark] if plain else _CROSSABLE.sub("", s[start:mark])).lower()
     if scheme in NAMED_SCHEMES:
         shown = scheme + "://" + shown

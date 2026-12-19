@@ -82,7 +82,11 @@ class FixtureTest(unittest.TestCase):
         self.assertGreaterEqual(len([v for v in vectors if "residual" in v["why"]]), 17)
         self.assertGreaterEqual(len([v for v in vectors if v["why"].startswith("false positive")]), 16)
         self.assertGreaterEqual(len([v for v in vectors if "hand-written guide text" in v["why"]]), 19)
-        self.assertEqual(FIXTURE["fuzz"]["totals"], {"plain": 542, "deleting": 442, "fold": 542})
+        # D-SINK-133 (2026-12-18; the lead's call J159 under the owner's
+        # standing authority of 2026-11-09): 541, 441 and 541, where they were
+        # 542, 442 and 542 -- a space before the userinfo's `@` no longer
+        # leaks (userinfo@20).
+        self.assertEqual(FIXTURE["fuzz"]["totals"], {"plain": 541, "deleting": 441, "fold": 541})
         self.assertEqual(len(FIXTURE["fuzz"]["leaks"]), 54)
 
     def test_every_vector_reads_as_the_fixture_says_at_every_helper_sink(self):
@@ -133,9 +137,12 @@ class FuzzTest(unittest.TestCase):
     BMP; here every 7th code point and all of ASCII are run (the node suite
     runs every BMP code unit against the same sets), so the two mirrors'
     leak sets are the fixture's. 0.18.0 leaked 1,142,679 of the 3,428,136
-    plain inputs; cbd6679, 567; 4d13d71, 557; this tree, 542 (the review of
-    4d13d71: a TAB, LF, VT, FF or CR in the userinfo's password no longer
-    leaks, the URL holding the colon and not the `@`)."""
+    plain inputs; cbd6679, 567; 4d13d71, 557; 542 after the review of
+    4d13d71 (a TAB, LF, VT, FF or CR in the userinfo's password no longer
+    leaks, the URL holding the colon and not the `@`); this tree, 541
+    (D-SINK-133, 2026-12-18: a space just before the `@` no longer leaks,
+    the run before it reading host and port `qqqqqq:zzzzzz`, which the
+    authority reader refuses)."""
 
     @classmethod
     def setUpClass(cls):
