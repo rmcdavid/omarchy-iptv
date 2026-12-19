@@ -37,7 +37,8 @@ import helper_files  # noqa: E402  the helper's files, read from its stub (D-REL
 
 FIXTURE = json.loads((ROOT / "tests" / "fixtures" / "refused-readers.json").read_text(encoding="utf-8"))
 SOURCE_READERS = ("host_port_of", "derive_label", "derive_label_file_kind", "source_host", "shown_source_host", "memory_refusal")
-DIGESTED = ("host_port_of", "derive_label", "source_host", "shown_source_host", "redact", "shown_text", "memory_refusal", "warns")
+DIGESTED = ("host_port_of", "derive_label", "source_host", "shown_source_host", "redact", "shown_text", "memory_refusal", "warns",
+            "clean_detail")
 FAKE = re.compile("[qzQZ]")
 DELIMITERS = re.compile("[\t\n\x0b\x0c\r ]")
 
@@ -96,6 +97,11 @@ def accepted_digest():
         if not checked["ok"] or checked["kind"] != "http":
             continue
         got = cells(text)
+        # J178 (2026-12-19; the lead's call under the owner's standing
+        # authority of 2026-11-09): the digest also holds the EPG detail
+        # reader, which the rows do not pin, its cell taken on a fb7eec35
+        # archive, never re-taken from the new code.
+        got["clean_detail"] = helper.clean_detail("err " + text + " end", helper.EPG_MAX_DESC)
         for key in DIGESTED:
             outputs[key].append(got[key])
     return len(outputs["warns"]), {key: hashlib.sha256(json.dumps(outputs[key]).encode("ascii")).hexdigest() for key in DIGESTED}

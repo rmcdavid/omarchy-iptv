@@ -6252,7 +6252,19 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     }
   }
   const SOURCE_READERS = ["hostPortOf", "deriveLabel", "deriveLabelFileKind", "sourceLabel", "hostOf", "sourceShownHost"]
-  const DIGESTED = ["hostPortOf", "deriveLabel", "sourceLabel", "hostOf", "sourceShownHost", "redact", "shownText", "warns"]
+  const DIGESTED = ["hostPortOf", "deriveLabel", "sourceLabel", "hostOf", "sourceShownHost", "redact", "shownText", "warns",
+    "sinkText", "scrubUrls", "notifyReasonText"]
+  // J178 (2026-12-19; the lead's call under the owner's standing authority
+  // of 2026-11-09): the digest also holds the three free-text readers the
+  // rows do not pin, sinkText, scrubUrls and notifyReasonText, their cells
+  // taken on a fb7eec35 archive, never re-taken from the new code.
+  function digestCells(t) {
+    const c = cells(t)
+    c.sinkText = M.sinkText("err " + t + " end")
+    c.scrubUrls = M.scrubUrls("err " + t + " end")
+    c.notifyReasonText = M.notifyReasonText("x " + t)
+    return c
+  }
   const fake = /[qzQZ]/
   const g = F.generated
   const corpus = []
@@ -6300,7 +6312,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       corpus.forEach(x => {
         const v = M.validateSourceUrl(x.text, { origin: "cli" })
         if (!v.ok || v.kind !== "http") return
-        const c = cells(x.text)
+        const c = digestCells(x.text)
         DIGESTED.forEach(k => outs[k].push(c[k]))
       })
       const got = {}
