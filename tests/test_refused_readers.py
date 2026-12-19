@@ -15,6 +15,7 @@ later tree.
 Nothing here is looked up: no reader opens a connection, and the resolver is
 replaced by a refusal for the whole module all the same.
 """
+import ast
 import hashlib
 import json
 import os
@@ -31,6 +32,9 @@ from helper_loader import load_helper          # redirects HOME and $XDG_* first
 helper = load_helper()
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import helper_files  # noqa: E402  the helper's files, read from its stub (D-REL-7)
+
 FIXTURE = json.loads((ROOT / "tests" / "fixtures" / "refused-readers.json").read_text(encoding="utf-8"))
 SOURCE_READERS = ("host_port_of", "derive_label", "derive_label_file_kind", "source_host", "shown_source_host", "memory_refusal")
 DIGESTED = ("host_port_of", "derive_label", "source_host", "shown_source_host", "redact", "shown_text", "memory_refusal", "warns")
@@ -187,6 +191,46 @@ class RefusedReadersTest(unittest.TestCase):
                     bad.append((ascii(text), origin))
         self.assertGreaterEqual(accepted, 200)
         self.assertEqual(bad, [])
+
+    def test_j176_only_the_gated_readers_read_the_ungated_ones(self):
+        """J176 (2026-12-19; the lead's call under the owner's standing
+        authority of 2026-11-09): the caller census of the helper's ungated
+        inner readers. J142 asked for an unexported inner reader, and the
+        helper's parts share one namespace, so the leading underscore is a
+        convention only: a new caller anywhere in a part, sealed, reads a
+        host out of refused text with the split guard green. Every
+        reference -- a name, an attribute, or a string constant that is the
+        name, as getattr or globals() would take it -- in the stub or a
+        part, read through ast (so no comment or docstring counts), sits in
+        a top-level function that owns it, and every owner still reads its
+        own, so the list cannot go stale. tests/Model.test.js holds the
+        model's four. Red on a reference added outside the owners (the
+        guide verb's host read through _source_host_read) and on an owner
+        that stops reading its name (derive_label reading host_port_of)."""
+        owners = {"_host_port_read": {"host_port_of", "derive_label"},
+                  "_source_host_read": {"source_host", "shown_source_host"}}
+        found = {name: [] for name in owners}
+        rels = helper_files.helper_paths(str(ROOT))
+        for rel in rels:
+            tree = ast.parse(helper_files.read(str(ROOT), rel), rel)
+            for top in tree.body:
+                owner = getattr(top, "name", "(module level)")
+                for node in ast.walk(top):
+                    name = None
+                    if isinstance(node, ast.Name):
+                        name = node.id
+                    elif isinstance(node, ast.Attribute):
+                        name = node.attr
+                    elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                        name = node.value
+                    if name in owners:
+                        found[name].append(("%s:%d" % (rel, node.lineno), owner))
+        problems = ["%s referenced at %s in %s" % (name, site, owner)
+                    for name, sites in found.items() for site, owner in sites if owner not in owners[name]]
+        problems += ["%s is no longer read by %s: the census is stale" % (name, owner)
+                     for name, want in owners.items() for owner in sorted(want - {o for _, o in found[name]})]
+        self.assertGreaterEqual(len(rels), 13)
+        self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":

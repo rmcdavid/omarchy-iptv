@@ -6321,6 +6321,66 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       }))
       return [accepted >= 400, bad]
     }, [true, []])
+  // D-SINK-133 (2026-12-19; the lead's call J176 under the owner's standing
+  // authority of 2026-11-09): the caller census of the ungated inner readers.
+  // J142 asked for an UNEXPORTED inner reader, which the part convention
+  // cannot give: split-model.mjs exports every top-level name of a part and
+  // writes the import for any part whose code names one, so a new caller
+  // anywhere in the model gets its import generated and reads a host out of
+  // refused text with every structural guard green. This holds who reads
+  // them instead: every reference -- a call, or the function handed on as a
+  // value -- in a model part, Model.mjs, a code-behind or a QML file sits in
+  // a gated reader that owns it, and every owner still reads it, so the list
+  // cannot go stale. A part is read with its comments and literal contents
+  // blanked by split-model.mjs's own lexer, and its generated import and
+  // export blocks dropped; a code-behind or a QML file is read as written,
+  // so a mention in its comments reads as a reference (fail-safe).
+  // tests/test_refused_readers.py holds the helper's two. Red on a reference
+  // added outside the owners, relinked so the split guard is green
+  // (epgHintVerdict reading hostOfRead; hostOf reading hostPortOfRead from
+  // another part), and on an owner that stops reading its name (deriveLabel
+  // reading hostPortOf).
+  checkCall("D-SINK-133 (J176): the ungated inner readers are referenced only by the gated readers that own them, and every owner still reads its own",
+    () => {
+      const root = path.join(__dirname, "..")
+      const OWNERS = { hostPortOfRead: ["hostPortOf", "deriveLabel"], sourceLabelRead: ["sourceLabel", "hostOfRead"],
+        hostOfRead: ["sourceShownHost"], labelAfterScheme: ["hostOf", "hostOfRead"] }
+      const lexer = fs.readFileSync(path.join(root, "scripts", "split-model.mjs"), "utf8")
+      const from = lexer.indexOf("const REGEX_AFTER_WORDS"), to = lexer.indexOf("// Identifiers in blanked code")
+      if (from === -1 || to <= from) return ["split-model.mjs's lexer is not where the census reads it"]
+      const stripCode = new Function("refuse", lexer.slice(from, to) + "\nreturn stripCode")(m => { throw new Error(m) })
+      const files = fs.readdirSync(path.join(root, "model")).filter(f => f.endsWith(".mjs")).map(f => "model/" + f).sort()
+      files.push("Model.mjs")
+      fs.readdirSync(root).filter(f => /^Service.*\.js$/.test(f) || /\.qml$/.test(f)).sort().forEach(f => files.push(f))
+      const found = {}
+      Object.keys(OWNERS).forEach(n => { found[n] = [] })
+      files.forEach(rel => {
+        const src = fs.readFileSync(path.join(root, rel), "utf8")
+        let code = rel.endsWith(".mjs") ? stripCode(src) : src
+        const blankLines = m => m.replace(/[^\n]/g, " ")
+        code = code.replace(/^import \{[^}]*\} from "[^"]*"\n/gm, blankLines)
+          .replace(/^export \{[^}]*\}(?: from "[^"]*")?\n/gm, blankLines)
+        let owner = "(top level)"
+        code.split("\n").forEach((line, i) => {
+          const d = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|^(?:var|let|const)\s+([A-Za-z_$][\w$]*)/.exec(line)
+          if (d) owner = d[1] || d[2]
+          Object.keys(OWNERS).forEach(n => {
+            const re = new RegExp("(^|[^\\w$])" + n + "(?![\\w$])", "g")
+            let m
+            while ((m = re.exec(line)) !== null) {
+              if (d && (d[1] || d[2]) === n && owner === n) continue   // the name's own declaration
+              found[n].push({ site: rel + ":" + (i + 1), owner: owner })
+            }
+          })
+        })
+      })
+      const problems = []
+      Object.keys(OWNERS).forEach(n => {
+        found[n].forEach(f => { if (OWNERS[n].indexOf(f.owner) === -1) problems.push(n + " referenced at " + f.site + " in " + f.owner) })
+        OWNERS[n].forEach(o => { if (!found[n].some(f => f.owner === o)) problems.push(n + " is no longer read by " + o + ": the census is stale") })
+      })
+      return [files.length >= 20, problems]
+    }, [true, []])
 })()
 
 // D-SINK-100 and D-SINK-108 (2026-11-16): a label as it READS, held equal in
