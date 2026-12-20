@@ -975,7 +975,14 @@ validators to the same answers.]**
    expansion, no slash collapsing: the CLI and the screen store the same
    string; the helper expands `~` when it reads). A prefix of `/proc/`,
    `/sys/`, `/dev/` (or exactly those) -> `unsafe_path` (the helper's
-   `read_local_source` remains authoritative at fetch time).
+   `read_local_source` remains authoritative at fetch time). [2026-12-20,
+   D-SRC-98 (on dev, unreleased; the lead's call J240 under the owner's
+   standing authority of 2026-11-09): the prefix is asked of the path with
+   its dot segments read lexically -- empty and `.` segments dropped, `..`
+   taking the one before it off, never above the root -- so
+   `/srv/../proc/x` and `file:///%2E%2E/dev/null` are `unsafe_path` and
+   `/dev/../srv/list.m3u` is a file; the path is stored as written, and a
+   symlink is still the opener's to judge.]
 3. Otherwise `s` must match `^([A-Za-z][A-Za-z0-9+.-]*):(.*)$`; no scheme ->
    `unsupported_scheme` ("Use http(s)://, file:// or an absolute path"; no
    `https://` auto-prefix -- the uptime monitor's guess would silently turn
@@ -2451,8 +2458,9 @@ edit the control's copy and the next bound write would overwrite it.
    every hop, the relay's target reader, the stream gate at the parse and
    at play, and the free-text withholding ask it. And a `file:` path is
    accepted only when the cli gate reads it back as itself (3.1, step 4).
-   The `/proc`, `/sys` and `/dev` test stays lexical: a dot segment passes
-   it and the opener's realpath refuses the file at read (D-SRC-98, open).
+   The `/proc`, `/sys` and `/dev` test reads dot segments lexically since
+   D-SRC-98 (2026-12-20, J240; it said here that a dot segment passed it and
+   only the opener's realpath refused the file at read).
    A source saved under an older release that either rule refuses is kept
    for repair (2.6) and loses its cache folder -- channels, guide and logos
    -- at the next start-up prune until it is fixed and fetched again

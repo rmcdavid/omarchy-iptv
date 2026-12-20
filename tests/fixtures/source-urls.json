@@ -657,6 +657,73 @@
   "code": "unsafe_path"
  },
  {
+  "input": "/./proc/self/environ",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "/srv/../proc/self/environ",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "file:///./dev/null",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "file:///%2E%2E/dev/null",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "/../sys/kernel/x",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "/a/./b/../../dev",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "/srv//..//proc",
+  "ok": false,
+  "code": "unsafe_path",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test"
+ },
+ {
+  "input": "/srv/../proc/x",
+  "ok": false,
+  "code": "unsafe_path",
+  "origin": "cli",
+  "note": "D-SRC-98 (fixed 2026-12-20): dot segments are read before the /proc, /sys and /dev test, from the command line too"
+ },
+ {
+  "input": "/dev/../srv/list.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "/dev/../srv/list.m3u",
+  "host": "",
+  "key": "ddad46f0",
+  "note": "D-SRC-98: a path that leaves /dev or /proc by a dot segment is not under it, and is saved as written"
+ },
+ {
+  "input": "/proc/../srv/list.m3u",
+  "ok": true,
+  "kind": "file",
+  "url": "/proc/../srv/list.m3u",
+  "host": "",
+  "key": "82e9f1af",
+  "note": "D-SRC-98: a path that leaves /dev or /proc by a dot segment is not under it, and is saved as written"
+ },
+ {
   "input": "http://h.test/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "ok": false,
   "code": "too_long",

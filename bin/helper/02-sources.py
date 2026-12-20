@@ -111,10 +111,31 @@ def _validate_path(path: str) -> dict[str, Any]:
     # url holds a control character.
     if _CONTROL_CHARS.search(path):
         return _validation(False, "invalid", "path contains a control character")
-    for prefix in UNSAFE_PATH_PREFIXES:
-        if path == prefix or path.startswith(prefix + "/"):
-            return _validation(False, "unsafe_path", "paths under /proc, /sys and /dev are not allowed")
+    if path_under_unsafe_root(path):
+        return _validation(False, "unsafe_path", "paths under /proc, /sys and /dev are not allowed")
     return _validation(True, "ok", "", "file", path, "")
+
+
+def path_under_unsafe_root(path: str) -> bool:
+    """Mirror of Model's pathUnderUnsafeRoot (D-SRC-98, 2026-12-20; the
+    lead's call J240 under the owner's standing authority of 2026-11-09):
+    whether an absolute path names /proc, /sys or /dev once its dot
+    segments are read lexically -- empty and `.` segments dropped, `..`
+    taking the one before it off and staying at the root -- so `/./proc/x`
+    and `/srv/../proc/x` are refused here, not only by read_local_source's
+    realpath at read. A symlink is not read (the kernel resolves one before
+    its `..`), so a path through one is the opener's to judge. Not posixpath.normpath, which keeps a leading `//`; the
+    shared source-urls fixture holds both mirrors."""
+    kept: list[str] = []
+    for seg in str(path).split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            if kept:
+                kept.pop()
+            continue
+        kept.append(seg)
+    return bool(kept) and ("/" + kept[0]) in UNSAFE_PATH_PREFIXES
 
 
 def looks_like_host(text: str) -> bool:

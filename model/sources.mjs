@@ -1232,6 +1232,36 @@ function lowerHost(text) {
   return (s.indexOf(CAPITAL_SIGMA) === -1 ? s : s.split(CAPITAL_SIGMA).join(SMALL_SIGMA)).toLowerCase()
 }
 
+// D-SRC-98 (2026-12-20; the lead's call J240 under the owner's standing
+// authority of 2026-11-09): whether an absolute path names /proc, /sys or
+// /dev once its dot segments are read lexically -- empty and `.` segments
+// dropped, `..` taking the one before it off, and at the root staying
+// there -- so `/./proc/x`, `/srv/../proc/x` and a decoded
+// `file:///%2E%2E/dev/null` are refused here as `/proc/x` is, rather than
+// saved and refused only by the opener's realpath at read. A symlink is
+// not read (the kernel resolves one before its `..`), so a path through one
+// is the opener's to judge, as before. The path is saved as
+// written; nothing is rewritten. The helper's path_under_unsafe_root is the
+// mirror, and the shared source-urls fixture holds both.
+var UNSAFE_PATH_ROOTS = ["proc", "sys", "dev"]
+
+function pathUnderUnsafeRoot(path) {
+  var kept = []
+  var parts = str(path).split("/")
+  for (var i = 0; i < parts.length; i++) {
+    var seg = parts[i]
+    if (seg === "" || seg === ".") continue
+    if (seg === "..") {
+      kept.pop()
+      continue
+    }
+    kept.push(seg)
+    // Only the first kept segment can make the answer, and a later `..`
+    // can still take it off, so the walk goes on to the end.
+  }
+  return kept.length > 0 && UNSAFE_PATH_ROOTS.indexOf(kept[0]) !== -1
+}
+
 function validateSourceUrl(text, opts) {
   var o = opts || {}
   var field = o.kind === "epg" ? "epg" : "playlist"
@@ -1259,7 +1289,7 @@ function validateSourceUrl(text, opts) {
     // it is below, because the state readers (parseState, the helper's
     // normalize_state) drop a record whose url holds one.
     if (hasControlChar(path)) return innerChar()
-    if (/^\/(proc|sys|dev)(\/|$)/.test(path)) return fail("unsafe_path")
+    if (pathUnderUnsafeRoot(path)) return fail("unsafe_path")
     return pass("file", path, "")
   }
   // D-SRC-63 (R32a'''): the URL boundary rule deletes nothing inside the
@@ -3843,36 +3873,36 @@ export {
   ENCODE_SENTENCE, XN_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD,
   HOST_REDACTED, runHostParts, urlHostWithheld, sourceUrlWarning,
   formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
-  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, validateSourceUrl,
-  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
-  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
-  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
-  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
-  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, onThisMachine, ownHostMatch,
-  typedHttpHost, FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
-  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
-  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
-  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
-  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
-  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
-  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, hostPortOfRead,
-  deriveLabel, labelKey, labelTaken, uniqueLabel, labelKeySets,
-  labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver, defaultSourceLabel,
-  validateLabel, selfStoredLabel, labelReadTaken, maskQuery, maskUrl,
-  accessibleStars, hasAddressLineTerminator, hostPortSplit,
-  isZonelessIpv6Literal, ADDRESS_NAME_RE, addressAccessibleHost,
-  LABEL_NAME_RE, labelHost, isDottedQuad, addressAuthoritySplit,
-  addressAtAfterAuthority, sourceHostWithheld, sourceShownHost,
-  addressAuthorityParts, addressAccessibleValue, labelSinkText,
-  labelReadsAsAddress, labelHoldsField, labelMayCarryCredential,
-  labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL, labelCore,
-  labelTokenReadsAsAddress, LABEL_SCHEME_RE, labelShapeReadsAsAddress,
-  labelSlashAuthority, labelSchemeSlash, labelUserinfoAt, labelHostPath,
-  labelQueryParam, labelFold, LABEL_ESCAPE_RE, LABEL_ENTITY_NAMES,
-  labelDecode, labelFoldNfkd, labelTokenHost, labelHeadIsAuthority,
-  labelLooseName, labelTokenAuthority, encodeQueryValue, xtreamUrls,
-  validateXtream, pluralGroups, countsLine, sameDay, formatLastUsed,
-  formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
+  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, UNSAFE_PATH_ROOTS,
+  pathUnderUnsafeRoot, validateSourceUrl, readAuthority, normalizeSourceUrl,
+  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
+  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
+  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
+  ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
+  urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
+  FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
+  fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
+  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
+  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
+  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
+  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
+  cutHostParams, hostPortOf, hostPortOfRead, deriveLabel, labelKey,
+  labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd, labelKeySetsTake,
+  uniqueLabelOver, defaultSourceLabel, validateLabel, selfStoredLabel,
+  labelReadTaken, maskQuery, maskUrl, accessibleStars,
+  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
+  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
+  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
+  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
+  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
+  labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
+  labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
+  labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
+  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, LABEL_ESCAPE_RE,
+  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelTokenHost,
+  labelHeadIsAuthority, labelLooseName, labelTokenAuthority, encodeQueryValue,
+  xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
+  formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
   EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
   REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
   REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,

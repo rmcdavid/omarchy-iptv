@@ -1066,6 +1066,8 @@
         "CAPITAL_SIGMA",
         "SMALL_SIGMA",
         "lowerHost",
+        "UNSAFE_PATH_ROOTS",
+        "pathUnderUnsafeRoot",
         "validateSourceUrl",
         "readAuthority",
         "normalizeSourceUrl",
