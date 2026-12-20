@@ -465,6 +465,8 @@ class DelimiterAlikeTablesTest(unittest.TestCase):
     def test_the_helpers_tables_are_the_fixtures(self):
         self.assertEqual(getattr(helper, "HOST_DELIMITER_ALIKES", None),
                          {int(row[0], 16): row[3] for row in ALIKES["host"]})
+        self.assertEqual(getattr(helper, "LABEL_DELIMITER_ALIKES", None),
+                         {int(row[0], 16): (row[1], row[2]) for row in ALIKES["label"]})
         self.assertEqual(["%04X" % ord(ch) for ch in helper.SLASH_ALIKE_CHARS], ALIKES["slashAlikes"])
         self.assertEqual((len(ALIKES["host"]), len(ALIKES["label"]), len(ALIKES["slashAlikes"]), ALIKES["near"]),
                          (12, 85, 11, []))
