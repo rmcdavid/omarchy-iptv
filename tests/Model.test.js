@@ -6469,6 +6469,38 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     }, [true, true, ["cdn.test", "cdn.test 2"]])
 })()
 
+// D-SINK-140 (2026-12-20, the look-alike round; the lead's calls J246 and
+// J249 under the owner's standing authority of 2026-11-09): the label fold's
+// vectors, tests/fixtures/delimiter-alike-labels.json, written by
+// scripts/gen-delimiter-alike-labels.mjs from the model's own answers. These
+// hold the model to the file, reading and hold, and the file to its own
+// claims: every code point of the label table has an entry that moves its
+// reading or hold against a neutral twin, and a twin reads as its neutral.
+// tests/test_label_readings.py holds the helper's reading to the same file.
+// Red on cbe1afa1, which folds none of them.
+;(function () {
+  const fs = require("fs"), path = require("path")
+  const M = process.env.IPTV_MODEL ? require(path.resolve(process.env.IPTV_MODEL)) : Model
+  const F = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/delimiter-alike-labels.json"), "utf8"))
+  const T = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/delimiter-alikes.json"), "utf8"))
+  const swap = (label, code, neutral) => label.split(String.fromCodePoint(parseInt(code, 16))).join(String.fromCodePoint(parseInt(neutral, 16)))
+  checkCall("D-SINK-140 (J246): Model.labelSinkText and Model.labelHoldsField answer every delimiter look-alike vector as the fixture says",
+    () => F.vectors.filter(v => M.labelSinkText(v.label) !== v.reads || M.labelHoldsField(v.label) !== v.holds)
+      .map(v => [v.kind, v.code || v.note, M.labelSinkText(v.label), M.labelHoldsField(v.label)]), [])
+  checkCall("D-SINK-140 (J249): every code point of the label table has an entry vector, and each entry's reading or hold differs from the same label with its code point replaced by the neutral one",
+    () => [T.label.map(r => r[0]).filter(c => !F.vectors.some(v => v.kind === "entry" && v.code === c)),
+      F.vectors.filter(v => v.kind === "entry").filter(v => {
+        const n = swap(v.label, v.code, v.neutral)
+        return M.labelSinkText(n) === v.reads && M.labelHoldsField(n) === v.holds
+      }).map(v => v.code)], [[], []])
+  checkCall("D-SINK-140 (J246): a mode 2 code point in a run of its own script, with no ASCII letter or digit, reads and holds as its neutral twin; the pins hold the design's measured readings, the K4 visarga between symbols withheld",
+    () => [F.vectors.filter(v => v.kind === "twin").filter(v => {
+        const n = swap(v.label, v.code, v.neutral)
+        return M.labelSinkText(n) !== swap(v.reads, v.code, v.neutral) || M.labelHoldsField(n) !== v.holds
+      }).map(v => v.code), F.counts, F.vectors.filter(v => v.kind === "pin" && v.reads === M.HOST_WITHHELD).length],
+    [[], { entry: 127, twin: 9, pin: 17 }, 9])
+})()
+
 // D-SINK-1, THE OTHER SPELLING. redactUrls got the authority rule in D-SINK-1
 // and sourceLabel did not, so `http://user:p@ss@host/x` labelled itself
 // `http://ss@host` -- the password TAIL in the host position, the exact defect

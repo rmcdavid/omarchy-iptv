@@ -711,7 +711,34 @@ HOST_DELIMITER_ALIKES = {
     0x0241: 1, 0x0294: 1, 0x02D0: 1, 0x0903: 2, 0x097D: 1, 0x0A83: 2, 0x13AE: 1, 0x2CC6: 1, 0x2CC7: 1,
     0x30CE: 2, 0x4E3F: 2, 0xA4FD: 1
 }
+# D-SINK-140 (2026-12-20; the lead's call J246): the label reader's
+# delimiter look-alikes, {code: (fold, mode)}: every code point whose
+# skeleton, its nonspacing marks removed, is a string of the label reader's
+# delimiters (`/ \ : @ ? # = & ; .`), folded to that string by
+# label_fold_nfkd before and after its NFKD (mode 1), or after it, in a run
+# holding an ASCII letter or digit (mode 2, an Allowed code point of the
+# letter class). Model.LABEL_DELIMITER_ALIKES is the same table.
+LABEL_DELIMITER_ALIKES = {
+    0x0241: ("?", 1), 0x0294: ("?", 1), 0x02D0: (":", 1), 0x02F8: (":", 1), 0x037E: (";", 1),
+    0x0589: (":", 1), 0x05C3: (":", 1), 0x0660: (".", 2), 0x06F0: (".", 2), 0x0701: (".", 1),
+    0x0702: (".", 1), 0x0703: (":", 1), 0x0704: (":", 1), 0x0903: (":", 2), 0x097D: ("?", 1),
+    0x0A83: (":", 2), 0x13AE: ("?", 1), 0x1400: ("=", 1), 0x16EC: (":", 1), 0x1735: ("/", 1),
+    0x1803: (":", 1), 0x1809: (":", 1), 0x2024: (".", 1), 0x2025: ("..", 1), 0x2026: ("...", 1),
+    0x2041: ("/", 1), 0x2044: ("/", 1), 0x2047: ("??", 1), 0x205A: (":", 1), 0x2215: ("/", 1),
+    0x2216: ("\\", 1), 0x2236: (":", 1), 0x2250: ("=", 1), 0x2251: ("=", 1), 0x2257: ("=", 1),
+    0x2259: ("=", 1), 0x225A: ("=", 1), 0x225E: ("=", 1), 0x2260: ("=", 1), 0x244A: ("\\\\", 1),
+    0x2571: ("/", 1), 0x27CB: ("/", 1), 0x27CD: ("\\", 1), 0x29F5: ("\\", 1), 0x29F6: ("/", 1),
+    0x29F8: ("/", 1), 0x29F9: ("\\", 1), 0x2A6E: ("=", 1), 0x2A74: ("::=", 1), 0x2A75: ("==", 1),
+    0x2A76: ("===", 1), 0x2AFB: ("///", 1), 0x2AFD: ("//", 1), 0x2B96: ("=", 1), 0x2CC6: ("/", 1),
+    0x2CC7: ("/", 1), 0x2CF9: ("\\\\", 1), 0x2E40: ("=", 1), 0x2F02: ("\\", 1), 0x2F03: ("/", 1),
+    0x3033: ("/", 1), 0x30A0: ("=", 1), 0x30CE: ("/", 2), 0x31D3: ("/", 1), 0x31D4: ("\\", 1),
+    0x4E36: ("\\", 2), 0x4E3F: ("/", 2), 0xA4F8: (".", 1), 0xA4FA: ("..", 1), 0xA4FD: (":", 1),
+    0xA4FF: ("=", 1), 0xA60E: (".", 1), 0xA6EB: ("?", 1), 0xA778: ("&", 1), 0xA789: (":", 1),
+    0xFE30: (":", 1), 0xFE68: ("\\", 1), 0xFF1A: (":", 1), 0xFF3C: ("\\", 1), 0x10A50: (".", 1),
+    0x11DD9: (":", 1), 0x1D16D: (".", 1), 0x1D20F: ("\\", 1), 0x1D23A: ("/", 1), 0x1D23B: ("\\", 1)
+}
 _HOST_ALIKE = re.compile("[" + "".join(map(chr, sorted(HOST_DELIMITER_ALIKES))) + "]")
+_LABEL_ALIKE = re.compile("[" + "".join(map(chr, sorted(LABEL_DELIMITER_ALIKES))) + "]")
 # J242: what ends a run, for the host rule and the label fold alike: an ASCII
 # character other than 0-9, A-Z, a-z and _. Nothing past ASCII ends one, so
 # a mark or a letter of any script stays inside it, and `.`, `-` and `:` end
@@ -751,6 +778,34 @@ def host_holds_delimiter_alike(name: str) -> bool:
         if held:
             return True
     return False
+
+
+def label_fold_alikes(text: str, context: bool) -> str:
+    """Model.labelFoldAlikes (J246): `text` with every mode 1 member of
+    LABEL_DELIMITER_ALIKES replaced by its fold, and, when `context`, every
+    mode 2 member that stands in a run holding an ASCII letter or digit,
+    the run read on `text` as given; ASCII text as it is."""
+    if text.isascii():
+        return text
+    out: list[str] = []
+    last, done, held = 0, -1, False
+    for hit in _LABEL_ALIKE.finditer(text):
+        at = hit.start()
+        fold, mode = LABEL_DELIMITER_ALIKES[ord(hit.group())]
+        if mode == 2:
+            if not context:
+                continue
+            if at >= done:
+                done, held = _alike_run(text, at, done)
+            if not held:
+                continue
+        out.append(text[last:at])
+        out.append(fold)
+        last = at + 1
+    if not out:
+        return text
+    out.append(text[last:])
+    return "".join(out)
 
 
 def literal_before_dot(host: str) -> bool:
@@ -1604,11 +1659,21 @@ def _host_format_code(code: int) -> bool:
 
 def label_fold_nfkd(text: str) -> str:
     """Model.labelFoldNfkd: NFKD, then every format character
-    (HOST_FORMAT_RANGES, Unicode's Cf) removed; ASCII text as it is."""
+    (HOST_FORMAT_RANGES, Unicode's Cf) removed; ASCII text as it is.
+
+    D-SINK-140 (2026-12-20, the look-alike round; the lead's call J246
+    under the owner's standing authority of 2026-11-09): and the delimiter
+    look-alikes folded, the only place they are:
+    label_fold_alikes(NFKD(label_fold_alikes(text, False)) less Cf, True).
+    Mode 1 folds before the NFKD as well as after it, mode 2 only after it,
+    in a run holding an ASCII letter or digit. The overlay marks U+0337 and
+    U+0338 are not folded (D-SINK-146, open)."""
     if text.isascii():
         return text
     import unicodedata
-    return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not _host_format_code(ord(ch)))
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", label_fold_alikes(text, False))
+                     if not _host_format_code(ord(ch)))
+    return label_fold_alikes(folded, True)
 
 
 def label_token_host(token: str) -> str:

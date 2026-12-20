@@ -116,6 +116,28 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(got, [c["labels"] for c in FIXTURE["states"]])
 
 
+ALIKE_LABELS = json.loads((ROOT / "tests" / "fixtures" / "delimiter-alike-labels.json").read_text(encoding="ascii"))
+
+
+class DelimiterAlikeLabelTest(unittest.TestCase):
+    """D-SINK-140 (2026-12-20, the look-alike round; the lead's calls J246
+    and J249 under the owner's standing authority of 2026-11-09): the
+    helper's label_sink_text reads every vector of the label fold's fixture
+    as the model does. The helper has no field hold, so `holds` is the
+    node suite's alone. Red on cbe1afa1, which folds none of them."""
+
+    def test_every_vector_reads_as_the_model_reads_it(self):
+        bad = [(v["kind"], v.get("code") or v.get("note"), helper.label_sink_text(v["label"]))
+               for v in ALIKE_LABELS["vectors"] if helper.label_sink_text(v["label"]) != v["reads"]]
+        self.assertEqual((len(ALIKE_LABELS["vectors"]), bad), (153, []))
+
+    def test_the_pins_withhold_what_the_design_measured(self):
+        withheld = [v["label"] for v in ALIKE_LABELS["vectors"]
+                    if v["kind"] == "pin" and helper.label_sink_text(v["label"]) == helper.HOST_WITHHELD]
+        self.assertEqual(len(withheld), 9)
+        self.assertIn("qqqqqq" + chr(0x2605) + chr(0x0903) + chr(0x2605) + "zzzzzz@cdn.test", withheld)
+
+
 class CliTest(unittest.TestCase):
     """The state verbs, in-process, over a scratch state folder. Nothing is
     fetched: `state source` validates and records."""

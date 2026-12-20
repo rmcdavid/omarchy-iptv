@@ -3258,6 +3258,27 @@ TestCase {
     compare(Model.formLabelPlaceholder({ kind: "url", values: { label: "", playlist: "http://cdn.test/x", epg: "" } }), "cdn.test")
   }
 
+  // D-SINK-140 (2026-12-20, the look-alike round; the lead's calls J246 and
+  // J249 under the owner's standing authority of 2026-11-09): four rows of
+  // tests/fixtures/delimiter-alike-labels.json in the shell's engine, which
+  // node and the helper run whole: a division slash in each slash's place, a
+  // katakana NO beside ASCII (folded) and in a kana word (as typed), and the
+  // vertical two dot leader whose NFKD is `..` (folded before the NFKD).
+  function test_dsink140_label_fold() {
+    var W = Model.HOST_WITHHELD
+    var f = String.fromCharCode
+    var cases = [
+      ["cdn.example.test" + f(0x2215) + "qqqqqq" + f(0x2215) + "zzzzzz", W, true],
+      ["cdn.example.test" + f(0x30ce) + "usertoken/passtoken/live.m3u", W, true],
+      [f(0x30d4, 0x30a2, 0x30ce), f(0x30d4, 0x30a2, 0x30ce), false],
+      ["qqqqqq" + f(0xfe30) + "zzzzzz@cdn.test", W, true]
+    ]
+    for (var i = 0; i < cases.length; i++) {
+      compare(Model.labelSinkText(cases[i][0]), cases[i][1], JSON.stringify(cases[i][0]))
+      compare(Model.labelHoldsField(cases[i][0]), cases[i][2], JSON.stringify(cases[i][0]))
+    }
+  }
+
   // Round 4c in the shell's engine: the stored label's reading (E2, its
   // U+0020 token edge, its clauses and its host's shape), the held field
   // (E1), the dotted username withheld (E4), the edit that keeps its label

@@ -161,6 +161,9 @@ REVIEWED = [
     ("'[' + ''.join(map(chr, sorted(HOST_DELIMITER_ALIKES))) + ']'", "provider",
      "linear: one character class of the twelve host delimiter look-alikes, no quantifier (_HOST_ALIKE: "
      "host_holds_delimiter_alike's one finditer over a host name, D-SINK-142, J244)"),
+    ("'[' + ''.join(map(chr, sorted(LABEL_DELIMITER_ALIKES))) + ']'", "user",
+     "linear: one character class of the label table's code points, no quantifier (_LABEL_ALIKE: "
+     "label_fold_alikes' one finditer over a label or its fold, D-SINK-140, J246)"),
     ("[\\x00-/:-@\\x5b-\\x5e`\\x7b-\\x7f]", "provider",
      "linear: one character class of the ASCII that ends a run, no quantifier (_ALIKE_RUN_BREAK: _alike_run's "
      "two searches, each run read once, J242)"),

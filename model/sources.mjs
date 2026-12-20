@@ -959,6 +959,32 @@ var HOST_DELIMITER_ALIKES = [
 // search() alone.
 var HOST_ALIKE_RE = new RegExp("[" + HOST_DELIMITER_ALIKES.map(function (row) { return String.fromCharCode(row[0]) }).join("") + "]")
 
+// D-SINK-140 (2026-12-20; the lead's call J246 under the owner's standing
+// authority of 2026-11-09): the label reader's delimiter look-alikes,
+// [code, fold, mode]: every code point whose skeleton, its nonspacing marks
+// removed, is a string of the label reader's delimiters (`/ \ : @ ? # = & ;
+// .`), folded to that string by labelFoldNfkd before and after its NFKD
+// (mode 1), or after it, in a run holding an ASCII letter or digit (mode 2,
+// an Allowed code point of the letter class). Computed and held as the
+// host table is. The helper's LABEL_DELIMITER_ALIKES is the same table.
+var LABEL_DELIMITER_ALIKES = [
+  [0x0241, "?", 1], [0x0294, "?", 1], [0x02d0, ":", 1], [0x02f8, ":", 1], [0x037e, ";", 1], [0x0589, ":", 1],
+  [0x05c3, ":", 1], [0x0660, ".", 2], [0x06f0, ".", 2], [0x0701, ".", 1], [0x0702, ".", 1], [0x0703, ":", 1],
+  [0x0704, ":", 1], [0x0903, ":", 2], [0x097d, "?", 1], [0x0a83, ":", 2], [0x13ae, "?", 1], [0x1400, "=", 1],
+  [0x16ec, ":", 1], [0x1735, "/", 1], [0x1803, ":", 1], [0x1809, ":", 1], [0x2024, ".", 1],
+  [0x2025, "..", 1], [0x2026, "...", 1], [0x2041, "/", 1], [0x2044, "/", 1], [0x2047, "??", 1],
+  [0x205a, ":", 1], [0x2215, "/", 1], [0x2216, "\\", 1], [0x2236, ":", 1], [0x2250, "=", 1],
+  [0x2251, "=", 1], [0x2257, "=", 1], [0x2259, "=", 1], [0x225a, "=", 1], [0x225e, "=", 1], [0x2260, "=", 1],
+  [0x244a, "\\\\", 1], [0x2571, "/", 1], [0x27cb, "/", 1], [0x27cd, "\\", 1], [0x29f5, "\\", 1],
+  [0x29f6, "/", 1], [0x29f8, "/", 1], [0x29f9, "\\", 1], [0x2a6e, "=", 1], [0x2a74, "::=", 1],
+  [0x2a75, "==", 1], [0x2a76, "===", 1], [0x2afb, "///", 1], [0x2afd, "//", 1], [0x2b96, "=", 1],
+  [0x2cc6, "/", 1], [0x2cc7, "/", 1], [0x2cf9, "\\\\", 1], [0x2e40, "=", 1], [0x2f02, "\\", 1],
+  [0x2f03, "/", 1], [0x3033, "/", 1], [0x30a0, "=", 1], [0x30ce, "/", 2], [0x31d3, "/", 1],
+  [0x31d4, "\\", 1], [0x4e36, "\\", 2], [0x4e3f, "/", 2], [0xa4f8, ".", 1], [0xa4fa, "..", 1],
+  [0xa4fd, ":", 1], [0xa4ff, "=", 1], [0xa60e, ".", 1], [0xa6eb, "?", 1], [0xa778, "&", 1], [0xa789, ":", 1],
+  [0xfe30, ":", 1], [0xfe68, "\\", 1], [0xff1a, ":", 1], [0xff3c, "\\", 1], [0x10a50, ".", 1],
+  [0x11dd9, ":", 1], [0x1d16d, ".", 1], [0x1d20f, "\\", 1], [0x1d23a, "/", 1], [0x1d23b, "\\", 1]]
+
 // J242: what ends a run, for the host rule and the label fold alike: an
 // ASCII character other than 0-9, A-Z, a-z and _. No code unit at or above
 // U+0080 ends one, a surrogate included, so a mark or a letter of any script
@@ -1010,6 +1036,66 @@ function hostHoldsDelimiterAlike(host) {
     done = run[0]
   }
   return false
+}
+
+// The label table's row for code point c, or null: a binary search, the
+// table being sorted by code point.
+function labelAlikeRow(c) {
+  var lo = 0
+  var hi = LABEL_DELIMITER_ALIKES.length - 1
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1
+    if (c < LABEL_DELIMITER_ALIKES[mid][0]) hi = mid - 1
+    else if (c > LABEL_DELIMITER_ALIKES[mid][0]) lo = mid + 1
+    else return LABEL_DELIMITER_ALIKES[mid]
+  }
+  return null
+}
+
+// J246: `text` with every mode 1 code point of LABEL_DELIMITER_ALIKES
+// replaced by its fold, and, when `context`, every mode 2 code point that
+// stands in a run (alikeRunBreak) holding an ASCII letter or digit, the run
+// read on `text` as given. One walk over the code units, a surrogate pair
+// read as its one code point; ASCII text as it is.
+function labelFoldAlikes(text, context) {
+  var s = str(text)
+  if (!NON_ASCII_RE.test(s)) return s
+  var out = []
+  var last = 0
+  var done = -1
+  var held = false
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i)
+    if (c < 0x80) continue
+    var n = 1
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      var e = s.charCodeAt(i + 1)
+      if (e >= 0xdc00 && e <= 0xdfff) {
+        c = 0x10000 + (c - 0xd800) * 0x400 + (e - 0xdc00)
+        n = 2
+      }
+    }
+    var row = labelAlikeRow(c)
+    if (row !== null && row[2] === 2) {
+      if (!context) row = null
+      else {
+        if (i >= done) {
+          var run = alikeRun(s, i)
+          done = run[0]
+          held = run[1]
+        }
+        if (!held) row = null
+      }
+    }
+    if (row !== null) {
+      out.push(s.substring(last, i), row[1])
+      last = i + n
+    }
+    i += n - 1
+  }
+  if (last === 0) return s
+  out.push(s.substring(last))
+  return out.join("")
 }
 
 // D-SINK-129 (2026-12-12): is `host` (no port) an IPv4 literal, in any
@@ -3191,10 +3277,23 @@ function labelDecode(text) {
   })
 }
 
+// D-SINK-140 (2026-12-20, the look-alike round; the lead's call J246 under
+// the owner's standing authority of 2026-11-09): and the delimiter
+// look-alikes folded, the only place they are: labelFoldAlikes(NFKD(
+// labelFoldAlikes(s, false)) less Cf, true). A division slash, a ratio or a
+// modifier colon has no compatibility form, so no reading held a `/` or a
+// `:`, and `cdn.example.test<U+2215>qqqqqq<U+2215>zzzzzz` printed whole.
+// Mode 1 folds before the NFKD as well as after it (U+FE30's skeleton is
+// `:` and its NFKD `..`; U+2F03's NFKD is the mode 2 letter U+4E3F), and
+// mode 2 only after it, in a run holding an ASCII letter or digit, so
+// `<U+30D4><U+30A2><U+30CE>` reads as typed. Every reader of labelFold
+// inherits it. The helper's label_fold_nfkd folds the same way. The overlay
+// marks U+0337 and U+0338 have no skeleton of their own and are not folded,
+// and labelHost reads ASCII names only (D-SINK-146, open).
 function labelFoldNfkd(text) {
   var s = str(text)
   if (!NON_ASCII_RE.test(s)) return s
-  var d = s.normalize("NFKD")
+  var d = labelFoldAlikes(s, false).normalize("NFKD")
   var out = []
   for (var i = 0; i < d.length; i++) {
     var c = d.charCodeAt(i)
@@ -3209,7 +3308,7 @@ function labelFoldNfkd(text) {
     if (!isHostFormatCode(c)) out.push(d.substring(i, i + n))
     i += n - 1
   }
-  return out.join("")
+  return labelFoldAlikes(out.join(""), true)
 }
 
 // The host an address token names, or HOST_WITHHELD: what labelTokenAuthority
@@ -3973,42 +4072,42 @@ export {
   hostHoldsNfkcChange, HOST_CASE_FOLD_RANGES, isHostCaseFoldCode,
   hostHoldsCaseFold, HOST_LETTER_RANGES, isHostLetterCode, hostHoldsNonLetter,
   DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE, hostNameRefused,
-  HOST_DELIMITER_ALIKES, HOST_ALIKE_RE, alikeRunBreak, isAsciiAlnumCode,
-  alikeRun, hostAlikeMode, hostHoldsDelimiterAlike, literalBeforeDot,
-  hostNameRefusedAsWritten, cutQueryAndFragment, ENCODE_SENTENCE, XN_SENTENCE,
-  WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD, HOST_REDACTED, runHostParts,
-  urlHostWithheld, sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP,
-  plainHttpLine, formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA,
-  lowerHost, UNSAFE_PATH_ROOTS, pathUnderUnsafeRoot, validateSourceUrl,
-  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
-  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
-  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
-  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
-  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, onThisMachine, ownHostMatch,
-  typedHttpHost, FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
-  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
-  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
-  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
-  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
-  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
-  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, hostPortOfRead,
-  deriveLabel, labelKey, labelTaken, uniqueLabel, labelKeySets,
-  labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver, defaultSourceLabel,
-  validateLabel, selfStoredLabel, labelReadTaken, maskQuery, maskUrl,
-  accessibleStars, hasAddressLineTerminator, hostPortSplit,
-  isZonelessIpv6Literal, ADDRESS_NAME_RE, addressAccessibleHost,
-  LABEL_NAME_RE, labelHost, isDottedQuad, addressAuthoritySplit,
-  addressAtAfterAuthority, sourceHostWithheld, sourceShownHost,
-  addressAuthorityParts, addressAccessibleValue, labelSinkText,
-  labelReadsAsAddress, labelHoldsField, labelMayCarryCredential,
-  labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL, labelCore,
-  labelTokenReadsAsAddress, LABEL_SCHEME_RE, labelShapeReadsAsAddress,
-  labelSlashAuthority, labelSchemeSlash, labelUserinfoAt, labelHostPath,
-  labelQueryParam, labelFold, LABEL_ESCAPE_RE, LABEL_ENTITY_NAMES,
-  labelDecode, labelFoldNfkd, labelTokenHost, labelHeadIsAuthority,
-  labelLooseName, labelTokenAuthority, encodeQueryValue, xtreamUrls,
-  validateXtream, pluralGroups, countsLine, sameDay, formatLastUsed,
-  formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
+  HOST_DELIMITER_ALIKES, HOST_ALIKE_RE, LABEL_DELIMITER_ALIKES, alikeRunBreak,
+  isAsciiAlnumCode, alikeRun, hostAlikeMode, hostHoldsDelimiterAlike,
+  labelAlikeRow, labelFoldAlikes, literalBeforeDot, hostNameRefusedAsWritten,
+  cutQueryAndFragment, ENCODE_SENTENCE, XN_SENTENCE, WARN_AT_AFTER_AUTHORITY,
+  HOST_WITHHELD, HOST_REDACTED, runHostParts, urlHostWithheld,
+  sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP, plainHttpLine,
+  formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost,
+  UNSAFE_PATH_ROOTS, pathUnderUnsafeRoot, validateSourceUrl, readAuthority,
+  normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE,
+  IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral,
+  ipv4Class, ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
+  ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
+  urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
+  FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
+  fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
+  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
+  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
+  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
+  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
+  cutHostParams, hostPortOf, hostPortOfRead, deriveLabel, labelKey,
+  labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd, labelKeySetsTake,
+  uniqueLabelOver, defaultSourceLabel, validateLabel, selfStoredLabel,
+  labelReadTaken, maskQuery, maskUrl, accessibleStars,
+  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
+  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
+  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
+  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
+  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
+  labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
+  labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
+  labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
+  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, LABEL_ESCAPE_RE,
+  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelTokenHost,
+  labelHeadIsAuthority, labelLooseName, labelTokenAuthority, encodeQueryValue,
+  xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
+  formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
   EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
   REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
   REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,
