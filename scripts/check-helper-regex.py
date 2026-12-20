@@ -158,6 +158,14 @@ REVIEWED = [
      "each control run), so an attempt backs off at most once over each run, and no run can hold a `,`, "
      "so the runs two attempts scan are disjoint; once a call over a guide hint, which parse drops past "
      "2,048 characters (_HINT_LIST_COMMA, hint_first_entry, D-SINK-82)"),
+    ("'[' + ''.join(map(chr, sorted(HOST_DELIMITER_ALIKES))) + ']'", "provider",
+     "linear: one character class of the twelve host delimiter look-alikes, no quantifier (_HOST_ALIKE: "
+     "host_holds_delimiter_alike's one finditer over a host name, D-SINK-142, J244)"),
+    ("[\\x00-/:-@\\x5b-\\x5e`\\x7b-\\x7f]", "provider",
+     "linear: one character class of the ASCII that ends a run, no quantifier (_ALIKE_RUN_BREAK: _alike_run's "
+     "two searches, each run read once, J242)"),
+    ("[0-9A-Za-z]", "provider",
+     "linear: one character class, no quantifier, searched over one run (_ASCII_ALNUM: _alike_run, J242)"),
     ("'[' + SLASH_ALIKE_CHARS + ']'", "provider",
      "linear: one character class, no quantifier (_SLASH_ALIKE: redaction_can_change's, parse_attrs' and "
      "group_split_protects' one search a text for a slash look-alike, and slash_alike_cut's over a printed "

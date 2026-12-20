@@ -76,6 +76,8 @@ from test_provider_hosts import Resolver, RedirectingServer, provenance
 helper = load_helper()
 
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "source-urls.json"
+# D-SINK-142 (2026-12-20): the letters drawn as a host delimiter.
+ALIKES = json.loads((pathlib.Path(__file__).resolve().parent / "fixtures" / "delimiter-alikes.json").read_text(encoding="ascii"))
 GRAMMAR = json.loads((pathlib.Path(__file__).resolve().parent / "fixtures" / "host-grammar.json").read_text(encoding="ascii"))
 SECRET = "qqqqqq"
 FORMAT = frozenset(c for c in range(0x110000) if unicodedata.category(chr(c)) == "Cf")
@@ -364,10 +366,19 @@ class PredicateTest(unittest.TestCase):
         non_letters = {c for c in range(0x80, 0x110000) if c not in letters}
         self.assertEqual((len(non_letters), len(non_letters - REFUSED_CHARS - folds - lookalikes - case_folds)),
                          (970238, 964908))
+        # D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241
+        # and J242 under the owner's standing authority of 2026-11-09): and
+        # the twelve letters drawn as a host delimiter (the shared
+        # delimiter-alikes fixture's `host` table), which no rule above
+        # refuses; in these shapes the run around each holds the ASCII `h`,
+        # so the four Allowed ones are refused too. Red on cbe1afa1.
+        alikes = {int(row[0], 16) for row in ALIKES["host"]}
+        self.assertEqual((len(alikes), sorted(hex(c) for c in alikes & (REFUSED_CHARS | folds | lookalikes | case_folds | non_letters))),
+                         (12, []))
         for with_port, form in ((False, "h%s.test"), (True, "h%s.test:8080")):
             wrong = [hex(c) for c in range(0x110000)
                      if predicate(form % chr(c), with_port) != (c in REFUSED_CHARS or c in folds or c in lookalikes
-                                                                or c in case_folds or c in non_letters)]
+                                                                or c in case_folds or c in non_letters or c in alikes)]
             self.assertEqual(wrong[:8], [], "with_port=%s" % with_port)
 
     def test_d_sink_136_the_format_and_invisible_edges_are_held_by_a_direct_call(self):

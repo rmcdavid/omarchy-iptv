@@ -5955,14 +5955,14 @@
    "ok": true,
    "url": "http://\u30ce.test/x",
    "host": "\u30ce.test",
-   "note": "D-SINK-136 (2026-12-19): U+30CE KATAKANA LETTER NO, a letter that looks like a slash: accepted by the class, open as D-SINK-142"
+   "note": "accepted: an Allowed member in a label with no ASCII letter or digit (D-SINK-144)"
   },
   {
    "input": "http://\u4e3f.test/x",
    "ok": true,
    "url": "http://\u4e3f.test/x",
    "host": "\u4e3f.test",
-   "note": "D-SINK-136 (2026-12-19): U+4E3F, a CJK ideograph that looks like a slash: accepted by the class, open as D-SINK-142"
+   "note": "accepted: an Allowed member in a label with no ASCII letter or digit (D-SINK-144)"
   },
   {
    "input": "http://B\u00dcCHER.test/x",
@@ -5978,6 +5978,255 @@
    "why": "letter",
    "fix": "xn",
    "note": "D-SINK-136 (2026-12-19): a lone surrogate in the host: no code point of the class (the model's walk reads a valid pair as one code point and a lone one as none)"
+  },
+  {
+   "input": "http://cdn.example.test\u30ceusertoken/passtoken/live.m3u",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): the credential shape, KATAKANA LETTER NO (U+30CE) drawn as the first `/`: the A-label the first hop would ask carries the user name and password in clear (J241, J242)"
+  },
+  {
+   "input": "http://cdn.example.test\u30ceusertoken\u30cepasstoken\u30celive.m3u",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): the credential shape, U+30CE in every slash's place"
+  },
+  {
+   "input": "http://cdn.example.test\u4e3fusertoken\u4e3fpasstoken\u4e3flive.m3u",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): the credential shape, U+4E3F, an Allowed CJK ideograph drawn as `/`, in every slash's place"
+  },
+  {
+   "input": "http://cdn.example.test\u2cc6usertoken\u2cc6passtoken\u2cc6live.m3u",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): the credential shape, U+2CC6, a Restricted Coptic letter drawn as `/`, in every slash's place"
+  },
+  {
+   "input": "http://cdn.example.test\u2cc7usertoken\u2cc7passtoken\u2cc7live.m3u",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): the credential shape, U+2CC7, its small form, in every slash's place"
+  },
+  {
+   "input": "http://cdn.example.test\u09038080/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): DEVANAGARI SIGN VISARGA (U+0903), Allowed and drawn as `:`, in a run holding ASCII: refused"
+  },
+  {
+   "input": "http://\u4f8b.\u30c6\u30b9\u30c8\u30ceusertoken/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): an IDN top-level label in which U+30CE stands beside ASCII letters"
+  },
+  {
+   "input": "http://\u4f8b.\u30c6\u30b9\u30c8\u30ce\u30e6\u30fc\u30b6/x",
+   "ok": true,
+   "url": "http://\u4f8b.\u30c6\u30b9\u30c8\u30ce\u30e6\u30fc\u30b6/x",
+   "host": "\u4f8b.\u30c6\u30b9\u30c8\u30ce\u30e6\u30fc\u30b6",
+   "note": "D-SINK-142 (2026-12-20): accepted: U+30CE in a run of kana alone, no ASCII letter or digit (D-SINK-144)"
+  },
+  {
+   "input": "http://\u4f8b.\u30c6\u30b9\u30c8\u2cc7\u30e6\u30fc\u30b6/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): the same with U+2CC7, Restricted, which is refused in any host"
+  },
+  {
+   "input": "http://cdn.example.test-\u30ce-usertoken/x",
+   "ok": true,
+   "url": "http://cdn.example.test-\u30ce-usertoken/x",
+   "host": "cdn.example.test-\u30ce-usertoken",
+   "note": "D-SINK-142 (2026-12-20): accepted: `-` ends a run (J242), so U+30CE stands in a run of its own; no single delimiter's substitution writes `-<U+30CE>-` (D-SINK-144)"
+  },
+  {
+   "input": "http://\u30c6\u30af\u30ce-2020.jp/x",
+   "ok": true,
+   "url": "http://\u30c6\u30af\u30ce-2020.jp/x",
+   "host": "\u30c6\u30af\u30ce-2020.jp",
+   "note": "D-SINK-142 (2026-12-20): accepted: a Japanese name and a number joined by `-`, which ends the run (J242)"
+  },
+  {
+   "input": "http://\u30ab\u30b8\u30ce-online.jp/x",
+   "ok": true,
+   "url": "http://\u30ab\u30b8\u30ce-online.jp/x",
+   "host": "\u30ab\u30b8\u30ce-online.jp",
+   "note": "D-SINK-142 (2026-12-20): accepted: kana and an ASCII word joined by `-` (J242)"
+  },
+  {
+   "input": "http://tokyo-\u30d4\u30a2\u30ce.jp/x",
+   "ok": true,
+   "url": "http://tokyo-\u30d4\u30a2\u30ce.jp/x",
+   "host": "tokyo-\u30d4\u30a2\u30ce.jp",
+   "note": "D-SINK-142 (2026-12-20): accepted: an ASCII word and kana joined by `-` (J242)"
+  },
+  {
+   "input": "http://cdn.example.test\u0301\u30ce\u0301usertoken/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): combining marks stay inside a run: refused"
+  },
+  {
+   "input": "http://cdn.example.test\u30ce_usertoken/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): `_` stays inside a run: refused"
+  },
+  {
+   "input": "http://\u30d4\u30a2\u30ce.test/x",
+   "ok": true,
+   "url": "http://\u30d4\u30a2\u30ce.test/x",
+   "host": "\u30d4\u30a2\u30ce.test",
+   "note": "D-SINK-142 (2026-12-20): accepted: a Japanese word ending in U+30CE, with no ASCII in its run"
+  },
+  {
+   "input": "http://\u4f8b.\u30d4\u30a2\u30ce/x",
+   "ok": true,
+   "url": "http://\u4f8b.\u30d4\u30a2\u30ce/x",
+   "host": "\u4f8b.\u30d4\u30a2\u30ce",
+   "note": "D-SINK-142 (2026-12-20): accepted: the same word as an IDN top-level label"
+  },
+  {
+   "input": "http://\u4f8b.\u30d4\u30a2\u30ce:8080/x",
+   "ok": true,
+   "url": "http://\u4f8b.\u30d4\u30a2\u30ce:8080/x",
+   "host": "\u4f8b.\u30d4\u30a2\u30ce",
+   "note": "D-SINK-142 (2026-12-20): accepted: and with a port, whose colon ends the run"
+  },
+  {
+   "input": "http://\u30ce\u30fc\u30c82.test/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): a kana word followed by an ASCII digit in one run: refused"
+  },
+  {
+   "input": "http://i\u30ce\u30fc\u30c9.jp/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): an ASCII letter before the kana in one run: refused; its A-label is the repair"
+  },
+  {
+   "input": "http://xn--i-nguo8p.jp/x",
+   "ok": true,
+   "url": "http://xn--i-nguo8p.jp/x",
+   "host": "xn--i-nguo8p.jp",
+   "note": "D-SINK-142 (2026-12-20): accepted: the same name typed as its A-label (D-SINK-144)"
+  },
+  {
+   "input": "http://\u0928\u092e\u0903.\u092d\u093e\u0930\u0924/x",
+   "ok": true,
+   "url": "http://\u0928\u092e\u0903.\u092d\u093e\u0930\u0924/x",
+   "host": "\u0928\u092e\u0903.\u092d\u093e\u0930\u0924",
+   "note": "D-SINK-142 (2026-12-20): accepted: Hindi, its visarga in a Devanagari run"
+  },
+  {
+   "input": "http://\u0928\u092e\u09031.test/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): Hindi followed by an ASCII digit in one run: refused"
+  },
+  {
+   "input": "http://\u0915\u0966\u0903.test/x",
+   "ok": true,
+   "url": "http://\u0915\u0966\u0903.test/x",
+   "host": "\u0915\u0966\u0903.test",
+   "note": "D-SINK-142 (2026-12-20): accepted: a Devanagari digit is no ASCII digit (mutant M13)"
+  },
+  {
+   "input": "http://\u13a0\u13ae\u13a1.test/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): CHEROKEE LETTER HE (U+13AE), Restricted and drawn as `?`: refused in any host"
+  },
+  {
+   "input": "http://a\u0294a.test/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): LATIN LETTER GLOTTAL STOP (U+0294), Restricted and drawn as `?`"
+  },
+  {
+   "input": "http://CDN\u30ceX.jp/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): capitals in the run: refused"
+  },
+  {
+   "input": "http://cdn.test\u30ce\u2215x/y",
+   "ok": false,
+   "code": "invalid",
+   "why": "letter",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): a division slash too: `letter`, asked first, decides the sentence"
+  },
+  {
+   "input": "http://qq\u30ceq:zz#zz@cdn.test/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "encode",
+   "note": "D-SINK-142 (2026-12-20): a user name cut at `#`: `alike` before the port (J218's order), with the encoding sentence"
+  },
+  {
+   "input": "http://cdn.test\u4e36user/x",
+   "ok": true,
+   "url": "http://cdn.test\u4e36user/x",
+   "host": "cdn.test\u4e36user",
+   "note": "D-SINK-142 (2026-12-20): accepted: U+4E36 is drawn as `\\`, which is no host delimiter"
+  },
+  {
+   "input": "http://cdn.test\ua718user/x",
+   "ok": true,
+   "url": "http://cdn.test\ua718user/x",
+   "host": "cdn.test\ua718user",
+   "note": "D-SINK-142 (2026-12-20): accepted: U+A718's skeleton is no delimiter, though a reader may see one (D-SINK-144)"
+  },
+  {
+   "input": "http://cdn.test\u02causer/x",
+   "ok": true,
+   "url": "http://cdn.test\u02causer/x",
+   "host": "cdn.test\u02causer",
+   "note": "D-SINK-142 (2026-12-20): accepted: U+02CA, likewise (D-SINK-144)"
+  },
+  {
+   "input": "http://cdn.test\u30fbuser/x",
+   "ok": true,
+   "url": "http://cdn.test\u30fbuser/x",
+   "host": "cdn.test\u30fbuser",
+   "note": "D-SINK-142 (2026-12-20): accepted: KATAKANA MIDDLE DOT, RFC 5892's CONTEXTO rule unapplied (D-SINK-145)"
   }
  ],
  "connection": [
@@ -6154,6 +6403,18 @@
    "withPort": false,
    "refused": false,
    "note": "D-SINK-136 (2026-12-19): Korean syllables pass: the class is asked as written, never of the NFKD fold (J193, mutant M8)"
+  },
+  {
+   "host": "cdn\u30cex.test:8080",
+   "withPort": true,
+   "refused": true,
+   "note": "D-SINK-142 (2026-12-20): U+30CE beside ASCII, with a port: refused at the connection"
+  },
+  {
+   "host": "\u4f8b.\u30d4\u30a2\u30ce:8080",
+   "withPort": true,
+   "refused": false,
+   "note": "D-SINK-142 (2026-12-20): the port's colon ends the run, so the kana label passes with its port (mutant M4)"
   }
  ],
  "stateReaders": [
@@ -6342,6 +6603,17 @@
    "url": "http://xn--i-7iq.ws/get.php",
    "as": "valid",
    "note": "D-SINK-136 (2026-12-19): the repair: the same name typed as its A-label is usable"
+  },
+  {
+   "url": "http://cdn.example.test\u30ceusertoken/x.m3u",
+   "as": "repair",
+   "note": "D-SINK-142 (2026-12-20): a stored source whose host the letter rule now refuses is kept for repair (D-SRC-78)"
+  },
+  {
+   "url": "http://cdn-alike.test/x.m3u",
+   "epgUrl": "http://epg.test\u30cea/g.xml",
+   "as": "valid",
+   "note": "D-SINK-142 (2026-12-20): a usable source whose guide address the rule now refuses: the source stays usable, the guide kept beside it"
   }
  ],
  "streams": [
@@ -6356,7 +6628,8 @@
   "rtmp://i\u2764.ws/live/x",
   "srt://cdn.test\u2215a:9000",
   "rtmp://cdn.test\ue000a/live",
-  "rtsp://cam\u0338user.test:554/live"
+  "rtsp://cam\u0338user.test:554/live",
+  "rtsp://cam\u30cex.test:554/live"
  ],
  "atoms": {
   "schemes": [
@@ -7069,17 +7342,23 @@
  "letterSweep": [
   {
    "shape": "http://cdn.test{c}q/x",
-   "accepted": 139832,
-   "sha256": "a95f766509092b75e5ea2c32a4a6c9d302543faad9b1f164cb2fdc7f69e5cb6c"
+   "accepted": 139820,
+   "sha256": "77e5ab26dafe19467e5ced2fd90e4f6e548580644a7448ddfd16378782850d11"
   },
   {
    "shape": "http://qqqqqq:zzzzzz@cdn{c}x.test:8080/get.php",
-   "accepted": 139832,
-   "sha256": "a95f766509092b75e5ea2c32a4a6c9d302543faad9b1f164cb2fdc7f69e5cb6c"
+   "accepted": 139820,
+   "sha256": "77e5ab26dafe19467e5ced2fd90e4f6e548580644a7448ddfd16378782850d11"
+  },
+  {
+   "shape": "http://cdn.\u30c6{c}\u30c6.test/x",
+   "accepted": 139824,
+   "sha256": "2a5defe2f30c99086d53d6428765169201113bda55bc656a20ac4c7857b1ec20"
   }
  ],
  "streamsAccepted": [
   "rtsp://\u043a\u0430\u043c.test:554/live",
-  "rtsp://\ud55c\uad6d.test:554/live"
+  "rtsp://\ud55c\uad6d.test:554/live",
+  "rtsp://\u4f8b.\u30d4\u30a2\u30ce:554/live"
  ]
 }

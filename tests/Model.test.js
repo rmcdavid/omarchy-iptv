@@ -10281,6 +10281,17 @@ const GRAMMAR_NFKC = grammarRanges(GRAMMAR.tables.nfkcRanges)
 // idna codec writes as another name by its case folding, which the python
 // suite recomputes from nameprep (node has none).
 const GRAMMAR_CASEFOLD = grammarRanges(GRAMMAR.tables.caseFoldRanges || [])
+// D-SINK-142 and D-SINK-140 (2026-12-20, the look-alike round; the lead's
+// calls J241 to J248 under the owner's standing authority of 2026-11-09): the
+// delimiter look-alike tables, which scripts/check-delimiter-alikes.py holds
+// to the system ICU. The model's copies are private to their part (J254), so
+// they are held here by behaviour: the host sweep below, the letterSweep
+// shapes and the label vectors (tests/fixtures/delimiter-alike-labels.json).
+const ALIKES = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/delimiter-alikes.json"), "utf8"))
+const GRAMMAR_ALIKES = new Set(ALIKES.host.map(row => parseInt(row[0], 16)))
+checkCall("D-SINK-142 (J248): Model.SLASH_ALIKE_CODES, which the free text's URL-mark reader reads as slashes, is the fixture's slash list, which the guard holds to ICU (the non-letters of the Basic Multilingual Plane whose skeleton is exactly /, with every code point whose NFKD is /)",
+  () => [(Model.SLASH_ALIKE_CODES || []).map(c => c.toString(16).toUpperCase().padStart(4, "0")), GRAMMAR_ALIKES.size],
+  [ALIKES.slashAlikes, 12])
 checkCall("D-SINK-119: HOST_NFKC_RANGES is node's NFKC, code point by code point -- every code point whose NFKC form is not itself -- and the shared fixture's table, which holds U+A7F1 beyond Python's Unicode", () => {
   const ranges = Model.HOST_NFKC_RANGES || []
   const listed = new Set()
@@ -10376,7 +10387,9 @@ checkCall("D-SINK-86, D-SINK-88, D-SINK-92, D-SINK-116, D-SINK-117, D-SINK-136: 
     // writes as another name.
     const nonLetter = c >= 0x80 && !letters.has(c)
     if (nonLetter) nonLetters++
-    const want = refusedChar(ch) || folded || GRAMMAR_NFKC.has(c) || GRAMMAR_CASEFOLD.has(c) || nonLetter
+    // D-SINK-142 (2026-12-20; J241, J242): and the twelve letters drawn as a
+    // host delimiter, here in a run holding the ASCII `h`.
+    const want = refusedChar(ch) || folded || GRAMMAR_NFKC.has(c) || GRAMMAR_CASEFOLD.has(c) || nonLetter || GRAMMAR_ALIKES.has(c)
     if (Model.hostNameRefused("h" + ch + ".test") !== want) wrong.push(c.toString(16))
   }
   // 286, the count test_host_names takes in Python's NFKD: the code points
@@ -10474,13 +10487,29 @@ checkCall("D-SINK-136 (J200, J225, the critique's K4 and K9): a letter refusal s
 }, [true, GRAMMAR.vectors.filter(c => c.why === "letter" && c.fix).map(c => [c.input.slice(0, 50),
   "The host holds a character that is not a letter, a mark or a digit. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
     : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")])])
+// [2026-12-20, D-SINK-142 (J245): and the five credential-shape vectors whose
+// slashes are letters drawn as `/`, refused as `alike`. Red on cbe1afa1.]
 checkCall("D-SINK-136 (J225): every credential-shape vector's refusal names the delimiter its look-alike stands for and says to type it, so following the advice cannot put the user name and password into an A-label", () => {
-  const rows = GRAMMAR.vectors.filter(c => /^D-SINK-136 \(2026-12-19\): the credential shape/.test(c.note || ""))
+  const rows = GRAMMAR.vectors.filter(c => /^D-SINK-136 \(2026-12-19\): the credential shape|^D-SINK-142 \(2026-12-20\): the credential shape/.test(c.note || ""))
   return [rows.length, rows.map(c => {
     const m = Model.validateSourceUrl(c.input).message
     return [c.input.slice(0, 30), m.indexOf("stands for /,") !== -1, m.indexOf("type that character itself") !== -1, /usertoken|passtoken|cdn/.test(m)]
   })]
-}, [5, GRAMMAR.vectors.filter(c => /^D-SINK-136 \(2026-12-19\): the credential shape/.test(c.note || "")).map(c => [c.input.slice(0, 30), true, true, false])])
+}, [10, GRAMMAR.vectors.filter(c => /^D-SINK-136 \(2026-12-19\): the credential shape|^D-SINK-142 \(2026-12-20\): the credential shape/.test(c.note || "")).map(c => [c.input.slice(0, 30), true, true, false])])
+// D-SINK-142 (2026-12-20; the lead's call J245 under the owner's standing
+// authority of 2026-11-09): `alike` says its own sentence, pinned by the
+// literal, then the fix J225 chooses; and the sentence and the xn-- fix name
+// every delimiter the host table holds. Red on cbe1afa1, which has no alike.
+checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the encoding sentence where the host read is a user name cut at ? or #, and otherwise the xn-- one; both name every delimiter the host table holds, and neither names a host", () => {
+  const rows = GRAMMAR.vectors.filter(c => c.why === "alike")
+  const held = [...new Set(ALIKES.host.map(r => r[1]).join(""))].sort()
+  const sentence = Model.sourceErrorMessage("url_alike")
+  const xn = "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form."
+  return [rows.length, [...new Set(rows.map(c => c.fix))].sort(), rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
+    held, held.filter(ch => sentence.indexOf(ch) === -1), held.filter(ch => xn.indexOf(ch) === -1)]
+}, [17, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
+  "The host holds a letter that looks like /, ? or :. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
+    : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")]), ["/", ":", "?"], [], []])
 checkCall("D-SINK-136: the shared fixture's connection rows for the class, with no port, read in Model.hostNameRefused as in the helper's host_name_refused (a Korean name passes: the class is asked as written, never of the NFKD fold, J193)", () =>
   GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, Model.hostNameRefused(c.host)]),
   GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, c.refused]))

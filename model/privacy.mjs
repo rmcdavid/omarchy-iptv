@@ -716,7 +716,9 @@ function labelAfterScheme(label) {
 // text printed the username and the password in every sink that runs it. The
 // credentials are tokens of the whole text, across its URLs, shaped `a:b@c`
 // (tokenCredential), withheld whole, where a `user:pass@host` with no scheme
-// went out whole.
+// went out whole. [2026-12-20: a `:` drawn by another code point (U+2236,
+// U+FF1A, U+02D0, U+A789, U+0903) is no `:` to this arm, so such a token
+// prints whole, in both mirrors (D-SINK-143, open).]
 // What follows is the history of the URL arm, whose host rule is unchanged.
 //
 // F-SINK-11. The scan is ANCHORED ON the slashes of a mark (it was `://`
@@ -945,10 +947,19 @@ function isLetterCode(c) {
 //
 // The slash look-alikes a provider's text draws as `/`: each reads as a
 // slash, and the host a redactor prints is cut at the first of them
-// (runHostParts). The helper's SLASH_ALIKE_CHARS is the mirror. U+30CE,
-// U+4E3F and U+2CC6 are left out: they are common letters, which a host
-// name may hold (D-SINK-136's letter class keeps them); whether a letter
-// that looks like a delimiter is refused is D-SINK-142, open (J198).
+// (runHostParts). The helper's SLASH_ALIKE_CHARS is the mirror.
+// [2026-12-20, D-SINK-142 and D-SINK-140 (the lead's call J248): the list is
+// held at gate time to the code points of the Basic Multilingual Plane
+// outside the letter class whose UTS #39 skeleton is exactly `/`, with every
+// code point whose NFKD is `/` (the delimiter look-alike guard, on the dev
+// branch). U+1D23A is left out: this reader reads code units, where a
+// surrogate is FILLER, and free text withholds a host holding it already.
+// The letters drawn as `/` (U+2CC6, U+2CC7, U+30CE, U+4E3F) stay out: a host
+// holding one beside ASCII is refused now, so free text withholds it, and a
+// cut at one would misname a real name, `<U+30D4><U+30A2><U+30CE>.jp` as
+// `<U+30D4><U+30A2>`. A code point drawn as two or three slashes, or as a
+// slash with a mark (U+2AFD, U+2AFB, U+29F6), is not read as one (J247,
+// D-SINK-147, open).]
 var SLASH_ALIKE_CODES = [0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27cb, 0x29f8, 0x2f03, 0x3033, 0x31d3, 0xff0f]
 // Whether a text holds one, natively: one character class built from the
 // list, never global (no lastIndex), so it is asked with test() alone.

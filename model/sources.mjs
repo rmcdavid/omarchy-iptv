@@ -310,6 +310,11 @@ function sourceErrorMessage(code, opts) {
     // own sentence, not the fold's; validateSourceUrl appends the encoding
     // sentence or the xn-- one (neither names a host).
     url_letter: "The host holds a character that is not a letter, a mark or a digit",
+    // D-SINK-142 (2026-12-20; the lead's call J245 under the owner's
+    // standing authority of 2026-11-09): `alike`, a host name holding a
+    // letter that looks like a host delimiter; validateSourceUrl appends the
+    // same fix as `letter`'s.
+    url_alike: "The host holds a letter that looks like /, ? or :",
     user_control: innerCharSentence("username", false),
     pass_control: innerCharSentence("password", false),
     relative_path: "Use an absolute path (starts with /, not ~)",
@@ -898,6 +903,12 @@ var AUTHORITY_MESSAGE_CODES = { fold_host: "url_fold_host", fold_userinfo: "url_
 // the host, and the fetch handed the resolver an A-label holding their
 // letters. Asked of the name as written only: the NFKD fold writes a Hangul
 // syllable as Old Hangul jamo, which the class refuses.
+//
+// D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to
+// J245 under the owner's standing authority of 2026-11-09): and no letter
+// that looks like `/`, `?` or `:` where it would let a user name and
+// password ride into the name (hostHoldsDelimiterAlike, after the letter
+// class, as the helper's host_name_refused asks it).
 var NON_ASCII_RE = /[^\x00-\x7f]/
 function hostNameRefused(host) {
   var s = str(host)
@@ -908,6 +919,9 @@ function hostNameRefused(host) {
   // (HOST_LETTER_RANGES), asked of the name as written and never of its
   // NFKD fold, which writes a Hangul syllable as Old Hangul jamo.
   if (hostHoldsNonLetter(s)) return true
+  // D-SINK-142: a letter that looks like a host delimiter, refused anywhere
+  // (Restricted) or in a run holding an ASCII letter or digit (Allowed).
+  if (hostHoldsDelimiterAlike(s)) return true
   // D-SINK-119: a look-alike of the name its NFKC form spells.
   if (hostHoldsNfkcChange(s)) return true
   // D-SINK-119, the owner's decision of 2026-11-17: a name the helper's
@@ -916,6 +930,86 @@ function hostNameRefused(host) {
   if (hostHoldsCaseFold(s)) return true
   var folded = s.normalize("NFKD")
   return folded !== s && hostNameRefusedAsWritten(folded)
+}
+
+// D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to
+// J245 under the owner's standing authority of 2026-11-09): the letters
+// that look like a host delimiter. HOST_LETTER_RANGES keeps every letter,
+// and a few are drawn as `/`, `?` or `:` -- KATAKANA LETTER NO (U+30CE) as
+// `/` -- so `http://cdn.example.test<U+30CE>usertoken<U+30CE>passtoken/x`
+// validated, and the first hop handed the resolver an A-label whose ASCII
+// letters are the user name and the password. Which code point looks like
+// a delimiter is UTS #39's confusables skeleton, data neither engine
+// carries, so the table is literal, [code, mode]: the code points of the
+// letter class whose skeleton, its nonspacing marks removed, is a string of
+// host delimiters (`/ ? # @ : [ ]`), computed from the system ICU and held
+// to it at gate time (the delimiter look-alike guard, on the dev branch).
+// Mode 1, Restricted by UTS #39's Identifier_Status, is refused in any host
+// name; mode 2, Allowed (U+0903, U+0A83, U+30CE, U+4E3F), in a run that
+// holds an ASCII letter or digit (alikeRunBreak says what ends a run). So
+// a Japanese name such as `<U+30D4><U+30A2><U+30CE>.jp` is kept, and a
+// name mixing ASCII and one of them in one run is refused: its real form
+// is its A-label, which the refusal names. The helper's
+// HOST_DELIMITER_ALIKES is the same table.
+var HOST_DELIMITER_ALIKES = [
+  [0x0241, 1], [0x0294, 1], [0x02d0, 1], [0x0903, 2], [0x097d, 1], [0x0a83, 2], [0x13ae, 1], [0x2cc6, 1],
+  [0x2cc7, 1], [0x30ce, 2], [0x4e3f, 2], [0xa4fd, 1]]
+// One character class of the table's code points (all in the Basic
+// Multilingual Plane), never global (no lastIndex), so it is asked with
+// search() alone.
+var HOST_ALIKE_RE = new RegExp("[" + HOST_DELIMITER_ALIKES.map(function (row) { return String.fromCharCode(row[0]) }).join("") + "]")
+
+// J242: what ends a run, for the host rule and the label fold alike: an
+// ASCII character other than 0-9, A-Z, a-z and _. No code unit at or above
+// U+0080 ends one, a surrogate included, so a mark or a letter of any script
+// stays inside it, and `.`, `-` and `:` end it (a port is never in a run).
+function alikeRunBreak(c) {
+  return c < 0x80 && !((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x5f)
+}
+
+function isAsciiAlnumCode(c) {
+  return (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a)
+}
+
+// The run code unit i stands in: [the index after its end, whether it holds
+// an ASCII letter or digit]. One walk each way from i.
+function alikeRun(s, i) {
+  var held = false
+  for (var a = i - 1; a >= 0 && !alikeRunBreak(s.charCodeAt(a)); a--) {
+    if (isAsciiAlnumCode(s.charCodeAt(a))) held = true
+  }
+  var b = i + 1
+  for (; b < s.length && !alikeRunBreak(s.charCodeAt(b)); b++) {
+    if (isAsciiAlnumCode(s.charCodeAt(b))) held = true
+  }
+  return [b, held]
+}
+
+function hostAlikeMode(c) {
+  for (var i = 0; i < HOST_DELIMITER_ALIKES.length; i++) {
+    if (HOST_DELIMITER_ALIKES[i][0] === c) return HOST_DELIMITER_ALIKES[i][1]
+  }
+  return 0
+}
+
+// J244: whether `host` (no port) holds a mode 1 member anywhere, or a mode 2
+// member in a run that holds an ASCII letter or digit. One scan from the
+// first member; each run is walked once, so linear. An ASCII name holds
+// none.
+function hostHoldsDelimiterAlike(host) {
+  var s = str(host)
+  var first = s.search(HOST_ALIKE_RE)
+  if (first === -1) return false
+  var done = -1
+  for (var i = first; i < s.length; i++) {
+    var mode = hostAlikeMode(s.charCodeAt(i))
+    if (mode === 1) return true
+    if (mode !== 2 || i < done) continue
+    var run = alikeRun(s, i)
+    if (run[1]) return true
+    done = run[0]
+  }
+  return false
 }
 
 // D-SINK-129 (2026-12-12): is `host` (no port) an IPv4 literal, in any
@@ -1371,9 +1465,12 @@ function validateSourceUrl(text, opts) {
     // name cut at `?` or `#` (urlHostWithheld), the encoding sentence;
     // otherwise XN_SENTENCE: a delimiter's look-alike typed as itself, else
     // the name in its xn-- form (J225).
-    if (read.why === "letter") {
+    // D-SINK-142 (2026-12-20; the lead's call J245): an `alike` refusal says
+    // its own sentence and then the same fix, chosen the same way.
+    if (read.why === "letter" || read.why === "alike") {
       var lettered = fail("invalid")
-      lettered.message = sourceErrorMessage("url_letter", { field: field }) + ". " + (urlHostWithheld(s) ? ENCODE_SENTENCE : XN_SENTENCE)
+      lettered.message = sourceErrorMessage(read.why === "alike" ? "url_alike" : "url_letter", { field: field }) + ". " +
+        (urlHostWithheld(s) ? ENCODE_SENTENCE : XN_SENTENCE)
       return lettered
     }
     if (Object.prototype.hasOwnProperty.call(AUTHORITY_MESSAGE_CODES, read.why)) {
@@ -1412,9 +1509,11 @@ function validateSourceUrl(text, opts) {
 // its leading zeros ("" for none), `tail` from the first `/`, `?` or `#`
 // on; `why` one of "char", "fold_host", "fold_userinfo", "bracket",
 // "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host",
-// "letter", "empty", "port_text", "port_range" when not ok ("letter" since
-// D-SINK-136: a host name past ASCII holding a code point that is no letter,
-// mark or digit of HOST_LETTER_RANGES; J229 (1)). The helper's read_authority
+// "letter", "alike", "empty", "port_text", "port_range" when not ok ("letter"
+// since D-SINK-136: a host name past ASCII holding a code point that is no
+// letter, mark or digit of HOST_LETTER_RANGES; J229 (1); "alike" since
+// D-SINK-142: one holding a letter hostHoldsDelimiterAlike refuses, J243).
+// The helper's read_authority
 // is the same reading, held to it by the shared source-urls and host-grammar
 // fixtures.
 // It refuses what the helper's URL library refuses to read, which both
@@ -1481,6 +1580,11 @@ function readAuthority(body) {
     // both, and hostNameRefused refuses it too: the sentence, never the
     // verdict.
     if (NON_ASCII_RE.test(host) && hostHoldsNonLetter(host)) return refused("letter")
+    // D-SINK-142 (2026-12-20; the lead's call J243): a name holding a letter
+    // that looks like a host delimiter says so (`alike`, its own sentence);
+    // asked after letter, as the helper's read_authority asks it, and
+    // hostNameRefused refuses it too: the sentence, never the verdict.
+    if (NON_ASCII_RE.test(host) && hostHoldsDelimiterAlike(host)) return refused("alike")
     // D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
     // hostNameRefused refuses too: the sentence, never the verdict.
     if (literalBeforeDot(host)) return refused("literal_dot")
@@ -3869,40 +3973,42 @@ export {
   hostHoldsNfkcChange, HOST_CASE_FOLD_RANGES, isHostCaseFoldCode,
   hostHoldsCaseFold, HOST_LETTER_RANGES, isHostLetterCode, hostHoldsNonLetter,
   DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE, hostNameRefused,
-  literalBeforeDot, hostNameRefusedAsWritten, cutQueryAndFragment,
-  ENCODE_SENTENCE, XN_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD,
-  HOST_REDACTED, runHostParts, urlHostWithheld, sourceUrlWarning,
-  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
-  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, UNSAFE_PATH_ROOTS,
-  pathUnderUnsafeRoot, validateSourceUrl, readAuthority, normalizeSourceUrl,
-  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
-  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
-  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
-  ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
-  urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
-  FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
-  fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
-  EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
-  epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
-  epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
-  findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
-  cutHostParams, hostPortOf, hostPortOfRead, deriveLabel, labelKey,
-  labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd, labelKeySetsTake,
-  uniqueLabelOver, defaultSourceLabel, validateLabel, selfStoredLabel,
-  labelReadTaken, maskQuery, maskUrl, accessibleStars,
-  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
-  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
-  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
-  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
-  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
-  labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
-  labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
-  labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
-  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, LABEL_ESCAPE_RE,
-  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelTokenHost,
-  labelHeadIsAuthority, labelLooseName, labelTokenAuthority, encodeQueryValue,
-  xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
-  formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
+  HOST_DELIMITER_ALIKES, HOST_ALIKE_RE, alikeRunBreak, isAsciiAlnumCode,
+  alikeRun, hostAlikeMode, hostHoldsDelimiterAlike, literalBeforeDot,
+  hostNameRefusedAsWritten, cutQueryAndFragment, ENCODE_SENTENCE, XN_SENTENCE,
+  WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD, HOST_REDACTED, runHostParts,
+  urlHostWithheld, sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP,
+  plainHttpLine, formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA,
+  lowerHost, UNSAFE_PATH_ROOTS, pathUnderUnsafeRoot, validateSourceUrl,
+  readAuthority, normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4,
+  IPV4_PART_RE, IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal,
+  parseIpv6Groups, ipLiteral, ipv4Class, ipv6Class, hostClass, hostKey,
+  HINT_LIST_RE, hintFirstEntry, ABSORBED_URL_RE, absorbedAttribute,
+  dotlessHost, URL_DEFAULT_PORTS, urlPortOf, onThisMachine, ownHostMatch,
+  typedHttpHost, FETCH_ORIGIN_ENV, FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV,
+  FETCH_HOME_PORT_ENV, fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER,
+  EPG_ORIGIN_PLAYLIST, EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL,
+  EPG_HINT_HOST_MAX, epgHintVerdict, epgHintUrl, resolveEpgUrl,
+  epgHintRowState, EPG_HINT_NOTICE, epgOriginNotice, isUrlField, sourceKey,
+  isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
+  randomSourceKey, sourceCacheDir, cutHostParams, hostPortOf, hostPortOfRead,
+  deriveLabel, labelKey, labelTaken, uniqueLabel, labelKeySets,
+  labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver, defaultSourceLabel,
+  validateLabel, selfStoredLabel, labelReadTaken, maskQuery, maskUrl,
+  accessibleStars, hasAddressLineTerminator, hostPortSplit,
+  isZonelessIpv6Literal, ADDRESS_NAME_RE, addressAccessibleHost,
+  LABEL_NAME_RE, labelHost, isDottedQuad, addressAuthoritySplit,
+  addressAtAfterAuthority, sourceHostWithheld, sourceShownHost,
+  addressAuthorityParts, addressAccessibleValue, labelSinkText,
+  labelReadsAsAddress, labelHoldsField, labelMayCarryCredential,
+  labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL, labelCore,
+  labelTokenReadsAsAddress, LABEL_SCHEME_RE, labelShapeReadsAsAddress,
+  labelSlashAuthority, labelSchemeSlash, labelUserinfoAt, labelHostPath,
+  labelQueryParam, labelFold, LABEL_ESCAPE_RE, LABEL_ENTITY_NAMES,
+  labelDecode, labelFoldNfkd, labelTokenHost, labelHeadIsAuthority,
+  labelLooseName, labelTokenAuthority, encodeQueryValue, xtreamUrls,
+  validateXtream, pluralGroups, countsLine, sameDay, formatLastUsed,
+  formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
   EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
   REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
   REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,

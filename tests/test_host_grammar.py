@@ -52,6 +52,9 @@ CASEFOLD = json.loads((ROOT / "tests" / "fixtures" / "casefold-diff.json").read_
 # address holding one is compared by its verdict, not its spelling.
 LOWERING_DIFF = frozenset(int(code[2:], 16) for code in CASEFOLD["diff"])
 TABLES = FIXTURE["tables"]
+# D-SINK-142 and D-SINK-140 (2026-12-20): the delimiter look-alike tables,
+# which scripts/check-delimiter-alikes.py holds to the system ICU.
+ALIKES = json.loads((ROOT / "tests" / "fixtures" / "delimiter-alikes.json").read_text(encoding="ascii"))
 
 
 def codes(hex_list):
@@ -77,10 +80,11 @@ class TablesTest(unittest.TestCase):
                           len(TABLES["b1"])), (19, 26, 301, 27))
         kinds = {c.get("why") for c in FIXTURE["vectors"] if not c["ok"]}
         self.assertTrue({"fold_host", "fold_userinfo", "bracket", "literal", "host", "port_text", "port_range",
-                         "case_fold", "literal_dot", "letter"} <= kinds)
+                         "case_fold", "literal_dot", "letter", "alike"} <= kinds)
         # D-SINK-136 (2026-12-19): six stream rows more (the class's).
+        # [2026-12-20, D-SINK-142: and one more, a letter drawn as `/`.]
         self.assertEqual((len(TABLES["caseFoldRanges"]), len(expand(TABLES["caseFoldRanges"])), len(FIXTURE["streams"])),
-                         (14, 67, 12))
+                         (14, 67, 13))
         self.assertGreaterEqual(sum(1 for c in FIXTURE["vectors"] if c["ok"]), 10)
         self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["as"] == "valid"), 5)
         self.assertGreaterEqual(sum(1 for c in FIXTURE["stateReaders"] if c["as"] == "repair"), 5)
@@ -345,7 +349,14 @@ class LetterClassTest(unittest.TestCase):
         refused by the case-fold table (the owner's decision of 2026-11-17);
         and the 20 overlay marks (J198). Node's Unicode 17.0 letters are
         unassigned here and refused by both mirrors (J194), so they are no
-        difference."""
+        difference.
+
+        [2026-12-20, D-SINK-142 (the lead's calls J241, J242 and J256 under
+        the owner's standing authority of 2026-11-09): the twelve delimiter
+        look-alikes are refused in this shape, whose run holds ASCII. Two of
+        them, U+0241 and U+2CC6, are case-unstable, so `extra` is 1,323; the
+        other ten are PVALID and join `missing`, listed by code. Red on
+        cbe1afa1, which accepts all twelve.]"""
         rfc = TABLES["rfc5892"]
         exceptions = {int(code, 16): prop for code, prop in rfc["exceptions"].items()}
         blocks = expand(rfc["ignorableBlocks"]) | expand(rfc["oldHangulJamo"])
@@ -355,12 +366,23 @@ class LetterClassTest(unittest.TestCase):
         extra, missing = self.accepted - valid, valid - self.accepted
         unstable = [hex(c) for c in sorted(extra) if unicodedata.normalize("NFKC", chr(c)) != chr(c)
                     or chr(c).casefold() == chr(c)]
+        alikes = {0x0294, 0x02D0, 0x0903, 0x097D, 0x0A83, 0x13AE, 0x2CC7, 0x30CE, 0x4E3F, 0xA4FD}
         self.assertEqual((len(extra), unstable, sorted(missing)),
-                         (1325, [], sorted({0xDF, 0x3C2} | codes(TABLES["overlayMarks"]))))
+                         (1323, [], sorted({0xDF, 0x3C2} | codes(TABLES["overlayMarks"]) | alikes)))
 
     def test_h4_the_accepted_set_is_the_one_node_finds(self):
-        sweep = FIXTURE["letterSweep"][0]
-        self.assertEqual((len(self.accepted), sweep_digest(self.accepted)), (sweep["accepted"], sweep["sha256"]))
+        """[2026-12-20, D-SINK-142 (J256): in every letterSweep shape, as the
+        node suite's check maps them; the third, whose run holds kana and no
+        ASCII, admits the four Allowed look-alikes the other two refuse, so
+        the mode is held over every code point. Red on cbe1afa1.]"""
+        got, want = [], []
+        for sweep in FIXTURE["letterSweep"]:
+            accepted = self.accepted if sweep is FIXTURE["letterSweep"][0] else {
+                c for c in range(0x80, 0x110000) if not 0xD800 <= c <= 0xDFFF
+                and helper.validate_source_url(sweep["shape"].replace("{c}", chr(c)))["ok"]}
+            got.append((ascii(sweep["shape"]), len(accepted), sweep_digest(accepted)))
+            want.append((ascii(sweep["shape"]), sweep["accepted"], sweep["sha256"]))
+        self.assertEqual((len(FIXTURE["letterSweep"]), got), (3, want))
 
     def test_a_letter_refusal_says_its_own_sentence_and_the_fix_naming_no_host(self):
         """J200 (the critique's K4 and K9): `letter` has its own sentence,
@@ -386,19 +408,84 @@ class LetterClassTest(unittest.TestCase):
         self.assertEqual(got, want)
         self.assertEqual(sorted({c["fix"] for c in FIXTURE["vectors"] if "fix" in c}), ["encode", "xn"])
 
+    def test_d_sink_142_an_alike_refusal_says_its_own_sentence_and_the_fix_naming_no_host(self):
+        """D-SINK-142 (2026-12-20; the lead's call J245 under the owner's
+        standing authority of 2026-11-09): `alike` says its own sentence,
+        pinned by the literal, then the same fix J225 chooses; and both the
+        sentence and the xn-- fix name every delimiter the host table holds,
+        so the advice names the one the user meant. Red on cbe1afa1, which
+        has no `alike`."""
+        alike = "URL host holds a letter that looks like /, ? or :"
+        fixes = {"encode": "if a password holds /, ? or #, write them as %2F, %3F and %23",
+                 "xn": "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form"}
+        rows = [c for c in FIXTURE["vectors"] if c.get("why") == "alike"]
+        got = [(ascii(c["input"][:50]), helper.validate_source_url(c["input"])["message"]) for c in rows]
+        want = [(ascii(c["input"][:50]), alike + "; " + fixes[c["fix"]]) for c in rows]
+        self.assertEqual((len(rows), sorted({c["fix"] for c in rows}), got), (17, ["encode", "xn"], want))
+        held = sorted({ch for row in ALIKES["host"] for ch in row[1]})
+        self.assertEqual((held, [ch for ch in held if ch not in alike], [ch for ch in held if ch not in fixes["xn"]]),
+                         (["/", ":", "?"], [], []))
+
     def test_j225_a_credential_shape_refusal_names_the_delimiter_to_type(self):
         """J225: every credential-shape vector's refusal says to type the
         delimiter its look-alike stands for, so following it cannot put the
         user name and password into an A-label the validators accept, and it
         names nothing of the address. tests/Model.test.js holds the model's
         sentence the same way. Red on 0c326d65."""
-        rows = [c for c in FIXTURE["vectors"] if c.get("note", "").startswith("D-SINK-136 (2026-12-19): the credential shape")]
+        # [2026-12-20, D-SINK-142 (J245): and the five vectors of the
+        # credential shape whose slashes are letters drawn as `/`, refused as
+        # `alike`. Red on cbe1afa1, which accepts them.]
+        rows = [c for c in FIXTURE["vectors"] if c.get("note", "").startswith(("D-SINK-136 (2026-12-19): the credential shape",
+                                                                             "D-SINK-142 (2026-12-20): the credential shape"))]
         got = []
         for case in rows:
             message = helper.validate_source_url(case["input"])["message"]
             got.append((ascii(case["input"][:30]), "stands for /," in message, "type that character itself" in message,
                         any(word in message for word in ("usertoken", "passtoken", "cdn"))))
-        self.assertEqual((len(rows), got), (5, [(ascii(c["input"][:30]), True, True, False) for c in rows]))
+        self.assertEqual((len(rows), got), (10, [(ascii(c["input"][:30]), True, True, False) for c in rows]))
+
+
+def load_guard():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("check_delimiter_alikes", str(ROOT / "scripts" / "check-delimiter-alikes.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class DelimiterAlikeTablesTest(unittest.TestCase):
+    """D-SINK-142 and D-SINK-140 (2026-12-20, the look-alike round; the
+    lead's calls J241, J246, J248 and J254 under the owner's standing
+    authority of 2026-11-09): the helper's literal tables are the fixture's,
+    which the delimiter look-alike guard holds to the system ICU at gate
+    time. The model's copies are private to their part and held by
+    behaviour (the sweeps here and in tests/Model.test.js). Red on cbe1afa1,
+    which has neither table."""
+
+    def test_the_helpers_tables_are_the_fixtures(self):
+        self.assertEqual(getattr(helper, "HOST_DELIMITER_ALIKES", None),
+                         {int(row[0], 16): row[3] for row in ALIKES["host"]})
+        self.assertEqual(["%04X" % ord(ch) for ch in helper.SLASH_ALIKE_CHARS], ALIKES["slashAlikes"])
+        self.assertEqual((len(ALIKES["host"]), len(ALIKES["label"]), len(ALIKES["slashAlikes"]), ALIKES["near"]),
+                         (12, 85, 11, []))
+
+    def test_every_host_member_is_a_letter_of_the_class_and_every_mode_follows_its_status(self):
+        letters = expand(TABLES["hostLetterRanges"])
+        self.assertEqual([row[0] for row in ALIKES["host"] if int(row[0], 16) not in letters], [])
+        self.assertEqual([row[0] for row in ALIKES["host"] if row[3] != (2 if row[2] == "Allowed" else 1)], [])
+        self.assertEqual([row[0] for row in ALIKES["host"] if row[3] == 2], ["0903", "0A83", "30CE", "4E3F"])
+        allowed = {row[0] for row in ALIKES["host"] if row[3] == 2}
+        self.assertEqual([row[0] for row in ALIKES["label"] if row[2] == 2],
+                         ["0660", "06F0"] + sorted(allowed | {"4E36"}))
+
+    def test_the_guards_derivation_over_the_saved_skeletons_is_the_fixture(self):
+        guard = load_guard()
+        saved = json.loads((ROOT / "tests" / "fixtures" / "icu-skeletons.json").read_text(encoding="ascii"))
+        derived = guard.derive(saved, guard.letter_table(FIXTURE))
+        self.assertEqual({key: derived[key] for key in ("host", "near", "label", "labelNear", "slashAlikes")},
+                         {key: ALIKES[key] for key in ("host", "near", "label", "labelNear", "slashAlikes")})
+        self.assertEqual((derived["near"], derived["slashAlikesLeftOut"], sorted(ALIKES["slashAlikesLeftOut"])),
+                         ([], ["1D23A"], ["1D23A"]))
 
 
 NFKC_V4_BODY = r"""
@@ -1274,7 +1361,10 @@ STREAMS = [
 # folding writes as another name, a udp source entry among them; and since
 # D-SINK-136 (2026-12-19) its rows whose host holds, beyond ASCII, what is no
 # letter, mark or digit (rtsp, udp, rtmp and srt, which passed until then).
-STREAMS += [(url, "D-SINK-119" if index < 6 else "D-SINK-136") for index, url in enumerate(FIXTURE["streams"])]
+# [2026-12-20, D-SINK-142: and from the thirteenth on, a host holding a
+# letter drawn as a delimiter beside ASCII.]
+STREAMS += [(url, "D-SINK-119" if index < 6 else "D-SINK-136" if index < 12 else "D-SINK-142")
+            for index, url in enumerate(FIXTURE["streams"])]
 # D-SINK-129 (2026-12-12): channel addresses whose host, or whose udp source
 # entry, is an IPv4 literal followed by a dot.
 STREAMS += [(url, "D-SINK-129") for url in FIXTURE["literalDotStreams"]]
@@ -1429,7 +1519,10 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(got, [("unsupported_scheme", refusal)] * len(STREAMS) + [STREAM_CONTROL])
 
 
-CREDENTIAL_MARKS = (0x2215, 0x2044, 0x29F8, 0x0337, 0x0338)
+# [2026-12-20, D-SINK-142 (J241, J242): and the twelve letters drawn as a
+# host delimiter, each refused beside ASCII. On cbe1afa1 the fetch asked the
+# connection for the A-label, and play handed the lookup the name.]
+CREDENTIAL_MARKS = (0x2215, 0x2044, 0x29F8, 0x0337, 0x0338) + tuple(int(row[0], 16) for row in ALIKES["host"])
 REMOTE_CACHE = {"sourceHost": "prov.example.test", "sourceClass": "global", "sourceLocal": False, "sourcePort": 80}
 
 
@@ -1492,9 +1585,12 @@ class LetterReachTest(unittest.TestCase):
         self.assertEqual([c["url"] for c in result["channels"]], FIXTURE["streamsAccepted"])
 
     def test_the_relay_reads_no_authority_the_class_refuses(self):
+        # [2026-12-20, D-SINK-142: and a letter drawn as `/` beside ASCII is
+        # refused, while a kana word ending in one keeps its port.]
         refused = ["cdn" + chr(0x2764) + ".test:443", "cdn.test" + chr(0x2215) + "a:443", "cam" + chr(0x0338) + "user.test:80",
-                   "a" + chr(0xE000) + ".test:443"]
-        accepted = ["b" + chr(0xFC) + "cher.test:8080", chr(0xD55C) + chr(0xAD6D) + ".test:443"]
+                   "a" + chr(0xE000) + ".test:443", "cdn.test" + chr(0x30CE) + "a:443"]
+        accepted = ["b" + chr(0xFC) + "cher.test:8080", chr(0xD55C) + chr(0xAD6D) + ".test:443",
+                    chr(0x4F8B) + "." + chr(0x30D4) + chr(0x30A2) + chr(0x30CE) + ":443"]
         self.assertEqual([helper.relay_authority(a, True) for a in refused + accepted],
                          [None] * len(refused) + [tuple([a.rpartition(":")[0], int(a.rpartition(":")[2])]) for a in accepted])
 

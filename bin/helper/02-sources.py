@@ -656,7 +656,15 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     and password in the host, and the first hop handed the resolver an
     A-label holding their letters. Asked of the name as written, after the
     ASCII return and before the look-alike table; never of the NFKD fold,
-    which writes a Hangul syllable as Old Hangul jamo."""
+    which writes a Hangul syllable as Old Hangul jamo.
+
+    D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to
+    J245 under the owner's standing authority of 2026-11-09): and no letter
+    that looks like `/`, `?` or `:` where it would carry a user name and
+    password into the name (host_holds_delimiter_alike: a Restricted one in
+    any name, an Allowed one in a run that holds an ASCII letter or digit),
+    asked directly after the letter class. A port's colon ends a run, so
+    `<U+4F8B>.<U+30D4><U+30A2><U+30CE>:8080` passes with_port."""
     name = str(text or "")
     if _host_name_refused_as_written(name, with_port):
         return True
@@ -666,6 +674,11 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
         return False
     if host_holds_non_letter(name):
         # D-SINK-136: beyond ASCII, a letter, a mark or a digit only.
+        return True
+    if host_holds_delimiter_alike(name):
+        # D-SINK-142: a letter that looks like a host delimiter, refused
+        # anywhere (Restricted) or in a run holding an ASCII letter or digit
+        # (Allowed); with a port, its colon ends the run.
         return True
     if not _HOST_NFKC_CHANGES.isdisjoint(name):
         # D-SINK-119: a look-alike of the name its NFKC form spells.
@@ -677,6 +690,67 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     import unicodedata
     folded = unicodedata.normalize("NFKD", name)
     return folded != name and (folded.count(":") > name.count(":") or _host_name_refused_as_written(folded, with_port))
+
+
+# D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to J245
+# under the owner's standing authority of 2026-11-09): the letters that look
+# like a host delimiter. HOST_LETTER_RANGES keeps every letter, and a few are
+# drawn as `/`, `?` or `:` -- KATAKANA LETTER NO (U+30CE) as `/` -- so
+# `http://cdn.example.test<U+30CE>usertoken<U+30CE>passtoken/x` validated,
+# and the first hop handed the resolver an A-label whose ASCII letters are
+# the user name and the password. Which code point looks like a delimiter is
+# UTS #39's confusables skeleton, data neither runtime carries, so the table
+# is literal, {code: mode}: the code points of the letter class whose
+# skeleton, its nonspacing marks removed, is a string of host delimiters
+# (`/ ? # @ : [ ]`), computed from the system ICU and held to it at gate time
+# (the delimiter look-alike guard, on the dev branch). Mode 1, Restricted by
+# UTS #39's Identifier_Status, is refused in any host name; mode 2, Allowed
+# (U+0903, U+0A83, U+30CE, U+4E3F), in a run that holds an ASCII letter or
+# digit (_alike_run). Model.HOST_DELIMITER_ALIKES is the same table.
+HOST_DELIMITER_ALIKES = {
+    0x0241: 1, 0x0294: 1, 0x02D0: 1, 0x0903: 2, 0x097D: 1, 0x0A83: 2, 0x13AE: 1, 0x2CC6: 1, 0x2CC7: 1,
+    0x30CE: 2, 0x4E3F: 2, 0xA4FD: 1
+}
+_HOST_ALIKE = re.compile("[" + "".join(map(chr, sorted(HOST_DELIMITER_ALIKES))) + "]")
+# J242: what ends a run, for the host rule and the label fold alike: an ASCII
+# character other than 0-9, A-Z, a-z and _. Nothing past ASCII ends one, so
+# a mark or a letter of any script stays inside it, and `.`, `-` and `:` end
+# it (a port is never in a run).
+_ALIKE_RUN_BREAK = re.compile("[\\x00-/:-@\\x5b-\\x5e`\\x7b-\\x7f]")
+_ASCII_ALNUM = re.compile("[0-9A-Za-z]")
+
+
+def _alike_run(text: str, at: int, floor: int) -> tuple[int, bool]:
+    """J242: the run the character at `at` stands in, which starts at or
+    after `floor` (an earlier run's end, or -1): (the index after its end,
+    whether it holds an ASCII letter or digit). Each run is read once."""
+    behind = text[at::-1] if floor <= 0 else text[at:floor - 1:-1]
+    before = _ALIKE_RUN_BREAK.search(behind)
+    start = max(floor, 0) if before is None else at - before.start() + 1
+    after = _ALIKE_RUN_BREAK.search(text, at)
+    end = len(text) if after is None else after.start()
+    return end, _ASCII_ALNUM.search(text, start, end) is not None
+
+
+def host_holds_delimiter_alike(name: str) -> bool:
+    """J244: does `name` hold a mode 1 member of HOST_DELIMITER_ALIKES
+    anywhere, or a mode 2 member in a run that holds an ASCII letter or
+    digit? One scan for the members; a Restricted one answers, an Allowed
+    one reads only the run around it, each run once. An ASCII name holds
+    none. Model.hostHoldsDelimiterAlike is the validator's half."""
+    if name.isascii():
+        return False
+    done = -1
+    for hit in _HOST_ALIKE.finditer(name):
+        if HOST_DELIMITER_ALIKES[ord(hit.group())] == 1:
+            return True
+        at = hit.start()
+        if at < done:
+            continue
+        done, held = _alike_run(name, at, done)
+        if held:
+            return True
+    return False
 
 
 def literal_before_dot(host: str) -> bool:
@@ -832,14 +906,16 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
         return _validation(False, "invalid", "URL contains whitespace")
     read = read_authority(rest[2:])
     if not read["ok"]:
-        if read["why"] == "letter":
+        if read["why"] in ("letter", "alike"):
             # D-SINK-136 (J200, the critique's K4): and how to fix it, as
             # Model.validateSourceUrl says it: where the host read is a user
             # name cut at `?` or `#` (host_withheld), how to encode the
             # password; otherwise a delimiter's look-alike typed as itself,
-            # else the xn-- form (J225). Neither names a host.
+            # else the xn-- form (J225). Neither names a host. D-SINK-142
+            # (2026-12-20; J245): `alike` says its own sentence, then the
+            # same fix, chosen the same way.
             fix = LETTER_FIXES["encode" if host_withheld(value) else "xn"]
-            return _validation(False, "invalid", AUTHORITY_REFUSALS["letter"] + "; " + fix)
+            return _validation(False, "invalid", AUTHORITY_REFUSALS[read["why"]] + "; " + fix)
         return _validation(False, "invalid", AUTHORITY_REFUSALS[read["why"]])
     host, port, userinfo, tail = read["host"], read["port"], read["userinfo"], read["tail"]
     if port == ("80" if scheme == "http" else "443"):
@@ -883,6 +959,9 @@ AUTHORITY_REFUSALS = {
     # D-SINK-136 (2026-12-19; the lead's call J200): its own sentence;
     # validate_source_url adds the fix (LETTER_FIXES).
     "letter": "URL host holds a character that is not a letter, a mark or a digit",
+    # D-SINK-142 (2026-12-20; the lead's call J245): a letter that looks like a
+    # host delimiter; validate_source_url adds the same fix as `letter`'s.
+    "alike": "URL host holds a letter that looks like /, ? or :",
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
@@ -981,6 +1060,12 @@ def read_authority(body: str) -> dict[str, Any]:
         # verdict. Asked after case_fold, as the model asks it.
         if not host.isascii() and host_holds_non_letter(host):
             return refused("letter")
+        # D-SINK-142 (2026-12-20; the lead's call J243): a name holding a
+        # letter that looks like a host delimiter says so (`alike`);
+        # host_name_refused refuses it too, so this decides the sentence and
+        # never the verdict. Asked after letter, as the model asks it.
+        if not host.isascii() and host_holds_delimiter_alike(host):
+            return refused("alike")
         # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
         # host_name_refused refuses too, so this decides the sentence and
         # never the verdict.

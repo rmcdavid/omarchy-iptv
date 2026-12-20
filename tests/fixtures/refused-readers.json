@@ -2058,6 +2058,72 @@
     "qqqqqq",
     "zzzzzz"
    ]
+  },
+  {
+   "why": "D-SINK-142 (2026-12-20): a host holding KATAKANA LETTER NO (U+30CE) in each slash's place, beside ASCII: refused (`alike`), so no reader names a host",
+   "text": "http://cdn.example.test\u30ceusertoken\u30cepasstoken/live.m3u",
+   "valid": "invalid",
+   "reading": "alike",
+   "js": {
+    "hostPortOf": "",
+    "deriveLabel": "",
+    "deriveLabelFileKind": "",
+    "sourceLabel": "unknown source",
+    "hostOf": "unknown source",
+    "sourceShownHost": "",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "",
+    "derive_label": "",
+    "derive_label_file_kind": "",
+    "source_host": "",
+    "shown_source_host": "",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "memory_refusal": "playlist from the source needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz",
+    "usertoken",
+    "passtoken"
+   ]
+  },
+  {
+   "why": "D-SINK-142 (2026-12-20): accepted: a Japanese word ending in U+30CE, with no ASCII in its run; every reader prints its host",
+   "text": "http://\u30d4\u30a2\u30ce.test/x",
+   "valid": "ok",
+   "reading": "ok",
+   "js": {
+    "hostPortOf": "\u30d4\u30a2\u30ce.test",
+    "deriveLabel": "\u30d4\u30a2\u30ce.test",
+    "deriveLabelFileKind": "\u30d4\u30a2\u30ce.test",
+    "sourceLabel": "http://\u30d4\u30a2\u30ce.test",
+    "hostOf": "\u30d4\u30a2\u30ce.test",
+    "sourceShownHost": "\u30d4\u30a2\u30ce.test",
+    "redact": "err \u30d4\u30a2\u30ce.test end",
+    "shownText": "x \u30d4\u30a2\u30ce.test",
+    "warns": false
+   },
+   "py": {
+    "host_port_of": "\u30d4\u30a2\u30ce.test",
+    "derive_label": "\u30d4\u30a2\u30ce.test",
+    "derive_label_file_kind": "\u30d4\u30a2\u30ce.test",
+    "source_host": "\u30d4\u30a2\u30ce.test",
+    "shown_source_host": "\u30d4\u30a2\u30ce.test",
+    "redact": "err http://\u30d4\u30a2\u30ce.test end",
+    "shown_text": "x http://\u30d4\u30a2\u30ce.test",
+    "memory_refusal": "playlist from \u30d4\u30a2\u30ce.test needs more than the memory available",
+    "warns": false
+   },
+   "mustNotAppear": [
+    "qqqqqq",
+    "zzzzzz"
+   ]
   }
  ],
  "generated": {
