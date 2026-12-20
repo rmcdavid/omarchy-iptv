@@ -110,6 +110,15 @@
 #                                .qml binds a pixel size, radius, gap, margin
 #                                or border width to a number without a
 #                                CONVENTION-EXCEPTION comment; F-GATE-24)
+#  23. delimiter look-alike guard (scripts/check-delimiter-alikes.py: the
+#                                host and label look-alike tables and the
+#                                slash list in tests/fixtures/
+#                                delimiter-alikes.json, which the unit tests
+#                                hold both mirrors to, are what the system
+#                                ICU's UTS #39 skeletons give, swept in a
+#                                child under gdb; no gdb or no ICU is red
+#                                unless DELIMITER_ALIKES_SKIP_OK=1;
+#                                D-SINK-142, D-SINK-140)
 # Exit status is non-zero if any gate fails. qmllint *warnings* are reported
 # but do not fail the gate (the first-party widgets trigger the same
 # unqualified-access / missing-property warnings); qmllint *errors* do.
@@ -3746,6 +3755,43 @@ elif (( mpvopt_rc == 77 )); then
   fi
 else
   cat "$mpvopt_log"; bad "mpv option guard"
+fi
+
+step "delimiter look-alike guard (the letters and the symbols drawn as a delimiter are what the system ICU says)"
+# D-SINK-142 and D-SINK-140 (2026-12-20, the look-alike round; the lead's call
+# J250 under the owner's standing authority of 2026-11-09). Which code point
+# looks like `/`, `?` or `:` is UTS #39's confusables skeleton, data neither
+# the shell's engine nor the helper's runtime carries, so both mirrors hold
+# literal tables (the host rule's and the label fold's) and the slash list,
+# and the unit tests hold both to tests/fixtures/delimiter-alikes.json. This step
+# sweeps every code point through the system ICU (in a child, under gdb, so a
+# fault there posts no crash card) and is red when a table it derives differs
+# from the fixture, when a letter's skeleton holds a host delimiter beside
+# other text (`near`), or when the skeletons it reads differ from
+# tests/fixtures/icu-skeletons.json: a re-measure request, printed in the
+# fixture's form. A new ICU that changes nothing is a NOTE. No gdb or no ICU
+# answers 77, which is RED unless DELIMITER_ALIKES_SKIP_OK=1 (the
+# MPV_OPTIONS_SKIP_OK shape). Seen red on a fixture less U+4E3F, with a class
+# letter whose skeleton is `/x`, and with a changed label entry
+# (tests/test_delimiter_alikes_guard.py).
+alikes_log=$CHECK_TMP/delimiter-alikes.log
+python3 -I "$ROOT/scripts/check-delimiter-alikes.py" >"$alikes_log" 2>&1; alikes_rc=$?
+if (( alikes_rc == 0 )); then
+  if ! grep -qE '^delimiter look-alike guard: [0-9]+ host, ' "$alikes_log"; then
+    cat "$alikes_log"; bad "delimiter look-alike guard printed no table counts at all"
+  else
+    grep -E '^NOTE' "$alikes_log" || true
+    ok "$(tail -1 "$alikes_log")"
+  fi
+elif (( alikes_rc == 77 )); then
+  if [[ ${DELIMITER_ALIKES_SKIP_OK:-0} == 1 ]]; then
+    printf 'SKIP delimiter look-alike guard (DELIMITER_ALIKES_SKIP_OK=1): %s\n' "$(tail -1 "$alikes_log")"
+  else
+    cat "$alikes_log"
+    bad "delimiter look-alike guard SKIPPED, which is not green (set DELIMITER_ALIKES_SKIP_OK=1 to accept a gate that checked no table)"
+  fi
+else
+  cat "$alikes_log"; bad "delimiter look-alike guard"
 fi
 
 if (( fail )); then echo "check.sh: FAILED"; exit 1; fi
