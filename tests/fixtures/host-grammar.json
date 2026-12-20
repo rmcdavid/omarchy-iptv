@@ -6095,6 +6095,14 @@
    "note": "D-SINK-142 (2026-12-20): `_` stays inside a run: refused"
   },
   {
+   "input": "http://cdn.example.test.\u30ce_usertoken/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142 (2026-12-20): `_` joins a run: U+30CE opens a label and only `_usertoken` holds ASCII: refused (mutant M3)"
+  },
+  {
    "input": "http://\u30d4\u30a2\u30ce.test/x",
    "ok": true,
    "url": "http://\u30d4\u30a2\u30ce.test/x",

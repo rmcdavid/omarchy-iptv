@@ -129,7 +129,9 @@ const PINS = [
   ["%s: i" + s(0x30CE, 0x30FC, 0x30C9), "an ASCII letter in the run: folded, an over-mask the design measured"],
   [s(0x4F8B, 0x3048) + "." + s(0x30C6, 0x30B9, 0x30C8) + "/usertoken/passtoken/live.m3u", "a host label reader reads ASCII names only: whole (D-SINK-146)"],
   ["cdn.example.test" + ch(0x0338) + "usertoken" + ch(0x0338) + "passtoken", "an overlay slash is not folded: whole (D-SINK-146)"],
-  ["qqqqqq" + ch(0x2605) + ch(0x0903) + ch(0x2605) + "zzzzzz@cdn.test", "a symbol does not end a run, so the visarga beside ASCII letters is folded (K4)"]
+  ["qqqqqq" + ch(0x2605) + ch(0x0903) + ch(0x2605) + "zzzzzz@cdn.test", "a symbol does not end a run, so the visarga beside ASCII letters is folded (K4)"],
+  ["cdn.test_" + s(0x30CE, 0x30E6, 0x30FC, 0x30B6), "`_` joins a run, so U+30CE beside `test_` is folded and the field is held (mutant M3)"],
+  ["cdn.test:" + s(0x30CE, 0x30E6, 0x30FC, 0x30B6), "`:` ends a run, so U+30CE in the kana after it is not folded: as typed (mutants M4 and M10)"]
 ]
 for (const [label, note] of PINS) {
   const [reads, holds] = reading(label)

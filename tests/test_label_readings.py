@@ -129,7 +129,7 @@ class DelimiterAlikeLabelTest(unittest.TestCase):
     def test_every_vector_reads_as_the_model_reads_it(self):
         bad = [(v["kind"], v.get("code") or v.get("note"), helper.label_sink_text(v["label"]))
                for v in ALIKE_LABELS["vectors"] if helper.label_sink_text(v["label"]) != v["reads"]]
-        self.assertEqual((len(ALIKE_LABELS["vectors"]), bad), (153, []))
+        self.assertEqual((len(ALIKE_LABELS["vectors"]), bad), (155, []))
 
     def test_the_pins_withhold_what_the_design_measured(self):
         withheld = [v["label"] for v in ALIKE_LABELS["vectors"]

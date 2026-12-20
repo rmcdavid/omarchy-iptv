@@ -421,7 +421,7 @@ class LetterClassTest(unittest.TestCase):
         rows = [c for c in FIXTURE["vectors"] if c.get("why") == "alike"]
         got = [(ascii(c["input"][:50]), helper.validate_source_url(c["input"])["message"]) for c in rows]
         want = [(ascii(c["input"][:50]), alike + "; " + fixes[c["fix"]]) for c in rows]
-        self.assertEqual((len(rows), sorted({c["fix"] for c in rows}), got), (17, ["encode", "xn"], want))
+        self.assertEqual((len(rows), sorted({c["fix"] for c in rows}), got), (18, ["encode", "xn"], want))
         held = sorted({ch for row in ALIKES["host"] for ch in row[1]})
         self.assertEqual((held, [ch for ch in held if ch not in alike], [ch for ch in held if ch not in fixes["xn"]]),
                          (["/", ":", "?"], [], []))

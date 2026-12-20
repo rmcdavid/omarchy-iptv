@@ -6498,7 +6498,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
         const n = swap(v.label, v.code, v.neutral)
         return M.labelSinkText(n) !== swap(v.reads, v.code, v.neutral) || M.labelHoldsField(n) !== v.holds
       }).map(v => v.code), F.counts, F.vectors.filter(v => v.kind === "pin" && v.reads === M.HOST_WITHHELD).length],
-    [[], { entry: 127, twin: 9, pin: 17 }, 9])
+    [[], { entry: 127, twin: 9, pin: 19 }, 9])
 })()
 
 // D-SINK-1, THE OTHER SPELLING. redactUrls got the authority rule in D-SINK-1
@@ -10539,7 +10539,7 @@ checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the e
   const xn = "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form."
   return [rows.length, [...new Set(rows.map(c => c.fix))].sort(), rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
     held, held.filter(ch => sentence.indexOf(ch) === -1), held.filter(ch => xn.indexOf(ch) === -1)]
-}, [17, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
+}, [18, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
   "The host holds a letter that looks like /, ? or :. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
     : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")]), ["/", ":", "?"], [], []])
 checkCall("D-SINK-136: the shared fixture's connection rows for the class, with no port, read in Model.hostNameRefused as in the helper's host_name_refused (a Korean name passes: the class is asked as written, never of the NFKD fold, J193)", () =>
