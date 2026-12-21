@@ -1334,6 +1334,9 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   the name in its `xn--` form (J225: the first sentence named only the
   `xn--` form, and following it made the credential shape's A-label,
   which both validators accept).]
+  [2026-12-21, D-SRC-99 (on dev, unreleased; J270): the codec's label
+  rules are the validators' too now (`idna`), so such a name is refused
+  when typed and kept for repair when stored.]
 - Non-global is `address_class` (bin/helper/01-core.py) over an EXPLICIT
   table, mirrored by `Model.hostClass` and run with it over
   `tests/fixtures/destinations.json`: loopback, private (RFC 1918, ULA,

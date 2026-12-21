@@ -356,7 +356,13 @@ class LetterClassTest(unittest.TestCase):
         look-alikes are refused in this shape, whose run holds ASCII. Two of
         them, U+0241 and U+2CC6, are case-unstable, so `extra` is 1,323; the
         other ten are PVALID and join `missing`, listed by code. Red on
-        cbe1afa1, which accepts all twelve.]"""
+        cbe1afa1, which accepts all twelve.]
+
+        [2026-12-21, D-SRC-99 (the lead's call J270 under the owner's
+        standing authority of 2026-11-09): this shape's label holds Latin
+        letters, so a right-to-left letter (stringprep's D.1) breaks the
+        idna codec's bidi rule there and is refused (`idna`); those join
+        `missing`. Red on 928ad0c6, which accepts them.]"""
         rfc = TABLES["rfc5892"]
         exceptions = {int(code, 16): prop for code, prop in rfc["exceptions"].items()}
         blocks = expand(rfc["ignorableBlocks"]) | expand(rfc["oldHangulJamo"])
@@ -367,8 +373,9 @@ class LetterClassTest(unittest.TestCase):
         unstable = [hex(c) for c in sorted(extra) if unicodedata.normalize("NFKC", chr(c)) != chr(c)
                     or chr(c).casefold() == chr(c)]
         alikes = {0x0294, 0x02D0, 0x0903, 0x097D, 0x0A83, 0x13AE, 0x2CC7, 0x30CE, 0x4E3F, 0xA4FD}
+        rtl = {c for c in valid if stringprep.in_table_d1(chr(c))}
         self.assertEqual((len(extra), unstable, sorted(missing)),
-                         (1323, [], sorted({0xDF, 0x3C2} | codes(TABLES["overlayMarks"]) | alikes)))
+                         (1323, [], sorted({0xDF, 0x3C2} | codes(TABLES["overlayMarks"]) | alikes | rtl)))
 
     def test_h4_the_accepted_set_is_the_one_node_finds(self):
         """[2026-12-20, D-SINK-142 (J256): in every letterSweep shape, as the
@@ -867,6 +874,85 @@ def lowering_differs(url):
     return any(ord(ch) in LOWERING_DIFF for ch in url)
 
 
+def stringprep_ranges(member):
+    out = []
+    for code in range(0x110000):
+        if member(chr(code)):
+            if out and out[-1][1] == code - 1:
+                out[-1][1] = code
+            else:
+                out.append([code, code])
+    return out
+
+
+IDNA_NODE_SCRIPT = (
+    'const M=require(process.env.HOST_GRAMMAR_MODEL);'
+    'const hosts=JSON.parse(require("fs").readFileSync(0,"utf8"));'
+    'process.stdout.write(JSON.stringify({randal:M.IDNA_RANDAL_RANGES,lcat:M.IDNA_LCAT_RANGES,'
+    'why:hosts.map(h=>M.readAuthority(h+"/x").why)}))')
+
+
+class IdnaMirrorTest(unittest.TestCase):
+    """D-SRC-99 (2026-12-21; the lead's call J270 under the owner's standing
+    authority of 2026-11-09): both validators refuse a host the idna codec
+    cannot write in ASCII (`idna`). The helper asks the codec; the model
+    mirrors it (hostIdnaRefused) with stringprep's D.1 and D.2 tables, which
+    Qt's engine lacks, shipped as literals and held here to Python's
+    stringprep. The mirror is held to the codec through both readers over
+    a seeded corpus: every letter of the shared table in one of three
+    shapes, and labels drawn from it, right-to-left letters and ASCII, up
+    to 70 long."""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = random.Random(99)
+        letters = [code for first, last in TABLES["hostLetterRanges"] for code in range(int(first, 16), int(last, 16) + 1)]
+        rtl = list(range(0x5D0, 0x5EB)) + list(range(0x627, 0x64B)) + [0x31, 0x661]
+        hosts = []
+        for code in letters:
+            c = chr(code)
+            hosts.append((c + ".test", "a" + c + ".test", c + chr(0x5D0) + ".test")[code % 3])
+        for _ in range(20000):
+            pool = rng.choice((letters, rtl, list(range(0x61, 0x7B))))
+            label = "".join(chr(rng.choice(pool if rng.random() < 0.8 else letters)) for _ in range(rng.randint(1, 70)))
+            hosts.append(rng.choice(("", "x.", "xn--")) + label + rng.choice((".test", "", ".", "..t")))
+        model = os.environ.get("HOST_GRAMMAR_MODEL") or str(ROOT / "Model.mjs")
+        done = subprocess.run(["node", "-e", IDNA_NODE_SCRIPT], input=json.dumps(hosts), capture_output=True, text=True,
+                              cwd=ROOT, timeout=600, env=dict(os.environ, HOST_GRAMMAR_MODEL=model))
+        if done.returncode != 0:
+            raise AssertionError(done.stderr[-800:])
+        cls.hosts, cls.node = hosts, json.loads(done.stdout)
+
+    def test_the_models_tables_are_stringprep_d1_and_d2(self):
+        self.assertEqual((self.node["randal"], self.node["lcat"]),
+                         (stringprep_ranges(stringprep.in_table_d1), stringprep_ranges(stringprep.in_table_d2)))
+
+    def test_both_readers_refuse_the_same_hosts_as_idna(self):
+        mine = [helper.read_authority(host + "/x")["why"] for host in self.hosts]
+        wrong = [(ascii(host[:40]), m, n) for host, m, n in zip(self.hosts, mine, self.node["why"])
+                 if (m == "idna") != (n == "idna")]
+        refused = sum(1 for m in mine if m == "idna")
+        self.assertEqual((len(wrong), wrong[:6]), (0, []))
+        self.assertTrue(len(self.hosts) // 10 < refused < len(self.hosts) * 9 // 10, refused)
+
+    def test_the_helpers_refusal_is_the_codecs(self):
+        """read_authority's `idna` is exactly where the codec refuses the
+        lowered name, among the hosts its earlier checks accept."""
+        wrong = []
+        for host in self.hosts:
+            why = helper.read_authority(host + "/x")["why"]
+            if why not in ("", "idna"):
+                continue
+            try:
+                helper.lower_host(host).encode("idna")
+                refused = False
+            except UnicodeError:
+                refused = True
+            if refused != (why == "idna"):
+                wrong.append((ascii(host[:40]), why))
+        self.assertEqual((len(wrong), wrong[:6]), (0, []))
+
+
 class DifferentialTest(unittest.TestCase):
     """The helper, the model in node and the model in Qt's engine, over one
     corpus, held equal; and every address both accept held to what urllib
@@ -949,7 +1035,11 @@ class DifferentialTest(unittest.TestCase):
             # The request's host is percent-decoded by urllib (a zone's `%25`).
             if request.host != urllib.parse.unquote(oracle + netloc[len(written):]) or not request.host.isascii():
                 wrong.append((ascii(url[:70]), ascii(request.host)))
-        self.assertGreater(refused, 10)
+        # D-SRC-99 (2026-12-21; J270): none. Until then more than ten
+        # addresses both validators accepted were ones the codec refuses, so
+        # saved and then refused at every fetch; the validators now refuse
+        # them (`idna`). Red on 928ad0c6.
+        self.assertEqual(refused, 0)
         self.assertGreater(rewritten, 100)
         self.assertEqual((len(wrong), wrong[:6]), (0, []))
 
@@ -1461,9 +1551,14 @@ class IdnFetchTest(unittest.TestCase):
         self.assertEqual(got, want)
 
     def test_a_host_the_codec_refuses_is_refused_before_any_lookup_naming_nothing(self):
+        """And by the validator since D-SRC-99 (2026-12-21; J270), which
+        accepted all four until then, so a source saved with one failed at
+        every fetch: `idna`, with a sentence that names no host."""
         got = []
         for url in IDN_REFUSED:
-            self.assertTrue(helper.validate_source_url(url)["ok"], ascii(url))
+            told = helper.validate_source_url(url)
+            self.assertEqual((told["ok"], told["code"], told["message"]),
+                             (False, "invalid", helper.AUTHORITY_REFUSALS["idna"]), ascii(url))
             code, message, asked, looked_up, hosts = fetch_handed(url, "EPG")
             got.append((ascii(url), code, message, asked, looked_up, hosts))
         sentence = "EPG " + getattr(helper, "HOST_IDNA_REFUSAL", "<none>")

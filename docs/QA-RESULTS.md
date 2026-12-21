@@ -49627,3 +49627,84 @@ authority of 2026-11-09:
 
 J269: the records lane noted two code spans in CLAUDE.md's new bracket
 broken across a line; each now sits on one line.
+
+## D-SRC-99: the validators ask the idna codec's label rules (2026-12-21)
+
+The daily run of 2026-12-21; the lead's call J270 under the owner's
+standing authority of 2026-11-09. On dev, unreleased.
+
+What was wrong. Both source validators accepted a host the helper's idna
+codec cannot write in ASCII: `cdn..test`, a label of 64 `q`, 60 x U+00E9
+(whose xn-- form is past 63), `<U+05D0>a.test`. Sources saved it, and every
+fetch refused it `bad_url` before any lookup (IDN_REFUSED, the validator
+round's evidence).
+
+The fix. `read_authority` asks the codec itself, `host_a_label` of the
+lowered host, after every other host check, and refuses `idna`.
+`Model.readAuthority` mirrors the codec in `hostIdnaRefused`, read from
+CPython 3.14's encodings/idna.py: an ASCII name is split at `.`, every
+label but the last 1 to 63 long and the last under 64; any other name
+drops one trailing empty label, and each label is taken through NFKC,
+stringprep's bidi rule (tables D.1 and D.2, Unicode 3.2, shipped as
+literals because Qt's engine has no bidi property), a refusal of `xn--` on
+a label that is not ASCII, and RFC 3492's Punycode, whose length plus four
+must be under 64. Nameprep's B.1 and B.2 are left out: the host checks
+before it refuse what they would remove or fold. The sentence, in both
+mirrors, names no host.
+
+Measured. Before the tests, a scratch cross-check over 491,238 hosts (every
+letter of the shared table in three shapes, and 60,000 random labels) gave
+169,356 `idna` refusals in each reader and no host where one said `idna`
+and the other did not. Called directly, the model's mirror and the codec
+differed on 328 hosts, all holding a B.1 code point or a code point whose
+NFKC form is another (U+1EE00 and its block, unassigned in Unicode 3.2);
+the validator refuses both before it asks the codec.
+
+Held (tests/test_host_grammar.py and the shared fixtures):
+
+- `IdnaMirrorTest`: the model's D.1 and D.2 tables are Python's stringprep,
+  range for range; over 163,746 seeded hosts both readers give `idna` for
+  the same ones; the helper's `idna` is exactly where the codec refuses
+  the lowered name, among hosts its other checks accept.
+- 13 vectors in host-grammar.json, each read by both mirrors: refused
+  `cdn..test`, `.cdn.test`, a label of 64, 60 x U+00E9, `xn--` and U+00E9,
+  `a<U+05D0>`, `<U+05D0>1`, `caf<U+00E9>..test`; written a label of 63, 30 x
+  U+00E9, `<U+05D0><U+05D1>`, `<U+05D0>1<U+05D1>`, `cdn.test.`.
+- The codec invariant of the differential: no address both validators
+  accept is one the codec refuses (it counted more than ten).
+- IDN_REFUSED: the validator now refuses all four, `idna`, with its
+  sentence; the fetch still refuses each before any lookup.
+- The state readers: `http://<U+05D0>a.test/get.php` stored is kept for
+  repair, no longer usable.
+
+Moved, with the reason: the vector `<U+05D0>a.test` (D-SINK-119's "kept by
+the validators") is refused; the stored-length vectors in host-grammar.json
+and source-urls.json (1,100 U+0130 in one label) are now fifty labels of
+22, 1,162 units typed and 2,262 lowered, so they still reach the stored
+cap; `h<U+0710>.test` is `<U+0710>.test`; both suites' derive-label caps
+read a host of two labels of 50; H3 adds stringprep's D.1 to its stated
+differences and the three letter sweeps lose 241 code points each, the
+right-to-left letters beside Latin or kana letters in one label (139,579,
+139,579 and 139,583).
+
+Red first. The new tests and fixtures over 928ad0c6's code: 8 python
+failures and 2 errors in test_host_grammar, 3 node failures. Two mutants
+of the model's mirror, each red in `IdnaMirrorTest`'s cross-check:
+`punycodeLength(codes) <= 64`, and the bidi rule without its LCat check.
+
+Rule 15, the siblings. Searched for every reader that hands a host to
+the codec or asks `readAuthority`/`read_authority`:
+- the logo reading (model/logos.mjs, the helper's 05-ipc-logos.py) asks
+  the same reader, so a logo whose host the codec refuses is no longer
+  counted by the survey or offered to the fetch, which refused it;
+- the free-text redactors' refused-host test (D-SINK-133) asks it too, so
+  such a host in free text prints `[host withheld]`;
+- the guide hint's policy (04-epg.py) and the fetch's first hop
+  (03-io-playlist.py) ask the codec, not a validator: cleared;
+- the stream gate, the play-time lookup and the relay hand a name as its
+  bytes, never through the codec (D-SINK-101): cleared, another reader.
+
+Residual, stated: the model's NFKC is its engine's, not Unicode 3.2's,
+which differs only for a composition whose parts both came after 3.2;
+nothing of the kind reached the mirror through the validator in the
+seeded corpus.

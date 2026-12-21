@@ -10367,11 +10367,11 @@ checkCall("D-SINK-119: HOST_NFKC_RANGES is node's NFKC, code point by code point
 }, [256, 4965, [], true, ["A7F1"], true])
 checkCall("D-SINK-119: a host name holding a code point of the table is refused by the validator, U+A7F1 among them; an IDN host whose NFKC form is itself is kept", () => {
   const refused = [0xff43, 0x2024, 0xfe52, 0x1d41c, 0xa7f1, 0x2070, 0x212a].map(c => Model.validateSourceUrl("http://a" + String.fromCodePoint(c) + "b.test/").code)
-  const kept = ["b" + String.fromCharCode(0xfc) + "cher.test", String.fromCharCode(0x5d0) + "a.test", "cafe" + String.fromCharCode(0x301) + ".test"]
+  const kept = ["b" + String.fromCharCode(0xfc) + "cher.test", String.fromCharCode(0x5d0, 0x5d1) + ".test", "cafe" + String.fromCharCode(0x301) + ".test"]
     .map(h => Model.validateSourceUrl("http://" + h + "/x").host)
   return [refused, kept]
 }, [["invalid", "invalid", "invalid", "invalid", "invalid", "invalid", "invalid"],
-    ["b" + String.fromCharCode(0xfc) + "cher.test", String.fromCharCode(0x5d0) + "a.test", "cafe" + String.fromCharCode(0x301) + ".test"]])
+    ["b" + String.fromCharCode(0xfc) + "cher.test", String.fromCharCode(0x5d0, 0x5d1) + ".test", "cafe" + String.fromCharCode(0x301) + ".test"]])
 checkCall("D-SINK-119, the owner's decision of 2026-11-17: HOST_CASE_FOLD_RANGES is the shared fixture's table, 14 ranges and 67 code points, each refused in a host name, and node's NFKD makes none of them from a code point neither table holds", () => {
   const ranges = Model.HOST_CASE_FOLD_RANGES || []
   const hex4 = n => n.toString(16).toUpperCase().padStart(4, "0")
@@ -11045,7 +11045,7 @@ check("sourceCacheDir", [Model.sourceCacheDir("/c/omarchy-iptv/", "d5977d8a"), M
 // ---- labels (UX 5.6) ----
 check("deriveLabel host with port, www stripped, lowercased", [Model.deriveLabel("http://www.NAS.local:9981/playlist"), Model.deriveLabel("https://tv.example.net/get.php?u=1"), Model.deriveLabel("http://192.168.1.10:9981/x"), Model.deriveLabel("http://h.test:80/x")], ["nas.local:9981", "tv.example.net", "192.168.1.10:9981", "h.test"])
 check("deriveLabel file name for paths and file URLs", [Model.deriveLabel("/home/dag/tv/channels.m3u"), Model.deriveLabel("file:///srv/tv/a%20b.m3u", "file"), Model.deriveLabel("/", "file")], ["channels.m3u", "a b.m3u", "local file"])
-check("deriveLabel never exceeds LIMITS.label", Model.deriveLabel("http://" + "h".repeat(100) + ".test/x").length, 64)
+check("deriveLabel never exceeds LIMITS.label", Model.deriveLabel("http://" + ("h".repeat(50) + ".").repeat(2) + "test/x").length, 64)
 // D-SINK-133 (2026-12-18; the lead's calls J140 and J143 under the owner's
 // standing authority of 2026-11-09): text the source validator refuses
 // derives no label, "" (uniqueLabel names it `source`). The junk came back

@@ -470,7 +470,7 @@ class KeysAndLabelsTest(unittest.TestCase):
         self.assertEqual(helper.derive_label("http://192.168.1.10:9981/playlist", "http"), "192.168.1.10:9981")
         self.assertEqual(helper.derive_label("/srv/tv/channels.m3u", "file"), "channels.m3u")
         self.assertEqual(helper.derive_label("/", "file"), "local file")
-        self.assertEqual(len(helper.derive_label("http://" + "h" * 100 + ".test/", "http")), helper.MAX_LABEL)
+        self.assertEqual(len(helper.derive_label("http://" + ("h" * 50 + ".") * 2 + "test/", "http")), helper.MAX_LABEL)
 
     def test_unique_label(self):
         self.assertEqual(helper.unique_label("tv.example.net", []), "tv.example.net")

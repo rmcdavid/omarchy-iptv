@@ -1034,6 +1034,9 @@ AUTHORITY_REFUSALS = {
     # D-SINK-142 (2026-12-20; the lead's call J245): a letter that looks like a
     # host delimiter; validate_source_url adds the same fix as `letter`'s.
     "alike": "URL host holds a letter that looks like /, ? or :",
+    # D-SRC-99 (2026-12-21; the lead's call J270): a name the idna codec
+    # cannot write in ASCII, which every fetch refuses (HOST_IDNA_REFUSAL).
+    "idna": "URL host has a part that is empty or too long, starts with xn--, or mixes right-to-left and left-to-right letters",
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
@@ -1148,6 +1151,16 @@ def read_authority(body: str) -> dict[str, Any]:
         # _ipv6_url_literal instead.
         if _BARE_HOST_CHARS.search(host) or host_name_refused(host):
             return refused("host")
+        # D-SRC-99 (2026-12-21; the lead's call J270 under the owner's
+        # standing authority of 2026-11-09): and a name the idna codec
+        # cannot write in ASCII (host_a_label), asked of the lowered name
+        # the fetch hands it, which refused it before any lookup while both
+        # validators accepted it: an empty label, one of 64 or more as
+        # written or as its xn-- form, a label beginning xn-- that is not
+        # ASCII, stringprep's bidi rule. Model.readAuthority mirrors the
+        # codec (hostIdnaRefused).
+        if host and host_a_label(lower_host(host)) is None:
+            return refused("idna")
     if not bracketed and ("[" in userinfo or "]" in userinfo):
         return refused("bracket")
     if host == "":

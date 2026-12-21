@@ -1105,6 +1105,15 @@ validators to the same answers.]**
    (`letterBeyondPython` in the shared host-grammar fixture). Still
    accepted: letters and marks that look like delimiters (D-SINK-142), and
    names the idna codec refuses for its label rules (D-SRC-99).
+   [2026-12-21, D-SRC-99 (on dev, unreleased; the lead's call J270 under
+   the owner's standing authority of 2026-11-09): no longer so for the
+   codec's label rules. Both validators refuse, as `idna`, a host the
+   helper's idna codec cannot write in ASCII: an empty label, a label of
+   64 or more as written or as its xn-- form, a label that is not ASCII
+   and begins `xn--`, and a label that breaks stringprep's bidi rule (a
+   right-to-left letter beside a left-to-right one, or a right-to-left
+   label that does not begin and end with a right-to-left letter). A
+   saved source of the kind is kept for repair.]
    [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's calls J241 to
    J245, J251, J259 and J264 under the owner's standing authority of
    2026-11-09): no

@@ -1181,7 +1181,13 @@ carry channel ids — most do — are not affected at all.
   redirect, logo or channel host holding anything else is refused before
   it is looked up. So, since 0.22.0, is a numeric address with a dot after
   it (`192.168.1.5.`, `239.255.0.1.`): the plugin read it as the address
-  while the system's resolver would have looked it up as a name. A user
+  while the system's resolver would have looked it up as a name.
+  A source or guide address whose host has an empty part (`cdn..test`), a
+  part longer than 63 characters (an international part counted in its
+  `xn--` form), or a part that mixes right-to-left and left-to-right
+  letters is refused when it is typed, because no fetch of it could
+  succeed; one saved by an earlier version is kept in Sources for repair.
+  A user
   name or password that holds `[` or `]` is
   written `%5B` and `%5D`, and one holding a character that reads as `/`,
   `?`, `#`, `@` or `:` (a fullwidth colon) is written as that character's
