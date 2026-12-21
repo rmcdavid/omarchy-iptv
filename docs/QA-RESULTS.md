@@ -49682,7 +49682,9 @@ the validators") is refused; the stored-length vectors in host-grammar.json
 and source-urls.json (1,100 U+0130 in one label) are now fifty labels of
 22, 1,162 units typed and 2,262 lowered, so they still reach the stored
 cap; `h<U+0710>.test` is `<U+0710>.test`; both suites' derive-label caps
-read a host of two labels of 50; H3 adds stringprep's D.1 to its stated
+read a host of two labels of 50 (the QML spec's astral cap, two labels
+whose astral code point is still the 64th, and its stored-length case
+fifty labels of 22, in Qt's engine); H3 adds stringprep's D.1 to its stated
 differences and the three letter sweeps lose 241 code points each, the
 right-to-left letters beside Latin or kana letters in one label (139,579,
 139,579 and 139,583).

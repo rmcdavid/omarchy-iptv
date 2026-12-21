@@ -3500,7 +3500,9 @@ TestCase {
     compare(Model.validateSourceUrl("http://qqqqqq" + String.fromCharCode(0xff1a) + "zzzzzz@cdn.test/get.php").message,
             Model.sourceErrorMessage("url_fold_userinfo"))
     var dot = String.fromCharCode(0x130)
-    compare(Model.validateSourceUrl("http://" + dot.repeat(1100) + ".test/").code, "too_long")
+    // D-SRC-99 (2026-12-21; J270): fifty labels of 22, since one label of
+    // 1,100 is no name the idna codec writes and is refused `idna` first.
+    compare(Model.validateSourceUrl("http://" + Array(51).join(dot.repeat(22) + ".") + "test/").code, "too_long")
     var short = Model.validateSourceUrl("http://" + dot.repeat(10) + ".test/")
     compare([short.ok, short.url === Model.validateSourceUrl(short.url).url, Model.validateSourceUrl(short.url).ok], [true, true, true])
     compare(Model.DESTINATION_RULES, 6)
@@ -3555,7 +3557,9 @@ TestCase {
     // an address the source validator accepts, and it refuses U+1F130 in a
     // host (its NFKC form is `A`, a look-alike), so the host's astral
     // character is U+20000, which it accepts; the cap is what this checks.
-    var derived = Model.deriveLabel("http://" + "q".repeat(63) + String.fromCodePoint(0x20000) + "q.test/", "")
+    // D-SRC-99 (2026-12-21; J270): in two labels, since a label of 65 is
+    // no name the idna codec writes; the astral one is still the 64th.
+    var derived = Model.deriveLabel("http://" + "q".repeat(40) + "." + "q".repeat(22) + String.fromCodePoint(0x20000) + "q.test/", "")
     var last = derived.charCodeAt(derived.length - 1)
     compare([Model.codePointLength(derived), last >= 0xdc00 && last <= 0xdfff], [64, true])
     compare(Model.validateLabel("q".repeat(63) + astral, [], "").ok, true)
