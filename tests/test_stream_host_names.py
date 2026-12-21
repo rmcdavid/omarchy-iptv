@@ -362,7 +362,12 @@ class SubsumptionTest(unittest.TestCase):
         other direction has four members, exactly: U+03F4, U+2126, U+212A
         and U+212B are refused as look-alikes (their NFKC forms are other
         letters) and lower-case to letters that are not, which the written
-        reading's refusal covers."""
+        reading's refusal covers. [2026-12-20, D-SINK-142 (the lead's calls
+        J241 and J242 under the owner's standing authority of 2026-11-09):
+        six. U+0241 and U+13AE are Restricted letters drawn as `?`, refused
+        in any host, and lower-case to U+0242 and U+AB7E, whose skeletons
+        are no delimiter (D-SINK-144); the written reading's refusal covers
+        them too.]"""
         predicate = getattr(helper, "host_name_refused")
         stricter, looser = [], []
         for c in range(0x110000):
@@ -373,7 +378,7 @@ class SubsumptionTest(unittest.TestCase):
                 stricter.append(hex(c))
             elif written and not lowered:
                 looser.append(hex(c))
-        self.assertEqual((stricter[:8], looser), ([], ["0x3f4", "0x2126", "0x212a", "0x212b"]))
+        self.assertEqual((stricter[:8], looser), ([], ["0x241", "0x3f4", "0x13ae", "0x2126", "0x212a", "0x212b"]))
 
     def test_every_vector_urlsplit_refuses_the_gate_refuses(self):
         gate = getattr(helper, "stream_host_name_refused", lambda url: "<missing>")
@@ -566,7 +571,10 @@ class ReadingShortcutTest(unittest.TestCase):
         # under the owner's standing authority of 2026-11-09): 210 more below
         # U+0800 that are no letter, mark or digit (HOST_LETTER_RANGES), the
         # 246 the class leaves out less the 36 refused already.
-        self.assertEqual((wrong[:8], on.count(True)), ([], 363 * 4 + 4 + 1))
+        # 366 since D-SINK-142 (2026-12-20; the lead's calls J241 and J242):
+        # U+0241, U+0294 and U+02D0, the Restricted letters below U+0800
+        # whose skeleton is a host delimiter, refused in any host.
+        self.assertEqual((wrong[:8], on.count(True)), ([], 366 * 4 + 4 + 1))
 
 
 class RtpDemuxerReadersTest(unittest.TestCase):

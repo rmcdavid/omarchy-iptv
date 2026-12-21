@@ -316,9 +316,12 @@ TestCase {
     // the division slash (Sm), a heart (So), an overlay mark (ccc 1, J198),
     // a lone high and a lone low surrogate
     compare([h([0x2215]), h([0x2764]), h([0x0338]), h([0xd840]), h([0xdc00])], [true, true, true, true, true])
-    // U+20000 and U+10428 beyond the BMP, katakana NO (a letter, D-SINK-142),
-    // u with diaeresis, a Korean syllable
-    compare([h([0xd840, 0xdc00]), h([0xd801, 0xdc28]), h([0x30ce]), h([0xfc]), h([0xd55c])], [false, false, false, false, false])
+    // U+20000 and U+10428 beyond the BMP, katakana NO, u with diaeresis, a
+    // Korean syllable. [2026-12-20, D-SINK-142 (the lead's calls J241 and
+    // J242 under the owner's standing authority of 2026-11-09): katakana NO
+    // is a letter drawn as `/`, refused here because the run it stands in
+    // holds the ASCII `h`; alone in its label it stays valid (below, J255).]
+    compare([h([0xd840, 0xdc00]), h([0xd801, 0xdc28]), h([0x30ce]), h([0xfc]), h([0xd55c])], [false, false, true, false, false])
     // the edges: U+00BF | U+00C0..U+00D6 | U+00D7, U+2FFFF | U+30000..U+3134A |
     // U+3134B, U+323AF | U+323B0
     compare([h([0xbf]), h([0xc0]), h([0xd6]), h([0xd7]), h([0xd87f, 0xdfff]), h([0xd880, 0xdc00]),
