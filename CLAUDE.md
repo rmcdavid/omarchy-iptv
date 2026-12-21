@@ -1596,7 +1596,8 @@ requests and raise the batch.
      play-time lookup the name's UTF-8 bytes (OBSERVED with stand-ins).
      Still accepted: letters that look like delimiters (D-SINK-142): a
      slash-shaped letter in the first `/`'s place hands the resolver the
-     A-label with the user name and password in clear, and a refusal now
+     A-label with the user name in clear, and in the place of each `/` the
+     password too (corrected 2026-12-20, J265), and a refusal now
      says to type the delimiter a look-alike stands for, because "write it
      in its xn-- form" made that A-label (J225). And a `file:` address is
      accepted only when the cli gate reads its decoded path back as
@@ -1611,6 +1612,32 @@ requests and raise the batch.
      next reader accepts as a name, compute that from the platform's data
      and refuse the rest, and ask a validator's output whether the next
      reader reads it as itself.]**
+     **[2026-12-20, D-SINK-142 and D-SINK-140 (on dev, unreleased; the
+     lead's calls J241 to J266 under the owner's standing authority of
+     2026-11-09): letters that look like delimiters are no longer all
+     accepted. A host letter whose Unicode confusable skeleton (UTS #39,
+     nonspacing marks removed) is a string of `/ ? # @ : [ ]` -- 12 at ICU
+     78.3 -- sits in a literal table in both mirrors, held to the system
+     ICU at gate time by the delimiter look-alike guard, which asks ICU
+     under gdb. A Restricted one (8) is refused in any host; an Allowed one
+     (U+30CE, U+4E3F, U+0903, U+0A83) in a run that holds an ASCII letter or
+     digit, a run ending at any ASCII character but a letter, a digit or
+     `_`, asked of the name as written and as lowered (U+0130 lowers to `i`
+     and a mark, J259). So `cdn.example.test<U+30CE>usertoken<U+30CE>
+     passtoken` is refused before any lookup and `<U+4F8B>.<U+30D4><U+30A2>
+     <U+30CE>` is kept. The label reader folds the 85 code points whose
+     skeleton is a string of the delimiters it reads, before and after its
+     NFKD -- the Allowed code points of the letter class in its table (seven)
+     only after it, in that context -- and asks the fold as it was before
+     beside it, so the new fold only adds readings (J260). Still accepted:
+     an Allowed one in a run with no ASCII letter or digit, letters and
+     marks drawn like a delimiter that ICU gives no delimiter skeleton, and
+     a typed xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO code points
+     (D-SINK-145). Open beside it: D-SINK-143, D-SINK-146, D-SINK-147. The
+     lesson: data the runtime lacks ships as a literal held to its source at
+     gate time; a context rule is counted over real text before it is a
+     rule; and a fold that replaces a character takes a reading away unless
+     the old reading is still asked.]**
      The lesson of the whole entry: a
      scheme allowlist answers "what kind of thing is this", never "where
      does it go", and the second question is the one a provider abuses.
