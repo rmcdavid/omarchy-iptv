@@ -1172,9 +1172,9 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-117}
 # the model's two tables to the fixture. J259's and J260's red on
 # bd6d8aee's model, J261's under in-memory mutations of the tables
 # (docs/QA-RESULTS.md, "The review of the look-alike round, settled
-# (2026-12-20)"). The fourth: the code lane counted 4644 already on
-# 479cd4c8, which changes CLAUDE.md alone, where bd6d8aee's gate counted
-# 4643; not traced. 4647 checks, 0 failures, on the records lane's tree.
+# (2026-12-20)"). The fourth is the fixture check of J259's new
+# source-urls.json row (traced by the settle's verifier, J268). 4647
+# checks, 0 failures, on the records lane's tree.
 NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4647}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the

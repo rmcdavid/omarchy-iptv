@@ -49599,3 +49599,31 @@ stays 117) and changed no code. The private-id scan over cbe1afa1..HEAD
 printed 0 after each lane. What was not done: the optional QML spec rows
 for J260; J260's cost; J259's cost in the shell's engine; the ASCII shape's
 cost.
+
+#### The settle's verifier, and J267 to J269
+
+The settle's verifier (read-only, 2026-12-20) re-ran J259 to J265 against
+the code and cleared each. Its differential found nothing newly permissive:
+0 hosts lost over 200,000 random hosts and every cased code point in 12
+shapes in node, and over 65,148 hosts in the helper; every new refusal
+involves U+0130. `lowerHost` and `lower_host` are idempotent over every
+code point, so a typed host the validator accepts cannot store as one it
+refuses. Over 16 label templates times every code point, no label printed
+more than on bd6d8aee, and only the U+FE30 pins moved, to withheld. It
+raised two findings, settled by the lead under the owner's standing
+authority of 2026-11-09:
+
+- SV1 (P4, J267): the README and the D-SINK-142 row said an accented Latin
+  letter never counts as ASCII beside an Allowed member, but since J259
+  U+0130 does, because it lowers to `i` and a mark, and so does a base
+  letter followed by a combining accent. Both now say the run is read as
+  written and as lowered, and only a precomposed accented letter does not
+  count. The statement had under-stated a refusal; it promised no
+  protection the code does not give.
+- SV2 (nit, J268): check.sh's node floor comment called the fourth new
+  check untraced and gave 4,644 for 479cd4c8, which changes CLAUDE.md
+  alone. The verifier traced it to the per-row fixture check for J259's
+  new source-urls.json row, and bd6d8aee and 479cd4c8 both count 4,643.
+
+J269: the records lane noted two code spans in CLAUDE.md's new bracket
+broken across a line; each now sits on one line.

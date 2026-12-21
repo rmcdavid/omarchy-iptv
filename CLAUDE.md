@@ -1623,9 +1623,10 @@ requests and raise the batch.
      (U+30CE, U+4E3F, U+0903, U+0A83) in a run that holds an ASCII letter or
      digit, a run ending at any ASCII character but a letter, a digit or
      `_`, asked of the name as written and as lowered (U+0130 lowers to `i`
-     and a mark, J259). So `cdn.example.test<U+30CE>usertoken<U+30CE>
-     passtoken` is refused before any lookup and `<U+4F8B>.<U+30D4><U+30A2>
-     <U+30CE>` is kept. The label reader folds the 85 code points whose
+     and a mark, J259). So
+     `cdn.example.test<U+30CE>usertoken<U+30CE>passtoken` is refused before
+     any lookup and `<U+4F8B>.<U+30D4><U+30A2><U+30CE>` is kept. The label
+     reader folds the 85 code points whose
      skeleton is a string of the delimiters it reads, before and after its
      NFKD -- the Allowed code points of the letter class in its table (seven)
      only after it, in that context -- and asks the fold as it was before

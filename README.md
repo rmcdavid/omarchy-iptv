@@ -1168,9 +1168,11 @@ carry channel ids — most do — are not affected at all.
   take the name for a user name and password and a host: twelve letters
   today, eight of them refused anywhere, and four -- katakana NO, the CJK
   ideograph U+4E3F, and the Devanagari and Gujarati visarga -- refused
-  only beside an ASCII letter or digit (a-z, A-Z, 0-9; a letter or digit
-  of another script, or an accented Latin letter, does not count) in the
-  same stretch of the name, which a `.`, a `-` or a port's `:` ends, so
+  only beside an ASCII letter or digit (a-z, A-Z, 0-9, in the name as
+  typed or as lowered, where a capital I with a dot above becomes `i`; a
+  letter or digit of another script, or an accented letter typed as one
+  character, does not count) in the same stretch of the name, which a
+  `.`, a `-` or a port's `:` ends, so
   `cdn.test` followed by katakana NO and `user` is refused and a Japanese
   or Hindi name that uses one is kept (a real name that uses one beside
   ASCII letters or digits is written in its `xn--` form). It holds no
