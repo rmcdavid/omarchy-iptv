@@ -1163,7 +1163,16 @@ carry channel ids — most do — are not affected at all.
   Korean written as separate jamo), and a symbol, an emoji, a look-alike of
   `/` such as a division or fraction slash, or a private-use or unassigned
   character is not (type a look-alike of `/` as `/` itself; write an emoji
-  or symbol name in its `xn--` form). It holds no
+  or symbol name in its `xn--` form). Nor is a letter whose Unicode
+  confusable skeleton is exactly `/`, `?` or `:`, where a reader could
+  take the name for a user name and password and a host: twelve letters
+  today, eight of them refused anywhere, and four -- katakana NO, the CJK
+  ideograph U+4E3F, and the Devanagari and Gujarati visarga -- refused
+  only beside a Latin letter or digit in the same stretch of the name,
+  which a `.`, a `-` or a port's `:` ends, so `cdn.test` followed by
+  katakana NO and `user` is refused and a Japanese or Hindi name that
+  uses one is kept (a real name that uses one beside Latin letters is
+  written in its `xn--` form). It holds no
   invisible character and no character that is another one written
   differently (a fullwidth letter, a circled digit); a source, guide,
   redirect, logo or channel host holding anything else is refused before

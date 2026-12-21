@@ -3,6 +3,32 @@
 All notable changes to Omarchy IPTV. Versions follow semver; the plugin
 version lives in `manifest.json`.
 
+## Unreleased
+
+### Fixed
+
+- **A source, guide or channel address whose host holds a letter whose
+  Unicode confusable skeleton is exactly `/`, `?` or `:` is refused where
+  a reader could take the name for a user name, a password and a host.**
+  There are twelve such letters today. Eight are refused in any host; the
+  other four -- katakana NO, the CJK ideograph U+4E3F, and the Devanagari
+  and Gujarati visarga -- only beside a Latin letter or digit in the same
+  stretch of the name, which a `.`, a `-` or a port's `:` ends, so a
+  Japanese or Hindi name that uses one is kept. Before, an address whose
+  path was written with katakana NO in place of its first `/` kept the
+  user name and password inside its host, and a fetch would have asked the
+  name server for that host, the user name and password readable in its
+  ASCII form. The refusal says the host holds a letter that looks like
+  `/`, `?` or `:`, and to type that character itself; a real name that
+  uses one beside Latin letters is written in its `xn--` form. A saved
+  source or guide address of that shape is kept in Sources as needing
+  repair, as every refused address is since 0.22.1. And a source label in
+  which such a letter, or another character drawn as `/`, `\`, `:`, `@`,
+  `?`, `#`, `=`, `&`, `;` or `.` (a division slash, a ratio sign, a
+  fullwidth colon), stands in an address's place is now withheld as an
+  address-shaped label is, `[host withheld]`, where it was shown whole.
+  (D-SINK-142, D-SINK-140)
+
 ## 0.22.1 (2026-12-13)
 
 **Keeps your saved sources when an update refuses their address. A saved
