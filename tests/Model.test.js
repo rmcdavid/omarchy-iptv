@@ -10326,11 +10326,29 @@ const GRAMMAR_CASEFOLD = grammarRanges(GRAMMAR.tables.caseFoldRanges || [])
 // D-SINK-142 and D-SINK-140 (2026-12-20, the look-alike round; the lead's
 // calls J241 to J248 under the owner's standing authority of 2026-11-09): the
 // delimiter look-alike tables, which scripts/check-delimiter-alikes.py holds
-// to the system ICU. The model's copies are private to their part (J254), so
-// they are held here by behaviour: the host sweep below, the letterSweep
-// shapes and the label vectors (tests/fixtures/delimiter-alike-labels.json).
+// to the system ICU. The model's copies are private to their part (J254):
+// Model.mjs does not re-export them. [2026-12-20, J261 (the settle of the
+// review; the lead's call under the same authority): they are held here by
+// EQUALITY to the fixture, read from model/sources.mjs itself as the D-PLY-32
+// check reads its lists, as the python suite holds the helper's -- row, fold
+// and mode, so an added, dropped or re-moded row is red, which the label
+// vectors could not show (the review's RL2 and RG2: 83 of 85 mode flips and
+// an added row left them green) -- and by behaviour beside that: the host
+// sweep below, the letterSweep shapes and the label vectors
+// (tests/fixtures/delimiter-alike-labels.json).]
 const ALIKES = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/delimiter-alikes.json"), "utf8"))
 const GRAMMAR_ALIKES = new Set(ALIKES.host.map(row => parseInt(row[0], 16)))
+// J261: red on bd6d8aee's tables under an in-memory mutation of the imported
+// arrays (U+2236 set to mode 2, U+30FB added, U+2A74's fold set to `:`),
+// restored after.
+checkCall("D-SINK-142, D-SINK-140 (J261): the model's HOST_DELIMITER_ALIKES and LABEL_DELIMITER_ALIKES, read from model/sources.mjs, are the fixture's tables, row by row: code, fold and mode",
+  () => {
+    const S = require("../model/sources.mjs")
+    const hex4 = n => n.toString(16).toUpperCase().padStart(4, "0")
+    return [(S.HOST_DELIMITER_ALIKES || []).map(r => [hex4(r[0]), r[1]]), (S.LABEL_DELIMITER_ALIKES || []).map(r => [hex4(r[0]), r[1], r[2]]),
+      Object.prototype.hasOwnProperty.call(Model, "HOST_DELIMITER_ALIKES") || Object.prototype.hasOwnProperty.call(Model, "LABEL_DELIMITER_ALIKES")]
+  },
+  [ALIKES.host.map(r => [r[0], r[3]]), ALIKES.label.map(r => [r[0], r[1], r[2]]), false])
 checkCall("D-SINK-142 (J248): Model.SLASH_ALIKE_CODES, which the free text's URL-mark reader reads as slashes, is the fixture's slash list, which the guard holds to ICU (the non-letters of the Basic Multilingual Plane whose skeleton is exactly /, with every code point whose NFKD is /)",
   () => [(Model.SLASH_ALIKE_CODES || []).map(c => c.toString(16).toUpperCase().padStart(4, "0")), GRAMMAR_ALIKES.size],
   [ALIKES.slashAlikes, 12])

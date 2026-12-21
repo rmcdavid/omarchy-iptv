@@ -460,9 +460,14 @@ class DelimiterAlikeTablesTest(unittest.TestCase):
     lead's calls J241, J246, J248 and J254 under the owner's standing
     authority of 2026-11-09): the helper's literal tables are the fixture's,
     which the delimiter look-alike guard holds to the system ICU at gate
-    time. The model's copies are private to their part and held by
-    behaviour (the sweeps here and in tests/Model.test.js). Red on cbe1afa1,
-    which has neither table."""
+    time. The model's copies are private to their part: Model.mjs does not
+    re-export them. Red on cbe1afa1, which has neither table. [2026-12-20,
+    J261 (the settle of the review; the lead's call under the owner's
+    standing authority of 2026-11-09): tests/Model.test.js holds the model's
+    copies by equality to the same fixture, row, fold and mode, reading them
+    from model/sources.mjs, and the sweeps here and there hold them by
+    behaviour beside that; the vectors alone missed a mode flip or an added
+    row (the review's RL2 and RG2).]"""
 
     def test_the_helpers_tables_are_the_fixtures(self):
         self.assertEqual(getattr(helper, "HOST_DELIMITER_ALIKES", None),
