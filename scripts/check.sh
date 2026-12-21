@@ -375,7 +375,13 @@ fail=0
 # back in V4 to the text node's model writes, the kept refused addresses
 # and guide addresses included; red on the mutation that makes
 # Model.stateAsWritten return its input.
-QML_SPEC_MIN=${QML_SPEC_MIN:-115}
+# 2026-12-20, the look-alike round (D-SINK-140, D-SINK-142): 115 -> 117,
+# re-levelled to the count on the tree: the validator round's
+# test_hostLetterClassInV4 (its h<U+30CE> row now refused) and this round's
+# test_dsink140_label_fold, four label vectors in V4; each red on
+# cbe1afa1's model (docs/QA-RESULTS.md, "The look-alike round: delimiter
+# skeletons from ICU (2026-12-20)").
+QML_SPEC_MIN=${QML_SPEC_MIN:-117}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
 # 2075 -> 2319 on 2026-10-12, D-SINK-19 round 10 (R20f): the chain's own
@@ -1146,7 +1152,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-115}
 # same-address drop's conflict names the guide only when it was not carried
 # (D-STATE-14). Red on a5f8f696's model, 1 failure (docs/QA-RESULTS.md,
 # "The keep18100 verifiers' findings, settled (lane S3, 2026-12-13)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4525}
+# 4525 -> 4643 on 2026-12-20 (the look-alike round, D-SINK-140 and
+# D-SINK-142), re-levelled to the count on the tree: the rounds since the
+# keep18100 settle, never re-levelled, and this round's checks (the label
+# vectors, SLASH_ALIKE held to the fixture, the alike sentence). On
+# cbe1afa1's model 11 fail: 9 of this round's and 2 of D-REL-16's, which
+# read git and fail on an archive (docs/QA-RESULTS.md, "The look-alike
+# round: delimiter skeletons from ICU (2026-12-20)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4643}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2089,7 +2102,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4525}
 # buffer asked after the host and label rules from a cache, red on
 # 3f97a97a's helper and on the check moved before either rule; counted
 # with the loader on the tree.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3544}
+# 3544 -> 3613 on 2026-12-20 (the look-alike round, D-SINK-140 and
+# D-SINK-142), re-levelled to the count on the tree: the rounds since
+# D-SINK-127, never re-levelled, and this round's tests (the guard's seven,
+# DelimiterAlikeTablesTest, DelimiterAlikeLabelTest, the alike sentence),
+# red on cbe1afa1's helper as the round's section of docs/QA-RESULTS.md
+# counts; counted with the loader on the tree.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3613}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
