@@ -2033,6 +2033,46 @@ class ChangelogHeadingTest(unittest.TestCase):
         case.commit_all()
         case.build()
 
+    def write_text(self, version, text):
+        with io.open(os.path.join(self.root, 'manifest.json'), 'w', encoding='utf-8') as fh:
+            fh.write(json.dumps({"version": version}))
+        with io.open(os.path.join(self.root, 'CHANGELOG.md'), 'w', encoding='utf-8') as fh:
+            fh.write(text)
+
+    def test_the_cut_refuses_a_section_headed_unreleased_anywhere(self):
+        """J263 (2026-12-20, the settle of the look-alike round's review; the
+        lead's call under the owner's standing authority of 2026-11-09): the
+        heading check reads only the first versioned heading, so an
+        "## Unreleased" section above it shipped in the artifact unread. Each
+        spelling is refused at the cut, above the release's own heading or
+        below it, and named by its line; outside the cut it is a draft. Red
+        on bd6d8aee, which refused none of them."""
+        dated = "## 0.9.0 (2026-09-26)\n\n- a thing\n"
+        cases = [
+            ("# Changelog\n\n## Unreleased\n\n- later\n\n" + dated, 3),
+            ("# Changelog\n\n" + dated + "\n## Unreleased\n\n- later\n", 7),
+            ("# Changelog\n\n## unreleased changes since 0.8.0\n\n- later\n\n" + dated, 3),
+            ("# Changelog\n\n## [Unreleased]\n\n- later\n\n" + dated, 3),
+            ("# Changelog\n\n   ##\tUNRELEASED\n\n- later\n\n" + dated, 3),
+        ]
+        for text, line in cases:
+            with self.subTest(text=text[:40]):
+                self.write_text("0.9.0", text)
+                problems = release.changelog_problems(self.root, strict=True, today="2026-09-26")
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("line %d" % line, problems[0])
+                self.assertIn("headed Unreleased", problems[0])
+                self.assertEqual(release.changelog_problems(self.root, strict=False), [])
+
+    def test_a_heading_that_only_mentions_unreleased_work_passes(self):
+        """J263's refusal is the section heading alone: a deeper heading, a
+        word that only starts with it, or the word in a line of notes is
+        not one."""
+        for extra in ("### Unreleased\n", "## Unreleasedish\n", "- the unreleased build\n", "#### [Unreleased]\n"):
+            with self.subTest(extra=extra):
+                self.write_text("0.9.0", "# Changelog\n\n## 0.9.0 (2026-09-26)\n\n" + extra)
+                self.assertEqual(release.changelog_problems(self.root, strict=True, today="2026-09-26"), [])
+
     def test_a_missing_heading_is_reported_rather_than_ignored(self):
         with io.open(os.path.join(self.root, 'manifest.json'), 'w', encoding='utf-8') as fh:
             fh.write(json.dumps({"version": "0.9.0"}))

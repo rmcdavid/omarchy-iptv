@@ -238,6 +238,14 @@ SHIPPED_PROSE = ('README.md', 'CHANGELOG.md')
 # preflight, which also found that the same unguarded step produced the
 # 0.8.0 date.
 CHANGELOG_HEADING = re.compile(r'^## +([0-9]+\.[0-9]+\.[0-9]+) +\((.+?)\)\s*$', re.M)
+# J263 (2026-12-20, the settle of the look-alike round's review; the lead's
+# call under the owner's standing authority of 2026-11-09): a section headed
+# "Unreleased", in any case and with anything after the word, Keep a
+# Changelog's bracketed form included. CHANGELOG_HEADING finds the first
+# versioned heading and reads nothing above it, so such a section above the
+# release's own heading would ship in the artifact's CHANGELOG.md as notes
+# for changes the release may not carry, and none below it belongs there.
+CHANGELOG_UNRELEASED = re.compile(r'^ {0,3}##[ \t]+\[?unreleased\b.*$', re.M | re.I)
 ISO_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 HELPER_SUBCOMMAND = re.compile(r'sub\.add_parser\("([a-z-]+)"')
@@ -379,6 +387,11 @@ def changelog_problems(root, strict, today=None):
     was written on one day and the build run on the next, and nothing
     compared them. A heading still saying "(unreleased)" fails the same
     check, which is the other half of the same unguarded step.
+
+    And no section anywhere in the file may be headed "Unreleased"
+    (CHANGELOG_UNRELEASED, J263): the heading check reads only the first
+    versioned heading, so a "## Unreleased" section above it would ship
+    unread. Its lines belong in the release's own section, or nowhere.
     """
     problems = []
     try:
@@ -392,6 +405,10 @@ def changelog_problems(root, strict, today=None):
     heading, when = m.group(1), m.group(2).strip()
     if not strict:
         return problems
+    for found in CHANGELOG_UNRELEASED.finditer(text):
+        problems.append('CHANGELOG.md line %d is %r; a section headed Unreleased would ship '
+                        'in the artifact: move its lines into the %s section or remove it'
+                        % (text.count('\n', 0, found.start()) + 1, found.group().strip(), version))
     if heading != version:
         problems.append('CHANGELOG.md leads with %s but manifest.json says %s; '
                         'the artifact would carry the wrong release notes' % (heading, version))
