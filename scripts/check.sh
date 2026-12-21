@@ -382,6 +382,11 @@ fail=0
 # test_dsink140_label_fold, four label vectors in V4; each red on
 # cbe1afa1's model (docs/QA-RESULTS.md, "The look-alike round: delimiter
 # skeletons from ICU (2026-12-20)").
+# 2026-12-20, the settle of the look-alike round's review (J259 to J266):
+# the floor stays 117, the count on the tree; the settle adds no spec case
+# (J260's optional rows were not added), and the suite ran 117 passed, 0
+# failed on 9cd93c14 (docs/QA-RESULTS.md, "The review of the look-alike
+# round, settled (2026-12-20)").
 QML_SPEC_MIN=${QML_SPEC_MIN:-117}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
@@ -1160,7 +1165,17 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-117}
 # cbe1afa1's model 11 fail: 9 of this round's and 2 of D-REL-16's, which
 # read git and fail on an archive (docs/QA-RESULTS.md, "The look-alike
 # round: delimiter skeletons from ICU (2026-12-20)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4643}
+# 4643 -> 4647 on 2026-12-20 (the settle of the look-alike round's review,
+# J259 to J261), re-levelled to the count on the tree: "D-SINK-142 (J259)",
+# the typed and the stored, lowered forms read alike; "D-SINK-140 (J260)",
+# the plain fold asked beside the look-alike fold; and J261's equality of
+# the model's two tables to the fixture. J259's and J260's red on
+# bd6d8aee's model, J261's under in-memory mutations of the tables
+# (docs/QA-RESULTS.md, "The review of the look-alike round, settled
+# (2026-12-20)"). The fourth: the code lane counted 4644 already on
+# 479cd4c8, which changes CLAUDE.md alone, where bd6d8aee's gate counted
+# 4643; not traced. 4647 checks, 0 failures, on the records lane's tree.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4647}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2109,7 +2124,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4643}
 # DelimiterAlikeTablesTest, DelimiterAlikeLabelTest, the alike sentence),
 # red on cbe1afa1's helper as the round's section of docs/QA-RESULTS.md
 # counts; counted with the loader on the tree.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3613}
+# 3613 -> 3628 on 2026-12-20 (the settle of the look-alike round's review,
+# J262 and J263), re-levelled to the count on the tree: the guard's thirteen
+# new tests (a stand-in gdb for its live check, copied fixtures for its
+# fixture checks; 1 of the 20 red on bd6d8aee's guard, every new one red
+# under some mutant) and ChangelogHeadingTest's two (an Unreleased section
+# refused at the cut, red on bd6d8aee's release.py; deeper headings and
+# prose passing) (docs/QA-RESULTS.md, "The review of the look-alike round,
+# settled (2026-12-20)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3628}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
