@@ -48936,7 +48936,9 @@ are written U+XXXX.
   `labelSinkText`, `labelMayCarryCredential` (the accessible-value hold),
   `labelTokenAuthority` and the read key (K10: never `labelKey`, which
   does not call the fold). The overlay marks U+0337 and U+0338 are not
-  folded (D-SINK-146).
+  folded (D-SINK-146). [The settle, J260: every reader that asks the fold
+  as a reading asks the plain fold beside it, the fold as it was before
+  this round, so the fold only adds readings; the settled section below.]
 - **`SLASH_ALIKE` (J247, J248).** `SLASH_ALIKE_CODES` and
   `SLASH_ALIKE_CHARS` stay the same 11 literal BMP code points, now held by
   the guard; the comments beside them say why U+1D23A and the letters stay
@@ -48949,13 +48951,16 @@ are written U+XXXX.
   `stop print nopass`, then `run`, `bt 8` and `kill`, every ctypes restype
   and argtypes declared before the first call, Mn read through ICU's own
   `u_charType`; the parent judges it by a complete OUT file and gdb's
-  `exited normally` line, never by gdb's status (K13). Red, printing the
+  `exited normally` line, never by gdb's status (K13; since the settle's
+  J262 only gdb's own whole line, `[Inferior N (process N) exited
+  normally]`, counts). Red, printing the
   derived tables in the fixture's form, when a derived table (`host`,
   `near`, `label`, `labelNear`, `slashAlikes`) differs from
   tests/fixtures/delimiter-alikes.json, when the host `near` set is not
   empty, or when the hits differ from tests/fixtures/icu-skeletons.json; a
-  version-only change is a NOTE and exits 0; no gdb or no ICU pair exits
-  77, which check.sh reads as red unless `DELIMITER_ALIKES_SKIP_OK=1`.
+  version-only change is a NOTE and exits 0; no gdb, no `timeout` or no
+  ICU pair exits 77 (this record said no gdb or no ICU; J262), which
+  check.sh reads as red unless `DELIMITER_ALIKES_SKIP_OK=1`.
   `--icu-dir`, `--skeletons` and `--write` (a human runs the last; the gate
   never does).
 - **D-SRC-78 (J251).** No new code: both state readers already keep a
@@ -49026,7 +49031,8 @@ goes red (READ, by the critique).
 
 The 34 hand vectors added to tests/fixtures/host-grammar.json (vectors 142
 to 175; 18 of them why `alike`, 17 with the xn-- fix and 1 with the
-encoding one), each read by `validate_source_url` and `Model.validateSourceUrl` at
+encoding one; [36 since the settle's J259: vectors 176 and 177, U+0130
+beside U+30CE and beside U+0903, both why `alike`]), each read by `validate_source_url` and `Model.validateSourceUrl` at
 both origins and by DifferentialTest's arm in the shell's engine (OBSERVED
 on the build; every row was accepted on cbe1afa1 unless the second column
 says otherwise):
@@ -49118,7 +49124,11 @@ label with the code point replaced by a neutral one outside the table,
 U+0436 for a letter of the class and U+2605 otherwise, an on-tree
 invariant, J249), 9 twins (a mode 2 code point in a run of its own script,
 reading and holding as its neutral twin) and 19 pins (the rows above, 9 of
-them `[host withheld]`). scripts/gen-delimiter-alike-labels.mjs writes it
+them `[host withheld]`). [158 since the settle's J260: three more pins,
+`get<U+FE30>php?username=qqqqqq&password=zzzzzz`,
+`cdn<U+FE30>test?username=qqqqqq&password=zzzzzz` and
+`get&#65072;php?username=qqqqqq&password=zzzzzz`, each withheld with its
+hold true; 22 pins, 12 of them withheld.] scripts/gen-delimiter-alike-labels.mjs writes it
 from the model's answers and stops when an entry finds no moving template;
 the guard never writes it. tests/fixtures/label-readings.json does not
 move: its diff from cbe1afa1 is empty, and node's 1,571 vectors and its
@@ -49138,7 +49148,7 @@ two build-stamp checks, which read git, counted and not the tests'):
 | test_source | 51 tests, 1 failure (the shared fixture) | OK |
 | test_label_readings | 14 tests, 2 failures (both new) | OK |
 | test_stream_host_names | 26 tests, 2 failures (both updated counts) | OK |
-| the label vectors | 91 of 155 read wrong by each mirror; the model wrong in reading or hold on 93 | 0 |
+| the label vectors | 91 of 155 read wrong by each mirror; the model wrong in reading or hold on 94, 91 readings and 3 holds alone (this record said 93, counted on the 153 vectors before cedc035e; corrected by the settle, the review's RL4 and RR6; on the 158 vectors since J260 it is 94 too) | 0 |
 | node | 4,643 checks, 11 failures: 9 of this round's checks (refused-readers, the T5 vectors, the source-urls credential vector, the `hostNameRefused` sweep, the host-grammar vectors, H2 and H4, J225, the alike sentence, `parseState`'s repair) + 2 D-REL-16 | 4,643, 0 |
 | the QML spec | 117, 2 failures: `test_dsink140_label_fold`, `test_hostLetterClassInV4` | 117 passed, 0 failed |
 
@@ -49147,7 +49157,8 @@ The guard has no before; its seven unit tests
 red; a class letter whose skeleton is `/x` red, `near`; a changed label
 entry red; a version-only change a NOTE and exit 0; an empty PATH without
 `--skeletons` 77; `--icu-dir` on an empty folder 77) are held by its
-mutants below.
+mutants below. [Twenty since the settle's J262, which added thirteen; the
+settled section below gives them and their mutants.]
 
 The mutants, each applied to the build, run and reverted (`git diff`
 empty between them). Counts are failing python tests / failing node checks
@@ -49212,8 +49223,11 @@ prototype). The cost in the shell's engine is not measured (K16). Elsewhere
 code point in a shape, 4.50-5.99 s on cbe1afa1 against 4.62-6.14 s, four
 shapes of 1,112,064 calls; the label-readings sweep of 75,894 labels,
 396-437 ms against 415-448, and `labelHoldsField` over them 419-469
-against 437-472. The stub does not change, so the helper's pre-shield
-window does not move; the tables compile after the shield.
+against 437-472. The stub's size does not change, 9,182 bytes (the build
+resealed two of its `HELPER_PARTS` entries and the settle's J259 and J260
+one again; this record said the stub does not change, the review's RR9
+(a)), so the helper's pre-shield window does not move; the tables compile
+after the shield.
 
 ### What the rule refuses that is real (the design's corpus)
 
@@ -49229,7 +49243,10 @@ holding a label member, 3 readings move (Unicode data lines, to `[host
 withheld]`) and 8 holds move false to true, an over-mask of the accessible
 value; folding the Allowed letters always moved 77. J242 (`-` ends a run)
 can only lower the host count; the label counts were not re-taken on the
-85-entry table (K4).
+85-entry table (K4). [Re-taken by the review's RL6 and by the settle
+(J264): over 33,194 gettext lines, 20 holds gained, none lost, and no
+reading moved, on bd6d8aee and on the settle's code; the settled section
+below.]
 
 ### Rule 15: the siblings
 
@@ -49259,10 +49276,13 @@ all code points.
 | `labelHost` / `LABEL_NAME_RE` (ASCII names only) | D-SINK-146 |
 | `SLASH_ALIKE_CODES`, `SLASH_ALIKE_CHARS` (model/privacy.mjs, 01-core.py, and 02-sources.py's two users) | held by the guard; letters stay out (J248) |
 | `fieldAccessibleValue`, the label field's bus value | through `labelSinkText` and the hold. scripts/a11y-probe.sh and tests/a11y/ hold no table code point in a label input (their `2026` hits are dates, and check_bus.py's ellipsis is an address field's expected value), so no probe scene moves, by reading |
-| tests/fixtures/qa-source-urls.json | 0 of its 105 rows meet the rule |
+| tests/fixtures/qa-sources/qa-source-urls.json (this record gave tests/fixtures/qa-source-urls.json, the review's RR9 (c)) | 0 of its 105 rows meet the rule |
 
-U+2025, U+2026, U+FE30, U+FF1A and U+FF3C were already folded by NFKD on
-cbe1afa1. Found by the full suites, not by the search: the
+NFKD already mapped U+2025, U+2026, U+FE30, U+FF1A and U+FF3C on
+cbe1afa1, U+FE30 to `..`, not to its skeleton `:` (this record said they
+were already folded, the review's RR9 (b); the `..` reading this round's
+fold took away is RL1, which J260 asks again). Found by the full suites,
+not by the search: the
 tests/test_stream_host_names.py counts and the spec row above.
 
 ### Open questions, the build lane's choices, pending the lead's call
@@ -49290,6 +49310,11 @@ tests/test_stream_host_names.py counts and the spec row above.
    brief cannot authorize a change to CLAUDE.md. Its text is in the lane's
    return, for the lead.
 
+Settled (2026-12-20; the lead's calls J263, J265 and J266 under the owner's
+standing authority of 2026-11-09): J266 accepts 1 to 5; J263 removes 6's
+heading, the line kept in the lead's notes, and makes the cut refuse such a
+heading; J265 is the lead's bracket in CLAUDE.md for 7.
+
 What the build lane ran on its final tree: every fast static guard of
 check.sh by name; the node suite, the python suite and the QML spec (counts
 above; the python suite's 9 test_harness_home failures in the first half's
@@ -49297,3 +49322,280 @@ run were its 71-byte TMPDIR, past F-HARNESS-104's socket limit, and the
 gate's short TMPDIR runs them); the private-id scan over cbe1afa1..HEAD
 (0); and the full gate once, whose rc and counts are in the lane's return,
 since writing them here would change the tree the gate ran on.
+
+### The review of the look-alike round, settled (2026-12-20)
+
+The review workflow `wf_17a01246-ec3` ran on bd6d8aee: four reviewers,
+one each for the host rule, the label fold, the guard and the records,
+each followed by its own adversarial verifier. It confirmed all 20
+findings (RH1 and RH2, RL1 to RL6, RG1 to RG3, RR1 to RR9), refuted one
+sub-claim, and its verifiers added items the reviewers had missed. The
+lead took calls J259 to J266 on them under the owner's standing authority
+of 2026-11-09 (docs/STATUS.md's decisions log, 2026-12-20): each is the
+lead's call, not the owner's decision, and the owner can overturn any of
+them. The settle's code lane carried out J259 to J263 on branch
+`lookalike`, 479cd4c8 to 9cd93c14, one commit each; its records lane
+carried out J264 and the records of the rest; the lead wrote J265 in
+CLAUDE.md (479cd4c8). Nothing here ran on the owner's desktop, player or
+install, nothing was looked up, and every qml run was under gdb with every
+fatal signal stopped and not passed; the crash journal read 7 before and
+after each lane. Marks as above: OBSERVED = run on the shipping code (or
+on a `git archive` of the named commit); READ = read in the source.
+
+| Finding | Severity | What it found | Verdict | The call, and what was done |
+|---|---|---|---|---|
+| RH1 | P4 | U+0130 lowers to an ASCII `i` and U+0307, and the validators store the lowered host, so `http://<U+30CE><U+0130>.test/x` was accepted on bd6d8aee and stored as `http://<U+30CE>i<U+0307>.test/x`, which the same code refused at its next reading; the next load moved such a source to repair; cbe1afa1 accepted both. SubsumptionTest's "lowering never makes the gate stricter" was held on one shape only, `h%s.test`, where it could not fail | CONFIRMED (both mirrors; 210 of 30,000 random hosts, every one holding U+0130) | J259, below |
+| RH2 | nit | The README and the CHANGELOG line said an Allowed member is refused "beside a Latin letter or digit"; the rule counts ASCII alone (`http://<U+30CE><U+00E9>.jp/x` and `http://<U+0928><U+0903><U+0967>.in/x` are accepted) | CONFIRMED | J264: "an ASCII letter or digit (a-z, A-Z, 0-9)" in the README, the CHANGELOG line and D-SINK-142's row |
+| RL1 | P4 | J246's pass before the NFKD turns U+FE30 (skeleton `:`, NFKD `..`) into `:`, and the `..` reading was asked nowhere, so `get<U+FE30>php?username=qqqqqq&password=zzzzzz`, its entity form and `cdn<U+FE30>test?...` printed whole where cbe1afa1 withheld them, in both mirrors and in the shell's engine; the hold stayed true | CONFIRMED; its sub-claim that the comment above `labelTokenReadsAsAddress` became false is REFUTED (that comment compares the raw text with the fold, and the raw text is still asked) | J260, below |
+| RL2 | P4 | The model's `LABEL_DELIMITER_ALIKES` was held only by the label vectors, which cannot show a mode or a membership: 83 of 85 mode flips, 14 of 85 removals (U+2260, U+2F02 and U+2F03 among them, the reason spec 4.2 gives for the first pass) and an added row left every check green; U+2236 set to mode 2 split the mirrors | CONFIRMED | J261, below |
+| RL3 | P4 | The label half of D-SINK-144 (a) was recorded nowhere: a Cyrillic user name and password around U+0903 print whole with their hold true, in both mirrors (whole on cbe1afa1 too) | CONFIRMED | J264: D-SINK-146's bracket and D-SINK-140's closing text |
+| RL4 | nit | The red-first count for the model on cbe1afa1 is 94 of 155 (91 readings and 3 holds alone), not 93; 93 was counted on the 153 vectors before cedc035e | CONFIRMED | J264: 94 in D-SINK-140's row (of 158) and in this round's red-first table (of 155) |
+| RL5 | nit | The CHANGELOG line's example, a fullwidth colon, was already withheld on cbe1afa1 (its NFKD is `:`), and the line named `@` and `#` look-alikes the table does not hold (none at ICU 78.3) | CONFIRMED | J264: the CHANGELOG line, below |
+| RL6 | nit | More holds over-mask than the design's 8: 20 of 33,194 gettext lines, and the mode 2 digit zeros make a Latin label with a `/` hold (`beIN<U+0660>/HD`); two contrived labels' readings move to withheld | CONFIRMED | J264: accepted with the recount, in D-SINK-140's row; re-taken on the settle's code, below |
+| RG1 | P4 | No test held the guard's live check (a complete OUT file and gdb's `exited normally` line), nor its checks of `labelNear`, the left-out reasons and the delimiter sets: GX1 to GX4 and GX6 each left its 7 tests green | CONFIRMED, with three corrections that do not change it: 5 of the 7 use `--skeletons`, not 6; a fixture edit of `labelNear` alone is red in test_host_grammar's derivation test, so GX3 is no real gap; and GX1 and GX2 break close to nothing in practice (only a full sweep written and then a fault, or a `complete` false the child never writes, reads green) | J262, below |
+| RG2 | P4 | An extra row in the model's label table passed every test while the helper printed that label whole (`[0x2a38, "/", 1]` added); three fold-string edits left all vectors unchanged | CONFIRMED; its verifier found that the U+2A74 edit moves a hold (`x?a<U+2A74>qqqqqq`, true to false) | J261, below |
+| RG3 | nit | The guard took `exited normally` from any output line, the child's own included | CONFIRMED (out of reach in practice: the child prints nothing that holds the phrase) | J262, below |
+| RR1 | P4 | The CHANGELOG line said katakana NO in place of the first `/` put the user name and password in the host; it put the user name alone, and the password reaches the host only in the place of each `/`. CLAUDE.md's 2026-12-19 bracket and docs/ARCHITECTURE-SOURCES.md's J225 bracket said the same | CONFIRMED | J264: the CHANGELOG line, ARCHITECTURE-SOURCES's J225 bracket and D-SINK-142's dated bracket; J265: CLAUDE.md |
+| RR2 | P4 | The CHANGELOG's label sentence ("another character drawn as `/` ...") claims a class the fold, which works by skeleton, does not cover: overlay slashes and the other visarga signs still print whole | CONFIRMED | J264: "a character whose Unicode confusable skeleton is ...", the overlay slash named as still shown |
+| RR3 | P4 | `release.py` did not refuse a bare `## Unreleased` heading at the cut, and the round's section held its line alone while dev holds at least six unreleased rounds | CONFIRMED | J263, below |
+| RR4 | P4 | The visarga signs of six more scripts (U+0983, U+0B03, U+0C03, U+0C83, U+0D03, U+0D83), the same sign as the refused U+0903 and U+0A83, have no delimiter skeleton, are accepted in any host and print whole in labels, and no row named them | CONFIRMED | J264: D-SINK-144 (b) a class with examples; D-SINK-146 the label half; D-SINK-140 and D-SINK-142 say only skeleton look-alikes are covered |
+| RR5 | P4 | The proposed CLAUDE.md bracket named no open residual but D-SINK-144, called the label's seven mode 2 code points "the Allowed letters", said the tables are "computed ... at gate time", and attached after RR1's sentence | CONFIRMED ((c) in part: the gate derives and compares; a human's `--write` computes) | J265 (the lead's bracket); J264: "held to the system ICU at gate time" in both ARCHITECTURE files |
+| RR6 | nit | RL4's count, from the records side | CONFIRMED | J264, as RL4 |
+| RR7 | nit | D-SINK-145 named four of RFC 5892's 25 CONTEXTO code points as if they were the set | CONFIRMED | J264: the 25 named, and the mixed-digit label |
+| RR8 | nit | D-SINK-147 gave the model's output for two U+2215 as both mirrors'; the helper prints `err http://cdn.example.test end` | CONFIRMED | J264: both forms quoted |
+| RR9 | nit | (a) the stub did change (two entries resealed), only its size did not; (b) NFKD maps U+FE30 to `..`, not to its skeleton; (c) the qa-source-urls fixture is under tests/fixtures/qa-sources/; (d) 225 of 240 runs, not 224 of 238; (e) "Latin letter" for ASCII; (f) U+0660 and U+06F0 are digits, so "Allowed letters" is wrong | CONFIRMED | J264: each corrected where it stood |
+
+The verifiers' missed items: RH1's siblings -- a saved guide address of the
+lowered shape is kept unfetched where cbe1afa1 used it, and `hostPortOf`
+and `deriveLabel` read such a stored address as "" (J259 fixes them by the
+same call); the host verifier's differential of 30,000 random hosts, in
+which both mirrors agree on every verdict and why (cleared); the label
+verifier's sweeps, in which the mirrors agree over every code point in
+three templates and over 12,495 labels of the 85 entries beside 21 kinds of
+neighbour, no hold moves from true to false, the host table's modes are
+held by the third letterSweep shape, the generator writes the committed
+fixture byte for byte, and each mirror has one NFKD path (cleared); the
+guard verifier's GX7 (the `interest` check had no test) and the exit 77
+for a missing `timeout` (J262); and the records verifier's "Allowed letters
+of the host class" for three code points that are no host member, and the
+label half of D-SINK-144 (b) (J264).
+
+#### J259: the host rule asked of the lowered host too
+
+`hostHoldsDelimiterAlike` (model/sources.mjs) and
+`host_holds_delimiter_alike` (bin/helper/02-sources.py) ask the rule of the
+host as written and then, only when that answers no and lowering changes
+the name, of `lowerHost` / `lower_host`'s form, the form `readAuthority`
+and `read_authority` store; the old bodies are
+`hostHoldsDelimiterAlikeAsWritten` and
+`_host_holds_delimiter_alike_as_written`, and the stub is resealed. The
+written form stays asked because U+0241 and U+13AE lower out of the table
+(D-SINK-144 (b)). Every caller inherits it, so the stored form reads back as
+the typed one did. host-grammar.json goes from 176 to 178 vectors
+(`<U+30D4><U+30A2><U+30CE><U+0130>.jp` and `<U+0928><U+0903><U+0130>.in`,
+both why `alike` with the xn-- fix) and its `stateReaders` from 41 to 44 (the
+written and the lowered forms, both repair, and a usable source whose
+`<U+30CE><U+0130>` guide is kept beside it); source-urls.json goes from 440
+to 441 rows; SubsumptionTest's lowering sweep covers a katakana and a
+Devanagari shape beside `h%s.test`, its docstring saying where the claim
+can fail; the alike-sentence count is 20 in both mirrors; and a node check,
+"D-SINK-142 (J259)", holds the typed and the stored forms alike in
+`validateSourceUrl`, in the Sources row's host (`hostPortOf`) and in
+`deriveLabel`. OBSERVED on the settle's code, both mirrors: the typed and
+the lowered forms of `<U+30CE><U+0130>.test`, `<U+0928><U+0903><U+0130>.in`
+and `<U+30D4><U+30A2><U+30CE><U+0130>.jp` are refused, why `alike`, and the
+lowering sweep finds U+0130 stricter once lowered in the katakana and
+Devanagari shapes on bd6d8aee and nothing on the settle. The cost is on
+D-PERF-13's row: paired and interleaved against bd6d8aee, 10 rounds, every
+arm keeping 10,000 channels, load 1.26 to 1.65 (OBSERVED by the code lane):
+
+| Shape | bd6d8aee median (range) | the settle median (range) | paired median | positive |
+|---|---|---|---|---|
+| `kana0` | 1,081 ms (1,073-1,092) | 1,099 (1,086-1,116) | +19 | 10 of 10 |
+| `kana` | 1,148 (1,140-1,163) | 1,172 (1,161-1,187) | +24 | 10 of 10 |
+| J228's shape | 1,023 (1,007-1,033) | 1,042 (1,028-1,049) | +15 | 10 of 10 |
+
+At that load bd6d8aee itself is over rule 7's second on these adversarial
+85-letter shapes. An ASCII host pays nothing: both mirrors return before
+the rule on an ASCII name (READ); the ASCII shape was not measured.
+
+#### J260: the plain fold asked beside the look-alike fold
+
+`labelFoldPlain` (the fold as it was before the round: NFKD less Cf, the
+escapes decoded, NFKD less Cf again) and `labelNfkdLessCf`, which
+`labelFoldNfkd` now shares, unchanged in behaviour; the helper's
+`label_fold_plain` and `_label_nfkd_less_cf`. Every reader that asks the
+fold as a reading asks the plain fold too when it differs:
+`labelMayCarryCredential` (the accessible-value hold),
+`labelTokenReadsAsAddress` (the plain core and the plain raw text) and
+`labelHeadIsAuthority` (a fourth reading), and the helper's
+`label_token_reads_as_address` and `label_head_is_authority`; no other
+reader asks the fold (rule 15, by a search over both mirrors for every
+caller of the fold). The comment above `labelTokenReadsAsAddress` gains the
+plain reading. The generator gains three pins,
+`get<U+FE30>php?username=qqqqqq&password=zzzzzz`,
+`cdn<U+FE30>test?username=qqqqqq&password=zzzzzz` and
+`get&#65072;php?username=qqqqqq&password=zzzzzz`, each withheld with its
+hold true; the fixture is 158 vectors (127 entries, 9 twins, 22 pins, 12 of
+them withheld) and no other vector moved; label-readings.json does not
+move and its tests are green. OBSERVED on the settle's code in both mirrors:
+all three withheld. bd6d8aee printed all three whole. Its cost, on labels
+alone, was not measured, as the call allows; the optional rows for the
+shell's engine (spec T5) were not added.
+
+#### J261: the model's tables held by equality
+
+A node check beside `ALIKES` reads model/sources.mjs by `require`, as the
+D-PLY-32 check reads its lists, and holds `HOST_DELIMITER_ALIKES` (code,
+mode) and `LABEL_DELIMITER_ALIKES` (code, fold, mode) equal to
+tests/fixtures/delimiter-alikes.json, row by row, and that Model.mjs
+re-exports neither (J254's public face). The "held by behaviour" sentences
+in tests/Model.test.js and in DelimiterAlikeTablesTest's docstring now say
+what holds the tables. Green on bd6d8aee, whose tables are equal; red as
+written under each in-memory mutation of the imported arrays, restored
+after: U+2236 set to mode 2, U+30FB added, U+2A74's fold set to `:`, a host
+mode flipped, a host row dropped. Under the first three the label vectors
+stayed at 0 of 158 wrong, which is RL2's point.
+
+#### J262: the guard's live check and its fixture checks, tested
+
+The guard's exited-normally test is `re.fullmatch` of
+`\[Inferior \d+ \(process \d+\) exited normally\]` on each stripped line of
+gdb's output, gdb's own line and nothing else (checked against a real gdb
+run: the live sweep is green). Its docstring and both check.sh comments say
+that exit 77 means gdb, `timeout` or an ICU pair is missing. Its tests go
+from 7 to 20. LiveCheckTest runs the guard against a stand-in gdb, a linked
+`timeout` and two empty files named as an ICU pair: a fault after a
+complete OUT file, 1; no OUT file, a truncated one, and one with `complete`
+false, 1 each; a line of the child's own that holds gdb's phrase, 1; a
+complete OUT file and gdb's line, 0 with the counts line; no `timeout`, 77.
+FixtureEditTest runs a copy of the guard and its fixtures: the copy
+unchanged is green; `labelNear` edited alone, an emptied left-out reason, a
+changed `hostDelimiters`, and a changed `interest` in the saved hits and in
+the hits handed in are each red. bd6d8aee's guard fails 1 of the 20 (the
+child's line). Mutants of the settle's guard, each alone, failures of 20:
+
+| Mutant | Failures |
+|---|---|
+| GX1, the exited-normally line not asked | 2 (the fault, the child's line) |
+| GX2, `complete` not asked | 1 |
+| GX3, `labelNear` not compared | 1 |
+| GX4, no left-out reason judged | 1 |
+| GX6, no delimiter set judged | 1 |
+| GX7, no `interest` judged | 2 |
+| the substring match put back | 1 |
+| no `timeout` answers 1 | 1 |
+| GX8, a missing or unreadable OUT file passes | 2 (no file, truncated) |
+| control: GX5, no ICU pair answers 1 | 1 |
+
+Every new test is red under at least one of them.
+
+#### J263: no Unreleased section at the cut
+
+CHANGELOG.md's `## Unreleased` section is removed (it held this round's
+line alone); the line, corrected by J264 (RH2, RR1, RL5 and RR2), is kept in
+the lead's notes, as dev's other unreleased rounds keep theirs, and the cut
+writes them all. `scripts/release.py` gains `CHANGELOG_UNRELEASED`,
+`^ {0,3}##[ \t]+\[?unreleased\b.*$` read multi-line and case-blind: at the
+cut `changelog_problems` adds one problem for each such heading, naming its
+line and saying to move its lines into the version's section or remove it;
+outside the cut it returns nothing. On the tree as it is, the cut would
+report only the stale 0.22.1 date. Two tests in ChangelogHeadingTest
+(tests/test_release.py): five spellings refused, and deeper headings, a
+word that only begins with "Unreleased" and prose pass. On bd6d8aee the new
+refusal test's five subtests fail. Mutants of the pattern, failures of the
+class's 9: no bracket 1, any heading level 2, no word end 1, case kept 4,
+the word anywhere in a line 5, no indent 1, the control 0. D-REL-4's row
+carries the bracket.
+
+#### J264 and J265: the records
+
+J264, where each fix landed: D-SINK-140's row (the Allowed code points of
+the letter class; J260; the tables held by equality, J261; 158 vectors and
+94 of them wrong on cbe1afa1; RL6's recount; only skeleton look-alikes;
+D-SINK-143 and D-SINK-146 named as still printed whole); D-SINK-142's row
+(ASCII letters and digits; J259; twenty guard tests; 36 hand vectors and 44
+state rows; only skeleton look-alikes; the dated bracket's first-slash
+sentence corrected); D-SINK-144 ((a) 225 of 240; (b) a class with
+examples, the seven letters and the six visarga signs); D-SINK-145 (the
+25); D-SINK-146 (the label half: the skeleton-less letters and marks, and
+an Allowed code point in a run with no ASCII letter or digit, the user name
+and password included); D-SINK-147 (both mirrors' forms); D-PERF-13's
+bracket (J259's cost); D-REL-4's bracket (J263); the decisions log's
+2026-12-20 row (the settle appended); this round's section above (94; the
+stub's size; the NFKD sentence; the fixture path; exit 77; the counts the
+settle moved); docs/ARCHITECTURE-SOURCES.md (J259 and the class wording in
+the D-SINK-142 bracket, the J225 bracket's first-slash sentence and "held
+to it there", and a bracket on the stored label and the label field for
+D-SINK-140's fold and J260); docs/ARCHITECTURE.md (J259, J260, "held to the
+system ICU at gate time" and the class wording); README.md ("an ASCII
+letter or digit (a-z, A-Z, 0-9)"). The CHANGELOG line, kept in the lead's
+notes (J263), now says "an ASCII letter or digit (a-z, A-Z, 0-9)", "in
+place of each `/`" with the first-slash form putting the user name alone in
+the host, and, for labels, "a character whose Unicode confusable skeleton
+is `/`, `\`, `:`, `?`, `=`, `&`, `;` or `.` (a division slash, a ratio
+sign)", with the overlay slash named as still shown and no `@` or `#`.
+J265 is the lead's: rule 5's bracket in CLAUDE.md (479cd4c8), with RR5's
+corrections, and the 2026-12-19 bracket's first-slash sentence corrected.
+
+RL6's recount, re-taken on the settle's code (OBSERVED by the records
+lane): every string line of the 9,374 `.mo` files under /usr/share/locale
+that holds one of the 85 label-table code points or one of the 32 code
+points whose NFKD holds one, 33,194 distinct lines, the review verifier's
+count. Through `Model.labelSinkText` and `Model.labelHoldsField` of each
+tree:
+
+| From | To | readings moved | holds gained | holds lost |
+|---|---|---|---|---|
+| cbe1afa1 | bd6d8aee | 0 | 20 | 0 |
+| cbe1afa1 | 9cd93c14 (the settle) | 0 | 20 | 0 |
+| bd6d8aee | 9cd93c14 | 0 | 0 | 0 |
+
+So J260's plain fold, which reads what cbe1afa1 read, moves nothing in the
+corpus, as the code lane had reasoned. The facts the records state of the
+residuals were re-run on the settle's code in both mirrors (OBSERVED): the
+six visarga signs accepted in `http://cdn.test<c>user/x` and printed whole
+in `qqqqqq<c>zzzzzz@cdn.test`, where U+0903 is withheld;
+`cdn.example.test<c>usertoken<c>passtoken` whole, hold false, for U+A718,
+U+02CA, U+0242, U+02C0 and U+0983; the Cyrillic user name and password
+around U+0903 or U+0A83 whole, hold true; all 25 CONTEXTO code points and
+`http://<U+0661><U+06F1>.test/x` accepted; `err cdn.example.test end`
+from the model and `err http://cdn.example.test end` from the helper for
+two U+2215; `qqqqqq<U+FF1A>zzzzzz@cdn.test` withheld (as on cbe1afa1) and
+`qqqqqq<U+2236>zzzzzz@cdn.test` withheld; `beIN<U+0660>/HD` whole with its
+hold true; `Tokyo.MX<U+30CE>1` and `News18<U+0903>/Live` withheld.
+
+#### J266: the build lane's choices
+
+Accepted as built: refused-readers.json's four must-not-appear tokens; the
+neutral code points U+0436 and U+2605 and the nine twins; cedc035e's three
+rows; python's T5 reading only (K2); the label table at 85 per J246, the
+guard printing both counts; and `kana`'s +89 ms under J253 and D-PERF-13's
+bracket, the anchored-run regex not taken. The CHANGELOG heading is J263's.
+
+#### Red first and the counts
+
+The settle's new and changed tests on bd6d8aee's code with the new tests
+and fixtures (OBSERVED by the code lane), then on the settle's code:
+
+| Test | bd6d8aee's code | the settle |
+|---|---|---|
+| test_host_grammar (J259) | 65 tests, 8 failures | OK |
+| test_source (J259) | 51, 1 | OK |
+| test_stream_host_names (J259) | 26, 1 | OK |
+| test_label_readings (J260) | 14, 2 | OK |
+| test_delimiter_alikes_guard (J262) | 20, 1 | OK |
+| ChangelogHeadingTest's new refusal (J263) | its 5 subtests fail | OK |
+| node, J259's | 6 failures besides D-REL-16's two (the vectors, the alike sentences, the state readers, the sibling check, source-urls.json's row, the cli gate's fixed point over source-urls.json) | 0 |
+| node, J260's | 2 (the label vectors, the J260 check) | 0 |
+| node, J261's | green (the tables are equal); red under each mutation above | 0 |
+
+The suites on 9cd93c14, after the code lane's last commit: node 4,647
+checks, 0 failures; python 3,628 tests, OK (1 skipped), with a short
+TMPDIR; the QML spec 117 passed, 0 failed, under gdb, offscreen, with
+decoy HOME and XDG folders. The records lane re-levelled check.sh's floors
+to those counts (node 4,643 -> 4,647, python 3,613 -> 3,628; the QML spec
+stays 117) and changed no code. The private-id scan over cbe1afa1..HEAD
+printed 0 after each lane. What was not done: the optional QML spec rows
+for J260; J260's cost; J259's cost in the shell's engine; the ASCII shape's
+cost.
