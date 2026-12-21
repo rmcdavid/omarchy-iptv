@@ -1295,8 +1295,8 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   code points in `http://cdn.test<c>q/x`, where e62b0843 accepted
   1,102,661. Still accepted: letters and marks that look like delimiters
   (D-SINK-142) [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's
-  calls J241 to J245 and J251 under the owner's standing authority of
-  2026-11-09): no longer so for a letter whose UTS #39 confusables
+  calls J241 to J245, J251, J259, J260 and J264 under the owner's standing
+  authority of 2026-11-09): no longer so for a letter whose UTS #39 confusables
   skeleton, its nonspacing marks removed, is a string of the host
   delimiters `/ ? # @ : [ ]`, 12 at ICU 78.3: U+0241, U+0294, U+097D and
   U+13AE drawn as `?`; U+02D0, U+0903, U+0A83 and U+A4FD as `:`; U+2CC6,
@@ -1309,18 +1309,25 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   readers as above refuse it before any lookup; `read_authority` and
   `Model.readAuthority` give the why `alike`, after `letter` and before
   `literal_dot`, and the refusal says the host "holds a letter that looks
-  like /, ? or :", then J225's fix (J243, J245). A stored source or guide
+  like /, ? or :", then J225's fix (J243, J245). The rule is asked of the
+  host as written and, when that answers no and lowering changes the
+  name, as lowered, the form the validators store, so a stored address
+  reads back as its typed form did (J259: U+0130 lowers to an ASCII `i`
+  and U+0307). A stored source or guide
   address of that shape is kept for repair, never fetched (D-SRC-78, J251).
   The table, `HOST_DELIMITER_ALIKES` in both mirrors, and the label
-  reader's fold table (D-SINK-140) are computed from the system ICU at
-  gate time and shipped as literals: neither the helper's Python nor the
+  reader's fold table (D-SINK-140) are computed from the system ICU, held
+  to it at gate time, and shipped as literals (the label reader asks the
+  plain fold, the fold as it was before, beside its look-alike fold, so
+  the fold only adds readings, J260): neither the helper's Python nor the
   shell's engine carries UTS #39's data, and the delimiter look-alike
   guard, check.sh item 23, sweeps every code point through ICU under gdb
   and is red when a table differs from what it derives. So
   `http://cdn.test<c>q/x` accepts 139,820 code points in both mirrors,
-  these twelve fewer. Still accepted: an Allowed member in a run with no
-  ASCII letter or digit, letters whose skeleton is no delimiter, and a
-  typed xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO rules
+  these twelve fewer. Only skeleton look-alikes are covered (J264). Still
+  accepted: an Allowed member in a run with no ASCII letter or digit,
+  letters and marks drawn like a delimiter that ICU gives no delimiter
+  skeleton, and a typed xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO rules
   (D-SINK-145).], and names the idna codec refuses for its label rules,
   which every fetch refuses `bad_url` (D-SRC-99). A letter refusal tells
   the user to type the delimiter a look-alike stands for, else to write

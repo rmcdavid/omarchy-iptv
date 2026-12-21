@@ -1106,7 +1106,8 @@ validators to the same answers.]**
    accepted: letters and marks that look like delimiters (D-SINK-142), and
    names the idna codec refuses for its label rules (D-SRC-99).
    [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's calls J241 to
-   J245 and J251 under the owner's standing authority of 2026-11-09): no
+   J245, J251, J259 and J264 under the owner's standing authority of
+   2026-11-09): no
    longer so for a letter whose UTS #39 confusables skeleton, its
    nonspacing marks removed, is a string of the host delimiters
    `/ ? # @ : [ ]`. There are 12 at ICU 78.3 (Unicode 17.0), all in the
@@ -1116,7 +1117,8 @@ validators to the same answers.]**
    system ICU and held to it at gate time by the delimiter look-alike
    guard). The eight UTS #39 marks Restricted are refused in any host; the
    four it marks Allowed (U+0903, U+0A83, U+30CE, U+4E3F) only in a run
-   that also holds an ASCII letter or digit, a run being a stretch that
+   that also holds an ASCII letter or digit (a-z, A-Z, 0-9), a run being a
+   stretch that
    holds no ASCII character but `0-9`, `A-Z`, `a-z` and `_`, so `.`, `-`
    and a port's `:` end it (J242). `hostNameRefused` and
    `host_name_refused` ask it directly after the letter class, so every
@@ -1124,29 +1126,40 @@ validators to the same answers.]**
    give the why `alike`, after `letter` and before `literal_dot` (J243),
    and the refusal says "The host holds a letter that looks like /, ? or
    :" (the helper: "URL host holds a letter that looks like /, ? or :"),
-   then J225's fix unchanged (J245). A stored source of that shape is kept
+   then J225's fix unchanged (J245). The rule is asked of the host as
+   written and, when that answers no and lowering changes the name, as
+   lowered, the form the validators store, so a stored address reads back
+   as its typed form did (the settle's call J259: U+0130 lowers to an ASCII
+   `i` and U+0307, and `<U+30CE><U+0130>.test` was accepted and stored as a
+   host its next reading refused; the written form stays asked because
+   U+0241 and U+13AE lower out of the table). A stored source of that shape is kept
    for repair, never fetched, and a usable source's guide address of it
    beside the source, unfetched, as every refused shape is (D-SRC-78, no
    new code, J251; the next start-up prune clears the source's cache
    folder until it is repaired and fetched again, J216). Kept:
    `http://<U+4F8B>.<U+30D4><U+30A2><U+30CE>/x`, a Hindi name holding
    U+0903, and `http://<U+30CE>.test/x`, whose run holds no ASCII (J255).
-   Still accepted: an Allowed member in a run with no ASCII letter or
-   digit, letters whose skeleton is no delimiter (U+A718, U+02CA, U+0242,
-   U+AB7E, U+02C0, U+02C1, U+02D1), `test-<U+30CE>-user`, and a typed
-   xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO rules (D-SINK-145).]
+   Only skeleton look-alikes are covered (J264). Still accepted: an
+   Allowed member in a run with no ASCII letter or digit, letters and
+   marks drawn like a delimiter that ICU gives no delimiter skeleton (the
+   letters U+A718, U+02CA, U+0242, U+AB7E, U+02C0, U+02C1 and U+02D1, and
+   the visarga signs U+0983, U+0B03, U+0C03, U+0C83, U+0D03 and U+0D83,
+   among them), `test-<U+30CE>-user`, and a typed xn-- A-label
+   (D-SINK-144); RFC 5892's CONTEXTO rules (D-SINK-145).]
    [J225: a slash-shaped LETTER in the first `/`'s place (U+30CE, U+4E3F,
    U+2CC7, the stored form of U+2CC6, U+A718, arguably U+02CA) is accepted
    [2026-12-20, D-SINK-142: was accepted; U+30CE, U+4E3F, U+2CC6 and
    U+2CC7 there are refused now, and U+A718 and U+02CA, whose skeletons are
    no delimiter, stay accepted (D-SINK-144)], and
-   the resolver is handed the A-label with the user name and password in
-   clear; the `?` and `:` look-alikes carry no credential in the real
+   the resolver is handed the A-label with the user name in clear, and in
+   the place of each `/` the password too (corrected 2026-12-20, the
+   look-alike review's RR1, J264); the `?` and `:` look-alikes carry no
+   credential in the real
    address shapes. A complete list needs UTS #39's confusables, which the
    platform does not carry [2026-12-20: it does, in the system ICU, which
-   the gate reads; the tables are computed from it there and ship as
-   literals, because neither the helper's Python nor the shell's engine
-   reads it].]
+   the gate reads; the tables are held to it there, a human's `--write`
+   computes them (J264), and they ship as literals, because neither the
+   helper's Python nor the shell's engine reads it].]
    **D-SINK-25 / D-SINK-27, ruling R32a (2026-10-21, round 3).** No URL is
    refused for an `@` after its authority, in either mirror. A password
    holding an unencoded `/`, `?` or `#` ends the authority early, and the
@@ -2691,7 +2704,25 @@ edit the control's copy and the next bound write would overwrite it.
      U+10FFFF), the eight delimiters' HTML names (`&colon;`, `&sol;`,
      `&commat;`, `&quest;`, `&amp;`, `&equals;`, `&semi;`, `&bsol;`,
      case-sensitive, `;` required) and backslash-u00HH, then NFKD less Cf
-     again. When any token reads, the whole label is the hosts its tokens
+     again. [2026-12-20, D-SINK-140 (on dev, unreleased; the lead's calls
+     J246 and J260 under the owner's standing authority of 2026-11-09):
+     the NFKD less Cf is now `labelFoldNfkd`, which folds the label
+     reader's delimiter look-alikes around it -- every code point whose
+     UTS #39 skeleton, its nonspacing marks removed, is a string of
+     `/ \ : @ ? # = & ; .`, 85 at ICU 78.3 (`LABEL_DELIMITER_ALIKES` in
+     both mirrors, held to the system ICU at gate time), each to that
+     string, before and after the NFKD, and the seven Allowed code points
+     of the letter class among them only after it, in a run that holds an
+     ASCII letter or digit (D-SINK-142's run) -- so a division slash or a
+     ratio sign reads as `/` or `:`. And every clause that reads the fold,
+     the field's hold among them, also reads the PLAIN fold when the two
+     differ: the fold as this paragraph gives it, no look-alike folded
+     (`labelFoldPlain`, `label_fold_plain`). Folding U+FE30 to its
+     skeleton `:` had taken away its NFKD `..`, a reading cbe1afa1 had, and
+     `get<U+FE30>php?username=...&password=...` printed whole; the plain
+     fold keeps every earlier reading, so the look-alike fold only adds
+     readings (J260). Overlay slashes, and look-alikes that ICU gives no
+     delimiter skeleton, are not folded (D-SINK-146).] When any token reads, the whole label is the hosts its tokens
      name, joined by a space, each from its LEFTMOST authority, in this
      order: rule c's host for a `scheme://`; a `//` authority, only when
      the head before the `//` holds no `@` and is no authority on its raw,
@@ -2771,7 +2802,10 @@ edit the control's copy and the next bound write would overwrite it.
      whose `.` is in another U+0020 token, none holding both a username's
      run and a password's (`cdn.test qqqqqq/zzzzzz` among them, heard whole,
      accepted beside `Username: qqqqqq Password: zzzzzz`); look-alikes with
-     no NFKD form (U+2236, U+2215), `user:pass#host`, and the encodings not
+     no NFKD form (U+2236, U+2215) [2026-12-20, D-SINK-140: folded now to
+     `:` and `/`, so a value they make hold by the clauses above holds:
+     `cdn.example.test<U+2215>qqqqqq<U+2215>zzzzzz` holds, where cbe1afa1
+     heard it], `user:pass#host`, and the encodings not
      decoded above. The hold is the field's alone: a label saved while held
      is stored and published by `labelSinkText`.
    - **The form's lines** (D-SINK-99). While the form's probe field (the
