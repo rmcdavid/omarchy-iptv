@@ -6498,7 +6498,17 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
         const n = swap(v.label, v.code, v.neutral)
         return M.labelSinkText(n) !== swap(v.reads, v.code, v.neutral) || M.labelHoldsField(n) !== v.holds
       }).map(v => v.code), F.counts, F.vectors.filter(v => v.kind === "pin" && v.reads === M.HOST_WITHHELD).length],
-    [[], { entry: 127, twin: 9, pin: 19 }, 9])
+    [[], { entry: 127, twin: 9, pin: 22 }, 12])
+  // J260 (2026-12-20, the settle of the look-alike round's review; the
+  // lead's call under the owner's standing authority of 2026-11-09): every
+  // label reader asks the plain fold (NFKD less Cf, no look-alike folded)
+  // beside the look-alike fold, so U+FE30, whose skeleton is `:` and whose
+  // NFKD is `..`, still reads by its `..` before a query, its entity form
+  // too. Red on bd6d8aee, which drew all three whole (the review's RL1).
+  checkCall("D-SINK-140 (J260): the look-alike fold only adds readings -- a label that reads as an address only by U+FE30's NFKD `..` is withheld and holds the field, as typed and as an entity",
+    () => ["get" + String.fromCharCode(0xfe30) + "php", "cdn" + String.fromCharCode(0xfe30) + "test", "get&#65072;php"]
+      .map(head => head + "?username=qqqqqq&password=zzzzzz").map(l => [M.labelSinkText(l), M.labelHoldsField(l)]),
+    [[M.HOST_WITHHELD, true], [M.HOST_WITHHELD, true], [M.HOST_WITHHELD, true]])
 })()
 
 // D-SINK-1, THE OTHER SPELLING. redactUrls got the authority rule in D-SINK-1

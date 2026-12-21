@@ -1546,7 +1546,9 @@ def label_core(token: str) -> str:
 
 def label_token_reads_as_address(token: str) -> bool:
     """Model.labelTokenReadsAsAddress: a shape clause holds of the token's
-    core, its raw text, the core of its fold, or its fold."""
+    core, its raw text, the core of its fold, or its fold; and (J260) the
+    core of its plain fold, or its plain fold (label_fold_plain), where
+    they read otherwise, so the look-alike fold only adds readings."""
     core = label_core(token)
     if label_shape_reads_as_address(core) or label_shape_reads_as_address(token):
         return True
@@ -1554,7 +1556,13 @@ def label_token_reads_as_address(token: str) -> bool:
     if folded_core != core and label_shape_reads_as_address(folded_core):
         return True
     folded = label_fold(token)
-    return folded != token and label_shape_reads_as_address(folded)
+    if folded != token and label_shape_reads_as_address(folded):
+        return True
+    plain_core = label_core(label_fold_plain(core))
+    if plain_core != core and plain_core != folded_core and label_shape_reads_as_address(plain_core):
+        return True
+    plain = label_fold_plain(token)
+    return plain != token and plain != folded and label_shape_reads_as_address(plain)
 
 
 def label_shape_reads_as_address(t: str) -> bool:
@@ -1630,6 +1638,20 @@ def label_fold(token: str) -> str:
     return s if decoded == s else label_fold_nfkd(decoded)
 
 
+def label_fold_plain(token: str) -> str:
+    """Model.labelFoldPlain (J260, 2026-12-20, the settle of the look-alike
+    round's review; the lead's call under the owner's standing authority of
+    2026-11-09): the fold as it stood before the look-alike round, NFKD
+    less the format characters, the escapes decoded once, NFKD less them
+    again, no look-alike folded (_label_nfkd_less_cf). Asked beside
+    label_fold wherever it is a reading, so the look-alike fold only adds
+    readings: U+FE30's skeleton is `:` and its NFKD `..`, and
+    `get<U+FE30>php?username=...` read as an address only by that `..`."""
+    s = _label_nfkd_less_cf(token)
+    decoded = label_decode(s)
+    return s if decoded == s else _label_nfkd_less_cf(decoded)
+
+
 def _label_code_point(digits: str, base: int) -> int:
     """The number `digits` spells, or 0x110000 when it is past U+10FFFF
     (read without int() over a long run: a numeric entity's digits are the
@@ -1687,10 +1709,17 @@ def label_fold_nfkd(text: str) -> str:
     U+0338 are not folded (D-SINK-146, open)."""
     if text.isascii():
         return text
+    return label_fold_alikes(_label_nfkd_less_cf(label_fold_alikes(text, False)), True)
+
+
+def _label_nfkd_less_cf(text: str) -> str:
+    """NFKD, then every format character (HOST_FORMAT_RANGES) removed;
+    ASCII text as it is (Model.labelNfkdLessCf): the fold before the
+    look-alike round, which label_fold_plain reads."""
+    if text.isascii():
+        return text
     import unicodedata
-    folded = "".join(ch for ch in unicodedata.normalize("NFKD", label_fold_alikes(text, False))
-                     if not _host_format_code(ord(ch)))
-    return label_fold_alikes(folded, True)
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not _host_format_code(ord(ch)))
 
 
 def label_token_host(token: str) -> str:
@@ -1709,8 +1738,9 @@ def label_token_host(token: str) -> str:
 
 def label_head_is_authority(head: str) -> bool:
     """Model.labelHeadIsAuthority: the head before a `//` at the token's
-    first `/` is itself an authority on any of its three readings."""
-    for reading in (head, label_decode(head), label_fold(head)):
+    first `/` is itself an authority on any of its readings: its text, its
+    escapes decoded, its fold, and (J260) its plain fold."""
+    for reading in (head, label_decode(head), label_fold(head), label_fold_plain(head)):
         if reading == "":
             continue
         if "@" in reading or label_host(reading) != "":

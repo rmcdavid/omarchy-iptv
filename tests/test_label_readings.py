@@ -129,13 +129,20 @@ class DelimiterAlikeLabelTest(unittest.TestCase):
     def test_every_vector_reads_as_the_model_reads_it(self):
         bad = [(v["kind"], v.get("code") or v.get("note"), helper.label_sink_text(v["label"]))
                for v in ALIKE_LABELS["vectors"] if helper.label_sink_text(v["label"]) != v["reads"]]
-        self.assertEqual((len(ALIKE_LABELS["vectors"]), bad), (155, []))
+        self.assertEqual((len(ALIKE_LABELS["vectors"]), bad), (158, []))
 
     def test_the_pins_withhold_what_the_design_measured(self):
+        """[2026-12-20, J260 (the settle of the look-alike round's review;
+        the lead's call under the owner's standing authority of 2026-11-09):
+        and the three U+FE30 pins, read by the plain fold beside the
+        look-alike fold. Red on bd6d8aee, which printed all three whole.]"""
         withheld = [v["label"] for v in ALIKE_LABELS["vectors"]
                     if v["kind"] == "pin" and helper.label_sink_text(v["label"]) == helper.HOST_WITHHELD]
-        self.assertEqual(len(withheld), 9)
+        self.assertEqual(len(withheld), 12)
         self.assertIn("qqqqqq" + chr(0x2605) + chr(0x0903) + chr(0x2605) + "zzzzzz@cdn.test", withheld)
+        query = "?username=qqqqqq&password=zzzzzz"
+        for label in ("get" + chr(0xFE30) + "php" + query, "cdn" + chr(0xFE30) + "test" + query, "get&#65072;php" + query):
+            self.assertIn(label, withheld)
 
 
 class CliTest(unittest.TestCase):

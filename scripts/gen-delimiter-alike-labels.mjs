@@ -110,7 +110,7 @@ for (const [code, label] of TWINS) {
   vectors.push({ kind: "twin", code: hex(code), neutral: hex(NEUTRAL_LETTER), mode: 2, label, reads, holds })
 }
 
-// The design's measured labels (spec 4.3) and the pins J246 names.
+// The design's measured labels (spec 4.3), the pins J246 names and J260's.
 const ZWSP = ch(0x200B)
 const PINS = [
   ["cdn.example.test" + ch(0x2215) + "qqqqqq" + ch(0x2215) + "zzzzzz", "the board row's label: a division slash in each slash's place"],
@@ -131,7 +131,12 @@ const PINS = [
   ["cdn.example.test" + ch(0x0338) + "usertoken" + ch(0x0338) + "passtoken", "an overlay slash is not folded: whole (D-SINK-146)"],
   ["qqqqqq" + ch(0x2605) + ch(0x0903) + ch(0x2605) + "zzzzzz@cdn.test", "a symbol does not end a run, so the visarga beside ASCII letters is folded (K4)"],
   ["cdn.test_" + s(0x30CE, 0x30E6, 0x30FC, 0x30B6), "`_` joins a run, so U+30CE beside `test_` is folded and the field is held (mutant M3)"],
-  ["cdn.test:" + s(0x30CE, 0x30E6, 0x30FC, 0x30B6), "`:` ends a run, so U+30CE in the kana after it is not folded: as typed (mutants M4 and M10)"]
+  ["cdn.test:" + s(0x30CE, 0x30E6, 0x30FC, 0x30B6), "`:` ends a run, so U+30CE in the kana after it is not folded: as typed (mutants M4 and M10)"],
+  // J260 (2026-12-20, the settle of the review): the plain fold is asked
+  // beside the look-alike fold, so U+FE30's NFKD `..` still reads.
+  ["get" + ch(0xFE30) + "php?username=qqqqqq&password=zzzzzz", "U+FE30 before a query: read by its plain fold's `..`, withheld (J260)"],
+  ["cdn" + ch(0xFE30) + "test?username=qqqqqq&password=zzzzzz", "U+FE30 between a host's labels before a query: withheld by its plain fold (J260)"],
+  ["get&#65072;php?username=qqqqqq&password=zzzzzz", "U+FE30 written as an entity: decoded, then withheld by its plain fold (J260)"]
 ]
 for (const [label, note] of PINS) {
   const [reads, holds] = reading(label)

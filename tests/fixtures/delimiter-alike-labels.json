@@ -1,6 +1,6 @@
 {
  "about": "D-SINK-140 (2026-12-20, the look-alike round; the lead's call J249 under the owner's standing authority of 2026-11-09): the label vectors of the delimiter look-alike fold, written by `node scripts/gen-delimiter-alike-labels.mjs` from tests/fixtures/delimiter-alikes.json and the model on the tree, never by hand and never by the guard. `reads` is Model.labelSinkText's answer and `holds` Model.labelHoldsField's. An `entry` is kept only when its reading or hold differs from the same label with `code` replaced by `neutral` (U+0436 for a letter of the class, U+2605 otherwise); a `twin` holds a mode 2 code point in a run of its own script and reads and holds exactly as with `neutral`; a `pin` is a measured label. tests/Model.test.js runs reads and holds, tests/test_label_readings.py the helper's label_sink_text over reads, tests/Model.spec.qml four rows in the shell's engine.",
- "counts": {"entry":127,"twin":9,"pin":19},
+ "counts": {"entry":127,"twin":9,"pin":22},
  "vectors": [
   {"kind":"entry","code":"0241","neutral":"0436","mode":1,"label":"get.php\u0241username=qqqqqq","reads":"[host withheld]","holds":true},
   {"kind":"entry","code":"0294","neutral":"0436","mode":1,"label":"get.php\u0294username=qqqqqq","reads":"[host withheld]","holds":true},
@@ -156,6 +156,9 @@
   {"kind":"pin","label":"cdn.example.test\u0338usertoken\u0338passtoken","reads":"cdn.example.test\u0338usertoken\u0338passtoken","holds":false,"note":"an overlay slash is not folded: whole (D-SINK-146)"},
   {"kind":"pin","label":"qqqqqq\u2605\u0903\u2605zzzzzz@cdn.test","reads":"[host withheld]","holds":true,"note":"a symbol does not end a run, so the visarga beside ASCII letters is folded (K4)"},
   {"kind":"pin","label":"cdn.test_\u30ce\u30e6\u30fc\u30b6","reads":"cdn.test_\u30ce\u30e6\u30fc\u30b6","holds":true,"note":"`_` joins a run, so U+30CE beside `test_` is folded and the field is held (mutant M3)"},
-  {"kind":"pin","label":"cdn.test:\u30ce\u30e6\u30fc\u30b6","reads":"cdn.test:\u30ce\u30e6\u30fc\u30b6","holds":false,"note":"`:` ends a run, so U+30CE in the kana after it is not folded: as typed (mutants M4 and M10)"}
+  {"kind":"pin","label":"cdn.test:\u30ce\u30e6\u30fc\u30b6","reads":"cdn.test:\u30ce\u30e6\u30fc\u30b6","holds":false,"note":"`:` ends a run, so U+30CE in the kana after it is not folded: as typed (mutants M4 and M10)"},
+  {"kind":"pin","label":"get\ufe30php?username=qqqqqq&password=zzzzzz","reads":"[host withheld]","holds":true,"note":"U+FE30 before a query: read by its plain fold's `..`, withheld (J260)"},
+  {"kind":"pin","label":"cdn\ufe30test?username=qqqqqq&password=zzzzzz","reads":"[host withheld]","holds":true,"note":"U+FE30 between a host's labels before a query: withheld by its plain fold (J260)"},
+  {"kind":"pin","label":"get&#65072;php?username=qqqqqq&password=zzzzzz","reads":"[host withheld]","holds":true,"note":"U+FE30 written as an entity: decoded, then withheld by its plain fold (J260)"}
  ]
 }

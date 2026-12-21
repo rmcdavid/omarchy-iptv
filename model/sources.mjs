@@ -3009,7 +3009,8 @@ function labelHoldsField(text) {
 }
 
 // Round 4d: whether the value, on its own text or on its fold (labelFold:
-// NFKD less Cf, and since round 4e its escapes decoded), holds any of: (i)
+// NFKD less Cf, and since round 4e its escapes decoded; since J260, on
+// 2026-12-20, its plain fold too, labelFoldPlain), holds any of: (i)
 // `//` anywhere; (ii) a `:` with a `/`, a backslash or an `@` anywhere after
 // it; (iii) an `@` that is not the value's first character and not
 // preceded by U+0020; (iv) a `=` with a `?`, `;` or `&` anywhere before it;
@@ -3062,7 +3063,10 @@ function labelMayCarryCredential(text) {
   var s = str(text)
   if (labelCarriesDelimiter(s)) return true
   var f = labelFold(s)
-  return f !== s && labelCarriesDelimiter(f)
+  if (f !== s && labelCarriesDelimiter(f)) return true
+  // J260: and the plain fold, when it reads otherwise (labelFoldPlain).
+  var p = labelFoldPlain(s)
+  return p !== s && p !== f && labelCarriesDelimiter(p)
 }
 
 function labelCarriesDelimiter(s) {
@@ -3130,6 +3134,14 @@ function labelCore(token) {
 // `cdn.test/`, which clause d does not read (nothing follows its `/`), so
 // `Server cdn.test/. Login qqqqqq zzzzzz` passed as typed in round 4d where
 // round 4c read it as `cdn.test`. A core only adds readings now.
+// [2026-12-20, J260: and since the look-alike round folds a look-alike to
+// the delimiter it is drawn as (labelFoldNfkd), the plain fold of the core
+// and of the raw text (labelFoldPlain, NFKD less Cf with no look-alike
+// folded) is asked beside the fold whenever it reads otherwise, so the
+// look-alike fold only adds readings against the plain fold as the fold
+// only adds them against the raw text: `get<U+FE30>php?username=...` reads
+// by its plain fold's `..`, where the look-alike fold makes the `:` its
+// skeleton is.]
 function labelTokenReadsAsAddress(token) {
   var raw = str(token)
   var t = labelCore(raw)
@@ -3137,7 +3149,11 @@ function labelTokenReadsAsAddress(token) {
   var f = labelCore(labelFold(t))
   if (f !== t && labelShapeReadsAsAddress(f)) return true
   var g = labelFold(raw)
-  return g !== raw && labelShapeReadsAsAddress(g)
+  if (g !== raw && labelShapeReadsAsAddress(g)) return true
+  var p = labelCore(labelFoldPlain(t))
+  if (p !== t && p !== f && labelShapeReadsAsAddress(p)) return true
+  var q = labelFoldPlain(raw)
+  return q !== raw && q !== g && labelShapeReadsAsAddress(q)
 }
 
 // The shape clauses (round 4c), any one of which makes a token an address:
@@ -3254,6 +3270,23 @@ function labelFold(token) {
   return d === s ? s : labelFoldNfkd(d)
 }
 
+// J260 (2026-12-20, the settle of the look-alike round's review; the lead's
+// call under the owner's standing authority of 2026-11-09): the fold as it
+// stood before the look-alike round -- NFKD less Cf, the escapes decoded,
+// NFKD less Cf again, no look-alike folded (labelNfkdLessCf) -- which every
+// reader that asks labelFold as a reading asks beside it when the two
+// differ, so the look-alike fold only adds readings. Folding first had taken
+// one away: PRESENTATION FORM FOR VERTICAL TWO DOT LEADER (U+FE30) has the
+// skeleton `:` and the NFKD `..`, and `get<U+FE30>php?username=...` read as
+// an address only through that `..` (clause e needs a `.` or `/` before its
+// `?`), so it printed whole where cbe1afa1 withheld it, its entity form
+// `&#65072;` too. The helper's label_fold_plain is the mirror.
+function labelFoldPlain(token) {
+  var s = labelNfkdLessCf(str(token))
+  var d = labelDecode(s)
+  return d === s ? s : labelNfkdLessCf(d)
+}
+
 // Round 4e (I1): the escapes decoded, once, left to right -- the percent
 // escapes %2F %3A %40 %3D %26 %3F %3B and %5C in either case, an HTML
 // numeric entity `&#NN;` or `&#xHH;` naming any code point up to U+10FFFF,
@@ -3303,13 +3336,24 @@ function labelDecode(text) {
 // `:` and its NFKD `..`; U+2F03's NFKD is the mode 2 letter U+4E3F), and
 // mode 2 only after it, in a run holding an ASCII letter or digit, so
 // `<U+30D4><U+30A2><U+30CE>` reads as typed. Every reader of labelFold
-// inherits it. The helper's label_fold_nfkd folds the same way. The overlay
-// marks U+0337 and U+0338 have no skeleton of their own and are not folded,
-// and labelHost reads ASCII names only (D-SINK-146, open).
+// inherits it, and asks the plain fold (labelFoldPlain) beside it, so the
+// look-alikes only add readings (J260). The helper's label_fold_nfkd folds
+// the same way. The overlay marks U+0337 and U+0338 have no skeleton of
+// their own and are not folded, and labelHost reads ASCII names only
+// (D-SINK-146, open).
 function labelFoldNfkd(text) {
   var s = str(text)
   if (!NON_ASCII_RE.test(s)) return s
-  var d = labelFoldAlikes(s, false).normalize("NFKD")
+  return labelFoldAlikes(labelNfkdLessCf(labelFoldAlikes(s, false)), true)
+}
+
+// NFKD, then every format character (HOST_FORMAT_RANGES, Unicode's Cf)
+// removed; ASCII text as it is. The fold as it stood before the look-alike
+// round, which labelFoldPlain reads.
+function labelNfkdLessCf(text) {
+  var s = str(text)
+  if (!NON_ASCII_RE.test(s)) return s
+  var d = s.normalize("NFKD")
   var out = []
   for (var i = 0; i < d.length; i++) {
     var c = d.charCodeAt(i)
@@ -3324,7 +3368,7 @@ function labelFoldNfkd(text) {
     if (!isHostFormatCode(c)) out.push(d.substring(i, i + n))
     i += n - 1
   }
-  return labelFoldAlikes(out.join(""), true)
+  return out.join("")
 }
 
 // The host an address token names, or HOST_WITHHELD: what labelTokenAuthority
@@ -3415,7 +3459,8 @@ function labelTokenHost(token) {
 // `cdn-test//qqqqqq.qq/zzzzzz/1.ts` still reads `qqqqqq.qq`, the stated
 // residual of this rule.
 function labelHeadIsAuthority(head) {
-  var readings = [head, labelDecode(head), labelFold(head)]
+  // J260: and the plain fold, a fourth reading (labelFoldPlain).
+  var readings = [head, labelDecode(head), labelFold(head), labelFoldPlain(head)]
   for (var i = 0; i < readings.length; i++) {
     var r = readings[i]
     if (r === "") continue
@@ -4120,17 +4165,18 @@ export {
   labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
   labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
   labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
-  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, LABEL_ESCAPE_RE,
-  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelTokenHost,
-  labelHeadIsAuthority, labelLooseName, labelTokenAuthority, encodeQueryValue,
-  xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
-  formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
-  EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
-  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
-  REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,
-  sourceViews, sourceRows, EPG_HINT_ROW_TEXT, EPG_HINT_PLAIN_ROW_TEXT,
-  EPG_HINT_LOCAL_ROW_TEXT, EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText,
-  sourceDetail, sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
+  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, labelFoldPlain,
+  LABEL_ESCAPE_RE, LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd,
+  labelNfkdLessCf, labelTokenHost, labelHeadIsAuthority, labelLooseName,
+  labelTokenAuthority, encodeQueryValue, xtreamUrls, validateXtream,
+  pluralGroups, countsLine, sameDay, formatLastUsed, formatAgo, REPAIR_LABEL,
+  REPAIR_ROW_TEXT, REPAIR_ROW_ENTER, EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE,
+  REPAIR_FORM_PROSE, REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN,
+  REPAIR_XTREAM_TITLE, REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView,
+  repairSourceView, sourceViews, sourceRows, EPG_HINT_ROW_TEXT,
+  EPG_HINT_PLAIN_ROW_TEXT, EPG_HINT_LOCAL_ROW_TEXT,
+  EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText, sourceDetail,
+  sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
   sourcesNeedingRepair, repairCountOf, sourcesPinnedCountText,
   sourcesRowAccessibleName, confirmLogosMessage, confirmRemoveMessage,
   fetchingLine, sourcesProbeLine, PROBE_LOCAL_REFUSALS, failureFromHost,
