@@ -1022,8 +1022,24 @@ function hostAlikeMode(c) {
 // member in a run that holds an ASCII letter or digit. One scan from the
 // first member; each run is walked once, so linear. An ASCII name holds
 // none.
+// J259 (2026-12-20, the settle of the look-alike round's review; the lead's
+// call under the owner's standing authority of 2026-11-09): asked of the
+// host as written and, when that answers false and lowering changes it, of
+// the host as lowerHost lowers it, which is the form readAuthority stores.
+// LATIN CAPITAL LETTER I WITH DOT ABOVE (U+0130) lowers to an ASCII `i` and
+// a mark, so `<U+30CE><U+0130>.test` passed as written and its stored form,
+// `<U+30CE>i<U+0307>.test`, was refused at its next reading: the Save kept
+// a source that the next load moved to repair, and its guide, its host and
+// its derived label read as refused. The written form stays asked because
+// U+0241 and U+13AE lower out of the table (D-SINK-144).
 function hostHoldsDelimiterAlike(host) {
   var s = str(host)
+  if (hostHoldsDelimiterAlikeAsWritten(s)) return true
+  var lowered = lowerHost(s)
+  return lowered !== s && hostHoldsDelimiterAlikeAsWritten(lowered)
+}
+
+function hostHoldsDelimiterAlikeAsWritten(s) {
   var first = s.search(HOST_ALIKE_RE)
   if (first === -1) return false
   var done = -1
@@ -4074,15 +4090,16 @@ export {
   DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE, hostNameRefused,
   HOST_DELIMITER_ALIKES, HOST_ALIKE_RE, LABEL_DELIMITER_ALIKES, alikeRunBreak,
   isAsciiAlnumCode, alikeRun, hostAlikeMode, hostHoldsDelimiterAlike,
-  labelAlikeRow, labelFoldAlikes, literalBeforeDot, hostNameRefusedAsWritten,
-  cutQueryAndFragment, ENCODE_SENTENCE, XN_SENTENCE, WARN_AT_AFTER_AUTHORITY,
-  HOST_WITHHELD, HOST_REDACTED, runHostParts, urlHostWithheld,
-  sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP, plainHttpLine,
-  formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost,
-  UNSAFE_PATH_ROOTS, pathUnderUnsafeRoot, validateSourceUrl, readAuthority,
-  normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE,
-  IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral,
-  ipv4Class, ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
+  hostHoldsDelimiterAlikeAsWritten, labelAlikeRow, labelFoldAlikes,
+  literalBeforeDot, hostNameRefusedAsWritten, cutQueryAndFragment,
+  ENCODE_SENTENCE, XN_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD,
+  HOST_REDACTED, runHostParts, urlHostWithheld, sourceUrlWarning,
+  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
+  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, UNSAFE_PATH_ROOTS,
+  pathUnderUnsafeRoot, validateSourceUrl, readAuthority, normalizeSourceUrl,
+  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
+  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
+  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
   ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
   urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
   FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,

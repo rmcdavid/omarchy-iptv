@@ -10532,6 +10532,8 @@ checkCall("D-SINK-136 (J225): every credential-shape vector's refusal names the 
 // authority of 2026-11-09): `alike` says its own sentence, pinned by the
 // literal, then the fix J225 chooses; and the sentence and the xn-- fix name
 // every delimiter the host table holds. Red on cbe1afa1, which has no alike.
+// [2026-12-20, J259: 20 rows, with the two whose host holds U+0130, refused
+// because the rule is asked of the lowered form too; red on bd6d8aee.]
 checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the encoding sentence where the host read is a user name cut at ? or #, and otherwise the xn-- one; both name every delimiter the host table holds, and neither names a host", () => {
   const rows = GRAMMAR.vectors.filter(c => c.why === "alike")
   const held = [...new Set(ALIKES.host.map(r => r[1]).join(""))].sort()
@@ -10539,9 +10541,26 @@ checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the e
   const xn = "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form."
   return [rows.length, [...new Set(rows.map(c => c.fix))].sort(), rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
     held, held.filter(ch => sentence.indexOf(ch) === -1), held.filter(ch => xn.indexOf(ch) === -1)]
-}, [18, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
+}, [20, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
   "The host holds a letter that looks like /, ? or :. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
     : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")]), ["/", ":", "?"], [], []])
+// J259 (2026-12-20, the settle of the look-alike round's review; the lead's
+// call under the owner's standing authority of 2026-11-09): the alike rule is
+// asked of the host as lowerHost stores it too, so a host whose lowered form
+// it refuses -- U+0130 lowers to an ASCII `i` and a mark, beside U+30CE or
+// U+0903 -- is refused as typed, and the typed address and its stored form
+// read alike in every reader of a saved source: the validator, the host the
+// Sources row shows (sourceView, through hostPortOf) and the derived label.
+// Red on bd6d8aee, which accepted the typed form, showed its host and derived
+// its label while the stored form read as refused (the review's RH1 and its
+// verifier's siblings).
+checkCall("D-SINK-142 (J259): a host the alike rule refuses once lowered is refused as typed, so the typed address and its stored, lowered form read alike in the validator, the Sources row's host and the derived label", () => {
+  const S = (...c) => String.fromCharCode(...c)
+  const pairs = [[S(0x30d4, 0x30a2, 0x30ce, 0x130) + ".jp", S(0x30d4, 0x30a2, 0x30ce) + "i" + S(0x307) + ".jp"],
+                 [S(0x928, 0x903, 0x130) + ".in", S(0x928, 0x903) + "i" + S(0x307) + ".in"]]
+  const read = u => [Model.validateSourceUrl(u).ok, Model.sourceView({ key: "k", url: u, label: "" }, "k", 0, "", false).host, Model.deriveLabel(u, "http")]
+  return pairs.map(([typed, stored]) => [Model.lowerHost(typed) === stored, read("http://" + typed + "/live.m3u"), read("http://" + stored + "/live.m3u")])
+}, [[true, [false, "", ""], [false, "", ""]], [true, [false, "", ""], [false, "", ""]]])
 checkCall("D-SINK-136: the shared fixture's connection rows for the class, with no port, read in Model.hostNameRefused as in the helper's host_name_refused (a Korean name passes: the class is asked as written, never of the NFKD fold, J193)", () =>
   GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, Model.hostNameRefused(c.host)]),
   GRAMMAR.connection.filter(c => /^D-SINK-136/.test(c.note) && !c.withPort).map(c => [c.host, c.refused]))

@@ -764,9 +764,26 @@ def host_holds_delimiter_alike(name: str) -> bool:
     anywhere, or a mode 2 member in a run that holds an ASCII letter or
     digit? One scan for the members; a Restricted one answers, an Allowed
     one reads only the run around it, each run once. An ASCII name holds
-    none. Model.hostHoldsDelimiterAlike is the validator's half."""
+    none. Model.hostHoldsDelimiterAlike is the validator's half.
+
+    J259 (2026-12-20, the settle of the look-alike round's review; the
+    lead's call under the owner's standing authority of 2026-11-09): asked
+    of the name as written and, when that answers False and lowering
+    changes it, of the name as lower_host lowers it, the form read_authority
+    stores. LATIN CAPITAL LETTER I WITH DOT ABOVE (U+0130) lowers to an
+    ASCII `i` and a mark, so `<U+30CE><U+0130>.test` passed as written and
+    its stored form was refused at its next reading. The written form stays
+    asked because U+0241 and U+13AE lower out of the table (D-SINK-144)."""
     if name.isascii():
         return False
+    if _host_holds_delimiter_alike_as_written(name):
+        return True
+    lowered = lower_host(name)
+    return lowered != name and _host_holds_delimiter_alike_as_written(lowered)
+
+
+def _host_holds_delimiter_alike_as_written(name: str) -> bool:
+    """host_holds_delimiter_alike's one reading, of `name` as it is."""
     done = -1
     for hit in _HOST_ALIKE.finditer(name):
         if HOST_DELIMITER_ALIKES[ord(hit.group())] == 1:

@@ -414,14 +414,16 @@ class LetterClassTest(unittest.TestCase):
         pinned by the literal, then the same fix J225 chooses; and both the
         sentence and the xn-- fix name every delimiter the host table holds,
         so the advice names the one the user meant. Red on cbe1afa1, which
-        has no `alike`."""
+        has no `alike`. [2026-12-20, J259: 20 rows, with the two whose host
+        holds U+0130, refused because the rule is asked of the lowered form
+        too; red on bd6d8aee, which accepted them.]"""
         alike = "URL host holds a letter that looks like /, ? or :"
         fixes = {"encode": "if a password holds /, ? or #, write them as %2F, %3F and %23",
                  "xn": "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form"}
         rows = [c for c in FIXTURE["vectors"] if c.get("why") == "alike"]
         got = [(ascii(c["input"][:50]), helper.validate_source_url(c["input"])["message"]) for c in rows]
         want = [(ascii(c["input"][:50]), alike + "; " + fixes[c["fix"]]) for c in rows]
-        self.assertEqual((len(rows), sorted({c["fix"] for c in rows}), got), (18, ["encode", "xn"], want))
+        self.assertEqual((len(rows), sorted({c["fix"] for c in rows}), got), (20, ["encode", "xn"], want))
         held = sorted({ch for row in ALIKES["host"] for ch in row[1]})
         self.assertEqual((held, [ch for ch in held if ch not in alike], [ch for ch in held if ch not in fixes["xn"]]),
                          (["/", ":", "?"], [], []))

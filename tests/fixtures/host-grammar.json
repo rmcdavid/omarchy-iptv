@@ -6235,6 +6235,22 @@
    "url": "http://cdn.test\u30fbuser/x",
    "host": "cdn.test\u30fbuser",
    "note": "D-SINK-142 (2026-12-20): accepted: KATAKANA MIDDLE DOT, RFC 5892's CONTEXTO rule unapplied (D-SINK-145)"
+  },
+  {
+   "input": "http://\u30d4\u30a2\u30ce\u0130.jp/live.m3u",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142, J259 (2026-12-20): LATIN CAPITAL LETTER I WITH DOT ABOVE (U+0130) lowers to an ASCII `i` and a mark, so the stored, lowered form holds ASCII in the run of U+30CE: refused as written, because the rule is asked of the lowered form too (the review's RH1)"
+  },
+  {
+   "input": "http://\u0928\u0903\u0130.in/x",
+   "ok": false,
+   "code": "invalid",
+   "why": "alike",
+   "fix": "xn",
+   "note": "D-SINK-142, J259 (2026-12-20): LATIN CAPITAL LETTER I WITH DOT ABOVE (U+0130) lowers to an ASCII `i` and a mark, so the stored, lowered form holds ASCII in the run of U+0903: refused as written, because the rule is asked of the lowered form too (the review's RH1)"
   }
  ],
  "connection": [
@@ -6622,6 +6638,22 @@
    "epgUrl": "http://epg.test\u30cea/g.xml",
    "as": "valid",
    "note": "D-SINK-142 (2026-12-20): a usable source whose guide address the rule now refuses: the source stays usable, the guide kept beside it"
+  },
+  {
+   "url": "http://\u30d4\u30a2\u30ce\u0130.jp/live.m3u",
+   "as": "repair",
+   "note": "D-SINK-142, J259 (2026-12-20): a stored source written with U+0130 beside U+30CE, which the rule asked of its lowered form refuses: kept for repair (D-SRC-78)"
+  },
+  {
+   "url": "http://\u30d4\u30a2\u30cei\u0307.jp/live.m3u",
+   "as": "repair",
+   "note": "D-SINK-142, J259 (2026-12-20): the same source as the form stored it, lowered: kept for repair, as the written form is"
+  },
+  {
+   "url": "http://cdn-alike-guide.test/x.m3u",
+   "epgUrl": "http://\u30ce\u0130.jp/epg.xml",
+   "as": "valid",
+   "note": "D-SINK-142, J259 (2026-12-20): a usable source whose guide is written with U+0130 beside U+30CE: the source stays usable and the guide is kept beside it, as its lowered form is"
   }
  ],
  "streams": [

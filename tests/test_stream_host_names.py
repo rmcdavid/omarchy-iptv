@@ -367,18 +367,36 @@ class SubsumptionTest(unittest.TestCase):
         six. U+0241 and U+13AE are Restricted letters drawn as `?`, refused
         in any host, and lower-case to U+0242 and U+AB7E, whose skeletons
         are no delimiter (D-SINK-144); the written reading's refusal covers
-        them too.]"""
+        them too.]
+
+        [2026-12-20, J259 (the settle of the look-alike round's review; the
+        lead's call under the owner's standing authority of 2026-11-09): and
+        over two shapes whose run holds an Allowed member and no ASCII,
+        where the claim can fail: `h` already put ASCII in the run, so the
+        one shape could not show that U+0130, lowered to `i` and a mark,
+        added ASCII beside KATAKANA LETTER NO or DEVANAGARI SIGN VISARGA. Red
+        on bd6d8aee, where both new shapes are stricter lowered at 0x130;
+        U+212A lowers to `k`, which sits beside the member in those shapes,
+        so it is refused both ways there.]"""
         predicate = getattr(helper, "host_name_refused")
-        stricter, looser = [], []
-        for c in range(0x110000):
-            if 0xD800 <= c <= 0xDFFF:
-                continue
-            written, lowered = predicate("h%s.test" % chr(c)), predicate(("h%s.test" % chr(c)).lower())
-            if lowered and not written:
-                stricter.append(hex(c))
-            elif written and not lowered:
-                looser.append(hex(c))
-        self.assertEqual((stricter[:8], looser), ([], ["0x241", "0x3f4", "0x13ae", "0x2126", "0x212a", "0x212b"]))
+        looser_than_written = ["0x241", "0x3f4", "0x13ae", "0x2126", "0x212b"]
+        shapes = [("h%s.test", ["0x241", "0x3f4", "0x13ae", "0x2126", "0x212a", "0x212b"]),
+                  (chr(0x30CE) + "%s.test", looser_than_written),
+                  (chr(0x0928) + chr(0x0903) + "%s.in", looser_than_written)]
+        got, want = [], []
+        for shape, expected in shapes:
+            stricter, looser = [], []
+            for c in range(0x110000):
+                if 0xD800 <= c <= 0xDFFF:
+                    continue
+                written, lowered = predicate(shape % chr(c)), predicate((shape % chr(c)).lower())
+                if lowered and not written:
+                    stricter.append(hex(c))
+                elif written and not lowered:
+                    looser.append(hex(c))
+            got.append((ascii(shape), stricter[:8], looser))
+            want.append((ascii(shape), [], expected))
+        self.assertEqual(got, want)
 
     def test_every_vector_urlsplit_refuses_the_gate_refuses(self):
         gate = getattr(helper, "stream_host_name_refused", lambda url: "<missing>")

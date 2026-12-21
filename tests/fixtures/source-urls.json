@@ -2990,5 +2990,11 @@
   "host": "\u4f8b.\u30d4\u30a2\u30ce.jp",
   "key": "4b0c06ad",
   "note": "D-SINK-142 (2026-12-20): accepted: U+30CE ends a kana label, with no ASCII in its run"
+ },
+ {
+  "input": "http://\u30d4\u30a2\u30ce\u0130.jp/live.m3u",
+  "ok": false,
+  "code": "invalid",
+  "note": "D-SINK-142, J259 (2026-12-20): U+0130 lowers to an ASCII `i` and a mark, so the form this address would be stored in holds ASCII beside U+30CE: refused at the Save, as that stored form is at its next reading"
  }
 ]
