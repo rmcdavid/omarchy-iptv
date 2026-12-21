@@ -116,8 +116,9 @@
 #                                delimiter-alikes.json, which the unit tests
 #                                hold both mirrors to, are what the system
 #                                ICU's UTS #39 skeletons give, swept in a
-#                                child under gdb; no gdb or no ICU is red
-#                                unless DELIMITER_ALIKES_SKIP_OK=1;
+#                                child under gdb; no gdb, no timeout or no
+#                                ICU (exit 77) is red unless
+#                                DELIMITER_ALIKES_SKIP_OK=1;
 #                                D-SINK-142, D-SINK-140)
 # Exit status is non-zero if any gate fails. qmllint *warnings* are reported
 # but do not fail the gate (the first-party widgets trigger the same
@@ -3788,11 +3789,16 @@ step "delimiter look-alike guard (the letters and the symbols drawn as a delimit
 # from the fixture, when a letter's skeleton holds a host delimiter beside
 # other text (`near`), or when the skeletons it reads differ from
 # tests/fixtures/icu-skeletons.json: a re-measure request, printed in the
-# fixture's form. A new ICU that changes nothing is a NOTE. No gdb or no ICU
-# answers 77, which is RED unless DELIMITER_ALIKES_SKIP_OK=1 (the
-# MPV_OPTIONS_SKIP_OK shape). Seen red on a fixture less U+4E3F, with a class
-# letter whose skeleton is `/x`, and with a changed label entry
-# (tests/test_delimiter_alikes_guard.py).
+# fixture's form. A new ICU that changes nothing is a NOTE. No gdb, no
+# timeout or no ICU answers 77, which is RED unless
+# DELIMITER_ALIKES_SKIP_OK=1 (the MPV_OPTIONS_SKIP_OK shape). Seen red on a
+# fixture less U+4E3F, with a class letter whose skeleton is `/x`, and with a
+# changed label entry (tests/test_delimiter_alikes_guard.py); and, since J262
+# (2026-12-20), through a stand-in gdb on a sweep that faulted after writing
+# its file, one that left no file, a truncated one or one not marked
+# complete, and a line of the child's own that holds gdb's phrase, and on a
+# copied fixture with labelNear, a left-out reason, a delimiter set or the
+# interest set changed.
 alikes_log=$CHECK_TMP/delimiter-alikes.log
 python3 -I "$ROOT/scripts/check-delimiter-alikes.py" >"$alikes_log" 2>&1; alikes_rc=$?
 if (( alikes_rc == 0 )); then

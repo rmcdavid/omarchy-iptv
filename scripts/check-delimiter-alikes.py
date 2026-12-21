@@ -39,8 +39,9 @@ re-measure request) when a derived table differs from
 tests/fixtures/delimiter-alikes.json, when `near` is not empty, or when the
 ICU hits differ from tests/fixtures/icu-skeletons.json. A change of the ICU
 or Unicode version alone, with the same tables and hits, is a NOTE and exits
-0. Exit 77 when gdb is not on PATH or no ICU pair is found; check.sh treats
-it as red unless DELIMITER_ALIKES_SKIP_OK=1.
+0. Exit 77 when gdb, timeout or ICU is missing: no gdb or no timeout on
+PATH, or no ICU pair found; check.sh treats it as red unless
+DELIMITER_ALIKES_SKIP_OK=1.
 
 The ICU sweep runs in a CHILD of this script, `--icu-child`, under gdb with
 every fatal signal stopped and not passed, then killed, so a fault in the
@@ -48,7 +49,9 @@ native library posts no crash card; every ctypes restype and argtypes is
 declared before the first call (a pointer restype set after a call truncates
 the pointer). The parent judges the child by a complete OUT file AND gdb's
 `exited normally` line, never by gdb's exit status, which is 1 after a
-child that exited 0 as after one that exited 1.
+child that exited 0 as after one that exited 1. Only gdb's own line counts,
+the whole line `[Inferior N (process N) exited normally]` (GDB_EXITED_NORMALLY,
+J262): the child's own output comes through the same pipes.
 
 Options:
   --icu-dir DIR      a folder to look for libicuuc.so.N and libicui18n.so.N
@@ -89,6 +92,11 @@ U_ID_STATUS_ALLOWED = 1
 U_NON_SPACING_MARK = 6
 GDB_TIMEOUT = 300
 GDB_SIGNALS = ("SIGSEGV", "SIGBUS", "SIGABRT", "SIGFPE", "SIGILL")
+# J262 (2026-12-20, the settle of the look-alike round's review; the lead's
+# call under the owner's standing authority of 2026-11-09): gdb's own line
+# for an inferior that exited 0, matched whole on the stripped line, so a
+# line of the child's own output that holds the phrase is not it.
+GDB_EXITED_NORMALLY = re.compile(r"\[Inferior \d+ \(process \d+\) exited normally\]")
 _LIB = re.compile(r"lib(icuuc|icui18n)\.so\.([0-9]+)")
 
 
@@ -228,7 +236,7 @@ def live_sweep(dirs):
                 doc = json.load(handle)
         except (OSError, ValueError):
             doc = None
-        normal = any("exited normally" in line for line in text.splitlines())
+        normal = any(GDB_EXITED_NORMALLY.fullmatch(line.strip()) for line in text.splitlines())
         if not (normal and isinstance(doc, dict) and doc.get("complete") is True):
             tail = "\n".join(text.splitlines()[-20:])
             return None, (1, "delimiter look-alike guard: the ICU sweep under gdb did not finish (%s); gdb's last "
