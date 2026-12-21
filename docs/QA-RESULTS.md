@@ -48872,3 +48872,428 @@ an emptied field dropping it (its masked Backspace and Ctrl+U rows store
 at once), and a trimmed comparison (its edge-only and paste rows stop),
 each 4,626 checks, 3 failures, two of them D-REL-16's, which read git. On
 the settled tree, 4,626 checks, 0 failures.
+
+## The look-alike round: delimiter skeletons from ICU (2026-12-20)
+
+The look-alike round, on the owner's word ("Let's work on sink 140 and
+142"), built on branch `lookalike` from dev cbe1afa1 under the lead's calls
+J241 to J258 under the owner's standing authority of 2026-11-09
+(docs/STATUS.md's decisions log, 2026-12-20), from a design round of two
+designs, a judge's spec and a critique (K1 to K16). Board rows: D-SINK-140
+and D-SINK-142 fixed on dev, unreleased; D-SINK-143, D-SINK-144,
+D-SINK-145, D-SINK-146 and D-SINK-147 filed open (P4, security); a dated
+bracket on D-PERF-13. Nothing here ran on the owner's desktop, player or
+install, and nothing was looked up: the resolver, the connection and the
+play-time lookup the reach tests meet are stand-ins that record and raise.
+Every native run (the ICU sweep, its ctypes child, Qt's engine) ran under
+gdb with every fatal signal stopped and not passed, then killed; the crash
+journal read 7 before and after every one of them (the judge's, the
+critique's and the build lane's). Marks: OBSERVED = run on the shipping
+code (or on a scratch copy of cbe1afa1 patched as the spec says, called
+"the prototype"); READ = read in the source or the records. Code points
+are written U+XXXX.
+
+### What changed
+
+- **D-SINK-142, the host rule.** A host name holding a letter whose UTS
+  #39 confusables skeleton, its nonspacing marks (General Category Mn)
+  removed, is a string of the host delimiters `/ ? # @ : [ ]` is refused
+  (J241). `HOST_DELIMITER_ALIKES` in model/sources.mjs and
+  bin/helper/02-sources.py, [code, mode], 12 rows. Mode 1 (UTS #39
+  Identifier_Status Restricted) is refused in any host; mode 2 (Allowed:
+  U+0903, U+0A83, U+30CE, U+4E3F) in a RUN that also holds an ASCII letter
+  or digit (J242). A run is a maximal stretch holding no ASCII character
+  but `0-9`, `A-Z`, `a-z` and `_`: `.`, `-`, `:` and every other ASCII
+  character end it, no code point past ASCII ends it, so a mark, `_` or a
+  letter of any script stays inside it and a port is never part of one.
+  One definition serves the host rule and the label fold (K4).
+  `hostHoldsDelimiterAlike` and `host_holds_delimiter_alike` make one scan
+  from the first member (J244): a Restricted hit answers, an Allowed hit
+  reads only the run around it, each run once. They are asked in
+  `hostNameRefused` and `host_name_refused` directly after the letter
+  class, and in `readAuthority` and `read_authority` as the why `alike`,
+  after `letter` and before `literal_dot` (J243): the why decides the
+  sentence, never the verdict.
+- **The sentence (J245).** The model's `url_alike`, "The host holds a
+  letter that looks like /, ? or :"; the helper's
+  `AUTHORITY_REFUSALS["alike"]`, "URL host holds a letter that looks like
+  /, ? or :". Then J225's chooser, unchanged: the encoding sentence where
+  the host read is a user name cut at `?` or `#`, otherwise "If it stands
+  for /, ?, # or :, type that character itself; otherwise write the name
+  in its xn-- form." (the helper's in its own words, joined by "; ").
+- **D-SINK-140, the label fold (J246).** `LABEL_DELIMITER_ALIKES` in both
+  mirrors, [code, fold, mode], 85 rows: every code point whose skeleton,
+  Mn removed, is a non-empty string of the label reader's delimiters
+  `/ \ : @ ? # = & ; .`, folded to that string. Mode 2 is a code point of
+  `HOST_LETTER_RANGES` that UTS #39 marks Allowed (U+0660, U+06F0, U+0903,
+  U+0A83, U+30CE, U+4E36, U+4E3F); mode 1 is every other. The fold lives in
+  `labelFoldNfkd` and `label_fold_nfkd` alone:
+  `labelFoldAlikes(NFKD(labelFoldAlikes(s, false)) less Cf, true)`. Mode 1
+  folds before and after the NFKD; mode 2 only after it, and only in a run
+  (the definition above, read on the text after the first pass, the NFKD
+  and the Cf removal) that holds an ASCII letter or digit. Every reader of
+  `labelFold` inherits it: `labelTokenReadsAsAddress`, the readings of
+  `labelSinkText`, `labelMayCarryCredential` (the accessible-value hold),
+  `labelTokenAuthority` and the read key (K10: never `labelKey`, which
+  does not call the fold). The overlay marks U+0337 and U+0338 are not
+  folded (D-SINK-146).
+- **`SLASH_ALIKE` (J247, J248).** `SLASH_ALIKE_CODES` and
+  `SLASH_ALIKE_CHARS` stay the same 11 literal BMP code points, now held by
+  the guard; the comments beside them say why U+1D23A and the letters stay
+  out, and that a code point drawn as two or three slashes or as a slash
+  with a mark is not read as one (D-SINK-147).
+- **The guard (J250).** `scripts/check-delimiter-alikes.py`, check.sh item
+  23, stdlib only and ASCII. Its child sweeps every code point through the
+  system ICU under `timeout 300 gdb -q -batch -nx -iex 'set debuginfod
+  enabled off'` with SIGSEGV, SIGBUS, SIGABRT, SIGFPE and SIGILL each
+  `stop print nopass`, then `run`, `bt 8` and `kill`, every ctypes restype
+  and argtypes declared before the first call, Mn read through ICU's own
+  `u_charType`; the parent judges it by a complete OUT file and gdb's
+  `exited normally` line, never by gdb's status (K13). Red, printing the
+  derived tables in the fixture's form, when a derived table (`host`,
+  `near`, `label`, `labelNear`, `slashAlikes`) differs from
+  tests/fixtures/delimiter-alikes.json, when the host `near` set is not
+  empty, or when the hits differ from tests/fixtures/icu-skeletons.json; a
+  version-only change is a NOTE and exits 0; no gdb or no ICU pair exits
+  77, which check.sh reads as red unless `DELIMITER_ALIKES_SKIP_OK=1`.
+  `--icu-dir`, `--skeletons` and `--write` (a human runs the last; the gate
+  never does).
+- **D-SRC-78 (J251).** No new code: both state readers already keep a
+  stored source whose host the rule now refuses for repair, and a usable
+  source's guide address of that shape beside it, unfetched (below).
+
+### The ICU sweep
+
+ICU 78.3.0 (Unicode 17.0.0), /usr/lib/libicuuc.so.78 and
+/usr/lib/libicui18n.so.78: `uspoof_getSkeleton` on a `uspoof_open`
+checker, type 0, and `u_getIntPropertyValue(c, UCHAR_IDENTIFIER_STATUS)`
+for every code point but the surrogates. 124 code points have a skeleton
+that is not themselves and holds one of `/ \ ? # @ : [ ] % . & = ;`, and
+the skeletons' nonspacing marks are U+0302, U+0304, U+0306, U+0307, U+030A,
+U+0323, U+0338, U+036B, U+1AB2 and U+20F0 (OBSERVED; saved as
+icu-skeletons.json). The sweep took 9.7 s under gdb in the judge's three
+runs, and the build lane's guard about 7 s, rc 0. The guard prints
+(OBSERVED live, and the same over the saved file with `--skeletons`):
+
+    delimiter look-alike guard: 12 host, 85 label (64 of one code point), 11 slash, 39 label near (ICU 78.3.0, Unicode 17.0.0)
+
+The derived tables:
+
+| Table | Rows |
+|---|---|
+| `host` | U+0241, U+0294, U+097D, U+13AE (`?`); U+02D0, U+A4FD (`:`); U+2CC6, U+2CC7 (`/`): Restricted, mode 1. U+0903, U+0A83 (`:`); U+30CE, U+4E3F (`/`): Allowed, mode 2. None is drawn as `#`, `@`, `[` or `]` |
+| `near` | empty: no class letter's skeleton holds a host delimiter beside other text (the only letters with a longer skeleton of interest, U+A4FA `..` and U+A4FB `.,`, hold none) |
+| `label` | 85: 64 whose skeleton is one code point (15 over `/`, 11 `\`, 18 `:`, 5 `?`, 4 `=`, 1 `&`, 1 `;`, 9 `.`); 10 of one delimiter and marks (U+2250, U+2251, U+2257, U+2259, U+225A, U+225E, U+2260, U+2A6E and U+2B96 to `=`, U+29F6 to `/`); 11 of several delimiters (U+2025 `..`, U+2026 `...`, U+2047 `??`, U+244A and U+2CF9 `\\`, U+2A74 `::=`, U+2A75 `==`, U+2A76 `===`, U+2AFB `///`, U+2AFD `//`, U+A4FA `..`). 74 of the 85 fold to one character |
+| `labelNear` | 39, recorded and not folded: `%` and its look-alikes, the per-mille and per-ten-thousand signs, U+2048, U+2049, U+2052, U+2100, U+2101, U+2105, U+2106, the digit-full-stop family U+2488 to U+249B, U+27C8, U+27C9, U+29F4, U+A4FB, U+A4FE, U+1F100 |
+| `slashAlikes` | U+1735, U+2041, U+2044, U+2215, U+2571, U+27CB, U+29F8, U+2F03, U+3033, U+31D3 (BMP, outside the letter class, skeleton exactly `/`) and U+FF0F (NFKD `/`): the shipped 11. U+1D23A left out, its reason in `slashAlikesLeftOut` |
+
+The spec's "64" counted only one-code-point skeletons; J246's definition
+(a skeleton less Mn that is a string of delimiters) gives 85, and the guard
+prints both. U+4E36 (skeleton `\`) is a label entry but no host member,
+because `\` is no host delimiter (J241). U+11DD9 (Lm in Unicode 17.0,
+skeleton `:`) is in the label table but outside `HOST_LETTER_RANGES`
+(`letterBeyondPython`), so refused by both mirrors' letter rule already;
+when the letter table gains it, the guard derives a 13th host member and
+goes red (READ, by the critique).
+
+### What cbe1afa1 did (the judge, re-measured)
+
+- The label reader (OBSERVED in both mirrors): `labelSinkText` and
+  `label_sink_text` print `cdn.example.test<U+2215>qqqqqq<U+2215>zzzzzz`
+  whole, because no reading holds an ASCII `/` (U+2215 has no compatibility
+  form) and `labelHost` reads ASCII dotted names only, where U+FF0F's
+  NFKD `/` gives `[host withheld]`. The same miss printed whole
+  `cdn.example.test<U+30CE>usertoken/passtoken/live.m3u`,
+  `cdn<U+0660>example<U+0660>test/usertoken/passtoken`,
+  `qqqqqq<U+02D0>zzzzzz@cdn.test`, `qqqqqq<U+2236>zzzzzz@cdn.test`,
+  `qqqqqq<U+FE30>zzzzzz@cdn.test`, the U+30CE token between U+200B, and
+  `cdn.test<U+1D23A>qqqqqq<U+1D23A>zzzzzz`.
+- The host (OBSERVED in both mirrors, the resolver, the connection and the
+  lookup replaced by stand-ins that record and raise):
+  `http://cdn.example.test<U+30CE>usertoken<U+30CE>passtoken/live.m3u`
+  validated; the fetch reached the connection asked for
+  `cdn.example.xn--testusertoke...`, the user name's and the password's
+  letters in clear in the A-label; play from a remote playlist's cache
+  handed the lookup the name; `relay_authority("cdn.test<U+30CE>a:443",
+  True)` returned the host and port; an `rtsp://cam<U+30CE>x.test:554/live`
+  channel was kept at the parse; `host_port_of`, `derive_label`,
+  `shown_source_host` and both free-text redactors printed the host with
+  the credential; both state readers kept such a record as usable. An
+  `http://` channel with any non-ASCII host was already refused at the
+  parse (D-SINK-87), so the stream reach was rtsp, rtmp, srt and udp.
+
+### The host verdicts
+
+The 34 hand vectors added to tests/fixtures/host-grammar.json (vectors 142
+to 175; 18 of them why `alike`, 17 with the xn-- fix and 1 with the
+encoding one), each read by `validate_source_url` and `Model.validateSourceUrl` at
+both origins and by DifferentialTest's arm in the shell's engine (OBSERVED
+on the build; every row was accepted on cbe1afa1 unless the second column
+says otherwise):
+
+| Row | Address | cbe1afa1 | Build |
+|---|---|---|---|
+| the credential shape (5 rows: U+30CE in the first slash's place, and U+30CE, U+4E3F, U+2CC6, U+2CC7 in every slash's place) | `http://cdn.example.test<U+30CE>usertoken/passtoken/live.m3u` | ok | invalid, alike, xn |
+| a visarga in the port colon's place | `http://cdn.example.test<U+0903>8080/x` | ok | invalid, alike, xn |
+| an IDN top-level label, ASCII after the kana | `http://<U+4F8B>.<U+30C6><U+30B9><U+30C8><U+30CE>usertoken/x` | ok | invalid, alike, xn |
+| the same, kana after it | `http://<U+4F8B>.<U+30C6><U+30B9><U+30C8><U+30CE><U+30E6><U+30FC><U+30B6>/x` | ok | **ok** (D-SINK-144) |
+| the same with U+2CC7 | Restricted | ok | invalid, alike, xn |
+| hyphens | `http://cdn.example.test-<U+30CE>-usertoken/x` | ok | **ok** (J242; D-SINK-144) |
+| techno, casino, tokyo-piano | `http://<U+30C6><U+30AF><U+30CE>-2020.jp/x` and two more | ok | ok (J242) |
+| marks | `http://cdn.example.test<U+0301><U+30CE><U+0301>usertoken/x` | ok | invalid, alike, xn |
+| underscore | `http://cdn.example.test<U+30CE>_usertoken/x`, and `.<U+30CE>_usertoken` | ok | invalid, alike, xn |
+| piano, as a label, a top-level label and with a port | `http://<U+4F8B>.<U+30D4><U+30A2><U+30CE>:8080/x` | ok | ok |
+| a digit or a letter in the run | `http://<U+30CE><U+30FC><U+30C8>2.test/x`, `http://i<U+30CE><U+30FC><U+30C9>.jp/x`, `http://CDN<U+30CE>X.jp/x` | ok | invalid, alike, xn |
+| the A-label of `i<U+30CE><U+30FC><U+30C9>.jp` | `http://xn--i-nguo8p.jp/x` | ok | ok (D-SINK-144) |
+| Hindi, and Hindi before an ASCII digit | `http://<U+0928><U+092E><U+0903>.<U+092D><U+093E><U+0930><U+0924>/x`, `http://<U+0928><U+092E><U+0903>1.test/x` | ok, ok | ok, invalid alike |
+| a Devanagari digit | `http://<U+0915><U+0966><U+0903>.test/x` | ok | ok (kills M13) |
+| Restricted members | `http://<U+13A0><U+13AE><U+13A1>.test/x`, `http://a<U+0294>a.test/x` | ok | invalid, alike, xn |
+| a division slash too | `http://cdn.test<U+30CE><U+2215>x/y` | invalid, letter | invalid, **letter** (asked first) |
+| a user name cut at `#` | `http://qq<U+30CE>q:zz#zz@cdn.test/x` | invalid (model `port_text`, helper "URL port is not a number") | invalid, **alike**, encode |
+| outside the class | U+4E36, U+A718, U+02CA, U+30FB after `cdn.test` | ok | ok (D-SINK-144, D-SINK-145) |
+| the board row's examples (vectors 138, 139) | `http://<U+30CE>.test/x`, `http://<U+4E3F>.test/x` | ok | ok (J255: no ASCII in the run) |
+
+`encode` moves its why from the port to `alike` in both mirrors, J218's
+order (the class before the port), and the helper's sentence gains the
+encoding fix it lacked. Beside the vectors: `connection` gains
+`cdn<U+30CE>x.test:8080` (refused) and `<U+4F8B>.<U+30D4><U+30A2><U+30CE>:8080`
+(accepted: the port's colon ends the run; M4); `streams` gains
+`rtsp://cam<U+30CE>x.test:554/live`, `streamsAccepted`
+`rtsp://<U+4F8B>.<U+30D4><U+30A2><U+30CE>:554/live`; `stateReaders` gains
+`http://cdn.example.test<U+30CE>usertoken/x.m3u` as `repair` and a usable
+source whose guide `http://epg.test<U+30CE>a/g.xml` is kept beside it,
+unfetched; the `letterSweep` shapes `http://cdn.test{c}q/x` and
+`http://qqqqqq:zzzzzz@cdn{c}x.test:8080/get.php` re-levelled to 139,820
+accepted (sha256 77e5ab26...0d11; 139,832 on cbe1afa1), and a third,
+`http://cdn.<U+30C6>{c}<U+30C6>.test/x`, 139,824 (sha256 2a5defe2...ec20),
+which admits exactly the four Allowed members more, so the mode is held
+over every code point (OBSERVED in node and in python's H4).
+source-urls.json gains the credential address (invalid) and
+`http://<U+4F8B>.<U+30D4><U+30A2><U+30CE>.jp/x.m3u` (ok, its key as the
+model computes it); refused-readers.json gains two rows, the credential
+address (no reader prints a token: `sourceLabel` `unknown source`,
+`hostPortOf` "", `redact` `err [host withheld] end`, the helper's
+`err http://[host withheld] end`; open question 1) and the piano address
+(every reader prints its host). Its `generated` and `acceptedDigest` do
+not move.
+
+H3 (LetterClassTest): `extra` is 1,323, not 1,325, because U+0241 and
+U+2CC6 are the case-unstable members (J256, K6: U+13AE is PVALID, its case
+fold being itself); the other ten join `missing`, listed by code in the
+test. In tests/test_stream_host_names.py the reading shortcut's count below
+U+0800 moves 363 to 366 (U+0241, U+0294, U+02D0) and the lower-casing list
+gains U+0241 and U+13AE, which lower-case to U+0242 and U+AB7E, letters the
+rule keeps (D-SINK-144 (b)); the written reading's refusal covers them.
+Model.spec.qml's `test_hostLetterClassInV4` row `h<U+30CE>.test` is now
+refused.
+
+### The label verdicts
+
+OBSERVED in both mirrors, the build against cbe1afa1 (the pins of
+tests/fixtures/delimiter-alike-labels.json; the holds are the model's and
+the shell's engine's only, since the helper has no hold, K2):
+
+| Label | cbe1afa1 | Build |
+|---|---|---|
+| `cdn.example.test<U+2215>qqqqqq<U+2215>zzzzzz` (the board row) | whole | `[host withheld]` |
+| `cdn.example.test<U+30CE>usertoken/passtoken/live.m3u` | whole | `[host withheld]` |
+| `cdn<U+0660>example<U+0660>test/usertoken/passtoken` | whole | `[host withheld]` |
+| `qqqqqq<U+02D0>zzzzzz@cdn.test`, `qqqqqq<U+2236>zzzzzz@cdn.test` | whole | `[host withheld]` |
+| `qqqqqq<U+FE30>zzzzzz@cdn.test` | whole | `[host withheld]` (whole under M9) |
+| `cdn.test<U+1D23A>qqqqqq<U+1D23A>zzzzzz` | whole | `[host withheld]` |
+| U+200B, the U+30CE token, U+200B | whole | `[host withheld]` |
+| `qqqqqq<U+2605><U+0903><U+2605>zzzzzz@cdn.test` (K4: a symbol does not end a run) | whole | `[host withheld]` |
+| `<U+30D4><U+30A2><U+30CE>`, `News <U+2215> Sport`, `<U+0294>a<U+0294> News`, Hindi with U+0903 | as typed | as typed |
+| `<U+30C1><U+30E3><U+30CD><U+30EB> 2: <U+30CE><U+30FC><U+30C8><U+30AA><U+30D5>` | holds false | holds false (true under M10) |
+| `%s: i<U+30CE><U+30FC><U+30C9>` | holds false | as typed, holds **true** (an over-mask) |
+| `cdn.test_<U+30CE><U+30E6><U+30FC><U+30B6>` | holds false | as typed, holds **true** (`_` joins the run) |
+| `cdn.test:<U+30CE><U+30E6><U+30FC><U+30B6>` | as typed | as typed, holds false (`:` ends the run) |
+| `<U+4F8B><U+3048>.<U+30C6><U+30B9><U+30C8>/usertoken/passtoken/live.m3u` | whole | **whole** (D-SINK-146) |
+| `cdn.example.test<U+0338>usertoken<U+0338>passtoken` | whole | **whole** (D-SINK-146) |
+
+The fixture holds 155 vectors: 127 entries (every one of the 85 table code
+points has at least one, built from its fold's first character's
+templates and kept only when its reading or hold differs from the same
+label with the code point replaced by a neutral one outside the table,
+U+0436 for a letter of the class and U+2605 otherwise, an on-tree
+invariant, J249), 9 twins (a mode 2 code point in a run of its own script,
+reading and holding as its neutral twin) and 19 pins (the rows above, 9 of
+them `[host withheld]`). scripts/gen-delimiter-alike-labels.mjs writes it
+from the model's answers and stops when an entry finds no moving template;
+the guard never writes it. tests/fixtures/label-readings.json does not
+move: its diff from cbe1afa1 is empty, and node's 1,571 vectors and its
+sweep and python's test_label_readings are green (OBSERVED).
+
+### Red first and the mutants
+
+Red first: cbe1afa1's code with the new tests and fixtures (OBSERVED by
+the build lane; the node suite run from an archive also fails D-REL-16's
+two build-stamp checks, which read git, counted and not the tests'):
+
+| Suite | cbe1afa1's code | The build |
+|---|---|---|
+| test_host_grammar | 65 tests, 14 failures | OK |
+| test_host_names | 18 tests, 1 failure | OK |
+| test_refused_readers | 7 tests, 1 failure | OK |
+| test_source | 51 tests, 1 failure (the shared fixture) | OK |
+| test_label_readings | 14 tests, 2 failures (both new) | OK |
+| test_stream_host_names | 26 tests, 2 failures (both updated counts) | OK |
+| the label vectors | 91 of 155 read wrong by each mirror; the model wrong in reading or hold on 93 | 0 |
+| node | 4,643 checks, 11 failures: 9 of this round's checks (refused-readers, the T5 vectors, the source-urls credential vector, the `hostNameRefused` sweep, the host-grammar vectors, H2 and H4, J225, the alike sentence, `parseState`'s repair) + 2 D-REL-16 | 4,643, 0 |
+| the QML spec | 117, 2 failures: `test_dsink140_label_fold`, `test_hostLetterClassInV4` | 117 passed, 0 failed |
+
+The guard has no before; its seven unit tests
+(tests/test_delimiter_alikes_guard.py: the saved file green; less U+4E3F
+red; a class letter whose skeleton is `/x` red, `near`; a changed label
+entry red; a version-only change a NOTE and exit 0; an empty PATH without
+`--skeletons` 77; `--icu-dir` on an empty folder 77) are held by its
+mutants below.
+
+The mutants, each applied to the build, run and reverted (`git diff`
+empty between them). Counts are failing python tests / failing node checks
+of the 628 checks the mutant runner selects (the round's and the host and
+label checks); guard mutants count failing tests of the guard's seven:
+
+| Mutant | Python | Node | Red |
+|---|---|---|---|
+| M1 the model's call in `hostNameRefused` deleted | 0 | 1 | the every-code-point sweep |
+| M2 the helper's call in `host_name_refused` deleted | 6 | 0 | the reach and vector tests |
+| M3 `_` ends a run (J258), first run | 0 | 0 | SURVIVED; the build lane added three rows (cedc035e, open question 4) |
+| M3, model half, after them | 1 | 3 | the label vectors, the host vectors, the alike sentence |
+| M3, helper half, after them | 4 | 0 | DifferentialTest, the alike sentence, VectorTest twice |
+| M3b `-` kept in the run (J258) | 1 | 1 | the `techno-2020` row |
+| M4 `:` does not end a run, model half | 0 | 1 | the label vectors (the host rule cannot show it: `readAuthority` refuses `:` first) |
+| M4, helper half | 7 | 0 | the with-port connection row, the relay, the parse, play, the label vectors |
+| M5 Restricted as Allowed | 4 | 3 | `cherokee`, `glottal_latin` |
+| M6 Allowed as Restricted | 8 | 5 | `piano`, `hindi`, the third sweep shape |
+| M7 U+4E3F dropped from each table | 10 | 5 | T1 and the sweeps |
+| M8 `alike` removed from the authority readers | 4 | 4 | T3 |
+| M9 fold only after NFKD | 2 | 1 | `qqqqqq<U+FE30>zzzzzz@cdn.test` |
+| M10 fold mode 2 always, model half | 0 | 1 | the `<U+30C1>...` hold |
+| M10, helper half | 2 | 0 | the `cdn.test:<U+30CE>...` pin |
+| M11 never fold mode 2 | 2 | 1 | the U+30CE label rows |
+| M12 U+30CE added to `SLASH_ALIKE` | 2 | 2 | T1 and the piano refused-readers row |
+| M13 the run's ASCII test as a Unicode letter or digit | 10 | 5 | `deva_digit` (J258) |
+| M14 the alike sentence without `?` | 1 | 1 | the sentence tests |
+| GM1 marks kept in the skeleton | 2 of 7 | -- | |
+| GM2 no `near` refusal | 1 of 7 | -- | |
+| GM3 no version NOTE | 1 of 7 | -- | |
+| GM4 every host member mode 1 | 2 of 7 | -- | |
+| GM5 no gdb answers 1, not 77 | 1 of 7 | -- | |
+| GM6 the hits not compared | 1 of 7 | -- | |
+
+### Cost (J253)
+
+Paired and in process (K5's method): cbe1afa1's helper and the build's
+interleaved, 10 rounds, `parse_m3u` alone, load average 1.15 at the start
+and 1.05 at the end; every arm kept 10,000 channels (OBSERVED by the build
+lane):
+
+| Shape | cbe1afa1 median (range) | build median (range) | paired differences, ms | positive |
+|---|---|---|---|---|
+| `kana0`: 10,000 rtsp channels from a remote playlist, each host 85 distinct katakana and `.test:554`, no member | 986 ms (981-991) | 1,018 (1,014-1,031) | +41 +36 +27 +29 +29 +31 +40 +38 +28 +32, median +31 | 10 of 10 |
+| `kana`: the same with an Allowed member in every host, no ASCII in its run | 987 (984-995) | 1,079 (1,071-1,094) | +88 +98 +103 +87 +89 +93 +88 +90 +85 +92, median +89 | 10 of 10 |
+| J228's long-host shape: 10,000 distinct two-label Cyrillic hosts from a file playlist | 913 (909-922) | 950 (946-953) | +40 +35 +41 +41 +33 +41 +38 +28 +34 +43, median +39 | 10 of 10 |
+
+The predicate is asked once a channel; in-predicate time per parse was
+23.1, 80.3 and 23.5 ms. The judge's unpaired figures (three sets of five,
+load 0.1 to 1.2: `kana0` 983-997 ms on cbe1afa1 against 996-1,040,
+`kana` 986-991 against 1,049-1,090) and the critique's paired ones (load
+1.4: medians +14 and +65 ms) agree in kind. So cbe1afa1 is already at or
+over rule 7's second on the katakana shapes, and the rule adds about 30 to
+90 ms there: D-PERF-13's class, bracketed on its row (J252, K9), and
+accepted (J253). A cheaper body was weighed and not taken: an anchored run
+regex might bring `kana` near `kana0`, but it departs from J244's
+single-scan body. J228's own shape stays under the second (950 ms). An
+ASCII host pays nothing: both predicates return at the ASCII test (the
+judge's parse medians 366-371 ms on cbe1afa1 and 367-374 on the
+prototype). The cost in the shell's engine is not measured (K16). Elsewhere
+(the judge, OBSERVED on the prototype): `validateSourceUrl` over every
+code point in a shape, 4.50-5.99 s on cbe1afa1 against 4.62-6.14 s, four
+shapes of 1,112,064 calls; the label-readings sweep of 75,894 labels,
+396-437 ms against 415-448, and `labelHoldsField` over them 419-469
+against 437-472. The stub does not change, so the helper's pre-shield
+window does not move; the tables compile after the shield.
+
+### What the rule refuses that is real (the design's corpus)
+
+The judge counted the platform's text -- gettext catalogs, glibc locales,
+desktop entries, MIME and Intl names, 4,287,450 strings -- under the spec's
+first run definition (which also kept `-` inside a run) and its 64-entry
+label table: 1,335 distinct runs hold a host member, and the rule refuses
+23 of them (14 of U+30CE, all ASCII-and-kana words; 1 of U+4E3F; 8
+Restricted singletons from Unicode data files), keeping 224 U+30CE runs,
+1,063 U+0903, 24 U+0A83 and 1 U+4E3F. These are words, not hosts; the
+machine has no host list and nothing was looked up. Over 17,425 strings
+holding a label member, 3 readings move (Unicode data lines, to `[host
+withheld]`) and 8 holds move false to true, an over-mask of the accessible
+value; folding the Allowed letters always moved 77. J242 (`-` ends a run)
+can only lower the host count; the label counts were not re-taken on the
+85-entry table (K4).
+
+### Rule 15: the siblings
+
+Searched by shape: every caller of `hostNameRefused`, `host_name_refused`,
+`readAuthority`, `read_authority`, `refuse_host_name` and
+`stream_host_name_refused`; every reader of `labelFold` and
+`labelFoldNfkd`; every user of `SLASH_ALIKE`; every display reader that
+D-SINK-133 made ask the validator; and every test of the predicate over
+all code points.
+
+| Place | Verdict |
+|---|---|
+| `hostNameRefused` (its one caller, `readAuthority`) and `host_name_refused` | the rule is asked here |
+| `readAuthority`, `read_authority` (callers: `runHostParts`, `validateSourceUrl`, model/logos.mjs; the helper's free text, validator and logo reader) | why `alike`, the sentence |
+| `validateSourceUrl`, `validate_source_url`, and the Xtream and EPG fields through them | the sentence branch; inherit |
+| The connection layer, `refuse_host_name` (03-io-playlist.py; with_port on one hop) | inherits by call, but a member reaches it only from the relay, which decodes a request's authority as UTF-8, and from direct calls: every fetch validates first, the first hop then sees the A-label, and a later hop that is not ASCII is refused before the predicate (K15, READ). The with-port `connection` rows and the relay's path hold the port break (M4) |
+| The guide hint | caught by the validator, not by `refuse_host_name` (K15) |
+| The stream gate at the parse (`_stream_authority_refused`, the `sources` and `block` entries) and at play (`stream_host_name_refused`) | inherit; OBSERVED: the parse skips the channel with the existing sentence, play refuses before the lookup |
+| The relay's `relay_authority` | inherits; OBSERVED `None` |
+| Logos (05-ipc-logos.py; model/logos.mjs through `readAuthority`) | inherit by call (READ) |
+| Display readers (`hostPortOf`, `deriveLabel`, `sourceLabel`, `hostOf`, `sourceShownHost`, `host_port_of`, `derive_label`, `shown_source_host`, `source_host`) | inherit (D-SINK-133 asks the validator); OBSERVED "" and `unknown source` |
+| Free-text withholding (`runHostParts` and its twin) | inherit; OBSERVED `[host withheld]`. A schemeless `cdn.test<U+30CE>q/z` prints whole, as ASCII `cdn.test/q/z` does: the redactors' scope, no sibling |
+| The free-text credential arm, `user<colon look-alike>pass@host` | prints whole before and after, both mirrors (OBSERVED for U+2236, U+FF1A, U+02D0, U+A789, U+0903): D-SINK-143 |
+| The free text's URL-mark reader and a multi-slash look-alike | prints whole before and after, both mirrors (OBSERVED for U+2AFD, U+2AFB, U+29F6): D-SINK-147 |
+| `parseState` and `normalize_state` | keep for repair (D-SRC-78), no code; OBSERVED by the `stateReaders` rows |
+| The label reader and its callers (`labelSinkText`, `labelHoldsField`, `labelTokenAuthority`, `uniqueLabel`, `validateLabel`, the read key, `check_custom_label`, the state readers' derived-label placement) | the fold, in `labelFoldNfkd` alone; label-readings unchanged |
+| `labelHost` / `LABEL_NAME_RE` (ASCII names only) | D-SINK-146 |
+| `SLASH_ALIKE_CODES`, `SLASH_ALIKE_CHARS` (model/privacy.mjs, 01-core.py, and 02-sources.py's two users) | held by the guard; letters stay out (J248) |
+| `fieldAccessibleValue`, the label field's bus value | through `labelSinkText` and the hold. scripts/a11y-probe.sh and tests/a11y/ hold no table code point in a label input (their `2026` hits are dates, and check_bus.py's ellipsis is an address field's expected value), so no probe scene moves, by reading |
+| tests/fixtures/qa-source-urls.json | 0 of its 105 rows meet the rule |
+
+U+2025, U+2026, U+FE30, U+FF1A and U+FF3C were already folded by NFKD on
+cbe1afa1. Found by the full suites, not by the search: the
+tests/test_stream_host_names.py counts and the spec row above.
+
+### Open questions, the build lane's choices, pending the lead's call
+
+1. refused-readers.json's credential row: `mustNotAppear` is `qqqqqq`,
+   `zzzzzz`, `usertoken` and `passtoken`, because the thin check needs both
+   fake tokens.
+2. The label table is 85, J246's definition; the spec's 64 counts
+   one-code-point skeletons, and the guard prints both.
+3. The neutral code points are U+0436 for a letter and U+2605 otherwise,
+   and the 9 twins are the lane's picks; the generator checks each twin
+   reads as its neutral form.
+4. The three rows of cedc035e that turned M3's first survival red: host
+   vector `http://cdn.example.test.<U+30CE>_usertoken/x` (alike), and the
+   label pins `cdn.test_<U+30CE><U+30E6><U+30FC><U+30B6>` (holds) and
+   `cdn.test:<U+30CE><U+30E6><U+30FC><U+30B6>` (as typed).
+5. Python's T5 asserts readings only (J249); the spec's T5 also named a
+   helper hold, which does not exist (K2).
+6. CHANGELOG.md had no Unreleased heading; the round's line goes under a
+   new `## Unreleased`, neither versioned nor dated, as 7c281d83 did for
+   D-SINK-102. It holds only this round's line; dev's other unreleased
+   rounds keep theirs where they are.
+7. The CLAUDE.md bracket the spec's section 11 drafts (rule 5, after the
+   bracket of 2026-12-19) was not written by the build lane: an agent's
+   brief cannot authorize a change to CLAUDE.md. Its text is in the lane's
+   return, for the lead.
+
+What the build lane ran on its final tree: every fast static guard of
+check.sh by name; the node suite, the python suite and the QML spec (counts
+above; the python suite's 9 test_harness_home failures in the first half's
+run were its 71-byte TMPDIR, past F-HARNESS-104's socket limit, and the
+gate's short TMPDIR runs them); the private-id scan over cbe1afa1..HEAD
+(0); and the full gate once, whose rc and counts are in the lane's return,
+since writing them here would change the tree the gate ran on.

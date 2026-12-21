@@ -1104,13 +1104,49 @@ validators to the same answers.]**
    Python's 16.0 reads as unassigned, refused by both mirrors
    (`letterBeyondPython` in the shared host-grammar fixture). Still
    accepted: letters and marks that look like delimiters (D-SINK-142), and
-   names the idna codec refuses for its label rules (D-SRC-99). [J225: a
-   slash-shaped LETTER in the first `/`'s place (U+30CE, U+4E3F, U+2CC7,
-   the stored form of U+2CC6, U+A718, arguably U+02CA) is accepted, and
+   names the idna codec refuses for its label rules (D-SRC-99).
+   [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's calls J241 to
+   J245 and J251 under the owner's standing authority of 2026-11-09): no
+   longer so for a letter whose UTS #39 confusables skeleton, its
+   nonspacing marks removed, is a string of the host delimiters
+   `/ ? # @ : [ ]`. There are 12 at ICU 78.3 (Unicode 17.0), all in the
+   class: U+0241, U+0294, U+097D and U+13AE drawn as `?`; U+02D0, U+0903,
+   U+0A83 and U+A4FD as `:`; U+2CC6, U+2CC7, U+30CE and U+4E3F as `/`
+   (`HOST_DELIMITER_ALIKES` in both mirrors, a literal computed from the
+   system ICU and held to it at gate time by the delimiter look-alike
+   guard). The eight UTS #39 marks Restricted are refused in any host; the
+   four it marks Allowed (U+0903, U+0A83, U+30CE, U+4E3F) only in a run
+   that also holds an ASCII letter or digit, a run being a stretch that
+   holds no ASCII character but `0-9`, `A-Z`, `a-z` and `_`, so `.`, `-`
+   and a port's `:` end it (J242). `hostNameRefused` and
+   `host_name_refused` ask it directly after the letter class, so every
+   reader that asks them inherits it; `readAuthority` and `read_authority`
+   give the why `alike`, after `letter` and before `literal_dot` (J243),
+   and the refusal says "The host holds a letter that looks like /, ? or
+   :" (the helper: "URL host holds a letter that looks like /, ? or :"),
+   then J225's fix unchanged (J245). A stored source of that shape is kept
+   for repair, never fetched, and a usable source's guide address of it
+   beside the source, unfetched, as every refused shape is (D-SRC-78, no
+   new code, J251; the next start-up prune clears the source's cache
+   folder until it is repaired and fetched again, J216). Kept:
+   `http://<U+4F8B>.<U+30D4><U+30A2><U+30CE>/x`, a Hindi name holding
+   U+0903, and `http://<U+30CE>.test/x`, whose run holds no ASCII (J255).
+   Still accepted: an Allowed member in a run with no ASCII letter or
+   digit, letters whose skeleton is no delimiter (U+A718, U+02CA, U+0242,
+   U+AB7E, U+02C0, U+02C1, U+02D1), `test-<U+30CE>-user`, and a typed
+   xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO rules (D-SINK-145).]
+   [J225: a slash-shaped LETTER in the first `/`'s place (U+30CE, U+4E3F,
+   U+2CC7, the stored form of U+2CC6, U+A718, arguably U+02CA) is accepted
+   [2026-12-20, D-SINK-142: was accepted; U+30CE, U+4E3F, U+2CC6 and
+   U+2CC7 there are refused now, and U+A718 and U+02CA, whose skeletons are
+   no delimiter, stay accepted (D-SINK-144)], and
    the resolver is handed the A-label with the user name and password in
    clear; the `?` and `:` look-alikes carry no credential in the real
    address shapes. A complete list needs UTS #39's confusables, which the
-   platform does not carry.]
+   platform does not carry [2026-12-20: it does, in the system ICU, which
+   the gate reads; the tables are computed from it there and ship as
+   literals, because neither the helper's Python nor the shell's engine
+   reads it].]
    **D-SINK-25 / D-SINK-27, ruling R32a (2026-10-21, round 3).** No URL is
    refused for an `@` after its authority, in either mirror. A password
    holding an unencoded `/`, `?` or `#` ends the authority early, and the
