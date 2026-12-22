@@ -1613,7 +1613,7 @@ by the helper for a syntactic reason; the helper keeps the runtime refusals
 **[2026-12-22, D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and
 D-SINK-148 (the free-text round, on dev, unreleased; the lead's calls J271
 to J293 under the owner's standing authority of 2026-11-09, taken
-2026-12-21, and the settle's J294 to J315, 2026-12-22): the free-text
+2026-12-21, and the settle's J294 to J320, 2026-12-22): the free-text
 redactors read every text twice.]** The text as
 written (S) is read exactly as the brackets above say. Beside it the
 redactors read its fold (F): the text with its `/`, `:` and `@` decoded
@@ -1704,12 +1704,19 @@ and are not changed (J271, J279).
    - **What prints.** A withheld span prints `[host withheld]`; a URL only F
      reads prints `scheme://[host withheld]` from the helper when its scheme
      is named, and `[host withheld]` from the model, the mirrors' older
-     difference (J278). An address whose `//` is written as escapes, or as
-     one code point drawn as two or three slashes, is withheld whole, host
-     included, where the plain spelling shows its host; one written with
-     two one-slash look-alikes, or with a colon look-alike before plain
-     slashes, prints its host as the plain spelling does (J290, narrowed by
-     J306). A text F adds nothing to is finished from S's own reading and
+     difference (J278). An address whose `//` is written in an escape the
+     fold decodes, or as one code point drawn as two or three slashes, is
+     withheld whole, host included, where the plain spelling shows its host;
+     one written in an escape the fold does not decode prints whole, path
+     included ((c) below). One written with two of the eleven one-slash
+     look-alikes the mark reader reads (a division slash, a fraction slash,
+     a fullwidth solidus and the like), or with a colon look-alike written
+     as itself before plain slashes, prints its host as the plain spelling
+     does; two of the fold's own one-slash look-alikes (a slash letter
+     beside printable ASCII, U+29F6, U+2CC6, U+2CC7, U+1D23A), or an
+     escaped colon or a colon look-alike's entity before the slashes, are
+     withheld whole (J290, narrowed by J306, J317 and J318). A text F adds
+     nothing to is finished from S's own reading and
      spans, never read a third time (J297). `redact_tokens` and
      `redactTokens` read F's tokens too (J282).
    - **What it leaves printed (D-SINK-150, accepted).** (a) A colon
@@ -1724,8 +1731,11 @@ and are not changed (J271, J279).
      and a slash letter with no printable ASCII beside its group (J296);
      (b) an at look-alike not before an ASCII letter, digit or `[`, an
      invisible code point after it included (J299); (c) the escapes not
-     decoded, though after a slash look-alike, or a dotless name and a
-     `/`, the printed host's at reading takes those its alternation names,
+     decoded, a numeric entity of a slash letter among them (J316), so an
+     address whose `//` is written in one prints whole, path included,
+     from the redactors, though after a slash look-alike, or a dotless name
+     and a `/`, the printed host's at reading takes those its alternation
+     names,
      and an escape built from an encoded `&` or `%` still prints the user
      name (J298); (d) one U+29F6, which prints as its twin
      `http:/host` does; (e) `&#x3a` before a scheme, which withholds a host

@@ -1499,7 +1499,7 @@ requests and raise the batch.
      or empty password head still prints the user name, and the tail after
      the delimiter. Open beside it: D-SINK-136, D-SINK-137, D-SINK-139,
      D-SRC-94, D-SRC-95. [2026-12-22: D-SINK-137 and D-SINK-139 fixed on
-     dev (the free-text round; the lead's calls J271 to J315), unreleased.]
+     dev (the free-text round; the lead's calls J271 to J320), unreleased.]
      The lesson: a reader its caller must
      remember to guard is a sink waiting for its next caller; let the
      reader ask the question the fetch asks.]**
@@ -1638,18 +1638,18 @@ requests and raise the batch.
      a typed xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO code points
      (D-SINK-145). Open beside it: D-SINK-143, D-SINK-146, D-SINK-147.
      [2026-12-22: D-SINK-143 and D-SINK-147 fixed on dev (the free-text
-     round; the lead's calls J271 to J315), unreleased.] The
+     round; the lead's calls J271 to J320), unreleased.] The
      lesson: data the runtime lacks ships as a literal held to its source at
      gate time; a context rule is counted over real text before it is a
      rule; and a fold that replaces a character takes a reading away unless
      the old reading is still asked.]**
      **[2026-12-22, D-SINK-137, -139, -143, -147 and -148 (the free-text round,
-     on dev, unreleased; the lead's calls J271 to J315 under the owner's
+     on dev, unreleased; the lead's calls J271 to J320 under the owner's
      standing authority of 2026-11-09): the free-text redactors read every text
      twice, as written and with its `/`, `:` and `@` decoded once from their
      percent, numeric-entity, backslash-u and named-entity spellings and JSON's
      escaped solidus, and folded from 31 look-alikes, a numeric entity of a
-     look-alike decoded to it and folded by its rule. The look-alikes are the
+     look-alike but the slash letters decoded to it and folded by its rule. The look-alikes are the
      label table's entries whose fold holds `/` or `:` (U+2A74, whose skeleton
      is `::=`, folds to `:`, since its `=` ended a URL's mark), and the code
      points whose NFKD is one of the three, less the eleven one-slash
@@ -1661,30 +1661,37 @@ requests and raise the batch.
      ASCII letter or digit and beside printable ASCII, since a Japanese title
      holding two of them after an ASCII word was withheld whole. The redactors
      withhold what the second reading adds, mapped back to the text's own
-     offsets, and print nothing of it, so an address whose `//` is written as
-     escapes, or as one code point drawn as two or three slashes, is withheld
-     whole, host included, where the plain spelling shows its host; one written
-     with two one-slash look-alikes, or with a colon look-alike before plain
-     slashes, prints its host as the plain spelling does. A printed host is the
-     run's host only when its at-sign reading -- `@` in every spelling the
-     helper names, `%2540`, `&amp;#64;` and the backslash-x spelling among them
-     -- names the same; otherwise it is withheld. The precheck counts any
+     offsets, and print nothing of it, so an address whose `//` is written in
+     an escape the fold decodes, or as one code point drawn as two or three
+     slashes, is withheld whole, host included, where the plain spelling shows
+     its host; one written with two of the eleven one-slash look-alikes the
+     mark reader reads, or with a colon look-alike written as itself before
+     plain slashes, prints its host as the plain spelling does (the fold's own
+     one-slash look-alikes doubled, and an escaped colon, are withheld whole).
+     A printed host is the run's host only when its at-sign reading -- `@` in
+     the spellings its alternation names, `%2540`, `&amp;#64;` and the
+     backslash-x spelling among them -- names the same; otherwise it is
+     withheld; an escape built from an encoded `&` or `%` (`&amp;commat;`,
+     `%25%34%30`) or the braced backslash-x spelling still prints a user name
+     after a slash look-alike, never the password. The precheck counts any
      character outside ASCII as a URL's colon, since the mark reader takes any
      stand-in for one, and any `&#` as a possible delimiter, and asks a URL
      only of a text holding an ASCII letter. Still printed (D-SINK-150): a
      look-alike outside its context, an invisible character beside it or a
-     third colon look-alike in a row included; the spellings the fold does not
-     decode -- an escape inside an escape, the backslash-x spelling, the octal,
-     braced and capital-U backslash spellings, `%u0040`, a look-alike in
-     percent-encoded UTF-8, a named entity of a look-alike -- but where a
-     printed host's at reading takes them; and one U+29F6, as its twin
+     third wide colon look-alike in a row (U+FF1A, U+11DD9) included; the
+     spellings the fold does not decode -- an escape inside an escape, the
+     backslash-x spelling, the octal, braced and capital-U backslash
+     spellings, `%u0040`, a look-alike in percent-encoded UTF-8, a named
+     entity of a look-alike, a numeric entity of a slash letter -- but where a
+     printed host's at reading takes them, so an address whose `//` is so
+     written prints whole, path included; and one U+29F6, as its twin
      `http:/host` is. The helper's parse-time cutters and fold_space read ASCII
      alone (D-SINK-149). A `t:` id's credential test reads ASCII alone, and
      widening it deletes stored ids, which is the owner's call (D-SINK-151).
      And the second reading costs: a 4 MiB guide of a provider's worst
-     description parsed in 10.27 s against 5.30, about 164 s against 85 at the
-     64 MiB cap, linearly, beside the EPG watchdog's 180 (OBSERVED at 4 MiB
-     only; D-SINK-152, open). The lesson: a precheck in front of a second
+     description parsed in 8.53 s against 5.30 (separate runs, one each),
+     about 136 s against 85 at the 64 MiB cap, linearly, beside the EPG
+     watchdog's 180 (OBSERVED at 4 MiB only; D-SINK-152, open). The lesson: a precheck in front of a second
      reading is a second copy of that reading's grammar; hold it to the reading
      by generation, not by the shapes the design had in mind.]**
      The lesson of the whole entry: a

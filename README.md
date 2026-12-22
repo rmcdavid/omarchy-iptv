@@ -1072,11 +1072,14 @@ carry channel ids — most do — are not affected at all.
   as a character drawn like one between letters or digits (a fullwidth
   colon or at sign, a ratio sign), control characters are left out of the
   window title and notifications, and mpv property expansion is disabled
-  for the window title. A web address whose `//` is written as escapes
-  (`http%3A%2F%2F`) or as one character drawn as two or three slashes is
-  withheld whole, host included, where the plain spelling shows its host;
-  one written with two single-slash look-alikes, or with a look-alike
-  colon before plain slashes, shows its host as the plain spelling does.
+  for the window title. A web address whose `//` is written in a common
+  escape (`http%3A%2F%2F`, `&#47;`) or as one character drawn as two or
+  three slashes is, in most spellings though not all, withheld whole, host
+  included, where the plain spelling shows its host. One written with two
+  of the common single-slash look-alikes (a division slash, a fullwidth
+  solidus), or with a look-alike colon typed before plain slashes, shows
+  its host as the plain spelling does; a few rarer single-slash look-alikes
+  are withheld whole.
 - On Omarchy 4.0 the player window is rendered slightly translucent under
   the defaults. Omarchy 4.0 exempts media players from its default opacity by
   class name, and ours is `omarchy-iptv` rather than `mpv`, so the exemption

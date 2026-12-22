@@ -50800,6 +50800,72 @@ settle lane. What was not done: a 64 MiB parse; a fix for any residual
 J298 and J299 record (they are D-SINK-150's, accepted); and a mutant that
 widens only the exempt texts' leak in test_url_marks (J302, above).
 
+### The lead's settle of the verify (J316 to J320, 2026-12-22)
+
+The settle's verifier (settle-verify, on e85ab33e) found every one of
+J294 to J315 done and no code defect: its probes, mutants and a 90,000-text
+differential are listed in its report beside the four record items it
+raised, SV1 to SV4 (P4, P4, nit, nit). The lead took them, and the records
+lane's two open questions, as J316 to J320 under the owner's standing
+authority of 2026-11-09 (workflow-scripts' calls table, mirrored in the
+decisions log), after merging dev's daily run (F-HARNESS-151 (1),
+F-HARNESS-152), which touched none of the round's files but the two
+records.
+
+J316 (SV1). A numeric entity of a slash letter is outside the fold's escape
+patterns (J273), so `err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts
+end` prints unchanged from `redact_urls`, `shown_text`, `Model.redactUrls`
+and `Model.shownText`, where the raw letters beside printable ASCII are
+withheld whole (row 112), and `label_sink_text` and `Model.labelSinkText`
+read `[host withheld]` (OBSERVED in both mirrors on the tree; through the
+model on 5822e0bf too). Row 167 holds it, D-SINK-150 (c). MJ8, a scratch
+copy whose two escape patterns take `&#x30CE;` in both mirrors and whose
+fold folds a spelled slash letter without its context (`ok = spelled or
+(held and beside)`): python's fold module 3 failures of 13 -- RowsTest on
+row 167 alone, both its cells reading `http://[host withheld]`, and the
+two class tests that hold the patterns to the table; node 5 failures of 4,661 -- T2 on row 167 alone, both its cells reading `[host withheld]`, T3 and T4 on the patterns, and the two D-REL-16 checks that need git refs, which an archive copy lacks (the verifier saw the same pair). The
+lead's own probes of the other undecoded slash spellings, before the
+records named them: the escape of an escape (`%252F%252F`,
+`&amp;#47;&amp;#47;`), the backslash-x spelling, `%u002F`, `&frasl;`,
+percent-encoded UTF-8 of a fullwidth solidus, and the octal, braced and
+capital-U spellings each print the address whole, path included, from
+both mirrors' redactors and shown text; the label reader withholds the
+backslash-x, octal, braced, capital-U and slash-letter spellings and prints
+the other four whole, since it decodes an escape once (D-SINK-98; the
+round left it unchanged; `%252F%252F` and `&amp;#47;&amp;#47;` OBSERVED so
+through the model on 5822e0bf). No decoding was added: a decoded slash
+letter would need its run rule read on decoded text, a grammar the round
+did not review.
+
+J317 and J318 (SV2, SV3). OBSERVED through the model on the tree before
+the sentences were written: `http%3A//`, `http&#xFF1A;//` and `http&#58;//`
+before `cdn.test/...` read `err [host withheld] end`; two U+29F6, U+2CC6,
+U+2CC7, U+1D23A, U+30CE or U+4E3F after `http:` read the same; two U+2215,
+U+2044 or U+FF0F, and a raw U+FF1A or U+2236 before `//` or before two
+U+2215, read `err cdn.test end`. The README, STATUS D-SINK-137,
+ARCHITECTURE-SOURCES "What prints" and CLAUDE.md now say "an escape the
+fold decodes" (the README "in most spellings though not all") and "the
+eleven one-slash look-alikes the mark reader reads", the README naming the
+common ones and saying a few rarer ones are withheld whole.
+
+J319 (SV4 and the records lane's item 4). CLAUDE.md's bracket now gives
+8.53 s against 5.30 (separate runs, one each) and about 136 s against 85;
+"a third wide colon look-alike in a row (U+FF1A, U+11DD9)"; the at reading's
+"spellings its alternation names", with the encoded-`&` or `%` escapes and
+the braced backslash-x spelling still printing a user name after a slash
+look-alike, never the password (row 163); and "a colon look-alike written
+as itself before plain slashes". Its call range reads J271 to J320.
+
+J320. The records lane's choices stand: J310's records say what the code
+does, and the braced, octal and capital-U slash-URL residual sits on
+D-SINK-150 (c) with no new id, as J316's spellings do.
+
+Counts on the merged tree with row 167: node 4,661 checks, 0 failures;
+python's fold module 13 OK; the defect ledger (980 rows), board staleness
+(0 disagreements), the README notice join (0 problems) and the host
+citations (45 OK) green. The floors do not move: a row is not a check. The
+crash journal read 7 throughout.
+
 ## F-HARNESS-152: a pid from $! is signalled only while it is the shell's child (the daily run, 2026-12-22)
 
 The row: bash reaps a background child that ends, so a pid recorded from
