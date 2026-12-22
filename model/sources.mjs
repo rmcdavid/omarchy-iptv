@@ -1284,7 +1284,18 @@ var HOST_REDACTED = "[redacted]"
 // information holding a slash look-alike before an encoded or entity `@`
 // (D-SINK-139, open; the lead's call J177 under the owner's standing
 // authority of 2026-11-09), which the cut at the look-alike leaves as a
-// bare name the reader accepts. The password never prints. The one
+// bare name the reader accepts. The password never prints. [2026-12-22,
+// J309: fixed since the free-text round (D-SINK-139, 2026-12-21; the lead's
+// calls J271 to J293 under the owner's standing authority of 2026-11-09).
+// This reading still leaves that name, and no redactor prints it:
+// printingHostParts (model/privacy.mjs) asks this function of the run as
+// written and of its at reading, where every at-sign spelling AT_READING_RE
+// names is `@`, and prints a host only when both name the same one. An at
+// sign spelled by an escape built from an encoded `&` or `%`
+// (`&amp;commat;`, `&#38;#64;`, `%26#64;`, `%25%34%30` and the like), or by
+// Perl's braced backslash-x spelling, is not named, and after a slash
+// look-alike or a `/` the user name before it still prints, never the
+// password (D-SINK-150).] The one
 // exemption is exact: a run whose judged text is HOST_REDACTED, the helper's
 // word for a run with no host, prints as itself (J145). Not the `;`, `=`
 // and `&` cut: it would throw away an entity-spelt `@` and print the user

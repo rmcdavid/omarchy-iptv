@@ -1070,7 +1070,13 @@ def url_mark_start(text: str, pos: int = 0) -> int:
 # would misname a real name, `<U+30D4><U+30A2><U+30CE>.jp` as
 # `<U+30D4><U+30A2>`. A code point drawn as two or three slashes, or as a
 # slash with a mark (U+2AFD, U+2AFB, U+29F6), is not read as one (J247,
-# D-SINK-147, open).]
+# D-SINK-147, open).] [2026-12-22, J309: fixed since the free-text round
+# (D-SINK-147, 2026-12-21; the lead's calls J271 to J293 under the owner's
+# standing authority of 2026-11-09). This list still leaves them out, and
+# redact_urls reads a text a second time as free_text_fold writes it, where
+# U+2AFD is `//`, U+2AFB `///` and U+29F6 `/`: an address whose `//` is one
+# of the first two, or two U+29F6, is withheld whole, host included, and one
+# U+29F6 is one slash, as `http:/host` prints.]
 SLASH_ALIKE_CHARS = "".join(map(chr, (0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27CB,
                                       0x29F8, 0x2F03, 0x3033, 0x31D3, 0xFF0F)))
 # The reader's space union above U+009F: FILLER, never a STAND_IN. Derived
@@ -1136,8 +1142,11 @@ FREE_TEXT_COLON_CHARS = "".join(chr(c) for c in sorted(FREE_TEXT_ALIKES) if FREE
 # (SLASH_ALIKE_CHARS); the backslash-u spellings of the three; JSON's
 # escaped solidus, a backslash and `/`; and `&sol;`, `&colon;` and
 # `&commat;`. An escape inside an escape, the backslash-x spelling, `%u`, a
-# look-alike in percent-encoded UTF-8 and a named entity of a look-alike are
-# not read (D-SINK-150). _FREE_ANY is the same escapes with the table's code
+# look-alike in percent-encoded UTF-8, a named entity of a look-alike, and
+# the octal, braced and capital-U backslash spellings (a backslash and three
+# octal digits; the backslash-u spelling with its digits in braces; a
+# backslash, a capital U and four or eight digits) are not read (D-SINK-150;
+# J298, 2026-12-22). _FREE_ANY is the same escapes with the table's code
 # points beside them, for a text that is not ASCII; the suite holds both
 # literals to the table (Model.FREE_ESCAPE_RE and FREE_ANY_RE are the
 # mirror).
@@ -1371,7 +1380,15 @@ _WALK_BARRIER = re.compile("[ -*,/:-@\\[-`{-~]|[^\x00-\x9f][\x00-\x1f\x7f-\x9f]*
 # `user:pass@host` with no scheme in front of it, and the tokens
 # credential_spans asks. [2026-12-20: a `:` drawn by another code point
 # (U+2236, U+FF1A, U+02D0, U+A789, U+0903) is no `:` here, so such a token
-# prints whole, in both mirrors (D-SINK-143, open).]
+# prints whole, in both mirrors (D-SINK-143, open).] [2026-12-22, J309: fixed
+# since the free-text round (D-SINK-143, 2026-12-21; the lead's calls J271 to
+# J293 under the owner's standing authority of 2026-11-09). It is still no
+# `:` here, and redact_urls reads the text a second time as free_text_fold
+# writes it, where a colon look-alike after an ASCII letter, digit, `.`, `_`
+# or `-` (U+0903 and U+0A83 after a letter or digit only), and before
+# printable ASCII other than `@` or before another colon look-alike, is a
+# `:`: such a token is withheld whole, in both mirrors. One outside that
+# context still prints (D-SINK-150).]
 _CREDENTIAL_TOKEN = re.compile("(?<![^ ])[^ :]*+:[^ @]*+@[^ ]*+")
 # The code points credential_spans counts between a token's `:` and its
 # `@`: above U+009F and no slash look-alike (D-SINK-96's cap, the review of
@@ -2651,7 +2668,18 @@ def run_host_parts(body: str, printing: bool = False) -> tuple[str, bool]:
     information holding a slash look-alike before an encoded or entity `@`
     (D-SINK-139, open; the lead's call J177 under the owner's standing
     authority of 2026-11-09), which the cut at the look-alike leaves as a
-    bare name the reader accepts. The password never prints. The one
+    bare name the reader accepts. The password never prints. [2026-12-22,
+    J309: fixed since the free-text round (D-SINK-139, 2026-12-21; the
+    lead's calls J271 to J293 under the owner's standing authority of
+    2026-11-09). This reading still leaves that name, and no redactor
+    prints it: printing_host_parts asks this function of the run as written
+    and of its at reading, where every at-sign spelling _AT_READING names is
+    `@`, and prints a host only when both name the same one. An at sign
+    spelled by an escape built from an encoded `&` or `%` (`&amp;commat;`,
+    `&#38;#64;`, `%26#64;`, `%25%34%30` and the like), or by Perl's braced
+    backslash-x spelling, is not named, and after a slash look-alike or a
+    `/` the user name before it still prints, never the password
+    (D-SINK-150).] The one
     exemption is exact: a run whose judged text is HOST_REDACTED prints as
     itself (J145). The cost, accepted and
     stated in ARCHITECTURE-SOURCES 3.1 (J147): a host the fetch refuses is
@@ -2897,9 +2925,12 @@ def redact_urls(text: Any) -> str:
     mapped back to the text as written (_redact_two). So a credential
     written `user%3Apass%40host`, `user<U+FF1A>pass@host` or with a
     `&#64;`, and a URL whose slashes are escaped or drawn by a code point
-    that stands for two or three of them, is withheld; an address written
-    with escaped or look-alike slashes is withheld whole, host included,
-    where the plain spelling shows its host. Nothing of the fold is
+    that stands for two or three of them, is withheld; an address whose
+    `//` is written as escapes, or as one code point drawn as two or three
+    slashes, is withheld whole, host included, where the plain spelling
+    shows its host, and one written with two one-slash look-alikes, or with
+    a colon look-alike before plain slashes, prints its host as the plain
+    spelling does (J306, 2026-12-22). Nothing of the fold is
     printed: what the first reading prints is printed as it was, except a
     printed host that the run's at reading (printing_host_parts) reads
     otherwise, which is withheld. A text free_text_may_add refuses is read

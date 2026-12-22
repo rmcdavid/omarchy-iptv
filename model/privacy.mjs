@@ -719,7 +719,15 @@ function labelAfterScheme(label) {
 // (tokenCredential), withheld whole, where a `user:pass@host` with no scheme
 // went out whole. [2026-12-20: a `:` drawn by another code point (U+2236,
 // U+FF1A, U+02D0, U+A789, U+0903) is no `:` to this arm, so such a token
-// prints whole, in both mirrors (D-SINK-143, open).]
+// prints whole, in both mirrors (D-SINK-143, open).] [2026-12-22, J309: fixed
+// since the free-text round (D-SINK-143, 2026-12-21; the lead's calls J271 to
+// J293 under the owner's standing authority of 2026-11-09). It is still no
+// `:` to this arm, and redactUrls reads the text a second time as
+// freeTextFold writes it, where a colon look-alike after an ASCII letter,
+// digit, `.`, `_` or `-` (U+0903 and U+0A83 after a letter or digit only),
+// and before printable ASCII other than `@` or before another colon
+// look-alike, is a `:`: such a token is withheld whole, in both mirrors. One
+// outside that context still prints (D-SINK-150).]
 // What follows is the history of the URL arm, whose host rule is unchanged.
 //
 // F-SINK-11. The scan is ANCHORED ON the slashes of a mark (it was `://`
@@ -960,7 +968,13 @@ function isLetterCode(c) {
 // cut at one would misname a real name, `<U+30D4><U+30A2><U+30CE>.jp` as
 // `<U+30D4><U+30A2>`. A code point drawn as two or three slashes, or as a
 // slash with a mark (U+2AFD, U+2AFB, U+29F6), is not read as one (J247,
-// D-SINK-147, open).]
+// D-SINK-147, open).] [2026-12-22, J309: fixed since the free-text round
+// (D-SINK-147, 2026-12-21; the lead's calls J271 to J293 under the owner's
+// standing authority of 2026-11-09). This list still leaves them out, and
+// redactUrls reads a text a second time as freeTextFold writes it, where
+// U+2AFD is `//`, U+2AFB `///` and U+29F6 `/`: an address whose `//` is one
+// of the first two, or two U+29F6, is withheld whole, host included, and one
+// U+29F6 is one slash, as `http:/host` prints.]
 var SLASH_ALIKE_CODES = [0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27cb, 0x29f8, 0x2f03, 0x3033, 0x31d3, 0xff0f]
 // Whether a text holds one, natively: one character class built from the
 // list, never global (no lastIndex), so it is asked with test() alone.
@@ -1003,8 +1017,14 @@ var FREE_TEXT_ALIKES = [[0x02d0, ":"], [0x02f8, ":"], [0x0589, ":"], [0x05c3, ":
 // optional `;`, not followed by another digit, of `/`, `:` or `@`, of a
 // look-alike above but U+30CE and U+4E3F, or of a one-slash look-alike; the
 // backslash-u spellings of the three; JSON's escaped solidus; and `&sol;`,
-// `&colon;` and `&commat;`. FREE_ANY_RE adds the look-alikes, FREE_ALIKE_RE
-// is the look-alikes alone. Each is global and asked through replace() or
+// `&colon;` and `&commat;`. An escape inside an escape, the backslash-x
+// spelling, `%u`, a look-alike in percent-encoded UTF-8, a named entity of a
+// look-alike, and the octal, braced and capital-U backslash spellings (a
+// backslash and three octal digits; the backslash-u spelling with its digits
+// in braces; a backslash, a capital U and four or eight digits) are not read
+// (D-SINK-150; J298, 2026-12-22). FREE_ANY_RE adds the look-alikes,
+// FREE_ALIKE_RE is the look-alikes alone. Each is global and asked through
+// replace() or
 // search(), which start at 0 and leave lastIndex at 0.
 var FREE_ESCAPE_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);/g
 var FREE_ALIKE_RE = /[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
@@ -1837,9 +1857,12 @@ function urlShown(s, u) {
 // standing authority of 2026-11-09): the text is read twice, as written and
 // as freeTextFold writes it, and what the second reading finds that the
 // first does not is withheld, mapped back to the text as written
-// (redactTwo). An address written with escaped or look-alike slashes is
-// withheld whole, host included, where the plain spelling shows its host.
-// Nothing of the fold is printed. A text freeTextMayAdd refuses is read once
+// (redactTwo). An address whose `//` is written as escapes, or as one code
+// point drawn as two or three slashes, is withheld whole, host included,
+// where the plain spelling shows its host, and one written with two one-slash
+// look-alikes, or with a colon look-alike before plain slashes, prints its
+// host as the plain spelling does (J306, 2026-12-22). Nothing of the fold is
+// printed. A text freeTextMayAdd refuses is read once
 // (redactOne). The helper's redact_urls is the mirror.
 function redactUrls(text) {
   var s = str(text)
