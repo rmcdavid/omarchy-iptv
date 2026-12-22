@@ -3554,7 +3554,8 @@ TestCase {
     compare(Model.validateSourceUrl("http://" + Array(51).join(dot.repeat(22) + ".") + "test/").code, "too_long")
     var short = Model.validateSourceUrl("http://" + dot.repeat(10) + ".test/")
     compare([short.ok, short.url === Model.validateSourceUrl(short.url).url, Model.validateSourceUrl(short.url).ok], [true, true, true])
-    compare(Model.DESTINATION_RULES, 6)
+    // D-SINK-151 (2026-12-22, the lead's call J324): 7, the tvg-id reading.
+    compare(Model.DESTINATION_RULES, 7)
   }
 
   // D-SINK-118 (2026-11-16, round 5 of the security review): three things

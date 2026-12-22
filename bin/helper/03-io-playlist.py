@@ -1793,8 +1793,13 @@ def reply_text(payload: Any, separators: tuple[str, str] | None = None) -> str:
 # shell restart and stopped an older player the shell would have restarted
 # onto it (the settle round's review), and the status's kept a stale
 # failure mark on the playing channel (the settle round's recheck, both
-# 2026-11-16). Each prints such an id only while a cache written before
-# 0.19.0 still holds the row.
+# 2026-11-16). Each prints such an id while a cache written before 0.19.0,
+# or, for an id only the free-text fold's reading refuses (D-SINK-151),
+# before DESTINATION_RULES 7, still holds the row -- until its refetch
+# lands, the active source's at the next start and each other's at its swap
+# -- and, for a channel that has played since before the update, until the
+# next zap or stop: the player's record keeps the id, and the shell keeps it
+# for the playing channel while no row holds it (reconcileNowPlaying).
 # They were printed raw until then: the state verbs' hidden groups, saved
 # searches and recents, last-played and session names; the playlist and
 # guide warnings that name a channel; the play and start replies' name; and

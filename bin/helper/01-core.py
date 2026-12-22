@@ -279,7 +279,13 @@ ADDRESS_CLASSES = ("global", "loopback", "private", "shared", "link-local",
 # D-SINK-127's receive-buffer bound (2026-12-15) leaves it at 6, as D-SINK-126
 # and D-SINK-129 did: player_target refuses such a cached channel at every
 # play, so an older cache lists it until its next refresh and plays nothing.
-DESTINATION_RULES = 6
+# 7 is D-SINK-151 (2026-12-22, the lead's call J324): a cache before it can
+# hold a row whose `t:` id carries a credential or a URL the free-text fold
+# reads (an escape or a look-alike in its context), which nothing refuses at
+# play, the shell's IPC prints raw, and both state readers delete from a
+# star made on it at the next load. D-SINK-149 joins 7 only if it is
+# released in the same cut as D-SINK-151, and takes 8 otherwise (J325).
+DESTINATION_RULES = 7
 # The same for a guide window (its meta line's `guideRules`): 1 is the fold
 # that keeps a URL's run whole (D-SINK-79: a window written before it can hold
 # a title or a detail split inside a URL, which every sink prints as the

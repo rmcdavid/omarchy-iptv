@@ -35707,16 +35707,17 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
       "active \u00b7 b.example \u00b7 20 channels in 3 groups \u00b7 EPG from playlist not used: its host is a local address",
       "active \u00b7 b.example \u00b7 20 channels in 3 groups \u00b7 EPG from playlist over plain http", true, true, true, -1, -1])
 
-  checkCall("D-SINK-41, D-SINK-80, D-SINK-87, D-SINK-95, D-SINK-102, D-SINK-115: a playlist cache whose status predates the current rules (none, the destination rules' 1, the attribute grammar's 2, the stream host-name rules' 3, the D-SINK-95 reading's 4, D-SINK-102's refused schemes' 5) is refreshed once whatever its age; one written under them (6, the host grammar of round 5) or later is not", () =>
+  checkCall("D-SINK-41, D-SINK-80, D-SINK-87, D-SINK-95, D-SINK-102, D-SINK-115, D-SINK-151: a playlist cache whose status predates the current rules (none, the destination rules' 1, the attribute grammar's 2, the stream host-name rules' 3, the D-SINK-95 reading's 4, D-SINK-102's refused schemes' 5, the host grammar of round 5's 6) is refreshed once whatever its age; one written under them (7, D-SINK-151's tvg-id reading) or later is not", () =>
     [Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1 }), Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 3 }),
-     Model.cacheBeforeDestinationRules({ ok: true, destinationRules: 6 }), Model.cacheBeforeDestinationRules({ ok: true, destinationRules: "x" }),
+     Model.cacheBeforeDestinationRules({ ok: true, destinationRules: 6 }), Model.cacheBeforeDestinationRules({ ok: true, destinationRules: 7 }),
+     Model.cacheBeforeDestinationRules({ ok: true, destinationRules: "x" }),
      Model.cacheBeforeDestinationRules({ ok: false }), Model.cacheBeforeDestinationRules(null),
      Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 1 }),
      Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 2 }), Model.DESTINATION_RULES,
      Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 4 }),
      Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 5 }),
-     Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 7 })],
-    [true, true, false, true, false, false, true, true, 6, true, true, false])
+     Model.cacheBeforeDestinationRules({ ok: true, fetchedAt: 1, destinationRules: 8 })],
+    [true, true, true, false, true, false, false, true, true, 7, true, true, false])
 
   // Service.qml's own functions (tests/service-harness.js): every URL-carrying
   // spawn says where its URL came from, through the one assignment, reset
@@ -35789,7 +35790,7 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
     return [fetch, urlEnv(h.ids.sourceProbeProc.environment)]
   }, [{ OMARCHY_IPTV_URL: LAN, OMARCHY_IPTV_ORIGIN: "user" },
       { OMARCHY_IPTV_URL: "http://new.example.test/get.php?username=u&password=p", OMARCHY_IPTV_ORIGIN: "user" }])
-  checkCall("D-SINK-41, D-SINK-80, D-SINK-87, D-SINK-95, D-SINK-102, D-SINK-115 (service): applyFreshness refreshes a fresh cache written before the current rules (none, the destination rules' 1, the attribute grammar's 2, the stream host-name rules' 3, the D-SINK-95 reading's 4, D-SINK-102's 5), and leaves one written under them (6, round 5's host grammar)", () => {
+  checkCall("D-SINK-41, D-SINK-80, D-SINK-87, D-SINK-95, D-SINK-102, D-SINK-115, D-SINK-151 (service): applyFreshness refreshes a fresh cache written before the current rules (none, the destination rules' 1, the attribute grammar's 2, the stream host-name rules' 3, the D-SINK-95 reading's 4, D-SINK-102's 5, round 5's host grammar's 6), and leaves one written under them (7, D-SINK-151's tvg-id reading)", () => {
     const runs = status => {
       const h = boot([rec(LAN)])
       h.root.playlistStatus = status
@@ -35804,8 +35805,9 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
             runs({ ok: true, kind: "playlist", fetchedAt: now, destinationRules: 3 }),
             runs({ ok: true, kind: "playlist", fetchedAt: now, destinationRules: 4 }),
             runs({ ok: true, kind: "playlist", fetchedAt: now, destinationRules: 5 }),
-            runs({ ok: true, kind: "playlist", fetchedAt: now, destinationRules: 6 })]
-  }, [1, 1, 1, 1, 1, 1, 0])
+            runs({ ok: true, kind: "playlist", fetchedAt: now, destinationRules: 6 }),
+            runs({ ok: true, kind: "playlist", fetchedAt: now, destinationRules: 7 })]
+  }, [1, 1, 1, 1, 1, 1, 1, 0])
 })()
 
 // ---- lane-p2a (2026-10-29): secrets and their fingerprints off every command line ----

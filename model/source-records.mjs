@@ -1683,11 +1683,17 @@ function entryWith(entry, patch, opts) {
 // which the helper then refuses at every play; and, in the same unreleased
 // round, D-SINK-119's look-alikes and case folds (the owner's decision of
 // 2026-11-17 leaves the number at 6: no release wrote a 6, and the helper
-// refuses such a cached channel at play whatever the cache's number). The
+// refuses such a cached channel at play whatever the cache's number). 7 is
+// D-SINK-151 (2026-12-22, the lead's call J324): a cache before it can hold a
+// row whose `t:` id carries a credential or a URL the free-text fold reads
+// (an escape or a look-alike in its context), which nothing refuses at
+// play, the shell's IPC prints raw, and both state readers delete from a
+// star made on it at the next load; D-SINK-149 joins 7 only if it is
+// released in the same cut as D-SINK-151, and takes 8 otherwise (J325). The
 // service refetches a cache written under an older version, or carrying none, at the next start or swap, once, whatever
 // its age. The helper's DESTINATION_RULES; joined by the destinations
 // fixture.
-var DESTINATION_RULES = 6
+var DESTINATION_RULES = 7
 
 function cacheBeforeDestinationRules(status) {
   return !!(status && status.ok === true && !(Number(status.destinationRules) >= DESTINATION_RULES))
