@@ -5595,8 +5595,26 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   const rowTexts = function () {
     return fold.rows.map(function (r) { return "err " + r.text + " end" }).concat(fold.rows.map(function (r) { return "x " + r.text }))
   }
+  // The one entry of the class that is not its source's fold (J295,
+  // 2026-12-22, the settle of the review): U+2A74 folds to `:`, not to its
+  // skeleton `::=`, whose `=` ended the fold's mark before slashes it
+  // decodes, so `http<U+2A74>%2F%2F...` printed whole.
+  const foldExceptions = [[0x2a74, ":", "::="]]
+  const derivedClass = function () {
+    const derived = new Map()
+    S.LABEL_DELIMITER_ALIKES.forEach(function (row) { if (row[1].indexOf("/") !== -1 || row[1].indexOf(":") !== -1) derived.set(row[0], row[1]) })
+    for (let c = 0x80; c < 0x110000; c++) {
+      if (c >= 0xd800 && c <= 0xdfff) continue
+      const n = String.fromCodePoint(c).normalize("NFKD")
+      if (n === "/" || n === ":" || n === "@") derived.set(c, n)
+    }
+    Model.SLASH_ALIKE_CODES.forEach(function (c) { derived.delete(c) })
+    const sources = foldExceptions.map(function (e) { return derived.get(e[0]) === e[2] })
+    foldExceptions.forEach(function (e) { derived.set(e[0], e[1]) })
+    return { derived: derived, sources: sources }
+  }
   // T1.
-  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 92 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
+  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 100 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
     const bytes = fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"))
     const markers = ["qqqqq", "zzzzz", "usertoken", "passtoken", "12:34"]
     const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148"]
@@ -5606,9 +5624,9 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       return !markers.some(function (m) { return r.text.indexOf(m) !== -1 })
         || cells.some(function (c) { return markers.some(function (m) { return c.indexOf(m) !== -1 }) })
     }).map(function (r) { return r.row })
-    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 92 }, function (_, i) { return i + 1 }).join(),
+    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 100 }, function (_, i) { return i + 1 }).join(),
       fold.class.length, fold.escapes.length, fold.maps.length, fold.superset.alphabetCount === fold.superset.alphabet.length, named.length, bad]
-  }, [true, true, true, 31, 44, 6, true, 50, []])
+  }, [true, true, true, 31, 44, 6, true, 57, []])
   // T2.
   checkCall("D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147, D-SINK-148 (free-text fold, T2): every row reads as the fixture says through Model.redactUrls and Model.shownText", function () {
     const bad = []
@@ -5622,31 +5640,17 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     return ["qqqqqq:zzzzzz%40cdn.test", "a qqqqqq" + C(0xff1a) + "zzzzzz@cdn.test b", "qqqqqq:zzzzzz&#64;cdn.test, x:y@z", "plain text", "qqqqqq%3Azzzzzz"].map(Model.redactTokens)
   }, [HW, "a " + HW + " b", HW + ", " + HW, "plain text", "qqqqqq%3Azzzzzz"])
   // T3.
-  checkCall("D-SINK-137, D-SINK-143, D-SINK-147 (free-text fold, T3): FREE_TEXT_ALIKES is its sources -- the label table's entries whose fold holds `/` or `:`, and every code point whose NFKD is exactly `/`, `:` or `@`, less SLASH_ALIKE_CODES -- and the fixture's class", function () {
-    const derived = new Map()
-    S.LABEL_DELIMITER_ALIKES.forEach(function (row) { if (row[1].indexOf("/") !== -1 || row[1].indexOf(":") !== -1) derived.set(row[0], row[1]) })
-    for (let c = 0x80; c < 0x110000; c++) {
-      if (c >= 0xd800 && c <= 0xdfff) continue
-      const n = String.fromCodePoint(c).normalize("NFKD")
-      if (n === "/" || n === ":" || n === "@") derived.set(c, n)
-    }
-    Model.SLASH_ALIKE_CODES.forEach(function (c) { derived.delete(c) })
+  checkCall("D-SINK-137, D-SINK-143, D-SINK-147 (free-text fold, T3): FREE_TEXT_ALIKES is its sources -- the label table's entries whose fold holds `/` or `:`, and every code point whose NFKD is exactly `/`, `:` or `@`, less SLASH_ALIKE_CODES, U+2A74 folded to `:` (J295) -- and the fixture's class", function () {
+    const d = derivedClass()
     const asRows = function (m) { return Array.from(m.entries()).sort(function (a, b) { return a[0] - b[0] }) }
-    return [asRows(new Map(P.FREE_TEXT_ALIKES)), P.FREE_TEXT_ALIKES.map(function (r) { return r[0] }).join() === asRows(new Map(P.FREE_TEXT_ALIKES)).map(function (r) { return r[0] }).join(),
+    return [asRows(d.derived), d.sources, asRows(new Map(P.FREE_TEXT_ALIKES)), P.FREE_TEXT_ALIKES.map(function (r) { return r[0] }).join() === asRows(new Map(P.FREE_TEXT_ALIKES)).map(function (r) { return r[0] }).join(),
       fold.class.map(function (r) { return [code(r[0]), r[1]] })]
   }, (function () {
     const rows = fold.class.map(function (r) { return [code(r[0]), r[1]] })
-    return [rows, true, rows]
+    return [rows, [true], rows, true, rows]
   })())
   checkCall("D-SINK-137, D-SINK-143, D-SINK-147 (free-text fold, T3): FREE_TEXT_ALIKES matches the derivation, and each regex matches exactly what the class says, asked one code point at a time over the class, the one-slash look-alikes, printable ASCII and 2,000 others", function () {
-    const derived = new Map()
-    S.LABEL_DELIMITER_ALIKES.forEach(function (row) { if (row[1].indexOf("/") !== -1 || row[1].indexOf(":") !== -1) derived.set(row[0], row[1]) })
-    for (let c = 0x80; c < 0x110000; c++) {
-      if (c >= 0xd800 && c <= 0xdfff) continue
-      const n = String.fromCodePoint(c).normalize("NFKD")
-      if (n === "/" || n === ":" || n === "@") derived.set(c, n)
-    }
-    Model.SLASH_ALIKE_CODES.forEach(function (c) { derived.delete(c) })
+    const derived = derivedClass().derived
     const table = new Map(P.FREE_TEXT_ALIKES)
     const same = derived.size === table.size && Array.from(derived.entries()).every(function (e) { return table.get(e[0]) === e[1] })
     const slash = new Set(Model.SLASH_ALIKE_CODES)

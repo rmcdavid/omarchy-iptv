@@ -981,12 +981,16 @@ var SLASH_ALIKE_RE = new RegExp("[" + String.fromCharCode.apply(null, SLASH_ALIK
 // after an ASCII letter or digit only) and before printable ASCII other than
 // `@` or another colon look-alike (J274); an at look-alike before an ASCII
 // letter, a digit or `[`; U+30CE and U+4E3F in a run holding an ASCII letter
-// or digit (alikeRun); the other slash look-alikes always. The helper's
-// FREE_TEXT_ALIKES is the mirror. Offsets here are code units: an astral
-// look-alike folds to one unit and records an edit.
+// or digit (alikeRun); the other slash look-alikes always. One entry is not
+// its source's fold (J295, 2026-12-22, the settle of the review; the lead's
+// call under the owner's standing authority of 2026-11-09): U+2A74 folds to
+// `:`, where the label table folds it to `::=`, whose `=` ended F's mark
+// before slashes the fold decodes, so `http<U+2A74>%2F%2F...` printed whole.
+// The helper's FREE_TEXT_ALIKES is the mirror. Offsets here are code units:
+// an astral look-alike folds to one unit and records an edit.
 var FREE_TEXT_ALIKES = [[0x02d0, ":"], [0x02f8, ":"], [0x0589, ":"], [0x05c3, ":"], [0x0703, ":"], [0x0704, ":"],
   [0x0903, ":"], [0x0a83, ":"], [0x16ec, ":"], [0x1803, ":"], [0x1809, ":"], [0x205a, ":"], [0x2236, ":"],
-  [0x29f6, "/"], [0x2a74, "::="], [0x2afb, "///"], [0x2afd, "//"], [0x2cc6, "/"], [0x2cc7, "/"], [0x30ce, "/"],
+  [0x29f6, "/"], [0x2a74, ":"], [0x2afb, "///"], [0x2afd, "//"], [0x2cc6, "/"], [0x2cc7, "/"], [0x30ce, "/"],
   [0x4e3f, "/"], [0xa4fd, ":"], [0xa789, ":"], [0xfe13, ":"], [0xfe30, ":"], [0xfe55, ":"], [0xfe6b, "@"],
   [0xff1a, ":"], [0xff20, "@"], [0x11dd9, ":"], [0x1d23a, "/"]]
 // The escapes, decoded once (J273), as the helper's _FREE_ESCAPE: `%2F`,

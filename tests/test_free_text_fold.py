@@ -35,6 +35,12 @@ with open(os.path.join(HERE, "fixtures", "free-text-fold.json"), "rb") as fh:
 FIXTURE = json.loads(FIXTURE_BYTES.decode("ascii"))
 HW = helper.HOST_WITHHELD
 CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148")
+# The one entry of the class that is not its source's fold (J295, 2026-12-22,
+# the settle of the review): U+2A74 folds to `:`, not to its skeleton `::=`,
+# whose `=` ended the fold's mark before slashes it decodes, so
+# `http<U+2A74>%2F%2F...` printed whole where every other colon look-alike
+# was withheld.
+FOLD_EXCEPTIONS = {0x2A74: ":"}
 
 
 def code_of(name):
@@ -88,14 +94,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 93)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 101)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 50)
+        self.assertEqual(len(named), 57)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []
@@ -153,7 +159,10 @@ class ClassTest(unittest.TestCase):
             if folded in ("/", ":", "@"):
                 nfkd[c] = folded
         slash = set(map(ord, helper.SLASH_ALIKE_CHARS))
-        return {c: f for c, f in list(label.items()) + list(nfkd.items()) if c not in slash}
+        derived = {c: f for c, f in list(label.items()) + list(nfkd.items()) if c not in slash}
+        self.assertEqual({c: derived.get(c) for c in FOLD_EXCEPTIONS}, {0x2A74: "::="})
+        derived.update(FOLD_EXCEPTIONS)
+        return derived
 
     def test_the_class_is_its_sources_and_the_fixtures(self):
         self.assertEqual(helper.FREE_TEXT_ALIKES, self.derived())

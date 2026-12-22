@@ -1098,10 +1098,17 @@ _MARK_STAND_IN = re.compile("[^\x00-\x9f" + _SPACE_ABOVE_C1 + SLASH_ALIKE_CHARS 
 #   an at look-alike before an ASCII letter, a digit or `[`;
 #   U+30CE and U+4E3F in a run holding an ASCII letter or digit (_alike_run,
 #   the label table's mode 2); the other slash look-alikes always.
+# One entry is not its source's fold (J295, 2026-12-22, the settle of the
+# review; the lead's call under the owner's standing authority of
+# 2026-11-09): U+2A74 folds to `:`, where the label table folds it to its
+# skeleton `::=`. The `=` ended F's mark before slashes the fold decodes, so
+# `http<U+2A74>%2F%2F...` and `http&#x2A74;//...` printed whole, user and
+# password included, where the reader as written takes a raw U+2A74 before
+# `//` for the mark's colon and every other colon look-alike was withheld.
 # Model.FREE_TEXT_ALIKES is the mirror.
 FREE_TEXT_ALIKES = {
     0x02D0: ":", 0x02F8: ":", 0x0589: ":", 0x05C3: ":", 0x0703: ":", 0x0704: ":", 0x0903: ":", 0x0A83: ":",
-    0x16EC: ":", 0x1803: ":", 0x1809: ":", 0x205A: ":", 0x2236: ":", 0x2A74: "::=", 0xA4FD: ":", 0xA789: ":",
+    0x16EC: ":", 0x1803: ":", 0x1809: ":", 0x205A: ":", 0x2236: ":", 0x2A74: ":", 0xA4FD: ":", 0xA789: ":",
     0xFE13: ":", 0xFE30: ":", 0xFE55: ":", 0xFF1A: ":", 0x11DD9: ":",
     0xFE6B: "@", 0xFF20: "@",
     0x29F6: "/", 0x2AFB: "///", 0x2AFD: "//", 0x2CC6: "/", 0x2CC7: "/", 0x30CE: "/", 0x4E3F: "/", 0x1D23A: "/",
