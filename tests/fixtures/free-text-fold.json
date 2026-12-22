@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), and a row may carry a Sources label's reading of its bare text too, `label_sink_text` / `labelSinkText` (J296; row 113 carries label cells only), rows 1-62 the spec's (row 54 moved by J275), 63-88 the build's calls' and 89 on the settle's (J294 to J297, J312); `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both.",
+ "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), and a row may carry a Sources label's reading of its bare text too, `label_sink_text` / `labelSinkText` (J296; row 113 carries label cells only), rows 1-62 the spec's (row 54 moved by J275), 63-88 the build's calls', 89-126 the settle's (J294 to J297, J312) and 127 on J300's: rows 127-157 a user name before a division slash and an at sign each way the at reading (_at_reading, Model.atReading) reads one no earlier row holds, one row for each of its alternatives, values, letter cases, repeats, leading zeros and optional `;`, and rows 158 and 159 its two lookaheads, each row red on the mutant its `why` names (an entity arm that leaves its `;` unread changes no host, so no row can hold it); `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both.",
  "credentialsAreFake": true,
  "class": [
   [
@@ -2125,6 +2125,468 @@
    "js": {
     "redactUrls": "err see &#[host withheld] now end",
     "shownText": "x see &#[host withheld] now"
+   }
+  },
+  {
+   "row": 127,
+   "id": "D-SINK-139",
+   "why": "J300: `%252540` after a division slash: the at reading's `%` arm reads `25` twice and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX3)",
+   "text": "http://qqqqqq\u2215zzzzzz%252540cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 128,
+   "id": "D-SINK-139",
+   "why": "J300: `&amp;amp;#64;` after a division slash: the at reading's decimal entity arm reads `amp;` twice and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX6)",
+   "text": "http://qqqqqq\u2215zzzzzz&amp;amp;#64;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 129,
+   "id": "D-SINK-139",
+   "why": "J300: `&AMP;#64;` after a division slash: the at reading's decimal entity arm reads `AMP;` in capitals and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX7)",
+   "text": "http://qqqqqq\u2215zzzzzz&AMP;#64;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 130,
+   "id": "D-SINK-139",
+   "why": "J300: `&#064;` after a division slash: the at reading's decimal entity arm reads a leading zero and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX8)",
+   "text": "http://qqqqqq\u2215zzzzzz&#064;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 131,
+   "id": "D-SINK-139",
+   "why": "J300: `&#64` with no `;` after a division slash: the at reading's decimal entity arm reads an entity with no `;` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX12)",
+   "text": "http://qqqqqq\u2215zzzzzz&#64cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 132,
+   "id": "D-SINK-139",
+   "why": "J300: `&#65312;` after a division slash: the at reading's decimal entity arm reads the fullwidth at (65312) and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX10)",
+   "text": "http://qqqqqq\u2215zzzzzz&#65312;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 133,
+   "id": "D-SINK-139",
+   "why": "J300: `&#65131;` after a division slash: the at reading's decimal entity arm reads the small at (65131) and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX11)",
+   "text": "http://qqqqqq\u2215zzzzzz&#65131;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 134,
+   "id": "D-SINK-139",
+   "why": "J300: `&#x40;` after a division slash: the at reading's hex entity arm reads `40` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX21)",
+   "text": "http://qqqqqq\u2215zzzzzz&#x40;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 135,
+   "id": "D-SINK-139",
+   "why": "J300: `&#X40;` after a division slash: the at reading's hex entity arm reads a capital `X` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX18)",
+   "text": "http://qqqqqq\u2215zzzzzz&#X40;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 136,
+   "id": "D-SINK-139",
+   "why": "J300: `&#x0040;` after a division slash: the at reading's hex entity arm reads leading zeros and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX20)",
+   "text": "http://qqqqqq\u2215zzzzzz&#x0040;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 137,
+   "id": "D-SINK-139",
+   "why": "J300: `&#x40` with no `;`, before `media.test` (a host that opens with a hex digit would extend the number) after a division slash: the at reading's hex entity arm reads an entity with no `;` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX28)",
+   "text": "http://qqqqqq\u2215zzzzzz&#x40media.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 138,
+   "id": "D-SINK-139",
+   "why": "J300: `&#xff20;` after a division slash: the at reading's hex entity arm reads the fullwidth at in lower case and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX24)",
+   "text": "http://qqqqqq\u2215zzzzzz&#xff20;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 139,
+   "id": "D-SINK-139",
+   "why": "J300: `&#xFE6B;` after a division slash: the at reading's hex entity arm reads the small at in capitals and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX23, MX27)",
+   "text": "http://qqqqqq\u2215zzzzzz&#xFE6B;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 140,
+   "id": "D-SINK-139",
+   "why": "J300: `&#xfe6b;` after a division slash: the at reading's hex entity arm reads the small at in lower case and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX26)",
+   "text": "http://qqqqqq\u2215zzzzzz&#xfe6b;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 141,
+   "id": "D-SINK-139",
+   "why": "J300: `&amp;#x40;` after a division slash: the at reading's hex entity arm reads `amp;` once and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX15)",
+   "text": "http://qqqqqq\u2215zzzzzz&amp;#x40;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 142,
+   "id": "D-SINK-139",
+   "why": "J300: `&amp;amp;#x40;` after a division slash: the at reading's hex entity arm reads `amp;` twice and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX16)",
+   "text": "http://qqqqqq\u2215zzzzzz&amp;amp;#x40;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 143,
+   "id": "D-SINK-139",
+   "why": "J300: `&AMP;#x40;` after a division slash: the at reading's hex entity arm reads `AMP;` in capitals and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX17)",
+   "text": "http://qqqqqq\u2215zzzzzz&AMP;#x40;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 144,
+   "id": "D-SINK-139",
+   "why": "J300: the backslash-u spelling `0040` after a division slash: the at reading's backslash-u arm reads a small `u` and leading zeros and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX30, MX32, MX33)",
+   "text": "http://qqqqqq\u2215zzzzzz\\u0040cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 145,
+   "id": "D-SINK-139",
+   "why": "J300: a backslash, a capital U and `00000040` after a division slash: the at reading's backslash-u arm reads a capital `U` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX31)",
+   "text": "http://qqqqqq\u2215zzzzzz\\U00000040cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 146,
+   "id": "D-SINK-139",
+   "why": "J300: the braced backslash-u spelling `{40}` after a division slash: the at reading's braced arm reads a small `u` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX34, MX36)",
+   "text": "http://qqqqqq\u2215zzzzzz\\u{40}cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 147,
+   "id": "D-SINK-139",
+   "why": "J300: a backslash, a capital U and `{40}` after a division slash: the at reading's braced arm reads a capital `U` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX35)",
+   "text": "http://qqqqqq\u2215zzzzzz\\U{40}cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 148,
+   "id": "D-SINK-139",
+   "why": "J300: the braced backslash-u spelling `{0040}` after a division slash: the at reading's braced arm reads leading zeros and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX37)",
+   "text": "http://qqqqqq\u2215zzzzzz\\u{0040}cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 149,
+   "id": "D-SINK-139",
+   "why": "J300: a backslash, a capital X and `40` after a division slash: the at reading's backslash-x arm reads a capital `X` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX39)",
+   "text": "http://qqqqqq\u2215zzzzzz\\X40cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 150,
+   "id": "D-SINK-139",
+   "why": "J300: a backslash and the octal `100` after a division slash: the at reading's octal arm and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX41)",
+   "text": "http://qqqqqq\u2215zzzzzz\\100cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 151,
+   "id": "D-SINK-139",
+   "why": "J300: `%u0040` after a division slash: the at reading's `%u` arm reads a small `u` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX42, MX44)",
+   "text": "http://qqqqqq\u2215zzzzzz%u0040cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 152,
+   "id": "D-SINK-139",
+   "why": "J300: `%U0040` after a division slash: the at reading's `%u` arm reads a capital `U` and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX43)",
+   "text": "http://qqqqqq\u2215zzzzzz%U0040cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 153,
+   "id": "D-SINK-139",
+   "why": "J300: `&COMMAT;` after a division slash: the at reading's named entity arm reads `COMMAT` in capitals and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX46)",
+   "text": "http://qqqqqq\u2215zzzzzz&COMMAT;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 154,
+   "id": "D-SINK-139",
+   "why": "J300: `%ef%bc%a0` after a division slash: the at reading's percent-encoded UTF-8 arm reads the fullwidth at in lower case and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX49)",
+   "text": "http://qqqqqq\u2215zzzzzz%ef%bc%a0cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 155,
+   "id": "D-SINK-139",
+   "why": "J300: `%EF%B9%AB` after a division slash: the at reading's percent-encoded UTF-8 arm reads the small at in capitals and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX51, MX53)",
+   "text": "http://qqqqqq\u2215zzzzzz%EF%B9%ABcdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 156,
+   "id": "D-SINK-139",
+   "why": "J300: `%ef%b9%ab` after a division slash: the at reading's percent-encoded UTF-8 arm reads the small at in lower case and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX52)",
+   "text": "http://qqqqqq\u2215zzzzzz%ef%b9%abcdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 157,
+   "id": "D-SINK-139",
+   "why": "J300: a raw U+FE6B after a division slash: the at reading's raw small at (U+FE6B) and reads it as `@`, so the user name before it is withheld, not printed as the host (red on MX57)",
+   "text": "http://qqqqqq\u2215zzzzzz\ufe6bcdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 158,
+   "id": "control",
+   "why": "J300: `&#640;` (U+0280) after a division slash is no at sign: the decimal entity arm's lookahead stops it reading `&#64` and leaving `0;`, so the host prints as written (red on MX13, the lookahead dropped, where the at reading's host differs and is withheld)",
+   "text": "http://cdn.test\u2215live&#640;x.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test"
+   },
+   "js": {
+    "redactUrls": "err cdn.test end",
+    "shownText": "x cdn.test"
+   }
+  },
+  {
+   "row": 159,
+   "id": "control",
+   "why": "J300: `&#x40c` (U+040C) after a division slash is no at sign: the hex entity arm's lookahead stops it reading `&#x40` before the hex digit `c`, so the host prints as written (red on MX29, the lookahead dropped)",
+   "text": "http://cdn.test\u2215live&#x40cafe.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test"
+   },
+   "js": {
+    "redactUrls": "err cdn.test end",
+    "shownText": "x cdn.test"
    }
   }
  ],
