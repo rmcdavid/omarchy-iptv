@@ -1894,7 +1894,7 @@ function redactTwo(s, f, edits) {
       : u.runEnd - trailingPunctuationLength(f.substring(u.markEnd, u.runEnd))
     extras.push({ start: at, end: foldMapEnd(edits, endF) })
   }
-  if (extras.length === 0) return redactOne(s)
+  if (extras.length === 0) return redactionCanChange(s) ? redactSpans(s, urlsS, spansS) : s
   var shown = []
   for (i = 0; i < urlsS.length; i++) shown.push({ start: urlsS[i].start, end: urlShownEnd(s, urlsS[i]) })
   for (i = 0; i < extras.length; i++) {
@@ -1913,33 +1913,14 @@ function redactTwo(s, f, edits) {
   var merged = []
   for (i = 0; i < held.length; i++) {
     var last = merged.length > 0 ? merged[merged.length - 1] : null
-    if (last !== null && held[i][0] < last[1]) {
-      last[1] = Math.max(last[1], held[i][1])
-      last[2] = Math.max(last[2], held[i][2])
+    if (last !== null && held[i][0] < last.end) {
+      last.end = Math.max(last.end, held[i][1])
+      last.tokenEnd = Math.max(last.tokenEnd, held[i][2])
     } else {
-      merged.push(held[i].slice())
+      merged.push({ start: held[i][0], end: held[i][1], tokenEnd: held[i][2] })
     }
   }
-  var out = ""
-  var copied = 0
-  var ui = 0
-  for (i = 0; i < merged.length; i++) {
-    var span = merged[i]
-    while (ui < urlsS.length && urlsS[ui].start < span[0]) {
-      out += s.substring(copied, urlsS[ui].start) + urlShown(s, urlsS[ui])
-      copied = urlShownEnd(s, urlsS[ui])
-      ui++
-    }
-    if (span[0] > copied) out += s.substring(copied, span[0])
-    out += HOST_WITHHELD
-    if (span[1] > copied) copied = span[1]
-    while (ui < urlsS.length && urlsS[ui].start < span[2]) ui++
-  }
-  for (; ui < urlsS.length; ui++) {
-    out += s.substring(copied, urlsS[ui].start) + urlShown(s, urlsS[ui])
-    copied = urlShownEnd(s, urlsS[ui])
-  }
-  return out + s.substring(copied)
+  return redactSpans(s, urlsS, merged)
 }
 
 // redactUrls over one reading, the text as written: every URL as urlShown
@@ -1953,7 +1934,18 @@ function redactOne(s) {
   // them (D-SINK-96, tokenCredential), each withheld from its span's start
   // to its token's end, a URL inside it with it.
   var urls = urlList(s, SLASH_ALIKE_RE.test(s))
-  var held = credentialSpans(s, urls)
+  return redactSpans(s, urls, credentialSpans(s, urls))
+}
+
+// S's answer from S's reading: every URL of `urls` as urlShown prints it,
+// and each span ({ start, end, tokenEnd }, sorted) as HOST_WITHHELD, a URL
+// that starts before its token's end with it. redactOne and redactTwo both
+// finish here, so a text the fold adds nothing to is read once more by
+// neither (J297, 2026-12-22, the settle of the free-text round's review; the
+// lead's call under the owner's standing authority of 2026-11-09: redactTwo's
+// answer for it read S a third time, through redactOne, after its own two
+// readings).
+function redactSpans(s, urls, held) {
   var out = ""
   var copied = 0                       // everything before this is already in `out`
   var ui = 0
@@ -2132,6 +2124,6 @@ export {
   SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
   NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
   redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
-  urlShown, redactUrls, atOrBefore, redactTwo, redactOne, scrubUrls, sinkText,
-  SHOWN_STAND_IN, isControlCode, shownText
+  urlShown, redactUrls, atOrBefore, redactTwo, redactOne, redactSpans,
+  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
 }

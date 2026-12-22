@@ -818,6 +818,13 @@ class MarkBudgetTests(unittest.TestCase):
         "a, then U+30CE": lambda n: "a" + chr(0x30CE) * (n - 1),
         "a URL, then a fullwidth colon credential path repeated": lambda n: "http://x.test/" + ("a" + chr(0xFF1A) + "b@c/") * (n // 6),
         "a URL and a fullwidth colon token repeated": lambda n: ("http://x.test/a q" + chr(0xFF1A) + "z@h ") * (n // 22),
+        # J297 (2026-12-22, the settle of the review; the lead's call under
+        # the owner's standing authority of 2026-11-09): a slash letter
+        # before a credential's colon, folded and read twice where the fold
+        # adds nothing, whose answer read the text a third time (106-110 ms
+        # at 40,000 characters on 68ede7fe, 76-78 since).
+        "a U+30CE :b@ repeated": lambda n: ("a" + chr(0x30CE) + ":b@ ") * (n // 6),
+        "a U+2AFD :b@ repeated": lambda n: ("a" + chr(0x2AFD) + ":b@ ") * (n // 6),
     }
 
     def best(self, f, text, k):

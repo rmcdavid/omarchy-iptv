@@ -882,6 +882,7 @@
         "atOrBefore",
         "redactTwo",
         "redactOne",
+        "redactSpans",
         "scrubUrls",
         "sinkText",
         "SHOWN_STAND_IN",

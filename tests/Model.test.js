@@ -6077,7 +6077,11 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       "a, eight U+30CE, space repeated": function (n) { return ("a" + C(0x30ce).repeat(8) + " ").repeat(Math.floor(n / 10)) },
       "a, then U+30CE": function (n) { return "a" + C(0x30ce).repeat(n - 1) },
       "a URL, then a fullwidth colon credential path repeated": function (n) { return "http://x.test/" + ("a" + C(0xff1a) + "b@c/").repeat(Math.floor(n / 6)) },
-      "a URL and a fullwidth colon token repeated": function (n) { return ("http://x.test/a q" + C(0xff1a) + "z@h ").repeat(Math.floor(n / 22)) }
+      "a URL and a fullwidth colon token repeated": function (n) { return ("http://x.test/a q" + C(0xff1a) + "z@h ").repeat(Math.floor(n / 22)) },
+      // J297 (2026-12-22, the settle of the review): a slash letter before a
+      // credential's colon, read twice where the fold adds nothing.
+      "a U+30CE :b@ repeated": function (n) { return ("a" + C(0x30ce) + ":b@ ").repeat(Math.floor(n / 6)) },
+      "a U+2AFD :b@ repeated": function (n) { return ("a" + C(0x2afd) + ":b@ ").repeat(Math.floor(n / 6)) }
     }
     // F-PERF-5 (2026-12-04): each shape's two sizes are timed in turn, five
     // pairs, the least of each kept, and a shape that does not read within

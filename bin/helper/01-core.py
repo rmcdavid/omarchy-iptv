@@ -2966,11 +2966,23 @@ def _redact_one(s: str) -> str:
         return s
     plain = s.isascii() and s.isprintable()
     reading = UrlReading(s, 0, plain, True)
-    urls = reading.urls
+    return _redact_spans(s, reading.urls, plain, [(a, b, t, HOST_WITHHELD) for a, b, t in credential_spans(s, reading)])
+
+
+def _redact_spans(s: str, urls: list[tuple[int, int, int, int]], plain: bool,
+                  spans: list[tuple[int, int, int, str]]) -> str:
+    """S's answer from S's reading: every URL of `urls` as _url_shown prints
+    it, and each span (start, end, token_end, label), sorted, as its label,
+    a URL that starts before its token's end with it. _redact_one and
+    _redact_two both finish here, so a text the fold adds nothing to is
+    read once more by neither (J297, 2026-12-22, the settle of the free-text
+    round's review; the lead's call under the owner's standing authority of
+    2026-11-09: _redact_two's answer for it read S a third time, through
+    _redact_one, after its own two readings)."""
     out: list[str] = []
     copied = 0                      # everything before this is already in `out`
     ui = 0
-    for start, end, token_end in credential_spans(s, reading):
+    for start, end, token_end, label in spans:
         while ui < len(urls) and urls[ui][0] < start:
             shown, stop = _url_shown(s, urls[ui], plain)
             out.append(s[copied:urls[ui][0]])
@@ -2983,7 +2995,7 @@ def _redact_one(s: str) -> str:
         # printed stays printed, and the span is withheld after it.
         if start > copied:
             out.append(s[copied:start])
-        out.append(HOST_WITHHELD)
+        out.append(label)
         copied = max(copied, end)
         while ui < len(urls) and urls[ui][0] < token_end:
             ui += 1
@@ -3045,7 +3057,9 @@ def _redact_two(s: str, f: str, edits: list[tuple[int, int, int, int]]) -> str:
             end_f = u[2] + _trailing_cut(f[u[2]:u[3]])
         extras.append([lo, _fold_map_end(edits, starts, end_f), "url", _scheme_named(f, u, plain_f)])
     if not extras:
-        return _redact_one(s)
+        if not redaction_can_change(s):
+            return s
+        return _redact_spans(s, urls_s, plain_s, [(a, b, t, HOST_WITHHELD) for a, b, t in spans_s])
     shown_s = [(u[0], _url_shown(s, u, plain_s)[1]) for u in urls_s]
     shown_starts = [a for a, _ in shown_s]
     shown_ends = [b for _, b in shown_s]
@@ -3065,29 +3079,8 @@ def _redact_two(s: str, f: str, edits: list[tuple[int, int, int, int]]) -> str:
             last[2] = max(last[2], item[2])
         else:
             merged.append(item)
-    out: list[str] = []
-    copied = 0
-    ui = 0
-    for start, end, token_end, kind, scheme in merged:
-        while ui < len(urls_s) and urls_s[ui][0] < start:
-            shown, stop = _url_shown(s, urls_s[ui], plain_s)
-            out.append(s[copied:urls_s[ui][0]])
-            out.append(shown)
-            copied = stop
-            ui += 1
-        if start > copied:
-            out.append(s[copied:start])
-        out.append(scheme + "://" + HOST_WITHHELD if kind == "url" and scheme else HOST_WITHHELD)
-        copied = max(copied, end)
-        while ui < len(urls_s) and urls_s[ui][0] < token_end:
-            ui += 1
-    for url in urls_s[ui:]:
-        shown, stop = _url_shown(s, url, plain_s)
-        out.append(s[copied:url[0]])
-        out.append(shown)
-        copied = stop
-    out.append(s[copied:])
-    return "".join(out)
+    return _redact_spans(s, urls_s, plain_s, [(a, b, t, scheme + "://" + HOST_WITHHELD if kind == "url" and scheme else HOST_WITHHELD)
+                                              for a, b, t, kind, scheme in merged])
 
 
 
