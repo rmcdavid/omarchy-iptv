@@ -62,6 +62,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../../.." && pwd)
+. "$ROOT/scripts/qa-lib.sh" || exit 2
 for tool in gdb quickshell node python3; do
   command -v "$tool" >/dev/null 2>&1 || { echo "SKIP state-private: $tool is not on PATH" >&2; exit 77; }
 done
@@ -116,7 +117,7 @@ run_case() {
       "$ROOT/scripts/dev-harness/private-bus.sh" "$WORK/b$N" 60 /usr/bin/quickshell -p "$WORK/cfg" >"$c/qs.log" 2>&1
     rc=$?
     sleep 0.3
-    kill -TERM "$obs_pid" 2>/dev/null; wait "$obs_pid" 2>/dev/null
+    qa_signal_child TERM "$obs_pid"; wait "$obs_pid" 2>/dev/null
     echo "   INTERVAL case=$case order=$order rc=$rc $(grep -a -o '"file": "[a-z]*"' "$c/qs.log" | head -1 | tr -d '" ' | sed 's/^file:/pre:/') $(cat "$obs")"
     rm -rf -- "$c"
     return 0
@@ -132,7 +133,7 @@ run_case() {
       "$ROOT/scripts/dev-harness/private-bus.sh" "$WORK/b$N" 60 /usr/bin/quickshell -p "$WORK/cfg" >"$c/qs.log" 2>&1
     rc=$?
     sleep 0.3
-    kill -TERM "$obs_pid" 2>/dev/null; wait "$obs_pid" 2>/dev/null
+    qa_signal_child TERM "$obs_pid"; wait "$obs_pid" 2>/dev/null
     echo "   TIMED case=$case order=$order rc=$rc $(sed "s#$MARKER#<marker>#g" "$obs")"
     rm -rf -- "$c"
     return 0

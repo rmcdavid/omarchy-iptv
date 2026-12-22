@@ -2268,7 +2268,9 @@ This project is built by role lanes running in separate git worktrees.
    by pid" above holds only while the process lives: bash reaps a
    background child that ends, so a pid recorded from `$!` is free for
    reuse from then on, and a bare kill of it can reach another process
-   (F-HARNESS-152, open). F-HARNESS-151 is open for the ply28-p13 spike's
+   (F-HARNESS-152; since 2026-12-22 such a pid is signalled through
+   `qa_signal_child`, which sends only while it is the calling shell's
+   own child, and qa-lib-test holds every other bare kill to a reason). F-HARNESS-151 is open for the ply28-p13 spike's
    needles, docs/QA-PLAYER.md 9.12's printed kill and the filewatch spike's
    WAYLAND_SOCKET.]**
    **[2026-12-10, F-HARNESS-151 (3) and (4), fixed on dev:

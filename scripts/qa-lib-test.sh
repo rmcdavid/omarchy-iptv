@@ -1301,6 +1301,58 @@ sn_err=$(qa_stop_named "$sn_other" "$sn_mark/" 1 "stand-in" 2>&1 >/dev/null); sn
 is "qa_stop_named leaves one that does not name the run alone, says so, and reports 3" \
    "$sn_rc $(kill -0 "$sn_other" 2>/dev/null && echo alive || echo gone) $([[ $sn_err == *"left alone"* ]] && echo said || echo silent)" "3 alive said"
 kill -KILL "$sn_other" 2>/dev/null; wait "$sn_other" 2>/dev/null
+
+section "qa_signal_child / F-HARNESS-152: a pid from \$! is signalled only while it is this shell's child"
+# A pid recorded from $! is free for reuse once bash reaps the child, so a
+# bare kill of it can reach another process. qa_signal_child signals through
+# a pidfd and only a process whose parent is the calling shell. A process
+# that is NOT this shell's child stands in for the one that took the number:
+# started by a subshell that has exited, so it was reparented away.
+sc_mark="$TMP/sc-mark"
+python3 -c 'import time; time.sleep(30)' "$sc_mark/own" >/dev/null 2>&1 & sc_own=$!
+python3 -c 'import time; time.sleep(30)' "$sc_mark/two" >/dev/null 2>&1 & sc_two=$!
+sc_orphan=$(python3 -c 'import time; time.sleep(30)' "$sc_mark/orphan" >/dev/null 2>&1 & echo $!)
+true & sc_done=$!; wait "$sc_done" 2>/dev/null
+for ((i = 0; i < 50; i++)); do
+  [[ $(tr '\0' ' ' <"/proc/$sc_own/cmdline" 2>/dev/null) == *sc-mark/own* \
+     && $(tr '\0' ' ' <"/proc/$sc_two/cmdline" 2>/dev/null) == *sc-mark/two* \
+     && $(tr '\0' ' ' <"/proc/$sc_orphan/cmdline" 2>/dev/null) == *sc-mark/orphan* ]] && break
+  sleep 0.05
+done
+qa_signal_child TERM "$sc_orphan"; sc_rc=$?
+is "qa_signal_child: a process that is not this shell's child (the pid's next holder) is left alone (1)" \
+   "$sc_rc $(kill -0 "$sc_orphan" 2>/dev/null && echo alive || echo gone)" "1 alive"
+sc_sub=$(qa_signal_child TERM "$sc_own"; echo "$?")
+is "qa_signal_child: called in a \$( ), whose shell is not the parent, it sends nothing (1)" \
+   "$sc_sub $(kill -0 "$sc_own" 2>/dev/null && echo alive || echo gone)" "1 alive"
+qa_signal_child STOP "$sc_two"; sc_rc=$?
+sc_state=$(st_=$(cat "/proc/$sc_two/stat" 2>/dev/null); st_=${st_##*) }; echo "${st_%% *}")
+qa_signal_child CONT "$sc_two"
+is "qa_signal_child: STOP reaches this shell's own child (0, state T)" "$sc_rc $sc_state" "0 T"
+qa_signal_child TERM "$sc_own"; sc_rc=$?
+wait "$sc_own" 2>/dev/null
+is "qa_signal_child: this shell's own live child is signalled through its pidfd (0)" \
+   "$sc_rc $(kill -0 "$sc_own" 2>/dev/null && echo alive || echo gone)" "0 gone"
+st "qa_signal_child: a child already reaped (its pid now free) is 2, nothing sent" 2 qa_signal_child TERM "$sc_done"
+qa_signal_child TERM "$sc_two" "$sc_orphan"; sc_rc=$?
+wait "$sc_two" 2>/dev/null
+is "qa_signal_child: several pids are each judged, the child signalled and the stranger left alone (1)" \
+   "$sc_rc $(kill -0 "$sc_two" 2>/dev/null && echo alive || echo gone) $(kill -0 "$sc_orphan" 2>/dev/null && echo alive || echo gone)" "1 gone alive"
+is "qa_signal_child refuses a signal it does not name, no pid and a pid that is not a number (2 2 2)" \
+   "$(qa_signal_child HUP "$sc_orphan"; echo -n "$? "; qa_signal_child TERM; echo -n "$? "; qa_signal_child TERM 12ab; echo -n "$?")" "2 2 2"
+qa_signal_named KILL "$sc_mark/orphan" "$sc_orphan"
+for ((i = 0; i < 50; i++)); do kill -0 "$sc_orphan" 2>/dev/null || break; sleep 0.05; done
+# Every bare kill of a pid in scripts/ is either gone to qa_signal_child (or
+# qa_signal_named) or carries its reason: `F-HARNESS-152` on its line or in
+# the comment lines directly above it. This suite's own stand-ins are left
+# out: each is killed by the test that just started it, several on purpose
+# as zombies or strangers.
+sc_bare=$(cd "$ROOT" && for f in $(git ls-files 'scripts/*.sh' | grep -v '^scripts/qa-lib-test\.sh$'); do
+  awk -v f="$f" '/^[[:space:]]*#/ { above = above $0; next }
+    { line = $0; gsub(/kill -0 /, "", line) }
+    line ~ /(^|[^[:alnum:]_-])kill +(-[A-Z0-9]+ +)?"?\$/ && above !~ /F-HARNESS-152/ && $0 !~ /F-HARNESS-152/ { print f ":" FNR }
+    { above = "" }' "$f"; done)
+is "no bare kill of a recorded pid is left in scripts/ without its reason (F-HARNESS-152)" "${sc_bare:-none}" "none"
 # run.sh, DRIVEN: a deaf stand-in whose command line carries this scratch
 # directory's fixture-server pattern, recorded in server.pid the way
 # start_server records the real one; `run.sh reap` on that directory ends it
@@ -5194,7 +5246,13 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # scripts (3 of 3), which start the bus and print the spike's banner. A
 # fourth check, that the spike left no work directory, was dropped: the
 # spike removes it at exit, so it was green on the old script too.
-EXPECTED=915
+# 915 -> 923 on 2026-12-22 (F-HARNESS-152, the daily run): qa_signal_child's
+# seven cases and the sweep that every bare kill of a recorded pid in
+# scripts/ goes through it or carries its reason. The seven are red on
+# 5822e0bf (no such function); the stranger, the $( ) and the several-pids
+# cases are red on a mutant without the parent check; the sweep is red on
+# 5822e0bf's scripts (38 lines).
+EXPECTED=923
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

@@ -94,7 +94,7 @@ record_pid() { echo "$1 $2" >>"$PIDS"; echo "== pid $1 $2"; }
 # through 0.15.0, mpv 0.41.0 aborts in its VO probe without it.
 h() { env -u HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY="$NESTED" OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1 "$RUN" "$@"; }
 cleanup() {
-  [[ -n $PROBE_PID ]] && qa_stop_pid "$PROBE_PID" 3 "probe quickshell" 2>/dev/null
+  [[ -n $PROBE_PID ]] && qa_signal_child 0 "$PROBE_PID" && qa_stop_pid "$PROBE_PID" 3 "probe quickshell" 2>/dev/null
   (( SHELL_STARTED )) && h reap >/dev/null 2>&1
   # [2026-12-05, F-HARNESS-114: the cage goes through cage_stop, whose
   # signals are qa_cage_down's (named, through a pidfd); this TERMed the
@@ -166,7 +166,7 @@ probe_start() {   # probe_start <label>
 }
 probe_stop() {
   pipc quit >/dev/null
-  qa_stop_pid "$PROBE_PID" 3 "probe quickshell" 2>/dev/null
+  qa_signal_child 0 "$PROBE_PID" && qa_stop_pid "$PROBE_PID" 3 "probe quickshell" 2>/dev/null
   PROBE_PID=""
 }
 # probe_process <label> <fresh|keep> <step>...   step: create:K show:K hide:K

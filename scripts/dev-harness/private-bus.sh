@@ -90,9 +90,9 @@ BUS_PID=""
 cleanup() {
   local i
   if [[ -n $BUS_PID ]] && kill -0 "$BUS_PID" 2>/dev/null; then
-    kill -TERM "$BUS_PID" 2>/dev/null
+    qa_signal_child TERM "$BUS_PID"
     for ((i = 0; i < 50; i++)); do kill -0 "$BUS_PID" 2>/dev/null || break; sleep 0.1; done
-    kill -0 "$BUS_PID" 2>/dev/null && kill -KILL "$BUS_PID" 2>/dev/null
+    kill -0 "$BUS_PID" 2>/dev/null && qa_signal_child KILL "$BUS_PID"
     wait "$BUS_PID" 2>/dev/null
   fi
   rm -rf -- "$DIR"

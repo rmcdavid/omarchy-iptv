@@ -100,7 +100,7 @@ except Exception: print("NOSTATE")' "$1" "$(ipc state)"; }
 wait_sf() { local i; for ((i=0;i<$3;i++)); do [[ $(sf "$1") == "$2" ]] && return 0; sleep 0.25; done; return 1; }
 SERVER_PID=""; SWEEP_PID=""
 cleanup() {
-  [[ -n $SWEEP_PID ]] && kill "$SWEEP_PID" 2>/dev/null
+  [[ -n $SWEEP_PID ]] && qa_signal_child TERM "$SWEEP_PID"
   "$RUN" reap >/dev/null 2>&1
   # The server's pid is read from the LISTENER, never from $!: this is the
   # project's own rule, learned when a live pass "killed" a fixture server
@@ -181,7 +181,7 @@ ipc refresh >/dev/null 2>&1
 for i in $(seq 1 60); do [[ $(sf 's["channels"]') == 2 ]] && break; sleep 0.25; done
 # Give the EPG fetch its own 2.5 s window, then let the sweep drain.
 sleep 6
-kill "$SWEEP_PID" 2>/dev/null; wait "$SWEEP_PID" 2>/dev/null; SWEEP_PID=""
+qa_signal_child TERM "$SWEEP_PID"; wait "$SWEEP_PID" 2>/dev/null; SWEEP_PID=""
 
 # ---- the verdicts, from the sweep log
 summary=$(python3 - "$SWEEP" <<'PY'

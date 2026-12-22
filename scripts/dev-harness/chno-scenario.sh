@@ -103,7 +103,7 @@ py()   { python3 -c 'import json,sys; d=json.loads(sys.argv[2]); v=eval(sys.argv
 svc()  { py "d['service']$1" "$(ipc state)"; }
 
 cleanup() {
-  if [[ -n $HARNESS_PID ]]; then kill -TERM "$HARNESS_PID" 2>/dev/null; wait "$HARNESS_PID" 2>/dev/null; fi
+  if [[ -n $HARNESS_PID ]]; then qa_signal_child TERM "$HARNESS_PID"; wait "$HARNESS_PID" 2>/dev/null; fi
   # The live half PLAYS a served stream now. run.sh's reap used to end such
   # a player with TERM alone and was seen to leave one spinning for most of
   # an hour (F-HARNESS-30); since R26h it is qa_reap_players too. This

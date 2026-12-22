@@ -196,7 +196,7 @@ favorite_names() {
 }
 
 cleanup() {
-  if [[ -n $HARNESS_PID ]]; then kill -TERM "$HARNESS_PID" 2>/dev/null; wait "$HARNESS_PID" 2>/dev/null; fi
+  if [[ -n $HARNESS_PID ]]; then qa_signal_child TERM "$HARNESS_PID"; wait "$HARNESS_PID" 2>/dev/null; fi
   return 0
 }
 

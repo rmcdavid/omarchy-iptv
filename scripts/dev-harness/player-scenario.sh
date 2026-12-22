@@ -1222,7 +1222,7 @@ sampler_stop() {
   : >"$1.stop"
   local i
   for ((i = 0; i < 50; i++)); do kill -0 "$SAMPLER_PID" 2>/dev/null || break; sleep 0.1; done
-  kill -0 "$SAMPLER_PID" 2>/dev/null && kill -TERM "$SAMPLER_PID" 2>/dev/null
+  kill -0 "$SAMPLER_PID" 2>/dev/null && qa_signal_child TERM "$SAMPLER_PID"
   wait "$SAMPLER_PID" 2>/dev/null
   SAMPLER_PID=""
 }
@@ -1653,8 +1653,8 @@ until_eq 0 15 player_count || true
 }
 
 cleanup() {
-  [[ -n $SAMPLER_PID ]] && kill -TERM "$SAMPLER_PID" 2>/dev/null
-  [[ -n $L5_PID ]] && kill -TERM "$L5_PID" 2>/dev/null
+  [[ -n $SAMPLER_PID ]] && qa_signal_child TERM "$SAMPLER_PID"
+  [[ -n $L5_PID ]] && qa_signal_child TERM "$L5_PID"
   OMARCHY_IPTV_HARNESS_INSTANCE=2 "$RUN" shell-stop >/dev/null 2>&1
   "$RUN" reap >/dev/null 2>&1
   [[ -n $EXPORT_DIR && -d $EXPORT_DIR ]] && rm -rf "$EXPORT_DIR"
@@ -1931,6 +1931,8 @@ sleep 2
 before11=$(player_seq)
 beforelock11=$(lock_seq)
 beforelog11=$(log_count 'mpv unresponsive, restarting player')
+# The player the socket names, not a $! pid: it is alive here, found a
+# moment ago by player_pid, and the STOP is what P11 measures (F-HARNESS-152).
 kill -STOP "$PID11" 2>/dev/null
 ck "P11 the player is wedged" '[[ -n "$PID11" ]]'
 until_changed 45 "$PID11" player_pid || bad "P11 the health check never respawned the player"
@@ -2730,7 +2732,7 @@ ck "L5 B was fetched at all, so a zero below is about P0 ($L5_VERDICT)" '[[ $L5_
 ck "L5 B's provider header reached the server on some request, so the header count below can see one ($L5_VERDICT)" '[[ $L5_VERDICT =~ header-all:[1-9] ]]'
 is "L5 every request for B's path follows P0's exit, and none carrying B's header came before it" "$(cut -d' ' -f2-3 <<<"$L5_VERDICT")" "first:after header-before:0"
 "$RUN" reap >>"$LOG" 2>&1
-[[ -n $L5_PID ]] && kill -TERM "$L5_PID" 2>/dev/null && { wait "$L5_STARTED" 2>/dev/null; L5_PID=""; }
+[[ -n $L5_PID ]] && qa_signal_child TERM "$L5_PID" && { wait "$L5_STARTED" 2>/dev/null; L5_PID=""; }
 until_eq 0 8 player_count || true
 
 # The floor. D-PLY-9 was not that one assertion was wrong - it was that bash

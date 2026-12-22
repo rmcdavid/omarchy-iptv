@@ -957,7 +957,7 @@ elapsed() { python3 -c 'import sys; print("%.1f" % (float(sys.argv[1]) - float(s
 # found by a pattern that could match this shell.
 # [2026-12-05, the lead's settle of F-HARNESS-114: the child's pid is one it REPORTED, and it is signalled only through qa_signal_named against $WORK/cage-child, the name qa_cage_up runs it under (scripts/qa-lib.sh qa_cage_down).]
 CAGE_PID=""; CAGE_CHILD=""; SHELL_STARTED=0; SHELL_PID=""; NESTED=""; ORPHANS=""; SLOW_PID=""
-kill_pid() { [[ -n ${1:-} ]] && kill -0 "$1" 2>/dev/null && { kill -TERM "$1" 2>/dev/null; wait "$1" 2>/dev/null; }; return 0; }
+kill_pid() { [[ -n ${1:-} ]] && kill -0 "$1" 2>/dev/null && { qa_signal_child TERM "$1"; wait "$1" 2>/dev/null; }; return 0; }
 # The slow listener of the Q and B37 segments, by the pid its LISTENER names
 # (ss), which this run did not record: TERMed only through a pidfd whose
 # process still names this run's port file, `$WORK/slow.port` or
@@ -1133,7 +1133,7 @@ JS
   s4got=$(init_pids "$s4fake" "$s4mine" | tr ' ' '\n' | sort -n | tr '\n' ' ' | sed 's/ $//')
   s4jobs=$(helper_jobs "$s4sub" "$s4fake")
   for s4k in $s4kids; do qa_signal_named TERM "$WORK/s4-" "$s4k"; done
-  kill -TERM "$s4a" "$s4b" "$s4c" "$s4d" 2>/dev/null; wait "$s4a" "$s4b" "$s4c" "$s4d" "$s4sub" 2>/dev/null
+  qa_signal_child TERM "$s4a" "$s4b" "$s4c" "$s4d"; wait "$s4a" "$s4b" "$s4c" "$s4d" "$s4sub" 2>/dev/null
   ck "S4 init_pids names this run's start-up init only (its own state folder), never another harness's over the same helper path, in both argv shapes (python3 and python3 -I); helper_jobs names the helper's cache, mode and private runs and no other script's" \
      "$([[ $s4got == "$(printf '%s\n' "$s4a" "$s4c" | sort -n | tr '\n' ' ' | sed 's/ $//')" ]] && echo mine || echo "got:${s4got:-none} mine:$s4a/-I:$s4c theirs:$s4b/-I:$s4d") jobs:[$s4jobs]" "mine jobs:[cache mode private]"
   echo "== instrument arm done ($(elapsed) s)"
@@ -2467,7 +2467,7 @@ shell_arm() {
     for ((i = 0; i < 60; i++)); do grep -q "$P_MARK" "$target" 2>/dev/null && break; sleep 0.1; done
     wait_settled || true
     sleep 0.5
-    kill -TERM "$obs_pid" 2>/dev/null; wait "$obs_pid" 2>/dev/null
+    qa_signal_child TERM "$obs_pid"; wait "$obs_pid" 2>/dev/null
     line=$(cat "$obs" 2>/dev/null)
     echo "   PRIVATE $shape: the observer read [$line]$([[ -s $obs.log ]] && printf ' and said: %s' "$(tr '\n' ' ' <"$obs.log")")"
     [[ $line =~ ^observed:([0-9]+)\ exposed:([0-9]+)\ final:([0-9a-z]+)(.*)$ ]] \
@@ -3153,7 +3153,7 @@ PYSEED
   ck "B10 a start-up init that never answers is STOPPED by the service's watchdog and reaped -- no process left anywhere running it -- and the held load decides as the no-write mode with its own reason, told once by a sentence that names the file, the file untouched" \
      "blocked:$(pf "['stateWriteBlocked']") found:$(pf "['stateInitFound']") helper:$gone left:${left:-none} told:$(qa_count ' 74017 ' "$NOTIFY_LOG") stopped:$(qa_count ' 74017 .*state\.json .*stopped' "$NOTIFY_LOG") file:$([[ $(sha "$STATE") == "$sha0" ]] && echo same || echo changed) watchdog:$(log_since 'state init exceeded')" \
      "blocked:init-timeout found:timeout helper:yes left:none told:1 stopped:1 file:same watchdog:1"
-  for p in $left; do kill -KILL "$p" 2>/dev/null; done
+  for p in $left; do qa_signal_named KILL "$SLOW_TREE/bin/omarchy-iptv" "$p"; done
   stop_shell
   export OMARCHY_IPTV_PLUGIN_ROOT=$PLUGIN_ROOT; unset OMARCHY_IPTV_SLOW_MS OMARCHY_IPTV_SLOW_VERBS
 
@@ -3221,7 +3221,7 @@ PYSEED
      "blocked:$(pf "['stateWriteBlocked']") found:$(pf "['stateInitFound']") told:$(qa_count ' 74017 ' "$NOTIFY_LOG") left:${left:-none} fifo:$([[ -p $STATE ]] && stat -c %a "$STATE" || echo gone)" \
      "blocked:not-a-file found:present told:1 left:none fifo:600"
   stop_shell
-  for p in $left; do kill -KILL "$p" 2>/dev/null; done
+  for p in $left; do qa_signal_named KILL "$SLOW_TREE/bin/omarchy-iptv" "$p"; done
   rm -f "$STATE"
 
   echo "== B, round 14: the fresh install's first session sees external changes (R24c), Sources in the no-write mode (R24f), the KILL half of the start-up bound (R24g) and the init's own deadline (R24d) ($(elapsed) s)"
@@ -3308,7 +3308,7 @@ PYSEED
   ck "B17 a start-up init that IGNORES the TERM is KILLed after the grace and reaped -- no process left -- and the held load decides as the no-write mode, told once, the file untouched" \
      "blocked:$(pf "['stateWriteBlocked']") helper:$gone left:${left:-none} told:$(qa_count ' 74017 ' "$NOTIFY_LOG") file:$([[ $(sha "$STATE") == "$sha0" ]] && echo same || echo changed) watchdog:$(log_since 'state init exceeded') killed:$(log_since 'state init ignored the terminate signal, killing it')" \
      "blocked:init-timeout helper:yes left:none told:1 file:same watchdog:1 killed:1"
-  for p in $left; do kill -KILL "$p" 2>/dev/null; done
+  for p in $left; do qa_signal_named KILL "$SLOW_TREE/bin/omarchy-iptv" "$p"; done
   stop_shell
   unset OMARCHY_IPTV_SLOW_IGNORE_TERM
 
@@ -3347,7 +3347,7 @@ PYSEED
   ck "B18 the shell stopped 5 s into a held start-up init: the init outlives the shell, and then ENDS by its own deadline -- nothing left running 36 s after it started" \
      "at-stop:$atstop after-deadline:$after left:${left:-none}" \
      "at-stop:alive after-deadline:gone left:none"
-  for p in $initpid $left; do kill -KILL "$p" 2>/dev/null; done
+  for p in $initpid $left; do qa_signal_named KILL "$SLOW_TREE/bin/omarchy-iptv" "$p"; done
   export OMARCHY_IPTV_PLUGIN_ROOT=$PLUGIN_ROOT; unset OMARCHY_IPTV_SLOW_MS OMARCHY_IPTV_SLOW_VERBS OMARCHY_IPTV_SLOW_AT
   fi   # --only: end of Y .. B18
 

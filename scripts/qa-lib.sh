@@ -675,6 +675,8 @@ qa_reap_players() {
     [[ $c == *"$needle"* ]] && pids="$pids $p"
   done
   [[ -n $pids ]] || return 0
+  # F-HARNESS-152: these pids are not a $! -- found a moment ago by exact
+  # name and by the command line naming this scratch directory's socket.
   # shellcheck disable=SC2086
   kill -TERM $pids 2>/dev/null
   for ((i = 0; i < 50; i++)); do
@@ -684,6 +686,7 @@ qa_reap_players() {
     sleep 0.1
   done
   echo "qa_reap_players: TERM ignored for 5 s by mpv$alive ($scratch); sending KILL" >&2
+  # F-HARNESS-152: as above, each still alive at the last look.
   # shellcheck disable=SC2086
   kill -KILL $alive 2>/dev/null
   for ((i = 0; i < 30; i++)); do
@@ -720,6 +723,8 @@ qa_stop_pid() {
   [[ $pid =~ ^[0-9]+$ ]] || return 2
   [[ $grace =~ ^[0-9]+$ ]] || grace=5
   qa_pid_live "$pid" || { qa_collect_child "$pid"; return 0; }
+  # F-HARNESS-152: the caller vouches for <pid> -- its own child, asked of
+  # qa_signal_child 0 first, or one whose command line it has just read.
   kill -TERM "$pid" 2>/dev/null
   ticks=$(( grace * 10 ))
   for ((i = 0; i < ticks; i++)); do
@@ -727,7 +732,7 @@ qa_stop_pid() {
     sleep 0.1
   done
   echo "qa_stop_pid: TERM ignored for ${grace} s by $what $pid; sending KILL" >&2
-  kill -KILL "$pid" 2>/dev/null
+  kill -KILL "$pid" 2>/dev/null  # F-HARNESS-152: alive at the last look
   for ((i = 0; i < 30; i++)); do
     qa_pid_live "$pid" || { qa_collect_child "$pid"; return 0; }
     sleep 0.1
@@ -811,6 +816,64 @@ try:
 finally:
     os.close(fd)
 ' "$sig" "$needle" "$pid" 2>/dev/null
+}
+
+# qa_signal_child <TERM|KILL|INT|STOP|CONT|0> <pid>...: send one signal to
+# each <pid> through a pidfd, and only while that pidfd's process is still a
+# child of the calling shell (`$BASHPID`: the shell that ran the `&` that
+# recorded the pid in `$!`), read from /proc/<pid>/stat once the pidfd is
+# open. bash reaps a background child that ends, so a pid recorded from `$!`
+# is free for reuse from then on, and a bare `kill "$PID"` reaches whatever
+# holds it next (F-HARNESS-152); a process that took the number is not this
+# shell's child, so it is left alone. A child that has exited and not been
+# collected is a zombie, still this shell's, and signalling it is harmless.
+# Call it in the shell that started the child, never in a `$( )` or a pipe:
+# there `$BASHPID` names the subshell, and the child is left alone.
+#   0  sent to every pid
+#   1  some pid is not this shell's child: left alone
+#   2  unusable arguments, or some pid is gone (or unreadable): nothing sent
+#      to it
+# The largest of the per-pid answers is returned; every pid is tried.
+qa_signal_child() {
+  local sig=${1-}
+  [[ $sig == TERM || $sig == KILL || $sig == INT || $sig == STOP \
+     || $sig == CONT || $sig == 0 ]] || return 2
+  shift
+  (( $# )) || return 2
+  local pid
+  for pid in "$@"; do [[ $pid =~ ^[1-9][0-9]*$ ]] || return 2; done
+  python3 -I -c '
+import os, signal, sys
+number = {"TERM": signal.SIGTERM, "KILL": signal.SIGKILL, "INT": signal.SIGINT,
+          "STOP": signal.SIGSTOP, "CONT": signal.SIGCONT, "0": 0}[sys.argv[1]]
+parent = int(sys.argv[2])
+worst = 0
+for text in sys.argv[3:]:
+    pid = int(text)
+    try:
+        fd = os.pidfd_open(pid)
+    except OSError:
+        worst = max(worst, 2)
+        continue
+    try:
+        try:
+            with open("/proc/%d/stat" % pid, "rb") as handle:
+                stat = handle.read()
+            ppid = int(stat[stat.rindex(b")") + 2:].split()[1])
+        except (OSError, ValueError, IndexError):
+            worst = max(worst, 2)
+            continue
+        if ppid != parent:
+            worst = max(worst, 1)
+            continue
+        try:
+            signal.pidfd_send_signal(fd, number)
+        except OSError:
+            worst = max(worst, 2)
+    finally:
+        os.close(fd)
+sys.exit(worst)
+' "$sig" "$BASHPID" "$@" 2>/dev/null
 }
 
 # qa_stop_named <pid> <needle> [grace-seconds] [what]: qa_stop_pid's ladder

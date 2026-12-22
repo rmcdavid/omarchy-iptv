@@ -102,8 +102,10 @@ SERVER_PID=""
 OWN_CHILD=""
 ours() { [[ -n $1 && $(ps -o ppid= -p "$1" 2>/dev/null | tr -d ' ') == "$$" ]]; }
 cleanup() {
+  # F-HARNESS-152: behind `ours`, a parent check (pid reuse is left to
+  # its moment between the check and the kill; the spike sources no qa-lib).
   ours "$SERVER_PID" && kill "$SERVER_PID" 2>/dev/null
-  ours "$OWN_CHILD" && kill "$OWN_CHILD" 2>/dev/null
+  ours "$OWN_CHILD" && kill "$OWN_CHILD" 2>/dev/null  # F-HARNESS-152: as above
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -199,7 +201,7 @@ if diff:
 print("result matches the 2026-10-02 measurement (Qt 6.11.2): fetched column and header names")
 PY
 status=$?
-kill "$SERVER_PID" 2>/dev/null
+ours "$SERVER_PID" && kill "$SERVER_PID" 2>/dev/null  # F-HARNESS-152: as in cleanup
 for i in $(seq 1 30); do grep -q ":$PORT " < <(ss -ltn 2>/dev/null) || break; sleep 0.1; done
 grep -q ":$PORT " < <(ss -ltn 2>/dev/null) && echo "WARNING: port $PORT still listening" || echo "probe server stopped, port $PORT free"
 exit $status

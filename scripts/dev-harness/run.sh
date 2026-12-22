@@ -291,7 +291,7 @@ cleanup() {
     for p in $(pgrep -x quickshell 2>/dev/null); do
       [[ $(tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | sed -n '2,3p' | tr '\n' ' ') == "-p $root " ]] && inner=$p && break
     done
-    qa_stop_pid "$QS_PID" 5 "harness shell"
+    qa_signal_child 0 "$QS_PID" && qa_stop_pid "$QS_PID" 5 "harness shell"
     [[ -n $inner ]] && qa_stop_named "$inner" "$root" 5 "quickshell under the timeout wrapper"
   fi
   # --keep-player is for the restart scenario, which must outlive the shell

@@ -92,8 +92,8 @@ cleanup() {
   # F-HARNESS-32: the silent listener by TERM, a bound, then KILL
   # (qa_stop_pid). The harness run.sh is TERMed and WAITED for, not killed:
   # its own EXIT trap is what ends the shell, the server and the player.
-  [[ -n $SILENT_PID ]] && qa_stop_pid "$SILENT_PID" 5 "silent listener"
-  if [[ -n $HARNESS_PID ]]; then kill -TERM "$HARNESS_PID" 2>/dev/null; wait "$HARNESS_PID" 2>/dev/null; fi
+  [[ -n $SILENT_PID ]] && qa_signal_child 0 "$SILENT_PID" && qa_stop_pid "$SILENT_PID" 5 "silent listener"
+  if [[ -n $HARNESS_PID ]]; then qa_signal_child TERM "$HARNESS_PID"; wait "$HARNESS_PID" 2>/dev/null; fi
   return 0
 }
 trap cleanup EXIT
