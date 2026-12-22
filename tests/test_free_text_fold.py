@@ -94,7 +94,7 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 167)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 168)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))

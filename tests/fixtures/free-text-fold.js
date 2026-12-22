@@ -1349,6 +1349,15 @@ var ROWS = [
    "redactUrls": "err qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test end",
    "shownText": "x qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test"
   }
+ },
+ {
+  "row": 167,
+  "text": "http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+  "js": {
+   "redactUrls": "err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
+   "shownText": "x http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "labelSinkText": "[host withheld]"
+  }
  }
 ]
 

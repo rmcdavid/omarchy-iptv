@@ -2686,6 +2686,22 @@
     "redactUrls": "err qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test end",
     "shownText": "x qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test"
    }
+  },
+  {
+   "row": 167,
+   "id": "D-SINK-150",
+   "why": "residual (c), J316: a numeric entity of a slash letter (U+30CE) is not decoded by the fold (J273), so an address whose `//` is written as two of them prints whole, path included, as before the round, where the raw letters beside printable ASCII are withheld whole (row 112); the label reader withholds it (red on MJ8, the fold decoding the slash letters' entities)",
+   "text": "http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
+    "shown_text": "x http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+    "label_sink_text": "[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
+    "shownText": "x http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+    "labelSinkText": "[host withheld]"
+   }
   }
  ],
  "maps": [
