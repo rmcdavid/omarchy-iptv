@@ -1232,7 +1232,11 @@ def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
     as written; an entity of a look-alike is read as that code point, folded
     when its context holds (J273). edits (sa, sb, fa, fb), text[sa:sb] ->
     F[fa:fb], only where the lengths differ, so a caller asks `F != text`,
-    never `edits`. One search. Model.freeTextFold is the mirror."""
+    never `edits`. One search. Model.freeTextFold is the mirror. The tvg-id
+    rule (tvg_id_refused) asks this reading too, so a change here can delete
+    stored channel ids on load (D-SINK-151): a change that moves the shared
+    withheld-ids fixture's superset counts (dev branch) waits for the
+    owner's word."""
     plain = text.isascii()
     escapes = "%" in text or "&" in text or "\x5c" in text
     if plain and not escapes:

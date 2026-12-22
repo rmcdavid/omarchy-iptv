@@ -113,8 +113,8 @@ SHIELDED = shield_environment()
 # stderr, like every other failure. Generated, and checked by the gate, by
 # the split script on the dev branch.
 HELPER_PARTS = (
-    ("01-core.py", 231762, 0xb2b73c87),
-    ("02-sources.py", 238012, 0x8d10e74f),
+    ("01-core.py", 232014, 0x9b70eab9),
+    ("02-sources.py", 239492, 0x4c893292),
     ("03-io-playlist.py", 111346, 0x60a5d2be),
     ("04-epg.py", 91238, 0xff648c26),
     ("05-ipc-logos.py", 73650, 0xa0b8783a),
@@ -122,7 +122,7 @@ HELPER_PARTS = (
     ("07-player.py", 153592, 0xfefabac7),
     ("08-player-verbs.py", 189987, 0x9cf3d2b9),
     ("09-cache.py", 27452, 0x5b4704f4),
-    ("10-state.py", 94728, 0xa00768b6),
+    ("10-state.py", 95184, 0x8d14e061),
     ("11-cli.py", 50015, 0x5eac0331),
     ("12-relay.py", 60232, 0x4f9cb543),
 )

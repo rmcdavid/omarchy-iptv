@@ -5744,6 +5744,54 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       { encoding: "utf8", timeout: 120000 })
     return [run.status, String(run.stdout).trim().split("\n").slice(0, 4)]
   }, [0, ["gen-free-text-cases: no difference"]])
+  // D-SINK-151 (the owner's decision of 2026-12-22, on the lead's
+  // recommendation; the lead's calls J329 and J331 under the owner's
+  // standing authority of 2026-11-09): a `t:` id's credential test,
+  // Model.tvgIdRefused, asks the tvg-id as written and as Model.freeTextFold
+  // writes it, and both state readers delete what it refuses. The
+  // withheld-ids fixture's `superset` holds how many of these texts it
+  // refuses and the sum of their 0-based indices; the reading as written
+  // alone is model/state.mjs's own (tvgIdReadingRefused), not a name Model
+  // exports, so only the widened counts are held here (the helper's suite
+  // holds both). Its `supersetSha256` is this fixture's sha256, so a moved
+  // superset reads as one, not as a moved rule.
+  const W = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/withheld-ids.json"), "utf8"))
+  const tally = function (answers) {
+    let count = 0, total = 0
+    answers.forEach(function (a, i) { if (a === true) { count++; total = (total + i) % 2147483647 } })
+    return [count, total]
+  }
+  checkCall("D-SINK-151 (J329): Model.tvgIdRefused over the free-text superset refuses the withheld-ids fixture's count of its texts, at its index sum, and that fixture's superset is this one", function () {
+    const digest = crypto.createHash("sha256").update(Buffer.from(texts().join(C(0)), "utf16le")).digest("hex")
+    return [W.superset.from, digest, tally(texts().map(function (t) { return Model.tvgIdRefused(t) }))]
+  }, ["free-text-fold.json", W.superset.supersetSha256, [W.superset.refused, W.superset.refusedIndexSum]])
+  // J331: Model.tvgIdRefused keeps its answers in a memo (a text of at most
+  // 512 code units, at most 4,096 of them, cleared whole when full), since
+  // the shell runs parseState four or five times a save. The memo may answer
+  // only what the function computes: the fixture's rows (through
+  // Model.channelIdWithheld) and the superset's texts, each asked twice in a
+  // row so that the second ask is the memo's, give the fixture's answers and
+  // counts on both asks; two texts past 512 code units that agree in their
+  // first 512 are computed apart; and the memo stays inside its bounds.
+  checkCall("D-SINK-151 (J331): Model.tvgIdRefused answers from its memo exactly as it computes: the withheld-ids rows and the free-text superset, each asked twice in a row, read as the fixture says on both asks, a text past 512 code units is never answered for another, and the memo holds at most 4,096 texts of at most 512 code units", function () {
+    const ST = require("../model/state.mjs")
+    const twice = function (ask, items) {
+      const first = [], second = []
+      items.forEach(function (t) { first.push(ask(t)); second.push(ask(t)) })
+      return [first, second]
+    }
+    const n = W.withheld.length
+    const rows = twice(Model.channelIdWithheld, W.withheld.concat(W.kept)).map(function (a) {
+      return [a.slice(0, n).indexOf(false), a.slice(0, n).every(function (x) { return x === true }), a.slice(n).indexOf(true)]
+    })
+    const sup = twice(Model.tvgIdRefused, texts())
+    const long = "q".repeat(509) + "a:b"
+    const longs = [long + "@cdn.test", long + "-cdn.test", long + "@cdn.test", long + "-cdn.test"].map(function (t) { return Model.tvgIdRefused(t) })
+    let longest = 0
+    ST.TVG_ID_MEMO.forEach(function (_answer, key) { longest = Math.max(longest, key.length) })
+    return [rows, tally(sup[0]), tally(sup[1]), longs, ST.TVG_ID_MEMO.size > 0 && ST.TVG_ID_MEMO.size <= 4096, longest <= 512]
+  }, [[[-1, true, -1], [-1, true, -1]], [W.superset.refused, W.superset.refusedIndexSum], [W.superset.refused, W.superset.refusedIndexSum],
+      [true, false, true, false], true, true])
 })()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----
@@ -6387,6 +6435,17 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
             IDS.withheld.map(fn), IDS.kept.map(fn)]
   }, [IDS.kept.filter(function (i) { return i !== "" }), IDS.kept.filter(function (i) { return i !== "" }), -1, "t:news.us", "u:d4c55ad5",
       IDS.withheld.map(function () { return true }), IDS.kept.map(function () { return false })])
+  // J330 (D-SINK-151, 2026-12-22): tests/Model.spec.qml runs both lists and
+  // the free-text superset's tvg-id counts in Qt's engine from
+  // tests/fixtures/withheld-ids.js, which scripts/gen-withheld-ids.mjs
+  // writes from the JSON (where the spec held seven deleted and eight kept
+  // ids by hand). The join is a call: the generator's --check finds the file
+  // exactly as it would write it, so an edit of either file alone is red.
+  checkCall("D-SINK-151 (J330): scripts/gen-withheld-ids.mjs --check finds tests/fixtures/withheld-ids.js exactly as it writes it from the fixture (regenerate it with node scripts/gen-withheld-ids.mjs)", function () {
+    const run = require("child_process").spawnSync(process.execPath, [require("path").join(__dirname, "..", "scripts", "gen-withheld-ids.mjs"), "--check"],
+      { encoding: "utf8", timeout: 120000 })
+    return [run.status, String(run.stdout).trim().split("\n").slice(0, 4)]
+  }, [0, ["gen-withheld-ids: no difference"]])
 })()
 
 // D-SINK-104 (2026-11-16): the record the player carries keeps the zap ring's

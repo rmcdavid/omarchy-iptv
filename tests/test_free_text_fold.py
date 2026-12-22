@@ -18,6 +18,11 @@ nothing new prints: each piece of an answer between its withheld spans is
 text the answer before this round printed; T8 redaction_may_change is a
 superset of change. Red on 5822e0bf, where none of these names exists and
 36 rows print what they withhold here.
+
+D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+recommendation; J329): a `t:` id's credential test (tvg_id_refused) reads
+the same fold, so SupersetTest also holds the tvg-id rule over these texts
+to tests/fixtures/withheld-ids.json's `superset`, as written and widened.
 """
 import hashlib
 import json
@@ -33,6 +38,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "fixtures", "free-text-fold.json"), "rb") as fh:
     FIXTURE_BYTES = fh.read()
 FIXTURE = json.loads(FIXTURE_BYTES.decode("ascii"))
+with open(os.path.join(HERE, "fixtures", "withheld-ids.json"), encoding="ascii") as fh:
+    IDS = json.load(fh)
 HW = helper.HOST_WITHHELD
 CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148")
 # The one entry of the class that is not its source's fold (J295, 2026-12-22,
@@ -294,6 +301,29 @@ class SupersetTest(unittest.TestCase):
         bad = [ascii(t) for t in texts() + row_texts()
                if not helper.redaction_may_change(t) and helper.redact_urls(t) != t]
         self.assertEqual(bad[:6], [])
+
+    def test_the_tvg_id_rule_over_the_superset(self):
+        """D-SINK-151 (the owner's decision of 2026-12-22, J329): a `t:` id's
+        credential test (tvg_id_refused) asks the tvg-id as written and as
+        free_text_fold writes it. Over these texts the withheld-ids
+        fixture's `superset` holds how many it refuses, and how many the
+        reading as written alone (_tvg_id_reading_refused) refuses, each
+        with the sum mod 2147483647 of their 0-based indices; its
+        `supersetSha256` is this fixture's sha256, so a moved superset reads
+        as one, not as a moved rule. A later fold change that moves these
+        counts deletes stored ids on load (J338)."""
+        sup = IDS["superset"]
+        self.assertEqual((sup["from"], sup["supersetSha256"]), ("free-text-fold.json", FIXTURE["superset"]["sha256"]))
+
+        def tally(refused):
+            count = total = 0
+            for i, t in enumerate(texts()):
+                if refused(t):
+                    count += 1
+                    total = (total + i) % 2147483647
+            return count, total
+        self.assertEqual(tally(helper.tvg_id_refused), (sup["refused"], sup["refusedIndexSum"]))
+        self.assertEqual(tally(helper._tvg_id_reading_refused), (sup["refusedAsWritten"], sup["refusedAsWrittenIndexSum"]))
 
 
 if __name__ == "__main__":

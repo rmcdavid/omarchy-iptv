@@ -280,15 +280,30 @@ class IdTest(unittest.TestCase):
         self.assertEqual(helper.ID_WITHHELD, IDS["token"])
 
     def test_each_id_is_withheld_or_kept_as_the_fixture_says(self):
+        """And D-SINK-151 (the owner's decision of 2026-12-22, J329): the
+        fixture's `foldOnly` withheld rows are kept by the reading as written
+        (_tvg_id_reading_refused) and withheld only through the free-text
+        fold's reading; each row `why` names is one of the fixture's, and
+        each fold-only row has its reason there."""
         wrong = [i for i in IDS["withheld"] if not helper.channel_id_withheld(i)]
         wrong += [i for i in IDS["kept"] if helper.channel_id_withheld(i)]
         self.assertEqual([ascii(i) for i in wrong], [])
+        fold_only = [i for i in IDS["withheld"] if not helper._tvg_id_reading_refused(i[2:])]
+        self.assertEqual(len(fold_only), IDS["foldOnly"])
+        self.assertEqual([ascii(i) for i in fold_only if not helper.tvg_id_refused(i[2:])], [])
+        self.assertEqual([ascii(i) for i in fold_only if i not in IDS["why"]], [])
+        self.assertEqual([ascii(i) for i in IDS["why"] if i not in IDS["withheld"] + IDS["kept"]], [])
 
     def test_the_parse_reads_the_same_tvg_ids_as_absent(self):
         """The one rule: a tvg-id the parse refuses is exactly a `t:` tail
-        the reply withholds."""
+        the reply withholds, for every `t:` tail of the fixture, a `#n`
+        suffix included: legacy_channel_ids gives `t:` only to a tvg-id
+        unique in its list, so no `t:` id the parse makes is suffixed, and a
+        stored one's suffix is part of the tail both ask (J326, D-SINK-151;
+        until then a tail holding `#` was skipped, which dropped the entity
+        rows)."""
         for item in IDS["withheld"] + IDS["kept"]:
-            if not item.startswith("t:") or "#" in item or item == "t:":
+            if not item.startswith("t:") or item == "t:":
                 continue
             row = helper.make_channel({"tvg-id": item[2:]}, "Name", "http://cdn.test/x.ts", "", {}, {}, [])
             self.assertEqual(row.get("tvgId", "") == "", helper.channel_id_withheld(item), ascii(item))
@@ -366,7 +381,7 @@ class LegacyIdsDeletedOnLoadTest(unittest.TestCase):
         kept = [i for i in IDS["kept"] if i]
         state = helper.normalize_state(self.raw(IDS["withheld"] + IDS["kept"]))
         self.assertEqual((state["favorites"], [r["id"] for r in state["recents"]]), (kept, kept))
-        self.assertGreaterEqual((len(IDS["withheld"]), len(kept)), (8, 12))
+        self.assertEqual((len(IDS["withheld"]), len(kept)), (34, 27))
 
     def test_a_last_played_or_session_record_holding_one_is_deleted(self):
         for legacy in IDS["withheld"]:

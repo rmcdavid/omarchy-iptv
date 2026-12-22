@@ -3577,14 +3577,31 @@ def bounded_option(key: str, value: str, store: dict[str, str], bounds: dict[str
         store[key] = value
 
 
-def tvg_id_refused(tvg_id: str) -> bool:
-    """Whether the parse reads a tvg-id as absent: one holding a mark the
+def _tvg_id_reading_refused(text: str) -> bool:
+    """tvg_id_refused's questions of one reading of a tvg-id: a mark the
     redactors' reading finds (url_mark_any, D-SINK-80, D-SINK-95), or a `:`
-    with an `@` after it, the token a redactor withholds (D-SINK-96); kept,
-    the row's `t:` id would carry it raw. One function since D-SINK-111
-    (2026-11-16), which asks it of a stored id's tail too."""
-    colon = tvg_id.find(":")
-    return url_mark_any(tvg_id) >= 0 or (colon >= 0 and tvg_id.find("@", colon + 1) >= 0)
+    with an `@` after it, the token a redactor withholds (D-SINK-96).
+    Model.tvgIdReadingRefused is the mirror."""
+    colon = text.find(":")
+    return url_mark_any(text) >= 0 or (colon >= 0 and text.find("@", colon + 1) >= 0)
+
+
+def tvg_id_refused(tvg_id: str) -> bool:
+    """Whether the parse reads a tvg-id as absent: _tvg_id_reading_refused
+    asked of it as written and, where free_text_fold changes it, of the
+    fold's reading too, its escaped and look-alike `/`, `:` and `@` decoded
+    once and folded in their contexts (D-SINK-151, the owner's decision of
+    2026-12-22 on the lead's recommendation). So a credential or a URL
+    spelled `%40`, `&#64;` or with a fullwidth at sign is refused as its
+    plain spelling is; kept, the row's `t:` id would carry it raw. No
+    precheck stands in front of the fold, which would be a second grammar.
+    One function since D-SINK-111 (2026-11-16), which asks it of a stored
+    id's tail too, so both state readers delete what it refuses.
+    Model.tvgIdRefused is the mirror."""
+    if _tvg_id_reading_refused(tvg_id):
+        return True
+    folded, _edits = free_text_fold(tvg_id)
+    return folded != tvg_id and _tvg_id_reading_refused(folded)
 
 
 # D-SINK-111 (2026-11-16): what a helper reply prints in place of a channel
@@ -3598,14 +3615,18 @@ def channel_id_withheld(channel_id: Any) -> bool:
     `t:` id is the row's tvg-id, and one the parse refuses today
     (tvg_id_refused) can still be stored: 0.18.0 and earlier made
     `t:qqqqqq:zzzzzz@cdn.test` from tvg-id="qqqqqq:zzzzzz@cdn.test" (0.17.0
-    `t:http://...` too), and nothing re-derives a stored favorite, recent,
+    `t:http://...` too), every release before DESTINATION_RULES 7 made
+    `t:qqqqqq%3Azzzzzz%40cdn.test`, whose credential only the free-text
+    fold's reading finds (D-SINK-151), and nothing re-derives a stored
+    favorite, recent,
     session or player record (remap_state_file maps id scheme 1 alone). A
     `#n` suffix (suffix_ids) is part of the tail it asks. Every other id is
     a hash and is never withheld. Since the owner's decision of 2026-11-16
     both state readers DELETE such an id on load (normalize_state,
     Model.parseState), so no state reply holds one; what still prints the
     token is a player's record an older build wrote, a failed.json mark and
-    a reply about a row of a cache written before 0.19.0."""
+    a reply about a row of a cache written before 0.19.0, or, for an id
+    only the fold's reading refuses, before DESTINATION_RULES 7."""
     text = channel_id if isinstance(channel_id, str) else ""
     return text.startswith("t:") and tvg_id_refused(text[2:])
 
@@ -3639,6 +3660,11 @@ def make_channel(attrs: dict[str, str], title: str, url: str, extgrp: str,
     # D-SINK-95 and D-SINK-96 (2026-11-11): so is a tvg-id holding a mark the
     # redactors' reading finds (url_mark_any), or a `:` with an `@` after it,
     # the token a redactor withholds; kept, the id would carry it raw.
+    # D-SINK-151 (the owner's decision of 2026-12-22): and one whose
+    # free-text fold's reading (free_text_fold: its escaped and look-alike
+    # `/`, `:` and `@` decoded once, in their contexts) holds either, so
+    # `qqqqqq%3Azzzzzz%40cdn.test` and `http%3A%2F%2F...` are refused as
+    # their plain spellings are, and lose the guide as they do.
     if tvg_id_refused(tvg_id):
         tvg_id = ""
     tvg_name = cut_text(attrs.get("tvg-name", "").strip(), M3U_MAX_NAME, "tvgName", bounds)

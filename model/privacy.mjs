@@ -1302,7 +1302,10 @@ function freeColonContext(s, i, j, code) {
 // folded when its context holds (J273). edits [sa, sb, fa, fb], code units,
 // text[sa, sb) -> folded[fa, fb), only where the lengths differ, so a
 // caller asks `folded !== text`, never `edits`. One replace(). The
-// helper's free_text_fold is the mirror.
+// helper's free_text_fold is the mirror. The tvg-id rule (tvgIdRefused)
+// asks this reading too, so a change here can delete stored channel ids on
+// load (D-SINK-151): a change that moves the shared withheld-ids fixture's
+// superset counts (dev branch) waits for the owner's word.
 function freeTextFold(text) {
   var s = str(text)
   var plain = !FREE_NON_ASCII_RE.test(s)

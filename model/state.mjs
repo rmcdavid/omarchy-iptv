@@ -22,7 +22,7 @@ import {
   helperArgv
 } from "./mpv.mjs"
 import {
-  stripSpace, urlAt, scrubUrls, sinkText, isControlCode
+  stripSpace, urlAt, freeTextFold, scrubUrls, sinkText, isControlCode
 } from "./privacy.mjs"
 import {
   formatClock, formatCount, pluralChannels
@@ -503,16 +503,59 @@ function withMigrationPending(state, pending) {
 // normalize_state is the mirror; the shared withheld-ids fixture holds both).
 // channelIdWithheld is the helper's channel_id_withheld: a `t:` id whose tail
 // the parse's tvg-id rule refuses (tvgIdRefused), and nothing else. No
-// current parse makes such an id (the row takes an `n:` or `u:` id), so the
-// guide never named it and the user could not remove it.
+// current parse makes such an id (the row takes an `n:` or `u:` id). Since
+// D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+// recommendation) the rule asks the tail as the free-text fold writes it
+// too, and a cache written before DESTINATION_RULES 7 can still list a row
+// whose id only the fold's reading refuses until that cache is refetched
+// (the active source's at the next start, each other's at its swap): a
+// favorite or a record made on it then is deleted at the next load,
+// silently. Otherwise the guide never named such an id and the user could
+// not remove it.
 //
-// tvgIdRefused is the helper's tvg_id_refused: a mark the redactors' reading
-// finds (url_mark_any: a `:` and two `/` with only controls between them,
-// or a URL urlAt reads), or a `:` with an `@` after it. Index walks: one
-// pass for the narrow mark (no control is a `:`, so the runs a colon scans
-// do not overlap), and urlAt's own linear reading.
+// tvgIdRefused is the helper's tvg_id_refused: tvgIdReadingRefused asked of
+// the tvg-id as written and, where freeTextFold changes it, of the fold's
+// reading too (D-SINK-151), with no precheck in front of the fold.
+// tvgIdReadingRefused is the helper's _tvg_id_reading_refused: a mark the
+// redactors' reading finds (url_mark_any: a `:` and two `/` with only
+// controls between them, or a URL urlAt reads), or a `:` with an `@` after
+// it. Index walks: one pass for the narrow mark (no control is a `:`, so
+// the runs a colon scans do not overlap), and urlAt's own linear reading.
+//
+// TVG_ID_MEMO (D-SINK-151, the lead's call J331): the shell runs parseState
+// at least four times a save (the save's own read of the file, and the
+// two canonical forms of each sameState at the reload), and recordPlayed
+// saves on every play, so tvgIdRefused keeps its answer for a text of at
+// most TVG_ID_MEMO_KEY_CHARS code units, at most TVG_ID_MEMO_ENTRIES of
+// them, and clears the memo whole when it is full; a longer text is
+// computed every time, linearly. It holds the function's own answer for
+// the same string and nothing else, so the one module instance every
+// component shares answers as a memo-less one would. The helper keeps
+// none: its normalize_state runs once a process.
+var TVG_ID_MEMO = new Map()
+var TVG_ID_MEMO_ENTRIES = 4096
+var TVG_ID_MEMO_KEY_CHARS = 512
+
 function tvgIdRefused(text) {
   var s = str(text)
+  var memo = s.length <= TVG_ID_MEMO_KEY_CHARS
+  if (memo) {
+    var held = TVG_ID_MEMO.get(s)
+    if (held !== undefined) return held
+  }
+  var refused = tvgIdReadingRefused(s)
+  if (!refused) {
+    var folded = freeTextFold(s).folded
+    refused = folded !== s && tvgIdReadingRefused(folded)
+  }
+  if (memo) {
+    if (TVG_ID_MEMO.size >= TVG_ID_MEMO_ENTRIES) TVG_ID_MEMO.clear()
+    TVG_ID_MEMO.set(s, refused)
+  }
+  return refused
+}
+
+function tvgIdReadingRefused(s) {
   var colon = s.indexOf(":")
   if (colon !== -1 && s.indexOf("@", colon + 1) !== -1) return true
   for (var i = colon; i !== -1; i = s.indexOf(":", i + 1)) {
@@ -2494,11 +2537,12 @@ export {
   savedSearchRows, savedSearchArrivals, savedSearchDepartures,
   savedSearchFooter, withSavedSearch, withoutSavedSearch, STORED_DECIMAL,
   STORED_TEXT_MAX, storedInt, savedSearchRecord, emptyState, entryMigratedOf,
-  withEntryMigrated, migrationPendingOf, withMigrationPending, tvgIdRefused,
-  channelIdWithheld, loadedPlayedRecord, playedRecord, cloneState,
-  withCacheLayout, parseState, pushPlayedRecord, stateOnLoad, isFavorite,
-  toggleFavorite, pushRecent, recordPlayed, clearSession, stateSession,
-  deadSessionVerdict, PLAYER_OUTCOME_SURVIVES, PLAYER_OUTCOMES,
+  withEntryMigrated, migrationPendingOf, withMigrationPending, TVG_ID_MEMO,
+  TVG_ID_MEMO_ENTRIES, TVG_ID_MEMO_KEY_CHARS, tvgIdRefused,
+  tvgIdReadingRefused, channelIdWithheld, loadedPlayedRecord, playedRecord,
+  cloneState, withCacheLayout, parseState, pushPlayedRecord, stateOnLoad,
+  isFavorite, toggleFavorite, pushRecent, recordPlayed, clearSession,
+  stateSession, deadSessionVerdict, PLAYER_OUTCOME_SURVIVES, PLAYER_OUTCOMES,
   sessionAfterOutcome, withFavorites, hiddenGroupList, hiddenGroupSet,
   isGroupHidden, toggleHiddenGroup, browsableChannels, hideAction, hideVerb,
   removeRecent, trimRecents, MAX_FAILED, FAILED_TTL_SEC, parseFailed,

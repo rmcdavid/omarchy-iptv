@@ -6,6 +6,7 @@ import "fixtures/pip-cases.js" as PipCases
 import "fixtures/form-edit.js" as FormEdit
 import "fixtures/state-repair-text.js" as StateRepairText
 import "fixtures/free-text-fold.js" as FreeTextFold
+import "fixtures/withheld-ids.js" as WithheldIds
 import "fixtures/notify-hosts/cases.js" as NotifyHosts
 import "fixtures/notify-hosts/4.6.0/Store.js" as HostStore
 import "fixtures/notify-hosts/4.0.6/nonascii/NotificationLogic.js" as HostLogic406
@@ -3619,22 +3620,58 @@ TestCase {
   // favorite, and a recents, last-played or session record, whose id is a
   // `t:` id 0.18.0 or earlier made from a tvg-id holding a credential, and
   // nothing else. In this engine because it is the one that loads state.json.
+  // D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+  // recommendation; J330): every row of the shared withheld-ids fixture, the
+  // fold's spellings included, from the script scripts/gen-withheld-ids.mjs
+  // writes of it (node holds the two equal), where this held seven deleted
+  // and eight kept ids by hand.
   function test_legacyIdsDeletedOnLoadInV4() {
-    var S = String.fromCharCode
-    // A credential token, a URL, a URL behind a zero-width or control
-    // filler, a URL whose slashes are look-alikes (only urlAt's reading
-    // finds it), and a mark with no scheme (only the narrow reading does).
-    var gone = ["t:qqqqqq:zzzzzz@cdn.test", "t:http://qqqqqq:zzzzzz@cdn.test/x", "t:a:b@c",
-                "t:qqqqqq:" + S(0x200b) + "//zzzzzz@cdn.test", "t:http:" + S(0x1) + "//cdn.test/live/qqqqqq",
-                "t:http:" + S(0x2215, 0x2215) + "cdn.test/live/qqqqqq", "t:://cdn.test/live/qqqqqq"]
-    var kept = ["t:news.us", "t:CNN.us@HD", "t:x:y", "t:a@b:c", "n:bf6daa9c", "u:d4c55ad5#2", "t:news" + S(0x2215) + "us", "t:a:/b/c"]
+    var gone = WithheldIds.WITHHELD, kept = WithheldIds.KEPT
+    verify(gone.length > 30 && kept.length > 25, "the lists are whole")
+    var keptIds = kept.filter(function (i) { return i !== "" })
     var all = gone.concat(kept)
     var recs = all.map(function (i, n) { return { id: i, name: "N" + n, at: n } })
-    var st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: all, recents: recs,
-      lastPlayed: { id: gone[0], name: "N", at: 1 }, session: { id: gone[3], name: "N", at: 1 }, sources: [] }))
-    compare([st.favorites, st.recents.map(function (r) { return r.id }), st.lastPlayed, st.session], [kept, kept, null, null])
+    var st = Model.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: all, recents: recs, sources: [] }))
+    compare([st.favorites, st.recents.map(function (r) { return r.id })], [keptIds, keptIds])
+    var held = gone.filter(function (i) {
+      var one = Model.parseState(JSON.stringify({ version: 2, lastPlayed: { id: i, name: "N", at: 1 }, session: { id: i, name: "N", at: 1 } }))
+      return one.lastPlayed !== null || one.session !== null
+    })
+    compare(held, [], "a last-played or session record holding a withheld id is deleted")
+    var plain = Model.parseState(JSON.stringify({ version: 2, lastPlayed: { id: "t:news.us", name: "N", at: 1 }, session: { id: "u:d4c55ad5", name: "N", at: 2 } }))
+    compare([plain.lastPlayed.id, plain.session.id], ["t:news.us", "u:d4c55ad5"])
     var withheld = typeof Model.channelIdWithheld === "function" ? Model.channelIdWithheld : function () { return "missing" }
     compare([gone.map(withheld), kept.map(withheld)], [gone.map(function () { return true }), kept.map(function () { return false })])
+  }
+
+  // D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+  // recommendation; J329): Model.tvgIdRefused asks a tvg-id as written and
+  // as Model.freeTextFold writes it. Over the free-text fixture's 120,000
+  // generated texts, drawn here as node and the helper draw them, it refuses
+  // the withheld-ids fixture's count at its index sum (the sum, mod
+  // 2147483647, of the 0-based indices refused), in the engine that loads
+  // state.json, whose regular expressions are not node's.
+  function test_tvgIdSupersetInV4() {
+    var sup = WithheldIds.SUPERSET
+    verify(sup.count === 120000 && sup.alphabet.length === 96, "the parameters are whole")
+    var t = sup.seed >>> 0
+    function next(n) {
+      t = (t + 0x6D2B79F5) >>> 0
+      var x = Math.imul(t ^ (t >>> 15), t | 1)
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+      return ((x ^ (x >>> 14)) >>> 0) % n
+    }
+    var refused = 0, total = 0
+    for (var i = 0; i < sup.count; i++) {
+      var k = sup.minPieces + next(sup.maxPieces - sup.minPieces + 1)
+      var text = ""
+      for (var j = 0; j < k; j++) text += sup.alphabet[next(sup.alphabet.length)]
+      if (Model.tvgIdRefused(text) === true) {
+        refused++
+        total = (total + i) % 2147483647
+      }
+    }
+    compare([refused, total], [sup.refused, sup.refusedIndexSum])
   }
 
   // D-SINK-112 (the review of round 5's build, 2026-11-17): the guide's column
