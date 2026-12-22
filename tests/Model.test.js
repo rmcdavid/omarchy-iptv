@@ -6119,6 +6119,35 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     })
     return slow
   }, [])
+  // J301 (2026-12-22, the settle of the review): the helper's
+  // LetterlessBudgetTests at its own size. The fold's three letterless
+  // shapes, a million characters each, cost at most 100 ms in
+  // Model.redactUrls, best of three: Model.freeTextMayAdd refuses a text
+  // with no ASCII letter, so the fold is not read. The shapes above are 40,000
+  // characters judged against 10,000, where a reading that is linear but
+  // slow passes: without the letter clause (the review's mutant M16) U+2AFD
+  // repeated cost 249 ms here against 4.3 ms with it, best of three
+  // (measured 2026-12-22; the review measured 258), and the check above
+  // stayed green.
+  checkCall("D-SINK-137, D-SINK-147 (J301): a million characters of each of the fold's letterless shapes cost at most 100 ms in Model.redactUrls, best of three", function () {
+    const C = String.fromCharCode
+    const shapes = {
+      "U+2AFD repeated": C(0x2afd).repeat(1000000),
+      "fullwidth colon and at repeated": (C(0xff1a) + C(0xff20)).repeat(500000),
+      "%40 repeated": "%40".repeat(333333)
+    }
+    const slow = []
+    Object.keys(shapes).forEach(function (name) {
+      let best = Infinity
+      for (let k = 0; k < 3; k++) {
+        const t0 = process.hrtime.bigint()
+        Model.redactUrls(shapes[name])
+        best = Math.min(best, Number(process.hrtime.bigint() - t0) / 1e6)
+      }
+      if (best >= 100) slow.push(name + " " + best.toFixed(1) + " ms")
+    })
+    return slow
+  }, [])
   // The credentials' cache, at a size where a native search per piece
   // shows: many pieces of text between URLs whose marks hold no `:`, and the
   // text's only `:` (or `@`) at its end, so a scan that searched again from
