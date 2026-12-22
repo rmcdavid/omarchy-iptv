@@ -5556,7 +5556,8 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
 // its run and of the run's at reading, and prints only when both agree.
 // tests/fixtures/free-text-fold.json is the one fixture both suites run;
 // tests/test_free_text_fold.py runs it against the helper, and
-// tests/Model.spec.qml a part of it under V4. T1 to T8 as the python suite
+// tests/Model.spec.qml all of it under V4, from the script
+// scripts/gen-free-text-cases.mjs writes of it (J305). T1 to T8 as the python suite
 // numbers them. The part's own names (the table, the regexes, redactOne,
 // redactTwo) are read from model/privacy.mjs, as D-SINK-142's tables are
 // from model/sources.mjs: they are not Model's.
@@ -5733,6 +5734,16 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   checkCall("D-SINK-137 (free-text fold, T8): Model.redactionMayChange is a superset of change: where it says false, Model.redactUrls returns the text", function () {
     return texts().concat(rowTexts()).filter(function (t) { return !Model.redactionMayChange(t) && Model.redactUrls(t) !== t }).slice(0, 6)
   }, [])
+  // J305 (2026-12-22, the settle of the review): tests/Model.spec.qml runs
+  // the whole fixture in Qt's engine from tests/fixtures/free-text-fold.js,
+  // which scripts/gen-free-text-cases.mjs writes from the JSON. The join is a
+  // call: the generator's --check finds the file exactly as it would write
+  // it, so an edit of either file alone is red here.
+  checkCall("D-SINK-137 (free-text fold, J305): scripts/gen-free-text-cases.mjs --check finds tests/fixtures/free-text-fold.js exactly as it writes it from the fixture (regenerate it with node scripts/gen-free-text-cases.mjs)", function () {
+    const run = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "gen-free-text-cases.mjs"), "--check"],
+      { encoding: "utf8", timeout: 120000 })
+    return [run.status, String(run.stdout).trim().split("\n").slice(0, 4)]
+  }, [0, ["gen-free-text-cases: no difference"]])
 })()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----

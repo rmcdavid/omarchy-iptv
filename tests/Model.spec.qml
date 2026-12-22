@@ -5,6 +5,7 @@ import "fixtures/chno-cases.js" as ChnoCases
 import "fixtures/pip-cases.js" as PipCases
 import "fixtures/form-edit.js" as FormEdit
 import "fixtures/state-repair-text.js" as StateRepairText
+import "fixtures/free-text-fold.js" as FreeTextFold
 import "fixtures/notify-hosts/cases.js" as NotifyHosts
 import "fixtures/notify-hosts/4.6.0/Store.js" as HostStore
 import "fixtures/notify-hosts/4.0.6/nonascii/NotificationLogic.js" as HostLogic406
@@ -1423,45 +1424,37 @@ TestCase {
   // on two of its maps. Each text is built from its code units.
   function test_freeTextFoldInV4() {
     function c(code) { return String.fromCharCode(code) }
-    var rows = [
-      // row 1, D-SINK-137
-      ["qqqqqq:zzzzzz%40cdn.test", "err [host withheld] end"],
-      // row 15, D-SINK-143
-      ["qqqqqq" + c(0xff1a) + "zzzzzz@cdn.test", "err [host withheld] end"],
-      // row 18, D-SINK-147
-      ["http:" + c(0x2afd) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
-      // row 42, D-SINK-143
-      ["qqqqqq" + c(0xd807) + c(0xddd9) + "zzzzzz@cdn.test", "err [host withheld] end"],
-      // row 48, D-SINK-147
-      ["http:" + c(0xd834) + c(0xde3a) + c(0xd834) + c(0xde3a) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
-      // row 49, D-SINK-147
-      ["http:" + c(0x30ce) + c(0x30ce) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
-      // row 50, control
-      ["http:" + c(0x30ce) + c(0x30ce) + c(0x4f8b) + c(0x3048), "err http:" + c(0x30ce) + c(0x30ce) + c(0x4f8b) + c(0x3048) + " end"],
-      // row 54, D-SINK-139
-      ["http://qqqqqq" + c(0x2215) + "zzzzzz%2540cdn.test/a", "err [host withheld] end"],
-      // row 58, D-SINK-147
-      ["http" + c(0xe9) + c(0x2afd) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
-      // row 75, D-SINK-139
-      ["http://qqqqqq" + c(0x2215) + "zzzzzz%EF%BC%A0cdn.test/a.m3u", "err [host withheld] end"],
-      // row 84, twin
-      [c(0x30d7) + c(0x30ed) + c(0x91ce) + c(0x7403) + c(0x300c) + c(0x5de8) + c(0x4eba) + c(0xd7) + c(0x962a) + c(0x795e) + c(0x300d) + "18" + c(0xff1a) + "00@" + c(0x6771) + c(0x4eac) + c(0x30c9) + c(0x30fc) + c(0x30e0) + c(0x3000) + c(0x89e3) + c(0x8aac) + c(0xff1a) + c(0x5c71) + c(0x7530), "err " + c(0x30d7) + c(0x30ed) + c(0x91ce) + c(0x7403) + c(0x300c) + c(0x5de8) + c(0x4eba) + c(0xd7) + c(0x962a) + c(0x795e) + c(0x300d) + "[host withheld] end"]
-    ]
-    for (var i = 0; i < rows.length; i++)
-      compare(Model.redactUrls("err " + rows[i][0] + " end"), rows[i][1], "redactUrls " + i)
-    var maps = [
-      ["x" + c(0x2afd) + "y", "x//y", [0, 1, 1, 2, 3], [1, 2, 2, 3]],
-      ["q" + c(0x2afb) + "r&#64;s", "q///r@s", [0, 1, 1, 1, 2, 3, 8, 9], [1, 2, 2, 2, 3, 8, 9]]
-    ]
+    // J305 (2026-12-22, the settle of the review): every row, map and escape
+    // of tests/fixtures/free-text-fold.json, from the script
+    // scripts/gen-free-text-cases.mjs writes of it (node holds the two
+    // equal), where this held eleven rows and two maps by hand.
+    var rows = FreeTextFold.ROWS, maps = FreeTextFold.MAPS, escapes = FreeTextFold.ESCAPES
+    verify(rows.length > 150 && rows[rows.length - 1].row === rows.length, "the rows are whole")
+    verify(maps.length === 6 && escapes.length === 44, "the maps and escapes are whole")
+    var bad = [], cells = 0
+    function same(got, want, what) {
+      cells++
+      if (got !== want && bad.length < 6) bad.push(what + ": " + JSON.stringify(got) + " != " + JSON.stringify(want))
+    }
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i]
+      if (r.js.redactUrls !== undefined) same(Model.redactUrls("err " + r.text + " end"), r.js.redactUrls, "row " + r.row + " redactUrls")
+      if (r.js.shownText !== undefined) same(Model.shownText("x " + r.text), r.js.shownText, "row " + r.row + " shownText")
+      if (r.js.labelSinkText !== undefined) same(Model.labelSinkText(r.text), r.js.labelSinkText, "row " + r.row + " labelSinkText")
+    }
     for (var k = 0; k < maps.length; k++) {
-      var f = Model.freeTextFold(maps[k][0])
-      compare(f.folded, maps[k][1], "folded " + k)
+      var f = Model.freeTextFold(maps[k].text)
+      same(f.folded, maps[k].folded, "map " + k + " folded")
       var starts = [], ends = []
       for (var j = 0; j <= f.folded.length; j++) starts.push(Model.foldMapStart(f.edits, j))
       for (j = 1; j <= f.folded.length; j++) ends.push(Model.foldMapEnd(f.edits, j))
-      compare(starts, maps[k][2], "start " + k)
-      compare(ends, maps[k][3], "end " + k)
+      same(JSON.stringify(starts), JSON.stringify(maps[k].start), "map " + k + " start")
+      same(JSON.stringify(ends), JSON.stringify(maps[k].end), "map " + k + " end")
     }
+    for (var e = 0; e < escapes.length; e++)
+      same(Model.freeTextFold(escapes[e][0]).folded, escapes[e][1] === null ? escapes[e][0] : escapes[e][1], "escape " + e)
+    compare(bad.join(" | "), "", "the fixture in V4")
+    verify(cells > 350, "every cell was asked")
     compare(Model.redactionMayChange("qqqqqq:zzzzzz%40cdn.test"), true)
     compare(Model.redactionMayChange("Sports" + c(0xff1a) + "News@x"), true)
     compare(Model.redactionMayChange("Sports" + c(0xff1a) + "News"), false)
