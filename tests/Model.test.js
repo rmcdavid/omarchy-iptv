@@ -6461,6 +6461,18 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   checkCall("D-SINK-100: parseState places a derived label against every typed label wherever it is listed, over the fixture's stored lists",
     () => F.states.map(c => M.parseState(JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], sources: c.sources })).sources.map(s => s.label)),
     F.states.map(c => c.labels))
+  // F-GATE-43 (2026-12-21; the lead's call J283 under the owner's standing
+  // authority of 2026-11-09): the file is what its generator writes from this
+  // model, so an edit to the model cannot leave it behind and the file moves
+  // only through scripts/gen-label-readings.mjs. Red on 5822e0bf, which held
+  // no generator; red with the free-text fold's file over 5822e0bf's model
+  // (vector 166 and sweep chunk 43).
+  checkCall("F-GATE-43: scripts/gen-label-readings.mjs --check finds no difference between label-readings.json and the model's answers",
+    () => {
+      const run = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "gen-label-readings.mjs"), "--check"],
+        { encoding: "utf8", timeout: 120000 })
+      return [run.status, String(run.stdout).trim().split("\n").slice(0, 4)]
+    }, [0, ["gen-label-readings: no difference"]])
   checkCall("D-SINK-100: addSource -- a typed credential address and then a derived label on its host read `cdn.test` and `cdn.test 2`, in either order of the reading",
     () => {
       const a = M.addSource(M.emptyState(), { playlistUrl: "http://cdn.test/b.m3u", label: "http://qqqqqq:zzzzzz@cdn.test/a.m3u", origin: "cli" }, 100)
