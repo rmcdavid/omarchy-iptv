@@ -94,14 +94,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 116)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 127)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 62)
+        self.assertEqual(len(named), 65)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []

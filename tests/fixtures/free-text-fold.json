@@ -1972,6 +1972,160 @@
     "shownText": "x [host withheld]",
     "labelSinkText": "[host withheld]"
    }
+  },
+  {
+   "row": 116,
+   "id": "D-SINK-150",
+   "why": "residual (a), J312: `.` before U+0903, a colon look-alike the label table holds as mode 2, is outside its context, so the credential prints (red on MW3, the strict colons off)",
+   "text": "qqqqqq.\u0903zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq.\u0903zzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq.\u0903zzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq.\u0903zzzzzz@cdn.test end",
+    "shownText": "x qqqqqq.\u0903zzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 117,
+   "id": "D-SINK-150",
+   "why": "residual (a), J312: `.` before U+0A83, a colon look-alike the label table holds as mode 2, is outside its context, so the credential prints (red on MW3, the strict colons off)",
+   "text": "qqqqqq.\u0a83zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq.\u0a83zzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq.\u0a83zzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq.\u0a83zzzzzz@cdn.test end",
+    "shownText": "x qqqqqq.\u0a83zzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 118,
+   "id": "D-SINK-150",
+   "why": "residual (a), J312: `-` before U+0903, a colon look-alike the label table holds as mode 2, is outside its context, so the credential prints (red on MW3, the strict colons off)",
+   "text": "qqqqqq-\u0903zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq-\u0903zzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq-\u0903zzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq-\u0903zzzzzz@cdn.test end",
+    "shownText": "x qqqqqq-\u0903zzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 119,
+   "id": "D-SINK-150",
+   "why": "residual (a), J312: `-` before U+0A83, a colon look-alike the label table holds as mode 2, is outside its context, so the credential prints (red on MW3, the strict colons off)",
+   "text": "qqqqqq-\u0a83zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq-\u0a83zzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq-\u0a83zzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq-\u0a83zzzzzz@cdn.test end",
+    "shownText": "x qqqqqq-\u0a83zzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 120,
+   "id": "D-SINK-150",
+   "why": "residual (a), J312: `_` before U+0903, a colon look-alike the label table holds as mode 2, is outside its context, so the credential prints (red on MW3, the strict colons off)",
+   "text": "qqqqqq_\u0903zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq_\u0903zzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq_\u0903zzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq_\u0903zzzzzz@cdn.test end",
+    "shownText": "x qqqqqq_\u0903zzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 121,
+   "id": "D-SINK-150",
+   "why": "residual (a), J312: `_` before U+0A83, a colon look-alike the label table holds as mode 2, is outside its context, so the credential prints (red on MW3, the strict colons off)",
+   "text": "qqqqqq_\u0a83zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq_\u0a83zzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq_\u0a83zzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq_\u0a83zzzzzz@cdn.test end",
+    "shownText": "x qqqqqq_\u0a83zzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 122,
+   "id": "D-SINK-143",
+   "why": "J312: a hex entity of the fullwidth colon before a division slash fails its context and is read as the code point, which the mark reader takes for a colon (red on MK, where it kept its spelling)",
+   "text": "http&#xFF1A;\u2215\u2215cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 123,
+   "id": "D-SINK-143",
+   "why": "J312: a decimal entity of the fullwidth colon before a division slash, read as the code point (red on MK)",
+   "text": "http&#65306;\u2215\u2215cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 124,
+   "id": "D-SINK-137",
+   "why": "J312: a hex entity of the fullwidth at before `//` fails its context and is read as the code point, which the mark reader takes for a colon (red on MK)",
+   "text": "http&#xFF20;//cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 125,
+   "id": "D-SINK-150",
+   "why": "residual (e), J312: the entity's letters join S's scheme, F's URL starts inside S's, and the whole URL is withheld, the host S printed included (red on MA)",
+   "text": "&#x3ahttp://cdn.test/a",
+   "py": {
+    "redact_urls": "err &#[host withheld] end",
+    "shown_text": "x &#[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err &#[host withheld] end",
+    "shownText": "x &#[host withheld]"
+   }
+  },
+  {
+   "row": 126,
+   "id": "D-SINK-150",
+   "why": "residual (e), J312: the same inside a line",
+   "text": "see &#x3ahttp://cdn.test/live/1.ts now",
+   "py": {
+    "redact_urls": "err see &#[host withheld] now end",
+    "shown_text": "x see &#[host withheld] now"
+   },
+   "js": {
+    "redactUrls": "err see &#[host withheld] now end",
+    "shownText": "x see &#[host withheld] now"
+   }
   }
  ],
  "maps": [
