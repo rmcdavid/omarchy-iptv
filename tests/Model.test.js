@@ -5596,7 +5596,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     return fold.rows.map(function (r) { return "err " + r.text + " end" }).concat(fold.rows.map(function (r) { return "x " + r.text }))
   }
   // T1.
-  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 88 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
+  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 92 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
     const bytes = fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"))
     const markers = ["qqqqq", "zzzzz", "usertoken", "passtoken", "12:34"]
     const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148"]
@@ -5606,9 +5606,9 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       return !markers.some(function (m) { return r.text.indexOf(m) !== -1 })
         || cells.some(function (c) { return markers.some(function (m) { return c.indexOf(m) !== -1 }) })
     }).map(function (r) { return r.row })
-    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 88 }, function (_, i) { return i + 1 }).join(),
+    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 92 }, function (_, i) { return i + 1 }).join(),
       fold.class.length, fold.escapes.length, fold.maps.length, fold.superset.alphabetCount === fold.superset.alphabet.length, named.length, bad]
-  }, [true, true, true, 31, 44, 6, true, 48, []])
+  }, [true, true, true, 31, 44, 6, true, 50, []])
   // T2.
   checkCall("D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147, D-SINK-148 (free-text fold, T2): every row reads as the fixture says through Model.redactUrls and Model.shownText", function () {
     const bad = []

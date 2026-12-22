@@ -852,6 +852,7 @@
         "urlList",
         "redactionCanChange",
         "freeTextAlikeFold",
+        "freeEntityDigits",
         "freeEscapeValue",
         "freeColonContext",
         "freeTextFold",

@@ -1228,12 +1228,24 @@ function freeTextAlikeFold(code) {
   return null
 }
 
+// The digits of a numeric entity from `at`, its leading zeros stripped (J294,
+// 2026-12-22, the settle of the free-text round's review; the lead's call
+// under the owner's standing authority of 2026-11-09): parseInt reads any
+// number of them, and the helper's int() refuses a base-10 run past 4,300
+// digits, so both mirrors strip them and read the same digits. What is left
+// is one of the values FREE_ESCAPE_RE lists.
+function freeEntityDigits(p, at) {
+  var k = at
+  while (k < p.length - 1 && p.charCodeAt(k) === 0x30) k++
+  return p.substring(k)
+}
+
 // The one character an escape FREE_ESCAPE_RE matches spells.
 function freeEscapeValue(piece) {
   var p = piece.toLowerCase()
   if (p.charAt(p.length - 1) === ";") p = p.substring(0, p.length - 1)
-  if (p.substring(0, 3) === "&#x") return String.fromCodePoint(parseInt(p.substring(3), 16))
-  if (p.substring(0, 2) === "&#") return String.fromCodePoint(parseInt(p.substring(2), 10))
+  if (p.substring(0, 3) === "&#x") return String.fromCodePoint(parseInt(freeEntityDigits(p, 3), 16))
+  if (p.substring(0, 2) === "&#") return String.fromCodePoint(parseInt(freeEntityDigits(p, 2), 10))
   if (p.charAt(0) === "%") return String.fromCharCode(parseInt(p.substring(1), 16))
   if (p === "\x5c/") return "/"
   if (p.substring(0, 2) === "\x5cu") return String.fromCharCode(parseInt(p.substring(2), 16))
@@ -2096,12 +2108,12 @@ export {
   AT_READING_RE, isSlashAlikeCode, slashAlikeCut, isUrlSlashCode,
   isCrossableCode, isUrlFillerCode, isMarkStandInCode, nextUrlSlash,
   wideCount, urlSchemeStart, urlFrom, urlAt, urlList, redactionCanChange,
-  freeTextAlikeFold, freeEscapeValue, freeColonContext, freeTextFold,
-  foldEditAt, foldMapStart, foldMapEnd, freeTextMayAdd, redactionMayChange,
-  lastUrlBefore, urlHolding, eligibleColon, SPACELESS_RANGES, isSpacelessCode,
-  countedEnds, tokenCredential, NAMED_SCHEMES, OPENING_CHARS,
-  unnamedSchemeCredential, credentialSpans, redactTokens, urlAlreadyWithheld,
-  urlShownEnd, atReading, printingHostParts, urlShown, redactUrls, atOrBefore,
-  redactTwo, redactOne, scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode,
-  shownText
+  freeTextAlikeFold, freeEntityDigits, freeEscapeValue, freeColonContext,
+  freeTextFold, foldEditAt, foldMapStart, foldMapEnd, freeTextMayAdd,
+  redactionMayChange, lastUrlBefore, urlHolding, eligibleColon,
+  SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
+  NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
+  redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
+  urlShown, redactUrls, atOrBefore, redactTwo, redactOne, scrubUrls, sinkText,
+  SHOWN_STAND_IN, isControlCode, shownText
 }

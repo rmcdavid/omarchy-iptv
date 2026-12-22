@@ -88,14 +88,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 89)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 93)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 48)
+        self.assertEqual(len(named), 50)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []
@@ -118,6 +118,22 @@ class RowsTest(unittest.TestCase):
             if "shown_text" in want and helper.shown_text("x " + r["text"]) != want["shown_text"]:
                 bad.append((r["row"], "shown_text", ascii(helper.shown_text("x " + r["text"]))))
         self.assertEqual(bad, [])
+
+    def test_every_reader_answers_a_zero_run_past_the_digit_limit(self):
+        """J294 (2026-12-22, the settle of the review): a numeric entity's
+        zeros are stripped before it is read, so 5,000 of them, past
+        CPython's 4,300-digit limit on a base-10 conversion, raise out of
+        no free-text reader, a track title's among them; red on 879160a5,
+        where each of the decimal texts raised ValueError."""
+        zeros = "0" * 5000
+        got = []
+        for text in ("Audio &#" + zeros + "64; main", "Audio &#x" + zeros + "40; main",
+                     "qqqqqq:zzzzzz&#" + zeros + "64;cdn.test"):
+            row = {"id": 1, "type": "audio", "title": text}
+            got.append((helper.redact_urls(text) == text, helper.shown_text(text) == text,
+                        helper.redact_tokens(text) == text, helper.label_sink_text(text) == text,
+                        helper.track_text(text, 256) == text[:256], len(helper.track_rows([row]))))
+        self.assertEqual(got, [(True, True, True, True, True, 1)] * 2 + [(False, False, False, False, False, 1)])
 
     def test_redact_tokens_withholds_the_folds_tokens(self):
         """J282: redact_tokens reads the fold too, as redact_urls does."""

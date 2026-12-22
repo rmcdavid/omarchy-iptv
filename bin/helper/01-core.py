@@ -1163,12 +1163,21 @@ _FREE_SLASH_ESCAPE = re.compile(r"%2[Ff]|\x5cu002[Ff]|\x5c/|&sol;")
 
 
 def _free_escape_value(piece: str) -> str:
-    """The one character an escape _FREE_ESCAPE matches spells."""
+    """The one character an escape _FREE_ESCAPE matches spells.
+
+    J294 (2026-12-22, the settle of the free-text round's review; the
+    lead's call under the owner's standing authority of 2026-11-09): a
+    numeric entity's leading zeros are stripped before it is read. The
+    escape takes any number of them, and CPython refuses a base-10
+    conversion of more than 4,300 digits (int_max_str_digits, which -I
+    keeps), so `&#` and 4,299 zeros before `64;` raised out of every
+    free-text reader. What is left is one of the values _FREE_ESCAPE
+    lists, as _label_code_point trims the label reader's."""
     p = piece.lower().rstrip(";")
     if p.startswith("&#x"):
-        return chr(int(p[3:], 16))
+        return chr(int(p[3:].lstrip("0") or "0", 16))
     if p.startswith("&#"):
-        return chr(int(p[2:], 10))
+        return chr(int(p[2:].lstrip("0") or "0", 10))
     if p.startswith("%"):
         return chr(int(p[1:], 16))
     if p == "\x5c/":
