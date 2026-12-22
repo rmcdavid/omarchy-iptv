@@ -1354,8 +1354,11 @@ validators to the same answers.]**
    slash look-alike before an encoded or entity `@` prints its user name
    too, the cut at the look-alike leaving a bare name the reader accepts
    (D-SINK-139, open, older than D-SINK-133; J177) [2026-12-22: fixed on
-   dev by the free-text round's printed-host union, J275; the bracket at
-   the end of this section]. D-SINK-35's accepted
+   dev by the free-text round's printed-host union, J275, for the at-sign
+   spellings that union names; after a slash look-alike an escape built
+   from an encoded `&` or `%` still prints the user name, never the
+   password (J298, D-SINK-150 (c)); the bracket at the end of this
+   section]. D-SINK-35's accepted
    class is unchanged: it validates, is fetched there, and is named. No
    fast path stands in front of the reading (J148).]
    The sink path is pinned as well as the function: the helper's player
@@ -1610,7 +1613,8 @@ by the helper for a syntactic reason; the helper keeps the runtime refusals
 **[2026-12-22, D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and
 D-SINK-148 (the free-text round, on dev, unreleased; the lead's calls J271
 to J293 under the owner's standing authority of 2026-11-09, taken
-2026-12-21): the free-text redactors read every text twice.]** The text as
+2026-12-21, and the settle's J294 to J315, 2026-12-22): the free-text
+redactors read every text twice.]** The text as
 written (S) is read exactly as the brackets above say. Beside it the
 redactors read its fold (F): the text with its `/`, `:` and `@` decoded
 once from their escaped spellings and folded from look-alikes, by
@@ -1623,8 +1627,11 @@ and are not changed (J271, J279).
    - **The class (J272).** 31 code points, `FREE_TEXT_ALIKES` in both
      mirrors, each with its fold: U+02D0, U+02F8, U+0589, U+05C3, U+0703,
      U+0704, U+0903, U+0A83, U+16EC, U+1803, U+1809, U+205A, U+2236, U+A4FD,
-     U+A789, U+FE13, U+FE30, U+FE55, U+FF1A and U+11DD9 read as `:`, and
-     U+2A74 as `::=`; U+FE6B and U+FF20 as `@`; U+29F6, U+2CC6, U+2CC7 and
+     U+A789, U+FE13, U+FE30, U+FE55, U+FF1A, U+11DD9 and U+2A74 read as
+     `:` (U+2A74 is the one entry that is not its source's fold: the label
+     table folds it to `::=`, whose `=` ended a URL's mark before slashes
+     the fold decodes, so `http<U+2A74>%2F%2F...` printed whole; J295);
+     U+FE6B and U+FF20 as `@`; U+29F6, U+2CC6, U+2CC7 and
      U+1D23A as `/`, U+2AFD as `//` and U+2AFB as `///`; U+30CE and U+4E3F
      as `/`. It is the label reader's table's entries
      (`LABEL_DELIMITER_ALIKES`, D-SINK-140) whose fold holds `/` or `:`, and
@@ -1633,16 +1640,20 @@ and are not changed (J271, J279).
      the suites recompute it from both engines' Unicode data.
    - **The escapes (J273), decoded once.** `%2F`, `%3A` and `%40`; `&#47`,
      `&#58` and `&#64` and their hex forms `&#x2F`, `&#x3A` and `&#x40`
-     (`x` or `X`), with any leading zeros and an optional `;`, not followed
-     by another digit of their base; the backslash-u spelling of 002F,
+     (`x` or `X`), with any leading zeros (stripped before the value is
+     read, in both mirrors, so no run of them is too long to read; J294)
+     and an optional `;`, not followed by another digit of their base; the backslash-u spelling of 002F,
      003A and 0040; `&sol;`, `&colon;` and `&commat;`; JSON's escaped
      solidus, a backslash before `/`; and a numeric entity by the same
      rules whose value is a code point of the class other than U+30CE and
      U+4E3F, or one of the eleven one-slash look-alikes, which decodes to
      that code point and then folds by its rule. Not decoded: an escape
      inside an escape (`%2540`, `&amp;#64;`), the backslash-x spelling,
-     `%u0040`, a look-alike in percent-encoded UTF-8 and a named entity of
-     a look-alike (`&frasl;`). The label reader decodes more (every numeric
+     `%u0040`, a look-alike in percent-encoded UTF-8, a named entity of a
+     look-alike (`&frasl;`), and the octal, braced and capital-U backslash
+     spellings (a backslash and three octal digits; the backslash-u
+     spelling with its digits in braces; a backslash, a capital U and four
+     or eight digits; J298). The label reader decodes more (every numeric
      entity, then its fold); this fold decodes only the three delimiters
      and the look-alikes named here.
    - **The contexts (J274), read on S.** A colon look-alike folds when the
@@ -1652,12 +1663,17 @@ and are not changed (J271, J279).
      look-alike of the class. An at look-alike folds before an ASCII
      letter, a digit or `[`. U+29F6, U+2CC6, U+2CC7, U+1D23A, U+2AFD and
      U+2AFB fold anywhere; U+30CE and U+4E3F only in a run that holds an
-     ASCII letter or digit, the run of D-SINK-142's one definition. An
-     entity of a look-alike takes the look-alike's context at the entity's
-     own start and end.
+     ASCII letter or digit, the run of D-SINK-142's one definition, and
+     only when printable ASCII stands directly before or after their group
+     (J296: a spaceless Japanese line is one run, and titles holding two of
+     them after an ASCII word had been withheld whole). An entity of a
+     look-alike takes the look-alike's context at the entity's own start
+     and end. Each context is one code point wide (J299): an invisible
+     code point between a look-alike and the character its context needs
+     leaves it unfolded.
    - **The printed host (J275).** It is asked of the run as written and of
-     the run's at reading -- `@` in every spelling: `%` with any number of
-     `25` pairs then `40`, `&` with any number of `amp;` then the decimal or
+     the run's at reading -- `@` in the spellings its alternation names:
+     `%` with any number of `25` pairs then `40`, `&` with any number of `amp;` then the decimal or
      hex entity of 64, U+FF20 or U+FE6B (not followed by another digit of
      its base), the backslash-u spelling of `@` (braced too), its
      backslash-x and octal backslash spellings, `%u0040`, `&commat;`, U+FF20
@@ -1665,7 +1681,12 @@ and are not changed (J271, J279).
      case-blind -- and prints only when both print the same host; otherwise
      the run is withheld. The at reading only withholds: its own host is
      never printed. The predicate (`urlHostWithheld`, `host_withheld`) is
-     not changed.
+     not changed. Not taken (J298): an escape built from an encoded `&` or
+     `%` (`&amp;commat;`, `&#38;#64;`, `%26#64;`, `%25%34%30` and the like)
+     and Perl's backslash-x spelling with its digits in braces, so after a
+     slash look-alike they print the user name as the host, as before the
+     round, never the password; the class of escapes of escapes is
+     open-ended, and reading more of it would be a second grammar.
    - **The precheck (J276, J277).** F is read only where
      `free_text_may_add` / `Model.freeTextMayAdd` says it may add: a
      credential needs a colon reading and an at reading; a URL needs a
@@ -1673,23 +1694,40 @@ and are not changed (J271, J279).
      reader takes any stand-in for a mark's colon; a slash reading; and an
      ASCII letter, where a scheme starts. Any `&#` counts as a possible
      reading. `redaction_may_change` / `Model.redactionMayChange`, which
-     `sinkText`, `clean_detail` and `redaction_finds` ask, is the exact
-     `redaction_can_change` or the precheck. A precheck in front of a
+     `sinkText` and `clean_detail` ask, is the exact `redaction_can_change`
+     or the precheck; `redact_urls` and `redactUrls` ask `free_text_may_add`
+     / `Model.freeTextMayAdd` before they read, a text it refuses being read
+     once, and `redaction_finds` asks it after its own reading of the text
+     finds nothing (J310). A precheck in front of a
      second reading is a second copy of its grammar, so the suites hold it
      to the fold by a seeded generation in both mirrors.
    - **What prints.** A withheld span prints `[host withheld]`; a URL only F
      reads prints `scheme://[host withheld]` from the helper when its scheme
      is named, and `[host withheld]` from the model, the mirrors' older
-     difference (J278). An address written with escaped or look-alike
-     slashes is withheld whole, host included, where the plain spelling
-     shows its host (J290). `redact_tokens` and `redactTokens` read F's
-     tokens too (J282).
+     difference (J278). An address whose `//` is written as escapes, or as
+     one code point drawn as two or three slashes, is withheld whole, host
+     included, where the plain spelling shows its host; one written with
+     two one-slash look-alikes, or with a colon look-alike before plain
+     slashes, prints its host as the plain spelling does (J290, narrowed by
+     J306). A text F adds nothing to is finished from S's own reading and
+     spans, never read a third time (J297). `redact_tokens` and
+     `redactTokens` read F's tokens too (J282).
    - **What it leaves printed (D-SINK-150, accepted).** (a) A colon
-     look-alike outside its context, a password that opens with a letter
-     outside ASCII among them; (b) an at look-alike not before an ASCII
-     letter, digit or `[`; (c) the escapes not decoded, though after a
-     slash look-alike or a `/` the printed host's at reading takes every
-     at-sign spelling among them; (d) one U+29F6, which prints as its twin
+     look-alike outside its context -- after a character that is not an
+     ASCII letter, digit, `.`, `_` or `-` (for U+0903 and U+0A83 a letter
+     or digit only), or before `@` or a character that is neither
+     printable ASCII nor a colon look-alike (J311) -- a password that opens
+     with a letter outside ASCII among them; an invisible code point
+     beside it (J299); a third colon look-alike in a row, where the two left
+     unfolded are wide (U+FF1A, U+11DD9) and make two spaceless code points
+     in the password, which D-SINK-96's cap reads as no credential (J299);
+     and a slash letter with no printable ASCII beside its group (J296);
+     (b) an at look-alike not before an ASCII letter, digit or `[`, an
+     invisible code point after it included (J299); (c) the escapes not
+     decoded, though after a slash look-alike, or a dotless name and a
+     `/`, the printed host's at reading takes those its alternation names,
+     and an escape built from an encoded `&` or `%` still prints the user
+     name (J298); (d) one U+29F6, which prints as its twin
      `http:/host` does; (e) `&#x3a` before a scheme, which withholds a host
      the text as written printed -- more withheld, never less; and a control
      between a look-alike and its context, or inside an escape, where a
@@ -1698,12 +1736,15 @@ and are not changed (J271, J279).
      (D-SINK-149), and so does a `t:` id's credential test, whose widening
      deletes stored ids and waits for the owner (D-SINK-151).
    - **Held by** `tests/fixtures/free-text-fold.json`, one fixture for both
-     mirrors and a sample in Qt's engine: the class, the escapes, its rows
+     mirrors and, through `tests/fixtures/free-text-fold.js`, which
+     `scripts/gen-free-text-cases.mjs` writes from it, for Qt's engine, every
+     row, map and escape (J305): the class, the escapes, its rows
      (each id's rows, the residuals, the contexts, the twins, the controls
      and the five rows of `_redact_two`'s steps), the offset maps and a
      seeded superset whose texts both mirrors draw alike (its digest and
      its count of texts the fold changes asserted equal). The measurements
      are QA-RESULTS "The free-text round: encoded and look-alike delimiters
+     (2026-12-22)" and its "The review of the free-text round, settled
      (2026-12-22)".
 
 ### 3.2 Keys and labels

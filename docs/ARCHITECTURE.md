@@ -1058,7 +1058,7 @@ sinks, where 0.18.0 leaked 1,142,679. The reading, its costs and its
 eighteen stated residuals are in `ARCHITECTURE-SOURCES.md` 3.1.]**
 **[2026-12-22, D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and
 D-SINK-148 (the free-text round, on dev, unreleased; the lead's calls J271
-to J293 under the owner's standing authority of 2026-11-09): the free text
+to J315 under the owner's standing authority of 2026-11-09): the free text
 is read twice, as written and with its `/`, `:` and `@` decoded once from
 their escaped spellings and folded from 31 look-alikes in their contexts,
 and the redactors withhold only what the second reading adds, mapped back
@@ -1066,7 +1066,8 @@ to the text's own offsets, and print nothing of it; a printed host prints
 only when the run's at-sign reading names the same host. The rule, its
 class, its contexts and what it leaves printed (D-SINK-150) are in
 `ARCHITECTURE-SOURCES.md` 3.1, and `tests/fixtures/free-text-fold.json`
-holds both mirrors and Qt's engine to it.]**
+holds both mirrors and, every row since the settle (J305, through a
+generated script), Qt's engine to it.]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is
