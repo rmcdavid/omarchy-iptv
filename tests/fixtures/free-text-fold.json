@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), rows 1-62 the spec's (row 54 moved by J275) and 63 on the calls'; `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both.",
+ "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), and a row may carry a Sources label's reading of its bare text too, `label_sink_text` / `labelSinkText` (J296; row 113 carries label cells only), rows 1-62 the spec's (row 54 moved by J275), 63-88 the build's calls' and 89 on the settle's (J294 to J297, J312); `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both.",
  "credentialsAreFake": true,
  "class": [
   [
@@ -1735,6 +1735,243 @@
     "redactUrls": "err cdn.test end",
     "shownText": "x cdn.test"
    }
+  },
+  {
+   "row": 101,
+   "id": "control",
+   "why": "J296: a programme title, `NHK`, the particle `no` and a katakana word holding U+30CE twice prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d",
+   "py": {
+    "redact_urls": "err NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d end",
+    "shown_text": "x NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d",
+    "label_sink_text": "NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d"
+   },
+   "js": {
+    "redactUrls": "err NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d end",
+    "shownText": "x NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d",
+    "labelSinkText": "NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d"
+   }
+  },
+  {
+   "row": 102,
+   "id": "control",
+   "why": "J296: `EDM`, the particle `de` and a katakana word holding U+30CE twice prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "EDM\u3067\u30ce\u30ea\u30ce\u30ea",
+   "py": {
+    "redact_urls": "err EDM\u3067\u30ce\u30ea\u30ce\u30ea end",
+    "shown_text": "x EDM\u3067\u30ce\u30ea\u30ce\u30ea",
+    "label_sink_text": "EDM\u3067\u30ce\u30ea\u30ce\u30ea"
+   },
+   "js": {
+    "redactUrls": "err EDM\u3067\u30ce\u30ea\u30ce\u30ea end",
+    "shownText": "x EDM\u3067\u30ce\u30ea\u30ce\u30ea",
+    "labelSinkText": "EDM\u3067\u30ce\u30ea\u30ce\u30ea"
+   }
+  },
+  {
+   "row": 103,
+   "id": "control",
+   "why": "J296: `4K`, the particle `de` and a katakana word holding U+30CE twice, then kanji prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2",
+   "py": {
+    "redact_urls": "err 4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2 end",
+    "shown_text": "x 4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2",
+    "label_sink_text": "4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2"
+   },
+   "js": {
+    "redactUrls": "err 4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2 end",
+    "shownText": "x 4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2",
+    "labelSinkText": "4K\u3067\u30ce\u30ed\u30ce\u30ed\u904b\u8ee2"
+   }
+  },
+  {
+   "row": 104,
+   "id": "control",
+   "why": "J296: `J-POP`, the particle `de`, a katakana word holding U+30CE twice and a fullwidth `!` prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01",
+   "py": {
+    "redact_urls": "err J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01 end",
+    "shown_text": "x J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01",
+    "label_sink_text": "J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01"
+   },
+   "js": {
+    "redactUrls": "err J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01 end",
+    "shownText": "x J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01",
+    "labelSinkText": "J-POP\u3067\u30ce\u30ea\u30ce\u30ea\uff01"
+   }
+  },
+  {
+   "row": 105,
+   "id": "control",
+   "why": "J296: `BS`, a fullwidth colon and a katakana word holding U+30CE twice prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "BS\uff1a\u30ce\u30f3\u30ce\u30f3",
+   "py": {
+    "redact_urls": "err BS\uff1a\u30ce\u30f3\u30ce\u30f3 end",
+    "shown_text": "x BS\uff1a\u30ce\u30f3\u30ce\u30f3",
+    "label_sink_text": "BS\uff1a\u30ce\u30f3\u30ce\u30f3"
+   },
+   "js": {
+    "redactUrls": "err BS\uff1a\u30ce\u30f3\u30ce\u30f3 end",
+    "shownText": "x BS\uff1a\u30ce\u30f3\u30ce\u30f3",
+    "labelSinkText": "BS\uff1a\u30ce\u30f3\u30ce\u30f3"
+   }
+  },
+  {
+   "row": 106,
+   "id": "control",
+   "why": "J296: kanji, a fullwidth colon, `DJ KOO`, the particle `no` and a katakana word holding U+30CE twice prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "\u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0",
+   "py": {
+    "redact_urls": "err \u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0 end",
+    "shown_text": "x \u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0",
+    "label_sink_text": "\u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0"
+   },
+   "js": {
+    "redactUrls": "err \u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0 end",
+    "shownText": "x \u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0",
+    "labelSinkText": "\u51fa\u6f14\uff1aDJ KOO\u306e\u30ce\u30ea\u30ce\u30ea\u30bf\u30a4\u30e0"
+   }
+  },
+  {
+   "row": 107,
+   "id": "control",
+   "why": "J296: `NHK`, the particle `no` and two U+30CE together prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "NHK\u306e\u30ce\u30ce\u3055\u3093",
+   "py": {
+    "redact_urls": "err NHK\u306e\u30ce\u30ce\u3055\u3093 end",
+    "shown_text": "x NHK\u306e\u30ce\u30ce\u3055\u3093",
+    "label_sink_text": "NHK\u306e\u30ce\u30ce\u3055\u3093"
+   },
+   "js": {
+    "redactUrls": "err NHK\u306e\u30ce\u30ce\u3055\u3093 end",
+    "shownText": "x NHK\u306e\u30ce\u30ce\u3055\u3093",
+    "labelSinkText": "NHK\u306e\u30ce\u30ce\u3055\u3093"
+   }
+  },
+  {
+   "row": 108,
+   "id": "control",
+   "why": "J296: a bracketed `J1`, the particle `no` and a katakana word holding U+30CE twice, then an episode number prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "\u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71",
+   "py": {
+    "redact_urls": "err \u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71 end",
+    "shown_text": "x \u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71",
+    "label_sink_text": "\u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71"
+   },
+   "js": {
+    "redactUrls": "err \u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71 end",
+    "shownText": "x \u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71",
+    "labelSinkText": "\u300cJ1\u306e\u30ce\u30b3\u30ce\u30b3\u300d \u7b2c3\u8a71"
+   }
+  },
+  {
+   "row": 109,
+   "id": "control",
+   "why": "J296: kanji, a fullwidth colon, a bracketed `ABC`, the particle `no` and two U+30CE together prints as written, in the guide and in a label: no printable ASCII stands beside a group of the slash letters",
+   "text": "\u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d",
+   "py": {
+    "redact_urls": "err \u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d end",
+    "shown_text": "x \u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d",
+    "label_sink_text": "\u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d"
+   },
+   "js": {
+    "redactUrls": "err \u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d end",
+    "shownText": "x \u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d",
+    "labelSinkText": "\u5348\u540e\uff1a\u300cABC\u306e\u30ce\u30ce\u300d"
+   }
+  },
+  {
+   "row": 110,
+   "id": "control",
+   "why": "J296: a Sources label, `NHK`, the particle `no` and a katakana word holding U+30CE twice, prints as written",
+   "text": "NHK\u306e\u30ce\u30ea\u30ce\u30ea",
+   "py": {
+    "redact_urls": "err NHK\u306e\u30ce\u30ea\u30ce\u30ea end",
+    "shown_text": "x NHK\u306e\u30ce\u30ea\u30ce\u30ea",
+    "label_sink_text": "NHK\u306e\u30ce\u30ea\u30ce\u30ea"
+   },
+   "js": {
+    "redactUrls": "err NHK\u306e\u30ce\u30ea\u30ce\u30ea end",
+    "shownText": "x NHK\u306e\u30ce\u30ea\u30ce\u30ea",
+    "labelSinkText": "NHK\u306e\u30ce\u30ea\u30ce\u30ea"
+   }
+  },
+  {
+   "row": 111,
+   "id": "D-SINK-147",
+   "why": "J296: a URL whose slashes are U+30CE, printable ASCII beside each group, stays withheld",
+   "text": "http:\u30ce\u30cecdn.test\u30celive\u30ceqqqqqq\u30cezzzzzz\u30ce1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "label_sink_text": "[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "labelSinkText": "[host withheld]"
+   }
+  },
+  {
+   "row": 112,
+   "id": "D-SINK-147",
+   "why": "J296: a URL whose mark is `http:` and two U+30CE, its user and password set off by U+30CE beside ASCII letters, stays withheld",
+   "text": "http:\u30ce\u30cecdn.example.test\u30ceusertoken\u30cepasstoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "label_sink_text": "[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "labelSinkText": "[host withheld]"
+   }
+  },
+  {
+   "row": 113,
+   "id": "D-SINK-147",
+   "why": "J296: a host, user and password set off by U+30CE and no scheme, withheld as a Sources label by the label reader's fold",
+   "text": "cdn.example.test\u30ceusertoken\u30cepasstoken",
+   "py": {
+    "label_sink_text": "[host withheld]"
+   },
+   "js": {
+    "labelSinkText": "[host withheld]"
+   },
+   "note": "label cells only: the guide's reading prints this text as written on 5822e0bf and since, as its fold names no scheme and no credential (D-SINK-150)"
+  },
+  {
+   "row": 114,
+   "id": "D-SINK-147",
+   "why": "J296: a stand-in colon before two U+30CE: printable ASCII after the group alone is enough, so the mark stays read and the URL withheld",
+   "text": "http\uff1a\u30ce\u30cecdn.example.test\u30ceusertoken\u30cepasstoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "label_sink_text": "[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "labelSinkText": "[host withheld]"
+   }
+  },
+  {
+   "row": 115,
+   "id": "D-SINK-147",
+   "why": "J296: `http:` and two U+30CE before a host that opens with a CJK letter: printable ASCII before the group alone is enough, so the URL stays withheld",
+   "text": "http:\u30ce\u30ce\u4f8bcdn.test\u30celive\u30ceqqqqqq\u30cezzzzzz\u30ce1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
+    "label_sink_text": "[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]",
+    "labelSinkText": "[host withheld]"
+   }
   }
  ],
  "maps": [
@@ -1948,6 +2185,6 @@
    "\\/"
   ],
   "sha256": "15acf7962713383521b4aac3267a500f09c6b1ea4054c42dbeda1fd906521118",
-  "foldAdds": 12476
+  "foldAdds": 12388
  }
 }

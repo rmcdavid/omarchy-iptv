@@ -1097,7 +1097,16 @@ _MARK_STAND_IN = re.compile("[^\x00-\x9f" + _SPACE_ABOVE_C1 + SLASH_ALIKE_CHARS 
 #   ASCII other than `@` or another colon look-alike (J274);
 #   an at look-alike before an ASCII letter, a digit or `[`;
 #   U+30CE and U+4E3F in a run holding an ASCII letter or digit (_alike_run,
-#   the label table's mode 2); the other slash look-alikes always.
+#   the label table's mode 2), where the code point directly before or
+#   directly after their group (the U+30CE and U+4E3F that stand together)
+#   is printable ASCII (J296); the other slash look-alikes always.
+# J296 (2026-12-22, the settle of the review; the lead's call under the
+# owner's standing authority of 2026-11-09): a spaceless Japanese line is one
+# run, so `NHK<U+306E><U+30CE><U+30EA><U+30CE><U+30EA>` read as a scheme, a
+# stand-in colon and a slash pair, and whole titles were withheld. A group
+# with printable ASCII beside it is still a slash: `test<U+30CE>user` and
+# `http:<U+30CE><U+30CE>cdn`. A slash letter with none beside its group is a
+# look-alike outside its context (D-SINK-150).
 # One entry is not its source's fold (J295, 2026-12-22, the settle of the
 # review; the lead's call under the owner's standing authority of
 # 2026-11-09): U+2A74 folds to `:`, where the label table folds it to its
@@ -1114,6 +1123,7 @@ FREE_TEXT_ALIKES = {
     0x29F6: "/", 0x2AFB: "///", 0x2AFD: "//", 0x2CC6: "/", 0x2CC7: "/", 0x30CE: "/", 0x4E3F: "/", 0x1D23A: "/",
 }
 FREE_TEXT_RUN_RULE = (0x30CE, 0x4E3F)
+FREE_TEXT_RUN_CHARS = "".join(map(chr, FREE_TEXT_RUN_RULE))
 # The two colon look-alikes the label table holds as mode 2: they keep an
 # ASCII letter or digit before them, since `.` and `-` end their run.
 FREE_TEXT_STRICT_COLONS = (0x0903, 0x0A83)
@@ -1223,6 +1233,7 @@ def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
     edits: list[tuple[int, int, int, int]] = []
     copied = flen = 0
     done, held = -1, False
+    group_end, beside = -1, False
     n = len(text)
     for hit in finder.finditer(text):
         piece, i, j = hit.group(), hit.start(), hit.end()
@@ -1241,7 +1252,14 @@ def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
             elif code in FREE_TEXT_RUN_RULE:
                 if i >= done:
                     done, held = _alike_run(text, i, done)
-                ok = held
+                if i >= group_end:
+                    group_end = j
+                    while group_end < n and text[group_end] in FREE_TEXT_RUN_CHARS:
+                        group_end += 1
+                    before = text[i - 1] if i > 0 else ""
+                    after = text[group_end] if group_end < n else ""
+                    beside = "!" <= before <= "~" or "!" <= after <= "~"
+                ok = held and beside
             else:
                 ok = True
             if ok:

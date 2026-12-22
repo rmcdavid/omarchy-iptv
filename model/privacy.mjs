@@ -981,7 +981,12 @@ var SLASH_ALIKE_RE = new RegExp("[" + String.fromCharCode.apply(null, SLASH_ALIK
 // after an ASCII letter or digit only) and before printable ASCII other than
 // `@` or another colon look-alike (J274); an at look-alike before an ASCII
 // letter, a digit or `[`; U+30CE and U+4E3F in a run holding an ASCII letter
-// or digit (alikeRun); the other slash look-alikes always. One entry is not
+// or digit (alikeRun), where the code unit directly before or directly after
+// their group (the U+30CE and U+4E3F that stand together) is printable ASCII
+// (J296, 2026-12-22, the settle of the review; the lead's call under the
+// owner's standing authority of 2026-11-09: a spaceless Japanese line is one
+// run, so `NHK<U+306E><U+30CE><U+30EA><U+30CE><U+30EA>` read as a URL and
+// whole titles were withheld); the other slash look-alikes always. One entry is not
 // its source's fold (J295, 2026-12-22, the settle of the review; the lead's
 // call under the owner's standing authority of 2026-11-09): U+2A74 folds to
 // `:`, where the label table folds it to `::=`, whose `=` ended F's mark
@@ -1287,6 +1292,8 @@ function freeTextFold(text) {
   var delta = 0
   var done = -1
   var held = false
+  var groupEnd = -1
+  var beside = false
   var folded = s.replace(plain ? FREE_ESCAPE_RE : escapes ? FREE_ANY_RE : FREE_ALIKE_RE, function (piece, at) {
     var j = at + piece.length
     var spelled = piece.charCodeAt(0) < 0x80
@@ -1307,7 +1314,14 @@ function freeTextFold(text) {
           done = run[0]
           held = run[1]
         }
-        ok = held
+        if (at >= groupEnd) {
+          groupEnd = j
+          while (groupEnd < s.length && (s.charCodeAt(groupEnd) === 0x30ce || s.charCodeAt(groupEnd) === 0x4e3f)) groupEnd++
+          var before = at > 0 ? s.charCodeAt(at - 1) : -1
+          var next = groupEnd < s.length ? s.charCodeAt(groupEnd) : -1
+          beside = (before >= 0x21 && before <= 0x7e) || (next >= 0x21 && next <= 0x7e)
+        }
+        ok = held && beside
       }
       if (ok) out = rule
       else if (!spelled) return piece

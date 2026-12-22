@@ -94,14 +94,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 101)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 116)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 57)
+        self.assertEqual(len(named), 62)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []
@@ -123,6 +123,9 @@ class RowsTest(unittest.TestCase):
                 bad.append((r["row"], "redact_urls", ascii(helper.redact_urls("err " + r["text"] + " end"))))
             if "shown_text" in want and helper.shown_text("x " + r["text"]) != want["shown_text"]:
                 bad.append((r["row"], "shown_text", ascii(helper.shown_text("x " + r["text"]))))
+            # J296: a row may carry a Sources label's reading of its text too.
+            if "label_sink_text" in want and helper.label_sink_text(r["text"]) != want["label_sink_text"]:
+                bad.append((r["row"], "label_sink_text", ascii(helper.label_sink_text(r["text"]))))
         self.assertEqual(bad, [])
 
     def test_every_reader_answers_a_zero_run_past_the_digit_limit(self):
