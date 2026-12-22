@@ -65,6 +65,10 @@ def leaks(text):
     return "q" in text or "z" in text
 
 
+# A run of the fake credential's letters, as a sink prints it.
+QZ_RUN = re.compile("[qz]+")
+
+
 def fold_redact(text):
     return helper.redact_urls(helper.fold_space(text))
 
@@ -598,7 +602,8 @@ def split_before_the_fold_reads(text):
     that credential into a space first, so fold-then-redact prints the
     pieces, as it printed them before the fold
     (`News http://cdn.test/get<LF>..p<U+FF20>hp?username=qqqqqq&password=zzzzzz HD`).
-    Fold-then-redact leaks no more than the text's own reading did."""
+    Fold-then-redact leaks no more than the text's own reading did, which
+    the sweep asks of each text this answers for (J302)."""
     return helper.free_text_may_add(text) and leaks(helper._redact_one(text))
 
 
@@ -704,6 +709,13 @@ class MultiInsertTest(unittest.TestCase):
                       "fold beyond plain": folded and not exempt and not split}
             pinned_named["fold"] += folded and exempt
             pinned_split += split
+            # J302 (2026-12-22, the settle of the review): and the exemption's
+            # own claim, that fold-then-redact leaks no more than the text's
+            # own reading: every run of `q` and `z` it prints is one
+            # _redact_one prints. Red on the review's stand-in, fold_space
+            # replaced by the plain fold, on 3 of the 41.
+            checks["split leaks beyond the text's own reading"] = split and not (
+                set(QZ_RUN.findall(fold_redact(text))) <= set(QZ_RUN.findall(helper._redact_one(text))))
             deleting = leaks(helper.player_title_text(text)) or leaks(model_body)
             if deleting and not plain:
                 if credential_holds_a_delimited_run(text):
@@ -721,9 +733,10 @@ class MultiInsertTest(unittest.TestCase):
         self.assertGreater(sum(1 for t in texts if leaks(helper.redact_urls(t))), 1000)
         self.assertGreaterEqual(pinned, len(residual))
         self.assertEqual(pinned_named, {"deleting": len(named), "fold": 2})
-        # D-SINK-149's shapes, reached by the seeds (41 of the 50,007 when it
-        # was pinned, 2026-12-21).
-        self.assertGreaterEqual(pinned_split, 1)
+        # D-SINK-149's shapes, reached by the seeds: exactly 41 of the 50,007
+        # (J302, 2026-12-22, the settle of the review: `>= 1` let the
+        # exemption widen silently).
+        self.assertEqual(pinned_split, 41)
 
 
 if __name__ == "__main__":
