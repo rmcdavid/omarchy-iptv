@@ -1066,9 +1066,14 @@ carry channel ids — most do — are not affected at all.
   shell shows the name (the guide, the bar, notifications, `status`, the
   window title), text that reads like a login (`user:password@host` with
   no scheme, or a word, a colon and later an `@` in the same word, such as
-  `Sports:Live@HD`) is shown as `[host withheld]`, control characters are
-  left out of the window title and notifications, and mpv property
-  expansion is disabled for the window title.
+  `Sports:Live@HD`) is shown as `[host withheld]`, and so is such text
+  when its colon or at sign is written as an escape (`%40`, `&#64;`,
+  `&commat;` and the like) or as a character drawn like one (a fullwidth
+  colon or at sign, a ratio sign), control characters are left out of the
+  window title and notifications, and mpv property expansion is disabled
+  for the window title. A web address whose colon or slashes are written
+  that way (`http%3A%2F%2F`, or a double slash drawn as one character) is
+  withheld whole, host included, where the plain spelling shows its host.
 - On Omarchy 4.0 the player window is rendered slightly translucent under
   the defaults. Omarchy 4.0 exempts media players from its default opacity by
   class name, and ours is `omarchy-iptv` rather than `mpv`, so the exemption

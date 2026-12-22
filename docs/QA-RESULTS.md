@@ -49710,3 +49710,596 @@ Residual, stated: the model's NFKC is its engine's, not Unicode 3.2's,
 which differs only for a composition whose parts both came after 3.2;
 nothing of the kind reached the mirror through the validator in the
 seeded corpus.
+
+## The free-text round: encoded and look-alike delimiters (2026-12-22)
+
+The free-text round, after the owner's "Keep going" (2026-12-21), built on
+branch `freetext` from dev 5822e0bf under the lead's calls J271 to J293
+under the owner's standing authority of 2026-11-09 (taken 2026-12-21;
+docs/STATUS.md's decisions log, 2026-12-22), from a design round of two
+designs, a judge's spec and a critique (K1 to K11). Board rows: D-SINK-137,
+D-SINK-139, D-SINK-143 and D-SINK-147 fixed on dev, unreleased; D-SINK-148,
+found by the judge, fixed; D-SINK-149 filed open; D-SINK-150 accepted;
+D-SINK-151 filed open for the owner's word; D-SINK-152 filed open;
+F-GATE-43 fixed. The build lane worked in three parts: the code and tests
+(cddcb76c, the F-GATE-43 generator; d991cdd9, the fold), the proof (no
+defect found, so no commit), and the records. Nothing here ran on the
+owner's desktop, player or install, and nothing looked a name up: no
+network, and the resolvers the reach tests meet are stand-ins. The fold and
+the readers are pure Python and JavaScript; every QML spec run started by
+hand ran under gdb with every fatal signal stopped and not passed, then
+killed, offscreen, with a decoy home and no display variables. The crash
+journal read 7 at the start and at the end of each part, and after each of
+part one's four QML runs. Marks: OBSERVED = run on the branch's code, or on
+5822e0bf's where it says so; READ = read in the source or the records. Code
+points are written U+XXXX; the credential stand-ins are `qqqqqq` (user) and
+`zzzzzz` (password). "Row N" is a row of tests/fixtures/free-text-fold.json,
+and "map N" one of its maps.
+
+What was wrong (OBSERVED on 5822e0bf, the judge's spec section 1). The
+free-text redactors -- the helper's `redact_urls` and, through it,
+`shown_text`, `shown_lines` and `_shown`; the model's `redactUrls`,
+`sinkText` and `shownText` -- counted three delimiters, `:`, `@` and `/`,
+and read each only as its ASCII character, or for `/` as one of the eleven
+one-slash look-alikes. So `qqqqqq:zzzzzz%40cdn.test` went out whole: no
+ASCII `@`, so the shortcut and the credential arm passed it (D-SINK-137).
+`http://qqqqqq<U+2215>zzzzzz%40cdn.test/a.m3u` printed `http://qqqqqq`:
+the printed host is cut at the authority's last ASCII `@`, of which there
+was none, then at the first slash look-alike, which leaves the user name
+(D-SINK-139). `http://qqqqqq/zzzzzz%40cdn.test/a.m3u` printed it too,
+because the later-at arm that withholds a dotless host asks an ASCII `@`
+alone (D-SINK-148). `qqqqqq<U+FF1A>zzzzzz@cdn.test` printed whole
+(D-SINK-143). And `http:<U+2AFD>cdn.example.test/usertoken/passtoken`
+printed whole: U+2AFD is drawn as `//` but the mark reader reads it as
+FILLER, so no pair of slashes stood before the host (D-SINK-147).
+
+### What changed
+
+- **Two readings (J271).** `redact_urls` reads the text as written (S)
+  exactly as before, in `_redact_one`, the old body, and when the
+  precheck says the fold may add something it reads S beside its fold (F),
+  `free_text_fold`, in `_redact_two`. The model's `redactUrls` does the same
+  with `redactOne` and `redactTwo`, private to model/privacy.mjs. Only what
+  F's reading adds is withheld, mapped back to S's offsets; nothing of F is
+  printed, so no reading S has is taken away (J260's rule). The mark
+  reader, `_URL_CANDIDATE`, the credential arm and the printed-host cut are
+  asked twice and are not changed.
+- **The class (J272).** `FREE_TEXT_ALIKES` in bin/helper/01-core.py and
+  model/privacy.mjs, 31 code points, each with its fold and its context:
+  21 colons (U+02D0, U+02F8, U+0589, U+05C3, U+0703, U+0704, U+0903,
+  U+0A83, U+16EC, U+1803, U+1809, U+205A, U+2236, U+A4FD, U+A789, U+FE13,
+  U+FE30, U+FE55, U+FF1A and U+11DD9 read as `:`, U+2A74 as `::=`), 2 at
+  signs (U+FE6B, U+FF20), 6 slashes (U+29F6, U+2CC6, U+2CC7 and U+1D23A as
+  `/`, U+2AFD as `//`, U+2AFB as `///`) and 2 run letters (U+30CE and
+  U+4E3F as `/`). It is the label table's entries whose fold holds `/` or
+  `:`, and every code point above U+007F whose NFKD is exactly `/`, `:` or
+  `@`, less the eleven one-slash look-alikes, which the mark reader already
+  reads; T3 recomputes it from Python's and node's Unicode data and holds
+  each mirror's literal patterns to it.
+- **The escapes (J273).** Decoded once, in F only: `%2F`, `%3A` and `%40`
+  (hex in either case); `&#47`, `&#58` and `&#64` with any leading zeros
+  and an optional `;`, not followed by a digit; `&#x2F`, `&#x3A` and `&#x40`
+  (`x` or `X`, hex in either case, any leading zeros, an optional `;`), not
+  followed by a hex digit; the backslash-u spelling of 002F, 003A and 0040;
+  `&sol;`, `&colon;` and `&commat;` (lower case, the `;` required); JSON's
+  escaped solidus, a backslash before `/` (K4); and a numeric entity by the
+  same rules whose value is a class code point other than U+30CE and
+  U+4E3F, or one of the eleven one-slash look-alikes (K3). That entity
+  decodes to its code point and then folds by that code point's own rule,
+  its context read on the text as written at the entity's own start and
+  end; a one-slash look-alike stays itself in F, where the mark reader
+  reads it as a slash. Not decoded (D-SINK-150 (c)): an escape inside an
+  escape (`%2540`, `&amp;#64;`), the backslash-x spelling, `%u0040`, a
+  look-alike in percent-encoded UTF-8 (`%EF%BC%A0`) and a named entity of a
+  look-alike (`&frasl;`). The fixture's `escapes` holds 44 spellings, 31
+  that decode and 13 that do not. This corrects the spec's 2.2 and 2.3:
+  the label reader decodes any numeric entity and then folds it; the
+  free-text fold decodes only the three delimiters and the look-alikes
+  named here.
+- **The contexts (J274), read on the text as written.** A colon look-alike
+  folds when the character before it is an ASCII letter, digit, `.`, `_`
+  or `-` (for U+0903 and U+0A83, which end no run, an ASCII letter or digit
+  only) and the character after it is printable ASCII (U+0021..U+007E)
+  other than `@`, or is itself a colon look-alike of the class, so a
+  doubled look-alike folds its first, as the ASCII twin's token holds the
+  whole text. An at look-alike folds before an ASCII letter, a digit or
+  `[`. The slash entries fold with no context; U+30CE and U+4E3F only in a
+  run that holds an ASCII letter or digit (`_alike_run` and `alikeRun`,
+  the label table's mode 2).
+- **The fold and its maps.** `free_text_fold` and `Model.freeTextFold`
+  make one search and record an edit (sa, sb, fa, fb) only where a
+  replacement changes the length; `_fold_map_start` and `_fold_map_end`
+  (`Model.foldMapStart`, `Model.foldMapEnd`) map an F start inside a
+  replacement to its source's start, an end inside one to its source's
+  end, and anything past it by the length difference. The model counts
+  code units and the helper code points, so the astral U+11DD9 and U+1D23A
+  record an edit in the model only; the printed answers are equal.
+- **The precheck (J276, J277).** `free_text_may_add` and
+  `Model.freeTextMayAdd` answer false only where F's reading can add
+  nothing: a credential needs a colon reading and an at reading; a URL a
+  colon reading -- any character outside ASCII, since the mark reader
+  takes any stand-in for a mark's colon -- a slash reading and an ASCII
+  letter, where a scheme starts. Any `&#` counts as a possible reading of
+  each, the build's choice under J276. `redaction_may_change` and
+  `Model.redactionMayChange` are `redaction_can_change` (unchanged, still
+  exact for the text as written) or the precheck, and are what
+  `redact_urls`, `sinkText`, `redaction_finds` and `clean_detail` ask.
+- **`_redact_two`'s steps (J288; READ in the branch's code).** (1) Return
+  S's own answer when neither S nor F can change. (2) An F credential span
+  that no S credential span holds is a `cred` extra. (3) An F URL whose
+  mapped start is an S URL's start is skipped; (MB) so is one that starts
+  inside an F credential's token. Its end is (MC) past an already printed
+  `[host withheld]` (D-EPG-18) when F holds one at the mark's end, and
+  otherwise (ME) its run's end less its trailing punctuation. (4) No extras:
+  S's own answer. (MA) An extra that holds only part of an S URL takes the
+  whole URL in and becomes `cred`. Then the spans are merged, and (MD) a
+  merged span of two kinds is `cred`. Printing: a `url` extra whose scheme
+  is named prints `scheme://[host withheld]` in the helper, everything else
+  `[host withheld]`; the model's `redactTwo` keeps no kinds and prints
+  `[host withheld]` for each (J278), and has MB but no MD.
+- **The printed host (J275).** `printing_host_parts` and
+  `printingHostParts` (private to model/privacy.mjs) ask `run_host_parts`
+  and `runHostParts` of the run as written and of its at reading
+  (`_at_reading`, `atReading`), and print the host only when both print the
+  same one; `_url_shown`, `run_host` and `urlShown` call it. The at reading
+  takes, case-blind, `%` with any number of `25` pairs then `40`; `&` with
+  any number of `amp;` then the decimal or hex entity of 64, U+FF20 or
+  U+FE6B, keeping the fold's not-followed-by-a-digit lookaheads; the
+  backslash-u spelling of 0040 and its braced form; the backslash-x and
+  octal backslash spellings; `%u0040`; `&commat;`; U+FF20 and U+FE6B in
+  percent-encoded UTF-8; and the two look-alikes themselves. It only
+  withholds, and its own host is never printed (row 13). `host_withheld`
+  and `urlHostWithheld`, which ask the validator's question, are unchanged.
+- **The callers.** `sinkText` and `clean_detail` (04-epg.py) ask
+  `redactionMayChange` and `redaction_may_change`; `redaction_finds`
+  (02-sources.py) asks its old body of the text and, when the precheck
+  allows and the fold changes the text, of the fold; `run_host` prints
+  through `printing_host_parts`; `redact_tokens` and `redactTokens` read
+  F's credential tokens too, mapped back (J282). Unchanged: `fold_space`'s
+  guard and the helper's parse-time cutters (D-SINK-149), `tvg_id_refused`
+  and `tvgIdRefused` (D-SINK-151).
+- **The regex guards (J289).** Every escape pattern of the helper is a
+  string literal at its `re.compile`, so scripts/check-helper-regex.py keys
+  its reviewed entry on the text and walks it; the class-only patterns stay
+  built. The model's are regex literals with no lookbehind and no `u` flag,
+  graded by the model regex guard. Helper regex guard: 94 regex calls in
+  12 parts, 93 patterns reviewed, 0 open, 0 problems; model regex guard: 0
+  problems (OBSERVED).
+- **F-GATE-43 (J283).** `scripts/gen-label-readings.mjs` recomputes every
+  computed field of tests/fixtures/label-readings.json from the model and
+  writes it through a `.part` file and a rename, its non-ASCII escaped;
+  `--check` prints each difference by path and exits 1. On 5822e0bf's
+  model it reproduced the file byte for byte but the `about` line, which
+  now names it (OBSERVED, part one). The node suite runs `--check`.
+
+### The shared fixture (J284)
+
+tests/fixtures/free-text-fold.json, ASCII, run by tests/test_free_text_fold.py,
+the free-text block of tests/Model.test.js and a sample in
+tests/Model.spec.qml: the class (31), the escapes (44), 88 rows, 6 maps and
+the superset. Rows 1-62 are the judge's, each cell as the spec's rows give
+it but row 54, which J275 moved from a D-SINK-150 residual to withheld and
+relabelled D-SINK-139; rows 63-88 are the calls'. By id: D-SINK-137 15
+(rows 1-5, 30, 43, 44, 57, 62, 67, 68, 70-72), D-SINK-139 10 (8-11, 47,
+54, 73-76), D-SINK-143 11 (14-16, 29, 40-42, 63-65, 69), D-SINK-147 9 (18,
+19, 21, 25, 32, 48, 49, 58, 59), D-SINK-148 3 (24, 55, 77), D-SINK-150 9 (6,
+7, 45, 46, 66, 85-88), control 16, context 6, twin 4, mechanism 5 (78-82,
+J288's MA to ME). Row 57 carries shown cells only (a control inside the
+password). Row 83 is J290's control, `redirect=https%3A%2F%2Fapp.test%2Fcb`:
+`redirect=https://[host withheld]` from the helper and
+`redirect=[host withheld]` from the model, where the plain spelling prints
+its host. Row 84 is J291's Japanese sports line, withheld from its time to
+the end, as its ASCII twin `18:00@` is.
+
+### The build's counts (OBSERVED)
+
+- node tests/Model.test.js: 4,659 checks, 0 failures (the floor 4,647 ->
+  4,659: the free-text block's 11 and F-GATE-43's one).
+- python `-m unittest discover -s tests`: Ran 3,645, OK, 1 skipped (the
+  floor 3,628 -> 3,645). 5822e0bf runs 3,631, counted with the loader by
+  the records part: the nightly's D-SRC-99 tests, never re-levelled, are
+  three, and this round adds 14 (test_free_text_fold's 12, T9 in
+  test_epg_fold and one in test_shown_text). The suite needs a short
+  TMPDIR: under a long one, test_harness_home's nine tests fail on
+  AF_UNIX's 108 bytes, which is the machine, not the round.
+- the QML spec under gdb, offscreen: 118 passed, 0 failed, exited normally
+  (the floor 117 -> 118, `test_freeTextFoldInV4`: rows 1, 15, 18, 42, 48,
+  49, 50, 54, 58, 75 and 84, maps 2 and 6, and four precheck answers, in
+  Qt's engine).
+- The fast static guards of check.sh by name, all 26 green, among them the
+  ledger (978 rows on part one's tree, 980 with the records' D-SINK-151 and
+  D-SINK-152) and the delimiter look-alike guard (12 / 85 / 11).
+- T1 to T11 as the spec's section 8 gives them: T1 the fixture is ASCII
+  and whole (its alphabet's count included); T2 every row through
+  `redact_urls`, `shown_text`, `Model.redactUrls` and `Model.shownText`;
+  T3 the class against its sources and each pattern against the class, one
+  code point at a time; T4 the escapes; T5 the maps; T6 the precheck a
+  superset of the fold over the generated texts; T7 nothing new prints;
+  T8 `redaction_may_change` a superset of change; T9 the EPG path
+  (`clean_detail`); T10 the cost; T11 the QML spec's sample.
+- T10: the 14 new 40,000-character shapes in test_redaction_cost's
+  `MarkBudgetTests` and in node's cost check (the spec said 13 and listed
+  14, K8), and three letterless 1M shapes (U+2AFD x 1,000,000, U+FF1A
+  U+FF20 x 500,000, `%40` x 333,333) in `LetterlessBudgetTests`; all pass.
+
+### Red first (OBSERVED: the new tests and fixtures over 5822e0bf's code)
+
+| Test | On 5822e0bf | On the build |
+|---|---|---|
+| python test_free_text_fold | 8 errors and 2 failures of 12 (T1 and the digest test pass, fixture-only); `redact_urls` differs on 55 of the 88 rows, `shown_text` on 56 | 12 OK |
+| node free-text block | 10 failures of 11 (T1 passes) | 11 of 11 |
+| QML spec | 117 passed, 1 failed (`test_freeTextFoldInV4`) | 118 passed |
+| T9 (test_epg_fold) | 1 failure of 21 | 21 OK |
+| test_label_readings, with the moved file | 2 failures | OK |
+| the generator | absent | `--check`: no difference |
+
+The suite moves below are red on 5822e0bf by construction: `_redact_one`
+and `redactOne` are absent there, the old fuzz answers are 541 / 441, and
+the 20 colon twins of the D-SINK-74 sweep printed (`ESPN<U+FF1A>` before
+`HTTP://u5er:p4ss@...` gave `ESPN<U+FF1A>http://prov.test`; the build gives
+`[host withheld]`).
+
+### The mutants (J288; each on the build, reverted after)
+
+The spec's list as J288 amends it. The judge's rows are the spec's section
+8, observed on its prototype; the build's are part two's probe over the
+fixture's rows, maps and escapes and the superset's T6 misses and fold-adds
+(the unmutated build gives 12,465 fold-adds), then the real tests. Python
+is failures in test_free_text_fold unless named; node is failures of the
+free-text block's 11 checks (OBSERVED).
+
+| Mutant | The judge's rows | The build: rows, maps, escapes, superset | Python | Node |
+|---|---|---|---|---|
+| M1 no escape decoded | 1-5, 25, 29-32; maps 1, 4-6 | rows 1-5, 25, 29-32, 57, 62, 67-72, 78, 80, 82, 83; maps 1, 4-6; escapes 1-21, 30-39; adds 1,968 | 6 | 5 |
+| M2 no look-alike folded | 14-16, 18, 19, 21, 29, 38-44, 48, 49; maps 2, 3, 5, 6 | rows 14-16, 18, 19, 21, 29, 38-44, 48, 49, 58, 59, 63-65, 67-69, 84; maps 2, 3, 5, 6; escapes 37, 38; adds 8,608 | 6 | 5 |
+| M3 run letters fold without their run | 50 | row 50; adds 12,539 | 2 | 2 |
+| M4 the printed host reads no at reading | 8-11, 24, 47, 55 | rows 8-11, 24, 47, 54, 55, 73-77 | 1 | 1 |
+| M5 the printed host prints the at reading's host | 8-11, 13, 47 | rows 8-11, 13, 47, 54, 73-76 | 2 | 1 |
+| M6 a span's end mapped as a start | maps 2, 3, 6 | maps 2, 3, 6 | 1 (`offsets_map_back`) | 1 |
+| M7 the shortcut asks the text as written only | 1-5, 14-16, 25, 29, 30, 38-44 | rows 1-5, 14-16, 25, 29, 30, 38-44, 57, 62-65, 67-69, 82-84; adds 4,395 | 3 | 2 |
+| M8 the precheck reads ASCII `:` and `@` only | 1-5, 14-16, 18, 19, 21, 25, 29-32, 38-44, 48, 49 | M7's rows and 32, 58, 59, 78, 80; T6 misses 11,969 | 4 | 3 |
+| M11 decoded twice (`%25` first; the precheck widened) | 6 | row 6; escape 27; adds 13,650 | 3 | 3 |
+| M13 no slash escapes | 25 | rows 25, 72, 82, 83; escapes 2, 3, 9, 15, 17, 21, 30 | 3 | 3 |
+| M14 a start inside a fold mapped to its end | maps 2, 3, 6 | maps 1-6 | 2 | 2 |
+| MC1 colon look-alikes with no context | 27, 35-37, 46; map 4 | rows 36, 66; map 4; escapes 33, 39; T6 misses 1,805 | 4 | 4 |
+| MC1 with the precheck widened | | rows 17, 27, 35-37, 46, 66; map 4 | 5 | 5 |
+| MC2 at look-alikes with no context | 33, 34, 45 | no row; escapes 31, 32; T6 misses 345 | 2 | 2 |
+| MC2 with the precheck widened | | rows 33, 34, 45 | 4 | 4 |
+| MC3 the colon context needs ASCII on both sides | 40 | rows 40, 65 | 3 | 2 |
+| MC4 the colon context reads only the character before | 36 | rows 36, 66 | 2 | 2 |
+| M15 the precheck reads no stand-in colon | 58, 59; T6 95 of 120,000 | rows 58, 59; T6 misses 133 | 2 | 2 |
+| M16 the precheck without the letter gate | T10 (helper, 1,498.6 ms at 1M) | helper: test_redaction_cost's `a_text_with_no_letter_costs_no_walk`, 1; model: 0 of the 23 cost checks, SURVIVES | 1 | 0 |
+| M17 `clean_detail` keeps `redaction_can_change` | T9 | test_epg_fold's D-SINK-137 and D-SINK-147 detail test, 1 | 1 | |
+| M18 `redaction_finds` reads S only | label-readings vector 166, sweep chunk 43 | test_label_readings: every vector and the digest sweep, 2 | 2 | |
+| M19 `sinkText` keeps `redactionCanChange` | the model's shownText cells | the shownText cells of 29 rows | | 1 |
+| M20 the model's class without its surrogate pairs | 42, 48 (model) | rows 42, 48 | | 3 |
+| MA no absorb of a partly overlapped S URL | (K6) | row 78 | 3 | 3 |
+| MB no skip of an F URL inside an F credential token | (K6) | row 79 | 1 | 1 |
+| MC no D-EPG-18 end for an F-only URL | (K6) | row 80 | 1 | 1 |
+| MD merged kinds not promoted (helper only) | (K6) | row 81 | 1 | |
+| ME an F-only URL ends at its run end | (K6) | rows 81, 82 | 1 | 1 |
+| MW1 no `.`, `_` or `-` before a colon look-alike | | rows 63, 64 | 2 | 2 |
+| MW2 no doubled colon look-alike | | row 65; adds 11,818 | 3 | 2 |
+| MW3 U+0903 and U+0A83 not held to a letter or digit | | no row; adds 12,495 | 1 (T6's count) | 1 |
+| MW4 look-alike entities not decoded | | rows 67-71; escapes 31-39 | 3 | 3 |
+| MW5 the escaped solidus not read | | row 72; escape 30 | 3 | 3 |
+| MW6 the printed host's narrow at reading | | rows 9, 10, 54, 73-77 | 1 | 1 |
+| MW7 no `&#` in the precheck | | rows 2, 3, 32, 67-69; T6 misses 1,863 | 3 | 2 |
+| MT `redact_tokens` without the fold | | | 1 | 1 |
+| MK a spelled piece that fails its context drops its decode | | no row; escapes 31-33, 39 | 2 | 2 |
+
+J288: MB and MD each change an answer on a row (79 and 81), so both
+branches stay, each with its row; MA, MC and ME are held by rows 78, 80, 81
+and 82. Every mutant turns a named test red but M16 in the model, which
+has no letterless 1M cost check: without the model's no-letter shortcut a
+million letterless characters cost 243.3 ms against 4.2 (OBSERVED, part
+two), and no node check goes red. MC2 alone reddens no row, because the
+precheck keeps the at context; MW3 and MK are caught only by T6's
+fold-adds count and T4's escape rows, since no row holds `.`, `_` or `-`
+before U+0903 or U+0A83. The lane's choices, below.
+
+### The fixture moves (OBSERVED in both mirrors)
+
+- tests/fixtures/url-mark.json: vector 50 (`qqqqqq<U+FF1A>zzzzzz@cdn.test`,
+  a residual) reads `[host withheld]` in both mirrors (D-SINK-143); vector
+  51 (`http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts`, a residual) reads
+  `[host withheld]` from the model and `http://[host withheld]` from the
+  helper (D-SINK-137); its residuals go from 20 to 18. The 54-position
+  fuzz: the backslash (0x5C) left the plain, deleting and fold leak sets at
+  path@5, path@6, query@5 and query@6, so the totals are 537 / 437 / 537
+  (541 / 441 / 541 on 5822e0bf). test_url_marks gains the predicate
+  `split_before_the_fold_reads` (D-SINK-149, J280), which pins 41 of the
+  50,007 multi-insert texts.
+- tests/fixtures/refused-readers.json: the two D-SINK-139 rows are
+  ordinary rows (`http://[host withheld]` from the helper, `[host
+  withheld]` from the model), lose `residual`, and name `qqqqqq` and
+  `zzzzzz` as must-not-appear. Its accepted digest is unchanged: none of
+  its accepted texts moved.
+- tests/fixtures/notify-hosts/cases.js: eleven displays that spell a URL's
+  delimiter as an entity are withheld now (H01-H03, H05-H09, H17, H34,
+  H35); the 4.5.0 host's linked list is H10 and H33, and its misdrawn list
+  H09, H11-H16, H18, H24, H26, H28 and H34, in node and in the QML spec.
+- tests/fixtures/label-readings.json, through the generator only (J283):
+  two paths, `/vectors/166/reads` (`&#x3a<U+1D400>@`, read as itself before,
+  now `[host withheld]`, as its ASCII twins `:A@` and `:<U+1D400>@` already
+  were) and `/sweep/digests/43`. `unique`, `validate` and `states` did not
+  move.
+- Moves the spec did not foresee, found by the full suites and made in
+  both mirrors: (a) the D-SINK-74 sweep: `ESPN` and one of the 20 BMP colon
+  look-alikes before a scheme is withheld whole, as the `:` twin is (the
+  list read from the fixture, its count of 20 asserted); (b) F-SINK-11 and
+  `RedactionIsUnchangedTests` hold `redactOne` and `_redact_one` to the old
+  reference: 0 of 18,988 differ in node and 0 of 18,922 in python, and the
+  fold answers otherwise on 213 and 82 texts, each one where
+  `freeTextMayAdd` / `free_text_may_add` says true; (c) the D-SINK-110
+  sweep and test_shown_text's property 2 hold the reading as written, 0
+  failures in each mirror, and pin what the fold alone changes: two bases,
+  `qqqqqq<U+FF1A>zzzzzz@cdn.test` (18 inputs) and
+  `http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts` (36), where a control sits
+  between a colon look-alike and its context, or inside the entity, print
+  what the fold of the text with its controls deleted withholds, as they
+  printed before (D-SINK-150's control clause); (d) node's position-fuzz
+  literal, 537 / 437; (e) a dated sentence added to `sinkText`'s undated
+  F-SINK-10 block made test_census_dates' OPEN entry for it stale, so the
+  date was dropped there.
+
+### The superset (J284)
+
+mulberry32, seed 20261221, 120,000 texts of 2 to 9 pieces over an alphabet
+of 96 pieces (K8: the spec said 75 and listed 66; K9's pieces and J273's
+spellings added), the texts read as UTF-16 code units in both mirrors.
+sha256 of the texts joined with U+0000, as UTF-16LE:
+15acf7962713383521b4aac3267a500f09c6b1ea4054c42dbeda1fd906521118, asserted
+by each mirror's T6; fold-adds 12,465, asserted equal (OBSERVED, parts one
+and two).
+
+| Mirror | T6 misses | Texts the fold changes | T7 | T8 | Time |
+|---|---|---|---|---|---|
+| model | 0 | 97,668 | 0 | 0 | 786 ms |
+| helper | 0 | 97,668 | 0 (12,505 answers changed in its comparison) | 0 | 4.3 s |
+
+Part two regenerated the texts in both mirrors, byte for byte the same,
+and against 5822e0bf's answers counted 12,468 changed in each mirror, with
+0 misses and T8 0 (the two "changed" counts use different baselines).
+Mirror parity: 49 raw differences on 5822e0bf's answers and 294 on the
+build's, all the mirrors' older printing (the helper's scheme prefix,
+`[redacted]` against `[url]`); normalised, 0 and 0, and 0 new
+disagreements in `redactUrls` or `shownText`. Two hunts of part two's own:
+104 pieces (double escapes, `&amp;#64;`, controls, an already printed
+`[host withheld]`, astral and CJK pieces), 200,000 texts, seed 7071; and 69
+pieces aimed at J274's contexts (astral stand-ins, lone surrogates,
+Devanagari and Gujarati signs, katakana, CJK punctuation, the class's
+entity forms and the at escapes), 200,000 texts, seed 9191. Both mirrors:
+misses 0, T7 0, T8 0, 21,657 and 15,438 changed, 0 new disagreements (the
+second hunt's first run showed 6, an artefact of the hunt's harness, which
+held a surrogate pair as two code points in python; joined as node reads
+it, 0). The judge's "9,474 and 9,602" fold-adds were two different draws
+(K8).
+
+### The corpus, and J274's widening (OBSERVED by part two)
+
+Design A's corpus kit (2,995,113 lines: installed translation catalogs
+2,906,710, the helper's strings 7,932, the model's 1,617, mpv's 21,112,
+FFmpeg's 57,705, synthetic 37) and design B's (68,730 candidates: fixtures
+1,306, refused-readers generation 15,008, label sweep 18,576, helper and
+model strings 67, mpv and FFmpeg templates 18,826, system strings 14,901,
+synthetic 46): 3,063,843 texts, of which the filter (a text the fold
+changes, or holding `%`, `&`, a backslash, U+FE6B or U+FF20) keeps 748,388,
+42,759 of them folded. From 5822e0bf to the build, the same in both mirrors:
+
+| Source | Changed |
+|---|---|
+| A: translation catalogs | 0 |
+| B: system strings | 0 |
+| A: helper strings | 1 |
+| A: FFmpeg strings | 1 (the format string `%4095[^:=]=%4095[^:]`) |
+| A: synthetic | 2 |
+| B: fixtures | 37 |
+| B: refused-readers generation | 2,808 |
+| B: label sweep | 2,488 |
+| B: helper and model strings | 1 |
+| B: mpv and FFmpeg templates | 801 |
+| B: synthetic | 17 |
+| Total | 6,156 |
+
+A streamed run over all 3,063,843 texts, unfiltered, also gives 6,156 in
+each mirror. The judge counted 6,151; the 5 more are all label-sweep texts,
+and exactly what J274's widening moves (the build against a tree with MW1
+and MW2 applied): each `.` and U+FF1A then an at spelling (`%40`, `&#64;`,
+`&#x40;`, `&commat;`, the backslash-u spelling of 0040), each now
+`[host withheld]`. No translation-catalog or system-text line moved, so the
+widening stands whole. Parity: 28,939 raw differences on 5822e0bf and
+28,306 on the build, normalised 214 and 203: 0 new and 11 gone. The same 9
+texts are not idempotent on 5822e0bf and on the build: 0 new. No real EPG
+or CJK channel text was in the corpus (J291): the critique's Japanese sports
+line is row 84, withheld as its ASCII twin is, and its realistic times with
+a later handle print as before (OBSERVED by the critique, K11).
+
+### Cost (OBSERVED; the build's on a quiet machine, load 0.4-0.85, beside the judge's)
+
+The helper's `redact_urls` at 40,000 characters, best of 5, in ms; every
+shape is under 100 ms, and every 40k / 10k ratio is 3.9 to 4.2:
+
+| Shape | The judge | The build |
+|---|---|---|
+| `%40` repeated | 0.55 | 0.53 |
+| `a:b%40 ` repeated | 39.24 | 38.13 |
+| `q:` + `a%3A%2F%2Fb<TAB>` repeated + `%40h` | 32.03 | 30.71 |
+| `&#64;` repeated | 0.73 | 10.85 |
+| `&#0000064` repeated | 0.57 | 5.97 |
+| U+FF1A U+FF20 repeated | 0.78 | 0.72 |
+| `a<U+FF1A>b<U+FF20> ` repeated | 0.89 | 0.85 |
+| CJK text, one U+FF1A and one `@` each 50 | 0.91 | 0.74 |
+| `http:<U+2AFD>x ` repeated | 36.30 | 34.14 |
+| U+2AFD repeated | 0.73 | 0.72 |
+| `a` + 8 x U+30CE + space, repeated | 41.41 | 41.26 |
+| `a` + U+30CE x n | 41.13 | 42.71 |
+| `http://x.test/` + `a<U+FF1A>b@c/` repeated | 13.47 | 13.73 |
+| `http://x.test/a q<U+FF1A>z@h ` repeated | 63.66 | 59.69 (23.30 on 5822e0bf) |
+
+The two entity shapes cost more than the judge's because any `&#` now
+passes the precheck (J276). Of the existing shapes, zero-width 1 then
+`://x` went 0.31 -> 1.18 ms and the zero-width division-slash shapes 0.31
+-> about 0.82-1.05.
+
+The helper at 1M letterless characters, 5822e0bf -> the build, in ms (the
+budget 150): zero-width division slash 7.8 -> 21.0 (the judge 8.5 ->
+21.9); one zero-width division slash twice 7.9 -> 26.7 (7.9 -> 28.2); TAB
+and zero-width after `a` 10.9 -> 24.3; U+2AFD 5.4 -> 18.7 (5.5 -> 19.5);
+U+FF1A U+FF20 5.6 -> 18.5 (5.5 -> 19.5); `%40` 0.0 -> 13.2 (0.0 -> 15.0).
+`fold_space` is unchanged, at most 96-99 ms. A reply-sized `shown_text`
+17.65 -> 19.28 us (the judge's, on its own harness, 1.18 -> 6.3 us).
+
+The model at 40,000 characters: every shape under 7 ms, the largest 6.32
+(`http://x.test/a q<U+FF1A>z@h ` repeated) and 5.85 (`a` + U+30CE x n);
+the judge's largest 7.02. Ratios 1.2 to 4.3. At 1M letterless, 5822e0bf
+-> the build: zero-width division slash 109.7 -> 113.1 (the judge 115.2 ->
+116.2); one zero-width division slash twice 64.2 -> 93.0; U+2AFD 0.9 -> 4.0
+(1.3 -> 3.5); U+FF1A U+FF20 1.0 -> 6.1; `%40` 0.1 -> 3.3 (0 -> 2.2).
+`sinkText` over 10,000 channel names: ASCII 0.75 -> 2.07 ms (the judge
+1.21 -> 1.37); ASCII with `&` and `%` 0.75 -> 2.69 (0.64 -> 1.95); CJK
+with U+FF1A 1.33 -> 3.40 (1.12 -> 3.68); a URL with `%40` 26.93 -> 76.09
+(18.64 -> 55.44). The guide's open-time budget (150 ms at 10,000
+channels) is not reached: rows are composed per instantiated delegate.
+
+The EPG path: `clean_detail(desc, 400)` over 48,000 descriptions (3,000
+calls x 16, best of 3), in seconds, 5822e0bf -> the build. These include
+`clean_field`'s own work, so the bases are above the judge's, which timed
+the guard and the redactor alone:
+
+| Description | 5822e0bf | The build |
+|---|---|---|
+| Japanese, two U+FF1A, katakana | 0.810 | 1.089 |
+| the same after `19:00` | 0.820 | 1.111 |
+| Chinese | 0.805 | 1.101 |
+| ASCII with ten `%40` URLs | 7.393 | 16.517 |
+| ASCII with `&` and `%`, no URL | 1.105 | 1.243 |
+| all U+FF1A | 0.808 | 1.083 |
+| all U+2AFD | 0.796 | 1.092 |
+| `a<U+FF1A>b@ ` repeated | 1.634 | 30.979 |
+| U+30CE x 398 + `:@` | 2.629 | 18.205 |
+| `a<U+30CE>:b@ ` repeated | 37.962 | 74.125 |
+| the ASCII twin `a:b@ ` repeated | 18.389 | 18.212 |
+| the ASCII twin `http://a ` repeated | 21.420 | 22.571 |
+| `a%3Ab%40 ` repeated | 0.919 | 19.904 |
+| `a<U+FF1A>b<U+FF20>c ` repeated | 1.511 | 33.388 |
+| `http:<U+2AFD>a ` repeated | 1.299 | 20.026 |
+| `a&colon;b&commat;c ` repeated | 0.669 | 10.942 |
+| `a<U+2A74>b@ ` repeated | 1.565 | 33.933 |
+
+The build's worst description costs about 3.3 x the worst ASCII twin of
+5822e0bf, and it stays linear. J287, the whole parse: `parse_xmltv` over a
+4 MiB guide whose descriptions are 400-character runs of `a<U+30CE>:b@ `
+(6,357 programmes, every start in the window) took 5.30 s on 5822e0bf and
+10.27 s on the build; scaled linearly to the 64 MiB cap, about 85 s and
+164 s against the 180 s `helperTimeoutMs`. The critique's runs (K1, an idle
+2-core machine, one run each, on 5822e0bf and a prototype of the spec)
+gave 5.8 s and 10.8 s at 4 MiB and 25.7 s and 45.9 s at 16 MiB, about 103 s and 184 s at 64 MiB. The
+headroom is thin and the work is CPU-bound, so on a loaded machine such a
+guide can pass the watchdog where 5822e0bf's would not: D-SINK-152, open.
+No 64 MiB run was made.
+
+### Rule 15: the siblings (searched by part two on the build, and by the judge on 5822e0bf)
+
+Searched for: every caller of `redact_urls`, `shown_text`, `shown_lines`,
+`redactUrls`, `scrubUrls`, `sinkText`, `shownText`, `redaction_can_change`
+and `redactionCanChange` in bin/helper/ and model/ (grep, then read);
+every reading of an ASCII `":" in`, `"@" in`, `indexOf(":")` and
+`indexOf("@")` there; and every caller of `run_host_parts` and
+`runHostParts`, and of `host_withheld` and `urlHostWithheld`.
+
+- The redaction predicates in the helper: `fold_space`'s guard
+  (01-core.py) still asks `redaction_can_change`, D-SINK-149, known;
+  `_redact_one`'s own exit and `_reading_finds`'s own exit ask it of the
+  text as written, by design; `clean_detail` (04-epg.py) asks
+  `redaction_may_change`.
+- The model: `redactionCanChange` is called only inside
+  model/privacy.mjs, and every QML, code-behind and model caller reaches
+  the change through `redactUrls`, `sinkText`, `shownText` or `scrubUrls`:
+  BarWidget.qml, Guide.qml, Service.qml (and its nine console.warn sites),
+  Service-pip.js, and the browse, channels, contrast, epg, mpv, player,
+  settings, sources, state and view parts. Cleared.
+- The ASCII readings: base and build differ only in 01-core.py (8 to 11)
+  and model/privacy.mjs (2 to 5), the fold's own code. The rest are cleared
+  or known: 02-sources.py's 20, D-SINK-149's list (the parse-time cutters);
+  03-io-playlist.py's fetch-path URL parsers; 04-epg.py's tvg-id split for
+  matching; 05-ipc-logos.py and model/logos.mjs, address readers that
+  refuse `@` and `%`; 08-player-verbs.py's and the relay's host and port
+  parsers; model/state.mjs's `tvgIdRefused` and the helper's
+  `tvg_id_refused`, D-SINK-151 (the owner's).
+- The printed-host cut: `run_host`, `_url_shown` and `urlShown` go through
+  `printing_host_parts` and `printingHostParts`; `host_withheld` and
+  `urlHostWithheld`, which ask the validator's question, are unchanged by
+  design.
+- The source-host display readers (`shown_source_host`,
+  `sourceShownHost`, `derive_label`, `deriveLabel`, the playlist field's
+  accessible value through `address_authority_parts`, and
+  `fallback_channel_name`) ask only an ASCII `@` after the authority. For
+  `http://qqqqqq/zzzzzz%40cdn.test/a.m3u`, which the validator accepts, they
+  name `qqqqqq`, which is that address's host as written, the host its
+  fetch goes to; its `&#64;`, U+FF20 and `?zzzzzz%40` forms read the same,
+  and the same on 5822e0bf and the build (OBSERVED by part two). The free
+  text withholds it now and `labelSinkText` already did. Cleared as the
+  display readers' rule (D-SINK-133: a host is named only from text the
+  validator accepts), and listed below as a lane's choice for the lead.
+- `fallback_channel_name` on a typed `--url`
+  `http://qqqqqq<U+2215>zzzzzz%40cdn.test/a.m3u`, which the validator
+  refuses, returns `url_host`'s whole `qqqqqq<U+2215>zzzzzz%40cdn.test`: the
+  user's own typed text (PO-5's shape), the same on 5822e0bf (OBSERVED by
+  part two).
+- `redact_tokens` and `redactTokens` have no shipping caller; the mirrors
+  are equivalent where reviewed (READ).
+- REPLY_READINGS and its writers (`shown_reply`, `emit`, `error_payload`,
+  both status writers, `scope_reading`), `log()` and the traceback reach
+  the change through `shown_text`; `notifyArgv` through `shownText`, with
+  `markupEscape` after it; `fieldAccessibleValue`, `ipcJson` and
+  `sourceLabelRead` ask the validator or print shown text. Cleared (the
+  judge's search, READ, re-read by part two).
+
+### Open questions: the build lane's choices, pending the lead's call
+
+1. J273's "J275's colon context" is read as J274's colon context.
+2. A numeric entity always decodes to its code point and folds only in its
+   code point's context; a spelled piece that fails its context keeps its
+   decoded value in F.
+3. The precheck is true on any `&#` (J276's simplest sound widening).
+4. The calls' rows are appended after the spec's 62 (rows 63-88).
+5. Node's T7 is held against `redactOne`.
+6. The superset stays at 120,000 texts.
+7. The 54 shown-text sweep inputs whose control sits between a look-alike
+   and its context, or inside an escape, are filed under D-SINK-150 rather
+   than fixed (the alternative: let the contexts and escapes read across a
+   deleted control).
+8. The code is one commit, since no smaller split leaves a green tree.
+9. The fixture's builder was a scratch script, deleted; its cells are the
+   build's own answers, checked against the spec's rows for 1-62.
+10. M16 survives in the model: node has no letterless 1M cost check. Part
+    two's suggestion: one mirroring test_redaction_cost's.
+11. MW3 and MK are caught by the superset's count and the escape rows, and
+    by no fixture row; no row holds `.`, `_` or `-` before U+0903 or
+    U+0A83. Part two's suggestion: add rows.
+12. The source-host display readers' ASCII-only later `@` (above): left as
+    it is, since the host they name is the address's own.
+13. D-SINK-150 (e), the 14 `&#x3a` texts, has no fixture row; it is counted
+    by the judge's corpus and was seen through the model by the records
+    part.
+14. Shipped comments that called D-SINK-139, D-SINK-143 and D-SINK-147 open
+    keep that wording (the `SLASH_ALIKE_CHARS` and `_CREDENTIAL_TOKEN`
+    comments and `run_host_parts`' docstring in bin/helper/01-core.py; the
+    `runHostParts` comment in model/sources.mjs; the credential arm's and
+    `SLASH_ALIKE_CODES`' comments in model/privacy.mjs); the records part
+    edits no code.
+15. CLAUDE.md rule 5's two inline brackets and its new bracket (the spec's
+    section 14, amended by J273 to J275 and J287) are left for the lead: an
+    agent's brief cannot change CLAUDE.md (J257 and J265's precedent).
+16. The records are dated 2026-12-22, the day the branch's commits were
+    made; the code's comments and the fixture's `about` carry 2026-12-21,
+    the day of the calls.
+
+### Checks run
+
+The private-id scan over 5822e0bf..HEAD (the log's bodies and the diff)
+printed 0 at every commit. ASCII and control-byte scans of every code file
+and fixture pass. Part two once listed processes with `pgrep -f` inside a
+bounded wait, which the brief forbids; it signalled nothing. The crash
+journal read 7 throughout.
