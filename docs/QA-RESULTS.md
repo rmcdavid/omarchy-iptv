@@ -49757,3 +49757,29 @@ Not run: the scenarios and spikes that need a cage or the desk; each change
 there is READ and parsed (`bash -n`). The risk stated: a call made where
 `$BASHPID` is not the parent leaves the process running; every converted
 site records `$!` and signals in the same shell (read).
+
+## F-HARNESS-151 (1): the ply28-p13 spike's own children (the daily run, 2026-12-22)
+
+The row's (1): scripts/dev-harness/spikes/ply28-p13's rig.sh TERMed its
+cage's `timeout` against the needle `timeout`, and trials.sh TERMed its
+load loops against `timeout` and its sampler against `$HERE/sampler.py`, a
+program name and the spike's folder, either of which another process of
+this account can carry. Each pid is the spike's own `$!` (rig.sh's
+`CAGE_PID=$!` at the top level, trials.sh's `LOOP_PIDS+=("$!")` and
+`SPID=$!` in the main shell, read), so each now goes through
+`qa_signal_child` (added for F-HARNESS-152 the same night): a pidfd, and a
+signal only while /proc names the calling shell as the parent. Three call
+sites, rig.sh:59-61 and trials.sh's cleanup and teardown.
+
+Guard: scripts/qa-lib-test.sh sweeps every `qa_signal_named` and
+`qa_stop_named` call in scripts/ outside qa-lib.sh and its suite, comment
+lines skipped and a quoted `$( )` read as one word, and lists any whose
+needle (the word after the signal, or after the pid) holds no `$`, no `/`
+and no printf `%q`. On d58be00f it lists rig.sh:59, trials.sh:124 and
+trials.sh:348; on this tree none. Its first form also listed
+qa-sources-scenarios.sh:170 (a printf template) and then run.sh:511 (a
+`"$(qs_root)"` needle), both legitimate, so the form was corrected before
+the run that counts; 923 -> 924.
+
+Not run: the spike itself, which starts a real player in a nested cage
+(READ, `bash -n`).

@@ -118,10 +118,12 @@ LOOP_PIDS=()
 SPID=""
 cleanup() {
   local p
-  # lane-ply28fix2: by the pid recorded at its start AND its own script on
-  # its argv, through a pidfd (qa_signal_named), never a bare kill.
-  [[ -n $SPID ]] && qa_signal_named TERM "$HERE/sampler.py" "$SPID"
-  for p in "${LOOP_PIDS[@]}"; do qa_signal_named TERM timeout "$p"; done
+  # The sampler and the load loops are this script's own $!, signalled
+  # through a pidfd only while each is still this shell's child
+  # (qa_signal_child), never by the spike's folder or the program name
+  # `timeout`, which another process may carry (F-HARNESS-151 (1)).
+  [[ -n $SPID ]] && qa_signal_child TERM "$SPID"
+  for p in "${LOOP_PIDS[@]}"; do qa_signal_child TERM "$p"; done
   "$RUN" reap >/dev/null 2>&1
   [[ -n $EXPORT_DIR && -d $EXPORT_DIR ]] && rm -rf -- "$EXPORT_DIR"
   return 0
@@ -345,7 +347,7 @@ for ((trial = 1; trial <= TRIALS; trial++)); do
 done
 
 echo "== teardown; loadavg $(cut -d' ' -f1-3 /proc/loadavg)"
-for p in "${LOOP_PIDS[@]}"; do qa_signal_named TERM timeout "$p"; done
+for p in "${LOOP_PIDS[@]}"; do qa_signal_child TERM "$p"; done
 for p in "${LOOP_PIDS[@]}"; do timeout 10 tail --pid="$p" -f /dev/null; wait "$p" 2>/dev/null; done
 LOOP_PIDS=()
 ipc stop >/dev/null

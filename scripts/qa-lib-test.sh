@@ -1353,6 +1353,17 @@ sc_bare=$(cd "$ROOT" && for f in $(git ls-files 'scripts/*.sh' | grep -v '^scrip
     line ~ /(^|[^[:alnum:]_-])kill +(-[A-Z0-9]+ +)?"?\$/ && above !~ /F-HARNESS-152/ && $0 !~ /F-HARNESS-152/ { print f ":" FNR }
     { above = "" }' "$f"; done)
 is "no bare kill of a recorded pid is left in scripts/ without its reason (F-HARNESS-152)" "${sc_bare:-none}" "none"
+# F-HARNESS-151 (1): a needle names this run -- a path or a variable of the
+# run -- never a program's name alone (`timeout`, `sleep`), which any other
+# process of this account may carry. Every call in scripts/ outside this
+# library and its suite: the needle (the word after the signal, or after the
+# pid) holds a `$` or a `/` (or a printf `%q` that prints one).
+sc_needle=$(cd "$ROOT" && for f in $(git ls-files 'scripts/*.sh' | grep -v -E '^scripts/qa-lib(-test)?\.sh$'); do
+  awk -v f="$f" '/^[[:space:]]*#/ { next }
+    { s = $0; gsub(/"\$\([^)]*\)"/, "\"$X\"", s)
+      if (match(s, /qa_(signal|stop)_named +[^ ]+ +[^ ;]+/)) { split(substr(s, RSTART, RLENGTH), w, / +/)
+        if (w[3] !~ /[$\/%]/) print f ":" FNR } }' "$f"; done)
+is "no qa_signal_named or qa_stop_named needle in scripts/ is a program's bare name (F-HARNESS-151 (1))" "${sc_needle:-none}" "none"
 # run.sh, DRIVEN: a deaf stand-in whose command line carries this scratch
 # directory's fixture-server pattern, recorded in server.pid the way
 # start_server records the real one; `run.sh reap` on that directory ends it
@@ -5252,7 +5263,10 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # 5822e0bf (no such function); the stranger, the $( ) and the several-pids
 # cases are red on a mutant without the parent check; the sweep is red on
 # 5822e0bf's scripts (38 lines).
-EXPECTED=923
+# 923 -> 924 on 2026-12-22 (F-HARNESS-151 (1), the daily run): no needle of
+# qa_signal_named or qa_stop_named in scripts/ is a program's bare name; red
+# on d58be00f's ply28-p13 spike (its three `timeout` needles).
+EXPECTED=924
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

@@ -2270,14 +2270,19 @@ This project is built by role lanes running in separate git worktrees.
    reuse from then on, and a bare kill of it can reach another process
    (F-HARNESS-152; since 2026-12-22 such a pid is signalled through
    `qa_signal_child`, which sends only while it is the calling shell's
-   own child, and qa-lib-test holds every other bare kill to a reason). F-HARNESS-151 is open for the ply28-p13 spike's
-   needles, docs/QA-PLAYER.md 9.12's printed kill and the filewatch spike's
+   own child, and qa-lib-test holds every other bare kill to a reason).
+   F-HARNESS-151 is open for the ply28-p13 spike's needles,
+   docs/QA-PLAYER.md 9.12's printed kill and the filewatch spike's
    WAYLAND_SOCKET.]**
    **[2026-12-10, F-HARNESS-151 (3) and (4), fixed on dev:
    docs/QA-PLAYER.md's pass starts its fixture server under a name of the
    pass and prints its stops through `qa_stop_named` and `qa_signal_named`,
    and the filewatch spike and `private-bus.sh` refuse a set
    WAYLAND_SOCKET. The ply28-p13 spike's needles, (1), stay open.]**
+   **[2026-12-22, F-HARNESS-151 (1), fixed on dev: the spike's cage
+   `timeout`, sampler and load loops are its own `$!` and go through
+   `qa_signal_child`; qa-lib-test refuses a needle that is a program's
+   bare name.]**
    Never build a sleep from `read -t` over a process substitution or a
    pipe. A lane waited with `read -t 10 < <(:; exec cat /dev/zero)` under
    `timeout`, and when timeout's SIGTERM landed bash segfaulted in its own
