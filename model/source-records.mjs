@@ -1687,8 +1687,8 @@ function entryWith(entry, patch, opts) {
 // D-SINK-151 (2026-12-22, the lead's call J324): a cache before it can hold a
 // row whose `t:` id carries a credential or a URL the free-text fold reads
 // (an escape or a look-alike in its context), which nothing refuses at
-// play, the shell's IPC prints raw, and both state readers delete from a
-// star made on it at the next load; D-SINK-149 joins 7 only if it is
+// play, the shell's IPC prints raw, and both state readers delete a star
+// made on it at the next load; D-SINK-149 joins 7 only if it is
 // released in the same cut as D-SINK-151, and takes 8 otherwise (J325). The
 // service refetches a cache written under an older version, or carrying none, at the next start or swap, once, whatever
 // its age. The helper's DESTINATION_RULES; joined by the destinations

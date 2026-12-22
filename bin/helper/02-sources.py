@@ -3581,7 +3581,8 @@ def _tvg_id_reading_refused(text: str) -> bool:
     """tvg_id_refused's questions of one reading of a tvg-id: a mark the
     redactors' reading finds (url_mark_any, D-SINK-80, D-SINK-95), or a `:`
     with an `@` after it, the token a redactor withholds (D-SINK-96).
-    Model.tvgIdReadingRefused is the mirror."""
+    tvgIdReadingRefused in the model's state part is the mirror, a name
+    of that part alone, which Model does not export."""
     colon = text.find(":")
     return url_mark_any(text) >= 0 or (colon >= 0 and text.find("@", colon + 1) >= 0)
 
