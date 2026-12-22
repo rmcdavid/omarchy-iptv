@@ -1293,6 +1293,62 @@ var ROWS = [
    "redactUrls": "err cdn.test end",
    "shownText": "x cdn.test"
   }
+ },
+ {
+  "row": 160,
+  "text": "qqqqqq:zzzzzz\\u{40}cdn.test",
+  "js": {
+   "redactUrls": "err qqqqqq:zzzzzz\\u{40}cdn.test end",
+   "shownText": "x qqqqqq:zzzzzz\\u{40}cdn.test"
+  }
+ },
+ {
+  "row": 161,
+  "text": "qqqqqq:zzzzzz\\100cdn.test",
+  "js": {
+   "redactUrls": "err qqqqqq:zzzzzz\\100cdn.test end",
+   "shownText": "x qqqqqq:zzzzzz\\100cdn.test"
+  }
+ },
+ {
+  "row": 162,
+  "text": "qqqqqq:zzzzzz\\U00000040cdn.test",
+  "js": {
+   "redactUrls": "err qqqqqq:zzzzzz\\U00000040cdn.test end",
+   "shownText": "x qqqqqq:zzzzzz\\U00000040cdn.test"
+  }
+ },
+ {
+  "row": 163,
+  "text": "http://qqqqqq\u2215zzzzzz&amp;commat;cdn.test/a.m3u",
+  "js": {
+   "redactUrls": "err qqqqqq end",
+   "shownText": "x qqqqqq"
+  }
+ },
+ {
+  "row": 164,
+  "text": "qqqqqq\u200d\uff1azzzzzz@cdn.test",
+  "js": {
+   "redactUrls": "err qqqqqq\u200d\uff1azzzzzz@cdn.test end",
+   "shownText": "x qqqqqq\u200d\uff1azzzzzz@cdn.test"
+  }
+ },
+ {
+  "row": 165,
+  "text": "qqqqqq:zzzzzz\uff20\u200bcdn.test",
+  "js": {
+   "redactUrls": "err qqqqqq:zzzzzz\uff20\u200bcdn.test end",
+   "shownText": "x qqqqqq:zzzzzz\uff20\u200bcdn.test"
+  }
+ },
+ {
+  "row": 166,
+  "text": "qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test",
+  "js": {
+   "redactUrls": "err qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test end",
+   "shownText": "x qqqqqq\uff1a\uff1a\uff1azzzzzz@cdn.test"
+  }
  }
 ]
 
