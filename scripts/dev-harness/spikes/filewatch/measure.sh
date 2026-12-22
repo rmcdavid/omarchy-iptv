@@ -75,9 +75,9 @@ if [[ ${1:-} == --child ]]; then
   stop_qs() {
     local i
     [[ -n $QS_PID ]] || return 0
-    kill -TERM "$QS_PID" 2>/dev/null
+    qa_signal_child TERM "$QS_PID"
     for ((i = 0; i < 50; i++)); do kill -0 "$QS_PID" 2>/dev/null || break; sleep 0.1; done
-    kill -0 "$QS_PID" 2>/dev/null && kill -KILL "$QS_PID" 2>/dev/null
+    kill -0 "$QS_PID" 2>/dev/null && qa_signal_child KILL "$QS_PID"
     wait "$QS_PID" 2>/dev/null
     QS_PID=""
   }
@@ -208,7 +208,7 @@ PY
     }
     burn_off() {
       local p
-      for p in "${BURNERS[@]}"; do kill -TERM "$p" 2>/dev/null; wait "$p" 2>/dev/null; done
+      for p in "${BURNERS[@]}"; do qa_signal_child TERM "$p"; wait "$p" 2>/dev/null; done
       BURNERS=()
     }
     trap 'burn_off; stop_qs' EXIT
@@ -313,7 +313,7 @@ PY
       writer "$FILE" "c$N" "$delay" "$mode" "$WORK/c.at"
       ipc race "own$N" "$pad" "$mit" >/dev/null
       for ((i = 0; i < 50; i++)); do kill -0 "$WRITER_PID" 2>/dev/null || break; sleep 0.1; done
-      kill -0 "$WRITER_PID" 2>/dev/null && { kill -KILL "$WRITER_PID" 2>/dev/null; echo "  writer did not finish in 5 s (killed $WRITER_PID)" >>"$OUT"; }
+      kill -0 "$WRITER_PID" 2>/dev/null && { qa_signal_child KILL "$WRITER_PID"; echo "  writer did not finish in 5 s (killed $WRITER_PID)" >>"$OUT"; }
       wait "$WRITER_PID" 2>/dev/null
       sleep "${RACE_SETTLE:-1}"
       disk=$(python3 -I -c 'import json,sys

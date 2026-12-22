@@ -55,8 +55,10 @@ stop_cage() {
   for ((i = 0; i < 50; i++)); do [[ -n $CAGE_PID ]] && kill -0 "$CAGE_PID" 2>/dev/null || break; sleep 0.1; done
   if [[ -n $CAGE_PID ]] && kill -0 "$CAGE_PID" 2>/dev/null; then
     # CAGE_PID is the `timeout` cage runs under, which hands a TERM on to cage.
+    # It is this script's own $!, signalled only while it is still this
+    # shell's child, never by the program name `timeout` (F-HARNESS-151 (1)).
     echo "RIG: the cage outlived its child by 5 s; TERM through its timeout"
-    qa_signal_named TERM timeout "$CAGE_PID"
+    qa_signal_child TERM "$CAGE_PID"
     timeout 10 tail --pid="$CAGE_PID" -f /dev/null
   fi
   [[ -n $CAGE_PID ]] && wait "$CAGE_PID" 2>/dev/null

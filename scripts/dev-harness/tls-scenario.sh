@@ -1302,7 +1302,7 @@ s5_pid=$(player_pid)
 # The watcher ends when it has read the file, or at its own 45 s; bounded
 # here as well, and it says when it gave up.
 for ((i = 0; i < 120; i++)); do kill -0 "$s5_watch" 2>/dev/null || break; sleep 0.5; done
-kill -0 "$s5_watch" 2>/dev/null && { printf 'gave up after 60s waiting for the options-file watcher\n' >&2; kill -TERM "$s5_watch" 2>/dev/null; }
+kill -0 "$s5_watch" 2>/dev/null && { printf 'gave up after 60s waiting for the options-file watcher\n' >&2; qa_signal_child TERM "$s5_watch"; }
 wait "$s5_watch" 2>/dev/null
 s5_opts=$(cat "$WORK/s5.opts" 2>/dev/null)
 s5_argv=$(argv_opts "$s5_pid")

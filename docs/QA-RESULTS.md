@@ -50799,3 +50799,76 @@ them, was green before each of them; check.sh itself was not run by a
 settle lane. What was not done: a 64 MiB parse; a fix for any residual
 J298 and J299 record (they are D-SINK-150's, accepted); and a mutant that
 widens only the exempt texts' leak in test_url_marks (J302, above).
+
+## F-HARNESS-152: a pid from $! is signalled only while it is the shell's child (the daily run, 2026-12-22)
+
+The row: bash reaps a background child that ends, so a pid recorded from
+`$!` is free for reuse, and a later bare `kill "$PID"` reaches whatever
+holds that number. The fix (the lead's call J321) is one function,
+`qa_signal_child <TERM|KILL|INT|STOP|CONT|0> <pid>...` in scripts/qa-lib.sh:
+for each pid it opens a pidfd, reads the parent out of /proc/<pid>/stat
+(after the last `)`), and signals through the pidfd only when that parent
+is the calling shell (`$BASHPID`). Answers: 0 sent to every pid, 1 some pid
+is not this shell's child (left alone), 2 bad arguments or a pid gone. It is
+called in the shell that ran the `&`, never in a `$( )`: there the parent
+check names the subshell and nothing is sent (a case holds that).
+
+Sites, from the row's search widened to every `kill` of a `$`-word in
+scripts/ outside qa-lib-test.sh (38 lines on 5822e0bf):
+- converted to `qa_signal_child`: argv-scenario (2), chno, chno-entry,
+  id-rotate and sources (HARNESS_PID), clip and key (kill_pid), key's S4
+  helpers and mode observer, player-scenario's sampler (2) and L5 server
+  (2), private-bus.sh's bus (2), rewind's streams (2) and sweep,
+  tls-scenario's S5 watcher, the filewatch spike (4), the state-private
+  spike (2; it now sources qa-lib.sh);
+- guarded with `qa_signal_child 0` before `qa_stop_pid`: sources-scenario's
+  silent listener, the first-open spike's probe (2), run.sh's harness shell;
+- through `qa_signal_named` against "$SLOW_TREE/bin/omarchy-iptv": key's
+  B10 and B18 kills (4 lines), whose pids come from /proc, not `$!`;
+- kept, with `F-HARNESS-152` and the reason beside each: player-scenario
+  P11's STOP of the player the socket names; qa-lib's `qa_reap_players`
+  (pids found by exact name and socket a moment ago) and `qa_stop_pid`
+  (the caller vouches; a KILL only after a look that found it alive); the
+  text-autotext spike's three kills behind its `ours` parent check.
+
+Evidence. scripts/qa-lib-test.sh gains eight checks (915 -> 923): seven
+cases of the function (a stranger reparented away left alone, a call in
+`$( )` sends nothing, STOP and TERM reach the shell's own child, a reaped
+child answers 2, several pids judged each, bad arguments refused) and the
+sweep. The seven are red on 5822e0bf (no function); with the parent check
+replaced by `if False:` four go red (the stranger, the `$( )`, the own
+child (2, the mutant's own stranger case had sent it), several pids). The
+sweep lists the 38 lines on 5822e0bf's scripts and none now. Run:
+qa-lib-test 923 passed, 0 failed; private-bus.sh driven once with a
+one-second command (its bus ended, rc 0).
+
+Not run: the scenarios and spikes that need a cage or the desk; each change
+there is READ and parsed (`bash -n`). The risk stated: a call made where
+`$BASHPID` is not the parent leaves the process running; every converted
+site records `$!` and signals in the same shell (read).
+
+## F-HARNESS-151 (1): the ply28-p13 spike's own children (the daily run, 2026-12-22)
+
+The row's (1): scripts/dev-harness/spikes/ply28-p13's rig.sh TERMed its
+cage's `timeout` against the needle `timeout`, and trials.sh TERMed its
+load loops against `timeout` and its sampler against `$HERE/sampler.py`, a
+program name and the spike's folder, either of which another process of
+this account can carry. Each pid is the spike's own `$!` (rig.sh's
+`CAGE_PID=$!` at the top level, trials.sh's `LOOP_PIDS+=("$!")` and
+`SPID=$!` in the main shell, read), so each now goes through
+`qa_signal_child` (added for F-HARNESS-152 the same night): a pidfd, and a
+signal only while /proc names the calling shell as the parent. Three call
+sites, rig.sh:59-61 and trials.sh's cleanup and teardown.
+
+Guard: scripts/qa-lib-test.sh sweeps every `qa_signal_named` and
+`qa_stop_named` call in scripts/ outside qa-lib.sh and its suite, comment
+lines skipped and a quoted `$( )` read as one word, and lists any whose
+needle (the word after the signal, or after the pid) holds no `$`, no `/`
+and no printf `%q`. On d58be00f it lists rig.sh:59, trials.sh:124 and
+trials.sh:348; on this tree none. Its first form also listed
+qa-sources-scenarios.sh:170 (a printf template) and then run.sh:511 (a
+`"$(qs_root)"` needle), both legitimate, so the form was corrected before
+the run that counts; 923 -> 924.
+
+Not run: the spike itself, which starts a real player in a nested cage
+(READ, `bash -n`).

@@ -415,14 +415,14 @@ cleanup() {
   ipc close >/dev/null 2>&1
   "$RUN" reap >/dev/null 2>&1
   local p i
-  for p in "${STREAM_PIDS[@]}"; do kill -TERM "$p" 2>/dev/null; done
+  for p in "${STREAM_PIDS[@]}"; do qa_signal_child TERM "$p"; done
   for ((i = 0; i < 30; i++)); do
     local alive=0
     for p in "${STREAM_PIDS[@]}"; do kill -0 "$p" 2>/dev/null && alive=1; done
     (( alive )) || break
     sleep 0.1
   done
-  for p in "${STREAM_PIDS[@]}"; do kill -KILL "$p" 2>/dev/null; done
+  for p in "${STREAM_PIDS[@]}"; do qa_signal_child KILL "$p"; done
   # The server's pid is read from the LISTENER, never from $! -- but ONLY if
   # this run is the one that bound the port. The trap is installed above the
   # argument refusals, so cleanup runs on a refusal that started nothing, and
@@ -978,7 +978,7 @@ else
 fi
 PRESSES=20
 for ((i = 0; i < 120; i++)); do kill -0 "$SWEEP_PID" 2>/dev/null || break; sleep 0.1; done
-kill "$SWEEP_PID" 2>/dev/null; wait "$SWEEP_PID" 2>/dev/null
+qa_signal_child TERM "$SWEEP_PID"; wait "$SWEEP_PID" 2>/dev/null
 if (( CAGE )); then
   sent=$(rf 'd["sent"]' "$(ipc listKeysResult)")
   printf '   R13 held key through listKeys: %s, %s of %s reached the list handler\n' "${held:-no answer}" "$sent" "$PRESSES"
