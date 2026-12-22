@@ -7158,27 +7158,36 @@ function redactUrlsBeforeDSink23(text) {
   // it, so the linear scan is redactOne, held to the old pattern on every
   // input; redactUrls answers otherwise only where the fold may add
   // (Model.freeTextMayAdd), 213 of the 18,988 inputs, the generator's
-  // look-alike colons and slashes among them.
-  checkCall("F-SINK-11: the linear scan answers exactly what the old quadratic pattern answered", function () {
+  // look-alike colons and slashes among them. And where they differ, nothing
+  // new prints (J303, 2026-12-22, the settle of the review): T7's piece
+  // property, each piece of the answer cut at every `[host withheld]` is
+  // text redactOne's answer prints. The count held a fold whose reading
+  // printed F's text; the pieces do not.
+  checkCall("F-SINK-11: the linear scan answers exactly what the old quadratic pattern answered, and where the fold's reading answers otherwise it prints nothing redactOne does not (J303)", function () {
     const P = require("../model/privacy.mjs")
     const bad = []
     const unasked = []
+    const printed = []
     let folded = 0
     for (let i = 0; i < edges.length; i++) {
       const one = P.redactOne(edges[i])
       if (one !== redactUrlsAsShipped(edges[i])) {
         if (bad.length < 4) bad.push(JSON.stringify(edges[i]))
       }
-      if (Model.redactUrls(edges[i]) !== one) {
+      const two = Model.redactUrls(edges[i])
+      if (two !== one) {
         folded++
         if (!Model.freeTextMayAdd(edges[i]) && unasked.length < 4) unasked.push(JSON.stringify(edges[i]))
+        if (two.split("[host withheld]").some(function (piece) { return one.indexOf(piece) === -1 }) && printed.length < 4) {
+          printed.push(JSON.stringify(edges[i]))
+        }
       }
     }
     // The corpus size is asserted too: a generator that silently produced
     // nothing would make this check pass by testing no input at all, which is
     // the rule 14 shape this whole file is about.
-    return [edges.length > 18000, bad, folded, unasked]
-  }, [true, [], 213, []])
+    return [edges.length > 18000, bad, folded, unasked, printed]
+  }, [true, [], 213, [], []])
   checkCall("R32a' / R32a'' / R32a''' (D-SINK-23, D-SINK-28, D-SINK-29, D-SINK-32..36), D-SINK-95, D-SINK-96: the base pattern and the rule disagree ONLY where a mark or a scheme is no plain `scheme://`, a token is withheld, an at-sign follows a `?` or `#` before any `/`, a `&`, `=` or `;` sits in the base's host, the host is bracketed, a dotless host or a non-numeric port has an at-sign after its authority, a run ends in sentence punctuation, or a run holds a JS `\\s` member that is not one of the six ASCII delimiters", function () {
     // Every disagreement must carry, inside some URL run (the text after a
     // `://` up to whitespace), an `@` after a `?` or `#` and before any `/`

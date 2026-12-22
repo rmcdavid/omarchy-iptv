@@ -422,6 +422,25 @@ class RedactionIsUnchangedTests(unittest.TestCase):
         folded = [text for text in corpus if helper.redact_urls(text) != helper._redact_one(text)]
         self.assertEqual([repr(t) for t in folded if not helper.free_text_may_add(t)][:4], [])
         self.assertEqual(len(folded), 82)
+        # J303 (2026-12-22, the settle of the review): and where the two
+        # readings differ, nothing new prints -- T7's piece property
+        # (tests/test_free_text_fold.py): each piece of the answer, cut at
+        # every HOST_WITHHELD with a named scheme's `scheme://` dropped
+        # before it, is text _redact_one's answer prints. The count above
+        # held a fold whose reading printed F's text; this does not.
+        schemes = sorted(helper.NAMED_SCHEMES, key=len, reverse=True)
+        printed = []
+        for text in folded:
+            one = helper._redact_one(text)
+            for piece in helper.redact_urls(text).split(helper.HOST_WITHHELD):
+                for scheme in schemes:
+                    if piece.endswith(scheme + "://"):
+                        piece = piece[:-len(scheme) - 3]
+                        break
+                if piece not in one:
+                    printed.append(repr(text))
+                    break
+        self.assertEqual(printed[:4], [])
 
     def test_d_perf_6_the_anchored_scheme_run_match_starts_where_the_old_search_did(self):
         """R32e: on every window of every ordinary string here, the match's
