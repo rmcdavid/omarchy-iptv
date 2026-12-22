@@ -323,7 +323,7 @@
    ]
   },
   {
-   "why": "a user name before a division slash and an encoded `@`: the judged text is cut at the look-alike, the user name reads as a host and prints in free text; the password never does (D-SINK-139)",
+   "why": "a user name before a division slash and an encoded `@`: the judged text is cut at the look-alike, and the user name read as a host printed in free text until 2026-12-21; since D-SINK-139 (the lead's call J275 under the owner's standing authority of 2026-11-09) the printed host is asked of its run's at reading too, which reads `%40`, so the free text withholds it (D-SINK-139)",
    "text": "http://qqqqqq\u2215zzzzzz%40cdn.test/a.m3u",
    "valid": "invalid",
    "reading": "ok",
@@ -334,8 +334,8 @@
     "sourceLabel": "unknown source",
     "hostOf": "unknown source",
     "sourceShownHost": "",
-    "redact": "err qqqqqq end",
-    "shownText": "x qqqqqq",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
     "warns": false
    },
    "py": {
@@ -344,18 +344,18 @@
     "derive_label_file_kind": "",
     "source_host": "",
     "shown_source_host": "",
-    "redact": "err http://qqqqqq end",
-    "shown_text": "x http://qqqqqq",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
     "memory_refusal": "playlist from the source needs more than the memory available",
     "warns": false
    },
    "mustNotAppear": [
+    "qqqqqq",
     "zzzzzz"
-   ],
-   "residual": "D-SINK-139"
+   ]
   },
   {
-   "why": "the same with a fullwidth slash (U+FF0F) (D-SINK-139)",
+   "why": "the same with a fullwidth slash (U+FF0F), withheld the same way since 2026-12-21 (D-SINK-139)",
    "text": "http://qqqqqq\uff0fzzzzzz%40cdn.test/a.m3u",
    "valid": "invalid",
    "reading": "ok",
@@ -366,8 +366,8 @@
     "sourceLabel": "unknown source",
     "hostOf": "unknown source",
     "sourceShownHost": "",
-    "redact": "err qqqqqq end",
-    "shownText": "x qqqqqq",
+    "redact": "err [host withheld] end",
+    "shownText": "x [host withheld]",
     "warns": false
    },
    "py": {
@@ -376,15 +376,15 @@
     "derive_label_file_kind": "",
     "source_host": "",
     "shown_source_host": "",
-    "redact": "err http://qqqqqq end",
-    "shown_text": "x http://qqqqqq",
+    "redact": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]",
     "memory_refusal": "playlist from the source needs more than the memory available",
     "warns": false
    },
    "mustNotAppear": [
+    "qqqqqq",
     "zzzzzz"
-   ],
-   "residual": "D-SINK-139"
+   ]
   },
   {
    "why": "a backslash in the password",

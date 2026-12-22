@@ -86,7 +86,11 @@ class FixtureTest(unittest.TestCase):
         # standing authority of 2026-11-09): 541, 441 and 541, where they were
         # 542, 442 and 542 -- a space before the userinfo's `@` no longer
         # leaks (userinfo@20).
-        self.assertEqual(FIXTURE["fuzz"]["totals"], {"plain": 541, "deleting": 441, "fold": 541})
+        # D-SINK-137 (2026-12-21; the lead's call J273 under the owner's
+        # standing authority of 2026-11-09): 537, 437 and 537 -- a backslash
+        # inserted before a URL's second `/` is JSON's escaped solidus, which
+        # the free-text fold reads.
+        self.assertEqual(FIXTURE["fuzz"]["totals"], {"plain": 537, "deleting": 437, "fold": 537})
         self.assertEqual(len(FIXTURE["fuzz"]["leaks"]), 54)
 
     def test_every_vector_reads_as_the_fixture_says_at_every_helper_sink(self):
@@ -142,7 +146,10 @@ class FuzzTest(unittest.TestCase):
     leaks, the URL holding the colon and not the `@`); this tree, 541
     (D-SINK-133, 2026-12-18: a space just before the `@` no longer leaks,
     the run before it reading host and port `qqqqqq:zzzzzz`, which the
-    authority reader refuses)."""
+    authority reader refuses); 537 since D-SINK-137 (2026-12-21: a backslash
+    before the second `/` makes JSON's escaped solidus, `http:/\\/`, which the
+    free-text fold reads as `/`, so the four path and query positions there
+    no longer leak at any sink)."""
 
     @classmethod
     def setUpClass(cls):
@@ -185,13 +192,15 @@ class FuzzTest(unittest.TestCase):
         # 29 printable non-scheme ASCII characters but `:` (a second colon
         # joins P); inside the mark, printable ASCII but the four skipped
         # letters, `/` and `@` (a token then) and, before the slashes, `:`;
-        # inside the run, the six delimiters; inside a token, U+0020.
+        # inside the run, the six delimiters; inside a token, U+0020. And
+        # since D-SINK-137 (2026-12-21) the mark's `\` before its second `/`,
+        # JSON's escaped solidus, which the free-text fold reads as `/`.
         printable = set(range(0x20, 0x7F)) - set(map(ord, FIXTURE["fuzz"]["skip"]))
         non_scheme = printable - SCHEME
         for key in ("path@4", "query@4"):
             for sink in ("plain", "deleting", "fold"):
                 self.assertEqual(set(leaks_[key][sink]), non_scheme - {0x3A}, (key, sink))
-        for key, kept in (("path@5", ":/@"), ("path@6", "/@"), ("query@5", ":/@"), ("query@6", "/@")):
+        for key, kept in (("path@5", ":/@\\"), ("path@6", "/@\\"), ("query@5", ":/@\\"), ("query@6", "/@\\")):
             self.assertEqual(set(leaks_[key]["plain"]), printable - set(map(ord, kept)), key)
         self.assertEqual(len(non_scheme - {0x3A}), 29)
         self.assertEqual(set(leaks_["path@11"]["plain"]), set(map(ord, "\t\n\x0b\x0c\r ")))
@@ -579,6 +588,20 @@ def credential_holds_a_delimited_run(text):
     return False
 
 
+def split_before_the_fold_reads(text):
+    """Whether the text holds the third residual the multi-insert sweep
+    pins, D-SINK-149 (2026-12-21, open; the lead's call J280 under the
+    owner's standing authority of 2026-11-09): the plain sinks withhold a
+    credential only through the free-text fold's reading (the text as
+    written, _redact_one, leaks), and fold_space, whose guard and kept spans
+    read an ASCII `:` and `@` only, turns a TAB, LF, VT, FF or CR inside
+    that credential into a space first, so fold-then-redact prints the
+    pieces, as it printed them before the fold
+    (`News http://cdn.test/get<LF>..p<U+FF20>hp?username=qqqqqq&password=zzzzzz HD`).
+    Fold-then-redact leaks no more than the text's own reading did."""
+    return helper.free_text_may_add(text) and leaks(helper._redact_one(text))
+
+
 def named_scheme_behind_a_control_mark(text):
     """Whether the text holds the second residual the multi-insert sweep
     pins by name (the review of e038d58, stated as the lead's call under the
@@ -671,13 +694,16 @@ class MultiInsertTest(unittest.TestCase):
         bad = {}
         pinned = 0
         pinned_named = {"deleting": 0, "fold": 0}
+        pinned_split = 0
         for text, (model_plain, model_body) in zip(texts, model):
             plain = leaks(helper.redact_urls(text))
             exempt = named_scheme_behind_a_control_mark(text)
             folded = leaks(fold_redact(text)) and not plain
+            split = folded and not exempt and split_before_the_fold_reads(text)
             checks = {"helper plain != model plain": plain != leaks(model_plain),
-                      "fold beyond plain": folded and not exempt}
+                      "fold beyond plain": folded and not exempt and not split}
             pinned_named["fold"] += folded and exempt
+            pinned_split += split
             deleting = leaks(helper.player_title_text(text)) or leaks(model_body)
             if deleting and not plain:
                 if credential_holds_a_delimited_run(text):
@@ -695,6 +721,9 @@ class MultiInsertTest(unittest.TestCase):
         self.assertGreater(sum(1 for t in texts if leaks(helper.redact_urls(t))), 1000)
         self.assertGreaterEqual(pinned, len(residual))
         self.assertEqual(pinned_named, {"deleting": len(named), "fold": 2})
+        # D-SINK-149's shapes, reached by the seeds (41 of the 50,007 when it
+        # was pinned, 2026-12-21).
+        self.assertGreaterEqual(pinned_split, 1)
 
 
 if __name__ == "__main__":

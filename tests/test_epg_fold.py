@@ -277,6 +277,17 @@ class FoldSpaceTest(unittest.TestCase):
         self.assertEqual(helper.clean_detail("Backup qqqqqq:zzzzzz@cdn.test/x", 400), "Backup " + helper.HOST_WITHHELD)
         self.assertEqual(helper.clean_detail("UK: Sports", 400), "UK: Sports")
 
+    def test_d_sink_137_and_147_a_detail_with_an_encoded_credential_or_a_two_slash_mark_is_stored_redacted(self):
+        # D-SINK-137, D-SINK-147 (2026-12-21; the lead's calls J277 and J279
+        # under the owner's standing authority of 2026-11-09): clean_detail's
+        # exit asked redaction_can_change, the text's own reading, so a
+        # credential written with `%40` and a URL whose `//` is one code point
+        # were stored whole; it asks redaction_may_change now, and
+        # redact_urls reads the fold.
+        self.assertEqual(helper.clean_detail("Backup qqqqqq:zzzzzz%40cdn.test", 400), "Backup " + helper.HOST_WITHHELD)
+        self.assertEqual(helper.clean_detail("Watch http:" + chr(0x2AFD) + "cdn.test/live/qqqqqq/zzzzzz/1.ts now", 400),
+                         "Watch http://" + helper.HOST_WITHHELD + " now")
+
     def test_a_credentials_controls_keep_it_one(self):
         """The review of cbd6679: a credential is withheld when at most one
         counted code point stands between its `:` and its `@`, and a control

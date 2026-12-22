@@ -5501,14 +5501,22 @@ checkCall("D-SINK-1: the fixture is not empty and carries the doubled-at case th
 // prints what precedes the run's first ASCII letter and then the host. The
 // helper's suite runs the same sweep (tests/test_redaction_cost.py), the
 // shared fixture carries the shapes (300-character runs among them), and the
-// next check crosses 20,000 characters.
+// next check crosses 20,000 characters. Since D-SINK-143 (2026-12-21; the
+// lead's call J274 under the owner's standing authority of 2026-11-09) a
+// colon look-alike of the free-text class behind `ESPN` and before the scheme
+// is read as the `:` it stands for, and the token is withheld whole as its
+// ASCII twin's is: the 20 class entries in the BMP, read from the shared
+// fixture tests/fixtures/free-text-fold.json.
 checkCall("D-SINK-74: no code point before the scheme keeps the credential -- alone, after an earlier URL, before a digit or 23 non-letters before the scheme, or after an ASCII name -- and the output is everything before the run's first ASCII letter, then the host", function () {
   const cred = "http://u5er:p4ss@prov.test/live/1.ts"
   const long = "0123456789+-.0123456789"
+  const colons = new Set(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/free-text-fold.json"), "utf8"))
+    .class.filter(function (e) { return e[2] === "colon" }).map(function (e) { return parseInt(e[0].substring(2), 16) }))
   const points = []
   for (let c = 0; c < 0x10000; c++) points.push(c)
   points.push(0x10000, 0x1d400, 0x1d7ce, 0x20000, 0x1f600, 0x10ffff)
   const bad = []
+  let twins = 0
   points.forEach(function (c) {
     const ch = String.fromCodePoint(c)
     const letter = /^[A-Za-z]$/.test(ch)
@@ -5518,7 +5526,9 @@ checkCall("D-SINK-74: no code point before the scheme keeps the credential -- al
       // A `:` before the scheme makes the whole token a credential, the
       // URL's userinfo its `@` (D-SINK-96 across the URL, the review of
       // cbd6679: `abc:http://u:p@h` is withheld whole).
-      const shown = c === 0x3a ? "[host withheld]" : form[1] ? "prov.test" : form[0] + "prov.test"
+      const twin = colons.has(c) && form[0] === "ESPN" + ch
+      if (twin) twins++
+      const shown = c === 0x3a || twin ? "[host withheld]" : form[1] ? "prov.test" : form[0] + "prov.test"
       ;[["", ""], ["see http://a.test/x ", "see a.test "]].forEach(function (ctx) {
         const out = Model.redactUrls(ctx[0] + form[0] + cred)
         if ((out !== ctx[1] + shown || out.indexOf("u5er") >= 0 || out.indexOf("p4ss") >= 0) && bad.length < 6)
@@ -5526,13 +5536,199 @@ checkCall("D-SINK-74: no code point before the scheme keeps the credential -- al
       })
     })
   })
-  return [points.length, bad]
-}, [65542, []])
+  return [points.length, twins, bad]
+}, [65542, 20, []])
 checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed, and a first letter 20,000 characters before `://` starts the scheme", function () {
   const cred = "http://u5er:p4ss@prov.test/live/1.ts"
   return [Model.redactUrls("9".repeat(20000) + cred) === "9".repeat(20000) + "prov.test",
           Model.redactUrls("x A" + "0".repeat(20000) + cred.substring(4)) === "x prov.test"]
 }, [true, true])
+
+// ---- D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21): the free-text fold ----
+//
+// The free-text round (the lead's calls J271 to J293 under the owner's
+// standing authority of 2026-11-09). The redactors count three delimiters,
+// `:`, `@` and `/`, and a provider can write each another way: escaped
+// (`%40`, `&#64;`, the backslash-u spelling, JSON's escaped solidus) or drawn
+// by a look-alike (U+FF1A, U+FF20, U+2AFD). Model.redactUrls now reads a
+// text twice, as written and as Model.freeTextFold writes it, and withholds
+// what the fold's reading adds, mapped back; the printed host is asked of
+// its run and of the run's at reading, and prints only when both agree.
+// tests/fixtures/free-text-fold.json is the one fixture both suites run;
+// tests/test_free_text_fold.py runs it against the helper, and
+// tests/Model.spec.qml a part of it under V4. T1 to T8 as the python suite
+// numbers them. The part's own names (the table, the regexes, redactOne,
+// redactTwo) are read from model/privacy.mjs, as D-SINK-142's tables are
+// from model/sources.mjs: they are not Model's.
+;(function () {
+  const fs = require("fs"), path = require("path"), crypto = require("crypto")
+  const fold = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"), "utf8"))
+  const P = require("../model/privacy.mjs")
+  const S = require("../model/sources.mjs")
+  const HW = "[host withheld]"
+  const C = String.fromCharCode
+  const code = function (name) { return parseInt(name.substring(2), 16) }
+  const full = function (re, s) { return new RegExp("^(?:" + re.source + ")$").test(s) }
+  const mulberry = function (seed) {
+    let t = seed >>> 0
+    return function (n) {
+      t = (t + 0x6D2B79F5) >>> 0
+      let x = Math.imul(t ^ (t >>> 15), t | 1)
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+      return ((x ^ (x >>> 14)) >>> 0) % n
+    }
+  }
+  let drawn = null
+  const texts = function () {
+    if (drawn !== null) return drawn
+    const sup = fold.superset
+    const next = mulberry(sup.seed)
+    drawn = []
+    for (let i = 0; i < sup.count; i++) {
+      const k = sup.minPieces + next(sup.maxPieces - sup.minPieces + 1)
+      let t = ""
+      for (let j = 0; j < k; j++) t += sup.alphabet[next(sup.alphabet.length)]
+      drawn.push(t)
+    }
+    return drawn
+  }
+  const rowTexts = function () {
+    return fold.rows.map(function (r) { return "err " + r.text + " end" }).concat(fold.rows.map(function (r) { return "x " + r.text }))
+  }
+  // T1.
+  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 88 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
+    const bytes = fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"))
+    const markers = ["qqqqq", "zzzzz", "usertoken", "passtoken", "12:34"]
+    const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148"]
+    const named = fold.rows.filter(function (r) { return ids.indexOf(r.id) !== -1 })
+    const bad = named.filter(function (r) {
+      const cells = Object.values(r.py).concat(Object.values(r.js))
+      return !markers.some(function (m) { return r.text.indexOf(m) !== -1 })
+        || cells.some(function (c) { return markers.some(function (m) { return c.indexOf(m) !== -1 }) })
+    }).map(function (r) { return r.row })
+    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 88 }, function (_, i) { return i + 1 }).join(),
+      fold.class.length, fold.escapes.length, fold.maps.length, fold.superset.alphabetCount === fold.superset.alphabet.length, named.length, bad]
+  }, [true, true, true, 31, 44, 6, true, 48, []])
+  // T2.
+  checkCall("D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147, D-SINK-148 (free-text fold, T2): every row reads as the fixture says through Model.redactUrls and Model.shownText", function () {
+    const bad = []
+    fold.rows.forEach(function (r) {
+      if (r.js.redactUrls !== undefined && Model.redactUrls("err " + r.text + " end") !== r.js.redactUrls) bad.push([r.row, "redactUrls", Model.redactUrls("err " + r.text + " end")])
+      if (r.js.shownText !== undefined && Model.shownText("x " + r.text) !== r.js.shownText) bad.push([r.row, "shownText", Model.shownText("x " + r.text)])
+    })
+    return bad
+  }, [])
+  checkCall("D-SINK-137 (free-text fold, J282): Model.redactTokens withholds the fold's credential tokens too", function () {
+    return ["qqqqqq:zzzzzz%40cdn.test", "a qqqqqq" + C(0xff1a) + "zzzzzz@cdn.test b", "qqqqqq:zzzzzz&#64;cdn.test, x:y@z", "plain text", "qqqqqq%3Azzzzzz"].map(Model.redactTokens)
+  }, [HW, "a " + HW + " b", HW + ", " + HW, "plain text", "qqqqqq%3Azzzzzz"])
+  // T3.
+  checkCall("D-SINK-137, D-SINK-143, D-SINK-147 (free-text fold, T3): FREE_TEXT_ALIKES is its sources -- the label table's entries whose fold holds `/` or `:`, and every code point whose NFKD is exactly `/`, `:` or `@`, less SLASH_ALIKE_CODES -- and the fixture's class", function () {
+    const derived = new Map()
+    S.LABEL_DELIMITER_ALIKES.forEach(function (row) { if (row[1].indexOf("/") !== -1 || row[1].indexOf(":") !== -1) derived.set(row[0], row[1]) })
+    for (let c = 0x80; c < 0x110000; c++) {
+      if (c >= 0xd800 && c <= 0xdfff) continue
+      const n = String.fromCodePoint(c).normalize("NFKD")
+      if (n === "/" || n === ":" || n === "@") derived.set(c, n)
+    }
+    Model.SLASH_ALIKE_CODES.forEach(function (c) { derived.delete(c) })
+    const asRows = function (m) { return Array.from(m.entries()).sort(function (a, b) { return a[0] - b[0] }) }
+    return [asRows(new Map(P.FREE_TEXT_ALIKES)), P.FREE_TEXT_ALIKES.map(function (r) { return r[0] }).join() === asRows(new Map(P.FREE_TEXT_ALIKES)).map(function (r) { return r[0] }).join(),
+      fold.class.map(function (r) { return [code(r[0]), r[1]] })]
+  }, (function () {
+    const rows = fold.class.map(function (r) { return [code(r[0]), r[1]] })
+    return [rows, true, rows]
+  })())
+  checkCall("D-SINK-137, D-SINK-143, D-SINK-147 (free-text fold, T3): FREE_TEXT_ALIKES matches the derivation, and each regex matches exactly what the class says, asked one code point at a time over the class, the one-slash look-alikes, printable ASCII and 2,000 others", function () {
+    const derived = new Map()
+    S.LABEL_DELIMITER_ALIKES.forEach(function (row) { if (row[1].indexOf("/") !== -1 || row[1].indexOf(":") !== -1) derived.set(row[0], row[1]) })
+    for (let c = 0x80; c < 0x110000; c++) {
+      if (c >= 0xd800 && c <= 0xdfff) continue
+      const n = String.fromCodePoint(c).normalize("NFKD")
+      if (n === "/" || n === ":" || n === "@") derived.set(c, n)
+    }
+    Model.SLASH_ALIKE_CODES.forEach(function (c) { derived.delete(c) })
+    const table = new Map(P.FREE_TEXT_ALIKES)
+    const same = derived.size === table.size && Array.from(derived.entries()).every(function (e) { return table.get(e[0]) === e[1] })
+    const slash = new Set(Model.SLASH_ALIKE_CODES)
+    const colons = new Set(), ats = new Set(), slashes = new Set(Model.SLASH_ALIKE_CODES)
+    table.forEach(function (f, c) { if (f.charAt(0) === ":") colons.add(c); else if (f === "@") ats.add(c); else slashes.add(c) })
+    const sample = new Set(Array.from(table.keys()).concat(Model.SLASH_ALIKE_CODES))
+    for (let c = 0x21; c < 0x7f; c++) sample.add(c)
+    let others = 0
+    for (let c = 0x80; c < 0x110000 && others < 2000; c += 547) {
+      if ((c >= 0xd800 && c <= 0xdfff) || table.has(c) || slash.has(c)) continue
+      sample.add(c)
+      others++
+    }
+    const wrong = []
+    Array.from(sample).sort(function (a, b) { return a - b }).forEach(function (c) {
+      const ch = String.fromCodePoint(c)
+      ;[["alike", full(P.FREE_ALIKE_RE, ch), table.has(c)], ["any", full(P.FREE_ANY_RE, ch), table.has(c)],
+        ["colon after", full(P.FREE_COLON_AFTER_RE, "a" + ch), colons.has(c)], ["colon after dot", full(P.FREE_COLON_AFTER_RE, "." + ch), colons.has(c)],
+        ["at before", full(P.FREE_AT_BEFORE_RE, ch + "a"), ats.has(c)], ["slash", full(P.FREE_SLASH_RE, ch), slashes.has(c)]].forEach(function (q) {
+        if (q[1] !== q[2]) wrong.push(q[0] + " " + c.toString(16))
+      })
+    })
+    return [same, P.FREE_ANY_RE.source === P.FREE_ESCAPE_RE.source + "|" + P.FREE_ALIKE_RE.source, wrong.slice(0, 6)]
+  }, [true, true, []])
+  checkCall("D-SINK-137 (free-text fold, T3, J273): a numeric entity is decoded when its value is `/`, `:` or `@`, a look-alike but U+30CE and U+4E3F, or a one-slash look-alike, in decimal, in hex of either case, and with zeros", function () {
+    const table = new Map(P.FREE_TEXT_ALIKES)
+    const values = new Set([0x2f, 0x3a, 0x40].concat(Array.from(table.keys()), Model.SLASH_ALIKE_CODES))
+    values.delete(0x30ce)
+    values.delete(0x4e3f)
+    const sample = new Set(Array.from(table.keys()).concat(Model.SLASH_ALIKE_CODES))
+    for (let c = 0x21; c < 0x7f; c++) sample.add(c)
+    for (let c = 0x80; c < 0x110000; c += 547) sample.add(c)
+    const wrong = []
+    sample.forEach(function (c) {
+      ;["&#" + c + ";", "&#x" + c.toString(16).toUpperCase() + ";", "&#X" + c.toString(16), "&#00" + c].forEach(function (sp) {
+        if (full(P.FREE_ESCAPE_RE, sp) !== values.has(c)) wrong.push(sp)
+      })
+    })
+    return wrong.slice(0, 6)
+  }, [])
+  // T4.
+  checkCall("D-SINK-137 (free-text fold, T4): each escape decodes once (Model.freeTextFold), and the spellings the fixture says are not read stay as they are", function () {
+    return fold.escapes.filter(function (e) { return Model.freeTextFold(e[0]).folded !== (e[1] === null ? e[0] : e[1]) }).map(function (e) { return e[0] })
+  }, [])
+  // T5.
+  checkCall("D-SINK-137 (free-text fold, T5): the offsets map back (Model.freeTextFold, Model.foldMapStart, Model.foldMapEnd)", function () {
+    return fold.maps.map(function (m) {
+      const f = Model.freeTextFold(m.text)
+      const starts = [], ends = []
+      for (let j = 0; j <= f.folded.length; j++) starts.push(Model.foldMapStart(f.edits, j))
+      for (let j = 1; j <= f.folded.length; j++) ends.push(Model.foldMapEnd(f.edits, j))
+      return [f.folded, starts, ends]
+    })
+  }, fold.maps.map(function (m) { return [m.folded, m.start, m.end] }))
+  // T6.
+  checkCall("D-SINK-137 (free-text fold, T6): the generated texts are the fixture's, and wherever the fold changes one and Model.freeTextMayAdd says false, redactTwo answers as redactOne does; the count the fold changes is the fixture's, as the helper's", function () {
+    const ts = texts()
+    const digest = crypto.createHash("sha256").update(Buffer.from(ts.join(C(0)), "utf16le")).digest("hex")
+    const misses = []
+    let adds = 0
+    ts.forEach(function (t) {
+      const f = Model.freeTextFold(t)
+      const one = P.redactOne(t)
+      if (f.folded !== t && !Model.freeTextMayAdd(t) && P.redactTwo(t, f.folded, f.edits) !== one) misses.push(t)
+      if (Model.redactUrls(t) !== one) adds++
+    })
+    return [digest, misses.slice(0, 6), adds]
+  }, [fold.superset.sha256, [], fold.superset.foldAdds])
+  // T7.
+  checkCall("D-SINK-137 (free-text fold, T7): nothing new prints: each piece of Model.redactUrls's answer between its withheld spans is text the one reading's answer prints (redactOne, which differs from the answer before this round only where a printed host is withheld)", function () {
+    const bad = []
+    texts().concat(rowTexts()).forEach(function (t) {
+      const one = P.redactOne(t)
+      if (Model.redactUrls(t).split(HW).some(function (piece) { return one.indexOf(piece) === -1 })) bad.push(t)
+    })
+    return bad.slice(0, 6)
+  }, [])
+  // T8.
+  checkCall("D-SINK-137 (free-text fold, T8): Model.redactionMayChange is a superset of change: where it says false, Model.redactUrls returns the text", function () {
+    return texts().concat(rowTexts()).filter(function (t) { return !Model.redactionMayChange(t) && Model.redactUrls(t) !== t }).slice(0, 6)
+  }, [])
+})()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----
 //
@@ -5658,7 +5854,11 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // holding the colon and not the `@`); this tree, 541 (D-SINK-133,
   // 2026-12-18; the lead's call J159 under the owner's standing authority of
   // 2026-11-09: a space just before the `@` no longer leaks, the run before it
-  // reading host and port `qqqqqq:zzzzzz`, which the authority reader refuses).
+  // reading host and port `qqqqqq:zzzzzz`, which the authority reader refuses);
+  // 537 since D-SINK-137 (2026-12-21; the lead's call J273 under the owner's
+  // standing authority of 2026-11-09): a backslash at the path's and the
+  // query's fifth and sixth positions no longer leaks, JSON's escaped solidus
+  // being read as a `/` by the free-text fold.
   checkCall("D-SINK-95, D-SINK-96: the position fuzz -- every BMP code unit at 54 positions -- leaks exactly the fixture's sets through sinkText and through the notification's body: printable ASCII and the six delimiters only", function () {
     const fuzz = marks.fuzz
     const bad = []
@@ -5684,7 +5884,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       })
     })
     return [plain, del, bad.slice(0, 6)]
-  }, [541, 441, []])
+  }, [537, 437, []])
   // The review of cbd6679 (its still-shows findings 1 and 2): `X//` with X
   // any code unit, inserted at every position of a scheme-less credential,
   // started a URL inside it, so the token arm, which read only the text
@@ -5839,6 +6039,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // redactor there, and `<U+200B><U+2215>` repeated, its slowest unit.
   checkCall("D-SINK-95, D-SINK-96: the reading and the credentials are linear on every budget shape", function () {
     const Z = String.fromCharCode(0x200b), D = String.fromCharCode(0x2215), DEL = String.fromCharCode(0x7f), FS = String.fromCharCode(0xff0f)
+    const C = String.fromCharCode
     const shapes = {
       "1:// repeated": function (n) { return "1://".repeat(n / 4) },
       "1111111:/DEL/ repeated": function (n) { return ("1111111:/" + DEL + "/").repeat(Math.floor(n / 11)) },
@@ -5854,7 +6055,24 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       "a, then TAB ZW division slash twice repeated": function (n) { return "a" + ("\t" + Z + D + D).repeat(n / 4) },
       "ZW division slash repeated": function (n) { return (Z + D).repeat(n / 2) },
       "credential across URLs repeated": function (n) { return ("q:z" + String.fromCharCode(0xe9) + "//z@h ").repeat(Math.floor(n / 9)) },
-      "one credential across many URLs": function (n) { return "q:" + ("a" + Z + "//b\t").repeat(Math.floor(n / 6)) + "@h" }
+      "one credential across many URLs": function (n) { return "q:" + ("a" + Z + "//b\t").repeat(Math.floor(n / 6)) + "@h" },
+      // D-SINK-137, D-SINK-143 and D-SINK-147 (2026-12-21, the free-text
+      // round; the lead's call J287 under the owner's standing authority of
+      // 2026-11-09): the fold's shapes, as the helper's cost suite has them.
+      "%40 repeated": function (n) { return "%40".repeat(Math.floor(n / 3)) },
+      "a:b%40 repeated": function (n) { return "a:b%40 ".repeat(Math.floor(n / 7)) },
+      "q:, then encoded URLs TAB repeated, then %40h": function (n) { return "q:" + "a%3A%2F%2Fb\t".repeat(Math.floor(n / 12)) + "%40h" },
+      "&#64; repeated": function (n) { return "&#64;".repeat(Math.floor(n / 5)) },
+      "&#0000064 repeated": function (n) { return "&#0000064".repeat(Math.floor(n / 9)) },
+      "fullwidth colon and at repeated": function (n) { return (C(0xff1a) + C(0xff20)).repeat(Math.floor(n / 2)) },
+      "a fullwidth colon b fullwidth at repeated": function (n) { return ("a" + C(0xff1a) + "b" + C(0xff20) + " ").repeat(Math.floor(n / 5)) },
+      "CJK with a fullwidth colon and an @ each 50": function (n) { return (C(0x65e5).repeat(24) + C(0xff1a) + C(0x672c).repeat(24) + "@").repeat(Math.floor(n / 50)) },
+      "http: U+2AFD x repeated": function (n) { return ("http:" + C(0x2afd) + "x ").repeat(Math.floor(n / 8)) },
+      "U+2AFD repeated": function (n) { return C(0x2afd).repeat(n) },
+      "a, eight U+30CE, space repeated": function (n) { return ("a" + C(0x30ce).repeat(8) + " ").repeat(Math.floor(n / 10)) },
+      "a, then U+30CE": function (n) { return "a" + C(0x30ce).repeat(n - 1) },
+      "a URL, then a fullwidth colon credential path repeated": function (n) { return "http://x.test/" + ("a" + C(0xff1a) + "b@c/").repeat(Math.floor(n / 6)) },
+      "a URL and a fullwidth colon token repeated": function (n) { return ("http://x.test/a q" + C(0xff1a) + "z@h ").repeat(Math.floor(n / 22)) }
     }
     // F-PERF-5 (2026-12-04): each shape's two sizes are timed in turn, five
     // pairs, the least of each kept, and a shape that does not read within
@@ -5979,7 +6197,21 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     const a = Model.notifyArgv("streamFailed", { name: name, reason: name })
     return [Model.notifyNameText(name), a[a.length - 1].indexOf("my.user") === -1, a[a.length - 1].indexOf("pw") === -1]
   }, ["News [host withheld]", true, true])
+  // Since D-SINK-137 and D-SINK-143 (2026-12-21; the lead's calls J271, J274
+  // and J286 under the owner's standing authority of 2026-11-09) the old
+  // reading is asked twice: as written (redactOne, model/privacy.mjs, the
+  // reading every release before this round made), where nothing it
+  // withholds is shown, and with the free-text fold (sinkText), where 54
+  // inputs of two fixture texts are shown that the controls-deleted text's
+  // fold withholds. In each a control stands between a colon look-alike and
+  // the character that makes its context, or inside an entity's spelling, so
+  // the body, which reads a control where it stands (D-SINK-110), reads the
+  // look-alike outside its context, or reads no escape, and prints as every
+  // release before this round printed: D-SINK-150, accepted.
   checkCall("D-SINK-110: the fixture's sweep through notifyReasonText -- (1) no mustNotAppear piece the plain redaction of the source withholds, (2) nothing the old reading (controls deleted, then redacted) withholds, (3) with only non-delimiter controls outside every URL's scheme start to first run character, nothing the plain redaction withholds", function () {
+    const P = require("../model/privacy.mjs")
+    const asWritten = function (t) { return Model.redactionCanChange(t) ? P.redactOne(t) : t }
+    const folds = {}
     const sources = []
     SWEEP.sources.forEach(function (src) {
       JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", src.file), "utf8"))[src.list].forEach(function (row) {
@@ -5994,7 +6226,9 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     const judge = function (text, must, plainBase) {
       const out = Model.notifyReasonText(text)
       if (must.length && pieces(out, must).some(function (p) { return pieces(plainBase, must).indexOf(p) === -1 })) failed[1].push(text)
-      if (beyond(out, Model.sinkText(text.replace(CONTROLS, "")), must).length) failed[2].push(text)
+      const bare0 = text.replace(CONTROLS, "")
+      if (beyond(out, asWritten(bare0), must).length) failed[2].push(text)
+      else if (beyond(out, Model.sinkText(bare0), must).length) folds[bare0] = (folds[bare0] || 0) + 1
       const holes = []
       for (let i = 0; i < text.length; i++) if (CONTROL.test(text.charAt(i))) holes.push(i)
       if (holes.some(function (i) { return !nonDelimiter.has(text.charAt(i)) })) return
@@ -6028,8 +6262,9 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       }
     })
     return [counts.one >= 100000, counts.pairs >= 37188, counts.property3 >= 40000,
-            failed[1].slice(0, 4), failed[2].slice(0, 4), failed[3].slice(0, 4)]
-  }, [true, true, true, [], [], []])
+            failed[1].slice(0, 4), failed[2].slice(0, 4), failed[3].slice(0, 4), folds]
+  }, [true, true, true, [], [], [], { ["qqqqqq" + String.fromCharCode(0xff1a) + "zzzzzz@cdn.test"]: 18,
+                                       "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts": 36 }])
 })()
 
 // D-SINK-105 (2026-11-16): the shell's IPC replies and the helper's replies
@@ -6908,18 +7143,33 @@ function redactUrlsBeforeDSink23(text) {
     edges.push("a".repeat(200) + generated(60, seed))
     edges.push(generated(60, seed) + "a".repeat(200) + "http://u:p@h.test/x")
   }
+  // Since D-SINK-137 (2026-12-21; the lead's call J271 under the owner's
+  // standing authority of 2026-11-09) Model.redactUrls reads a text twice, as
+  // written (redactOne, model/privacy.mjs) and as Model.freeTextFold writes
+  // it, so the linear scan is redactOne, held to the old pattern on every
+  // input; redactUrls answers otherwise only where the fold may add
+  // (Model.freeTextMayAdd), 213 of the 18,988 inputs, the generator's
+  // look-alike colons and slashes among them.
   checkCall("F-SINK-11: the linear scan answers exactly what the old quadratic pattern answered", function () {
+    const P = require("../model/privacy.mjs")
     const bad = []
+    const unasked = []
+    let folded = 0
     for (let i = 0; i < edges.length; i++) {
-      if (Model.redactUrls(edges[i]) !== redactUrlsAsShipped(edges[i])) {
+      const one = P.redactOne(edges[i])
+      if (one !== redactUrlsAsShipped(edges[i])) {
         if (bad.length < 4) bad.push(JSON.stringify(edges[i]))
+      }
+      if (Model.redactUrls(edges[i]) !== one) {
+        folded++
+        if (!Model.freeTextMayAdd(edges[i]) && unasked.length < 4) unasked.push(JSON.stringify(edges[i]))
       }
     }
     // The corpus size is asserted too: a generator that silently produced
     // nothing would make this check pass by testing no input at all, which is
     // the rule 14 shape this whole file is about.
-    return [edges.length > 18000, bad]
-  }, [true, []])
+    return [edges.length > 18000, bad, folded, unasked]
+  }, [true, [], 213, []])
   checkCall("R32a' / R32a'' / R32a''' (D-SINK-23, D-SINK-28, D-SINK-29, D-SINK-32..36), D-SINK-95, D-SINK-96: the base pattern and the rule disagree ONLY where a mark or a scheme is no plain `scheme://`, a token is withheld, an at-sign follows a `?` or `#` before any `/`, a `&`, `=` or `;` sits in the base's host, the host is bracketed, a dotless host or a non-numeric port has an at-sign after its authority, a run ends in sentence punctuation, or a run holds a JS `\\s` member that is not one of the six ASCII delimiters", function () {
     // Every disagreement must carry, inside some URL run (the text after a
     // `://` up to whitespace), an `@` after a `?` or `#` and before any `/`
@@ -7400,7 +7650,13 @@ function redactUrlsBeforeDSink23(text) {
   // D-SINK-96 (2026-11-11) two displays hold no markup to misread: H04's
   // mailto anchor (N10) and H22's credentialed URL are tokens the plugin
   // withholds before any escape, so 11 and 11 are left of the 12 and 12.
-  checkCall("D-SINK-85: 0.17.0's single escape through the same harness -- the 4.0.6 card draws every case as written, and the 4.5.0 card opens a link for 11 of the 37 (N06, N07 and N20 among them; N10's anchor is a D-SINK-96 token the plugin withholds) and misdraws 11 more: tags drawn as tags, entity words decoded, a refused anchor's label shown bare", function () {
+  // Since D-SINK-137 (2026-12-21) the free-text fold reads an entity-spelled
+  // delimiter, so the eleven displays that spell a URL's `:` or `/` as an
+  // entity hold that URL withheld whole: two links are left (H10's and H33's
+  // escaped ampersands, which the fold does not decode), and H09's and
+  // H34's displays, whose anchors are withheld, misdraw as entity words and
+  // tags; H17's no longer misdraws.
+  checkCall("D-SINK-85: 0.17.0's single escape through the same harness -- the 4.0.6 card draws every case as written, and the 4.5.0 card opens a link for 2 of the 37 (N06's, N07's and N20's URLs, entity-spelled, are withheld by the free-text fold; N10's anchor is a D-SINK-96 token the plugin withholds) and misdraws 12 more: tags drawn as tags, entity words decoded, a refused anchor's label shown bare", function () {
     hosts()
     const once = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
     const links = [], misdrawn = [], old = []
@@ -7413,8 +7669,8 @@ function redactUrlsBeforeDSink23(text) {
       if (drawn(Old.styledBody(once(plain), "IPTV", "")) !== plain) old.push(c.id)
     }
     return [links, misdrawn, old]
-  }, [["H01", "H02", "H03", "H05", "H06", "H07", "H09", "H10", "H33", "H34", "H35"],
-      ["H11", "H12", "H13", "H14", "H15", "H16", "H17", "H18", "H24", "H26", "H28"], []])
+  }, [["H10", "H33"],
+      ["H09", "H11", "H12", "H13", "H14", "H15", "H16", "H18", "H24", "H26", "H28", "H34"], []])
 })()
 
 // ---- F-SINK-16 (2026-10-29): the IPC replies escape the C1 controls.

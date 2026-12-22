@@ -409,9 +409,19 @@ class RedactionIsUnchangedTests(unittest.TestCase):
         # A corpus that silently became empty would make this pass by testing
         # nothing, which is the shape rule 14 exists to stop.
         self.assertGreater(len(corpus), 18000)
+        # Since D-SINK-137 (2026-12-21; the lead's call J271 under the
+        # owner's standing authority of 2026-11-09) redact_urls reads a text
+        # twice, as written (_redact_one) and as free_text_fold writes it, so
+        # the reading held to the rule is _redact_one, on every input;
+        # redact_urls answers otherwise only where the fold may add
+        # (free_text_may_add), 82 of the 18,922 inputs, the generator's
+        # look-alike colons and slashes among them.
         mismatches = [text for text in corpus
-                      if helper.redact_urls(text) != redact_urls_as_ruled(text)]
+                      if helper._redact_one(text) != redact_urls_as_ruled(text)]
         self.assertEqual([repr(t) for t in mismatches[:4]], [])
+        folded = [text for text in corpus if helper.redact_urls(text) != helper._redact_one(text)]
+        self.assertEqual([repr(t) for t in folded if not helper.free_text_may_add(t)][:4], [])
+        self.assertEqual(len(folded), 82)
 
     def test_d_perf_6_the_anchored_scheme_run_match_starts_where_the_old_search_did(self):
         """R32e: on every window of every ordinary string here, the match's
@@ -602,7 +612,17 @@ class GluedSchemeTests(unittest.TestCase):
         output is the scheme from the run's first ASCII letter. The scheme is
         upper case on purpose: this side lowercases it from where it starts,
         so a scan that started at a later letter, or an earlier one, shows
-        here."""
+        here.
+
+        Since D-SINK-143 (2026-12-21; the lead's call J274 under the owner's
+        standing authority of 2026-11-09) a colon look-alike of the free-text
+        class behind `ESPN` and before the scheme is read as the `:` it
+        stands for, and the token is withheld whole as its ASCII twin's is:
+        the 20 class entries in the BMP, read from the shared fixture
+        tests/fixtures/free-text-fold.json."""
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "free-text-fold.json"), encoding="ascii") as handle:
+            colons = {int(e[0][2:], 16) for e in json.load(handle)["class"] if e[2] == "colon"}
+        twins = 0
         letters = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
         legal = letters | set("0123456789+.-")
         points = list(range(0x10000)) + [0x10000, 0x1d400, 0x1d7ce, 0x20000, 0x1f600, 0x10ffff]
@@ -614,7 +634,9 @@ class GluedSchemeTests(unittest.TestCase):
             forms = ((chr(c), chr(c) in letters), (chr(c) + "1", chr(c) in letters),
                      (chr(c) + self.LONG, chr(c) in letters), ("ESPN" + chr(c), chr(c) in legal))
             for prefix, whole in forms:
-                if c == 0x3A:
+                twin = c in colons and prefix == "ESPN" + chr(c)
+                twins += twin
+                if c == 0x3A or twin:
                     # `:` and then the scheme: one credential token, the
                     # URL's userinfo its `@` (the review of cbd6679).
                     shown = HOST_WITHHELD
@@ -629,6 +651,7 @@ class GluedSchemeTests(unittest.TestCase):
                         bad.append("U+%04X %r -> %r" % (c, before + prefix, out))
         self.assertEqual(bad[:6], [])
         self.assertEqual(len(points), 65542)
+        self.assertEqual(twins, 20)
 
 
 class PathologicalOutputTests(unittest.TestCase):
@@ -776,6 +799,25 @@ class MarkBudgetTests(unittest.TestCase):
         # stopped taking them.
         "x:@, then a!. ZW division slash twice repeated": lambda n: "x:@" + ("a!." + chr(0x200B) + chr(0x2215) * 2) * (n // 6),
         "x:@, then ZW e-acute division slash repeated": lambda n: "x:@" + (chr(0x200B) + chr(0xE9) + chr(0x2215)) * (n // 3),
+        # D-SINK-137, D-SINK-143 and D-SINK-147 (2026-12-21, the free-text
+        # round; the lead's call J287 under the owner's standing authority of
+        # 2026-11-09): the fold's shapes, each read twice where the fold
+        # changes it -- its escapes, its look-alikes in and out of their
+        # contexts, the run rule's runs, and an F URL or credential beside S's.
+        "%40 repeated": lambda n: "%40" * (n // 3),
+        "a:b%40 repeated": lambda n: "a:b%40 " * (n // 7),
+        "q:, then encoded URLs TAB repeated, then %40h": lambda n: "q:" + "a%3A%2F%2Fb\t" * (n // 12) + "%40h",
+        "&#64; repeated": lambda n: "&#64;" * (n // 5),
+        "&#0000064 repeated": lambda n: "&#0000064" * (n // 9),
+        "fullwidth colon and at repeated": lambda n: (chr(0xFF1A) + chr(0xFF20)) * (n // 2),
+        "a fullwidth colon b fullwidth at repeated": lambda n: ("a" + chr(0xFF1A) + "b" + chr(0xFF20) + " ") * (n // 5),
+        "CJK with a fullwidth colon and an @ each 50": lambda n: (chr(0x65E5) * 24 + chr(0xFF1A) + chr(0x672C) * 24 + "@") * (n // 50),
+        "http: U+2AFD x repeated": lambda n: ("http:" + chr(0x2AFD) + "x ") * (n // 8),
+        "U+2AFD repeated": lambda n: chr(0x2AFD) * n,
+        "a, eight U+30CE, space repeated": lambda n: ("a" + chr(0x30CE) * 8 + " ") * (n // 10),
+        "a, then U+30CE": lambda n: "a" + chr(0x30CE) * (n - 1),
+        "a URL, then a fullwidth colon credential path repeated": lambda n: "http://x.test/" + ("a" + chr(0xFF1A) + "b@c/") * (n // 6),
+        "a URL and a fullwidth colon token repeated": lambda n: ("http://x.test/a q" + chr(0xFF1A) + "z@h ") * (n // 22),
     }
 
     def best(self, f, text, k):
@@ -819,7 +861,13 @@ class LetterlessBudgetTests(unittest.TestCase):
         z, d = chr(0x200B), chr(0x2215)
         shapes = {"ZW division slash repeated": (z + d) * 500000,
                   "1 ZW division slash twice repeated": ("1" + z + d + d) * 250000,
-                  "TAB ZW division slash twice repeated, after one letter": "a" + ("\t" + z + d + d) * 250000}
+                  "TAB ZW division slash twice repeated, after one letter": "a" + ("\t" + z + d + d) * 250000,
+                  # D-SINK-147 and D-SINK-137 (2026-12-21; J287): the fold's
+                  # letterless shapes, which its precheck passes for want of
+                  # a letter.
+                  "U+2AFD repeated": chr(0x2AFD) * 1000000,
+                  "fullwidth colon and at repeated": (chr(0xFF1A) + chr(0xFF20)) * 500000,
+                  "%40 repeated": "%40" * 333333}
         slow = {}
         for name, text in shapes.items():
             for fname, f in (("redact_urls", helper.redact_urls), ("fold_space", helper.fold_space)):

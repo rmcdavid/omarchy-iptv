@@ -81,8 +81,21 @@ def transparent_spans(text):
 
 def old_reading(text):
     """The sinks' reading until D-SINK-110: the controls deleted, then the
-    plain redaction. The reference property (2) holds the sink to."""
-    return helper.redact_urls(helper._CONTROL_CHARS.sub("", text))
+    plain redaction. The reference property (2) holds the sink to.
+
+    Since D-SINK-137 and D-SINK-143 (2026-12-21; the lead's calls J271,
+    J274 and J286 under the owner's standing authority of 2026-11-09) it is
+    asked as written (_redact_one, the reading every release before this
+    round made), where nothing it withholds is shown; with the free-text
+    fold (redact_urls) 54 inputs of two fixture texts are shown that the
+    fold of the text with its controls deleted withholds (fold_beyond_old).
+    In each a control stands between a colon look-alike and the character
+    that makes its context, or inside an entity's spelling, so the sink,
+    which reads a control where it stands (D-SINK-110), reads the look-alike
+    outside its context, or reads no escape, and prints as every release
+    before this round printed: D-SINK-150, accepted."""
+    bare = helper._CONTROL_CHARS.sub("", text)
+    return helper._redact_one(bare) if helper.redaction_can_change(bare) else bare
 
 
 class FixtureTest(unittest.TestCase):
@@ -122,6 +135,7 @@ class SweepTest(unittest.TestCase):
     def setUpClass(cls):
         cls.failures = {"1": [], "2": [], "3": []}
         cls.counts = {"one": 0, "pairs": 0, "property3": 0}
+        cls.fold_beyond_old = {}
         delimiters = set(SWEEP["controls"]) - set(SWEEP["nonDelimiterControls"])
         for text, must in sources():
             plain_base = helper.redact_urls(text)
@@ -145,6 +159,10 @@ class SweepTest(unittest.TestCase):
             cls.failures["1"].append(text)
         if beyond(out, old_reading(text), must):
             cls.failures["2"].append(text)
+        else:
+            bare = helper._CONTROL_CHARS.sub("", text)
+            if beyond(out, helper.redact_urls(bare), must):
+                cls.fold_beyond_old[bare] = cls.fold_beyond_old.get(bare, 0) + 1
         controls = [(i, ch) for i, ch in enumerate(text) if CONTROLS.match(ch)]
         if any(ch in delimiters for _, ch in controls):
             return
@@ -165,6 +183,14 @@ class SweepTest(unittest.TestCase):
 
     def test_property_2_nothing_the_old_reading_withheld(self):
         self.assertEqual([ascii(t) for t in self.failures["2"][:6]], [])
+
+    def test_property_2_with_the_fold_only_the_accepted_inputs(self):
+        """D-SINK-150 (old_reading): the inputs the fold of the text with
+        its controls deleted withholds and the sink shows, by that text,
+        each a control between a colon look-alike and its context or
+        inside an entity's spelling."""
+        self.assertEqual(self.fold_beyond_old, {"qqqqqq" + chr(0xff1a) + "zzzzzz@cdn.test": 18,
+                                                "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts": 36})
 
     def test_property_3_a_non_delimiter_control_outside_every_mark_hides_what_the_row_hides(self):
         """The class D-SINK-110 closes: the control stood where the guide

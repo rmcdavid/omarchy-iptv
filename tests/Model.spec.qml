@@ -1415,6 +1415,59 @@ TestCase {
     compare(Model.isUrlFillerCode(0x2215), false)
   }
 
+  // D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 (2026-12-21, the free-text
+  // round; the lead's calls J271 to J293 under the owner's standing authority
+  // of 2026-11-09), in V4: a sample of the shared free-text fixture (node and
+  // the helper run all of it) -- astral pairs, the run rule, a stand-in colon,
+  // the printed host's at reading and a Japanese line -- and the fold's offsets
+  // on two of its maps. Each text is built from its code units.
+  function test_freeTextFoldInV4() {
+    function c(code) { return String.fromCharCode(code) }
+    var rows = [
+      // row 1, D-SINK-137
+      ["qqqqqq:zzzzzz%40cdn.test", "err [host withheld] end"],
+      // row 15, D-SINK-143
+      ["qqqqqq" + c(0xff1a) + "zzzzzz@cdn.test", "err [host withheld] end"],
+      // row 18, D-SINK-147
+      ["http:" + c(0x2afd) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
+      // row 42, D-SINK-143
+      ["qqqqqq" + c(0xd807) + c(0xddd9) + "zzzzzz@cdn.test", "err [host withheld] end"],
+      // row 48, D-SINK-147
+      ["http:" + c(0xd834) + c(0xde3a) + c(0xd834) + c(0xde3a) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
+      // row 49, D-SINK-147
+      ["http:" + c(0x30ce) + c(0x30ce) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
+      // row 50, control
+      ["http:" + c(0x30ce) + c(0x30ce) + c(0x4f8b) + c(0x3048), "err http:" + c(0x30ce) + c(0x30ce) + c(0x4f8b) + c(0x3048) + " end"],
+      // row 54, D-SINK-139
+      ["http://qqqqqq" + c(0x2215) + "zzzzzz%2540cdn.test/a", "err [host withheld] end"],
+      // row 58, D-SINK-147
+      ["http" + c(0xe9) + c(0x2afd) + "cdn.example.test/usertoken/passtoken", "err [host withheld] end"],
+      // row 75, D-SINK-139
+      ["http://qqqqqq" + c(0x2215) + "zzzzzz%EF%BC%A0cdn.test/a.m3u", "err [host withheld] end"],
+      // row 84, twin
+      [c(0x30d7) + c(0x30ed) + c(0x91ce) + c(0x7403) + c(0x300c) + c(0x5de8) + c(0x4eba) + c(0xd7) + c(0x962a) + c(0x795e) + c(0x300d) + "18" + c(0xff1a) + "00@" + c(0x6771) + c(0x4eac) + c(0x30c9) + c(0x30fc) + c(0x30e0) + c(0x3000) + c(0x89e3) + c(0x8aac) + c(0xff1a) + c(0x5c71) + c(0x7530), "err " + c(0x30d7) + c(0x30ed) + c(0x91ce) + c(0x7403) + c(0x300c) + c(0x5de8) + c(0x4eba) + c(0xd7) + c(0x962a) + c(0x795e) + c(0x300d) + "[host withheld] end"]
+    ]
+    for (var i = 0; i < rows.length; i++)
+      compare(Model.redactUrls("err " + rows[i][0] + " end"), rows[i][1], "redactUrls " + i)
+    var maps = [
+      ["x" + c(0x2afd) + "y", "x//y", [0, 1, 1, 2, 3], [1, 2, 2, 3]],
+      ["q" + c(0x2afb) + "r&#64;s", "q///r@s", [0, 1, 1, 1, 2, 3, 8, 9], [1, 2, 2, 2, 3, 8, 9]]
+    ]
+    for (var k = 0; k < maps.length; k++) {
+      var f = Model.freeTextFold(maps[k][0])
+      compare(f.folded, maps[k][1], "folded " + k)
+      var starts = [], ends = []
+      for (var j = 0; j <= f.folded.length; j++) starts.push(Model.foldMapStart(f.edits, j))
+      for (j = 1; j <= f.folded.length; j++) ends.push(Model.foldMapEnd(f.edits, j))
+      compare(starts, maps[k][2], "start " + k)
+      compare(ends, maps[k][3], "end " + k)
+    }
+    compare(Model.redactionMayChange("qqqqqq:zzzzzz%40cdn.test"), true)
+    compare(Model.redactionMayChange("Sports" + c(0xff1a) + "News@x"), true)
+    compare(Model.redactionMayChange("Sports" + c(0xff1a) + "News"), false)
+    compare(Model.redactionMayChange("a" + c(0x2afd) + "b"), true)
+  }
+
   // D-SINK-110 (2026-11-16), in V4, the engine that composes the
   // notification: Model.shownText reads a control as the guide row reads it
   // and removes it after the redaction. A sample of the shared shown-text
@@ -2895,8 +2948,10 @@ TestCase {
     for (var k = 0; k < NotifyHosts.CASES.length; k++)
       if (linksIn(hostCard("Stream failed", escapeOnce(NotifyHosts.CASES[k].display)).bodyRich).length) linked.push(NotifyHosts.CASES[k].id)
     // H04's mailto anchor is a D-SINK-96 token the plugin withholds before
-    // any escape, so its display holds no anchor to draw (2026-11-11).
-    compare(JSON.stringify(linked), JSON.stringify(["H01", "H02", "H03", "H05", "H06", "H07", "H09", "H10", "H33", "H34", "H35"]),
+    // any escape, so its display holds no anchor to draw (2026-11-11). Since
+    // D-SINK-137 (2026-12-21) neither do the nine whose URL spells its `:` or
+    // `/` as an entity: the free-text fold reads it, and the URL is withheld.
+    compare(JSON.stringify(linked), JSON.stringify(["H10", "H33"]),
             "0.17.0's escape: the 4.5.0 card draws a live link for these cases, as node measures")
   }
 

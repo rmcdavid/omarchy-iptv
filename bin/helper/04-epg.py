@@ -175,9 +175,12 @@ def clean_detail(text: str | None, limit: int) -> str:
     # redaction keeps the plain fold, since no credential is left for it to
     # split.
     text = cut_free_text(fold_space(cut_free_text(text or "", limit * EPG_RAW_FACTOR)).strip(), limit)
-    if not redaction_can_change(text):
+    if not redaction_may_change(text):
         # The common case, and the hot one. redact_urls cannot rewrite text
-        # redaction_can_change refuses, so this guard changes no answer. It was
+        # redaction_may_change refuses, so this guard changes no answer. It
+        # asked redaction_can_change, the text's own reading, until
+        # D-SINK-137 (2026-12-21), and stored `user%3Apass%40host` whole,
+        # which redact_urls now withholds through the fold. It was
         # worth 2.7 s of a 6.3 s 48,000-programme fetch with a 600-character
         # description on every programme, back when the old pattern retried at
         # every word boundary and prose is all word boundaries; redact_urls

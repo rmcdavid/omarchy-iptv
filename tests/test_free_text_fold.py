@@ -1,0 +1,272 @@
+"""D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148
+(2026-12-21, the free-text round; the lead's calls J271 to J293 under the
+owner's standing authority of 2026-11-09): the free-text redactors read a
+text twice, as written and as its fold (free_text_fold) writes it, with its
+escaped and look-alike `/`, `:` and `@` decoded once and folded in context,
+and withhold what the fold's reading adds; the printed host is asked of its
+run and of the run's at reading (printing_host_parts), and prints only when
+both agree.
+
+tests/fixtures/free-text-fold.json is the one fixture both suites run; here,
+the helper. T1 the fixture is ASCII and whole; T2 every row through
+redact_urls and shown_text; T3 the class is its sources (the label table,
+NFKD, the one-slash look-alikes) and each pattern matches exactly what the
+class says; T4 each escape decodes once; T5 the offset maps; T6 the
+precheck is a superset of the fold over the generated texts, and the texts
+and the count the fold changes are the fixture's, as node draws them; T7
+nothing new prints: each piece of an answer between its withheld spans is
+text the answer before this round printed; T8 redaction_may_change is a
+superset of change. Red on 5822e0bf, where none of these names exists and
+36 rows print what they withhold here.
+"""
+import hashlib
+import json
+import os
+import unicodedata
+import unittest
+from unittest import mock
+
+from helper_loader import load_helper
+
+helper = load_helper()
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "fixtures", "free-text-fold.json"), "rb") as fh:
+    FIXTURE_BYTES = fh.read()
+FIXTURE = json.loads(FIXTURE_BYTES.decode("ascii"))
+HW = helper.HOST_WITHHELD
+CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148")
+
+
+def code_of(name):
+    return int(name[2:], 16)
+
+
+def mulberry(seed):
+    """The fixture's generator, mulberry32, as node runs it."""
+    t = seed & 0xFFFFFFFF
+
+    def nxt(n):
+        nonlocal t
+        t = (t + 0x6D2B79F5) & 0xFFFFFFFF
+        x = ((t ^ (t >> 15)) * (t | 1)) & 0xFFFFFFFF
+        x ^= (x + (((x ^ (x >> 7)) * (x | 61)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        return ((x ^ (x >> 14)) & 0xFFFFFFFF) % n
+    return nxt
+
+
+def superset_texts():
+    """The superset's texts, read as UTF-16 code units, as node reads them:
+    two lone halves drawn side by side are one astral code point there."""
+    sup = FIXTURE["superset"]
+    nxt = mulberry(sup["seed"])
+    alphabet = sup["alphabet"]
+    out = []
+    for _ in range(sup["count"]):
+        k = sup["minPieces"] + nxt(sup["maxPieces"] - sup["minPieces"] + 1)
+        text = "".join(alphabet[nxt(len(alphabet))] for _ in range(k))
+        out.append(text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass"))
+    return out
+
+
+TEXTS = None
+
+
+def texts():
+    global TEXTS
+    if TEXTS is None:
+        TEXTS = superset_texts()
+    return TEXTS
+
+
+def row_texts():
+    return ["err " + r["text"] + " end" for r in FIXTURE["rows"]] + ["x " + r["text"] for r in FIXTURE["rows"]]
+
+
+class FixtureTest(unittest.TestCase):
+    """T1."""
+
+    def test_the_fixture_is_ascii_and_whole(self):
+        self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
+        self.assertIs(FIXTURE["credentialsAreFake"], True)
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 89)))
+        self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
+        sup = FIXTURE["superset"]
+        self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
+        self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
+        self.assertEqual(sup["alphabetCount"], 96)
+        named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
+        self.assertEqual(len(named), 48)
+        # Each names a fake credential, and no cell prints it.
+        markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
+        bad = []
+        for r in named:
+            cells = list(r["py"].values()) + list(r["js"].values())
+            if not any(m in r["text"] for m in markers) or any(m in c for c in cells for m in markers):
+                bad.append(r["row"])
+        self.assertEqual(bad, [])
+
+
+class RowsTest(unittest.TestCase):
+    """T2."""
+
+    def test_every_row_reads_as_the_fixture_says(self):
+        bad = []
+        for r in FIXTURE["rows"]:
+            want = r["py"]
+            if "redact_urls" in want and helper.redact_urls("err " + r["text"] + " end") != want["redact_urls"]:
+                bad.append((r["row"], "redact_urls", ascii(helper.redact_urls("err " + r["text"] + " end"))))
+            if "shown_text" in want and helper.shown_text("x " + r["text"]) != want["shown_text"]:
+                bad.append((r["row"], "shown_text", ascii(helper.shown_text("x " + r["text"]))))
+        self.assertEqual(bad, [])
+
+    def test_redact_tokens_withholds_the_folds_tokens(self):
+        """J282: redact_tokens reads the fold too, as redact_urls does."""
+        got = [helper.redact_tokens(t) for t in ("qqqqqq:zzzzzz%40cdn.test", "a qqqqqq" + chr(0xFF1A) + "zzzzzz@cdn.test b",
+                                                 "qqqqqq:zzzzzz&#64;cdn.test, x:y@z", "plain text", "qqqqqq%3Azzzzzz")]
+        self.assertEqual(got, [HW, "a " + HW + " b", HW + ", " + HW, "plain text", "qqqqqq%3Azzzzzz"])
+
+
+class ClassTest(unittest.TestCase):
+    """T3."""
+
+    def derived(self):
+        label = {c: v[0] for c, v in helper.LABEL_DELIMITER_ALIKES.items() if "/" in v[0] or ":" in v[0]}
+        nfkd = {}
+        for c in range(0x80, 0x110000):
+            folded = unicodedata.normalize("NFKD", chr(c))
+            if folded in ("/", ":", "@"):
+                nfkd[c] = folded
+        slash = set(map(ord, helper.SLASH_ALIKE_CHARS))
+        return {c: f for c, f in list(label.items()) + list(nfkd.items()) if c not in slash}
+
+    def test_the_class_is_its_sources_and_the_fixtures(self):
+        self.assertEqual(helper.FREE_TEXT_ALIKES, self.derived())
+        self.assertEqual({code_of(c): f for c, f, _ in FIXTURE["class"]}, helper.FREE_TEXT_ALIKES)
+        contexts = {code_of(c): x for c, _, x in FIXTURE["class"]}
+        self.assertEqual({c for c, x in contexts.items() if x == "run"}, set(helper.FREE_TEXT_RUN_RULE))
+        self.assertEqual({c for c, x in contexts.items() if x == "colon"},
+                         {c for c, f in helper.FREE_TEXT_ALIKES.items() if f[0] == ":"})
+        self.assertEqual({c for c, x in contexts.items() if x == "at"},
+                         {c for c, f in helper.FREE_TEXT_ALIKES.items() if f == "@"})
+        self.assertEqual(helper.FREE_TEXT_ALIKE_CHARS, "".join(map(chr, sorted(helper.FREE_TEXT_ALIKES))))
+        self.assertEqual(helper._FREE_ANY.pattern, helper._FREE_ESCAPE.pattern + "|[" + helper.FREE_TEXT_ALIKE_CHARS + "]")
+
+    def sample(self):
+        alikes = set(helper.FREE_TEXT_ALIKES)
+        slash = set(map(ord, helper.SLASH_ALIKE_CHARS))
+        others = [c for c in range(0x80, 0x110000, 547) if c not in alikes and c not in slash][:2000]
+        return sorted(alikes | slash | set(others) | set(range(0x21, 0x7F)))
+
+    def test_each_pattern_matches_what_the_class_says(self):
+        table = helper.FREE_TEXT_ALIKES
+        slash = set(map(ord, helper.SLASH_ALIKE_CHARS))
+        colons = {c for c, f in table.items() if f[0] == ":"}
+        ats = {c for c, f in table.items() if f == "@"}
+        slashes = slash | {c for c, f in table.items() if f[0] == "/"}
+        wrong = []
+        for c in self.sample():
+            ch = chr(c)
+            for name, got, want in (
+                    ("alike", helper._FREE_ALIKE.fullmatch(ch) is not None, c in table),
+                    ("any", helper._FREE_ANY.fullmatch(ch) is not None, c in table),
+                    ("colon after", helper._FREE_COLON_AFTER.fullmatch("a" + ch) is not None, c in colons),
+                    ("colon after dot", helper._FREE_COLON_AFTER.fullmatch("." + ch) is not None, c in colons),
+                    ("at before", helper._FREE_AT_BEFORE.fullmatch(ch + "a") is not None, c in ats),
+                    ("slash", helper._FREE_SLASH.fullmatch(ch) is not None, c in slashes)):
+                if got != want:
+                    wrong.append((name, hex(c)))
+        self.assertEqual(wrong[:6], [])
+
+    def test_the_entities_decoded_are_the_delimiters_and_the_class(self):
+        """J273: a numeric entity is decoded when its value is `/`, `:` or
+        `@`, a look-alike but U+30CE and U+4E3F, or a one-slash
+        look-alike; asked in decimal, in hex of either case, and with
+        zeros."""
+        values = ({0x2F, 0x3A, 0x40} | set(helper.FREE_TEXT_ALIKES) | set(map(ord, helper.SLASH_ALIKE_CHARS))) \
+            - set(helper.FREE_TEXT_RUN_RULE)
+        wrong = []
+        for c in self.sample() + list(helper.FREE_TEXT_RUN_RULE):
+            for spelling in ("&#%d;" % c, "&#x%X;" % c, "&#X%x" % c, "&#00%d" % c):
+                if (helper._FREE_ESCAPE.fullmatch(spelling) is not None) != (c in values):
+                    wrong.append((spelling, hex(c)))
+        self.assertEqual(wrong[:6], [])
+
+
+class EscapeTest(unittest.TestCase):
+    """T4."""
+
+    def test_each_escape_decodes_once(self):
+        bad = []
+        for spelling, want in FIXTURE["escapes"]:
+            got = helper.free_text_fold(spelling)[0]
+            if got != (spelling if want is None else want):
+                bad.append((spelling, ascii(got)))
+        self.assertEqual(bad, [])
+
+
+class MapTest(unittest.TestCase):
+    """T5."""
+
+    def test_the_offsets_map_back(self):
+        for m in FIXTURE["maps"]:
+            folded, edits = helper.free_text_fold(m["text"])
+            starts = [e[2] for e in edits]
+            self.assertEqual(folded, m["folded"])
+            self.assertEqual([helper._fold_map_start(edits, starts, j) for j in range(len(folded) + 1)], m["start"])
+            self.assertEqual([helper._fold_map_end(edits, starts, j) for j in range(1, len(folded) + 1)], m["end"])
+
+
+class SupersetTest(unittest.TestCase):
+    """T6, T7 and T8 over the generated texts."""
+
+    def test_the_texts_are_nodes(self):
+        joined = "\x00".join(texts()).encode("utf-16-le", "surrogatepass")
+        self.assertEqual(hashlib.sha256(joined).hexdigest(), FIXTURE["superset"]["sha256"])
+
+    def test_the_precheck_is_a_superset_of_the_fold(self):
+        """T6: wherever the fold changes a text and free_text_may_add says
+        False, the two readings answer as the one does."""
+        misses = []
+        adds = 0
+        for t in texts():
+            folded, edits = helper.free_text_fold(t)
+            one = helper._redact_one(t)
+            if folded != t and not helper.free_text_may_add(t) and helper._redact_two(t, folded, edits) != one:
+                misses.append(t)
+            if helper.redact_urls(t) != one:
+                adds += 1
+        self.assertEqual([ascii(t) for t in misses[:6]], [])
+        self.assertEqual(adds, FIXTURE["superset"]["foldAdds"])
+
+    def test_nothing_new_prints(self):
+        """T7: each piece of an answer, cut at every HOST_WITHHELD with a
+        named scheme's `scheme://` dropped before it, is text the answer
+        before this round printed (_redact_one with run_host_parts in place
+        of printing_host_parts)."""
+        corpus = texts() + row_texts()
+        new = [helper.redact_urls(t) for t in corpus]
+        with mock.patch.object(helper, "printing_host_parts", lambda body: helper.run_host_parts(body, True)):
+            old = [helper._redact_one(t) for t in corpus]
+        schemes = sorted(helper.NAMED_SCHEMES, key=len, reverse=True)
+        bad = []
+        for t, n, o in zip(corpus, new, old):
+            for piece in n.split(HW):
+                for scheme in schemes:
+                    if piece.endswith(scheme + "://"):
+                        piece = piece[:-len(scheme) - 3]
+                        break
+                if piece not in o:
+                    bad.append((ascii(t), ascii(n)))
+                    break
+        self.assertEqual(bad[:6], [])
+        self.assertGreater(sum(1 for n, o in zip(new, old) if n != o), 12000)
+
+    def test_redaction_may_change_is_a_superset_of_change(self):
+        """T8."""
+        bad = [ascii(t) for t in texts() + row_texts()
+               if not helper.redaction_may_change(t) and helper.redact_urls(t) != t]
+        self.assertEqual(bad[:6], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

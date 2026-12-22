@@ -1515,7 +1515,25 @@ def redaction_finds(text: str) -> bool:
     finds as its host alone and a credential token as HOST_WITHHELD, so it
     changes the text exactly when it finds either. Not `redact_urls(text) !=
     text`: the helper prints a named scheme with its host, so `http://cdn.test`
-    comes back as itself here and as `cdn.test` there."""
+    comes back as itself here and as `cdn.test` there.
+
+    D-SINK-137 (2026-12-21; J277): and when the text's fold
+    (free_text_fold) finds either, since the model then withholds what the
+    fold's reading adds. Exactly when Model.sinkText changes the text: the
+    fold finding something the text does not always leaves something
+    withheld, and the printed host's at reading acts only on a URL the text
+    itself holds."""
+    if _reading_finds(text):
+        return True
+    if not free_text_may_add(text):
+        return False
+    folded, _ = free_text_fold(text)
+    return folded != text and _reading_finds(folded)
+
+
+def _reading_finds(text: str) -> bool:
+    """Whether the reading of `text` as written finds a URL or a credential
+    token."""
     if not redaction_can_change(text):
         return False
     reading = UrlReading(text, 0, text.isascii() and text.isprintable(), True)

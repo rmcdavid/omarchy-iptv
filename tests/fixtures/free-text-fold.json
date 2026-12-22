@@ -1,0 +1,1789 @@
+{
+ "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), rows 1-62 the spec's (row 54 moved by J275) and 63 on the calls'; `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both.",
+ "credentialsAreFake": true,
+ "class": [
+  [
+   "U+02D0",
+   ":",
+   "colon"
+  ],
+  [
+   "U+02F8",
+   ":",
+   "colon"
+  ],
+  [
+   "U+0589",
+   ":",
+   "colon"
+  ],
+  [
+   "U+05C3",
+   ":",
+   "colon"
+  ],
+  [
+   "U+0703",
+   ":",
+   "colon"
+  ],
+  [
+   "U+0704",
+   ":",
+   "colon"
+  ],
+  [
+   "U+0903",
+   ":",
+   "colon"
+  ],
+  [
+   "U+0A83",
+   ":",
+   "colon"
+  ],
+  [
+   "U+16EC",
+   ":",
+   "colon"
+  ],
+  [
+   "U+1803",
+   ":",
+   "colon"
+  ],
+  [
+   "U+1809",
+   ":",
+   "colon"
+  ],
+  [
+   "U+205A",
+   ":",
+   "colon"
+  ],
+  [
+   "U+2236",
+   ":",
+   "colon"
+  ],
+  [
+   "U+29F6",
+   "/",
+   "slash"
+  ],
+  [
+   "U+2A74",
+   "::=",
+   "colon"
+  ],
+  [
+   "U+2AFB",
+   "///",
+   "slash"
+  ],
+  [
+   "U+2AFD",
+   "//",
+   "slash"
+  ],
+  [
+   "U+2CC6",
+   "/",
+   "slash"
+  ],
+  [
+   "U+2CC7",
+   "/",
+   "slash"
+  ],
+  [
+   "U+30CE",
+   "/",
+   "run"
+  ],
+  [
+   "U+4E3F",
+   "/",
+   "run"
+  ],
+  [
+   "U+A4FD",
+   ":",
+   "colon"
+  ],
+  [
+   "U+A789",
+   ":",
+   "colon"
+  ],
+  [
+   "U+FE13",
+   ":",
+   "colon"
+  ],
+  [
+   "U+FE30",
+   ":",
+   "colon"
+  ],
+  [
+   "U+FE55",
+   ":",
+   "colon"
+  ],
+  [
+   "U+FE6B",
+   "@",
+   "at"
+  ],
+  [
+   "U+FF1A",
+   ":",
+   "colon"
+  ],
+  [
+   "U+FF20",
+   "@",
+   "at"
+  ],
+  [
+   "U+11DD9",
+   ":",
+   "colon"
+  ],
+  [
+   "U+1D23A",
+   "/",
+   "slash"
+  ]
+ ],
+ "escapes": [
+  [
+   "%40",
+   "@"
+  ],
+  [
+   "%2f",
+   "/"
+  ],
+  [
+   "%2F",
+   "/"
+  ],
+  [
+   "%3A",
+   ":"
+  ],
+  [
+   "%3a",
+   ":"
+  ],
+  [
+   "&#64;",
+   "@"
+  ],
+  [
+   "&#64",
+   "@"
+  ],
+  [
+   "&#0064;",
+   "@"
+  ],
+  [
+   "&#47;",
+   "/"
+  ],
+  [
+   "&#58",
+   ":"
+  ],
+  [
+   "&#x0000040;",
+   "@"
+  ],
+  [
+   "&#x40;",
+   "@"
+  ],
+  [
+   "&#X0040",
+   "@"
+  ],
+  [
+   "&#x3a;",
+   ":"
+  ],
+  [
+   "&#x2F",
+   "/"
+  ],
+  [
+   "\\u0040",
+   "@"
+  ],
+  [
+   "\\u002f",
+   "/"
+  ],
+  [
+   "\\u003A",
+   ":"
+  ],
+  [
+   "&commat;",
+   "@"
+  ],
+  [
+   "&colon;",
+   ":"
+  ],
+  [
+   "&sol;",
+   "/"
+  ],
+  [
+   "&#640;",
+   null
+  ],
+  [
+   "&#x40c;",
+   null
+  ],
+  [
+   "\\U0040",
+   null
+  ],
+  [
+   "&commat",
+   null
+  ],
+  [
+   "&COLON;",
+   null
+  ],
+  [
+   "%2540",
+   null
+  ],
+  [
+   "\\x40",
+   null
+  ],
+  [
+   "%u0040",
+   null
+  ],
+  [
+   "\\/",
+   "/"
+  ],
+  [
+   "&#xFF20;",
+   "\uff20"
+  ],
+  [
+   "&#65312;",
+   "\uff20"
+  ],
+  [
+   "&#xFF1A;",
+   "\uff1a"
+  ],
+  [
+   "&#x2215;",
+   "\u2215"
+  ],
+  [
+   "&#8260;",
+   "\u2044"
+  ],
+  [
+   "&#xFF0F;",
+   "\uff0f"
+  ],
+  [
+   "&#x2AFD;",
+   "//"
+  ],
+  [
+   "&#x1D23A;",
+   "/"
+  ],
+  [
+   "&#x11DD9",
+   "\ud807\uddd9"
+  ],
+  [
+   "&#x30CE;",
+   null
+  ],
+  [
+   "&#x4E3F;",
+   null
+  ],
+  [
+   "&amp;#64;",
+   null
+  ],
+  [
+   "%EF%BC%A0",
+   null
+  ],
+  [
+   "&frasl;",
+   null
+  ]
+ ],
+ "rows": [
+  {
+   "row": 1,
+   "id": "D-SINK-137",
+   "why": "pct40",
+   "text": "qqqqqq:zzzzzz%40cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 2,
+   "id": "D-SINK-137",
+   "why": "dec64",
+   "text": "qqqqqq:zzzzzz&#64;cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 3,
+   "id": "D-SINK-137",
+   "why": "hex0040",
+   "text": "qqqqqq:zzzzzz&#x0040;cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 4,
+   "id": "D-SINK-137",
+   "why": "commat",
+   "text": "qqqqqq:zzzzzz&commat;cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 5,
+   "id": "D-SINK-137",
+   "why": "bsu0040",
+   "text": "qqqqqq:zzzzzz\\u0040cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 6,
+   "id": "D-SINK-150",
+   "why": "residual: a double escape is decoded once, so %2540 reads as %40",
+   "text": "qqqqqq:zzzzzz%2540cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq:zzzzzz%2540cdn.test end",
+    "shown_text": "x qqqqqq:zzzzzz%2540cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq:zzzzzz%2540cdn.test end",
+    "shownText": "x qqqqqq:zzzzzz%2540cdn.test"
+   }
+  },
+  {
+   "row": 7,
+   "id": "D-SINK-150",
+   "why": "residual: a backslash-x escape is not read",
+   "text": "qqqqqq:zzzzzz\\x40cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq:zzzzzz\\x40cdn.test end",
+    "shown_text": "x qqqqqq:zzzzzz\\x40cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq:zzzzzz\\x40cdn.test end",
+    "shownText": "x qqqqqq:zzzzzz\\x40cdn.test"
+   }
+  },
+  {
+   "row": 8,
+   "id": "D-SINK-139",
+   "why": "u2215-pct40",
+   "text": "http://qqqqqq\u2215zzzzzz%40cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 9,
+   "id": "D-SINK-139",
+   "why": "u2215-dec64",
+   "text": "http://qqqqqq\u2215zzzzzz&#64;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 10,
+   "id": "D-SINK-139",
+   "why": "u2215-commat",
+   "text": "http://qqqqqq\u2215zzzzzz&commat;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 11,
+   "id": "D-SINK-139",
+   "why": "uFF0F-pct40",
+   "text": "http://qqqqqq\uff0fzzzzzz%40cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 12,
+   "id": "control",
+   "why": "u2215-ascii-at",
+   "text": "http://qqqqqq\u2215zzzzzz@cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test"
+   },
+   "js": {
+    "redactUrls": "err cdn.test end",
+    "shownText": "x cdn.test"
+   }
+  },
+  {
+   "row": 13,
+   "id": "control",
+   "why": "union not print",
+   "text": "http://cdn.test%40x/a",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 14,
+   "id": "D-SINK-143",
+   "why": "U+2236",
+   "text": "qqqqqq\u2236zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 15,
+   "id": "D-SINK-143",
+   "why": "U+FF1A",
+   "text": "qqqqqq\uff1azzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 16,
+   "id": "D-SINK-143",
+   "why": "U+0903 in an ASCII run",
+   "text": "qqqqqq\u0903zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 17,
+   "id": "control",
+   "why": "U+0903 in a Devanagari run",
+   "text": "\u0928\u092e\u0903\u0928\u092e@\u0928\u092e",
+   "py": {
+    "redact_urls": "err \u0928\u092e\u0903\u0928\u092e@\u0928\u092e end",
+    "shown_text": "x \u0928\u092e\u0903\u0928\u092e@\u0928\u092e"
+   },
+   "js": {
+    "redactUrls": "err \u0928\u092e\u0903\u0928\u092e@\u0928\u092e end",
+    "shownText": "x \u0928\u092e\u0903\u0928\u092e@\u0928\u092e"
+   }
+  },
+  {
+   "row": 18,
+   "id": "D-SINK-147",
+   "why": "U+2AFD",
+   "text": "http:\u2afdcdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 19,
+   "id": "D-SINK-147",
+   "why": "U+2AFB",
+   "text": "http:\u2afbcdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 20,
+   "id": "control",
+   "why": "one U+29F6 is one slash",
+   "text": "http:\u29f6cdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http:\u29f6cdn.example.test/usertoken/passtoken end",
+    "shown_text": "x http:\u29f6cdn.example.test/usertoken/passtoken"
+   },
+   "js": {
+    "redactUrls": "err http:\u29f6cdn.example.test/usertoken/passtoken end",
+    "shownText": "x http:\u29f6cdn.example.test/usertoken/passtoken"
+   }
+  },
+  {
+   "row": 21,
+   "id": "D-SINK-147",
+   "why": "two U+29F6",
+   "text": "http:\u29f6\u29f6cdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 22,
+   "id": "control",
+   "why": "objection: a %40 in a path",
+   "text": "see http://x.test/a%40b",
+   "py": {
+    "redact_urls": "err see http://x.test end",
+    "shown_text": "x see http://x.test"
+   },
+   "js": {
+    "redactUrls": "err see x.test end",
+    "shownText": "x see x.test"
+   }
+  },
+  {
+   "row": 23,
+   "id": "control",
+   "why": "a credential before a one-slash look-alike",
+   "text": "http://qqqqqq:zz\u2215zz@cdn.test/a",
+   "py": {
+    "redact_urls": "err http://cdn.test end",
+    "shown_text": "x http://cdn.test"
+   },
+   "js": {
+    "redactUrls": "err cdn.test end",
+    "shownText": "x cdn.test"
+   }
+  },
+  {
+   "row": 24,
+   "id": "D-SINK-148",
+   "why": "later encoded at",
+   "text": "http://qqqqqq/zzzzzz%40cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 25,
+   "id": "D-SINK-147",
+   "why": "percent-encoded URL",
+   "text": "http%3A%2F%2Fcdn.test%2Fget.php%3Fusername%3Dqqqqqq%26password%3Dzzzzzz",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 26,
+   "id": "control",
+   "why": "an encoded URL in a query",
+   "text": "https://x.test/redirect?to=https%3A%2F%2Fy.test%2Fa",
+   "py": {
+    "redact_urls": "err https://x.test end",
+    "shown_text": "x https://x.test"
+   },
+   "js": {
+    "redactUrls": "err x.test end",
+    "shownText": "x x.test"
+   }
+  },
+  {
+   "row": 27,
+   "id": "context",
+   "why": "CJK contact line: a colon look-alike after a non-ASCII letter is not read",
+   "text": "\u8054\u7cfb\uff1asupport@example.test",
+   "py": {
+    "redact_urls": "err \u8054\u7cfb\uff1asupport@example.test end",
+    "shown_text": "x \u8054\u7cfb\uff1asupport@example.test"
+   },
+   "js": {
+    "redactUrls": "err \u8054\u7cfb\uff1asupport@example.test end",
+    "shownText": "x \u8054\u7cfb\uff1asupport@example.test"
+   }
+  },
+  {
+   "row": 28,
+   "id": "control",
+   "why": "a two-slash look-alike, no colon",
+   "text": "qqqqqq\u2afdzzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq\u2afdzzzzzz@cdn.test end",
+    "shown_text": "x qqqqqq\u2afdzzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq\u2afdzzzzzz@cdn.test end",
+    "shownText": "x qqqqqq\u2afdzzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 29,
+   "id": "D-SINK-143",
+   "why": "colon look-alike, encoded at",
+   "text": "qqqqqq\uff1azzzzzz%40cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 30,
+   "id": "D-SINK-137",
+   "why": "encoded colon and at, then a comma",
+   "text": "x qqqqqq%3Azzzzzz%40cdn.test, y",
+   "py": {
+    "redact_urls": "err x [host withheld], y end",
+    "shown_text": "x x [host withheld], y"
+   },
+   "js": {
+    "redactUrls": "err x [host withheld], y end",
+    "shownText": "x x [host withheld], y"
+   }
+  },
+  {
+   "row": 31,
+   "id": "twin",
+   "why": "a label before a URL with %40 (moves as its ASCII twin)",
+   "text": "Label:https://x.test/a%40b",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 32,
+   "id": "D-SINK-147",
+   "why": "entity colon, then //",
+   "text": "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 33,
+   "id": "context",
+   "why": "Japanese time then a fullwidth at before a venue",
+   "text": "\u958b\u6f1419:00\uff20\u65e5\u672c\u6b66\u9053\u9928",
+   "py": {
+    "redact_urls": "err \u958b\u6f1419:00\uff20\u65e5\u672c\u6b66\u9053\u9928 end",
+    "shown_text": "x \u958b\u6f1419:00\uff20\u65e5\u672c\u6b66\u9053\u9928"
+   },
+   "js": {
+    "redactUrls": "err \u958b\u6f1419:00\uff20\u65e5\u672c\u6b66\u9053\u9928 end",
+    "shownText": "x \u958b\u6f1419:00\uff20\u65e5\u672c\u6b66\u9053\u9928"
+   }
+  },
+  {
+   "row": 34,
+   "id": "context",
+   "why": "a wave dash then a fullwidth at before a place",
+   "text": "19:00\uff5e\uff20\u6e0b\u8c37",
+   "py": {
+    "redact_urls": "err 19:00\uff5e\uff20\u6e0b\u8c37 end",
+    "shown_text": "x 19:00\uff5e\uff20\u6e0b\u8c37"
+   },
+   "js": {
+    "redactUrls": "err 19:00\uff5e\uff20\u6e0b\u8c37 end",
+    "shownText": "x 19:00\uff5e\uff20\u6e0b\u8c37"
+   }
+  },
+  {
+   "row": 35,
+   "id": "context",
+   "why": "CJK label, fullwidth colon, ASCII at handle",
+   "text": "\u5fae\u535a\uff1a@CCTV5",
+   "py": {
+    "redact_urls": "err \u5fae\u535a\uff1a@CCTV5 end",
+    "shown_text": "x \u5fae\u535a\uff1a@CCTV5"
+   },
+   "js": {
+    "redactUrls": "err \u5fae\u535a\uff1a@CCTV5 end",
+    "shownText": "x \u5fae\u535a\uff1a@CCTV5"
+   }
+  },
+  {
+   "row": 36,
+   "id": "context",
+   "why": "ASCII label, fullwidth colon, ASCII at handle",
+   "text": "Twitter\uff1a@bbcworld",
+   "py": {
+    "redact_urls": "err Twitter\uff1a@bbcworld end",
+    "shown_text": "x Twitter\uff1a@bbcworld"
+   },
+   "js": {
+    "redactUrls": "err Twitter\uff1a@bbcworld end",
+    "shownText": "x Twitter\uff1a@bbcworld"
+   }
+  },
+  {
+   "row": 37,
+   "id": "context",
+   "why": "Devanagari visarga before an address",
+   "text": "\u0915\u0903x@y.test",
+   "py": {
+    "redact_urls": "err \u0915\u0903x@y.test end",
+    "shown_text": "x \u0915\u0903x@y.test"
+   },
+   "js": {
+    "redactUrls": "err \u0915\u0903x@y.test end",
+    "shownText": "x \u0915\u0903x@y.test"
+   }
+  },
+  {
+   "row": 38,
+   "id": "twin",
+   "why": "E-mail with a fullwidth colon (moves as E-mail:a@b.c)",
+   "text": "E-mail\uff1asupport@example.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 39,
+   "id": "twin",
+   "why": "QQ with a fullwidth colon (moves as QQ:1@qq.test)",
+   "text": "QQ\uff1a12345@qq.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 40,
+   "id": "D-SINK-143",
+   "why": "a fullwidth colon before punctuation",
+   "text": "qqqqqq\uff1a!zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 41,
+   "id": "D-SINK-143",
+   "why": "U+2A74 between letters",
+   "text": "qqqqqq\u2a74zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 42,
+   "id": "D-SINK-143",
+   "why": "astral U+11DD9",
+   "text": "qqqqqq\ud807\uddd9zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 43,
+   "id": "D-SINK-137",
+   "why": "fullwidth at before an ASCII host",
+   "text": "qqqqqq:zzzzzz\uff20cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 44,
+   "id": "D-SINK-137",
+   "why": "small at before an ASCII host",
+   "text": "qqqqqq:zzzzzz\ufe6bcdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 45,
+   "id": "D-SINK-150",
+   "why": "residual: fullwidth at before a non-ASCII host",
+   "text": "qqqqqq:zzzzzz\uff20\u4f8b\u3048.test",
+   "py": {
+    "redact_urls": "err qqqqqq:zzzzzz\uff20\u4f8b\u3048.test end",
+    "shown_text": "x qqqqqq:zzzzzz\uff20\u4f8b\u3048.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq:zzzzzz\uff20\u4f8b\u3048.test end",
+    "shownText": "x qqqqqq:zzzzzz\uff20\u4f8b\u3048.test"
+   }
+  },
+  {
+   "row": 46,
+   "id": "D-SINK-150",
+   "why": "residual: a colon look-alike after a non-ASCII letter",
+   "text": "\u4f8b\uff1azzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err \u4f8b\uff1azzzzzz@cdn.test end",
+    "shown_text": "x \u4f8b\uff1azzzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err \u4f8b\uff1azzzzzz@cdn.test end",
+    "shownText": "x \u4f8b\uff1azzzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 47,
+   "id": "D-SINK-139",
+   "why": "fullwidth at before a non-ASCII host (the union is unconditional)",
+   "text": "http://qqqqqq\u2215zzzzzz\uff20\u4f8b\u3048.test/a",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 48,
+   "id": "D-SINK-147",
+   "why": "astral slash pair U+1D23A",
+   "text": "http:\ud834\ude3a\ud834\ude3acdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 49,
+   "id": "D-SINK-147",
+   "why": "mode 2 U+30CE pair before an ASCII host",
+   "text": "http:\u30ce\u30cecdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 50,
+   "id": "control",
+   "why": "mode 2 U+30CE pair in a Japanese run",
+   "text": "http:\u30ce\u30ce\u4f8b\u3048",
+   "py": {
+    "redact_urls": "err http:\u30ce\u30ce\u4f8b\u3048 end",
+    "shown_text": "x http:\u30ce\u30ce\u4f8b\u3048"
+   },
+   "js": {
+    "redactUrls": "err http:\u30ce\u30ce\u4f8b\u3048 end",
+    "shownText": "x http:\u30ce\u30ce\u4f8b\u3048"
+   }
+  },
+  {
+   "row": 51,
+   "id": "control",
+   "why": "an ASCII twin: one slash after a scheme",
+   "text": "http:/cdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http:/cdn.example.test/usertoken/passtoken end",
+    "shown_text": "x http:/cdn.example.test/usertoken/passtoken"
+   },
+   "js": {
+    "redactUrls": "err http:/cdn.example.test/usertoken/passtoken end",
+    "shownText": "x http:/cdn.example.test/usertoken/passtoken"
+   }
+  },
+  {
+   "row": 52,
+   "id": "control",
+   "why": "two U+2215 already a mark today",
+   "text": "http:\u2215\u2215cdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://cdn.example.test end",
+    "shown_text": "x http://cdn.example.test"
+   },
+   "js": {
+    "redactUrls": "err cdn.example.test end",
+    "shownText": "x cdn.example.test"
+   }
+  },
+  {
+   "row": 53,
+   "id": "control",
+   "why": "a U+2AFD credential URL already withheld",
+   "text": "http:\u2afdqqqqqq:zzzzzz@cdn.example.test/x",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 54,
+   "id": "D-SINK-139",
+   "why": "J275 (K2): the printed host's at reading takes `%25` before `40` any number of times, so the double-encoded `@` after a slash look-alike withholds the host where it printed the user name (the spec's D-SINK-150 residual, moved)",
+   "text": "http://qqqqqq\u2215zzzzzz%2540cdn.test/a",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 55,
+   "id": "D-SINK-148",
+   "why": "later fullwidth at after a slash",
+   "text": "http://qqqqqq/zzzzzz\uff20cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 56,
+   "id": "control",
+   "why": "a printed run whose host is an encoded at",
+   "text": "http://h.test/a&#64;b",
+   "py": {
+    "redact_urls": "err http://h.test end",
+    "shown_text": "x http://h.test"
+   },
+   "js": {
+    "redactUrls": "err h.test end",
+    "shownText": "x h.test"
+   }
+  },
+  {
+   "row": 57,
+   "id": "D-SINK-137",
+   "why": "a control inside the password, read by shown_text's stand-in",
+   "text": "qqqqqq:zz\u0001zz%40cdn.test",
+   "py": {
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "shownText": "x [host withheld]"
+   },
+   "note": "shown_text / shownText cells only; both OBSERVED on the reference prototypes (the model's through a copy of shownText whose sinkText is the two-reading redactor)"
+  },
+  {
+   "row": 58,
+   "id": "D-SINK-147",
+   "why": "a two-slash look-alike after a stand-in colon",
+   "text": "http\u00e9\u2afdcdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 59,
+   "id": "D-SINK-147",
+   "why": "a three-slash look-alike after a zero-width stand-in",
+   "text": "tv\u200b\u2afbcdn.example.test/usertoken/passtoken",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 60,
+   "id": "control",
+   "why": "a letterless run of U+2AFD",
+   "text": "\u2afd\u2afd\u2afd\u2afd\u2afd\u2afd",
+   "py": {
+    "redact_urls": "err \u2afd\u2afd\u2afd\u2afd\u2afd\u2afd end",
+    "shown_text": "x \u2afd\u2afd\u2afd\u2afd\u2afd\u2afd"
+   },
+   "js": {
+    "redactUrls": "err \u2afd\u2afd\u2afd\u2afd\u2afd\u2afd end",
+    "shownText": "x \u2afd\u2afd\u2afd\u2afd\u2afd\u2afd"
+   }
+  },
+  {
+   "row": 61,
+   "id": "control",
+   "why": "Japanese text with a fullwidth colon and U+30CE",
+   "text": "\u756a\u7d44\uff1a\u30ce\u30fc\u30c8",
+   "py": {
+    "redact_urls": "err \u756a\u7d44\uff1a\u30ce\u30fc\u30c8 end",
+    "shown_text": "x \u756a\u7d44\uff1a\u30ce\u30fc\u30c8"
+   },
+   "js": {
+    "redactUrls": "err \u756a\u7d44\uff1a\u30ce\u30fc\u30c8 end",
+    "shownText": "x \u756a\u7d44\uff1a\u30ce\u30fc\u30c8"
+   }
+  },
+  {
+   "row": 62,
+   "id": "D-SINK-137",
+   "why": "a digits-only userinfo before an encoded at, withheld as its ASCII twin 12:34@56 is",
+   "text": "12:34%4056",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 63,
+   "id": "D-SINK-143",
+   "why": "J274 (K5): a colon look-alike after `_` folds",
+   "text": "qqqqq_\uff1azzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 64,
+   "id": "D-SINK-143",
+   "why": "J274 (K5): a colon look-alike after `.` folds",
+   "text": "qqqqq.\uff1azzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 65,
+   "id": "D-SINK-143",
+   "why": "J274 (K5): a doubled colon look-alike folds its first, as the ASCII twin's token holds the whole text",
+   "text": "qqqqqq\uff1a\uff1azzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 66,
+   "id": "D-SINK-150",
+   "why": "residual (a), J274: a colon look-alike before a letter outside ASCII is not read, so a password that opens with one prints",
+   "text": "qqqqqq\uff1a\u00e9zzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq\uff1a\u00e9zzzzz@cdn.test end",
+    "shown_text": "x qqqqqq\uff1a\u00e9zzzzz@cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq\uff1a\u00e9zzzzz@cdn.test end",
+    "shownText": "x qqqqqq\uff1a\u00e9zzzzz@cdn.test"
+   }
+  },
+  {
+   "row": 67,
+   "id": "D-SINK-137",
+   "why": "J273 (K3): a hex entity of the fullwidth at, before an ASCII letter",
+   "text": "qqqqqq:zzzzzz&#xFF20;cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 68,
+   "id": "D-SINK-137",
+   "why": "J273 (K3): a decimal entity of the fullwidth at",
+   "text": "qqqqqq:zzzzzz&#65312;cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 69,
+   "id": "D-SINK-143",
+   "why": "J273 (K3): a hex entity of the fullwidth colon, in its context",
+   "text": "qqqqqq&#xFF1A;zzzzzz@cdn.test",
+   "py": {
+    "redact_urls": "err [host withheld] end",
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 70,
+   "id": "D-SINK-137",
+   "why": "J273 (K3): entities of the division slash make a mark",
+   "text": "http:&#x2215;&#x2215;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 71,
+   "id": "D-SINK-137",
+   "why": "J273 (K3): decimal entities of the fraction slash make a mark",
+   "text": "http:&#8260;&#8260;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 72,
+   "id": "D-SINK-137",
+   "why": "J273 (K4): JSON's escaped solidus",
+   "text": "http:\\/\\/cdn.test\\/live\\/qqqqqq\\/zzzzzz\\/1.ts",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 73,
+   "id": "D-SINK-139",
+   "why": "J275 (K2): an entity of `@` inside `&amp;`, after a slash look-alike, read by the printed host's at reading",
+   "text": "http://qqqqqq\u2215zzzzzz&amp;#64;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 74,
+   "id": "D-SINK-139",
+   "why": "J275 (K2): an entity of the fullwidth at, after a slash look-alike",
+   "text": "http://qqqqqq\u2215zzzzzz&#xFF20;cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 75,
+   "id": "D-SINK-139",
+   "why": "J275 (K2): the fullwidth at in percent-encoded UTF-8, after a slash look-alike",
+   "text": "http://qqqqqq\u2215zzzzzz%EF%BC%A0cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 76,
+   "id": "D-SINK-139",
+   "why": "J275 (K2): the backslash-x spelling of `@`, after a slash look-alike",
+   "text": "http://qqqqqq\u2215zzzzzz\\x40cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 77,
+   "id": "D-SINK-148",
+   "why": "J275 (K2): a double-encoded `@` after a `/`, row 54's ASCII-slash twin",
+   "text": "http://qqqqqq/zzzzzz%2540cdn.test/a.m3u",
+   "py": {
+    "redact_urls": "err http://[host withheld] end",
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err [host withheld] end",
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 78,
+   "id": "mechanism",
+   "why": "J288 MA: an F extra that holds part of an S URL takes the whole URL in",
+   "text": "\ud807\uddd9h%3a\u0a83\u2215\u2215%3A\u2cc7&#x3a",
+   "py": {
+    "redact_urls": "err \ud807\uddd9[host withheld] end",
+    "shown_text": "x \ud807\uddd9[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err \ud807\uddd9[host withheld] end",
+    "shownText": "x \ud807\uddd9[host withheld]"
+   }
+  },
+  {
+   "row": 79,
+   "id": "mechanism",
+   "why": "J288 MB: an F URL that starts inside an F credential's token is no extra of its own, so the token's punctuation prints",
+   "text": "%2Fh://@::",
+   "py": {
+    "redact_urls": "err [host withheld]:: end",
+    "shown_text": "x [host withheld]::"
+   },
+   "js": {
+    "redactUrls": "err [host withheld]:: end",
+    "shownText": "x [host withheld]::"
+   }
+  },
+  {
+   "row": 80,
+   "id": "mechanism",
+   "why": "J288 MC: an F URL after an already-printed HOST_WITHHELD ends past its `]` (D-EPG-18)",
+   "text": "see http%3A//[host withheld]/x, then",
+   "py": {
+    "redact_urls": "err see http://[host withheld]/x, then end",
+    "shown_text": "x see http://[host withheld]/x, then"
+   },
+   "js": {
+    "redactUrls": "err see [host withheld]/x, then end",
+    "shownText": "x see [host withheld]/x, then"
+   }
+  },
+  {
+   "row": 81,
+   "id": "mechanism",
+   "why": "J288 MD: a span merged from an F URL and a credential prints no scheme",
+   "text": "http:%2F%2F@@:",
+   "py": {
+    "redact_urls": "err [host withheld]: end",
+    "shown_text": "x [host withheld]:"
+   },
+   "js": {
+    "redactUrls": "err [host withheld]: end",
+    "shownText": "x [host withheld]:"
+   }
+  },
+  {
+   "row": 82,
+   "id": "mechanism",
+   "why": "J288 ME: an F URL ends at its run's end less its punctuation, which prints",
+   "text": "see http%3A%2F%2Fcdn.test%2Fa). next",
+   "py": {
+    "redact_urls": "err see http://[host withheld]). next end",
+    "shown_text": "x see http://[host withheld]). next"
+   },
+   "js": {
+    "redactUrls": "err see [host withheld]). next end",
+    "shownText": "x see [host withheld]). next"
+   }
+  },
+  {
+   "row": 83,
+   "id": "control",
+   "why": "J290 (K10): an encoded address is withheld whole, host included, where the plain spelling shows its host",
+   "text": "redirect=https%3A%2F%2Fapp.test%2Fcb",
+   "py": {
+    "redact_urls": "err redirect=https://[host withheld] end",
+    "shown_text": "x redirect=https://[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err redirect=[host withheld] end",
+    "shownText": "x redirect=[host withheld]"
+   }
+  },
+  {
+   "row": 84,
+   "id": "twin",
+   "why": "J291 (K11): a Japanese sports line, withheld from the time to the end as its ASCII twin `18:00@` is",
+   "text": "\u30d7\u30ed\u91ce\u7403\u300c\u5de8\u4eba\u00d7\u962a\u795e\u300d18\uff1a00@\u6771\u4eac\u30c9\u30fc\u30e0\u3000\u89e3\u8aac\uff1a\u5c71\u7530",
+   "py": {
+    "redact_urls": "err \u30d7\u30ed\u91ce\u7403\u300c\u5de8\u4eba\u00d7\u962a\u795e\u300d[host withheld] end",
+    "shown_text": "x \u30d7\u30ed\u91ce\u7403\u300c\u5de8\u4eba\u00d7\u962a\u795e\u300d[host withheld]"
+   },
+   "js": {
+    "redactUrls": "err \u30d7\u30ed\u91ce\u7403\u300c\u5de8\u4eba\u00d7\u962a\u795e\u300d[host withheld] end",
+    "shownText": "x \u30d7\u30ed\u91ce\u7403\u300c\u5de8\u4eba\u00d7\u962a\u795e\u300d[host withheld]"
+   }
+  },
+  {
+   "row": 85,
+   "id": "D-SINK-150",
+   "why": "residual (c), J273: an entity inside `&amp;` is not decoded by the fold",
+   "text": "qqqqqq:zzzzzz&amp;#64;cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq:zzzzzz&amp;#64;cdn.test end",
+    "shown_text": "x qqqqqq:zzzzzz&amp;#64;cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq:zzzzzz&amp;#64;cdn.test end",
+    "shownText": "x qqqqqq:zzzzzz&amp;#64;cdn.test"
+   }
+  },
+  {
+   "row": 86,
+   "id": "D-SINK-150",
+   "why": "residual (c), J273: `%u0040` is not decoded",
+   "text": "qqqqqq:zzzzzz%u0040cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq:zzzzzz%u0040cdn.test end",
+    "shown_text": "x qqqqqq:zzzzzz%u0040cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq:zzzzzz%u0040cdn.test end",
+    "shownText": "x qqqqqq:zzzzzz%u0040cdn.test"
+   }
+  },
+  {
+   "row": 87,
+   "id": "D-SINK-150",
+   "why": "residual (c), J273: a look-alike in percent-encoded UTF-8 is not decoded by the fold",
+   "text": "qqqqqq:zzzzzz%EF%BC%A0cdn.test",
+   "py": {
+    "redact_urls": "err qqqqqq:zzzzzz%EF%BC%A0cdn.test end",
+    "shown_text": "x qqqqqq:zzzzzz%EF%BC%A0cdn.test"
+   },
+   "js": {
+    "redactUrls": "err qqqqqq:zzzzzz%EF%BC%A0cdn.test end",
+    "shownText": "x qqqqqq:zzzzzz%EF%BC%A0cdn.test"
+   }
+  },
+  {
+   "row": 88,
+   "id": "D-SINK-150",
+   "why": "residual (c), J273: a named entity of a look-alike is not decoded",
+   "text": "http:&frasl;&frasl;cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "redact_urls": "err http:&frasl;&frasl;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
+    "shown_text": "x http:&frasl;&frasl;cdn.test/live/qqqqqq/zzzzzz/1.ts"
+   },
+   "js": {
+    "redactUrls": "err http:&frasl;&frasl;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
+    "shownText": "x http:&frasl;&frasl;cdn.test/live/qqqqqq/zzzzzz/1.ts"
+   }
+  }
+ ],
+ "maps": [
+  {
+   "text": "a%40b",
+   "folded": "a@b",
+   "start": [
+    0,
+    1,
+    4,
+    5
+   ],
+   "end": [
+    1,
+    4,
+    5
+   ]
+  },
+  {
+   "text": "x\u2afdy",
+   "folded": "x//y",
+   "start": [
+    0,
+    1,
+    1,
+    2,
+    3
+   ],
+   "end": [
+    1,
+    2,
+    2,
+    3
+   ]
+  },
+  {
+   "text": "p\u2a74q",
+   "folded": "p::=q",
+   "start": [
+    0,
+    1,
+    1,
+    1,
+    2,
+    3
+   ],
+   "end": [
+    1,
+    2,
+    2,
+    2,
+    3
+   ]
+  },
+  {
+   "text": "&#x0040;\uff1a&commat;",
+   "folded": "@\uff1a@",
+   "start": [
+    0,
+    8,
+    9,
+    17
+   ],
+   "end": [
+    8,
+    9,
+    17
+   ]
+  },
+  {
+   "text": "a\uff1ab%3Ac",
+   "folded": "a:b:c",
+   "start": [
+    0,
+    1,
+    2,
+    3,
+    6,
+    7
+   ],
+   "end": [
+    1,
+    2,
+    3,
+    6,
+    7
+   ]
+  },
+  {
+   "text": "q\u2afbr&#64;s",
+   "folded": "q///r@s",
+   "start": [
+    0,
+    1,
+    1,
+    1,
+    2,
+    3,
+    8,
+    9
+   ],
+   "end": [
+    1,
+    2,
+    2,
+    2,
+    3,
+    8,
+    9
+   ]
+  }
+ ],
+ "superset": {
+  "seed": 20261221,
+  "count": 120000,
+  "minPieces": 2,
+  "maxPieces": 9,
+  "alphabetCount": 96,
+  "alphabet": [
+   "a",
+   "b",
+   "q",
+   "z",
+   "1",
+   "2",
+   "h",
+   "t",
+   "p",
+   "http",
+   ".",
+   "-",
+   "+",
+   " ",
+   ":",
+   "@",
+   "/",
+   "%3A",
+   "%40",
+   "%2F",
+   "&#64;",
+   "&colon;",
+   "&#x3a",
+   "&#58;",
+   "%3a",
+   "\\u002F",
+   "\u00e9",
+   "\u4f8b",
+   "\u3048",
+   "\u0001",
+   "\u00a0",
+   "\u200b",
+   "\u1735",
+   "\u2041",
+   "\u2044",
+   "\u02d0",
+   "\u02f8",
+   "\u0589",
+   "\u05c3",
+   "\u0703",
+   "\u0704",
+   "\u0903",
+   "\u0a83",
+   "\u16ec",
+   "\u1803",
+   "\u1809",
+   "\u205a",
+   "\u2236",
+   "\u2a74",
+   "\ua4fd",
+   "\ua789",
+   "\ufe13",
+   "\ufe30",
+   "\ufe55",
+   "\uff1a",
+   "\ud807\uddd9",
+   "\ufe6b",
+   "\uff20",
+   "\u29f6",
+   "\u2afb",
+   "\u2afd",
+   "\u2cc6",
+   "\u2cc7",
+   "\u30ce",
+   "\u4e3f",
+   "\ud834\ude3a",
+   "&commat;",
+   "&sol;",
+   "&#47",
+   "&#x2F;",
+   "\\u0040",
+   "\\u003A",
+   "&#X40",
+   "&#0064;",
+   "\t",
+   "\ud807",
+   "\uddd9",
+   "\ud834",
+   "\ude3a",
+   "\ud835\udc00",
+   "[",
+   "]",
+   "#",
+   "?",
+   "_",
+   "\uff0f",
+   "\u2215",
+   "%2540",
+   "https",
+   "cdn.test",
+   "::",
+   "@@",
+   "&#xFF20;",
+   "&#xFF1A;",
+   "&#x2215;",
+   "\\/"
+  ],
+  "sha256": "15acf7962713383521b4aac3267a500f09c6b1ea4054c42dbeda1fd906521118",
+  "foldAdds": 12465
+ }
+}

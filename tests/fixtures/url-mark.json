@@ -326,16 +326,16 @@
    "py": "http://[host withheld]"
   },
   {
-   "why": "residual: a look-alike colon inside a scheme-less token is not counted (counting U+FF1A and U+FF20 would withhold whole space-less Japanese sentences) [0.18.0 the same]",
+   "why": "D-SINK-143 (2026-12-21; the lead's calls J272 and J274 under the owner's standing authority of 2026-11-09): a look-alike colon inside a scheme-less token is read by the free-text fold where an ASCII letter, digit, `.`, `_` or `-` stands before it and a printable ASCII character but `@` after it, so the token is withheld as its ASCII twin is; a space-less Japanese sentence, which no ASCII stands beside, keeps its U+FF1A [0.18.0 whole, and every release until this round]",
    "text": "qqqqqq\uff1azzzzzz@cdn.test",
-   "js": "qqqqqq\uff1azzzzzz@cdn.test",
-   "py": "qqqqqq\uff1azzzzzz@cdn.test"
+   "js": "[host withheld]",
+   "py": "[host withheld]"
   },
   {
-   "why": "residual: an entity-spelt colon is several characters; with a userinfo the token arm withholds it [0.18.0 the same]",
+   "why": "D-SINK-137 (2026-12-21; the lead's calls J271 and J273 under the owner's standing authority of 2026-11-09): an entity-spelt colon is decoded once by the free-text fold, and the URL that reading adds is withheld whole, host included, the helper naming its scheme [0.18.0 whole, and every release until this round]",
    "text": "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts",
-   "js": "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts",
-   "py": "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts"
+   "js": "[host withheld]",
+   "py": "http://[host withheld]"
   },
   {
    "why": "false positive the owner accepted (2026-11-08) [0.18.0 unchanged]",
@@ -1048,9 +1048,9 @@
    ]
   },
   "totals": {
-   "plain": 541,
-   "deleting": 441,
-   "fold": 541
+   "plain": 537,
+   "deleting": 437,
+   "fold": 537
   },
   "leaks": {
    "userinfo@0": {
@@ -1309,7 +1309,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -1399,7 +1398,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -1489,7 +1487,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -1582,7 +1579,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -1673,7 +1669,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -1764,7 +1759,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -2155,7 +2149,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -2245,7 +2238,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -2335,7 +2327,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -2428,7 +2419,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -2519,7 +2509,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,
@@ -2610,7 +2599,6 @@
      88,
      89,
      91,
-     92,
      93,
      94,
      95,

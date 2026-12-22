@@ -1078,6 +1078,194 @@ SLASH_ALIKE_CHARS = "".join(map(chr, (0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x
 _SPACE_ABOVE_C1 = "".join(ch for ch in URL_SPACE_CHARS if ch > "\x9f")
 _SLASH_ALIKE = re.compile("[" + SLASH_ALIKE_CHARS + "]")
 _MARK_STAND_IN = re.compile("[^\x00-\x9f" + _SPACE_ABOVE_C1 + SLASH_ALIKE_CHARS + "]")
+# D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21,
+# the free-text round; the lead's calls J271 to J293 under the owner's
+# standing authority of 2026-11-09). The readers above count three
+# delimiters: `:` (a mark's colon and a credential's), `@` (a credential's,
+# and the printed host's cut) and `/` (a mark's pair). A provider can write
+# each of them another way the reader does not count: as an escape, or as a
+# character drawn like it. So redact_urls reads a text twice, as written (S)
+# and as free_text_fold writes it (F), and withholds what F's reading adds;
+# nothing of F is printed. The look-alikes (FREE_TEXT_ALIKES, {code: fold}):
+# the label table's entries whose fold holds `/` or `:`, and every code point
+# whose NFKD is exactly `/`, `:` or `@`, less the eleven one-slash
+# look-alikes the reader already reads as slashes -- 31 code points, held to
+# both sources at gate time (the free-text fold suite, dev branch). Each
+# folds in its context, read on S as written:
+#   a colon look-alike after an ASCII letter, digit, `.`, `_` or `-` (U+0903
+#   and U+0A83 after an ASCII letter or digit only), and before printable
+#   ASCII other than `@` or another colon look-alike (J274);
+#   an at look-alike before an ASCII letter, a digit or `[`;
+#   U+30CE and U+4E3F in a run holding an ASCII letter or digit (_alike_run,
+#   the label table's mode 2); the other slash look-alikes always.
+# Model.FREE_TEXT_ALIKES is the mirror.
+FREE_TEXT_ALIKES = {
+    0x02D0: ":", 0x02F8: ":", 0x0589: ":", 0x05C3: ":", 0x0703: ":", 0x0704: ":", 0x0903: ":", 0x0A83: ":",
+    0x16EC: ":", 0x1803: ":", 0x1809: ":", 0x205A: ":", 0x2236: ":", 0x2A74: "::=", 0xA4FD: ":", 0xA789: ":",
+    0xFE13: ":", 0xFE30: ":", 0xFE55: ":", 0xFF1A: ":", 0x11DD9: ":",
+    0xFE6B: "@", 0xFF20: "@",
+    0x29F6: "/", 0x2AFB: "///", 0x2AFD: "//", 0x2CC6: "/", 0x2CC7: "/", 0x30CE: "/", 0x4E3F: "/", 0x1D23A: "/",
+}
+FREE_TEXT_RUN_RULE = (0x30CE, 0x4E3F)
+# The two colon look-alikes the label table holds as mode 2: they keep an
+# ASCII letter or digit before them, since `.` and `-` end their run.
+FREE_TEXT_STRICT_COLONS = (0x0903, 0x0A83)
+FREE_TEXT_ALIKE_CHARS = "".join(map(chr, sorted(FREE_TEXT_ALIKES)))
+FREE_TEXT_COLON_CHARS = "".join(chr(c) for c in sorted(FREE_TEXT_ALIKES) if FREE_TEXT_ALIKES[c][0] == ":")
+# The escapes, decoded once (J273): `%2F`, `%3A` and `%40`; a numeric
+# entity, decimal or hex, any leading zeros and an optional `;`, not
+# followed by another digit, of `/`, `:` or `@`, of a code point of the
+# table other than U+30CE and U+4E3F, or of a one-slash look-alike
+# (SLASH_ALIKE_CHARS); the backslash-u spellings of the three; JSON's
+# escaped solidus, a backslash and `/`; and `&sol;`, `&colon;` and
+# `&commat;`. An escape inside an escape, the backslash-x spelling, `%u`, a
+# look-alike in percent-encoded UTF-8 and a named entity of a look-alike are
+# not read (D-SINK-150). _FREE_ANY is the same escapes with the table's code
+# points beside them, for a text that is not ASCII; the suite holds both
+# literals to the table (Model.FREE_ESCAPE_RE and FREE_ANY_RE are the
+# mirror).
+_FREE_ESCAPE = re.compile(r"%(?:2[Ff]|3[Aa]|40)"
+                          r"|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260"
+                          r"|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755"
+                          r"|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?"
+                          r"|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735"
+                          r"|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74"
+                          r"|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]"
+                          r"|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]"
+                          r"|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?"
+                          r"|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c/|&(?:sol|colon|commat);")
+_FREE_ANY = re.compile(r"%(?:2[Ff]|3[Aa]|40)"
+                       r"|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260"
+                       r"|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755"
+                       r"|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?"
+                       r"|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735"
+                       r"|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74"
+                       r"|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]"
+                       r"|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]"
+                       r"|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?"
+                       r"|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c/|&(?:sol|colon|commat);"
+                       "|[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6"
+                       "\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a"
+                       "\uff20\U00011dd9\U0001d23a]")
+_FREE_ALIKE = re.compile("[" + FREE_TEXT_ALIKE_CHARS + "]")
+# free_text_may_add's questions, each a superset of what the fold can make
+# of its delimiter: a colon look-alike after the characters its context
+# takes, an at look-alike before an ASCII letter, a digit or `[`, any slash
+# look-alike, and the escapes but the numeric entities, which answer before
+# them.
+_FREE_COLON_AFTER = re.compile("[0-9A-Za-z._-][" + FREE_TEXT_COLON_CHARS + "]")
+_FREE_AT_BEFORE = re.compile("[\ufe6b\uff20][0-9A-Za-z\\x5b]")
+_FREE_SLASH = re.compile("[" + SLASH_ALIKE_CHARS
+                         + "".join(chr(c) for c in sorted(FREE_TEXT_ALIKES) if FREE_TEXT_ALIKES[c][0] == "/") + "]")
+_FREE_COLON_ESCAPE = re.compile(r"%3[Aa]|\x5cu003[Aa]|&colon;")
+_FREE_AT_ESCAPE = re.compile(r"%40|\x5cu0040|&commat;")
+_FREE_SLASH_ESCAPE = re.compile(r"%2[Ff]|\x5cu002[Ff]|\x5c/|&sol;")
+
+
+def _free_escape_value(piece: str) -> str:
+    """The one character an escape _FREE_ESCAPE matches spells."""
+    p = piece.lower().rstrip(";")
+    if p.startswith("&#x"):
+        return chr(int(p[3:], 16))
+    if p.startswith("&#"):
+        return chr(int(p[2:], 10))
+    if p.startswith("%"):
+        return chr(int(p[1:], 16))
+    if p == "\x5c/":
+        return "/"
+    if p.startswith("\x5cu"):
+        return chr(int(p[2:], 16))
+    return {"&sol": "/", "&colon": ":", "&commat": "@"}[p]
+
+
+def _free_colon_context(text: str, i: int, j: int, code: int) -> bool:
+    """Whether the colon look-alike `code`, written as text[i:j], reads as
+    a colon: the character before it an ASCII letter or digit, or `.`, `_`
+    or `-` (not for U+0903 and U+0A83), and the character after it printable
+    ASCII other than `@`, or another colon look-alike (J274)."""
+    before = text[i - 1] if i > 0 else ""
+    if not (before.isascii() and (before.isalnum() or (before != "" and before in "._-"
+                                                        and code not in FREE_TEXT_STRICT_COLONS))):
+        return False
+    after = text[j] if j < len(text) else ""
+    return ("!" <= after <= "~" and after != "@") or (after != "" and after in FREE_TEXT_COLON_CHARS)
+
+
+def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
+    """(F, edits): `text` with its escaped and look-alike `/`, `:` and `@`
+    decoded once and folded, each look-alike in its context read on `text`
+    as written; an entity of a look-alike is read as that code point, folded
+    when its context holds (J273). edits (sa, sb, fa, fb), text[sa:sb] ->
+    F[fa:fb], only where the lengths differ, so a caller asks `F != text`,
+    never `edits`. One search. Model.freeTextFold is the mirror."""
+    plain = text.isascii()
+    escapes = "%" in text or "&" in text or "\x5c" in text
+    if plain and not escapes:
+        return text, []
+    finder = _FREE_ESCAPE if plain else (_FREE_ANY if escapes else _FREE_ALIKE)
+    out: list[str] = []
+    edits: list[tuple[int, int, int, int]] = []
+    copied = flen = 0
+    done, held = -1, False
+    n = len(text)
+    for hit in finder.finditer(text):
+        piece, i, j = hit.group(), hit.start(), hit.end()
+        spelled = piece[0] < "\x80"
+        value = _free_escape_value(piece) if spelled else piece
+        code = ord(value)
+        rule = FREE_TEXT_ALIKES.get(code)
+        if rule is None:
+            folded = value
+        else:
+            if rule[0] == ":":
+                ok = _free_colon_context(text, i, j, code)
+            elif rule == "@":
+                after = text[j] if j < n else ""
+                ok = after == "[" or (after.isascii() and after.isalnum())
+            elif code in FREE_TEXT_RUN_RULE:
+                if i >= done:
+                    done, held = _alike_run(text, i, done)
+                ok = held
+            else:
+                ok = True
+            if ok:
+                folded = rule
+            elif spelled:
+                folded = value
+            else:
+                continue
+        out.append(text[copied:i])
+        flen += i - copied
+        if len(folded) != j - i:
+            edits.append((i, j, flen, flen + len(folded)))
+        out.append(folded)
+        flen += len(folded)
+        copied = j
+    if copied == 0:
+        return text, []
+    out.append(text[copied:])
+    return "".join(out), edits
+
+
+def _fold_map_start(edits: list[tuple[int, int, int, int]], starts: list[int], j: int) -> int:
+    """Where F's position `j` starts in the text as written: a start inside
+    a replacement maps to its source's start (starts: each edit's fa)."""
+    k = bisect.bisect_right(starts, j) - 1
+    if k < 0:
+        return j
+    sa, sb, fa, fb = edits[k]
+    return sa if j < fb else sb + (j - fb)
+
+
+def _fold_map_end(edits: list[tuple[int, int, int, int]], starts: list[int], j: int) -> int:
+    """Where F's end position `j` ends in the text as written: an end inside
+    a replacement maps to its source's end."""
+    if j <= 0:
+        return 0
+    k = bisect.bisect_right(starts, j - 1) - 1
+    if k >= 0 and j - 1 < edits[k][3]:
+        return edits[k][1]
+    return _fold_map_start(edits, starts, j - 1) + 1
 # A pair of SLASHes with only FILLER between them, behind a run of `:` and
 # FILLER (the mark's P) that a SCHEME character or a look-alike precedes:
 # the only shape a mark the reading accepts can take, since the scheme walk
@@ -1437,6 +1625,40 @@ def redaction_can_change(text: str) -> bool:
     return not text.isascii() and _SLASH_ALIKE.search(text) is not None
 
 
+def free_text_may_add(text: str) -> bool:
+    """False only where free_text_fold's reading can add nothing to the
+    text's own: a credential needs a colon reading and an at reading; a URL
+    needs a colon reading -- any character outside ASCII, since the mark
+    reader takes any STAND_IN for a mark's colon -- a slash reading and an
+    ASCII letter, where a scheme starts. A numeric entity may spell any of
+    the three (J276), so `&#` answers True. A superset, held by generation
+    (the free-text fold suite, dev branch). Model.freeTextMayAdd is the
+    mirror."""
+    plain = text.isascii()
+    escapes = "%" in text or "&" in text or "\x5c" in text
+    if plain and not escapes:
+        return False
+    if escapes and "&#" in text:
+        return True
+    colon = (":" in text or (not plain and _FREE_COLON_AFTER.search(text) is not None)
+             or (escapes and _FREE_COLON_ESCAPE.search(text) is not None))
+    if colon and ("@" in text or (not plain and _FREE_AT_BEFORE.search(text) is not None)
+                  or (escapes and _FREE_AT_ESCAPE.search(text) is not None)):
+        return True
+    if not (colon or not plain) or _ASCII_LETTER.search(text) is None:
+        return False
+    return ("/" in text or (not plain and _FREE_SLASH.search(text) is not None)
+            or (escapes and _FREE_SLASH_ESCAPE.search(text) is not None))
+
+
+def redaction_may_change(text: str) -> bool:
+    """Whether redact_urls can rewrite `text`: a superset, so a caller may
+    skip the call on False (clean_detail). redaction_can_change is exact for
+    the text's own reading and stays as it is; Model.redactionMayChange is
+    the mirror."""
+    return redaction_can_change(text) or free_text_may_add(text)
+
+
 def _trailing_cut(run: str) -> int:
     """How much of `run` to keep before its sentence punctuation
     (_TRAILING_PUNCTUATION), which the redactors put back after what they
@@ -1726,19 +1948,44 @@ def redact_tokens(text: str) -> str:
     """D-SINK-96 over a text read as free text, with no URL in it: every
     credential token (token_credential) printed as HOST_WITHHELD and its
     trailing punctuation. redact_urls reads the same tokens across its URLs;
-    Model.redactTokens is the mirror."""
-    if ":" not in text or "@" not in text:
+    Model.redactTokens is the mirror.
+
+    D-SINK-137 (2026-12-21; J282): and every credential token of its fold
+    (free_text_fold), mapped back, so an encoded or look-alike `:` or `@`
+    does not print the token whole. The spans of the two readings are
+    joined where they overlap."""
+    may = free_text_may_add(text)
+    if not (":" in text and "@" in text) and not may:
         return text
-    reading = UrlReading(text, len(text), True)
-    reading.done = True
+    spans = [(a, b) for a, b, _ in _token_spans(text)]
+    if may:
+        folded, edits = free_text_fold(text)
+        if folded != text:
+            starts = [e[2] for e in edits]
+            spans += [(_fold_map_start(edits, starts, a), _fold_map_end(edits, starts, b))
+                      for a, b, _ in _token_spans(folded)]
+            spans.sort()
     out: list[str] = []
     copied = 0
-    for start, end, _ in credential_spans(text, reading):
+    for start, end in spans:
+        if start < copied:
+            if end > copied:
+                copied = end
+            continue
         out.append(text[copied:start])
         out.append(HOST_WITHHELD)
         copied = end
     out.append(text[copied:])
     return "".join(out)
+
+
+def _token_spans(text: str) -> list[tuple[int, int, int]]:
+    """credential_spans over `text` read as free text, with no URL in it."""
+    if ":" not in text or "@" not in text:
+        return []
+    reading = UrlReading(text, len(text), True)
+    reading.done = True
+    return credential_spans(text, reading)
 
 
 # fold_space's class inside a URL's run, after its mark: the controls the
@@ -2417,6 +2664,47 @@ def run_host_parts(body: str, printing: bool = False) -> tuple[str, bool]:
     return shown, later_at and (dotless or bad_port)
 
 
+# The printed host's at reading (D-SINK-139, D-SINK-148; J275): every
+# spelling of `@` a decoder might read, decoded once and with no context,
+# case-insensitive, with the fold's lookaheads after an entity: `%40`
+# behind any number of `25`, a numeric entity of `@`, U+FF20 or U+FE6B
+# behind any number of `amp;`, the backslash-u spellings, braced or not, the
+# backslash-x and octal ones, `%u0040`, `&commat;`, and U+FF20 and U+FE6B in
+# percent-encoded UTF-8. Wider than the fold: it may only withhold.
+# Model.AT_READING_RE is the mirror.
+_AT_READING = re.compile(r"%(?:25)*40|&(?:[Aa][Mm][Pp];)*#0*(?:64|65312|65131)(?![0-9]);?"
+                         r"|&(?:[Aa][Mm][Pp];)*#[xX]0*(?:40|[Ff][Ff]20|[Ff][Ee]6[Bb])(?![0-9A-Fa-f]);?"
+                         r"|\x5c[uU]0*40|\x5c[uU]\{0*40\}|\x5c[xX]40|\x5c100|%[uU]0040"
+                         r"|&[Cc][Oo][Mm][Mm][Aa][Tt];|%[Ee][Ff]%[Bb][Cc]%[Aa]0|%[Ee][Ff]%[Bb]9%[Aa][Bb]")
+
+
+def _at_reading(run: str) -> str:
+    """The run with every at-sign spelling _AT_READING reads, and U+FE6B and
+    U+FF20, as `@`."""
+    if "%" in run or "&" in run or "\x5c" in run:
+        run = _AT_READING.sub("@", run)
+    if not run.isascii():
+        run = run.replace("\ufe6b", "@").replace("\uff20", "@")
+    return run
+
+
+def printing_host_parts(body: str) -> tuple[str, bool]:
+    """run_host_parts(body, True), asked of the run as written and of its
+    at reading (_at_reading): the host prints only when both print the same
+    host, and the at reading's host is never printed. So a user name a slash
+    look-alike or a `/` ends, before an encoded or look-alike `@`, is not
+    printed as the host (D-SINK-139, D-SINK-148). Model.printingHostParts is
+    the mirror."""
+    host, withheld = run_host_parts(body, True)
+    other = _at_reading(body)
+    if other == body:
+        return host, withheld
+    host_a, withheld_a = run_host_parts(other, True)
+    if withheld or withheld_a or host != host_a:
+        return host, True
+    return host, False
+
+
 def slash_alike_cut(host: str) -> str:
     """D-SINK-95: `host` up to its first slash look-alike
     (SLASH_ALIKE_CHARS). The authority still ends only at an ASCII `/`, `?`
@@ -2505,7 +2793,7 @@ def shown_source_host(url: str) -> str:
 def run_host(raw: str) -> str:
     """What redact_urls prints for one `scheme://...` run: the RFC host, or
     HOST_WITHHELD."""
-    host, withheld = run_host_parts(raw[raw.find("://") + 3:], True)
+    host, withheld = printing_host_parts(raw[raw.find("://") + 3:])
     return HOST_WITHHELD if withheld else host
 
 
@@ -2554,7 +2842,7 @@ def _url_shown(s: str, url: tuple[int, int, int, int], plain: bool) -> tuple[str
         # printed `[url]`, so a stored description and the guide title over
         # the same text read differently.
         return "[url]" + run, end
-    host, withheld = run_host_parts(run[:keep], True)
+    host, withheld = printing_host_parts(run[:keep])
     shown = HOST_WITHHELD if withheld else host or HOST_REDACTED
     scheme = (s[start:mark] if plain else _CROSSABLE.sub("", s[start:mark])).lower()
     if scheme in NAMED_SCHEMES:
@@ -2565,6 +2853,35 @@ def _url_shown(s: str, url: tuple[int, int, int, int], plain: bool) -> tuple[str
 def redact_urls(text: Any) -> str:
     """Replace every URL inside `text` with scheme://host (R12), and every
     credential token with HOST_WITHHELD.
+
+    D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148
+    (2026-12-21, the free-text round; the lead's calls J271 to J293 under
+    the owner's standing authority of 2026-11-09): the text is read twice,
+    as written and as free_text_fold writes it, with its escaped and
+    look-alike `/`, `:` and `@` decoded once and folded in context, and
+    what the second reading finds that the first does not is withheld,
+    mapped back to the text as written (_redact_two). So a credential
+    written `user%3Apass%40host`, `user<U+FF1A>pass@host` or with a
+    `&#64;`, and a URL whose slashes are escaped or drawn by a code point
+    that stands for two or three of them, is withheld; an address written
+    with escaped or look-alike slashes is withheld whole, host included,
+    where the plain spelling shows its host. Nothing of the fold is
+    printed: what the first reading prints is printed as it was, except a
+    printed host that the run's at reading (printing_host_parts) reads
+    otherwise, which is withheld. A text free_text_may_add refuses is read
+    once (_redact_one), as before. What the fold leaves printed is
+    D-SINK-150's, accepted.
+    """
+    s = "" if text is None else str(text)
+    if not free_text_may_add(s):
+        return _redact_one(s)
+    folded, edits = free_text_fold(s)
+    return _redact_one(s) if folded == s else _redact_two(s, folded, edits)
+
+
+def _redact_one(s: str) -> str:
+    """redact_urls over one reading, the text as written: every URL as
+    _url_shown prints it and every credential token as HOST_WITHHELD.
 
     D-SINK-95 and D-SINK-96 (2026-11-11), as the review of cbd6679
     restated them (2026-11-12). The URLs are next_url's reading: a scheme
@@ -2611,7 +2928,6 @@ def redact_urls(text: Any) -> str:
     just after -- cuts through cut_free_text, which drops a cut URL or token
     rather than hand a redactor half of one (D-SINK-75).
     """
-    s = "" if text is None else str(text)
     if not redaction_can_change(s):
         return s
     plain = s.isascii() and s.isprintable()
@@ -2644,6 +2960,101 @@ def redact_urls(text: Any) -> str:
         copied = stop
     out.append(s[copied:])
     return "".join(out)
+
+def _scheme_named(text: str, url: tuple[int, int, int, int], plain: bool) -> str:
+    """The URL's scheme as _url_shown prints it, or "" for one NAMED_SCHEMES
+    does not list."""
+    start, mark, _, _ = url
+    scheme = (text[start:mark] if plain else _CROSSABLE.sub("", text[start:mark])).lower()
+    return scheme if scheme in NAMED_SCHEMES else ""
+
+
+def _redact_two(s: str, f: str, edits: list[tuple[int, int, int, int]]) -> str:
+    """redact_urls over `s`, whose fold `f` differs from it: S's answer,
+    with HOST_WITHHELD over what F's reading adds to S's, mapped back to
+    S. An extra is F's credential span that no S credential span holds, and
+    F's URL whose start is no S URL's and which starts in no F credential's
+    token, to its run's end less its punctuation (or past an
+    already-printed HOST_WITHHELD, D-EPG-18). An extra that holds part of
+    an S URL takes the whole URL in, and overlapping spans are merged; a
+    span of one F URL alone prints its named scheme before HOST_WITHHELD,
+    as _url_shown does. Nothing of F is printed."""
+    if not redaction_can_change(s) and not redaction_can_change(f):
+        return s
+    plain_s = s.isascii() and s.isprintable()
+    reading_s = UrlReading(s, 0, plain_s, True)
+    urls_s = reading_s.urls
+    spans_s = credential_spans(s, reading_s)
+    plain_f = f.isascii() and f.isprintable()
+    reading_f = UrlReading(f, 0, plain_f, True)
+    spans_f = credential_spans(f, reading_f)
+    starts = [e[2] for e in edits]
+    s_url_starts = {u[0] for u in urls_s}
+    s_cred_starts = [t[0] for t in spans_s]
+    f_cred_starts = [t[0] for t in spans_f]
+    extras: list[list[Any]] = []
+    for a, b, _ in spans_f:
+        lo, hi = _fold_map_start(edits, starts, a), _fold_map_end(edits, starts, b)
+        k = bisect.bisect_right(s_cred_starts, lo) - 1
+        if not (k >= 0 and hi <= spans_s[k][1]):
+            extras.append([lo, hi, "cred", ""])
+    for u in reading_f.urls:
+        lo = _fold_map_start(edits, starts, u[0])
+        if lo in s_url_starts:
+            continue
+        k = bisect.bisect_right(f_cred_starts, u[0]) - 1
+        if k >= 0 and u[0] < spans_f[k][2]:
+            continue
+        if f.startswith(HOST_WITHHELD, u[2]):
+            end_f = _url_shown(f, u, plain_f)[1]
+        else:
+            end_f = u[2] + _trailing_cut(f[u[2]:u[3]])
+        extras.append([lo, _fold_map_end(edits, starts, end_f), "url", _scheme_named(f, u, plain_f)])
+    if not extras:
+        return _redact_one(s)
+    shown_s = [(u[0], _url_shown(s, u, plain_s)[1]) for u in urls_s]
+    shown_starts = [a for a, _ in shown_s]
+    shown_ends = [b for _, b in shown_s]
+    for e in extras:
+        lo = bisect.bisect_right(shown_ends, e[0])
+        hi = bisect.bisect_left(shown_starts, e[1])
+        if lo < hi and (shown_s[lo][0] < e[0] or shown_s[hi - 1][1] > e[1]):
+            e[0], e[1], e[2] = min(e[0], shown_s[lo][0]), max(e[1], shown_s[hi - 1][1]), "cred"
+    held = sorted([[a, b, t, "cred", ""] for a, b, t in spans_s] + [[a, b, b, kind, scheme] for a, b, kind, scheme in extras])
+    merged: list[list[Any]] = []
+    for item in held:
+        if merged and item[0] < merged[-1][1]:
+            last = merged[-1]
+            if (last[0], last[1], last[3]) != (item[0], item[1], item[3]):
+                last[3] = "cred"
+            last[1] = max(last[1], item[1])
+            last[2] = max(last[2], item[2])
+        else:
+            merged.append(item)
+    out: list[str] = []
+    copied = 0
+    ui = 0
+    for start, end, token_end, kind, scheme in merged:
+        while ui < len(urls_s) and urls_s[ui][0] < start:
+            shown, stop = _url_shown(s, urls_s[ui], plain_s)
+            out.append(s[copied:urls_s[ui][0]])
+            out.append(shown)
+            copied = stop
+            ui += 1
+        if start > copied:
+            out.append(s[copied:start])
+        out.append(scheme + "://" + HOST_WITHHELD if kind == "url" and scheme else HOST_WITHHELD)
+        copied = max(copied, end)
+        while ui < len(urls_s) and urls_s[ui][0] < token_end:
+            ui += 1
+    for url in urls_s[ui:]:
+        shown, stop = _url_shown(s, url, plain_s)
+        out.append(s[copied:url[0]])
+        out.append(shown)
+        copied = stop
+    out.append(s[copied:])
+    return "".join(out)
+
 
 
 # What shown_text puts where a control stood that it does not delete before

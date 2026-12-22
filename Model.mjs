@@ -193,6 +193,7 @@ export {
   stripSpace, URL_DELIMITER_CODES, isUrlDelimiterAt,
   trailingPunctuationLength, SLASH_ALIKE_CODES, isSlashAlikeCode,
   isUrlFillerCode, isMarkStandInCode, urlAt, urlList, redactionCanChange,
+  freeTextFold, foldMapStart, foldMapEnd, freeTextMayAdd, redactionMayChange,
   SPACELESS_RANGES, isSpacelessCode, NAMED_SCHEMES, credentialSpans,
   redactTokens, redactUrls, scrubUrls, sinkText, shownText
 } from "./model/privacy.mjs"
