@@ -387,7 +387,13 @@ fail=0
 # (J260's optional rows were not added), and the suite ran 117 passed, 0
 # failed on 9cd93c14 (docs/QA-RESULTS.md, "The review of the look-alike
 # round, settled (2026-12-20)").
-QML_SPEC_MIN=${QML_SPEC_MIN:-117}
+# 2026-12-22, the free-text round (D-SINK-137, D-SINK-139, D-SINK-143,
+# D-SINK-147): 117 -> 118, test_freeTextFoldInV4 -- eleven rows of the shared
+# fixture tests/fixtures/free-text-fold.json, two of its maps and four precheck
+# answers in V4; red on 5822e0bf's model, 117 passed and 1 failed
+# (docs/QA-RESULTS.md, "The free-text round: encoded and look-alike
+# delimiters (2026-12-22)").
+QML_SPEC_MIN=${QML_SPEC_MIN:-118}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
 # 2075 -> 2319 on 2026-10-12, D-SINK-19 round 10 (R20f): the chain's own
@@ -1175,7 +1181,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-117}
 # (2026-12-20)"). The fourth is the fixture check of J259's new
 # source-urls.json row (traced by the settle's verifier, J268). 4647
 # checks, 0 failures, on the records lane's tree.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4647}
+# 4647 -> 4659 on 2026-12-22 (the free-text round, D-SINK-137, D-SINK-139,
+# D-SINK-143, D-SINK-147 and F-GATE-43), re-levelled to the count on the
+# tree: the free-text block's eleven checks over the shared fixture
+# tests/fixtures/free-text-fold.json (10 of them red on 5822e0bf's model)
+# and F-GATE-43's run of scripts/gen-label-readings.mjs --check (absent on
+# 5822e0bf) (docs/QA-RESULTS.md, "The free-text round: encoded and
+# look-alike delimiters (2026-12-22)"). 4659 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4659}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2132,7 +2145,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4647}
 # refused at the cut, red on bd6d8aee's release.py; deeper headings and
 # prose passing) (docs/QA-RESULTS.md, "The review of the look-alike round,
 # settled (2026-12-20)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3628}
+# 3628 -> 3645 on 2026-12-22 (the free-text round, D-SINK-137, D-SINK-139,
+# D-SINK-143, D-SINK-147), re-levelled to the count on the tree: 5822e0bf
+# runs 3631 (the nightly's D-SRC-99 tests, never re-levelled), and this round
+# adds fourteen -- tests/test_free_text_fold.py's twelve (10 red on
+# 5822e0bf's helper), the EPG path's T9 in test_epg_fold (red there) and one
+# in test_shown_text; counted with the loader on both trees
+# (docs/QA-RESULTS.md, "The free-text round: encoded and look-alike
+# delimiters (2026-12-22)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3645}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
