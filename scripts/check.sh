@@ -393,6 +393,13 @@ fail=0
 # answers in V4; red on 5822e0bf's model, 117 passed and 1 failed
 # (docs/QA-RESULTS.md, "The free-text round: encoded and look-alike
 # delimiters (2026-12-22)").
+# 2026-12-22, the settle of the free-text round's review (J294 to J315):
+# the floor stays 118, the count on the tree. J305 adds no spec case:
+# test_freeTextFoldInV4 now loops over the whole fixture, every row, map
+# and escape, from tests/fixtures/free-text-fold.js, which
+# scripts/gen-free-text-cases.mjs writes (red under gdb on a model mutant
+# the hand sample passed); 118 passed, 0 failed (docs/QA-RESULTS.md, "The
+# review of the free-text round, settled (2026-12-22)").
 QML_SPEC_MIN=${QML_SPEC_MIN:-118}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
@@ -1188,7 +1195,15 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-118}
 # and F-GATE-43's run of scripts/gen-label-readings.mjs --check (absent on
 # 5822e0bf) (docs/QA-RESULTS.md, "The free-text round: encoded and
 # look-alike delimiters (2026-12-22)"). 4659 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4659}
+# 4659 -> 4661 on 2026-12-22 (the settle of the free-text round's review,
+# J294 to J315), re-levelled to the count on the tree: J301's check of the
+# three letterless 1M shapes through Model.redactUrls (red on the model
+# without freeTextMayAdd's letter clause, 249 ms against 100) and J305's
+# run of scripts/gen-free-text-cases.mjs --check (absent before; red on a
+# missing file and on one cell changed without regenerating)
+# (docs/QA-RESULTS.md, "The review of the free-text round, settled
+# (2026-12-22)"). 4661 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4661}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2153,7 +2168,13 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4659}
 # in test_shown_text; counted with the loader on both trees
 # (docs/QA-RESULTS.md, "The free-text round: encoded and look-alike
 # delimiters (2026-12-22)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3645}
+# 3645 -> 3646 on 2026-12-22 (the settle of the free-text round's review,
+# J294 to J315), re-levelled to the count on the tree: J294's test in
+# tests/test_free_text_fold.py, a decimal and a hex entity of `@` behind
+# 5,000 zeros through every reader (red on 879160a5's helper, which raised
+# ValueError past CPython's 4,300-digit limit) (docs/QA-RESULTS.md, "The
+# review of the free-text round, settled (2026-12-22)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3646}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
