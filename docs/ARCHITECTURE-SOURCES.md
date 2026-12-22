@@ -1712,10 +1712,11 @@ and are not changed (J271, J279).
      look-alikes the mark reader reads (a division slash, a fraction slash,
      a fullwidth solidus and the like), or with a colon look-alike written
      as itself before plain slashes, prints its host as the plain spelling
-     does; two of the fold's own one-slash look-alikes (a slash letter
-     beside printable ASCII, U+29F6, U+2CC6, U+2CC7, U+1D23A), or an
-     escaped colon or a colon look-alike's entity before the slashes, are
-     withheld whole (J290, narrowed by J306, J317 and J318). A text F adds
+     does; two of the fold's own one-slash look-alikes in their context (a
+     slash letter in a run holding an ASCII letter or digit and beside
+     printable ASCII, U+29F6, U+2CC6, U+2CC7, U+1D23A), or a colon in an
+     escape the fold decodes or a colon look-alike's entity before the
+     slashes, are withheld whole (J290, narrowed by J306, J317 and J318). A text F adds
      nothing to is finished from S's own reading and
      spans, never read a third time (J297). `redact_tokens` and
      `redactTokens` read F's tokens too (J282).
@@ -1728,12 +1729,15 @@ and are not changed (J271, J279).
      beside it (J299); a third colon look-alike in a row, where the two left
      unfolded are wide (U+FF1A, U+11DD9) and make two spaceless code points
      in the password, which D-SINK-96's cap reads as no credential (J299);
-     and a slash letter with no printable ASCII beside its group (J296);
+     and a slash letter with no printable ASCII beside its group (J296), or
+     in a run holding no ASCII letter or digit, so `http:`, two of them and
+     a host with no ASCII letter or digit before its first `.` or `-` print
+     whole, path included (row 50's shape);
      (b) an at look-alike not before an ASCII letter, digit or `[`, an
      invisible code point after it included (J299); (c) the escapes not
      decoded, a numeric entity of a slash letter among them (J316), so an
-     address whose `//` is written in one prints whole, path included,
-     from the redactors, though after a slash look-alike, or a dotless name
+     address whose `:` or `//` is written in one prints whole, path
+     included, from the redactors, though after a slash look-alike, or a dotless name
      and a `/`, the printed host's at reading takes those its alternation
      names,
      and an escape built from an encoded `&` or `%` still prints the user

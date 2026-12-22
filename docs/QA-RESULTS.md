@@ -50809,8 +50809,8 @@ raised, SV1 to SV4 (P4, P4, nit, nit). The lead took them, and the records
 lane's two open questions, as J316 to J320 under the owner's standing
 authority of 2026-11-09 (workflow-scripts' calls table, mirrored in the
 decisions log), after merging dev's daily run (F-HARNESS-151 (1),
-F-HARNESS-152), which touched none of the round's files but the two
-records.
+F-HARNESS-152), which touched none of the round's files but three
+records (CLAUDE.md, STATUS.md and QA-RESULTS.md).
 
 J316 (SV1). A numeric entity of a slash letter is outside the fold's escape
 patterns (J273), so `err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts
@@ -50831,7 +50831,8 @@ percent-encoded UTF-8 of a fullwidth solidus, and the octal, braced and
 capital-U spellings each print the address whole, path included, from
 both mirrors' redactors and shown text; the label reader withholds the
 backslash-x, octal, braced, capital-U and slash-letter spellings and prints
-the other four whole, since it decodes an escape once (D-SINK-98; the
+the other four whole, since it decodes an escape once and reads no `%u`,
+named entity of a look-alike or percent-encoded UTF-8 (D-SINK-98; the
 round left it unchanged; `%252F%252F` and `&amp;#47;&amp;#47;` OBSERVED so
 through the model on 5822e0bf). No decoding was added: a decoded slash
 letter would need its run rule read on decoded text, a grammar the round
@@ -50859,6 +50860,36 @@ as itself before plain slashes". Its call range reads J271 to J320.
 J320. The records lane's choices stand: J310's records say what the code
 does, and the braced, octal and capital-U slash-URL residual sits on
 D-SINK-150 (c) with no new id, as J316's spellings do.
+
+The verify of J316 to J320 (wf_ee5776ab-62e, one read-only agent on
+4229a9ef, probes in both mirrors, no full suite) cleared row 167 and its
+cells, MJ8 rebuilt by itself (python's fold module on row 167 alone, and
+node's T2 loop replicated on the mutant model, red on row 167 alone), every
+undecoded slash spelling the records name, the eleven one-slash look-alikes
+doubled printing their host, the 21 colon look-alikes raw before `//`
+printing theirs and their entities withheld, the wide colons tripled, the
+at reading's spellings, the bracket's figures and call ranges, and the
+call numbers. It raised five wording items, no code defect, each printing
+the same on 5822e0bf: V1 (P4), a colon in an escape the fold does not decode
+before plain slashes (`http%253A//`, the backslash-x spelling, `%u003A` and
+the like) prints the address whole, which "an escaped colon ... is withheld
+whole" hid; V2 (P4), a slash-letter group in a run holding no ASCII letter
+or digit is no slash even beside printable ASCII, so `http:`, two of them
+and a host with none before its first `.` or `-` print whole (row 50's
+shape; OBSERVED by the lead through the model for `<U+4F8B>.test` and
+`<U+4F8B>-x.test`, where `<U+4F8B>a.test` and `<U+4F8B>_x.test` are
+withheld), which
+"a slash letter beside printable ASCII" hid; V3 (nit), the helper's
+`redact_urls` docstring and the model's `redactUrls` comment still carried
+J306's unscoped sentence; V4 (nit), "decodes an escape once" explains only
+the escape of an escape, since the label reader reads no `%u`, named entity
+of a look-alike or percent-encoded UTF-8; V5 (nit), the merge touched three
+records, not two. All five fixed the same day, completing J316 to J318: the
+records and the two shipped comments say "a colon in an escape the fold
+decodes", "in their context" and "a slash letter in a run holding an ASCII
+letter or digit and beside printable ASCII", D-SINK-150 (a) and (c) name V1's
+and V2's shapes, and the helper was resealed. No row was added for V1 or V2:
+rows 6, 7 and 50 hold their classes.
 
 Counts on the merged tree with row 167: node 4,661 checks, 0 failures;
 python's fold module 13 OK; the defect ledger (980 rows), board staleness

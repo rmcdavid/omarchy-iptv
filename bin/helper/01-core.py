@@ -2926,11 +2926,13 @@ def redact_urls(text: Any) -> str:
     written `user%3Apass%40host`, `user<U+FF1A>pass@host` or with a
     `&#64;`, and a URL whose slashes are escaped or drawn by a code point
     that stands for two or three of them, is withheld; an address whose
-    `//` is written as escapes, or as one code point drawn as two or three
-    slashes, is withheld whole, host included, where the plain spelling
-    shows its host, and one written with two one-slash look-alikes, or with
-    a colon look-alike before plain slashes, prints its host as the plain
-    spelling does (J306, 2026-12-22). Nothing of the fold is
+    `//` is written in an escape the fold decodes, or as one code point
+    drawn as two or three slashes, is withheld whole, host included, where
+    the plain spelling shows its host, and one written with two of the
+    eleven one-slash look-alikes the mark reader reads, or with a colon
+    look-alike written as itself before plain slashes, prints its host as
+    the plain spelling does (J306, 2026-12-22, scoped by J317 and J318).
+    Nothing of the fold is
     printed: what the first reading prints is printed as it was, except a
     printed host that the run's at reading (printing_host_parts) reads
     otherwise, which is withheld. A text free_text_may_add refuses is read

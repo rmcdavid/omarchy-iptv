@@ -1857,12 +1857,13 @@ function urlShown(s, u) {
 // standing authority of 2026-11-09): the text is read twice, as written and
 // as freeTextFold writes it, and what the second reading finds that the
 // first does not is withheld, mapped back to the text as written
-// (redactTwo). An address whose `//` is written as escapes, or as one code
-// point drawn as two or three slashes, is withheld whole, host included,
-// where the plain spelling shows its host, and one written with two one-slash
-// look-alikes, or with a colon look-alike before plain slashes, prints its
-// host as the plain spelling does (J306, 2026-12-22). Nothing of the fold is
-// printed. A text freeTextMayAdd refuses is read once
+// (redactTwo). An address whose `//` is written in an escape the fold
+// decodes, or as one code point drawn as two or three slashes, is withheld
+// whole, host included, where the plain spelling shows its host, and one
+// written with two of the eleven one-slash look-alikes the mark reader
+// reads, or with a colon look-alike written as itself before plain slashes,
+// prints its host as the plain spelling does (J306, 2026-12-22, scoped by
+// J317 and J318). Nothing of the fold is printed. A text freeTextMayAdd refuses is read once
 // (redactOne). The helper's redact_urls is the mirror.
 function redactUrls(text) {
   var s = str(text)

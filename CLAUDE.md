@@ -1667,7 +1667,8 @@ requests and raise the batch.
      its host; one written with two of the eleven one-slash look-alikes the
      mark reader reads, or with a colon look-alike written as itself before
      plain slashes, prints its host as the plain spelling does (the fold's own
-     one-slash look-alikes doubled, and an escaped colon, are withheld whole).
+     one-slash look-alikes doubled in their context, and a colon in an escape
+     it decodes, are withheld whole).
      A printed host is the run's host only when its at-sign reading -- `@` in
      the spellings its alternation names, `%2540`, `&amp;#64;` and the
      backslash-x spelling among them -- names the same; otherwise it is
@@ -1683,8 +1684,8 @@ requests and raise the batch.
      backslash-x spelling, the octal, braced and capital-U backslash
      spellings, `%u0040`, a look-alike in percent-encoded UTF-8, a named
      entity of a look-alike, a numeric entity of a slash letter -- but where a
-     printed host's at reading takes them, so an address whose `//` is so
-     written prints whole, path included; and one U+29F6, as its twin
+     printed host's at reading takes them, so an address whose `:` or `//` is
+     so written prints whole, path included; and one U+29F6, as its twin
      `http:/host` is. The helper's parse-time cutters and fold_space read ASCII
      alone (D-SINK-149). A `t:` id's credential test reads ASCII alone, and
      widening it deletes stored ids, which is the owner's call (D-SINK-151).
