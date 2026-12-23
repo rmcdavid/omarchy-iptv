@@ -6488,11 +6488,26 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // writes from the JSON (where the spec held seven deleted and eight kept
   // ids by hand). The join is a call: the generator's --check finds the file
   // exactly as it would write it, so an edit of either file alone is red.
-  checkCall("D-SINK-151 (J330): scripts/gen-withheld-ids.mjs --check finds tests/fixtures/withheld-ids.js exactly as it writes it from the fixture (regenerate it with node scripts/gen-withheld-ids.mjs)", function () {
-    const run = require("child_process").spawnSync(process.execPath, [require("path").join(__dirname, "..", "scripts", "gen-withheld-ids.mjs"), "--check"],
+  // J352 (the settle of the round's review, 2026-12-22; the lead's call
+  // under the owner's standing authority of 2026-11-09): and the file itself,
+  // run in node's vm as V4 runs it (its `.pragma library` line removed),
+  // holds the fixture's token and both lists whole, and the superset's
+  // parameters of the file `superset.from` names beside the fixture's
+  // counts, so a generator that drops a row is red here though its own
+  // --check agrees with what it writes.
+  checkCall("D-SINK-151 (J330, J352): scripts/gen-withheld-ids.mjs --check finds tests/fixtures/withheld-ids.js exactly as it writes it from the fixture (regenerate it with node scripts/gen-withheld-ids.mjs), and that file, run as V4 runs it, holds the fixture's token, both lists and the superset whole", function () {
+    const fs = require("fs"), path = require("path")
+    const run = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "gen-withheld-ids.mjs"), "--check"],
       { encoding: "utf8", timeout: 120000 })
-    return [run.status, String(run.stdout).trim().split("\n").slice(0, 4)]
-  }, [0, ["gen-withheld-ids: no difference"]])
+    const js = {}
+    require("vm").runInNewContext(fs.readFileSync(path.join(__dirname, "fixtures/withheld-ids.js"), "utf8").replace(".pragma library", ""), js)
+    const P = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", IDS.superset.from), "utf8")).superset
+    const want = { seed: P.seed, count: P.count, minPieces: P.minPieces, maxPieces: P.maxPieces, alphabet: P.alphabet,
+                   refused: IDS.superset.refused, refusedIndexSum: IDS.superset.refusedIndexSum }
+    const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b) }
+    return [run.status, String(run.stdout).trim().split("\n").slice(0, 4),
+            js.TOKEN === IDS.token, same(js.WITHHELD, IDS.withheld), same(js.KEPT, IDS.kept), same(js.SUPERSET, want)]
+  }, [0, ["gen-withheld-ids: no difference"], true, true, true, true])
 })()
 
 // D-SINK-104 (2026-11-16): the record the player carries keeps the zap ring's

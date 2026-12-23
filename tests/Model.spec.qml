@@ -3629,7 +3629,10 @@ TestCase {
   // and eight kept ids by hand.
   function test_legacyIdsDeletedOnLoadInV4() {
     var gone = WithheldIds.WITHHELD, kept = WithheldIds.KEPT
-    verify(gone.length > 30 && kept.length > 25, "the lists are whole")
+    // J352 (the settle of the round's review, 2026-12-22): exactly the
+    // fixture's rows, the empty id included, as tests/test_reply_shown.py
+    // counts them, so a generator that drops one is red here.
+    compare([gone.length, kept.length], [34, 28], "the lists are whole")
     var keptIds = kept.filter(function (i) { return i !== "" })
     var all = gone.concat(kept)
     var recs = all.map(function (i, n) { return { id: i, name: "N" + n, at: n } })

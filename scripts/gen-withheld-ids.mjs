@@ -29,6 +29,7 @@
 import { existsSync, readFileSync, writeFileSync, renameSync } from "fs"
 import { dirname, join } from "path"
 import { fileURLToPath } from "url"
+import { runInNewContext } from "vm"
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const FIXTURES = join(ROOT, "tests/fixtures")
@@ -96,6 +97,10 @@ if (CHECK) {
 } else {
   writeFileSync(OUT + ".part", text, { encoding: "ascii", mode: 0o644 })
   renameSync(OUT + ".part", OUT)
-  console.log("gen-withheld-ids: " + (have === text ? "unchanged" : "written") + "; " + F.withheld.length + " withheld, " +
-    F.kept.length + " kept, " + superset.alphabet.length + " superset pieces")
+  // J352 (2026-12-22): the counts are read back from the text written, run
+  // as V4 would run it, so a row lost on the way reads as lost here.
+  const wrote = {}
+  runInNewContext(text.replace(".pragma library", ""), wrote)
+  console.log("gen-withheld-ids: " + (have === text ? "unchanged" : "written") + "; " + wrote.WITHHELD.length + " withheld, " +
+    wrote.KEPT.length + " kept, " + wrote.SUPERSET.alphabet.length + " superset pieces")
 }
