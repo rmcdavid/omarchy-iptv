@@ -18288,7 +18288,8 @@ checkCall("D-SINK-78 (shared fixture): the shell lists each row under the group 
 // tests/test_attr_grammar.py's, which is red against 96b8496. D-SINK-149's
 // round adds three rows held apart: D-SINK-150's look-alike outside its
 // context and D-SINK-154's open split are left out, and D-SINK-155's row is
-// held to never showing a letter of the password.
+// held to never showing a letter of the password. D-SINK-157's five rows
+// pin an open split too, and are left out the same way (`c.open`).
 const attrGrammar = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/attr-grammar.json"), "utf8"))
 checkCall("D-SINK-80 (shared fixture): no row the helper writes for an attribute line shows a letter of a credential at a shell sink", function () {
   const bad = []

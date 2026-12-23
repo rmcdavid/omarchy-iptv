@@ -143,20 +143,21 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_whole(self):
         # A shrunken fixture goes red: the ordinary lines, the leak shapes,
         # the stated costs, D-SINK-34's class, the parsed rows and the rows
-        # held apart (D-SINK-150 and D-SINK-155 accepted, D-SINK-154 open)
-        # all there.
+        # held apart (D-SINK-150 and D-SINK-155 accepted, D-SINK-154 and
+        # D-SINK-157 open) all there.
         kinds = {"leak": [c for c in CASES if leaked(c["line"]) and "accepted" not in c],
                  "cost": [c for c in CASES if "cost" in c],
                  "accepted": [c for c in CASES if c.get("accepted") == "D-SINK-34"],
                  "stored": [c for c in CASES if "stored" in c],
                  "header": [c for c in CASES if c["line"].startswith("#EXTM3U")],
                  "open": [c for c in CASES if c.get("open") == "D-SINK-154"],
+                 "open157": [c for c in CASES if c.get("open") == "D-SINK-157"],
                  "residual": [c for c in CASES if c.get("accepted") in ("D-SINK-150", "D-SINK-155")]}
         self.assertEqual((len(CASES), {k: len(v) for k, v in kinds.items()}),
-                         (129, {"leak": 78, "cost": 12, "accepted": 5, "stored": 63, "header": 9,
-                                "open": 2, "residual": 2}))
+                         (134, {"leak": 83, "cost": 12, "accepted": 5, "stored": 68, "header": 9,
+                                "open": 2, "open157": 5, "residual": 2}))
         self.assertEqual({c.get("accepted") for c in CASES} | {c.get("open") for c in CASES},
-                         {None, "D-SINK-34", "D-SINK-150", "D-SINK-155", "D-SINK-154"})
+                         {None, "D-SINK-34", "D-SINK-150", "D-SINK-155", "D-SINK-154", "D-SINK-157"})
         self.assertTrue(all(not leaked(c["line"]) for c in kinds["cost"]))
         self.assertEqual(SECRET, "qz")
 
@@ -215,11 +216,13 @@ class FixtureTest(unittest.TestCase):
         # earlier comment here said the twin prints the same, which it does
         # not). D-SINK-155: the user name's head prints, the
         # password at no sink. D-SINK-154 (open): today's split prints the
-        # password's head and its tail, so its round turns this red.
+        # password's head and its tail, so its round turns this red; and
+        # D-SINK-157 (open): today's split prints the URL's path or query
+        # credential in the title, both halves, so its round does too.
         seen = set()
         for c in CASES:
             held = c.get("accepted", c.get("open"))
-            if held not in ("D-SINK-150", "D-SINK-155", "D-SINK-154"):
+            if held not in ("D-SINK-150", "D-SINK-155", "D-SINK-154", "D-SINK-157"):
                 continue
             seen.add(held)
             doc, channel = parse_line(c["line"])
@@ -238,7 +241,7 @@ class FixtureTest(unittest.TestCase):
                 self.assertIn("t:qqqqqq", shown, c["why"])
             else:
                 self.assertTrue(any("q" in out for out in shown) and any("z" in out for out in shown), c["why"])
-        self.assertEqual(seen, {"D-SINK-150", "D-SINK-155", "D-SINK-154"})
+        self.assertEqual(seen, {"D-SINK-150", "D-SINK-155", "D-SINK-154", "D-SINK-157"})
 
 
 # The oracle sweep (the critic's M2): every URL form, cut character,
@@ -544,9 +547,14 @@ def fold_credential_end(text, vs, end, ts, te, trace):
     return end
 
 
-def reference(text, trace):
+def reference(text, trace, ordered=False):
     """parse_attrs as the rule states it, one character at a time, with no
-    pattern: today's grammar, and inside a URL's run the run's own end."""
+    pattern: today's grammar, and inside a URL's run the run's own end.
+
+    D-SINK-157 (open): `ordered` asks a bare value's three readings in the
+    helper's order, each only while none before it found a mark or a URL --
+    the narrow mark, then the D-SINK-95 reading, then the fold's -- which
+    is today's split; the rule asks all three and takes the furthest."""
     attrs, pos, n = {}, 0, len(text)
     while pos < n:
         i = pos
@@ -600,7 +608,7 @@ def reference(text, trace):
                 while reach < n and (text[reach] == ":" or rule.filler(text[reach]) or rule.slash(text[reach])):
                     reach += 1
             url = rule.first_url(text[vs:reach])
-            if url is not None:
+            if url is not None and not (ordered and ends):
                 ends.append(vs + url[2])
             # D-SINK-149: or the free-text fold's reading finds one whose
             # scheme starts in the value, over the value and, when a character
@@ -612,7 +620,7 @@ def reference(text, trace):
                     reach += 1
             folded, edits = helper.free_text_fold(text[vs:reach])
             url = rule.first_url(folded)
-            if url is not None and vs + text_index(edits, url[0]) < ve:
+            if url is not None and vs + text_index(edits, url[0]) < ve and not (ordered and ends):
                 ends.append(vs + text_index(edits, url[2], True))
             end = ve
             if ends:
@@ -708,18 +716,28 @@ class RuleTest(unittest.TestCase):
     def test_the_reference_answers_the_fixture(self):
         # So the reference is the rule the fixture states, and not only the
         # code's: over a whole #EXTINF line, the duration and the title as
-        # parse_extinf takes them, which the rule leaves alone.
-        for c in CASES:
-            line = c["line"]
+        # parse_extinf takes them, which the rule leaves alone. A D-SINK-157
+        # row pins today's split, which the rule does not answer and the
+        # readings in the helper's order (`ordered`) do.
+        def answer(line, ordered):
             if line.startswith("#EXTM3U"):
-                got = list(reference(line[len("#EXTM3U"):], []))
+                return list(reference(line[len("#EXTM3U"):], [], ordered))
+            body = line[len("#EXTINF:"):]
+            body = body[re.match(r"\s*(-?\d+(?:\.\d+)?)?", body).end():]
+            attrs, rest = reference(body, [], ordered)
+            rest = rest.lstrip()
+            return [attrs, (rest[1:] if rest.startswith(",") else rest).strip()]
+
+        held = 0
+        for c in CASES:
+            want = [c["attrs"], c["title"]]
+            if c.get("open") == "D-SINK-157":
+                held += 1
+                self.assertNotEqual(answer(c["line"], False), want, c["why"])
+                self.assertEqual(answer(c["line"], True), want, c["why"])
             else:
-                body = line[len("#EXTINF:"):]
-                body = body[re.match(r"\s*(-?\d+(?:\.\d+)?)?", body).end():]
-                attrs, rest = reference(body, [])
-                rest = rest.lstrip()
-                got = [attrs, (rest[1:] if rest.startswith(",") else rest).strip()]
-            self.assertEqual(got, [c["attrs"], c["title"]], c["why"])
+                self.assertEqual(answer(c["line"], False), want, c["why"])
+        self.assertEqual(held, 5)
 
 
 class CredentialValueTest(unittest.TestCase):

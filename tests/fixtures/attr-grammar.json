@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). The credential is spelt in `secret`'s letters, which nothing else here holds.",
+ "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-154, D-SINK-157). The credential is spelt in `secret`'s letters, which nothing else here holds.",
  "secret": "qz",
  "cases": [
   {
@@ -1419,6 +1419,76 @@
     "tvgId": "qqqqqq"
    },
    "accepted": "D-SINK-155"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=:\u0001/\u0000/x\r://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "attrs": {
+    "tvg-logo": ":\u0001/\u0000/x"
+   },
+   "title": "://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "why": "D-SINK-157 (open): a bare value holding a narrow scheme-less mark (`:<SOH>/<NUL>/`) and ended by a CR before `://` is cut at the CR, so the URL after it, its path credential included, becomes the title, where the rule keeps the run whole; this row pins today's split, and D-SINK-157's round changes it",
+   "stored": {
+    "name": "://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+    "group": "Ungrouped",
+    "id": "n:"
+   },
+   "open": "D-SINK-157"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=:\u0001/\u0000/x\r://cdn.test/get.php?username=qqqqqq&password=zzzzzz,Name",
+   "attrs": {
+    "tvg-logo": ":\u0001/\u0000/x"
+   },
+   "title": "://cdn.test/get.php?username=qqqqqq&password=zzzzzz,Name",
+   "why": "D-SINK-157 (open): the same with the credential in the URL's query; this row pins today's split, and D-SINK-157's round changes it",
+   "stored": {
+    "name": "://cdn.test/get.php?username=qqqqqq&password=zzzzzz,Name",
+    "group": "Ungrouped",
+    "id": "n:"
+   },
+   "open": "D-SINK-157"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=:\u0001/\u0000/http\u0000\t://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "attrs": {
+    "tvg-logo": ":\u0001/\u0000/http\u0000"
+   },
+   "title": "://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "why": "D-SINK-157 (open): the same with a scheme and a NUL before a TAB; this row pins today's split, and D-SINK-157's round changes it",
+   "stored": {
+    "name": "://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+    "group": "Ungrouped",
+    "id": "n:"
+   },
+   "open": "D-SINK-157"
+  },
+  {
+   "line": "#EXTINF:-1 a=:\u0001/\u0000/=http:\uff0f\t\u2215cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "attrs": {
+    "a": ":\u0001/\u0000/=http:\uff0f"
+   },
+   "title": "\u2215cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "why": "D-SINK-157 (open): the same with the mark's slashes written U+FF0F and U+2215 on either side of a TAB, which the D-SINK-95 reading reads as one mark; this row pins today's split, and D-SINK-157's round changes it",
+   "stored": {
+    "name": "\u2215cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+    "group": "Ungrouped",
+    "id": "n:"
+   },
+   "open": "D-SINK-157"
+  },
+  {
+   "line": "#EXTINF:-1 a=-\u2215%3A:\u2215\u2215Z\u000b:\u0001/\u0000/cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "attrs": {
+    "a": "-\u2215%3A:\u2215\u2215Z"
+   },
+   "title": ":\u0001/\u0000/cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+   "why": "D-SINK-157 (open; the settle asks the lead whether this is the same id): the D-SINK-95 reading's URL, `A:<U+2215><U+2215>Z` ending at the VT, sets `inside` as the narrow mark does and skips the fold reading, whose URL from the value (the `%3A` read as `:`) runs on over `:<SOH>/<NUL>/`; the ASCII twin with `::` is kept whole; this row pins today's split, and D-SINK-157's round changes it",
+   "stored": {
+    "name": ":\u0001/\u0000/cdn.test/live/qqqqqq/zzzzzz/1.ts,Name",
+    "group": "Ungrouped",
+    "id": "n:"
+   },
+   "open": "D-SINK-157"
   }
  ]
 }
