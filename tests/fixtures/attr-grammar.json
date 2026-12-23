@@ -1382,7 +1382,7 @@
     "tvg-id": "qqqqqq:zz"
    },
    "title": "zz@cdn.test\",Name",
-   "why": "D-SINK-154 (open): a quoted value holding a scheme-less credential with an inner `\"` is cut at it, ASCII and fold alike; this row pins today's split, and D-SINK-154's round changes it",
+   "why": "D-SINK-154 (open): a quoted value holding a scheme-less credential with an inner `\"` is cut at it, ASCII and fold alike; so is a quoted URL value whose inner `\"` is followed by a TAB, VT or FF, which D-SINK-80's growth does not cover, and with a space it is D-SINK-34's class (J408); this row pins today's split, and D-SINK-154's round changes it",
    "stored": {
     "name": "zz@cdn.test\",Name",
     "group": "Ungrouped",
@@ -1397,7 +1397,7 @@
     "group-title": "qqqqqq%3Azz"
    },
    "title": "zz%40cdn.test\" tvg-id=\"A.1\",Name",
-   "why": "D-SINK-154 (open): a quoted value holding a scheme-less credential with an inner `\"` is cut at it, ASCII and fold alike; this row pins today's split, and D-SINK-154's round changes it",
+   "why": "D-SINK-154 (open): a quoted value holding a scheme-less credential with an inner `\"` is cut at it, ASCII and fold alike; so is a quoted URL value whose inner `\"` is followed by a TAB, VT or FF, which D-SINK-80's growth does not cover, and with a space it is D-SINK-34's class (J408); this row pins today's split, and D-SINK-154's round changes it",
    "stored": {
     "name": "zz%40cdn.test\" tvg-id=\"A.1\",Name",
     "group": "qqqqqq%3Azz",
