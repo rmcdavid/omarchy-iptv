@@ -5915,7 +5915,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       })
     })
     return [fold.cutters.rows.length, differ, other, shows.slice(0, 4)]
-  }, [64, ["R4", "R21", "R30", "K1d"], [], []])
+  }, [259, ["R4", "R21", "R30", "K1d"], [], []])
 })()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----

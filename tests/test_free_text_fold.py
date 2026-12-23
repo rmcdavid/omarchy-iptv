@@ -401,13 +401,23 @@ class CuttersTest(unittest.TestCase):
     def test_the_rows_are_whole(self):
         self.assertEqual(len({r["row"] for r in CUTTERS}), len(CUTTERS))
         self.assertEqual(sorted({r["cutter"] for r in CUTTERS}), ["attrs", "cut", "fold", "groups"])
-        self.assertEqual(len([r for r in CUTTERS if r["twin"]]), 50)
+        self.assertEqual(len([r for r in CUTTERS if r["twin"]]), 245)
 
     def test_fold_space_rows(self):
         self.held("fold", 13)
 
     def test_cut_rows(self):
-        self.held("cut", 24)
+        # J397 (the lead's call under the owner's standing authority of
+        # 2026-11-09): the 195 rows `E<a|c><kind>k<k>` put an at sign (15
+        # kinds) or a colon (13) in a spelling the fold decodes -- percent,
+        # backslash-u, named, and numeric entities padded with zeros or not,
+        # with their `;` or without, look-alikes among them -- with its first
+        # code point k before the end of the window a cut at 18 reads, for
+        # each k from 1 to its length, and each stores `News`, as its ASCII
+        # twin does. On 86f1fec7's helper 21 of them failed: the at rows kept
+        # the user name and the password's head, the colon rows the user
+        # name's head.
+        self.held("cut", 219)
 
     def test_group_rows(self):
         self.held("groups", 13)

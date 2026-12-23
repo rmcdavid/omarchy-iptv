@@ -3612,16 +3612,53 @@ def fold_colon_from(text: str, lo: int, hi: int) -> int:
     return min(hits) if hits else -1
 
 
-def _fold_spelling_start(text: str, low: int, q: int) -> int:
-    """`q`, moved back to the start of an at spelling text[:q] may end
-    inside, no further than `low`: seven code points back for the fixed
-    spellings (`&commat;` is eight), and back to an `&#` whose digits run
-    to `q`, however many zeros pad them. So a spelling the window's end
-    cuts through is read whole past it."""
+# The values whose escapes cut_free_text's far branch reads across its
+# window's reach (_fold_spelling_start): an at sign and each look-alike of
+# it the free-text fold decodes an entity of, for the readings of an at
+# sign; a colon and each of its look-alikes, for the reading of a colon.
+FOLD_AT_VALUES = frozenset("@" + "".join(chr(c) for c in FREE_TEXT_ALIKES if FREE_TEXT_ALIKES[c] == "@"))
+FOLD_COLON_VALUES = frozenset(":" + "".join(chr(c) for c in FREE_TEXT_ALIKES if FREE_TEXT_ALIKES[c] == ":"))
+_ENTITY_BODY = "0123456789abcdefABCDEFxX"
+
+
+def _fold_spelling_start(text: str, low: int, q: int, values: frozenset[str]) -> int:
+    """Where cut_free_text's far branch starts reading past its window
+    text[low:q] for a spelling of one of `values` (FOLD_AT_VALUES or
+    FOLD_COLON_VALUES), no earlier than `low`: seven code points back from
+    `q`, or back to an `&#` whose characters run to `q` as digits, however
+    many zeros pad them; or earlier, at the start of a spelling of one of
+    `values` that the window's reach cuts into. The window's credential
+    search reads its fold no further than the reach, q - 1 (reach_s), and
+    drops a spelling the reach cuts into (_fold_kept), so a spelling the
+    free-text fold decodes (_FREE_ESCAPE) that starts before the reach and
+    ends past it, with any zeros and with or without its `;`, is read here,
+    whole, past the window. One that starts at the reach or past it is read
+    from here too, and one that ends at or before it is the window's.
+
+    J397 (the lead's call under the owner's standing authority of
+    2026-11-09; the review's RC2): the reading stopped at the first two
+    answers, so it missed an entity whose `&#` stood at q - 8, an entity
+    whose `;` stood at the reach, and `&commat;` at q - 8. A colon before
+    the window's end with such an at sign kept the user name and the
+    password's head (`News qqqqqq:zzzzzz`), and such a colon kept the user
+    name's head, where the text with the delimiter written in ASCII drops
+    the run to its start. Only a spelling of eight code points or more can
+    start before q - 7 and end past the reach: `&commat;` at q - 8, or an
+    entity, whose `&#` is the last one before the reach. The values are the
+    reading's own: fold_at_reading_after and fold_colon_from count any
+    numeric entity (D-SINK-153), so a straddling colon read from its start
+    by the at reading would count as an at sign after itself, and drop a
+    run its ASCII twin keeps."""
+    r = q - 1
     p = max(low, q - 7)
     a = text.rfind("&#", low, p)
-    if a >= 0 and not text[a + 2:q].strip("0123456789abcdefABCDEFxX"):
+    if a >= 0 and not text[a + 2:q].strip(_ENTITY_BODY):
         p = a
+    for s in (q - 8, text.rfind("&#", low, q)):
+        if low <= s < p:
+            m = _FREE_ESCAPE.match(text, s)
+            if m is not None and m.end() > r and _free_escape_value(m.group()) in values:
+                p = s
     return p
 
 
@@ -3699,7 +3736,9 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
     fold of the tail (fold_at_reading_after, fold_colon_from): a numeric
     entity there counts as an at sign, so such a run whose window holds a
     colon reading drops to its start, as a run with an ASCII `@` past the
-    window does (D-SINK-153).
+    window does (D-SINK-153). An at or colon spelling the window's reach
+    cuts into is read there whole, from its start (_fold_spelling_start,
+    J397).
     """
     if len(text) <= limit:
         return text
@@ -3755,7 +3794,8 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
     reach_s = min(run_end, limit + max(limit, CUT_CREDENTIAL_WINDOW))
     hi = min(run_end, reach_s + 1)
     fold = fold_reading(text[low:hi])
-    if fold is None and hi < run_end and fold_at_reading_after(text, _fold_spelling_start(text, low, hi), run_end):
+    if (fold is None and hi < run_end
+            and fold_at_reading_after(text, _fold_spelling_start(text, low, hi, FOLD_AT_VALUES), run_end)):
         # The window's precheck answers for the window alone, and the
         # credential question reads an at sign past it too: so the window is
         # read whenever the fold may read one there. A window the fold leaves
@@ -3775,7 +3815,7 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
         # at reading after it in the window, or spelled past it.
         colon_f = folded.find(":")
         tail_at = (colon_f >= 0 and folded.find("@", colon_f + 1) < 0 and hi < run_end
-                   and fold_at_reading_after(text, _fold_spelling_start(text, low, hi), run_end))
+                   and fold_at_reading_after(text, _fold_spelling_start(text, low, hi, FOLD_AT_VALUES), run_end))
         at_f = colon_f >= 0 and (folded.find("@", colon_f + 1) >= 0 or tail_at)
         if at_f:
             reach_f = _fold_kept(edits, sas, reach_s - low)
@@ -3802,7 +3842,8 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
                 rest_f = folded.find(":", after_f)
                 if rest_f >= 0 and reach_s < run_end:
                     q = max(low + _fold_map_end(edits, starts, rest_f + 1), reach_s)
-                    if fold_at_reading_after(text, max(low, min(q, _fold_spelling_start(text, low, hi))), run_end):
+                    at_from = _fold_spelling_start(text, low, hi, FOLD_AT_VALUES)
+                    if fold_at_reading_after(text, max(low, min(q, at_from)), run_end):
                         at = low + _fold_map_start(edits, starts, rest_f)
                         split = at if split < 0 else min(split, at)
                         bound = low
@@ -3818,7 +3859,7 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
     # twin is asked by spelling only, never by a fold of the tail, which
     # would read a million characters (D-SINK-153).
     if hi < run_end and bound > low and (fold is None or fold[0].find(":") < 0):
-        c = fold_colon_from(text, _fold_spelling_start(text, low, hi), run_end)
+        c = fold_colon_from(text, _fold_spelling_start(text, low, hi, FOLD_COLON_VALUES), run_end)
         if c >= 0 and fold_at_reading_after(text, max(c + 1, reach_s), run_end):
             split = c if split < 0 else min(split, c)
             bound = low

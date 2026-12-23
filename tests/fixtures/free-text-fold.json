@@ -3747,6 +3747,3711 @@
     "twin": true
    },
    {
+    "row": "Ea1k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `%40`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "%40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea1k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `%40`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "%40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea1k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `%40`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "%40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea2k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `\\u0040`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "\\u0040cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea2k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `\\u0040`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "\\u0040cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea2k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `\\u0040`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "\\u0040cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea2k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `\\u0040`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "\\u0040cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea2k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `\\u0040`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "\\u0040cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea2k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `\\u0040`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "\\u0040cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea3k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&commat;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&commat;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea4k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#64cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea4k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#64cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea4k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#64cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea4k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#64cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea5k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#64;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea5k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#64;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea5k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#64;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea5k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#64;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea5k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#64;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#64;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea6k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x40;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#x40;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea6k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x40;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#x40;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea6k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x40;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#x40;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea6k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x40;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#x40;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea6k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x40;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#x40;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea6k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x40;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#x40;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea7k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#X40`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#X40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea7k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#X40`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#X40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea7k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#X40`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#X40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea7k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#X40`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#X40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea7k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#X40`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#X40cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea8k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0040;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#x0040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea9k9",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x00040;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4094,
+     "tail": "&#x00040;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k9",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4094,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea10k10",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0000064;`, its first code point 10 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4093,
+     "tail": "&#0000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k9",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4094,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k10",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 10 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4093,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k11",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 11 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4092,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea11k12",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#000000064;`, its first code point 12 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4091,
+     "tail": "&#000000064;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea12k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#65312;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#65312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea13k9",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#x0FF20;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4094,
+     "tail": "&#x0FF20;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k9",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4094,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea14k10",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#0065312;`, its first code point 10 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4093,
+     "tail": "&#0065312;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k1",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4102,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k2",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4101,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k3",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4100,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k4",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4099,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k5",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4098,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k6",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4097,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k7",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ea15k8",
+    "cutter": "cut",
+    "why": "J397: an at sign spelled `&#xfe6b;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#xfe6b;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec1k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `%3A`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "%3Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec1k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `%3A`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "%3Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec1k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `%3A`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "%3Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec2k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `%3a`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "%3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec2k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `%3a`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "%3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec2k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `%3a`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "%3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec3k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `\\u003A`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "\\u003Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec3k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `\\u003A`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "\\u003Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec3k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `\\u003A`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "\\u003Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec3k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `\\u003A`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "\\u003Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec3k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `\\u003A`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "\\u003Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec3k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `\\u003A`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "\\u003Azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec4k7",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&colon;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4103,
+     "tail": "&colon;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec5k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#58zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec5k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#58zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec5k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#58zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec5k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#58zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec6k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#58;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec6k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#58;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec6k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#58;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec6k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#58;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec6k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#58;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#58;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec7k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x3A;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#x3A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec7k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x3A;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#x3A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec7k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x3A;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#x3A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec7k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x3A;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#x3A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec7k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x3A;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#x3A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec7k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x3A;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&#x3A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec8k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#X3a`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#X3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec8k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#X3a`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#X3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec8k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#X3a`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#X3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec8k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#X3a`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#X3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec8k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#X3a`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#X3azzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k7",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4103,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k8",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k9",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4101,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec9k10",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0000058;`, its first code point 10 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4100,
+     "tail": "&#0000058;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k7",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4103,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k8",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec10k9",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x0FF1A;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4101,
+     "tail": "&#x0FF1A;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k7",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4103,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k8",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k9",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 9 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4101,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec11k10",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#0065306;`, its first code point 10 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4100,
+     "tail": "&#0065306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k7",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4103,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec12k8",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#65306;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#65306;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k1",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 1 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4109,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k2",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 2 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4108,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k3",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 3 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4107,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k4",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 4 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4106,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k5",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 5 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4105,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k6",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 6 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4104,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k7",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 7 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4103,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "Ec13k8",
+    "cutter": "cut",
+    "why": "J397: a colon spelled `&#x2236;`, its first code point 8 before the window's end",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#x2236;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
     "row": "G1",
     "cutter": "groups",
     "why": "the `;` of each entity stays in its group",
