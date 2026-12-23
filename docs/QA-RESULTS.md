@@ -52039,7 +52039,7 @@ credentials only (OBSERVED by the code part's scans).
 | node, the group-split check | red on 7 rows | green |
 | test_attr_grammar | 3 failures of 33 | 33 OK |
 | node, the attr-grammar check | red on 8 rows | green |
-| test_free_text_fold `CuttersTest` (tests 1 to 5) | 4 failures and 1 error of 6 | 6 OK (the gate test about 19 s, over 290,000 calls) |
+| test_free_text_fold `CuttersTest` | 4 failures and 1 error of 6 | 6 OK (the gate test about 19 s, over 290,000 calls) |
 | node, J380's check | red on 48 rows | green |
 | 6: `test_a_printable_text_with_no_double_space_is_its_own_fold` | green by design | green; mutant G1 turns it red |
 | 7: test_channel_ids, a tvg-id the fold reads whole takes a name id and its old id is kept | red (stores `t:qqqqqq%3Azz`) | green |
@@ -52136,7 +52136,7 @@ proof part). The bound is under "Cost": met, so the fallback was not taken.
 
 ### Rule 15: where else a deletion joins an entity to the next character (READ, and OBSERVED where counted)
 
-The proof part searched the helper for `_CONTROL_CHARS.sub("")`,
+The proof part searched the helper (line numbers at 4fe6b669) for `_CONTROL_CHARS.sub("")`,
 `_HELD_CONTROLS`, `_RUN_CONTROLS`, `_CONTROL_WS`, `_CROSSABLE.sub`, any
 `.sub("", ...)`, `re.sub`, `translate` and `"".join` filters, and the model
 for `.replace(RE, "")`, CONTROL_RE and PASTE_LINE_BREAK_RE among them.
