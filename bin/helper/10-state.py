@@ -127,12 +127,13 @@ def normalize_saved_search(entry: Any) -> dict[str, Any] | None:
 # decision of 2026-12-22 on the lead's recommendation) the rule asks the
 # tail as the free-text fold writes it too, and a cache written before
 # DESTINATION_RULES 7 can still list a row whose id only the fold's reading
-# refuses until that cache is refetched (the active source's at the next
-# start, each other's at its swap): a favorite or a record made on it then
-# is deleted at the next load, silently, and that star is lost. Otherwise
-# the guide never named such an id and the user could not remove it, so
-# nothing else reachable is lost. The file loses it at the next save, which
-# every state verb that writes makes.
+# refuses until that cache is refetched (from the first start of a shell
+# whose model holds DESTINATION_RULES 7: the active source's at that start,
+# each other's at its first swap after it): a favorite or a record made on
+# it then is deleted at the next load, silently, and that star is lost.
+# Otherwise the guide never named such an id and the user could not remove
+# it, so nothing else reachable is lost. The file loses it at the next
+# save, which every state verb that writes makes.
 def normalize_played(entry: Any) -> dict[str, Any] | None:
     # D-STATE-6: an id is a string or the record is none, and a name is a
     # string or empty (stored_text), as Model.loadedPlayedRecord reads them.

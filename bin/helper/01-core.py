@@ -272,9 +272,11 @@ ADDRESS_CLASSES = ("global", "loopback", "private", "shared", "link-local",
 # leaves the number at 6: no release wrote a 6, and player_target refuses
 # such a cached channel whatever the cache's number). A cache written under an
 # older version, or carrying none, is refetched once, whatever its age, when
-# its source is the active one: the active source's at the next start, each other source's at
-# its next swap, and each shows its old cache until that refetch lands -- or,
-# if it fails, until a later one succeeds (Model.cacheBeforeDestinationRules,
+# its source is the active one, from the first start of a shell whose model
+# holds the new number (a shell still running an older model reads such a
+# cache as current): the active source's at that start, each other source's
+# at its next swap, and each shows its old cache until that refetch lands
+# -- or, if it fails, until a later one succeeds (Model.cacheBeforeDestinationRules,
 # read by Service.qml's applyFreshness for the active cache only).
 # D-SINK-127's receive-buffer bound (2026-12-15) leaves it at 6, as D-SINK-126
 # and D-SINK-129 did: player_target refuses such a cached channel at every

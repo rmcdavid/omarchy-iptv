@@ -1796,10 +1796,14 @@ def reply_text(payload: Any, separators: tuple[str, str] | None = None) -> str:
 # 2026-11-16). Each prints such an id while a cache written before 0.19.0,
 # or, for an id only the free-text fold's reading refuses (D-SINK-151),
 # before DESTINATION_RULES 7, still holds the row -- until its refetch
-# lands, the active source's at the next start and each other's at its swap
-# -- and, for a channel that has played since before the update, until the
-# next zap or stop: the player's record keeps the id, and the shell keeps it
-# for the playing channel while no row holds it (reconcileNowPlaying).
+# lands, which begins at the first start of a shell whose model holds that
+# number: the active source's at that start, each other's at its first swap
+# after it -- and, for a channel playing when the refetch lands (one played
+# since before the update, or one started from the old cache before the
+# refetch lands), until the next zap or stop: the player's record keeps the
+# id, and the shell keeps it for the playing channel while no row holds it
+# (reconcileNowPlaying, which re-resolves only a channel adopted from the
+# player's record, never one played in this session).
 # They were printed raw until then: the state verbs' hidden groups, saved
 # searches and recents, last-played and session names; the playlist and
 # guide warnings that name a channel; the play and start replies' name; and
