@@ -52033,7 +52033,7 @@ credentials only (OBSERVED by the code part's scans).
 |---|---|---|
 | test_epg_fold `HeldEntityTest` (J374) | red; and red on the unchanged prototype, with `RuleTest` (2 failures) | green |
 | test_epg_fold `SliceTest`, 2 tests (J375) | 2 errors (the names are absent) | green |
-| test_epg_fold, the whole module with the new fixture rows | 4 failures and 2 errors of 25 | green (26 tests in the proof part's run) |
+| test_epg_fold, the whole module with the new fixture rows | 4 failures and 2 errors of 26 [the settle's J410: this said of 25] | green (26 tests in the proof part's run) |
 | node, the epg-fold checks | 2 of 7 red (10 titles, 1 description) | 7 of 7 |
 | test_group_split | 3 failures of 13 | 13 OK |
 | node, the group-split check | red on 7 rows | green |
@@ -52049,10 +52049,17 @@ credentials only (OBSERVED by the code part's scans).
 | 11: test_url_marks, the cutters' twin parity (2,396 folded texts) | 28 cuts and 41 `fold_space` | 0 |
 | 12 to 15: test_playlist, D-PERF-15's W1 to W4 | skipped | skipped (D-PERF-15) |
 
-Five are green on 95c9af1a by design: the two that state a premise (6,
-10) and the three that hold rows apart (the epg twin row, the group-split
-accepted row, the attr-grammar held-apart rows), which pin what the round
-leaves as it is. One prototype change to an old test: test_url_marks drops
+Six are green on 95c9af1a by design [the settle's J410: this said five]:
+the two that state a premise (6, 10), the three that hold rows apart (the
+epg twin row, the group-split accepted row, the attr-grammar held-apart
+rows), which pin what the round leaves as it is, and
+`CuttersTest.test_the_rows_are_whole`, which reads the fixture alone.
+The method [the settle's J410, the review's records verifier]: each
+module ran on a mixed tree, the build's tests and fixtures over
+95c9af1a's bin/; that tree needs the build's Model.mjs and model/ too,
+or six of test_attr_grammar's shell-sink tests fail to resolve the model
+in node and the module reads 9 failures of 33 instead of 3 (OBSERVED by
+the verifier). One prototype change to an old test: test_url_marks drops
 `split_before_the_fold_reads` and its check that a split leaks beyond the
 text's own reading, and `withheld_only_by_the_fold` pins the 66 texts only
 the fold's reading withholds (`WITHHELD_BY_THE_FOLD`); the proof part read
@@ -52069,7 +52076,11 @@ holds no at reading, and every sink printed it whole (the critique,
 OBSERVED). The build writes `;` (`HELD_ENTITY_END`) for such a control,
 read in the span as it stands (`_held_control`: `&#` and decimal digits,
 or `&#x` / `&#X` and hex digits, directly before it); every other control
-is deleted as before. `;` completes the entity, is ASCII punctuation the
+is deleted as before [until the settle's J396: a control directly after
+an open entity prefix with no digit yet (`&`, `&#`, `&#x`, `&#X`) was
+deleted too and ran the prefix into the digits after it, an entity the
+raw text lacks; it is written as `;` since, under "The review of the
+D-SINK-149 round, settled" below]. `;` completes the entity, is ASCII punctuation the
 text's own reading reads nothing new in, and is no space, no delimiter of
 the guide's texts (whose cuts take no separator, READ 04-epg.py), no
 STAND_IN and counted by no cap.
@@ -52095,7 +52106,8 @@ because it is a STAND_IN, which the mark reader takes for a mark's colon
 before a `//` (READ). MJ1 (the replacement made a deletion again) turns
 `HeldEntityTest`, three more epg tests and CuttersTest's fold rows red,
 K1a to K1d (OBSERVED by the proof part). A colon-side shape outside the
-test's layouts survives on both trees (open question 2). The rule-15
+test's layouts survives on both trees (open question 2, settled by J384
+and J409). The rule-15
 search is under "Rule 15" below.
 
 ### J375: where `fold_space` asks the readings
@@ -52132,7 +52144,10 @@ slice ended there, 9,571 (the code part). The proof part's MJ2a, MJ2b and MJ2 (t
 `RuleTest` and `test_every_fold_vector` red, on 2,930, 290 and 3,201 corpus
 texts; MJ2c (slices of the hot characters alone) turns 13 epg tests and
 CuttersTest's fold rows red, K1a to K1d, R1 to R3 and R7, on 21,397 (the
-proof part). The bound is under "Cost": met, so the fallback was not taken.
+proof part). The bound is under "Cost": met over W0 to W7, so the
+fallback was not taken [the settle's J395: a description with a hot
+character in every stretch is over it, and the slicing stays, since the
+fallback fails the same bound; under "Cost" and the settle below].
 
 ### Rule 15: where else a deletion joins an entity to the next character (READ, and OBSERVED where counted)
 
@@ -52148,7 +52163,8 @@ for `.replace(RE, "")`, CONTROL_RE and PASTE_LINE_BREAK_RE among them.
   03-io-playlist.py 968 (a space ends an entity, as the raw reading's
   does); 02-sources.py 945, 2909, 2950; 03-io-playlist.py 1751;
   07-player.py 640, 763, 775; `shown_text`'s trailing-control cut (nothing
-  follows it); J374's own site; the model's logo, mpv, pip and source
+  follows it); J374's own site, which joined at an open entity prefix
+  until the settle's J396 (below); the model's logo, mpv, pip and source
   path, folder and port trims, text.mjs 190, state.mjs 2428 and 2434.
 - Joining, and no cutter, the same on 95c9af1a and the build, helper and
   model alike (OBSERVED, over 15,600 generated texts): `shown_text` and
@@ -52159,9 +52175,13 @@ for `.replace(RE, "")`, CONTROL_RE and PASTE_LINE_BREAK_RE among them.
   `label_sink_text`, and the model's `sanitizeInput`, `sanitizeTyping` and
   `typedText`, read through `labelSinkText`, on 780 (390 at side, 390 colon
   side); `typedText` over U+2028 and U+2029 on 28 of 100. form-edit.mjs
-  445 does the same deletion and was not counted. These are typed or
-  displayed text, not stored by a cutter, and were not changed or filed
-  (open question 4).
+  445 does the same deletion and was not counted. They were not changed
+  (open question 4), and are D-SINK-156 since the settle (J386, J398)
+  [the settle's J398: this said they are typed or displayed text, not
+  stored by a cutter; a playlist's channel name, tvg-name and
+  group-title never pass `fold_space`, so `parse_m3u` stores the control
+  and the name reaches `shown_text`, `player_title_text` and
+  `Model.shownText`, OBSERVED by the review].
 - `_fold_url`, inside `redact_urls`, deletes a control in a URL's scheme
   and mark: open question 2's survivor turns on it.
 
@@ -52217,6 +52237,17 @@ The judge's prototype gives the build's 356 and 505.
   42 move, all TAB-joined: 18 lose the group, logo, title and tvg-id, 12
   the tvg-id only, 6 the group, 6 the group, logo and title. An ASCII `@`
   in the same place has done this since D-SINK-96 (J376: parity).
+  [The settle's J406, from the review's RC3, RS2 and RD1: the trigger is
+  a colon in any spelling the fold reads and a later at sign in any
+  spelling, ASCII `@` included; of the 827, 348 an ASCII colon and a
+  fold-read at sign, 127 a fold-read colon and an ASCII `@`, 349 both
+  fold-read, 3 other; the value can grow across the title's comma, so
+  the 437 titles lose their first word or the whole title (`Channel
+  <n>`), and channel ids move (400 of design B's 20,000 lines: `t:` to
+  `n:` 244, `t:` to `u:` 102, `n:` to `u:` 16, `n:` to `n:` 38; and `n:`
+  or `u:` to `t:`, 3,096 and 72 of the review's 43,200 generated lines),
+  at twin parity. OBSERVED by the
+  review's cutters and state dimensions and their verifiers.]
 
 ### Cost (J369, J370, J375; OBSERVED)
 
@@ -52248,15 +52279,70 @@ The records part, load 0.36 to 0.46, the same harness:
 | prose with a `<TAB>` for its last space | 0.51 / 0.56 |
 
 The proof part's W7 on a3f79424, 1.01, is above the code part's and the
-records part's 0.63 at lower load; read 0.63. J375's bound is met: the
-build's worst, 3.03 at 2 MiB and 6.06 at 4 MiB, is under a3f79424's worst
-(4.19 and 8.40), and W1 and W2 cost 1.05 and 1.04 x W0 at both sizes, so
-the fallback was not taken. Linear (x 2.00). At 64 MiB, INFERRED from the
+records part's 0.63 at lower load; read 0.63. J375's bound is met over W0
+to W7: the build's worst of them, 3.03 at 2 MiB and 6.06 at 4 MiB, is
+under a3f79424's worst (4.19 and 8.40), and W1 costs 1.05 x W0 at both
+sizes and W2 1.03 and 1.04 [the settle's J410: this said W1 and W2 1.05
+and 1.04 at both sizes], so the fallback was not taken [the settle's
+J395: not met by a description with a hot character in every stretch;
+the settle's table below]. Linear (x 2.00). At 64 MiB, INFERRED from the
 4 MiB figures, with no run: W1 about 97 s, a3f79424's worst about 134 s,
-W7 about 77 s, against the EPG watchdog's 180 s. The guide cost the build
+W7 about 77 s, against the EPG watchdog's 180 s [withdrawn by the
+settle's J395 as the worst after the round: V2, about 163 s]. The guide cost the build
 adds is W3, W6, the prose with a TAB and, most, W7, where a control turns
 the slices on and the fold-read credential is held; none exceeds
-a3f79424's worst (D-SINK-152's bracket).
+a3f79424's worst (D-SINK-152's bracket) [the settle's J395: V1, V2 and
+W0 with every 4th, 6th or 8th space a TAB do, below].
+
+The settle's first part (J395, from the review's RH2 and RD2), the same
+harness, best of 2, interleaved (a3f79424, 86f1fec7, 8f7b814f, then
+reversed), `nice -n 10`, under the heavy lock, one-minute loads per run
+0.29 to 1.16; a3f79424 / 86f1fec7 / 8f7b814f (the settled helper but
+J388's group-cutter function, which no guide reaches), in seconds
+(OBSERVED):
+
+| shape | 2 MiB | 4 MiB | head / a3f79424 at 4 MiB |
+|---|---|---|---|
+| W0 | 4.18 / 2.88 / 2.89 | 8.26 / 5.74 / 5.76 | 0.70 |
+| W1 | 4.19 / 3.05 / 3.05 | 8.27 / 6.08 / 6.05 | 0.73 |
+| V1 `a<U+30CE>:b@<U+0085> ` | 3.46 / 4.51 / 4.53 | 6.88 / 8.97 / 9.03 | 1.31 |
+| V2 `a<U+30CE>:<TAB>b@ ` | 3.91 / 5.13 / 5.13 | 7.80 / 10.24 / 10.18 | 1.30 |
+| W0, every 4th space a TAB | 3.57 / 4.38 / 4.36 | 7.04 / 8.58 / 8.59 | 1.22 |
+| W0, every 6th space a TAB | 3.77 / 4.63 / 4.63 | 7.45 / 9.16 / 9.17 | 1.23 |
+| W0, every 8th space a TAB | 3.87 / 4.66 / 4.63 | 7.75 / 9.21 / 9.21 | 1.19 |
+
+The worst after the round is V2, 10.18 s at 4 MiB (5.13 at 2 MiB),
+against a3f79424's worst in the same runs, W1's 8.27 (W0 8.26; the
+build's runs above gave W2 8.40 in another session), about 1.23 x;
+scaled linearly from 4 MiB, about 163 s at 64 MiB against a3f79424's
+about 132 and the watchdog's 180 (INFERRED, no 64 MiB run; the
+reviewers' own runs gave 153 to 168 s). A description with a hot
+character in every stretch merges its slices into one
+(`FOLD_SEGMENT_GAP`, 256), so `fold_space` pays the whole-text fold and
+the slicing's own cost (the records verifier's note, READ). J396 and
+J397 moved no shape beyond noise: 86f1fec7 against 8f7b814f 0.994 to
+1.006 at 4 MiB, 0.995 to 1.004 at 2 MiB. Programmes per guide: 3,160 at
+2 MiB and 6,319 at 4 MiB (V1 2,994 and 5,985; V2 3,259 and 6,515).
+
+`fold_space` per call on the 400-character description, best of 40
+single calls with the caches cleared before each, load 0.27, in
+microseconds: 8f7b814f / 86f1fec7 / a3f79424 / 8f7b814f's
+`_fold_space_whole` (OBSERVED):
+
+| shape | per call | whole / head |
+|---|---|---|
+| W0 | 2.2 / 2.2 / 376.2 / 878.0 | 393 |
+| W1 | 38.6 / 38.7 / 376.7 / 896.8 | 23.2 |
+| V1 | 856.6 / 845.8 / 348.7 / 840.3 | 0.98 |
+| V2 | 887.3 / 881.3 / 357.7 / 823.8 | 0.93 |
+| W0, every 4th space a TAB | 731.9 / 730.1 / 309.1 / 766.8 | 1.05 |
+| W0, every 6th space a TAB | 761.8 / 760.5 / 329.3 / 805.1 | 1.06 |
+| W0, every 8th space a TAB | 730.7 / 726.1 / 339.7 / 826.9 | 1.13 |
+
+So J375's fallback, the whole-text fold, would cost 23.2 x the slicing on
+W1 and save 7% on V2, and it fails the same bound (its W1 about 167 s at
+64 MiB, the critique's figure): the slicing stays (J395), and its output
+equals `_fold_space_whole`'s on every shape above.
 
 `parse_m3u`, 10,000 channels, in process, best of 3, interleaved twice,
 a3f79424 / the build (the proof part, load 0.94 to 1.11): the budget list
@@ -52368,14 +52454,21 @@ and the build on none (D-SINK-155: the user name's head only).
    inside 95c9af1a's leak sets (300 and 84) and print the same run there.
    Keeping the control, or writing `;` only after an entity of `/`, `:` or
    `@`, reaches 0, and both leave a control in the stored text, which moves
-   the join to the display sinks. Choice: no change, no row.
+   the join to the display sinks. Choice: no change, no row. [Settled by
+   J384 and J409: no change and no row, and the counts go on D-SINK-149's
+   row. Each of the 78 prints as the text with the fold's decoding
+   written in ASCII prints it; the review's held verifier rebuilt the
+   525 and none of the 48 prints more than that twin (OBSERVED).]
 3. **J375's hot class holds the C1 controls.** J375 named
    `_CONTROL_WS`'s characters but U+0020; `_fold_url` also deletes C1
    controls in a URL's scheme and mark, and without them the class test is
    red on 31 code points. Choice: one class with them.
 4. **The display and input sinks that join an entity to the next
    character** (273, 780 and 28 above) predate the round and are no
-   cutter. Choice: reported, no id filed.
+   cutter. Choice: reported, no id filed. [Settled by J386 and J398:
+   filed as D-SINK-156, P3, open; a playlist name is stored with its
+   control, so the join reaches those sinks from storage, and a second
+   mechanism, the stand-in, takes a slash letter's context.]
 5. **M3 is not masked by the prechecks**, against J372's record: on the
    build it turns R43, CuttersTest's cut and gate tests, epg RuleTest and
    SliceTest, and test 8 red. Choice: recorded as observed; J372's
@@ -52414,7 +52507,8 @@ and the build on none (D-SINK-155: the user name's head only).
     fold_space ask the fold's reading too, mapped back, so they keep
     together what it reads; past a cut's window it is asked by spelling
     only (D-SINK-149, D-SINK-153; on dev, unreleased)." Choice: the lead
-    applies it.
+    applies it. [J393 took it, and J411 replaced its words; the settle's
+    open question 1.]
 15. **The QML spec floor stays 123**: no spec case added. Choice: its
     dated line says so.
 16. **Two cost shapes beyond the spec's** (W7 with a space for its TAB;
@@ -52434,3 +52528,333 @@ and the build on none (D-SINK-155: the user name's head only).
   calls name, read against the tree (all hold, no fix); 95c9af1a's
   printed forms of the 64 rows; the two extra cost shapes; the defect
   ledger; the full gate on the final tree, run after this section was committed (its rc and counts are in the lane's return to the lead).
+
+### The review of the D-SINK-149 round, settled (2026-12-23)
+
+The review workflow `wf_03044f6c-5d1` ran on 86f1fec7: five reviewers, one
+each for the cutters, the held spans, the state and ids, the tests and the
+records, each followed by its own adversarial verifier. It returned 28
+findings with ids (RC1 to RC4, RH1 and RH2, RS1 to RS5, RT1 to RT5, RD1 to
+RD12), of which the verifiers confirmed 23 and refuted 5 (RD3, RD4, RD10,
+RD11, RD12), and 14 notes they found missed; the crash journal read 7 at
+every reading of all ten agents. The lead's calls J383 to J394 settle the
+build's open questions and J395 to J399 and J401 to J412 the review (J400
+is the nightly's), under the owner's standing authority of 2026-11-09
+(docs/STATUS.md's decisions log, 2026-12-23): each is the lead's call, not
+the owner's decision, and the owner can overturn any of them. The calls'
+header counts "32 findings, 28 CONFIRMED, 4 REFUTED"; the result holds 28
+with ids, 23 and 5 (RD10 refuted as a count, its wording taken anyway by
+J410). New ids: D-SINK-157 (J399). D-SINK-156, filed by J386, is graded P3
+by J398 and gets its row here.
+
+The settle ran as one lane in three parts on branch `dsink149`. The first
+built J396 (1d8a34f0) and J397 (8f7b814f) and took J395's measurements. The
+second read that diff as a reviewer and found no defect (its own probe: 0
+of 2,680 texts on 8f7b814f print a run the ASCII twin's cut does not,
+against 104 on 86f1fec7), then committed ad2ce399 (J405), 23b47993 (J399),
+74846632 (J401), efd82196 (J402), 1647313e (J403), 216b0677 (J404),
+ac235c43 (J388), 7d943637 (J389) and dce8ee3f (J410's code and fixture
+items), and re-ran the build's mutant table on the settled code. The third
+read the second's diff as a reviewer and found no defect, then wrote
+bd270684 (J408), 8c2ba427 (the board), d93547a3 (docs/ARCHITECTURE.md),
+85914095 (the floors) and these records. Nothing here ran on the owner's
+desktop, player or install, nothing was looked up, every mutant was a
+scratch copy of bin/ resealed in the copy and none reached the worktree,
+no QML or other native code ran by hand in any part, and the crash journal
+(`MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1`) read 7 at every reading of
+every part. Marks as above: OBSERVED = run on the shipping code or on a
+copy of the named commit; READ = read in the source; INFERRED = derived
+from what was observed.
+
+| Finding | Severity | What it found | Verdict | The call, and what was done |
+|---|---|---|---|---|
+| RC1 | P4 | `shown_text` and `Model.shownText` print a slash-letter URL whole when a C1 control sits in its mark, and a stored name or title reaches them holding one | CONFIRMED P4 | J398: D-SINK-156's second mechanism, the stand-in; the row is P3, open, the lead's next round |
+| RC2 | P4 | `cut_free_text`'s far branch misses an at spelling that ends in its window's last code points | CONFIRMED P4 | J397: fixed, the colon side with it, below |
+| RC3 | P4 | J376's record states a narrower shape and cost than the build has | CONFIRMED P4 | J406: stated whole, below |
+| RC4 | P4 | D-SINK-154 said scheme-less only; a quoted URL value with an inner `"` and a space or TAB after it prints the password's tail | CONFIRMED P4 | J408: D-SINK-154 widened to a TAB, VT or FF after the quote; with a space it is D-SINK-34's class |
+| RH1 | P4 | `_fold_held` still joins a numeric entity when the deleted control sits inside its spelling, after `&`, `&#` or `&#x` | CONFIRMED P4 | J396: fixed, below |
+| RH2 | P3 | J375's bound fails when every stretch of W0 holds a control, and the record's worst shape, W1 at about 97 s at 64 MiB, is wrong | CONFIRMED P3 | J395: the slicing stays; the true worst on D-SINK-152's row, in D-PERF-15's sentence and under "Cost" above |
+| RS1 | P3 | D-SINK-156's reach is real: a playlist name keeps its control and reaches `shown_text`, the player's title and the notification body | CONFIRMED P4 | J398: D-SINK-156 graded P3, its reach OBSERVED, below |
+| RS2 | P4 | J376's cost names one trigger, where the corpus shows three, and a lost title and channel id | CONFIRMED P4 | J406 |
+| RS3 | P4 | J367's moved-id record names marks no channel id keys and leaves out records one does | CONFIRMED P4 | J407: restated, its exits read in the code, below |
+| RS4 | P4 | Nothing pins `GUIDE_RULES` at 3: a mutant at 2, the released value, passes every guide test | CONFIRMED P4 | J402: GuideRulesTest pins the number and an old window's refetch |
+| RS5 | nit | The `GUIDE_RULES` comment names five fold characters, where a3f79424 also folded a credential at C0, U+0085, U+00A0, U+2028 and U+3000 | CONFIRMED nit | J410: the comment words its reason by class |
+| RT1 | P4 | J391 classified: `parse_attrs` is the wrong side; a narrow schemeless mark sets `inside` and skips the readings that would keep a later URL whole | CONFIRMED P4 | J399: D-SINK-157 filed open, P4; five rows pin today's split; the reference is right, so no gate finding |
+| RT2 | P4 | The group-split and attr-grammar RuleTest generators hold no fold spelling | CONFIRMED P4 | J401: both alphabets widened |
+| RT3 | P4 | R40's `why` names D-SINK-150 (b) for a colon look-alike, and three comments say the held rows print what their ASCII twins print | CONFIRMED P4 | J405 |
+| RT4 | nit | check.sh's floor note and this section said five new tests are green on a3f79424; six are | CONFIRMED nit | J410: both corrected |
+| RT5 | nit | The two new epg-fold `cut` rows are held by no count | CONFIRMED nit | J403: counted, 5 |
+| RD1 | P4 | J376's cost understated: a TAB-joined line also loses its name's first word, or the whole name, and its `t:` id | CONFIRMED P4 | J406 |
+| RD2 | P3 | J375's bound is not met by a near variant of W0, and "the worst shape after the round is W1, about 97 s" understates the guide's cost | CONFIRMED P4 | J395 |
+| RD3 | P4 | The kept old `t:` id cannot be "cleared by the user": nothing offers a path to an id that matches no channel | REFUTED nit | J407: the sentence restated anyway, each record's exit named as the code has it |
+| RD4 | P4 | docs/ARCHITECTURE.md says every precheck is held by a forcing test, but the group cutters' URL precheck is not among `CUTTER_GATES` | REFUTED nit | J410: not taken as a finding; with J388 landed, ARCHITECTURE.md names the five prechecks the test forces (d93547a3) |
+| RD5 | P4 | J384's counts are not on D-SINK-149's row, which framed the survivor as a print | CONFIRMED nit | J409: on the row (8c2ba427); open question 2 above reworded |
+| RD6 | nit | "4 failures and 2 errors of 25"; it is of 26 | CONFIRMED nit | J410 |
+| RD7 | nit | Six new tests are green on a3f79424, not five | CONFIRMED nit | J410 |
+| RD8 | nit | "W1 and W2 cost at most 1.05 x W0" and "1.05 and 1.04 x W0 at both sizes" round down | CONFIRMED nit | J410: W1 1.05, W2 1.03 and 1.04 |
+| RD9 | nit | CLAUDE.md says the cutters "keep whole what it reads", which D-SINK-154, D-SINK-155 and D-SINK-34's space contradict | CONFIRMED nit | J411: the lead's sentence; this lane did not apply it (open question 1 below) |
+| RD10 | nit | The fixture's cutters `about` reads "(83 of the rows above)" as a count, and the top-level `about` does not name the new key | REFUTED nit | J410: the wording taken anyway, "(83 of the top-level rows)", and the top-level `about` names `cutters` (dce8ee3f) |
+| RD11 | nit | The log entry's J372 leads with "masked" and corrects it only in a bracket | REFUTED nit | J410: style, not taken |
+| RD12 | nit | D-SINK-154's state cell says "on dev" without "unreleased" | REFUTED nit | J410: style, not taken |
+
+The verifiers' missed notes, and their settles:
+
+| Dimension | The note | Settle |
+|---|---|---|
+| cutters | J386's own join shape reaches the deleting sinks through storage when the control is C1 (`News qqqqqq:zzzzzz&#x40<U+009B>0a://cdn.test/x HD`, the same on 86f1fec7 and a3f79424), which J386's record called unmeasured | J398: D-SINK-156's row, below |
+| cutters | RC2's colon side: the final far branch misses a colon spelling straddling the window's end the same way (`&#0000058;` at limit 20) | J397: fixed with the at side |
+| held | The decisions-log entry said the rule-15 search found no helper cutter that joins, and the rule-15 section above cleared "J374's own site" | J396: both bracketed (8c2ba427 and above) |
+| held | D-SINK-152's bracket listed the shapes that cost more after the round without V2 | J395: D-SINK-152's settle bracket |
+| held | Cleared: the 525 look-alike-entity texts rebuilt; 48 survive on 86f1fec7, none printing more than its twin | J409: on D-SINK-149's row |
+| state | The `GUIDE_RULES` comment named VT and FF, which XML cannot carry (ElementTree refuses a VT as not well-formed) | J410: the comment says so (dce8ee3f) |
+| state | The deletion-sinks bullet above called the joining sinks' inputs typed or displayed text, not stored by a cutter; `parse_m3u` stores a playlist name with its control | J398: the bullet and open question 4 above bracketed |
+| state | A note, not a finding: such a channel's stored `searchKey` holds the credential's pieces, as every credential-bearing name's key has since before the round, ASCII ones included | no call; recorded here, the settle's open question 4 |
+| state | Cleared: `FOLD_LAST`, a one-entry memo keyed by the whole text, over a pure fold; a window stamped by a newer build reads as current | none needed |
+| tests | test_epg_fold's held-apart test claimed twin parity in its name but never built the twin, and the claim is false | J405: renamed `test_the_row_held_apart_prints_while_its_twin_is_withheld`; it builds the twin and holds it withheld |
+| tests | test_url_marks' cutters test never runs `parse_attrs` | J404: it parses the texts as attribute values in three forms |
+| tests | Cleared: the floors equal gate g110's counts; CuttersTest pins its per-cutter row counts and twin count | none needed |
+| records | RD2's cause is `FOLD_SEGMENT_GAP` = 256: hot slices closer than that are folded as one | J395: under "Cost" above and on D-SINK-152's row |
+| records | Re-running a new test over a3f79424's helper needs Model.mjs and model/ in the tree, or test_attr_grammar reads 9 failures of 33 instead of 3 | J410: the red-first method above says so |
+
+#### The build's open questions (J383 to J394)
+
+J383: J380's four rows (R4, R21, R30, K1d) are taken, the mirrors' known
+scheme difference; the node check names exactly them. J384: J374's
+survivor is no change and no row, its counts on D-SINK-149's row (J409).
+J385: J375's hot class holds the C1 controls. J386: D-SINK-156 filed open
+(graded P3 by J398, below). J387: M3 is caught on the build; J372's
+"masked" was wrong for it, and the decisions log's bracket says so. J388:
+the group cutters' URL question is `group_fold_url(folded)` in
+02-sources.py, asked by `group_split_protects` and `group_parts`, and test
+5 forces it open beside `CUTTER_GATES` (ac235c43): M5 there is red on 289
+of 300,259 jobs, 0 under the old forcing, and the settled code with it
+forced open differs on none (OBSERVED by the second part). J389: G5 and
+M4f get a row each (7d943637): the group-split case `:&commat;httpsqqcdn.test`,
+where G5 stores `[':&commat', 'httpsqqcdn.test']` and prints the host, red
+in three FixtureTest tests; and the `cutters` row R52, `%2Fqq&#0064;<U+4E3F>&#x3a&#0064;`
+cut at 20, which stores and prints "" where M4f keeps the `qq` (M4f's corpus
+counts by cutter: `cut_free_text` 5,842, the groups 4,529, `parse_attrs`
+116, so a cut row). J390: the records stand. J391: D-SINK-157 (J399).
+J392: R33 accepted under D-SINK-34. J393: CLAUDE.md's sentence, which the
+lead committed (86f1fec7) and J411 rewords. J394: the
+ARCHITECTURE-SOURCES.md bracket taken (0aac5e3a); it does not state J376's
+cost, so the settle leaves it.
+
+#### J396: a control deleted inside an open entity prefix (OBSERVED by the first part)
+
+`_held_control` returns `HELD_ENTITY_END` (`;`) also where the deleted
+control directly follows an open numeric-entity prefix with no digit yet
+(`_ENTITY_OPENINGS`: `&`, `&#`, `&#x`, `&#X`), so `&<c>#65306`,
+`&#<c>65306` and `&#x<c>ff20` are stored as `&;#65306`, `&#;65306` and
+`&#x;ff20`, none an entity; the J374 digit rules are unchanged. RH1's text,
+`News qqqqqq%3Azzz&#x<DEL>ff20<TAB>zzz&#x<DEL>ff20<TAB>zz%40cdn.test HD`,
+was stored by 86f1fec7 with two U+FF20 entities, two counted code points
+that lift the spaceless cap, and every sink printed it whole where the raw
+text is withheld; a3f79424 printed it whole too.
+
+The sweep: the 29 controls `_fold_held` deletes, at every split point of
+every spelling the free-text fold decodes (each numeric entity of each `/`,
+`:` and `@` value and look-alike the fold reads, decimal and hex,
+zero-padded, with and without `;`; the named entities; the percent,
+backslash-u and escaped-solidus spellings), next character "", `g` or `0`,
+in the at, colon and slash layouts and RH1's two layouts (two spellings on
+the password side, two on the user side). A leak is a run of `q` or `z`
+printed for the stored text that the raw text's printing does not hold.
+
+| path | texts | 86f1fec7 | the settle |
+|---|---|---|---|
+| `fold_space` | 549,927 | 11,310: after `&` 4,524 of 74,472, after `&#` 4,524 of 74,472, after `&#x` or `&#X` 2,262 of 37,236; none after or between digits (74,472 and 272,803) or in another spelling | 0 |
+| `parse_xmltv`, title and description (DEL and U+0085, the held controls XML allows) | 75,852 fields of 37,926 texts | 1,560: 624, 624, 312 at the same three prefixes, titles and descriptions alike | 0 |
+
+By layout on 86f1fec7: user-side two 4,002, 4,002 and 2,001, password-side
+two 522, 522 and 261, at the three prefixes. Every split point is closed;
+none is left open, and none of the settle's `;` changes another reading.
+HeldEntityTest's new split-point test is red on 86f1fec7's helper with the
+settle's tests, 2,496 of 113,040 texts (after `&` 936, `&#` 936, `&#x`
+468, `&#X` 156; after digits 0 of 15,408, between digits 0 of 54,840,
+other 0 of 1,704), and green after.
+
+#### J397: a spelling the window's reach cuts into (OBSERVED by the first part)
+
+`_fold_spelling_start(text, low, q, values)` still reads from q-7, or from
+an `&#` whose body runs to q, and now also moves back to the start of a
+spelling the free-text fold decodes whose value is in `values` and which
+starts before the reach and ends past it (only `&commat;` at q-8, or an
+entity). The three at readings pass `FOLD_AT_VALUES` (`@`, U+FF20, U+FE6B)
+and `fold_colon_from` passes `FOLD_COLON_VALUES` (`:` and its 22
+look-alikes), both built from `FREE_TEXT_ALIKES`; `FOLD_FIXED_SPELLINGS`
+is gone. The rows: 195 `cut` rows `E<a|c><kind>k<k>` at limit 18 (window
+end 4,115), the spelling's k-th code point the last before the end, for
+each k of each of 15 at spellings and 13 colon spellings; every row stores
+and prints `News`, at twin parity. 86f1fec7 fails 21: at side Ea3k8, Ea8k8,
+Ea9k8, Ea9k9, Ea10k8, Ea10k10, Ea11k8, Ea11k12, Ea12k8, Ea13k8, Ea13k9,
+Ea14k8, Ea14k10, Ea15k8, each storing `News qqqqqq:zzzzzz`; colon side
+Ec9k8, Ec10k8, Ec10k9, Ec11k8, Ec11k10, Ec12k8, Ec13k8, each storing
+`News qqqqqqqqqqqqq` -- the reviewers' 12 and 5, with `&#65312;`,
+`&#xfe6b;`, `&#65306;` and `&#x2236;` at k8.
+
+The differential, 86f1fec7 against 8f7b814f, `cut_free_text`, where a
+straddler is a decoded at or colon spelling across the reach, found by a
+scan of its own:
+
+| set | cuts | moved |
+|---|---|---|
+| (A) the superset (120,000), the multi-insert texts (50,000) and design B's realistic guide set (20,000), at 8, 18, a third and a half, bare and with the separator | 1,455,654 | 0 |
+| (B) every fifth text placed across the window's end in three layouts | 223,488 | 520, all from the superset |
+| (C) a walk of 112 spellings, 14 of them controls, at k = -1 to 16 before the end, limits 18 and 4,200, eight layouts | 28,368 at each limit | 278 at each |
+
+Every moved cut (520 and 556) holds a straddler, and the settle keeps less
+in each; each equals the settle's cut of the same text with that spelling
+moved whole past the reach, 1,076 of 1,076. No control spelling moved.
+Against the ASCII twin the walk matches 556 of 556, and (B) 389 of 520; in
+the other 131 the twin's reach falls elsewhere (the fold shortens the text)
+or D-SINK-153's superset counts a straddling entity as it counts one past
+the window. The role-specific values are the first part's choice (its open
+question, below): moving back for both roles over-cut its twin in 289 of
+567 changed walk cuts. CuttersTest's cut rows are red on 86f1fec7's helper,
+21 of the 195, and green after, and the settle's mutant MF5 (no straddling
+spelling read whole) turns them red.
+
+#### D-SINK-156 (J386, J398; OBSERVED by the build's proof part and the review)
+
+The join: a sink that deletes a control runs a numeric entity with no `;`
+into the next character (the helper's `shown_text`, `sanitize_input` and
+the label cleaning, and the model's `shownText`, `sanitizeInput`,
+`sanitizeTyping` and `typedText`; counts in the rule-15 section above). The
+stand-in (RC1): `_shown` and `Model.shownText` put U+0001 for a control
+outside a URL found as written, redact, then delete it; U+0001 is no
+printable ASCII, so a slash letter beside it loses its context and the URL
+the fold finds is not read, and the deletion joins the text back: a C1
+control in such a mark prints the whole URL, 6 of 6,228 texts on the
+build and 1,272 on a3f79424. The reach (RS1): a playlist's channel name,
+tvg-name and group-title never pass `fold_space`, so `parse_m3u` stores the
+control; of 54 stored values every one keeps it and 18 print at each of
+`shown_text`, `player_title_text` and `Model.shownText` through
+`notifyNameText`, through the shipped `playlist` and `state show` verbs on
+both trees; a guide text reaches the same sinks when its control is C1.
+The row is docs/STATUS.md's D-SINK-156, P3, open, the lead's next round.
+
+#### D-SINK-157 and the rule tests (J399, J401, J404, J405; OBSERVED by the second part)
+
+attr-grammar.json gains five rows, each `"open": "D-SINK-157"`, stored
+`Ungrouped` with an `n:` id and pinning today's split: a URL after a
+control-ended narrow mark with its credential in the path, in the query,
+after a scheme and a NUL before a TAB, and with U+FF0F and U+2215 slashes
+on either side of a TAB; and the fifth, where the D-SINK-95 reading's URL
+sets `inside` the same way (its ASCII twin with `::` is kept whole). The
+reference's `ordered` mode answers the five as the helper does; the
+fix157 mutant, every bare reading asked and the furthest growth taken,
+equals the reference on every generated line and turns the five rows and
+RuleTest red, and on 86f1fec7 the five rows already split as they do now.
+Not applied: D-SINK-157 is its own round. J401: both RuleTest alphabets add
+`%3A`, `%40`, `&#58;`, `&#64;`, U+FF1A, U+FF20, U+2215 and `%2F%2F`; the attr
+generator exempts D-SINK-157's class by shape, and holds 2 lines of its
+40,000 where the ordered reading differs from the rule. M1-attrs turns the
+attr RuleTest red on 261 lines and A2 the group RuleTest on 614 texts (0
+on the old alphabets). The group cut's reference does not state the fold
+half, so `test_the_group_text_cut_is_the_rule` keeps the old alphabet and
+`test_a_folded_group_text_is_cut_no_later_than_the_rule` holds equality
+where the fold changes nothing and a prefix elsewhere, 3,705 shorter of
+40,000 (red on M1-cut, 0). J404: test_url_marks' cutters test parses its
+texts as attribute values (`a=`, `group-title=`, `tvg-id=`), red on
+M1-attrs on 29 middles in each form of 2,349. J405: R40's `why` names
+D-SINK-150 (a); the held-apart tests build the twin and hold it withheld;
+the ctx-all and nocred mutants turn them red, on the row and the twin half.
+
+#### Red first (OBSERVED: each red on the named tree or mutant, then green on the settled tree)
+
+| test | red on | green |
+|---|---|---|
+| test_epg_fold HeldEntityTest, the split-point test (J396) | 86f1fec7's helper: 2,496 of 113,040 | the settle, 0 |
+| test_free_text_fold CuttersTest.test_cut_rows (J397) | 86f1fec7's helper with the settle's tests, fixture and model: 21 of the 195 new rows | the settle |
+| test_attr_grammar, the D-SINK-157 rows (J399) | fix157: 5 of 5 rows; four tests and RuleTest | the settle |
+| test_attr_grammar RuleTest (J401) | M1-attrs: 261 lines | the settle |
+| test_group_split RuleTest (J401) | A2: 614 texts | the settle |
+| test_group_split, the folded group cut (J401) | M1-cut: 0 shorter, not 3,705 | the settle |
+| test_epg_fold GuideRulesTest (J402) | `GUIDE_RULES` 2: the number and the stamp; with both of those asserts removed, the window ([True, True] for [False, True]) | the settle |
+| test_epg_fold, the cap rows counted (J403) | the fixture without the two D-SINK-149 cut rows: 3 for 5 | the settle |
+| test_url_marks, the cutters test (J404) | M1-attrs: 29 middles in each of 3 forms | the settle |
+| test_free_text_fold test 5 (J388) | M5 at `group_fold_url`: 289 of 300,259 jobs | the settle |
+| test_group_split FixtureTest x3, the G5 row (J389) | G5: stores `[':&commat', 'httpsqqcdn.test']` and prints the host | the settle |
+| test_free_text_fold CuttersTest.test_cut_rows, R52 (J389) | M4f: stores and prints `%2Fqq&#0064;<U+4E3F>&#x3a&#` | the settle |
+| the held-apart tests in test_attr_grammar and test_epg_fold (J405) | ctx-all on the row half; nocred on the twin half | the settle |
+
+#### Mutants, re-run on the settled code (OBSERVED by the second part)
+
+The build's 35 mutants (build-part2's definitions; M1-cut, MF1, MF2 and
+MF3 re-expressed after J397, M5 and M2's two group edits after J388, the
+same decisions), each on a fresh copy of the settled bin/ resealed with
+the copy's own `split-helper.py`, over the build's module lists and
+test_url_marks for M1-attrs, A4, G3 and G4. All 35 are caught, and every
+mutant the build caught stays caught in every module it was red in. Newly
+caught: M4f by CuttersTest.test_cut_rows (R52) and the group RuleTest; M5
+by test 5 (J388) and the group RuleTest; G5 by its group-split row in
+three FixtureTest tests and RuleTest. Newly red beside the build's: M3 and
+M3b in the two group rule tests and the attr RuleTest, M3c in four group
+and three attr tests, M4d in two group tests and one attr test, M4e in
+five group tests and the attr RuleTest, M1-fold in J396's HeldEntity test.
+The settle's own mutants, all caught: GR2 (GuideRulesTest), MF5
+(CuttersTest's cut rows), fix157 (four attr tests), ctx-all (three attr,
+three epg), nocred (eight attr, seven epg).
+
+#### Open questions (each the part's choice; the lead decides)
+
+1. **CLAUDE.md is not edited by this lane.** J411 asks the records lane
+   to apply its sentence; an agent's message cannot authorize a change to
+   the project's instruction file, and the lead applied J393's sentence
+   itself (86f1fec7), as the D-SINK-151 round's lead did. Choice: the
+   sentence, with 10.2, 8.3 and 163 filled in from J395's measurement, is
+   in the lane's return for the lead to apply in place of J393's.
+2. **J397's values by role** (the first part): moving back for both
+   roles over-cut the ASCII twin in 289 of 567 changed walk cuts, since
+   the at and colon readings each count any numeric entity as their
+   delimiter (D-SINK-153). Choice: at values for the at readings, colon
+   values for the colon reading.
+3. **D-SINK-157's fifth row** (the second part): the D-SINK-95 reading's
+   URL skips the fold reading the same way, and 86f1fec7 splits it the
+   same. Choice: held under D-SINK-157, whose row now says so.
+4. **The stored `searchKey`** of a credential-bearing name holds the
+   credential's pieces, as it has since before the round, ASCII ones
+   included (the state verifier's note). Choice: recorded, no id; the
+   key is matched against what the user types and is printed at no sink
+   the settle found.
+5. **The group cut's reference does not state the fold half** (the second
+   part's (b)). Choice: the old test keeps its alphabet, and a new test
+   holds a prefix where the fold changes a cut.
+6. **U+2AFD and U+29F6 stay out of J401's alphabets** (the second part's
+   (c)): green with the exemption at seeds 80, 149 and 1490. Choice: the
+   call's eight spellings.
+7. **D-SINK-157 has a cheap fix** (fix157, the second part's (d)). Choice:
+   not applied; its own round, as J399 files it.
+
+#### Floors, ids, journal
+
+- scripts/check.sh: `PY_TESTS_MIN` 3,669 -> 3,672 (J396's split-point test,
+  J401's folded group cut test, J402's GuideRulesTest), and the round's
+  line says six are green on a3f79424 by design (85914095);
+  `NODE_CHECKS_MIN` stays 4,668 and `QML_SPEC_MIN` 123, each with its dated
+  line. The gate's own counts are in the lane's return.
+- Ids: D-SINK-157 filed by J399 (P4, open), D-SINK-156's row (P3, open, by
+  J386 and J398). No gate finding was filed for the attr-grammar
+  reference (J399).
+- The scan of `a3f79424..HEAD` for private ids prints 0 before every
+  commit of the settle (each part ran it).
+- The crash journal read 7 at the start and at the end of each part.
+
+#### Checks run
+
+- The first part: test_epg_fold 27, test_free_text_fold 21, test_url_marks
+  19, test_group_split 13 and test_attr_grammar 33 OK on 8f7b814f; node
+  4,668 checks, 0 failures; the sweeps, the differential and the cost runs
+  above.
+- The second part: on dce8ee3f test_attr_grammar 33, test_group_split 14,
+  test_epg_fold 28, test_url_marks 19, test_free_text_fold 21,
+  test_cut_urls 42, test_channel_ids 43 and test_parse_margin 18 OK, no
+  skips; node 4,668 checks, 0 failures; the mutant table; the loader's
+  count, 3,672 python tests.
+- The third part: a read of the second part's diff (no defect);
+  test_attr_grammar 33 OK after J408's fixture wording; every fast static
+  guard of check.sh by name before each commit; the loader's count, 3,672;
+  the defect ledger; the full gate on the final tree, run after this
+  section was committed (its rc and counts are in the lane's return to
+  the lead).
