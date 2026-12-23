@@ -143,8 +143,9 @@ Item {
   // matched: the description, category and episode fields exist only on the
   // epg-now record (Model.parseEpgNowStore / Model.epgEntry), so a channel
   // row on its own cannot answer this question. `entry` is null for a channel
-  // with no tvg-id and for one whose id matched nothing, which is 1,453 of
-  // 1,453 channels on the owner's own install until M4-01 lands (D-EPG-2).
+  // with no tvg-id and for one whose id matched nothing, which was 1,453 of
+  // 1,453 channels on the owner's own install before M4-01 (D-EPG-2,
+  // measured 2026-10-02).
   // D-EPG-11: the entry is parsed out of the store here, for the one row the
   // cursor is on, rather than looked up in a map of every channel.
   readonly property var detailRow: {
@@ -4032,8 +4033,9 @@ Item {
                     }
 
                     // The plugin's own mark, for a channel the playlist gives
-                    // no usable picture for -- 82 of 1,462 on this list, and
-                    // the majority on a 27-per-cent-coverage one. Dimmed, so
+                    // no usable picture for -- 82 of 1,462 on the list
+                    // configured on 2026-09-25, and the majority on a
+                    // 27-per-cent-coverage one. Dimmed, so
                     // it reads as "no picture" rather than as content, and it
                     // is the ONE thing on a tile that cannot vanish into the
                     // plate: it takes the theme's foreground, where 64 per

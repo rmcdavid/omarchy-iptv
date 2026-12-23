@@ -556,8 +556,9 @@ function footerHints(opts) {
     // `pipAvailable` is, because this key is new: there is no shipped
     // wording an absent flag has to keep reading as. The flag is "this row
     // has a programme to show", and on the measurement that opened M4
-    // (D-EPG-2: 0 of 1,453 rows carry one) hinting it unconditionally would
-    // advertise a key that answers nothing on every install we have seen.
+    // (D-EPG-2, 2026-10-02: 0 of 1,453 rows carried one) hinting it
+    // unconditionally would have advertised a key that answered nothing on
+    // every install we had seen.
     if (o.hasDetail === true) list.push([DETAIL_KEY, "detail"])
     // M2-05 section 5. Gated the way `0-9` is: a machine with no Hyprland
     // never advertises a key that can only answer "picture in picture needs

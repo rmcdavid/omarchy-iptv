@@ -47,16 +47,13 @@ OPEN = {
     ("bin/helper/04-epg.py", "the installed 1,453 channels are covered by a guide under the"),
     ("bin/helper/04-epg.py", "than an argument. On the installed 1,453-channel list this map holds 719"),
     ("bin/helper/04-epg.py", "contributes three. On the owner's 1,453 rows it reports 301 over 70"),
-    ("model/logos.mjs", "channel. Measured on the configured list: 82 of 1,462 channels have no"),
-    ("model/browse.mjs", "row 0, empty search, in a 1,462-row list."),
-    ("Guide.qml", "no usable picture for -- 82 of 1,462 on this list, and"),
-    # The three "until M4-01" sites the round's refuter read as historical:
-    # they state the pre-M4-01 figure (0 of 1,453) and carry no date
-    # either, so the block rule reads them as undated; outside lane H's
-    # files, left for the lead to date or to rule historical on the heading.
+    # One of the three "until M4-01" sites the round's refuter read as
+    # historical: it states the pre-M4-01 figure (0 of 1,453) and carries
+    # no date, so the block rule reads it as undated. The other two
+    # (model/view.mjs, Guide.qml) and the three 1,462 sites were dated on
+    # 2026-12-23 (the lead's call J400); this one and the four above wait
+    # for the lead's D-SINK-149 round, which holds their files.
     ("model/privacy.mjs", "F-SINK-10. Provider-controlled text on its way to a guide-text or"),
-    ("model/view.mjs", "M4-02. Gated STRICTLY (`=== true`, not `!== false`) and not the way"),
-    ("Guide.qml", "The one argument Model.programmeDetail takes. The lane contract calls it"),
 }
 
 

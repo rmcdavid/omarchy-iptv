@@ -864,7 +864,8 @@ function rowIndexOfId(rows, id) {
 // list"). Both were written at M0 and neither was implemented: `open()`
 // rebuilds from `initialScope` every time, so a failed play cost the query,
 // the scope AND the cursor. With no favourites that lands the user on All,
-// row 0, empty search, in a 1,462-row list.
+// row 0, empty search, in a 1,462-row list (the list configured when this
+// was written, 2026-09-24).
 //
 // The restore is deliberately NARROW. It applies only when the guide was
 // closed by PLAYING something and that something then failed. A normal reopen

@@ -699,9 +699,10 @@ function wallGeometry(opts) {
 // absence is the information -- correct there, because the name sits beside
 // it and carries the row. On the wall the tile IS the row, so an empty tile
 // does not read as "this channel has no picture", it reads as a missing
-// channel. Measured on the configured list: 82 of 1,462 channels have no
-// cached file, and on the provider list the roadmap measured, coverage is
-// 27 per cent, so the empty-tile reading is the majority case there.
+// channel. Measured on 2026-09-25 over the list then configured, a frozen
+// count of a list that drifts: 82 of 1,462 channels had no cached file, and
+// on the provider list the roadmap measured, coverage was 27 per cent, so
+// the empty-tile reading is the majority case there.
 //
 // The mark is the glyph the bar already shows when idle, not a shipped image.
 // A font glyph takes the theme's foreground token, so it renders at the
