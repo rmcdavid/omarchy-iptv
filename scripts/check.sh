@@ -400,7 +400,16 @@ fail=0
 # scripts/gen-free-text-cases.mjs writes (red under gdb on a model mutant
 # the hand sample passed); 118 passed, 0 failed (docs/QA-RESULTS.md, "The
 # review of the free-text round, settled (2026-12-22)").
-QML_SPEC_MIN=${QML_SPEC_MIN:-118}
+# 2026-12-22, the D-SINK-151 round (the owner's decision of 2026-12-22 on
+# the lead's recommendation; the lead's calls J323 to J339): 118 -> 119,
+# test_tvgIdSupersetInV4 -- Model.tvgIdRefused over the free-text
+# superset against tests/fixtures/withheld-ids.json's `refused` and
+# `refusedIndexSum`, from tests/fixtures/withheld-ids.js, which
+# scripts/gen-withheld-ids.mjs writes; red on 180e6f71's model, 116 passed
+# and 3 failed with test_legacyIdsDeletedOnLoadInV4 and test_hostGrammarInV4
+# (docs/QA-RESULTS.md, "D-SINK-151: a `t:` id read as the free-text fold
+# writes it (2026-12-22)").
+QML_SPEC_MIN=${QML_SPEC_MIN:-119}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
 # 2075 -> 2319 on 2026-10-12, D-SINK-19 round 10 (R20f): the chain's own
@@ -1203,7 +1212,15 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-118}
 # missing file and on one cell changed without regenerating)
 # (docs/QA-RESULTS.md, "The review of the free-text round, settled
 # (2026-12-22)"). 4661 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4661}
+# 4661 -> 4664 on 2026-12-22 (the D-SINK-151 round, the lead's calls J323
+# to J339), re-levelled to the count on the tree: J329's check of
+# Model.tvgIdRefused over the free-text superset and the fixture's sha,
+# J331's check of its memo (each text asked twice), and J330's run of
+# scripts/gen-withheld-ids.mjs --check; the first two red on 180e6f71's
+# model, the third absent there (docs/QA-RESULTS.md, "D-SINK-151: a `t:`
+# id read as the free-text fold writes it (2026-12-22)"). 4664 checks, 0
+# failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4664}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2174,7 +2191,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4661}
 # 5,000 zeros through every reader (red on 879160a5's helper, which raised
 # ValueError past CPython's 4,300-digit limit) (docs/QA-RESULTS.md, "The
 # review of the free-text round, settled (2026-12-22)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3646}
+# 3646 -> 3647 on 2026-12-22 (the D-SINK-151 round, the lead's calls J323
+# to J339), re-levelled to the count on the tree: tests/test_free_text_fold.py's
+# SupersetTest.test_the_tvg_id_rule_over_the_superset, the tvg-id rule as
+# written and widened over the free-text superset (red on 180e6f71's
+# helper, 905 refused for 14,681); the spec's other new test folded into
+# IdTest (J329) (docs/QA-RESULTS.md, "D-SINK-151: a `t:` id read as the
+# free-text fold writes it (2026-12-22)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3647}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
