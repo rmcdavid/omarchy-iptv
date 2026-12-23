@@ -45,6 +45,7 @@ import io
 import json
 import os
 import random
+import re
 import tempfile
 import time
 import unittest
@@ -114,6 +115,24 @@ def held_fold(c):
     return NB if c in (LS, PS) else c
 
 
+# `\Z`, never `$`, which also matches before a final line feed.
+ENTITY_OPEN = re.compile(r"&#(?:[0-9]+|[xX][0-9A-Fa-f]+)\Z")
+
+
+def held_text(segment):
+    """held_fold over a withheld span, but a control it deletes that
+    directly follows a numeric entity with no `;` (`&#` and decimal digits,
+    `&#x` or `&#X` and hex digits, read in the span as it stands) becomes
+    `;`, which ends the entity for the free-text fold's reading (J374)."""
+    out = []
+    for i, c in enumerate(segment):
+        f = held_fold(c)
+        if f == "" and ENTITY_OPEN.search(segment, 0, i):
+            f = ";"
+        out.append(f)
+    return "".join(out)
+
+
 def fold_back(edits, i, end):
     """F's offset `i` in the text as written: an edit's start for a position
     inside it (its end, with `end`), else shifted by the edits before it."""
@@ -178,7 +197,7 @@ def fold_reference(text):
     for kind, start, rest in items:
         out.append(plain_fold(text[pos:start]))
         if kind == "held":
-            out.append("".join(held_fold(c) for c in text[start:rest]))
+            out.append(held_text(text[start:rest]))
             pos = rest
         else:
             _, _, mark_end, end = rest
@@ -371,7 +390,10 @@ class RuleTest(unittest.TestCase):
                 chr(0x200b), chr(0xff1a), chr(0x2215), "http:" + chr(0x200b) + "//", "a:b@", "qq:zz" + LS + "//zz@",
                 # D-SINK-149: the free-text fold's spellings of `:`, `@` and
                 # `/`, and its look-alikes.
-                "%3A", "%40", "%2F", "&#58;", "&#64;", "&commat;", "\\/", chr(0xff20), chr(0xfe6b), chr(0x30ce)]
+                "%3A", "%40", "%2F", "&#58;", "&#64;", "&commat;", "\\/", chr(0xff20), chr(0xfe6b), chr(0x30ce),
+                # J374: a numeric entity with no `;`, which a deleted control
+                # would run into the next digit.
+                "&#58", "&#x40", "&#047"]
 
     def test_the_fold_is_the_rule(self):
         rng = random.Random(79)
@@ -401,6 +423,90 @@ class FoldSweepTest(unittest.TestCase):
                 if leaked(helper.redact_urls(helper.fold_space(text))) and not leaked(helper.redact_urls(text)):
                     bad.append("U+%04X %s" % (cp, shape))
         self.assertEqual(bad[:6], [])
+
+
+QZ_PAIR = re.compile("q{2,}|z{2,}")
+
+
+def printed_runs(text):
+    """The runs of two or more `q` or `z` redact_urls prints for `text`."""
+    return set(QZ_PAIR.findall(helper.redact_urls(text)))
+
+
+def entity_spellings(value):
+    """Every numeric entity spelling of the code point `value` the test asks,
+    each without its `;`: decimal, decimal with leading zeros, hex with a
+    lower-case and an upper-case `x`, hex digits in either case, and hex
+    with leading zeros."""
+    return ["&#%d" % value, "&#00%d" % value, "&#x%x" % value, "&#x%X" % value, "&#X%x" % value,
+            "&#x00%x" % value]
+
+
+def held_entity_texts():
+    """J374 (the lead's call under the owner's standing authority of
+    2026-11-09; the D-SINK-149 round's critique, K1): every control
+    _fold_held would delete, directly after a numeric entity with no `;`
+    -- each spelling of `/`, `:` and `@` and of each look-alike of them
+    the free-text fold decodes -- before a next character that is a
+    decimal digit, a hex letter, another ASCII letter, a `/` or a `//`
+    (where a STAND_IN in the control's place would make a mark the raw
+    text lacks, as U+FFFD, the other candidate, does), in the layouts of
+    the critique's sweeps: the entity as the at sign after an
+    ASCII, encoded or look-alike colon (the at side), as the colon before
+    an ASCII, encoded or look-alike at sign (the colon side), and as a
+    URL mark's slash before a path or a query that holds the credential.
+    Yields (side, text)."""
+    controls = [chr(c) for c in list(range(0x00, 0x09)) + list(range(0x0e, 0x20)) + [0x7f, 0x85]]
+    assert all(helper._HELD_CONTROLS.fullmatch(c) for c in controls)
+    nexts = ["0", "1", "9", "a", "A", "f", "F", "g", "G", "z", "/", "//"]
+    roles = {":": [0x3a], "@": [0x40], "/": [0x2f]}
+    for code, rule in helper.FREE_TEXT_ALIKES.items():
+        if code not in helper.FREE_TEXT_RUN_RULE:
+            roles[rule[0]].append(code)
+    roles["/"] += [ord(c) for c in helper.SLASH_ALIKE_CHARS]
+    layouts = {
+        "@": ["News qqqqqq:zzzzzz{E}{c}{n}cdn.test HD", "News qqqqqq%3Azzzzzz{E}{c}{n}cdn.test HD",
+              "News qqqqqq" + chr(0xff1a) + "zzzzzz{E}{c}{n}cdn.test HD",
+              "News http%3A%2F%2Fqqqqqq%3Azzzzzz{E}{c}{n}cdn.test/x HD"],
+        ":": ["News qqqqqq{E}{c}{n}zzzzzz%40cdn.test HD", "News qqqqqq{E}{c}{n}zzzzzz@cdn.test HD",
+              "News qqqqqq{E}{c}{n}zzzzzz" + chr(0xff20) + "cdn.test HD"],
+        "/": ["News http:{S}{E}{c}{n}cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+              "News http%3A{S}{E}{c}{n}cdn.test/get.php?username=qqqqqq&password=zzzzzz HD"],
+    }
+    for side, values in roles.items():
+        for value in values:
+            lead = "/" if helper.FREE_TEXT_ALIKES.get(value, "/") == "/" else ""
+            for entity in entity_spellings(value):
+                # Each is an escape the fold reads (its own pattern says so).
+                assert helper._FREE_ESCAPE.fullmatch(entity), entity
+                for layout in layouts[side]:
+                    shape = layout.replace("{S}", lead).replace("{E}", entity)
+                    for c in controls:
+                        for n in nexts:
+                            yield side, shape.replace("{c}", c).replace("{n}", n)
+
+
+class HeldEntityTest(unittest.TestCase):
+    """J374 (K1): fold_space keeps what the free-text fold reads whole
+    (D-SINK-149), and inside a held span _fold_held deletes the controls
+    the plain fold takes. For the fold's reading a control ends a numeric
+    entity with no `;`, so deleting one ran the entity into the next digit
+    or hex digit, another code point: `qqqqqq:zzzzzz&#64<DEL>1cdn.test` was
+    stored as `...&#641cdn.test`, which holds no at reading at all, and
+    every sink printed it whole where the raw text is withheld. Over the
+    generated set, no stored text prints a run of `q` or `z` the raw text's
+    own reading does not print, at side, colon side and slash side alike."""
+
+    def test_a_deleted_control_never_joins_a_numeric_entity_to_the_next_character(self):
+        bad = {"@": [], ":": [], "/": []}
+        count = 0
+        for side, text in held_entity_texts():
+            count += 1
+            if printed_runs(helper.fold_space(text)) - printed_runs(text):
+                bad[side].append(ascii(text))
+        self.assertGreater(count, 100000)
+        self.assertEqual({k: (len(v), v[:3]) for k, v in bad.items()},
+                         {"@": (0, []), ":": (0, []), "/": (0, [])})
 
 
 class RecordTest(unittest.TestCase):

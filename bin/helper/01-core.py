@@ -2134,6 +2134,39 @@ _HELD_DELIMITERS = re.compile("[\t\n\x0b\x0c\r]")
 _HELD_CONTROLS = re.compile("[\x00-\x08\x0e-\x1f\x7f\x85]")
 
 
+# What _fold_held writes for a control it would delete that directly follows
+# a numeric entity with no `;` (J374): the entity's own end. It completes the
+# entity, so the free-text fold reads it as it read the entity the control
+# ended; it is ASCII punctuation, so the text's own reading reads nothing
+# new; and it is no space, no delimiter of the guide's texts, no STAND_IN and
+# counted by no cap, so the token stays whole. U+FFFD, _fold_url's
+# replacement, was the other candidate: a STAND_IN, it makes a mark before a
+# `//` that follows it, and the generated held-entity sweep (the EPG fold
+# suite, dev branch) is red with it.
+HELD_ENTITY_END = ";"
+_ENTITY_DIGITS = "0123456789abcdefABCDEF"
+
+
+def _held_control(match: re.Match[str]) -> str:
+    """What _fold_held makes of one control it would delete: nothing, or
+    HELD_ENTITY_END where it directly follows a numeric entity with no `;`
+    (`&#` and decimal digits, or `&#x` or `&#X` and hex digits), read in
+    the span as it stands. The walk back stops at the first character that
+    is no hex digit, so a run is walked once, by the control after it."""
+    text = match.string
+    i = match.start()
+    j = i
+    while j > 0 and text[j - 1] in _ENTITY_DIGITS:
+        j -= 1
+    if j == i:
+        return ""
+    if text[j - 2:j] == "&#" and text[j:i].isdigit():
+        return HELD_ENTITY_END
+    if j >= 3 and text[j - 1] in "xX" and text[j - 3:j - 1] == "&#":
+        return HELD_ENTITY_END
+    return ""
+
+
 def _fold_held(text: str) -> str:
     """fold_space inside a credential's withheld span (D-SINK-96): the
     characters kept, so every redactor reads the same credential in the
@@ -2150,8 +2183,22 @@ def _fold_held(text: str) -> str:
     control, as the first version of this fold put it, is counted, so two
     of them between the `:` and the `@` lifted the cap. A NUL, U+001F and
     DEL never reach a stored text, nor does a line break: what is kept is a
-    TAB, inside a span every sink prints as HOST_WITHHELD."""
-    return _MARK_SEPARATORS.sub("\xa0", _HELD_CONTROLS.sub("", _HELD_DELIMITERS.sub("\t", text)))
+    TAB, inside a span every sink prints as HOST_WITHHELD.
+
+    J374 (the lead's call under the owner's standing authority of
+    2026-11-09): since D-SINK-149 the span can be one the free-text fold's
+    reading holds, and for that reading a control ends a numeric entity
+    with no `;`. Deleted, it ran the entity into the next digit or hex
+    digit, another code point, so `qqqqqq:zzzzzz&#64<DEL>1cdn.test` was
+    stored as `...&#641cdn.test`, which holds no at reading, and every sink
+    printed it whole. Such a control is replaced by HELD_ENTITY_END, which
+    ends the entity as the control did (_held_control); every other control
+    is deleted as before. Only a numeric entity's end turns on the code
+    point after it: `%40`, `&commat;`, the backslash-u spellings and a
+    look-alike's own extent do not, and a deletion can only give a
+    look-alike's context a character it lacked, never take one away, since
+    no control is any look-alike's context."""
+    return _MARK_SEPARATORS.sub("\xa0", _HELD_CONTROLS.sub(_held_control, _HELD_DELIMITERS.sub("\t", text)))
 
 
 def _fold_url(text: str, url: tuple[int, int, int, int]) -> str:
