@@ -305,8 +305,10 @@ DESTINATION_RULES = 7
 # failure, until one succeeds; `--now-only` never refetches. 3 is
 # D-SINK-149 (the lead's call J366): a window before it can hold a title or
 # a detail whose credential or URL, spelled in an escape or a look-alike the
-# free-text fold reads, was folded at a TAB, LF, VT, FF or CR or cut
-# through, which every sink then prints in part.
+# free-text fold reads, was folded at a control or a Unicode space that
+# fold_space folds (a TAB, LF or CR, U+0085, U+00A0 and the rest of its
+# class; XML carries no VT or FF, so no guide holds one) or cut through,
+# which every sink then prints in part.
 GUIDE_RULES = 3
 # D-SINK-102 (the marketplace maintainer on #14290, against 0.19.1): the
 # relay the player is pinned to as its HTTP proxy (12-relay.py), which looks
