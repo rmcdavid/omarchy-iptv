@@ -1282,7 +1282,7 @@
     "tvg-name": "\u30c6\u30ec\u30d3\uff1azz"
    },
    "title": "zz@tv.test,Name",
-   "why": "D-SINK-149, R40: a Japanese tvg-name before a `,`, unchanged (D-SINK-150 (b): the look-alike's context does not hold, and its ASCII twin prints the same)",
+   "why": "D-SINK-149, R40: a Japanese tvg-name before a `,`, unchanged (D-SINK-150 (a): the look-alike's context does not hold, so the fold reads the line as it is written, and it prints as before the round while its ASCII twin is withheld)",
    "stored": {
     "name": "zz@tv.test,Name",
     "group": "Ungrouped",

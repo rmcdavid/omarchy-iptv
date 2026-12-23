@@ -30,7 +30,8 @@ D-SINK-149 (2026-12-23): the quoted and bare values ask the free-text fold's
 reading too, so a URL or a token spelled in an escape or a look-alike the
 fold reads keeps its run; the cost on tab-joined lines is stated (`cost`).
 Three rows are held apart: D-SINK-150's look-alike outside its context
-prints as its ASCII twin does; D-SINK-155 accepts a `,` in a user name,
+is read as written, so its line prints as before the round while its ASCII
+twin is withheld; D-SINK-155 accepts a `,` in a user name,
 whose head prints and the password never; and D-SINK-154, open, pins
 today's split of a quoted value at an inner `"`, so its round changes them.
 """
@@ -208,9 +209,11 @@ class FixtureTest(unittest.TestCase):
             self.assertTrue(leaked(helper.redact_urls(url)), c["why"])
 
     def test_the_rows_held_apart_print_what_their_ids_state(self):
-        # D-SINK-150: the look-alike outside its context is no delimiter to
-        # the fold, so the line reads as it is written and its ASCII twin
-        # prints the same. D-SINK-155: the user name's head prints, the
+        # D-SINK-150 (a): the look-alike outside its context is no delimiter
+        # to the fold, so the line reads as it is written and prints as it
+        # did before the round, while its ASCII twin is withheld (J405: an
+        # earlier comment here said the twin prints the same, which it does
+        # not). D-SINK-155: the user name's head prints, the
         # password at no sink. D-SINK-154 (open): today's split prints the
         # password's head and its tail, so its round turns this red.
         seen = set()
@@ -225,6 +228,11 @@ class FixtureTest(unittest.TestCase):
             if held == "D-SINK-150":
                 self.assertEqual(helper.free_text_fold(c["line"])[0], c["line"], c["why"])
                 self.assertTrue(any("zz" in out for out in shown), c["why"])
+                # And its ASCII twin, the look-alike written as `:`, is
+                # withheld at every sink.
+                twin_doc, twin = parse_line(c["line"].replace(chr(0xff1a), ":"))
+                self.assertEqual([out for field, value in shown_fields(twin_doc, twin)
+                                  for _, out in helper_sinks(field, value) if "z" in out], [], c["why"])
             elif held == "D-SINK-155":
                 self.assertEqual([out for out in shown if "z" in out], [], c["why"])
                 self.assertIn("t:qqqqqq", shown, c["why"])

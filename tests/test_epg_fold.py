@@ -290,16 +290,23 @@ class FixtureTest(unittest.TestCase):
                     bad.append((c["why"], sink, out))
         self.assertEqual(bad[:6], [])
 
-    def test_the_row_held_apart_prints_as_its_twin(self):
+    def test_the_row_held_apart_prints_while_its_twin_is_withheld(self):
         # D-SINK-150 (b): a look-alike whose context does not hold is no
-        # delimiter to the fold, so the text reads as it is written, and the
-        # stored title prints what the same title written in ASCII would.
+        # delimiter to the fold, so the text reads as it is written and its
+        # stored title prints as it did before the round, while the same
+        # title with the look-alike written in ASCII is withheld (J405: this
+        # test was named for twin parity, which it never checked and which
+        # does not hold).
         held = [c for c in CASES if c.get("accepted") == "D-SINK-150"]
         self.assertEqual(len(held), 1)
         for c in held:
             self.assertEqual(helper.free_text_fold(c["raw"])[0], c["raw"], c["why"])
             self.assertEqual(c["stored"], helper.fold_space(c["raw"]), c["why"])
             self.assertTrue(leaked(c["helper"]), c["why"])
+            self.assertTrue(leaked(helper.redact_urls(helper.fold_space(c["raw"]))), c["why"])
+            twin = helper.fold_space(c["raw"].replace(chr(0xff20), "@"))
+            for out in (helper.redact_urls(twin), helper.player_title_text(twin)):
+                self.assertFalse(leaked(out), (c["why"], out))
 
     def test_each_url_redacts_to_exactly_its_host(self):
         # The other direction, so a fold that dropped every URL could not
