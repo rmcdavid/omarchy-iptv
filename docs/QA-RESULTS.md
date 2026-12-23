@@ -50969,3 +50969,387 @@ the run that counts; 923 -> 924.
 
 Not run: the spike itself, which starts a real player in a nested cage
 (READ, `bash -n`).
+
+## D-SINK-151: a `t:` id read as the free-text fold writes it (2026-12-22)
+
+The D-SINK-151 round builds the owner's decision of 2026-12-22 on the
+lead's recommendation. The lead asked "Do you want the stored-id check
+(D-SINK-151) widened, knowing it would delete stored ids, or left as it
+is?"; the owner answered "Whatever you recommend. Keep going."; the lead
+recommended widening. Built on branch `dsink151` from dev 180e6f71 under
+the lead's calls J323 to J339 under the owner's standing authority of
+2026-11-09 (docs/STATUS.md's decisions log, 2026-12-22), from a design
+round of a spec (P1 to P14) and a critique (K1 to K13). Board rows:
+D-SINK-151 fixed on dev, unreleased; D-SINK-111, D-PERF-13 and D-SINK-149
+bracketed; no new id (J328). The build lane worked in three parts: the code
+and tests (2d560d47, the predicate, the memo, the fixture and the
+generator; 2cd03b71, `DESTINATION_RULES` 7), the proof (9dc5996d, two
+comments corrected, no logic defect found), and the records. Nothing here
+ran on the owner's desktop, player or install, and nothing looked a name
+up. Every QML spec run started by hand ran under gdb with every fatal
+signal stopped and not passed, then killed, under `prlimit --core=0`,
+offscreen, with `QML_DISABLE_DISK_CACHE=1`, a decoy home and every XDG
+folder (`XDG_CACHE_HOME` included, J339) under scratch, and no display
+variables; nothing was written under ~/.cache/qmltestrunner or
+~/.cache/quickshell. Marks: OBSERVED = run on the branch's code, or on
+180e6f71's where it says so; READ = read in the source or the records;
+INFERRED = derived from what was observed. Code points are written U+XXXX;
+the credential stand-ins are `qqqqqq` (user) and `zzzzzz` (password).
+
+What was wrong (OBSERVED by the free-text round's judge on 5822e0bf, and
+again on 180e6f71). `tvg_id_refused` and `Model.tvgIdRefused` read a
+tvg-id as absent when it held a URL mark or an ASCII `:` with an ASCII `@`
+after it. So `qqqqqq%3Azzzzzz%40cdn.test`, its `:`-then-`%40` form, its
+U+FF1A and U+FF20 form and its `&#64;` form were kept as the row's `t:` id,
+and `channel_id_withheld`, which asks the same test, printed such an id in
+a reply as written; both state readers kept it in state.json, where the
+plain `qqqqqq:zzzzzz@cdn.test` has been deleted on load since the owner's
+decision of 2026-11-16 (D-SINK-111).
+
+### What changed
+
+- **The rule (J323).** `tvg_id_refused` (bin/helper/02-sources.py) asks
+  `_tvg_id_reading_refused`, the old body (`url_mark_any`, or a `:` with an
+  `@` after it), of the tvg-id as written, and, when `free_text_fold`
+  changes the text, of the fold's reading too. `Model.tvgIdRefused`
+  (model/state.mjs) does the same over `tvgIdReadingRefused`, the old body,
+  and `Model.freeTextFold`, imported from model/privacy.mjs by `--relink`.
+  `tvgIdReadingRefused` is on model/state.mjs's own export block and in
+  scripts/model-parts.json, not in Model.mjs (K9), so node asserts only the
+  widened counts. No precheck or other gate stands in front of the fold
+  (the spec's MF), and the fold is used as it is, its contexts included.
+  No caller changes: `make_channel`, `channel_id_withheld`, `id_reading`,
+  `normalize_played`, `normalize_state`, `loadedPlayedRecord` in
+  model/state.mjs and `Model.parseState`'s favorites all ask the one function (READ by the
+  proof part).
+- **The memo (J331).** `Model.tvgIdRefused` keeps its answer in
+  `TVG_ID_MEMO`, a `Map` declared in model/state.mjs above the first
+  function that names it, its initializer reading no other part: a text of
+  at most `TVG_ID_MEMO_KEY_CHARS` (512) code units, at most
+  `TVG_ID_MEMO_ENTRIES` (4,096) of them, boolean answers, cleared whole
+  before the 4,097th entry; a longer text is computed every time. The
+  helper keeps none: its `normalize_state` runs once a process.
+- **`DESTINATION_RULES` 7 (J324, J325)** in both mirrors and in
+  tests/fixtures/destinations.json, with the sentence that D-SINK-149 joins
+  7 only if it is released in the same cut and takes 8 otherwise. A cache
+  written under 6 is refetched once: the active source's at the next
+  start, each other's at its swap (`Model.cacheBeforeDestinationRules`,
+  `applyFreshness`, READ).
+- **Comments.** J334's REPLY_KEPT comment (03-io-playlist.py), J335's
+  state-reader comments (10-state.py, model/state.mjs), `channel_id_withheld`'s
+  docstring and `make_channel`'s D-SINK-80/95/96 block, and J338's
+  sentence above each fold (`free_text_fold`, `Model.freeTextFold`): a
+  change there that moves the withheld-ids fixture's superset counts
+  deletes stored ids on load and waits for the owner's word. Each was read
+  against the tree by the records part and holds: `reconcileNowPlaying`
+  returns with the old id in place when no row holds it
+  (Service-player.js, READ), and both readers delete a favorite or record
+  the rule refuses.
+
+### The fixture (J326, J327, J329, J330)
+
+tests/fixtures/withheld-ids.json, ASCII, written with lowercase JSON
+escapes:
+
+- `withheld` 34 rows (11 before the round, the spec's 20, J326's
+  `t:qqqqqq:zzzzzz&#64` and J327's two: the Enigma2 IPTV reference
+  `t:4097:0:1:0:0:0:0:0:0:0:http%3a//cdn.test/live/1.ts`, refused rightly,
+  and `t:BS<U+30C6><U+30CE><U+30CE>HD`, a cost).
+- `kept` 28 rows, 27 not empty (15 before, the spec's 12, J327's plain
+  Enigma2 reference `t:1:0:19:1B1D:802:2:11A0000:0:0:0:`).
+- `foldOnly` 23: every row added to `withheld` is refused only by the
+  fold's reading, and no earlier row is.
+- `why`: 36 reasons, one for each added row, keyed by the row's text.
+- `superset`: `from` `free-text-fold.json`, `supersetSha256`
+  15acf7962713383521b4aac3267a500f09c6b1ea4054c42dbeda1fd906521118 (that
+  file's `superset.sha256`, held equal by both suites), `refusedAsWritten`
+  905 at index sum 54,668,271, `refused` 14,681 at index sum 881,184,201
+  (0-based indices, mod 2147483647).
+
+scripts/gen-withheld-ids.mjs writes tests/fixtures/withheld-ids.js
+(`.pragma library`: `TOKEN`, `WITHHELD`, `KEPT`, and `SUPERSET` with the
+free-text superset's seed, count, piece bounds and alphabet copied, and
+`refused` and `refusedIndexSum` from the fixture), every character outside
+printable ASCII as a backslash-u escape built from `String.fromCharCode(92)`;
+it computes nothing. Its `--check` writes nothing and prints `no
+difference`, or the first differing line, or that the file is missing, and
+exits 1 for the last two; shown red on four drifts (a fixture row edited, a
+generated count edited, the generated file missing, the superset seed
+edited, OBSERVED by part one).
+
+### The build's counts (OBSERVED)
+
+- node tests/Model.test.js: 4,664 checks, 0 failures (the floor 4,661 ->
+  4,664: J329's superset check, J331's memo check and J330's generator
+  check).
+- python `-m unittest discover -s tests`: 3,647 tests, OK, 1 skipped (the
+  floor 3,646 -> 3,647: SupersetTest's tvg-id test; the spec's new test 1
+  folded into IdTest, J329). Under a TMPDIR longer than 26 bytes
+  test_harness_home's nine tests fail on its 61-byte harness folder bound,
+  which is the machine, not the round; under /tmp/claude-1000/d151 it ran
+  12 of 12.
+- the QML spec under gdb: 119 passed, 0 failed, a normal exit (the floor
+  118 -> 119, `test_tvgIdSupersetInV4`).
+- The fast static guards of check.sh by name, all green on each commit,
+  among them the model, helper and service split checks, the build stamp
+  guard and the ledger's symbol scan of 516 names.
+
+### Red first (OBSERVED: the new tests and fixture over 180e6f71's code)
+
+| Test | On 180e6f71 | On the build |
+|---|---|---|
+| python test_reply_shown | 31 ran, 3 failed: `IdTest.test_each_id_is_withheld_or_kept_as_the_fixture_says` (the 23 fold-only rows read as kept), `LegacyIdsDeletedOnLoadTest.test_each_withheld_id_is_deleted_and_each_kept_id_kept`, `LegacyIdsDeletedOnLoadTest.test_a_last_played_or_session_record_holding_one_is_deleted` | 31 OK |
+| python test_free_text_fold | 14 ran, 1 failed: `SupersetTest.test_the_tvg_id_rule_over_the_superset`, (905, 54668271) for (14681, 881184201) | 14 OK |
+| python test_destinations | 63 ran, 1 failed: `FixtureTest.test_the_names_the_shell_and_the_helper_share`, fixture 7 against helper 6 | 63 OK |
+| node | 4,664 checks, 6 failed: J329's superset (905, 54668271), J331's memo (throws: no `TVG_ID_MEMO`), D-SINK-111's `parseState` (the fold's rows kept), D-SINK-40's shared names (6 against 7), `cacheBeforeDestinationRules` (6 read as current), `applyFreshness` (`[1,1,1,1,1,1,0,0]`) | 4,664, 0 failed |
+| QML spec | 116 passed, 3 failed: `test_hostGrammarInV4` (`DESTINATION_RULES` 6 against 7), `test_legacyIdsDeletedOnLoadInV4`, `test_tvgIdSupersetInV4` | 119 passed |
+
+The bump's five checks (J324) are red on 180e6f71 and on the first
+commit's code, where the value is unchanged, and green on the build: the
+python shared-names test, node's D-SINK-40 names, `cacheBeforeDestinationRules`
+and `applyFreshness`, and V4's `compare(Model.DESTINATION_RULES, 7)`. Two
+tests cannot be red on 180e6f71 by their nature: the generator's `--check`,
+which joins two files, and `IdTest.test_the_parse_reads_the_same_tvg_ids_as_absent`
+without its skip (J326), which holds the parse and the id test to each
+other and is red only on mutant MI below.
+
+### The mutants (rule 11; each on an archive copy of the build, reverted after)
+
+Helper (bin/helper/02-sources.py, the stub resealed). "Wrong" counts the
+fixture's rows read wrong in the order ids / readers (favorites, recents,
+last-played, session: four places a row) / parse / reply; "red" names the
+tests of test_reply_shown and test_free_text_fold that fail; the superset
+is `tvg_id_refused`'s count and index sum, and `channel_id_withheld`'s where
+it differs (OBSERVED by the proof part).
+
+| Mutant | Wrong | Red | Superset |
+|---|---|---|---|
+| the build | 0 / 0 / 0 / 0 | none | 14,681 / 881,184,201 |
+| MA the fold not asked | 23 / 92 / 23 / 23 | IdTest each id; Legacy each withheld; Legacy last-played or session; SupersetTest | 905 / 54,668,271 |
+| MB the fold asked only where `:` is plain | 19 / 76 / 19 / 19 | the same four | 3,184 / 190,100,649 |
+| MC no mark asked of the fold | 10 / 40 / 10 / 10 | the same four | 12,152 / 729,318,852 |
+| MD only the wide mark of the fold | 3 / 12 / 3 / 3 | the same four | 13,446 / 805,927,746 |
+| ME only the narrow mark of the fold | 3 / 12 / 3 / 3 | the same four | 13,631 / 818,932,901 |
+| MF gated by `free_text_may_add` | 2 / 8 / 2 / 2 | the same four | 14,618 / 877,320,774 |
+| MG a context-free fold | 3 / 6 / 3 / 0, kept rows refused | IdTest each id; Legacy each withheld; SupersetTest | 36,760 / 60,788,659 |
+| MH readers and replies on the reading as written | 23 / 92 / 0 / 23 | the three of test_reply_shown and IdTest's parse test; SupersetTest green | 14,681; `channel_id_withheld` 905 |
+| MI the parse on the reading as written, no skip (J326) | 0 / 0 / 23 / 0 | `IdTest.test_the_parse_reads_the_same_tvg_ids_as_absent` alone | 14,681 |
+
+They differ from the spec's table (MA 20 / 60 / 17 / 20) only because the
+fixture is larger (23 fold-only rows), the readers count four places, and
+the parse has no skip.
+
+Node, the whole suite on an archive copy of each mutant; the two D-REL-16
+checks that need git fail in any archive copy and are subtracted (OBSERVED
+by the proof part):
+
+| Mutant | Wrong ids / readers | Superset | Red |
+|---|---|---|---|
+| MA | 23 / 92 | 905 / 54,668,271 | J329 superset, J331 memo, D-SINK-111 `parseState` |
+| MB | 19 / 76 | 3,184 / 190,100,649 | the same three |
+| MC | 10 / 40 | 12,152 / 729,318,852 | the same three |
+| MD | 3 / 12 | 13,446 / 805,927,746 | the same three |
+| ME | 3 / 12 | 13,631 / 818,932,901 | the same three |
+| MF | 2 / 8 | 14,618 / 877,320,774 | the same three |
+| MG | 3 / 6 | 36,760 / 60,788,659 | the same three |
+| MH | 23 / 92 | 14,681 / 881,184,201 | J331 memo, D-SINK-111 `parseState` (J329 green: `tvgIdRefused` intact) |
+
+J331's memo, node: the memo answering the opposite of what it holds on a
+hit turns 321 checks red, J329 and J331 among them (most of D-STATE-6's
+and the state checks); a key cut to 512 code units with no length test
+turns J331 alone red (the two long texts read `[true,true,true,true]` for
+`[true,false,true,false]`); no clear, so no bound, turns J331 alone red
+(its bounded-size term reads false).
+
+V4, MA, MC and ME on the model (OBSERVED by the proof part, under gdb):
+each 117 passed, 2 failed (`test_legacyIdsDeletedOnLoadInV4`,
+`test_tvgIdSupersetInV4`), gdb reporting exit code 02; rows wrongly kept
+MA 23, MC 10, ME 3 (`abc<U+4EAC><U+30CE><U+30CE>x`, `Caf<U+00E9>%2F%2Fx`,
+`BS<U+30C6><U+30CE><U+30CE>HD`); superset 905 / 54,668,271, 12,152 /
+729,318,852 and 13,631 / 818,932,901 against 14,681 / 881,184,201. The
+unmutated build: 119 passed.
+
+Every mutant turns at least one named test red in each engine it was run
+in.
+
+### The superset (J329; OBSERVED)
+
+Over the 120,000 texts tests/fixtures/free-text-fold.json's `superset`
+generates (its sha256 15acf796..., the texts joined by U+0000 as UTF-16LE):
+
+| Engine | 180e6f71 | The build |
+|---|---|---|
+| Python `tvg_id_refused` | 905 / 54,668,271 | 14,681 / 881,184,201 |
+| Python `_tvg_id_reading_refused` | (the old body) | 905 / 54,668,271 |
+| node `Model.tvgIdRefused` | 905 / 54,668,271 | 14,681 / 881,184,201 |
+| V4 `Model.tvgIdRefused` | 905 / 54,668,271 | 14,681 / 881,184,201 |
+
+The widened rule adds 13,776 texts and loses none; the three engines agree.
+
+### The corpus and the repository (OBSERVED in both mirrors)
+
+| Set | Refused on 180e6f71 | Refused on the build |
+|---|---|---|
+| the design's 142 synthetic tvg-id shapes and J327's two (144) | 1 | 9 (8 move, none back) |
+| the design brief's 38 examples | 4 | 24 (20 move) |
+| the critique's 12 ordinary shapes (`CNN.us%40HD`, `ABCNews.us@SD`, `AT&amp;T SportsNet.us`, `Ch&#58;1`, `Rai 1 HD:IT`, `CCTV-1<U+FF1A><U+7EFC><U+5408>`, the plain Enigma2 reference, `TBS<U+30CE>/1`, ...) | 0 | 0 |
+| the repository's own tvg-ids, tests and scripts (448 occurrences, 347 distinct) | 14 occurrences, 8 distinct | the same (0 move) |
+| the cost shapes below, 1,000 favorites each | 0 deleted | 0 deleted |
+
+The eight corpus movers are the spec's six constructed probes
+(`CCTV<U+FF1A>1<U+FF20>HD`, `abc<U+4EAC><U+30CE><U+30CE>x`,
+`DD<U+0903>News@HD`, `Ch<U+02D0>1@HD`, `Ch<U+0589>1<U+FF20>HD`,
+`Caf<U+00E9>%2F%2Fx`) and J327's two, the Enigma2 reference with its
+lower-case `%3a` URL and `BS<U+30C6><U+30CE><U+30CE>HD`. Each moved row
+takes an `n:` or `u:` id and joins no guide, by id or by name (D-SINK-80's
+F15). None of the ordinary ASCII, `%20`, `&amp;`, `ESPN%40HD`,
+`CNN&#64;HD`, `BBC&#58;One`, `CCTV<U+FF1A>1`, `TBS<U+30CE>HD`, CJK or
+fullwidth ids moved. All shapes are synthetic; none came from a real
+provider's list.
+
+### Cost (J331; OBSERVED by the proof part)
+
+The helper: the whole `playlist` verb in process, 10,000 channels, timed as
+test_playlist's `held_to_budget` times it (wall time less run-queue wait,
+a fresh cache each run), 180e6f71 and the build interleaved ABAB, best of
+3, load 0.7 to 1.1.
+
+| tvg-id shape | 180e6f71 ms | build ms | tvg-ids kept (180e6f71 / build) |
+|---|---|---|---|
+| the budget test's own list (`ch<i>.us`) | 471 | 480 (+1.9%) | 10,000 / 10,000 |
+| one escape each (`ch<i>%40HD`) | 473 | 559 (+18%) | 10,000 / 10,000 |
+| `%3A` to `%40`, 256 characters | 547 | 1,484 | 10,000 / 0 |
+| U+FF1A and U+FF20, 256 characters | 1,270 | 2,853 | 10,000 / 0 |
+| U+30CE slash letters, 256 characters | 1,137 | 3,201 | 10,000 / 10,000 |
+
+The budget list stays under rule 7's second. The worst 256-character
+shapes add 0.9 to 2.1 s per 10,000 (about 16 s at the 50,000-channel cap,
+INFERRED, linear, against the playlist watchdog's 180 s), recorded on
+D-PERF-13's row and accepted (J331).
+
+V4: `Model.parseState` and `Model.sameState` over a state of 1,000
+favorites, each id 254 characters for the shapes, under gdb, two separate
+runs each; each cell is the first run's cold time / the best of three, in
+ms. "Memo off" is the widened rule with the memo disabled. All 1,000
+favorites are kept in every arm.
+
+| Ids | `parseState` 180e6f71 | memo off | build | `sameState` 180e6f71 | memo off | build |
+|---|---|---|---|---|---|---|
+| ordinary `bbc<n>.uk` | 8 / 7 | 9 / 8 | 17 / 10 | 16 / 16 | 19 / 18 | 23 / 22 |
+| `a<U+30CE>` repeated | 13 / 12 | 274 / 267 | 302 / 22 | 32 / 29 | 537 / 532 | 55 / 50 |
+| `a<U+FF1A>` repeated | 11 / 11 | 209 / 207 | 250 / 30 | 30 / 28 | 422 / 422 | 70 / 66 |
+| `a<U+FF1A><U+4E2D>` repeated | 12 / 11 | 141 / 139 | 200 / 39 | 31 / 28 | 287 / 281 | 88 / 85 |
+| `<U+00E9>%2F` repeated | 12 / 11 | 289 / 281 | 302 / 14 | 28 / 28 | 579 / 572 | 72 / 35 |
+
+Per save (R4 restated, J331): every save re-reads state.json, and that read
+evaluates two `sameState` calls (four `parseState`s) for
+`Model.reloadDisposition`, five `parseState`s when the reload applies and
+up to nine when it merges a foreign write (Service.qml's state load and
+`mergeForeignText`, READ); `recordPlayed` saves on every play. So an
+applied reload with 1,000 favorites of the worst kept shapes costs about
+67-70 ms of the shell's main thread on 180e6f71, 0.70-1.43 s widened
+without the memo, and 84-209 ms with it; with ordinary ids 39, 44 and 54
+ms (INFERRED from the best-of-three cells). With the memo the cost the
+widening adds is paid once, at the first parse after a start, 200-302 ms
+for those shapes; it is paid again only after the memo is cleared, and a
+cycle over more than 4,096 distinct ids of at most 512 code units clears it
+each time and pays the memo-off cost on every call (`parseState`'s
+favorites are not capped).
+
+The memo's worst retained size: 4,096 keys of 512 code units, 4 MiB of key
+text at two bytes a unit, plus the map's table and the strings' headers
+(computed). Observed in fresh V4 engines under gdb as VmRSS after `gc()`,
+the build against the memo off: one full memo +6.5 MB against +1.9 MB,
+about 4.6 MB net; over 32 fills of 4,096 distinct 512-unit texts the
+build's high-water reads +6.5, 6.6, 10.9, 21.2, 15.4 and 20.0 MB at 1, 2,
+4, 8, 16 and 32 fills and does not climb (the memo off +1.9 to +2.0). A
+bare V4 `Map` with the same keys, apart from the model, plateaus at
++16.4 MB from the fourth fill, cleared or renewed, and a list with no map
+grows 1.1 to 1.5 MB: `clear()` does not leak, and the high-water is V4
+holding about two generations between collections.
+
+### Rule 15: the siblings (searched by the proof part on the build)
+
+Searched for: every call of `tvg_id_refused`, `channel_id_withheld`,
+`_tvg_id_reading_refused`, `Model.tvgIdRefused`, `Model.channelIdWithheld`
+and `tvgIdReadingRefused`; the readers of `tvgId`, `tvg_id` and `"t:"`;
+at-sign readers by shape (`find("@"`, `rfind("@"`, `indexOf("@"`,
+`lastIndexOf("@"`); the callers of `free_text_fold`, `free_text_may_add`,
+`Model.freeTextFold` and `Model.freeTextMayAdd`; D-SINK-149's cutters; and
+the console lines, accessible names and IPC printers that carry an id.
+
+- The predicate's callers: `make_channel`, `channel_id_withheld`,
+  `id_reading` (03-io-playlist.py), `normalize_played` and
+  `normalize_state` (10-state.py), `loadedPlayedRecord` in model/state.mjs
+  and `Model.parseState`'s favorites. Each asks the one function.
+- The tvg-id readers: `legacy_channel_ids` (built from the kept tvg-id),
+  04-epg.py's cache readers inside R3's window, `legacyChannelIds` in
+  model/text.mjs and `Model.channelId`, which build `t:` from a kept tvg-id, model/epg.mjs,
+  and Guide.qml's guide lookups. None prints a raw tvg-id.
+- The at-sign readers: the free-text redactors (01-core.py and
+  model/privacy.mjs), which read the fold already; the group cutters
+  (D-SINK-149, open); the typed-address readers in 02-sources.py,
+  model/sources.mjs and model/logos.mjs, which read a typed address, not
+  provider text; the host printer of a validated URL in model/privacy.mjs;
+  and the label credential test in model/sources.mjs, which reads the label
+  fold.
+- The other fold callers are each gated by `free_text_may_add` /
+  `Model.freeTextMayAdd`, which is right there because it is a superset
+  for the redactors' answers (`fold_space`'s and the redactors' own, and
+  `redaction_finds`); it is not one for this rule (the spec's MF), so the
+  tvg-id rule asks the fold ungated.
+- D-SINK-149's cutters call no fold. No console line, accessible name or
+  IPC printer carries a channel id.
+- Observed and unchanged: a bare `tvg-id=qqqqqq%3Azz zz%40cdn.test` gives
+  `t:qqqqqq%3Azz`, as the plain spelling gives `t:qqqqqq:zz`, and a quoted
+  one an `n:` id: D-SINK-34's class, recorded on D-SINK-149's row (J336).
+- The records: docs/ARCHITECTURE-SOURCES.md's sentence that the credential
+  test reads ASCII alone and waits for the owner is bracketed, beside the
+  spec's list.
+
+No new sibling was found.
+
+### Open questions: the build lane's choices, pending the lead's call
+
+1. `why` is a map keyed by row text, holding reasons for the rows added
+   since D-SINK-151 only (36); IdTest holds every key to a row and every
+   fold-only row to a reason.
+2. Node gains three checks (J329's superset, J331's memo, J330's
+   generator), where the spec counted two before J331.
+3. The `cacheBeforeDestinationRules` check probes `destinationRules: 7` as
+   current (false), and its "later" probe moves from 7 to 8.
+4. The memo check reads `TVG_ID_MEMO` through model/state.mjs, and asks two
+   texts of 521 code units that share their first 512, expecting
+   `[true,false,true,false]`.
+5. The V4 legacy test guards its list lengths as over 30 and over 25; the
+   python test asserts 34 and 27 exactly.
+6. The first commit's comments name `DESTINATION_RULES` 7 one commit before
+   the second sets it.
+7. The V4 compare J324 places at Model.spec.qml:3556 is at line 3558 on the
+   build, after the added import and comment.
+8. The python suite needs a TMPDIR of at most 26 bytes for
+   test_harness_home; the proof part ran it under /tmp/claude-1000/d151,
+   deleted after.
+9. The ignored `__pycache__` folders the runs made under scripts/ and
+   tests/a11y/ are left, as the gate leaves them.
+10. The helper's 256-character cost is recorded on D-PERF-13, as J331 says,
+    not on D-SINK-152, which is the guide parse's.
+11. CLAUDE.md rule 5's two brackets are left for the lead, since an agent's
+    brief cannot change CLAUDE.md; their text is in the lane's return.
+12. This section stands at the end of the file, after the daily run's two
+    sections that follow the free-text round's.
+13. The README sentence names no version, as the free-text round's did, and
+    says the refetch after the sentence J333 gives.
+14. docs/ARCHITECTURE.md's D-SINK-80 bracket names D-SINK-95's and
+    D-SINK-96's readings before the fold's, so that "either" has its two
+    readings; and docs/ARCHITECTURE-SOURCES.md's sentence saying the test
+    waits for the owner is bracketed (rule 15), beyond the spec's list.
+
+### Checks run
+
+The private-id scan over 180e6f71..HEAD (the log's bodies and the diff)
+printed 0 at every commit. ASCII scans of every code file and fixture
+pass. The crash journal read 7 at the start and end of each part, after
+each part's first QML run, and after every later qmltestrunner run under
+gdb (the proof part's 13). The full gate ran on the final tree of the
+records part; its result is in the lane's return.

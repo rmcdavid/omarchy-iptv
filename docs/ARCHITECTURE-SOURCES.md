@@ -499,8 +499,10 @@ or explicit removal." Every refusal on the network is unchanged.
    and any kept record past the fiftieth (every release cut the list at
    fifty, and the reader keeps the valid ones first, J50). A guide address
    longer than 4,096 units is cleared. A saved channel reference whose id
-   holds a credential is still deleted on load (D-SINK-111, the owner's own
-   decision of 2026-11-16): not a source, out of this class.
+   holds a credential, written plainly or in an escape or a look-alike the
+   free-text fold reads (D-SINK-151, the owner's decision of 2026-12-22 on
+   the lead's recommendation), is still deleted on load (D-SINK-111, the
+   owner's own decision of 2026-11-16): not a source, out of this class.
 
 **What is written**
 
@@ -1748,7 +1750,14 @@ and are not changed (J271, J279).
      sink reads the control in place. Not in this reading: the helper's
      parse-time cutters and `fold_space`'s guard read an ASCII `:` and `@`
      (D-SINK-149), and so does a `t:` id's credential test, whose widening
-     deletes stored ids and waits for the owner (D-SINK-151).
+     deletes stored ids and waits for the owner (D-SINK-151). [2026-12-22,
+     D-SINK-151 (on dev, unreleased; the owner's decision of 2026-12-22 on
+     the lead's recommendation): no longer so. The credential test asks the
+     id as written and as this fold writes it, and both state readers
+     delete what it refuses, so a later change to this fold that moves the
+     withheld-ids fixture's superset counts deletes stored ids and waits
+     for the owner's word (J338); tests/fixtures/withheld-ids.json holds
+     those counts in Python, node and Qt's engine.]
    - **Held by** `tests/fixtures/free-text-fold.json`, one fixture for both
      mirrors and, through `tests/fixtures/free-text-fold.js`, which
      `scripts/gen-free-text-cases.mjs` writes from it, for Qt's engine, every

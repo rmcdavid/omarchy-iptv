@@ -932,7 +932,14 @@ name -- which is usually what happens, because playlists and guides rarely
 come from the same place. A channel the playlist gives no `tvg-id` gets no
 guide data, by name or otherwise. Since 0.18.0 that includes a channel
 whose `tvg-id` is a web address, which is no longer read as an id; such a
-channel also loses its star, so star it again. Up to 50 sources are kept, and this list is the
+channel also loses its star, so star it again. A channel whose `tvg-id`
+reads as a web address or as `name:password@host` once its escapes (such
+as `%40` or `&#64;`) and look-alike characters (such as a fullwidth colon
+or at sign) are read is no longer listed under that id: it takes another
+id and gets no guide data, and a favorite, recent or resume point
+saved on it is removed once, so star it again. To apply this, the active
+playlist is fetched again once at the next start, and each other playlist
+when you switch to it. Up to 50 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is

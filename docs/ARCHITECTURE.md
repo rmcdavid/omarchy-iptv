@@ -922,7 +922,10 @@ prints no `pathHost`, D-SINK-114); a channel id
 an older parse made from a credential prints as `[id withheld]` except in the
 replies whose ids the shell matches, restores or compares (D-SINK-111; both
 state readers delete one from state.json on load since the owner's decision of
-2026-11-16); a usage error
+2026-11-16 [2026-12-22, D-SINK-151 (on dev, unreleased; the owner's decision of
+2026-12-22 on the lead's recommendation): or one whose credential or URL
+the free-text fold reads, written in an escape or a look-alike in its
+context]); a usage error
 names the helper's options, never a value (D-SINK-106); and no journal line names a
 channel id (D-SINK-107, whose re-derivation of ids and keys is open).]**
 `channels.json` stores `sourceHost` rather than the URL, but stream
@@ -5155,6 +5158,19 @@ Performance budget (10k channels):
     guide at all, by name either, since every match publishes under the
     tvg-id (the review's F15). The row takes an `n:` or `u:` id. An `@` alone (`CNN.us@HD`) is
     kept.]**
+    **[2026-12-22, D-SINK-151 (on dev, unreleased; the owner's decision of
+    2026-12-22 on the lead's recommendation, and the lead's calls J323 to
+    J339 under the owner's standing authority of 2026-11-09): since D-SINK-95
+    and D-SINK-96 a tvg-id holding a mark the redactors' reading finds, or a
+    `:` with an `@` after it, is dropped the same way; and now a tvg-id that
+    holds either as the free-text fold writes it (an escape or a look-alike
+    in its context: `qqqqqq%3Azzzzzz%40cdn.test`, `http%3A%2F%2F...`), so
+    the rule asks the id as written and as the fold writes it, and both
+    state readers delete a stored `t:` id it refuses. `CCTV<U+FF1A>1` and a
+    CJK id with a fullwidth colon between CJK characters are kept, as the
+    fold's contexts keep them; `CCTV<U+FF1A>1<U+FF20>HD` reads as `CCTV:1@HD`
+    and is dropped. `DESTINATION_RULES` 7 refetches a cache written before
+    it once.]**
 
     **The notification body is markup, so it is escaped (D-SINK-49).** The
     host draws it as `Text.StyledText` behind a stripper that drops image
