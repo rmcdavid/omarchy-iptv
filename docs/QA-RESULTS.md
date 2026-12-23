@@ -51794,3 +51794,643 @@ JavaScript walk in Qt's engine, never in node alone.
 Checks: node 4,667 checks, 0 failures (the floor 4,666 -> 4,667, J359's
 check). The full gate runs on this tree before it is pushed, and dev is
 pushed only when it is green.
+
+## D-SINK-149: the cutters ask the fold (2026-12-23)
+
+The D-SINK-149 round makes the helper's parse-time cutters ask the
+free-text fold's reading. Built on branch `dsink149` from dev a3f79424 (the
+nightly's J400 tip; nothing under bin/ moved since 95c9af1a, so "95c9af1a"
+below is a3f79424's helper, byte for byte, OBSERVED with `git diff`) under
+the lead's calls J360 to J382 under the owner's standing authority of
+2026-11-09 (docs/STATUS.md's decisions log, 2026-12-23), from a design
+round of two designs, a judge's spec (P1 to P14) and a critique (K1 to K9).
+Board rows: D-SINK-149 fixed on dev, unreleased; D-SINK-153 and D-SINK-155
+filed accepted, D-SINK-154 and D-PERF-15 filed open; D-SINK-34, D-SINK-150
+and D-SINK-152 bracketed. The round deletes nothing a user stored. The
+build lane worked in three parts: the code and its tests (adba8cfb to
+4fe6b669, ten commits), the proof (no defect found, no commit), and the
+records. Nothing here ran on the owner's desktop, player or install,
+nothing looked a name up, and no QML ran by hand (the gate runs the QML
+spec). Marks: OBSERVED = run on the branch's code, or on 95c9af1a's where
+it says so; READ = read in the source or the records; INFERRED = derived
+from what was observed. Code points are written U+XXXX, `<TAB>`, `<LF>`,
+`<VT>`, `<DEL>`; the credential stand-ins are `qqqqqq` (user) and `zzzzzz`
+(password); `<CJK5>` is U+756A U+7D44 U+306E U+5185 U+5BB9.
+
+What was wrong (OBSERVED by the free-text round's judge on 5822e0bf, and
+again on 95c9af1a, the rows below). The free-text round taught the
+redactors to read a `:`, `@` or `//` spelled in an escape or a look-alike
+(`%3A`, `&#64;`, U+FF1A, U+FF20), but the cutters that run before a
+redactor -- `fold_space`, `cut_free_text`, `group_split_protects`,
+`group_parts` and `parse_attrs` -- read an ASCII `:` and `@` only. So
+`x<TAB>qqqqqq%3Azz<TAB>zz%40cdn.test` was folded to `x qqqqqq%3Azz
+zz%40cdn.test` and every sink printed it whole; `News qqqqqq%3Azzzzzz%40cdn.test`
+cut at 18 kept `News qqqqqq%3Azzzz`; `Movies;qqqqqq%3Azz;zz%40cdn.test` was
+three groups, one of them the user name and the password's head.
+
+### What changed
+
+- **The rule (J360 to J363).** Each cutter asks the fold's reading
+  (`fold_reading`: `free_text_fold`'s text, edits and edit starts, None
+  where `free_text_may_add` says the fold adds nothing or the fold leaves
+  the text as it is; a one-entry memo, `FOLD_LAST`) the question it asks
+  the text as written, maps the answer back through the fold's edits
+  (`_fold_map_start`, `_fold_map_end`, `_fold_kept`) and keeps the union,
+  or the earlier cut. The text's own reading is never replaced, and the
+  fold's contexts are the fold's own: every cutter calls the one
+  `free_text_fold`.
+- **`fold_space` (J360, J364, J374, J375).** The held spans are the union
+  of the text's credentials and `fold_held_spans` (the fold's credentials
+  and the URLs only the fold reads), merged by `_held_union`, behind
+  `redaction_may_change`; a URL only the fold reads is held as a
+  credential is (`_fold_held`), not as a URL (J364). A printable text with
+  no double space is returned as it is, first: Python's `isprintable` is
+  False for every whitespace character but U+0020 and every control, so
+  the answer is exact. Otherwise the readings are asked only of the slices
+  around a hot character (J375, below), and the rest takes the plain fold.
+  Inside a held span, a control `_fold_held` would delete that directly
+  follows a numeric entity with no `;` is written as `;` (J374, below).
+- **`cut_free_text` (J361, J368, J373).** The run's window is read on the
+  fold too: its first URL as the fold reads it is dropped to when the cut
+  keeps its whole mark, and its credential as the fold reads it splits the
+  run, as the text's own do; the last at sign the cut keeps is read on the
+  kept text's own fold, since a look-alike's reading turns on the code
+  point after it (design B's reading, grafted onto design A's block); and
+  past the window the fold is asked by spelling only
+  (`fold_at_reading_after`, `fold_colon_from`, `_fold_spelling_start`),
+  never by a fold of the tail (D-SINK-153). The scheme word a cut before a
+  mark keeps stays the cut's stated cost (J373).
+- **The group split (J362).** `group_split_protects` asks the fold's
+  reading for a credential or a mark, and `group_parts` reads each run's
+  slice of the value's fold (one fold a call, through the memo), the
+  earlier mark and colon and the later at sign winning, the at sign at the
+  end of its spelling so the `;` inside `&#64;` stays in its group. So
+  `Movies;Sci<U+FF1A>Fi;Kids<U+FF20>Home` lists `Movies` and the rest as
+  one group, as `Movies;Sci:Fi;Kids@Home` has since D-SINK-78.
+- **`parse_attrs` (J363, J376, J377, J381).** On a line where the fold may
+  add a reading, the quoted value asks the fold's URL behind
+  `fold_slash_in`, the bare value's reach goes on through
+  `_FOLD_MARK_REACH` (its REVIEWED entry in scripts/check-helper-regex.py)
+  and asks the fold's URL, and each token keeps a second span, its
+  credential as the fold reads it (behind `fold_at_after`), judged as the
+  text's own is, its colon asked of the fold. So a fold-read credential
+  grows a value across a `,` or a TAB, as an ASCII one has since D-SINK-96.
+- **Caches (J365, J366).** `GUIDE_RULES` 2 to 3: a guide window written
+  before it is refetched at the source's next fetch run, whatever its age.
+  `DESTINATION_RULES` stays 7, joining D-SINK-151's unreleased bump, so one
+  refetch of each channels cache covers both; both comments, the helper's
+  and model/source-records.mjs's, carry the spec's sentence.
+- **Comments (the spec's record 7).** `fold_space`'s and `cut_free_text`'s
+  docstrings, the group functions', `parse_attrs`' D-SINK-96 block,
+  `free_text_fold`'s coupling sentence (a change there now moves stored
+  names, groups and tvg-ids, and with them channel ids), the `GUIDE_RULES`
+  comment, both `DESTINATION_RULES` comments, and J374's (`HELD_ENTITY_END`,
+  `_held_control`, `_fold_held`) and J375's (`_FOLD_HOT`, `_FOLD_CUT`,
+  `FOLD_SEGMENT_GAP`, `_fold_hot_segments`, `_fold_cold`,
+  `_fold_space_whole`). Each was read against the tree by the records part
+  and holds (READ): `_FOLD_HOT` is `_CONTROL_WS`'s class but U+0020 with
+  the C1 controls, and U+FFFD is a STAND_IN, so the reason J374's comment
+  gives for refusing it holds. The shipped diff names no dev-only path and
+  carries no switch or prototype marker (OBSERVED by a scan).
+
+### The rows, as 95c9af1a and the build print them (J380)
+
+tests/fixtures/free-text-fold.json's `cutters` rows carry no `base`
+field (J380). Their printed forms on 95c9af1a are here instead, computed by
+the records part with the shipping functions of a3f79424's helper and of
+the build's (`fold_space`, `cut_free_text` with the row's arguments,
+`split_groups`, `parse_attrs`; printed is `redact_urls` of each stored
+string, as CuttersTest prints it). The build's column equals each row's
+`py.printed` (asserted while computing it, OBSERVED); 16 of the 64 rows
+print the same on both, the rows that pin what the round leaves as it is.
+
+| row | cutter | text, arguments | 95c9af1a prints | the build prints |
+|---|---|---|---|---|
+| R1 | fold | `x<TAB>qqqqqq%3Azz<TAB>zz%40cdn.test` | `x qqqqqq%3Azz zz%40cdn.test` | `[host withheld]` |
+| R2 | fold | `News qqqqqq<U+FF1A>zz<TAB>zz@cdn.test HD` | `News qqqqqq<U+FF1A>zz zz@cdn.test HD` | `News [host withheld] HD` |
+| R3 | fold | `News qqqqqq:zz<TAB>zz<U+FF20>cdn.test HD` | `News qqqqqq:zz zz<U+FF20>cdn.test HD` | `News [host withheld] HD` |
+| R4 | fold | `News http%3A%2F%2Fcdn.test/live<U+0085>qqqqqq/zzzzzz/1.ts HD` | `News http://[host withheld] qqqqqq/zzzzzz/1.ts HD` | `News http://[host withheld] HD` |
+| R5 | fold | `News http%3A%2F%2Fqqqqqq%3Azz<TAB>zz%40cdn.test/x HD` | `News http://[host withheld] zz%40cdn.test/x HD` | `News [host withheld] HD` |
+| R6 | fold | `News http://cdn.test/get<LF>..p<U+FF20>hp?username=qqqqqq&password=zzzzzz HD` | `News http://cdn.test ..p<U+FF20>hp?username=qqqqqq&password=zzzzzz HD` | `News [host withheld] HD` |
+| R7 | fold | `Mail<TAB>us:<TAB>info&#64;channel.test` | `Mail us: info&#64;channel.test` | `[host withheld]` |
+| R8 | fold | `<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><TAB><U+4ECA><U+65E5><U+FF20><U+5929><U+6C17>` | `<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A> <U+4ECA><U+65E5><U+FF20><U+5929><U+6C17>` | the same |
+| R9 | cut | `News qqqqqq%3Azzzzzz%40cdn.test`, 18 | `News qqqqqq%3Azzzz` | `News` |
+| R10 | cut | `News qqqqqq<U+FF1A>zzzzzz@cdn.test`, 18 | `News qqqqqq<U+FF1A>zzzzzz` | `News` |
+| R11 | cut | `News qqqqqq:zzzzzz<U+FF20>cdn.test`, 18 | `News qqqqqq:zzzzzz` | `News` |
+| R12 | cut | `News qqqqqq&#58;zzzzzz&#64;cdn.test`, 18 | `News qqqqqq&#58;zz` | `News` |
+| R13 | cut | `A;B;qqqqqq%3Azz;zz%40cdn.test`, 14, `;` | `A;B;qqqqqq%3Az` | `A;B` |
+| R14 | cut | `A;B;http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz`, 40, `;` | `A;B;http://[host withheld]` | `A;B` |
+| R15 | cut | `News http%3A%2F%2Fcdn.test/live/qqqqqq/zzzzzz/1.ts`, 30 | `News http://[host withheld]` | `News` |
+| R16 | cut | `<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><U+4ECA><U+65E5><U+306E><U+5929><U+6C17> info<U+FF20>x`, 12 | `<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><U+4ECA><U+65E5><U+306E><U+5929><U+6C17> i` | the same |
+| R17 | cut | `TV<U+30CE>1:00 <U+7279><U+96C6><U+30CE><U+4ECA><U+65E5>`, 9 | `TV<U+30CE>1:00 <U+7279>` | the same |
+| R18 | groups | `Movies;qqqqqq%3Azz;zz%40cdn.test` | `[Movies, qqqqqq%3Azz, zz%40cdn.test]` | `[Movies, [host withheld]]` |
+| R19 | groups | `Movies;qqqqqq<U+FF1A>zz;zz@cdn.test` | `[Movies, qqqqqq<U+FF1A>zz, zz@cdn.test]` | `[Movies, [host withheld]]` |
+| R20 | groups | `Movies;qqqqqq:zz;zz<U+FF20>cdn.test` | `[Movies, qqqqqq:zz, zz<U+FF20>cdn.test]` | `[Movies, [host withheld]]` |
+| R21 | groups | `Movies;http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz` | `[Movies, http://[host withheld], password=zzzzzz]` | `[Movies, http://[host withheld]]` |
+| R22 | groups | `A;qqqqqq&#58;zz;zz&#64;cdn.test;B` | `[A, qqqqqq&#58, zz, zz&#64, cdn.test, B]` | `[A, [host withheld], B]` |
+| R23 | groups | `Movies;Sci<U+FF1A>Fi;Kids<U+FF20>Home` | `[Movies, Sci<U+FF1A>Fi, Kids<U+FF20>Home]` | `[Movies, [host withheld]]` |
+| R24 | groups | `<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><U+56FD><U+5185>;<U+30B9><U+30DD><U+30FC><U+30C4><U+FF20><U+6620><U+753B>` | `[<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><U+56FD><U+5185>, <U+30B9><U+30DD><U+30FC><U+30C4><U+FF20><U+6620><U+753B>]` | the same |
+| R25 | groups | `Kino;Filme:<U+2215>x` | `[Kino, Filme:<U+2215>x]` | the same |
+| R26 | attrs | `tvg-id=qqqqqq%3Azz,zz%40cdn.test,Name` | `{tvg-id: qqqqqq%3Azz}`, rest `,zz%40cdn.test,Name` | `{tvg-id: [host withheld]}`, rest `""` |
+| R27 | attrs | `group-title=qqqqqq<U+FF1A>zz<TAB>zz@cdn.test,Name` | `{group-title: qqqqqq<U+FF1A>zz}`, rest `<TAB>zz@cdn.test,Name` | `{group-title: [host withheld]}`, rest `""` |
+| R28 | attrs | `group-title=qqqqqq:zz,zz<U+FF20>cdn.test,Name` | `{group-title: qqqqqq:zz}`, rest `,zz<U+FF20>cdn.test,Name` | `{group-title: [host withheld]}`, rest `""` |
+| R29 | attrs | `group-title=qqqqqq&#58;zz,zz&#64;cdn.test,Name` | `{group-title: qqqqqq&#58;zz}`, rest `,zz&#64;cdn.test,Name` | `{group-title: [host withheld]}`, rest `""` |
+| R30 | attrs | `group-title=http%3A%2F%2Fcdn.test/get.php?u=qqqqqq,p=zzzzzz,Name` | `{group-title: http://[host withheld]}`, rest `,p=zzzzzz,Name` | `{group-title: http://[host withheld]}`, rest `""` |
+| R31 | attrs | `group-title="http%3A%2F%2Fqqqqqq:zz"zz@cdn.test/x",Name` | `{group-title: http://[host withheld]}`, rest `zz@cdn.test/x",Name` | `{group-title: [host withheld]}`, rest `,Name` |
+| R32 | attrs | `tvg-name=http%3A<VT>%2F%2Fqqqqqq:zz,zz@cdn.test/x,Name` | `{tvg-name: http%3A}`, rest `[host withheld]` | `{tvg-name: [host withheld]}`, rest `""` |
+| R33 | attrs | `tvg-id=qqqqqq%3Azz zz%40cdn.test,Name` | `{tvg-id: qqqqqq%3Azz}`, rest ` zz%40cdn.test,Name` | the same |
+| R34 | attrs | `tvg-name=<U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><U+4ECA><U+65E5>,<U+5929><U+6C17><U+FF20><U+6771><U+4EAC>,Name` | `{tvg-name: <U+30CB><U+30E5><U+30FC><U+30B9><U+FF1A><U+4ECA><U+65E5>}`, rest `,<U+5929><U+6C17><U+FF20><U+6771><U+4EAC>,Name` | the same |
+| R35 | cut | `News a%2Fqqqqqq%3Azzzzzz%40cdn.test`, 20 | `News a%2Fqqqqqq%3Azz` | `News` |
+| R36 | cut | `News ab/qqqqqq<U+FF1A>zzzzzz@cdn.test`, 20 | `News ab/qqqqqq<U+FF1A>zzzzz` | `News` |
+| R37 | cut | `A;B;x%2Fqqqqqq%3Azz;zz%40cdn.test`, 17, `;` | `A;B;x%2Fqqqqqq%3A` | `A;B` |
+| R38 | fold | `News<TAB>Kids:zz<U+FF20><U+6620><U+753B>.test<TAB>HD` | `News Kids:zz<U+FF20><U+6620><U+753B>.test HD` | the same |
+| R39 | cut | `News Kids:zzzzzz<U+FF20><U+6620><U+753B><U+7279><U+96C6>`, 14 | `News Kids:zzzz` | the same |
+| R40 | attrs | `tvg-name=<U+30C6><U+30EC><U+30D3><U+FF1A>zz,zz@tv.test,Name` | `{tvg-name: <U+30C6><U+30EC><U+30D3><U+FF1A>zz}`, rest `,zz@tv.test,Name` | the same |
+| R41 | cut | `News qqqqqq:zzzzzz<U+FF20>cdn.test HD`, 19 | `News qqqqqq:zzzzzz<U+FF20>` | `News` |
+| R42 | cut | `News qqqqqq<U+FF1A>zzzzzz<U+FF20>cdn.test HD`, 19 | `News qqqqqq<U+FF1A>zzzzzz<U+FF20>` | `News` |
+| R43 | cut | `News <U+FF0F><U+FF0F>qqqqqq<U+FF1A>zzzzzz<U+FF20>cdn.test/x HD`, 21 | `News <U+FF0F><U+FF0F>qqqqqq<U+FF1A>zzzzzz<U+FF20>` | `News` |
+| R44 | cut | `News qqqqqq<U+FF1A>zzzz + 5000 x z + <U+FF20>cdn.test`, 18 | `News qqqqqq<U+FF1A>zzzzzz` | `News` |
+| R45 | cut | `News qqqqqq:zzzz + 5000 x z + <U+FF20>cdn.test`, 18 | `News qqqqqq:zzzzzz` | `News` |
+| R46 | cut | `News qqqqqq%3A + 4100 x z + %40cdn.test`, 18 | `News qqqqqq%3Azzzz` | `News` |
+| R47 | cut | `News qqqqqq%3A + 4096 x z + &#00000064;cdn.test`, 18 | `News qqqqqq%3Azzzz` | `News` |
+| R48 | cut | `News qqqqqq + 5000 x z + <U+FF1A>zzz<U+FF20>cdn.test`, 18 | `News qqqqqqzzzzzzz` | `News` |
+| R49 | cut | `a@bTEL<U+FF1A>03 + 1000 x <CJK5> + <U+FF20><CJK5>`, 18 | `a@bTEL<U+FF1A>03<CJK5><U+756A><U+7D44><U+306E><U+5185>` | the same |
+| R50 | cut | `a@bTEL<U+FF1A>03 + 1000 x <CJK5> + &#12354;<CJK5>`, 18 | `a@bTEL<U+FF1A>03<CJK5><U+756A><U+7D44><U+306E><U+5185>` | `""` |
+| R51 | cut | `News a:b@c + 10 x <CJK5> + TEL<U+FF1A>03 + 1000 x <CJK5>`, 18 | `News [host withheld]` | the same |
+| G1 | groups | `qqqqqq&#58;zzzzzz&#64;cdn.test` | `[qqqqqq&#58, zzzzzz&#64, cdn.test]` | `[[host withheld]]` |
+| G2 | groups | `News&#58;Sport;Kids&#64;Home` | `[News&#58, Sport, Kids&#64, Home]` | `[[host withheld]]` |
+| G3 | groups | `News&#58;Sport;Kids` | `[News&#58, Sport, Kids]` | the same |
+| G4 | groups | `Kids &amp; Family;News` | `[Kids &amp, Family, News]` | the same |
+| G5 | groups | `qqqqqq%3Apa;ss%40cdn.test` | `[qqqqqq%3Apa, ss%40cdn.test]` | `[[host withheld]]` |
+| A1 | attrs | `tvg-id=qqqqqq%3Azz,zz%40cdn.test group-title="A",Name` | `{tvg-id: qqqqqq%3Azz}`, rest `,zz%40cdn.test group-title="A",Name` | `{tvg-id: [host withheld], group-title: A}`, rest `,Name` |
+| A2 | attrs | `tvg-id=qqqqqq<U+FF1A>zz<TAB>zz<U+FF20>cdn.test,Name` | `{tvg-id: qqqqqq<U+FF1A>zz}`, rest `<TAB>zz<U+FF20>cdn.test,Name` | `{tvg-id: [host withheld]}`, rest `""` |
+| A3 | attrs | `tvg-id=uk%3Abbc1,KC%40BUF 20:15` | `{tvg-id: uk%3Abbc1}`, rest `,KC%40BUF 20:15` | the same |
+| A4 | attrs | `group-title=UK<U+FF1A>Sports,NYY<U+FF20>BOS` | `{group-title: UK<U+FF1A>Sports}`, rest `,NYY<U+FF20>BOS` | the same |
+| K1a | fold | `News qqqqqq:zzzzzz&#64<DEL>1cdn.test HD` | `News [host withheld] 1cdn.test HD` | `News [host withheld] HD` |
+| K1b | fold | `News qqqqqq&#58<DEL>0zzzzzz%40cdn.test HD` | `News qqqqqq&#58 0zzzzzz%40cdn.test HD` | `News [host withheld] HD` |
+| K1c | fold | `News qqqqqq:zzzzzz&#x40<U+0085>acdn.test HD` | `News [host withheld] acdn.test HD` | `News [host withheld] HD` |
+| K1d | fold | `News http:/&#47<DEL>1cdn.test/live/qqqqqq/zzzzzz/1.ts HD` | `News http://[host withheld] 1cdn.test/live/qqqqqq/zzzzzz/1.ts HD` | `News http://[host withheld] HD` |
+
+R1 to R51, G1 to G5 and A1 to A4 are the spec's rows; K1a to K1d are the
+critique's K1 rows (J374). R4, R21, R30 and K1d are the rows where
+`Model.redactUrls` of the stored text leaves off the `http://` the helper
+prints (the node check names them; open question 1).
+
+### The fixtures (J376, J377, J379, J380, J381)
+
+All ASCII JSON, every escape written by a script from chr(92), synthetic
+credentials only (OBSERVED by the code part's scans).
+
+- **tests/fixtures/group-split.json**: 38 -> 52 rows: R18 to R25 and G1 to
+  G5 with the build's groups, and J381's D-SINK-155 row
+  (`Movies;qq;qq:zz;zz@cdn.test`, groups `Movies`, `qq`,
+  `qq:zz;zz@cdn.test`, `accepted`). test_group_split and the node check
+  re-level their counts to 52; the node check holds the D-SINK-155 row to
+  never showing a letter of the password.
+- **tests/fixtures/attr-grammar.json**: 110 -> 129 rows: R26 to R34, R40
+  and A1 to A4 with the build's attributes, titles and stored channels;
+  J376's two `cost` rows (the critique's tab-joined lines:
+  `tvg-id=uk:bbc1<TAB>tvg-logo=http://x.test/logo%402x.png<TAB>group-title=News,BBC One`
+  and the `&#58;` / `&#64;` logo line); J377's two D-SINK-154 rows
+  (`open`, pinning today's split); J381's D-SINK-155 row
+  (`tvg-id=qqqqqq,qq:zzzzzz@cdn.test,Name`, `accepted`). The exact count
+  is re-levelled by hand to (129, {leak 78, cost 12, accepted 5, stored
+  63, header 9, open 2, residual 2}).
+- **tests/fixtures/epg-fold.json**: `cases` 305 -> 322 (J379): the spec's
+  four guide rows of its 1.1, R1 to R8, R38 (accepted, D-SINK-150) and
+  K1a to K1d, each with `field`, `raw`, `helper`, `stored`, `shell`,
+  `kind` and `why`, `shell` from the model as Model.test.js reads `cases`.
+  No `fold` row was added (no test reads one for these rows).
+- **tests/fixtures/free-text-fold.json**: the new key `cutters`, 64 rows
+  (fold 13, cut 24, groups 13, attrs 14; 50 of them `twin`), with no
+  `base` field (J380); R44 to R51 as generator specs (`head`, `fill`,
+  `count`, `tail`). A new top-level key moves no count the node side
+  reads; `node scripts/gen-free-text-cases.mjs --check` prints no
+  difference (OBSERVED).
+- **J380's node check** reads `cutters` directly: for every row,
+  `Model.redactUrls` of the stored text equals `py.printed`, but for the
+  scheme it leaves off a printed URL on the four rows it names, so a new
+  difference or a mended one is red; and `Model.sinkText` of the stored
+  text shows no run of `q` or `z` that `py.printed` does not. Red over
+  95c9af1a's stored texts on 48 rows (OBSERVED by the code part).
+
+### The build's counts (OBSERVED)
+
+- node tests/Model.test.js: 4,668 checks, 0 failures (the floor 4,667 ->
+  4,668: J380's check).
+- python `-m unittest discover -s tests`: 3,669 tests, OK, 5 skipped (the
+  floor 3,647 -> 3,669), under `nice -n 10`, a short TMPDIR, and the
+  owner's state and config folders read-only, as check.sh runs it.
+- the QML spec: the floor stays 123; the round adds no spec case and
+  changes no model code but one comment (the gate runs it).
+- The fast static guards of check.sh by name, green before every code
+  commit, among them the model, helper and service split checks, the
+  helper regex guard and `release.py check`; the defect ledger 985 rows.
+
+### Red first (OBSERVED: the new tests and fixtures over 95c9af1a's code, and the build)
+
+| test | 95c9af1a | the build |
+|---|---|---|
+| test_epg_fold `HeldEntityTest` (J374) | red; and red on the unchanged prototype, with `RuleTest` (2 failures) | green |
+| test_epg_fold `SliceTest`, 2 tests (J375) | 2 errors (the names are absent) | green |
+| test_epg_fold, the whole module with the new fixture rows | 4 failures and 2 errors of 25 | green (26 tests in the proof part's run) |
+| node, the epg-fold checks | 2 of 7 red (10 titles, 1 description) | 7 of 7 |
+| test_group_split | 3 failures of 13 | 13 OK |
+| node, the group-split check | red on 7 rows | green |
+| test_attr_grammar | 3 failures of 33 | 33 OK |
+| node, the attr-grammar check | red on 8 rows | green |
+| test_free_text_fold `CuttersTest` (tests 1 to 5) | 4 failures and 1 error of 6 | 6 OK (the gate test about 19 s, over 290,000 calls) |
+| node, J380's check | red on 48 rows | green |
+| 6: `test_a_printable_text_with_no_double_space_is_its_own_fold` | green by design | green; mutant G1 turns it red |
+| 7: test_channel_ids, a tvg-id the fold reads whole takes a name id and its old id is kept | red (stores `t:qqqqqq%3Azz`) | green |
+| 8: test_cut_urls `FoldCutTest`, 484 cuts of the eight rows | 232 leaking cuts (the spec's 216: one row of design B's list differs) | 0 |
+| 9: test_cut_urls, the prose pins | 4 of 14 differ | green |
+| 10: test_free_text_fold, a space run folds as the whole text (278,534 runs) | green by design | green |
+| 11: test_url_marks, the cutters' twin parity (2,396 folded texts) | 28 cuts and 41 `fold_space` | 0 |
+| 12 to 15: test_playlist, D-PERF-15's W1 to W4 | skipped | skipped (D-PERF-15) |
+
+Five are green on 95c9af1a by design: the two that state a premise (6,
+10) and the three that hold rows apart (the epg twin row, the group-split
+accepted row, the attr-grammar held-apart rows), which pin what the round
+leaves as it is. One prototype change to an old test: test_url_marks drops
+`split_before_the_fold_reads` and its check that a split leaks beyond the
+text's own reading, and `withheld_only_by_the_fold` pins the 66 texts only
+the fold's reading withholds (`WITHHELD_BY_THE_FOLD`); the proof part read
+it against the calls.
+
+### J374: a deleted control never joins a numeric entity to the next character
+
+For the fold's reading a control ends a numeric entity with no `;`, and
+`_fold_held` deletes C0 controls, DEL and U+0085 inside a held span. Once
+the round handed it the fold's spans, a deleted control ran the entity
+into the next digit or hex digit: the prototype stored `News
+qqqqqq:zzzzzz&#64<DEL>1cdn.test HD` as `...&#641cdn.test` (U+0281), which
+holds no at reading, and every sink printed it whole (the critique,
+OBSERVED). The build writes `;` (`HELD_ENTITY_END`) for such a control,
+read in the span as it stands (`_held_control`: `&#` and decimal digits,
+or `&#x` / `&#X` and hex digits, directly before it); every other control
+is deleted as before. `;` completes the entity, is ASCII punctuation the
+text's own reading reads nothing new in, and is no space, no delimiter of
+the guide's texts (whose cuts take no separator, READ 04-epg.py), no
+STAND_IN and counted by no cap.
+
+The test that picked it (`HeldEntityTest`) generates 238,032 texts:
+every control `_fold_held` deletes, every numeric-entity spelling
+(decimal and hex, `x` and `X`, with and without leading zeros) of `/`,
+`:`, `@` and each look-alike of them the fold decodes, a next character
+that is a decimal digit, a hex letter or another ASCII letter, and the
+critique's layouts, colon side (137,808), at side (25,056) and slash side
+(75,168). It asserts that no stored text prints a run of `q` or `z` the
+raw text's own reading does not. Leaks (OBSERVED by the code part):
+
+| tree | colon side | at side | slash side |
+|---|---|---|---|
+| the prototype (deletion) | 2,958 | 2,958 | 35,496 |
+| 95c9af1a | 17,226 | 1,044 | 75,168 |
+| U+FFFD, `_fold_url`'s replacement | 10,962 | 1,044 | 0 |
+| `;`, the build | 0 | 0 | 0 |
+
+The critique's own count was 144 of 360 on the at side. U+FFFD fails
+because it is a STAND_IN, which the mark reader takes for a mark's colon
+before a `//` (READ). MJ1 (the replacement made a deletion again) turns
+`HeldEntityTest`, three more epg tests and CuttersTest's fold rows red,
+K1a to K1d (OBSERVED by the proof part). A colon-side shape outside the
+test's layouts survives on both trees (open question 2). The rule-15
+search is under "Rule 15" below.
+
+### J375: where `fold_space` asks the readings
+
+`fold_space` changes a text only at a character `_CONTROL_WS` matches
+other than U+0020, at a run of U+0020, and, inside a URL's scheme and
+mark, at a C1 control `_fold_url` deletes; no URL, credential token or
+context of either reading crosses a U+0020. So the build slices: the hot
+class `_FOLD_HOT` is `_CONTROL_WS`'s characters but U+0020, with the C1
+controls (one class; the call named only the first, open question 3); a
+slice is cut at `_FOLD_CUT`, a U+0020 after a character `_CONTROL_WS`
+does not match, and starts at the first character after such a run or at
+the start of a run of U+0020 one follows; slices closer than
+`FOLD_SEGMENT_GAP` = 256 merge; each slice takes the whole-text form
+(`_fold_space_whole`, J360's), and the rest `_fold_cold` (the plain fold,
+or the text as it is where it holds no double space).
+
+Exactness (`SliceTest.test_the_slices_fold_as_the_whole_text`, OBSERVED):
+`fold_space` against `_fold_space_whole` unequal on 0 of 464,926 texts --
+the superset (120,000), the multi-insert texts (50,000), a seed-149 guide
+corpus of the test's own (20,000), the held-entity sweep (238,032), the
+critique's W0 to W7 with a TAB or a double space first, in the middle and
+last (30) and generated edges (36,864): a look-alike, an entity with no
+`;`, an escape, a slash letter, a delimiter and a control at a stretch's
+first and last place, before and after a control or a run of spaces. The
+design round's own corpora, which live outside the repository, 0 of 26,043
+(the code part), and the proof part's own run 0 of 222,127 (26,010 of them
+generated edges). Test 10 (a space run folds as the whole text) stays.
+
+The slicing's mutants (OBSERVED): without the C1 controls the class test
+is red on 31 code points and the sets on 2,026 texts; with the controls
+alone, 18 and 9,264; a slice started at its U+0020-free stretch, 9,409; a
+slice ended there, 9,571 (the code part). The proof part's MJ2a, MJ2b and MJ2 (the two together) turn `SliceTest`,
+`RuleTest` and `test_every_fold_vector` red, on 2,930, 290 and 3,201 corpus
+texts; MJ2c (slices of the hot characters alone) turns 13 epg tests and
+CuttersTest's fold rows red, K1a to K1d, R1 to R3 and R7, on 21,397 (the
+proof part). The bound is under "Cost": met, so the fallback was not taken.
+
+### Rule 15: where else a deletion joins an entity to the next character (READ, and OBSERVED where counted)
+
+The proof part searched the helper for `_CONTROL_CHARS.sub("")`,
+`_HELD_CONTROLS`, `_RUN_CONTROLS`, `_CONTROL_WS`, `_CROSSABLE.sub`, any
+`.sub("", ...)`, `re.sub`, `translate` and `"".join` filters, and the model
+for `.replace(RE, "")`, CONTROL_RE and PASTE_LINE_BREAK_RE among them.
+
+- Cleared (no join, or the result is compared, not printed): 01-core.py
+  2057, 3180, 3198, 3336 (scheme names compared) and 4196, 4200 (search
+  keys); `_CONTROL_WS` to a space at 01-core.py 2374, 2451 to 2478, 4069
+  and 04-epg.py 66, 940, 987, and `_CONTROL_CHARS` to a space at
+  03-io-playlist.py 968 (a space ends an entity, as the raw reading's
+  does); 02-sources.py 945, 2909, 2950; 03-io-playlist.py 1751;
+  07-player.py 640, 763, 775; `shown_text`'s trailing-control cut (nothing
+  follows it); J374's own site; the model's logo, mpv, pip and source
+  path, folder and port trims, text.mjs 190, state.mjs 2428 and 2434.
+- Joining, and no cutter, the same on 95c9af1a and the build, helper and
+  model alike (OBSERVED, over 15,600 generated texts): `shown_text` and
+  `Model.shownText` print a run of the credential on 273, all a hex `@`
+  entity in a URL-scheme layout (`News qqqqqq:zzzzzz&#x40<NUL>0a://cdn.test/x HD`),
+  and the notification body inherits those 273 and adds none;
+  `sanitize_input` and the label cleaning in 10-state.py, read through
+  `label_sink_text`, and the model's `sanitizeInput`, `sanitizeTyping` and
+  `typedText`, read through `labelSinkText`, on 780 (390 at side, 390 colon
+  side); `typedText` over U+2028 and U+2029 on 28 of 100. form-edit.mjs
+  445 does the same deletion and was not counted. These are typed or
+  displayed text, not stored by a cutter, and were not changed or filed
+  (open question 4).
+- `_fold_url`, inside `redact_urls`, deletes a control in a URL's scheme
+  and mark: open question 2's survivor turns on it.
+
+### The counts: the spec's sections 5 and 6, and J376 (OBSERVED by the proof part, 95c9af1a against the build)
+
+Design A's four corpora, every figure as the spec gives it:
+
+| corpus | texts | stored moved (seeded, unseeded) | leaks 95c9af1a -> build | moved unlike its ASCII twin |
+|---|---|---|---|---|
+| guide titles | 2,403 | 818 (810, 8) | 795 -> 200 | 0 |
+| guide descriptions | 3,640 | 165 (150, 15) | 180 -> 30 | 0 |
+| group lists | 546 | 169 (125, 44) | 104 -> 0 | 0 |
+| M3U attribute lines | 5,160 | 660 (360, 300) | 360 -> 0 | 0 |
+
+Design B's realistic corpus (seed 149, 20,000 texts each, none seeded
+with a credential):
+
+| cutter | changed | at twin parity | note |
+|---|---|---|---|
+| `clean_title` | 2,317 | 2,317 | separators: `<LF>` 867, `<TAB>` 303, CR LF 299, two LF 298, other 550 (the spec's 667 for LF does not sum) |
+| `clean_detail` 400 | 2,117 | 2,117 | 179 newly withheld |
+| `clean_detail` 48 | 2,307 | 2,287 | |
+| `cut_free_text` at half | 1,648 | 1,594 | |
+| `split_groups` | 356 | 356 | the spec says 375 |
+| `parse_attrs` | 505 | 505 | the spec says 485 |
+
+The judge's prototype gives the build's 356 and 505.
+
+- Gate exactness, all four prechecks forced open: 0 of 403,562 texts
+  unequal (134 s).
+- Twin parity (a text whose fold-spelled form leaks beyond its ASCII
+  twin): over the 2,396 folded multi-insert texts, 95c9af1a 41 for
+  `fold_space` and 10 for the cuts, the build 0; over the 97,418 folded
+  superset texts, 95c9af1a cuts 729, groups 717, `fold_space` 91, the
+  build cuts 79, groups 67, `fold_space` 0 (the groups and `fold_space`
+  figures as the spec's).
+- Section 6, tvg-ids (lines whose tvg-id status moves, or which both
+  trees refuse with a different stored value): the superset's bare form,
+  120,000 lines, 361 kept -> refused and 1,298 refused -> refused; its
+  quoted form 0; the multi-insert set (50,000) 0; design A's 5,160
+  attribute lines, 100 kept -> refused and 20 refused -> refused; design
+  B's 20,000 #EXTINF lines, 406 tvg-ids move (400 TAB-joined, 6
+  space-joined): 255 kept -> absent, 91 kept -> refused, 60 refused ->
+  absent (the spec says 396: 252, 95 and 49). The proof part's report
+  quotes 359, 1,157, 5 and 1 for the first lines under design A's
+  protocol, which counts distinct ids (INFERRED: A's set wraps each line
+  20 ways, and 100 and 20 are 20 x 5 and 20 x 1); open question 12.
+- J376: of design B's 20,000 #EXTINF lines, 1,075 store a different
+  channel (748 TAB-joined); on 248 of them only the secondary group list
+  moves, and on 827 the logo, group, tvg-id or title does (613
+  TAB-joined): group 667, title 437, tvg-id 346, logo 145. Of 216
+  generated retina-logo lines (`%40` and `&#64;`, TAB- and space-joined),
+  42 move, all TAB-joined: 18 lose the group, logo, title and tvg-id, 12
+  the tvg-id only, 6 the group, 6 the group, logo and title. An ASCII `@`
+  in the same place has done this since D-SINK-96 (J376: parity).
+
+### Cost (J369, J370, J375; OBSERVED)
+
+`parse_xmltv`, one channel, 400-character descriptions of the shape
+repeated, `nice -n 10`, best of 3 at 2 MiB and best of 2 at 4 MiB,
+a3f79424 (95c9af1a's helper) / the build, in seconds. The proof part,
+load 0.68 to 1.34 with the run itself:
+
+| shape | 2 MiB | 4 MiB |
+|---|---|---|
+| W0 `a<U+30CE>:b@ ` | 4.17 / 2.88 | 8.33 / 5.75 |
+| W1 W0 with one `<TAB>` first | 4.19 / 3.03 | 8.36 / 6.06 |
+| W2 W0 with a double space first | 4.18 / 2.98 | 8.40 / 5.98 |
+| W3 `a<U+30CE>:b@<TAB>` | 1.18 / 1.36 | |
+| W4 `a<U+FF1A>b@<TAB>` | 2.10 / 1.14 | |
+| W5 `a<U+FF1A>b%40c<TAB>` | 1.98 / 1.44 | |
+| W6 `&#58;q&#64;h<TAB>` | 1.02 / 1.17 | |
+| W7 `q%3Az<TAB>z%40h.test ` | 1.01 / 2.43 | 1.28 / 4.84 |
+| `a<U+FF1A>b@ ` | 2.11 / 1.99 | |
+| prose `The match: 19:00, 16:9, info@channel.test. ` | 0.32 / 0.24 | |
+
+The records part, load 0.36 to 0.46, the same harness:
+
+| shape | 2 MiB |
+|---|---|
+| W7 | 0.63 / 2.42 |
+| W7 with a space for its TAB, `q%3Az z%40h.test ` | 0.64 / 0.56 |
+| prose | 0.33 / 0.24 |
+| prose with a `<TAB>` for its last space | 0.51 / 0.56 |
+
+The proof part's W7 on a3f79424, 1.01, is above the code part's and the
+records part's 0.63 at lower load; read 0.63. J375's bound is met: the
+build's worst, 3.03 at 2 MiB and 6.06 at 4 MiB, is under a3f79424's worst
+(4.19 and 8.40), and W1 and W2 cost 1.05 and 1.04 x W0 at both sizes, so
+the fallback was not taken. Linear (x 2.00). At 64 MiB, INFERRED from the
+4 MiB figures, with no run: W1 about 97 s, a3f79424's worst about 134 s,
+W7 about 77 s, against the EPG watchdog's 180 s. The guide cost the build
+adds is W3, W6, the prose with a TAB and, most, W7, where a control turns
+the slices on and the fold-read credential is held; none exceeds
+a3f79424's worst (D-SINK-152's bracket).
+
+`parse_m3u`, 10,000 channels, in process, best of 3, interleaved twice,
+a3f79424 / the build (the proof part, load 0.94 to 1.11): the budget list
+0.463 / 0.465 s; D-PERF-13's S6 0.766 / 0.767 and S7 0.728 / 0.756;
+D-PERF-15's W1 (512-character group titles of `q%3Az<k>;z%40h.test `)
+0.792 / 3.352, W2 (group lists of `Sci<U+FF1A>Fi<k>;Kids<U+FF20>Home;`)
+1.594 / 4.657, W3 (bare fold-read tokens) 0.435 / 1.405, W4
+(600-character names of look-alike pairs) 1.433 / 1.734. The four are
+D-PERF-15's, skipped tests in `GroupTextPerformanceTest` with their
+numbers (J369). test_redaction_cost: 28 OK in 69.3 s.
+
+### Mutants
+
+Each ran on a scratch copy of bin/, sealed there, and was discarded; the
+worktree was never edited (the proof part). "Rows" are the `cutters` rows
+CuttersTest turns red; "corpus" counts the stored forms that differ from
+the build's over 310,734 texts (every third superset text, design A's
+four corpora and its rows, each wrapped six ways) for `fold_space`, cuts
+at 20 and at 17 with `;`, the group cutters and `parse_attrs` (design A's
+protocol).
+
+| mutant | tests red | rows | corpus |
+|---|---|---|---|
+| M1, `fold_space` | test_epg_fold's fixture tests, HeldEntityTest, RuleTest; CuttersTest's fold rows; the multi-insert tests, 11 among them | K1a-d, R1-R7 | 12,926 |
+| M1, the cut | tests 8, 9, 11; CuttersTest's cut rows | R9-R13, R15, R35-R37, R41-R48, R50 | 12,941 + 16,779 |
+| M1, `parse_attrs` | test_attr_grammar x3; CuttersTest's attrs; test 7 | R26 | 1,091 |
+| M1, the group cutters | test_group_split x3; CuttersTest's groups | G1, G5, R18-R23 | 21,889 |
+| M2 | all four CuttersTest row tests; epg x4; groups x3; attrs x3 | K1d, R4, R14, R15, R21, R30 | cut 811 + 852, groups 1,737, attrs 568, fold 357 |
+| A1 | tests 8, 9; CuttersTest's cut | R9, R10, R12, R13, R35-R37, R42-R44, R46, R47, R50 | 9,238 + 12,199 (spec 9,454 + 12,468) |
+| A2 | groups x3; CuttersTest's groups | G1, G5, R18, R19, R22, R23 | 16,476 (as the spec) |
+| A3 | as A2 | as A2 | 13,344 (as the spec) |
+| A4 | attrs x3; CuttersTest's attrs; test 7 | R26 | 391 (as the spec) |
+| A5 | epg x5, SliceTest among them; CuttersTest's fold | K1b, R1, R2, R4, R5 | 9,208 (spec 7,893) |
+| M3 a context-free fold in `fold_reading` | CuttersTest's cut and gate tests; epg RuleTest, SliceTest; test 8 | R43 | groups 20,360, fold 10,872, cut 10,575 + 5,973, attrs 461 |
+| M3b | as M3, with the group rows | R24, R39, R41-R43 | groups 21,074, fold 10,934 |
+| M3c | the four CuttersTest row tests, epg, groups, attrs | R24, R38-R43 | groups 21,074, fold 12,495 |
+| M4a | many | G1, G2, G5, K1a-d, R1-R3, R7, R9-R12, R14, R15, R18-R20, R22, R23, R26, R35, R36, R41-R43 | cut 12,941 + 13,263, fold 1,272, groups 289, attrs 156 |
+| M4b | many | G1, G2, G5, K1a-d, R1-R7, R18-R21, R23, R26 | cut 1,927 + 3,195, attrs 519, fold 467 |
+| M4c | many | G2, G5, K1a-d, R1-R7, R18-R23, R26 | groups 12,246, attrs 520 |
+| M4d | the gate test, MapTest and others | K1a-d, R2-R6 | groups 1,083, fold 708 |
+| M4e | test 5 only | none | groups 1,552, cut 805 + 1,254, attrs 36 |
+| M4f | none (the spec: corpus only) | none | cut 743 + 1,200, groups 1,502, attrs 59 |
+| M5 the group cutters' URL precheck made the narrow mark | none | none | groups 1,132; as a named fifth gate, the gate test finds 289 of its 300,064 jobs and 1,557 of 363,498 group lists (spec 38 of 363,499) |
+| G1 | epg x6, test 6 among them | none | fold 32,180 (as the spec) |
+| G2 | test 5 | none | groups 46, cut 37 (as the spec) |
+| G3 | test 5 | none | attrs 134 (as the spec) |
+| G4 | test 5, attrs x3 | R28 | attrs 94 (as the spec) |
+| G5 | none | none | groups 1,552 (as the spec) |
+| MK | test 8; CuttersTest's cut | R41-R43 | cut 497 + 575 |
+| MF1 to MF4, the far branch's | CuttersTest's cut (and its gate test for MF1) | MF1 R44-R46, R50; MF2 R46, R47; MF3 R51; MF4 R48 | 0 |
+| MJ1, `HELD_ENTITY_END` made `""` | epg x4, HeldEntityTest among them; CuttersTest's fold | K1a-d | fold 36 |
+| MJ2a | SliceTest, RuleTest, `test_every_fold_vector` | none | fold 2,930 |
+| MJ2b | as MJ2a | none | fold 290 |
+| MJ2 both | as MJ2a | none | fold 3,201 |
+| MJ2c, slices of the hot characters alone | 13 epg tests; CuttersTest's fold | K1a-d, R1-R3, R7 | fold 21,397 |
+| MJ3 the model's fold table without U+FF20 | node: 14 of 4,668 checks, J380's among them (two of the 14, D-REL-16's, from the copy having no git) | R3, R6, R20, R23, R28 and A2 newly differ at the model and show a run | |
+
+M3 applied to `free_text_fold` itself turns 10 test_free_text_fold tests
+red, with R8, R16, R24, R34, R38-R40 and R43. M2 leaves R31 green: its
+ASCII `:` and `@` already hold it (open question 8). J372 records M3 as
+masked by the prechecks; on the build it is not (open question 5). Every
+mutant goes red somewhere; M5, M4f and G5 only in the corpus, M4e only in
+test 5, MF1 to MF4 only in the rows (open questions 6 and 7).
+
+### The critique's sweeps, rebuilt (OBSERVED by the proof part)
+
+A leak is a run of `q` or `z` printed for the stored form that no run of
+the raw text's own printing holds. The critique's scripts were not kept;
+these were rebuilt from its description.
+
+| sweep | size | 95c9af1a | the build |
+|---|---|---|---|
+| `fold_space` over fold-read credentials | 25,830 shapes | 18,703 | 0 |
+| `fold_space`, a control at every index of a token | 97,568 | 44,968 | 0 |
+| `cut_free_text`, every limit, both separators | 1,533 texts, 156,314 cuts | 29,194 cuts over 764 texts | 0 |
+| the group cutters | 737 lists | 476 | 0 |
+| `parse_attrs` | 12,800 lines | 6,528 | 0 |
+
+Kept on purpose: K4's quoted class leaks on 360 of 400 lines on both trees
+(D-SINK-154, pinned by two rows); K8's 100 group lists and 100 attribute
+lines leak on 90 each on both trees, 95c9af1a printing the password on 89
+and the build on none (D-SINK-155: the user name's head only).
+
+### Floors, ids, journal
+
+- scripts/check.sh: `NODE_CHECKS_MIN` 4,667 -> 4,668, `PY_TESTS_MIN`
+  3,647 -> 3,669 (the code part, 4fe6b669), each with its dated line;
+  `QML_SPEC_MIN` stays 123, the count on the tree, given its dated line by
+  the records part. The gate's own counts are in the lane's return.
+- The scan of the push range for private ids prints 0 before every
+  commit of the round (each part ran it).
+- The crash journal (`MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1`) read
+  7 at the start and at the end of each part; no QML ran by hand.
+
+### Open questions (each the build lane's choice, pending the lead's call)
+
+1. **J380's scheme difference.** `Model.redactUrls` of the stored text
+   prints `[host withheld]` where the helper prints
+   `http://[host withheld]` on R4, R21, R30 and K1d, the mirrors' known
+   difference; the node check names exactly those rows and asserts each
+   differs by the scheme alone. Choice: named, not weakened further.
+2. **J374's colon-side survivor.** Outside the test's layouts, 30 of 2,880
+   URL-scheme-layout texts and 48 of 525 look-alike-entity texts still
+   print a run the raw reading withholds, e.g.
+   `News qqqqqq:zzzzzz&#xFF1A<NUL>1://cdn.test/x HD`: the raw reading
+   prints `News qqqqqq:[host withheld] HD`, the build stores
+   `...&#xFF1A;1://...`, which prints whole, because `_fold_url` deletes
+   the control in the raw text and reads `xFF1A1://` as one scheme. All lie
+   inside 95c9af1a's leak sets (300 and 84) and print the same run there.
+   Keeping the control, or writing `;` only after an entity of `/`, `:` or
+   `@`, reaches 0, and both leave a control in the stored text, which moves
+   the join to the display sinks. Choice: no change, no row.
+3. **J375's hot class holds the C1 controls.** J375 named
+   `_CONTROL_WS`'s characters but U+0020; `_fold_url` also deletes C1
+   controls in a URL's scheme and mark, and without them the class test is
+   red on 31 code points. Choice: one class with them.
+4. **The display and input sinks that join an entity to the next
+   character** (273, 780 and 28 above) predate the round and are no
+   cutter. Choice: reported, no id filed.
+5. **M3 is not masked by the prechecks**, against J372's record: on the
+   build it turns R43, CuttersTest's cut and gate tests, epg RuleTest and
+   SliceTest, and test 8 red. Choice: recorded as observed; J372's
+   wording is the lead's to settle.
+6. **M5 survives the suite.** Test 5 forces only the four gates in
+   `CUTTER_GATES`; a fifth gate is held only by the gate-equality
+   measurement. Choice: no test change; a new gate joins `CUTTER_GATES`.
+7. **Mutants one layer catches**: G5 and M4f the corpus only (as the spec
+   says), M4e test 5 only, MF1 to MF4 the rows R44 to R51 only. Choice: no
+   change.
+8. **M2 leaves R31 green**, which the spec lists red: R31's ASCII `:` and
+   `@` already hold it. Choice: recorded.
+9. **The attr-grammar reference and the helper disagree on one probe
+   line**, on 95c9af1a too and with no fold spelling: a narrow mark in a
+   value and a later URL reached through a CR. Choice: left as it is.
+10. **R33**, a scheme-less D-SINK-34 shape, is marked accepted under
+    D-SINK-34. Choice: so marked.
+11. **Spec figures that do not reproduce**: design B's `split_groups` 375
+    and `parse_attrs` 485 (356 and 505, as the judge's prototype gives),
+    its tvg-id moves 396 (406), `clean_title`'s 667 for LF (867), and test
+    8's 216 leaking cuts on 95c9af1a (232: one row of design B's shape list
+    differs). Choice: the records quote the build's figures.
+12. **Section 6's counts by definition**: the raw output counts lines
+    (361, 1,298, 100, 20), the proof part's report distinct ids (359,
+    1,157, 5, 1; INFERRED). J376's 827 and 1,075 are reconciled above.
+    Choice: both quoted with their definitions.
+13. **SliceTest's guide corpus** is the test's own seed-149 set
+    (`guide_texts(20000, 149)`), not design B's corpus, which lives outside
+    the repository; the design corpora were checked by hand, 0 of 26,043.
+    Choice: so.
+14. **CLAUDE.md is not edited.** A lane does not edit the project's
+    instruction file on an agent's message (the D-SINK-151 round's
+    precedent, its open question 11). The spec's record 8 replaces rule
+    5's sentence "The helper's parse-time cutters and fold_space read
+    ASCII alone (D-SINK-149)." with: "The helper's parse-time cutters and
+    fold_space ask the fold's reading too, mapped back, so they keep
+    together what it reads; past a cut's window it is asked by spelling
+    only (D-SINK-149, D-SINK-153; on dev, unreleased)." Choice: the lead
+    applies it.
+15. **The QML spec floor stays 123**: no spec case added. Choice: its
+    dated line says so.
+16. **Two cost shapes beyond the spec's** (W7 with a space for its TAB;
+    the prose with a TAB), measured by the records part to give J370's
+    "with and without a control". Choice: on D-SINK-152's row.
+
+### Checks run
+
+- The code part: the suites and every fast static guard of check.sh by
+  name before each code commit; node 4,668, python 3,669 (5 skipped).
+- The proof part: nine build modules green (test_free_text_fold 21,
+  test_epg_fold 26, test_cut_urls 42, test_url_marks 19, test_group_split
+  13, test_attr_grammar 33, test_channel_ids 43, test_parse_margin 18,
+  test_parse_fast_paths 12), test_redaction_cost 28; the mutants, sweeps,
+  corpora and cost above; a read of the whole diff against J360 to J382.
+- The records part: every shipped comment the spec's record 7 and the
+  calls name, read against the tree (all hold, no fix); 95c9af1a's
+  printed forms of the 64 rows; the two extra cost shapes; the defect
+  ledger; the full gate on the final tree, run after this section was committed (its rc and counts are in the lane's return to the lead).
