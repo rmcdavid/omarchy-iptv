@@ -409,7 +409,19 @@ fail=0
 # and 3 failed with test_legacyIdsDeletedOnLoadInV4 and test_hostGrammarInV4
 # (docs/QA-RESULTS.md, "D-SINK-151: a `t:` id read as the free-text fold
 # writes it (2026-12-22)").
-QML_SPEC_MIN=${QML_SPEC_MIN:-119}
+# 2026-12-22, the settle of the D-SINK-151 round's review (the lead's calls
+# J340 to J358): 119 -> 123, the count on the tree. test_tvgIdMemoInV4
+# (J341: 20,000 memo hits with 4,096 texts held within three times those
+# with 16, plus 20 ms; red on 3170121f's Map, 421 ms against 48),
+# test_freeTextFoldTimeInV4 (J342: the fold of 65,536 units under 500 ms;
+# red on 3170121f, 2,449 and 5,215 ms), test_freeTextFoldShortTextsInV4
+# (3,000 folds of 254 units under 2,500 ms a pass; red on the exec-only
+# fold, 5,461 and 1,644 ms) and test_freeTextFoldWalksInV4 (the fold's two
+# walks alike; red on ad63e1bd, which has no freeTextFoldWalk); 123
+# passed, 0 failed
+# (docs/QA-RESULTS.md, "The review of the D-SINK-151 round, settled
+# (2026-12-22)").
+QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
 # 2075 -> 2319 on 2026-10-12, D-SINK-19 round 10 (R20f): the chain's own
@@ -1220,7 +1232,15 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-119}
 # model, the third absent there (docs/QA-RESULTS.md, "D-SINK-151: a `t:`
 # id read as the free-text fold writes it (2026-12-22)"). 4664 checks, 0
 # failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4664}
+# 4664 -> 4666 on 2026-12-22 (the settle of the D-SINK-151 round's review,
+# the lead's calls J340 to J358), re-levelled to the count on the tree:
+# J340 and J341's check of the memo's null prototype and of the names an
+# object inherits, integer-like keys and lone surrogates against the
+# memo-off answer (red on 3170121f, which has no tvgIdMemoRenew), and
+# J342's check that the fold's two walks agree (red on three walk mutants)
+# (docs/QA-RESULTS.md, "The review of the D-SINK-151 round, settled
+# (2026-12-22)"). 4666 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4666}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2198,6 +2218,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4664}
 # helper, 905 refused for 14,681); the spec's other new test folded into
 # IdTest (J329) (docs/QA-RESULTS.md, "D-SINK-151: a `t:` id read as the
 # free-text fold writes it (2026-12-22)").
+# 2026-12-22, the settle of the D-SINK-151 round's review (J340 to J358):
+# the floor stays 3647, the count on the tree. J355's `whySince` check is
+# an assertion inside IdTest, not a new test (red on 3170121f's fixture,
+# which has no `whySince`) (docs/QA-RESULTS.md, "The review of the
+# D-SINK-151 round, settled (2026-12-22)").
 PY_TESTS_MIN=${PY_TESTS_MIN:-3647}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
