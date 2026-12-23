@@ -510,8 +510,8 @@ function withMigrationPending(state, pending) {
 // whose id only the fold's reading refuses until that cache is refetched
 // (the active source's at the next start, each other's at its swap): a
 // favorite or a record made on it then is deleted at the next load,
-// silently. Otherwise the guide never named such an id and the user could
-// not remove it.
+// silently, and that star is lost. Otherwise the guide never named such an
+// id and the user could not remove it, so nothing else reachable is lost.
 //
 // tvgIdRefused is the helper's tvg_id_refused: tvgIdReadingRefused asked of
 // the tvg-id as written and, where freeTextFold changes it, of the fold's

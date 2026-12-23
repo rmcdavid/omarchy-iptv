@@ -129,10 +129,10 @@ def normalize_saved_search(entry: Any) -> dict[str, Any] | None:
 # DESTINATION_RULES 7 can still list a row whose id only the fold's reading
 # refuses until that cache is refetched (the active source's at the next
 # start, each other's at its swap): a favorite or a record made on it then
-# is deleted at the next load, silently. Otherwise the guide never named
-# such an id and the user could not remove it; nothing reachable is lost.
-# The file loses it at the next save, which every state verb that writes
-# makes.
+# is deleted at the next load, silently, and that star is lost. Otherwise
+# the guide never named such an id and the user could not remove it, so
+# nothing else reachable is lost. The file loses it at the next save, which
+# every state verb that writes makes.
 def normalize_played(entry: Any) -> dict[str, Any] | None:
     # D-STATE-6: an id is a string or the record is none, and a name is a
     # string or empty (stored_text), as Model.loadedPlayedRecord reads them.

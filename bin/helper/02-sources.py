@@ -3661,11 +3661,12 @@ def make_channel(attrs: dict[str, str], title: str, url: str, extgrp: str,
     # D-SINK-95 and D-SINK-96 (2026-11-11): so is a tvg-id holding a mark the
     # redactors' reading finds (url_mark_any), or a `:` with an `@` after it,
     # the token a redactor withholds; kept, the id would carry it raw.
-    # D-SINK-151 (the owner's decision of 2026-12-22): and one whose
-    # free-text fold's reading (free_text_fold: its escaped and look-alike
-    # `/`, `:` and `@` decoded once, in their contexts) holds either, so
-    # `qqqqqq%3Azzzzzz%40cdn.test` and `http%3A%2F%2F...` are refused as
-    # their plain spellings are, and lose the guide as they do.
+    # D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+    # recommendation): and one whose free-text fold's reading
+    # (free_text_fold: its escaped and look-alike `/`, `:` and `@` decoded
+    # once, in their contexts) holds either, so `qqqqqq%3Azzzzzz%40cdn.test`
+    # and `http%3A%2F%2F...` are refused as their plain spellings are, and
+    # lose the guide as they do.
     if tvg_id_refused(tvg_id):
         tvg_id = ""
     tvg_name = cut_text(attrs.get("tvg-name", "").strip(), M3U_MAX_NAME, "tvgName", bounds)

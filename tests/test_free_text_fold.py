@@ -303,15 +303,16 @@ class SupersetTest(unittest.TestCase):
         self.assertEqual(bad[:6], [])
 
     def test_the_tvg_id_rule_over_the_superset(self):
-        """D-SINK-151 (the owner's decision of 2026-12-22, J329): a `t:` id's
-        credential test (tvg_id_refused) asks the tvg-id as written and as
-        free_text_fold writes it. Over these texts the withheld-ids
-        fixture's `superset` holds how many it refuses, and how many the
-        reading as written alone (_tvg_id_reading_refused) refuses, each
-        with the sum mod 2147483647 of their 0-based indices; its
-        `supersetSha256` is this fixture's sha256, so a moved superset reads
-        as one, not as a moved rule. A later fold change that moves these
-        counts deletes stored ids on load (J338)."""
+        """D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+        recommendation, J329): a `t:` id's credential test (tvg_id_refused)
+        asks the tvg-id as written and as free_text_fold writes it. Over
+        these texts the withheld-ids fixture's `superset` holds how many it
+        refuses, and how many the reading as written alone
+        (_tvg_id_reading_refused) refuses, each with the sum mod 2147483647
+        of their 0-based indices; its `supersetSha256` is this fixture's
+        sha256, so a moved superset reads as one, not as a moved rule. A
+        later fold change that moves these counts deletes stored ids on load
+        (J338)."""
         sup = IDS["superset"]
         self.assertEqual((sup["from"], sup["supersetSha256"]), ("free-text-fold.json", FIXTURE["superset"]["sha256"]))
 
