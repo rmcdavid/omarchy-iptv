@@ -197,7 +197,7 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_whole(self):
         # A shrunken fixture goes red: the credential shapes, the ordinary
         # texts and the stated costs are all there.
-        self.assertGreaterEqual(len(CASES), 52)
+        self.assertGreaterEqual(len(CASES), 53)
         self.assertGreaterEqual(len([c for c in CASES if leaked(c["text"])]), 29)
         self.assertGreaterEqual(len([c for c in CASES if len(c["groups"]) > 1]), 22)
         self.assertEqual([c["accepted"] for c in CASES if "accepted" in c], ["D-SINK-155"])

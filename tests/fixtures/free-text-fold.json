@@ -3747,6 +3747,20 @@
     "twin": true
    },
    {
+    "row": "R52",
+    "cutter": "cut",
+    "why": "J389: a cut inside the last of three entities, the fold reading `/qq@<U+4E3F>:@`, keeps nothing; a kept-prefix map one short (the build's M4f) kept the `qq`",
+    "text": "%2Fqq&#0064;\u4e3f&#x3a&#0064;",
+    "args": [
+     20
+    ],
+    "py": {
+     "stored": "",
+     "printed": ""
+    },
+    "twin": false
+   },
+   {
     "row": "Ea1k1",
     "cutter": "cut",
     "why": "J397: an at sign spelled `%40`, its first code point 1 before the window's end",

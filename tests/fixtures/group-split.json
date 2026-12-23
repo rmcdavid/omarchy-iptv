@@ -398,6 +398,13 @@
       ]
     },
     {
+      "why": "D-SINK-149, J389: an at sign spelled `&commat;` after a colon is one group, its `;` the entity's own; a run's slice taken one late (the build's G5) split it there and printed the host",
+      "text": ":&commat;httpsqqcdn.test",
+      "groups": [
+        ":&commat;httpsqqcdn.test"
+      ]
+    },
+    {
       "why": "D-SINK-155 (accepted): a `;` in the user name of a credential in a group list separates, ASCII and fold alike; the group `qq` is the user name's head, and no group prints the password",
       "text": "Movies;qq;qq:zz;zz@cdn.test",
       "groups": [

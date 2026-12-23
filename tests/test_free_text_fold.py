@@ -421,8 +421,9 @@ class CuttersTest(unittest.TestCase):
         # each k from 1 to its length, and each stores `News`, as its ASCII
         # twin does. On 86f1fec7's helper 21 of them failed: the at rows kept
         # the user name and the password's head, the colon rows the user
-        # name's head.
-        self.held("cut", 219)
+        # name's head. J389: R52 is the build's M4f (a kept-prefix map one
+        # short), which only its corpus caught: there it keeps the `qq`.
+        self.held("cut", 220)
 
     def test_group_rows(self):
         self.held("groups", 13)
