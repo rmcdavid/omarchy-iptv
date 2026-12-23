@@ -3719,6 +3719,27 @@ TestCase {
     compare(State.TVG_ID_MEMO.count, odd.length)
   }
 
+  // The lead's call J342 under the owner's standing authority of 2026-11-09
+  // (the settle of the D-SINK-151 round's review): Model.freeTextFold
+  // folded through replace() with a function argument, which this engine
+  // runs in time super-linear in the matches, 2.0 to 3.3 s for a text of
+  // 65,536 code units where node took 7 to 10 ms; a tvg-id past the memo's
+  // 512 units reaches it at every parseState. It is an exec loop now, and
+  // the fold of 65,536 units, with an escape in every third unit or a
+  // look-alike in every second, takes under 500 ms here.
+  function test_freeTextFoldTimeInV4() {
+    var S = String.fromCharCode
+    var esc = "%3A".repeat(21846).slice(0, 65536), alike = ("a" + S(0xff1a)).repeat(32768)
+    var t0 = Date.now()
+    var a = Model.freeTextFold(esc)
+    var t1 = Date.now()
+    var b = Model.freeTextFold(alike)
+    var t2 = Date.now()
+    compare([a.folded === ":".repeat(21845) + "%", a.edits.length, b.folded === "a:".repeat(32767) + "a" + S(0xff1a), b.edits.length],
+            [true, 21845, true, 0])
+    verify(t1 - t0 < 500 && t2 - t1 < 500, "the fold of 65,536 code units took " + (t1 - t0) + " and " + (t2 - t1) + " ms")
+  }
+
   // D-SINK-112 (the review of round 5's build, 2026-11-17): the guide's column
   // test re-evaluates on every open and every keystroke, and since D-SINK-112
   // it read each row's logo in full, the source validator included: a list of
