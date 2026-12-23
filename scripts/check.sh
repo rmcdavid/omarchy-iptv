@@ -425,6 +425,11 @@ fail=0
 # floor stays 123, the count on the tree; the round adds no spec case and
 # changes no model code beyond a comment (docs/QA-RESULTS.md, "D-SINK-149:
 # the cutters ask the fold (2026-12-23)").
+# 2026-12-23, the settle of the D-SINK-149 round's review (the lead's
+# calls J383 to J399 and J401 to J412): the floor stays 123, the count on
+# the tree; the settle adds no spec case and changes no model code
+# (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
+# (2026-12-23)").
 QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
@@ -1256,6 +1261,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # printed URL's scheme on the four rows it names, and that Model.sinkText
 # shows no run of the credential the helper's printed form does not (red
 # over a3f79424's stored texts on 48 rows). 4668 checks, 0 failures.
+# 2026-12-23, the settle of the D-SINK-149 round's review (the lead's
+# calls J383 to J399 and J401 to J412): the floor stays 4668, the count on
+# the tree. J380's check now reads 260 rows, J397's 195 cut rows and
+# J389's R52 among them, a count inside that one check, not a new check
+# (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
+# (2026-12-23)").
 NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4668}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
@@ -2250,8 +2261,20 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4668}
 # in test_playlist. Red on a3f79424, each, but the four skipped and five
 # green there by design: the two that state a premise (the fast exit's, the
 # space-run fold's) and the three that hold rows apart, which pin what the
-# round leaves as it is. 3669 tests, OK (skipped=5).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3669}
+# round leaves as it is. 3669 tests, OK (skipped=5). [The settle of the
+# round's review, J410: six are green there by design, the sixth
+# CuttersTest.test_the_rows_are_whole, which reads the fixture alone.]
+# 3669 -> 3672 on 2026-12-23 (the settle of the D-SINK-149 round's review,
+# the lead's calls J383 to J399 and J401 to J412), re-levelled to the
+# count on the tree: J396's split-point axis of the held-entity sweep
+# (test_epg_fold, red on 86f1fec7's helper, 2,496 of 113,040 texts),
+# J401's folded group text cut (test_group_split, red on the M1-cut
+# mutant, which cuts none of its 3,705 texts shorter) and J402's guide
+# rules number (test_epg_fold's GuideRulesTest, red with GUIDE_RULES 2)
+# (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
+# (2026-12-23)"). 3672 tests by the loader's count; the gate's run is in
+# the lane's return.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3672}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
