@@ -1071,6 +1071,33 @@ class, its contexts and what it leaves printed (D-SINK-150) are in
 `ARCHITECTURE-SOURCES.md` 3.1, and `tests/fixtures/free-text-fold.json`
 holds both mirrors and, every row since the settle (J305, through a
 generated script), Qt's engine to it.]**
+**[2026-12-23, D-SINK-149 (on dev, unreleased; the lead's calls J360 to
+J382 under the owner's standing authority of 2026-11-09): the helper's
+parse-time cutters ask the free-text fold's reading too. `fold_space`,
+`cut_free_text`, `group_split_protects`, `group_parts` and `parse_attrs`
+each ask the fold's reading (`fold_reading`) the question they ask the
+text as written, map the answer back through the fold's edits and keep the
+union, or the earlier cut, so a credential or a URL whose `:`, `@` or `//`
+is spelled in an escape or a look-alike the fold reads is not folded at a
+TAB or a line break, cut or split before a redactor reads it, as one
+written in ASCII is not since D-SINK-75, D-SINK-79, D-SINK-95 and
+D-SINK-96; the text's own reading is never replaced. Each cutter asks the
+fold behind prechecks that are supersets of where it can change an answer
+(`free_text_may_add`, `may_hold_mark`, `fold_slash_in`, `fold_at_after`),
+held exact by a test that forces them open. `fold_space` returns a
+printable text with no double space as it is, and asks the readings only
+of the slices around a control or a whitespace character but U+0020,
+exactly as over the whole text (J375); inside a span it holds, a control
+it would delete that ends a numeric entity with no `;` is written as `;`,
+so the entity never runs into the next character (J374). Past a cut's
+window the fold is asked by spelling only, never by a fold of the tail
+(D-SINK-153). `GUIDE_RULES` 3 refetches a guide window written before it
+once, and `DESTINATION_RULES` 7 carries a channels cache's refetch with
+D-SINK-151. The costs (a group list written straight after a fold-read
+token, a channel whose tvg-id the fold reads whole, a TAB-joined line
+whose value holds an ASCII colon and a later encoded at sign) and what
+stays as it was (D-SINK-34's space, D-SINK-154, D-SINK-155) are on
+D-SINK-149's row in `STATUS.md`.]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is

@@ -1757,7 +1757,13 @@ and are not changed (J271, J279).
      delete what it refuses, so a later change to this fold that moves the
      withheld-ids fixture's superset counts deletes stored ids and waits
      for the owner's word (J338); tests/fixtures/withheld-ids.json holds
-     those counts in Python, node and Qt's engine.]
+     those counts in Python, node and Qt's engine.] [2026-12-23,
+     D-SINK-149 (on dev, unreleased; the lead's calls J360 to J382 under
+     the owner's standing authority of 2026-11-09): and the parse-time
+     cutters and `fold_space` ask this reading too, mapped back, so they
+     keep together what it reads; past a cut's window it is asked by
+     spelling only (D-SINK-153). So a change to this fold also moves
+     stored names, groups and tvg-ids, and with them channel ids.]
    - **Held by** `tests/fixtures/free-text-fold.json`, one fixture for both
      mirrors and, through `tests/fixtures/free-text-fold.js`, which
      `scripts/gen-free-text-cases.mjs` writes from it, for Qt's engine, every
