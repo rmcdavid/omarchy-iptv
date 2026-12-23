@@ -73,6 +73,12 @@ REVIEWED = [
      "linear: matched at one start only; one negated class run, after a bare value FILLER ended, over "
      "_MARK_REACH's run and the characters an escape is spelled with (_FOLD_MARK_REACH, parse_attrs, "
      "D-SINK-149)"),
+    (r"[\x00-\x1f\x7f-\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]", "provider",
+     "linear: one character class, searched from the end of the last slice, so each character is "
+     "scanned once (_FOLD_HOT, _fold_hot_segments, J375)"),
+    (r"(?<=[^\s\x00-\x1f\x7f]) ", "provider",
+     "linear: a literal space behind a one-character lookbehind class, searched forward from a hot "
+     "character to the slice's end, which the next search starts after (_FOLD_CUT, J375)"),
     (r"[A-Z0-9_]{1,64}", "provider",
      "linear: fullmatch of one bounded class run over the TLS error's reason attribute, which is "
      "OpenSSL's token (_SSL_REASON, D-SINK-93)"),

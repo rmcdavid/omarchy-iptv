@@ -509,6 +509,101 @@ class HeldEntityTest(unittest.TestCase):
                          {"@": (0, []), ":": (0, []), "/": (0, [])})
 
 
+# J375's guide corpus: titles a guide carries, with the look-alikes, escapes
+# and entities the free-text fold reads, joined by the separators a guide
+# writes between them (seed 149, after the design round's realistic corpus).
+FW, FAT, NO, ISP = chr(0xff1a), chr(0xff20), chr(0x30ce), chr(0x3000)
+GUIDE_TITLES = [
+    "Part 1: The Return", "Part 1" + FW + " The Return", "News at 19" + FW + "00", "Film in 16:9",
+    "Contact: info@channel.test", "Contact" + FW + "info" + FAT + "channel.test", "Follow " + FAT + "channeltv",
+    "www.channel.test/show", "Tom &amp; Jerry", "50% off", "Ratio 4:3", "Time 19:00-20:00",
+    chr(0x7b2c) + "1" + chr(0x8a71) + FW + chr(0x5e30) + chr(0x9084), "NHK" + chr(0x306e) + NO + chr(0x30ea) + NO,
+    "ABC" + NO + chr(0x30c9) + chr(0x30e9) + chr(0x30de), "Web" + FW + "www.channel.test",
+    "Mail" + FW + "info" + FAT + "channel.test", "Score 2" + FW + "1 " + FAT + "Wembley", "Live" + FAT + "Home",
+    "http://www.channel.test/programme?id=1", "See https://channel.test/a?b=c for more", "Item%3Aone", "a%2Fb",
+    "50%40off", "&#39;Allo &#39;Allo!", "Kick-off 19&#58;45", "Mail us: info&#64;channel.test", "Talk\\/Show",
+    "qqqqqq%3Azzzzzz%40cdn.test", "qqqqqq" + FW + "zzzzzz@cdn.test", "qqqqqq&#58zzzzzz&#64cdn.test",
+    "http%3A%2F%2Fqqqqqq:zzzzzz@cdn.test/live/1.ts", "http" + chr(0x9b) + "://cdn.test/live/qqqqqq/zzzzzz/1.ts",
+]
+GUIDE_SEPS = [" ", " ", "\n", "\r\n", "\t", ISP, NB, "", "\n\n", " \n", "  ", " " + chr(0x9b), "\x7f", chr(0x85)]
+
+
+def guide_texts(count, seed):
+    rng = random.Random(seed)
+    return [rng.choice(GUIDE_SEPS).join(rng.choice(GUIDE_TITLES) for _ in range(rng.randint(1, 4)))
+            for _ in range(count)]
+
+
+def w_shapes():
+    """The critique's guide cost shapes (W0-W7), as 400-character
+    descriptions, with a TAB or a double space first, in the middle and
+    last."""
+    units = ["a" + NO + ":b@ ", "a" + NO + ":b@\t", "a" + FW + "b@\t", "a" + FW + "b%40c\t", "&#58;q&#64;h\t",
+             "q%3Az\tz%40h.test "]
+    out = []
+    for u in units:
+        body = (u * (400 // len(u) + 1))[:400]
+        out += [body, "\t" + body[1:], "  " + body[2:], body[:200] + "\t" + body[201:], body[:-1] + "\t"]
+    return out
+
+
+def edge_shapes():
+    """A look-alike, an entity with no `;`, an escape, a slash letter, a
+    delimiter and a control at a U+0020-free stretch's first and last place,
+    before and after a control or a run of spaces, around a credential, a
+    URL with a C1 control in its scheme and a fold-only credential."""
+    pieces = [FW, FAT, NO, chr(0x2215), "&#64", "&#x3a", "&#47", "%3A", "%40", "%2F", "&commat;", "\\/", ":", "@",
+              "//", "http://", CSI, NEL, DEL, "\t", "\n", NB, LS, "\x00"]
+    seps = [" ", "  ", " \t", "\t ", "\n", " " + CSI, CSI + " ", ""]
+    cores = ["qqqqqq:zzzzzz@cdn.test", "qqqqqq%3Azzzzzz%40cdn.test", "http://qqqqqq:zz@cdn.test/x",
+             "http" + CSI + "://cdn.test/live/qqqqqq/zzzzzz/1.ts", "qqqqqq&#58zzzzzz&#64cdn.test", "a" + NO + ":b@",
+             "x", ""]
+    out = []
+    for c in cores:
+        for p in pieces:
+            for s1 in seps:
+                for s2 in seps:
+                    out += ["News" + s1 + p + c + s2 + "HD", "News" + s1 + c + p + s2 + "HD", p + s1 + c + s2 + p]
+    return out
+
+
+class SliceTest(unittest.TestCase):
+    """J375 (the lead's call under the owner's standing authority of
+    2026-11-09): fold_space asks the readings only of the slices around the
+    characters it can store as others (_fold_hot_segments), and folds the
+    rest with _CONTROL_WS alone. One control or a double space had turned
+    the fast exit off for a whole text, and the fold's reading then doubled
+    the cost of a guide's worst shape (the critique's W1, 1.27 times base).
+    The slices are held to the whole-text form (_fold_space_whole) here,
+    exactly; the call named _CONTROL_WS's characters but U+0020, and a C1
+    control in a URL's scheme or mark is the other place the readings
+    change the stored text (without it the class test is red on 31 code
+    points and the sets below on 2,026 texts; with each slice started or
+    ended at its U+0020-free stretch, which splits a run of _CONTROL_WS,
+    9,409 and 9,571)."""
+
+    def test_the_hot_class_is_where_the_readings_change_the_text(self):
+        for cp in range(0x110000):
+            if 0xd800 <= cp <= 0xdfff:
+                continue
+            c = chr(cp)
+            want = c != " " and (helper._CONTROL_WS.match(c) is not None or 0x80 <= cp <= 0x9f)
+            self.assertEqual(helper._FOLD_HOT.match(c) is not None, want, "U+%04X" % cp)
+
+    def test_the_slices_fold_as_the_whole_text(self):
+        import test_free_text_fold
+        import test_url_marks
+        sets = {"superset": test_free_text_fold.superset_texts(), "multi": test_url_marks.multi_inputs(50000, 2026),
+                "guide": guide_texts(20000, 149), "held entities": [t for _, t in held_entity_texts()],
+                "W0-W7": w_shapes(), "edges": edge_shapes()}
+        counts = {}
+        for name, texts in sets.items():
+            bad = [t for t in texts if helper.fold_space(t) != helper._fold_space_whole(t)]
+            counts[name] = (len(bad), [ascii(t) for t in bad[:2]])
+        self.assertEqual(counts, {name: (0, []) for name in sets})
+        self.assertGreater(sum(len(t) for t in sets.values()), 450000)
+
+
 class RecordTest(unittest.TestCase):
     """The guide's records separate fields with NUL and U+001F and records
     with DEL, and json.dumps escapes none of DEL: so no cleaned text may hold

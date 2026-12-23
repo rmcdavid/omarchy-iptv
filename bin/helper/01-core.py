@@ -2329,20 +2329,124 @@ def fold_space(text: str) -> str:
     `http:<LF>//user:pw@host` being redacted, where the raw text and the
     old fold printed it whole.
 
-    Linear: the reading is read once (UrlReading), the credentials once
-    over its URLs, the fold's reading once, and the subs read each piece
-    once. A printable text with no double space is returned as it is, first:
-    Python's isprintable is False for every whitespace character but U+0020
-    and for every control, so the only run _CONTROL_WS can match there is a
-    single U+0020, which it folds to itself, and the answer is exact. A text
-    that redact_urls cannot change on either reading (redaction_may_change,
-    the superset of redaction_can_change the fold's reading adds to), or
-    that is printable ASCII -- where a URL's run and a token hold nothing
-    the plain fold touches but the space that ends them -- takes the plain
-    fold, which is every programme title without a URL.
+    Linear, and the readings are asked only where they can change the text
+    (J375, the lead's call under the owner's standing authority of
+    2026-11-09). A printable text with no double space is returned as it
+    is, first: Python's isprintable is False for every whitespace character
+    but U+0020 and for every control, so the only run _CONTROL_WS can match
+    there is a single U+0020, which it folds to itself, and the answer is
+    exact. Otherwise the readings store a character as another only at a
+    hot one (_FOLD_HOT: _CONTROL_WS's but U+0020, and the C1 controls,
+    which _fold_url deletes from a URL's scheme and mark where _fold_held
+    keeps them), and no URL, credential token or context of either reading
+    crosses a U+0020, so they are asked only of the slices around the hot
+    characters (_fold_hot_segments), each cut where nothing they read
+    crosses, and the rest takes the plain fold (_fold_cold): a description
+    with one line break pays for the readings over the words beside it,
+    not over the whole text. The EPG fold suite (dev branch) holds the
+    slices to the whole-text form (_fold_space_whole) over the superset,
+    the multi-insert texts, a guide corpus, the held-entity sweep, the
+    critique's cost shapes and generated edges. In a slice the reading is
+    read once (UrlReading), the credentials once over its URLs, the fold's
+    reading once, and the subs read each piece once; a slice that
+    redact_urls cannot change on either reading (redaction_may_change, the
+    superset of redaction_can_change the fold's reading adds to), or that
+    is printable ASCII -- where a URL's run and a token hold nothing the
+    plain fold touches but the space that ends them -- takes the plain
+    fold.
     """
     if text.isprintable() and "  " not in text:
         return text
+    out: list[str] = []
+    pos = 0
+    for a, b in _fold_hot_segments(text):
+        out.append(_fold_cold(text[pos:a]))
+        out.append(_fold_space_whole(text[a:b]))
+        pos = b
+    out.append(_fold_cold(text[pos:]))
+    return "".join(out)
+
+
+def _fold_cold(text: str) -> str:
+    """fold_space between its hot segments (J375), where the only run of
+    _CONTROL_WS is a run of U+0020: one space for each run, and the text as
+    it is where it holds no double space."""
+    return text if "  " not in text else _CONTROL_WS.sub(" ", text)
+
+
+# J375 (the lead's call under the owner's standing authority of 2026-11-09):
+# the characters fold_space can store as other characters (_fold_hot_segments)
+# -- _CONTROL_WS's but U+0020 (C0, DEL and what str.isspace takes), and the C1
+# controls, which _fold_url deletes from a URL's scheme and mark where
+# _fold_held keeps them -- as one class, which the engine scans faster than
+# a union (the EPG fold suite, dev branch, holds it to str.isspace over every
+# code point); and the cut points a segment may end at, a U+0020 after a
+# character _CONTROL_WS does not match.
+_FOLD_HOT = re.compile(r"[\x00-\x1f\x7f-\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]")
+_FOLD_CUT = re.compile(r"(?<=[^\s\x00-\x1f\x7f]) ")
+# Two hot segments closer than this are folded as one, which is exact (the
+# segments are cut where nothing a reading reads crosses) and keeps a text
+# with a control in every few words to a handful of calls.
+FOLD_SEGMENT_GAP = 256
+
+
+def _fold_hot_segments(text: str) -> list[tuple[int, int]]:
+    """J375: the slices [a, b) of `text` fold_space folds with the readings
+    (_fold_space_whole), in order; every other character is folded by
+    _CONTROL_WS alone, which leaves it as it is but for a run of U+0020.
+    Each slice holds every hot character (_FOLD_HOT) and starts and ends at
+    a cut point: 0, len(text), or a U+0020 after a character _CONTROL_WS
+    does not match (the end), or the first character of a run of U+0020
+    that one follows, or the first character after a run that is no
+    _CONTROL_WS character (the start). So no run of _CONTROL_WS crosses a
+    cut, nor a URL or a credential token of either reading, which never
+    crosses a U+0020 (D-SINK-34's class), nor a context the free-text fold
+    asks, which reads a U+0020 and the text's edge alike (`!` to `~`, an
+    ASCII letter or digit, `_ALIKE_RUN_BREAK`, an entity's next digit). The
+    first hot character at or after the last slice's end has no hot
+    character before it there, so the run of U+0020 before its stretch is
+    all spaces, and its start is a cut. The search for the next hot
+    character starts at the last slice's end, so each character is scanned
+    once."""
+    out: list[tuple[int, int]] = []
+    n = len(text)
+    floor = 0
+    while floor < n:
+        hot = _FOLD_HOT.search(text, floor)
+        if hot is None:
+            break
+        t = hot.start()
+        cut = _FOLD_CUT.search(text, t + 1)
+        b = n if cut is None else cut.start()
+        # The start is asked only where the slice may stand alone: one
+        # closer than FOLD_SEGMENT_GAP to the last joins it whatever its
+        # start, which is at or before t.
+        if out and t - floor < FOLD_SEGMENT_GAP:
+            out[-1] = (out[-1][0], b)
+            floor = b
+            continue
+        space = text.rfind(" ", floor, t)
+        if space < 0:
+            a = floor
+        elif _CONTROL_WS.match(text, space + 1) is None:
+            a = space + 1
+        else:
+            a = floor + len(text[floor:space + 1].rstrip(" "))
+        if out and a - floor < FOLD_SEGMENT_GAP:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+        floor = b
+    return out
+
+
+def _fold_space_whole(text: str) -> str:
+    """fold_space's readings over the whole of `text` (J360): the held
+    spans are the union of the text's credentials and the fold's
+    (_held_union), each folded by _fold_held, every URL no span holds by
+    _fold_url, and the rest by _CONTROL_WS. fold_space asks it of each hot
+    segment (J375); over a whole text it is the form that slicing is held
+    to, exactly."""
     if not redaction_may_change(text) or (text.isascii() and text.isprintable()):
         return _CONTROL_WS.sub(" ", text)
     reading = UrlReading(text, 0, False, True)
