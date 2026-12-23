@@ -280,11 +280,13 @@ class IdTest(unittest.TestCase):
         self.assertEqual(helper.ID_WITHHELD, IDS["token"])
 
     def test_each_id_is_withheld_or_kept_as_the_fixture_says(self):
-        """And D-SINK-151 (the owner's decision of 2026-12-22, J329): the
-        fixture's `foldOnly` withheld rows are kept by the reading as written
-        (_tvg_id_reading_refused) and withheld only through the free-text
-        fold's reading; each row `why` names is one of the fixture's, and
-        each fold-only row has its reason there."""
+        """And D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+        recommendation, J329): the fixture's `foldOnly` withheld rows are
+        kept by the reading as written (_tvg_id_reading_refused) and withheld
+        only through the free-text fold's reading; each row `why` names is
+        one of the fixture's, and each fold-only row has its reason there.
+        J355 (2026-12-22): so does every row at or past `whySince`, the rows
+        the fixture did not hold before D-SINK-151, kept or withheld."""
         wrong = [i for i in IDS["withheld"] if not helper.channel_id_withheld(i)]
         wrong += [i for i in IDS["kept"] if helper.channel_id_withheld(i)]
         self.assertEqual([ascii(i) for i in wrong], [])
@@ -293,6 +295,9 @@ class IdTest(unittest.TestCase):
         self.assertEqual([ascii(i) for i in fold_only if not helper.tvg_id_refused(i[2:])], [])
         self.assertEqual([ascii(i) for i in fold_only if i not in IDS["why"]], [])
         self.assertEqual([ascii(i) for i in IDS["why"] if i not in IDS["withheld"] + IDS["kept"]], [])
+        since = IDS["whySince"]
+        added = IDS["withheld"][since["withheld"]:] + IDS["kept"][since["kept"]:]
+        self.assertEqual((since, [ascii(i) for i in added if i not in IDS["why"]]), ({"withheld": 11, "kept": 15}, []))
 
     def test_the_parse_reads_the_same_tvg_ids_as_absent(self):
         """The one rule: a tvg-id the parse refuses is exactly a `t:` tail
