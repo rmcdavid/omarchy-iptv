@@ -1245,7 +1245,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # the fold's walk predicate on each side of its bound (red with the bound
 # at 256 and below 4,096) (docs/QA-RESULTS.md, "The settle's verify,
 # settled (J359)"). 4667 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4667}
+# 4667 -> 4668 on 2026-12-23 (the D-SINK-149 round, the lead's calls J360
+# to J382), re-levelled to the count on the tree: J380's check that what
+# each parse-time cutter stores (tests/fixtures/free-text-fold.json's
+# `cutters`) reads at Model.redactUrls as the helper prints it, but for a
+# printed URL's scheme on the four rows it names, and that Model.sinkText
+# shows no run of the credential the helper's printed form does not (red
+# over a3f79424's stored texts on 48 rows). 4668 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4668}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2228,7 +2235,19 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4667}
 # an assertion inside IdTest, not a new test (red on 3170121f's fixture,
 # which has no `whySince`) (docs/QA-RESULTS.md, "The review of the
 # D-SINK-151 round, settled (2026-12-22)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3647}
+# 3647 -> 3669 on 2026-12-23 (the D-SINK-149 round, the lead's calls J360
+# to J382), re-levelled to the count on the tree: J374's held-entity sweep
+# and J375's two slice tests (tests/test_epg_fold.py), the row D-SINK-150
+# holds apart there and the fast exit's premise; the rows held apart in
+# test_group_split and test_attr_grammar; CuttersTest's six
+# (test_free_text_fold), the space-run fold beside them, FoldCutTest's two
+# (test_cut_urls), the tvg-id the fold reads whole (test_channel_ids), the
+# cutters' twin parity (test_url_marks); and D-PERF-15's W1 to W4, skipped
+# in test_playlist. Red on a3f79424, each, but the four skipped and five
+# green there by design: the two that state a premise (the fast exit's, the
+# space-run fold's) and the three that hold rows apart, which pin what the
+# round leaves as it is. 3669 tests, OK (skipped=5).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3669}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
