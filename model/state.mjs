@@ -536,8 +536,8 @@ function withMigrationPending(state, pending) {
 // with no hash, so every lookup scans it, and a memo of a few thousand
 // ordinary ids cost more than no memo; an object's own keys are hashed
 // there. The memo is the model's one piece of state a function writes, so
-// its writes go through the container a function is handed, never a
-// top-level binding. `held` starts as keyedMap's form, written out because
+// its writes name its container through a local or a parameter, never
+// through the top-level binding itself. `held` starts as keyedMap's form, written out because
 // an initializer may not call another part's function. The helper keeps
 // none: its normalize_state runs once a process.
 var TVG_ID_MEMO = { held: Object.create(null), count: 0 }

@@ -3746,10 +3746,10 @@ TestCase {
 
   // J342 as settled (the same settle): the exec loop alone cost this engine
   // memory it did not collect until a later collection, which then ran slow:
-  // 6,000 texts of 254 code units, 63 escapes each, folded in 13 s and then
-  // 47 s a pass, where replace() folds them in 1.3 s. So a text of at most
-  // 4,096 code units is walked by replace(), and 3,000 such texts fold in
-  // under 2.5 s a pass, twice.
+  // 6,000 texts of 254 code units, 63 escapes each, folded in 8 to 81 s a
+  // pass over four passes, where replace() folds them in 1.3 s. So a text
+  // of at most 4,096 code units is walked by replace(), and 3,000 such texts
+  // fold in under 2.5 s a pass, twice.
   function test_freeTextFoldShortTextsInV4() {
     var S = String.fromCharCode
     var list = []

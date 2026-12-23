@@ -1023,11 +1023,10 @@ var FREE_TEXT_ALIKES = [[0x02d0, ":"], [0x02f8, ":"], [0x0589, ":"], [0x05c3, ":
 // backslash and three octal digits; the backslash-u spelling with its digits
 // in braces; a backslash, a capital U and four or eight digits) are not read
 // (D-SINK-150; J298, 2026-12-22). FREE_ANY_RE adds the look-alikes,
-// FREE_ALIKE_RE is the look-alikes alone. Each is global and asked through
-// freeTextFold's replace(), which starts at 0 and leaves lastIndex at 0, or
-// its exec loop, which sets lastIndex to 0 before it starts and which exec
-// leaves at 0 once it finds no more, or through search(), which starts at 0
-// and leaves lastIndex as it was.
+// FREE_ALIKE_RE is the look-alikes alone. Each is global and asked by
+// freeTextFoldWalk alone: through replace(), which starts at 0 and leaves
+// lastIndex at 0, or through its exec loop, which sets lastIndex to 0
+// before it starts and which exec leaves at 0 once it finds no more.
 var FREE_ESCAPE_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);/g
 var FREE_ALIKE_RE = /[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
 var FREE_ANY_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);|[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
@@ -1309,14 +1308,15 @@ function freeColonContext(s, i, j, code) {
 // give every match to foldStep in order, so they read alike (the lead's call
 // J342, 2026-12-22, as settled). Qt's engine costs a replace() with a
 // function argument time super-linear in the matches, 0.8 to 3.3 s for a
-// text of 65,536 code units where the loop takes about 80 ms; and its exec
+// text of 65,536 code units where the loop takes about 80 ms; and an exec
 // loop costs it memory it does not collect until a later collection, which
-// then runs slow: 6,000 texts of 254 units, 63 escapes each, folded in 1.3 s
-// a pass by replace() and in 13 s, then 47 s a pass by the loop, which grew
-// the process by about 100 MB a pass with nothing done for a match. Every
-// text the shell shows is shorter than the bound; a longer one is a stored
-// id an old release or a hand edit wrote. The helper's free_text_fold is
-// the mirror. The tvg-id rule (tvgIdRefused) asks this reading too, so a
+// then runs slow: 6,000 texts of 254 units, 63 escapes each, fold in about
+// 1.3 s a pass by replace() and in 8 to 81 s a pass by the loop, four passes
+// in one engine, and a loop that did nothing for a match grew the process
+// by about 100 MB a pass. A name, title, description, label or address the
+// shell shows is shorter than the bound; a longer text is a stored id an
+// old release or a hand edit wrote, or a helper's whole stderr on its way
+// to the console. The helper's free_text_fold is the mirror. The tvg-id rule (tvgIdRefused) asks this reading too, so a
 // change here can delete stored channel ids on load (D-SINK-151): a change
 // that moves the shared withheld-ids fixture's superset counts (dev branch)
 // waits for the owner's word.
