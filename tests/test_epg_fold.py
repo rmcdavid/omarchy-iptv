@@ -888,6 +888,29 @@ class GuideRulesTest(unittest.TestCase):
             seen += [self.run_verb(*epg)[1]["fromCache"], self.run_verb(*epg)[1]["fromCache"]]
             self.assertEqual(seen, [False, True, helper.GUIDE_RULES, False, True])
 
+    def test_the_rules_are_the_fold_s_and_a_window_of_0_22_1_is_refetched(self):
+        # J402: D-SINK-149 stamps 3 (the model holds no mirror), and a
+        # window 0.22.1 wrote, stamped 2, is read as written under older
+        # rules and refetched once; the test below asks GUIDE_RULES - 1,
+        # which a bump that never happened passes too.
+        self.assertEqual(helper.GUIDE_RULES, 3)
+        with tempfile.TemporaryDirectory() as cache:
+            playlist = os.path.join(HERE, "fixtures", "epg-channels.m3u")
+            self.assertEqual(self.run_verb("playlist", "--url", playlist, "--cache-dir", cache)[0], 0)
+            epg = ("epg", "--url", os.path.join(HERE, "fixtures", "epg-basic.xml"), "--cache-dir", cache,
+                   "--now", str(NOW))
+            self.assertEqual(self.run_verb(*epg)[1]["fromCache"], False)
+            window = os.path.join(cache, helper.EPG_WINDOW_FILE)
+            with open(window, encoding="utf-8") as fh:
+                head, _, body = fh.read().partition("\n")
+            meta = json.loads(head)
+            self.assertEqual(meta["guideRules"], 3)
+            meta["guideRules"] = 2
+            with open(window, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(meta) + "\n" + body)
+            self.assertEqual([self.run_verb(*epg)[1]["fromCache"], self.run_verb(*epg)[1]["fromCache"]],
+                             [False, True])
+
     def test_a_window_stamped_under_older_or_damaged_rules_is_refetched_once(self):
         # The review's F19: the comparison, not only the key's presence. The
         # next bump of GUIDE_RULES leaves every window stamped with the one
