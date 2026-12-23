@@ -260,8 +260,10 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(len(sweep), 20 * 3 * 4)
         self.assertGreaterEqual(len(CASES) - len(sweep), 40)
         # D-SINK-149: the round's rows (J379), and the one D-SINK-150 holds
-        # apart.
+        # apart; and the title and description caps, the round's two among
+        # them (J403), which the URL count below does not reach.
         self.assertGreaterEqual(len([c for c in CASES if c["kind"] == "free-text"]), 15)
+        self.assertEqual(len([c for c in CASES if c["kind"] == "cut"]), 5)
         self.assertEqual([c["why"][:16] for c in CASES if "accepted" in c], ["D-SINK-149, R38:"])
         self.assertGreaterEqual(len(FIXTURE["fold"]), 26)
 
