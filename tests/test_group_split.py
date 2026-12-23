@@ -307,14 +307,19 @@ class RuleTest(unittest.TestCase):
                 # D-SINK-95 and D-SINK-96: a STAND_IN, a look-alike slash, the
                 # marks they make, and a token.
                 chr(0x200b), chr(0x2215), "http:" + chr(0x200b) + "//", "a:" + chr(0x2215) * 2, "a:b@"]
+    # D-SINK-149 (J401): the spellings the free-text fold reads. The split's
+    # rule states the fold's half (fold_separates) and the cut's does not,
+    # so the cut is held to its rule where the fold changes nothing and to
+    # keeping no more than it where the fold does.
+    FOLD_ALPHABET = ALPHABET + ["%3A", "%40", "&#58;", "&#64;", chr(0xff1a), chr(0xff20), "%2F%2F"]
 
-    def texts(self, seed, count):
+    def texts(self, seed, count, alphabet=None):
         rng = random.Random(seed)
         for _ in range(count):
-            yield "".join(rng.choice(self.ALPHABET) for _ in range(rng.randint(0, 16))), rng
+            yield "".join(rng.choice(alphabet or self.ALPHABET) for _ in range(rng.randint(0, 16))), rng
 
     def test_the_split_is_the_rule(self):
-        for text, _ in self.texts(78, 40000):
+        for text, _ in self.texts(78, 40000, self.FOLD_ALPHABET):
             self.assertEqual(helper.split_groups(text), split_reference(text), repr(text))
 
     def test_the_group_text_cut_is_the_rule(self):
@@ -323,6 +328,25 @@ class RuleTest(unittest.TestCase):
                 limit = rng.randint(0, len(text))
                 self.assertEqual(helper.cut_free_text(text, limit, helper.GROUP_SEPARATOR),
                                  cut_reference(text, limit), (repr(text), limit))
+
+    def test_a_folded_group_text_is_cut_no_later_than_the_rule(self):
+        # Where the fold reads a spelling the cut drops back to keep what it
+        # reads whole, as the CuttersTest rows and the twin rule
+        # (tests/test_free_text_fold.py) hold it; so the cut is the rule's
+        # where the fold changes nothing and a prefix of it elsewhere, and
+        # the fold's reading drops back further on exactly this many.
+        shorter = 0
+        for text, rng in self.texts(780, 40000, self.FOLD_ALPHABET):
+            if text:
+                limit = rng.randint(0, len(text))
+                kept = helper.cut_free_text(text, limit, helper.GROUP_SEPARATOR)
+                want = cut_reference(text, limit)
+                if helper.free_text_fold(text) == (text, []):
+                    self.assertEqual(kept, want, (repr(text), limit))
+                else:
+                    self.assertTrue(want.startswith(kept), (repr(text), limit, kept, want))
+                    shorter += kept != want
+        self.assertEqual(shorter, 3705)
 
     def test_a_cut_group_text_never_ends_inside_a_url(self):
         # The property itself, without the reference: when the run the kept
