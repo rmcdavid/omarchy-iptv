@@ -466,7 +466,9 @@ requests and raise the batch.
    holding a credential as `[id withheld]` except in the replies
    D-SINK-111's row lists (the shell matches, restores or compares those ids;
    both state readers delete one on load since the owner's decision of
-   2026-11-16) -- and
+   2026-11-16, and since D-SINK-151 (the owner's decision of 2026-12-22 on
+   the lead's recommendation) one whose tvg-id the free-text fold reads as
+   a credential or a URL) -- and
    write DEL, C1, U+2028/9 and the text-direction controls as escapes, as
    `Model.ipcJson` does; `log()` and the traceback read the same way; a
    line naming a source's host withholds it where the Sources form does
@@ -1687,8 +1689,12 @@ requests and raise the batch.
      printed host's at reading takes them, so an address whose `:` or `//` is
      so written prints whole, path included; and one U+29F6, as its twin
      `http:/host` is. The helper's parse-time cutters and fold_space read ASCII
-     alone (D-SINK-149). A `t:` id's credential test reads ASCII alone, and
-     widening it deletes stored ids, which is the owner's call (D-SINK-151).
+     alone (D-SINK-149). A `t:` id's credential test asks the id as written
+     and as the fold writes it, and both state readers delete what it
+     refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
+     recommendation); a later change to the fold that moves the
+     withheld-ids fixture's superset counts deletes stored ids, so it waits
+     for the owner's word (J338).
      And the second reading costs: a 4 MiB guide of a provider's worst
      description parsed in 8.53 s against 5.30 (separate runs, one each),
      about 136 s against 85 at the 64 MiB cap, linearly, beside the EPG
