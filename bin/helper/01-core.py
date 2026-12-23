@@ -2142,19 +2142,27 @@ _HELD_CONTROLS = re.compile("[\x00-\x08\x0e-\x1f\x7f\x85]")
 # counted by no cap, so the token stays whole. U+FFFD, _fold_url's
 # replacement, was the other candidate: a STAND_IN, it makes a mark before a
 # `//` that follows it, and the generated held-entity sweep (the EPG fold
-# suite, dev branch) is red with it.
+# suite, dev branch) is red with it. J396 (the lead's call under the owner's
+# standing authority of 2026-11-09): it is written too after an open
+# entity's prefix with no digit yet (_ENTITY_OPENINGS), where `&;`, `&#;`
+# and `&#x;` are no entity, as the prefix the control split was none.
 HELD_ENTITY_END = ";"
 _ENTITY_DIGITS = "0123456789abcdefABCDEF"
+_ENTITY_OPENINGS = ("&", "&#", "&#x", "&#X")
 
 
 def _held_control(match: re.Match[str]) -> str:
     """What _fold_held makes of one control it would delete: nothing, or
     HELD_ENTITY_END where it directly follows a numeric entity with no `;`
-    (`&#` and decimal digits, or `&#x` or `&#X` and hex digits), read in
-    the span as it stands. The walk back stops at the first character that
-    is no hex digit, so a run is walked once, by the control after it."""
+    (`&#` and decimal digits, or `&#x` or `&#X` and hex digits), or an open
+    numeric entity's prefix with no digit yet (`&`, `&#`, `&#x` or `&#X`,
+    J396), read in the span as it stands. The walk back stops at the first
+    character that is no hex digit, so a run is walked once, by the control
+    after it."""
     text = match.string
     i = match.start()
+    if text.endswith(_ENTITY_OPENINGS, 0, i):
+        return HELD_ENTITY_END
     j = i
     while j > 0 and text[j - 1] in _ENTITY_DIGITS:
         j -= 1
@@ -2197,7 +2205,22 @@ def _fold_held(text: str) -> str:
     point after it: `%40`, `&commat;`, the backslash-u spellings and a
     look-alike's own extent do not, and a deletion can only give a
     look-alike's context a character it lacked, never take one away, since
-    no control is any look-alike's context."""
+    no control is any look-alike's context.
+
+    J396 (the lead's call under the owner's standing authority of
+    2026-11-09; the review's RH1): a control deleted INSIDE an entity's
+    spelling joined it too. After `&`, `&#`, `&#x` or `&#X` it ran the
+    prefix into the digits after it, an entity the raw text lacks:
+    `qqqqqq%3Azzz&#x<DEL>ff20<TAB>zzz&#x<DEL>ff20<TAB>zz%40cdn.test` was
+    stored with two U+FF20 entities, two counted code points that lift the
+    spaceless cap, and every sink printed it whole where the raw text is
+    withheld. So HELD_ENTITY_END is written there too (`&;#65306`,
+    `&#;65306`, `&#x;ff20`, none an entity). Between an entity's digits the
+    `;` after the first ones already ends it, and a control inside a named
+    entity, a percent escape, a backslash-u spelling or JSON's escaped
+    solidus makes a spelling whose value is ASCII, which counts toward no
+    cap: the held split-point sweep (the EPG fold suite, dev branch) finds
+    no stored text there printing what the raw text withholds."""
     return _MARK_SEPARATORS.sub("\xa0", _HELD_CONTROLS.sub(_held_control, _HELD_DELIMITERS.sub("\t", text)))
 
 

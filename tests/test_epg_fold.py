@@ -526,6 +526,83 @@ def held_entity_texts():
                             yield side, shape.replace("{c}", c).replace("{n}", n)
 
 
+def held_split_spellings():
+    """Every spelling the free-text fold decodes (_FREE_ESCAPE): each numeric
+    entity spelling of `/`, `:` and `@` and of each look-alike of them the
+    fold decodes (entity_spellings, and each with its `;`), the named
+    entities, the percent escapes, the backslash-u spellings and JSON's
+    escaped solidus. Yields (role, spelling, lead), lead the `/` a slash
+    role's layout puts before a one-slash spelling."""
+    bs = chr(92)
+    roles = {":": [0x3a], "@": [0x40], "/": [0x2f]}
+    for code, rule in helper.FREE_TEXT_ALIKES.items():
+        if code not in helper.FREE_TEXT_RUN_RULE:
+            roles[rule[0]].append(code)
+    roles["/"] += [ord(c) for c in helper.SLASH_ALIKE_CHARS]
+    out = []
+    for role, values in roles.items():
+        for value in values:
+            lead = "/" if helper.FREE_TEXT_ALIKES.get(value, "/") == "/" else ""
+            for entity in entity_spellings(value):
+                out += [(role, entity, lead), (role, entity + ";", lead)]
+    for role, spelled in ((":", ["&colon;", "%3A", "%3a", bs + "u003A", bs + "u003a"]),
+                          ("@", ["&commat;", "%40", bs + "u0040"]),
+                          ("/", ["&sol;", "%2F", "%2f", bs + "u002F", bs + "u002f", bs + "/"])):
+        out += [(role, s, "/" if role == "/" else "") for s in spelled]
+    for _, spelling, _ in out:
+        assert helper._FREE_ESCAPE.fullmatch(spelling), spelling
+    return out
+
+
+def held_split_point(spelling, i):
+    """The class of the split point before spelling[i]: after `&`, after
+    `&#`, after `&#x` or `&#X`, between digits, after the digits, or the
+    other spellings' prefixes."""
+    if not spelling.startswith("&#"):
+        return "other"
+    if i <= 2 or (i == 3 and spelling[2] in "xX"):
+        return spelling[:i]
+    return "after digits" if spelling[i:] in ("", ";") else "between digits"
+
+
+def held_split_texts():
+    """J396 (the lead's call under the owner's standing authority of
+    2026-11-09; the review's RH1): a control _fold_held deletes at every
+    split point inside a spelling the free-text fold decodes, and after an
+    entity's digits, in the layouts held_entity_texts asks (the spelling as
+    the at sign, the colon or a mark's slash) before a next character that
+    keeps an entity open or ends it, and in RH1's two layouts with two
+    spellings between a credential's delimiters: two on the password side,
+    `qqqqqq%3Azzz{S}<TAB>zzz{S}<TAB>zz%40cdn.test`, where two counted code
+    points lift the spaceless cap, and two on the user side,
+    `qq{S}<TAB>qq{S}<TAB>qq%3Azzzzzz%40cdn.test`, where they move the
+    span's start. Three controls: NUL, DEL and U+0085. Yields
+    (split point, text)."""
+    controls = [chr(0), DEL, NEL]
+    assert all(helper._HELD_CONTROLS.fullmatch(c) for c in controls)
+    layouts = {
+        "@": ["News qqqqqq:zzzzzz{S}{n}cdn.test HD", "News qqqqqq%3Azzzzzz{S}{n}cdn.test HD",
+              "News qqqqqq" + chr(0xff1a) + "zzzzzz{S}{n}cdn.test HD",
+              "News http%3A%2F%2Fqqqqqq%3Azzzzzz{S}{n}cdn.test/x HD"],
+        ":": ["News qqqqqq{S}{n}zzzzzz%40cdn.test HD", "News qqqqqq{S}{n}zzzzzz@cdn.test HD",
+              "News qqqqqq{S}{n}zzzzzz" + chr(0xff20) + "cdn.test HD"],
+        "/": ["News http:{L}{S}{n}cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+              "News http%3A{L}{S}{n}cdn.test/get.php?username=qqqqqq&password=zzzzzz HD"],
+    }
+    two = ["News qqqqqq%3Azzz{S}\tzzz{S}\tzz%40cdn.test HD", "News qq{S}\tqq{S}\tqq%3Azzzzzz%40cdn.test HD"]
+    for role, spelling, lead in held_split_spellings():
+        ends = [len(spelling)] if spelling.startswith("&#") and not spelling.endswith(";") else []
+        for i in list(range(1, len(spelling))) + ends:
+            point = held_split_point(spelling, i)
+            for c in controls:
+                split = spelling[:i] + c + spelling[i:]
+                for layout in layouts[role]:
+                    for n in ("", "g", "0"):
+                        yield point, layout.replace("{L}", lead).replace("{S}", split).replace("{n}", n)
+                for layout in two:
+                    yield point, layout.replace("{S}", split)
+
+
 class HeldEntityTest(unittest.TestCase):
     """J374 (K1): fold_space keeps what the free-text fold reads whole
     (D-SINK-149), and inside a held span _fold_held deletes the controls
@@ -535,7 +612,18 @@ class HeldEntityTest(unittest.TestCase):
     stored as `...&#641cdn.test`, which holds no at reading at all, and
     every sink printed it whole where the raw text is withheld. Over the
     generated set, no stored text prints a run of `q` or `z` the raw text's
-    own reading does not print, at side, colon side and slash side alike."""
+    own reading does not print, at side, colon side and slash side alike.
+
+    J396 (RH1): the control can sit inside the spelling too. Deleted after
+    `&`, `&#` or `&#x`, it joined the prefix to the digits after it, an
+    entity the raw text lacks: `&#x<DEL>ff20` was stored as `&#xff20`, a
+    counted look-alike, and two of them on the password side lifted the
+    spaceless cap, so `qqqqqq%3Azzz&#x<DEL>ff20<TAB>zzz&#x<DEL>ff20<TAB>
+    zz%40cdn.test` printed whole where the raw text is withheld. Over the
+    split points (held_split_texts) no stored text prints a run the raw
+    text's own reading does not print: red on 86f1fec7's helper at the open
+    prefixes alone, 2,496 of 113,040 (after `&` 936, after `&#` 936, after
+    `&#x` 468, after `&#X` 156)."""
 
     def test_a_deleted_control_never_joins_a_numeric_entity_to_the_next_character(self):
         bad = {"@": [], ":": [], "/": []}
@@ -547,6 +635,16 @@ class HeldEntityTest(unittest.TestCase):
         self.assertGreater(count, 100000)
         self.assertEqual({k: (len(v), v[:3]) for k, v in bad.items()},
                          {"@": (0, []), ":": (0, []), "/": (0, [])})
+
+    def test_a_deleted_control_never_opens_a_numeric_entity_it_splits(self):
+        bad = {}
+        count = 0
+        for point, text in held_split_texts():
+            count += 1
+            if printed_runs(helper.fold_space(text)) - printed_runs(text):
+                bad.setdefault(point, []).append(ascii(text))
+        self.assertGreater(count, 50000)
+        self.assertEqual({k: (len(v), v[:2]) for k, v in bad.items()}, {})
 
 
 # J375's guide corpus: titles a guide carries, with the look-alikes, escapes
