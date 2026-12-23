@@ -285,8 +285,10 @@ ADDRESS_CLASSES = ("global", "loopback", "private", "shared", "link-local",
 # hold a row whose `t:` id carries a credential or a URL the free-text fold
 # reads (an escape or a look-alike in its context), which nothing refuses at
 # play, the shell's IPC prints raw, and both state readers delete a star
-# made on it at the next load. D-SINK-149 joins 7 only if it is
-# released in the same cut as D-SINK-151, and takes 8 otherwise (J325).
+# made on it at the next load. 7 is also D-SINK-149 (the lead's call J365,
+# released in the same cut): a cache before it can hold a name, a group, a
+# group list or a tvg-id cut or split inside a credential or URL the
+# free-text fold reads, which every sink then prints in part.
 DESTINATION_RULES = 7
 # The same for a guide window (its meta line's `guideRules`): 1 is the fold
 # that keeps a URL's run whole (D-SINK-79: a window written before it can hold
@@ -300,8 +302,12 @@ DESTINATION_RULES = 7
 # whatever its age (needs_refetch): the playlist's stamp above refetches the
 # playlist, and the guide run beside it read the old window as fresh. A
 # refetch that fails leaves the old window in use, stale and reported as a
-# failure, until one succeeds; `--now-only` never refetches.
-GUIDE_RULES = 2
+# failure, until one succeeds; `--now-only` never refetches. 3 is
+# D-SINK-149 (the lead's call J366): a window before it can hold a title or
+# a detail whose credential or URL, spelled in an escape or a look-alike the
+# free-text fold reads, was folded at a TAB, LF, VT, FF or CR or cut
+# through, which every sink then prints in part.
+GUIDE_RULES = 3
 # D-SINK-102 (the marketplace maintainer on #14290, against 0.19.1): the
 # relay the player is pinned to as its HTTP proxy (12-relay.py), which looks
 # every target up itself and connects only to an address it judged. Its
@@ -1244,7 +1250,9 @@ def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
     rule (tvg_id_refused) asks this reading too, so a change here can delete
     stored channel ids on load (D-SINK-151): a change that moves the shared
     withheld-ids fixture's superset counts (dev branch) waits for the
-    owner's word."""
+    owner's word. The parse-time cutters ask this reading too (D-SINK-149,
+    fold_reading), so a change here moves stored names, groups and tvg-ids,
+    and with them channel ids."""
     plain = text.isascii()
     escapes = "%" in text or "&" in text or "\x5c" in text
     if plain and not escapes:
@@ -1321,6 +1329,69 @@ def _fold_map_end(edits: list[tuple[int, int, int, int]], starts: list[int], j: 
     if k >= 0 and j - 1 < edits[k][3]:
         return edits[k][1]
     return _fold_map_start(edits, starts, j - 1) + 1
+
+
+# fold_reading's last answer, by its text: a cutter asks the same text's
+# reading more than once in a row (group_split_protects, then group_parts),
+# and one entry is all that repeats. A dict changed in place, holding one
+# entry, as SPLIT_GROUPS_LAST is.
+FOLD_LAST: dict[str, Any] = {}
+
+
+def fold_reading(text: str) -> tuple[str, list[tuple[int, int, int, int]], list[int]] | None:
+    """(F, edits, starts): the free-text fold's reading of `text`
+    (free_text_fold), with starts each edit's fa for _fold_map_start and
+    _fold_map_end; None where the precheck says the fold adds no reading
+    (free_text_may_add) or the fold leaves the text as it is. Every
+    parse-time cutter asks this reading the question it asks the text as
+    written, maps the answer back through the edits and keeps the union of
+    the two answers (D-SINK-149), so a credential or a URL whose `:`, `@`
+    or `//` is spelled in an escape or a look-alike the fold reads is kept
+    whole for the redactors, as one written in ASCII is. The text's own
+    reading is never replaced: the fold's only adds."""
+    if not free_text_may_add(text):
+        return None
+    last = FOLD_LAST.get(text, False)
+    if last is not False:
+        return last
+    folded, edits = free_text_fold(text)
+    answer = None if folded == text else (folded, edits, [e[2] for e in edits])
+    FOLD_LAST.clear()
+    FOLD_LAST[text] = answer
+    return answer
+
+
+def _fold_kept(edits: list[tuple[int, int, int, int]], sas: list[int], j: int) -> int:
+    """How many code points of F the first `j` code points of the text as
+    written hold whole (sas: each edit's sa): an edit the prefix cuts into
+    is not held, so a spelling the prefix ends inside reads as nothing."""
+    k = bisect.bisect_left(sas, j) - 1
+    if k < 0:
+        return j
+    sa, sb, fa, fb = edits[k]
+    return fa if j < sb else j - sb + fb
+
+
+def fold_held_spans(text: str, urls: list[tuple[int, int, int, int]],
+                    fold: tuple[str, list[tuple[int, int, int, int]], list[int]]) -> list[tuple[int, int]]:
+    """What the fold's reading of `text` reads that fold_space must keep
+    whole, mapped back to `text`: each credential span of F, from its span
+    start to its token end, and each URL of F whose start is no URL of
+    `urls` (the text's own reading), from its scheme start to its run end.
+    A URL both readings find is the text's own, and fold_space keeps it as
+    it always has (_fold_url)."""
+    folded, edits, starts = fold
+    reading = UrlReading(folded, 0, folded.isascii() and folded.isprintable(), True)
+    out = [(_fold_map_start(edits, starts, a), _fold_map_end(edits, starts, t))
+           for a, _, t in credential_spans(folded, reading)]
+    own = {u[0] for u in urls}
+    for u in reading.urls:
+        lo = _fold_map_start(edits, starts, u[0])
+        if lo not in own:
+            out.append((lo, _fold_map_end(edits, starts, u[3])))
+    return out
+
+
 # A pair of SLASHes with only FILLER between them, behind a run of `:` and
 # FILLER (the mark's P) that a SCHEME character or a look-alike precedes:
 # the only shape a mark the reading accepts can take, since the scheme walk
@@ -2093,6 +2164,36 @@ def _fold_url(text: str, url: tuple[int, int, int, int]) -> str:
             + _RUN_CONTROLS.sub(RUN_REPLACEMENT, text[mark_end:end]))
 
 
+def _held_union(spans: list[tuple[int, int]], urls: list[tuple[int, int, int, int]]) -> list[tuple[int, int]]:
+    """fold_space's held spans: `spans` (the text's credentials and the
+    fold's, D-SINK-149) sorted and merged where they overlap, each taking
+    in whole every URL of `urls` it overlaps, so no URL is folded in part
+    and no span is folded twice."""
+    spans = sorted(spans)
+    merged: list[list[int]] = []
+    ui = 0
+    for a, b in spans:
+        while ui < len(urls) and urls[ui][3] <= a:
+            ui += 1
+        k = ui
+        while k < len(urls) and urls[k][0] < b:
+            a, b = min(a, urls[k][0]), max(b, urls[k][3])
+            k += 1
+        if merged and a < merged[-1][1]:
+            merged[-1][0] = min(merged[-1][0], a)
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    # A merge can reach back over an earlier span's URLs: one more pass.
+    out: list[tuple[int, int]] = []
+    for a, b in merged:
+        if out and a < out[-1][1]:
+            out[-1] = (min(out[-1][0], a), max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
 def fold_space(text: str) -> str:
     """`text` with every run of whitespace and control characters folded to
     one space (_CONTROL_WS), except inside a URL and inside a credential
@@ -2153,6 +2254,18 @@ def fold_space(text: str) -> str:
     byte: a space it puts in a credential's token before its span starts
     the token later, which leaves the span as long or longer.
 
+    D-SINK-149: the URLs and credentials held are the text's own reading's
+    and the free-text fold's (fold_reading: its `:`, `@` and `/` spelled in
+    an escape or a look-alike, decoded once), each of the fold's mapped back
+    to the text as written from its span's start to its token's end, or
+    from its scheme to its run's end, and merged with the text's own
+    (_held_union). So `x<TAB>qqqqqq%3Azz<TAB>zz%40cdn.test` keeps its TABs
+    inside the token the fold reads, and every redactor withholds it as it
+    withholds the raw text, where the plain fold stored `x qqqqqq%3Azz
+    zz%40cdn.test` and every sink printed it. A URL only the fold reads is
+    held as a credential is (_fold_held), not as a URL (_fold_url): one
+    rule for whatever the fold adds.
+
     Costs, stated: a control or a line separator inside a URL is drawn as
     U+FFFD where it used to become a space, in the host a redactor prints
     too; a credential keeps a TAB for each ASCII delimiter in it, which no
@@ -2170,20 +2283,33 @@ def fold_space(text: str) -> str:
     old fold printed it whole.
 
     Linear: the reading is read once (UrlReading), the credentials once
-    over its URLs, and the subs read each piece once. A text that
-    redact_urls cannot change (redaction_can_change), or that is printable
-    ASCII -- where a URL's run and a token hold nothing the plain fold
-    touches but the space that ends them -- takes the plain fold, which is
-    every programme title without a URL.
+    over its URLs, the fold's reading once, and the subs read each piece
+    once. A printable text with no double space is returned as it is, first:
+    Python's isprintable is False for every whitespace character but U+0020
+    and for every control, so the only run _CONTROL_WS can match there is a
+    single U+0020, which it folds to itself, and the answer is exact. A text
+    that redact_urls cannot change on either reading (redaction_may_change,
+    the superset of redaction_can_change the fold's reading adds to), or
+    that is printable ASCII -- where a URL's run and a token hold nothing
+    the plain fold touches but the space that ends them -- takes the plain
+    fold, which is every programme title without a URL.
     """
-    if not redaction_can_change(text) or (text.isascii() and text.isprintable()):
+    if text.isprintable() and "  " not in text:
+        return text
+    if not redaction_may_change(text) or (text.isascii() and text.isprintable()):
         return _CONTROL_WS.sub(" ", text)
     reading = UrlReading(text, 0, False, True)
     urls = reading.urls
+    held = [(start, token_end) for start, _, token_end in credential_spans(text, reading)]
+    fold = fold_reading(text)
+    if fold is not None:
+        extra = fold_held_spans(text, urls, fold)
+        if extra:
+            held = _held_union(held + extra, urls)
     out: list[str] = []
     pos = 0
     ui = 0
-    for start, _, token_end in credential_spans(text, reading):
+    for start, token_end in held:
         while ui < len(urls) and urls[ui][0] < start:
             out.append(_CONTROL_WS.sub(" ", text[pos:urls[ui][0]]))
             out.append(_fold_url(text, urls[ui]))
@@ -3248,6 +3374,81 @@ def _shown(value: Any, lines: bool) -> str:
 # How far past its limit cut_free_text reads a run for its credential, at
 # least: the window is the limit or this, whichever is longer.
 CUT_CREDENTIAL_WINDOW = 4096
+# D-SINK-149: a superset of where the free-text fold reads an `@`: the
+# sign, its escapes (a numeric entity of any value among them, J276) and its
+# two look-alikes; and of where it reads a `/`. Each is asked by one native
+# search a spelling, so a span with none costs no fold.
+FOLD_AT_SPELLINGS = ("@", "%40", "&#", "&commat;", "\x5cu0040", "\ufe6b", "\uff20")
+FOLD_SLASH_SPELLINGS = ("/", "%2F", "%2f", "&#", "&sol;", "\x5c/", "\x5cu002F", "\x5cu002f")
+
+
+def may_hold_mark(text: str) -> bool:
+    """False only where next_url can find no URL in `text`: a mark needs a
+    SLASH, an ASCII `/` or one of _SLASH_ALIKE's, as redaction_can_change
+    asks it. The cutters ask it of the fold's reading before they read F's
+    URLs."""
+    return "/" in text or (not text.isascii() and _SLASH_ALIKE.search(text) is not None)
+
+
+def fold_slash_in(text: str, lo: int, hi: int) -> bool:
+    """Whether text[lo:hi] holds a spelling the fold may read as a `/`: a
+    superset (FOLD_SLASH_SPELLINGS, and any code point outside ASCII that
+    _FREE_SLASH takes, which covers every slash look-alike). parse_attrs
+    asks it before it folds a value for its URL."""
+    if any(text.find(sp, lo, hi) >= 0 for sp in FOLD_SLASH_SPELLINGS):
+        return True
+    piece = text[lo:hi]
+    return not piece.isascii() and _FREE_SLASH.search(piece) is not None
+
+
+def fold_at_after(text: str, lo: int, hi: int) -> bool:
+    """Whether text[lo:hi] holds a spelling the fold may read as an `@`
+    (FOLD_AT_SPELLINGS, a superset): one native search each. parse_attrs
+    asks it of a token past a value's end before it folds the token for
+    its credential."""
+    return any(text.find(spelling, lo, hi) >= 0 for spelling in FOLD_AT_SPELLINGS)
+
+
+def fold_at_reading_after(text: str, lo: int, hi: int) -> bool:
+    """Whether the fold may read an `@` in text[lo:hi]: the precheck's own
+    at question (free_text_may_add), asked of a span. A superset: a numeric
+    entity answers True (J276), and an at look-alike counts only before its
+    context (_FREE_AT_BEFORE), which is why the search reads one code point
+    past `hi`. cut_free_text asks it past its window, where it never folds
+    (D-SINK-153)."""
+    if text.find("@", lo, hi) >= 0 or text.find("&#", lo, hi) >= 0:
+        return True
+    if _FREE_AT_ESCAPE.search(text, lo, hi) is not None:
+        return True
+    return not text[lo:hi].isascii() and _FREE_AT_BEFORE.search(text, lo, hi + 1 if hi < len(text) else hi) is not None
+
+
+def fold_colon_from(text: str, lo: int, hi: int) -> int:
+    """The first place in text[lo:hi] where the fold may read a colon, or
+    -1: a superset -- the colon, a numeric entity, a colon escape, a colon
+    look-alike after the characters its context takes. cut_free_text asks
+    it past its window (D-SINK-153)."""
+    hits = [text.find(":", lo, hi), text.find("&#", lo, hi)]
+    m = _FREE_COLON_ESCAPE.search(text, lo, hi)
+    hits.append(m.start() if m else -1)
+    if not text[lo:hi].isascii():
+        m = _FREE_COLON_AFTER.search(text, max(0, lo - 1), hi)
+        hits.append(m.start() + 1 if m else -1)
+    hits = [h for h in hits if h >= 0]
+    return min(hits) if hits else -1
+
+
+def _fold_spelling_start(text: str, low: int, q: int) -> int:
+    """`q`, moved back to the start of an at spelling text[:q] may end
+    inside, no further than `low`: seven code points back for the fixed
+    spellings (`&commat;` is eight), and back to an `&#` whose digits run
+    to `q`, however many zeros pad them. So a spelling the window's end
+    cuts through is read whole past it."""
+    p = max(low, q - 7)
+    a = text.rfind("&#", low, p)
+    if a >= 0 and not text[a + 2:q].strip("0123456789abcdefABCDEFxX"):
+        p = a
+    return p
 
 
 def cut_free_text(text: str, limit: int, separator: str = "") -> str:
@@ -3312,6 +3513,19 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
     (CUT_CREDENTIAL_WINDOW): a run longer than that past the cut, with a `:`
     before and an `@` past the window and no credential inside it, is
     dropped whole, the first version's answer, stated.
+
+    D-SINK-149: the same questions are asked of the free-text fold's reading
+    of the run's window (fold_reading: a `:`, `@` or `/` spelled in an
+    escape or a look-alike, decoded once), mapped back, and the earlier
+    answer wins, so `News qqqqqq%3Azzzzzz%40cdn.test` cut at 18 keeps
+    `News`, as its ASCII twin does, where it kept `News qqqqqq%3Azzzz`. The
+    at sign the cut keeps is read on the kept text's own fold, since a
+    look-alike's reading turns on the code point after it, which the cut
+    drops. Past the window the fold is asked by spelling only, never by a
+    fold of the tail (fold_at_reading_after, fold_colon_from): a numeric
+    entity there counts as an at sign, so such a run whose window holds a
+    colon reading drops to its start, as a run with an ASCII `@` past the
+    window does (D-SINK-153).
     """
     if len(text) <= limit:
         return text
@@ -3361,6 +3575,79 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
             if rest >= 0 and reach < run_end and text.find("@", max(rest + 1, reach), run_end) >= 0:
                 split = rest
                 bound = low
+    # D-SINK-149: the same questions of the free-text fold's reading of the
+    # run's window, mapped back, and the earlier answer wins.
+    fkeep = limit
+    reach_s = min(run_end, limit + max(limit, CUT_CREDENTIAL_WINDOW))
+    hi = min(run_end, reach_s + 1)
+    fold = fold_reading(text[low:hi])
+    if fold is None and hi < run_end and fold_at_reading_after(text, _fold_spelling_start(text, low, hi), run_end):
+        # The window's precheck answers for the window alone, and the
+        # credential question reads an at sign past it too: so the window is
+        # read whenever the fold may read one there. A window the fold leaves
+        # as it is is its own reading (an ASCII colon before an at sign
+        # spelled past the window).
+        folded_w, edits_w = free_text_fold(text[low:hi])
+        fold = (folded_w, edits_w, [e[2] for e in edits_w])
+    if fold is not None:
+        folded, edits, starts = fold
+        sas = [e[0] for e in edits]
+        # The run's first URL as the fold reads it, dropped to when the cut
+        # keeps its whole mark, as the text's own is.
+        url_f = next_url(folded, 0, 0, False) if may_hold_mark(folded) else None
+        if url_f is not None and low + _fold_map_end(edits, starts, url_f[2]) <= limit:
+            bound = min(bound, low + _fold_map_start(edits, starts, url_f[0]))
+        # The run's credential as the fold reads it: a colon reading with an
+        # at reading after it in the window, or spelled past it.
+        colon_f = folded.find(":")
+        tail_at = (colon_f >= 0 and folded.find("@", colon_f + 1) < 0 and hi < run_end
+                   and fold_at_reading_after(text, _fold_spelling_start(text, low, hi), run_end))
+        at_f = colon_f >= 0 and (folded.find("@", colon_f + 1) >= 0 or tail_at)
+        if at_f:
+            reach_f = _fold_kept(edits, sas, reach_s - low)
+            reading_f = UrlReading(folded, 0, folded.isascii() and folded.isprintable())
+            # The last at reading the cut keeps, read on the kept text's own
+            # fold: a look-alike's reading turns on the code point after it,
+            # which the cut drops, so the window's fold can read an at sign
+            # the kept piece does not.
+            kept = fold_reading(text[low:bound])
+            if kept is None:
+                s_after = text.rfind("@", low, bound) + 1
+            else:
+                k_at = kept[0].rfind("@")
+                s_after = low + _fold_map_end(kept[1], kept[2], k_at + 1) if k_at >= 0 else low
+            after_f = _fold_kept(edits, sas, max(s_after, low) - low)
+            found_f = token_credential(folded, 0, reach_f, reading_f, after_f)
+            if found_f is not None:
+                at = low + _fold_map_start(edits, starts, found_f[0])
+                split = at if split < 0 else min(split, at)
+                bound = min(bound, low + _fold_map_start(edits, starts, found_f[2]))
+            else:
+                # The text's own far branch: a colon reading after the last
+                # kept at, and an at reading past the window, drop the run.
+                rest_f = folded.find(":", after_f)
+                if rest_f >= 0 and reach_s < run_end:
+                    q = max(low + _fold_map_end(edits, starts, rest_f + 1), reach_s)
+                    if fold_at_reading_after(text, max(low, min(q, _fold_spelling_start(text, low, hi))), run_end):
+                        at = low + _fold_map_start(edits, starts, rest_f)
+                        split = at if split < 0 else min(split, at)
+                        bound = low
+        if separator:
+            kept_f = _fold_kept(edits, sas, limit - low)
+            piece = folded[:kept_f]
+            url_f = next_url(piece, 0, 0, False) if may_hold_mark(piece) else None
+            if url_f is not None:
+                fkeep = min(fkeep, low + _fold_map_start(edits, starts, url_f[1]))
+            if at_f:
+                fkeep = min(fkeep, low + _fold_map_start(edits, starts, colon_f))
+    # The text's own far branch reads a colon past the window too; its fold
+    # twin is asked by spelling only, never by a fold of the tail, which
+    # would read a million characters (D-SINK-153).
+    if hi < run_end and bound > low and (fold is None or fold[0].find(":") < 0):
+        c = fold_colon_from(text, _fold_spelling_start(text, low, hi), run_end)
+        if c >= 0 and fold_at_reading_after(text, max(c + 1, reach_s), run_end):
+            split = c if split < 0 else min(split, c)
+            bound = low
     if bound == limit:
         return cut
     end = bound - 1 if bound > 0 and text[bound - 1] == " " else bound
@@ -3371,6 +3658,7 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
         # splits, or of the run's first `:` with an `@` after it.
         mark = url_mark_any(cut, low)
         keep = limit if mark < 0 else mark
+        keep = min(keep, fkeep)
         if split >= 0:
             keep = min(keep, split)
         elif colon >= 0 and text.find("@", colon + 1, run_end) >= 0:

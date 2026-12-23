@@ -114,6 +114,30 @@ def held_fold(c):
     return NB if c in (LS, PS) else c
 
 
+def fold_back(edits, i, end):
+    """F's offset `i` in the text as written: an edit's start for a position
+    inside it (its end, with `end`), else shifted by the edits before it."""
+    shift = 0
+    for sa, sb, fa, fb in edits:
+        if (fa <= i < fb) if not end else (fa < i <= fb):
+            return sb if end else sa
+        if fb <= i:
+            shift = sb - fb
+    return i + shift
+
+
+def fold_extras(text, urls):
+    folded, edits = helper.free_text_fold(text)
+    if folded == text:
+        return []
+    f_urls = rule.urls(folded)
+    out = [(fold_back(edits, a, False), fold_back(edits, t, True)) for a, _, t in rule.credentials(folded, f_urls)]
+    own = {u[0] for u in urls}
+    out += [(fold_back(edits, u[0], False), fold_back(edits, u[3], True)) for u in f_urls
+            if fold_back(edits, u[0], False) not in own]
+    return out
+
+
 def fold_reference(text):
     """The rule, as stated (D-SINK-79; D-SINK-95 and D-SINK-96, as the
     review of cbd6679 restated them): a URL is what the redactors' reading
@@ -125,10 +149,31 @@ def fold_reference(text):
     delete are deleted and the line and paragraph separators become U+FFFD;
     after the mark, run_fold. Everywhere else, the plain fold."""
     urls = rule.urls(text)
-    held = rule.credentials(text, urls)
+    held = [(start, token_end) for start, _, token_end in rule.credentials(text, urls)]
+    # D-SINK-149: and what the free-text fold's reading reads, mapped back:
+    # each of its credentials, span start to token end, and each of its URLs
+    # that starts at no URL of the text's own reading, scheme to run end;
+    # every span takes in whole each URL it overlaps, and spans that overlap
+    # are one.
+    held += fold_extras(text, urls)
+    changed = True
+    while changed:
+        changed = False
+        held.sort()
+        merged = []
+        for a, b in held:
+            for u in urls:
+                if u[0] < b and a < u[3] and (u[0] < a or u[3] > b):
+                    a, b, changed = min(a, u[0]), max(b, u[3]), True
+            if merged and a < merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+                changed = True
+            else:
+                merged.append((a, b))
+        held = merged
     out, pos = [], 0
-    items = [("held", start, token_end) for start, _, token_end in held]
-    items += [("url", u[0], u) for u in urls if not any(a <= u[0] < t for a, _, t in held)]
+    items = [("held", start, token_end) for start, token_end in held]
+    items += [("url", u[0], u) for u in urls if not any(a <= u[0] < t for a, t in held)]
     items.sort(key=lambda item: item[1])
     for kind, start, rest in items:
         out.append(plain_fold(text[pos:start]))
@@ -323,7 +368,10 @@ class RuleTest(unittest.TestCase):
                 "http://", "1://", ":" + DEL + "//", "/" + NEL + "/", "x:/\t/",
                 # D-SINK-95 and D-SINK-96: a STAND_IN, a look-alike colon and
                 # slash, a mark they make, and a token.
-                chr(0x200b), chr(0xff1a), chr(0x2215), "http:" + chr(0x200b) + "//", "a:b@", "qq:zz" + LS + "//zz@"]
+                chr(0x200b), chr(0xff1a), chr(0x2215), "http:" + chr(0x200b) + "//", "a:b@", "qq:zz" + LS + "//zz@",
+                # D-SINK-149: the free-text fold's spellings of `:`, `@` and
+                # `/`, and its look-alikes.
+                "%3A", "%40", "%2F", "&#58;", "&#64;", "&commat;", "\\/", chr(0xff20), chr(0xfe6b), chr(0x30ce)]
 
     def test_the_fold_is_the_rule(self):
         rng = random.Random(79)

@@ -1895,6 +1895,10 @@ _ATTR_BARE = re.compile(r'\s*([A-Za-z0-9_.\-]+)=([^\s,"]+)')
 # growth across whitespace from a URL's own colon is gated on (parse_attrs,
 # the review of e038d58).
 _ATTR_KEY_AHEAD = re.compile(r'\s*[A-Za-z0-9_.\-]+=')
+# How far a bare value's mark may go on past the FILLER that ended it as the
+# free-text fold reads it (parse_attrs, D-SINK-149): _MARK_REACH's class and
+# the characters an escape is spelled with, matched at one start.
+_FOLD_MARK_REACH = re.compile(r"[^ !\"$'()*+,\-.<=>?@\[\]^_`{|}~]*")
 
 # Channel-number attributes, in precedence order (M2-03 1.1, ruling CN11).
 # `tvg-chno` is what every asset in this repo uses; the two aliases are read
@@ -2033,7 +2037,10 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     # (D-SINK-96, the bare branch below): a line holds no credential unless
     # it holds a `:` and an `@`.
     tokens = ":" in text and "@" in text
-    held: dict[int, tuple[int, int, int] | None] = {}
+    # D-SINK-149: the free-text fold's reading is asked only of a line where
+    # it may add one (free_text_may_add).
+    fold_line = free_text_may_add(text)
+    held: dict[int, Any] = {}
     # The line's URLs, read once and only as far as a token asks (the
     # review of 4d13d71): a reading made a token, from the token's start,
     # read on to the next URL or the line's end for each, quadratic in a
@@ -2060,6 +2067,10 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 window = text[low:quote]
                 inside = (not (window.isascii() and window.isprintable())
                           and next_url(window, 0, 0, False) is not None)
+            if fold_line and not inside and fold_slash_in(text, low, quote):
+                # D-SINK-149: or the fold's reading of that run finds one.
+                fold = fold_reading(text[low:quote])
+                inside = fold is not None and next_url(fold[0], 0, 0, False) is not None
             if inside:
                 run = _URL_DELIMITER.search(text, quote)
                 run_end = run.start() if run is not None else size
@@ -2104,11 +2115,25 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 if url is not None:
                     inside = True
                     grow = max(end, start + url[2])
+            if fold_line and not inside:
+                # D-SINK-149: or the fold's reading finds one. The fold's mark
+                # may go on past the FILLER that ended the value, spelled in
+                # escapes (_FOLD_MARK_REACH); a URL counts only when its scheme
+                # starts in the value.
+                reach = end
+                if end < size and not (" " <= text[end] <= "~"):
+                    reach = _FOLD_MARK_REACH.match(text, end).end()
+                fold = fold_reading(text[start:reach]) if fold_slash_in(text, start, reach) else None
+                if fold is not None:
+                    url = next_url(fold[0], 0, 0)
+                    if url is not None and start + _fold_map_start(fold[1], fold[2], url[0]) < end:
+                        inside = True
+                        grow = max(end, start + _fold_map_end(fold[1], fold[2], url[2]))
             grown = end
             if inside:
                 run = _URL_DELIMITER.search(text, grow)
                 grown = run.start() if run is not None else size
-            if tokens and text.find(":", start, grown) >= 0:
+            if (tokens and text.find(":", start, grown) >= 0) or fold_line:
                 # D-SINK-96 (the review of cbd6679): a value holding a `:`
                 # whose token's credential (token_credential, read on the
                 # U+0020 token around it) starts before the value's end and
@@ -2169,31 +2194,72 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 # value, the two searches read the whole line when TABs
                 # separate its values, quadratic (12.6 s for parse_attrs on
                 # `a=x:@<TAB>` repeated to 1.6M characters).
+                # D-SINK-149: the token's credential as the free-text fold
+                # reads it is a second span beside the text's own, judged the
+                # same way (its colon in the value and its hosted at asked of
+                # the fold, mapped back), so a credential whose `:` or `@` is
+                # spelled in an escape or a look-alike grows the value as an
+                # ASCII one does, across a TAB-joined line's attributes too.
                 if start >= token_end:
                     token_start = text.rfind(" ", 0, start) + 1
                     token_end = text.find(" ", end)
                     if token_end < 0:
                         token_end = size
                 if token_start not in held:
-                    if reading is None:
-                        reading = UrlReading(text, 0, plain)
-                    found = token_credential(text, token_start, token_end, reading)
-                    # (its `@`, the span's start, the span's end, whether its
-                    # colon is a URL's own, the last `@` in the span a host
-                    # follows: -2 until a gated growth asks).
-                    held[token_start] = (None if found is None else
-                                         [found[1], found[2], found[2] + _trailing_cut(text[found[2]:token_end]),
-                                          reading.holding(found[0]) >= 0, -2])
-                span = held[token_start]
-                if span is not None and span[0] >= grown and span[1] < grown < span[2]:
-                    if text[grown] == "," or (span[3] and text[grown].isspace()
-                                              and _ATTR_KEY_AHEAD.match(text, grown) is not None):
-                        if span[4] == -2:
-                            span[4] = last_hosted_at(text, span[1], span[2], token_end)
-                        if span[4] >= grown:
-                            grown = span[2]
+                    spans: list[Any] = []
+                    if tokens:
+                        if reading is None:
+                            reading = UrlReading(text, 0, plain)
+                        found = token_credential(text, token_start, token_end, reading)
+                        # (its `@`, the span's start, the span's end, whether its
+                        # colon is a URL's own, the last `@` in the span a host
+                        # follows: -2 until a gated growth asks, and the fold
+                        # it was read on: None for the text as written).
+                        if found is not None:
+                            spans.append([found[1], found[2], found[2] + _trailing_cut(text[found[2]:token_end]),
+                                          reading.holding(found[0]) >= 0, -2, None])
+                    # D-SINK-149: and the token's credential as the free-text
+                    # fold reads it, mapped back, judged as the text's own is
+                    # (its colon asked of F), when an at spelling stands past
+                    # the value's end.
+                    if fold_line and fold_at_after(text, end, token_end):
+                        fold = fold_reading(text[token_start:token_end])
+                        if fold is not None:
+                            folded, edits, starts = fold
+                            reading_f = UrlReading(folded, 0, folded.isascii() and folded.isprintable())
+                            found = token_credential(folded, 0, len(folded), reading_f)
+                            if found is not None:
+                                spans.append([token_start + _fold_map_start(edits, starts, found[1]),
+                                              token_start + _fold_map_start(edits, starts, found[2]),
+                                              token_start + _fold_map_end(edits, starts, found[2] + _trailing_cut(folded[found[2]:])),
+                                              reading_f.holding(found[0]) >= 0, -2, (fold, [e[0] for e in edits])])
+                    held[token_start] = spans
+                for span in held[token_start]:
+                    if span[5] is None:
+                        if text.find(":", start, grown) < 0:
+                            continue
                     else:
-                        grown = span[2]
+                        (folded, edits, starts), sas = span[5]
+                        if folded.find(":", _fold_kept(edits, sas, start - token_start),
+                                       _fold_kept(edits, sas, grown - token_start)) < 0:
+                            continue
+                    if span[0] >= grown and span[1] < grown < span[2]:
+                        if text[grown] == "," or (span[3] and text[grown].isspace()
+                                                  and _ATTR_KEY_AHEAD.match(text, grown) is not None):
+                            if span[4] == -2:
+                                if span[5] is None:
+                                    span[4] = last_hosted_at(text, span[1], span[2], token_end)
+                                else:
+                                    lo = _fold_kept(edits, sas, span[1] - token_start)
+                                    hi_ = _fold_kept(edits, sas, span[2] - token_start)
+                                    got = last_hosted_at(folded, lo, hi_, len(folded))
+                                    span[4] = -1 if got < 0 else token_start + _fold_map_start(edits, starts, got)
+                            if span[4] >= grown:
+                                grown = span[2]
+                                break
+                        else:
+                            grown = span[2]
+                            break
             if grown != end:
                 # A bare value starts with no whitespace, so this is its
                 # offset in the stored value. A list opening is judged in
@@ -3312,11 +3378,19 @@ def group_split_protects(value: str) -> bool:
     space, or first, opens its run, so no mark or token can stand before it
     there: when every `;` is one of those (`A ;B`, `a:// ;` repeated) none
     can be kept and nothing is searched. A text with no SLASH is not
-    searched for a mark, so a run of `:` with no `//` costs no attempt."""
+    searched for a mark, so a run of `:` with no `//` costs no attempt.
+    D-SINK-149: the same question is asked of the free-text fold's reading
+    (fold_reading), so a token or a mark spelled in an escape or a
+    look-alike the fold reads protects its `;` as an ASCII one does."""
     count = value.count(GROUP_SEPARATOR)
     if count == 0 or count == value.count(" " + GROUP_SEPARATOR) + value.startswith(GROUP_SEPARATOR):
         return False
     if ":" in value and "@" in value:
+        return True
+    # D-SINK-149: the same question of the free-text fold's reading.
+    fold = fold_reading(value)
+    if fold is not None and ((":" in fold[0] and "@" in fold[0])
+                             or (may_hold_mark(fold[0]) and next_url(fold[0], 0, 0, False) is not None)):
         return True
     if "/" not in value and (value.isascii() or _SLASH_ALIKE.search(value) is None):
         return False
@@ -3330,11 +3404,17 @@ def group_parts(value: str) -> list[str]:
     since no mark or token can stand before it there, so a run whose every
     `;` is one of those is not asked. Any other run is asked once, by
     url_mark_any over the run's own slice and one find for its first `:`
-    and one for its last `@`; each `;` is then read once."""
+    and one for its last `@`; each `;` is then read once. D-SINK-149: the
+    run's slice of the value's free-text fold is asked the same three
+    questions, mapped back, and the earlier mark and colon and the later at
+    win, the at at the end of its spelling, so the `;` inside `&#64;` stays
+    in its group."""
     parts: list[str] = []
     piece = 0
     size = len(value)
     i = 0
+    whole: Any = False
+    was: list[int] = []
     while True:
         space = value.find(" ", i)
         run_end = size if space < 0 else space
@@ -3349,6 +3429,37 @@ def group_parts(value: str) -> list[str]:
                 mark = url_mark_any(run, 0)
                 colon = run.find(":")
                 at = run.rfind("@")
+                # D-SINK-149: and the run's slice of the value's free-text
+                # fold, read once a call (fold_reading's memo holds what
+                # group_split_protects read), its edits moved to the run's own
+                # offsets: no edit holds a space, and a space-bounded run
+                # folds as the whole value does there.
+                fold = None
+                if whole is False:
+                    whole = fold_reading(value)
+                    if whole is not None:
+                        was = [e[0] for e in whole[1]]
+                if whole is not None:
+                    wf, we, _ = whole
+                    fa_, fb_ = _fold_kept(we, was, i), _fold_kept(we, was, run_end)
+                    ka, kb = bisect.bisect_left(was, i), bisect.bisect_left(was, run_end)
+                    sub = [(a - i, b - i, c - fa_, d - fa_) for a, b, c, d in we[ka:kb]]
+                    if sub or wf[fa_:fb_] != run:
+                        fold = (wf[fa_:fb_], sub, [e[2] for e in sub])
+                if fold is not None:
+                    folded, edits, starts = fold
+                    url = next_url(folded, 0, 0, False) if may_hold_mark(folded) else None
+                    if url is not None:
+                        m = _fold_map_start(edits, starts, url[1])
+                        mark = m if mark < 0 else min(mark, m)
+                    cf = folded.find(":")
+                    af = folded.rfind("@")
+                    if 0 <= cf < af:
+                        c = _fold_map_start(edits, starts, cf)
+                        colon = c if colon < 0 else min(colon, c)
+                        # The end of the `@`'s spelling, so a `;` inside
+                        # `&#64;` stays in its group.
+                        at = max(at, _fold_map_end(edits, starts, af + 1))
             while semi >= 0:
                 inside = semi - i
                 if not ((mark >= 0 and inside > mark) or (0 <= colon < inside < at)):
@@ -3383,7 +3494,10 @@ def split_groups(value: str) -> list[str]:
     a run at every sink, as it does for cut_free_text. The cost: a group
     written straight after a URL or a token, with no space before its `;`,
     is part of that group (`Movies;Sci:Fi;Kids@Home` lists `Movies` and
-    `Sci:Fi;Kids@Home`).
+    `Sci:Fi;Kids@Home`). D-SINK-149: a mark, a colon and an at sign the
+    free-text fold reads count as the text's own do, so
+    `Movies;Sci<U+FF1A>Fi;Kids<U+FF20>Home` lists `Movies` and
+    `Sci<U+FF1A>Fi;Kids<U+FF20>Home`, as its ASCII twin does.
 
     Linear (rule 15 over R30h, lane-bounds-h): a `name not in groups` test
     per part scanned the list, k*k/2 comparisons for k parts, and a

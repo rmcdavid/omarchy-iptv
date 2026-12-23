@@ -1688,9 +1688,11 @@ function entryWith(entry, patch, opts) {
 // row whose `t:` id carries a credential or a URL the free-text fold reads
 // (an escape or a look-alike in its context), which nothing refuses at
 // play, the shell's IPC prints raw, and both state readers delete a star
-// made on it at the next load; D-SINK-149 joins 7 only if it is
-// released in the same cut as D-SINK-151, and takes 8 otherwise (J325). The
-// service refetches a cache written under an older version, or carrying
+// made on it at the next load; 7 is also D-SINK-149 (the lead's call J365,
+// released in the same cut): a cache before it can hold a name, a group, a
+// group list or a tvg-id cut or split inside a credential or URL the
+// free-text fold reads, which every sink then prints in part. The service
+// refetches a cache written under an older version, or carrying
 // none, once, whatever its age, from the first start of a shell running
 // this model: the active source's at that start, each other's at its next
 // swap (a shell still running an older model reads such a cache as

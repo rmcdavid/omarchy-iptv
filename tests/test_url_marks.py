@@ -592,18 +592,15 @@ def credential_holds_a_delimited_run(text):
     return False
 
 
-def split_before_the_fold_reads(text):
-    """Whether the text holds the third residual the multi-insert sweep
-    pins, D-SINK-149 (2026-12-21, open; the lead's call J280 under the
-    owner's standing authority of 2026-11-09): the plain sinks withhold a
-    credential only through the free-text fold's reading (the text as
-    written, _redact_one, leaks), and fold_space, whose guard and kept spans
-    read an ASCII `:` and `@` only, turns a TAB, LF, VT, FF or CR inside
-    that credential into a space first, so fold-then-redact prints the
-    pieces, as it printed them before the fold
-    (`News http://cdn.test/get<LF>..p<U+FF20>hp?username=qqqqqq&password=zzzzzz HD`).
-    Fold-then-redact leaks no more than the text's own reading did, which
-    the sweep asks of each text this answers for (J302)."""
+# D-SINK-149: the multi-insert texts only the free-text fold's reading
+# withholds, which fold_space keeps whole for it: exact, so the count
+# cannot move silently (the 41 the sweep exempted until then among them).
+WITHHELD_BY_THE_FOLD = 66
+
+
+def withheld_only_by_the_fold(text):
+    """Whether only the free-text fold's reading withholds the text's
+    credential: the text's own reading (_redact_one) prints it."""
     return helper.free_text_may_add(text) and leaks(helper._redact_one(text))
 
 
@@ -699,23 +696,17 @@ class MultiInsertTest(unittest.TestCase):
         bad = {}
         pinned = 0
         pinned_named = {"deleting": 0, "fold": 0}
-        pinned_split = 0
+        withheld_by_the_fold = 0
         for text, (model_plain, model_body) in zip(texts, model):
             plain = leaks(helper.redact_urls(text))
             exempt = named_scheme_behind_a_control_mark(text)
             folded = leaks(fold_redact(text)) and not plain
-            split = folded and not exempt and split_before_the_fold_reads(text)
             checks = {"helper plain != model plain": plain != leaks(model_plain),
-                      "fold beyond plain": folded and not exempt and not split}
+                      "fold beyond plain": folded and not exempt}
             pinned_named["fold"] += folded and exempt
-            pinned_split += split
-            # J302 (2026-12-22, the settle of the review): and the exemption's
-            # own claim, that fold-then-redact leaks no more than the text's
-            # own reading: every run of `q` and `z` it prints is one
-            # _redact_one prints. Red on the review's stand-in, fold_space
-            # replaced by the plain fold, on 3 of the 41.
-            checks["split leaks beyond the text's own reading"] = split and not (
-                set(QZ_RUN.findall(fold_redact(text))) <= set(QZ_RUN.findall(helper._redact_one(text))))
+            # D-SINK-149: the texts only the free-text fold's reading
+            # withholds, which fold_space kept whole for it.
+            withheld_by_the_fold += withheld_only_by_the_fold(text) and not plain
             deleting = leaks(helper.player_title_text(text)) or leaks(model_body)
             if deleting and not plain:
                 if credential_holds_a_delimited_run(text):
@@ -733,10 +724,9 @@ class MultiInsertTest(unittest.TestCase):
         self.assertGreater(sum(1 for t in texts if leaks(helper.redact_urls(t))), 1000)
         self.assertGreaterEqual(pinned, len(residual))
         self.assertEqual(pinned_named, {"deleting": len(named), "fold": 2})
-        # D-SINK-149's shapes, reached by the seeds: exactly 41 of the 50,007
-        # (J302, 2026-12-22, the settle of the review: `>= 1` let the
-        # exemption widen silently).
-        self.assertEqual(pinned_split, 41)
+        # D-SINK-149: the 41 texts the sweep exempted until then are among
+        # these, and none is exempt now.
+        self.assertEqual(withheld_by_the_fold, WITHHELD_BY_THE_FOLD)
 
 
 if __name__ == "__main__":
