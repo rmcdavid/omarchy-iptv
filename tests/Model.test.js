@@ -18251,16 +18251,20 @@ checkCall("D-SINK-78 (shared fixture): the shell lists each row under the group 
 // the fixed helper stores, so it passes against the helper that shipped the
 // defect too (the review's F17). The join to the parse -- that the shipping
 // parse_m3u stores exactly these rows, a dropped URL tvg-id among them -- is
-// tests/test_attr_grammar.py's, which is red against 96b8496.
+// tests/test_attr_grammar.py's, which is red against 96b8496. D-SINK-149's
+// round adds three rows held apart: D-SINK-150's look-alike outside its
+// context and D-SINK-154's open split are left out, and D-SINK-155's row is
+// held to never showing a letter of the password.
 const attrGrammar = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/attr-grammar.json"), "utf8"))
 checkCall("D-SINK-80 (shared fixture): no row the helper writes for an attribute line shows a letter of a credential at a shell sink", function () {
   const bad = []
   const str = function (v) { return v === undefined || v === null ? "" : String(v) }
-  const leaks = function (text) { return attrGrammar.secret.split("").some(function (ch) { return str(text).indexOf(ch) !== -1 }) }
   let held = 0
   attrGrammar.cases.forEach(function (c) {
     const s = c.stored
-    if (!s || c.accepted) return
+    if (!s || (c.accepted && c.accepted !== "D-SINK-155") || c.open) return
+    const secret = c.accepted === "D-SINK-155" ? "z" : attrGrammar.secret
+    const leaks = function (text) { return secret.split("").some(function (ch) { return str(text).indexOf(ch) !== -1 }) }
     held++
     const shown = []
     if (s.name !== undefined) {

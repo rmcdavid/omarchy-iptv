@@ -25,6 +25,14 @@ reading finds behind a mark any odd character may break
 (tests/url_reading_rule.py), and the sweep's scheme form with a delimiter
 after its `//` is no longer D-SINK-34's cost: the token after the delimiter
 is withheld at every sink.
+
+D-SINK-149 (2026-12-23): the quoted and bare values ask the free-text fold's
+reading too, so a URL or a token spelled in an escape or a look-alike the
+fold reads keeps its run; the cost on tab-joined lines is stated (`cost`).
+Three rows are held apart: D-SINK-150's look-alike outside its context
+prints as its ASCII twin does; D-SINK-155 accepts a `,` in a user name,
+whose head prints and the password never; and D-SINK-154, open, pins
+today's split of a quoted value at an inner `"`, so its round changes them.
 """
 import json
 import os
@@ -133,14 +141,21 @@ def shell_row(doc, channel):
 class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_whole(self):
         # A shrunken fixture goes red: the ordinary lines, the leak shapes,
-        # the stated costs, D-SINK-34's class and the parsed rows all there.
+        # the stated costs, D-SINK-34's class, the parsed rows and the rows
+        # held apart (D-SINK-150 and D-SINK-155 accepted, D-SINK-154 open)
+        # all there.
         kinds = {"leak": [c for c in CASES if leaked(c["line"]) and "accepted" not in c],
                  "cost": [c for c in CASES if "cost" in c],
                  "accepted": [c for c in CASES if c.get("accepted") == "D-SINK-34"],
                  "stored": [c for c in CASES if "stored" in c],
-                 "header": [c for c in CASES if c["line"].startswith("#EXTM3U")]}
+                 "header": [c for c in CASES if c["line"].startswith("#EXTM3U")],
+                 "open": [c for c in CASES if c.get("open") == "D-SINK-154"],
+                 "residual": [c for c in CASES if c.get("accepted") in ("D-SINK-150", "D-SINK-155")]}
         self.assertEqual((len(CASES), {k: len(v) for k, v in kinds.items()}),
-                         (110, {"leak": 67, "cost": 10, "accepted": 4, "stored": 44, "header": 9}))
+                         (129, {"leak": 78, "cost": 12, "accepted": 5, "stored": 63, "header": 9,
+                                "open": 2, "residual": 2}))
+        self.assertEqual({c.get("accepted") for c in CASES} | {c.get("open") for c in CASES},
+                         {None, "D-SINK-34", "D-SINK-150", "D-SINK-155", "D-SINK-154"})
         self.assertTrue(all(not leaked(c["line"]) for c in kinds["cost"]))
         self.assertEqual(SECRET, "qz")
 
@@ -162,10 +177,11 @@ class FixtureTest(unittest.TestCase):
 
     def test_no_stored_field_shows_a_credential_at_a_helper_sink(self):
         # D-SINK-34's accepted class aside: there a delimiter inside the URL
-        # ends its run at every redactor, whatever the grammar does.
+        # ends its run at every redactor, whatever the grammar does. The
+        # other rows held apart are held below.
         bad = []
         for c in CASES:
-            if "accepted" in c:
+            if "accepted" in c or "open" in c:
                 continue
             doc, channel = parse_line(c["line"])
             for field, value in shown_fields(doc, channel):
@@ -179,11 +195,42 @@ class FixtureTest(unittest.TestCase):
         # So they are D-SINK-34's class and not the grammar's: the URL as
         # written, its delimiter inside, already prints a fragment.
         for c in CASES:
-            if "accepted" in c:
+            if c.get("accepted") == "D-SINK-34" and "http://" in c["line"]:
                 url = c["line"][c["line"].index("http://"):]
                 url = url[:url.index("@")] + "@cdn.test/x"
-                self.assertTrue(any(ch in url for ch in DELIMITERS), c["why"])
-                self.assertTrue(leaked(helper.redact_urls(url)), c["why"])
+            elif c.get("accepted") == "D-SINK-34":
+                # D-SINK-149's scheme-less row: the value as written, to the
+                # title's comma.
+                url = c["line"].split("=", 1)[1].rsplit(",", 1)[0]
+            else:
+                continue
+            self.assertTrue(any(ch in url for ch in DELIMITERS), c["why"])
+            self.assertTrue(leaked(helper.redact_urls(url)), c["why"])
+
+    def test_the_rows_held_apart_print_what_their_ids_state(self):
+        # D-SINK-150: the look-alike outside its context is no delimiter to
+        # the fold, so the line reads as it is written and its ASCII twin
+        # prints the same. D-SINK-155: the user name's head prints, the
+        # password at no sink. D-SINK-154 (open): today's split prints the
+        # password's head and its tail, so its round turns this red.
+        seen = set()
+        for c in CASES:
+            held = c.get("accepted", c.get("open"))
+            if held not in ("D-SINK-150", "D-SINK-155", "D-SINK-154"):
+                continue
+            seen.add(held)
+            doc, channel = parse_line(c["line"])
+            shown = [out for field, value in shown_fields(doc, channel)
+                     for _, out in helper_sinks(field, value)] + [channel["id"]]
+            if held == "D-SINK-150":
+                self.assertEqual(helper.free_text_fold(c["line"])[0], c["line"], c["why"])
+                self.assertTrue(any("zz" in out for out in shown), c["why"])
+            elif held == "D-SINK-155":
+                self.assertEqual([out for out in shown if "z" in out], [], c["why"])
+                self.assertIn("t:qqqqqq", shown, c["why"])
+            else:
+                self.assertTrue(any("q" in out for out in shown) and any("z" in out for out in shown), c["why"])
+        self.assertEqual(seen, {"D-SINK-150", "D-SINK-155", "D-SINK-154"})
 
 
 # The oracle sweep (the critic's M2): every URL form, cut character,
@@ -426,6 +473,69 @@ def host_follows(text, i, end):
     return j == end or text[j] in "/?#," or text[j].isspace()
 
 
+# D-SINK-149: what a bare value's mark may run on over, as the free-text fold
+# reads it, past a character that is not printable ASCII ending the value:
+# anything but U+0020 and these.
+FOLD_REACH_STOPS = " !\"$'()*+,-.<=>?@[]^_`{|}~"
+
+
+def fold_boundary(edits, x):
+    """A boundary `x` of a text (no spelling the fold reads straddles it) as
+    the boundary of its free-text fold, from the fold's edits (sa, sb, fa,
+    fb), each recorded where a spelling and its reading differ in length."""
+    delta = 0
+    for sa, sb, fa, fb in edits:
+        if sb > x:
+            break
+        delta += (fb - fa) - (sb - sa)
+    return x + delta
+
+
+def text_index(edits, y, boundary=False):
+    """The fold's index `y` in the text: the start of the spelling the fold
+    reads there; or, with `boundary`, the fold's boundary `y` as the text's,
+    the end of a spelling it falls inside."""
+    delta = 0
+    for sa, sb, fa, fb in edits:
+        if y < fa or (boundary and y == fa):
+            break
+        if y < fb:
+            return sb if boundary else sa
+        delta += (fb - fa) - (sb - sa)
+    return y - delta
+
+
+def fold_credential_end(text, vs, end, ts, te, trace):
+    """D-SINK-149: D-SINK-96's growth of the bare value text[vs:end] asked of
+    the free-text fold's reading of its token text[ts:te], each place mapped
+    back (an at sign and a span's start at the start of their spellings, the
+    span's end at the end of its): the end it takes, or `end`."""
+    folded, edits = helper.free_text_fold(text[ts:te])
+    if folded == text[ts:te]:
+        return end
+    lo, hi = fold_boundary(edits, vs - ts), fold_boundary(edits, end - ts)
+    if ":" not in folded[lo:hi]:
+        return end
+    urls = rule.urls(folded)
+    found = rule.credential(folded, 0, len(folded), urls)
+    if found is None:
+        return end
+    at, start = ts + text_index(edits, found[1]), ts + text_index(edits, found[2])
+    keep = found[2] + rule.trailing_keep(folded[found[2]:])
+    we = ts + text_index(edits, keep, True)
+    if not (at >= end and start < end):
+        return end
+    own = any(u[0] <= found[0] < u[3] for u in urls)
+    gated = text[end] == "," or (own and text[end].isspace() and key_ahead(text, end))
+    if gated:
+        trace.append("bare-gated")
+    if we > end and (not gated or any(folded[a] == "@" and host_follows(folded, a + 1, len(folded))
+                                      for a in range(hi, keep))):
+        trace.append("bare-credential")
+        return we
+    return end
+
+
 def reference(text, trace):
     """parse_attrs as the rule states it, one character at a time, with no
     pattern: today's grammar, and inside a URL's run the run's own end."""
@@ -446,8 +556,10 @@ def reference(text, trace):
             if q == -1:
                 break
             s = max(vs, text.rfind(" ", vs, q) + 1)
-            # D-SINK-95: or the redactors' reading finds a URL there.
-            if "://" not in deleted(text[s:q]) and not rule.urls(text[s:q]):
+            # D-SINK-95: or the redactors' reading finds a URL there;
+            # D-SINK-149: or it finds one in the free-text fold's reading.
+            if ("://" not in deleted(text[s:q]) and not rule.urls(text[s:q])
+                    and not rule.urls(helper.free_text_fold(text[s:q])[0])):
                 value, end = text[vs:q], q + 1
             else:
                 e = n
@@ -482,6 +594,18 @@ def reference(text, trace):
             url = rule.first_url(text[vs:reach])
             if url is not None:
                 ends.append(vs + url[2])
+            # D-SINK-149: or the free-text fold's reading finds one whose
+            # scheme starts in the value, over the value and, when a character
+            # that is not printable ASCII ended it, the run after it of all
+            # but U+0020 and FOLD_REACH_STOPS.
+            reach = ve
+            if ve < n and not " " <= text[ve] <= "~":
+                while reach < n and text[reach] not in FOLD_REACH_STOPS:
+                    reach += 1
+            folded, edits = helper.free_text_fold(text[vs:reach])
+            url = rule.first_url(folded)
+            if url is not None and vs + text_index(edits, url[0]) < ve:
+                ends.append(vs + text_index(edits, url[2], True))
             end = ve
             if ends:
                 trace.append("bare-inside")
@@ -493,10 +617,11 @@ def reference(text, trace):
             # D-SINK-96 (the review of cbd6679): a value holding a `:` takes
             # the rest of its token's credential when the credential starts
             # before the value's end and its `@` stands at or after it.
+            ts = text.rfind(" ", 0, vs) + 1
+            te = text.find(" ", end)
+            te = n if te < 0 else te
+            grew = end
             if ":" in text[vs:end]:
-                ts = text.rfind(" ", 0, vs) + 1
-                te = text.find(" ", end)
-                te = n if te < 0 else te
                 urls = rule.urls(text)
                 found = rule.credential(text, ts, te, urls)
                 # Across a `,`, only when a host follows an `@` it would take
@@ -515,6 +640,10 @@ def reference(text, trace):
                                                       for a in range(end, we))):
                         trace.append("bare-credential")
                         end = we
+            # D-SINK-149: and, where the text as written did not grow it, of
+            # the free-text fold's reading of the token.
+            if end == grew:
+                end = fold_credential_end(text, vs, end, ts, te, trace)
             value = text[vs:end]
         value = value.strip()
         if value or key not in attrs:

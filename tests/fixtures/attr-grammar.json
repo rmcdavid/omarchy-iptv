@@ -1155,6 +1155,270 @@
     "name": "Channel 1",
     "group": "http://qqqqqq:zz\tzz@localhost/x,Name"
    }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=qqqqqq%3Azz,zz%40cdn.test,Name",
+   "attrs": {
+    "tvg-id": "qqqqqq%3Azz,zz%40cdn.test,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, R26: a bare value whose credential's `,` the fold reads",
+   "stored": {
+    "name": "Channel 1",
+    "group": "Ungrouped",
+    "id": "u:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 group-title=qqqqqq\uff1azz\tzz@cdn.test,Name",
+   "attrs": {
+    "group-title": "qqqqqq\uff1azz\tzz@cdn.test,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, R27: a bare value with U+FF1A and a TAB",
+   "stored": {
+    "name": "Channel 1",
+    "group": "qqqqqq\uff1azz\tzz@cdn.test,Name",
+    "id": "u:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 group-title=qqqqqq:zz,zz\uff20cdn.test,Name",
+   "attrs": {
+    "group-title": "qqqqqq:zz,zz\uff20cdn.test,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, R28: a bare value with U+FF20 after a `,`",
+   "stored": {
+    "name": "Channel 1",
+    "group": "qqqqqq:zz,zz\uff20cdn.test,Name",
+    "id": "u:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 group-title=qqqqqq&#58;zz,zz&#64;cdn.test,Name",
+   "attrs": {
+    "group-title": "qqqqqq&#58;zz,zz&#64;cdn.test,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, R29: a bare value spelled in entities",
+   "stored": {
+    "name": "Channel 1",
+    "group": "qqqqqq&#58;zz,zz&#64;cdn.test,Name",
+    "id": "u:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 group-title=http%3A%2F%2Fcdn.test/get.php?u=qqqqqq,p=zzzzzz,Name",
+   "attrs": {
+    "group-title": "http%3A%2F%2Fcdn.test/get.php?u=qqqqqq,p=zzzzzz,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, R30: a bare encoded URL whose query holds a `,`",
+   "stored": {
+    "name": "Channel 1",
+    "group": "http%3A%2F%2Fcdn.test/get.php?u=qqqqqq,p=zzzzzz,Name",
+    "id": "u:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 group-title=\"http%3A%2F%2Fqqqqqq:zz\"zz@cdn.test/x\",Name",
+   "attrs": {
+    "group-title": "http%3A%2F%2Fqqqqqq:zz\"zz@cdn.test/x"
+   },
+   "title": "Name",
+   "why": "D-SINK-149, R31: a quoted encoded URL whose password holds a `\"`",
+   "stored": {
+    "name": "Name",
+    "group": "http%3A%2F%2Fqqqqqq:zz\"zz@cdn.test/x",
+    "id": "n:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-name=http%3A\u000b%2F%2Fqqqqqq:zz,zz@cdn.test/x,Name",
+   "attrs": {
+    "tvg-name": "http%3A\u000b%2F%2Fqqqqqq:zz,zz@cdn.test/x,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, R32: a VT inside an encoded mark",
+   "stored": {
+    "name": "http%3A\u000b%2F%2Fqqqqqq:zz,zz@cdn.test/x,Name",
+    "group": "Ungrouped",
+    "id": "n:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=qqqqqq%3Azz zz%40cdn.test,Name",
+   "attrs": {
+    "tvg-id": "qqqqqq%3Azz"
+   },
+   "title": "zz%40cdn.test,Name",
+   "why": "D-SINK-149, R33: a U+0020 inside the credential: D-SINK-34's class, as the twin (a U+0020 ends the run at every redactor, whatever the grammar does)",
+   "stored": {
+    "name": "zz%40cdn.test,Name",
+    "group": "Ungrouped",
+    "id": "t:qqqqqq%3Azz",
+    "tvgId": "qqqqqq%3Azz"
+   },
+   "accepted": "D-SINK-34"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-name=\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5,\u5929\u6c17\uff20\u6771\u4eac,Name",
+   "attrs": {
+    "tvg-name": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5"
+   },
+   "title": "\u5929\u6c17\uff20\u6771\u4eac,Name",
+   "why": "D-SINK-149, R34: a Japanese tvg-name, unchanged",
+   "stored": {
+    "name": "\u5929\u6c17\uff20\u6771\u4eac,Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "tvgName": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-name=\u30c6\u30ec\u30d3\uff1azz,zz@tv.test,Name",
+   "attrs": {
+    "tvg-name": "\u30c6\u30ec\u30d3\uff1azz"
+   },
+   "title": "zz@tv.test,Name",
+   "why": "D-SINK-149, R40: a Japanese tvg-name before a `,`, unchanged (D-SINK-150 (b): the look-alike's context does not hold, and its ASCII twin prints the same)",
+   "stored": {
+    "name": "zz@tv.test,Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "tvgName": "\u30c6\u30ec\u30d3\uff1azz"
+   },
+   "accepted": "D-SINK-150"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=qqqqqq%3Azz,zz%40cdn.test group-title=\"A\",Name",
+   "attrs": {
+    "tvg-id": "qqqqqq%3Azz,zz%40cdn.test",
+    "group-title": "A"
+   },
+   "title": "Name",
+   "why": "D-SINK-149, A1: a bare value before a quoted one",
+   "stored": {
+    "name": "Name",
+    "group": "A",
+    "id": "n:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=qqqqqq\uff1azz\tzz\uff20cdn.test,Name",
+   "attrs": {
+    "tvg-id": "qqqqqq\uff1azz\tzz\uff20cdn.test,Name"
+   },
+   "title": "",
+   "why": "D-SINK-149, A2: a bare value with U+FF1A, a TAB and U+FF20",
+   "stored": {
+    "name": "Channel 1",
+    "group": "Ungrouped",
+    "id": "u:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=uk%3Abbc1,KC%40BUF 20:15",
+   "attrs": {
+    "tvg-id": "uk%3Abbc1"
+   },
+   "title": "KC%40BUF 20:15",
+   "why": "D-SINK-149, A3: an encoded colon and at sign across a `,` with a U+0020 after: unchanged",
+   "stored": {
+    "name": "KC%40BUF 20:15",
+    "group": "Ungrouped",
+    "id": "t:uk%3Abbc1",
+    "tvgId": "uk%3Abbc1"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 group-title=UK\uff1aSports,NYY\uff20BOS",
+   "attrs": {
+    "group-title": "UK\uff1aSports"
+   },
+   "title": "NYY\uff20BOS",
+   "why": "D-SINK-149, A4: U+FF1A and U+FF20 across the title's `,`: unchanged",
+   "stored": {
+    "name": "NYY\uff20BOS",
+    "group": "UK\uff1aSports",
+    "id": "n:"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=uk:bbc1\ttvg-logo=http://x.test/logo%402x.png\tgroup-title=News,BBC One",
+   "attrs": {
+    "tvg-id": "uk:bbc1\ttvg-logo=http://x.test/logo%402x.png\tgroup-title=News,BBC"
+   },
+   "title": "One",
+   "why": "D-SINK-149, the stated cost on tab-joined lines (J376)",
+   "stored": {
+    "name": "One",
+    "group": "Ungrouped",
+    "id": "n:"
+   },
+   "cost": "a tab-joined bare value holding a colon grows across the TABs to an encoded at sign the fold reads (`logo%402x.png`), as one holding a plain `@` has since D-SINK-96: the logo, the group and the tvg-id are lost"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=bbc1.uk\ttvg-name=BBC&#58;One\ttvg-logo=http://x.test/l&#64;2x.png,BBC One",
+   "attrs": {
+    "tvg-id": "bbc1.uk",
+    "tvg-name": "BBC&#58;One\ttvg-logo=http://x.test/l&#64;2x.png,BBC"
+   },
+   "title": "One",
+   "why": "D-SINK-149, the stated cost on tab-joined lines (J376)",
+   "stored": {
+    "name": "One",
+    "group": "Ungrouped",
+    "id": "t:bbc1.uk",
+    "tvgId": "bbc1.uk",
+    "tvgName": "BBC&#58;One\ttvg-logo=http://x.test/l&#64;2x.png,BBC"
+   },
+   "cost": "a tab-joined tvg-name whose colon is an entity grows across the TAB to the logo's `&#64;`: the logo is lost into the tvg-name"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"qqqqqq:zz\"zz@cdn.test\",Name",
+   "attrs": {
+    "tvg-id": "qqqqqq:zz"
+   },
+   "title": "zz@cdn.test\",Name",
+   "why": "D-SINK-154 (open): a quoted value holding a scheme-less credential with an inner `\"` is cut at it, ASCII and fold alike; this row pins today's split, and D-SINK-154's round changes it",
+   "stored": {
+    "name": "zz@cdn.test\",Name",
+    "group": "Ungrouped",
+    "id": "t:qqqqqq:zz",
+    "tvgId": "qqqqqq:zz"
+   },
+   "open": "D-SINK-154"
+  },
+  {
+   "line": "#EXTINF:-1 group-title=\"qqqqqq%3Azz\"zz%40cdn.test\" tvg-id=\"A.1\",Name",
+   "attrs": {
+    "group-title": "qqqqqq%3Azz"
+   },
+   "title": "zz%40cdn.test\" tvg-id=\"A.1\",Name",
+   "why": "D-SINK-154 (open): a quoted value holding a scheme-less credential with an inner `\"` is cut at it, ASCII and fold alike; this row pins today's split, and D-SINK-154's round changes it",
+   "stored": {
+    "name": "zz%40cdn.test\" tvg-id=\"A.1\",Name",
+    "group": "qqqqqq%3Azz",
+    "id": "n:"
+   },
+   "open": "D-SINK-154"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=qqqqqq,qq:zzzzzz@cdn.test,Name",
+   "attrs": {
+    "tvg-id": "qqqqqq"
+   },
+   "title": "qq:zzzzzz@cdn.test,Name",
+   "why": "D-SINK-155 (accepted): a `,` in the user name of a credential in a bare value ends it, ASCII and fold alike; the id `t:qqqqqq` is the user name's head, and nothing prints the password",
+   "stored": {
+    "name": "qq:zzzzzz@cdn.test,Name",
+    "group": "Ungrouped",
+    "id": "t:qqqqqq",
+    "tvgId": "qqqqqq"
+   },
+   "accepted": "D-SINK-155"
   }
  ]
 }
