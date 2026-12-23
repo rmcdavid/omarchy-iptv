@@ -1413,6 +1413,15 @@ window written under older rules or none, whatever its age
 read the old window as fresh. A refetch that fails reports the guide as
 failed and leaves the old window in use, stale, until one succeeds (the
 review's F13 and F14, 2026-11-06).]**
+**[2026-12-22, the settle of the D-SINK-151 round's review (the lead's
+call J344 under the owner's standing authority of 2026-11-09): "the next
+start" and "its next swap" hold from the first start of a shell running
+the model that carries the new number. A swap made under a shell still
+running the older model compares the cache's stamp with that model's own
+`DESTINATION_RULES`, reads the cache as current and refetches nothing, so
+for every bump the active source's refetch comes at the first start of the
+new shell and each other's at its first swap after it (READ:
+`Model.cacheBeforeDestinationRules`).]**
 
 PROXIES, decided. urllib's default `ProxyHandler` honours `http_proxy` and
 `https_proxy`, and `make_opener` keeps it, so through a proxy the socket
@@ -5166,11 +5175,13 @@ Performance budget (10k channels):
     holds either as the free-text fold writes it (an escape or a look-alike
     in its context: `qqqqqq%3Azzzzzz%40cdn.test`, `http%3A%2F%2F...`), so
     the rule asks the id as written and as the fold writes it, and both
-    state readers delete a stored `t:` id it refuses. `CCTV<U+FF1A>1` and a
-    CJK id with a fullwidth colon between CJK characters are kept, as the
-    fold's contexts keep them; `CCTV<U+FF1A>1<U+FF20>HD` reads as `CCTV:1@HD`
-    and is dropped. `DESTINATION_RULES` 7 refetches a cache written before
-    it once.]**
+    state readers delete a stored `t:` id it refuses. `CCTV<U+FF1A>1` reads
+    as `CCTV:1`, which holds no `@`, and a fullwidth colon between CJK
+    characters is not folded; both are kept (the lead's call J347, at the
+    settle of the round's review). `CCTV<U+FF1A>1<U+FF20>HD` reads as
+    `CCTV:1@HD` and is dropped. `DESTINATION_RULES` 7 refetches a cache
+    written before it once, from the first start of the shell that runs the
+    release (J344).]**
 
     **The notification body is markup, so it is escaped (D-SINK-49).** The
     host draws it as `Text.StyledText` behind a stripper that drops image

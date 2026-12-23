@@ -50981,7 +50981,10 @@ the lead's calls J323 to J339 under the owner's standing authority of
 2026-11-09 (docs/STATUS.md's decisions log, 2026-12-22), from a design
 round of a spec (P1 to P14) and a critique (K1 to K13). Board rows:
 D-SINK-151 fixed on dev, unreleased; D-SINK-111, D-PERF-13 and D-SINK-149
-bracketed; no new id (J328). The build lane worked in three parts: the code
+bracketed; no new id (J328). [The settle of the round's review filed one,
+D-PERF-14 (J342, J358), and corrected this section where its calls say,
+each in a bracket; "The review of the D-SINK-151 round, settled
+(2026-12-22)" below.] The build lane worked in three parts: the code
 and tests (2d560d47, the predicate, the memo, the fixture and the
 generator; 2cd03b71, `DESTINATION_RULES` 7), the proof (9dc5996d, two
 comments corrected, no logic defect found), and the records. Nothing here
@@ -51029,12 +51032,19 @@ decision of 2026-11-16 (D-SINK-111).
   `TVG_ID_MEMO_ENTRIES` (4,096) of them, boolean answers, cleared whole
   before the 4,097th entry; a longer text is computed every time. The
   helper keeps none: its `normalize_state` runs once a process.
+  [The settle's J340: no longer a `Map`, which Qt's engine scans on every
+  lookup. `TVG_ID_MEMO` holds the answers as the own keys of an object with
+  no prototype beside its own entry count, read as an own key only, and a
+  fresh one is taken when the count reaches 4,096.]
 - **`DESTINATION_RULES` 7 (J324, J325)** in both mirrors and in
   tests/fixtures/destinations.json, with the sentence that D-SINK-149 joins
   7 only if it is released in the same cut and takes 8 otherwise. A cache
   written under 6 is refetched once: the active source's at the next
   start, each other's at its swap (`Model.cacheBeforeDestinationRules`,
-  `applyFreshness`, READ).
+  `applyFreshness`, READ). [The settle's J344: from the first start of the
+  shell that runs the release, the active source's at that start and each
+  other's at its first swap after it; a swap under a shell still running
+  the older model reads the old cache as current and refetches nothing.]
 - **Comments.** J334's REPLY_KEPT comment (03-io-playlist.py), J335's
   state-reader comments (10-state.py, model/state.mjs), `channel_id_withheld`'s
   docstring and `make_channel`'s D-SINK-80/95/96 block, and J338's
@@ -51044,7 +51054,13 @@ decision of 2026-11-16 (D-SINK-111).
   against the tree by the records part and holds: `reconcileNowPlaying`
   returns with the old id in place when no row holds it
   (Service-player.js, READ), and both readers delete a favorite or record
-  the rule refuses.
+  the rule refuses. [The settle's J348: the window those comments give is
+  a channel playing when the refetch lands, one played since before the
+  update or one started from the old cache before the refetch lands, since
+  `reconcileNowPlaying` re-resolves only a channel adopted from the
+  player's record, never one played in this session; the REPLY_KEPT
+  comment says so (0fb3a927). J357: both readers' comments say that a star
+  made on such a row is lost and nothing else reachable is.]
 
 ### The fixture (J326, J327, J329, J330)
 
@@ -51225,7 +51241,9 @@ a fresh cache each run), 180e6f71 and the build interleaved ABAB, best of
 The budget list stays under rule 7's second. The worst 256-character
 shapes add 0.9 to 2.1 s per 10,000 (about 16 s at the 50,000-channel cap,
 INFERRED, linear, against the playlist watchdog's 180 s), recorded on
-D-PERF-13's row and accepted (J331).
+D-PERF-13's row and accepted (J331). [The settle's J343: the review's
+`h<U+FF1A><U+30CE>` shape, kept, costs more: +2.85 s per 10,000, about
+20 s at the cap (INFERRED); the settle's subsection below.]
 
 V4: `Model.parseState` and `Model.sameState` over a state of 1,000
 favorites, each id 254 characters for the shapes, under gdb, two separate
@@ -51241,11 +51259,18 @@ favorites are kept in every arm.
 | `a<U+FF1A><U+4E2D>` repeated | 12 / 11 | 141 / 139 | 200 / 39 | 31 / 28 | 287 / 281 | 88 / 85 |
 | `<U+00E9>%2F` repeated | 12 / 11 | 289 / 281 | 302 / 14 | 28 / 28 | 579 / 572 | 72 / 35 |
 
+[The build column is 3170121f's `Map` memo. The settle's J340 replaced it
+and re-measured base, memo off and build in fresh engines at 1,000 to 8,000
+favorites; those figures, below, replace these on the row.]
+
 Per save (R4 restated, J331): every save re-reads state.json, and that read
 evaluates two `sameState` calls (four `parseState`s) for
 `Model.reloadDisposition`, five `parseState`s when the reload applies and
 up to nine when it merges a foreign write (Service.qml's state load and
-`mergeForeignText`, READ); `recordPlayed` saves on every play. So an
+`mergeForeignText`, READ) [the settle's J345: 13 in the load that merges,
+14 when the merge patches, and the merge's own save re-reads for 4 more,
+as the review counted in the service harness]; `recordPlayed` saves on
+every play. So an
 applied reload with 1,000 favorites of the worst kept shapes costs about
 67-70 ms of the shell's main thread on 180e6f71, 0.70-1.43 s widened
 without the memo, and 84-209 ms with it; with ordinary ids 39, 44 and 54
@@ -51254,7 +51279,9 @@ widening adds is paid once, at the first parse after a start, 200-302 ms
 for those shapes; it is paid again only after the memo is cleared, and a
 cycle over more than 4,096 distinct ids of at most 512 code units clears it
 each time and pays the memo-off cost on every call (`parseState`'s
-favorites are not capped).
+favorites are not capped). [The settle's J340 and J356: with the `Map`, in
+V4, that cycle paid 1.8 to 2.15 times the memo-off cost (the review); with
+the object memo it pays the memo-off cost and up to about 3% more.]
 
 The memo's worst retained size: 4,096 keys of 512 code units, 4 MiB of key
 text at two bytes a unit, plus the map's table and the strings' headers
@@ -51266,7 +51293,9 @@ build's high-water reads +6.5, 6.6, 10.9, 21.2, 15.4 and 20.0 MB at 1, 2,
 bare V4 `Map` with the same keys, apart from the model, plateaus at
 +16.4 MB from the fourth fill, cleared or renewed, and a list with no map
 grows 1.1 to 1.5 MB: `clear()` does not leak, and the high-water is V4
-holding about two generations between collections.
+holding about two generations between collections. [The settle's J351:
+for the object memo, up to about 24 MB gross and about 22 MB over a
+memo-less engine, 4.9 MB net for one fill; the settle's subsection below.]
 
 ### Rule 15: the siblings (searched by the proof part on the build)
 
@@ -51322,7 +51351,8 @@ No new sibling was found.
    texts of 521 code units that share their first 512, expecting
    `[true,false,true,false]`.
 5. The V4 legacy test guards its list lengths as over 30 and over 25; the
-   python test asserts 34 and 27 exactly.
+   python test asserts 34 and 27 exactly. [Settled by the lead's call J352:
+   the V4 test asserts 34 and 28 exactly, the empty id included.]
 6. The first commit's comments name `DESTINATION_RULES` 7 one commit before
    the second sets it.
 7. The V4 compare J324 places at Model.spec.qml:3556 is at line 3558 on the
@@ -51336,10 +51366,12 @@ No new sibling was found.
     not on D-SINK-152, which is the guide parse's.
 11. CLAUDE.md rule 5's two brackets are left for the lead, since an agent's
     brief cannot change CLAUDE.md; their text is in the lane's return.
+    [Settled: made by the lead in 3170121f (the lead's call J350).]
 12. This section stands at the end of the file, after the daily run's two
     sections that follow the free-text round's.
 13. The README sentence names no version, as the free-text round's did, and
-    says the refetch after the sentence J333 gives.
+    says the refetch after the sentence J333 gives. [Replaced by the lead's
+    call J344's sentence.]
 14. docs/ARCHITECTURE.md's D-SINK-80 bracket names D-SINK-95's and
     D-SINK-96's readings before the fold's, so that "either" has its two
     readings; and docs/ARCHITECTURE-SOURCES.md's sentence saying the test
@@ -51353,3 +51385,345 @@ pass. The crash journal read 7 at the start and end of each part, after
 each part's first QML run, and after every later qmltestrunner run under
 gdb (the proof part's 13). The full gate ran on the final tree of the
 records part; its result is in the lane's return.
+
+### The review of the D-SINK-151 round, settled (2026-12-22)
+
+The review workflow `wf_0472b768-644` ran on 3170121f: four reviewers, one
+each for the rule, the state readers, the tests and the records, each
+followed by its own adversarial verifier. It returned 20 findings (RU1 to
+RU4, RS1 to RS3, RT1 to RT4, RD1 to RD9), all P4 or nit, and the verifiers
+confirmed every one at its reviewer's severity; the crash journal read 7 at
+each of their readings. The lead took calls J340 to J358 on them under the
+owner's standing authority of 2026-11-09 (docs/STATUS.md's decisions log,
+2026-12-22): each is the lead's call, not the owner's decision, and the
+owner can overturn any of them. One new id, D-PERF-14 (J342, J358). The
+settle ran as one lane in two parts on branch `dsink151`. The first part
+built the code, the tests and the measurements: e06f0bd8 (J340, J341),
+beeb4ade (J342 as called), 861a9b59 (J352), f811fd21 (J355), ad63e1bd
+(J349, J357) and 0501eb75 (J342 as settled; J353 and J354 are in
+e06f0bd8's checks). The second part read that diff as a reviewer, corrected
+four of its comments (edf6c17b), timed the refetch and gave J348's window
+in the shipped comments (0fb3a927), and wrote these records. Nothing here
+ran on the owner's desktop, player or install, nothing was looked up,
+every mutant was a scratch copy (an archive of the named commit, the
+helper sealed in the copy) and none reached the worktree, and every qml run
+was under gdb with every fatal signal stopped and not passed, then killed,
+under `prlimit --core=0`, offscreen, with `QML_DISABLE_DISK_CACHE=1`, a
+decoy home and every XDG folder under scratch and no display variables;
+the crash journal read 7 at every reading either part made. Marks as
+above: OBSERVED = run on the shipping code or on a copy of the named
+commit; READ = read in the source; INFERRED = derived from what was
+observed.
+
+| Finding | Severity | What it found | Verdict | The call, and what was done |
+|---|---|---|---|---|
+| RU1 | P4 | Qt's engine keeps a `Map` as a linear scan, so the memo made `parseState` over ordinary favorites slower than no memo, and a cycle past 4,096 ids cost more than none | CONFIRMED P4 | J340, J341, J356, below |
+| RU2 | P4 | "A longer text is computed every time, linearly" was false in V4: the fold's `replace()` with a function argument runs super-linearly in its matches | CONFIRMED P4 | J342, D-PERF-14, below |
+| RU3 | P4 | The parse's worst tvg-id shape costs about 1.6 times the worst increase the records gave, so "about 16 s at the 50,000 cap at worst" was low | CONFIRMED P4 | J343, below |
+| RU4 | nit | The README sentence framed the moved ids as `name:password@host`, where any `:` with an `@` after it moves | CONFIRMED nit | J344, below |
+| RS1 | P4 | RU1 from the state readers' side: with ordinary favorites the shell paid more with the memo than without it | CONFIRMED P4 | J340, J341 |
+| RS2 | nit | The records said a cycle past 4,096 ids pays the memo-off cost; in V4 it paid about twice that | CONFIRMED nit | J340 |
+| RS3 | nit | "Each other playlist when you switch to it" holds only once the shell runs the new build | CONFIRMED nit | J344 |
+| RT1 | P4 | Nothing checked tests/fixtures/withheld-ids.js against the JSON rows, so a generator that drops rows passed every suite | CONFIRMED P4 | J352, below |
+| RT2 | P4 | The memo check could not catch a memo key that collides after a normalization, case for one | CONFIRMED P4 | J353, below |
+| RT3 | P4 | The memo check read the memo's size once, at the end, so a memo that held up to 8,192 entries passed | CONFIRMED P4 | J354, below |
+| RT4 | nit | The fixture's `about` said every row added since D-SINK-151 has a `why`, but only the fold-only withheld rows were held to one | CONFIRMED nit | J355, below |
+| RD1 | P4 | The README and J333's CHANGELOG line said the whole class is read, where only some escapes and look-alikes are | CONFIRMED P4 | J344 |
+| RD2 | P4 | The records understated how many `parseState` calls a merging reload makes | CONFIRMED P4 | J345 |
+| RD3 | nit | D-SINK-149's bracket said `cut_free_text` hands the `t:` id test its input, but a tvg-id is never cut | CONFIRMED nit | J346 |
+| RD4 | nit | docs/ARCHITECTURE.md said the fold's contexts keep `CCTV<U+FF1A>1`, but the fold folds it | CONFIRMED nit | J347 |
+| RD5 | nit | The "until the next zap or stop" window covers more than the channels played since before the update | CONFIRMED nit | J348 |
+| RD6 | nit | A shipped comment and two test docstrings cited the owner's decision without "on the lead's recommendation" | CONFIRMED nit | J349 |
+| RD7 | nit | The records still listed CLAUDE.md's two brackets as left for the lead, though 3170121f made them | CONFIRMED nit | J350 |
+| RD8 | nit | The README and the CHANGELOG line said "resume point", a term the README uses for mpv's Shift+Q, and "removed once" | CONFIRMED nit | J344 |
+| RD9 | nit | The row gave the memo's high-water as 19 MB where this section gave +21.2 MB | CONFIRMED nit | J351 |
+
+The verifiers' missed items: RU1's figure at 6,000 favorites of the worst
+kept shape, about 2.07 s a `parseState` on the build against 1.79 s with
+the memo off, which no record gave (J356); RS1's dependence on the memo's
+history, since a `Map` appends a new key behind every stale one, so 300
+favorites starred after 3,000 zaps took 227 ms for ten `sameState` calls
+against 36 with the memo off (J340); and the helper's state reader comment
+ending "nothing reachable is lost", which its model mirror did not say and
+which is not so of this round's class (J357). Cleared by the verifiers, in
+V4 under gdb: the memo's answers for lone surrogates, the names an object
+inherits and integer-like keys, asked twice against the memo-off answer;
+the 120,000 superset texts asked twice, equal to the fixture both times,
+with the memo's largest size exactly 4,096; and the records' fixture counts,
+superset figures and per-save products, all but the merge count.
+
+#### The memo (J340, J341, J353, J354, J356; OBSERVED)
+
+`TVG_ID_MEMO` in model/state.mjs is `{ held: Object.create(null), count: 0 }`
+(keyedMap's form, written out in its own initializer, since split-model
+refuses an initializer that reads another part's declaration).
+`Model.tvgIdRefused` reads `held` as an own key only (`ownKeyValue`); when
+`count` has reached 4,096 it takes a fresh container through
+`tvgIdMemoRenew` before it writes; keys stay at most 512 code units and
+values booleans. Split-model also refuses a write to a top-level binding
+outside its initializer, so the memo is written through a local or a
+parameter. The memo, its two bounds and `tvgIdMemoRenew` are on
+model/state.mjs's own export block and in scripts/model-parts.json, not in
+Model.mjs (K9).
+
+Its checks. Node (J340, J341): the prototype is null, and `__proto__`,
+`constructor`, `toString`, `hasOwnProperty`, `valueOf`, `0`, `4294967295`
+and lone surrogates, as bare tvg-id tails, asked twice, answer as with the
+memo off. Node (J331, J353, J354): case pairs whose answers differ (the
+backslash-u and capital-U spellings, `&commat;` and `&COMMAT;`, `&colon;`
+and `&Colon;`, built from `String.fromCharCode(92)`), asked adjacently in
+both orders from an emptied memo, and the count read after every ask, at
+most and at least 4,096. V4 (`test_tvgIdMemoInV4`): 20,000 hits with 4,096
+texts held take at most three times the time of 20,000 with 16, plus 20 ms,
+the lesser of two tries, and the odd keys answer as with the memo off. The
+call set the factor at ten; through `Model.tvgIdRefused` 20,000 calls cost
+about 50 ms whatever the memo holds, so ten passed 3170121f's `Map` (421 ms
+against 48), and the settle took three (the lane's choice, for the lead).
+Five runs on the build, 16 / 4,096: 53 / 54, 53 / 56, 51 / 51, 51 / 53 and
+51 / 53 ms.
+
+V4 cost, Qt 6.12.1, each case a fresh engine, ms. Arms: 180e6f71 (base),
+the build with `TVG_ID_MEMO_KEY_CHARS` set to -1 (memo off), and an archive
+of 0501eb75 (build). "Cold / best" is the first `parseState` and the best
+of the later ones; `sameState` is its best and, after the slash, its time
+as the first call in a fresh engine; the worst kept shapes' tvg-ids are 254 code units of the index and
+`a<U+30CE>` or `<U+00E9>%2F` repeated; load 1.2 to 2.7.
+
+| Favorites | `parseState` base | memo off | build | `sameState` base | memo off | build |
+|---|---|---|---|---|---|---|
+| 1,000 `bbc<i>.uk` | 9 / 8 | 11 / 9 | 12 / 7 | 17 / 19 | 21 / 22 | 16 / 20 |
+| 4,000 `bbc<i>.uk` | 98 / 98 | 108 / 105 | 113 / 98 | 204 / 203 | 218 / 225 | 199 / 219 |
+| 5,000 `bbc<i>.uk` | 151 / 152 | 170 / 166 | 173 / 167 | 309 / 306 | 325 / 330 | 350 / 351 |
+| 8,000 `bbc<i>.uk` | 390 / 379 | 391 / 396 | 415 / 408 | 764 / 760 | 825 / 788 | 824 / 821 |
+| 1,000 `a<U+30CE>` | 12 / 13 | 311 / 309 | 307 / 12 | 32 / 35 | 601 / 631 | 30 / 326 |
+| 6,000 `a<U+30CE>` | 259 / 249 | 1,968 / 1,924 | 1,963 / 1,880 | 533 / 553 | 3,898 / 4,008 | 3,815 / 3,888 |
+| 1,000 `<U+00E9>%2F` | 12 / 14 | 314 / 311 | 493 / 20 | 34 / 65 | 629 / 874 | 41 / 480 |
+| 6,000 `<U+00E9>%2F` | 394 / 320 | 2,860 / 2,102 | 1,974 / 1,962 | 681 / 551 | 4,109 / 4,214 | 3,833 / 3,958 |
+
+The build's 493 / 20 at 1,000 `<U+00E9>%2F` is an outlier: its repeats
+read 302 / 12 and 300 / 12 (memo off 331 / 310 and 318 / 308), and those of
+1,000 `a<U+30CE>` 307 / 12 and 311 / 12 (memo off 308 / 308 and 310 / 304).
+The history case (300 favorites, ten `sameState` calls best of 5, after
+3,000 zap parses): `t:late<i>.us` starred after the zaps 29 / 40 / 26 ms
+(the `Map` memo 227, the review), `t:cnn<i>.us` 29 / 41 / 27 fresh and
+28 / 40 / 26 after the zaps. So below 4,096 distinct texts the memo wins
+(12 against 309 ms a parse at 1,000 of the worst kept shape), and past it,
+walked in order, every lookup misses after each renewal and the build pays
+the memo-off cost and up to about 3% more (408 against 396 ms at 8,000
+ordinary ids); it is the row's stated residual, and no id was filed for it.
+
+Per save (J345; INFERRED, the best parse times the counts the call gives:
+a save's re-read 4 parses, an applied reload 5, a merge 13 or 14 and its
+save's 4, 17 to 18), base / memo off / build: 1,000 ordinary ids, a save
+32 / 36 / 28 ms; 8,000 ordinary ids, a save 1,516 / 1,584 / 1,632, a reload
+1,895 / 1,980 / 2,040, a merge 6,443-6,822 / 6,732-7,128 / 6,936-7,344; 1,000
+`a<U+30CE>`, a save 52 / 1,236 / 48; 1,000 `<U+00E9>%2F`, a save 56 / 1,244 /
+48; 6,000 `a<U+30CE>`, a save 996 / 7,696 / 7,520; 6,000 `<U+00E9>%2F`, a
+save 1,280 / 8,408 / 7,848.
+
+The memo's retained size (J351): VmRSS growth after two `gc()` calls over a
+base of about 55,800 kB, each fill 4,096 distinct texts of 512 code units.
+The build: 6,728 kB at one fill, 6,900 at 2, 9,416 at 4, 13,464 at 8,
+21,456-21,516 at 16, 23,936 at 24, 22,228-23,036 at 32, 23,000 at 48,
+23,056 at 64, 24,272 at 96 and 24,400 at 128; 22,168 at 32 and 23,296 at
+128 after the memo is emptied. The memo off: 1,824-1,828 at one fill,
+2,008-2,024 at 32, 2,404 at 128, the same emptied. So up to about 24 MB,
+about 22 MB over a memo-less engine, 4.9 MB net for one fill; a high-water
+of the engine's heap, not live entries, since emptying the memo returns
+none of it. (3170121f's `Map`, earlier: 6,480 kB at one fill and 20,136 at
+32; 180e6f71 1,340 and 1,556.)
+
+#### The fold (J342, D-PERF-14; OBSERVED)
+
+J342 as called (beeb4ade) folds with a RegExp exec loop that keeps the
+pieces and joins them once. It is fast on one long text and was a
+regression on many short ones: Qt 6.12.1's engine does not start a
+collection for the garbage an exec, test or split loop makes, so the heap
+grows and a later collection runs slow. Isolated in a probe of its own:
+a bare exec loop 298, 300 and 292 ms a pass, RSS 178 to 393 MB; with the
+escape decoder 1,337, 1,521 and 1,126 ms, 320 to 664 MB; with the edits
+pushed 12,295, 12,718 and 15,100 ms, 385 to 833 MB; `replace()` with the
+same body 1,386, 1,402 and 1,410 ms, flat at about 78 MB. A split with a
+capturing expression took 26 s, then 61 s; sticky test and exec walks grew
+too. `gc()` reclaims it: three passes to 392 MB, `gc()` 10 ms to 380 MB,
+three more to 697 MB, `gc()` 190 ms to 85 MB. So the settled fold
+(0501eb75) walks a text of at most 4,096 code units
+(`FREE_FOLD_REPLACE_UNITS`) with one `replace()`, as 3170121f did, and a
+longer one with the exec loop, which keeps only the changed pieces; both
+hand every match, in order, to one step. `freeTextFold(text)` is
+`freeTextFoldWalk(text, null)`, which picks by length; `true` and `false`
+force a walk. Both names are model/privacy.mjs's own exports, not
+Model.mjs's.
+
+(a) One long text, best of 3, ms, 3170121f / beeb4ade's exec loop / the
+build; the answers equal in all three:
+
+| Text | 4,096 units | 16,384 | 65,536 |
+|---|---|---|---|
+| `%3A` repeated | 19 / 5 / 20 | 135 / 19 / 24 | 1,384 / 83 / 82 |
+| `a<U+FF1A>` repeated | 12 / 4 / 10 | 153 / 18 / 18 | 1,134 / 71 / 74 |
+| `a<U+2AFD>` repeated | 13 / 4 / 13 | 214 / 19 / 18 | 1,569 / 77 / 85 |
+
+Earlier runs of 3170121f's fold at 65,536 units read 834 to 1,728 ms; the
+review read 2.0 to 3.3 s.
+
+(b) 6,000 texts of 254 code units, four passes in one fresh engine, ms a
+pass / VmRSS MB after it:
+
+| Texts | 3170121f | beeb4ade's exec loop | build |
+|---|---|---|---|
+| `<U+00E9>%2F`, 63 escapes each | 1,330/77, 1,374/81, 1,350/75, 1,338/75 | 14,200/443, 46,366/568, 7,670/560, 81,415/842 | 1,341/77, 1,361/82, 1,366/75, 1,347/75 |
+| `a<U+30CE>` | 1,520/62, 1,471/63, 1,462/63, 1,475/63 | 2,135/364, 2,039/763, 2,124/1,180, 2,493/1,137 | 1,548/62, 1,479/64, 1,464/63, 1,494/64 |
+| `bbc<i>.uk`, no match | 21/58, 19/60, 21/62, 21/63 | 21/57, 19/59, 21/60, 19/60 | 26/59, 25/63, 24/66, 24/68 |
+
+The differential, 3170121f's fold against the hybrid, folded text and edits
+compared: in node, the 120,000 superset texts (97,418 changed, 0 differ),
+10,000 random texts (9,806 changed, 0 differ) and 400 texts of 4,100 to
+6,458 code units, 1,810,560 in all, built to reach the exec walk (400
+changed, 0 differ); in V4 under gdb, the same three digests. An exec-walk
+mutant differed on 400 of the long texts and none of the random ones, a
+replace-walk mutant on 4,457 random texts and none of the long ones, so
+each set reaches its walk. That ran just before the walk parameter was
+added, which keeps the same length test; on the committed code node holds
+the two walks equal over every free-text row, map and escape, the 120,000
+superset texts and 400 texts past 4,096 units, and V4 over the rows, maps,
+escapes, the first 3,000 superset texts and 20 long texts. Which walk
+`freeTextFold` takes cannot show in its answers; only the two V4 timings
+hold it.
+
+#### The helper's worst shape (J343; OBSERVED)
+
+The whole `playlist` verb in process through tests/helper_loader, 10,000
+channels, a fresh cache each attempt, best of 3, wall time less run-queue
+wait, 180e6f71 and 0501eb75 interleaved ABAB (the settle changed the
+helper's comments only), load about 2.0: each tvg-id the index and
+`h<U+FF1A><U+30CE>` repeated, cut to 256 code points, 1,196 and 1,190 ms
+against 4,051 and 4,037; the budget list `ch<i>.us` 506 against 512.
+Scaled to the 50,000 cap (INFERRED, linear): about 6.0 s against 20.2 s,
+and the budget list about 2.5 against 2.6 s. Restated on D-PERF-13's row.
+
+#### The records (J344 to J351, J355, J357)
+
+- J344: README.md carries the call's sentence without the leading dash
+  and with no version or id named; the CHANGELOG line is the lead's. Every
+  comment and record that times the refetch says it holds from the first
+  start of the shell that runs the release: both state readers'
+  (10-state.py, model/state.mjs), the REPLY_KEPT comment
+  (03-io-playlist.py) and the `DESTINATION_RULES` comments in each mirror
+  (01-core.py, model/source-records.mjs), in 0fb3a927; D-SINK-151's row,
+  D-SINK-111's bracket and this section; and docs/ARCHITECTURE.md's
+  D-SINK-80 bracket, for every bump of the number.
+- J345: the merge's count on D-SINK-151's row and above. J346: D-SINK-149's
+  bracket and J336's record. J347: docs/ARCHITECTURE.md's `CCTV<U+FF1A>1`
+  sentence. J348: the window in the REPLY_KEPT comment, D-SINK-111's
+  bracket, the row and the decisions log. J349 and J357: comments only, in
+  ad63e1bd. J350: open question 11 above and the decisions log. J351: the
+  retained size, above and on the row.
+- J355: tests/fixtures/withheld-ids.json gains `whySince` (`withheld` 11,
+  `kept` 15): the rows 180e6f71 held lead their arrays, so every row at or
+  past those indices is one this round added, and IdTest holds each to a
+  `why`.
+
+#### Red first and the mutants (OBSERVED by the first part)
+
+| Test | Red on | Green on the build |
+|---|---|---|
+| V4 `test_freeTextFoldTimeInV4` (65,536 units, each fold under 500 ms) | 3170121f: 2,449 and 5,215 ms | yes |
+| V4 `test_freeTextFoldShortTextsInV4` (3,000 texts of 254 units, each of two passes under 2,500 ms) | ad63e1bd's exec-only fold: 5,461 and 1,644 ms | 5 runs of 5 |
+| V4 `test_freeTextFoldWalksInV4` | ad63e1bd: no `freeTextFoldWalk` | yes |
+| V4 `test_tvgIdMemoInV4` | 3170121f: 421 ms at 4,096 against 48 at 16 | 5 runs of 5 |
+| node J331 / J353 / J354 and J340 / J341 | 3170121f: no `tvgIdMemoRenew`, 2 failures | yes |
+| node J342's walks | the execdrop, replacekeep and bound0 mutants | yes |
+| node J352's vm compare, V4 lengths 34 and 28 | the drop mutant only (3170121f reads 34 and 28 too) | yes |
+| python IdTest (J355) | 3170121f's fixture: no `whySince` | 31 OK |
+
+| Mutant (a scratch copy of the build) | What turns red |
+|---|---|
+| lower: the memo keyed by the text's lower case (J353) | node J331, the case pairs |
+| twice: renewal at twice the bound (J354) | node J331 (most 8,192) and J340 / J341 |
+| obo: renewal past the bound (J354) | node J331 (most 4,097) and J340 / J341 |
+| protoinit: a `{}` initializer | node J340 / J341 (a prototype); the odd keys stay right through `ownKeyValue` |
+| protorenew: renewal to `{}` | node J340 / J341 |
+| protoread: `{}` and a plain read | node (the odd keys answer `{}` or null) and V4 `test_tvgIdMemoInV4`'s odd-key compare |
+| drop: the generator writes 3 fewer withheld and 2 fewer kept | the generator prints 31 and 26; node J352; V4, [31,26] for [34,28] |
+| noreason: a kept row without a `why` | IdTest, naming it |
+| execdrop: the exec walk keeps its first 20 changed pieces | node J342; V4 time test's answers; V4 walks test |
+| replacekeep: the replace walk keeps the match at offset 0 | node, 7 checks (T4, T5, T6, J342, J329, J331, D-SINK-111) |
+| allexec: always the exec walk | V4 short-text test, 11,736 and 38,132 ms; node green |
+| allreplace: always the replace walk | V4 time test, 1,615 and 3,181 ms; node green |
+| bound0: `FREE_FOLD_REPLACE_UNITS` 0 | node J342; V4 short-text test, 11,533 and 38,353 ms; V4 walks test |
+
+#### Rule 15 (searched by the first part on the build, and by the second for the refetch)
+
+- `replace()` with a function argument, over model/*.mjs (31 sites),
+  Service*.js, every QML file and Model.mjs, calls across lines included:
+  Service.qml's two pass strings, and no QML file or code-behind passes a
+  function. Three model sites besides the fold, each on capped text and so
+  left (V4 best of 3, ms, at 128 / 2,048 / 4,096 / 16,384 / 65,536 units):
+  `labelDecode` (model/sources.mjs) 0 / 8 / 11 / 198 / 1,731, on labels
+  capped at 64 code points and on text `sanitizeInput` caps at 2,048;
+  `encodeQueryValue` beside it 0 / 10 / 36 / 247 / 2,007, on Xtream fields
+  capped at 256; `ipcJson` (model/view.mjs) 0 / 11 / 37 / 250 / 2,017, on
+  IPC replies whose names, titles and descriptions are capped at 512, 200
+  and 400; `labelSinkText`, which reaches `labelDecode`, 0 / 13 / 49 / 346 /
+  2,877. At its cap each costs about 13 ms at most.
+- Exec loops: `.exec(` at three sites, the fold the only loop. A regular
+  expression in a loop head: `labelSchemeSlash` (model/sources.mjs), one
+  test a character back from each `:/`, reached only on capped labels. The
+  70 other `.test(` calls make one call each.
+- The refetch's timing, by shape (the second part): every comment and
+  record naming `DESTINATION_RULES`, `cacheBeforeDestinationRules` or a
+  refetch "at the next start" or "at its swap". The D-SINK-151 round's
+  places are corrected (above); the older rows that time earlier bumps
+  (D-SINK-40's, -80's, -87's and the rest) record released history and are
+  left, with one dated bracket on docs/ARCHITECTURE.md's D-SINK-80 entry
+  for every bump.
+
+#### The second part's review of the first part's diff
+
+No logic defect was found, so no test was written. Four comments said more
+than the code does, corrected in edf6c17b: the fold's comment said every
+text the shell shows is shorter than 4,096 units, where a helper's whole
+stderr reaches the console redactor; it gave 13 s and 47 s for the exec
+loop's passes, where table (b) reads 14.2, 46.4, 7.7 and 81.4 s; the
+expressions' comment said `search()` asks them, where only
+`freeTextFoldWalk` does, through `replace()` or its exec loop; and the
+memo's comment named "the container a function is handed", where its
+writes name it through a local or a parameter. Read and cleared: the exec
+loop meets no empty match, sets `lastIndex` to 0 before it starts and
+leaves it at 0, and no other code asks its three expressions; the memo's
+count cannot pass 4,096; `whySince`'s 11 and 15 rows equal 180e6f71's rows
+in order, and every `why` key is a row added since; J357's two comments
+read alike.
+
+#### Open questions: the settle's choices, pending the lead
+
+1. J342 as built is a hybrid, not the exec loop the call names: the lead is
+   asked to confirm it or amend J342's record (the code cites "the lead's
+   call J342, as settled"; no new number was taken).
+2. J341's factor is three, plus 20 ms, where the call said ten, since ten
+   passed 3170121f's `Map`.
+3. The memo renews at 4,096 texts, so past that, walked in order, every
+   lookup misses (+3% at 8,000 ordinary ids, no gain at 6,000 of the worst
+   kept shape); recorded as the row's residual, with no id.
+4. README.md carries J344's sentence without its closing "(D-SINK-151)":
+   the README names no defect id anywhere.
+5. The memo, its bounds, `tvgIdMemoRenew`, `FREE_FOLD_REPLACE_UNITS` and
+   `freeTextFoldWalk` are their parts' own exports, not Model.mjs's (K9's
+   reasoning), and the tests import the parts.
+6. The helper's cost of the round on look-alike-heavy ids, about 3.4 times
+   on the verb, is the round's rule and not the settle's; reported on
+   D-PERF-13 only.
+
+#### Checks run
+
+Node 4,666 checks, 0 failures (the floor 4,664 -> 4,666: J340 / J341's
+memo check and J342's walks check); python 3,647 tests, OK, 1 skipped (the
+floor unchanged); the QML spec under gdb, 123 passed, 0 failed, a normal
+exit (the floor 119 -> 123: `test_tvgIdMemoInV4`,
+`test_freeTextFoldTimeInV4`, `test_freeTextFoldShortTextsInV4` and
+`test_freeTextFoldWalksInV4`), each on 0501eb75 by the first part. The fast
+static guards of check.sh by name, the delimiter look-alike guard among
+them, were green before every commit of both parts, and the private-id
+scan over 180e6f71..HEAD printed 0. The full gate ran once, on the second
+part's final tree; its result is in the lane's return.

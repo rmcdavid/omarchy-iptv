@@ -932,14 +932,17 @@ name -- which is usually what happens, because playlists and guides rarely
 come from the same place. A channel the playlist gives no `tvg-id` gets no
 guide data, by name or otherwise. Since 0.18.0 that includes a channel
 whose `tvg-id` is a web address, which is no longer read as an id; such a
-channel also loses its star, so star it again. A channel whose `tvg-id`
-reads as a web address or as `name:password@host` once its escapes (such
-as `%40` or `&#64;`) and look-alike characters (such as a fullwidth colon
-or at sign) are read is no longer listed under that id: it takes another
-id and gets no guide data, and a favorite, recent or resume point
-saved on it is removed once, so star it again. To apply this, the active
-playlist is fetched again once at the next start, and each other playlist
-when you switch to it. Up to 50 sources are kept, and this list is the
+channel also loses its star, so star it again. A channel's `tvg-id` is
+now also read with its common escapes (such as `%40` or `&#64;`) and its
+look-alike characters between letters or digits (such as a fullwidth
+colon or at sign) decoded, in most spellings though not all. If that
+reading is a web address, or holds a `:` with an `@` after it (as
+`name:password@host` does), the channel is no longer listed under that
+id: it takes another id and joins no guide, and a favorite, a recent, or
+the last-played or session record saved on it is removed, so star it
+again once the playlist has been fetched again. Once the shell runs this
+release, it fetches the active playlist again at its first start, and
+each other playlist at its first switch to it. Up to 50 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is
