@@ -639,6 +639,12 @@ MULTI_PIECES = [chr(c) for c in (0x200B, 0x34F, 0x338, 0xA0, 0x3000, 0x2028, 1, 
     "a:" + chr(0x2215) * 2 + "\t", "a" + chr(0x2215) + "://\t", chr(0xE9) + "//", ":" + chr(0xE9) + "/" + chr(0xE9) + "/"]
 
 
+# The attribute forms the cutters test parses a text in (J404): a bare
+# value, a bare group list, a quoted tvg-name and a bare tvg-id before
+# another attribute.
+ATTR_FORMS = ["a={},Name", "group-title={},Name", 'tvg-name="{}",Name', 'tvg-id={} group-title="G",Name']
+
+
 def multi_inputs(count, seed):
     """`count` strings: one to three pieces inserted into one of the four
     credentialed texts, wrapped `News ... HD`, by a seeded generator both
@@ -732,35 +738,54 @@ class MultiInsertTest(unittest.TestCase):
         """D-SINK-149: each parse-time cutter keeps the credential the
         free-text fold reads as it keeps its ASCII twin's. Over the
         multi-insert texts the fold changes, cut at a third and at half its
-        length, with and without the group separator, split as a group list
-        and folded as the guide folds: no run of the credential's letters
-        prints that neither the same cutter on the text's fold (its twin)
-        nor the whole text's own redaction prints. Red on a3f79424 on 28
-        cuts and 41 fold_space texts of the 2,396."""
+        length, with and without the group separator, split as a group list,
+        folded as the guide folds, and parsed as an attribute value in four
+        forms, each with the whole text and with its credentialed middle
+        (the `News ` and ` HD` taken off, so the value opens with it), a
+        text holding a line feed left out of the attributes: no run of the
+        credential's letters prints that neither the same cutter on the
+        text's fold (its twin) nor the text's own redaction prints. Red on
+        a3f79424 on 28 cuts and 41 fold_space texts of the 2,396; and with
+        parse_attrs not asking the fold, on 29 middles in each of three
+        forms of the 2,349 (J404)."""
         def printed(pieces):
             return {run for piece in pieces for run in QZ_RUN.findall(helper.redact_urls(piece))}
+
+        def attrs(value):
+            doc = helper.parse_m3u("#EXTM3U\n#EXTINF:-1 " + value + "\nhttp://stream.test/1.ts\n")
+            channel = doc["channels"][0]
+            return ([channel["name"], channel["id"]] + channel.get("groups", [channel["group"]])
+                    + [channel[k] for k in ("tvgName", "logo") if k in channel])
 
         def cutters(text):
             out = {("cut", n, separator): [helper.cut_free_text(text, n, separator)]
                    for n in (len(text) // 3, len(text) // 2) for separator in ("", helper.GROUP_SEPARATOR)}
             out[("groups",)] = helper.split_groups(text)
             out[("fold",)] = [helper.fold_space(text)]
+            if "\n" not in text:
+                middle = text[len("News "):-len(" HD")]
+                for form in ATTR_FORMS:
+                    out[("attrs", form, "whole")] = attrs(form.format(text))
+                    out[("attrs", form, "middle")] = attrs(form.format(middle))
             return out
 
-        folded, bad = 0, {}
+        folded, lines, bad = 0, 0, {}
         for text in multi_inputs(50000, 2026):
             twin = helper.free_text_fold(text)[0]
             if twin == text:
                 continue
             folded += 1
-            whole = printed([text])
+            lines += "\n" not in text
+            self.assertTrue(text.startswith("News ") and text.endswith(" HD") and twin.startswith("News ")
+                            and twin.endswith(" HD"))
+            whole = printed([text, text[len("News "):-len(" HD")]])
             mine, theirs = cutters(text), cutters(twin)
             for key, pieces in mine.items():
                 allowed = whole | printed(theirs[key])
                 if any(not any(run in a for a in allowed) for run in printed(pieces)):
                     bad.setdefault(key[0], []).append(ascii(text))
         self.assertEqual({k: v[:3] for k, v in bad.items()}, {})
-        self.assertEqual(folded, 2396)
+        self.assertEqual((folded, lines), (2396, 2349))
 
 
 if __name__ == "__main__":
