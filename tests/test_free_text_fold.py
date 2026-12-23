@@ -355,6 +355,11 @@ CUTTERS = FIXTURE["cutters"]["rows"]
 # The prechecks in front of the cutters' fold readings (D-SINK-149): each a
 # superset of where the fold's reading can change an answer.
 CUTTER_GATES = ("free_text_may_add", "fold_at_after", "fold_slash_in", "may_hold_mark")
+# And the group cutters' URL question, a precheck on its own (J388): forced
+# to the question it gates, so a narrower precheck written in its place
+# answers differently.
+FORCED_OPEN = dict({name: (lambda *a, **k: True) for name in CUTTER_GATES},
+                   group_fold_url=lambda folded: helper.next_url(folded, 0, 0, False))
 
 
 def cutter_text(row):
@@ -426,9 +431,9 @@ class CuttersTest(unittest.TestCase):
         self.held("attrs", 14)
 
     def test_the_cutters_gates_are_exact(self):
-        # Every precheck forced open answers as the prechecks do: over the
-        # generated texts, every fourth, each wrapped as a group list
-        # (`A;t;B`), a guide text across a TAB, a bare and a quoted
+        # Every precheck forced open (FORCED_OPEN) answers as the prechecks
+        # do: over the generated texts, every fourth, each wrapped as a group
+        # list (`A;t;B`), a guide text across a TAB, a bare and a quoted
         # attribute, and each cut at 8, 18 and half its length, with and
         # without the group separator; and over the rows.
         jobs = []
@@ -439,7 +444,7 @@ class CuttersTest(unittest.TestCase):
                 jobs += [("cut", t, (limit,)), ("cut", "A;" + t + ";B", (limit, helper.GROUP_SEPARATOR))]
         jobs += [(r["cutter"], cutter_text(r), tuple(r.get("args", ()))) for r in CUTTERS]
         gated = [run_cutter(*job)[0] for job in jobs]
-        with mock.patch.multiple(helper, **{name: lambda *a, **k: True for name in CUTTER_GATES}):
+        with mock.patch.multiple(helper, **FORCED_OPEN):
             helper.FOLD_LAST.clear()
             opened = [run_cutter(*job)[0] for job in jobs]
         helper.FOLD_LAST.clear()

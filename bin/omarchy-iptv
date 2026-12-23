@@ -114,7 +114,7 @@ SHIELDED = shield_environment()
 # the split script on the dev branch.
 HELPER_PARTS = (
     ("01-core.py", 259409, 0x7757fe5e),
-    ("02-sources.py", 246991, 0x14fd81a5),
+    ("02-sources.py", 247576, 0xbdc8091b),
     ("03-io-playlist.py", 112040, 0xd39eff35),
     ("04-epg.py", 91238, 0xff648c26),
     ("05-ipc-logos.py", 73650, 0xa0b8783a),

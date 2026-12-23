@@ -3369,6 +3369,17 @@ GROUP_SEPARATOR = ";"
 SPLIT_GROUPS_LAST: dict[str, list[str]] = {}
 
 
+def group_fold_url(folded: str) -> tuple[int, int, int, int] | None:
+    """D-SINK-149: the first URL the redactors read in `folded`, a group
+    text's free-text fold, or None, asked only where may_hold_mark lets a
+    mark start. The two group cutters (group_split_protects, group_parts)
+    ask it, and it is a function of its own so that the gate test that
+    forces every precheck open can force this one too: a narrower precheck
+    written in its place, at either cutter, changes what they keep (the
+    lead's call J388 under the owner's standing authority of 2026-11-09)."""
+    return next_url(folded, 0, 0, False) if may_hold_mark(folded) else None
+
+
 def group_split_protects(value: str) -> bool:
     """Whether any `;` of `value` can stand where split_groups keeps it in
     its group: the value holds a `;` and either a mark (a SLASH and
@@ -3390,7 +3401,7 @@ def group_split_protects(value: str) -> bool:
     # D-SINK-149: the same question of the free-text fold's reading.
     fold = fold_reading(value)
     if fold is not None and ((":" in fold[0] and "@" in fold[0])
-                             or (may_hold_mark(fold[0]) and next_url(fold[0], 0, 0, False) is not None)):
+                             or group_fold_url(fold[0]) is not None):
         return True
     if "/" not in value and (value.isascii() or _SLASH_ALIKE.search(value) is None):
         return False
@@ -3448,7 +3459,7 @@ def group_parts(value: str) -> list[str]:
                         fold = (wf[fa_:fb_], sub, [e[2] for e in sub])
                 if fold is not None:
                     folded, edits, starts = fold
-                    url = next_url(folded, 0, 0, False) if may_hold_mark(folded) else None
+                    url = group_fold_url(folded)
                     if url is not None:
                         m = _fold_map_start(edits, starts, url[1])
                         mark = m if mark < 0 else min(mark, m)
