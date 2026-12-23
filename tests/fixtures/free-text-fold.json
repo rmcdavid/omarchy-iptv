@@ -7466,6 +7466,272 @@
     "twin": true
    },
    {
+    "row": "Xa5k8",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#0000058;` in an at row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#0000058;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xa5k10",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#0000058;` in an at row, its first code point 10 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4093,
+     "tail": "&#0000058;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xa6k8",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#00058;` in an at row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#00058;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xa7k8",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#x0FF1A;` in an at row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#x0FF1A;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xa7k9",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#x0FF1A;` in an at row, its first code point 9 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4094,
+     "tail": "&#x0FF1A;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xa8k8",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#65306;` in an at row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#65306;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xa9k8",
+    "cutter": "cut",
+    "why": "J413: a colon spelled `&#x2236;` in an at row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News qqqqqq:",
+     "fill": "z",
+     "count": 4095,
+     "tail": "&#x2236;cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqq:zzzzzz",
+     "printed": "News qqqqqq:zzzzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc5k8",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#0000064;` in a colon row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#0000064;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc5k10",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#0000064;` in a colon row, its first code point 10 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4100,
+     "tail": "&#0000064;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc6k8",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#00064;` in a colon row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#00064;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc7k8",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#x0FF20;` in a colon row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#x0FF20;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc7k9",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#x0FF20;` in a colon row, its first code point 9 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4101,
+     "tail": "&#x0FF20;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc8k8",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#65312;` in a colon row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#65312;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
+    "row": "Xc9k8",
+    "cutter": "cut",
+    "why": "J413: an at sign spelled `&#xfe6b;` in a colon row, its first code point 8 before the window's end; read by role, it is cut where its ASCII twin is (a reading that moved back for either role cut it to `News`)",
+    "text": {
+     "head": "News ",
+     "fill": "q",
+     "count": 4102,
+     "tail": "&#xfe6b;zzzz@cdn.test HD"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News qqqqqqqqqqqqq",
+     "printed": "News qqqqqqqqqqqqq"
+    },
+    "twin": true
+   },
+   {
     "row": "G1",
     "cutter": "groups",
     "why": "the `;` of each entity stays in its group",

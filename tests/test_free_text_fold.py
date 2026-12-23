@@ -406,7 +406,7 @@ class CuttersTest(unittest.TestCase):
     def test_the_rows_are_whole(self):
         self.assertEqual(len({r["row"] for r in CUTTERS}), len(CUTTERS))
         self.assertEqual(sorted({r["cutter"] for r in CUTTERS}), ["attrs", "cut", "fold", "groups"])
-        self.assertEqual(len([r for r in CUTTERS if r["twin"]]), 245)
+        self.assertEqual(len([r for r in CUTTERS if r["twin"]]), 259)
 
     def test_fold_space_rows(self):
         self.held("fold", 13)
@@ -423,7 +423,12 @@ class CuttersTest(unittest.TestCase):
         # the user name and the password's head, the colon rows the user
         # name's head. J389: R52 is the build's M4f (a kept-prefix map one
         # short), which only its corpus caught: there it keeps the `qq`.
-        self.held("cut", 220)
+        # J413 (the settle of the round's review): the 14 rows
+        # `X<a|c><kind>k<k>` put a colon spelling in an at row, or an at
+        # spelling in a colon row, across the window's end, each cut where its
+        # ASCII twin is; a reading that moved back for either role's spelling
+        # cut each to `News`, and no row of the other 220 saw it.
+        self.held("cut", 234)
 
     def test_group_rows(self):
         self.held("groups", 13)
