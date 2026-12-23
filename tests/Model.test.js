@@ -5882,6 +5882,40 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     const answers = odd.map(function (t) { return [Model.tvgIdRefused(t), Model.tvgIdRefused(t)] })
     return [fresh.status, String(fresh.stdout).trim(), renewed, self, answers, ST.TVG_ID_MEMO.count]
   }, [0, "[true,0]", true, [true, 1], [false, false, false, false, false, false, false, false, false, false, false, false, true, true, true, true, true, true].map(function (w) { return [w, w] }), 18])
+  // D-SINK-149 (J380, 2026-12-23; the lead's call under the owner's standing
+  // authority of 2026-11-09): the fixture's `cutters` rows hold what the
+  // helper's parse-time cutters store (tests/test_free_text_fold.py's
+  // CuttersTest). Here the shell reads those stored texts: Model.redactUrls
+  // of each prints what the helper's redact_urls does (`py.printed`) but for
+  // the scheme it leaves off a printed URL, the two mirrors' known
+  // difference, and the rows where it does so are named, so a new difference
+  // or a mended one is red; and Model.sinkText of each shows no run of q or z
+  // that the helper's printed form does not.
+  checkCall("D-SINK-149 (J380): what each cutter stores reads at Model.redactUrls as the helper prints it, but for a printed URL's scheme on the rows named, and Model.sinkText of it shows no q or z run the helper's printed form does not", function () {
+    const each = function (v, f) {
+      if (typeof v === "string") return f(v)
+      if (Array.isArray(v)) return v.map(function (x) { return each(x, f) })
+      const out = {}
+      Object.keys(v).forEach(function (k) { out[k] = each(v[k], f) })
+      return out
+    }
+    const strings = function (v) { return typeof v === "string" ? [v] : (Array.isArray(v) ? v : Object.values(v)).reduce(function (a, x) { return a.concat(strings(x)) }, []) }
+    const runs = function (t) { return t.match(/[qz]{2,}/g) || [] }
+    const scheme = /[A-Za-z][A-Za-z0-9+.-]*:\/\/(?=\S)/g
+    const differ = [], other = [], shows = []
+    fold.cutters.rows.forEach(function (r) {
+      const got = JSON.stringify(each(r.py.stored, Model.redactUrls))
+      if (got !== JSON.stringify(r.py.printed)) {
+        differ.push(r.row)
+        if (got !== JSON.stringify(each(r.py.printed, function (t) { return t.replace(scheme, "") }))) other.push([r.row, got])
+      }
+      const printed = runs(strings(r.py.printed).join(" "))
+      strings(each(r.py.stored, Model.sinkText)).forEach(function (t) {
+        runs(t).forEach(function (q) { if (printed.indexOf(q) === -1) shows.push([r.row, t]) })
+      })
+    })
+    return [fold.cutters.rows.length, differ, other, shows.slice(0, 4)]
+  }, [64, ["R4", "R21", "R30", "K1d"], [], []])
 })()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----

@@ -23,6 +23,13 @@ D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
 recommendation; J329): a `t:` id's credential test (tvg_id_refused) reads
 the same fold, so SupersetTest also holds the tvg-id rule over these texts
 to tests/fixtures/withheld-ids.json's `superset`, as written and widened.
+
+D-SINK-149 (2026-12-23, the lead's calls J360 to J382): the helper's
+parse-time cutters ask the same fold. CuttersTest holds the fixture's
+`cutters` rows (J380) through fold_space, cut_free_text, split_groups and
+parse_attrs, each row's printed form to its fold's twin where it says so,
+and the cutters' prechecks to exactness: the same answers with every
+precheck forced open.
 """
 import hashlib
 import json
@@ -325,6 +332,92 @@ class SupersetTest(unittest.TestCase):
             return count, total
         self.assertEqual(tally(helper.tvg_id_refused), (sup["refused"], sup["refusedIndexSum"]))
         self.assertEqual(tally(helper._tvg_id_reading_refused), (sup["refusedAsWritten"], sup["refusedAsWrittenIndexSum"]))
+
+
+CUTTERS = FIXTURE["cutters"]["rows"]
+# The prechecks in front of the cutters' fold readings (D-SINK-149): each a
+# superset of where the fold's reading can change an answer.
+CUTTER_GATES = ("free_text_may_add", "fold_at_after", "fold_slash_in", "may_hold_mark")
+
+
+def cutter_text(row):
+    """A row's text: a string, or a long row's {head, fill, count, tail}."""
+    text = row["text"]
+    return text if isinstance(text, str) else text["head"] + text["fill"] * text["count"] + text["tail"]
+
+
+def run_cutter(cutter, text, args=()):
+    """(what the cutter stores, redact_urls of each stored string)."""
+    helper.SPLIT_GROUPS_LAST.clear()
+    shown = helper.redact_urls
+    if cutter == "fold":
+        stored = helper.fold_space(text)
+        return stored, shown(stored)
+    if cutter == "cut":
+        stored = helper.cut_free_text(text, *args)
+        return stored, shown(stored)
+    if cutter == "groups":
+        stored = helper.split_groups(text)
+        return stored, [shown(g) for g in stored]
+    attrs, rest = helper.parse_attrs(text)
+    return [attrs, rest], [{k: shown(v) for k, v in attrs.items()}, shown(rest)]
+
+
+class CuttersTest(unittest.TestCase):
+    """D-SINK-149: each cutter's rows, as stored and as printed, and the
+    printed form equal to the same cutter's printed form of the text's fold
+    where the row says `twin`."""
+
+    def held(self, cutter, count):
+        rows = [r for r in CUTTERS if r["cutter"] == cutter]
+        self.assertEqual(len(rows), count)
+        bad = []
+        for r in rows:
+            text = cutter_text(r)
+            stored, printed = run_cutter(cutter, text, r.get("args", ()))
+            if [stored, printed] != [r["py"]["stored"], r["py"]["printed"]]:
+                bad.append((r["row"], stored, printed))
+            elif r["twin"] and run_cutter(cutter, helper.free_text_fold(text)[0], r.get("args", ()))[1] != printed:
+                bad.append((r["row"], "twin"))
+        self.assertEqual(bad, [])
+
+    def test_the_rows_are_whole(self):
+        self.assertEqual(len({r["row"] for r in CUTTERS}), len(CUTTERS))
+        self.assertEqual(sorted({r["cutter"] for r in CUTTERS}), ["attrs", "cut", "fold", "groups"])
+        self.assertEqual(len([r for r in CUTTERS if r["twin"]]), 50)
+
+    def test_fold_space_rows(self):
+        self.held("fold", 13)
+
+    def test_cut_rows(self):
+        self.held("cut", 24)
+
+    def test_group_rows(self):
+        self.held("groups", 13)
+
+    def test_attr_rows(self):
+        self.held("attrs", 14)
+
+    def test_the_cutters_gates_are_exact(self):
+        # Every precheck forced open answers as the prechecks do: over the
+        # generated texts, every fourth, each wrapped as a group list
+        # (`A;t;B`), a guide text across a TAB, a bare and a quoted
+        # attribute, and each cut at 8, 18 and half its length, with and
+        # without the group separator; and over the rows.
+        jobs = []
+        for t in texts()[::4]:
+            jobs += [("groups", "A;" + t + ";B", ()), ("fold", "g " + t + "\tx", ()),
+                     ("attrs", "x=" + t + ",N", ()), ("attrs", 'x="' + t + '",N', ())]
+            for limit in (8, 18, max(1, len(t) // 2)):
+                jobs += [("cut", t, (limit,)), ("cut", "A;" + t + ";B", (limit, helper.GROUP_SEPARATOR))]
+        jobs += [(r["cutter"], cutter_text(r), tuple(r.get("args", ()))) for r in CUTTERS]
+        gated = [run_cutter(*job)[0] for job in jobs]
+        with mock.patch.multiple(helper, **{name: lambda *a, **k: True for name in CUTTER_GATES}):
+            helper.FOLD_LAST.clear()
+            opened = [run_cutter(*job)[0] for job in jobs]
+        helper.FOLD_LAST.clear()
+        self.assertGreater(len(jobs), 290000)
+        self.assertEqual([(job[0], ascii(job[1])) for job, a, b in zip(jobs, gated, opened) if a != b][:6], [])
 
 
 if __name__ == "__main__":

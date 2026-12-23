@@ -2916,5 +2916,1049 @@
   ],
   "sha256": "15acf7962713383521b4aac3267a500f09c6b1ea4054c42dbeda1fd906521118",
   "foldAdds": 12388
+ },
+ "cutters": {
+  "about": "D-SINK-149 (2026-12-23, the lead's calls J360 to J382 under the owner's standing authority of 2026-11-09): what each of the helper's parse-time cutters stores when the free-text fold reads a delimiter its raw reading does not, run by tests/test_free_text_fold.py (CuttersTest: the helper's fold_space, cut_free_text, split_groups and parse_attrs) and tests/Model.test.js (Model.redactUrls and Model.sinkText of what the helper stores). Each row: `cutter` (fold, cut, groups, attrs), `text` (a string, or for a long row {head, fill, count, tail}: head, then fill count times, then tail), `args` (cut_free_text's limit and separator), `py.stored` (what the cutter returns: a string, a list of groups, or [attributes, rest]) and `py.printed` (redact_urls of each stored string), and `twin`: true where the printed form equals the same cutter's printed form of the text's fold (free_text_fold), asserted there. Model.redactUrls prints a URL's host without its scheme where redact_urls prints both, the two mirrors' known difference (83 of the rows above), so the node check names the rows where the stored text prints so.",
+  "rows": [
+   {
+    "row": "R1",
+    "cutter": "fold",
+    "why": "a TAB inside a credential whose `:` and `@` are percent-encoded",
+    "text": "x\tqqqqqq%3Azz\tzz%40cdn.test",
+    "py": {
+     "stored": "x\tqqqqqq%3Azz\tzz%40cdn.test",
+     "printed": "[host withheld]"
+    },
+    "twin": true
+   },
+   {
+    "row": "R2",
+    "cutter": "fold",
+    "why": "a TAB inside a credential whose `:` is U+FF1A",
+    "text": "News qqqqqq\uff1azz\tzz@cdn.test HD",
+    "py": {
+     "stored": "News qqqqqq\uff1azz\tzz@cdn.test HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "R3",
+    "cutter": "fold",
+    "why": "a TAB inside a credential whose `@` is U+FF20",
+    "text": "News qqqqqq:zz\tzz\uff20cdn.test HD",
+    "py": {
+     "stored": "News qqqqqq:zz\tzz\uff20cdn.test HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "R4",
+    "cutter": "fold",
+    "why": "U+0085 inside an encoded URL's path",
+    "text": "News http%3A%2F%2Fcdn.test/live\u0085qqqqqq/zzzzzz/1.ts HD",
+    "py": {
+     "stored": "News http%3A%2F%2Fcdn.test/liveqqqqqq/zzzzzz/1.ts HD",
+     "printed": "News http://[host withheld] HD"
+    },
+    "twin": false
+   },
+   {
+    "row": "R5",
+    "cutter": "fold",
+    "why": "a TAB inside an encoded URL's userinfo",
+    "text": "News http%3A%2F%2Fqqqqqq%3Azz\tzz%40cdn.test/x HD",
+    "py": {
+     "stored": "News http%3A%2F%2Fqqqqqq%3Azz\tzz%40cdn.test/x HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "R6",
+    "cutter": "fold",
+    "why": "a LF before a U+FF20 the fold reads in a URL's path",
+    "text": "News http://cdn.test/get\n..p\uff20hp?username=qqqqqq&password=zzzzzz HD",
+    "py": {
+     "stored": "News http://cdn.test/get\t..p\uff20hp?username=qqqqqq&password=zzzzzz HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "R7",
+    "cutter": "fold",
+    "why": "prose: a TAB-joined address the fold reads (collateral at parity with its twin)",
+    "text": "Mail\tus:\tinfo&#64;channel.test",
+    "py": {
+     "stored": "Mail\tus:\tinfo&#64;channel.test",
+     "printed": "[host withheld]"
+    },
+    "twin": true
+   },
+   {
+    "row": "R8",
+    "cutter": "fold",
+    "why": "Japanese prose: the look-alikes' contexts do not hold, unchanged",
+    "text": "\u30cb\u30e5\u30fc\u30b9\uff1a\t\u4eca\u65e5\uff20\u5929\u6c17",
+    "py": {
+     "stored": "\u30cb\u30e5\u30fc\u30b9\uff1a \u4eca\u65e5\uff20\u5929\u6c17",
+     "printed": "\u30cb\u30e5\u30fc\u30b9\uff1a \u4eca\u65e5\uff20\u5929\u6c17"
+    },
+    "twin": true
+   },
+   {
+    "row": "R9",
+    "cutter": "cut",
+    "why": "a cut inside a percent-encoded credential",
+    "text": "News qqqqqq%3Azzzzzz%40cdn.test",
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R10",
+    "cutter": "cut",
+    "why": "a cut inside a credential whose `:` is U+FF1A",
+    "text": "News qqqqqq\uff1azzzzzz@cdn.test",
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R11",
+    "cutter": "cut",
+    "why": "a cut inside a credential whose `@` is U+FF20",
+    "text": "News qqqqqq:zzzzzz\uff20cdn.test",
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R12",
+    "cutter": "cut",
+    "why": "a cut inside a credential spelled in entities",
+    "text": "News qqqqqq&#58;zzzzzz&#64;cdn.test",
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R13",
+    "cutter": "cut",
+    "why": "a group text cut inside an encoded credential",
+    "text": "A;B;qqqqqq%3Azz;zz%40cdn.test",
+    "args": [
+     14,
+     ";"
+    ],
+    "py": {
+     "stored": "A;B",
+     "printed": "A;B"
+    },
+    "twin": true
+   },
+   {
+    "row": "R14",
+    "cutter": "cut",
+    "why": "a group text cut inside an encoded URL's query",
+    "text": "A;B;http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz",
+    "args": [
+     40,
+     ";"
+    ],
+    "py": {
+     "stored": "A;B",
+     "printed": "A;B"
+    },
+    "twin": true
+   },
+   {
+    "row": "R15",
+    "cutter": "cut",
+    "why": "a cut inside an encoded URL's path",
+    "text": "News http%3A%2F%2Fcdn.test/live/qqqqqq/zzzzzz/1.ts",
+    "args": [
+     30
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R16",
+    "cutter": "cut",
+    "why": "Japanese prose with U+FF1A and U+FF20, unchanged",
+    "text": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5\u306e\u5929\u6c17 info\uff20x",
+    "args": [
+     12
+    ],
+    "py": {
+     "stored": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5\u306e\u5929\u6c17 i",
+     "printed": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5\u306e\u5929\u6c17 i"
+    },
+    "twin": true
+   },
+   {
+    "row": "R17",
+    "cutter": "cut",
+    "why": "U+30CE in prose, unchanged",
+    "text": "TV\u30ce1:00 \u7279\u96c6\u30ce\u4eca\u65e5",
+    "args": [
+     9
+    ],
+    "py": {
+     "stored": "TV\u30ce1:00 \u7279",
+     "printed": "TV\u30ce1:00 \u7279"
+    },
+    "twin": false
+   },
+   {
+    "row": "R18",
+    "cutter": "groups",
+    "why": "a `;` inside a percent-encoded credential",
+    "text": "Movies;qqqqqq%3Azz;zz%40cdn.test",
+    "py": {
+     "stored": [
+      "Movies",
+      "qqqqqq%3Azz;zz%40cdn.test"
+     ],
+     "printed": [
+      "Movies",
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R19",
+    "cutter": "groups",
+    "why": "a `;` inside a credential whose `:` is U+FF1A",
+    "text": "Movies;qqqqqq\uff1azz;zz@cdn.test",
+    "py": {
+     "stored": [
+      "Movies",
+      "qqqqqq\uff1azz;zz@cdn.test"
+     ],
+     "printed": [
+      "Movies",
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R20",
+    "cutter": "groups",
+    "why": "a `;` inside a credential whose `@` is U+FF20",
+    "text": "Movies;qqqqqq:zz;zz\uff20cdn.test",
+    "py": {
+     "stored": [
+      "Movies",
+      "qqqqqq:zz;zz\uff20cdn.test"
+     ],
+     "printed": [
+      "Movies",
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R21",
+    "cutter": "groups",
+    "why": "a `;` inside an encoded URL's query",
+    "text": "Movies;http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz",
+    "py": {
+     "stored": [
+      "Movies",
+      "http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz"
+     ],
+     "printed": [
+      "Movies",
+      "http://[host withheld]"
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "R22",
+    "cutter": "groups",
+    "why": "a `;` inside a credential spelled in entities",
+    "text": "A;qqqqqq&#58;zz;zz&#64;cdn.test;B",
+    "py": {
+     "stored": [
+      "A",
+      "qqqqqq&#58;zz;zz&#64;cdn.test",
+      "B"
+     ],
+     "printed": [
+      "A",
+      "[host withheld]",
+      "B"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R23",
+    "cutter": "groups",
+    "why": "the named collateral: kept whole, as `Movies;Sci:Fi;Kids@Home` has been since D-SINK-78",
+    "text": "Movies;Sci\uff1aFi;Kids\uff20Home",
+    "py": {
+     "stored": [
+      "Movies",
+      "Sci\uff1aFi;Kids\uff20Home"
+     ],
+     "printed": [
+      "Movies",
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R24",
+    "cutter": "groups",
+    "why": "Japanese groups: the look-alikes' contexts do not hold, two groups",
+    "text": "\u30cb\u30e5\u30fc\u30b9\uff1a\u56fd\u5185;\u30b9\u30dd\u30fc\u30c4\uff20\u6620\u753b",
+    "py": {
+     "stored": [
+      "\u30cb\u30e5\u30fc\u30b9\uff1a\u56fd\u5185",
+      "\u30b9\u30dd\u30fc\u30c4\uff20\u6620\u753b"
+     ],
+     "printed": [
+      "\u30cb\u30e5\u30fc\u30b9\uff1a\u56fd\u5185",
+      "\u30b9\u30dd\u30fc\u30c4\uff20\u6620\u753b"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R25",
+    "cutter": "groups",
+    "why": "a slash look-alike the mark reader reads, two groups as before",
+    "text": "Kino;Filme:\u2215x",
+    "py": {
+     "stored": [
+      "Kino",
+      "Filme:\u2215x"
+     ],
+     "printed": [
+      "Kino",
+      "Filme:\u2215x"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R26",
+    "cutter": "attrs",
+    "why": "a bare value whose credential's `,` the fold reads",
+    "text": "tvg-id=qqqqqq%3Azz,zz%40cdn.test,Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-id": "qqqqqq%3Azz,zz%40cdn.test,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "tvg-id": "[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R27",
+    "cutter": "attrs",
+    "why": "a bare value with U+FF1A and a TAB",
+    "text": "group-title=qqqqqq\uff1azz\tzz@cdn.test,Name",
+    "py": {
+     "stored": [
+      {
+       "group-title": "qqqqqq\uff1azz\tzz@cdn.test,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "group-title": "[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R28",
+    "cutter": "attrs",
+    "why": "a bare value with U+FF20 after a `,`",
+    "text": "group-title=qqqqqq:zz,zz\uff20cdn.test,Name",
+    "py": {
+     "stored": [
+      {
+       "group-title": "qqqqqq:zz,zz\uff20cdn.test,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "group-title": "[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R29",
+    "cutter": "attrs",
+    "why": "a bare value spelled in entities",
+    "text": "group-title=qqqqqq&#58;zz,zz&#64;cdn.test,Name",
+    "py": {
+     "stored": [
+      {
+       "group-title": "qqqqqq&#58;zz,zz&#64;cdn.test,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "group-title": "[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R30",
+    "cutter": "attrs",
+    "why": "a bare encoded URL whose query holds a `,`",
+    "text": "group-title=http%3A%2F%2Fcdn.test/get.php?u=qqqqqq,p=zzzzzz,Name",
+    "py": {
+     "stored": [
+      {
+       "group-title": "http%3A%2F%2Fcdn.test/get.php?u=qqqqqq,p=zzzzzz,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "group-title": "http://[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "R31",
+    "cutter": "attrs",
+    "why": "a quoted encoded URL whose password holds a `\"`",
+    "text": "group-title=\"http%3A%2F%2Fqqqqqq:zz\"zz@cdn.test/x\",Name",
+    "py": {
+     "stored": [
+      {
+       "group-title": "http%3A%2F%2Fqqqqqq:zz\"zz@cdn.test/x"
+      },
+      ",Name"
+     ],
+     "printed": [
+      {
+       "group-title": "[host withheld]"
+      },
+      ",Name"
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "R32",
+    "cutter": "attrs",
+    "why": "a VT inside an encoded mark",
+    "text": "tvg-name=http%3A\u000b%2F%2Fqqqqqq:zz,zz@cdn.test/x,Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-name": "http%3A\u000b%2F%2Fqqqqqq:zz,zz@cdn.test/x,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "tvg-name": "[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "R33",
+    "cutter": "attrs",
+    "why": "a U+0020 inside the credential: D-SINK-34's class, as the twin",
+    "text": "tvg-id=qqqqqq%3Azz zz%40cdn.test,Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-id": "qqqqqq%3Azz"
+      },
+      " zz%40cdn.test,Name"
+     ],
+     "printed": [
+      {
+       "tvg-id": "qqqqqq%3Azz"
+      },
+      " zz%40cdn.test,Name"
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "R34",
+    "cutter": "attrs",
+    "why": "a Japanese tvg-name, unchanged",
+    "text": "tvg-name=\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5,\u5929\u6c17\uff20\u6771\u4eac,Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-name": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5"
+      },
+      ",\u5929\u6c17\uff20\u6771\u4eac,Name"
+     ],
+     "printed": [
+      {
+       "tvg-name": "\u30cb\u30e5\u30fc\u30b9\uff1a\u4eca\u65e5"
+      },
+      ",\u5929\u6c17\uff20\u6771\u4eac,Name"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R35",
+    "cutter": "cut",
+    "why": "an encoded slash head before an encoded credential",
+    "text": "News a%2Fqqqqqq%3Azzzzzz%40cdn.test",
+    "args": [
+     20
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R36",
+    "cutter": "cut",
+    "why": "a slash head before a U+FF1A credential",
+    "text": "News ab/qqqqqq\uff1azzzzzz@cdn.test",
+    "args": [
+     20
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R37",
+    "cutter": "cut",
+    "why": "an encoded slash head in a group text",
+    "text": "A;B;x%2Fqqqqqq%3Azz;zz%40cdn.test",
+    "args": [
+     17,
+     ";"
+    ],
+    "py": {
+     "stored": "A;B",
+     "printed": "A;B"
+    },
+    "twin": true
+   },
+   {
+    "row": "R38",
+    "cutter": "fold",
+    "why": "a U+FF20 before CJK: D-SINK-150 (b), unchanged",
+    "text": "News\tKids:zz\uff20\u6620\u753b.test\tHD",
+    "py": {
+     "stored": "News Kids:zz\uff20\u6620\u753b.test HD",
+     "printed": "News Kids:zz\uff20\u6620\u753b.test HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "R39",
+    "cutter": "cut",
+    "why": "a U+FF20 before CJK: D-SINK-150 (b), unchanged",
+    "text": "News Kids:zzzzzz\uff20\u6620\u753b\u7279\u96c6",
+    "args": [
+     14
+    ],
+    "py": {
+     "stored": "News Kids:zzzz",
+     "printed": "News Kids:zzzz"
+    },
+    "twin": true
+   },
+   {
+    "row": "R40",
+    "cutter": "attrs",
+    "why": "a Japanese tvg-name before a `,`, unchanged",
+    "text": "tvg-name=\u30c6\u30ec\u30d3\uff1azz,zz@tv.test,Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-name": "\u30c6\u30ec\u30d3\uff1azz"
+      },
+      ",zz@tv.test,Name"
+     ],
+     "printed": [
+      {
+       "tvg-name": "\u30c6\u30ec\u30d3\uff1azz"
+      },
+      ",zz@tv.test,Name"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "R41",
+    "cutter": "cut",
+    "why": "the kept at sign read on the kept text's own fold",
+    "text": "News qqqqqq:zzzzzz\uff20cdn.test HD",
+    "args": [
+     19
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": false
+   },
+   {
+    "row": "R42",
+    "cutter": "cut",
+    "why": "U+FF1A and U+FF20, cut after the at sign",
+    "text": "News qqqqqq\uff1azzzzzz\uff20cdn.test HD",
+    "args": [
+     19
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": false
+   },
+   {
+    "row": "R43",
+    "cutter": "cut",
+    "why": "a fullwidth mark before U+FF1A and U+FF20",
+    "text": "News \uff0f\uff0fqqqqqq\uff1azzzzzz\uff20cdn.test/x HD",
+    "args": [
+     21
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": false
+   },
+   {
+    "row": "R44",
+    "cutter": "cut",
+    "why": "U+FF20 past the window, U+FF1A inside it",
+    "text": {
+     "head": "News qqqqqq\uff1azzzz",
+     "fill": "z",
+     "count": 5000,
+     "tail": "\uff20cdn.test"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R45",
+    "cutter": "cut",
+    "why": "U+FF20 past the window, an ASCII colon inside it",
+    "text": {
+     "head": "News qqqqqq:zzzz",
+     "fill": "z",
+     "count": 5000,
+     "tail": "\uff20cdn.test"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R46",
+    "cutter": "cut",
+    "why": "a `%40` across the window's end",
+    "text": {
+     "head": "News qqqqqq%3A",
+     "fill": "z",
+     "count": 4100,
+     "tail": "%40cdn.test"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R47",
+    "cutter": "cut",
+    "why": "an entity with leading zeros across the window's end",
+    "text": {
+     "head": "News qqqqqq%3A",
+     "fill": "z",
+     "count": 4096,
+     "tail": "&#00000064;cdn.test"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R48",
+    "cutter": "cut",
+    "why": "a fold-read colon and at sign both past the window",
+    "text": {
+     "head": "News qqqqqq",
+     "fill": "z",
+     "count": 5000,
+     "tail": "\uff1azzz\uff20cdn.test"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News",
+     "printed": "News"
+    },
+    "twin": true
+   },
+   {
+    "row": "R49",
+    "cutter": "cut",
+    "why": "a U+FF20 before CJK past the window: kept",
+    "text": {
+     "head": "a@bTEL\uff1a03",
+     "fill": "\u756a\u7d44\u306e\u5185\u5bb9",
+     "count": 1000,
+     "tail": "\uff20\u756a\u7d44\u306e\u5185\u5bb9"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "a@bTEL\uff1a03\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185",
+     "printed": "a@bTEL\uff1a03\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185"
+    },
+    "twin": false
+   },
+   {
+    "row": "R50",
+    "cutter": "cut",
+    "why": "D-SINK-153: an entity past the window counts as a possible at sign",
+    "text": {
+     "head": "a@bTEL\uff1a03",
+     "fill": "\u756a\u7d44\u306e\u5185\u5bb9",
+     "count": 1000,
+     "tail": "&#12354;\u756a\u7d44\u306e\u5185\u5bb9"
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "",
+     "printed": ""
+    },
+    "twin": true
+   },
+   {
+    "row": "R51",
+    "cutter": "cut",
+    "why": "a colon past the kept at sign, no at reading after it: kept",
+    "text": {
+     "head": "News a:b@c\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e\u5185\u5bb9TEL\uff1a03",
+     "fill": "\u756a\u7d44\u306e\u5185\u5bb9",
+     "count": 1000,
+     "tail": ""
+    },
+    "args": [
+     18
+    ],
+    "py": {
+     "stored": "News a:b@c\u756a\u7d44\u306e\u5185\u5bb9\u756a\u7d44\u306e",
+     "printed": "News [host withheld]"
+    },
+    "twin": true
+   },
+   {
+    "row": "G1",
+    "cutter": "groups",
+    "why": "the `;` of each entity stays in its group",
+    "text": "qqqqqq&#58;zzzzzz&#64;cdn.test",
+    "py": {
+     "stored": [
+      "qqqqqq&#58;zzzzzz&#64;cdn.test"
+     ],
+     "printed": [
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "G2",
+    "cutter": "groups",
+    "why": "twin parity: `News:Sport;Kids@Home` is one group since D-SINK-78",
+    "text": "News&#58;Sport;Kids&#64;Home",
+    "py": {
+     "stored": [
+      "News&#58;Sport;Kids&#64;Home"
+     ],
+     "printed": [
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "G3",
+    "cutter": "groups",
+    "why": "base's own split of a prose entity, unchanged",
+    "text": "News&#58;Sport;Kids",
+    "py": {
+     "stored": [
+      "News&#58",
+      "Sport",
+      "Kids"
+     ],
+     "printed": [
+      "News&#58",
+      "Sport",
+      "Kids"
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "G4",
+    "cutter": "groups",
+    "why": "a named entity's `;` splits, unchanged",
+    "text": "Kids &amp; Family;News",
+    "py": {
+     "stored": [
+      "Kids &amp",
+      "Family",
+      "News"
+     ],
+     "printed": [
+      "Kids &amp",
+      "Family",
+      "News"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "G5",
+    "cutter": "groups",
+    "why": "an encoded credential whose password holds a `;`",
+    "text": "qqqqqq%3Apa;ss%40cdn.test",
+    "py": {
+     "stored": [
+      "qqqqqq%3Apa;ss%40cdn.test"
+     ],
+     "printed": [
+      "[host withheld]"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "A1",
+    "cutter": "attrs",
+    "why": "a bare value before a quoted one",
+    "text": "tvg-id=qqqqqq%3Azz,zz%40cdn.test group-title=\"A\",Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-id": "qqqqqq%3Azz,zz%40cdn.test",
+       "group-title": "A"
+      },
+      ",Name"
+     ],
+     "printed": [
+      {
+       "tvg-id": "[host withheld]",
+       "group-title": "A"
+      },
+      ",Name"
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "A2",
+    "cutter": "attrs",
+    "why": "a bare value with U+FF1A, a TAB and U+FF20",
+    "text": "tvg-id=qqqqqq\uff1azz\tzz\uff20cdn.test,Name",
+    "py": {
+     "stored": [
+      {
+       "tvg-id": "qqqqqq\uff1azz\tzz\uff20cdn.test,Name"
+      },
+      ""
+     ],
+     "printed": [
+      {
+       "tvg-id": "[host withheld]"
+      },
+      ""
+     ]
+    },
+    "twin": true
+   },
+   {
+    "row": "A3",
+    "cutter": "attrs",
+    "why": "an encoded colon and at sign across a `,` with a U+0020 after: unchanged",
+    "text": "tvg-id=uk%3Abbc1,KC%40BUF 20:15",
+    "py": {
+     "stored": [
+      {
+       "tvg-id": "uk%3Abbc1"
+      },
+      ",KC%40BUF 20:15"
+     ],
+     "printed": [
+      {
+       "tvg-id": "uk%3Abbc1"
+      },
+      ",KC%40BUF 20:15"
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "A4",
+    "cutter": "attrs",
+    "why": "U+FF1A and U+FF20 across the title's `,`: unchanged",
+    "text": "group-title=UK\uff1aSports,NYY\uff20BOS",
+    "py": {
+     "stored": [
+      {
+       "group-title": "UK\uff1aSports"
+      },
+      ",NYY\uff20BOS"
+     ],
+     "printed": [
+      {
+       "group-title": "UK\uff1aSports"
+      },
+      ",NYY\uff20BOS"
+     ]
+    },
+    "twin": false
+   },
+   {
+    "row": "K1a",
+    "cutter": "fold",
+    "why": "J374: a deleted control never runs an entity into the next digit (at side)",
+    "text": "News qqqqqq:zzzzzz&#64\u007f1cdn.test HD",
+    "py": {
+     "stored": "News qqqqqq:zzzzzz&#64;1cdn.test HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "K1b",
+    "cutter": "fold",
+    "why": "J374: the colon side",
+    "text": "News qqqqqq&#58\u007f0zzzzzz%40cdn.test HD",
+    "py": {
+     "stored": "News qqqqqq&#58;0zzzzzz%40cdn.test HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "K1c",
+    "cutter": "fold",
+    "why": "J374: a hex entity before a hex letter",
+    "text": "News qqqqqq:zzzzzz&#x40\u0085acdn.test HD",
+    "py": {
+     "stored": "News qqqqqq:zzzzzz&#x40;acdn.test HD",
+     "printed": "News [host withheld] HD"
+    },
+    "twin": true
+   },
+   {
+    "row": "K1d",
+    "cutter": "fold",
+    "why": "J374: the slash side",
+    "text": "News http:/&#47\u007f1cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+    "py": {
+     "stored": "News http:/&#47;1cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+     "printed": "News http://[host withheld] HD"
+    },
+    "twin": true
+   }
+  ]
  }
 }
