@@ -747,16 +747,18 @@ class PerformanceTest(unittest.TestCase):
         held_to_budget(self, lines, check, "PerformanceTest")
 
 
-def held_to_budget(test, lines, check, name, budget=PerformanceTest.BUDGET_S, attempts_max=PerformanceTest.ATTEMPTS):
+def held_to_budget(test, lines, check, name, budget=PerformanceTest.BUDGET_S, attempts_max=PerformanceTest.ATTEMPTS,
+                   encoding="ascii"):
     """PerformanceTest's measure, for any 10,000-channel playlist: `lines`
-    written as one ASCII file, the `playlist` verb run in process into a
+    written as one file (ASCII unless `encoding` says otherwise, for the
+    lists D-PERF-15 writes in look-alikes), the `playlist` verb run in process into a
     FRESH cache each attempt, cost = wall clock minus this thread's queue
     wait, best of `attempts_max` stopping at the first inside `budget`, every
     attempt held to 10,000 channels and to `check(status, document)`. `name`
     is the class a reader re-runs alone."""
     with tempfile.TemporaryDirectory() as tmp:
         source = os.path.join(tmp, "big.m3u")
-        with open(source, "w", encoding="ascii") as handle:
+        with open(source, "w", encoding=encoding) as handle:
             handle.write("\n".join(lines) + "\n")
         attempts = []
         for attempt in range(attempts_max):
@@ -895,6 +897,63 @@ class GroupTextPerformanceTest(unittest.TestCase):
             self.assertEqual((len(channel["group"]), channel["groups"][1]), (helper.M3U_MAX_GROUP, "/"))
 
         held_to_budget(self, d_perf_13_playlist(group_title=title), check, "GroupTextPerformanceTest")
+
+    # D-PERF-15 (filed by the lead's call J369 under the owner's standing
+    # authority of 2026-11-09): since D-SINK-149 the parse-time cutters fold
+    # each distinct group text and attribute token the free-text fold may
+    # read, so four adversarial lists of escape-dense or look-alike text are
+    # over the second, two of them already on a3f79424. Skipped with their
+    # numbers (nice -n 10, best of 3, in process, from the D-SINK-149 design
+    # round's measure), held again once D-PERF-15 is fixed.
+
+    @unittest.skip("D-PERF-15: W1, 512-character group titles of `q%3Az<k>;z%40h.test `, 0.68-0.73 s on a3f79424, "
+                   "3.27-3.41 s after D-SINK-149")
+    def test_w1_group_titles_of_fold_read_credentials(self):
+        def title(i):
+            return repeated_to("%d " % i, lambda k: "q%%3Az%d;z%%40h.test " % k)
+
+        def check(status, document):
+            self.assertTrue(document["channels"][1234]["group"].startswith("1234 q%3Az0;z%40h.test"))
+
+        held_to_budget(self, d_perf_13_playlist(group_title=title), check, "GroupTextPerformanceTest")
+
+    @unittest.skip("D-PERF-15: W2, 512-character group lists of `Sci<U+FF1A>Fi<k>;Kids<U+FF20>Home;`, 1.46-1.48 s on "
+                   "a3f79424, 4.51-4.72 s after D-SINK-149")
+    def test_w2_group_lists_of_look_alike_pairs(self):
+        def title(i):
+            return repeated_to("%d;" % i, lambda k: "Sci" + chr(0xff1a) + "Fi%d;Kids%sHome;" % (k, chr(0xff20)))
+
+        def check(status, document):
+            self.assertEqual(document["channels"][1234]["groups"][0], "1234")
+
+        held_to_budget(self, d_perf_13_playlist(group_title=title), check, "GroupTextPerformanceTest", encoding="utf-8")
+
+    @unittest.skip("D-PERF-15: W3, bare fold-read tokens (`tvg-id=q%3Az<i>,z%40h.test tvg-name=a&#58;b,c&#64;d.test`), "
+                   "0.43 s on a3f79424, 1.41 s after D-SINK-149")
+    def test_w3_bare_fold_read_tokens(self):
+        lines = ['#EXTM3U url-tvg="http://epg.example.test/guide.xml"']
+        for i in range(10000):
+            lines += ["#EXTINF:-1 tvg-id=q%%3Az%d,z%%40h.test tvg-name=a&#58;b,c&#64;d.test group-title=G%d,Channel %d"
+                      % (i, i % 50, i), "http://stream.example.test/live/%d/index.m3u8" % i]
+
+        def check(status, document):
+            channel = document["channels"][1234]
+            self.assertEqual((channel["group"], "tvgId" in channel), ("G34", False))
+
+        held_to_budget(self, lines, check, "GroupTextPerformanceTest")
+
+    @unittest.skip("D-PERF-15: W4, 600-character names of `a<U+FF1A>b<k><U+FF20>c.test ` pairs, 1.44 s on a3f79424, "
+                   "1.70 s after D-SINK-149")
+    def test_w4_long_names_of_look_alike_tokens(self):
+        lines = ['#EXTM3U url-tvg="http://epg.example.test/guide.xml"']
+        for i in range(10000):
+            name = repeated_to("Channel %d " % i, lambda k: "a" + chr(0xff1a) + "b%d" % k + chr(0xff20) + "c.test ", 600)
+            lines += ['#EXTINF:-1 tvg-id="ch%d.us",' % i + name, "http://stream.example.test/live/%d/index.m3u8" % i]
+
+        def check(status, document):
+            self.assertTrue(document["channels"][1234]["name"].startswith("Channel 1234 a" + chr(0xff1a) + "b0"))
+
+        held_to_budget(self, lines, check, "GroupTextPerformanceTest", encoding="utf-8")
 
 
 class QaFixtureTest(unittest.TestCase):
