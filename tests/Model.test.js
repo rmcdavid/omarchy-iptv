@@ -5766,18 +5766,32 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     return [W.superset.from, digest, tally(texts().map(function (t) { return Model.tvgIdRefused(t) }))]
   }, ["free-text-fold.json", W.superset.supersetSha256, [W.superset.refused, W.superset.refusedIndexSum]])
   // J331: Model.tvgIdRefused keeps its answers in a memo (a text of at most
-  // 512 code units, at most 4,096 of them, cleared whole when full), since
-  // the shell runs parseState four or five times a save. The memo may answer
+  // 512 code units, at most 4,096 of them, then a fresh memo), since the
+  // shell runs parseState four or five times a save. The memo may answer
   // only what the function computes: the fixture's rows (through
   // Model.channelIdWithheld) and the superset's texts, each asked twice in a
   // row so that the second ask is the memo's, give the fixture's answers and
   // counts on both asks; two texts past 512 code units that agree in their
   // first 512 are computed apart; and the memo stays inside its bounds.
-  checkCall("D-SINK-151 (J331): Model.tvgIdRefused answers from its memo exactly as it computes: the withheld-ids rows and the free-text superset, each asked twice in a row, read as the fixture says on both asks, a text past 512 code units is never answered for another, and the memo holds at most 4,096 texts of at most 512 code units", function () {
+  // J353 and J354 (the settle of the round's review, 2026-12-22; the lead's
+  // calls under the owner's standing authority of 2026-11-09): pairs that
+  // differ only in case and answer differently (the backslash-u spelling the
+  // fold reads and the capital-U one it does not, `&commat;` and `&COMMAT;`,
+  // `&colon;` and `&Colon;`), asked one after the other in both orders from
+  // an empty memo, answer apart, so a memo key that folds case is red; and
+  // the memo's count, read after every ask, reaches 4,096 and never passes
+  // it, so a memo renewed late is red, not only one never renewed.
+  checkCall("D-SINK-151 (J331, J353, J354): Model.tvgIdRefused answers from its memo exactly as it computes: the withheld-ids rows and the free-text superset, each asked twice in a row, read as the fixture says on both asks, a text past 512 code units is never answered for another, texts that differ only in case are answered apart in either order, and the memo's count, read after every ask, is at most 4,096 and reaches it, of texts of at most 512 code units", function () {
     const ST = require("../model/state.mjs")
-    const twice = function (ask, items) {
+    let most = 0
+    const ask = function (f, t) {
+      const answer = f(t)
+      most = Math.max(most, ST.TVG_ID_MEMO.count)
+      return answer
+    }
+    const twice = function (f, items) {
       const first = [], second = []
-      items.forEach(function (t) { first.push(ask(t)); second.push(ask(t)) })
+      items.forEach(function (t) { first.push(ask(f, t)); second.push(ask(f, t)) })
       return [first, second]
     }
     const n = W.withheld.length
@@ -5786,12 +5800,45 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     })
     const sup = twice(Model.tvgIdRefused, texts())
     const long = "q".repeat(509) + "a:b"
-    const longs = [long + "@cdn.test", long + "-cdn.test", long + "@cdn.test", long + "-cdn.test"].map(function (t) { return Model.tvgIdRefused(t) })
-    let longest = 0
-    ST.TVG_ID_MEMO.forEach(function (_answer, key) { longest = Math.max(longest, key.length) })
-    return [rows, tally(sup[0]), tally(sup[1]), longs, ST.TVG_ID_MEMO.size > 0 && ST.TVG_ID_MEMO.size <= 4096, longest <= 512]
+    const longs = [long + "@cdn.test", long + "-cdn.test", long + "@cdn.test", long + "-cdn.test"].map(function (t) { return ask(Model.tvgIdRefused, t) })
+    const B = C(92)
+    const pairs = [["a:b" + B + "u0040c.test", "a:b" + B + "U0040c.test"], ["a:b&commat;c", "a:b&COMMAT;c"], ["a&colon;b@c", "a&Colon;b@c"]]
+    const cases = pairs.map(function (p) {
+      ST.tvgIdMemoRenew(ST.TVG_ID_MEMO)
+      const one = [ask(Model.tvgIdRefused, p[0]), ask(Model.tvgIdRefused, p[1])]
+      ST.tvgIdMemoRenew(ST.TVG_ID_MEMO)
+      return [one, [ask(Model.tvgIdRefused, p[1]), ask(Model.tvgIdRefused, p[0])]]
+    })
+    const keys = Object.keys(ST.TVG_ID_MEMO.held)
+    const longest = keys.reduce(function (m, k) { return Math.max(m, k.length) }, 0)
+    return [rows, tally(sup[0]), tally(sup[1]), longs, cases, most, keys.length === ST.TVG_ID_MEMO.count, longest <= 512]
   }, [[[-1, true, -1], [-1, true, -1]], [W.superset.refused, W.superset.refusedIndexSum], [W.superset.refused, W.superset.refusedIndexSum],
-      [true, false, true, false], true, true])
+      [true, false, true, false], [[[true, false], [false, true]], [[true, false], [false, true]], [[true, false], [false, true]]], 4096, true, true])
+  // J340 and J341 (the settle of the round's review, 2026-12-22; the lead's
+  // calls under the owner's standing authority of 2026-11-09): the memo is
+  // an object with no prototype, as a fresh process's model makes it, as
+  // tvgIdMemoRenew makes it, and as tvgIdRefused renews it once its count
+  // reaches 4,096, because Qt's engine keeps a Map as two arrays it scans on
+  // every lookup (node hashes a Map, so only tests/Model.spec.qml can time
+  // that; this is the cheap second layer). And the names an object inherits,
+  // integer-like keys and lone surrogates, as bare tvg-id tails asked twice
+  // from an empty memo, answer as the function computes them without one.
+  checkCall("D-SINK-151 (J340, J341): Model.tvgIdRefused's memo has no prototype, in a fresh process, renewed, and renewed by tvgIdRefused at its bound; the names an object inherits, integer-like keys and lone surrogates, each asked twice from an empty memo, answer as computed without one", function () {
+    const ST = require("../model/state.mjs")
+    const fresh = require("child_process").spawnSync(process.execPath, ["-e",
+      "const m = require(process.argv[1]).TVG_ID_MEMO; console.log(JSON.stringify([Object.getPrototypeOf(m.held) === null, m.count]))",
+      path.join(__dirname, "..", "model", "state.mjs")], { encoding: "utf8", timeout: 60000 })
+    ST.tvgIdMemoRenew(ST.TVG_ID_MEMO)
+    const renewed = Object.getPrototypeOf(ST.TVG_ID_MEMO.held) === null
+    for (let i = 0; i <= 4096; i++) Model.tvgIdRefused("proto" + i + ".test")
+    const self = [Object.getPrototypeOf(ST.TVG_ID_MEMO.held) === null, ST.TVG_ID_MEMO.count]
+    const odd = ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf", "0", "4294967295", C(0xd800), C(0xdc00),
+                 "x" + C(0xd800), "x" + C(0xfffd), C(0xdc00) + C(0xd800), "__proto__:x@y", "toString:x@y", "0:x@y",
+                 C(0xd800) + ":x@y", C(0xdc00) + ":x@y", "x" + C(0xd800) + ":x%40y"]
+    ST.tvgIdMemoRenew(ST.TVG_ID_MEMO)
+    const answers = odd.map(function (t) { return [Model.tvgIdRefused(t), Model.tvgIdRefused(t)] })
+    return [fresh.status, String(fresh.stdout).trim(), renewed, self, answers, ST.TVG_ID_MEMO.count]
+  }, [0, "[true,0]", true, [true, 1], [false, false, false, false, false, false, false, false, false, false, false, false, true, true, true, true, true, true].map(function (w) { return [w, w] }), 18])
 })()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----

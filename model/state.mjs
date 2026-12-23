@@ -3,8 +3,8 @@ import {
   STATE_VERSION, SCOPE_RECENT, SCOPE_FAVORITES, MAX_HIDDEN_GROUPS, SEP
 } from "./build.mjs"
 import {
-  str, storedText, asList, keyedMap, hasOwnKey, normalizeText, searchKey,
-  tokenize, channelId
+  str, storedText, asList, keyedMap, hasOwnKey, ownKeyValue, normalizeText,
+  searchKey, tokenize, channelId
 } from "./text.mjs"
 import {
   primaryGroup, rowGroup, groupSearchText
@@ -522,37 +522,53 @@ function withMigrationPending(state, pending) {
 // it. Index walks: one pass for the narrow mark (no control is a `:`, so
 // the runs a colon scans do not overlap), and urlAt's own linear reading.
 //
-// TVG_ID_MEMO (D-SINK-151, the lead's call J331): the shell runs parseState
-// at least four times a save (the save's own read of the file, and the
-// two canonical forms of each sameState at the reload), and recordPlayed
-// saves on every play, so tvgIdRefused keeps its answer for a text of at
-// most TVG_ID_MEMO_KEY_CHARS code units, at most TVG_ID_MEMO_ENTRIES of
-// them, and clears the memo whole when it is full; a longer text is
-// computed every time, linearly. It holds the function's own answer for
-// the same string and nothing else, so the one module instance every
-// component shares answers as a memo-less one would. The helper keeps
+// TVG_ID_MEMO (D-SINK-151, the lead's calls J331 and J340): the shell runs
+// parseState at least four times a save (the save's own read of the file,
+// and the two canonical forms of each sameState at the reload), and
+// recordPlayed saves on every play, so tvgIdRefused keeps its answer for a
+// text of at most TVG_ID_MEMO_KEY_CHARS code units in `held`, an object
+// with no prototype, read as an own key only, beside its own entry
+// `count`; when the count reaches TVG_ID_MEMO_ENTRIES the next answer goes
+// into a fresh one (tvgIdMemoRenew). A longer text is computed every time.
+// It holds the function's own answer for the same string and nothing else,
+// so the one module instance every component shares answers as a
+// memo-less one would. Not a Map: Qt's engine keeps a Map as two arrays
+// with no hash, so every lookup scans it, and a memo of a few thousand
+// ordinary ids cost more than no memo; an object's own keys are hashed
+// there. The memo is the model's one piece of state a function writes, so
+// its writes go through the container a function is handed, never a
+// top-level binding. `held` starts as keyedMap's form, written out because
+// an initializer may not call another part's function. The helper keeps
 // none: its normalize_state runs once a process.
-var TVG_ID_MEMO = new Map()
+var TVG_ID_MEMO = { held: Object.create(null), count: 0 }
 var TVG_ID_MEMO_ENTRIES = 4096
 var TVG_ID_MEMO_KEY_CHARS = 512
 
 function tvgIdRefused(text) {
   var s = str(text)
-  var memo = s.length <= TVG_ID_MEMO_KEY_CHARS
-  if (memo) {
-    var held = TVG_ID_MEMO.get(s)
-    if (held !== undefined) return held
+  var memo = s.length <= TVG_ID_MEMO_KEY_CHARS ? TVG_ID_MEMO : null
+  if (memo !== null) {
+    var held = ownKeyValue(memo.held, s)
+    if (held === true || held === false) return held
   }
   var refused = tvgIdReadingRefused(s)
   if (!refused) {
     var folded = freeTextFold(s).folded
     refused = folded !== s && tvgIdReadingRefused(folded)
   }
-  if (memo) {
-    if (TVG_ID_MEMO.size >= TVG_ID_MEMO_ENTRIES) TVG_ID_MEMO.clear()
-    TVG_ID_MEMO.set(s, refused)
+  if (memo !== null) {
+    if (memo.count >= TVG_ID_MEMO_ENTRIES) tvgIdMemoRenew(memo)
+    memo.held[s] = refused
+    memo.count++
   }
   return refused
+}
+
+// A fresh memo in `memo`: an empty object with no prototype and a count of
+// zero (the tests call it to start from an empty memo).
+function tvgIdMemoRenew(memo) {
+  memo.held = keyedMap()
+  memo.count = 0
 }
 
 function tvgIdReadingRefused(s) {
@@ -2538,7 +2554,7 @@ export {
   savedSearchFooter, withSavedSearch, withoutSavedSearch, STORED_DECIMAL,
   STORED_TEXT_MAX, storedInt, savedSearchRecord, emptyState, entryMigratedOf,
   withEntryMigrated, migrationPendingOf, withMigrationPending, TVG_ID_MEMO,
-  TVG_ID_MEMO_ENTRIES, TVG_ID_MEMO_KEY_CHARS, tvgIdRefused,
+  TVG_ID_MEMO_ENTRIES, TVG_ID_MEMO_KEY_CHARS, tvgIdRefused, tvgIdMemoRenew,
   tvgIdReadingRefused, channelIdWithheld, loadedPlayedRecord, playedRecord,
   cloneState, withCacheLayout, parseState, pushPlayedRecord, stateOnLoad,
   isFavorite, toggleFavorite, pushRecent, recordPlayed, clearSession,

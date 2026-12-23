@@ -263,6 +263,7 @@
         "TVG_ID_MEMO_ENTRIES",
         "TVG_ID_MEMO_KEY_CHARS",
         "tvgIdRefused",
+        "tvgIdMemoRenew",
         "tvgIdReadingRefused",
         "channelIdWithheld",
         "loadedPlayedRecord",

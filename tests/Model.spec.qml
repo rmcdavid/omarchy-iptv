@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../Model.mjs" as Model
+import "../model/state.mjs" as State
 import "fixtures/chno-cases.js" as ChnoCases
 import "fixtures/pip-cases.js" as PipCases
 import "fixtures/form-edit.js" as FormEdit
@@ -3673,6 +3674,49 @@ TestCase {
       }
     }
     compare([refused, total], [sup.refused, sup.refusedIndexSum])
+  }
+
+  // D-SINK-151 (the lead's calls J340 and J341 under the owner's standing
+  // authority of 2026-11-09, the settle of the round's review): the memo in
+  // Model.tvgIdRefused (model/state.mjs's TVG_ID_MEMO) holds its answers as
+  // the own keys of an object with no prototype, which this engine hashes.
+  // It was a Map, which this engine keeps as two arrays and scans on every
+  // lookup: 20,000 Map lookups at 4,096 entries took about 322 ms against 3
+  // at 16, and with a few thousand ordinary ids the memo cost more than
+  // none. Through Model.tvgIdRefused, which costs about 50 ms a 20,000 calls
+  // here whatever the memo holds, 20,000 hits on 3170121f's Map took 411 to
+  // 428 ms with 4,096 texts held against 48 to 49 with 16, and on the object
+  // 53 to 54 against 51 to 55. So 20,000 hits with 4,096 texts held take no
+  // more than three times as long as 20,000 with 16 held, plus 20 ms, the
+  // least of two tries of each kept (ten times, as the call had it from the
+  // bare lookups, would pass the Map). And the names an object inherits,
+  // integer-like keys and lone surrogates, as bare tvg-id tails asked twice
+  // from an empty memo, answer as the function computes them without one.
+  function test_tvgIdMemoInV4() {
+    var S = String.fromCharCode
+    function emptyMemo() { State.tvgIdMemoRenew(State.TVG_ID_MEMO) }
+    function hits(n) {
+      var list = []
+      for (var i = 0; i < n; i++) list.push("memo" + n + "x" + i + ".test")
+      emptyMemo()
+      for (i = 0; i < n; i++) Model.tvgIdRefused(list[i])
+      var t0 = Date.now()
+      for (var r = 0; r < 20000; r++) Model.tvgIdRefused(list[(r * 7919) % n])
+      return Date.now() - t0
+    }
+    var few = Infinity, many = Infinity
+    for (var k = 0; k < 2; k++) {
+      few = Math.min(few, hits(16))
+      many = Math.min(many, hits(4096))
+    }
+    verify(many <= 3 * few + 20, "20,000 memo hits took " + many + " ms with 4,096 texts held and " + few + " ms with 16")
+    var odd = ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf", "0", "4294967295", S(0xd800), S(0xdc00),
+               "x" + S(0xd800), "x" + S(0xfffd), S(0xdc00) + S(0xd800), "__proto__:x@y", "toString:x@y", "0:x@y",
+               S(0xd800) + ":x@y", S(0xdc00) + ":x@y", "x" + S(0xd800) + ":x%40y"]
+    var want = [false, false, false, false, false, false, false, false, false, false, false, false, true, true, true, true, true, true]
+    emptyMemo()
+    compare(odd.map(function (t) { return [Model.tvgIdRefused(t), Model.tvgIdRefused(t)] }), want.map(function (w) { return [w, w] }))
+    compare(State.TVG_ID_MEMO.count, odd.length)
   }
 
   // D-SINK-112 (the review of round 5's build, 2026-11-17): the guide's column
