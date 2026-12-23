@@ -421,6 +421,10 @@ fail=0
 # passed, 0 failed
 # (docs/QA-RESULTS.md, "The review of the D-SINK-151 round, settled
 # (2026-12-22)").
+# 2026-12-23, the D-SINK-149 round (the lead's calls J360 to J382): the
+# floor stays 123, the count on the tree; the round adds no spec case and
+# changes no model code beyond a comment (docs/QA-RESULTS.md, "D-SINK-149:
+# the cutters ask the fold (2026-12-23)").
 QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
