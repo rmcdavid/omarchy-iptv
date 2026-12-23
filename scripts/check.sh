@@ -1240,7 +1240,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # J342's check that the fold's two walks agree (red on three walk mutants)
 # (docs/QA-RESULTS.md, "The review of the D-SINK-151 round, settled
 # (2026-12-22)"). 4666 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4666}
+# 4666 -> 4667 on 2026-12-22 (the settle of that settle's verify, the
+# lead's call J359), re-levelled to the count on the tree: J359's check of
+# the fold's walk predicate on each side of its bound (red with the bound
+# at 256 and below 4,096) (docs/QA-RESULTS.md, "The settle's verify,
+# settled (J359)"). 4667 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4667}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

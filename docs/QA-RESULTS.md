@@ -51698,6 +51698,9 @@ read alike.
 
 #### Open questions: the settle's choices, pending the lead
 
+[2026-12-22, the lead's call J359: 1 to 4 confirmed, 5 and 6 accepted;
+see "The settle's verify, settled (J359)" below.]
+
 1. J342 as built is a hybrid, not the exec loop the call names: the lead is
    asked to confirm it or amend J342's record (the code cites "the lead's
    call J342, as settled"; no new number was taken).
@@ -51726,4 +51729,68 @@ exit (the floor 119 -> 123: `test_tvgIdMemoInV4`,
 static guards of check.sh by name, the delimiter look-alike guard among
 them, were green before every commit of both parts, and the private-id
 scan over 180e6f71..HEAD printed 0. The full gate ran once, on the second
-part's final tree; its result is in the lane's return.
+part's final tree; its result is in the lane's return. [It was green: rc 0 on 84e1fb99, node 4,666 checks, python 3,647 tests
+(1 skipped), the QML spec 123 passed, harness predicates 924.]
+
+#### The settle's verify, settled (J359)
+
+The settle's verifier (the third agent of workflow wf_e6b2ee29-ae2) checked
+every call J340 to J358 on 84e1fb99 and found each met. It ran its own
+hostile-key memo run (403 texts asked twice from an empty memo, after 4,096
+and after 8,192 fills, 0 mismatches against a memo-off copy in node and in
+V4 under gdb), its own differential of 3170121f's fold against the build's
+(the 120,000 superset texts, 20,000 random texts of its own, 25 hand cases
+and 410 long texts up to 34,098 code units, the boundary 4,090 to 4,100
+among them: 0 differences in node and in V4), and the helper's verb on the
+review's worst shape (+2.75 to 2.8 s per 10,000 channels, within 3% of the
+records). It filed three items; the lead's call J359 under the owner's
+standing authority of 2026-11-09 settles them:
+
+1. SV1 (P4): the exec walk's uncollected memory reaches a run of many
+   texts past the bound, which is J342's own input, a stored `t:` id past
+   the memo's 512 code units folded at every `parseState`. In V4 under gdb,
+   a fresh engine and six parses each, OBSERVED:
+
+   | favorites, code units each | the build (84e1fb99) | 3170121f |
+   |---|---|---|
+   | 200 of 5,000 | 897 to 6,101 ms a parse, 324 to 729 MB | 896 to 931 ms, 71 to 77 MB |
+   | 100 of 5,000 | 495 to 1,581 ms, 158 to 286 MB | 460 to 702 ms, 66 to 70 MB |
+   | 50 of 5,000 | 250 to 1,029 ms | 304 to 583 ms |
+   | 20 of 20,000 | 370 to 808 ms | 1,037 to 1,150 ms |
+   | 1 of 65,536 | 62 to 80 ms | 1,322 to 1,413 ms |
+
+   The fold alone, 200 texts of 5,000 units of `%3A`, four passes: 2,370,
+   6,210, 4,127 and 6,390 ms at up to 491 MB on the build, 1,741 to 1,756
+   ms flat at 61 to 63 MB on 3170121f. Settled as D-PERF-14's stated
+   residual: no release since 0.14.3 writes a tvg-id past 256 code points
+   (D-M3U-1), so only an older release or a hand edit stores one past the
+   bound, and walking a long text by `replace()` over pieces was not taken,
+   since a look-alike's context reads past a piece's edge. The fold's
+   comment in model/privacy.mjs states it.
+2. SV2 (P4): which walk `Model.freeTextFold` takes was held only by the
+   timings at 254 and 65,536 code units, so a bound moved anywhere between
+   them stayed green (the verifier's mutant, the bound at 256: node 4,666
+   checks with only its archive copy's two build-stamp failures, the spec
+   123 passed). The choice is now a predicate, `freeTextFoldByReplace`
+   (model/privacy.mjs's own export, beside `freeTextFoldWalk`), which the
+   walk calls, and tests/Model.test.js's J359 check asks it at 0, 254,
+   512, 2,048, 4,095, 4,096, 4,097 and 65,536 code units. Red first, by
+   calling the shipping predicate in scratch copies of model/: the bound at
+   256 answers four of the eight lengths wrong, and the bound at one below
+   4,096 answers 4,096 wrong; the unmutated copy is green. A walk that
+   skips the predicate (the bound written inline at 256) stays green: the
+   walk's call of it is a join no check holds, stated on the row. The V4
+   short-text test's comment now says it times 254 units only.
+3. SV3 (nit): J355's record said "those 26 rows"; the round added 36 rows
+   (34 - 11 deleted and 28 - 15 kept), all carrying a reason. Corrected in
+   the round's calls record; no tracked record repeated the 26.
+
+J359 also confirms the settle's choices pending the lead (above): J342 as
+built, J341's factor of three plus 20 ms, the memo's renewal residual,
+README.md's sentence without its closing id, and the part-only exports.
+CLAUDE.md's free-text bracket gains the lesson of D-PERF-14: time a
+JavaScript walk in Qt's engine, never in node alone.
+
+Checks: node 4,667 checks, 0 failures (the floor 4,666 -> 4,667, J359's
+check). The full gate runs on this tree before it is pushed, and dev is
+pushed only when it is green.

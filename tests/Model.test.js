@@ -5731,7 +5731,8 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // rows, maps and escapes, the 120,000 superset texts, and 400 texts past
   // the bound joined from those in order, each asked both ways. Which walk
   // Model.freeTextFold takes cannot show in its answer; the spec's two
-  // timings hold it (a text of 254 units and one of 65,536).
+  // timings hold it (a text of 254 units and one of 65,536), and J359 below
+  // asks the walk's predicate at the bound.
   checkCall("J342: P.freeTextFoldWalk by replace() and by its exec loop give the same folded text and edits over the rows, maps, escapes, the superset and 400 texts past 4,096 code units joined from it", function () {
     const ts = texts()
     const shorts = fold.rows.map(function (r) { return r.text }).concat(rowTexts(), fold.maps.map(function (m) { return m.text }),
@@ -5751,6 +5752,18 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     const changed = longs.filter(function (t) { return P.freeTextFoldWalk(t, false).folded !== t }).length
     return [P.FREE_FOLD_REPLACE_UNITS, Math.min.apply(null, longs.map(function (t) { return t.length })) > 4096, changed, differ]
   }, [4096, true, 400, []])
+  // J359 (the settle of the round's verify, 2026-12-22; the lead's call
+  // under the owner's standing authority of 2026-11-09): the spec's two
+  // timings hold the walk only at 254 and 65,536 code units, so a bound
+  // moved anywhere between them stayed green. Which walk Model.freeTextFold
+  // takes is P.freeTextFoldByReplace's answer, asked here on each side of
+  // the bound and at the lengths the shell's texts reach (a name 512, an
+  // address 2,048).
+  checkCall("J359: P.freeTextFoldByReplace walks a text of at most 4,096 code units with replace() and a longer one with the exec loop", function () {
+    return [0, 254, 512, 2048, 4095, 4096, 4097, 65536].map(function (n) {
+      return P.freeTextFoldByReplace("%3A".repeat(n).slice(0, n))
+    }).concat([P.freeTextFoldByReplace(null), P.freeTextFoldByReplace("\u30ce".repeat(4097))])
+  }, [true, true, true, true, true, true, false, false, true, false])
   // T7.
   checkCall("D-SINK-137 (free-text fold, T7): nothing new prints: each piece of Model.redactUrls's answer between its withheld spans is text the one reading's answer prints (redactOne, which differs from the answer before this round only where a printed host is withheld)", function () {
     const bad = []

@@ -1694,7 +1694,13 @@ requests and raise the batch.
      refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
      recommendation); a later change to the fold that moves the
      withheld-ids fixture's superset counts deletes stored ids, so it waits
-     for the owner's word (J338).
+     for the owner's word (J338). [2026-12-22, D-PERF-14 (on dev,
+     unreleased; the lead's calls J342 and J359 under the owner's standing
+     authority of 2026-11-09): Qt's engine runs `replace()` with a function
+     argument super-linearly in its matches, and an exec loop's garbage goes
+     uncollected until a later, slow collection, so the fold walks a text of
+     at most 4,096 code units with `replace()` and a longer one with an exec
+     loop; time a JavaScript walk in V4, never in node alone.]
      And the second reading costs: a 4 MiB guide of a provider's worst
      description parsed in 8.53 s against 5.30 (separate runs, one each),
      about 136 s against 85 at the 64 MiB cap, linearly, beside the EPG

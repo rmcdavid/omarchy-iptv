@@ -1316,13 +1316,25 @@ function freeColonContext(s, i, j, code) {
 // by about 100 MB a pass. A name, title, description, label or address the
 // shell shows is shorter than the bound; a longer text is a stored id an
 // old release or a hand edit wrote, or a helper's whole stderr on its way
-// to the console. The helper's free_text_fold is the mirror. The tvg-id rule (tvgIdRefused) asks this reading too, so a
+// to the console. Many such texts pay the loop's memory: 200 stored ids of
+// 5,000 units took 0.9 to 6.1 s a parse and grew the process to 729 MB,
+// where replace() took 0.9 s at 77 MB, while one of 65,536 units took 62 to
+// 80 ms against 1.3 s (J359; no release since 0.14.3 writes a tvg-id past
+// 256 code points). The helper's free_text_fold is the mirror. The tvg-id rule (tvgIdRefused) asks this reading too, so a
 // change here can delete stored channel ids on load (D-SINK-151): a change
 // that moves the shared withheld-ids fixture's superset counts (dev branch)
 // waits for the owner's word.
 var FREE_FOLD_REPLACE_UNITS = 4096
 function freeTextFold(text) {
   return freeTextFoldWalk(text, null)
+}
+
+// True where freeTextFold walks `text` with one replace(), false where it
+// walks it with the exec loop: by its length in code units, at most
+// FREE_FOLD_REPLACE_UNITS (the lead's call J359). Its answers cannot show in
+// the fold's, so the tests ask this at the bound.
+function freeTextFoldByReplace(text) {
+  return str(text).length <= FREE_FOLD_REPLACE_UNITS
 }
 
 // freeTextFold by the walk `byReplace` names, true for replace() and false
@@ -1378,7 +1390,7 @@ function freeTextFoldWalk(text, byReplace) {
     return out
   }
   var re = plain ? FREE_ESCAPE_RE : escapes ? FREE_ANY_RE : FREE_ALIKE_RE
-  if (byReplace === true || (byReplace === null && s.length <= FREE_FOLD_REPLACE_UNITS)) {
+  if (byReplace === true || (byReplace === null && freeTextFoldByReplace(s))) {
     var folded = s.replace(re, function (piece, at) {
       var written = foldStep(piece, at)
       return written === null ? piece : written
@@ -2191,11 +2203,12 @@ export {
   isCrossableCode, isUrlFillerCode, isMarkStandInCode, nextUrlSlash,
   wideCount, urlSchemeStart, urlFrom, urlAt, urlList, redactionCanChange,
   freeTextAlikeFold, freeEntityDigits, freeEscapeValue, freeColonContext,
-  FREE_FOLD_REPLACE_UNITS, freeTextFold, freeTextFoldWalk, foldEditAt,
-  foldMapStart, foldMapEnd, freeTextMayAdd, redactionMayChange, lastUrlBefore,
-  urlHolding, eligibleColon, SPACELESS_RANGES, isSpacelessCode, countedEnds,
-  tokenCredential, NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential,
-  credentialSpans, redactTokens, urlAlreadyWithheld, urlShownEnd, atReading,
-  printingHostParts, urlShown, redactUrls, atOrBefore, redactTwo, redactOne,
-  redactSpans, scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
+  FREE_FOLD_REPLACE_UNITS, freeTextFold, freeTextFoldByReplace,
+  freeTextFoldWalk, foldEditAt, foldMapStart, foldMapEnd, freeTextMayAdd,
+  redactionMayChange, lastUrlBefore, urlHolding, eligibleColon,
+  SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
+  NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
+  redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
+  urlShown, redactUrls, atOrBefore, redactTwo, redactOne, redactSpans,
+  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
 }

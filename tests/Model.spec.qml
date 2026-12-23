@@ -3748,8 +3748,10 @@ TestCase {
   // memory it did not collect until a later collection, which then ran slow:
   // 6,000 texts of 254 code units, 63 escapes each, folded in 8 to 81 s a
   // pass over four passes, where replace() folds them in 1.3 s. So a text
-  // of at most 4,096 code units is walked by replace(), and 3,000 such texts
-  // fold in under 2.5 s a pass, twice.
+  // of at most 4,096 code units is walked by replace(), and 3,000 texts of
+  // 254 units fold in under 2.5 s a pass, twice. This times 254 units only;
+  // where the bound sits is held by tests/Model.test.js's J359, which asks
+  // the walk's predicate on each side of it (the lead's call J359).
   function test_freeTextFoldShortTextsInV4() {
     var S = String.fromCharCode
     var list = []
