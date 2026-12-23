@@ -2806,6 +2806,160 @@
    "stored": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN http://qqqqqq:zz\u00a0zz@cdn.test/x TTTTTTTTTTTTTTTTTT",
    "helper": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN http://cdn.test TTTTTTTTTTTTTTTTTT",
    "shell": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN cdn.test TTTTTTTTTTTTTTTTTT"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R1: a TAB inside a credential whose `:` and `@` are percent-encoded",
+   "field": "title",
+   "raw": "x\tqqqqqq%3Azz\tzz%40cdn.test",
+   "stored": "x\tqqqqqq%3Azz\tzz%40cdn.test",
+   "helper": "[host withheld]",
+   "shell": "[host withheld]"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R2: a TAB inside a credential whose `:` is U+FF1A",
+   "field": "title",
+   "raw": "News qqqqqq\uff1azz\tzz@cdn.test HD",
+   "stored": "News qqqqqq\uff1azz\tzz@cdn.test HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R3: a TAB inside a credential whose `@` is U+FF20",
+   "field": "title",
+   "raw": "News qqqqqq:zz\tzz\uff20cdn.test HD",
+   "stored": "News qqqqqq:zz\tzz\uff20cdn.test HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R4: U+0085 inside an encoded URL's path",
+   "field": "title",
+   "raw": "News http%3A%2F%2Fcdn.test/live\u0085qqqqqq/zzzzzz/1.ts HD",
+   "stored": "News http%3A%2F%2Fcdn.test/liveqqqqqq/zzzzzz/1.ts HD",
+   "helper": "News http://[host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R5: a TAB inside an encoded URL's userinfo",
+   "field": "title",
+   "raw": "News http%3A%2F%2Fqqqqqq%3Azz\tzz%40cdn.test/x HD",
+   "stored": "News http%3A%2F%2Fqqqqqq%3Azz\tzz%40cdn.test/x HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R6: a LF before a U+FF20 the fold reads in a URL's path",
+   "field": "title",
+   "raw": "News http://cdn.test/get\n..p\uff20hp?username=qqqqqq&password=zzzzzz HD",
+   "stored": "News http://cdn.test/get\t..p\uff20hp?username=qqqqqq&password=zzzzzz HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R7: prose: a TAB-joined address the fold reads (collateral at parity with its twin)",
+   "field": "title",
+   "raw": "Mail\tus:\tinfo&#64;channel.test",
+   "stored": "Mail\tus:\tinfo&#64;channel.test",
+   "helper": "[host withheld]",
+   "shell": "[host withheld]"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R8: Japanese prose: the look-alikes' contexts do not hold, unchanged",
+   "field": "title",
+   "raw": "\u30cb\u30e5\u30fc\u30b9\uff1a\t\u4eca\u65e5\uff20\u5929\u6c17",
+   "stored": "\u30cb\u30e5\u30fc\u30b9\uff1a \u4eca\u65e5\uff20\u5929\u6c17",
+   "helper": "\u30cb\u30e5\u30fc\u30b9\uff1a \u4eca\u65e5\uff20\u5929\u6c17",
+   "shell": "\u30cb\u30e5\u30fc\u30b9\uff1a \u4eca\u65e5\uff20\u5929\u6c17"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, R38: a U+FF20 before CJK: D-SINK-150 (b), unchanged",
+   "field": "title",
+   "raw": "News\tKids:zz\uff20\u6620\u753b.test\tHD",
+   "stored": "News Kids:zz\uff20\u6620\u753b.test HD",
+   "helper": "News Kids:zz\uff20\u6620\u753b.test HD",
+   "shell": "News Kids:zz\uff20\u6620\u753b.test HD",
+   "accepted": "D-SINK-150"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, K1a: J374: a deleted control never runs an entity into the next digit (at side)",
+   "field": "title",
+   "raw": "News qqqqqq:zzzzzz&#64\u007f1cdn.test HD",
+   "stored": "News qqqqqq:zzzzzz&#64;1cdn.test HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, K1b: J374: the colon side",
+   "field": "title",
+   "raw": "News qqqqqq&#58\u007f0zzzzzz%40cdn.test HD",
+   "stored": "News qqqqqq&#58;0zzzzzz%40cdn.test HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, K1c: J374: a hex entity before a hex letter",
+   "field": "title",
+   "raw": "News qqqqqq:zzzzzz&#x40\u0085acdn.test HD",
+   "stored": "News qqqqqq:zzzzzz&#x40;acdn.test HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149, K1d: J374: the slash side",
+   "field": "title",
+   "raw": "News http:/&#47\u007f1cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+   "stored": "News http:/&#47;1cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+   "helper": "News http://[host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149: a TAB inside a percent-encoded credential (description)",
+   "field": "desc",
+   "raw": "Line one\tqqqqqq%3Azz\tzz%40cdn.test end",
+   "stored": "Line [host withheld] end",
+   "helper": "Line [host withheld] end",
+   "shell": "Line [host withheld] end"
+  },
+  {
+   "kind": "free-text",
+   "why": "D-SINK-149: a LF inside a credential whose `:` is U+FF1A: the title keeps it whole, the LF held as a TAB",
+   "field": "title",
+   "raw": "News qqqqqq\uff1azz\nzz@cdn.test HD",
+   "stored": "News qqqqqq\uff1azz\tzz@cdn.test HD",
+   "helper": "News [host withheld] HD",
+   "shell": "News [host withheld] HD"
+  },
+  {
+   "kind": "cut",
+   "why": "D-SINK-149: a title's cap inside a percent-encoded credential drops it",
+   "field": "title",
+   "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx qqqqqq%3Azzzzzz%40cdn.test HD",
+   "stored": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "helper": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "shell": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "kind": "cut",
+   "why": "D-SINK-149: a description's cap past a credential whose `:` is U+FF1A keeps it withheld",
+   "field": "desc",
+   "raw": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy qqqqqq\uff1azzzzzz@cdn.test",
+   "stored": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy [host withheld]",
+   "helper": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy [host withheld]",
+   "shell": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy [host withheld]"
   }
  ],
  "rawDetail": [

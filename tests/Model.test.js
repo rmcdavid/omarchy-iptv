@@ -36941,6 +36941,10 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
 // not write: epgEpisodeText folded its description and category with JS `\s`
 // (U+00A0, U+FEFF, U+2028 ...) BEFORE epgDetailText's sinkText, and printed
 // the username; it trims now, and the fold comes after the redaction.
+// D-SINK-149's rows (J379) are held to the same sinks; the one D-SINK-150
+// holds apart (a look-alike outside its context, printed as its ASCII twin)
+// is held to showing the title as sinkText reads it, not to the
+// credential's letters.
 ;(function () {
   const foldFixture = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/epg-fold.json"), "utf8"))
   const leaks = function (text) {
@@ -36977,7 +36981,7 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
         ["programmeDetail", panel ? panel.title : ""], ["programmeDetail next", panelNext ? panelNext.title : ""]
       ]
       shown.forEach(function (s) {
-        if (leaks(s[1])) bad.push([c.why, s[0], s[1]])
+        if (leaks(s[1]) && c.accepted !== "D-SINK-150") bad.push([c.why, s[0], s[1]])
         else if (String(s[1]).indexOf(c.shell) === -1) bad.push([c.why, s[0], "not the title", s[1]])
       })
     })

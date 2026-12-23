@@ -259,6 +259,10 @@ class FixtureTest(unittest.TestCase):
         sweep = [c for c in CASES if c["kind"] == "sweep"]
         self.assertEqual(len(sweep), 20 * 3 * 4)
         self.assertGreaterEqual(len(CASES) - len(sweep), 40)
+        # D-SINK-149: the round's rows (J379), and the one D-SINK-150 holds
+        # apart.
+        self.assertGreaterEqual(len([c for c in CASES if c["kind"] == "free-text"]), 15)
+        self.assertEqual([c["why"][:16] for c in CASES if "accepted" in c], ["D-SINK-149, R38:"])
         self.assertGreaterEqual(len(FIXTURE["fold"]), 26)
 
     def test_the_parse_stores_what_the_fixture_says(self):
@@ -282,9 +286,20 @@ class FixtureTest(unittest.TestCase):
             if c["field"] != "title" and stored != c["helper"]:
                 bad.append((c["why"], "stored unredacted", stored))
             for sink, out in (("redact_urls", shown), ("player_title_text", helper.player_title_text(stored))):
-                if leaked(out):
+                if leaked(out) and "accepted" not in c:
                     bad.append((c["why"], sink, out))
         self.assertEqual(bad[:6], [])
+
+    def test_the_row_held_apart_prints_as_its_twin(self):
+        # D-SINK-150 (b): a look-alike whose context does not hold is no
+        # delimiter to the fold, so the text reads as it is written, and the
+        # stored title prints what the same title written in ASCII would.
+        held = [c for c in CASES if c.get("accepted") == "D-SINK-150"]
+        self.assertEqual(len(held), 1)
+        for c in held:
+            self.assertEqual(helper.free_text_fold(c["raw"])[0], c["raw"], c["why"])
+            self.assertEqual(c["stored"], helper.fold_space(c["raw"]), c["why"])
+            self.assertTrue(leaked(c["helper"]), c["why"])
 
     def test_each_url_redacts_to_exactly_its_host(self):
         # The other direction, so a fold that dropped every URL could not
