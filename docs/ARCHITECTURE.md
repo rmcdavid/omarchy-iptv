@@ -1083,10 +1083,12 @@ TAB or a line break, cut or split before a redactor reads it, as one
 written in ASCII is not since D-SINK-75, D-SINK-79, D-SINK-95 and
 D-SINK-96; the text's own reading is never replaced. Each cutter asks the
 fold behind prechecks that are supersets of where it can change an answer
-(`free_text_may_add`, `may_hold_mark`, `fold_slash_in`, `fold_at_after`),
-held exact by a test that forces them open. `fold_space` returns a
-printable text with no double space as it is, and asks the readings only
-of the slices around a control or a whitespace character but U+0020,
+(`free_text_may_add`, `may_hold_mark`, `fold_slash_in`, `fold_at_after`,
+and since the settle's J388 the group cutters' URL question,
+`group_fold_url`), held exact by a test that forces all five open.
+`fold_space` returns a printable text with no double space as it is, and
+asks the readings only of the slices around a control or a whitespace
+character but U+0020,
 exactly as over the whole text (J375); inside a span it holds, a control
 it would delete that ends a numeric entity with no `;` is written as `;`,
 so the entity never runs into the next character (J374). Past a cut's
@@ -1094,10 +1096,34 @@ window the fold is asked by spelling only, never by a fold of the tail
 (D-SINK-153). `GUIDE_RULES` 3 refetches a guide window written before it
 once, and `DESTINATION_RULES` 7 carries a channels cache's refetch with
 D-SINK-151. The costs (a group list written straight after a fold-read
-token, a channel whose tvg-id the fold reads whole, a TAB-joined line
-whose value holds an ASCII colon and a later encoded at sign) and what
+token, a channel whose id moves, a line whose bare value holds a colon
+and a later at sign the fold reads, each stated whole below) and what
 stays as it was (D-SINK-34's space, D-SINK-154, D-SINK-155) are on
 D-SINK-149's row in `STATUS.md`.]**
+**[2026-12-23, the settle of the D-SINK-149 round's review (on dev,
+unreleased; the lead's calls J395 to J412 under the owner's standing
+authority of 2026-11-09): inside a span `fold_space` holds, a control it
+would delete directly after an open entity prefix with no digit yet
+(`&`, `&#`, `&#x`, `&#X`) is written as `;` too (J396), and past a cut's
+window a spelling of an at sign or a colon that the window's reach cuts
+into is read whole, from its start (J397). The costs, stated whole: a
+line whose bare value holds a colon in any spelling the fold reads
+(ASCII, `%3A`, `&#58;`, U+FF1A) and a later at sign in any spelling,
+ASCII `@` included, can grow that value across the TABs and across the
+title's comma, and then loses its logo, group and tvg-id, its title's
+first word or the whole title (`Channel <n>`) and its channel id, mostly
+on TAB-joined lines, at twin parity (J406); a channel whose id moves,
+both ways (`t:` to `n:` or `u:`, and `n:` or `u:` to `t:`), leaves a
+favourite, a recent, the last played channel and the resume session on
+its old id, each kept as written and printed in the replies that name
+stored ids until it is replaced or removed as D-SINK-149's row says (no
+number or hidden mark is keyed by channel id, J407); and the guide's
+worst shape measured, a description with a hot character in every
+stretch, costs about 10.2 s at 4 MiB against 95c9af1a's 8.3, about 163 s
+at the 64 MiB cap INFERRED, beside the EPG watchdog's 180 (J395;
+D-SINK-152). A sink that deletes a control before it redacts can still
+join the text around it into a spelling, or take a slash letter's
+context (D-SINK-156, open).]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is
