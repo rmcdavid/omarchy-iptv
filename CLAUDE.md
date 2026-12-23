@@ -1688,8 +1688,10 @@ requests and raise the batch.
      entity of a look-alike, a numeric entity of a slash letter -- but where a
      printed host's at reading takes them, so an address whose `:` or `//` is
      so written prints whole, path included; and one U+29F6, as its twin
-     `http:/host` is. The helper's parse-time cutters and fold_space read ASCII
-     alone (D-SINK-149). A `t:` id's credential test asks the id as written
+     `http:/host` is. The helper's parse-time cutters and fold_space ask the
+     fold's reading too, mapped back, so they keep whole what it reads; past a
+     cut's window it is asked by spelling only (D-SINK-149 and D-SINK-153, on
+     dev, unreleased). A `t:` id's credential test asks the id as written
      and as the fold writes it, and both state readers delete what it
      refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
      recommendation); a later change to the fold that moves the
