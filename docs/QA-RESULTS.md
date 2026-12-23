@@ -52611,7 +52611,7 @@ The verifiers' missed notes, and their settles:
 | state | A note, not a finding: such a channel's stored `searchKey` holds the credential's pieces, as every credential-bearing name's key has since before the round, ASCII ones included | no call; recorded here, the settle's open question 4 |
 | state | Cleared: `FOLD_LAST`, a one-entry memo keyed by the whole text, over a pure fold; a window stamped by a newer build reads as current | none needed |
 | tests | test_epg_fold's held-apart test claimed twin parity in its name but never built the twin, and the claim is false | J405: renamed `test_the_row_held_apart_prints_while_its_twin_is_withheld`; it builds the twin and holds it withheld |
-| tests | test_url_marks' cutters test never runs `parse_attrs` | J404: it parses the texts as attribute values in three forms |
+| tests | test_url_marks' cutters test never runs `parse_attrs` | J404: it parses the texts as attribute values in four forms [2026-12-23, J415: four, not three; red on M1-attrs in the three bare ones] |
 | tests | Cleared: the floors equal gate g110's counts; CuttersTest pins its per-cutter row counts and twin count | none needed |
 | records | RD2's cause is `FOLD_SEGMENT_GAP` = 256: hot slices closer than that are folded as one | J395: under "Cost" above and on D-SINK-152's row |
 | records | Re-running a new test over a3f79424's helper needs Model.mjs and model/ in the tree, or test_attr_grammar reads 9 failures of 33 instead of 3 | J410: the red-first method above says so |
@@ -52749,7 +52749,12 @@ RuleTest red, and on 86f1fec7 the five rows already split as they do now.
 Not applied: D-SINK-157 is its own round. J401: both RuleTest alphabets add
 `%3A`, `%40`, `&#58;`, `&#64;`, U+FF1A, U+FF20, U+2215 and `%2F%2F`; the attr
 generator exempts D-SINK-157's class by shape, and holds 2 lines of its
-40,000 where the ordered reading differs from the rule. M1-attrs turns the
+40,000 where the ordered reading differs from the rule [2026-12-23, J415,
+the settle's verifier (V4): by the ordered reading, not by shape. It
+exempts any line where the reference's `ordered` mode differs from the
+rule; of the 2, one is the narrow-mark shape and the other the D-SINK-95
+reading's, the fifth row's class, both D-SINK-157's by J414. The
+`held == 2` pin keeps the exemption from growing unseen.] M1-attrs turns the
 attr RuleTest red on 261 lines and A2 the group RuleTest on 614 texts (0
 on the old alphabets). The group cut's reference does not state the fold
 half, so `test_the_group_text_cut_is_the_rule` keeps the old alphabet and
@@ -52757,7 +52762,10 @@ half, so `test_the_group_text_cut_is_the_rule` keeps the old alphabet and
 where the fold changes nothing and a prefix elsewhere, 3,705 shorter of
 40,000 (red on M1-cut, 0). J404: test_url_marks' cutters test parses its
 texts as attribute values (`a=`, `group-title=`, `tvg-id=`), red on
-M1-attrs on 29 middles in each form of 2,349. J405: R40's `why` names
+M1-attrs on 29 middles in each form of 2,349 [2026-12-23, J415, the
+settle's verifier (V3): in four forms, the fourth the quoted
+`tvg-name="{}"`, which M1-attrs leaves green; red in the three bare ones,
+29 middles each]. J405: R40's `why` names
 D-SINK-150 (a); the held-apart tests build the twin and hold it withheld;
 the ctx-all and nocred mutants turn them red, on the row and the twin half.
 
@@ -52805,6 +52813,8 @@ three epg), nocred (eight attr, seven epg).
    itself (86f1fec7), as the D-SINK-151 round's lead did. Choice: the
    sentence, with 10.2, 8.3 and 163 filled in from J395's measurement, is
    in the lane's return for the lead to apply in place of J393's.
+   [2026-12-23, J416: the lead applied it verbatim (the settle's verifier,
+   V1).]
 2. **J397's values by role** (the first part): moving back for both
    roles over-cut the ASCII twin in 289 of 567 changed walk cuts, since
    the at and colon readings each count any numeric entity as their
@@ -52813,6 +52823,9 @@ three epg), nocred (eight attr, seven epg).
 3. **D-SINK-157's fifth row** (the second part): the D-SINK-95 reading's
    URL skips the fold reading the same way, and 86f1fec7 splits it the
    same. Choice: held under D-SINK-157, whose row now says so.
+   [2026-12-23, J414: taken. One fix, the fix157 mutant, moves all five
+   rows, so the fifth is D-SINK-157's, not an id of its own; the row names
+   both readings.]
 4. **The stored `searchKey`** of a credential-bearing name holds the
    credential's pieces, as it has since before the round, ASCII ones
    included (the state verifier's note). Choice: recorded, no id; the
@@ -52858,3 +52871,43 @@ three epg), nocred (eight attr, seven epg).
   the defect ledger; the full gate on the final tree, run after this
   section was committed (its rc and counts are in the lane's return to
   the lead).
+
+#### The lead's settle of the verify (J413 to J417, 2026-12-23)
+
+The settle's fourth part, an adversarial verifier, read the three parts'
+commits (86f1fec7..c8328142) and met every call but J411; it raised V1 to
+V4 and the crash journal read 7 throughout. The calls are the lead's under
+the owner's standing authority of 2026-11-09.
+
+- **J413 (V2): the role choice is held.** No test held J397's values by
+  role: a mutant that moves back for a straddling spelling of either role
+  in all four places was green in every module the verifier ran, and
+  changed 728 of 30,240 cross-role walk cuts, each shorter than both the
+  head's cut and the ASCII twin's (an over-cut of a title past 4,100 code
+  points, no leak). The fixture's `cutters` gains 14 rows
+  `X<a|c><kind>k<k>`: a colon spelling in an at row (`&#0000058;` at 8 and
+  10, `&#00058;`, `&#x0FF1A;` at 8 and 9, `&#65306;`, `&#x2236;`) and an at
+  spelling in a colon row (`&#0000064;` at 8 and 10, `&#00064;`,
+  `&#x0FF20;` at 8 and 9, `&#65312;`, `&#xfe6b;`), each cut where its
+  ASCII twin is. Over 141 cross-role cases (ten kinds a side, every k from
+  1 to the spelling's length) the mutant changes exactly these 14, and
+  `CuttersTest.test_cut_rows` is red on it on these 14 and no other row
+  (OBSERVED, on an archive copy resealed); green on the head. The counts
+  move: cut rows 220 -> 234, twin rows 245 -> 259, Model.test.js's J380
+  check 260 -> 274 rows; no test is added, so the floors stand.
+- **J414: D-SINK-157's fifth row is D-SINK-157's.** The fix157 mutant
+  moves all five rows, so one round fixes both readings; the row names the
+  narrow schemeless mark and the D-SINK-95 reading.
+- **J415 (V3, V4): wording.** The J404 test parses in four forms, red on
+  M1-attrs in the three bare ones; the attr generator's exemption is by the
+  ordered reading, covering both of D-SINK-157's readings (both bracketed
+  above).
+- **J416 (V1): CLAUDE.md.** J411's sentence replaces J393's in rule 5's
+  2026-12-22 bracket, verbatim, with 10.2, 8.3 and 163.
+- **J417: the counts in the calls' header.** The review's result holds 28
+  ids, 23 CONFIRMED and 5 REFUTED (RD3, RD4, RD10, RD11, RD12), and 14
+  missed notes, as this section's table gives them; the "32 findings, 28
+  CONFIRMED, 4 REFUTED" of the lead's working notes, which the third part
+  found (its open question 2), was wrong and is corrected there.
+- Open question 4 (the stored `searchKey`) stands as the third part
+  recorded it: no id.

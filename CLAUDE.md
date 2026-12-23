@@ -1689,9 +1689,17 @@ requests and raise the batch.
      printed host's at reading takes them, so an address whose `:` or `//` is
      so written prints whole, path included; and one U+29F6, as its twin
      `http:/host` is. The helper's parse-time cutters and fold_space ask the
-     fold's reading too, mapped back, so they keep whole what it reads; past a
-     cut's window it is asked by spelling only (D-SINK-149 and D-SINK-153, on
-     dev, unreleased). A `t:` id's credential test asks the id as written
+     fold's reading too, mapped back, so they keep whole what it reads, as
+     they keep the text's own reading (D-SINK-34's space, D-SINK-154's inner
+     quote and D-SINK-155's delimiter in a user name aside); past a cut's
+     window it is asked by spelling only (D-SINK-149 and D-SINK-153, on dev,
+     unreleased). On the guide's worst shape measured, a description with a
+     hot character in every stretch, that costs about 10.2 s at 4 MiB against
+     95c9af1a's 8.3, about 163 s at the 64 MiB cap INFERRED, beside the
+     watchdog's 180 (D-SINK-152). A sink that deletes a control before it
+     redacts can still join the text around it into a spelling, or take a
+     slash letter's context, and print what the fold withholds (D-SINK-156,
+     open). A `t:` id's credential test asks the id as written
      and as the fold writes it, and both state readers delete what it
      refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
      recommendation); a later change to the fold that moves the
