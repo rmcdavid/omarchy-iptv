@@ -416,6 +416,31 @@ class RuleTest(unittest.TestCase):
             text = "".join(rng.choice(self.ALPHABET) for _ in range(rng.randint(0, 16)))
             self.assertEqual(helper.fold_space(text), fold_reference(text), repr(text))
 
+    def test_a_printable_text_with_no_double_space_is_its_own_fold(self):
+        # D-SINK-149 (J360): fold_space returns a printable text with no
+        # double space as it is, before any reading. Exact because Python's
+        # isprintable is False for every character _CONTROL_WS matches but
+        # U+0020, so a printable text folds only a run of U+0020 -- to one
+        # space, which is the text itself where no run is longer. Asked by
+        # generation over the rule's alphabet and of every code point
+        # between two `x`, alone and before a double space: a printable text
+        # folds as _CONTROL_WS folds it, and to itself with no double space.
+        rng = random.Random(149)
+        texts = ["".join(rng.choice(self.ALPHABET) for _ in range(rng.randint(0, 16))) for _ in range(40000)]
+        for cp in range(0x110000):
+            if not 0xd800 <= cp <= 0xdfff:
+                texts += ["x" + chr(cp) + "x", "x " + chr(cp) + "  x"]
+        bad, printable = [], 0
+        for text in texts:
+            if not text.isprintable():
+                continue
+            printable += 1
+            want = text if "  " not in text else helper._CONTROL_WS.sub(" ", text)
+            if helper.fold_space(text) != want:
+                bad.append(ascii(text))
+        self.assertEqual(bad[:6], [])
+        self.assertGreater(printable, 300000)
+
 
 class FoldSweepTest(unittest.TestCase):
     """D-SINK-96: the fold never makes a leak the raw text does not have.

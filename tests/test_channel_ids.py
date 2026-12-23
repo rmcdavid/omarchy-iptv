@@ -399,6 +399,22 @@ class ChannelIdRuleTest(unittest.TestCase):
         self.assertEqual(helper.channel_id_remap(channels), {})
         self.assertEqual(helper.remap_state_ids(helper.default_state(), {}), 0)
 
+    def test_a_tvg_id_the_fold_reads_whole_takes_a_name_id_and_its_old_id_is_kept(self):
+        """D-SINK-149 (the lead's call J367 under the owner's standing
+        authority of 2026-11-09): a bare tvg-id whose value the free-text
+        fold reads as a credential's head (`%3A`, then `%40` after the
+        comma) grows to that credential, as the plain `:` and `@` do, so the
+        row keeps no tvg-id and takes a URL or name id, never the `t:` id of
+        the user name and the password's head that earlier releases stored.
+        That old id is still kept on load: no reader can tell it from an
+        ordinary id like `t:uk:bbc1`, so none is widened, and it stays until
+        the user clears it."""
+        doc = helper.parse_m3u("#EXTM3U\n#EXTINF:-1 tvg-id=qqqqqq%3Azz,zz%40cdn.test,Name\nhttp://s.test/1\n")
+        row = doc["channels"][0]
+        self.assertEqual((row["id"][:2] in ("n:", "u:"), "tvgId" in row), (True, False), row["id"])
+        state = helper.normalize_state({"favorites": ["t:qqqqqq%3Azz", "t:uk:bbc1"]})
+        self.assertEqual(state["favorites"], ["t:qqqqqq%3Azz", "t:uk:bbc1"])
+
 
 class RemapStateFileTest(unittest.TestCase):
     """The helper's own call site: a playlist fetch moves the saved references."""

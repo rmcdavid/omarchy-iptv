@@ -34,6 +34,7 @@ start the cut drops to (DeletingStartTest).
 import calendar
 import json
 import os
+import re
 import subprocess
 import time
 import unittest
@@ -808,6 +809,57 @@ class DeletingStartTest(unittest.TestCase):
                         checked += 1
         self.assertEqual(bad[:4], [])
         self.assertGreater(checked, 5000)
+
+
+class FoldCutTest(unittest.TestCase):
+    """D-SINK-149 (J361 and J368, the lead's calls under the owner's
+    standing authority of 2026-11-09): the cut asks the free-text fold's
+    reading too, so a credential spelt with an escaped or look-alike `:`,
+    `@` or `/` is dropped as its ASCII twin is, and the last at sign the cut
+    keeps is read on the kept text's own fold, where a look-alike's reading
+    turns on the character after it. Red on a3f79424: 232 of the 484 cuts
+    below print a run of the credential (A's design, which read that at sign
+    from the window's fold, 6: `News qqqqqq:zzzzzz<U+FF20>` at 19 among
+    them); and the two `Email<U+FF1A>` rows, the stated collateral, differ
+    there."""
+
+    FW, AT, SL = chr(0xff1a), chr(0xff20), chr(0xff0f)
+    CREDENTIALS = ["qqqqqq%3Azzzzzz%40cdn.test", "qqqqqq" + FW + "zzzzzz@cdn.test", "qqqqqq:zzzzzz" + AT + "cdn.test",
+                   "qqqqqq:zzzzzz&#64;cdn.test", "qqqqqq&#58;zzzzzz%40cdn.test", "&#47;&#47;qqqqqq%3Azzzzzz%40cdn.test/x",
+                   SL + SL + "qqqqqq" + FW + "zzzzzz" + AT + "cdn.test/x", "qqqqqq" + FW + "zzzzzz" + AT + "cdn.test"]
+
+    def test_no_cut_leaves_a_folded_credential_piece(self):
+        cuts, bad = 0, []
+        for credential in self.CREDENTIALS:
+            text = "News " + credential + " HD"
+            for limit in range(4, len(text)):
+                for separator in ("", helper.GROUP_SEPARATOR):
+                    cuts += 1
+                    out = helper.redact_urls(helper.cut_free_text(text, limit, separator))
+                    if re.search("q{2,}|z{2,}", out):
+                        bad.append((ascii(text), limit, separator, ascii(out)))
+        self.assertEqual((cuts, bad[:4]), (484, []))
+
+    def test_prose_cuts_are_pinned(self):
+        # The prose the fold's reading leaves as it is, and the stated
+        # collateral: `Email<U+FF1A>info@` reads as a credential's head, so a
+        # cut before its at sign drops the run, as `Email:info` would be
+        # read with an `@` after it.
+        title = "".join(map(chr, (0x30a2, 0x30cb, 0x30e1, 0x30ce, 0x4e16, 0x754c, 0x306e, 0x8a71)))
+        url = "http://www.channel.test/programme?id=1"
+        rows = [("Part 1" + self.FW + " The Return", 8, "Part 1" + self.FW + " "),
+                ("News at 19" + self.FW + "00", 12, "News at 19" + self.FW + "0"),
+                (title, 5, title[:5]),
+                ("info@channel.test wrote:", 10, "info@chann"),
+                ("Email" + self.FW + "info@cctv.test", 11, "Email" + self.FW + "info@"),
+                ("Email" + self.FW + "info@cctv.test", 10, ""),
+                (url + " Email" + self.FW + "info@cctv.test", 48, url)]
+        got = [(ascii(t), n, separator, ascii(helper.cut_free_text(t, n, separator)))
+               for t, n, _ in rows for separator in ("", helper.GROUP_SEPARATOR)]
+        self.assertEqual(got, [(ascii(t), n, separator, ascii(want))
+                               for t, n, want in rows for separator in ("", helper.GROUP_SEPARATOR)])
+        # The head that is kept prints as its twin does.
+        self.assertEqual(helper.redact_urls("Email" + self.FW + "info@"), helper.HOST_WITHHELD)
 
 
 if __name__ == "__main__":

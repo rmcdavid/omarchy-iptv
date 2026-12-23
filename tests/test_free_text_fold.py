@@ -333,6 +333,23 @@ class SupersetTest(unittest.TestCase):
         self.assertEqual(tally(helper.tvg_id_refused), (sup["refused"], sup["refusedIndexSum"]))
         self.assertEqual(tally(helper._tvg_id_reading_refused), (sup["refusedAsWritten"], sup["refusedAsWrittenIndexSum"]))
 
+    def test_a_space_run_folds_as_the_whole_text(self):
+        """D-SINK-149: what licenses the parse-time cutters' slices. The
+        fold of each run a U+0020 bounds is the whole text's fold of that
+        run: the fold decodes no space and writes none, and no context it
+        asks reaches across one, so the whole text's fold split at its
+        spaces is its runs' folds. Over these texts and the multi-insert
+        texts (tests/test_url_marks.py)."""
+        import test_url_marks
+        runs, bad = 0, []
+        for t in texts() + test_url_marks.multi_inputs(50000, 2026):
+            parts = t.split(" ")
+            runs += len(parts)
+            if helper.free_text_fold(t)[0].split(" ") != [helper.free_text_fold(p)[0] for p in parts]:
+                bad.append(ascii(t))
+        self.assertEqual(bad[:4], [])
+        self.assertGreater(runs, 250000)
+
 
 CUTTERS = FIXTURE["cutters"]["rows"]
 # The prechecks in front of the cutters' fold readings (D-SINK-149): each a

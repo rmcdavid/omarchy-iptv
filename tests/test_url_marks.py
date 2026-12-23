@@ -728,6 +728,40 @@ class MultiInsertTest(unittest.TestCase):
         # these, and none is exempt now.
         self.assertEqual(withheld_by_the_fold, WITHHELD_BY_THE_FOLD)
 
+    def test_the_cutters_keep_what_the_fold_reads(self):
+        """D-SINK-149: each parse-time cutter keeps the credential the
+        free-text fold reads as it keeps its ASCII twin's. Over the
+        multi-insert texts the fold changes, cut at a third and at half its
+        length, with and without the group separator, split as a group list
+        and folded as the guide folds: no run of the credential's letters
+        prints that neither the same cutter on the text's fold (its twin)
+        nor the whole text's own redaction prints. Red on a3f79424 on 28
+        cuts and 41 fold_space texts of the 2,396."""
+        def printed(pieces):
+            return {run for piece in pieces for run in QZ_RUN.findall(helper.redact_urls(piece))}
+
+        def cutters(text):
+            out = {("cut", n, separator): [helper.cut_free_text(text, n, separator)]
+                   for n in (len(text) // 3, len(text) // 2) for separator in ("", helper.GROUP_SEPARATOR)}
+            out[("groups",)] = helper.split_groups(text)
+            out[("fold",)] = [helper.fold_space(text)]
+            return out
+
+        folded, bad = 0, {}
+        for text in multi_inputs(50000, 2026):
+            twin = helper.free_text_fold(text)[0]
+            if twin == text:
+                continue
+            folded += 1
+            whole = printed([text])
+            mine, theirs = cutters(text), cutters(twin)
+            for key, pieces in mine.items():
+                allowed = whole | printed(theirs[key])
+                if any(not any(run in a for a in allowed) for run in printed(pieces)):
+                    bad.setdefault(key[0], []).append(ascii(text))
+        self.assertEqual({k: v[:3] for k, v in bad.items()}, {})
+        self.assertEqual(folded, 2396)
+
 
 if __name__ == "__main__":
     unittest.main()
