@@ -5721,6 +5721,36 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     })
     return [digest, misses.slice(0, 6), adds]
   }, [fold.superset.sha256, [], fold.superset.foldAdds])
+  // J342 as settled (the settle of the D-SINK-151 round's review, 2026-12-22;
+  // the lead's call J342 under the owner's standing authority of 2026-11-09):
+  // the fold walks a text of at most P.FREE_FOLD_REPLACE_UNITS code units
+  // with one replace() and a longer one with an exec loop, because Qt's
+  // engine grows by the exec loop's garbage until a later collection, which
+  // then runs slow (tests/Model.spec.qml times both). The two walks give
+  // every match to the same step, so they must read alike: here over the
+  // rows, maps and escapes, the 120,000 superset texts, and 400 texts past
+  // the bound joined from those in order, each asked both ways. Which walk
+  // Model.freeTextFold takes cannot show in its answer; the spec's two
+  // timings hold it (a text of 254 units and one of 65,536).
+  checkCall("J342: P.freeTextFoldWalk by replace() and by its exec loop give the same folded text and edits over the rows, maps, escapes, the superset and 400 texts past 4,096 code units joined from it", function () {
+    const ts = texts()
+    const shorts = fold.rows.map(function (r) { return r.text }).concat(rowTexts(), fold.maps.map(function (m) { return m.text }),
+      fold.escapes.map(function (e) { return e[0] }), ts)
+    const longs = []
+    let k = 0
+    for (let i = 0; i < 400; i++) {
+      let t = ""
+      while (t.length <= P.FREE_FOLD_REPLACE_UNITS) { t += ts[k % ts.length]; k++ }
+      longs.push(t)
+    }
+    const differ = []
+    shorts.concat(longs).forEach(function (t, i) {
+      const a = JSON.stringify(P.freeTextFoldWalk(t, true)), b = JSON.stringify(P.freeTextFoldWalk(t, false))
+      if (a !== b && differ.length < 4) differ.push(i)
+    })
+    const changed = longs.filter(function (t) { return P.freeTextFoldWalk(t, false).folded !== t }).length
+    return [P.FREE_FOLD_REPLACE_UNITS, Math.min.apply(null, longs.map(function (t) { return t.length })) > 4096, changed, differ]
+  }, [4096, true, 400, []])
   // T7.
   checkCall("D-SINK-137 (free-text fold, T7): nothing new prints: each piece of Model.redactUrls's answer between its withheld spans is text the one reading's answer prints (redactOne, which differs from the answer before this round only where a printed host is withheld)", function () {
     const bad = []

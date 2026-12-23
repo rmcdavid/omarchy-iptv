@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import "../Model.mjs" as Model
 import "../model/state.mjs" as State
+import "../model/privacy.mjs" as Privacy
 import "fixtures/chno-cases.js" as ChnoCases
 import "fixtures/pip-cases.js" as PipCases
 import "fixtures/form-edit.js" as FormEdit
@@ -3725,11 +3726,11 @@ TestCase {
   // The lead's call J342 under the owner's standing authority of 2026-11-09
   // (the settle of the D-SINK-151 round's review): Model.freeTextFold
   // folded through replace() with a function argument, which this engine
-  // runs in time super-linear in the matches, 2.0 to 3.3 s for a text of
+  // runs in time super-linear in the matches, 0.8 to 3.3 s for a text of
   // 65,536 code units where node took 7 to 10 ms; a tvg-id past the memo's
-  // 512 units reaches it at every parseState. It is an exec loop now, and
-  // the fold of 65,536 units, with an escape in every third unit or a
-  // look-alike in every second, takes under 500 ms here.
+  // 512 units reaches it at every parseState. Past 4,096 code units it is
+  // an exec loop now, and the fold of 65,536 units, with an escape in every
+  // third unit or a look-alike in every second, takes under 500 ms here.
   function test_freeTextFoldTimeInV4() {
     var S = String.fromCharCode
     var esc = "%3A".repeat(21846).slice(0, 65536), alike = ("a" + S(0xff1a)).repeat(32768)
@@ -3741,6 +3742,65 @@ TestCase {
     compare([a.folded === ":".repeat(21845) + "%", a.edits.length, b.folded === "a:".repeat(32767) + "a" + S(0xff1a), b.edits.length],
             [true, 21845, true, 0])
     verify(t1 - t0 < 500 && t2 - t1 < 500, "the fold of 65,536 code units took " + (t1 - t0) + " and " + (t2 - t1) + " ms")
+  }
+
+  // J342 as settled (the same settle): the exec loop alone cost this engine
+  // memory it did not collect until a later collection, which then ran slow:
+  // 6,000 texts of 254 code units, 63 escapes each, folded in 13 s and then
+  // 47 s a pass, where replace() folds them in 1.3 s. So a text of at most
+  // 4,096 code units is walked by replace(), and 3,000 such texts fold in
+  // under 2.5 s a pass, twice.
+  function test_freeTextFoldShortTextsInV4() {
+    var S = String.fromCharCode
+    var list = []
+    for (var i = 0; i < 3000; i++) list.push((String(i) + (S(0xe9) + "%2F").repeat(90)).slice(0, 254))
+    var times = []
+    for (var r = 0; r < 2; r++) {
+      var t0 = Date.now()
+      for (i = 0; i < list.length; i++) Model.freeTextFold(list[i])
+      times.push(Date.now() - t0)
+    }
+    compare(Model.freeTextFold(list[7]).edits.length, 63)
+    verify(times[0] < 2500 && times[1] < 2500, "3,000 folds of 254 code units took " + times.join(" and ") + " ms a pass")
+  }
+
+  // J342 as settled: the fold's two walks (model/privacy.mjs's
+  // freeTextFoldWalk) read alike in this engine, as tests/Model.test.js holds
+  // them in node: the free-text rows, maps and escapes and the first 3,000
+  // superset texts each way, and 20 texts past 4,096 code units joined from
+  // those.
+  function test_freeTextFoldWalksInV4() {
+    var sup = WithheldIds.SUPERSET
+    var t = sup.seed >>> 0
+    function next(n) {
+      t = (t + 0x6D2B79F5) >>> 0
+      var x = Math.imul(t ^ (t >>> 15), t | 1)
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+      return ((x ^ (x >>> 14)) >>> 0) % n
+    }
+    var texts = []
+    for (var i = 0; i < 3000; i++) {
+      var k = sup.minPieces + next(sup.maxPieces - sup.minPieces + 1)
+      var text = ""
+      for (var j = 0; j < k; j++) text += sup.alphabet[next(sup.alphabet.length)]
+      texts.push(text)
+    }
+    var shorts = FreeTextFold.ROWS.map(function (r) { return r.text })
+      .concat(FreeTextFold.MAPS.map(function (m) { return m.text }), FreeTextFold.ESCAPES.map(function (e) { return e[0] }), texts)
+    var longs = [], n = 0
+    for (i = 0; i < 20; i++) {
+      var long = ""
+      while (long.length <= Privacy.FREE_FOLD_REPLACE_UNITS) { long += texts[n % texts.length]; n++ }
+      longs.push(long)
+    }
+    var differ = [], changed = 0
+    var all = shorts.concat(longs)
+    for (i = 0; i < all.length; i++) {
+      var a = JSON.stringify(Privacy.freeTextFoldWalk(all[i], true)), b = JSON.stringify(Privacy.freeTextFoldWalk(all[i], false))
+      if (a !== b && differ.length < 4) differ.push(i)
+      if (i >= shorts.length && Privacy.freeTextFoldWalk(all[i], false).folded !== all[i]) changed++
+    }
+    compare([Privacy.FREE_FOLD_REPLACE_UNITS, changed, differ], [4096, 20, []])
   }
 
   // D-SINK-112 (the review of round 5's build, 2026-11-17): the guide's column

@@ -1024,9 +1024,10 @@ var FREE_TEXT_ALIKES = [[0x02d0, ":"], [0x02f8, ":"], [0x0589, ":"], [0x05c3, ":
 // in braces; a backslash, a capital U and four or eight digits) are not read
 // (D-SINK-150; J298, 2026-12-22). FREE_ANY_RE adds the look-alikes,
 // FREE_ALIKE_RE is the look-alikes alone. Each is global and asked through
-// freeTextFold's exec loop, which sets lastIndex to 0 before it starts and
-// which exec leaves at 0 once it finds no more, or through search(), which
-// starts at 0 and leaves lastIndex as it was.
+// freeTextFold's replace(), which starts at 0 and leaves lastIndex at 0, or
+// its exec loop, which sets lastIndex to 0 before it starts and which exec
+// leaves at 0 once it finds no more, or through search(), which starts at 0
+// and leaves lastIndex as it was.
 var FREE_ESCAPE_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);/g
 var FREE_ALIKE_RE = /[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
 var FREE_ANY_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);|[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
@@ -1302,16 +1303,32 @@ function freeColonContext(s, i, j, code) {
 // `text` as written; an entity of a look-alike is read as that code point,
 // folded when its context holds (J273). edits [sa, sb, fa, fb], code units,
 // text[sa, sb) -> folded[fa, fb), only where the lengths differ, so a
-// caller asks `folded !== text`, never `edits`. One pass of a RegExp exec
-// loop that keeps the changed pieces and joins them once (the lead's call
-// J342, 2026-12-22: a replace() with a function argument, which this was,
-// costs Qt's engine time super-linear in the matches, about 2 to 3 s for a
-// text of 65,536 code units). The helper's free_text_fold is the mirror.
-// The tvg-id rule (tvgIdRefused) asks this reading too, so a change here
-// can delete stored channel ids on load (D-SINK-151): a change that moves
-// the shared withheld-ids fixture's superset counts (dev branch) waits for
-// the owner's word.
+// caller asks `folded !== text`, never `edits`. One pass, by one replace()
+// for a text of at most FREE_FOLD_REPLACE_UNITS code units, and past that by
+// a RegExp exec loop that keeps the changed pieces and joins them once; both
+// give every match to foldStep in order, so they read alike (the lead's call
+// J342, 2026-12-22, as settled). Qt's engine costs a replace() with a
+// function argument time super-linear in the matches, 0.8 to 3.3 s for a
+// text of 65,536 code units where the loop takes about 80 ms; and its exec
+// loop costs it memory it does not collect until a later collection, which
+// then runs slow: 6,000 texts of 254 units, 63 escapes each, folded in 1.3 s
+// a pass by replace() and in 13 s, then 47 s a pass by the loop, which grew
+// the process by about 100 MB a pass with nothing done for a match. Every
+// text the shell shows is shorter than the bound; a longer one is a stored
+// id an old release or a hand edit wrote. The helper's free_text_fold is
+// the mirror. The tvg-id rule (tvgIdRefused) asks this reading too, so a
+// change here can delete stored channel ids on load (D-SINK-151): a change
+// that moves the shared withheld-ids fixture's superset counts (dev branch)
+// waits for the owner's word.
+var FREE_FOLD_REPLACE_UNITS = 4096
 function freeTextFold(text) {
+  return freeTextFoldWalk(text, null)
+}
+
+// freeTextFold by the walk `byReplace` names, true for replace() and false
+// for the exec loop, whatever the text's length; null picks by the length,
+// as freeTextFold does. The tests hold the two walks to each other.
+function freeTextFoldWalk(text, byReplace) {
   var s = str(text)
   var plain = !FREE_NON_ASCII_RE.test(s)
   var escapes = s.indexOf("%") !== -1 || s.indexOf("&") !== -1 || s.indexOf("\x5c") !== -1
@@ -1322,14 +1339,9 @@ function freeTextFold(text) {
   var held = false
   var groupEnd = -1
   var beside = false
-  var re = plain ? FREE_ESCAPE_RE : escapes ? FREE_ANY_RE : FREE_ALIKE_RE
-  var pieces = []
-  var last = 0
-  var m
-  re.lastIndex = 0
-  while ((m = re.exec(s)) !== null) {
-    var piece = m[0]
-    var at = m.index
+  // The match `piece` at `at` as the fold writes it, its edit recorded, or
+  // null where it stays as written (a look-alike out of its context).
+  function foldStep(piece, at) {
     var j = at + piece.length
     var spelled = piece.charCodeAt(0) < 0x80
     var value = spelled ? freeEscapeValue(piece) : piece
@@ -1359,13 +1371,29 @@ function freeTextFold(text) {
         ok = held && beside
       }
       if (ok) out = rule
-      else if (!spelled) continue
+      else if (!spelled) return null
     }
     if (out.length !== piece.length) edits.push([at, j, at + delta, at + delta + out.length])
     delta += out.length - piece.length
-    if (out !== piece) {
-      pieces.push(s.substring(last, at), out)
-      last = j
+    return out
+  }
+  var re = plain ? FREE_ESCAPE_RE : escapes ? FREE_ANY_RE : FREE_ALIKE_RE
+  if (byReplace === true || (byReplace === null && s.length <= FREE_FOLD_REPLACE_UNITS)) {
+    var folded = s.replace(re, function (piece, at) {
+      var written = foldStep(piece, at)
+      return written === null ? piece : written
+    })
+    return { folded: folded, edits: edits }
+  }
+  var pieces = []
+  var last = 0
+  var m
+  re.lastIndex = 0
+  while ((m = re.exec(s)) !== null) {
+    var out = foldStep(m[0], m.index)
+    if (out !== null && out !== m[0]) {
+      pieces.push(s.substring(last, m.index), out)
+      last = m.index + m[0].length
     }
   }
   if (last === 0) return { folded: s, edits: edits }
@@ -2163,11 +2191,11 @@ export {
   isCrossableCode, isUrlFillerCode, isMarkStandInCode, nextUrlSlash,
   wideCount, urlSchemeStart, urlFrom, urlAt, urlList, redactionCanChange,
   freeTextAlikeFold, freeEntityDigits, freeEscapeValue, freeColonContext,
-  freeTextFold, foldEditAt, foldMapStart, foldMapEnd, freeTextMayAdd,
-  redactionMayChange, lastUrlBefore, urlHolding, eligibleColon,
-  SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
-  NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
-  redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
-  urlShown, redactUrls, atOrBefore, redactTwo, redactOne, redactSpans,
-  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
+  FREE_FOLD_REPLACE_UNITS, freeTextFold, freeTextFoldWalk, foldEditAt,
+  foldMapStart, foldMapEnd, freeTextMayAdd, redactionMayChange, lastUrlBefore,
+  urlHolding, eligibleColon, SPACELESS_RANGES, isSpacelessCode, countedEnds,
+  tokenCredential, NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential,
+  credentialSpans, redactTokens, urlAlreadyWithheld, urlShownEnd, atReading,
+  printingHostParts, urlShown, redactUrls, atOrBefore, redactTwo, redactOne,
+  redactSpans, scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
 }
