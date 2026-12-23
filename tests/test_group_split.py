@@ -24,6 +24,12 @@ reading finds behind a scheme, which any odd character may break
 (tests/url_reading_rule.py), and a `;` after a run's first `:` and before
 its last `@` stands inside the credential token a redactor withholds; the
 split keeps both, and the cut drops a run cut inside either.
+
+D-SINK-149 (2026-12-23): the split asks the free-text fold's reading the
+same questions (fold_separates), so a mark or a token spelled in an escape
+or a look-alike the fold reads keeps its `;` as an ASCII one does; a row
+D-SINK-155 accepts (a `;` in a credential's user name) prints that name's
+head and never its password.
 """
 import json
 import os
@@ -73,10 +79,57 @@ def separates(text, i):
     return not (0 <= colon < k < at)
 
 
+def fold_offset(edits, x, end=False):
+    """`x`, an index of the text, as an index of its free-text fold, from
+    the fold's edits (sa, sb, fa, fb), each recorded where a spelling and
+    its reading differ in length; `end` for a run's end, past every edit
+    that ends at or before it."""
+    delta = 0
+    for sa, sb, fa, fb in edits:
+        if sb > x or (sb == x and not end):
+            break
+        delta += (fb - fa) - (sb - sa)
+    return x + delta
+
+
+def text_offset(edits, y, end=False):
+    """The fold's index `y` as an index of the text: the start of the
+    spelling the fold reads there, or with `end` the index just past it."""
+    delta = 0
+    for sa, sb, fa, fb in edits:
+        if y < fa:
+            break
+        if y < fb:
+            return sb if end else sa
+        delta += (fb - fa) - (sb - sa)
+    return y - delta + (1 if end else 0)
+
+
+def fold_separates(text, i, fold=None):
+    """D-SINK-149's half of the rule, as stated: within its space-run, read
+    in the free-text fold, no URL mark starts before the `;` at `i`, and it
+    does not stand after the run's first `:` and before its last `@` -- a
+    mark or a colon placed at the start of its spelling, an at sign at the
+    end of its, so the `;` that ends `&#64;` belongs to the at sign. No
+    spelling the fold reads holds a space, so the run is the text's."""
+    folded, edits = helper.free_text_fold(text) if fold is None else fold
+    if folded == text and not edits:
+        return True
+    start, end = run_of(text, i)
+    low = fold_offset(edits, start)
+    run = folded[low:fold_offset(edits, end, True)]
+    url = rule.first_url(run)
+    if url is not None and text_offset(edits, low + url[1]) < i:
+        return False
+    colon, at = run.find(":"), run.rfind("@")
+    return not (0 <= colon < at and text_offset(edits, low + colon) < i < text_offset(edits, low + at, True))
+
+
 def split_reference(text):
     parts, start = [], 0
+    fold = helper.free_text_fold(text)
     for i, c in enumerate(text):
-        if c == ";" and separates(text, i):
+        if c == ";" and separates(text, i) and fold_separates(text, i, fold):
             parts.append(text[start:i])
             start = i + 1
     parts.append(text[start:])
@@ -144,9 +197,10 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_whole(self):
         # A shrunken fixture goes red: the credential shapes, the ordinary
         # texts and the stated costs are all there.
-        self.assertGreaterEqual(len(CASES), 38)
-        self.assertGreaterEqual(len([c for c in CASES if leaked(c["text"])]), 21)
-        self.assertGreaterEqual(len([c for c in CASES if len(c["groups"]) > 1]), 11)
+        self.assertGreaterEqual(len(CASES), 52)
+        self.assertGreaterEqual(len([c for c in CASES if leaked(c["text"])]), 29)
+        self.assertGreaterEqual(len([c for c in CASES if len(c["groups"]) > 1]), 22)
+        self.assertEqual([c["accepted"] for c in CASES if "accepted" in c], ["D-SINK-155"])
         self.assertEqual(FIXTURE["ungrouped"], helper.UNGROUPED)
 
     def test_the_fixture_is_the_rule(self):
@@ -200,16 +254,32 @@ class FixtureTest(unittest.TestCase):
     def test_no_stored_group_shows_a_credential_at_a_helper_sink(self):
         # The window title deletes control characters before it redacts;
         # redact_urls reads them as they are, so a control inside a `://`
-        # (`plain` false) is no URL to it, split or not.
+        # (`plain` false) is no URL to it, split or not. A row D-SINK-155
+        # accepts is held below.
         bad = []
         for rows in ([(c["text"], None) for c in CASES], [(None, c["text"]) for c in CASES]):
             for c, channel in zip(CASES, parse(rows)):
+                if "accepted" in c:
+                    continue
                 for group in channel.get("groups", [channel["group"]]):
                     sinks = [("player_title_text", helper.player_title_text(group))]
                     if c.get("plain", True):
                         sinks.append(("redact_urls", helper.redact_urls(group)))
                     bad += [(c["why"], sink, out) for sink, out in sinks if leaked(out)]
         self.assertEqual(bad, [])
+
+    def test_an_accepted_row_prints_the_user_names_head_and_never_the_password(self):
+        # D-SINK-155: the `;` in the user name separates, so its head is a
+        # group of its own and prints; the password stays inside the token
+        # every helper sink withholds.
+        accepted = [c for c in CASES if c.get("accepted") == "D-SINK-155"]
+        self.assertEqual(len(accepted), 1)
+        for rows in ([(c["text"], None) for c in accepted], [(None, c["text"]) for c in accepted]):
+            for c, channel in zip(accepted, parse(rows)):
+                shown = [sink(group) for group in channel["groups"]
+                         for sink in (helper.player_title_text, helper.redact_urls)]
+                self.assertEqual([out for out in shown if "z" in out], [], c["why"])
+                self.assertIn("qq", shown, c["why"])
 
     def test_each_url_is_redacted_whole(self):
         # The other direction, so the sinks cannot be passed by a split that

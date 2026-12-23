@@ -292,6 +292,120 @@
         "http://cdn.test/live",
         "Sports"
       ]
+    },
+    {
+      "why": "D-SINK-149, R18: a `;` inside a percent-encoded credential",
+      "text": "Movies;qqqqqq%3Azz;zz%40cdn.test",
+      "groups": [
+        "Movies",
+        "qqqqqq%3Azz;zz%40cdn.test"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R19: a `;` inside a credential whose `:` is U+FF1A",
+      "text": "Movies;qqqqqq\uff1azz;zz@cdn.test",
+      "groups": [
+        "Movies",
+        "qqqqqq\uff1azz;zz@cdn.test"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R20: a `;` inside a credential whose `@` is U+FF20",
+      "text": "Movies;qqqqqq:zz;zz\uff20cdn.test",
+      "groups": [
+        "Movies",
+        "qqqqqq:zz;zz\uff20cdn.test"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R21: a `;` inside an encoded URL's query",
+      "text": "Movies;http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz",
+      "groups": [
+        "Movies",
+        "http%3A%2F%2Fcdn.test/get.php?username=qqqqqq;password=zzzzzz"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R22: a `;` inside a credential spelled in entities",
+      "text": "A;qqqqqq&#58;zz;zz&#64;cdn.test;B",
+      "groups": [
+        "A",
+        "qqqqqq&#58;zz;zz&#64;cdn.test",
+        "B"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R23: the named collateral: kept whole, as `Movies;Sci:Fi;Kids@Home` has been since D-SINK-78",
+      "text": "Movies;Sci\uff1aFi;Kids\uff20Home",
+      "groups": [
+        "Movies",
+        "Sci\uff1aFi;Kids\uff20Home"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R24: Japanese groups: the look-alikes' contexts do not hold, two groups",
+      "text": "\u30cb\u30e5\u30fc\u30b9\uff1a\u56fd\u5185;\u30b9\u30dd\u30fc\u30c4\uff20\u6620\u753b",
+      "groups": [
+        "\u30cb\u30e5\u30fc\u30b9\uff1a\u56fd\u5185",
+        "\u30b9\u30dd\u30fc\u30c4\uff20\u6620\u753b"
+      ]
+    },
+    {
+      "why": "D-SINK-149, R25: a slash look-alike the mark reader reads, two groups as before",
+      "text": "Kino;Filme:\u2215x",
+      "groups": [
+        "Kino",
+        "Filme:\u2215x"
+      ]
+    },
+    {
+      "why": "D-SINK-149, G1: the `;` of each entity stays in its group",
+      "text": "qqqqqq&#58;zzzzzz&#64;cdn.test",
+      "groups": [
+        "qqqqqq&#58;zzzzzz&#64;cdn.test"
+      ]
+    },
+    {
+      "why": "D-SINK-149, G2: twin parity: `News:Sport;Kids@Home` is one group since D-SINK-78",
+      "text": "News&#58;Sport;Kids&#64;Home",
+      "groups": [
+        "News&#58;Sport;Kids&#64;Home"
+      ]
+    },
+    {
+      "why": "D-SINK-149, G3: base's own split of a prose entity, unchanged",
+      "text": "News&#58;Sport;Kids",
+      "groups": [
+        "News&#58",
+        "Sport",
+        "Kids"
+      ]
+    },
+    {
+      "why": "D-SINK-149, G4: a named entity's `;` splits, unchanged",
+      "text": "Kids &amp; Family;News",
+      "groups": [
+        "Kids &amp",
+        "Family",
+        "News"
+      ]
+    },
+    {
+      "why": "D-SINK-149, G5: an encoded credential whose password holds a `;`",
+      "text": "qqqqqq%3Apa;ss%40cdn.test",
+      "groups": [
+        "qqqqqq%3Apa;ss%40cdn.test"
+      ]
+    },
+    {
+      "why": "D-SINK-155 (accepted): a `;` in the user name of a credential in a group list separates, ASCII and fold alike; the group `qq` is the user name's head, and no group prints the password",
+      "text": "Movies;qq;qq:zz;zz@cdn.test",
+      "groups": [
+        "Movies",
+        "qq",
+        "qq:zz;zz@cdn.test"
+      ],
+      "accepted": "D-SINK-155"
     }
   ]
 }

@@ -18185,12 +18185,19 @@ checkCall("D-STATE-2: the shared fixture's hide cases -- what hiding the helper'
 // and IPC status -- shows a letter of the credential. The two cases with a
 // control inside the `://` are held to the notification body alone, which
 // deletes controls before it redacts: to the other sinks that text is no
-// URL, split or not.
+// URL, split or not. A case D-SINK-155 accepts (a `;` in a credential's user
+// name, D-SINK-149's round) prints the name's head and is held to never
+// showing a letter of the password.
 const groupSplit = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/group-split.json"), "utf8"))
 checkCall("D-SINK-78 (shared fixture): the shell lists each row under the group the helper wrote, whole, and no group sink shows a letter of a credential (a control inside the `://`: the notification body only)", function () {
   const bad = []
   const str = function (v) { return v === undefined || v === null ? "" : String(v) }
-  const leaks = function (text) { return groupSplit.secret.split("").some(function (ch) { return str(text).indexOf(ch) !== -1 }) }
+  // The letters a case may not show: the password's alone where D-SINK-155
+  // accepts the user name's head.
+  const leaks = function (c, text) {
+    const secret = c.accepted === "D-SINK-155" ? "z" : groupSplit.secret
+    return secret.split("").some(function (ch) { return str(text).indexOf(ch) !== -1 })
+  }
   groupSplit.cases.forEach(function (c) {
     const stored = c.groups.length > 0 ? c.groups[0] : groupSplit.ungrouped
     const row = { id: "a", name: "Alpha", group: stored, url: "http://h/a" }
@@ -18225,9 +18232,9 @@ checkCall("D-SINK-78 (shared fixture): the shell lists each row under the group 
                  ["noMatchesTitle", Model.noMatchesTitle("x", scope)],
                  ["ipcNowPlaying", np.group + " " + np.launchedFrom])
     }
-    shown.forEach(function (s) { if (leaks(s[1])) bad.push([c.why, s[0], s[1]]) })
+    shown.forEach(function (s) { if (leaks(c, s[1])) bad.push([c.why, s[0], s[1]]) })
   })
-  return { cases: groupSplit.cases.length >= 38, bad: bad.slice(0, 4) }
+  return { cases: groupSplit.cases.length >= 52, bad: bad.slice(0, 4) }
 }, { cases: true, bad: [] })
 
 // D-SINK-80: tests/fixtures/attr-grammar.json, which tests/test_attr_grammar.py
