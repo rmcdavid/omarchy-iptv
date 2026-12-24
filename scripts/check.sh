@@ -440,6 +440,11 @@ fail=0
 # test_freeTextFoldInV4 reading the label paste's cells (both red on
 # 4b0110d1) (docs/QA-RESULTS.md, "The D-SINK-156 round: the deleting
 # sinks read what the guide reads (2026-12-24)"). 124 passed, 0 failed.
+# 124 stays on 2026-12-24 at the round's settle (the lead's calls J451 to
+# J472): J455 changed test_deletingSinksTimeInV4 (a sixth shape, many
+# URLs, red on the hidden filter's revert by at least 2,168 ms in 5 of 5)
+# and added no function (docs/QA-RESULTS.md, "The review and its settle
+# (2026-12-24)"). The settled tree's count is in the gate's run.
 QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
@@ -1289,7 +1294,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # by design) (docs/QA-RESULTS.md, "The
 # D-SINK-156 round: the deleting sinks read what the guide reads
 # (2026-12-24)"). 4678 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4678}
+# 4678 -> 4679 on 2026-12-24 at the round's settle (the lead's calls J451
+# to J472), re-levelled to the count on the tree: J459's check that every
+# label row's paste, as Model.sanitizePasteInput stores it and
+# Model.labelSinkText shows it, prints no fake credential (red on the
+# label rule ungated, rows 203, 211 and 219, and with J453 off, rows 236
+# to 238) (docs/QA-RESULTS.md, "The review and its settle (2026-12-24)").
+# 4679 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4679}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2311,6 +2323,10 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4678}
 # tests, D-DOC-41, the lead's call J500), which raised the floor 3672 ->
 # 3680 on dev without a line of its own. The merged tree's count is in the
 # gate's run.
+# 3689 stays on 2026-12-24 at the round's settle (the lead's calls J451 to
+# J472): the settle changed tests and added no test method (the loader
+# counts 3,689) (docs/QA-RESULTS.md, "The review and its settle
+# (2026-12-24)"). The settled tree's count is in the gate's run.
 PY_TESTS_MIN=${PY_TESTS_MIN:-3689}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
