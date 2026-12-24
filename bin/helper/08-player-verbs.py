@@ -1247,7 +1247,9 @@ def feed_gate(client: MpvIpc, vouched_pid: int | None = None) -> int:
 def player_title_text(name: str) -> str:
     """What apply_channel sets as the player's title and media title (after
     the `$>` prefix on the title): the name as shown_text prints it, which
-    is redacted as the guide row redacts it and holds no control character
+    is redacted as the guide row redacts it, or more where the text with
+    its controls deleted, or as written, reads as a login or an address the
+    stand-in text does not (D-SINK-156), and holds no control character
     (F-SINK-14, F-SINK-16). It deleted the controls BEFORE the redaction
     until D-SINK-110 (2026-11-16), and a control in a typo-shaped
     address's port then made a numeric port of it and printed the
@@ -1316,7 +1318,10 @@ def apply_channel(client: MpvIpc, target: dict[str, Any], stash: dict[str, Any] 
     # F-SINK-14 (2026-10-29): the name the window title and media-title show
     # is the one the guide row shows -- redact_urls, Model.sinkText's mirror
     # (the shared shown-names fixture, dev branch, runs both), over
-    # shown_name's choice of name (D-PLY-63, player_target). A name holding a
+    # shown_name's choice of name (D-PLY-63, player_target) -- or more
+    # withheld where the text with its controls deleted, or as written,
+    # reads as a login or an address the stand-in text does not
+    # (D-SINK-156, shown_text). A name holding a
     # credentialed URL put the whole URL in the compositor's toplevel title,
     # where every client that lists windows reads it. `$>` stays (S-01).
     # F-SINK-16: and with no control character in it. The parse keeps a

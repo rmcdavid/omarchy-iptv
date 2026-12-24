@@ -3443,7 +3443,9 @@ SHOWN_STAND_IN = "\x01"
 
 def shown_text(value: Any) -> str:
     """Provider or user text as every helper sink of free text prints it
-    (D-SINK-110, 2026-11-16): redacted as the guide row redacts it, and
+    (D-SINK-110, 2026-11-16): redacted as the guide row redacts it, or
+    more where the text with its controls deleted, or as written, reads as
+    a login or an address the stand-in text does not (D-SINK-156), and
     with no control character (_CONTROL_CHARS) left in it. The player's
     window title and media title (player_title_text) and the helper's
     stderr (log, and main()'s traceback through shown_lines).
@@ -3480,14 +3482,18 @@ def shown_text(value: Any) -> str:
     its fold, and withholds what they withhold, mapped back, less an extra
     that only repeats what a URL of the stand-in text already does not
     print. A control that splits a spelling or a slash letter's run, or
-    whose deletion makes one, is read so; and so is a control right after
-    a URL's mark, where the guide withholds a host that starts with it
-    (D-SINK-160), and a control that ends the text, which the text as
-    written still holds (D-SINK-161). On the round's corpora (numeric
-    entities split or ended by a control, a control at every place of a
-    spelled delimiter or of a URL whose slashes are spelled twenty ways, a
-    control in a URL's scheme, inside its mark or right after it, and a
-    control ending the text), it prints nothing the guide, its own printed
+    whose deletion makes one, is read so, and so is one that moves where
+    the text with its controls deleted starts a URL; and so is a control
+    right after a URL's mark, where the guide withholds a host that starts
+    with it (D-SINK-160), that URL printed as the guide prints it, its
+    named scheme and its sentence punctuation included; and a control that
+    ends the text, which the text as written still holds (D-SINK-161). On
+    the round's corpora (numeric entities split or ended by a control, a
+    control at every place of a spelled delimiter or of a URL whose slashes
+    are spelled twenty ways, a control in a URL's scheme, inside its mark
+    or right after it, a control ending the text, and a control inside an
+    escape in front of a scheme or inside a scheme whose colon is spelled
+    as an escape), it prints nothing the guide, its own printed
     text or the text with its controls deleted withholds, as the model
     does. Idempotent wherever redact_urls is a fixed point of its own
     output, which it is not on every text (D-SINK-159). Linear: one
@@ -3606,15 +3612,25 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     transparent one to the next kept character, a trailing one to t's
     end; a character of bare to its place in s, then to t) and nothing of
     it is printed. An extra is dropped where it adds nothing: a URL that
-    starts where a t URL starts or whose mark ends where a t URL's mark
-    ends (the same URL, read through a control in its scheme), unless its
-    own printed form withholds the host and that t URL's does not (a host
-    that starts with a control or holds one, which the guide withholds,
-    D-SINK-160); one inside the reading's own credential token; and one
-    wholly inside a t URL's run past what that URL prints (its authority,
-    or nothing when its host is withheld) and before its sentence
-    punctuation. What is left merges as _redact_two merges the fold's
-    extras.
+    starts where a t URL starts, or, in a reading of s or bare (each with
+    its fold), whose mark ends where a t URL's mark ends (the same URL,
+    read through a control in its scheme); a URL of s's fold or bare's is
+    taken for a t URL only where that text's own reading as written starts
+    a URL where it does, as _redact_two takes an F URL for an S URL only
+    at an S URL's start (J452). Wherever a matching t URL was found, t's
+    own fold reading included, the URL is kept all the same when its own
+    printed form withholds the host and that t URL's does not (a host that
+    starts with a control or holds one, which the guide withholds,
+    D-SINK-160), and printed as the guide prints that URL with its host
+    withheld: its own named scheme, and the t URL's sentence punctuation
+    after it (J451). Also dropped: an extra inside the reading's own
+    credential token, and one wholly inside a t URL's run past what that
+    URL prints (its authority, or nothing when its host is withheld) and
+    before its sentence punctuation. What is left merges as _redact_two
+    merges the fold's extras: one that holds part of a t URL takes that
+    URL in, to the end of what it prints, or, for one J433 keeps or one of
+    the text as written, only to where its sentence punctuation starts
+    (J451).
 
     The sinks used to print redact_urls(t) alone, so a control that split
     a spelling (`&#x40<NUL>0a://...`) printed what the guide row, reading

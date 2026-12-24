@@ -323,8 +323,10 @@ function playerPauseArgv(socket, state) {
 // password then no longer splits the URL there (D-SINK-34's cost) on this
 // sink; and the whole body loses any left at the exit, before the escape.
 // The name and the reason as notifyArgv composes them for a body: as
-// shownText reads them (D-SINK-110), redacted as the row redacts them and
-// with no control left; the name cleaned and never empty. Named so the node
+// shownText reads them (D-SINK-110), redacted as the row redacts them, or
+// more where the text with its controls deleted, or as written, reads as a
+// login or an address the stand-in text does not (D-SINK-156), and with no
+// control left; the name cleaned and never empty. Named so the node
 // suite's sweeps call what the notification shows rather than a composition
 // of their own (the review of cbd6679). Until D-SINK-110 the controls were
 // deleted BEFORE the redaction, and a control inside a typo-shaped
@@ -2117,7 +2119,9 @@ function isControlCode(c) {
 }
 
 // D-SINK-110: provider text as the notification body prints it -- redacted
-// as the guide row redacts it (sinkText) and with no control character
+// as the guide row redacts it (sinkText), or more where the text with its
+// controls deleted, or as written, reads as a login or an address the
+// stand-in text does not (D-SINK-156), and with no control character
 // left. The helper's shown_text is the mirror (the player's title and its
 // stderr); the shared shown-text fixture (dev branch) holds both.
 //
@@ -2142,17 +2146,20 @@ function isControlCode(c) {
 // withholds what they withhold, mapped back, less an extra that only
 // repeats what a URL of the stand-in text already does not print. A control
 // that splits a spelling or a slash letter's run, or whose deletion makes
-// one, is read so; and so is a control right after a URL's mark, where the
-// guide withholds a host that starts with it (D-SINK-160), and a control
-// that ends the text, which the text as written still holds (D-SINK-161).
-// On the round's corpora (numeric entities split or ended by a control, a
-// control at every place of a spelled delimiter or of a URL whose slashes
-// are spelled twenty ways, a control in a URL's scheme, inside its mark or
-// right after it, and a control ending the text), it prints nothing the
-// guide, its own printed text or the text with its controls deleted
-// withholds, as the helper does. Idempotent wherever sinkText is a fixed
-// point of its own output, which it is not on every text (D-SINK-159);
-// linear.
+// one, is read so, and so is one that moves where the text with its
+// controls deleted starts a URL; and so is a control right after a URL's
+// mark, where the guide withholds a host that starts with it (D-SINK-160),
+// that URL printed as the guide prints it, its sentence punctuation
+// included; and a control that ends the text, which the text as written
+// still holds (D-SINK-161). On the round's corpora (numeric entities split
+// or ended by a control, a control at every place of a spelled delimiter or
+// of a URL whose slashes are spelled twenty ways, a control in a URL's
+// scheme, inside its mark or right after it, a control ending the text, and
+// a control inside an escape in front of a scheme or inside a scheme whose
+// colon is spelled as an escape), it prints nothing the guide, its own
+// printed text or the text with its controls deleted withholds, as the
+// helper does. Idempotent wherever sinkText is a fixed point of its own
+// output, which it is not on every text (D-SINK-159); linear.
 function shownText(value) {
   var s = str(value)
   // The controls that end the text are deleted, as the old reading deleted
@@ -2273,12 +2280,21 @@ function shownMap(r, j, end, table, bare) {
 // readings of s (the text as written, its trailing controls included, the
 // guide row's) and of bare (every control deleted, what the sink prints)
 // add to t's own, mapped to t, and nothing of them printed. An extra is
-// dropped where it adds nothing: a URL that starts where a t URL starts or
-// whose mark ends where a t URL's mark ends, unless its own printed form
-// withholds the host and that t URL's does not (D-SINK-160); one inside its
-// reading's own credential token; and one wholly inside a t URL's run past
-// what that URL prints and before its sentence punctuation. The helper's
-// _shown_union, whose docstring states the rule.
+// dropped where it adds nothing: a URL that starts where a t URL starts,
+// or, in a reading of s or bare (each with its fold), whose mark ends where
+// a t URL's mark ends; a URL of s's fold or bare's is taken for a t URL
+// only where that text's own reading as written starts a URL where it does
+// (J452). Wherever a matching t URL was found, t's own fold reading
+// included, the URL is kept all the same when its own printed form
+// withholds the host and that t URL's does not (D-SINK-160), and printed as
+// the guide prints that URL with its host withheld, the t URL's sentence
+// punctuation after it (J451). Also dropped: an extra inside its reading's
+// own credential token, and one wholly inside a t URL's run past what that
+// URL prints and before its sentence punctuation. An extra that holds part
+// of a t URL takes that URL in, to the end of what it prints, or, for one
+// J433 keeps or one of the text as written, only to where its sentence
+// punctuation starts (J451). The helper's _shown_union, whose docstring
+// states the rule.
 function shownUnion(t, s, sToT, bare, bToT) {
   var urlsT = urlList(t, SLASH_ALIKE_RE.test(t))
   var spansT = credentialSpans(t, urlsT)
