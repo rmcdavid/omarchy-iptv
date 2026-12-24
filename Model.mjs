@@ -120,7 +120,11 @@ export {
   wallGeometry, wallTile, arrowAction, wallStep, logoDirFor, logoHaveSet,
   logoHaveMerge, logoHaveCount, logoFetchPlan, logoColumnShown,
   logoStreamName, logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS,
-  LOGO_RUN_DEADLINE_MS, LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice
+  LOGO_RUN_DEADLINE_MS, LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice,
+  LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES,
+  logoConsentNone, logoConsentPending, logoConsentFailed, logoConsentEmpty,
+  logoConsentFromReply, logoConsentReady, logoConsentFailure,
+  logoConsentMessage
 } from "./model/logos.mjs"
 export {
   stopEscalation, healthTick, healthRelayAction, RELAY_GONE_LINE,
@@ -155,7 +159,7 @@ export {
   PLAYER_BUILD_KEY, mpvBuildMarker, buildMpvArgv, mpvRelayPin, mpvPinBlock,
   helperArgv, HELPER_ARGS_ENV, HELPER_ARGS_FLAG, helperSpawn, cacheRunArgv,
   playlistFetchArgv, fetchStateDir, playlistProbeArgv, epgFetchArgv,
-  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv,
+  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv, logoSurveyArgv,
   playerTracksArgv, trackChoice, parseTracks, trackLanguage, trackLabel,
   trackDetail, trackRows, trackCursorHome, moveTrackCursor,
   TRACKS_RECOVERY_MAX, shouldRefreshTracks, trackPanelMessage,
