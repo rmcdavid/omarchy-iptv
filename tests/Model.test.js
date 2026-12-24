@@ -6620,13 +6620,17 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     const shown = clean(ref)
     return pieces(out, must).filter(function (p) { return shown.indexOf(p) === -1 })
   }
-  checkCall("D-SINK-110: every shown-text vector reads as the fixture says through Model.shownText and the notification's reason, shows none of its mustNotAppear and no control, and is read again unchanged", function () {
+  // J458: a mustNotAppear entry is judged on the output with every
+  // Model.HOST_WITHHELD removed, so the marker the sink writes itself is not
+  // read as the forged `[host` vector 17 guards.
+  checkCall("D-SINK-110: every shown-text vector reads as the fixture says through Model.shownText and the notification's reason, shows none of its mustNotAppear (with every withheld marker it writes removed) and no control, and is read again unchanged", function () {
     const bad = []
     SHOWN.vectors.forEach(function (v) {
       const got = Model.shownText(v.text)
+      const seen = got.split(Model.HOST_WITHHELD).join("")
       if (got !== v.js) bad.push([v.why, "shownText", got])
       if (Model.notifyReasonText(v.text) !== v.js) bad.push([v.why, "notifyReasonText", Model.notifyReasonText(v.text)])
-      if (v.mustNotAppear.some(function (m) { return got.indexOf(m) !== -1 }) || CONTROL.test(got)) bad.push([v.why, "shows", got])
+      if (v.mustNotAppear.some(function (m) { return seen.indexOf(m) !== -1 }) || CONTROL.test(got)) bad.push([v.why, "shows", got])
       if (Model.shownText(v.js) !== v.js) bad.push([v.why, "again", Model.shownText(v.js)])
     })
     return [SHOWN.vectors.length >= 21, bad]

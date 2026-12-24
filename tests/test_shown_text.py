@@ -112,7 +112,11 @@ class FixtureTest(unittest.TestCase):
                               ("player_title_text", helper.player_title_text(v["text"]))):
                 if got != v["py"]:
                     bad.append((v["why"], sink, ascii(got)))
-                if [m for m in v["mustNotAppear"] if m in got] or CONTROLS.search(got):
+                # J458: a mustNotAppear entry is judged on the output with
+                # every HOST_WITHHELD removed, so the marker the sink writes
+                # itself is not read as the forged `[host` vector 17 guards.
+                seen = got.replace(helper.HOST_WITHHELD, "")
+                if [m for m in v["mustNotAppear"] if m in seen] or CONTROLS.search(got):
                     bad.append((v["why"], sink, "shows", ascii(got)))
         self.assertEqual(bad, [])
 

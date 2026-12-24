@@ -234,12 +234,12 @@
    ]
   },
   {
-   "why": "D-SINK-110: a control after the `//` and before the run's first character is deleted before the redaction (D-SINK-160, J433: the guide row reads a host that starts with the control and withholds it, and the sinks now print the guide's form; the misspelled token is still not printed whole)",
+   "why": "D-SINK-110: a control after the `//` and before the run's first character is deleted before the redaction (D-SINK-160, J433: the guide row reads a host that starts with the control and withholds it, and the sinks now print the guide's form; J458: the forged `[host` is still never printed, judged on the output with every `[host withheld]` the sink writes itself removed)",
    "text": "See http://\u0001[host withhold] x",
    "py": "See http://[host withheld] withhold] x",
    "js": "See [host withheld] withhold] x",
    "mustNotAppear": [
-    "[host withhold]"
+    "[host"
    ]
   },
   {
