@@ -430,7 +430,17 @@ fail=0
 # the tree; the settle adds no spec case and changes no model code
 # (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
 # (2026-12-23)").
-QML_SPEC_MIN=${QML_SPEC_MIN:-123}
+# 123 -> 124 on 2026-12-24 (the D-SINK-156 round, the lead's calls J418 to
+# J438), re-levelled to the count on the tree: test_deletingSinksTimeInV4
+# (J431), the deleting sinks' and the label paste's time in Qt's engine,
+# each shape's long size within 6 times its quarter size plus 25 ms and
+# under 2,000 ms (red with the hidden filter back to a scan of every
+# region, WT 615 to 626 ms against a bound of 601 to 613, and with the
+# label paste walking a run per character, 16,323 ms), with
+# test_freeTextFoldInV4 reading the label paste's cells (both red on
+# 4b0110d1) (docs/QA-RESULTS.md, "The D-SINK-156 round: the deleting
+# sinks read what the guide reads (2026-12-24)"). 124 passed, 0 failed.
+QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
 # 2075 -> 2319 on 2026-10-12, D-SINK-19 round 10 (R20f): the chain's own
@@ -1267,7 +1277,19 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-123}
 # J389's R52 among them, a count inside that one check, not a new check
 # (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
 # (2026-12-23)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4668}
+# 4668 -> 4678 on 2026-12-24 (the D-SINK-156 round, the lead's calls J418
+# to J438), re-levelled to the count on the tree: ten D-SINK-156 checks,
+# the `deleting` corpora built as the fixture pins them, Model.shownText
+# over the entity corpus with J436's output pin, over the census, the
+# stand-in corpus, join6 and standin6 (four), over the host sweep and the
+# trailing corpus (J433, J434), over the 3,304 ordinary texts, and the
+# label paste over the entity corpus and the line-separator layouts and
+# over the ordinary texts (red on 4b0110d1, the host and trailing check
+# on the union alone; the corpus build and the ordinary texts green there
+# by design) (docs/QA-RESULTS.md, "The
+# D-SINK-156 round: the deleting sinks read what the guide reads
+# (2026-12-24)"). 4678 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4678}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2274,7 +2296,17 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4668}
 # (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
 # (2026-12-23)"). 3672 tests by the loader's count; the gate's run is in
 # the lane's return.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3672}
+# 3672 -> 3681 on 2026-12-24 (the D-SINK-156 round, the lead's calls J418
+# to J438), re-levelled to the count on the tree: test_free_text_fold's
+# LabelRowsTest (one), test_shown_text's DeletingSinkTest (six: the entity
+# corpus with J436's output pin, the census, the stand-in corpus, join6
+# and standin6, the 3,304 ordinary texts, the host sweep and the trailing
+# corpus) and test_state's LabelCleaningTest (two), red on 4b0110d1 (the
+# host and trailing test on the union alone) but LabelRowsTest and the
+# ordinary texts, green there by design
+# (docs/QA-RESULTS.md, "The D-SINK-156 round: the deleting sinks read
+# what the guide reads (2026-12-24)"). 3681 tests, OK (skipped=5).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3681}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
