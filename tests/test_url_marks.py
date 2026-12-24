@@ -682,8 +682,8 @@ class MultiInsertTest(unittest.TestCase):
     D-SINK-156: the deleting sinks also read the text as written and the
     text with its controls deleted, each with its fold, so neither residual
     leaks there any more: both pins are 0, and their shapes stay in the
-    texts, where a deleting sink that printed one would be "deleting beyond
-    plain"."""
+    texts, where a deleting sink that printed one would raise `pinned` or
+    `pinned_named["deleting"]` above 0 (J460)."""
 
     def test_the_invariants_hold_over_several_insertions(self):
         # The residual's own shapes, so its name is reached on every run.
