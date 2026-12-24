@@ -6,9 +6,12 @@
 // escape of its UTF-16 code unit.
 .pragma library
 
-// [{ row, text, js: { redactUrls, shownText, labelSinkText } }]: a cell is
-// present only where the fixture's row carries it. redactUrls reads
-// `err <text> end`, shownText `x <text>`, labelSinkText the text alone.
+// [{ row, text, js: { redactUrls, shownText, labelSinkText, labelPaste,
+// labelPasteShown } }]: a cell is present only where the fixture's row
+// carries it. redactUrls reads `err <text> end`, shownText `x <text>`,
+// labelSinkText the text alone, labelPaste the text through
+// sanitizePasteInput for the label at its capacity, labelPasteShown
+// labelSinkText of that (D-SINK-156).
 var ROWS = [
  {
   "row": 1,
@@ -1357,6 +1360,405 @@ var ROWS = [
    "redactUrls": "err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
    "shownText": "x http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
    "labelSinkText": "[host withheld]"
+  }
+ },
+ {
+  "row": 168,
+  "text": "News qqqqqq:zzzzzz&#x40\u00000a://cdn.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 169,
+  "text": "News qqqqqq:zzzzzz&#X0040\u007f0a://cdn.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 170,
+  "text": "News qqqqqq:zzzzzz&#x40\u00850a://cdn.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 171,
+  "text": "News http:\u4e3f\u0080\u4e3fcdn.test\u4e3flive\u4e3fqqqqqq\u4e3fzzzzzz\u4e3f1.ts HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 172,
+  "text": "News http:\u30ce\u009b\u30cecdn.test\u30celive\u30ceqqqqqq\u30cezzzzzz\u30ce1.ts HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 173,
+  "text": "News http:\u30ce\u30ce\u001bcdn.test\u30celive\u30ceqqqqqq\u30cezzzzzz\u30ce1.ts HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 174,
+  "text": "News qqqqqq:zzzzzz%\u000040cdn.test HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 175,
+  "text": "News qqqqqq:zzzzzz&\u009b#64;cdn.test HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 176,
+  "text": "News qqqqqq\u0000\u02d0zzzzzz@9.test HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 177,
+  "text": "News qqqqqq\u0000\u02d0zzzzzz@9.test HD tail",
+  "js": {
+   "shownText": "x News [host withheld] HD tail"
+  }
+ },
+ {
+  "row": 178,
+  "text": "News a://\tqqqqqq:///x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 179,
+  "text": "News http:%\u00012F%2Fcdn.test%2Flive%2Fqqqqqq%2Fzzzzzz%2F1.ts HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 180,
+  "text": "News qqqqqq:zzzzzz&#65312\u0000acdn.test HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 181,
+  "text": "qqqqqq\uff1a\u0001zzzzzz@cdn.test",
+  "js": {
+   "shownText": "x [host withheld]"
+  }
+ },
+ {
+  "row": 182,
+  "text": "http&#5\u00018;//cdn.test/live/qqqqqq/zzzzzz/1.ts",
+  "js": {
+   "shownText": "x [host withheld]"
+  }
+ },
+ {
+  "row": 183,
+  "text": "News qqqqqq:zzzzzz&#x\u000040ga://cdn.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 184,
+  "text": "News qqqqqq:zzzzzz&#x4\u00000ga://cdn.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 185,
+  "text": "News h\u0001ttp://cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+  "js": {
+   "shownText": "x News cdn.test HD"
+  }
+ },
+ {
+  "row": 186,
+  "text": "News http://cdn.test/l\nive/qqqqqq/zz://zzzz/1.ts HD",
+  "js": {
+   "shownText": "x News cdn.test HD"
+  }
+ },
+ {
+  "row": 187,
+  "text": "News http://cdn.\ttest://live/qqqqqq/zzzzzz/1.ts. HD",
+  "js": {
+   "shownText": "x News [host withheld]. HD"
+  }
+ },
+ {
+  "row": 188,
+  "text": "BBC One\tHD",
+  "js": {
+   "shownText": "x BBC OneHD"
+  }
+ },
+ {
+  "row": 189,
+  "text": "\u30ce\u30fc\u30c8\u0085\u30cb\u30e5\u30fc\u30b9",
+  "js": {
+   "shownText": "x \u30ce\u30fc\u30c8\u30cb\u30e5\u30fc\u30b9"
+  }
+ },
+ {
+  "row": 190,
+  "text": "AT&\tT SportsNet",
+  "js": {
+   "shownText": "x AT&T SportsNet"
+  }
+ },
+ {
+  "row": 191,
+  "text": "Caf&#2\u000033; TV",
+  "js": {
+   "shownText": "x Caf&#233; TV"
+  }
+ },
+ {
+  "row": 192,
+  "text": "Caf&#23\u00013; TV",
+  "js": {
+   "shownText": "x Caf&#233; TV"
+  }
+ },
+ {
+  "row": 193,
+  "text": "News aaaaaa:bbbbbb&#x3a\u00000a://cdn.test/x HD",
+  "js": {
+   "shownText": "x News aaaaaa:bbbbbb&#cdn.test HD"
+  }
+ },
+ {
+  "row": 194,
+  "text": "TBS\u30ce\u0001\u30c9\u30e9\u30de",
+  "js": {
+   "shownText": "x TBS\u30ce\u30c9\u30e9\u30de"
+  }
+ },
+ {
+  "row": 195,
+  "text": "Rock \u0092n Roll",
+  "js": {
+   "shownText": "x Rock n Roll"
+  }
+ },
+ {
+  "row": 196,
+  "text": "News aaaaaa:bbbbbb&#x4\u00000ga://cdn.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 197,
+  "text": "News aaaaaa:bbbbbb&#x3a\u0000ga://cdn.test/x HD",
+  "js": {
+   "shownText": "x News aaaaaa:bbbbbb&#[host withheld] HD"
+  }
+ },
+ {
+  "row": 198,
+  "text": "News\u001b[1m HD\u009b",
+  "js": {
+   "shownText": "x News[1m HD"
+  }
+ },
+ {
+  "row": 199,
+  "text": "News qqqqqq:zzzzzz&#64\u00000cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+   "labelPasteShown": "0cdn.test"
+  }
+ },
+ {
+  "row": 200,
+  "text": "News qqqqqq:zzzzzz&#x40\u00000a://cdn.test/x HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#x40;0a://cdn.test/x HD",
+   "labelPasteShown": "[host withheld]"
+  }
+ },
+ {
+  "row": 201,
+  "text": "News qqqqqq:zzzzzz&#64\n1cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;1cdn.test HD",
+   "labelPasteShown": "1cdn.test"
+  }
+ },
+ {
+  "row": 202,
+  "text": "News qqqqqq:zzzzzz&#x40\u0085Acdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#x40;Acdn.test HD",
+   "labelPasteShown": "Acdn.test"
+  }
+ },
+ {
+  "row": 203,
+  "text": "News qqqqqq:zzzzzz&#\u001b64;cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;cdn.test HD",
+   "labelPasteShown": "cdn.test"
+  }
+ },
+ {
+  "row": 204,
+  "text": "News qqqqqq:zzzzzz&#64\u0000\u009b0cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+   "labelPasteShown": "0cdn.test"
+  }
+ },
+ {
+  "row": 205,
+  "text": "Label &#64\u0000",
+  "js": {
+   "labelPaste": "Label &#64",
+   "labelPasteShown": "Label &#64"
+  }
+ },
+ {
+  "row": 206,
+  "text": "News qqqqqq:zzzzzz&#64\u0000cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64cdn.test HD",
+   "labelPasteShown": "cdn.test"
+  }
+ },
+ {
+  "row": 207,
+  "text": "AT&\tT SportsNet",
+  "js": {
+   "labelPaste": "AT&T SportsNet",
+   "labelPasteShown": "AT&T SportsNet"
+  }
+ },
+ {
+  "row": 208,
+  "text": "BBC\tOne",
+  "js": {
+   "labelPaste": "BBCOne",
+   "labelPasteShown": "BBCOne"
+  }
+ },
+ {
+  "row": 209,
+  "text": "Caf&#2\u000033; TV",
+  "js": {
+   "labelPaste": "Caf&#2;33; TV",
+   "labelPasteShown": "Caf&#2;33; TV"
+  }
+ },
+ {
+  "row": 210,
+  "text": "News qqqqqq&#58\u00010zzzzzz@cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq&#58;0zzzzzz@cdn.test HD",
+   "labelPasteShown": "cdn.test"
+  }
+ },
+ {
+  "row": 211,
+  "text": "News aaaaaa:bbbbbb&\u0000#64cdn.test HD",
+  "js": {
+   "labelPaste": "News aaaaaa:bbbbbb&#64cdn.test HD",
+   "labelPasteShown": "cdn.test"
+  }
+ },
+ {
+  "row": 212,
+  "text": "Caf&#233\u0001 TV",
+  "js": {
+   "labelPaste": "Caf&#233 TV",
+   "labelPasteShown": "Caf&#233 TV"
+  }
+ },
+ {
+  "row": 213,
+  "text": "R\u0001&#38;B",
+  "js": {
+   "labelPaste": "R&#38;B",
+   "labelPasteShown": "R&#38;B"
+  }
+ },
+ {
+  "row": 214,
+  "text": "Caf&\u0001#233; TV",
+  "js": {
+   "labelPaste": "Caf&#233; TV",
+   "labelPasteShown": "Caf&#233; TV"
+  }
+ },
+ {
+  "row": 215,
+  "text": "Label &#6\u0001\u0664x",
+  "js": {
+   "labelPaste": "Label &#6\u0664x",
+   "labelPasteShown": "Label &#6\u0664x"
+  }
+ },
+ {
+  "row": 216,
+  "text": "News qqqqqq:zzzzzz&#x\u000040ga://cdn.test/x HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#x40ga://cdn.test/x HD",
+   "labelPasteShown": "[host withheld]"
+  }
+ },
+ {
+  "row": 217,
+  "text": "News qqqqqq:zzzzzz&#64\u20280cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+   "labelPasteShown": "0cdn.test"
+  }
+ },
+ {
+  "row": 218,
+  "text": "News qqqqqq:zzzzzz&#64\u20290cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+   "labelPasteShown": "0cdn.test"
+  }
+ },
+ {
+  "row": 219,
+  "text": "News qqqqqq:zzzzzz&#\u202864;cdn.test HD",
+  "js": {
+   "labelPaste": "News qqqqqq:zzzzzz&#64;cdn.test HD",
+   "labelPasteShown": "cdn.test"
+  }
+ },
+ {
+  "row": 220,
+  "text": "News qqqqqq:zzzzzz&#58\u00000a://cdn.test/x HD",
+  "js": {
+   "shownText": "x News qqqqqq:zzzzzz&#580cdn.test HD"
+  }
+ },
+ {
+  "row": 221,
+  "text": "News qqqqqq:zzzzzz%3Aa://\u0000@cdn.test. HD",
+  "js": {
+   "shownText": "x News [host withheld]. HD"
   }
  }
 ]

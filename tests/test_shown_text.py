@@ -17,6 +17,7 @@ with two at every pair of positions -- against three properties stated in
 the fixture. Each test here calls the shipping function.
 """
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -24,6 +25,7 @@ import re
 import unittest
 from unittest import mock
 
+import deleting_corpora as corpora
 from helper_loader import load_helper
 
 helper = load_helper()
@@ -251,6 +253,86 @@ class StderrTest(unittest.TestCase):
     def test_shown_lines_keeps_a_line_feed_and_drops_every_other_control(self):
         self.assertEqual(helper.shown_lines("a\x1b[1m\nb\tc\r\nd"), "a[1m\nbc\nd")
         self.assertEqual(helper.shown_lines("x\nhttp://qqqqqq:zzzzzz@cdn.test/y\x01\nz"), "x\nhttp://cdn.test\nz")
+
+
+class DeletingSinkTest(unittest.TestCase):
+    """D-SINK-156 (2026-12-23, the lead's calls J418 to J438): the deleting
+    sinks read, besides their own stand-in text, the text as written and
+    the text with its controls deleted, each with its fold, and withhold
+    what those readings withhold. Over each corpus of
+    tests/fixtures/free-text-fold.json's `deleting` block
+    (tests/deleting_corpora.py), shown_text prints no run of `q` or `z`
+    that the guide's reading of the text withholds (L1, the guide's
+    redact_urls of the text as written, its controls then deleted), that
+    its own printed text's reading withholds (L2), or that the reading of
+    the text with its controls deleted withholds (L3). L2 asks only for a
+    run printed: redact_urls is not a fixed point of itself (D-SINK-159),
+    so a second reading of an answer may withhold more of what the first
+    withheld already."""
+
+    def oracles(self, texts):
+        cc = helper._CONTROL_CHARS
+        counts = [0, 0, 0]
+        first = [None, None, None]
+        for text in texts:
+            out = helper.shown_text(text)
+            have = corpora.runs(out)
+            if not have:
+                continue
+            refs = (cc.sub("", helper.redact_urls(text)), helper.redact_urls(out), helper.redact_urls(cc.sub("", text)))
+            for i, ref in enumerate(refs):
+                if corpora.beyond(have, corpora.runs(ref)):
+                    counts[i] += 1
+                    first[i] = first[i] or ascii(text)
+        return counts, first
+
+    def held(self, name):
+        texts, pinned, built = corpora.corpus(name)
+        self.assertEqual(built, pinned)
+        return texts
+
+    def test_entity_join_corpus(self):
+        """15,600 texts; red on 4b0110d1: L1 273, L2 1,092, L3 1,092. And
+        the outputs are pinned per mirror (J436): how many equal the
+        guide's reading, and the sha256 of all of them, so a change that
+        withholds more here is red too."""
+        texts = self.held("entity")
+        counts, first = self.oracles(texts)
+        self.assertEqual(counts, [0, 0, 0], first)
+        cc = helper._CONTROL_CHARS
+        outs = [helper.shown_text(t) for t in texts]
+        guide = sum(1 for t, o in zip(texts, outs) if o == cc.sub("", helper.redact_urls(t)))
+        pin = corpora.BLOCK["pins"]["entity"]["py"]
+        self.assertEqual((guide, hashlib.sha256("\n".join(outs).encode("utf-8")).hexdigest()), (pin["guide"], pin["sha256"]))
+
+    def test_census_corpus(self):
+        """75,920 texts, a control at every place strictly inside an
+        entity's spelling; red on 4b0110d1: L2 14,729, L3 15,119."""
+        counts, first = self.oracles(self.held("census"))
+        self.assertEqual(counts, [0, 0, 0], first)
+
+    def test_standin_corpus(self):
+        """6,204 texts, a control at every place of a URL whose slashes are
+        spelled one of 20 ways; red on 4b0110d1: L1 8, L2 432, L3 432."""
+        counts, first = self.oracles(self.held("standin"))
+        self.assertEqual(counts, [0, 0, 0], first)
+
+    def test_union_sweep(self):
+        """join6 (17,514) and standin6 (10,920); red on 4b0110d1: L1 20,
+        L2 8,058, L3 8,064, and L1 8, L2 618, L3 618."""
+        for name in ("join6", "standin6"):
+            counts, first = self.oracles(self.held(name))
+            self.assertEqual(counts, [0, 0, 0], (name, first))
+
+    def test_realistic_names_read_as_before(self):
+        """3,304 names, groups and guide texts, each as written and with one
+        of five stray controls at every place: each prints what the plain
+        redaction of the text with its controls deleted prints, as on
+        4b0110d1."""
+        cc = helper._CONTROL_CHARS
+        texts = self.held("realistic")
+        bad = [ascii(t) for t in texts if helper.shown_text(t) != helper.redact_urls(cc.sub("", t))]
+        self.assertEqual(bad, [])
 
 
 if __name__ == "__main__":

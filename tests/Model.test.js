@@ -5615,26 +5615,31 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     return { derived: derived, sources: sources }
   }
   // T1.
-  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 167 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
+  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 221 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
     const bytes = fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"))
     const markers = ["qqqqq", "zzzzz", "usertoken", "passtoken", "12:34"]
-    const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148"]
+    const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148", "D-SINK-156"]
     const named = fold.rows.filter(function (r) { return ids.indexOf(r.id) !== -1 })
     const bad = named.filter(function (r) {
       const cells = Object.values(r.py).concat(Object.values(r.js))
       return !markers.some(function (m) { return r.text.indexOf(m) !== -1 })
         || cells.some(function (c) { return markers.some(function (m) { return c.indexOf(m) !== -1 }) })
     }).map(function (r) { return r.row })
-    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 167 }, function (_, i) { return i + 1 }).join(),
+    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 221 }, function (_, i) { return i + 1 }).join(),
       fold.class.length, fold.escapes.length, fold.maps.length, fold.superset.alphabetCount === fold.superset.alphabet.length, named.length, bad]
-  }, [true, true, true, 31, 44, 6, true, 96, []])
+  }, [true, true, true, 31, 44, 6, true, 116, []])
   // T2.
-  checkCall("D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147, D-SINK-148 (free-text fold, T2): every row reads as the fixture says through Model.redactUrls and Model.shownText, and a row's label cell through Model.labelSinkText (J296)", function () {
+  checkCall("D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147, D-SINK-148 (free-text fold, T2): every row reads as the fixture says through Model.redactUrls and Model.shownText, and a row's label cell through Model.labelSinkText (J296), and since D-SINK-156 a label row's paste through Model.sanitizePasteInput for the label and what Model.labelSinkText shows of it", function () {
     const bad = []
     fold.rows.forEach(function (r) {
       if (r.js.redactUrls !== undefined && Model.redactUrls("err " + r.text + " end") !== r.js.redactUrls) bad.push([r.row, "redactUrls", Model.redactUrls("err " + r.text + " end")])
       if (r.js.shownText !== undefined && Model.shownText("x " + r.text) !== r.js.shownText) bad.push([r.row, "shownText", Model.shownText("x " + r.text)])
       if (r.js.labelSinkText !== undefined && Model.labelSinkText(r.text) !== r.js.labelSinkText) bad.push([r.row, "labelSinkText", Model.labelSinkText(r.text)])
+      if (r.js.labelPaste !== undefined) {
+        const pasted = Model.sanitizePasteInput("label", r.text, Model.formCapacity("label"))
+        if (pasted !== r.js.labelPaste) bad.push([r.row, "labelPaste", pasted])
+        if (Model.labelSinkText(pasted) !== r.js.labelPasteShown) bad.push([r.row, "labelPasteShown", Model.labelSinkText(pasted)])
+      }
     })
     return bad
   }, [])
@@ -5916,6 +5921,179 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     })
     return [fold.cutters.rows.length, differ, other, shows.slice(0, 4)]
   }, [274, ["R4", "R21", "R30", "K1d"], [], []])
+})()
+
+
+// ---- D-SINK-156 (2026-12-23): the deleting sinks read what the guide reads ----
+//
+// The lead's calls J418 to J438 under the owner's standing authority of
+// 2026-11-09. Model.shownText (and notifyNameText, notifyReasonText and
+// notifyArgv through it) read, besides their own stand-in text, the text as
+// written and the text with its controls deleted, each with its fold, and
+// withhold what those readings withhold; the label paste writes `;` where a
+// deleted control ends a numeric entity's digits before a character that
+// would continue them. The corpora are built here from the pieces in
+// tests/fixtures/free-text-fold.json's `deleting` block, as
+// tests/deleting_corpora.py builds them for the helper, at code point
+// positions (Array.from), and each one's count and sha256 is the block's.
+// L1: no run of `q` or `z` printed that the guide's reading of the text
+// withholds (Model.redactUrls of the text as written, its controls then
+// deleted); L2: none its own printed text's reading withholds; L3: none the
+// reading of the text with its controls deleted withholds. L2 asks only for
+// a run printed, since Model.sinkText is not a fixed point of itself
+// (D-SINK-159).
+;(function () {
+  const fs = require("fs"), path = require("path"), crypto = require("crypto")
+  const B = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"), "utf8")).deleting
+  const C = String.fromCharCode
+  const controls = new RegExp("[" + C(0) + "-" + C(0x1f) + C(0x7f) + "-" + C(0x9f) + "]", "g")
+  const cut = function (s) { return s.replace(controls, "") }
+  const cps = function (s) { return Array.from(s) }
+  const fill = function (lay, e, c, n) { return lay.split("{E}").join(e).split("{c}").join(c).split("{n}").join(n) }
+  const inserts = function (text, lo, hi, ctls, out) {
+    const a = cps(text)
+    for (let pos = Math.max(lo, 0); pos <= Math.min(hi, a.length); pos++) {
+      ctls.forEach(function (c) { out.push(a.slice(0, pos).join("") + c + a.slice(pos).join("")) })
+    }
+  }
+  const len = function (s) { return cps(s).length }
+  const builders = {
+    entity: function () {
+      const out = []
+      B.layouts.forEach(function (l) { B.ents30.forEach(function (e) { B.ctls13.forEach(function (c) { B.next10.forEach(function (n) { out.push(fill(l[1], e, c, n)) }) }) }) })
+      return out
+    },
+    census: function () {
+      const out = []
+      B.layouts.forEach(function (l) {
+        B.ents30.forEach(function (e) {
+          const a = cps(e)
+          B.next10.forEach(function (n) {
+            B.ctls13.forEach(function (c) {
+              for (let pos = 1; pos < a.length; pos++) out.push(fill(l[1], a.slice(0, pos).join("") + c + a.slice(pos).join(""), "", n))
+            })
+          })
+        })
+      })
+      return out
+    },
+    standin: function () {
+      const out = []
+      B.slashes20.forEach(function (sl) {
+        const base = "http:" + sl + sl + "cdn.test" + sl + "live" + sl + "qqqqqq" + sl + "zzzzzz" + sl + "1.ts"
+        B.ctls6.forEach(function (c) { inserts(base, 0, len(base), [c], out) })
+      })
+      return out.map(function (t) { return "News " + t + " HD" })
+    },
+    join6: function () {
+      const t = B.join6, out = []
+      t.hosts.forEach(function (host) {
+        t.at.forEach(function (at) {
+          const head = "News qqqqqq:zzzzzz"
+          inserts(head + at + host + " HD", len(head) - 1, len(head) + len(at) + 1, t.controls, out)
+        })
+        t.colon.forEach(function (colon) {
+          const head = "News qqqqqq"
+          inserts(head + colon + "zzzzzz@" + host + " HD", len(head) - 1, len(head) + len(colon) + 1, t.controls, out)
+        })
+      })
+      t.slash.forEach(function (sl) {
+        t.schemeColons.forEach(function (sc) {
+          const head = "News http" + sc
+          inserts(head + sl + sl + "cdn.test" + sl + "live" + sl + "qqqqqq" + sl + "zzzzzz" + sl + "1.ts HD", len(head) - 1, len(head) + 2 * len(sl) + 1, t.controls, out)
+        })
+      })
+      t.double.forEach(function (dbl) {
+        const head = "News http:"
+        inserts(head + dbl + "qqqqqq:zzzzzz@cdn.test/x HD", len(head) - 1, len(head) + len(dbl) + 1, t.controls, out)
+      })
+      return out
+    },
+    standin6: function () {
+      const t = B.join6, out = []
+      t.slash.concat(t.double).forEach(function (sl) {
+        const text = "News http:" + sl + sl + "cdn.test" + sl + "live" + sl + "qqqqqq" + sl + "zzzzzz" + sl + "1.ts HD"
+        inserts(text, 5, len(text) - 3, t.controls, out)
+      })
+      return out
+    },
+    realistic: function () {
+      const out = []
+      B.realistic.names.forEach(function (n) {
+        out.push(n)
+        B.realistic.controls.forEach(function (c) { inserts(n, 0, len(n), [c], out) })
+      })
+      return out
+    },
+    lineSeps: function () {
+      const out = []
+      B.layouts.forEach(function (l) { B.ents30.slice(0, B.lineSeps.ents).forEach(function (e) { B.lineSeps.seps.forEach(function (c) { B.lineSeps.next.forEach(function (n) { out.push(fill(l[1], e, c, n)) }) }) }) })
+      return out
+    }
+  }
+  const built = {}
+  const corpus = function (name) {
+    if (!built[name]) {
+      const texts = builders[name]()
+      built[name] = { texts: texts, pin: [texts.length, crypto.createHash("sha256").update(Buffer.from(texts.join("\n"), "utf16le")).digest("hex")] }
+    }
+    return built[name]
+  }
+  const runs = function (s, re) { return s.match(re || /q{2,}|z{2,}/g) || [] }
+  const beyond = function (have, allowed) { return have.filter(function (r) { return !allowed.some(function (a) { return a.indexOf(r) !== -1 }) }) }
+  const oracles = function (texts) {
+    const counts = [0, 0, 0], first = [null, null, null]
+    texts.forEach(function (t) {
+      const out = Model.shownText(t)
+      const have = runs(out)
+      if (have.length === 0) return
+      ;[cut(Model.redactUrls(t)), Model.redactUrls(out), Model.redactUrls(cut(t))].forEach(function (ref, i) {
+        if (beyond(have, runs(ref)).length) { counts[i]++; if (first[i] === null) first[i] = JSON.stringify(t) }
+      })
+    })
+    return [counts, first.filter(function (f) { return f !== null }).slice(0, 1)]
+  }
+  checkCall("D-SINK-156: every corpus of the fixture's `deleting` block is built here as the block pins it (count and sha256 of its texts joined by LF, as UTF-16LE), as tests/deleting_corpora.py builds it", function () {
+    return Object.keys(B.corpora).map(function (k) { return [k].concat(corpus(k).pin) })
+  }, Object.keys(B.corpora).map(function (k) { return [k, B.corpora[k].count, B.corpora[k].sha256] }))
+  checkCall("D-SINK-156: Model.shownText over the entity corpus (15,600) prints no run the guide, its own printed text or the text with its controls deleted withholds (L1, L2, L3; red on 4b0110d1), and its outputs are the block's pin (J436): how many equal the guide's reading, and the sha256 of all of them, so a change that withholds more is red too", function () {
+    const texts = corpus("entity").texts
+    let guide = 0
+    const outs = texts.map(function (t) { const o = Model.shownText(t); if (o === cut(Model.redactUrls(t))) guide++; return o })
+    return [oracles(texts), guide, crypto.createHash("sha256").update(Buffer.from(outs.join("\n"), "utf8")).digest("hex")]
+  }, [[[0, 0, 0], []], B.pins.entity.js.guide, B.pins.entity.js.sha256])
+  ;["census", "standin", "join6", "standin6"].forEach(function (name) {
+    checkCall("D-SINK-156: Model.shownText over the " + name + " corpus (" + B.corpora[name].count + ") prints no run the guide, its own printed text or the text with its controls deleted withholds (L1, L2, L3; red on 4b0110d1)", function () {
+      return oracles(corpus(name).texts)
+    }, [[0, 0, 0], []])
+  })
+  checkCall("D-SINK-156: over the 3,304 ordinary names, groups and guide texts, each as written and with a stray control at every place, Model.shownText prints what Model.sinkText of the text with its controls deleted prints, as on 4b0110d1", function () {
+    return corpus("realistic").texts.filter(function (t) { return Model.shownText(t) !== Model.sinkText(cut(t)) }).map(JSON.stringify)
+  }, [])
+  const labelRuns = /q{2,}|z{2,}|a{3,}|b{3,}/g
+  const paste = function (t) { return Model.sanitizePasteInput("label", t, Model.formCapacity("label")) }
+  const labelLeaks = function (texts) {
+    return texts.filter(function (t) {
+      return beyond(runs(Model.labelSinkText(paste(t)), labelRuns), runs(cut(Model.labelSinkText(t)).split(C(0x2028)).join("").split(C(0x2029)).join(""), labelRuns)).length > 0
+    }).map(JSON.stringify)
+  }
+  checkCall("D-SINK-156 (J423): a label pasted from the entity corpus (15,600) and from the 192 line-separator layouts shows no run Model.labelSinkText of the pasted text withholds (red on 4b0110d1: 1,430 and 18)", function () {
+    const a = labelLeaks(corpus("entity").texts), b = labelLeaks(corpus("lineSeps").texts)
+    return [a.length, b.length, a.slice(0, 2), b.slice(0, 2)]
+  }, [0, 0, [], []])
+  checkCall("D-SINK-156 (J423): over the 3,304 ordinary names the label paste is the plain deletion but on 35, each one `;` between two digits of a numeric entity", function () {
+    const changed = []
+    corpus("realistic").texts.forEach(function (t) {
+      const got = paste(t), plain = paste(cut(t))
+      if (got !== plain) changed.push([plain, got])
+    })
+    const odd = changed.filter(function (c) {
+      let k = 0
+      while (k < c[1].length && c[1].charAt(k) === c[0].charAt(k)) k++
+      return !(c[1].charAt(k) === ";" && c[1].substring(0, k) + c[1].substring(k + 1) === c[0] && /[0-9]/.test(c[1].charAt(k - 1)) && /[0-9]/.test(c[1].charAt(k + 1)))
+    })
+    return [changed.length, odd]
+  }, [35, []])
 })()
 
 // ---- D-SINK-95 and D-SINK-96 (2026-11-11): one reading of a URL and of a credential token ----

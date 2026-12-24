@@ -30,6 +30,14 @@ parse-time cutters ask the same fold. CuttersTest holds the fixture's
 parse_attrs, each row's printed form to its fold's twin where it says so,
 and the cutters' prechecks to exactness: the same answers with every
 precheck forced open.
+
+D-SINK-156 (2026-12-23, the lead's calls J418 to J438): rows 168 on hold
+the deleting sinks (shown_text) to what the text as written and the text
+with its controls deleted read, and a label's input (cleaned_label, and
+label_sink_text of what `sources add` stores) to the numeric entity a
+deleted control ended (J422); RowsTest reads their cells, and
+LabelRowsTest holds every label row's shown cells to print no credential.
+The fixture's `deleting` block is read by tests/deleting_corpora.py.
 """
 import hashlib
 import json
@@ -48,7 +56,7 @@ FIXTURE = json.loads(FIXTURE_BYTES.decode("ascii"))
 with open(os.path.join(HERE, "fixtures", "withheld-ids.json"), encoding="ascii") as fh:
     IDS = json.load(fh)
 HW = helper.HOST_WITHHELD
-CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148")
+CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148", "D-SINK-156")
 # The one entry of the class that is not its source's fold (J295, 2026-12-22,
 # the settle of the review): U+2A74 folds to `:`, not to its skeleton `::=`,
 # whose `=` ended the fold's mark before slashes it decodes, so
@@ -108,14 +116,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 168)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 222)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 96)
+        self.assertEqual(len(named), 116)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []
@@ -140,6 +148,15 @@ class RowsTest(unittest.TestCase):
             # J296: a row may carry a Sources label's reading of its text too.
             if "label_sink_text" in want and helper.label_sink_text(r["text"]) != want["label_sink_text"]:
                 bad.append((r["row"], "label_sink_text", ascii(helper.label_sink_text(r["text"]))))
+            # D-SINK-156 (J422): a label as `sources add` stores it, and what
+            # the Sources row shows of it.
+            if "cleaned_label" in want:
+                stored = helper.cleaned_label(r["text"])
+                shown = helper.label_sink_text(helper.sanitize_input(stored, helper.MAX_SOURCE_URL))
+                if stored != want["cleaned_label"]:
+                    bad.append((r["row"], "cleaned_label", ascii(stored)))
+                if shown != want["cleaned_label_shown"]:
+                    bad.append((r["row"], "cleaned_label_shown", ascii(shown)))
         self.assertEqual(bad, [])
 
     def test_every_reader_answers_a_zero_run_past_the_digit_limit(self):
@@ -163,6 +180,25 @@ class RowsTest(unittest.TestCase):
         got = [helper.redact_tokens(t) for t in ("qqqqqq:zzzzzz%40cdn.test", "a qqqqqq" + chr(0xFF1A) + "zzzzzz@cdn.test b",
                                                  "qqqqqq:zzzzzz&#64;cdn.test, x:y@z", "plain text", "qqqqqq%3Azzzzzz")]
         self.assertEqual(got, [HW, "a " + HW + " b", HW + ", " + HW, "plain text", "qqqqqq%3Azzzzzz"])
+
+
+class LabelRowsTest(unittest.TestCase):
+    """D-SINK-156 (J422, J423): the label rows."""
+
+    def test_a_label_rows_shown_cells_print_no_credential(self):
+        """Every `label` row's shown cells, both mirrors', hold no fake
+        credential, and every such row carries them; red on 4b0110d1's
+        cleaning, which stored `&#640` and showed the label whole (rows
+        L1, L3, L4, L6, L12, LJ1, LJ2)."""
+        markers = ("qqqqq", "zzzzz", "aaaaa", "bbbbb")
+        rows = [r for r in FIXTURE["rows"] if r["id"] == "label"]
+        bad = []
+        for r in rows:
+            cells = [r["js"]["labelPasteShown"]] + ([r["py"]["cleaned_label_shown"]] if r["py"] else [])
+            if any(m in c for c in cells for m in markers):
+                bad.append(r["row"])
+        self.assertEqual((len(rows), len([r for r in rows if r["py"]])), (21, 18))
+        self.assertEqual(bad, [])
 
 
 class ClassTest(unittest.TestCase):

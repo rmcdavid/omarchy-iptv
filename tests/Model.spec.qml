@@ -1444,6 +1444,12 @@ TestCase {
       if (r.js.redactUrls !== undefined) same(Model.redactUrls("err " + r.text + " end"), r.js.redactUrls, "row " + r.row + " redactUrls")
       if (r.js.shownText !== undefined) same(Model.shownText("x " + r.text), r.js.shownText, "row " + r.row + " shownText")
       if (r.js.labelSinkText !== undefined) same(Model.labelSinkText(r.text), r.js.labelSinkText, "row " + r.row + " labelSinkText")
+      // D-SINK-156 (J423): a label row's paste, and what the label shows.
+      if (r.js.labelPaste !== undefined) {
+        var pasted = Model.sanitizePasteInput("label", r.text, Model.formCapacity("label"))
+        same(pasted, r.js.labelPaste, "row " + r.row + " labelPaste")
+        same(Model.labelSinkText(pasted), r.js.labelPasteShown, "row " + r.row + " labelPasteShown")
+      }
     }
     for (var k = 0; k < maps.length; k++) {
       var f = Model.freeTextFold(maps[k].text)
@@ -1462,6 +1468,51 @@ TestCase {
     compare(Model.redactionMayChange("Sports" + c(0xff1a) + "News@x"), true)
     compare(Model.redactionMayChange("Sports" + c(0xff1a) + "News"), false)
     compare(Model.redactionMayChange("a" + c(0x2afd) + "b"), true)
+  }
+
+  // D-SINK-156 (the lead's call J431 under the owner's standing authority of
+  // 2026-11-09): the deleting sinks read the text as written and the text
+  // with its controls deleted beside their own, and the label paste writes
+  // `;` where a deleted control ends an entity's digits; each is linear in
+  // this engine. For each shape the time at the long size is at most six
+  // times the time at the size a quarter as long, plus 25 ms, and under
+  // 2,000 ms (linear is four times; the reverts of the hidden-region
+  // bisection and of heldDeletion's one walk a run were about ten and
+  // fifteen times), the least of three tries of each kept. Shapes: WT
+  // `News http://u:p<TAB>w@h.test/x ` and W2 `a<U+30CE>:<U+0001>b@<U+009B> `
+  // through Model.shownText, `a<NUL>://h.test/x ` through it too (16,384
+  // then 65,536 units each); the label `&#64` + n NULs + `0` (n 2,048 then
+  // 8,192) and `&#<NUL>6` repeated (16,384 then 65,536 units) through
+  // Model.sanitizePasteInput for the label.
+  function test_deletingSinksTimeInV4() {
+    var C = String.fromCharCode
+    function rep(unit, n) { return unit.repeat(Math.ceil(n / unit.length) + 1).substring(0, n) }
+    function least(f, text) {
+      var best = Infinity
+      for (var i = 0; i < 3; i++) {
+        var t0 = Date.now()
+        f(text)
+        best = Math.min(best, Date.now() - t0)
+      }
+      return best
+    }
+    function paste(text) { return Model.sanitizePasteInput("label", text, Model.formCapacity("label")) }
+    var shapes = [
+      ["WT", Model.shownText, function (n) { return rep("News http://u:p" + C(9) + "w@h.test/x ", n) }, 16384],
+      ["W2", Model.shownText, function (n) { return rep("a" + C(0x30ce) + ":" + C(1) + "b@" + C(0x9b) + " ", n) }, 16384],
+      ["control in the mark", Model.shownText, function (n) { return rep("a" + C(0) + "://h.test/x ", n) }, 16384],
+      ["label NULs", paste, function (n) { return "&#64" + rep(C(0), n) + "0" }, 2048],
+      ["label entities", paste, function (n) { return rep("&#" + C(0) + "6", n) }, 16384]
+    ]
+    var slow = []
+    for (var i = 0; i < shapes.length; i++) {
+      var short = least(shapes[i][1], shapes[i][2](shapes[i][3]))
+      var long = least(shapes[i][1], shapes[i][2](4 * shapes[i][3]))
+      console.log("D-SINK-156: " + shapes[i][0] + " " + shapes[i][3] + " then " + (4 * shapes[i][3]) + ": " + short + " ms, " + long + " ms")
+      if (long > 6 * short + 25 || long >= 2000) slow.push(shapes[i][0] + " " + short + " -> " + long + " ms")
+    }
+    compare(slow.join(" | "), "", "each shape is linear")
+    compare(paste("&#64" + rep(C(0), 8192) + "0"), "&#64;0", "the NULs end the entity once")
   }
 
   // D-SINK-110 (2026-11-16), in V4, the engine that composes the

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 
+import deleting_corpora as corpora
 from helper_loader import load_helper
 
 helper = load_helper()
@@ -2529,3 +2530,52 @@ class StateRepairLinesTest(unittest.TestCase):
         state, lines = self.show([SRC_SECOND, self.repair("aaaa0001")])
         self.assertEqual([r["key"] for r in state["repairSources"]], ["aaaa0001"])
         self.assertEqual(lines, [])
+
+
+class LabelCleaningTest(unittest.TestCase):
+    """D-SINK-156 (J422, the lead's call under the owner's standing
+    authority of 2026-11-09): `sources add` and `sources edit --label`
+    store a label through cleaned_label, which writes `;` where a deleted
+    control ends a numeric entity's digits before a character that would
+    continue them, so the stored label prints nothing the label as given
+    withholds. The state readers keep the plain deletion, so a label
+    hand-written into state.json with a control inside an entity's digits
+    is still joined at load (D-SINK-158, open)."""
+
+    def test_entity_join_corpus(self):
+        """Over the 15,600 entity texts (tests/deleting_corpora.py), the
+        stored label shows no run label_sink_text of the label as given
+        withholds; red on 4b0110d1's plain deletion: 1,430."""
+        texts, pinned, built = corpora.corpus("entity")
+        self.assertEqual(built, pinned)
+        cc = helper._CONTROL_CHARS
+        bad = []
+        for text in texts:
+            given = corpora.runs(cc.sub("", helper.label_sink_text(text)), corpora.LABEL_RUNS)
+            shown = corpora.runs(helper.label_sink_text(helper.cleaned_label(text)), corpora.LABEL_RUNS)
+            if corpora.beyond(shown, given):
+                bad.append(ascii(text))
+        self.assertEqual((len(bad), bad[:3]), (0, []))
+
+    def test_realistic_labels(self):
+        """Over the 3,304 ordinary names, cleaned_label is the plain
+        deletion but on 35, each one `;` between two digits of `&#233`,
+        `&#174` or `&#38` (the cost of the rule: a control inside an
+        entity's digits is kept as an end, not joined)."""
+        texts, pinned, built = corpora.corpus("realistic")
+        self.assertEqual(built, pinned)
+        cc = helper._CONTROL_CHARS
+        changed = []
+        for text in texts:
+            plain = cc.sub("", text).strip(" " + chr(0xA0))
+            stored = helper.cleaned_label(text)
+            if stored != plain:
+                changed.append((plain, stored))
+        shapes = set()
+        for plain, stored in changed:
+            k = next(i for i in range(len(stored)) if i >= len(plain) or stored[i] != plain[i])
+            self.assertEqual((stored[k], stored[:k] + stored[k + 1:]), (";", plain))
+            self.assertTrue(stored[k - 1].isdigit() and stored[k + 1].isdigit(), ascii(stored))
+            shapes.add(next(e for e in ("&#233", "&#174", "&#38") if e in plain))
+        self.assertEqual((len(texts) - len(changed), len(changed)), (3269, 35))
+        self.assertEqual(shapes, {"&#233", "&#174", "&#38"})

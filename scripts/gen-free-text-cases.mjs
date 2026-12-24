@@ -12,7 +12,8 @@
 // runner), so tests/Model.spec.qml held eleven of its rows by hand. This
 // writes the fixture's rows, maps and escapes as a `.pragma library` script
 // the spec imports and loops over whole: each row's text and the model's
-// cells (`js`: redactUrls, shownText, labelSinkText), each map's text,
+// cells (`js`: redactUrls, shownText, labelSinkText, and since D-SINK-156
+// labelPaste and labelPasteShown), each map's text,
 // folded text, start and end offsets, and each escape with what the fold
 // decodes it to alone (null where it is not decoded). Nothing here computes
 // an answer: the JSON is the source, and this is a copy of it in the form
@@ -39,7 +40,7 @@ const BACKSLASH = String.fromCharCode(92)
 const F = JSON.parse(readFileSync(SOURCE, "utf8"))
 const rows = F.rows.map(r => {
   const js = {}
-  for (const k of ["redactUrls", "shownText", "labelSinkText"]) if (k in r.js) js[k] = r.js[k]
+  for (const k of ["redactUrls", "shownText", "labelSinkText", "labelPaste", "labelPasteShown"]) if (k in r.js) js[k] = r.js[k]
   return { row: r.row, text: r.text, js: js }
 })
 const maps = F.maps.map(m => ({ text: m.text, folded: m.folded, start: m.start, end: m.end }))
@@ -56,9 +57,12 @@ const text = [
   "// escape of its UTF-16 code unit.",
   ".pragma library",
   "",
-  "// [{ row, text, js: { redactUrls, shownText, labelSinkText } }]: a cell is",
-  "// present only where the fixture's row carries it. redactUrls reads",
-  "// `err <text> end`, shownText `x <text>`, labelSinkText the text alone.",
+  "// [{ row, text, js: { redactUrls, shownText, labelSinkText, labelPaste,",
+  "// labelPasteShown } }]: a cell is present only where the fixture's row",
+  "// carries it. redactUrls reads `err <text> end`, shownText `x <text>`,",
+  "// labelSinkText the text alone, labelPaste the text through",
+  "// sanitizePasteInput for the label at its capacity, labelPasteShown",
+  "// labelSinkText of that (D-SINK-156).",
   "var ROWS = " + lit(rows),
   "",
   "// [{ text, folded, start, end }]: start for each folded index 0..length,",

@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). [2026-12-22, J305: tests/Model.spec.qml runs every row, map and escape in Qt's engine from tests/fixtures/free-text-fold.js, which `node scripts/gen-free-text-cases.mjs` writes from this file's rows, maps and escapes; tests/Model.test.js runs its --check, so regenerate it after any change to those.] `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), and a row may carry a Sources label's reading of its bare text too, `label_sink_text` / `labelSinkText` (J296; row 113 carries label cells only), rows 1-62 the spec's (row 54 moved by J275), 63-88 the build's calls', 89-126 the settle's (J294 to J297, J312), 127-159 J300's and 160-166 J298's and J299's: rows 127-157 a user name before a division slash and an at sign each way the at reading (_at_reading, Model.atReading) reads one no earlier row holds, one row for each of its alternatives, values, letter cases, repeats, leading zeros and optional `;`, and rows 158 and 159 its two lookaheads, each row red on the mutant its `why` names (an entity arm that leaves its `;` unread changes no host, so no row can hold it); rows 160-166 residual rows of D-SINK-150 (c), (a) and (b) that print, each red on the mutant its `why` names: three backslash spellings of `@` the fold does not decode, an escape built from an encoded `&` that the at reading does not take, an invisible code point beside a look-alike, and a third fullwidth colon in a row; `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both. [2026-12-23, D-SINK-149 (J410): `cutters` holds what each of the helper's parse-time cutters stores, with its own `about`; the generator does not read it.]",
+ "about": "D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21, the free-text round; the lead's calls J271 to J293 under the owner's standing authority of 2026-11-09): what the free-text redactors read when a delimiter is escaped or drawn by a look-alike, one table for both mirrors (CLAUDE.md: a rule in two languages gets one shared fixture), run by tests/test_free_text_fold.py (the helper's free_text_fold, redact_urls, shown_text) and tests/Model.test.js and tests/Model.spec.qml (Model.freeTextFold, Model.redactUrls, Model.shownText). [2026-12-22, J305: tests/Model.spec.qml runs every row, map and escape in Qt's engine from tests/fixtures/free-text-fold.js, which `node scripts/gen-free-text-cases.mjs` writes from this file's rows, maps and escapes; tests/Model.test.js runs its --check, so regenerate it after any change to those.] `class` is the 31 look-alikes [code, fold, context]; `escapes` each spelling with what the fold decodes it to alone, or null where it is not decoded; `rows` each text wrapped `err <text> end` for redact_urls / Model.redactUrls and `x <text>` for shown_text / Model.shownText (row 57 carries shown cells only), and a row may carry a Sources label's reading of its bare text too, `label_sink_text` / `labelSinkText` (J296; row 113 carries label cells only), rows 1-62 the spec's (row 54 moved by J275), 63-88 the build's calls', 89-126 the settle's (J294 to J297, J312), 127-159 J300's and 160-166 J298's and J299's: rows 127-157 a user name before a division slash and an at sign each way the at reading (_at_reading, Model.atReading) reads one no earlier row holds, one row for each of its alternatives, values, letter cases, repeats, leading zeros and optional `;`, and rows 158 and 159 its two lookaheads, each row red on the mutant its `why` names (an entity arm that leaves its `;` unread changes no host, so no row can hold it); rows 160-166 residual rows of D-SINK-150 (c), (a) and (b) that print, each red on the mutant its `why` names: three backslash spellings of `@` the fold does not decode, an escape built from an encoded `&` that the at reading does not take, an invisible code point beside a look-alike, and a third fullwidth colon in a row; `maps` the offsets of the fold mapped back to the text, `start` for each folded index 0..len and `end` for each 1..len; `superset` the generation both mirrors draw with mulberry32 (k = minPieces + next(maxPieces - minPieces + 1) pieces a text, each alphabet[next(alphabet.length)]), the texts read as UTF-16 code units in both (python decodes the joined units with surrogatepass), `sha256` over the texts joined with U+0000 as UTF-16LE, and `foldAdds` the texts whose answer the fold changes (redact_urls / Model.redactUrls against _redact_one / Model.redactOne), equal in both. [2026-12-23, D-SINK-149 (J410): `cutters` holds what each of the helper's parse-time cutters stores, with its own `about`; the generator does not read it.] [2026-12-23, D-SINK-156 (the lead's calls J418 to J438): rows 168 on hold the deleting sinks (shown_text, Model.shownText) to what the text as written and the text with its controls deleted read, and a label's input (`cleaned_label`, `cleaned_label_shown` in the helper; `labelPaste`, `labelPasteShown`, Model.sanitizePasteInput for the label and Model.labelSinkText of it, in the model) to the numeric entity a deleted control ended; the `deleting` block holds the sweeps' pieces and pins.]",
  "credentialsAreFake": true,
  "class": [
   [
@@ -2701,6 +2701,687 @@
     "redactUrls": "err http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts end",
     "shownText": "x http:&#x30CE;&#x30CE;cdn.test/live/qqqqqq/zzzzzz/1.ts",
     "labelSinkText": "[host withheld]"
+   }
+  },
+  {
+   "row": 168,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156 (J418): a control inside `&#x40<NUL>0` split the entity; the guide, reading the text as written, withholds the credential, and the deleting sink's stand-in reading printed it; red on 4b0110d1, which printed `qqqqqq:zzzzzz&#cdn.test` (D1)",
+   "text": "News qqqqqq:zzzzzz&#x40\u00000a://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 169,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: D1's shape with `&#X0040` and a DEL; red on 4b0110d1, which printed the credential (D2)",
+   "text": "News qqqqqq:zzzzzz&#X0040\u007f0a://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 170,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: D1's shape with U+0085, a C1 control; red on 4b0110d1, which printed the credential (D3)",
+   "text": "News qqqqqq:zzzzzz&#x40\u00850a://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 171,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: a C1 control between two slash letters (U+4E3F) took them out of their context in the stand-in reading; the guide withholds the URL, and the text with its controls deleted reads one too; red on 4b0110d1, which printed it whole (D4)",
+   "text": "News http:\u4e3f\u0080\u4e3fcdn.test\u4e3flive\u4e3fqqqqqq\u4e3fzzzzzz\u4e3f1.ts HD",
+   "py": {
+    "shown_text": "x News http://[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 172,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: D4's shape with U+30CE and U+009B; red on 4b0110d1, which printed it whole (D5)",
+   "text": "News http:\u30ce\u009b\u30cecdn.test\u30celive\u30ceqqqqqq\u30cezzzzzz\u30ce1.ts HD",
+   "py": {
+    "shown_text": "x News http://[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 173,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: D4's shape with the control after the two slash letters; red on 4b0110d1, which printed it whole (D6)",
+   "text": "News http:\u30ce\u30ce\u001bcdn.test\u30celive\u30ceqqqqqq\u30cezzzzzz\u30ce1.ts HD",
+   "py": {
+    "shown_text": "x News http://[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 174,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: deleting the control from `%<NUL>40` makes `%40`, an at sign the printed text reads; red on 4b0110d1, which printed the credential (D7)",
+   "text": "News qqqqqq:zzzzzz%\u000040cdn.test HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 175,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: deleting the control from `&<CSI>#64;` makes `&#64;`; red on 4b0110d1, which printed the credential (D8)",
+   "text": "News qqqqqq:zzzzzz&\u009b#64;cdn.test HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 176,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: deleting the NUL puts the colon look-alike U+02D0 right after the user name, in its context; red on 4b0110d1, which printed the credential (D9)",
+   "text": "News qqqqqq\u0000\u02d0zzzzzz@9.test HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 177,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: D9 with text after it; red on 4b0110d1, which printed the credential (D10)",
+   "text": "News qqqqqq\u0000\u02d0zzzzzz@9.test HD tail",
+   "py": {
+    "shown_text": "x News [host withheld] HD tail"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD tail"
+   }
+  },
+  {
+   "row": 178,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: a TAB after the `//`: the guide withholds the run, and the stand-in reading took the user name for a host; red on 4b0110d1, which printed `qqqqqq` (D11)",
+   "text": "News a://\tqqqqqq:///x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 179,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: deleting the control from `%<SOH>2F` makes `%2F`, the first slash of a URL whose path holds the credential; red on 4b0110d1, which printed it whole (D12)",
+   "text": "News http:%\u00012F%2Fcdn.test%2Flive%2Fqqqqqq%2Fzzzzzz%2F1.ts HD",
+   "py": {
+    "shown_text": "x News http://[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 180,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: an entity of the at look-alike U+FF20 ended by a control before a letter; the guide withholds the credential; red on 4b0110d1, which printed it (D13)",
+   "text": "News qqqqqq:zzzzzz&#65312\u0000acdn.test HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 181,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: deleting the control puts the wide colon look-alike right before the password, in its context; red on 4b0110d1, which printed the credential (D14)",
+   "text": "qqqqqq\uff1a\u0001zzzzzz@cdn.test",
+   "py": {
+    "shown_text": "x [host withheld]"
+   },
+   "js": {
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 182,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: deleting the control from `&#5<SOH>8;` makes `&#58;`, the scheme's colon; red on 4b0110d1, which printed the URL whole (D15)",
+   "text": "http&#5\u00018;//cdn.test/live/qqqqqq/zzzzzz/1.ts",
+   "py": {
+    "shown_text": "x http://[host withheld]"
+   },
+   "js": {
+    "shownText": "x [host withheld]"
+   }
+  },
+  {
+   "row": 183,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: withheld on 4b0110d1 and still withheld: a rule that read the text with its controls deleted alone printed `qqqqqq:zzzzzz&#x40cdn.test` here (D16)",
+   "text": "News qqqqqq:zzzzzz&#x\u000040ga://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 184,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156: D16's shape with the control after the entity's first digit; withheld on 4b0110d1 and still withheld (D17)",
+   "text": "News qqqqqq:zzzzzz&#x4\u00000ga://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 185,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156, the mark rule: a control inside the scheme (`h<SOH>ttp`) is the same URL read through the control, so the text as written adds no extra and the host prints as before (R1)",
+   "text": "News h\u0001ttp://cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+   "py": {
+    "shown_text": "x News http://cdn.test HD"
+   },
+   "js": {
+    "shownText": "x News cdn.test HD"
+   }
+  },
+  {
+   "row": 186,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156, the path rule: a `://` after a control inside a URL's path reads as a URL inside the first one's run past what it prints, so it adds no extra and the host prints as before (R2)",
+   "text": "News http://cdn.test/l\nive/qqqqqq/zz://zzzz/1.ts HD",
+   "py": {
+    "shown_text": "x News http://cdn.test HD"
+   },
+   "js": {
+    "shownText": "x News cdn.test HD"
+   }
+  },
+  {
+   "row": 187,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156, the path and withheld rules: a `://` after a control in the host of a URL whose host is withheld adds no extra inside that URL's run, and the sentence's `.` stays (R3)",
+   "text": "News http://cdn.\ttest://live/qqqqqq/zzzzzz/1.ts. HD",
+   "py": {
+    "shown_text": "x News http://[host withheld]. HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld]. HD"
+   }
+  },
+  {
+   "row": 188,
+   "id": "kept",
+   "why": "kept: an ordinary name with a TAB prints as before, the TAB deleted (K1)",
+   "text": "BBC One\tHD",
+   "py": {
+    "shown_text": "x BBC OneHD"
+   },
+   "js": {
+    "shownText": "x BBC OneHD"
+   }
+  },
+  {
+   "row": 189,
+   "id": "kept",
+   "why": "kept: a Japanese title with a C1 control prints as before, the control deleted (K2)",
+   "text": "\u30ce\u30fc\u30c8\u0085\u30cb\u30e5\u30fc\u30b9",
+   "py": {
+    "shown_text": "x \u30ce\u30fc\u30c8\u30cb\u30e5\u30fc\u30b9"
+   },
+   "js": {
+    "shownText": "x \u30ce\u30fc\u30c8\u30cb\u30e5\u30fc\u30b9"
+   }
+  },
+  {
+   "row": 190,
+   "id": "kept",
+   "why": "kept: `AT&<TAB>T` prints as before (K3)",
+   "text": "AT&\tT SportsNet",
+   "py": {
+    "shown_text": "x AT&T SportsNet"
+   },
+   "js": {
+    "shownText": "x AT&T SportsNet"
+   }
+  },
+  {
+   "row": 191,
+   "id": "kept",
+   "why": "kept: a control inside a numeric entity's digits prints as before at the display sinks (the label's rule, J422, is not theirs) (K4)",
+   "text": "Caf&#2\u000033; TV",
+   "py": {
+    "shown_text": "x Caf&#233; TV"
+   },
+   "js": {
+    "shownText": "x Caf&#233; TV"
+   }
+  },
+  {
+   "row": 192,
+   "id": "kept",
+   "why": "kept: K4's shape one digit on (K5)",
+   "text": "Caf&#23\u00013; TV",
+   "py": {
+    "shown_text": "x Caf&#233; TV"
+   },
+   "js": {
+    "shownText": "x Caf&#233; TV"
+   }
+  },
+  {
+   "row": 193,
+   "id": "kept",
+   "why": "kept: the colon entity `&#x3a` ended by a control before a digit prints as before; neither the guide nor the text with its controls deleted reads a credential there (K6)",
+   "text": "News aaaaaa:bbbbbb&#x3a\u00000a://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News aaaaaa:bbbbbb&#cdn.test HD"
+   },
+   "js": {
+    "shownText": "x News aaaaaa:bbbbbb&#cdn.test HD"
+   }
+  },
+  {
+   "row": 194,
+   "id": "kept",
+   "why": "kept: a slash letter beside a control in a Japanese title prints as before (K7)",
+   "text": "TBS\u30ce\u0001\u30c9\u30e9\u30de",
+   "py": {
+    "shown_text": "x TBS\u30ce\u30c9\u30e9\u30de"
+   },
+   "js": {
+    "shownText": "x TBS\u30ce\u30c9\u30e9\u30de"
+   }
+  },
+  {
+   "row": 195,
+   "id": "kept",
+   "why": "kept: a cp1252 C1 apostrophe prints as before, deleted (K8)",
+   "text": "Rock \u0092n Roll",
+   "py": {
+    "shown_text": "x Rock n Roll"
+   },
+   "js": {
+    "shownText": "x Rock n Roll"
+   }
+  },
+  {
+   "row": 196,
+   "id": "kept",
+   "why": "kept, an over-withhold (J427): withheld where the guide prints it, as 4b0110d1 withheld it (K9)",
+   "text": "News aaaaaa:bbbbbb&#x4\u00000ga://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 197,
+   "id": "kept",
+   "why": "kept: prints as before (K10)",
+   "text": "News aaaaaa:bbbbbb&#x3a\u0000ga://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News aaaaaa:bbbbbb&#[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News aaaaaa:bbbbbb&#[host withheld] HD"
+   }
+  },
+  {
+   "row": 198,
+   "id": "kept",
+   "why": "kept: an escape sequence and a trailing CSI print as before, the controls deleted (K11)",
+   "text": "News\u001b[1m HD\u009b",
+   "py": {
+    "shown_text": "x News[1m HD"
+   },
+   "js": {
+    "shownText": "x News[1m HD"
+   }
+  },
+  {
+   "row": 199,
+   "id": "label",
+   "why": "label (J422, J423): a control that ends `&#64`'s digits before a digit is stored `;`, so the stored label reads the at sign the pasted text reads; red on 4b0110d1, which stored `&#640`, one entity, and showed the label whole (L1)",
+   "text": "News qqqqqq:zzzzzz&#64\u00000cdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+    "cleaned_label_shown": "0cdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+    "labelPasteShown": "0cdn.test"
+   }
+  },
+  {
+   "row": 200,
+   "id": "label",
+   "why": "label: L1's shape with a hex entity before `0a://`; red on 4b0110d1, which showed `cdn.test` (L2)",
+   "text": "News qqqqqq:zzzzzz&#x40\u00000a://cdn.test/x HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#x40;0a://cdn.test/x HD",
+    "cleaned_label_shown": "[host withheld]"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#x40;0a://cdn.test/x HD",
+    "labelPasteShown": "[host withheld]"
+   }
+  },
+  {
+   "row": 201,
+   "id": "label",
+   "why": "label: L1's shape with a line feed before `1`; red on 4b0110d1 (L3)",
+   "text": "News qqqqqq:zzzzzz&#64\n1cdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#64;1cdn.test HD",
+    "cleaned_label_shown": "1cdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;1cdn.test HD",
+    "labelPasteShown": "1cdn.test"
+   }
+  },
+  {
+   "row": 202,
+   "id": "label",
+   "why": "label: a hex entity ended by U+0085 before a hex digit; red on 4b0110d1 (L4)",
+   "text": "News qqqqqq:zzzzzz&#x40\u0085Acdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#x40;Acdn.test HD",
+    "cleaned_label_shown": "Acdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#x40;Acdn.test HD",
+    "labelPasteShown": "Acdn.test"
+   }
+  },
+  {
+   "row": 203,
+   "id": "label",
+   "why": "label: a control after an entity's opening alone is deleted, so `&#<ESC>64;` keeps the at sign; a rule that wrote `;` there stored `&#;64;` and showed the credential (L5)",
+   "text": "News qqqqqq:zzzzzz&#\u001b64;cdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#64;cdn.test HD",
+    "cleaned_label_shown": "cdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;cdn.test HD",
+    "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 204,
+   "id": "label",
+   "why": "label: a run of two controls ends the digits once; red on 4b0110d1 (L6)",
+   "text": "News qqqqqq:zzzzzz&#64\u0000\u009b0cdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+    "cleaned_label_shown": "0cdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+    "labelPasteShown": "0cdn.test"
+   }
+  },
+  {
+   "row": 205,
+   "id": "label",
+   "why": "label: a control that ends the text writes nothing (L7)",
+   "text": "Label &#64\u0000",
+   "py": {
+    "cleaned_label": "Label &#64",
+    "cleaned_label_shown": "Label &#64"
+   },
+   "js": {
+    "labelPaste": "Label &#64",
+    "labelPasteShown": "Label &#64"
+   }
+  },
+  {
+   "row": 206,
+   "id": "label",
+   "why": "label: a control before a letter that is no hex digit writes nothing (L8)",
+   "text": "News qqqqqq:zzzzzz&#64\u0000cdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#64cdn.test HD",
+    "cleaned_label_shown": "cdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64cdn.test HD",
+    "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 207,
+   "id": "label",
+   "why": "label: `AT&<TAB>T` is stored `AT&T` (L9)",
+   "text": "AT&\tT SportsNet",
+   "py": {
+    "cleaned_label": "AT&T SportsNet",
+    "cleaned_label_shown": "AT&T SportsNet"
+   },
+   "js": {
+    "labelPaste": "AT&T SportsNet",
+    "labelPasteShown": "AT&T SportsNet"
+   }
+  },
+  {
+   "row": 208,
+   "id": "label",
+   "why": "label: a TAB between two words is deleted (L10)",
+   "text": "BBC\tOne",
+   "py": {
+    "cleaned_label": "BBCOne",
+    "cleaned_label_shown": "BBCOne"
+   },
+   "js": {
+    "labelPaste": "BBCOne",
+    "labelPasteShown": "BBCOne"
+   }
+  },
+  {
+   "row": 209,
+   "id": "label",
+   "why": "label: a control inside an entity's digits is stored `;` (`Caf&#2;33;`), the cost of the rule; red on 4b0110d1, which stored `Caf&#233;` (L11)",
+   "text": "Caf&#2\u000033; TV",
+   "py": {
+    "cleaned_label": "Caf&#2;33; TV",
+    "cleaned_label_shown": "Caf&#2;33; TV"
+   },
+   "js": {
+    "labelPaste": "Caf&#2;33; TV",
+    "labelPasteShown": "Caf&#2;33; TV"
+   }
+  },
+  {
+   "row": 210,
+   "id": "label",
+   "why": "label: the colon entity `&#58` ended by a control before a digit; red on 4b0110d1 (L12)",
+   "text": "News qqqqqq&#58\u00010zzzzzz@cdn.test HD",
+   "py": {
+    "cleaned_label": "News qqqqqq&#58;0zzzzzz@cdn.test HD",
+    "cleaned_label_shown": "cdn.test"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq&#58;0zzzzzz@cdn.test HD",
+    "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 211,
+   "id": "label",
+   "why": "label: a control after `&` alone is deleted (L13)",
+   "text": "News aaaaaa:bbbbbb&\u0000#64cdn.test HD",
+   "py": {
+    "cleaned_label": "News aaaaaa:bbbbbb&#64cdn.test HD",
+    "cleaned_label_shown": "cdn.test"
+   },
+   "js": {
+    "labelPaste": "News aaaaaa:bbbbbb&#64cdn.test HD",
+    "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 212,
+   "id": "label",
+   "why": "label: a control after an entity's digits before a space writes nothing (L14)",
+   "text": "Caf&#233\u0001 TV",
+   "py": {
+    "cleaned_label": "Caf&#233 TV",
+    "cleaned_label_shown": "Caf&#233 TV"
+   },
+   "js": {
+    "labelPaste": "Caf&#233 TV",
+    "labelPasteShown": "Caf&#233 TV"
+   }
+  },
+  {
+   "row": 213,
+   "id": "label",
+   "why": "label: a control before an entity writes nothing (L15)",
+   "text": "R\u0001&#38;B",
+   "py": {
+    "cleaned_label": "R&#38;B",
+    "cleaned_label_shown": "R&#38;B"
+   },
+   "js": {
+    "labelPaste": "R&#38;B",
+    "labelPasteShown": "R&#38;B"
+   }
+  },
+  {
+   "row": 214,
+   "id": "label",
+   "why": "label: a control after `&` before `#233;` is deleted (L16)",
+   "text": "Caf&\u0001#233; TV",
+   "py": {
+    "cleaned_label": "Caf&#233; TV",
+    "cleaned_label_shown": "Caf&#233; TV"
+   },
+   "js": {
+    "labelPaste": "Caf&#233; TV",
+    "labelPasteShown": "Caf&#233; TV"
+   }
+  },
+  {
+   "row": 215,
+   "id": "label",
+   "why": "label: the digit asked after decimal digits is one of the ten ASCII ones (amendment 2); U+0664 is not, in both mirrors (L17)",
+   "text": "Label &#6\u0001\u0664x",
+   "py": {
+    "cleaned_label": "Label &#6\u0664x",
+    "cleaned_label_shown": "Label &#6\u0664x"
+   },
+   "js": {
+    "labelPaste": "Label &#6\u0664x",
+    "labelPasteShown": "Label &#6\u0664x"
+   }
+  },
+  {
+   "row": 216,
+   "id": "label",
+   "why": "label: a control after `&#x` alone is deleted; the label is withheld (L18)",
+   "text": "News qqqqqq:zzzzzz&#x\u000040ga://cdn.test/x HD",
+   "py": {
+    "cleaned_label": "News qqqqqq:zzzzzz&#x40ga://cdn.test/x HD",
+    "cleaned_label_shown": "[host withheld]"
+   },
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#x40ga://cdn.test/x HD",
+    "labelPasteShown": "[host withheld]"
+   }
+  },
+  {
+   "row": 217,
+   "id": "label",
+   "why": "label, the paste only (the model): U+2028 deleted with the controls in one pass, so it ends `&#64`'s digits as a control does; red on 4b0110d1 (LJ1)",
+   "text": "News qqqqqq:zzzzzz&#64\u20280cdn.test HD",
+   "py": {},
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+    "labelPasteShown": "0cdn.test"
+   }
+  },
+  {
+   "row": 218,
+   "id": "label",
+   "why": "label, the paste only: LJ1 with U+2029; red on 4b0110d1 (LJ2)",
+   "text": "News qqqqqq:zzzzzz&#64\u20290cdn.test HD",
+   "py": {},
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;0cdn.test HD",
+    "labelPasteShown": "0cdn.test"
+   }
+  },
+  {
+   "row": 219,
+   "id": "label",
+   "why": "label, the paste only: U+2028 after `&#` alone is deleted (LJ3)",
+   "text": "News qqqqqq:zzzzzz&#\u202864;cdn.test HD",
+   "py": {},
+   "js": {
+    "labelPaste": "News qqqqqq:zzzzzz&#64;cdn.test HD",
+    "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 220,
+   "id": "rule",
+   "why": "rule (J436), the start rule: the text as written and the text with its controls deleted read a URL that starts where the stand-in text's URL starts, the same URL, whose printed form withholds nothing the stand-in's does not (J433's dropped branch), so it adds no extra and the text prints as the guide prints it (`&#580` reads as no delimiter); red on the union without the rule, which printed `&#580[host withheld]`",
+   "text": "News qqqqqq:zzzzzz&#58\u00000a://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News qqqqqq:zzzzzz&#580cdn.test HD"
+   },
+   "js": {
+    "shownText": "x News qqqqqq:zzzzzz&#580cdn.test HD"
+   }
+  },
+  {
+   "row": 221,
+   "id": "rule",
+   "why": "rule (J436), the credential-token rule: the URL the text with its controls deleted reads starts inside that reading's own credential token, so it adds no extra beyond the credential and the token's trailing `.` prints, as the guide prints it; red on the union without the rule, which withheld the `.` (found by a bounded search: none in 200,000 multi-insert texts or the 120,000 superset texts with a control, five in the first 31,717 texts of a generator of URL and credential fragments)",
+   "text": "News qqqqqq:zzzzzz%3Aa://\u0000@cdn.test. HD",
+   "py": {
+    "shown_text": "x News [host withheld]. HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld]. HD"
    }
   }
  ],
@@ -7945,5 +8626,343 @@
     "twin": true
    }
   ]
+ },
+ "deleting": {
+  "about": "D-SINK-156 (2026-12-23, the lead's calls J418 to J438): the pieces the deleting sinks' corpora are built from (tests/deleting_corpora.py, and its twin in tests/Model.test.js), each corpus's count and sha256 (its texts joined by LF, as UTF-16LE), and the entity corpus's outputs per mirror (`pins`: how many equal the guide's reading of the text with its controls deleted, and the sha256 of every output joined by LF, as UTF-8), so that a change that withholds more there is red too. Not in the V4 file: no spec test reads it.",
+  "ctls6": [
+   "\u0001",
+   "\u007f",
+   "\u0085",
+   "\u0000",
+   "\u001f",
+   "\u009b"
+  ],
+  "ctls13": [
+   "\u0000",
+   "\u0001",
+   "\b",
+   "\t",
+   "\n",
+   "\r",
+   "\u001b",
+   "\u001f",
+   "\u007f",
+   "\u0080",
+   "\u0085",
+   "\u009b",
+   "\u009f"
+  ],
+  "next10": [
+   "0",
+   "1",
+   "9",
+   "a",
+   "f",
+   "A",
+   "F",
+   "g",
+   "z",
+   "x"
+  ],
+  "ents30": [
+   "&#64",
+   "&#064",
+   "&#0064",
+   "&#x40",
+   "&#X40",
+   "&#x040",
+   "&#58",
+   "&#058",
+   "&#0058",
+   "&#x3a",
+   "&#X3A",
+   "&#x03A",
+   "&#47",
+   "&#047",
+   "&#0047",
+   "&#x2f",
+   "&#X2F",
+   "&#x02F",
+   "&#65312",
+   "&#xff20",
+   "&#65131",
+   "&#xfe6b",
+   "&#65306",
+   "&#xff1a",
+   "&#65109",
+   "&#xfe55",
+   "&#8758",
+   "&#x2236",
+   "&#10742",
+   "&#x29f6"
+  ],
+  "layouts": [
+   [
+    "at",
+    "News qqqqqq:zzzzzz{E}{c}{n}cdn.test HD"
+   ],
+   [
+    "colon",
+    "News qqqqqq{E}{c}{n}zzzzzz@cdn.test HD"
+   ],
+   [
+    "slash",
+    "News http:&#47;{E}{c}{n}cdn.test/live/qqqqqq/zzzzzz/1.ts HD"
+   ],
+   [
+    "scheme",
+    "News qqqqqq:zzzzzz{E}{c}{n}a://cdn.test/x HD"
+   ]
+  ],
+  "slashes20": [
+   "/",
+   "%2F",
+   "%2f",
+   "&#47;",
+   "&#47",
+   "&#x2F;",
+   "&#x2f",
+   "&#047",
+   "&sol;",
+   "\\/",
+   "\\u002F",
+   "\\u002f",
+   "\u2215",
+   "\uff0f",
+   "\u2044",
+   "\u29f8",
+   "\u30ce",
+   "\u4e3f",
+   "\u29f6",
+   "\u2cc6"
+  ],
+  "join6": {
+   "controls": [
+    "\u0000",
+    "\t",
+    "\u001b",
+    "\u007f",
+    "\u0085",
+    "\u009b"
+   ],
+   "at": [
+    "@",
+    "%40",
+    "&#64;",
+    "&#64",
+    "&#0064;",
+    "&#x40;",
+    "&#x40",
+    "&#X0040",
+    "&#x0000040;",
+    "\\u0040",
+    "&commat;",
+    "&#xFF20;",
+    "&#65312;",
+    "&#xFE6B;",
+    "&#65312",
+    "\uff20",
+    "\ufe6b"
+   ],
+   "colon": [
+    ":",
+    "%3A",
+    "%3a",
+    "&#58;",
+    "&#58",
+    "&#x3a;",
+    "&#x3a",
+    "&#X3A",
+    "\\u003A",
+    "&colon;",
+    "&#xFF1A;",
+    "&#65306;",
+    "&#xFF1A",
+    "&#65306",
+    "\u02d0",
+    "\u02f8",
+    "\u0589",
+    "\u05c3",
+    "\u0703",
+    "\u0704",
+    "\u0903",
+    "\u0a83",
+    "\u16ec",
+    "\u1803",
+    "\u1809",
+    "\u205a",
+    "\u2236",
+    "\u2a74",
+    "\ua4fd",
+    "\ua789",
+    "\ufe13",
+    "\ufe30",
+    "\ufe55",
+    "\uff1a",
+    "\ud807\uddd9"
+   ],
+   "slash": [
+    "/",
+    "%2F",
+    "%2f",
+    "&#47;",
+    "&#47",
+    "&#x2F;",
+    "&#x2f",
+    "\\u002F",
+    "\\/",
+    "&sol;",
+    "&#x2215;",
+    "&#8260;",
+    "&#xFF0F;",
+    "&#x2215",
+    "\u1735",
+    "\u2041",
+    "\u2044",
+    "\u2215",
+    "\u2571",
+    "\u27cb",
+    "\u29f8",
+    "\u2f03",
+    "\u3033",
+    "\u31d3",
+    "\uff0f",
+    "\u29f6",
+    "\u2cc6",
+    "\u2cc7",
+    "\u30ce",
+    "\u4e3f",
+    "\ud834\ude3a"
+   ],
+   "schemeColons": [
+    ":",
+    "%3A",
+    "\uff1a"
+   ],
+   "double": [
+    "\u2afd",
+    "&#x2AFD;",
+    "&#11005;",
+    "\u2afb"
+   ],
+   "hosts": [
+    "cdn.test",
+    "0cdn.test",
+    "a0.test",
+    "0a://cdn.test/x",
+    "Fcdn.test",
+    "9.test"
+   ]
+  },
+  "realistic": {
+   "names": [
+    "BBC One HD",
+    "Sky Sports Main Event",
+    "ESPN 2",
+    "CNN International",
+    "AT&T SportsNet",
+    "R&B Classics",
+    "Rock & Roll Hits",
+    "Caf&#233; TV",
+    "Caf&#233 TV",
+    "M&M's Channel",
+    "Tom & Jerry 24/7",
+    "News 24/7",
+    "Kids: Cartoons",
+    "Movies: Action/Adventure",
+    "UK: BBC News",
+    "US| HBO East",
+    "FR: TF1 FHD",
+    "DE: Das Erste HD",
+    "AR: MBC 1",
+    "Sports;Football",
+    "Sports@Home",
+    "NHK\u306e\u30ce\u30ea\u30ce\u30ea\u97f3\u697d\u796d",
+    "\u30c6\u30ec\u30d3\u6771\u4eac",
+    "\u30ce\u30a2\u30cb\u30e1",
+    "TBS\u30ce\u30c9\u30e9\u30de",
+    "\u4e2d\u56fd\u4e2d\u592e\u7535\u89c6\u53f0 CCTV-1",
+    "\ud55c\uad6d KBS1",
+    "Movies\uff1aSci-Fi",
+    "Kids\uff20Home",
+    "Rock\u2019n\u2019 Roll",
+    "Sports 1 \u2013 Live",
+    "Discovery&#174; Channel",
+    "Fox&amp;Friends",
+    "A&E",
+    "Nat Geo &#38; Friends",
+    "Channel 5+1",
+    "Match of the Day 2023/24",
+    "Live: Premier League 15:00",
+    "Info: www.example.test/help",
+    "Mail: help@example.test",
+    "Q&A Today",
+    "Le Caf\u00e9 des Sports",
+    "Telemundo \u00a1Hola!",
+    "Rai 1 \u2014 Italia"
+   ],
+   "controls": [
+    "\u0000",
+    "\u0001",
+    "\t",
+    "\u0092",
+    "\u0096"
+   ]
+  },
+  "lineSeps": {
+   "ents": 6,
+   "seps": [
+    "\u2028",
+    "\u2029"
+   ],
+   "next": [
+    "0",
+    "a",
+    "g",
+    " "
+   ]
+  },
+  "corpora": {
+   "entity": {
+    "count": 15600,
+    "sha256": "90d991157d17c772fd900ab0dddec1be99ee769b44c99052daf3746e26d4f1d5"
+   },
+   "census": {
+    "count": 75920,
+    "sha256": "f8c3ab959719d80bf878aedb1b18b6d609c61efab9e455abc41a917edec882b3"
+   },
+   "standin": {
+    "count": 6204,
+    "sha256": "1f0fd901e6e594229142308abdcf9cc63cb9f64440cb7051d44e62ba5cd73b61"
+   },
+   "join6": {
+    "count": 17514,
+    "sha256": "faff9de9f78b96447b49f7f6665299be6daf2ae34859748f6f4b5973942a0fe8"
+   },
+   "standin6": {
+    "count": 10920,
+    "sha256": "eed25cb495c11cd1dcea3ab4129433ddcd56831eff4deeb9669c482742b7b5bd"
+   },
+   "realistic": {
+    "count": 3304,
+    "sha256": "bf85a7b51287559bf6d293b9c16427af939844ddb20bfbc5f7c99b159f27d2cf"
+   },
+   "lineSeps": {
+    "count": 192,
+    "sha256": "90432f9e0c3fe226a67a813c23f675cf92cb511d3c9cd53674a49399ff8aa69b"
+   }
+  },
+  "pins": {
+   "entity": {
+    "py": {
+     "guide": 12708,
+     "sha256": "15157d316f2db8a91a5931518eb87df7ebadd20dd3804c328e749df38b51feca"
+    },
+    "js": {
+     "guide": 12708,
+     "sha256": "8ce263af06ae1e77cdb079d2d3e3ba9a11894dd88177c5b6750a15db950f1483"
+    }
+   }
+  }
  }
 }
