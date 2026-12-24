@@ -1405,7 +1405,8 @@ itself unavailable rather than half working.
   (safe to delete; rebuilt on refresh). A 0.1.0 single cache is migrated on
   first start.
   `playlist-status.json`, `epg-status.json` and the helper's replies name a
-  channel as the guide shows it: an address in a name appears as its host,
+  channel as the guide shows it, or withhold a little more where a control
+  character splits an address: an address in a name appears as its host,
   its control characters are removed, and the line and paragraph separators
   and text-direction characters appear as `\uXXXX` escapes (as DEL and the
   C1 controls do wherever else a reply holds them).

@@ -1163,14 +1163,18 @@ entity's digits before a character that would continue them, unless the
 label so written prints a word that the label as given and its plain
 deletion both withhold, where the plain deletion is stored (J453); the
 state readers keep the plain deletion. Nothing changes at parse time, so
-no id, cache or saved value moves. The cost, re-measured after the
-settle (J464): a channel name, title or message holding a control takes
-up to about 11 times as long to show on a dense shape, at most about 370
-ms for 65,536 units of the worst shape in Qt's engine (369 against 100
-ms, a control in a URL's mark; 14.00 against 6.30 us `BBC One<TAB>HD` in
-the helper), and a label pasted with controls inside numeric entities
-about 18 times (3.4 ms at 4,096 units); text with no control costs what
-it did. Open beside it: D-SINK-158, D-SINK-159 (`STATUS.md`).]**
+no id, cache or saved value moves. The cost, re-measured after the settle
+(J464): a channel name, title or message holding a control takes up to
+about 11 times as long to show on a dense shape, at most about 430 ms for
+65,536 units of the worst shape measured in Qt's engine (about 430
+against 130 ms, many short URLs each with a control in its user
+information; 369 against 100 ms, a control in a URL's mark; 14.00 against
+6.30 us `BBC One<TAB>HD` in the helper), and a label pasted with controls
+inside numeric entities at most about 100 ms at the clipboard's cap of
+8,192 units, once per paste, against under 0.5 ms before (J473, J474: the
+settle's 370 ms left out J455's many-URL shape, and its about 18 times
+held only where no `;` is written); text with no control costs what it
+did. Open beside it: D-SINK-158, D-SINK-159 (`STATUS.md`).]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is

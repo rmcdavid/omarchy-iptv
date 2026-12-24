@@ -53422,7 +53422,10 @@ Qt's engine (V4, under gdb), ms at 1,024 / 4,096 / 16,384 / 65,536:
   judge's "two to three times", which K5 showed false. [2026-12-24, J464:
   re-measured after the settle's J451 to J453, up to about 11 times and
   at most about 370 ms, and a label paste about 18 times, 3.4 ms at 4,096
-  units ("The review and its settle", its cost table).]
+  units ("The review and its settle", its cost table). [2026-12-24, J473
+  and J474: at most about 430 ms, J455's many-URL shape, and a label
+  paste at most about 100 ms at the clipboard's cap; "The verify and the
+  lead's settle".]]
 - **Where it is paid.** Only on a text that holds a control: the fast
   path is unchanged (0.61 -> 0.62 us). `Model.typedText` is unchanged, so
   typing costs what it did.
@@ -53744,7 +53747,13 @@ The verifiers' missed notes:
   where the text with its controls deleted prints `http://` before the
   marker, so the sink withholds the `h` too and prints no scheme
   (withholding more). The only token newly printed is the scheme (J451)
-  or the marker (J452).
+  or the marker (J452). [2026-12-24, J475: J451's narrowed widening
+  applies to every URL of the text as written, not only to J433's kept
+  extras, so a TAB or LF in a URL's user information now keeps the
+  sentence punctuation after the withheld host as well, the guide's exact
+  form: 9,660 of the verify's 291,400 texts in each mirror, every one
+  changed from 8864f6b6, every oracle 0. The corpora above held no host
+  with user information.]
 - **Rows** (free-text-fold.json 229 -> 235): 230 to 232 (`D-SINK-160`,
   J451): `Failed to open http://<U+0001>qqqqqq.test. Retry`,
   `See (http://<U+0085>qqqqqq.test/x) now` and
@@ -54006,7 +54015,12 @@ Shapes, repeated to the length: K5a `u:p%<NUL>40h `, WT
   worst shape in Qt's engine (K5c, 369 and 371); a label paste about 18
   times (17.9 at 4,096 units, 18.3 at 8,192), 3.4 ms at 4,096 units and
   6.8 at the clipboard's cap. J464's "about 13" came from a base timed
-  below the timer's resolution.
+  below the timer's resolution. [2026-12-24, J473 and J474: two of these
+  are corrected. The worst display shape measured is J455's many URLs,
+  about 430 ms at 65,536 units (401 to 420 in J455's runs), and the
+  label paste's 18 times holds only where J453 writes no `;`; its own
+  shapes cost at most about 100 ms at the clipboard's cap (J453's cost
+  table above). "The verify and the lead's settle".]
 
 #### The records (the settle's fourth part)
 
@@ -54069,7 +54083,9 @@ Shapes, repeated to the length: K5a `u:p%<NUL>40h `, WT
    (J427, J442) make "or more". It was so before J451 to J453, which only
    narrowed the difference, so this settle leaves it (the brief limits a
    README edit to what J451 to J453 changed); the lead may want "or a
-   little more" there at the next cut.
+   little more" there at the next cut. [2026-12-24, J477: changed now, to
+   "or withhold a little more where a control character splits an
+   address".]
 8. **docs/QA-RESULTS.md is the only record of the review's ids** RU1 to
    RD7; they are not board ids and the defect ledger does not read them.
 
@@ -54090,3 +54106,24 @@ Shapes, repeated to the length: K5a `u:p%<NUL>40h `, WT
   the private-id scan (0) before every commit; the full gate on the final
   tree, run after this section was committed (its rc and counts are in
   the lane's return to the lead).
+
+#### The verify and the lead's settle (J473 to J477, 2026-12-24)
+
+The settle's verify (one read-only agent, journal 7 -> 7) met J451 to J463
+and J465 to J472 on 88b01adc, J464 in part, and found four slips in the
+records, no defect in code:
+
+| Finding | Grade | What it found | Settle |
+|---|---|---|---|
+| V1 | P4 | The label paste's "about 18 times, 3.4 ms at 4,096 units" holds only for `&#<NUL>6`, where J453 writes no `;`. J453's own shapes, J422's join and an entity in front of a scheme, cost hundreds of times more than on 4b0110d1: V4 under gdb, best of 3, `&#64<NUL>0 ` 0.134 -> 44.75 ms at 4,096 units and 0.260 -> 79.0 at 8,192; `&#x4<NUL>0://f/q ` 0.098 -> 51.5 and 0.188 -> 101.0, as J453's cost table already showed | J473: the records say at most about 100 ms at the clipboard's cap of 8,192 units, once per paste, against under 0.5 ms before; the rule stays (open question 4's choice: linear and bounded by the cap) |
+| V2 | nit | "At most about 370 ms ... of the worst shape" left out J455's many-URL shape (`a://b<TAB>c@d `), 427 and 421 ms at 65,536 units on the head under gdb, 133 on 4b0110d1 | J474: about 430 ms, of the worst shape measured |
+| V3 | nit | J451's narrowed widening applies to every URL of the text as written: a TAB or LF in a URL's user information now prints the guide's exact form, punctuation kept (9,660 of 291,400 per mirror, all changed from 8864f6b6, every oracle 0); no record named the class | J475: named in "What changed" above and on D-SINK-156's row; the scope is kept, since every such output is the guide's |
+| V4 | nit | The lead's calls file still said "pre-existing on 0.22.1" in J433 and J434 | J476: a dated correction there pointing to J461 |
+
+And the records part's open question 7 is taken: README's "Files it
+writes" says the replies and status files name a channel as the guide shows
+it, or withhold a little more where a control character splits an address
+(J477). CLAUDE.md's rule 5 sentence, STATUS's D-SINK-156 row and decisions
+log and ARCHITECTURE's section 6 bracket carry J473 and J474. Nothing in
+code changed, so the mutant table and every sweep above stand; the gate was
+re-run on the tree with these records.

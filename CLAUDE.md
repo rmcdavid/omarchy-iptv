@@ -1709,10 +1709,12 @@ requests and raise the batch.
      readers keep the plain deletion (D-SINK-156, D-SINK-160 and D-SINK-161,
      on dev, unreleased; D-SINK-158 and D-SINK-159 open; the corpora it was
      measured on are in docs/QA-RESULTS.md, "The D-SINK-156 round"). It costs
-     up to about 11 times on a dense shape of controls, at most about 370 ms
-     for 65,536 units of the worst shape in Qt's engine, and a label paste
-     about 18 times (3.4 ms at 4,096 units); text with no control costs what
-     it did. A `t:` id's credential test asks the id as written
+     up to about 11 times on a dense shape of controls, at most about 430 ms
+     for 65,536 units of the worst shape measured in Qt's engine, and a label
+     pasted with controls inside numeric entities at most about 100 ms at the
+     clipboard's cap of 8,192 units, once per paste, against under 0.5 ms
+     before; text with no control costs what it did. A `t:` id's credential
+     test asks the id as written
      and as the fold writes it, and both state readers delete what it
      refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
      recommendation); a later change to the fold that moves the
