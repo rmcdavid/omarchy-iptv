@@ -2886,7 +2886,7 @@
   {
    "row": 183,
    "id": "D-SINK-156",
-   "why": "D-SINK-156: withheld on 4b0110d1 and still withheld: a rule that read the text with its controls deleted alone printed `qqqqqq:zzzzzz&#x40cdn.test` here (D16)",
+   "why": "D-SINK-156: withheld on 4b0110d1 and still withheld: a rule that read the text as written there (B's display rule, as the guide reads it) printed `qqqqqq:zzzzzz&#x40cdn.test` here, where the text with its controls deleted withholds it (D16; J457)",
    "text": "News qqqqqq:zzzzzz&#x\u000040ga://cdn.test/x HD",
    "py": {
     "shown_text": "x News [host withheld] HD"
@@ -3645,6 +3645,18 @@
    "js": {
     "labelPaste": "News http:&#47;&#47;cdn.test&#47;live&#4;7;qqqqqq&#47;zzzzzz&#47;1.ts HD",
     "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 243,
+   "id": "mechanism",
+   "why": "J456 (D-SINK-161, J434's clip): a span mapped from the text as written that ends in its trailing controls, past the stand-in text's end, is clipped to that end: the sink prints `[redacted]` in the helper and `[url]` in the model, as 4b0110d1 did, and nothing the guide, its own printed text or the text with its controls deleted withholds; red in both mirrors on a copy without the clip, which printed `[host withheld]`",
+   "text": "a:///x\t//a://\u0001\t",
+   "py": {
+    "shown_text": "x [redacted]"
+   },
+   "js": {
+    "shownText": "x [url]"
    }
   }
  ],

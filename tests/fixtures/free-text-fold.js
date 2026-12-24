@@ -1914,6 +1914,13 @@ var ROWS = [
    "labelPaste": "News http:&#47;&#47;cdn.test&#47;live&#4;7;qqqqqq&#47;zzzzzz&#47;1.ts HD",
    "labelPasteShown": "cdn.test"
   }
+ },
+ {
+  "row": 243,
+  "text": "a:///x\t//a://\u0001\t",
+  "js": {
+   "shownText": "x [url]"
+  }
  }
 ]
 
