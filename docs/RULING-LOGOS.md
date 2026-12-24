@@ -119,6 +119,16 @@ made to hosts neither we nor the user chose — the playlist author did.
 Rule 6 is the part this ruling adds to the plan rather than merely approving.
 It is implemented as `omarchy-iptv logos --survey`, which reads the cache and
 contacts nothing.
+[2026-12-24, D-LOGO-28 (the lead's calls J700 to J724 under the owner's
+standing authority of 2026-11-09): the dialog itself now asks that verb --
+`logos --top 1`, through the service's `logoSurveyProc` -- where it had
+computed the count in the shell from the model's mirror, on the main
+thread. Until the helper has answered for the list that is current, the
+dialog says it is counting and `Turn on` does nothing; if it cannot
+answer -- no channel list yet, damaged files, an unreadable reply, 30 s
+without one -- the dialog closes and logos stay off. With no source at all
+the dialog still shows the empty survey and takes `Turn on` (D-LOGO-33,
+open), and the settings route turns logos on with no count, as before.]
 
 ## Built so far (2026-09-23)
 

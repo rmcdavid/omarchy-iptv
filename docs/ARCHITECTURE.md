@@ -3341,6 +3341,55 @@ which needs the dev harness and is UNVERIFIED. A transient the lane
 recorded rather than hid: between a switch and the new playlist loading, a
 fetch still running for the OLD directory flushes names tagged for it, blank
 in every slot but counted by `ipc status`.
+**The consent's count (D-LOGO-28, 2026-12-24; the lead's calls J700 to J724
+under the owner's standing authority of 2026-11-09).** The number the logo
+consent dialog shows is not computed in the shell. Until this round the
+dialog's message ran `Model.logoSurvey` over every channel at each
+evaluation, the source validator included, on the main thread (about half a
+second at 10,000 logos, seconds over long distinct hosts; docs/QA-RESULTS.md,
+"D-LOGO-28: the consent count off the main thread (2026-12-24)"). Now
+`Service.requestLogoSurvey`, which the guide calls when the dialog opens,
+runs the helper's `logos --top 1` for the active source's cache folder in
+a slot of its own, `logoSurveyProc`, through `Service.runHelper`
+(`Model.logoSurveyArgv`; the folder travels in the environment like every
+private value). The answer is a consent object the service holds,
+`{ state, dir, survey, code, part }`: `none` while nobody asks, `pending`
+from the turn of the ask, `ready` with the counts and the ONE busiest host,
+or `failed` with a code. Six rules, each held by a node check that is red
+without it:
+(1) the tag is the folder the survey was STARTED for, never the one current
+when the reply lands (the logo set's rule above), and
+`Model.logoConsentReady` compares it with the current folder at every
+reading -- in the guide's message and in `Service.confirmLogoConsent`,
+which is the only way the dialog writes the setting (`setShowLogos` is
+unchanged, and asks nothing);
+(2) a reply is read as a survey only at exit 0, and `no_cache` or the
+stub's `helper_damaged` only at exit 1; any other pair, a reply over
+`Model.LOGO_SURVEY_REPLY_MAX` (65,536 bytes, refused before it is parsed),
+counts that do not agree with each other, and a busiest host that
+`logoAuthorityHost` does not read back as itself are all `failed`
+(`Model.logoConsentFromReply`), and the one journal line a failure leaves
+is fixed words, the code and the exit number;
+(3) one helper at a time: an ask while a survey is in flight stops it
+(SIGTERM, sent only while the Process runs), leaves its reply unread and
+starts the wanted one from a 50 ms Timer after its exit, never from inside
+the exit handler; a channel list that lands (`applyChannels`) and a source
+switch under the open dialog are such asks;
+(4) "in flight" is a flag the service owns (`logoSurveyInFlight`), set
+where `runHelper` is called and cleared only at the top of the exit handler
+and in the give-up path, because the Process's own `running` is recorded
+as falling before the exit handler runs (F-RWD-23; not seen on the
+installed host, D-HOST-26);
+(5) the bound is `Model.LOGO_SURVEY_WATCHDOG_MS`, 30 s, per ASK: every ask
+arms all of it, and at the bound the service sends SIGTERM and answers
+`failed` in that turn, the late exit left unread;
+(6) with no source at all there is no folder to ask about, and the answer
+is the empty survey at once, without the helper (D-LOGO-33, open).
+`--top N` cuts the reply's host list and scheme map to the N busiest and
+leaves every count whole, so the shell collects a few hundred bytes where
+the full survey of 10,000 distinct hosts is hundreds of kilobytes to
+megabytes. `Model.logoSurvey` and `Service.logoSurvey()` stay, as the
+shared fixture's JavaScript mirror and for a guide of an older build.
 **The gate observes both sinks (harness lane, lane commit e3ffdab).**
 `scripts/dev-harness/logo-scenario.sh check-tree` runs the shipping helper
 as a subprocess over a loopback https provider and the row slot's `Image`

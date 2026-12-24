@@ -1610,7 +1610,11 @@ silent on screen is the stated cost.
 **The logo toggle on a failed disk (round 5, R16).** `g` and the consent's
 confirm behave as they always do -- `Logos on` / `Logos off` in the footer,
 no sentence about the save -- because that write carries no source and
-raises nothing on this channel. What changed is beneath the screen: while a
+raises nothing on this channel. [2026-12-24, D-LOGO-28: the confirm is
+taken once the dialog shows its count, which the helper now reads from the
+cached list (docs/UX.md, the copy table's consent rows); on this failed
+disk the list is cached and the count arrives as anywhere, observed by
+key-scenario L1 and L2 after the wait the scenario now makes.] What changed is beneath the screen: while a
 state write is parked, in flight or failed -- and, since round 6, in the
 first moments of a shell start before the plugin has read its own state --
 the toggle writes the logo setting ALONE and leaves the entry's source keys

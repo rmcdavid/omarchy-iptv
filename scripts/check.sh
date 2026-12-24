@@ -445,6 +445,9 @@ fail=0
 # URLs, red on the hidden filter's revert by at least 2,168 ms in 5 of 5)
 # and added no function (docs/QA-RESULTS.md, "The review and its settle
 # (2026-12-24)"). The settled tree's count is in the gate's run.
+# 124 stays on 2026-12-24 (D-LOGO-28, the lead's call J717): the round's
+# timing in Qt's engine is a measurement in the records, not a gate check,
+# so it adds no function here.
 QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # 2074 -> 2075 on 2026-10-12: ab545f4's frozen-CHNO_NONE check arrived from
 # dev without its floor.
@@ -1301,7 +1304,16 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # label rule ungated, rows 203, 211 and 219, and with J453 off, rows 236
 # to 238) (docs/QA-RESULTS.md, "The review and its settle (2026-12-24)").
 # 4679 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4679}
+# 4679 -> 4727 on 2026-12-24 (D-LOGO-28, the lead's calls J700 to J724),
+# re-levelled to the count on the tree: the 48 checks between
+# `// BEGIN D-LOGO-28` and `// END D-LOGO-28` -- the model's reading of
+# the helper's survey reply (12), the real verb's stdout handed to it (3,
+# J712), the service's slot in the harness (20) and the guide's own text
+# compiled (13). All 48 red on df8864be with the new harness; 67 of 70
+# one-decision mutants red and three equivalent, each named
+# (docs/QA-RESULTS.md, "D-LOGO-28: the consent count off the main thread
+# (2026-12-24)"). 4727 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4727}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2329,7 +2341,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4679}
 # (2026-12-24)"). The settled tree's count is in the gate's run.
 # 3690 on 2026-12-24 (the lead's call J478, F-EPG-24): the census grader
 # reads a figure as a whole number, one new test method.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3690}
+# 3690 -> 3700 on 2026-12-24 (D-LOGO-28, the lead's call J701),
+# re-levelled to the count on the tree: test_logos's LogoSurveyTopTest
+# (nine) and test_reply_bounds's LogoSurveyReplyBoundTest (one), for the
+# survey's `--top N`; on df8864be the six of the nine that pass the flag
+# and the bound's one are errors, and six one-decision mutants of the cut
+# are red (docs/QA-RESULTS.md, "D-LOGO-28: the consent count off the main
+# thread (2026-12-24)"). 3700 tests by the loader's count; the gate's run
+# is in the lane's return.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3700}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
