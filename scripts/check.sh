@@ -2274,7 +2274,7 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4668}
 # (docs/QA-RESULTS.md, "The review of the D-SINK-149 round, settled
 # (2026-12-23)"). 3672 tests by the loader's count; the gate's run is in
 # the lane's return.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3672}
+PY_TESTS_MIN=${PY_TESTS_MIN:-3680}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

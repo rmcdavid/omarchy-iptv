@@ -1,0 +1,147 @@
+{
+ "comment": "D-DOC-41's installed half: every line a living document cites in hyprland's type stubs, Quickshell's and Qt's qmltypes or Qt's headers (tests/test_package_citations.py says how this is read). A `path` entry pins the first and last cited line on the installed file; a `readOn` entry names the version an older sentence read, which its paragraph must name. Measured 2026-12-24 on the versions below by the daily run (the lead's call J500 under the owner's standing authority of 2026-11-09).",
+ "measuredOn": {
+  "hyprland": "0.57.2-12.1",
+  "quickshell": "0.3.2.r7.g2b4501a-15",
+  "qt6-base": "6.12.1-1",
+  "qt6-declarative": "6.12.1-1"
+ },
+ "excluded": {
+  "tests/fixtures/package-citations.json": "this manifest",
+  "tests/test_package_citations.py": "the check itself"
+ },
+ "citations": [
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "/usr/include/qt6/QtGui/6.11.2/QtGui/private/qspiaccessiblebridge_p.h:37",
+   "count": 1,
+   "readOn": "6.11.2"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "/usr/include/qt6/QtGui/qtgui-config.h:4",
+   "count": 1,
+   "path": "/usr/include/qt6/QtGui/qtgui-config.h",
+   "first": "^#define QT_FEATURE_accessibility_atspi_bridge 1$"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": ":108",
+   "context": "QT_FEATURE_accessibility 1",
+   "count": 1,
+   "path": "/usr/include/qt6/QtGui/qtgui-config.h",
+   "first": "^#define QT_FEATURE_accessibility 1$"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "qspiaccessiblebridge_p.h:56",
+   "count": 1,
+   "readOn": "6.11.2"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": ":60",
+   "context": "updateStatus",
+   "count": 1,
+   "readOn": "6.11.2"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "qquickaccessibleattached_p.h:91-96",
+   "count": 2,
+   "readOn": "6.11.2"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "qquickaccessibleattached_p.h:244",
+   "count": 1,
+   "readOn": "6.11.2"
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": "/usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes:134",
+   "count": 1,
+   "path": "/usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes",
+   "first": "name: \"PanelWindowInterface\""
+  },
+  {
+   "doc": "docs/ACCESSIBILITY-INVESTIGATION.md",
+   "cite": ":38-47",
+   "context": "FloatingWindowInterface",
+   "count": 1,
+   "path": "/usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes",
+   "first": "file: \"floatingwindow\\.hpp\"",
+   "last": "name: \"title\""
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "quickshell-core.qmltypes:898",
+   "count": 1,
+   "path": "/usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes",
+   "first": "name: \"processId\""
+  },
+  {
+   "doc": "docs/ARCHITECTURE-PLAYER.md",
+   "cite": "quickshell-io.qmltypes:197-239",
+   "count": 1,
+   "path": "/usr/lib/qt6/qml/Quickshell/Io/quickshell-io.qmltypes",
+   "first": "name: \"Socket\"",
+   "last": "Method \\{ name: \"flush\""
+  },
+  {
+   "doc": "docs/ARCHITECTURE-SOURCES.md",
+   "cite": "quickshell-core.qmltypes:998-1002",
+   "count": 1,
+   "path": "/usr/lib/qt6/qml/Quickshell/quickshell-core.qmltypes",
+   "first": "name: \"clipboardText\"",
+   "last": "notify: \"clipboardTextChanged\""
+  },
+  {
+   "doc": "docs/M2-05-PICTURE-IN-PICTURE.md",
+   "cite": "/usr/share/hypr/stubs/hl.meta.lua:668-672",
+   "count": 1,
+   "path": "/usr/share/hypr/stubs/hl.meta.lua",
+   "first": "^---@class HL\\.WindowRuleSpec$",
+   "last": "^local __HL_WindowRuleSpec = \\{\\}$"
+  },
+  {
+   "doc": "docs/OMARCHY-PLUGIN-CONTRACT.md",
+   "cite": "/usr/lib/qt6/qml/Quickshell/Io/quickshell-io.qmltypes:470",
+   "count": 1,
+   "path": "/usr/lib/qt6/qml/Quickshell/Io/quickshell-io.qmltypes",
+   "first": "name: \"saveFailed\""
+  },
+  {
+   "doc": "model/pip.mjs",
+   "cite": "/usr/share/hypr/stubs/hl.meta.lua:1002-1024",
+   "count": 1,
+   "path": "/usr/share/hypr/stubs/hl.meta.lua",
+   "first": "^---@class HL\\.DspWindowNamespace$",
+   "last": "^local __HL_DspWindowNamespace = \\{\\}$"
+  },
+  {
+   "doc": "model/pip.mjs",
+   "cite": ":963-985",
+   "count": 1,
+   "path": "/usr/share/hypr/stubs/hl.meta.lua",
+   "first": "^---@class HL\\.DspNamespace$",
+   "last": "^local __HL_DspNamespace = \\{\\}$"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": "/usr/share/hypr/stubs/hl.meta.lua:1002-1024",
+   "count": 1,
+   "path": "/usr/share/hypr/stubs/hl.meta.lua",
+   "first": "^---@class HL\\.DspWindowNamespace$",
+   "last": "^local __HL_DspWindowNamespace = \\{\\}$"
+  },
+  {
+   "doc": "tests/Model.test.js",
+   "cite": ":963-985",
+   "count": 1,
+   "path": "/usr/share/hypr/stubs/hl.meta.lua",
+   "first": "^---@class HL\\.DspNamespace$",
+   "last": "^local __HL_DspNamespace = \\{\\}$"
+  }
+ ]
+}

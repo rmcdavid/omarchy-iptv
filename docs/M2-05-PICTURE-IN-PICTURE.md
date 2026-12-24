@@ -636,7 +636,7 @@ o.window("omarchy-iptv", { tag = "-default-opacity" })
 uses a two-element table (`apps/pip.lua:6` `size = { 600, 338 }`,
 `apps/webcam-overlay.lua:4`, `apps/system.lua:4` and `:28`) - and the installed
 type stub cannot catch it (`HL.WindowRuleSpec` at
-`/usr/share/hypr/stubs/hl.meta.lua:597-601` declares only `enabled`, `match` and
+`/usr/share/hypr/stubs/hl.meta.lua:668-672` declares only `enabled`, `match` and
 `name`). The bare-string first argument **is** correct: the last function in
 `/usr/share/omarchy/default/hypr/helpers.lua` maps a string match onto
 `rules.match.class`. Replacement:
