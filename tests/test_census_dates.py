@@ -33,28 +33,24 @@ import service_files  # noqa: E402  the service as the files Service.qml declare
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The figures: the frozen list (1,453 rows, 2026-10-03), the live list of
-# 2026-10-06 (1,450) and the configured list the logo and browse comments
-# were measured on (1,462), each a count over a provider list that drifts.
-CENSUS = ("1,453", "1,450", "1,462")
+# 2026-10-06 (1,450), the configured list the logo and browse comments
+# were measured on (1,462) and the list the logo fetch was written against
+# (1,445, 2026-09-23; the lead's call J478), each a count over a provider
+# list that drifts.
+CENSUS = ("1,453", "1,450", "1,462", "1,445")
+# A figure is a whole number: not the tail of a larger one (`131,445 bytes`
+# holds `1,445`) nor the head of one. J478, with 1,445's sites.
+FIGURE = re.compile(r"(?<![0-9,])(?:" + "|".join(re.escape(f) for f in CENSUS) + r")(?![0-9]|,[0-9])")
 DATE = re.compile(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}")
 COMMENT = re.compile(r"^\s*(#|//)")
 
 # Blocks known undated, outside the files lane H could write on 2026-10-24
 # (F-EPG-24): path -> a phrase of the block's first line. Date the block and
-# delete the entry together; a stale entry fails below.
-OPEN = {
-    ("bin/helper/04-epg.py", "of the address the row opens. Worth 185 of the 1,453"),
-    ("bin/helper/04-epg.py", "the installed 1,453 channels are covered by a guide under the"),
-    ("bin/helper/04-epg.py", "than an argument. On the installed 1,453-channel list this map holds 719"),
-    ("bin/helper/04-epg.py", "contributes three. On the owner's 1,453 rows it reports 301 over 70"),
-    # One of the three "until M4-01" sites the round's refuter read as
-    # historical: it states the pre-M4-01 figure (0 of 1,453) and carries
-    # no date, so the block rule reads it as undated. The other two
-    # (model/view.mjs, Guide.qml) and the three 1,462 sites were dated on
-    # 2026-12-23 (the lead's call J400); this one and the four above wait
-    # for the lead's D-SINK-149 round, which holds their files.
-    ("model/privacy.mjs", "F-SINK-10. Provider-controlled text on its way to a guide-text or"),
-}
+# delete the entry together; a stale entry fails below. Empty since
+# 2026-12-24: the last five (four in bin/helper/04-epg.py and the F-SINK-10
+# block of model/privacy.mjs) were dated by the lead's call J478, after the
+# five of 2026-12-23 (J400). A new undated census figure is red, not listed.
+OPEN = set()
 
 
 def shipped_sources():
@@ -77,7 +73,7 @@ def census_blocks(text):
     seen = set()
     blocks = []
     for index, line in enumerate(lines):
-        if not any(figure in line for figure in CENSUS):
+        if not FIGURE.search(line):
             continue
         marker = COMMENT.match(line)
         if marker:
@@ -180,6 +176,16 @@ class CensusDateTest(unittest.TestCase):
         self.assertEqual(undated_blocks(dated), [])
         mixed = "// a block\n// over 1,462 rows\n# not the same marker, dated 2026-10-20\n"
         self.assertEqual([l for l, _ in undated_blocks(mixed)], [1])
+
+    def test_a_figure_is_a_whole_number(self):
+        # J478: `1,445` is a census figure, and `131,445 bytes` (a logo's
+        # size in 05-ipc-logos.py) holds it as a substring; a figure is read
+        # as a whole number, so only the list's own count is graded.
+        self.assertEqual([l for l, _ in census_blocks("# a 1,445-channel list\n")], [1])
+        self.assertEqual([l for l, _ in census_blocks("# (1,445 requests)\n")], [1])
+        self.assertEqual(census_blocks("# a file of 131,445 bytes\n"), [])
+        self.assertEqual(census_blocks("# 1,445,000 bytes\n"), [])
+        self.assertEqual(census_blocks("# 21,453 rows\n"), [])
 
 
 if __name__ == "__main__":

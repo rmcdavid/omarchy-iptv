@@ -2096,10 +2096,11 @@ function scrubUrls(text) {
 // from an XMLTV programme title and an M3U channel name, both written by the
 // provider. Until M4-01 the matcher matched 0 of 1,453 channels on the
 // owner's install, so the row's now/next title was empty on every row and the
-// gap was theoretical; M4-01 made it 227 channels of provider-written titles.
-// Redacting in the composers (rowDetail, rowAccessibleName, formatEpgLine)
-// AND at the epgFields boundary that feeds them means a caller that hands a
-// raw title in is still safe, which a fix at one caller does not give.
+// gap was theoretical; M4-01 made it 227 channels of provider-written titles
+// (both counted on 2026-10-03, when this was written). Redacting in the
+// composers (rowDetail, rowAccessibleName, formatEpgLine) AND at the
+// epgFields boundary that feeds them means a caller that hands a raw title in
+// is still safe, which a fix at one caller does not give.
 function sinkText(value) {
   var s = str(value)
   return redactionMayChange(s) ? redactUrls(s) : s

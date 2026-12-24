@@ -4297,9 +4297,9 @@ Item {
 
   // D-LOGO-3. Turning it ON starts a fetch; turning it OFF must STOP the one
   // already running, or the switch the user just threw goes on contacting
-  // third parties for as long as the fetch takes -- which on a 1,445-channel
-  // list is minutes. The `have` set is cleared in the same turn so the rows
-  // blank immediately rather than after the process dies.
+  // third parties for as long as the fetch takes -- which on the 1,445-channel
+  // list of 2026-09-23 took minutes. The `have` set is cleared in the same
+  // turn so the rows blank immediately rather than after the process dies.
   onShowLogosChanged: {
     if (root.showLogos) {
       root.fetchLogos()

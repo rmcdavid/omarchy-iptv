@@ -2327,7 +2327,9 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4679}
 # J472): the settle changed tests and added no test method (the loader
 # counts 3,689) (docs/QA-RESULTS.md, "The review and its settle
 # (2026-12-24)"). The settled tree's count is in the gate's run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3689}
+# 3690 on 2026-12-24 (the lead's call J478, F-EPG-24): the census grader
+# reads a figure as a whole number, one new test method.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3690}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

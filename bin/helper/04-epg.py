@@ -295,8 +295,8 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
                id IS one of those runs is streamed by that row: the join is
                an exact equality between a whole guide id and a whole token
                of the address the row opens. Worth 185 of the 1,453
-               installed channels -- a STREAM-field census, see
-               EPG_MATCH_ADDR -- 40 of them reached by nothing else
+               installed channels on 2026-10-04 -- a STREAM-field census,
+               see EPG_MATCH_ADDR -- 40 of them reached by nothing else
                (F-EPG-11).
 
                The LOGO url is deliberately not indexed. It reaches 8 more
@@ -318,9 +318,9 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
                tvg-id="Name.us@SD" where a guide may declare id="Name.us",
                and the reverse happens too, so every playlist id contributes
                its base whether or not it carries a suffix. Worth, as
-               measured for D-EPG-2 across the published guide index: 735 of
-               the installed 1,453 channels are covered by a guide under the
-               bare id against 582 under channel@feed.
+               measured for D-EPG-2 across the published guide index on
+               2026-10-02: 735 of the installed 1,453 channels were covered by
+               a guide under the bare id against 582 under channel@feed.
       "name"   the normalised channel name, and ONLY when that name belongs
                to exactly one playlist tvg-id. Precision is the acceptance
                criterion: a programme on the wrong channel is worse than a
@@ -339,10 +339,10 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
     MAX_CHANNELS * EPG_ADDR_MAX_TOKENS = 800,000 entries, and the cost is
     linear in address BYTES rather than in rows -- which is why that cap
     exists and why its comment carries the measurement at the caps rather
-    than an argument. On the installed 1,453-channel list this map holds 719
-    tokens; at the caps, 800,000 of them, about 7.5 s and a 178.8 MiB traced
-    peak (about 12 s and 379.4 MiB without the cap, about 1.5 s and 20.0 MiB
-    before ADDR existed).
+    than an argument. On the installed 1,453-channel list this map held 719
+    tokens on 2026-10-04; at the caps, 800,000 of them, about 7.5 s and a
+    178.8 MiB traced peak (about 12 s and 379.4 MiB without the cap, about
+    1.5 s and 20.0 MiB before ADDR existed).
     """
     if not isinstance(channels_doc, dict) or not isinstance(channels_doc.get("channels"), list):
         return None, 0
@@ -461,14 +461,14 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
         # `addrDroppedPlaylist` counts ambiguous token-CLAIMS. It is NOT the
         # row count its neighbour `nameDroppedPlaylist` is, and it is not
         # bounded by `channelTotal`: a row naming three ambiguous tokens
-        # contributes three. On the owner's 1,453 rows it reports 301 over 70
-        # ambiguous tokens spanning 281 distinct rows. The round that added it
-        # described it as a row count in a test docstring and in the comment
-        # above the loop; both were wrong and both are corrected. Counting
-        # distinct rows EXACTLY would need either a row set per token or a
-        # second scan of every address, and the per-address cost is the thing
-        # EPG_ADDR_MAX_TOKENS exists to bound, so the number stays what it is
-        # and says so here.
+        # contributes three. On the owner's 1,453 rows it reported 301 over 70
+        # ambiguous tokens spanning 281 distinct rows on 2026-10-04. The round
+        # that added it described it as a row count in a test docstring and in
+        # the comment above the loop; both were wrong and both are corrected.
+        # Counting distinct rows EXACTLY would need either a row set per token
+        # or a second scan of every address, and the per-address cost is the
+        # thing EPG_ADDR_MAX_TOKENS exists to bound, so the number stays what
+        # it is and says so here.
         "addrIndexed": len(addrs),
         "addrDroppedPlaylist": addr_dropped,
         # The country-qualifier-stripped name key of each row, for the ADDR

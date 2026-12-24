@@ -530,9 +530,10 @@ def fetch_logo_run(channels: list[Any], logo_dir: str, timeout: float) -> dict[s
             # Already on disk: no request. Without this the shell re-downloaded
             # every logo on every start, because the service runs a fetch whenever
             # the channel cache loads -- 1,445 requests to sixty-three third
-            # parties per launch, which is precisely the disclosure the ruling
-            # exists to bound. The file name is a pure function of the URL, so
-            # "have we got this one" is a stat and not a lookup.
+            # parties per launch on the list of 2026-09-23, which is precisely
+            # the disclosure the ruling exists to bound. The file name is a pure
+            # function of the URL, so "have we got this one" is a stat and not a
+            # lookup.
             name = logo_filename(url)
             path = os.path.join(logo_dir, name)
             if os.path.exists(path):
