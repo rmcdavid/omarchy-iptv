@@ -36,7 +36,9 @@ the deleting sinks (shown_text) to what the text as written and the text
 with its controls deleted read, and a label's input (cleaned_label, and
 label_sink_text of what `sources add` stores) to the numeric entity a
 deleted control ended (J422); RowsTest reads their cells, and
-LabelRowsTest holds every label row's shown cells to print no credential.
+LabelRowsTest holds what the helper shows of every label row it reads,
+computed from cleaned_label and label_sink_text, and every label row's
+shown cells, to print no credential (J459).
 Rows 220 and 221 pin the union's start rule and credential-token rule
 (J436); rows 222 to 224 hold a control right after a URL's `//`
 (D-SINK-160, J433), rows 225 to 227 a control that ends the text
@@ -197,18 +199,29 @@ class RowsTest(unittest.TestCase):
 
 
 class LabelRowsTest(unittest.TestCase):
-    """D-SINK-156 (J422, J423): the label rows."""
+    """D-SINK-156 (J422, J423, J459): the label rows."""
 
     def test_a_label_rows_shown_cells_print_no_credential(self):
-        """Every `label` row's shown cells, both mirrors', hold no fake
-        credential, and every such row carries them; red on 4b0110d1's
-        cleaning, which stored `&#640` and showed the label whole (rows
-        L1, L3, L4, L6, L12, LJ1, LJ2)."""
+        """J459: every `label` row the helper reads (its `py` cells) is
+        stored as `sources add` stores it (cleaned_label), read back as the
+        state reader keeps it (sanitize_input) and shown as the Sources row
+        shows it (label_sink_text), and what is shown holds no fake
+        credential; node's J459 check computes the model's paste
+        (sanitizePasteInput for the label, then labelSinkText) the same way
+        for every label row. Red on a label rule that writes `;` after any
+        open entity (the ungated mutant), whose shown label printed
+        `qqqqqq:zzzzzz&#;64;cdn.test`. Every row's shown cells, both
+        mirrors', are held to hold none too, which guards the cells against
+        a regeneration that writes one; RowsTest and node's T2 hold the
+        code to the cells."""
         markers = ("qqqqq", "zzzzz", "aaaaa", "bbbbb")
         rows = [r for r in FIXTURE["rows"] if r["id"] == "label"]
         bad = []
         for r in rows:
             cells = [r["js"]["labelPasteShown"]] + ([r["py"]["cleaned_label_shown"]] if r["py"] else [])
+            if r["py"]:
+                stored = helper.cleaned_label(r["text"])
+                cells.append(helper.label_sink_text(helper.sanitize_input(stored, helper.MAX_SOURCE_URL)))
             if any(m in c for c in cells for m in markers):
                 bad.append(r["row"])
         self.assertEqual((len(rows), len([r for r in rows if r["py"]])), (28, 24))

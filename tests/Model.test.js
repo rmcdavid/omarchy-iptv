@@ -5643,6 +5643,21 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     })
     return bad
   }, [])
+  // D-SINK-156 (J459): what the Sources row shows of every label row's
+  // paste, computed from the code (Model.sanitizePasteInput for the label,
+  // then Model.labelSinkText), holds no fake credential; red on a label rule
+  // that writes `;` after any open entity (the ungated mutant), whose shown
+  // label printed `qqqqqq:zzzzzz&#;64;cdn.test`. tests/test_free_text_fold.py's
+  // LabelRowsTest holds the helper's cleaned_label the same way.
+  checkCall("D-SINK-156 (J459): every label row's paste, as Model.sanitizePasteInput stores it and Model.labelSinkText shows it, prints no fake credential", function () {
+    const markers = ["qqqqq", "zzzzz", "aaaaa", "bbbbb"]
+    const rows = fold.rows.filter(function (r) { return r.id === "label" })
+    const bad = rows.filter(function (r) {
+      const shown = Model.labelSinkText(Model.sanitizePasteInput("label", r.text, Model.formCapacity("label")))
+      return markers.some(function (m) { return shown.indexOf(m) !== -1 })
+    }).map(function (r) { return r.row })
+    return [rows.length, bad]
+  }, [28, []])
   checkCall("D-SINK-137 (free-text fold, J282): Model.redactTokens withholds the fold's credential tokens too", function () {
     return ["qqqqqq:zzzzzz%40cdn.test", "a qqqqqq" + C(0xff1a) + "zzzzzz@cdn.test b", "qqqqqq:zzzzzz&#64;cdn.test, x:y@z", "plain text", "qqqqqq%3Azzzzzz"].map(Model.redactTokens)
   }, [HW, "a " + HW + " b", HW + ", " + HW, "plain text", "qqqqqq%3Azzzzzz"])
