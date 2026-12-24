@@ -129,8 +129,42 @@ def line_seps():
             for c in ls["seps"] for n in ls["next"]]
 
 
+def _controls65():
+    return [chr(c) for lo, hi in BLOCK["hostSweep"]["controlRanges"] for c in range(lo, hi + 1)]
+
+
+def host_sweep():
+    """Each scheme and host of `hostSweep` as `News <url> HD`, with each of
+    the 65 controls in the scheme (after its first letter), inside the mark
+    (after its colon) and right after it (7,020): D-SINK-160 (J433), where a
+    control right after the `//` printed the host the guide withholds."""
+    h = BLOCK["hostSweep"]
+    out = []
+    for s in h["schemes"]:
+        for host in h["hosts"]:
+            for c in _controls65():
+                out.append("News " + s[:1] + c + s[1:] + "://" + host + " HD")
+                out.append("News " + s + ":" + c + "//" + host + " HD")
+                out.append("News " + s + "://" + c + host + " HD")
+    return out
+
+
+def trailing():
+    """Each URL of `hostSweep`, without its `/x` and then with it, and a
+    control that ends the text (4,680): D-SINK-161 (J434), where a control
+    ending a host was cut before the union read the text."""
+    h = BLOCK["hostSweep"]
+    out = []
+    for keep in (False, True):
+        for s in h["schemes"]:
+            for host in h["hosts"]:
+                for c in _controls65():
+                    out.append("News " + s + "://" + (host if keep else host[:-2]) + c)
+    return out
+
+
 BUILDERS = {"entity": entity, "census": census, "standin": standin, "join6": join6, "standin6": standin6,
-            "realistic": realistic, "lineSeps": line_seps}
+            "realistic": realistic, "lineSeps": line_seps, "host": host_sweep, "trailing": trailing}
 
 
 def digest(texts):

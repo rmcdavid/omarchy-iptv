@@ -324,6 +324,26 @@ class DeletingSinkTest(unittest.TestCase):
             counts, first = self.oracles(self.held(name))
             self.assertEqual(counts, [0, 0, 0], (name, first))
 
+    def test_host_sweep_and_trailing_corpus(self):
+        """The host sweep (7,020: a control in a URL's scheme, inside its
+        mark or right after it, hosts named with `qqqqqq`) and the trailing
+        corpus (4,680: a control that ends the text); red on the build
+        before J433 and J434 (bee59b9f) and on 4b0110d1 alike: L1 1,800,
+        every one with the control right after the mark (D-SINK-160), and
+        L1 1,440, every one with the control right after the host
+        (D-SINK-161). The outputs are pinned as the entity corpus's are:
+        every trailing text prints the guide's form, and 5,245 of the host
+        sweep's do."""
+        cc = helper._CONTROL_CHARS
+        for name in ("host", "trailing"):
+            texts = self.held(name)
+            counts, first = self.oracles(texts)
+            self.assertEqual(counts, [0, 0, 0], (name, first))
+            outs = [helper.shown_text(t) for t in texts]
+            guide = sum(1 for t, o in zip(texts, outs) if o == cc.sub("", helper.redact_urls(t)))
+            pin = corpora.BLOCK["pins"][name]["py"]
+            self.assertEqual((guide, hashlib.sha256("\n".join(outs).encode("utf-8")).hexdigest()), (pin["guide"], pin["sha256"]), name)
+
     def test_realistic_names_read_as_before(self):
         """3,304 names, groups and guide texts, each as written and with one
         of five stray controls at every place: each prints what the plain

@@ -5615,19 +5615,19 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     return { derived: derived, sources: sources }
   }
   // T1.
-  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 221 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
+  checkCall("D-SINK-137 (free-text fold, T1): the fixture is ASCII and whole: 229 rows numbered in order, 31 class entries, 44 escapes, 6 maps, the alphabet's count, and every credential row names a fake credential no cell prints", function () {
     const bytes = fs.readFileSync(path.join(__dirname, "fixtures/free-text-fold.json"))
     const markers = ["qqqqq", "zzzzz", "usertoken", "passtoken", "12:34"]
-    const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148", "D-SINK-156"]
+    const ids = ["D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148", "D-SINK-156", "D-SINK-160", "D-SINK-161"]
     const named = fold.rows.filter(function (r) { return ids.indexOf(r.id) !== -1 })
     const bad = named.filter(function (r) {
       const cells = Object.values(r.py).concat(Object.values(r.js))
       return !markers.some(function (m) { return r.text.indexOf(m) !== -1 })
         || cells.some(function (c) { return markers.some(function (m) { return c.indexOf(m) !== -1 }) })
     }).map(function (r) { return r.row })
-    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 221 }, function (_, i) { return i + 1 }).join(),
+    return [bytes.every(function (b) { return b < 0x80 }), fold.credentialsAreFake, fold.rows.map(function (r) { return r.row }).join() === Array.from({ length: 229 }, function (_, i) { return i + 1 }).join(),
       fold.class.length, fold.escapes.length, fold.maps.length, fold.superset.alphabetCount === fold.superset.alphabet.length, named.length, bad]
-  }, [true, true, true, 31, 44, 6, true, 116, []])
+  }, [true, true, true, 31, 44, 6, true, 122, []])
   // T2.
   checkCall("D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147, D-SINK-148 (free-text fold, T2): every row reads as the fixture says through Model.redactUrls and Model.shownText, and a row's label cell through Model.labelSinkText (J296), and since D-SINK-156 a label row's paste through Model.sanitizePasteInput for the label and what Model.labelSinkText shows of it", function () {
     const bad = []
@@ -5957,6 +5957,11 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     }
   }
   const len = function (s) { return cps(s).length }
+  const controls65 = function () {
+    const out = []
+    B.hostSweep.controlRanges.forEach(function (r) { for (let c = r[0]; c <= r[1]; c++) out.push(C(c)) })
+    return out
+  }
   const builders = {
     entity: function () {
       const out = []
@@ -6029,6 +6034,30 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       const out = []
       B.layouts.forEach(function (l) { B.ents30.slice(0, B.lineSeps.ents).forEach(function (e) { B.lineSeps.seps.forEach(function (c) { B.lineSeps.next.forEach(function (n) { out.push(fill(l[1], e, c, n)) }) }) }) })
       return out
+    },
+    host: function () {
+      const h = B.hostSweep, out = []
+      h.schemes.forEach(function (s) {
+        h.hosts.forEach(function (host) {
+          controls65().forEach(function (c) {
+            out.push("News " + s.substring(0, 1) + c + s.substring(1) + "://" + host + " HD")
+            out.push("News " + s + ":" + c + "//" + host + " HD")
+            out.push("News " + s + "://" + c + host + " HD")
+          })
+        })
+      })
+      return out
+    },
+    trailing: function () {
+      const h = B.hostSweep, out = []
+      ;[false, true].forEach(function (keep) {
+        h.schemes.forEach(function (s) {
+          h.hosts.forEach(function (host) {
+            controls65().forEach(function (c) { out.push("News " + s + "://" + (keep ? host : host.substring(0, host.length - 2)) + c) })
+          })
+        })
+      })
+      return out
     }
   }
   const built = {}
@@ -6067,6 +6096,14 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
       return oracles(corpus(name).texts)
     }, [[0, 0, 0], []])
   })
+  checkCall("D-SINK-160, D-SINK-161 (J433, J434): Model.shownText over the host sweep (7,020: a control in a URL's scheme, inside its mark or right after it) and the trailing corpus (4,680: a control that ends the text) prints no run the guide, its own printed text or the text with its controls deleted withholds (red before J433 and J434: L1 1,800 and 1,440), and its outputs are the block's pins", function () {
+    return ["host", "trailing"].map(function (name) {
+      const texts = corpus(name).texts
+      let guide = 0
+      const outs = texts.map(function (t) { const o = Model.shownText(t); if (o === cut(Model.redactUrls(t))) guide++; return o })
+      return [name, oracles(texts), guide, crypto.createHash("sha256").update(Buffer.from(outs.join("\n"), "utf8")).digest("hex")]
+    })
+  }, ["host", "trailing"].map(function (name) { return [name, [[0, 0, 0], []], B.pins[name].js.guide, B.pins[name].js.sha256] }))
   checkCall("D-SINK-156: over the 3,304 ordinary names, groups and guide texts, each as written and with a stray control at every place, Model.shownText prints what Model.sinkText of the text with its controls deleted prints, as on 4b0110d1", function () {
     return corpus("realistic").texts.filter(function (t) { return Model.shownText(t) !== Model.sinkText(cut(t)) }).map(JSON.stringify)
   }, [])

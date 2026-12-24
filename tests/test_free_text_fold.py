@@ -37,7 +37,12 @@ with its controls deleted read, and a label's input (cleaned_label, and
 label_sink_text of what `sources add` stores) to the numeric entity a
 deleted control ended (J422); RowsTest reads their cells, and
 LabelRowsTest holds every label row's shown cells to print no credential.
-The fixture's `deleting` block is read by tests/deleting_corpora.py.
+Rows 220 and 221 pin the union's start rule and credential-token rule
+(J436); rows 222 to 224 hold a control right after a URL's `//`
+(D-SINK-160, J433), rows 225 to 227 a control that ends the text
+(D-SINK-161, J434), and rows 228 and 229 the kept and dropped branches of
+J433 through the mark rule. The fixture's `deleting` block is read by
+tests/deleting_corpora.py.
 """
 import hashlib
 import json
@@ -56,7 +61,7 @@ FIXTURE = json.loads(FIXTURE_BYTES.decode("ascii"))
 with open(os.path.join(HERE, "fixtures", "withheld-ids.json"), encoding="ascii") as fh:
     IDS = json.load(fh)
 HW = helper.HOST_WITHHELD
-CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148", "D-SINK-156")
+CRED_IDS = ("D-SINK-137", "D-SINK-139", "D-SINK-143", "D-SINK-147", "D-SINK-148", "D-SINK-156", "D-SINK-160", "D-SINK-161")
 # The one entry of the class that is not its source's fold (J295, 2026-12-22,
 # the settle of the review): U+2A74 folds to `:`, not to its skeleton `::=`,
 # whose `=` ended the fold's mark before slashes it decodes, so
@@ -116,14 +121,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 222)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 230)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 116)
+        self.assertEqual(len(named), 122)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []

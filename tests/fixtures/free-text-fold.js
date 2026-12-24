@@ -1760,6 +1760,62 @@ var ROWS = [
   "js": {
    "shownText": "x News [host withheld]. HD"
   }
+ },
+ {
+  "row": 222,
+  "text": "News http://\u0000qqqqqq.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 223,
+  "text": "News a://\u0000qqqqqq/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 224,
+  "text": "News http://\u0000qqqqqq\u2215zzzzzz/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 225,
+  "text": "News http://qqqqqq.test\u0000",
+  "js": {
+   "shownText": "x News [host withheld]"
+  }
+ },
+ {
+  "row": 226,
+  "text": "News http://qqqqqq:zzzzzz@cdn.test\u0000",
+  "js": {
+   "shownText": "x News [host withheld]"
+  }
+ },
+ {
+  "row": 227,
+  "text": "\ud807\uddd9:0q\u0000qqqqq\ud834\ude3a//zzzzzz\u001b",
+  "js": {
+   "shownText": "x \ud807\uddd9:0[host withheld]"
+  }
+ },
+ {
+  "row": 228,
+  "text": "News ht\u0000tp://\u0000qqqqqq.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
+ },
+ {
+  "row": 229,
+  "text": "News ht\u0000tp://cdn.test/x HD",
+  "js": {
+   "shownText": "x News cdn.test HD"
+  }
  }
 ]
 

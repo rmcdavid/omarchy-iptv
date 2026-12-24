@@ -152,10 +152,10 @@
    ]
   },
   {
-   "why": "D-SINK-110: a control right after the `//` is deleted before the redaction, so a bracketed literal keeps its bracket",
+   "why": "D-SINK-110: a control right after the `//` is deleted before the redaction, so a bracketed literal keeps its bracket (D-SINK-160, J433: a host that starts with a control is refused by the guide row, which withholds it, and the union now keeps the text as written's URL that withholds it, so the sinks print the guide's form)",
    "text": "See http://\u0001[2001:db8::5]:8080/live/qqqqqq/zzzzzz/1.ts",
-   "py": "See http://[2001:db8::5]",
-   "js": "See [2001:db8::5]",
+   "py": "See http://[host withheld]",
+   "js": "See [host withheld]",
    "mustNotAppear": [
     "qqqqqq",
     "zzzzzz"
@@ -234,12 +234,12 @@
    ]
   },
   {
-   "why": "D-SINK-110: a control after the `//` and before the run's first character is deleted before the redaction",
+   "why": "D-SINK-110: a control after the `//` and before the run's first character is deleted before the redaction (D-SINK-160, J433: the guide row reads a host that starts with the control and withholds it, and the sinks now print the guide's form; the misspelled token is still not printed whole)",
    "text": "See http://\u0001[host withhold] x",
-   "py": "See http://[redacted] withhold] x",
-   "js": "See [url] withhold] x",
+   "py": "See http://[host withheld] withhold] x",
+   "js": "See [host withheld] withhold] x",
    "mustNotAppear": [
-    "[host"
+    "[host withhold]"
    ]
   },
   {

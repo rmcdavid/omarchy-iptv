@@ -3383,6 +3383,102 @@
    "js": {
     "shownText": "x News [host withheld]. HD"
    }
+  },
+  {
+   "row": 222,
+   "id": "D-SINK-160",
+   "why": "D-SINK-160 (J433): a control right after a URL's `//`: a host that starts with a control is refused by the guide's reading of the text as written, and the stand-in text deletes the control as transparent; the text as written's URL starts where the stand-in text's starts and its printed form withholds the host where the stand-in's does not, so it is kept as an extra and the sink prints what the guide prints (the critic's K1)",
+   "text": "News http://\u0000qqqqqq.test/x HD",
+   "py": {
+    "shown_text": "x News http://[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 223,
+   "id": "D-SINK-160",
+   "why": "D-SINK-160 (J433): the same with a scheme the helper does not name, so neither mirror prints a scheme (the critic's K1)",
+   "text": "News a://\u0000qqqqqq/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 224,
+   "id": "D-SINK-160",
+   "why": "D-SINK-160 (J433): the same where a division slash ends the user name, which the text with its controls deleted prints as D-SINK-142's accepted shape; the guide withholds it, and so does the sink (the critic's K1)",
+   "text": "News http://\u0000qqqqqq\u2215zzzzzz/x HD",
+   "py": {
+    "shown_text": "x News http://[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 225,
+   "id": "D-SINK-161",
+   "why": "D-SINK-161 (J434): a control that ends the text is part of the host the guide reads, which it withholds; the sink cut it before the union read the text, and now hands the text as written to the union, so it withholds the host too, and the control is still deleted from what it prints (the critic's K2)",
+   "text": "News http://qqqqqq.test\u0000",
+   "py": {
+    "shown_text": "x News http://[host withheld]"
+   },
+   "js": {
+    "shownText": "x News [host withheld]"
+   }
+  },
+  {
+   "row": 226,
+   "id": "D-SINK-161",
+   "why": "D-SINK-161 (J434): the same behind a user name and password: the guide withholds the host that holds the control, and so does the sink (the critic's K2)",
+   "text": "News http://qqqqqq:zzzzzz@cdn.test\u0000",
+   "py": {
+    "shown_text": "x News http://[host withheld]"
+   },
+   "js": {
+    "shownText": "x News [host withheld]"
+   }
+  },
+  {
+   "row": 227,
+   "id": "D-SINK-161",
+   "why": "D-SINK-161 (J434, J427): the critic's astral text, its trailing control and K1's mark rule together: the guide withholds the run after `0q`, and the sink withholds it, with the `q` (a withhold-more change J427 accepts)",
+   "text": "\ud807\uddd9:0q\u0000qqqqq\ud834\ude3a//zzzzzz\u001b",
+   "py": {
+    "shown_text": "x \ud807\uddd9:0[host withheld]"
+   },
+   "js": {
+    "shownText": "x \ud807\uddd9:0[host withheld]"
+   }
+  },
+  {
+   "row": 228,
+   "id": "rule",
+   "why": "rule (J436, J433's kept branch through the mark rule): the text as written reads a URL from `tp`, so it starts after the stand-in text's URL, whose mark ends at the same place; its printed form withholds the host and the stand-in's does not, so it is kept as an extra, grown over the stand-in text's URL, and nothing of the host prints (the guide prints `ht` before the control, which the sink withholds too: a withhold-more change, as J427 accepts J434's)",
+   "text": "News ht\u0000tp://\u0000qqqqqq.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
+  },
+  {
+   "row": 229,
+   "id": "rule",
+   "why": "rule (J436, J433's dropped branch through the mark rule): the same URL from `tp` prints the host as the stand-in text's URL prints it, so it adds no extra and the stand-in text's URL prints, scheme and host, where the guide prints the two letters before the control and the host",
+   "text": "News ht\u0000tp://cdn.test/x HD",
+   "py": {
+    "shown_text": "x News http://cdn.test HD"
+   },
+   "js": {
+    "shownText": "x News cdn.test HD"
+   }
   }
  ],
  "maps": [
@@ -8628,7 +8724,7 @@
   ]
  },
  "deleting": {
-  "about": "D-SINK-156 (2026-12-23, the lead's calls J418 to J438): the pieces the deleting sinks' corpora are built from (tests/deleting_corpora.py, and its twin in tests/Model.test.js), each corpus's count and sha256 (its texts joined by LF, as UTF-16LE), and the entity corpus's outputs per mirror (`pins`: how many equal the guide's reading of the text with its controls deleted, and the sha256 of every output joined by LF, as UTF-8), so that a change that withholds more there is red too. Not in the V4 file: no spec test reads it.",
+  "about": "D-SINK-156 (2026-12-23, the lead's calls J418 to J438): the pieces the deleting sinks' corpora are built from (tests/deleting_corpora.py, and its twin in tests/Model.test.js), each corpus's count and sha256 (its texts joined by LF, as UTF-16LE), and the entity, host and trailing corpora's outputs per mirror (`pins`: how many equal the guide's reading of the text with its controls deleted, and the sha256 of every output joined by LF, as UTF-8), so that a change that withholds more there is red too. Not in the V4 file: no spec test reads it. The host sweep (D-SINK-160, J433) and the trailing corpus (D-SINK-161, J434) are built from `hostSweep`: each scheme and host, as `News <url> HD`, with each of the 65 controls in the scheme (after its first letter), inside the mark (after its colon) and right after it (7,020); and each URL without its `/x` and with it, with each control ending the text (4,680).",
   "ctls6": [
    "\u0001",
    "\u007f",
@@ -8950,6 +9046,14 @@
    "lineSeps": {
     "count": 192,
     "sha256": "90432f9e0c3fe226a67a813c23f675cf92cb511d3c9cd53674a49399ff8aa69b"
+   },
+   "host": {
+    "count": 7020,
+    "sha256": "c8ec1a88f395a0e336ac10481e6891a8467d7d58c15c29a9a8e274ade91995dc"
+   },
+   "trailing": {
+    "count": 4680,
+    "sha256": "f6d400eea869a683ea7f1b1d343643ada656e6499db696726cb912987c8c8825"
    }
   },
   "pins": {
@@ -8962,7 +9066,55 @@
      "guide": 12708,
      "sha256": "8ce263af06ae1e77cdb079d2d3e3ba9a11894dd88177c5b6750a15db950f1483"
     }
+   },
+   "host": {
+    "py": {
+     "guide": 5245,
+     "sha256": "d96a91a2ada64db130e3548116c011ce1f8bd54251c1d1d7cc1737cdde2d5035"
+    },
+    "js": {
+     "guide": 5245,
+     "sha256": "709fddf03fc2d0063ddaf71977d9bc76cc76bb5318254b6bb0eb1674ad6a2fbd"
+    }
+   },
+   "trailing": {
+    "py": {
+     "guide": 4680,
+     "sha256": "0efc7bc8c7f23c8a4c100d5aeaf217608ae67460d86c978130287852eb22bea1"
+    },
+    "js": {
+     "guide": 4680,
+     "sha256": "e55d98a34ab4e503bc6df400cb3ce7055d4c0de73ecf03e3a6506eae9474470f"
+    }
    }
+  },
+  "hostSweep": {
+   "schemes": [
+    "http",
+    "https",
+    "rtmp",
+    "udp",
+    "srt",
+    "a"
+   ],
+   "hosts": [
+    "qqqqqq.test/x",
+    "qqqqqq/x",
+    "qqqqqq\u2215zzzzzz/x",
+    "qqqqqq:zzzzzz@cdn.test/x",
+    "qqqqqq.test:8080/x",
+    "qqqqqq-zzzzzz.test/x"
+   ],
+   "controlRanges": [
+    [
+     0,
+     31
+    ],
+    [
+     127,
+     159
+    ]
+   ]
   }
  }
 }

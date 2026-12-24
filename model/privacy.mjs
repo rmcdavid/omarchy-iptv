@@ -2135,22 +2135,31 @@ function isControlCode(c) {
 //   it non-numeric, as the row reads it;
 // and every control left in the redacted text is deleted. A text with no
 // control is sinkText's answer itself. What it adds to the stand-in reading
-// (D-SINK-156, shownUnion): the text as written and the text with its
-// controls deleted are read too, each with its fold, and what they withhold
-// is withheld, mapped back, less an extra that only repeats what a URL of
-// the stand-in text already does not print; so a control that splits a
-// spelling or a slash letter's run, or whose deletion makes one, prints
-// nothing the guide or the printed text withholds. What remains, stated: a
-// control directly after a URL's mark, or at the end of the text, is read
-// as the text without it reads, so the host prints where the guide
-// withholds a host holding a control. Idempotent; linear.
+// (D-SINK-156, shownUnion): it reads, besides its own text, the text as
+// written and the text with its controls deleted, each with its fold, and
+// withholds what they withhold, mapped back, less an extra that only
+// repeats what a URL of the stand-in text already does not print. A control
+// that splits a spelling or a slash letter's run, or whose deletion makes
+// one, is read so; and so is a control right after a URL's mark, where the
+// guide withholds a host that starts with it (D-SINK-160), and a control
+// that ends the text, which the text as written still holds (D-SINK-161).
+// On the round's corpora (numeric entities split or ended by a control, a
+// control at every place of a spelled delimiter or of a URL whose slashes
+// are spelled twenty ways, a control in a URL's scheme, inside its mark or
+// right after it, and a control ending the text), it prints nothing the
+// guide, its own printed text or the text with its controls deleted
+// withholds, as the helper does. Idempotent; linear.
 function shownText(value) {
   var s = str(value)
   // The controls that end the text are deleted, as the old reading deleted
   // every control: nothing follows them for an address to run on to, and
   // read as SHOWN_STAND_IN one would hold an address's sentence punctuation
   // inside its run (`... http://h.test/x.<LF>` printed `h.test` and lost
-  // the `.`).
+  // the `.`). The union still reads the text as written, with them
+  // (D-SINK-161): the guide reads a host that holds one, and withholds it,
+  // so a text that ends in a control is never sinkText's answer alone,
+  // whether or not a control is left before them.
+  var written = s
   var cut = s.length
   while (cut > 0 && isControlCode(s.charCodeAt(cut - 1))) cut--
   if (cut < s.length) s = s.substring(0, cut)
@@ -2158,7 +2167,7 @@ function shownText(value) {
   for (var i = 0; i < s.length; i++) {
     if (isControlCode(s.charCodeAt(i))) holes.push(i)
   }
-  if (holes.length === 0) return sinkText(s)
+  if (holes.length === 0 && cut === written.length) return sinkText(s)
   var bare = s.replace(CONTROL_RE, "")
   // The kept character j of `bare` stands at j + (the controls before it) in
   // `s`; shift[h] is how many kept characters precede control h.
@@ -2184,8 +2193,10 @@ function shownText(value) {
   var out = ""
   var copied = 0
   var si = 0
-  // sToT[i]: how many code units of the stand-in text come from s[0, i).
-  var sToT = new Array(s.length + 1)
+  // sToT[i]: how many code units of the stand-in text come from s[0, i);
+  // past s, in the trailing controls of the text as written, the stand-in
+  // text's end (D-SINK-161).
+  var sToT = new Array(written.length + 1)
   var gone = 0
   var from = 0
   for (var k = 0; k < holes.length; k++) {
@@ -2200,10 +2211,11 @@ function shownText(value) {
   }
   for (var r = from; r <= s.length; r++) sToT[r] = r - gone
   out += s.substring(copied)
+  for (var w = s.length + 1; w <= written.length; w++) sToT[w] = out.length
   var bToT = new Array(bare.length + 1)
   for (var j = 0; j < bare.length; j++) bToT[j] = sToT[place(j)]
   bToT[bare.length] = out.length
-  return shownUnion(out, s, sToT, bare, bToT).replace(CONTROL_RE, "")
+  return shownUnion(out, written, sToT, bare, bToT).replace(CONTROL_RE, "")
 }
 
 // D-SINK-156: redactUrls' readings of `x`, for shownUnion: as written and,
@@ -2242,13 +2254,15 @@ function shownMap(r, j, end, table, bare) {
 }
 
 // D-SINK-156: sinkText(t)'s answer with HOST_WITHHELD also over what the
-// readings of s (the text as written, the guide row's) and of bare (every
-// control deleted, what the sink prints) add to t's own, mapped to t, and
-// nothing of them printed. An extra is dropped where it adds nothing: a URL
-// that starts where a t URL starts or whose mark ends where a t URL's mark
-// ends, one inside its reading's own credential token, and one wholly inside
-// a t URL's run past what that URL prints and before its sentence
-// punctuation. The helper's _shown_union, whose docstring states the rule.
+// readings of s (the text as written, its trailing controls included, the
+// guide row's) and of bare (every control deleted, what the sink prints)
+// add to t's own, mapped to t, and nothing of them printed. An extra is
+// dropped where it adds nothing: a URL that starts where a t URL starts or
+// whose mark ends where a t URL's mark ends, unless its own printed form
+// withholds the host and that t URL's does not (D-SINK-160); one inside its
+// reading's own credential token; and one wholly inside a t URL's run past
+// what that URL prints and before its sentence punctuation. The helper's
+// _shown_union, whose docstring states the rule.
 function shownUnion(t, s, sToT, bare, bToT) {
   var urlsT = urlList(t, SLASH_ALIKE_RE.test(t))
   var spansT = credentialSpans(t, urlsT)
@@ -2262,7 +2276,7 @@ function shownUnion(t, s, sToT, bare, bToT) {
   for (i = 0; i < rb.length; i++) others.push({ r: rb[i], table: bToT, bare: true, byMark: true })
   var starts = {}
   var marks = {}
-  for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = true; marks[urlsT[i].markEnd] = true }
+  for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = urlsT[i]; marks[urlsT[i].markEnd] = urlsT[i] }
   var extras = []
   for (n = 0; n < others.length; n++) {
     var o = others[n]
@@ -2276,8 +2290,10 @@ function shownUnion(t, s, sToT, bare, bToT) {
     for (i = 0; i < r.urls.length; i++) {
       var u = r.urls[i]
       var at = shownMap(r, u.start, false, o.table, o.bare)
-      if (starts[at] === true) continue
-      if (o.byMark && marks[shownMap(r, u.markEnd, true, o.table, o.bare)] === true) continue
+      var same = starts[at]
+      if (same === undefined && o.byMark) same = marks[shownMap(r, u.markEnd, true, o.table, o.bare)]
+      if (same !== undefined && !(urlShown(r.text, u).indexOf(HOST_WITHHELD) !== -1
+                                  && urlShown(t, same).indexOf(HOST_WITHHELD) === -1)) continue
       k = atOrBefore(r.spans, "start", u.start)
       if (k >= 0 && u.start < r.spans[k].tokenEnd) continue
       var endX = urlAlreadyWithheld(r.text, u) ? urlShownEnd(r.text, u)
