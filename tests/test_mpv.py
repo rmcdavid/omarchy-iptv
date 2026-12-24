@@ -1179,7 +1179,13 @@ class TitleControlsTest(MpvTestCase):
     title is printed raw by the tools a user runs in a terminal. They are
     dropped before the redaction, so a tab inside a password no longer
     splits the URL (D-SINK-34's cost) on this sink either. Red on dev
-    2727179: the title carried every control and the whole URL."""
+    2727179: the title carried every control and the whole URL.
+
+    D-SINK-156 (2026-12-23, the lead's calls J418 to J438): the title also
+    reads the name as written, where the tab ends the URL's run inside the
+    password and the guide row withholds the host, so it prints the
+    guide's withheld form (and the `)` after it, which the stand-in text's
+    URL holds in its run), never the password."""
 
     def test_title_and_media_title_carry_no_control_character(self):
         name = "News\x1b]52;c;aGk=\x07 \x1b[2J\x08\x7f \x9b31m\x9d0;x\x9c (http://u5er:pa\tS3CRET@cdn.test/x)"
@@ -1202,8 +1208,8 @@ class TitleControlsTest(MpvTestCase):
         self.assertIn("\x9b", stored[0])
         titles = [c[2] for c in server.commands if c[:2] == ["set_property", "title"]]
         forced = [c[2] for c in server.commands if c[:2] == ["set_property", "force-media-title"]]
-        self.assertEqual(titles, ["$>News]52;c;aGk= [2J 31m0;x (http://cdn.test)"])
-        self.assertEqual(forced, ["News]52;c;aGk= [2J 31m0;x (http://cdn.test)"])
+        self.assertEqual(titles, ["$>News]52;c;aGk= [2J 31m0;x [host withheld]"])
+        self.assertEqual(forced, ["News]52;c;aGk= [2J 31m0;x [host withheld]"])
         self.assertEqual(payload["name"], forced[0])
 
 
