@@ -1528,7 +1528,9 @@ TestCase {
       ["News http://my.user:" + c(0x1) + "/pw@cdn.test/x", "News [host withheld]"],
       ["News" + c(0x1b) + "[1m HD" + c(0x9b), "News[1m HD"],
       ["Watch http:" + c(0x7f) + "//qqqqqq:zzzzzz@cdn.test/x", "Watch cdn.test"],
-      ["See http://" + c(0x1) + "[2001:db8::5]:8080/live/qqqqqq/zzzzzz/1.ts", "See [2001:db8::5]"],
+      // D-SINK-160 (J433): the guide row withholds a host that starts with a
+      // control, and the sink now prints that form, as the fixture's js cell.
+      ["See http://" + c(0x1) + "[2001:db8::5]:8080/live/qqqqqq/zzzzzz/1.ts", "See [host withheld]"],
       [c(0xe9) + "q" + c(0x1) + "qqqqq:zz" + c(0xe9) + "zz@cdn.test", "[host withheld]"],
       ["See HTTPS://[" + c(0x1) + "host withheld]", "See [host withheld]"],
       ["Watch http://qqqqqq:zzzzzz@cdn.test/x", "Watch cdn.test"]
