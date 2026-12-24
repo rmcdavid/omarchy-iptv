@@ -1697,9 +1697,22 @@ requests and raise the batch.
      hot character in every stretch, that costs about 10.2 s at 4 MiB against
      95c9af1a's 8.3, about 163 s at the 64 MiB cap INFERRED, beside the
      watchdog's 180 (D-SINK-152). A sink that deletes a control before it
-     redacts can still join the text around it into a spelling, or take a
-     slash letter's context, and print what the fold withholds (D-SINK-156,
-     open). A `t:` id's credential test asks the id as written
+     redacts -- a notification's name and reason, the player's title, the
+     helper's messages -- reads, besides the stand-in text it redacts, the
+     text as written and the text with its controls deleted, each with its
+     fold, and withholds what they withhold, less an extra that only repeats
+     what a URL of the stand-in text already does not print, so it can
+     withhold a little more than the guide row; and a label's own input, the
+     Sources form's paste and `sources add` or `sources edit --label`, writes
+     `;` where a deleted control would join two digits of a numeric entity,
+     unless that takes away a reading the pasted text has, while the state
+     readers keep the plain deletion (D-SINK-156, D-SINK-160 and D-SINK-161,
+     on dev, unreleased; D-SINK-158 and D-SINK-159 open; the corpora it was
+     measured on are in docs/QA-RESULTS.md, "The D-SINK-156 round"). It costs
+     up to about 11 times on a dense shape of controls, at most about 370 ms
+     for 65,536 units of the worst shape in Qt's engine, and a label paste
+     about 18 times (3.4 ms at 4,096 units); text with no control costs what
+     it did. A `t:` id's credential test asks the id as written
      and as the fold writes it, and both state readers delete what it
      refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
      recommendation); a later change to the fold that moves the
