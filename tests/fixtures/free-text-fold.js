@@ -1890,6 +1890,30 @@ var ROWS = [
    "labelPaste": "News http:&#47;&#470cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
    "labelPasteShown": "[host withheld]"
   }
+ },
+ {
+  "row": 240,
+  "text": "News ab:cd&#6\u00004acdn.test HD",
+  "js": {
+   "labelPaste": "News ab:cd&#6;4acdn.test HD",
+   "labelPasteShown": "News ab:cd&#6;4acdn.test HD"
+  }
+ },
+ {
+  "row": 241,
+  "text": "News &#x4\u00000://cdn.test/qqqqqq/zzzzzz HD",
+  "js": {
+   "labelPaste": "News &#x4;0://cdn.test/qqqqqq/zzzzzz HD",
+   "labelPasteShown": "cdn.test"
+  }
+ },
+ {
+  "row": 242,
+  "text": "News http:&#47;&#47;cdn.test&#47;live&#4\u00857;qqqqqq&#47;zzzzzz&#47;1.ts HD",
+  "js": {
+   "labelPaste": "News http:&#47;&#47;cdn.test&#47;live&#4;7;qqqqqq&#47;zzzzzz&#47;1.ts HD",
+   "labelPasteShown": "cdn.test"
+  }
  }
 ]
 

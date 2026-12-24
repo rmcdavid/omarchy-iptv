@@ -3604,6 +3604,48 @@
     "labelPaste": "News http:&#47;&#470cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
     "labelPasteShown": "[host withheld]"
    }
+  },
+  {
+   "row": 240,
+   "id": "label",
+   "why": "label (J453), the text as given: the plain deletion `ab:cd&#64acdn.test` reads as an address and withholds the label, but the text as given prints whole, so the `;` takes nothing from it and is kept (J422); red on a rule that does not ask the text as given, which stored the plain deletion",
+   "text": "News ab:cd&#6\u00004acdn.test HD",
+   "py": {
+    "cleaned_label": "News ab:cd&#6;4acdn.test HD",
+    "cleaned_label_shown": "News ab:cd&#6;4acdn.test HD"
+   },
+   "js": {
+    "labelPaste": "News ab:cd&#6;4acdn.test HD",
+    "labelPasteShown": "News ab:cd&#6;4acdn.test HD"
+   }
+  },
+  {
+   "row": 241,
+   "id": "label",
+   "why": "label (J453), the text as given names the host: the `;` form prints `cdn.test`, which the text as given names too, so it is kept; red on a rule that asks only the plain deletion's words, which stored `&#x40://cdn.test/...`",
+   "text": "News &#x4\u00000://cdn.test/qqqqqq/zzzzzz HD",
+   "py": {
+    "cleaned_label": "News &#x4;0://cdn.test/qqqqqq/zzzzzz HD",
+    "cleaned_label_shown": "cdn.test"
+   },
+   "js": {
+    "labelPaste": "News &#x4;0://cdn.test/qqqqqq/zzzzzz HD",
+    "labelPasteShown": "cdn.test"
+   }
+  },
+  {
+   "row": 242,
+   "id": "label",
+   "why": "label (J453), the plain deletion names the host: the `;` form prints `cdn.test`, which the plain deletion names too, so it is kept, though the text as given withholds it; red on a rule that asks only the text as given's words, which stored `live&#47;`",
+   "text": "News http:&#47;&#47;cdn.test&#47;live&#4\u00857;qqqqqq&#47;zzzzzz&#47;1.ts HD",
+   "py": {
+    "cleaned_label": "News http:&#47;&#47;cdn.test&#47;live&#4;7;qqqqqq&#47;zzzzzz&#47;1.ts HD",
+    "cleaned_label_shown": "cdn.test"
+   },
+   "js": {
+    "labelPaste": "News http:&#47;&#47;cdn.test&#47;live&#4;7;qqqqqq&#47;zzzzzz&#47;1.ts HD",
+    "labelPasteShown": "cdn.test"
+   }
   }
  ],
  "maps": [
