@@ -834,7 +834,7 @@ own cache, so switching back is instant.
 | Key | Action |
 |---|---|
 | `j` / `k` | move |
-| `Enter` | switch to the source and return to the guide |
+| `Enter` | switch to the source and return to the guide; on a row marked `needs repair`, open its form to fix it |
 | `Space` | switch and stay on the list |
 | `a` | add a source (URL or path) |
 | `c` | add an Xtream Codes login (server, username, password); the URLs are built for you |
@@ -1173,9 +1173,10 @@ carry channel ids — most do — are not affected at all.
   guide address, a logo -- may not: a playlist or guide download sent there
   shows `Refused a local address`, and a logo there is not fetched (a
   redirect that stays on the host you typed is fine; on this computer
-  -- `127.0.0.1`, `localhost` -- the host is the address AND the port, so a
-  local relay such as Threadfin may redirect within its own port but not
-  to another program's). When the server's
+  -- `127.0.0.1`, `localhost`, or the same computer typed as `0.0.0.0` or
+  `[::]` -- the host is the address AND the port, so a local relay such as
+  Threadfin may redirect within its own port but not to another
+  program's). When the server's
   answer is not HTTP at all, or a redirect names an address the HTTP
   library cannot read, the error names only the kind of failure
   (`BadStatusLine`, `InvalidURL`), never the text of it. A refusal of an
@@ -1207,7 +1208,8 @@ carry channel ids — most do — are not affected at all.
   while the system's resolver would have looked it up as a name.
   A source or guide address whose host has an empty part (`cdn..test`), a
   part longer than 63 characters (an international part counted in its
-  `xn--` form), or a part that mixes right-to-left and left-to-right
+  `xn--` form), an international part that itself starts with `xn--`, or
+  a part that mixes right-to-left and left-to-right
   letters is refused when it is typed, because no fetch of it could
   succeed; one saved by an earlier version is kept in Sources for repair.
   A user
@@ -1271,7 +1273,8 @@ carry channel ids — most do — are not affected at all.
   sets (`Authorization`, `Cookie`, `Proxy-Authorization`, `Host`) is kept
   only for channels on the playlist's own server -- on this computer, its
   own port. A playlist served from this computer (a relay such as Threadfin
-  or xTeVe on `127.0.0.1`) may name channels on your network, but its
+  or xTeVe on `127.0.0.1`, or typed as `0.0.0.0`) may name channels on your
+  network, but its
   channels on this computer must be on the relay's own port; one on another
   port is another program's, and is skipped. So is an `srt` channel at the
   relay's own port number: the relay answers web connections there, and
