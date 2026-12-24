@@ -203,17 +203,18 @@ class LabelRowsTest(unittest.TestCase):
 
     def test_a_label_rows_shown_cells_print_no_credential(self):
         """J459: every `label` row the helper reads (its `py` cells) is
-        stored as `sources add` stores it (cleaned_label), read back as the
-        state reader keeps it (sanitize_input) and shown as the Sources row
-        shows it (label_sink_text), and what is shown holds no fake
-        credential; node's J459 check computes the model's paste
-        (sanitizePasteInput for the label, then labelSinkText) the same way
-        for every label row. Red on a label rule that writes `;` after any
-        open entity (the ungated mutant), whose shown label printed
-        `qqqqqq:zzzzzz&#;64;cdn.test`. Every row's shown cells, both
-        mirrors', are held to hold none too, which guards the cells against
-        a regeneration that writes one; RowsTest and node's T2 hold the
-        code to the cells."""
+        cleaned as `sources add` cleans it (cleaned_label, then
+        sanitize_input, as check_custom_label applies it before its length
+        test, which would refuse row 242's 72 code points as too long) and
+        shown as the Sources row shows it (label_sink_text), and what is
+        shown holds no fake credential; node's J459 check computes the
+        model's paste (sanitizePasteInput for the label, then
+        labelSinkText) the same way for every label row. Red on a label
+        rule that writes `;` after any open entity (the ungated mutant),
+        whose shown label printed `qqqqqq:zzzzzz&#;64;cdn.test`. Every
+        row's shown cells, both mirrors', are held to hold none too, which
+        guards the cells against a regeneration that writes one; RowsTest
+        and node's T2 hold the code to the cells."""
         markers = ("qqqqq", "zzzzz", "aaaaa", "bbbbb")
         rows = [r for r in FIXTURE["rows"] if r["id"] == "label"]
         bad = []
