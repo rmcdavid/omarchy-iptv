@@ -1121,9 +1121,41 @@ number or hidden mark is keyed by channel id, J407); and the guide's
 worst shape measured, a description with a hot character in every
 stretch, costs about 10.2 s at 4 MiB against 95c9af1a's 8.3, about 163 s
 at the 64 MiB cap INFERRED, beside the EPG watchdog's 180 (J395;
-D-SINK-152). A sink that deletes a control before it redacts can still
-join the text around it into a spelling, or take a slash letter's
-context (D-SINK-156, open).]**
+D-SINK-152). A sink that deletes a control before it redacts could
+still join the text around it into a spelling, or take a slash letter's
+context (D-SINK-156; the bracket below).]**
+**[2026-12-24, D-SINK-156 (on dev, unreleased; the lead's calls J418 to
+J438 under the owner's standing authority of 2026-11-09): a sink that
+deletes a control before it redacts -- `shown_text` and `shown_lines`
+(`_shown`) in the helper and `Model.shownText`, behind the player's
+window and media title, the notification's name and reason and the
+helper's replies, status files and stderr -- reads, besides its own text,
+the text as written and the text with its controls deleted, each with
+its fold, and withholds what they withhold, mapped back, less an extra
+that only repeats what a URL of its stand-in text already does not print
+(`_shown_union`, `shownUnion`); a control right after a URL's `//`
+(D-SINK-160) and a control that ends the text (D-SINK-161) are read so
+too. On the round's corpora, in both mirrors, it prints nothing the
+guide, its own printed text or the text with its controls deleted
+withholds: numeric entities split or ended by a control (15,600 and
+75,920 texts), a control at every place of a spelled delimiter or of a
+URL whose slashes are spelled twenty ways (189,735, 17,514, 118,300,
+10,920 and 6,204), the free-text superset with one control (120,000 and
+120,000), several insertions (50,000), the stored names (18), a control
+in a URL's scheme, inside its mark or right after it (7,020) and a
+control ending the text (4,680); ordinary text prints as before (79,365
+and 3,304, 0 changed). A label's own input, `sources add` and `sources
+edit --label` (`cleaned_label`) and the Sources form's label paste
+(`heldDeletion`), writes `;` where a deleted control ended a numeric
+entity's digits before a character that would continue them; the state
+readers keep the plain deletion. Nothing changes at parse time, so no
+id, cache or saved value moves. The cost: a channel name, title or
+message holding a control takes up to about nine times as long to show
+on a dense shape, at most about 400 ms for 65,536 units of the worst
+shape in Qt's engine (394 against 104 ms, a control in a URL's mark;
+17.75 against 7.23 us a realistic name in the helper); text with no
+control costs what it did. Open beside it: D-SINK-158, D-SINK-159
+(`STATUS.md`).]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is

@@ -1081,11 +1081,13 @@ carry channel ids — most do — are not affected at all.
   written in a common escape (`%40`, `&#64;`, `&commat;` and the like) or
   as a character drawn like one between letters or digits (a fullwidth
   colon or at sign, a ratio sign), control characters are left out of the
-  window title and notifications, and mpv property expansion is disabled
-  for the window title. A web address whose `//` is written in a common
-  escape (`http%3A%2F%2F`, `&#47;`) or as one character drawn as two or
-  three slashes is, in most spellings though not all, withheld whole, host
-  included, where the plain spelling shows its host. One written with two
+  window title and notifications, and what would read as a login or an
+  address with them left out is withheld as the guide withholds it, and
+  mpv property expansion is disabled for the window title. A web address
+  whose `//` is written in a common escape (`http%3A%2F%2F`, `&#47;`) or
+  as one character drawn as two or three slashes is, in most spellings
+  though not all, withheld whole, host included, where the plain spelling
+  shows its host. One written with two
   of the common single-slash look-alikes (a division slash, a fullwidth
   solidus), or with a look-alike colon typed before plain slashes, shows
   its host as the plain spelling does; a few rarer single-slash look-alikes

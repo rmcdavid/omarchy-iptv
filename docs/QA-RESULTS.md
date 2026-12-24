@@ -52911,3 +52911,695 @@ the owner's standing authority of 2026-11-09.
   found (its open question 2), was wrong and is corrected there.
 - Open question 4 (the stored `searchKey`) stands as the third part
   recorded it: no id.
+
+## The D-SINK-156 round: the deleting sinks read what the guide reads (2026-12-24)
+
+The D-SINK-156 round makes the sinks that delete a control before they
+redact -- the helper's `shown_text` and `shown_lines` (`_shown`) and the
+model's `Model.shownText` -- read what the guide row reads, and keeps a
+label's numeric entity whole where a deleted control ended it. Built on
+branch `dsink156` from dev 4b0110d1 under the lead's calls J418 to J438
+under the owner's standing authority of 2026-11-09 (docs/STATUS.md's
+decisions log, 2026-12-24), from a design round (workflow wf_41a99f78-a5b:
+two designs, a judge's spec, P1 to P15, and a critique, K1 to K6). Board
+rows: D-SINK-156 fixed on dev, unreleased; D-SINK-160 and D-SINK-161
+filed and fixed by the round; D-SINK-158 and D-SINK-159 filed open;
+D-SINK-110 and D-SINK-150 bracketed. Nothing changes at parse time, and no
+stored id, cache or saved value moves; the round deletes nothing a user
+stored. The build lane worked in three parts: the code and its tests
+(a781583b to 0c5507dd, five commits), the proof (2615259e, one defect it
+found in a test), and the records and the gate (f3d8193a, three comments,
+and this section). Nothing here ran on the owner's desktop, player or
+install, nothing looked a name up, and every QML run by hand ran under gdb
+with `prlimit --core=0`, offscreen, with decoy HOME and XDG folders and no
+disk cache. Marks: OBSERVED = run on the branch's code, or on 4b0110d1's
+where it says so; READ = read in the source or the records; INFERRED =
+derived from what was observed. Code points are written U+XXXX, `<TAB>`,
+`<LF>`, `<NUL>` (U+0000); the credential stand-ins are `qqqqqq` and
+`zzzzzz` (and `aaaaaa` / `bbbbbb` where a row must print), every host under
+`.test`. "The guide" is `redact_urls` / `Model.sinkText` of the text as
+written, its controls deleted after, the guide row's reading.
+
+What was wrong (OBSERVED on 4b0110d1, D-SINK-156's row). A deleting sink
+built a stand-in text `t` (U+0001 for a control outside a URL's scheme and
+mark, deletion inside it), redacted `t` and deleted the controls. Two
+mechanisms printed what the guide withholds: the deletion joined the text
+around a control into a spelling (`News qqqqqq:zzzzzz&#x40<NUL>0a://cdn.test/x HD`
+printed `News qqqqqq:zzzzzz&#cdn.test HD`), and U+0001, which is not
+printable ASCII, took a slash letter's context, so a C1 control in a
+mark written with U+30CE printed the whole URL. A playlist's name reaches
+the player's title, the Stream failed card and the helper's replies
+holding its control (the review's RS1). And two shapes the critic found,
+pre-existing on 0.22.1: a control right after a URL's `//`, where the
+guide withholds a host that starts with it (D-SINK-160), and a control
+ending the text, which `_shown` cut before anything read it (D-SINK-161).
+
+### What changed
+
+- **The union (J418).** `_shown` and `Model.shownText` keep building `t`
+  as before, and print `t` redacted with its controls deleted. Added
+  (`_readings_of` and `_shown_union`; `shownReadings`, `shownMap` and
+  `shownUnion`): the credential and URL spans of four more readings are
+  withheld, mapped onto `t` -- the text as written (`s`, the guide's) and
+  the text with every control deleted (`bare`, what the sink prints),
+  each as written and with its free-text fold -- and nothing of them is
+  printed. `s` maps by `i - bisect_left(gone, i)`, `gone` the controls
+  deleted from `t` inside a URL's span; `bare` maps through its place in
+  `s`, an end through the place of the last kept character before it,
+  plus one (`s_start(place(j - 1)) + 1`). An extra is dropped where it adds
+  nothing: a URL that starts where a `t` URL starts, or, for `s` and
+  `bare`, whose mark ends where a `t` URL's mark ends; one inside its own
+  reading's credential token; one wholly inside a `t` URL's hidden region
+  (past its authority, or its whole run when its host is withheld, and
+  before its sentence punctuation). What is left merges as `_redact_two`
+  merges the fold's extras. A text with no control is the redactor's
+  answer, as before. The model uses no `replace()` with a function
+  argument (D-PERF-14), and its three new functions are not exported;
+  Model.mjs is unchanged.
+- **Amendment 1, both mirrors.** The hidden regions come one a `t` URL,
+  in order, each inside its own URL's run, so they are disjoint and
+  sorted: an extra lies inside one exactly when it lies inside the last
+  that starts at or before its start, which one bisection finds. Design
+  A's `any()` over every region for every extra was quadratic (below).
+- **J433 (D-SINK-160), both mirrors.** A same-start or same-mark URL is
+  kept as an extra when its own printed form withholds the host and the
+  matched `t` URL's printed form does not; `url_starts` and `url_marks`
+  hold the `t` URLs (dicts in the helper, objects in the model), compared
+  through `_url_shown` / `urlShown`. The model's twin is the lane's; the
+  critic prototyped the helper only.
+- **J434 (D-SINK-161), both mirrors.** The trailing branch no longer
+  recurses on the text without its trailing controls: it keeps `written`,
+  the text as written, hands it to the union as `s`, skips the no-control
+  fast path when it cut a control, appends the line feeds it kept
+  (`shown_lines`), and every span mapped from `s` is clipped to `t`'s
+  length (`min(.., n_t)` in the helper; `sToT` past `s` set to
+  `out.length` in the model). A trailing control is still deleted from
+  what is printed (F-SINK-16 and D-EPG-18 stand).
+- **The label (J422, J423).** bin/helper/02-sources.py:
+  `_joined_entity_end` and `delete_label_controls`; bin/helper/10-state.py:
+  `cleaned_label`, called at both CLI label sites (`add_source_record` and
+  the edit path). model/sources.mjs: `HELD_ENTITY_END`, `ENTITY_DIGITS`,
+  `heldEntityEndAt` and `heldDeletion`; model/form-edit.mjs:
+  `LABEL_PASTE_REMOVED_RE` (every C0 and C1 control, DEL, U+2028 and
+  U+2029, in one pass) and the label branch of
+  `sanitizePasteInput`. A control that ends a numeric entity's digits is
+  written `;` only when the first kept character after its run would
+  continue them (an ASCII digit after `&#` and digits, an ASCII hex digit
+  after `&#x` or `&#X` and hex digits); every other control is deleted,
+  one after an entity's opening alone included. Amendment 2: the digit
+  asked after decimal digits is one of the ten ASCII ones
+  (`nxt in "0123456789"`), never `str.isdigit`, which holds U+0664 and
+  which the model's mirror does not read as a digit (row L17). Amendment
+  3: `heldDeletion` takes each run of deleted characters once (an exec
+  loop with `lastIndex` set to the run's end), where design A's walked the
+  rest of the run for every character of it. Design A's
+  `sanitize_label_input`, `sanitizeLabelInput` and `LABEL_DELETED_RE` are
+  not added (J423).
+- **Not changed.** Nothing at parse time (J421). The stand-in stays U+0001 and D-SINK-110's
+  transparent span stands (J419). No re-read of the printed text (J420).
+  The state readers keep the plain deletion (J424). `fold_space`'s held-control `;`
+  (J374, J396) and the label's (`_joined_entity_end`, only between digits) are recorded side by
+  side, not unified, since unifying them moves stored guide text (J425).
+  Every shipped file's build stamp is as it was.
+- **Comments.** `shown_text`, `_shown`'s trailing comment,
+  `_readings_of`, `_shown_union`, `shownText` and its trailing comment,
+  `shownReadings`, `shownMap`, `shownUnion`, the notify comment,
+  `_joined_entity_end`, `delete_label_controls`, `cleaned_label`,
+  `heldEntityEndAt`, `heldDeletion`, `LABEL_PASTE_REMOVED_RE` and the
+  paste comment (J435's rule and result). The records part read each
+  against the tree; three said more than was measured and were fixed in
+  f3d8193a (below, "The comments, read against the tree").
+
+### The fixtures (J426, J436)
+
+- **tests/fixtures/free-text-fold.json**, rows 167 -> 229:
+  - 168 to 219: the judge's 52 rows (D1 to D17, R1 to R3, K1 to K11, L1
+    to L18, LJ1 to LJ3), each cell as the build prints it, the suites' `x `
+    prefix included; D and R rows `D-SINK-156`, K rows `kept`, L and LJ
+    rows `label`. Label rows carry `py.cleaned_label`,
+    `py.cleaned_label_shown`, `js.labelPaste` and `js.labelPasteShown`;
+    LJ rows the js pair only.
+  - 220 (`rule`): the start rule, `News qqqqqq:zzzzzz&#58<NUL>0a://cdn.test/x HD`,
+    which prints the guide's `News qqqqqq:zzzzzz&#580cdn.test HD`: J433's
+    dropped branch through the start rule.
+  - 221 (`rule`): the credential-token rule,
+    `News qqqqqq:zzzzzz%3Aa://<NUL>@cdn.test. HD`, which prints
+    `News [host withheld]. HD`.
+  - 222 to 224 (`D-SINK-160`): the critic's three texts,
+    `News http://<NUL>qqqqqq.test/x HD`, `News a://<NUL>qqqqqq/x HD` and
+    `News http://<NUL>qqqqqq<U+2215>zzzzzz/x HD`, each the guide's exact
+    output.
+  - 225 to 227 (`D-SINK-161`): the critic's two texts,
+    `News http://qqqqqq.test<NUL>` and
+    `News http://qqqqqq:zzzzzz@cdn.test<NUL>`, and its astral text
+    `<U+11DD9>:0q<NUL>qqqqq<U+1D23A>//zzzzzz<U+001B>`, which prints
+    `<U+11DD9>:0[host withheld]` where the guide prints
+    `<U+11DD9>:0q[host withheld]` (J427).
+  - 228 and 229 (`rule`): J433's kept and dropped branches through the
+    mark rule, `News ht<NUL>tp://<NUL>qqqqqq.test/x HD` (withheld, `ht`
+    with it) and `News ht<NUL>tp://cdn.test/x HD` (`News http://cdn.test HD`).
+  - `CRED_IDS` (tests/test_free_text_fold.py) and node's T1 list gain
+    `D-SINK-156`, `D-SINK-160` and `D-SINK-161`: 122 credential rows.
+  - The `deleting` block (13 keys): the sweep pieces (`ctls6`, `ctls13`,
+    `next10`, `ents30`, the four `layouts`, `slashes20`, the `join6`
+    tables, the `realistic` and `lineSeps` pieces, `hostSweep`), each
+    corpus's count and sha256 (its texts joined by LF, as UTF-16LE), and
+    J436's output pins per mirror (how many outputs equal the guide's, and
+    the sha256 of all outputs joined by LF, as UTF-8). tests/deleting_corpora.py
+    and Model.test.js build every corpus from it and check the pin first.
+    It is not in the generated V4 file, which no V4 test reads it from.
+
+| corpus | texts | sha256 (first 16) | guide-equal outputs (py = js) |
+|---|---|---|---|
+| entity | 15,600 | 90d991157d17c772 | 12,708 |
+| census | 75,920 | f8c3ab959719d80b | |
+| standin | 6,204 | 1f0fd901e6e59422 | |
+| join6 | 17,514 | faff9de9f78b9644 (design A's) | |
+| standin6 | 10,920 | eed25cb495c11cd1 (design A's) | |
+| realistic | 3,304 | bf85a7b51287559b | |
+| lineSeps | 192 | 90432f9e0c3fe226 | |
+| host | 7,020 | c8ec1a88f395a0e3 | 5,245 |
+| trailing | 4,680 | f6d400eea869a683 | 4,680 |
+
+- **tests/fixtures/shown-text.json** (23 vectors, 0-based): vectors 4 and
+  11 (a TAB in a port) move their py cell from
+  `News http://[host withheld]` to the guide's `News [host withheld]`;
+  vectors 9 and 17 (a control right after the `//`) move both cells to the
+  withheld form (D-SINK-160): vector 9 `See [host withheld]` (js) and
+  `See http://[host withheld]` (py, which keeps its printed scheme), where
+  they printed the host `[2001:db8::5]`; vector 17's `mustNotAppear` reads
+  `[host withhold]` where it read `[host`, since the output now holds the
+  marker. The sweep's property-2 pin, in test_shown_text's `SweepTest` and
+  in Model.test.js, goes from 54 inputs
+  (`qqqqqq<U+FF1A>zzzzzz@cdn.test` 18,
+  `http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts` 36) to `{}`.
+- **tests/fixtures/url-mark.json** (151 vectors): the 10 `pyDeleting`
+  and 9 `jsDeleting` cells of the vectors at 0-based indices 44, 88, 90,
+  94, 129, 130, 131, 138, 149 and 150 take the withheld form; four of them
+  (94, 138, 149, 150) were "residual, stated" vectors that printed
+  `qqqqa.`, `qqqqqq`, `q.qqqa` and `qq_` on 4b0110d1.
+- **tests/fixtures/refused-readers.json** (66 rows): the TAB-in-password
+  row's `shown_text` and `shownText` cells move from `x http://cdn.test` /
+  `x cdn.test` to `x [host withheld]`.
+- **Test moves forced by the fix**, each to the guide's form: test_url_marks'
+  `MultiInsertTest` (its deleting pin 0, `pinned_named` `{"deleting": 0,
+  "fold": 2}`, the shapes kept as texts); node's D-SINK-110 sweep
+  (property 2 `{}`); node's F-SINK-16 TAB and VT cases ("prints nothing
+  the guide withholds", the host withheld); test_redaction_cost's
+  TAB-before-userinfo title (`News [host withheld] HD`); test_mpv's
+  `TitleControlsTest` (`... x [host withheld]`, the `)` after the URL
+  withheld with it); and the QML spec's hand copy of shown-text vector 9
+  (its case 6) in `test_shownTextInV4` (the proof part's commit).
+
+### The corpora and the oracles
+
+Built from design/measure/judge/corpora.py's definitions (the design
+round's folder, kept with the lead's workflow scripts; not in the tree),
+the critic's text and the `deleting` block:
+
+- From design A's generator: join (189,735: a control at every place of
+  a spelled delimiter), join6 (17,514), standin65 (118,300: a URL whose
+  slashes are spelled twenty ways, a control at every place), standin6
+  (10,920), the free-text superset with one control (120,000), and A's
+  realistic names (79,365).
+- From tests/test_url_marks.py: multi-insert (50,000, seed 2026).
+- From design B's generator: the entity join (15,600), the stand-in
+  corpus (6,204), the stored values RS1 (18), B's realistic names
+  (3,304) and B's superset (120,000).
+- The judge's census (75,920): one control at every place strictly inside
+  an entity's spelling, in each of B's four layouts.
+- The critic's two, rebuilt by the code part from the critic's text (its
+  scripts were not kept): the host sweep (7,020: schemes `http`, `https`,
+  `rtmp`, `udp`, `srt`, `a`; hosts `qqqqqq.test/x`, `qqqqqq/x`,
+  `qqqqqq<U+2215>zzzzzz/x`, `qqqqqq:zzzzzz@cdn.test/x`,
+  `qqqqqq.test:8080/x`, `qqqqqq-zzzzzz.test/x`; a control in the scheme,
+  inside the mark or right after it; each of 65 controls) and the trailing
+  corpus (4,680: the same 36 URLs with and without `/x`, each followed by
+  one of the 65 controls; the critic's had 1,365 texts over other bases).
+- Not rebuilt: design A's 32,630-text prose collateral set.
+
+Oracles, runs of `q{2,}|z{2,}` (the label adds `a{3,}` and `b{3,}`):
+L1, the output prints a run the guide withholds; L2, a run
+`redact_urls(output)` withholds (its own printed text's reading); L3, a
+run `redact_urls` of the text with its controls deleted withholds; REG, a
+run the 4b0110d1 output withheld; CH, changed against 4b0110d1, and coll,
+changed where 4b0110d1 leaked in none of L1, L2 and L3 (the proof part's
+coll counts L3 too, so the census reads 0 where the judge's read 390).
+
+### The counts (OBSERVED by the proof part, 4b0110d1 against the build, both mirrors)
+
+On the build L1 = L2 = L3 = REG = 0 on every corpus, in `shown_text` and
+in `Model.shownText` alike. 4b0110d1's L1, L2 and L3 are the same in both
+mirrors.
+
+| corpus (texts) | 4b0110d1 L1 / L2 / L3 | build CH (coll), helper | build CH (coll), model | build guide-equal |
+|---|---|---|---|---|
+| join (189,735) | 258 / 87,295 / 87,360 | 89,645 (2,155) | 88,930 (1,440) | 100,768 |
+| join6 (17,514) | 20 / 8,058 / 8,064 | 8,339 (263) | 8,196 (120) | |
+| standin65 (118,300) | 128 / 6,695 / 6,695 | 17,560 (10,865) | 11,510 (4,815) | |
+| standin6 (10,920) | 8 / 618 / 618 | 2,119 (1,501) | 1,056 (438) | |
+| superset (120,000) | 0 / 5 / 5 | 3,892 (3,887) | 3,885 (3,880) | |
+| multi-insert (50,000) | 0 / 0 / 0 | 1,747 | 1,298 | |
+| A realistic (79,365) | 0 | 0 | 0 | all |
+| entity (15,600) | 273 / 1,092 / 1,092 | 1,605 (240) | 1,365 (0) | 12,708 |
+| census (75,920) | 0 / 14,729 / 15,119 | 15,119 (0) | 15,119 (0) | |
+| stand-in (6,204) | 8 / 432 / 432 | 798 (366) | 714 (282) | |
+| RS1 stored (18) | L1 6 | 6 | 6 | all |
+| B realistic (3,304) | 0 | 0 | 0 | all |
+| B superset (120,000) | 0 | 138 | 136 | |
+| host sweep (7,020) | L1 1,800 | 2,155 (355) | 2,155 (355) | 5,245 |
+| trailing (4,680) | L1 1,440 | 1,800 (360) | 1,800 (360) | 4,680 |
+
+- The changes are withholding, never prose: every changed text holds a
+  URL or a credential shape and the build prints less of it. The build's
+  CH runs above the judge's pa2 (join 88,205 and 87,490) by what J433 and
+  J434 add, all withholding.
+- multi-insert: 4b0110d1's one `shown_lines` L1 (the U+2215 text) is 0
+  on the build. `shown_lines` keeps a line feed as a line break, so the
+  joined oracle's L3 does not apply to it (L3 by line: join 1,533,
+  standin65 1,164, census 1,208, entity 130, multi 512, host 6, superset
+  1, the same shape on 4b0110d1); its L1 by line is 0 on every corpus.
+  One multi text, `News htt://p<LF>://cdn.test/live/qqqqqq/<U+3000>zzzzzz/1.ts HD`,
+  reads L2 by line on both trees, printing the path the guide prints too
+  (L1 0): D-SINK-159's class, not this round's.
+- Not a fixed point (`redact_urls(out) != out`): 20 (helper) and 6
+  (model) on the superset, 27 and 6 on B's superset, each traced to the
+  redactor itself (D-SINK-159).
+- The one-letter oracle (any `q` or `z` beyond the guide / beyond the
+  output's own reading):
+
+| corpus | 4b0110d1, helper | 4b0110d1, model | build, both mirrors |
+|---|---|---|---|
+| A superset | 2 / 450 | 2 / 449 | 0 / 0 |
+| B superset | 0 / 24 | 0 / 24 | 0 / 0 |
+
+### J433 and J434: the host sweep and the trailing corpus (OBSERVED by the code part)
+
+Identical in both mirrors at every stage; "the union alone" is bee59b9f,
+the union before J433 and J434.
+
+| corpus | stage | L1 / L2 / L3 | outputs equal to the guide's |
+|---|---|---|---|
+| host 7,020 | 4b0110d1 | 1,800 / 0 / 0 | 3,090 |
+| host 7,020 | the union alone | 1,800 / 0 / 0 | 3,445 |
+| host 7,020 | the build | 0 / 0 / 0 | 5,245 |
+| trailing 4,680 | 4b0110d1 | 1,440 / 0 / 0 | 2,880 |
+| trailing 4,680 | the union alone | 1,440 / 0 / 0 | 2,880 |
+| trailing 4,680 | the build | 0 / 0 / 0 | 4,680 |
+
+Every host L1 has its control right after the mark, every trailing L1
+its control right after the host; of the 1,800 texts each changed by the
+two calls, none changes to anything but the guide's form. With the
+helper's printed `scheme://` removed, the two mirrors' outputs are equal
+on 7,020 of 7,020 and 4,680 of 4,680. The critic's sweep read 1,080 and
+540; its hosts and bases were not kept, and the lane's differ.
+
+J436's credential-token search: removing the rule changes no output over
+200,000 multi-insert texts or the 120,000 superset texts with a control,
+and 5 of the first 31,717 texts of a generator of URL and credential
+fragments; the shortest is `%3Aa://<U+009B>@.`. Row 221 holds the shape,
+so the rule's comment stands as written.
+
+### The label (OBSERVED by the proof part: the helper's `cleaned_label` against 0.22.1's plain deletion; L1 against `label_sink_text` of the raw text)
+
+| corpus | 0.22.1 L1 | build L1 | changed | REG |
+|---|---|---|---|---|
+| entity | 1,430 | 0 | 7,800 | 0 |
+| join6 | 84 | 0 | 2,622 | 1,578 |
+| census | 0 | 0 | 36,920 | 3,718 |
+| join | 910 | 0 | 28,405 | 17,095 |
+| superset | 0 | 0 | 7,189 | 0 |
+| A realistic | 0 | 0 | 520 | 0 |
+| B realistic | 0 | 0 | 35 | 0 |
+| B superset | 0 | 0 | 13 | 0 |
+
+- The judge's A-rule column exactly. The REG rows print what 0.22.1's
+  join happened to withhold, as the pasted text's own reading prints it:
+  `qqqqqq:zzzzzz&#6<NUL>4;cdn.test` is stored
+  `qqqqqq:zzzzzz&#6;4;cdn.test` and printed whole, as `label_sink_text`
+  of the pasted text prints it, where 0.22.1 stored
+  `qqqqqq:zzzzzz&#64;cdn.test`, an at sign the deletion invented, and
+  printed `cdn.test` (OBSERVED by the records part); accepted by J422.
+- The model's label paste equals the helper's
+  `sanitize_input(cleaned_label())` on all eight corpora, as UTF-16; 16
+  superset texts differ only as code points, a lone surrogate pair joined
+  by the deleted control. Over the 192 line-separator layouts the paste
+  shows no run its text's reading withholds (18 on 4b0110d1).
+- The one-letter oracle: the superset 34 against 38 on 0.22.1 and B's
+  superset 1 and 1 (D-SINK-158's residue); the entity corpus 156 against
+  1,586, each of the 156 the first letter of a host (a control before a
+  letter after `&#64` stores a label naming the host `zcdn.test`), no
+  credential's.
+
+### Qt's engine (OBSERVED under gdb by the proof part)
+
+- **The rows.** A probe printed every free-text-fold row's js cells from
+  V4: 229 rows, 430 cells; node equals V4 on all 430 and V4 equals the
+  fixture on all 430, 83 of the cells on rows 168 to 229. The full QML
+  spec: 124 passed, 0 failed on 2615259e.
+- **The time case** (`test_deletingSinksTimeInV4`, J431): each shape's
+  long size must take at most 6 times its quarter size plus 25 ms, and
+  under 2,000 ms. Short / long, in ms:
+
+| shape (sizes) | build, run 1 | build, run 2 | amendments 1 and 3 reverted |
+|---|---|---|---|
+| WT `News http://u:p<TAB>w@h.test/x ` (16,384 / 65,536) | 68 / 269 | 69 / 269 | 96 / 624 |
+| W2 `a<U+30CE>:<U+0001>b@<U+009B> ` (16,384 / 65,536) | 84 / 345 | 84 / 348 | 78 / 351 |
+| a control in the mark, `a<NUL>://h.test/x ` (16,384 / 65,536) | 84 / 354 | 86 / 366 | 82 / 328 |
+| label NULs, `&#64` + n NULs + `0` (n 2,048 / 8,192) | 1 / 3 | 0 / 3 | 933 / 16,382 |
+| label entities, `&#<NUL>6` repeated (16,384 / 65,536) | 8 / 49 | 8 / 50 | 7 / 30 |
+| verdict | pass | pass | red: WT and label NULs not linear |
+
+  The code part's own run read WT 70 to 260, W2 78 to 354, the control in
+  the mark 83 to 334, label NULs 1 to 3 and label entities 7 to 48.
+  Amendment 1 reverted alone (MK4) reads WT 98 / 618, and 615, 623 and
+  626 in three more runs, against a bound of 601 to 613: red 4 of 4, by
+  2 to 25 ms (open question 5). Amendment 3 reverted alone (MK5) reads
+  label NULs 930 / 16,323, red by about 17 times.
+
+### Red first (OBSERVED: the new tests and fixtures over 4b0110d1's code, over the union alone where named, then the build)
+
+| test | 4b0110d1 | the union alone (bee59b9f) | the build |
+|---|---|---|---|
+| test_free_text_fold `FixtureTest`, `LabelRowsTest` | green by nature (they read the fixture's cells) | | green |
+| test_free_text_fold `RowsTest` | error (no `cleaned_label`); with a plain-deletion stand-in, 22 rows: 168 to 182, 199 to 202, 204, 209, 210 | rows 222 to 228 | green |
+| test_shown_text `DeletingSinkTest`, entity / census / stand-in / union sweep | red, L1 / L2 / L3: entity 273 / 1,092 / 1,092; census 0 / 14,729 / 15,119; stand-in 8 / 432 / 432; join6 20 / 8,058 / 8,064; standin6 8 / 618 / 618 | | green |
+| test_shown_text `DeletingSinkTest`, the ordinary names | green by design | | green |
+| test_shown_text `DeletingSinkTest`, host and trailing | (4b0110d1's sweep counts above: L1 1,800 and 1,440) | red, L1 1,800 | green |
+| test_shown_text, vectors 9 and 17 | | 4 failures (2 vectors x 2 sinks) | green |
+| test_state `LabelCleaningTest` (2) | 2 errors (no `cleaned_label`); with the stand-in, entity L1 1,430 and the ordinary names 0 changed against 35 | | green |
+| the forced moves | shown-text `FixtureTest` 1, `SweepTest` property 2 1, test_refused_readers 1, test_url_marks 2, test_redaction_cost 1 | | green |
+| test_mpv `TitleControlsTest` | (the old assertion, unchanged until 0c5507dd) | red from a781583b through 42d7a2c4 | green at 0c5507dd |
+| node, Model.test.js | 15 of 4,677: 2 D-REL-16 build-stamp checks, which fail in any archive copy for want of git, and 13: T2 on 33 cells (rows 168 to 182, 199 to 202, 204, 209, 210, 217, 218), 5 corpus checks (the entity pin 13,527 against 12,708), 2 label checks (1,430 and 18; 0 against 35), 5 forced moves | rows 222 to 228 (7 per mirror); host and trailing L1 1,800 and 1,440 | 4,678 checks, 0 failures |
+| QML spec `test_freeTextFoldInV4` | red from row 168 | | green |
+| QML spec `test_deletingSinksTimeInV4` | red on its paste assertion (`&#640`); its time bounds pass there by nature | | green |
+| QML spec `test_shownTextInV4` | | 123 passed, 1 failed on 0c5507dd (case 6, vector 9's stale hand copy) | 124 passed, 0 failed on 2615259e |
+
+J436's rows on the build, each against the mutant that removes its rule:
+row 220 red without the start rule, 221 without the credential-token
+rule, 229 without the mark rule, 222 to 228 with J433 always dropping,
+225 to 227 without J434; each mutant reddens its own rows only (the code
+part). Rows 222 to 228 were red on the union alone in both mirrors and row
+229 already green there.
+
+### Mutants (OBSERVED by the proof part)
+
+Each was applied to an archive copy of the build, sealed, run and
+discarded; the worktree was never edited. Two counts each: "rows", the
+free-text-fold rows each mirror reads otherwise than the fixture says (the
+judge's names for 168 to 219, numbers past them); and "suites", the tests
+turned red in three subsets -- pyd (test_free_text_fold, test_shown_text,
+test_refused_readers, test_mpv, test_reply_shown, test_url_marks,
+test_redaction_cost: 221 tests), pyl (test_free_text_fold, test_state,
+test_label_readings, test_source: 227 tests) and node (541 checks of
+Model.test.js, 543 with the label checks; one check, the D-SINK-133
+generated corpus, needs the whole file and fails in the subset on the
+build too, so it is left out). The full node suite on two mutants read
+the subset's count plus D-REL-16's two archive failures.
+
+| mutant | rows py / js | suites red |
+|---|---|---|
+| the shipped deletion (4b0110d1's code under the build's tests; the helper's label cleaning taken as 0.22.1's inline deletion) | py 29: D1 to D15, L1 to L4, L6, L11, L12, 222 to 228; js 31: the same and LJ1, LJ2 | pyd 13 (RedactionIsUnchanged; DeletingSinkTest's census, entity, host and trailing, stand-in and union sweep; RowsTest; RefusedReaders; both FixtureTests; SweepTest; MultiInsert; TitleControls); pyl 3 (LabelCleaning entity and ordinary names, RowsTest); node 13 of 543 (T2, 5 corpora, host and trailing, url-mark vectors, shown-text vectors, the D-SINK-110 sweep, F-SINK-16, the two label checks: 1,430 / 18 and 0 against 35) |
+| the raw reading only (no `bare`) | 9 / 9: D6 to D10, D12 to D15 | pyd 6; node 7 |
+| the controls-deleted reading only (no `s`) | 11 / 11: D1 to D3, D11, 222 to 228 | pyd 10; node 7 |
+| neither (the stand-in alone) | 22 / 22: D1 to D15, 222 to 228 | pyd 13; node 11 (full suite 13 and 2 archive) |
+| the bare end map off by one (its `+ 1` dropped) | py 11: D4 to D10, D12 to D15; js 9: D6 to D10, D12 to D15 | pyd 2 (DeletingSinkTest entity, RowsTest); node 2 (T2, entity) |
+| no mark rule | R1, K6, 229 | pyd 4; node 4 |
+| no path rule | R2 | pyd 1; node 1 |
+| no withheld rule | R3 | pyd 1; node 1 |
+| delete first (`redact_urls(bare)`) | 12 / 12: D1 to D3, D11, R3, 222 to 228 | pyd 14; node 11 |
+| design B's display and label rules (B's mkproto over 4b0110d1) | py 16: D11, D16, D17, K6, K9, L5, L13, L16, L18, 222 to 228; js 17: the same and LJ3 | pyd 11; pyl 2; node 9 of 543 (the label's ordinary names 75, not 35) |
+| design B's label rule (openings write `;`) | py L5, L9, L13, L16, L18; js the same and LJ3 | pyl 2 (RowsTest, LabelCleaning ordinary names); node 2 (T2; 115, not 35) |
+| `;` after any open entity, ungated | py L5, L7 to L9, L13, L14, L16 to L18; js the same and LJ3 | pyl 2; node 2 (135, not 35) |
+| `nxt.isdigit()` (design A as written) | L17, py only | pyl 1 (RowsTest); js 0 |
+| J436: no start rule | 220 / 220 | pyd 2; node 2 |
+| J436: no credential-token rule | 221 / 221 | pyd 1; node 1 |
+| J436: another stand-in, a space | R2, R3, K1 to K5, K7, K8, K11, 220 / the same | pyd 15; node 13 |
+| J436: another stand-in, U+00A0, U+200B or U+FFFD (each) | K1 to K5, K7, K8, K11, 220 / the same | pyd 8; node 8 |
+| MK1: J433 removed | 222 to 228 / 222 to 228 | pyd 3 (RowsTest, shown-text FixtureTest, host and trailing); node 3 |
+| MK2: J434 removed (the old recursion) | 225 to 227 / 225 to 227 | pyd 4 (RowsTest, host and trailing, two StderrTests); node 2 (full suite 2 and 2 archive) |
+| MK3: J433 in the helper only | py 0; js 222 to 228 | node 3 |
+| MK4: amendment 1 reverted (`any()`) | 0 / 0 | pyd 0; node 0; only the V4 time case, on WT (above) |
+| MK5: amendment 3 reverted (`heldDeletion` per character) | 0 / 0 | node 0; only the V4 time case, on label NULs (above) |
+| the union in the helper only | js 22 | node 11 |
+| the union in the model only | py 22 | pyd 13 |
+
+MK4 and MK5 change no output by construction, which is why J431's time
+case exists: no output check can see either.
+
+### Cost (OBSERVED by the proof part; best of 3, `nice -n 10`, one-minute load 0.94 to 1.11 throughout; 4b0110d1 -> the build)
+
+Shapes, each repeated to the length given: W2 `a<U+30CE>:<U+0001>b@<U+009B> `,
+WT `News http://u:p<TAB>w@h.test/x `, WU `http://h.test/x<U+0001> `, WE
+`&#<NUL>6` (the judge's); K5a `u:p%<NUL>40h `, K5b
+`qqqqqq:zzzzzz&#x40<NUL>0a://cdn.test/x `, K5c `a<NUL>://h.test/x `, K5d
+row D5's slash-letter shape with U+009B (the critic's).
+
+Python, per text or call: A's realistic names (every 7th, 11,338 texts)
+7.23 -> 17.75 us; B's realistic 8.57 -> 20.82 us; `BBC One<TAB>HD` 6.03 ->
+12.86 us; a text with no control 0.61 -> 0.62 us.
+
+Python, ms at 1,024 / 4,096 / 16,384 / 65,536 units:
+
+| shape | 4b0110d1 | the build |
+|---|---|---|
+| W2 | 1.9 / 7.3 / 29.6 / 121.4 | 6.0 / 25.5 / 95.3 / 389.4 |
+| WT | 0.8 / 3.0 / 11.3 / 44.9 | 3.2 / 12.0 / 50.6 / 195.5 |
+| WU | 1.0 / 3.9 / 14.7 / 59.5 | 3.3 / 12.2 / 48.7 / 195.4 |
+| WE | 0.3 / 1.1 / 4.4 / 18.9 | 0.4 / 1.6 / 6.3 / 26.6 |
+| K5a | 0.1 / 0.6 / 2.1 / 8.6 | 1.2 / 4.5 / 18.8 / 77.5 |
+| K5b | 0.5 / 1.8 / 6.9 / 27.8 | 2.5 / 9.2 / 36.8 / 151.8 |
+| K5c | 1.0 / 3.9 / 17.1 / 62.5 | 3.5 / 13.6 / 57.4 / 217.7 |
+| K5d | 0.6 / 2.3 / 8.9 / 35.7 | 1.5 / 5.4 / 21.6 / 85.7 |
+| label NULs, n 2,048 / 8,192 / 32,768 | 0.24 / 0.95 / 3.66 | 1.65 / 6.33 / 25.56 |
+| label entities, 4,096 / 16,384 / 65,536 | 0.19 / 0.75 / 3.04 | 0.64 / 2.57 / 10.98 |
+
+Node: realistic 1.90 -> 2.16 us a text (B's 1.81 -> 2.67); `BBC One<TAB>HD`
+0.74 -> 1.34 us; at 65,536 units W2 13.2 -> 42.2, WT 10.6 -> 37.3, WU 8.3
+-> 37.4, WE 2.5 -> 4.9, K5a 1.4 -> 12.5, K5b 4.7 -> 26.8, K5c 9.8 -> 41.8,
+K5d 3.9 -> 13.5 ms; label NULs at 32,768 0.37 -> 1.35 ms, label entities at
+65,536 0.52 -> 4.19 ms.
+
+Qt's engine (V4, under gdb), ms at 1,024 / 4,096 / 16,384 / 65,536:
+
+| shape | 4b0110d1 | the build |
+|---|---|---|
+| `BBC One<TAB>HD` | 0.0070 | 0.0165 |
+| W2 | 1.9 / 12 / 28 / 111 | 5.7 / 36.5 / 85 / 354 |
+| WT | 1.0 / 6.75 / 14 / 69 | 4.2 / 14.75 / 57 / 260 |
+| WU | 1.2 / 5.25 / 19 / 86 | 4.6 / 18.75 / 77 / 313 |
+| WE | 0.42 / 1.25 / 5 / 26 | 1.8 / 3 / 13 / 59 |
+| K5a | 0.26 / 0.75 / 3 / 15 | 1.7 / 8.5 / 29 / 123 |
+| K5b | 0.68 / 2.75 / 11 / 50 | 3.3 / 13.75 / 52 / 225 |
+| K5c | 1.5 / 6 / 26 / 104 | 5.3 / 21.5 / 89 / 394 |
+| K5d | 0.68 / 4 / 9 / 36 | 2.2 / 14 / 35 / 144 |
+| label NULs, n 2,048 / 8,192 / 32,768 | 0.44 / 1.5 / 7 | 0.78 / 3 / 12 |
+| label entities, 4,096 / 16,384 / 65,536 | 0.25 / 1 / 4 | 2.75 / 11 / 41 |
+
+- **Scaling.** Python, 1 K to 256 K units (1,024 to 262,144), on the
+  build: W2 6.3 / 23.8 / 99.0 / 402.5 / 1,635.2 ms; WT 3.3 / 12.3 / 48.4 /
+  197.6 / 805.5; K5a 1.3 / 4.7 / 19.0 / 79.1 / 338.7; K5b 2.5 / 9.6 /
+  36.8 / 151.3 / 625.4; K5c 3.5 / 13.6 / 57.6 / 217.1 / 908.2, each step
+  about 4 times. V4 at 4,096 / 16,384 / 65,536: every shape steps at most
+  4.6 times a fourfold step. Linear in every engine.
+- **J437's numbers.** N, the largest ratio on a dense display shape: K5a,
+  9.1 times in Python at 65,536 (9.6 at 256 K), 8.9 in node, 8.2 in V4.
+  The label paste reaches about 10 times in V4 on `&#<NUL>6` repeated (41
+  against 4 ms at 65,536 units, a length the clipboard's cap of 8,192
+  units never hands it). M, the worst display shape in V4: K5c, a control
+  in a URL's mark, 394 ms for 65,536 units (104 on 4b0110d1; the critic
+  measured 237 on the union alone, and J433 and J434 raised it); W2 354.
+  The sentence the records carry: "a channel name, title or message
+  holding a control takes up to about nine times as long to show on a
+  dense shape, at most about 400 ms for 65,536 units of the worst shape in
+  Qt's engine; text with no control costs what it did". It replaces the
+  judge's "two to three times", which K5 showed false.
+- **Where it is paid.** Only on a text that holds a control: the fast
+  path is unchanged (0.61 -> 0.62 us). `Model.typedText` is unchanged, so
+  typing costs what it did.
+
+### The amendments, before and after
+
+- **Amendment 1, the hidden filter by bisection** (both mirrors): the
+  judge measured design A's `any()` at 544 ms in V4 and 516.7 ms in
+  Python for 65,536 units of WT (60 and 47.5 on 4b0110d1), against 150
+  and 126.3 with the bisection, and 0 output differences over join6, standin6, the entity and stand-in
+  corpora, the superset and multi-insert in the helper, and those, the
+  census and B's superset in the model (OBSERVED by the judge). On the
+  build: WT 68 / 269 ms in V4, against 96 / 624 with both amendments
+  reverted and 98 / 618 with this one alone (MK4, red); no row and no
+  corpus moves on MK4.
+- **Amendment 2, ASCII digits**: design A's `nxt.isdigit()` stored
+  `Label &#6;<U+0664>x` in the helper where the model stored
+  `Label &#6<U+0664>x`; with `nxt in "0123456789"` both store the latter
+  (row L17, red on the `isdigit` mutant in the helper only).
+- **Amendment 3, each run taken once** (`heldDeletion`): the judge
+  measured design A's at 91.9 / 1,353.8 / 21,683 ms in node for `&#64`, n
+  NULs and `0` at n = 2,048 / 8,192 / 32,768, against 0.09 / 0.33 / 1.32
+  after, with 0 output differences over join6, the census, the entity
+  corpus, the superset, both realistic sets, multi-insert and 140
+  mixed-run texts (OBSERVED by the judge). On the build: label NULs 1 / 3
+  ms in V4 and 1.35 ms in node at n = 32,768, against 933 / 16,382 with
+  both amendments reverted and 930 / 16,323 with this one alone (MK5,
+  red). The helper's `_joined_entity_end` was linear as designed: every
+  control of a run but its first answers nothing (25.56 ms at n = 32,768
+  on the build).
+
+### Rule 15: where else a sink deletes a control (READ by the proof part, on the build)
+
+Searched, in bin/helper/*.py: `_CONTROL_CHARS.sub(`, `_CONTROL_WS.sub(`,
+`_HELD_CONTROLS.sub(`, `_RUN_CONTROLS.sub(`, `_CROSSABLE.sub(`,
+`.translate(`, every `.sub("", ...)` and `re.sub(`, every `"".join(... if
+...)` filter and every `.replace(x, "")`; in model/*.mjs every
+`replace(<RE>, "")` (CONTROL_RE, PASTE_LINE_BREAK_RE,
+LABEL_PASTE_REMOVED_RE), every walk over `isControlCode` and every
+`.filter(`; in Guide.qml, Service.qml, BarWidget.qml and Service-*.js
+every `replace(`.
+
+- Fixed by the round: 01-core.py's `_shown` (the sink, after the union)
+  and 02-sources.py's `delete_label_controls`; privacy.mjs's `shownText`
+  and form-edit.mjs's label branch (`heldDeletion`).
+- Cleared: `_fold_url` (inside a URL run already read, D-SINK-149's);
+  `_fold_held` (writes `;`, J374 and J396); the four `_CROSSABLE.sub`
+  (a scheme name compared, never printed); every `_CONTROL_WS` use, in
+  01-core.py and 04-epg.py (a space, which ends every spelling); the
+  search and id fold; `sanitize_input` by caller (the label keys, the
+  derived and unique labels and the guide address's emptiness; and
+  `check_custom_label`, which now receives `cleaned_label`'s output);
+  the state reader's stored label (10-state.py, kept by J424, D-SINK-158);
+  `_label_nfkd_less_cf` and the stream gate's readings (readings, never
+  printed); a path cut; 03-io-playlist.py's strerror cleaning (a space)
+  and its escapes; 07-player.py's option names; a fold to `@` in
+  01-core.py. In the model: `notifyArgv`'s body strip (the plugin's own
+  sentences, or `shownText`'s output); `typedText` (one key event; an
+  input method's text cannot reach a read-only field); the non-label
+  paste (the address fields delete nothing inside, and the Xtream
+  credentials are never printed); `sanitizeInput` by caller, and
+  `storedRecordFields` (the state readers, J424); `sanitizeTyping` (its
+  one caller passes `""`); `tvgIdReadingRefused` (a reading); and
+  text.mjs, mpv.mjs, pip.mjs and state.mjs's other deletions, none of
+  them provider display text. No QML or code-behind deletes a control
+  before a redaction.
+- No new sibling.
+
+### The comments, read against the tree (the records part)
+
+Every shipped comment the spec's section 10 and the calls name was read
+against the build. Three said more than was measured, and f3d8193a states
+each as what was measured (comments only; the helper resealed):
+
+- `shown_text`'s and `Model.shownText`'s "Idempotent". On the build,
+  over the superset with one control (design A's generator over the
+  fixture's superset), `shown_text` prints differently when shown a
+  second time on 20 of 120,000 texts and `Model.shownText` on 6, each
+  where the redactor's output is not its own fixed point (D-SINK-159:
+  `x <U+2AFD>&#X40http://[host withheld]` reads again as
+  `x <U+2AFD>&#[host withheld]`); on 4b0110d1 the same corpus gave 3,380
+  and 3,366, the joins themselves (OBSERVED). Both now say "idempotent
+  wherever the redactor is a fixed point of its own output, which it is
+  not on every text (D-SINK-159)".
+- The notify comment stated the round's result as a rule ("prints
+  nothing the guide or the printed text withholds"), the sentence the
+  critic's K3 found false before J433 and J434; it now carries the rule's
+  refinement and "on the round's corpora, which shownText's comment
+  names".
+- The label paste's comment said "No paste, read alone, stores a label
+  that prints a run the pasted text's own reading withholds" as a rule;
+  it now names the corpora it holds on and D-SINK-158 for what remains.
+
+The rest hold (READ): `shown_text`'s and `shownText`'s rule and result
+sentences name the corpora (J435); `_shown`'s and `shownText`'s trailing
+comments match the code (a text that ends in a control is never the
+redactor's answer alone); `_shown_union`'s and `shownUnion`'s rule
+matches the code, but that the mark rule applies to `s` and `bare` only
+and J433's exception to `t`'s own fold reading too (open question 4);
+the bisection's comment says why it is exact; `heldDeletion`'s says
+each run is taken once and why; `_joined_entity_end`'s names amendment 2;
+`cleaned_label`'s names J424. No shipped comment names a dev-only path
+(OBSERVED by a scan of the diff).
+
+### Floors, ids, journal
+
+- scripts/check.sh, each re-levelled to the count on the tree with its
+  dated line naming D-SINK-156: `NODE_CHECKS_MIN` 4,668 -> 4,678 (ten
+  checks), `PY_TESTS_MIN` 3,672 -> 3,681 (nine tests), `QML_SPEC_MIN` 123
+  -> 124 (`test_deletingSinksTimeInV4`). The gate's own counts are in the
+  lane's return.
+- Ids: D-SINK-158 and D-SINK-159 filed open by J428 and J429; D-SINK-160
+  and D-SINK-161 filed and fixed by J433 and J434; no other id.
+- The scan of the round's range for private ids printed 0 before every
+  commit (each part ran it).
+- The crash journal (`MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1`) read
+  7 at the start of each part, after every QML run by hand, and at the end
+  of the first two parts.
+
+### Open questions (each the build lane's choice, pending the lead's call)
+
+1. **CLAUDE.md rule 5.** Not edited by the lane: an agent instruction
+   file is the lead's to change, as J393, J411 and J416 were. The
+   free-text bracket's sentence "A sink that deletes a control before it
+   redacts can still join the text around it into a spelling, or take a
+   slash letter's context, and print what the fold withholds (D-SINK-156,
+   open)." is to read: "A sink that deletes a control before it redacts
+   reads, besides its own text, the text as written and the text with its
+   controls deleted, each with its fold, and withholds what they
+   withhold, less an extra that only repeats what a URL of its stand-in
+   text already does not print; on the round's corpora, in both mirrors
+   (the host sweep and the trailing corpus among them), it prints nothing
+   the guide, its own printed text or the text with its controls deleted
+   withholds, and a label's own input writes `;` where a deleted control
+   would join two digits of a numeric entity (D-SINK-156, D-SINK-160 and
+   D-SINK-161, on dev, unreleased; D-SINK-158 and D-SINK-159 open)."
+2. **The forced test moves** (above, "The fixtures"): every one to the
+   guide's form; none deleted, and the residual pins kept as shapes that
+   now assert 0 (the judge's R7).
+3. **Withholding more than the guide** (J427's class): row 227 prints
+   `<U+11DD9>:0[host withheld]` where the guide prints
+   `<U+11DD9>:0q[host withheld]`; row 228 withholds `ht` with the host,
+   since the kept extra grows over the stand-in text's URL (J433's, not
+   J434's); and test_mpv's title withholds the `)` after the URL, which
+   the guide prints. Accepted as withholding.
+4. **J433's scope.** The build gives J433's exception to `t`'s own fold
+   reading too, as the critic's sketch did, where J433 says "an `s` or
+   `bare` URL". Restricting it changes 0 outputs in either mirror over
+   all fifteen corpora and the 229 rows, and can only withhold more where
+   it would; no change.
+5. **The time case's margin for MK4.** The V4 case catches amendment 1's
+   revert by 2 to 25 ms (615 to 626 ms against a bound of 601 to 613,
+   ratio about 6.3 against the bound's 6), red 4 of 4 by hand, and might
+   pass it under the gate's load. The build's worst ratios are 4.3 (the
+   control in the mark) and 6.1 for label entities, inside its 25 ms
+   slack. Left as J431 set it; lengthening WT's pair or a factor of 5
+   would widen the margin.
+6. **The critic's corpora, rebuilt.** The host and trailing corpora read
+   L1 1,800 and 1,440 on 4b0110d1 where the critic's read 1,080 and 540;
+   its scripts were not kept, so the hosts and bases are the lane's.
+7. **ARCHITECTURE.md section 6.** The judge's replacement sentence is a
+   bracket of its own after the D-SINK-149 settle's, whose last sentence
+   now says "could still ... (D-SINK-156; the bracket below)", rather
+   than a rewrite inside that dated bracket.
+8. **Dates.** D-SINK-156's, D-SINK-160's and D-SINK-161's state cells
+   date the fix 2026-12-23, the day the code landed; the brackets, the
+   decisions log entry and this section 2026-12-24, the day of the
+   records.
+
+### Checks run
+
+- The code part: the suites and every fast static guard of check.sh by
+  name before each code commit; node 4,678 checks, 0 failures; python
+  3,681 tests, 5 skipped, 0 failures once test_mpv's title moved
+  (0c5507dd; its run under the gate's wrap read 9 test_harness_home
+  failures for a TMPDIR too long for the harness's socket path, green, 12
+  tests, under a short one).
+- The proof part: the mutants, corpora, V4 rows and cost above, under
+  gdb for every QML run; the QML spec 124 passed, 0 failed; the fast
+  static guards by name before its commit; a read of the whole diff
+  against J418 to J438, the mirrors' parity (`sToT` and `bToT` against
+  `s_start`, `b_start` and `b_end`, the trailing clip, the bisection, the
+  label's gate) and D-PERF-14.
+- The records part: every comment above read against the tree, three
+  fixed (f3d8193a); the idempotence counts on both trees; the fast static
+  guards by name before that commit, and test_shown_text (20 tests, OK)
+  on the resealed helper; the full gate on the final tree, run after this
+  section was committed (its rc and counts are in the lane's return to
+  the lead).
