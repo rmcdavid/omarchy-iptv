@@ -1913,6 +1913,9 @@ ShellRoot {
           logoDir: g.logoDir === undefined ? "" : String(g.logoDir),
           confirmKind: g.confirmKind === undefined ? "" : String(g.confirmKind),
           confirmMessage: g.confirmMessage === undefined ? "" : String(g.confirmMessage),
+          // D-LOGO-28: is the consent's count in, for the list that is
+          // current now? A scenario waits on this before it confirms.
+          logoConsentReady: g.logoConsent === undefined ? null : Model.logoConsentReady(g.logoConsent, g.logoConsentDir),
           // PAUSE LIVE TV: what the bar and the guide actually say, so a
           // scenario can observe the state rather than infer it.
           paused: s2 && s2.paused !== undefined ? s2.paused : null,

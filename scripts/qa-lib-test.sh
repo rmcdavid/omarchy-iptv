@@ -2080,6 +2080,13 @@ is "F and L each set their own log mark before the call they count, U and Y befo
 # `o` are not setShowLogos keys and are not counted).
 is "L, U and Y reach setShowLogos through the guide's Sources key path, and F, U, Z, Y and H restart over the observed key as O does" \
    "$(qa_count '^  ipc sourcesKey (enter|g|confirm) >/dev/null' "$KS") $(qa_count '^  start_shell "\$\{seed_args\[@\]\}" \|\| true$' "$KS")" "17 7"
+# D-LOGO-28 (2026-12-24, J714): the consent's count arrives from a helper
+# run, so every `g` that is followed by a confirm waits for it first --
+# consent_wait, bounded, on state's logoConsentReady or a dialog that is no
+# longer up -- at L, U, Y4 and B12, and no `g` is followed by a confirm
+# after a bare sleep. The readout it waits on is the dev harness's own.
+is "key-scenario waits for the logo consent's count before each of its four confirms, by the harness's logoConsentReady readout" \
+   "$(qa_count '^  ipc sourcesKey g >/dev/null; consent_wait \|\| true(; ipc sourcesKey confirm >/dev/null)?$' "$KS") $(qa_count '^  ipc sourcesKey confirm >/dev/null' "$KS") $(qa_count 'sourcesKey g >/dev/null; sleep' "$KS") $(qa_count '^consent_wait\(\) \{$' "$KS") $(qa_count 'logoConsentReady: g\.logoConsent === undefined \? null : Model\.logoConsentReady\(g\.logoConsent, g\.logoConsentDir\),$' "$ROOT/scripts/dev-harness/shell.qml")" "4 3 0 1 1"
 # Round 10 (Y4): the stored entry's showLogos is read through hostEntry's
 # storedShowLogos, which HarnessLib.storedOwnedValue answers for the two
 # OWNED keys only -- a retired URL key reads null through it -- and Y4 is
@@ -5266,7 +5273,11 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # 923 -> 924 on 2026-12-22 (F-HARNESS-151 (1), the daily run): no needle of
 # qa_signal_named or qa_stop_named in scripts/ is a program's bare name; red
 # on d58be00f's ply28-p13 spike (its three `timeout` needles).
-EXPECTED=924
+# 924 -> 925 on 2026-12-24 (D-LOGO-28, the lead's call J714): key-scenario
+# waits for the logo consent's count before each of its four confirms, by
+# the dev harness's logoConsentReady readout. Red on df8864be's scenario
+# and harness shell: its five counts read 0 3 4 0 0 there.
+EXPECTED=925
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

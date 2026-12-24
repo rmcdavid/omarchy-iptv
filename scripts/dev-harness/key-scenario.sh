@@ -1371,6 +1371,24 @@ wait_for() {
   echo "   gave up waiting ${secs}s for '$want' from: $*"
   return 1
 }
+# D-LOGO-28 (2026-12-24, J714). The logo consent's dialog opens at once and
+# its count arrives from a helper run, so a confirm sent straight after `g`
+# is answered "wait" and turns nothing on. Wait, bounded, until the guide
+# reads a count for the list that is current (state's logoConsentReady) or
+# the dialog is no longer up (it closes itself when no count can be given,
+# and it never opens beside a service that cannot be asked). A state that
+# cannot be read is neither, and is waited out. It SAYS it gave up.
+consent_wait() {
+  local secs=${1:-20} i s
+  for ((i = 0; i < secs * 10; i++)); do
+    s=$(ipc state)
+    [[ $(qa_json_field "d['guide']['logoConsentReady']" "$s") == true ]] && return 0
+    [[ $(qa_json_field "d['guide']['confirmKind']" "$s") == "" ]] && return 0
+    sleep 0.1
+  done
+  echo "   gave up waiting ${secs}s for the logo consent's count (confirmKind:$(qa_json_field "d['guide']['confirmKind']" "$s") ready:$(qa_json_field "d['guide']['logoConsentReady']" "$s"))"
+  return 1
+}
 wait_gone() {
   local p=$1 secs=$2 i
   for ((i = 0; i < secs * 10; i++)); do [[ ! -e $p ]] && return 0; sleep 0.1; done
@@ -2127,7 +2145,7 @@ shell_arm() {
   log_mark
   ipc open '{}' >/dev/null; sleep 0.5
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  ipc sourcesKey g >/dev/null; sleep 0.3
+  ipc sourcesKey g >/dev/null; consent_wait || true
   ipc sourcesKey confirm >/dev/null
   wait_for 1 10 log_since 'updateEntryInline' >/dev/null || true
   wait_for yes 5 stored_has showLogos >/dev/null || true
@@ -2191,7 +2209,7 @@ shell_arm() {
   log_mark
   ipc open '{}' >/dev/null; sleep 0.5
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  ipc sourcesKey g >/dev/null; sleep 0.3
+  ipc sourcesKey g >/dev/null; consent_wait || true
   ipc sourcesKey confirm >/dev/null
   wait_for 1 10 log_since 'updateEntryInline io' >/dev/null || true
   wait_for yes 5 stored_has showLogos >/dev/null || true
@@ -2770,7 +2788,7 @@ open(sys.argv[2], "w").write(json.dumps(out, indent=2) + "\n")' "$R_FX" "$STATE"
   # value from the CLI between the two, stayed green. ON needs the count
   # confirmed (the guide's own `g` then `confirm`), OFF does not.
   log_mark
-  ipc sourcesKey g >/dev/null; sleep 0.3; ipc sourcesKey confirm >/dev/null
+  ipc sourcesKey g >/dev/null; consent_wait || true; ipc sourcesKey confirm >/dev/null
   wait_for true 10 logos >/dev/null || true
   sleep 0.5
   on1="$(logos)/$(log_since 'updateEntryInline io')"
@@ -3176,7 +3194,11 @@ PYSEED
      "kind:$(qa_json_field "d['guide']['emptyKind']" "$gs") form:$(qa_json_field "d['guide']['firstRunForm']" "$gs") editable:$(qa_json_field "d['editable']" "$(ipc editable)") shown:$(qa_json_field "d['guide']['emptyShown']" "$gs") title:$([[ $(qa_json_field "d['guide']['emptyTitle']" "$gs") == "$want_title" ]] && echo notice || echo other) prose:$([[ $(qa_json_field "d['guide']['emptyProse']" "$gs") == "$want_body" ]] && echo notice || echo other) sent:$(grep -aF -c -- "$want_body" "$NOTIFY_LOG")" \
      "kind:stateUnreadable form:false editable:0 shown:true title:notice prose:notice sent:1"
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  ipc sourcesKey g >/dev/null; sleep 0.3
+  # D-LOGO-28 (J704): in this mode the count's own outcome is the refusal.
+  # With no channel list the dialog closes itself with the no-write
+  # sentence; with a count, the confirm below meets the same sentence at
+  # the setter. Either way nothing is written.
+  ipc sourcesKey g >/dev/null; consent_wait || true
   ipc sourcesKey confirm >/dev/null; sleep 0.5
   foot=$(qa_json_field "d['guide']['footer']" "$(ipc state)")
   ck "B12 in that mode the logo toggle's refusal says the no-write reason, never the persist_failed advice (omarchy bar set)" \

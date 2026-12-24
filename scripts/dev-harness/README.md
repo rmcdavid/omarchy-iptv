@@ -1396,7 +1396,17 @@ this directory had to move with it.
   harness verb that calls the guide's own handlers, no keystroke), which
   must patch `showLogos` alone and leave the URL and the FILE's mirror on
   the stored entry, and F6 then restarts over the entry as the host stored
-  it after the toggle. F5's counts are taken from the switch's own log
+  it after the toggle. [2026-12-24, D-LOGO-28, the lead's call J714: the
+  consent's dialog opens at once and its count arrives from a helper
+  run, so a `confirm` sent straight after `g` is answered "wait" and
+  turns nothing on. The harness shell's `state` reads out
+  `guide.logoConsentReady` -- the shipping `Model.logoConsentReady` over
+  the guide's own consent and folder, `null` for a guide that has
+  neither -- and the scenario's `consent_wait` waits on it after every
+  `g` that a confirm follows (L, U, B12 and Y4): at most 20 s, until the
+  count is in for the list that is current or the dialog is no longer up,
+  and it says so when it gives up. `qa-lib-test.sh` pins the four sites,
+  the function and the readout's line.] F5's counts are taken from the switch's own log
   mark and L's from the toggle's (F2's drop line used to pre-satisfy
   F5's `left:yes`). `cleanup()` records
   the live shell's children by parent pid before it reaps, so a TERM
