@@ -9,7 +9,7 @@ import {
   helperArgv
 } from "./mpv.mjs"
 import {
-  MAX_SOURCE_URL, CONTROL_RE, sanitizeInput, sanitizeUrlInput,
+  MAX_SOURCE_URL, CONTROL_RE, sanitizeInput, sanitizeUrlInput, heldDeletion,
   sourceErrorMessage, HOST_WITHHELD, validateSourceUrl, normalizeSourceUrl,
   deriveLabel, validateLabel, sourceHostWithheld, fetchingLine,
   probeFailureLine, CLIPBOARD_MAX_CHARS
@@ -196,6 +196,12 @@ function codePointEnd(text, pos) {
 // paste removes them from every field (sanitizePasteInput) and a key press
 // cannot insert one (typedText).
 var PASTE_LINE_BREAK_RE = /[\n\v\f\r\x85\u2028\u2029]/g
+
+// What a paste into the label field deletes (D-SINK-156): the control
+// characters CONTROL_RE names and the seven line terminators, which adds
+// U+2028 and U+2029 to it, in one pass, so heldDeletion sees every run of
+// deleted characters whole and a wrapped paste cannot join an entity either.
+var LABEL_PASTE_REMOVED_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g
 
 // What a key press may insert, by Qt's own acceptance rule for a TextInput
 // (QInputControl::isAcceptableInput, QTBUG-35734): nothing when the
@@ -439,9 +445,19 @@ function sanitizeFieldInput(field, text, limit) {
 // typing cannot insert a line terminator, which was true of the five C0 and
 // C1 ones only: Qt's acceptance rule types U+2028 and U+2029, and since
 // round 4b typedText removes them too. The submit path reads a value this
-// has already joined.
+// has already joined. D-SINK-156: a paste into the label deletes its control
+// characters and line terminators in one pass (LABEL_PASTE_REMOVED_RE), and
+// writes `;` where a deleted one ended a numeric entity's digits before a
+// character that would continue them (heldDeletion): `&#64<NUL>0` is stored
+// `&#64;0`, where deleting the control made `&#640`, one entity, and the
+// label printed what the pasted text withholds. No paste, read alone, stores
+// a label that prints a run the pasted text's own reading withholds; a join
+// across two edits (a paste ending `&#64<NUL>` before text that opens with a
+// digit, or one opening `<NUL>0` after `&#x40`) is the user's composition,
+// as typing the same characters is.
 
 function sanitizePasteInput(field, text, limit) {
+  if (str(field) === "label") return sanitizeFieldInput(field, heldDeletion(str(text), LABEL_PASTE_REMOVED_RE), limit)
   return sanitizeFieldInput(field, str(text).replace(PASTE_LINE_BREAK_RE, ""), limit)
 }
 
@@ -651,12 +667,13 @@ export {
   clipboardCut, parseClipboardReply, isWordSpace, isWordSeparator, clampIndex,
   editCapacity, editRange, fullRange, editRangeFor, cutApplies, orderedRange,
   wordBoundary, isHighSurrogate, isLowSurrogate, codePointStart, codePointEnd,
-  PASTE_LINE_BREAK_RE, typedText, editInsert, editDelete, withFormError,
-  withFormProbing, formProbeMatches, formFinishEvent, formProbeField,
-  formHostWithheld, formLineHost, formFetchingLine, formProbeFailureLine,
-  formLabelPlaceholder, URL_INPUT_FIELDS, sanitizeFieldInput,
-  sanitizePasteInput, formSubmitValues, validateUrlForm, formHeldStop,
-  sourcesAddRows, sourcesRowCount, sourcesRowKind, sourcesAddAllowed,
-  sourcesInitialCursor, cursorAfterRemove, openSources, closeSources,
-  withSourceCursor, startRemove, startLogosConsent, afterRemove, afterSwitch
+  PASTE_LINE_BREAK_RE, LABEL_PASTE_REMOVED_RE, typedText, editInsert,
+  editDelete, withFormError, withFormProbing, formProbeMatches,
+  formFinishEvent, formProbeField, formHostWithheld, formLineHost,
+  formFetchingLine, formProbeFailureLine, formLabelPlaceholder,
+  URL_INPUT_FIELDS, sanitizeFieldInput, sanitizePasteInput, formSubmitValues,
+  validateUrlForm, formHeldStop, sourcesAddRows, sourcesRowCount,
+  sourcesRowKind, sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove,
+  openSources, closeSources, withSourceCursor, startRemove, startLogosConsent,
+  afterRemove, afterSwitch
 }

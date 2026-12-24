@@ -40,6 +40,52 @@ def sanitize_input(value: Any, limit: int) -> str:
     return truncate_utf16(text.strip(" \u00a0"), limit)
 
 
+def _joined_entity_end(match: re.Match[str]) -> str:
+    """A label's control, as delete_label_controls deletes it (D-SINK-156):
+    HELD_ENTITY_END where the control ends the digits of a numeric entity
+    (_held_control's J374 reading) and the first character kept after its
+    run of controls would continue those digits (an ASCII digit after
+    decimal digits, an ASCII hex digit after hex digits), so the deletion
+    cannot join two numbers into one entity; else nothing. A control after
+    an entity's opening alone (`&`, `&#`, `&#x`) is deleted, so a user who
+    pasted one into `&#64;` keeps the at sign every reader reads. The digit
+    asked after decimal digits is one of the ten ASCII ones, never
+    str.isdigit's class, which holds U+0664 and U+00B2 and which the
+    model's mirror (heldEntityEndAt) does not read as a digit. Every
+    control of a run but its first answers nothing, its previous character
+    being a control, so a run is walked once."""
+    if _held_control(match) == "":
+        return ""
+    text = match.string
+    i = match.start()
+    if text.endswith(("&", "&#", "&#x", "&#X"), 0, i):
+        return ""
+    end = match.end()
+    while end < len(text) and _CONTROL_CHARS.match(text, end):
+        end += 1
+    if end == len(text):
+        return ""
+    nxt = text[end]
+    j = i
+    while j > 0 and text[j - 1] in _ENTITY_DIGITS:
+        j -= 1
+    decimal = text[j - 2:j] == "&#" and text[j:i].isdigit()
+    return HELD_ENTITY_END if (nxt in "0123456789" if decimal else nxt in _ENTITY_DIGITS) else ""
+
+
+def delete_label_controls(text: str) -> str:
+    """A label given to `sources add` or `sources edit --label`, its
+    controls deleted (D-SINK-156): every control (_CONTROL_CHARS) but one
+    that ends a numeric entity's digits before a character that would
+    continue them, which is written HELD_ENTITY_END (_joined_entity_end).
+    Deleting `<NUL>` from `&#64<NUL>0` made `&#640`, one entity, where the
+    text as given reads an at sign and a `0`; the label is stored
+    `&#64;0`, so the stored label prints nothing the text as given
+    withholds. Model.heldDeletion is the mirror for the Sources form's
+    paste."""
+    return _CONTROL_CHARS.sub(_joined_entity_end, text)
+
+
 def cap_code_points(text: str, limit: int) -> str:
     """Model.capCodePoints: the label cap counts Unicode code points, not
     UTF-16 units (SR22: JS [...s].length, Python len)."""

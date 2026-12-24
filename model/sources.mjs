@@ -227,6 +227,57 @@ function capCodePoints(text, limit) {
   return cps.length > limit ? cps.slice(0, limit).join("") : str(text)
 }
 
+// D-SINK-156: the helper's _joined_entity_end, for a label's paste
+// (sanitizePasteInput). HELD_ENTITY_END for a deleted character at `i`, its
+// run of deleted characters ending at `end`, that ends a numeric entity's
+// digits with no `;`, where the first kept character after the run would
+// continue those digits (an ASCII digit after `&#` and decimal digits, an
+// ASCII hex digit after `&#x` or `&#X` and hex digits); else "", an
+// entity's opening alone included, so a paste of `&#<NUL>64;` keeps the at
+// sign every reader reads. Deleting the control from `&#64<NUL>0` made
+// `&#640`, one entity, where the pasted text reads an at sign and a `0`.
+var HELD_ENTITY_END = ";"
+var ENTITY_DIGITS = "0123456789abcdefABCDEF"
+
+function heldEntityEndAt(text, i, end) {
+  if (end >= text.length) return ""
+  var next = text.charAt(end)
+  var before = text.substring(Math.max(0, i - 3), i)
+  if (/(&|&#|&#[xX])$/.test(before)) return ""
+  var j = i
+  while (j > 0 && ENTITY_DIGITS.indexOf(text.charAt(j - 1)) !== -1) j--
+  if (j === i) return ""
+  var digits = text.substring(j, i)
+  if (text.substring(j - 2, j) === "&#" && /^[0-9]+$/.test(digits)) return "0123456789".indexOf(next) !== -1 ? HELD_ENTITY_END : ""
+  if (j >= 3 && (text.charAt(j - 1) === "x" || text.charAt(j - 1) === "X") && text.substring(j - 3, j - 1) === "&#") return ENTITY_DIGITS.indexOf(next) !== -1 ? HELD_ENTITY_END : ""
+  return ""
+}
+
+// Every character `re` (a global class) matches deleted, but one written
+// HELD_ENTITY_END where heldEntityEndAt says so. Each run of deleted
+// characters is taken once: its first character is the only one that can
+// end an entity's digits (the character before every later one is deleted,
+// so heldEntityEndAt finds no digit before it), and asking every character
+// of a run walked the rest of the run each time, quadratic in a paste of
+// many controls in a row. An exec loop, never replace() with a function
+// argument, which Qt's engine runs super-linearly in its matches (D-PERF-14).
+function heldDeletion(text, re) {
+  var s = str(text)
+  var out = ""
+  var copied = 0
+  re.lastIndex = 0
+  var m
+  while ((m = re.exec(s)) !== null) {
+    var i = m.index
+    var end = i + 1
+    while (end < s.length && s.charAt(end).search(re) === 0) end++
+    out += s.substring(copied, i) + heldEntityEndAt(s, i, end)
+    copied = end
+    re.lastIndex = end
+  }
+  return out + s.substring(copied)
+}
+
 // While typing (UX-SOURCES 2.3): controls removed and capped, edges kept so
 // a label can be typed with spaces; the trim happens on paste and submit.
 function sanitizeTyping(text, limit) {
@@ -4347,7 +4398,8 @@ export {
   HELP_KEY, SOURCE_KEYS, SOURCE_KEY_RE, SOURCE_ORIGINS, URL_FIELDS,
   FORM_LIMITS, MONTHS, CONTROL_RE, capLength, sanitizeInput, sanitizeUrlInput,
   isUrlEdgeSpace, hasControlChar, trimEdgeSpace, codePoints, codePointLength,
-  capCodePoints, sanitizeTyping, lowerFirst, innerCharSentence,
+  capCodePoints, HELD_ENTITY_END, ENTITY_DIGITS, heldEntityEndAt,
+  heldDeletion, sanitizeTyping, lowerFirst, innerCharSentence,
   REPAIR_DUPLICATE_TAIL, sourceErrorMessage, sourceReason,
   PERSIST_FAILURE_REASONS, persistFailureMessage, refusalMessage,
   ZERO_WIDTH_RE, SOURCE_URL_SCHEMES, IPV6_LITERAL_RE, isIpv6Literal,

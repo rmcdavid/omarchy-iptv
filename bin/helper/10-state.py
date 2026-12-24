@@ -733,6 +733,15 @@ def check_custom_label(cleaned: str, others: list[str], stored: str | None = Non
     return custom
 
 
+def cleaned_label(label: Any) -> str:
+    """A label as `sources add` and `sources edit --label` store it: its
+    controls deleted as delete_label_controls deletes them (D-SINK-156), a
+    `;` kept where a deleted control would join two digits of a numeric
+    entity, and ASCII space and NBSP trimmed. The state readers keep the
+    plain deletion, since a change there would rewrite saved labels."""
+    return delete_label_controls("" if label is None else str(label)).strip(" \u00a0")
+
+
 def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any, origin: str, now: int) -> str:
     """Append a history record (the CLI counterpart of Model.addSource);
     raises the UX-SOURCES.md 5.4 codes plus duplicate / too_many /
@@ -754,7 +763,7 @@ def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any,
     if len(sources) + len(repair_sources_of(state)) >= MAX_SOURCES:
         raise HelperError("too_many", "the source history holds at most %d sources" % MAX_SOURCES)
     labels = [record["label"] for record in sources]
-    cleaned = _CONTROL_CHARS.sub("", "" if label is None else str(label)).strip(" \u00a0")
+    cleaned = cleaned_label(label)
     if cleaned != "":
         final_label, label_custom = check_custom_label(cleaned, labels), True
     else:
@@ -908,7 +917,7 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
         # repair, or state_as_written would write the kept text back over it.
         record.pop("epgUrlKept", None)
     if label is not None:
-        cleaned = _CONTROL_CHARS.sub("", str(label)).strip(" \u00a0")
+        cleaned = cleaned_label(label)
         others = [item["label"] for item in sources if item is not record]
         if cleaned == "":
             record["label"] = unique_label(derive_label(record["url"], record["kind"]), others)
