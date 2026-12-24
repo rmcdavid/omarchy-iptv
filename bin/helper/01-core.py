@@ -3474,11 +3474,19 @@ def shown_text(value: Any) -> str:
     a stand-in right after the `//` broke an IPv6 literal's bracket.
 
     A text with no control is redact_urls' answer itself, which is what
-    the deleting sinks printed for it. What remains, stated: a TAB, LF or
-    CR in a URL's scheme, mark or username, or a control in its scheme, is
-    read as the text without it reads (R32a's dotted-username residual
-    then prints as it does there). Idempotent. Linear: one reading of the
-    text without its controls, one pass over the controls, one redaction."""
+    the deleting sinks printed for it. What it adds to the stand-in
+    reading (D-SINK-156, _shown_union): the text as written and the text
+    with its controls deleted are read too, each with its fold, and what
+    they withhold is withheld, mapped back, less an extra that only
+    repeats what a URL of the stand-in text already does not print; so a
+    control that splits a spelling or a slash letter's run, or whose
+    deletion makes one, prints nothing the guide or the printed text
+    withholds. What remains, stated: a control directly after a URL's
+    mark, or at the end of the text, is read as the text without it
+    reads, so the host prints where the guide withholds a host holding a
+    control. Idempotent. Linear: one reading of the text without its
+    controls, one pass over the controls, the readings of three texts and
+    their folds, and one bisection an extra."""
     return _shown(value, False)
 
 
@@ -3533,18 +3541,162 @@ def _shown(value: Any, lines: bool) -> str:
     out: list[str] = []
     copied = 0
     si = 0
+    gone: list[int] = []            # the transparent controls, deleted from t
     for at in holes:
         while si < len(spans) and spans[si][1] <= at:
             si += 1
         out.append(s[copied:at])
         if not (si < len(spans) and spans[si][0] <= at):
             out.append(SHOWN_STAND_IN)
+        else:
+            gone.append(at)
         copied = at + 1
     out.append(s[copied:])
-    shown = redact_urls("".join(out))
+    t = "".join(out)
+    shown = _shown_union(t, s, gone, bare, place)
     if lines:
         return "\n".join(_CONTROL_CHARS.sub("", line) for line in shown.split("\n"))
     return _CONTROL_CHARS.sub("", shown)
+
+
+def _readings_of(x: str) -> list[tuple[str, bool, list[tuple[int, int, int, int]], list[tuple[int, int, int]], Any, Any]]:
+    """redact_urls' readings of `x`, for _shown_union (D-SINK-156): as
+    written, and, where the fold adds one, as free_text_fold writes it;
+    each (text, plain, urls, credential spans, map_start, map_end), the
+    maps taking the reading's positions to x's (None for the reading as
+    written). A reading redaction_can_change refuses holds nothing to
+    withhold and is left out."""
+    out = []
+    if redaction_can_change(x):
+        plain = x.isascii() and x.isprintable()
+        reading = UrlReading(x, 0, plain, True)
+        out.append((x, plain, reading.urls, credential_spans(x, reading), None, None))
+    if free_text_may_add(x):
+        f, edits = free_text_fold(x)
+        if f != x and redaction_can_change(f):
+            starts = [e[2] for e in edits]
+            plain_f = f.isascii() and f.isprintable()
+            reading_f = UrlReading(f, 0, plain_f, True)
+            out.append((f, plain_f, reading_f.urls, credential_spans(f, reading_f),
+                        (lambda j, e=edits, st=starts: _fold_map_start(e, st, j)),
+                        (lambda j, e=edits, st=starts: _fold_map_end(e, st, j))))
+    return out
+
+
+def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
+    """redact_urls(t), the text with its controls read as _shown reads
+    them, with HOST_WITHHELD also over what two more texts read that t's
+    own readings do not (D-SINK-156): s, the text as written, as the guide
+    row reads it, and bare, the text with every control deleted, which is
+    what the sink prints. Each of their readings is mapped to t (a control
+    of s to t's character for it, a transparent one to the next kept
+    character; a character of bare to its place in s, then to t) and
+    nothing of it is printed. An extra is dropped where it adds nothing: a
+    URL that starts where a t URL starts or whose mark ends where a t
+    URL's mark ends (the same URL, read through a control in its scheme),
+    one inside the reading's own credential token, and one wholly inside a
+    t URL's run past what that URL prints (its authority, or nothing when
+    its host is withheld) and before its sentence punctuation. What is
+    left merges as _redact_two merges the fold's extras.
+
+    The sinks used to print redact_urls(t) alone, so a control that split
+    a spelling (`&#x40<NUL>0a://...`) printed what the guide row, reading
+    the text as written, withholds, and one whose deletion made a spelling
+    or joined a slash letter to its context printed what the sink's own
+    printed text reads as a credential (D-SINK-156). Nothing changes for a
+    text with no control: _shown never calls this for one."""
+    plain_t = t.isascii() and t.isprintable()
+    reading_t = UrlReading(t, 0, plain_t, True)
+    urls_t = reading_t.urls
+    spans_t = credential_spans(t, reading_t)
+    others = [r + (False,) for r in _readings_of(t) if r[4] is not None]
+
+    def s_start(i: int) -> int:
+        return i - bisect.bisect_left(gone, i)
+
+    def b_start(j: int) -> int:
+        return s_start(place(j))
+
+    def b_end(j: int) -> int:
+        return s_start(place(j - 1)) + 1 if j > 0 else 0
+
+    for x, to_start, to_end in ((s, s_start, s_start), (bare, b_start, b_end)):
+        for text, plain, urls, cspans, ms, me in _readings_of(x):
+            if ms is None:
+                others.append((text, plain, urls, cspans, to_start, to_end, True))
+            else:
+                others.append((text, plain, urls, cspans,
+                               (lambda j, a=ms, b=to_start: b(a(j))), (lambda j, a=me, b=to_end: b(a(j))), True))
+    url_starts = {u[0] for u in urls_t}
+    url_marks = {u[2] for u in urls_t}
+    cred_starts = [c[0] for c in spans_t]
+    extras: list[list[Any]] = []
+    for text, plain, urls, cspans, ms, me, by_mark in others:
+        x_cred_starts = [c[0] for c in cspans]
+        for a, b, _ in cspans:
+            lo, hi = ms(a), me(b)
+            k = bisect.bisect_right(cred_starts, lo) - 1
+            if not (k >= 0 and hi <= spans_t[k][1]):
+                extras.append([lo, hi, "cred", ""])
+        for u in urls:
+            lo = ms(u[0])
+            if lo in url_starts or (by_mark and me(u[2]) in url_marks):
+                continue
+            k = bisect.bisect_right(x_cred_starts, u[0]) - 1
+            if k >= 0 and u[0] < cspans[k][2]:
+                continue
+            if text.startswith(HOST_WITHHELD, u[2]):
+                end_x = _url_shown(text, u, plain)[1]
+            else:
+                end_x = u[2] + _trailing_cut(text[u[2]:u[3]])
+            extras.append([lo, me(end_x), "url", _scheme_named(text, u, plain)])
+    hidden = []
+    for u in urls_t:
+        if t.startswith(HOST_WITHHELD, u[2]):
+            hidden.append((u[2], u[2] + len(HOST_WITHHELD)))
+            continue
+        run = t[u[2]:u[3]]
+        keep = _trailing_cut(run)
+        host, withheld = printing_host_parts(run[:keep])
+        cut = 0 if withheld or not host else len(run)
+        for ch in "/?#":
+            k = run.find(ch, 0, cut)
+            if k != -1:
+                cut = k
+        hidden.append((u[2] + cut, u[2] + keep))
+    # The hidden regions come one a t URL, in order, each inside its own
+    # URL's run, so they are disjoint and sorted: an extra lies inside one
+    # exactly when it lies inside the last that starts at or before its
+    # start, which one bisection finds (an any() over every region for every
+    # extra was quadratic in a text of many URLs and many controls).
+    hidden_starts = [a for a, _ in hidden]
+    extras = [e for e in extras if e[0] < e[1]
+              and not ((k := bisect.bisect_right(hidden_starts, e[0]) - 1) >= 0 and e[1] <= hidden[k][1])]
+    if not extras:
+        if not redaction_can_change(t):
+            return t
+        return _redact_spans(t, urls_t, plain_t, [(a, b, c, HOST_WITHHELD) for a, b, c in spans_t])
+    shown_t = [(u[0], _url_shown(t, u, plain_t)[1]) for u in urls_t]
+    shown_starts = [a for a, _ in shown_t]
+    shown_ends = [b for _, b in shown_t]
+    for e in extras:
+        lo = bisect.bisect_right(shown_ends, e[0])
+        hi = bisect.bisect_left(shown_starts, e[1])
+        if lo < hi and (shown_t[lo][0] < e[0] or shown_t[hi - 1][1] > e[1]):
+            e[0], e[1], e[2] = min(e[0], shown_t[lo][0]), max(e[1], shown_t[hi - 1][1]), "cred"
+    held = sorted([[a, b, c, "cred", ""] for a, b, c in spans_t] + [[a, b, b, kind, scheme] for a, b, kind, scheme in extras])
+    merged: list[list[Any]] = []
+    for item in held:
+        if merged and item[0] < merged[-1][1]:
+            last = merged[-1]
+            if (last[0], last[1], last[3]) != (item[0], item[1], item[3]):
+                last[3] = "cred"
+            last[1] = max(last[1], item[1])
+            last[2] = max(last[2], item[2])
+        else:
+            merged.append(item)
+    return _redact_spans(t, urls_t, plain_t, [(a, b, c, scheme + "://" + HOST_WITHHELD if kind == "url" and scheme else HOST_WITHHELD)
+                                              for a, b, c, kind, scheme in merged])
 
 
 # How far past its limit cut_free_text reads a run for its credential, at

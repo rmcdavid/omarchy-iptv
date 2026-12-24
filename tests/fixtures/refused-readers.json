@@ -1380,7 +1380,7 @@
    "residual": "D-SINK-34"
   },
   {
-   "why": "a tab in the password: the token is withheld whole",
+   "why": "a tab in the password: the token is withheld whole, and since D-SINK-156 the deleting sinks withhold it whole too, as the guide does, where they printed the host the text with its controls deleted reads",
    "text": "http://qqqqqq:zz\tzz@cdn.test/a.m3u",
    "valid": "invalid",
    "reading": "port_text",
@@ -1392,7 +1392,7 @@
     "hostOf": "unknown source",
     "sourceShownHost": "",
     "redact": "err [host withheld] end",
-    "shownText": "x cdn.test",
+    "shownText": "x [host withheld]",
     "warns": false
    },
    "py": {
@@ -1402,7 +1402,7 @@
     "source_host": "",
     "shown_source_host": "",
     "redact": "err [host withheld] end",
-    "shown_text": "x http://cdn.test",
+    "shown_text": "x [host withheld]",
     "memory_refusal": "playlist from the source needs more than the memory available",
     "warns": false
    },

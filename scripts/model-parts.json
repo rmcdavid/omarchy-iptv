@@ -895,7 +895,10 @@
         "sinkText",
         "SHOWN_STAND_IN",
         "isControlCode",
-        "shownText"
+        "shownText",
+        "shownReadings",
+        "shownMap",
+        "shownUnion"
       ]
     },
     {

@@ -677,7 +677,13 @@ class MultiInsertTest(unittest.TestCase):
     the plain sinks do. Both but for the residual the review of e038d58
     found and the lead's call states rather than closes, which
     named_scheme_behind_a_control_mark names exactly: a control inside a
-    named scheme's mark, which those sinks delete before they read."""
+    named scheme's mark, which those sinks delete before they read.
+
+    D-SINK-156: the deleting sinks also read the text as written and the
+    text with its controls deleted, each with its fold, so neither residual
+    leaks there any more: both pins are 0, and their shapes stay in the
+    texts, where a deleting sink that printed one would be "deleting beyond
+    plain"."""
 
     def test_the_invariants_hold_over_several_insertions(self):
         # The residual's own shapes, so its name is reached on every run.
@@ -725,11 +731,12 @@ class MultiInsertTest(unittest.TestCase):
                 if failed:
                     bad.setdefault(name, []).append(ascii(text))
         self.assertEqual({k: v[:3] for k, v in bad.items()}, {})
-        # Not vacuous: the plain sinks leak on some (the stated residuals),
-        # and each pinned residual is reached.
+        # Not vacuous: the plain sinks leak on some (the stated residuals).
+        # D-SINK-156: no deleting sink leaks beyond the plain ones, the
+        # residuals' shapes included; the fold's two named shapes stand.
         self.assertGreater(sum(1 for t in texts if leaks(helper.redact_urls(t))), 1000)
-        self.assertGreaterEqual(pinned, len(residual))
-        self.assertEqual(pinned_named, {"deleting": len(named), "fold": 2})
+        self.assertEqual(pinned, 0)
+        self.assertEqual(pinned_named, {"deleting": 0, "fold": 2})
         # D-SINK-149: the 41 texts the sweep exempted until then are among
         # these, and none is exempt now.
         self.assertEqual(withheld_by_the_fold, WITHHELD_BY_THE_FOLD)

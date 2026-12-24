@@ -105,9 +105,9 @@
    ]
   },
   {
-   "why": "D-SINK-110: a TAB inside the port of a typo-shaped address leaves the port non-numeric, as the guide row reads it, so the host is withheld; deleting it first made the port 1234 and printed the username",
+   "why": "D-SINK-110: a TAB inside the port of a typo-shaped address leaves the port non-numeric, as the guide row reads it, so the host is withheld; deleting it first made the port 1234 and printed the username (D-SINK-156: the helper also reads the text as written, which the guide row withholds whole, and prints the guide's form, the scheme withheld with the host)",
    "text": "News http://my.user:12\t34/pw@cdn.test/x",
-   "py": "News http://[host withheld]",
+   "py": "News [host withheld]",
    "js": "News [host withheld]",
    "mustNotAppear": [
     "my.user",
@@ -172,9 +172,9 @@
    ]
   },
   {
-   "why": "D-SINK-110: deleting the controls before the redaction reads this port as digits and prints the username",
+   "why": "D-SINK-110: deleting the controls before the redaction reads this port as digits and prints the username (D-SINK-156: the helper also reads the text as written, which the guide row withholds whole, and prints the guide's form, the scheme withheld with the host)",
    "text": "\u0001News http://my.qqqq:\t1234/zzzz@cdn.test/x",
-   "py": "News http://[host withheld]",
+   "py": "News [host withheld]",
    "js": "News [host withheld]",
    "mustNotAppear": [
     "qqqq",

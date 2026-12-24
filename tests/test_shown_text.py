@@ -86,14 +86,10 @@ def old_reading(text):
     Since D-SINK-137 and D-SINK-143 (2026-12-21; the lead's calls J271,
     J274 and J286 under the owner's standing authority of 2026-11-09) it is
     asked as written (_redact_one, the reading every release before this
-    round made), where nothing it withholds is shown; with the free-text
-    fold (redact_urls) 54 inputs of two fixture texts are shown that the
-    fold of the text with its controls deleted withholds (fold_beyond_old).
-    In each a control stands between a colon look-alike and the character
-    that makes its context, or inside an entity's spelling, so the sink,
-    which reads a control where it stands (D-SINK-110), reads the look-alike
-    outside its context, or reads no escape, and prints as every release
-    before this round printed: D-SINK-150, accepted."""
+    round made), where nothing it withholds is shown; and with the
+    free-text fold (redact_urls), where since D-SINK-156 nothing it
+    withholds is shown either (fold_beyond_old): the sink also reads the
+    text with its controls deleted, with its fold."""
     bare = helper._CONTROL_CHARS.sub("", text)
     return helper._redact_one(bare) if helper.redaction_can_change(bare) else bare
 
@@ -186,11 +182,13 @@ class SweepTest(unittest.TestCase):
 
     def test_property_2_with_the_fold_only_the_accepted_inputs(self):
         """D-SINK-150 (old_reading): the inputs the fold of the text with
-        its controls deleted withholds and the sink shows, by that text,
-        each a control between a colon look-alike and its context or
-        inside an entity's spelling."""
-        self.assertEqual(self.fold_beyond_old, {"qqqqqq" + chr(0xff1a) + "zzzzzz@cdn.test": 18,
-                                                "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts": 36})
+        its controls deleted withholds and the sink shows, by that text.
+        Since D-SINK-156 there are none: until then 54 inputs of two texts
+        were shown, each a control between a colon look-alike and its
+        context or inside an entity's spelling (`qqqqqq<U+FF1A>zzzzzz@...`
+        18, `http&#58;//cdn.test/...` 36), and those inputs stay in the
+        sweep."""
+        self.assertEqual(self.fold_beyond_old, {})
 
     def test_property_3_a_non_delimiter_control_outside_every_mark_hides_what_the_row_hides(self):
         """The class D-SINK-110 closes: the control stood where the guide

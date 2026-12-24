@@ -6134,7 +6134,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // reading the clean `://` and printing the username's head (pinned in
   // url-mark.json). tests/test_url_marks.py holds the helper's sinks and
   // this mirror's to the same inputs.
-  checkCall("D-SINK-95, D-SINK-96: over several insertions the notification leaks only where sinkText does, but for the named residuals", function () {
+  checkCall("D-SINK-95, D-SINK-96: over several insertions the notification leaks only where sinkText does, the named residuals' shapes included since D-SINK-156", function () {
     const bases = ["http://qqqqqq:zzzzzz@cdn.test/live/1.ts", "http://cdn.test/live/qqqqqq/zzzzzz/1.ts",
                    "http://cdn.test/get.php?username=qqqqqq&password=zzzzzz", "qqqqqq:zzzzzz@cdn.test/live/1.ts"]
     const pieces = [0x200b, 0x34f, 0x338, 0xa0, 0x3000, 0x2028, 1, 0x7f, 0x85, 9, 10, 13, 11, 12, 0xfffd, 0xff1a,
@@ -6214,8 +6214,11 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
         else if (bad.length < 4) bad.push(JSON.stringify(s))
       }
     }
-    return [bad, plainLeaks > 1000, pinned >= residual.length, pinnedNamed]
-  }, [[], true, true, 3])
+    // D-SINK-156: the body also reads the text as written and the text with
+    // its controls deleted, each with its fold, so neither residual leaks
+    // there any more: both counts are 0, and their shapes stay in the texts.
+    return [bad, plainLeaks > 1000, pinned, pinnedNamed]
+  }, [[], true, 0, 0])
   // D-SINK-95 and D-SINK-96 kept linear: each shape at 40,000 characters
   // under 100 ms, best of three, and four times the input under eight times
   // the cost (plus a 5 ms floor), best of five. The look-alike shape is
@@ -6422,13 +6425,11 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
   // and J286 under the owner's standing authority of 2026-11-09) the old
   // reading is asked twice: as written (redactOne, model/privacy.mjs, the
   // reading every release before this round made), where nothing it
-  // withholds is shown, and with the free-text fold (sinkText), where 54
-  // inputs of two fixture texts are shown that the controls-deleted text's
-  // fold withholds. In each a control stands between a colon look-alike and
-  // the character that makes its context, or inside an entity's spelling, so
-  // the body, which reads a control where it stands (D-SINK-110), reads the
-  // look-alike outside its context, or reads no escape, and prints as every
-  // release before this round printed: D-SINK-150, accepted.
+  // withholds is shown, and with the free-text fold (sinkText), where since
+  // D-SINK-156 nothing it withholds is shown either: the body also reads the
+  // text with its controls deleted, with its fold. Until then 54 inputs of
+  // two fixture texts were shown (a control between a colon look-alike and
+  // its context, or inside an entity's spelling), and they stay in the sweep.
   checkCall("D-SINK-110: the fixture's sweep through notifyReasonText -- (1) no mustNotAppear piece the plain redaction of the source withholds, (2) nothing the old reading (controls deleted, then redacted) withholds, (3) with only non-delimiter controls outside every URL's scheme start to first run character, nothing the plain redaction withholds", function () {
     const P = require("../model/privacy.mjs")
     const asWritten = function (t) { return Model.redactionCanChange(t) ? P.redactOne(t) : t }
@@ -6484,8 +6485,7 @@ checkCall("D-SINK-74: 20,000 digits before the scheme's only letters are crossed
     })
     return [counts.one >= 100000, counts.pairs >= 37188, counts.property3 >= 40000,
             failed[1].slice(0, 4), failed[2].slice(0, 4), failed[3].slice(0, 4), folds]
-  }, [true, true, true, [], [], [], { ["qqqqqq" + String.fromCharCode(0xff1a) + "zzzzzz@cdn.test"]: 18,
-                                       "http&#58;//cdn.test/live/qqqqqq/zzzzzz/1.ts": 36 }])
+  }, [true, true, true, [], [], [], {}])
 })()
 
 // D-SINK-105 (2026-11-16): the shell's IPC replies and the helper's replies
@@ -7971,14 +7971,19 @@ function redactUrlsBeforeDSink23(text) {
     }
     return [bad, quoted]
   }, [[], 4])
-  checkCall("F-SINK-16: the controls leave the name and the reason BEFORE their redaction -- a TAB, a VT, an ESC or a CSI inside a password is URL text to the body, so the host prints and no tail of the password does; a name with no `://` is only its controls shorter", function () {
+  // D-SINK-156: a TAB or a VT inside the password ends the URL's run before
+  // the `@` in the guide's reading of the text as written, which withholds the
+  // token whole, and the body now withholds it as the guide does, where it
+  // printed the host the text with its controls deleted reads.
+  checkCall("F-SINK-16: the controls leave the name and the reason BEFORE their redaction -- an ESC or a CSI inside a password is URL text to the body, so the host prints and no tail of the password does; a TAB or a VT there prints nothing the guide withholds, the host withheld as the guide withholds it (D-SINK-156); a name with no `://` is only its controls shorter", function () {
     return ["\t", "\u000b", "\u001b", "\u009b"].map(function (c) {
       const argv = Model.notifyArgv("streamFailed", { name: "News (http://u5er:pa" + c + "S3CRET@cdn.test/live/1.ts)",
                                                       reason: "HTTP 403 from http://u5er:pa" + c + "S3CRET@cdn.test/live/1.ts" })
       const body = argv[argv.length - 1]
-      return [body.indexOf("S3CRET") === -1 && body.indexOf("u5er") === -1, body.indexOf("(cdn.test)") !== -1, body.indexOf("from cdn.test") !== -1]
+      return [body.indexOf("S3CRET") === -1 && body.indexOf("u5er") === -1, body.indexOf("(cdn.test)") !== -1, body.indexOf("from cdn.test") !== -1,
+              body.indexOf("from " + Model.HOST_WITHHELD) !== -1 && Model.sinkText("HTTP 403 from http://u5er:pa" + c + "S3CRET@cdn.test/live/1.ts") === "HTTP 403 from " + Model.HOST_WITHHELD]
     }).concat([Model.notifyArgv("playerStopped", { name: "UK:\tSky\u009b" })[11]])
-  }, [[true, true, true], [true, true, true], [true, true, true], [true, true, true], Model.QUOTE_OPEN + "UK:Sky" + Model.QUOTE_CLOSE + " stopped unexpectedly"])
+  }, [[true, false, false, true], [true, false, false, true], [true, true, true, false], [true, true, true, false], Model.QUOTE_OPEN + "UK:Sky" + Model.QUOTE_CLOSE + " stopped unexpectedly"])
 })()
 
 checkCall("D-RUNG-9: the header the HOST draws is under 4.5 on three themes and INVERTED on five", function () {

@@ -328,7 +328,11 @@ function playerPauseArgv(socket, state) {
 // suite's sweeps call what the notification shows rather than a composition
 // of their own (the review of cbd6679). Until D-SINK-110 the controls were
 // deleted BEFORE the redaction, and a control inside a typo-shaped
-// address's port made a numeric port of it and printed the username.
+// address's port made a numeric port of it and printed the username. Since
+// D-SINK-156 shownText also withholds what the text as written and the text
+// with its controls deleted read, each with its fold, so a control that
+// splits a spelling or a slash letter's run, or whose deletion makes one,
+// prints nothing the guide or the printed text withholds.
 function notifyNameText(name) {
   return cleanName(shownText(name)) || "Channel"
 }
@@ -2130,7 +2134,16 @@ function isControlCode(c) {
 //   and never counts and which ends no run: a control inside a port leaves
 //   it non-numeric, as the row reads it;
 // and every control left in the redacted text is deleted. A text with no
-// control is sinkText's answer itself. Idempotent; linear.
+// control is sinkText's answer itself. What it adds to the stand-in reading
+// (D-SINK-156, shownUnion): the text as written and the text with its
+// controls deleted are read too, each with its fold, and what they withhold
+// is withheld, mapped back, less an extra that only repeats what a URL of
+// the stand-in text already does not print; so a control that splits a
+// spelling or a slash letter's run, or whose deletion makes one, prints
+// nothing the guide or the printed text withholds. What remains, stated: a
+// control directly after a URL's mark, or at the end of the text, is read
+// as the text without it reads, so the host prints where the guide
+// withholds a host holding a control. Idempotent; linear.
 function shownText(value) {
   var s = str(value)
   // The controls that end the text are deleted, as the old reading deleted
@@ -2171,15 +2184,170 @@ function shownText(value) {
   var out = ""
   var copied = 0
   var si = 0
+  // sToT[i]: how many code units of the stand-in text come from s[0, i).
+  var sToT = new Array(s.length + 1)
+  var gone = 0
+  var from = 0
   for (var k = 0; k < holes.length; k++) {
     var at = holes[k]
     while (si < spans.length && spans[si][1] <= at) si++
     out += s.substring(copied, at)
+    for (var q = from; q <= at; q++) sToT[q] = q - gone
     if (!(si < spans.length && spans[si][0] <= at)) out += SHOWN_STAND_IN
+    else gone++
+    from = at + 1
     copied = at + 1
   }
+  for (var r = from; r <= s.length; r++) sToT[r] = r - gone
   out += s.substring(copied)
-  return sinkText(out).replace(CONTROL_RE, "")
+  var bToT = new Array(bare.length + 1)
+  for (var j = 0; j < bare.length; j++) bToT[j] = sToT[place(j)]
+  bToT[bare.length] = out.length
+  return shownUnion(out, s, sToT, bare, bToT).replace(CONTROL_RE, "")
+}
+
+// D-SINK-156: redactUrls' readings of `x`, for shownUnion: as written and,
+// where the fold adds one, as freeTextFold writes it, each with the fold's
+// edits (null for the reading as written). A reading redactionCanChange
+// refuses holds nothing to withhold and is left out. The helper's
+// _readings_of.
+function shownReadings(x) {
+  var out = []
+  if (redactionCanChange(x)) {
+    var urls = urlList(x, SLASH_ALIKE_RE.test(x))
+    out.push({ text: x, urls: urls, spans: credentialSpans(x, urls), edits: null })
+  }
+  if (freeTextMayAdd(x)) {
+    var fold = freeTextFold(x)
+    if (fold.folded !== x && redactionCanChange(fold.folded)) {
+      var urlsF = urlList(fold.folded, SLASH_ALIKE_RE.test(fold.folded))
+      out.push({ text: fold.folded, urls: urlsF, spans: credentialSpans(fold.folded, urlsF), edits: fold.edits })
+    }
+  }
+  return out
+}
+
+// D-SINK-156: position `j` of reading `r` as a position of the stand-in
+// text: through the fold's map first (foldMapEnd for an end), then through
+// `table` (sToT for the text as written, bToT for the text with its
+// controls deleted, null for the stand-in text itself). An end of `bare`
+// maps past the stand-in character of the last kept character before it,
+// so a span that ends at a deleted control does not take the next kept
+// character in.
+function shownMap(r, j, end, table, bare) {
+  var x = r.edits === null ? j : (end ? foldMapEnd(r.edits, j) : foldMapStart(r.edits, j))
+  if (table === null) return x
+  if (end && bare) return x > 0 ? table[x - 1] + 1 : 0
+  return table[x]
+}
+
+// D-SINK-156: sinkText(t)'s answer with HOST_WITHHELD also over what the
+// readings of s (the text as written, the guide row's) and of bare (every
+// control deleted, what the sink prints) add to t's own, mapped to t, and
+// nothing of them printed. An extra is dropped where it adds nothing: a URL
+// that starts where a t URL starts or whose mark ends where a t URL's mark
+// ends, one inside its reading's own credential token, and one wholly inside
+// a t URL's run past what that URL prints and before its sentence
+// punctuation. The helper's _shown_union, whose docstring states the rule.
+function shownUnion(t, s, sToT, bare, bToT) {
+  var urlsT = urlList(t, SLASH_ALIKE_RE.test(t))
+  var spansT = credentialSpans(t, urlsT)
+  var others = []
+  var i, k, n
+  var own = shownReadings(t)
+  for (i = 0; i < own.length; i++) if (own[i].edits !== null) others.push({ r: own[i], table: null, bare: false, byMark: false })
+  var rs = shownReadings(s)
+  for (i = 0; i < rs.length; i++) others.push({ r: rs[i], table: sToT, bare: false, byMark: true })
+  var rb = shownReadings(bare)
+  for (i = 0; i < rb.length; i++) others.push({ r: rb[i], table: bToT, bare: true, byMark: true })
+  var starts = {}
+  var marks = {}
+  for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = true; marks[urlsT[i].markEnd] = true }
+  var extras = []
+  for (n = 0; n < others.length; n++) {
+    var o = others[n]
+    var r = o.r
+    for (i = 0; i < r.spans.length; i++) {
+      var lo = shownMap(r, r.spans[i].start, false, o.table, o.bare)
+      var hi = shownMap(r, r.spans[i].end, true, o.table, o.bare)
+      k = atOrBefore(spansT, "start", lo)
+      if (!(k >= 0 && hi <= spansT[k].end)) extras.push({ start: lo, end: hi })
+    }
+    for (i = 0; i < r.urls.length; i++) {
+      var u = r.urls[i]
+      var at = shownMap(r, u.start, false, o.table, o.bare)
+      if (starts[at] === true) continue
+      if (o.byMark && marks[shownMap(r, u.markEnd, true, o.table, o.bare)] === true) continue
+      k = atOrBefore(r.spans, "start", u.start)
+      if (k >= 0 && u.start < r.spans[k].tokenEnd) continue
+      var endX = urlAlreadyWithheld(r.text, u) ? urlShownEnd(r.text, u)
+        : u.runEnd - trailingPunctuationLength(r.text.substring(u.markEnd, u.runEnd))
+      extras.push({ start: at, end: shownMap(r, endX, true, o.table, o.bare) })
+    }
+  }
+  // An extra wholly inside a t URL's run past its authority, and before its
+  // sentence punctuation, is not printed by that URL.
+  var hidden = []
+  for (i = 0; i < urlsT.length; i++) {
+    if (urlAlreadyWithheld(t, urlsT[i])) {
+      hidden.push([urlsT[i].markEnd, urlsT[i].markEnd + HOST_WITHHELD.length])
+      continue
+    }
+    var run = t.substring(urlsT[i].markEnd, urlsT[i].runEnd)
+    var keep = run.length - trailingPunctuationLength(run)
+    var parts = printingHostParts(run.substring(0, keep))
+    var cut = parts.withheld || parts.host === "" ? 0 : run.length
+    for (var c = 0; c < cut; c++) {
+      var ch = run.charCodeAt(c)
+      if (ch === 47 || ch === 63 || ch === 35) { cut = c; break }
+    }
+    hidden.push([urlsT[i].markEnd + cut, urlsT[i].markEnd + keep])
+  }
+  // The hidden regions come one a t URL, in order, each inside its own URL's
+  // run, so they are disjoint and sorted: an extra lies inside one exactly
+  // when it lies inside the last that starts at or before its start, which
+  // one binary search finds (a scan of every region for every extra was
+  // quadratic in a text of many URLs and many controls).
+  var kept = []
+  for (i = 0; i < extras.length; i++) {
+    var lo2 = 0
+    var hi2 = hidden.length
+    while (lo2 < hi2) {
+      var mid = (lo2 + hi2) >> 1
+      if (hidden[mid][0] <= extras[i].start) lo2 = mid + 1
+      else hi2 = mid
+    }
+    var inside = lo2 > 0 && extras[i].end <= hidden[lo2 - 1][1]
+    if (!inside && extras[i].start < extras[i].end) kept.push(extras[i])
+  }
+  extras = kept
+  if (extras.length === 0) return redactionCanChange(t) ? redactSpans(t, urlsT, spansT) : t
+  var shown = []
+  for (i = 0; i < urlsT.length; i++) shown.push({ start: urlsT[i].start, end: urlShownEnd(t, urlsT[i]) })
+  for (i = 0; i < extras.length; i++) {
+    var e = extras[i]
+    var first = atOrBefore(shown, "end", e.start) + 1
+    var past = atOrBefore(shown, "start", e.end - 1) + 1
+    if (first < past && (shown[first].start < e.start || shown[past - 1].end > e.end)) {
+      e.start = Math.min(e.start, shown[first].start)
+      e.end = Math.max(e.end, shown[past - 1].end)
+    }
+  }
+  var held = []
+  for (i = 0; i < spansT.length; i++) held.push([spansT[i].start, spansT[i].end, spansT[i].tokenEnd])
+  for (i = 0; i < extras.length; i++) held.push([extras[i].start, extras[i].end, extras[i].end])
+  held.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] })
+  var merged = []
+  for (i = 0; i < held.length; i++) {
+    var last = merged.length > 0 ? merged[merged.length - 1] : null
+    if (last !== null && held[i][0] < last.end) {
+      last.end = Math.max(last.end, held[i][1])
+      last.tokenEnd = Math.max(last.tokenEnd, held[i][2])
+    } else {
+      merged.push({ start: held[i][0], end: held[i][1], tokenEnd: held[i][2] })
+    }
+  }
+  return redactSpans(t, urlsT, merged)
 }
 export {
   BUILD_STAMP_PRIVACY, CONFIG_SHIELD_UNKNOWN, CONFIG_SHIELD_PRIVATE,
@@ -2210,5 +2378,6 @@ export {
   NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
   redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
   urlShown, redactUrls, atOrBefore, redactTwo, redactOne, redactSpans,
-  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
+  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText,
+  shownReadings, shownMap, shownUnion
 }

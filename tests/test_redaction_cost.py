@@ -527,14 +527,17 @@ class RedactionIsUnchangedTests(unittest.TestCase):
         username. A redactor's print withholds a non-numeric port behind a
         userinfo now; the predicate the Sources form warns with, and the host
         a stored record shows, do not move. Red on cbd6679: the print gave
-        `qqqqqq`."""
+        `qqqqqq`. Since D-SINK-156 the deleting sink also reads the text as
+        written, where the guide row withholds the TAB's run whole, and
+        prints the guide's form, the scheme withheld with the host."""
         self.assertEqual(helper.run_host_parts(":@qqqqqq:zzzzzz", True), ("qqqqqq", True))
         self.assertEqual(helper.run_host_parts(":@qqqqqq:zzzzzz"), ("qqqqqq", False))
         self.assertEqual(helper.host_withheld("http://:@qqqqqq:zzzzzz"), False)
         self.assertEqual(helper.host_withheld("http://me@h.test:pa"), False)
         self.assertEqual(helper.run_host("http://me@h.test:pa"), HOST_WITHHELD)
         self.assertEqual(helper.redact_urls("News http://:@qqqqqq:zzzzzz HD"), "News http://[host withheld] HD")
-        self.assertEqual(helper.player_title_text("News http://\t:@qqqqqq:zzzzzz HD"), "News http://[host withheld] HD")
+        self.assertEqual(helper.redact_urls("News http://\t:@qqqqqq:zzzzzz HD"), "News [host withheld] HD")
+        self.assertEqual(helper.player_title_text("News http://\t:@qqqqqq:zzzzzz HD"), "News [host withheld] HD")
         # A numeric port, or none, behind a userinfo prints as it did.
         self.assertEqual(helper.redact_urls("http://u:p@h.test:8080/x"), "http://h.test")
         self.assertEqual(helper.redact_urls("http://u:p@nas"), "http://nas")

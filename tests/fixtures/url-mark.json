@@ -284,12 +284,12 @@
    "py": "qqqqqq:zz zz@cdn.test"
   },
   {
-   "why": "D-SINK-96 (the review of 4d13d71): a TAB inside a URL's password ends its run before the `@`, so the URL holds the colon and not the `@`, the token is a credential and every plain sink withholds it; the deleting sinks print the host [4d13d71 and 0.18.0 printed the username and the password's tail in the plain sinks, D-SINK-34's class]",
+   "why": "D-SINK-96 (the review of 4d13d71): a TAB inside a URL's password ends its run before the `@`, so the URL holds the colon and not the `@`, the token is a credential and every plain sink withholds it; the deleting sinks print the host [4d13d71 and 0.18.0 printed the username and the password's tail in the plain sinks, D-SINK-34's class] (D-SINK-156: now withheld as the guide withholds it)",
    "text": "http://qqqqqq:zz\tzz@cdn.test/x",
    "js": "[host withheld]",
    "py": "[host withheld]",
-   "jsDeleting": "cdn.test",
-   "pyDeleting": "http://cdn.test",
+   "jsDeleting": "[host withheld]",
+   "pyDeleting": "[host withheld]",
    "pyFold": "[host withheld]"
   },
   {
@@ -557,12 +557,12 @@
    "py": "News [host withheld] HD"
   },
   {
-   "why": "D-SINK-96 and the redactors' print (the review of cbd6679): the plain sinks withhold the token; the sinks that delete controls read the run ':@qqqqqq:zzzzzz', whose non-numeric port behind a userinfo is withheld now [cbd6679: notification 'News qqqqqq HD', title 'News http://qqqqqq HD']",
+   "why": "D-SINK-96 and the redactors' print (the review of cbd6679): the plain sinks withhold the token; the sinks that delete controls read the run ':@qqqqqq:zzzzzz', whose non-numeric port behind a userinfo is withheld now [cbd6679: notification 'News qqqqqq HD', title 'News http://qqqqqq HD'] (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News http://\t:@qqqqqq:zzzzzz HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
    "jsDeleting": "News [host withheld] HD",
-   "pyDeleting": "News http://[host withheld] HD"
+   "pyDeleting": "News [host withheld] HD"
   },
   {
    "why": "D-SINK-96 across a URL: a look-alike before '://' and an empty run inside the password [cbd6679: model 'News qqqqqq:[url]<TAB>@cdn.test/live/1.ts HD', title 'News qqqqqq:zzzzzz://cdn.test HD']",
@@ -571,12 +571,12 @@
    "py": "News [host withheld] HD"
   },
   {
-   "why": "D-SINK-96 (the review of 4d13d71): a TAB right after the mark gives an empty run, and the `@` after it is past the run, so the URL holds the colon and not the `@`, and the token is a credential every plain sink withholds; the deleting sinks read one run and print the host [4d13d71: the plain sinks printed the path behind the TAB, D-SINK-34's class; it stays for a path or query credential with no `@` after it]",
+   "why": "D-SINK-96 (the review of 4d13d71): a TAB right after the mark gives an empty run, and the `@` after it is past the run, so the URL holds the colon and not the `@`, and the token is a credential every plain sink withholds; the deleting sinks read one run and print the host [4d13d71: the plain sinks printed the path behind the TAB, D-SINK-34's class; it stays for a path or query credential with no `@` after it] (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News http://\t@cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
-   "jsDeleting": "News cdn.test HD",
-   "pyDeleting": "News http://cdn.test HD",
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD",
    "pyFold": "News [host withheld] HD"
   },
   {
@@ -606,12 +606,12 @@
    "pyDeleting": "News [host withheld] HD"
   },
   {
-   "why": "residual, stated (the review of cbd6679, from the multi-insert sweep): the same with a run that is not empty, which the deleting sinks join to the password, so the URL's run prints as its host",
+   "why": "residual, stated (the review of cbd6679, from the multi-insert sweep): the same with a run that is not empty, which the deleting sinks join to the password, so the URL's run prints as its host (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News http://qqqqa.\u2215://)\tqq:zzzzzz@cdn.test/live/1.ts HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
-   "jsDeleting": "News qqqqa. HD",
-   "pyDeleting": "News http://qqqqa. HD"
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD"
   },
   {
    "why": "residual, stated (the review of cbd6679, the caps): two odd characters in one stretch of a mark make no mark, so a path credential behind it prints; a userinfo behind it is a credential token [0.18.0 the same]",
@@ -819,28 +819,28 @@
    "py": "Login user:\u5bc6\u7801@cdn.test"
   },
   {
-   "why": "D-SINK-96 (the review of 4d13d71): a TAB inside a URL's password ends its run before the `@`, so the URL holds the colon and not the `@`, and the token is a credential every plain sink withholds, as its scheme-less twin was; the deleting sinks print the host [4d13d71 printed the username and the password's tail in the plain sinks]",
+   "why": "D-SINK-96 (the review of 4d13d71): a TAB inside a URL's password ends its run before the `@`, so the URL holds the colon and not the `@`, and the token is a credential every plain sink withholds, as its scheme-less twin was; the deleting sinks print the host [4d13d71 printed the username and the password's tail in the plain sinks] (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News http://qqqqqq:zz\tzz@cdn.test/live/1.ts HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
-   "jsDeleting": "News cdn.test HD",
-   "pyDeleting": "News http://cdn.test HD"
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD"
   },
   {
-   "why": "D-SINK-96 (the review of 4d13d71): a line feed inside a URL's password ends its run before the `@`, so the URL holds the colon and not the `@`, and the token is a credential every plain sink withholds, as its scheme-less twin was; the deleting sinks print the host [4d13d71 printed the username and the password's tail in the plain sinks]",
+   "why": "D-SINK-96 (the review of 4d13d71): a line feed inside a URL's password ends its run before the `@`, so the URL holds the colon and not the `@`, and the token is a credential every plain sink withholds, as its scheme-less twin was; the deleting sinks print the host [4d13d71 printed the username and the password's tail in the plain sinks] (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News http://qqqqqq:zz\nzz@cdn.test/live/1.ts HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
-   "jsDeleting": "News cdn.test HD",
-   "pyDeleting": "News http://cdn.test HD"
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD"
   },
   {
-   "why": "false positive (the review of 4d13d71, the stated cost of a URL's colon read as a credential's when its run ends before the `@`): a URL TAB-joined to a later word holding `@` is withheld with it; the deleting sinks join the run and print the host",
+   "why": "false positive (the review of 4d13d71, the stated cost of a URL's colon read as a credential's when its run ends before the `@`): a URL TAB-joined to a later word holding `@` is withheld with it; the deleting sinks join the run and print the host (D-SINK-156: now withheld as the guide withholds it)",
    "text": "http://h.test:8080/x\tmail@x.test",
    "js": "[host withheld]",
    "py": "[host withheld]",
-   "jsDeleting": "h.test",
-   "pyDeleting": "http://h.test"
+   "jsDeleting": "[host withheld]",
+   "pyDeleting": "[host withheld]"
   },
   {
    "why": "D-SINK-96 (the review of 4d13d71): a URL whose scheme is no named one, after text in its token, with a `:` in its mark's P and an `@` in its run, is a credential's username read as a scheme, and the token is withheld from its start (a non-scheme ASCII character in the username, a stand-in beside the colon) [4d13d71 printed the username's head before the host at every sink]",
@@ -879,12 +879,12 @@
    "py": "\u82f1"
   },
   {
-   "why": "residual, stated (the review of 4d13d71, R32a''' D-SINK-34): a URL whose run a TAB ends joins the text after it at the sinks that delete controls, which print that text's head as the host, credential text or not, where the plain sinks print `[url]` for both empty-hosted URLs (the helper `[redacted]` for the second, whose run is `/x`)",
+   "why": "residual, stated (the review of 4d13d71, R32a''' D-SINK-34): a URL whose run a TAB ends joins the text after it at the sinks that delete controls, which print that text's head as the host, credential text or not, where the plain sinks print `[url]` for both empty-hosted URLs (the helper `[redacted]` for the second, whose run is `/x`) (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News a://\tqqqqqq:///x HD",
    "js": "News [url]\t[url] HD",
    "py": "News [url]\t[redacted] HD",
-   "jsDeleting": "News qqqqqq HD",
-   "pyDeleting": "News qqqqqq HD",
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD",
    "pyFold": "News [url] [redacted] HD"
   },
   {
@@ -948,20 +948,20 @@
    "py": "Join <irc.libera.chat>"
   },
   {
-   "why": "residual, stated (the review of 2942e41, R32a''' D-SINK-34): a URL whose run a TAB ends, joined by the sinks that delete controls to the credential after it, takes that credential's `:` and `@` as its own userinfo, so there the token is no credential and the URL before it in the token prints its host, which is the username's text; the plain and folded sinks withhold the token",
+   "why": "residual, stated (the review of 2942e41, R32a''' D-SINK-34): a URL whose run a TAB ends, joined by the sinks that delete controls to the credential after it, takes that credential's `:` and `@` as its own userinfo, so there the token is no credential and the URL before it in the token prints its host, which is the username's text; the plain and folded sinks withhold the token (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News http://q.qqqa\u2215://\tqq:zzzzzz@cdn.test/live/1.ts HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
-   "jsDeleting": "News q.qqqa HD",
-   "pyDeleting": "News http://q.qqqa HD"
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD"
   },
   {
-   "why": "residual, stated (the review of e038d58, the lead's call): a username ending in a NAMED scheme after a character that is no scheme character, with a control inside the mark (here a NUL beside the colon), is withheld at the plain sinks, which read the mark as not clean; the sinks that delete controls (the window title, the notification) delete it and read the clean `://`, so the helper prints the whole username and the model its head there, and so does the fold for the controls it removes (U+0000..U+0008, U+000E..U+001F, U+007F, U+0085); the password prints at no sink",
+   "why": "residual, stated (the review of e038d58, the lead's call): a username ending in a NAMED scheme after a character that is no scheme character, with a control inside the mark (here a NUL beside the colon), is withheld at the plain sinks, which read the mark as not clean; the sinks that delete controls (the window title, the notification) delete it and read the clean `://`, so the helper prints the whole username and the model its head there, and so does the fold for the controls it removes (U+0000..U+0008, U+000E..U+001F, U+007F, U+0085); the password prints at no sink (D-SINK-156: now withheld as the guide withholds it)",
    "text": "News qq_tcp:\u0000//zzzzzz@cdn.test/live/1.ts HD",
    "js": "News [host withheld] HD",
    "py": "News [host withheld] HD",
-   "jsDeleting": "News qq_cdn.test HD",
-   "pyDeleting": "News qq_tcp://cdn.test HD",
+   "jsDeleting": "News [host withheld] HD",
+   "pyDeleting": "News [host withheld] HD",
    "pyFold": "News qq_tcp://cdn.test HD"
   }
  ],
