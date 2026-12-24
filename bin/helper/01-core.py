@@ -3489,9 +3489,11 @@ def shown_text(value: Any) -> str:
     control in a URL's scheme, inside its mark or right after it, and a
     control ending the text), it prints nothing the guide, its own printed
     text or the text with its controls deleted withholds, as the model
-    does. Idempotent. Linear: one reading of the text without its
-    controls, one pass over the controls, the readings of three texts and
-    their folds, and one bisection an extra."""
+    does. Idempotent wherever redact_urls is a fixed point of its own
+    output, which it is not on every text (D-SINK-159). Linear: one
+    reading of the text without its controls, one pass over the controls,
+    the readings of three texts and their folds, and one bisection an
+    extra."""
     return _shown(value, False)
 
 

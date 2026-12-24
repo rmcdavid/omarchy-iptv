@@ -330,9 +330,11 @@ function playerPauseArgv(socket, state) {
 // deleted BEFORE the redaction, and a control inside a typo-shaped
 // address's port made a numeric port of it and printed the username. Since
 // D-SINK-156 shownText also withholds what the text as written and the text
-// with its controls deleted read, each with its fold, so a control that
-// splits a spelling or a slash letter's run, or whose deletion makes one,
-// prints nothing the guide or the printed text withholds.
+// with its controls deleted read, each with its fold, less an extra that
+// only repeats what a URL of its stand-in text does not print; on the
+// round's corpora, which shownText's comment names, it prints nothing the
+// guide, its own printed text or the text with its controls deleted
+// withholds.
 function notifyNameText(name) {
   return cleanName(shownText(name)) || "Channel"
 }
@@ -2148,7 +2150,9 @@ function isControlCode(c) {
 // are spelled twenty ways, a control in a URL's scheme, inside its mark or
 // right after it, and a control ending the text), it prints nothing the
 // guide, its own printed text or the text with its controls deleted
-// withholds, as the helper does. Idempotent; linear.
+// withholds, as the helper does. Idempotent wherever sinkText is a fixed
+// point of its own output, which it is not on every text (D-SINK-159);
+// linear.
 function shownText(value) {
   var s = str(value)
   // The controls that end the text are deleted, as the old reading deleted

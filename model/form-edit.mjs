@@ -450,8 +450,11 @@ function sanitizeFieldInput(field, text, limit) {
 // writes `;` where a deleted one ended a numeric entity's digits before a
 // character that would continue them (heldDeletion): `&#64<NUL>0` is stored
 // `&#64;0`, where deleting the control made `&#640`, one entity, and the
-// label printed what the pasted text withholds. No paste, read alone, stores
-// a label that prints a run the pasted text's own reading withholds; a join
+// label printed what the pasted text withholds. On the round's corpora (a
+// numeric entity split or ended by a control or a line separator, a control
+// at every place of a spelled delimiter, ordinary names), no paste, read
+// alone, stores a label that prints a run of a credential the pasted text's
+// own reading withholds (what remains is D-SINK-158's); a join
 // across two edits (a paste ending `&#64<NUL>` before text that opens with a
 // digit, or one opening `<NUL>0` after `&#x40`) is the user's composition,
 // as typing the same characters is.
