@@ -67,7 +67,13 @@ Item {
   function reportBuild() {
     if (root.service && typeof root.service.reportBuildStamp === "function") root.service.reportBuildStamp("Guide.qml", root.buildStamp)
   }
-  onServiceChanged: root.reportBuild()
+  onServiceChanged: {
+    root.reportBuild()
+    // D-LOGO-28: a service that arrives, or replaces another, under an open
+    // consent dialog has been asked nothing: it is asked now, or the dialog
+    // closes (logoConsentAsk).
+    root.logoConsentAsk()
+  }
   Component.onCompleted: root.reportBuild()
   // What the service says of the build (Model.serviceBuildNotice): "" with
   // no service, "restart", or "cache" -- a service from before the stamps
@@ -497,6 +503,18 @@ Item {
   // harmless blank.
   readonly property var logoHave: root.serviceReady && root.service.logoHave !== undefined
     ? root.service.logoHave : ({})
+  // D-LOGO-28. The consent dialog's answer is the service's: asked when the
+  // dialog opens, dropped when it closes, and tagged with the cache
+  // directory it was asked for, which is compared with the current one at
+  // every reading (Model.logoConsentReady). This file counts nothing.
+  readonly property bool logoConsentOpen: root.opened && root.mode === "confirmLogos"
+  readonly property var logoConsent: root.serviceReady && root.service.logoConsent !== undefined
+    ? root.service.logoConsent : null
+  readonly property string logoConsentDir: root.serviceReady && root.service.activeCacheDir !== undefined
+    ? String(root.service.activeCacheDir) : ""
+  onLogoConsentOpenChanged: root.logoConsentAsk()
+  onLogoConsentChanged: root.logoConsentTurn()
+  onLogoConsentDirChanged: root.logoConsentTurn()
   // D-LOGO-19. The PATHS of cached logos Qt could not load, for the
   // session: a file that passes every helper header gate and still fails
   // the decoder was pointed at again by every delegate realisation, four
@@ -729,14 +747,12 @@ Item {
     return root.headerTitle
   }
   readonly property string confirmMessage: {
-    if (root.confirmKind === "logos") {
-      // Ruling rule 6: the user is told the NUMBER before they choose. The
-      // survey reads the cache and contacts nothing, so this costs one pass
-      // over the channel list and no requests.
-      return Model.confirmLogosMessage(
-        root.serviceReady && typeof root.service.logoSurvey === "function"
-          ? root.service.logoSurvey() : {})
-    }
+    // Ruling rule 6: the user is told the NUMBER before they choose.
+    // D-LOGO-28: the count is the helper's own, asked through the service
+    // when the dialog opens (logoConsentAsk), off this thread. Until it has
+    // answered for the list that is current now the dialog says it is
+    // counting; it never reads as "nobody".
+    if (root.confirmKind === "logos") return Model.logoConsentMessage(root.logoConsent, root.logoConsentDir)
     var view = root.sourceAt(root.sourceCursor)
     return view ? Model.confirmRemoveMessage(view.label, view.active, view.repair === true) : ""
   }
@@ -2786,19 +2802,66 @@ Item {
       else root.showTransient(Model.refusalMessage("persist_failed", root.stateBlocked))
       return
     }
+    // D-LOGO-28: beside a service that cannot be asked for the count
+    // (another build's, loaded beside this guide) no dialog opens: a dialog
+    // without the count is not the consent rule 6 asks for.
+    if (typeof root.service.requestLogoSurvey !== "function" || typeof root.service.confirmLogoConsent !== "function") {
+      root.showTransient(Model.sourceErrorMessage("not_ready"))
+      return
+    }
     removeDialog.selectedIndex = 0
     root.setGuide(Model.startLogosConsent(root.guide, false))
     root.refocus()
   }
 
-  function confirmLogos() {
-    root.setGuide(Model.withMode(root.guide, "sources"))
-    if (root.serviceReady && typeof root.service.setShowLogos === "function"
-        && root.service.setShowLogos(true)) {
-      root.showTransient(root.copy.logosOn)
-    } else {
-      root.showTransient(Model.refusalMessage("persist_failed", root.stateBlocked))
+  // D-LOGO-28. The dialog opened or closed, or the service under it changed:
+  // the service is asked for the count, or told nobody is waiting for it.
+  // Bound to logoConsentOpen, so every way into and out of the dialog passes
+  // here. An open dialog beside a service that cannot be asked -- none at
+  // all, or another build's that replaced the one asked -- would say it is
+  // counting for good, so it closes and says the plugin is not ready.
+  function logoConsentAsk() {
+    if (root.logoConsentOpen) {
+      if (root.serviceReady && typeof root.service.requestLogoSurvey === "function"
+          && typeof root.service.confirmLogoConsent === "function") {
+        root.service.requestLogoSurvey()
+        return
+      }
+      root.setGuide(Model.withMode(root.guide, "sources"))
+      root.showTransient(Model.sourceErrorMessage("not_ready"))
+      root.refocus()
+      return
     }
+    if (root.serviceReady && typeof root.service.cancelLogoSurvey === "function") root.service.cancelLogoSurvey()
+  }
+
+  // D-LOGO-28. The answer under the open dialog changed, or the directory it
+  // is read against did. The selection goes back to Cancel at every change:
+  // a Turn on chosen while the dialog was counting, or over an older count,
+  // is not a yes to the count that has just been drawn. And an asking that
+  // ended with no count closes the dialog: logos stay off, and the Sources
+  // line says why -- in the no-write mode, where no channel list could be
+  // counted, with that mode's own refusal, which a confirm would have met.
+  function logoConsentTurn() {
+    if (!root.logoConsentOpen) return
+    removeDialog.selectedIndex = 0
+    var failure = Model.logoConsentFailure(root.logoConsent, root.logoConsentDir, root.stateBlocked)
+    if (failure === "") return
+    root.setGuide(Model.withMode(root.guide, "sources"))
+    root.showTransient(failure)
+    root.refocus()
+  }
+
+  function confirmLogos() {
+    // D-LOGO-28: the service writes the setting only for a count that is
+    // ready for the list that is current now. "wait" is its answer for
+    // anything else: the dialog stays as it is, and nothing more is said.
+    var outcome = root.serviceReady && typeof root.service.confirmLogoConsent === "function"
+      ? root.service.confirmLogoConsent() : "persist_failed"
+    if (outcome === "wait") return
+    root.setGuide(Model.withMode(root.guide, "sources"))
+    if (outcome === "on") root.showTransient(root.copy.logosOn)
+    else root.showTransient(Model.refusalMessage("persist_failed", root.stateBlocked))
     root.refocus()
   }
 

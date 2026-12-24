@@ -683,6 +683,125 @@
   // consent when the real answer is countable.
   function logoSurvey() { return Model.logoSurvey(root.channels) }
 
+  // D-LOGO-28. The consent dialog's count, asked of the helper: its `logos`
+  // survey reads the cache the fetch will read, with the reading the fetch
+  // will use, off the shell's main thread. The guide asks when the dialog
+  // opens (requestLogoSurvey) and says when it closes (cancelLogoSurvey);
+  // while it is open, every channel list that loads asks again
+  // (applyChannels), because the list under the count has changed.
+  function requestLogoSurvey() {
+    root.logoConsentWanted = true
+    return root.startLogoSurvey()
+  }
+
+  // One slot, one helper at a time. -> true when a survey was started in
+  // this call. Every call is an ask: the consent is "pending" from this turn
+  // and the bound is armed for it, in full. `waited` true is logoSurveyRerun
+  // starting the survey an ask already made was waiting for.
+  function startLogoSurvey(waited) {
+    if (!root.logoConsentWanted) return false
+    var dir = root.activeCacheDir
+    if (root.logoSurveyInFlight || logoSurveyProc.running) {
+      // A survey is in flight: started and its exit not yet handled (the
+      // flag, which holds through the stretch where the Process already
+      // reads as not running), or still running after the bound gave up on
+      // it. It read an older list, or another directory. It is stopped,
+      // nothing it printed is read, and its exit starts the one wanted now
+      // (logoSurveyRerun). No second helper is started beside it.
+      root.logoSurveyAgain = true
+      root.logoConsent = Model.logoConsentPending(dir)
+      logoSurveyWatchdog.restart()
+      if (logoSurveyProc.running) logoSurveyProc.signal(15)
+      return false
+    }
+    logoSurveyRerun.stop()
+    if (dir === "") {
+      // No source at all: no list, nobody to contact, and no cache for the
+      // helper to read.
+      logoSurveyWatchdog.stop()
+      root.logoConsent = Model.logoConsentEmpty("")
+      return false
+    }
+    // The tag is the directory the survey is STARTED for (D-LOGO-11): the
+    // reply is read as an answer for it, never for whatever is current when
+    // it lands.
+    root.logoSurveyDir = dir
+    root.logoConsent = Model.logoConsentPending(dir)
+    // The bound is per ask: the start of a survey that a waiting ask already
+    // armed it for runs inside that ask's bound.
+    if (!(waited === true && logoSurveyWatchdog.running)) logoSurveyWatchdog.restart()
+    root.logoSurveyInFlight = true
+    root.runHelper(logoSurveyProc, Model.logoSurveyArgv(root.helperPath, dir), {})
+    return true
+  }
+
+  // The dialog closed. A survey still in flight is stopped and its exit
+  // left unread; logoSurveyInFlight stays set until that exit is handled, so
+  // an ask made before it waits for it.
+  function cancelLogoSurvey() {
+    root.logoConsentWanted = false
+    root.logoSurveyAgain = false
+    logoSurveyRerun.stop()
+    logoSurveyWatchdog.stop()
+    root.logoConsent = Model.logoConsentNone()
+    if (logoSurveyProc.running) logoSurveyProc.signal(15)
+  }
+
+  function handleLogoSurveyExit(exitCode, text) {
+    // The survey that was in flight is over, whatever is done with it.
+    // `flown` false is the exit of a run the bound already answered for
+    // (logoSurveyGaveUp): it is left unread.
+    var flown = root.logoSurveyInFlight
+    root.logoSurveyInFlight = false
+    var again = root.logoSurveyAgain
+    root.logoSurveyAgain = false
+    if (!root.logoConsentWanted) {
+      logoSurveyWatchdog.stop()
+      return
+    }
+    if (again || (flown && root.logoSurveyDir !== root.activeCacheDir)) {
+      // A newer ask is waiting, or the directory this survey was started for
+      // is no longer the current one: the reply is not read. The next is
+      // started through a Timer, never from inside the exit handler
+      // (logoRerunDebounce's shape), inside the bound its ask armed.
+      root.logoConsent = Model.logoConsentPending(root.activeCacheDir)
+      logoSurveyRerun.restart()
+      return
+    }
+    if (!flown) return
+    logoSurveyWatchdog.stop()
+    var consent = Model.logoConsentFromReply(text, root.logoSurveyDir, exitCode)
+    // Fixed words and a number: no host, no path, nothing of the reply
+    // (rule 5).
+    if (consent.state === "failed") console.warn("omarchy-iptv: the logo survey gave no count (" + consent.code + ", exit " + exitCode + "); logos stay off")
+    root.logoConsent = consent
+  }
+
+  // The bound passed with an ask unanswered (logoSurveyWatchdog, whose own
+  // block has sent SIGTERM to a helper still running). The dialog is
+  // answered "failed" now, for the directory that is current, so it closes;
+  // the exit that follows, if one does, is left unread, and so is the
+  // waiting ask. A helper that never started sends no exit at all, which is
+  // why the flag is cleared here as well: the next ask may start one.
+  function logoSurveyGaveUp() {
+    root.logoSurveyInFlight = false
+    root.logoSurveyAgain = false
+    logoSurveyRerun.stop()
+    if (!root.logoConsentWanted || root.logoConsent.state !== "pending") return
+    console.warn("omarchy-iptv: the logo survey gave no count (timeout, " + Math.floor(Model.LOGO_SURVEY_WATCHDOG_MS / 1000) + " s); logos stay off")
+    root.logoConsent = Model.logoConsentFailed(root.activeCacheDir, "timeout")
+  }
+
+  // The dialog's Turn on, and the only way it writes the setting. -> "on"
+  // (the setting is written), "wait" (there is no count for the list that is
+  // current now: nothing is written, and the dialog stays as it is), or
+  // "persist_failed". setShowLogos itself asks nothing, as before: the
+  // settings route turns logos on with no count.
+  function confirmLogoConsent() {
+    if (!Model.logoConsentReady(root.logoConsent, root.activeCacheDir)) return "wait"
+    return root.setShowLogos(true) ? "on" : "persist_failed"
+  }
+
   // Debounced: settings changes, timers and the bar's middle click all funnel
   // through here so the helper never runs twice for one user action.
   // The URLs are read directly, never through the derived `configured` /
@@ -998,6 +1117,9 @@
     // restart of a player another build launched, which waits for the channel
     // LIST (restart on adoption); reestablishAdopted asks both.
     root.reestablishAdopted()
+    // D-LOGO-28: an open consent dialog counted the list this
+    // one replaces.
+    if (root.logoConsentWanted) root.startLogoSurvey()
   }
 
   // D-ID-3. Move the loaded state onto the id scheme of the channel set that

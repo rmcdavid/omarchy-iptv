@@ -117,6 +117,20 @@ function makeIds(h) {
     sourceProbeProc: proc("sourceProbeProc"),
     configShieldProc: proc("configShieldProc"),
     logoFetchProc: proc("logoFetchProc"),
+    // D-LOGO-28: the consent dialog's survey. Nothing runs it, and the
+    // double decides nothing: a SIGTERM is recorded and ends nothing. A test
+    // ends the run in the two steps the real Process takes (J709, rule 10):
+    // h.logoSurveyEnds() is the process gone with its exit not yet delivered
+    // -- `running` already reads false, as a Process whose stdout is
+    // collected to its end reads it before its `exited` handler runs -- and
+    // h.logoSurveyExit(code, text) delivers that exit through
+    // root.handleLogoSurveyExit with the helper's own reply text. A run that
+    // never started is h.logoSurveyEnds() with no exit after it. h.elapse
+    // drives the slot's two Timers from their own blocks.
+    logoSurveyProc: proc("logoSurveyProc"),
+    logoSurveyStdout: { text: "" },
+    logoSurveyWatchdog: timer("logoSurveyWatchdog"),
+    logoSurveyRerun: timer("logoSurveyRerun"),
     cacheProc,
     failedProc: proc("failedProc"),
     whichProc: proc("whichProc"),
@@ -1566,7 +1580,7 @@ function bootService(svc, Model, o) {
   // running helper (recorded in playerProc.signals) and flags the exit.
   // D-HOST-20: and playerCardPoll, the waiting player cards' look at the
   // view, which no check that holds no card ever arms.
-  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll"]) h.timed.push(treeTimer(id))
+  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll", "logoSurveyWatchdog", "logoSurveyRerun"]) h.timed.push(treeTimer(id))
   // D-PLY-40: a Timer the clock does not drive by default, put on it by a
   // test that asks -- its interval and onTriggered from its own block, as
   // above, from the moment of the call (a restart() made before it is not
@@ -1628,6 +1642,29 @@ function bootService(svc, Model, o) {
       fire(); h.runLater()
     }
     h.clock = end
+  }
+  // D-LOGO-28 (J709): the survey's run is over and its exit is not yet
+  // delivered; and the exit itself, as the Connections block hands it on
+  // (`running` is false by then, whoever ended the run). -> false from
+  // logoSurveyEnds when no survey runs.
+  h.logoSurveyEnds = () => {
+    const p = ids.logoSurveyProc
+    if (!p.running) return false
+    p.running = false
+    return true
+  }
+  // The slot's own `onExited`, from its Connections block's text: what it
+  // hands the service is the tree's decision ("" on a tree without the
+  // slot, which then hears no exit). `text` undefined leaves the collector
+  // holding what it held, as a run that printed nothing may.
+  const surveyAt = serviceText.indexOf("target: logoSurveyProc")
+  const onLogoSurveyExited = compile("exitCode, exitStatus",
+    surveyAt === -1 ? "" : handlerBlock(serviceText.slice(surveyAt), "function onExited(exitCode, exitStatus) {") || "", "onLogoSurveyExited")
+  h.logoSurveyExit = (code, text) => {
+    ids.logoSurveyProc.running = false
+    if (text !== undefined) ids.logoSurveyStdout.text = String(text)
+    onLogoSurveyExited(code, 0)
+    h.runLater()
   }
   // The start-up init's exit, with the double's reply and side effects.
   h.helperInit = (code, empty) => {
