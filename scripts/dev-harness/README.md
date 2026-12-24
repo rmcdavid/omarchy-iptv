@@ -2904,3 +2904,27 @@ None is part of the gate.
   refuses to start one any other way and stops if the crash journal moves.
   `RESULT-2026-11-24.txt` holds both runs. It crashes by design and is
   never part of the gate; `split-service.py --check`'s `closure` rule is.
+- `spikes/process-exit-order/run.sh`: the order in which ONE Quickshell
+  `Process` whose stdout is a `StdioCollector` with `waitForEnd` ends a run
+  (D-LOGO-28, the lead's call J709; D-HOST-26). `shell.qml` declares the
+  slot as Service.qml declares its helper slots, logs every event with the
+  milliseconds since its case began and the count of a 1 ms Timer's ticks,
+  and at each fall of `running` asks a 0 ms Timer and `Qt.callLater` whether
+  the exit had been handled by then. Eight cases: one run that prints; a
+  run that prints nothing after one that printed (what the collector's text
+  holds at the second exit); 300,000 bytes and exit 3; a process that exits
+  while a child of its own holds the pipe; SIGTERM, and `signal(15)` with no
+  run; a command that cannot be started; and a second start tried from the
+  0 ms Timer and from the handler of the fall itself. `run.sh` runs
+  `quickshell -p` on a copy of it under gdb (debuginfod off; a signal other
+  than SIGCHLD stops it and the batch kills it), offscreen, on
+  `private-bus.sh`'s bus, with no display variables, in a 0700 work folder
+  of its own under `$TMPDIR`; it holds no window and starts only `sh`,
+  `sleep` and `true`, prints the crash journal's count before and after,
+  and exits 0 only when the probe reached its end. `RESULT-2026-12-24.txt`
+  holds the run on quickshell 0.3.2.r7.g2b4501a-15 and Qt 6.12.1-1: at
+  every exit the collector's `streamFinished`, then the exit handler with
+  `running` already false, then the notification of the fall, with no Timer
+  tick between; both late callers ran after the exit was handled; the
+  second run's text was empty; and what the child that outlived its
+  process printed 0.4 s later was never collected. Not part of the gate.

@@ -5423,6 +5423,20 @@ The model, `Model.mjs` and `model/*.mjs` (ES modules since D-REL-5,
   three agree. **[2026-11-25, D-REL-16: and two more, its build stamp var
   and its row in `BUILD_FILES` (below); the build stamp guard is red until
   both are there.]**
+- **A new public name** (2026-12-24, D-DOC-52; the lead's call J720 under
+  the owner's standing authority of 2026-11-09). A name QML or a test reads
+  as `Model.X` is declared in its part, and then added BY HAND to that
+  part's `export { ... } from "./model/<part>.mjs"` block in `Model.mjs`.
+  `node scripts/split-model.mjs --relink` then writes the part's own
+  generated export line and the imports of every part that names it, and
+  `--check` judges the tree. The script takes the public names FROM those
+  blocks (READ: `publicNames` is the aggregator's re-exports) and adds none
+  itself, so a name left out of its block stays private to the model: QML
+  that reads it is refused by `scripts/check-model-members.py`, and a node
+  test reads `undefined`. A name used only across parts needs no block
+  entry; `--relink` alone links it. CLAUDE.md said this section held the
+  step for a new public name from D-REL-5 on, and until this entry it held
+  only the step for a new part.
 - Pure functions, `var`/`function` declarations at the top level, no
   Quickshell or Qt globals (`Qt.md5` etc. are not available in node).
 - **Init locality.** A top-level initializer reads only declarations of its
