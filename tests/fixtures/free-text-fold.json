@@ -3479,6 +3479,42 @@
    "js": {
     "shownText": "x News cdn.test HD"
    }
+  },
+  {
+   "row": 230,
+   "id": "D-SINK-160",
+   "why": "D-SINK-160 (J433, J451): a control right after a URL's `//` before a host and a full stop: the text as written's URL is kept as an extra for the stand-in text's URL, and is printed as the guide prints that URL with its host withheld, the full stop after it and, in the helper, its named scheme; red on the head before J451, where the extra was grown over the stand-in URL's run and printed `[host withheld]` with neither",
+   "text": "Failed to open http://\u0001qqqqqq.test. Retry",
+   "py": {
+    "shown_text": "x Failed to open http://[host withheld]. Retry"
+   },
+   "js": {
+    "shownText": "x Failed to open [host withheld]. Retry"
+   }
+  },
+  {
+   "row": 231,
+   "id": "D-SINK-160",
+   "why": "D-SINK-160 (J433, J451): the same with U+0085 and a closing parenthesis, which the guide prints after the withheld host and the sink now prints too; red on the head before J451, which dropped the `)` and the scheme",
+   "text": "See (http://\u0085qqqqqq.test/x) now",
+   "py": {
+    "shown_text": "x See (http://[host withheld]) now"
+   },
+   "js": {
+    "shownText": "x See ([host withheld]) now"
+   }
+  },
+  {
+   "row": 232,
+   "id": "D-SINK-160",
+   "why": "D-SINK-160 (J433, J451): the same with DEL, a path and an exclamation mark: the helper prints the kept extra's own named scheme, `rtmp://`, before the withheld host, and both mirrors the `!` after it, as the guide does; red on the head before J451, which printed `[host withheld]` with neither",
+   "text": "Error rtmp://\u007fqqqqqq.test/live/1.ts!",
+   "py": {
+    "shown_text": "x Error rtmp://[host withheld]!"
+   },
+   "js": {
+    "shownText": "x Error [host withheld]!"
+   }
   }
  ],
  "maps": [

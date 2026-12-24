@@ -2273,14 +2273,17 @@ function shownUnion(t, s, sToT, bare, bToT) {
   var others = []
   var i, k, n
   var own = shownReadings(t)
-  for (i = 0; i < own.length; i++) if (own[i].edits !== null) others.push({ r: own[i], table: null, bare: false, byMark: false })
+  for (i = 0; i < own.length; i++) if (own[i].edits !== null) others.push({ r: own[i], table: null, bare: false, byMark: false, keeps: false })
   var rs = shownReadings(s)
-  for (i = 0; i < rs.length; i++) others.push({ r: rs[i], table: sToT, bare: false, byMark: true })
+  for (i = 0; i < rs.length; i++) others.push({ r: rs[i], table: sToT, bare: false, byMark: true, keeps: rs[i].edits === null })
   var rb = shownReadings(bare)
-  for (i = 0; i < rb.length; i++) others.push({ r: rb[i], table: bToT, bare: true, byMark: true })
+  for (i = 0; i < rb.length; i++) others.push({ r: rb[i], table: bToT, bare: true, byMark: true, keeps: false })
   var starts = {}
   var marks = {}
-  for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = urlsT[i]; marks[urlsT[i].markEnd] = urlsT[i] }
+  for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = i; marks[urlsT[i].markEnd] = i }
+  // Each extra keeps, beside its span, `keeps` when it leaves a t URL's
+  // sentence punctuation printed, and `same`, the index of the t URL J433's
+  // exception keeps it for, or -1 (J451).
   var extras = []
   for (n = 0; n < others.length; n++) {
     var o = others[n]
@@ -2289,7 +2292,7 @@ function shownUnion(t, s, sToT, bare, bToT) {
       var lo = shownMap(r, r.spans[i].start, false, o.table, o.bare)
       var hi = shownMap(r, r.spans[i].end, true, o.table, o.bare)
       k = atOrBefore(spansT, "start", lo)
-      if (!(k >= 0 && hi <= spansT[k].end)) extras.push({ start: lo, end: hi })
+      if (!(k >= 0 && hi <= spansT[k].end)) extras.push({ start: lo, end: hi, keeps: o.keeps, same: -1 })
     }
     for (i = 0; i < r.urls.length; i++) {
       var u = r.urls[i]
@@ -2297,12 +2300,13 @@ function shownUnion(t, s, sToT, bare, bToT) {
       var same = starts[at]
       if (same === undefined && o.byMark) same = marks[shownMap(r, u.markEnd, true, o.table, o.bare)]
       if (same !== undefined && !(urlShown(r.text, u).indexOf(HOST_WITHHELD) !== -1
-                                  && urlShown(t, same).indexOf(HOST_WITHHELD) === -1)) continue
+                                  && urlShown(t, urlsT[same]).indexOf(HOST_WITHHELD) === -1)) continue
       k = atOrBefore(r.spans, "start", u.start)
       if (k >= 0 && u.start < r.spans[k].tokenEnd) continue
       var endX = urlAlreadyWithheld(r.text, u) ? urlShownEnd(r.text, u)
         : u.runEnd - trailingPunctuationLength(r.text.substring(u.markEnd, u.runEnd))
-      extras.push({ start: at, end: shownMap(r, endX, true, o.table, o.bare) })
+      extras.push({ start: at, end: shownMap(r, endX, true, o.table, o.bare),
+                    keeps: o.keeps || same !== undefined, same: same === undefined ? -1 : same })
     }
   }
   // An extra wholly inside a t URL's run past its authority, and before its
@@ -2343,14 +2347,25 @@ function shownUnion(t, s, sToT, bare, bToT) {
   extras = kept
   if (extras.length === 0) return redactionCanChange(t) ? redactSpans(t, urlsT, spansT) : t
   var shown = []
-  for (i = 0; i < urlsT.length; i++) shown.push({ start: urlsT[i].start, end: urlShownEnd(t, urlsT[i]) })
+  for (i = 0; i < urlsT.length; i++) {
+    var shownEnd = urlShownEnd(t, urlsT[i])
+    // Where its sentence punctuation starts (J451): an extra that keeps it
+    // takes the URL in only that far, and the punctuation prints after it,
+    // as the guide prints it after a host it withholds.
+    var keptEnd = urlAlreadyWithheld(t, urlsT[i]) ? shownEnd
+      : urlsT[i].runEnd - trailingPunctuationLength(t.substring(urlsT[i].markEnd, urlsT[i].runEnd))
+    shown.push({ start: urlsT[i].start, end: shownEnd, kept: keptEnd })
+  }
   for (i = 0; i < extras.length; i++) {
     var e = extras[i]
     var first = atOrBefore(shown, "end", e.start) + 1
     var past = atOrBefore(shown, "start", e.end - 1) + 1
-    if (first < past && (shown[first].start < e.start || shown[past - 1].end > e.end)) {
-      e.start = Math.min(e.start, shown[first].start)
-      e.end = Math.max(e.end, shown[past - 1].end)
+    if (first < past) {
+      var right = e.keeps ? shown[past - 1].kept : shown[past - 1].end
+      if (shown[first].start < e.start || right > e.end) {
+        e.start = Math.min(e.start, shown[first].start)
+        e.end = Math.max(e.end, right)
+      }
     }
   }
   var held = []

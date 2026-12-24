@@ -1183,9 +1183,12 @@ class TitleControlsTest(MpvTestCase):
 
     D-SINK-156 (2026-12-23, the lead's calls J418 to J438): the title also
     reads the name as written, where the tab ends the URL's run inside the
-    password and the guide row withholds the host, so it prints the
-    guide's withheld form (and the `)` after it, which the stand-in text's
-    URL holds in its run), never the password."""
+    password and the guide row withholds the host, so it withholds what the
+    guide withholds, never the password. Since J451 (2026-12-24) it prints
+    the guide's withheld form whole, the `)` after it included: the run the
+    name as written reads is printed only as far as the stand-in text's URL
+    run before its sentence punctuation, where until then it was grown over
+    the `)` and took it away (red on 8864f6b6)."""
 
     def test_title_and_media_title_carry_no_control_character(self):
         name = "News\x1b]52;c;aGk=\x07 \x1b[2J\x08\x7f \x9b31m\x9d0;x\x9c (http://u5er:pa\tS3CRET@cdn.test/x)"
@@ -1208,8 +1211,8 @@ class TitleControlsTest(MpvTestCase):
         self.assertIn("\x9b", stored[0])
         titles = [c[2] for c in server.commands if c[:2] == ["set_property", "title"]]
         forced = [c[2] for c in server.commands if c[:2] == ["set_property", "force-media-title"]]
-        self.assertEqual(titles, ["$>News]52;c;aGk= [2J 31m0;x [host withheld]"])
-        self.assertEqual(forced, ["News]52;c;aGk= [2J 31m0;x [host withheld]"])
+        self.assertEqual(titles, ["$>News]52;c;aGk= [2J 31m0;x [host withheld])"])
+        self.assertEqual(forced, ["News]52;c;aGk= [2J 31m0;x [host withheld])"])
         self.assertEqual(payload["name"], forced[0])
 
 

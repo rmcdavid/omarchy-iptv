@@ -1816,6 +1816,27 @@ var ROWS = [
   "js": {
    "shownText": "x News cdn.test HD"
   }
+ },
+ {
+  "row": 230,
+  "text": "Failed to open http://\u0001qqqqqq.test. Retry",
+  "js": {
+   "shownText": "x Failed to open [host withheld]. Retry"
+  }
+ },
+ {
+  "row": 231,
+  "text": "See (http://\u0085qqqqqq.test/x) now",
+  "js": {
+   "shownText": "x See ([host withheld]) now"
+  }
+ },
+ {
+  "row": 232,
+  "text": "Error rtmp://\u007fqqqqqq.test/live/1.ts!",
+  "js": {
+   "shownText": "x Error [host withheld]!"
+  }
  }
 ]
 

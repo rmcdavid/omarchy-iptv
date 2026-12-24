@@ -3626,7 +3626,7 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     reading_t = UrlReading(t, 0, plain_t, True)
     urls_t = reading_t.urls
     spans_t = credential_spans(t, reading_t)
-    others = [r + (False,) for r in _readings_of(t) if r[4] is not None]
+    others = [r + (False, False) for r in _readings_of(t) if r[4] is not None]
 
     n_t = len(t)
 
@@ -3644,28 +3644,31 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     for x, to_start, to_end in ((s, s_start, s_start), (bare, b_start, b_end)):
         for text, plain, urls, cspans, ms, me in _readings_of(x):
             if ms is None:
-                others.append((text, plain, urls, cspans, to_start, to_end, True))
+                others.append((text, plain, urls, cspans, to_start, to_end, True, x is s))
             else:
                 others.append((text, plain, urls, cspans,
-                               (lambda j, a=ms, b=to_start: b(a(j))), (lambda j, a=me, b=to_end: b(a(j))), True))
-    url_starts = {u[0]: u for u in urls_t}
-    url_marks = {u[2]: u for u in urls_t}
+                               (lambda j, a=ms, b=to_start: b(a(j))), (lambda j, a=me, b=to_end: b(a(j))), True, False))
+    url_starts = {u[0]: i for i, u in enumerate(urls_t)}
+    url_marks = {u[2]: i for i, u in enumerate(urls_t)}
     cred_starts = [c[0] for c in spans_t]
+    # Each extra is [start, end, kind, scheme, keeps, same]: `keeps` when it
+    # leaves a t URL's sentence punctuation printed, `same` the index of the
+    # t URL J433's exception keeps it for (J451).
     extras: list[list[Any]] = []
-    for text, plain, urls, cspans, ms, me, by_mark in others:
+    for text, plain, urls, cspans, ms, me, by_mark, keeps in others:
         x_cred_starts = [c[0] for c in cspans]
         for a, b, _ in cspans:
             lo, hi = ms(a), me(b)
             k = bisect.bisect_right(cred_starts, lo) - 1
             if not (k >= 0 and hi <= spans_t[k][1]):
-                extras.append([lo, hi, "cred", ""])
+                extras.append([lo, hi, "cred", "", keeps, None])
         for u in urls:
             lo = ms(u[0])
             same = url_starts.get(lo)
             if same is None and by_mark:
                 same = url_marks.get(me(u[2]))
             if same is not None and not (HOST_WITHHELD in _url_shown(text, u, plain)[0]
-                                         and HOST_WITHHELD not in _url_shown(t, same, plain_t)[0]):
+                                         and HOST_WITHHELD not in _url_shown(t, urls_t[same], plain_t)[0]):
                 continue
             k = bisect.bisect_right(x_cred_starts, u[0]) - 1
             if k >= 0 and u[0] < cspans[k][2]:
@@ -3674,7 +3677,7 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
                 end_x = _url_shown(text, u, plain)[1]
             else:
                 end_x = u[2] + _trailing_cut(text[u[2]:u[3]])
-            extras.append([lo, me(end_x), "url", _scheme_named(text, u, plain)])
+            extras.append([lo, me(end_x), "url", _scheme_named(text, u, plain), keeps or same is not None, same])
     hidden = []
     for u in urls_t:
         if t.startswith(HOST_WITHHELD, u[2]):
@@ -3704,12 +3707,21 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     shown_t = [(u[0], _url_shown(t, u, plain_t)[1]) for u in urls_t]
     shown_starts = [a for a, _ in shown_t]
     shown_ends = [b for _, b in shown_t]
+    # Where a t URL's sentence punctuation starts (J451): an extra that
+    # keeps it takes the URL in only that far, and the punctuation prints
+    # after it, as the guide prints it after a host it withholds.
+    kept_ends = [b if t.startswith(HOST_WITHHELD, u[2]) else u[2] + _trailing_cut(t[u[2]:u[3]])
+                 for u, (_, b) in zip(urls_t, shown_t)]
     for e in extras:
         lo = bisect.bisect_right(shown_ends, e[0])
         hi = bisect.bisect_left(shown_starts, e[1])
-        if lo < hi and (shown_t[lo][0] < e[0] or shown_t[hi - 1][1] > e[1]):
-            e[0], e[1], e[2] = min(e[0], shown_t[lo][0]), max(e[1], shown_t[hi - 1][1]), "cred"
-    held = sorted([[a, b, c, "cred", ""] for a, b, c in spans_t] + [[a, b, b, kind, scheme] for a, b, kind, scheme in extras])
+        if lo < hi:
+            right = kept_ends[hi - 1] if e[4] else shown_ends[hi - 1]
+            if shown_starts[lo] < e[0] or right > e[1]:
+                e[0], e[1] = min(e[0], shown_starts[lo]), max(e[1], right)
+                if not (e[5] == lo and hi == lo + 1):
+                    e[2] = "cred"
+    held = sorted([[a, b, c, "cred", ""] for a, b, c in spans_t] + [[e[0], e[1], e[1], e[2], e[3]] for e in extras])
     merged: list[list[Any]] = []
     for item in held:
         if merged and item[0] < merged[-1][1]:
