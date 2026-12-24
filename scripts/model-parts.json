@@ -1214,6 +1214,8 @@
         "addressAuthorityParts",
         "addressAccessibleValue",
         "labelSinkText",
+        "labelShownWords",
+        "heldTakesReading",
         "labelReadsAsAddress",
         "labelHoldsField",
         "labelMayCarryCredential",

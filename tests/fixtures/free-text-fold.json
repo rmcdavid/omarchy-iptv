@@ -3551,6 +3551,59 @@
    "js": {
     "shownText": "x News [host withheld] HD"
    }
+  },
+  {
+   "row": 236,
+   "id": "label",
+   "why": "label (J453): a control inside a hex entity's digits before `://`: the text as given and its plain deletion both read `x40` as a scheme and withhold the label, and the `;` would leave `0://`, no scheme, so the plain deletion is stored and withheld; red on 8864f6b6, which stored `&#x4;0://f/...` and showed it whole (RL1)",
+   "text": "News &#x4\u00000://f/qqqqqq/zzzzzz HD",
+   "py": {
+    "cleaned_label": "News &#x40://f/qqqqqq/zzzzzz HD",
+    "cleaned_label_shown": "[host withheld]"
+   },
+   "js": {
+    "labelPaste": "News &#x40://f/qqqqqq/zzzzzz HD",
+    "labelPasteShown": "[host withheld]"
+   }
+  },
+  {
+   "row": 237,
+   "id": "label",
+   "why": "label (J453): the row before with `&#X`, a tab and a host with a port; red on 8864f6b6, which showed the label whole (RL1)",
+   "text": "News &#X4\t0://f:8080/live/qqqqqq/zzzzzz HD",
+   "py": {
+    "cleaned_label": "News &#X40://f:8080/live/qqqqqq/zzzzzz HD",
+    "cleaned_label_shown": "[host withheld]"
+   },
+   "js": {
+    "labelPaste": "News &#X40://f:8080/live/qqqqqq/zzzzzz HD",
+    "labelPasteShown": "[host withheld]"
+   }
+  },
+  {
+   "row": 238,
+   "id": "label",
+   "why": "label, the paste only (J453): row 236's shape with U+2028, which the paste deletes with the controls, and the host `localhost`; red on 8864f6b6, which showed the label whole (RL1)",
+   "text": "News &#x4\u20280://localhost/qqqqqq/zzzzzz HD",
+   "py": {},
+   "js": {
+    "labelPaste": "News &#x40://localhost/qqqqqq/zzzzzz HD",
+    "labelPasteShown": "[host withheld]"
+   }
+  },
+  {
+   "row": 239,
+   "id": "label",
+   "why": "label (J453), a host: the `;` form `&#47;&#47;0cdn.test` names the host `0cdn.test`, which the label readings of the text as given and of its plain deletion both withhold, so the plain deletion is stored and withheld, as 4b0110d1 stored it; red on 8864f6b6, which showed `0cdn.test`",
+   "text": "News http:&#47;&#47\u00000cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+   "py": {
+    "cleaned_label": "News http:&#47;&#470cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+    "cleaned_label_shown": "[host withheld]"
+   },
+   "js": {
+    "labelPaste": "News http:&#47;&#470cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+    "labelPasteShown": "[host withheld]"
+   }
   }
  ],
  "maps": [

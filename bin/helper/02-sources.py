@@ -53,7 +53,9 @@ def _joined_entity_end(match: re.Match[str]) -> str:
     str.isdigit's class, which holds U+0664 and U+00B2 and which the
     model's mirror (heldEntityEndAt) does not read as a digit. Every
     control of a run but its first answers nothing, its previous character
-    being a control, so a run is walked once."""
+    being a control, so a run is walked once. delete_label_controls then
+    keeps the plain deletion wherever the label so written takes a reading
+    away (J453, _held_takes_reading)."""
     if _held_control(match) == "":
         return ""
     text = match.string
@@ -82,8 +84,57 @@ def delete_label_controls(text: str) -> str:
     text as given reads an at sign and a `0`; the label is stored
     `&#64;0`, so the stored label prints nothing the text as given
     withholds. Model.heldDeletion is the mirror for the Sources form's
-    paste."""
-    return _CONTROL_CHARS.sub(_joined_entity_end, text)
+    paste.
+
+    J453 (2026-12-24, the settle of the round's review; the lead's call
+    under the owner's standing authority of 2026-11-09): the `;` is kept
+    only where it takes no reading away. In `&#x4<NUL>0://f/...` the text
+    as given and its plain deletion both read `x40` as a scheme and
+    withhold the label, and the `;` left `0://`, no scheme, so the label
+    printed whole, path included. Where the label written with the `;`
+    prints what the label reading of the text as given and the label
+    reading of the plain deletion both withhold (_held_takes_reading), the
+    plain deletion is stored instead, as 0.22.1 stored it: its reading
+    does not print it whole there, so it prints at most the hosts it
+    names. A host counts: `http:&#47;&#47<NUL>0cdn.test/...` written with
+    the `;` named `0cdn.test`, which both readings withhold."""
+    held = _CONTROL_CHARS.sub(_joined_entity_end, text)
+    plain = _CONTROL_CHARS.sub("", text)
+    if len(held) != len(plain) and _held_takes_reading(held, plain, text):
+        return plain
+    return held
+
+
+def _label_shown_words(text: str) -> list[str] | None:
+    """What label_sink_text prints of `text`, for _held_takes_reading: None
+    when it prints the label whole, else the words it prints (the hosts it
+    names, cut at U+0020; none for HOST_WITHHELD)."""
+    shown = label_sink_text(text)
+    if shown == text:
+        return None
+    return [word for word in shown.replace(HOST_WITHHELD, " ").split(" ") if word != ""]
+
+
+def _held_takes_reading(held: str, plain: str, given: str) -> bool:
+    """Whether the label `held` (delete_label_controls' `;` form) prints a
+    word that the label readings of `plain` (the plain deletion) and of
+    `given` (the label as given, its controls in it) both withhold (J453):
+    neither prints its label whole, and a word of what `held` prints (all
+    of it, when it prints itself whole) is no word either prints. Asked
+    only where a `;` was written. Model.heldTakesReading is the mirror."""
+    words = _label_shown_words(held)
+    if words == []:
+        return False
+    plain_words = _label_shown_words(plain)
+    if plain_words is None:
+        return False
+    given_words = _label_shown_words(given)
+    if given_words is None:
+        return False
+    if words is None:
+        words = [word for word in held.split(" ") if word != ""]
+    known = set(plain_words) | set(given_words)
+    return any(word not in known for word in words)
 
 
 def cap_code_points(text: str, limit: int) -> str:

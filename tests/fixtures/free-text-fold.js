@@ -1858,6 +1858,38 @@ var ROWS = [
   "js": {
    "shownText": "x News [host withheld] HD"
   }
+ },
+ {
+  "row": 236,
+  "text": "News &#x4\u00000://f/qqqqqq/zzzzzz HD",
+  "js": {
+   "labelPaste": "News &#x40://f/qqqqqq/zzzzzz HD",
+   "labelPasteShown": "[host withheld]"
+  }
+ },
+ {
+  "row": 237,
+  "text": "News &#X4\t0://f:8080/live/qqqqqq/zzzzzz HD",
+  "js": {
+   "labelPaste": "News &#X40://f:8080/live/qqqqqq/zzzzzz HD",
+   "labelPasteShown": "[host withheld]"
+  }
+ },
+ {
+  "row": 238,
+  "text": "News &#x4\u20280://localhost/qqqqqq/zzzzzz HD",
+  "js": {
+   "labelPaste": "News &#x40://localhost/qqqqqq/zzzzzz HD",
+   "labelPasteShown": "[host withheld]"
+  }
+ },
+ {
+  "row": 239,
+  "text": "News http:&#47;&#47\u00000cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+  "js": {
+   "labelPaste": "News http:&#47;&#470cdn.test/live/qqqqqq/zzzzzz/1.ts HD",
+   "labelPasteShown": "[host withheld]"
+  }
  }
 ]
 

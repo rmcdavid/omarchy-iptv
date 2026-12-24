@@ -737,8 +737,10 @@ def cleaned_label(label: Any) -> str:
     """A label as `sources add` and `sources edit --label` store it: its
     controls deleted as delete_label_controls deletes them (D-SINK-156), a
     `;` kept where a deleted control would join two digits of a numeric
-    entity, and ASCII space and NBSP trimmed. The state readers keep the
-    plain deletion, since a change there would rewrite saved labels."""
+    entity, unless the label so written prints what the label as given and
+    its plain deletion both withhold (J453), and ASCII space and NBSP
+    trimmed. The state readers keep the plain deletion, since a change
+    there would rewrite saved labels."""
     return delete_label_controls("" if label is None else str(label)).strip(" \u00a0")
 
 

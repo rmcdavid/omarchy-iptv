@@ -261,21 +261,37 @@ function heldEntityEndAt(text, i, end) {
 // of a run walked the rest of the run each time, quadratic in a paste of
 // many controls in a row. An exec loop, never replace() with a function
 // argument, which Qt's engine runs super-linearly in its matches (D-PERF-14).
+// J453 (2026-12-24, the lead's call under the owner's standing authority of
+// 2026-11-09): the `;` is kept only where it takes no reading away, as the
+// helper's delete_label_controls keeps it. In `&#x4<NUL>0://f/...` the
+// pasted text and its plain deletion both read `x40` as a scheme and
+// withhold the label, and the `;` left `0://`, no scheme, so the label
+// printed whole, path included. Where the label written with the `;`
+// prints what the label readings of the pasted text and of its plain
+// deletion both withhold (heldTakesReading), the plain deletion is
+// returned instead, as 0.22.1 returned it; it then prints at most the
+// hosts it names.
 function heldDeletion(text, re) {
   var s = str(text)
   var out = ""
   var copied = 0
+  var held = false
   re.lastIndex = 0
   var m
   while ((m = re.exec(s)) !== null) {
     var i = m.index
     var end = i + 1
     while (end < s.length && s.charAt(end).search(re) === 0) end++
-    out += s.substring(copied, i) + heldEntityEndAt(s, i, end)
+    var mark = heldEntityEndAt(s, i, end)
+    if (mark !== "") held = true
+    out += s.substring(copied, i) + mark
     copied = end
     re.lastIndex = end
   }
-  return out + s.substring(copied)
+  out += s.substring(copied)
+  if (!held) return out
+  var plain = s.replace(re, "")
+  return heldTakesReading(out, plain, s) ? plain : out
 }
 
 // While typing (UX-SOURCES 2.3): controls removed and capped, edges kept so
@@ -3249,6 +3265,41 @@ function labelSinkText(text) {
   return sinkText(s) !== s ? HOST_WITHHELD : s
 }
 
+// D-SINK-156 (J453): what labelSinkText prints of `text`, for
+// heldTakesReading: null when it prints the label whole, else the words it
+// prints (the hosts it names, cut at U+0020; none for HOST_WITHHELD). The
+// helper's _label_shown_words.
+function labelShownWords(text) {
+  var shown = labelSinkText(text)
+  if (shown === text) return null
+  var out = []
+  var parts = shown.split(HOST_WITHHELD).join(" ").split(" ")
+  for (var i = 0; i < parts.length; i++) if (parts[i] !== "") out.push(parts[i])
+  return out
+}
+
+// D-SINK-156 (J453): whether the label `held` (heldDeletion's `;` form)
+// prints a word that the label readings of `plain` (the plain deletion)
+// and of `given` (the pasted text, its controls in it) both withhold:
+// neither prints its label whole, and a word of what `held` prints (all of
+// it, when it prints itself whole) is no word either prints. Asked only
+// where a `;` was written. The helper's _held_takes_reading.
+function heldTakesReading(held, plain, given) {
+  var words = labelShownWords(held)
+  if (words !== null && words.length === 0) return false
+  var plainWords = labelShownWords(plain)
+  if (plainWords === null) return false
+  var givenWords = labelShownWords(given)
+  if (givenWords === null) return false
+  if (words === null) words = held.split(" ")
+  var known = {}
+  var i
+  for (i = 0; i < plainWords.length; i++) known["w" + plainWords[i]] = true
+  for (i = 0; i < givenWords.length; i++) known["w" + givenWords[i]] = true
+  for (i = 0; i < words.length; i++) if (words[i] !== "" && known["w" + words[i]] !== true) return true
+  return false
+}
+
 // D-SINK-98, round 4c (the lead's call under the owner's standing authority
 // of 2026-11-09): whether a label READS as an address -- a token of it does
 // (labelTokenReadsAsAddress, the tokens labelSinkText cuts), or sinkText
@@ -4438,22 +4489,22 @@ export {
   ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
   isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
   sourceHostWithheld, sourceShownHost, addressAuthorityParts,
-  addressAccessibleValue, labelSinkText, labelReadsAsAddress, labelHoldsField,
-  labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
-  labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
-  labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
-  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, labelFoldPlain,
-  LABEL_ESCAPE_RE, LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd,
-  labelNfkdLessCf, labelTokenHost, labelHeadIsAuthority, labelLooseName,
-  labelTokenAuthority, encodeQueryValue, xtreamUrls, validateXtream,
-  pluralGroups, countsLine, sameDay, formatLastUsed, formatAgo, REPAIR_LABEL,
-  REPAIR_ROW_TEXT, REPAIR_ROW_ENTER, EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE,
-  REPAIR_FORM_PROSE, REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN,
-  REPAIR_XTREAM_TITLE, REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView,
-  repairSourceView, sourceViews, sourceRows, EPG_HINT_ROW_TEXT,
-  EPG_HINT_PLAIN_ROW_TEXT, EPG_HINT_LOCAL_ROW_TEXT,
-  EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText, sourceDetail,
-  sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
+  addressAccessibleValue, labelSinkText, labelShownWords, heldTakesReading,
+  labelReadsAsAddress, labelHoldsField, labelMayCarryCredential,
+  labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL, labelCore,
+  labelTokenReadsAsAddress, LABEL_SCHEME_RE, labelShapeReadsAsAddress,
+  labelSlashAuthority, labelSchemeSlash, labelUserinfoAt, labelHostPath,
+  labelQueryParam, labelFold, labelFoldPlain, LABEL_ESCAPE_RE,
+  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelNfkdLessCf,
+  labelTokenHost, labelHeadIsAuthority, labelLooseName, labelTokenAuthority,
+  encodeQueryValue, xtreamUrls, validateXtream, pluralGroups, countsLine,
+  sameDay, formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT,
+  REPAIR_ROW_ENTER, EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
+  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
+  REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,
+  sourceViews, sourceRows, EPG_HINT_ROW_TEXT, EPG_HINT_PLAIN_ROW_TEXT,
+  EPG_HINT_LOCAL_ROW_TEXT, EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText,
+  sourceDetail, sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
   sourcesNeedingRepair, repairCountOf, sourcesPinnedCountText,
   sourcesRowAccessibleName, confirmLogosMessage, confirmRemoveMessage,
   fetchingLine, sourcesProbeLine, PROBE_LOCAL_REFUSALS, failureFromHost,

@@ -45,8 +45,10 @@ J433 through the mark rule. Rows 230 to 232 hold the URL J433 keeps an
 extra for to the guide's form, its sentence punctuation after the withheld
 host and, here, its named scheme (J451), and rows 233 to 235 a control
 that moves where the text with its controls deleted starts a URL, whose
-fold URL is kept and its host withheld (J452). The fixture's `deleting`
-block is read by tests/deleting_corpora.py.
+fold URL is kept and its host withheld (J452). Rows 236 to 239 are label
+rows where the `;` would take a reading away and the plain deletion is
+stored (J453). The fixture's `deleting` block is read by
+tests/deleting_corpora.py.
 """
 import hashlib
 import json
@@ -125,7 +127,7 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 236)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 240)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
@@ -206,7 +208,7 @@ class LabelRowsTest(unittest.TestCase):
             cells = [r["js"]["labelPasteShown"]] + ([r["py"]["cleaned_label_shown"]] if r["py"] else [])
             if any(m in c for c in cells for m in markers):
                 bad.append(r["row"])
-        self.assertEqual((len(rows), len([r for r in rows if r["py"]])), (21, 18))
+        self.assertEqual((len(rows), len([r for r in rows if r["py"]])), (25, 21))
         self.assertEqual(bad, [])
 
 
