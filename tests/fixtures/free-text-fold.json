@@ -3515,6 +3515,42 @@
    "js": {
     "shownText": "x Error [host withheld]!"
    }
+  },
+  {
+   "row": 233,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156 (J452): a control inside an escape in front of a scheme: the text with its controls deleted reads `%2F` as a slash in its fold, whose URL starts at `http`, where its reading as written starts one at `Fhttp`, the stand-in text's URL; that fold URL is the same URL as a stand-in URL only where the reading as written starts one, so it is kept and the host withheld, as that text's own redaction withholds it; red on the head before J452, which printed the host, as the guide does",
+   "text": "News %\u00002Fhttp://zzzzzzzzz.test/x HD",
+   "py": {
+    "shown_text": "x News %2[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News %2[host withheld] HD"
+   }
+  },
+  {
+   "row": 234,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156 (J452): the same with the backslash-u spelling of the slash split by the control; red on the head before J452",
+   "text": "News \\\u0000u002fhttp://zzzzzzzzz.test/x HD",
+   "py": {
+    "shown_text": "x News \\[host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News \\[host withheld] HD"
+   }
+  },
+  {
+   "row": 235,
+   "id": "D-SINK-156",
+   "why": "D-SINK-156 (J452): a control inside a scheme whose colon is spelled as an escape: the fold of the text with its controls deleted reads `qqqqqq.http:` as one scheme, where its reading as written starts the URL at `A`; kept, so `qqqqqq.http` is withheld with the host, as that text's own redaction withholds it; red on the head before J452, which printed `qqqqqq.`",
+   "text": "News qqqqqq.\u0000http%3A://zzzzzz.test/x HD",
+   "py": {
+    "shown_text": "x News [host withheld] HD"
+   },
+   "js": {
+    "shownText": "x News [host withheld] HD"
+   }
   }
  ],
  "maps": [

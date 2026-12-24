@@ -43,8 +43,10 @@ Rows 220 and 221 pin the union's start rule and credential-token rule
 (D-SINK-161, J434), and rows 228 and 229 the kept and dropped branches of
 J433 through the mark rule. Rows 230 to 232 hold the URL J433 keeps an
 extra for to the guide's form, its sentence punctuation after the withheld
-host and, here, its named scheme (J451). The fixture's `deleting` block is
-read by tests/deleting_corpora.py.
+host and, here, its named scheme (J451), and rows 233 to 235 a control
+that moves where the text with its controls deleted starts a URL, whose
+fold URL is kept and its host withheld (J452). The fixture's `deleting`
+block is read by tests/deleting_corpora.py.
 """
 import hashlib
 import json
@@ -123,14 +125,14 @@ class FixtureTest(unittest.TestCase):
     def test_the_fixture_is_ascii_and_whole(self):
         self.assertTrue(all(b < 0x80 for b in FIXTURE_BYTES))
         self.assertIs(FIXTURE["credentialsAreFake"], True)
-        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 233)))
+        self.assertEqual([r["row"] for r in FIXTURE["rows"]], list(range(1, 236)))
         self.assertEqual((len(FIXTURE["class"]), len(FIXTURE["escapes"]), len(FIXTURE["maps"])), (31, 44, 6))
         sup = FIXTURE["superset"]
         self.assertEqual((sup["seed"], sup["count"], sup["minPieces"], sup["maxPieces"]), (20261221, 120000, 2, 9))
         self.assertEqual(sup["alphabetCount"], len(sup["alphabet"]))
         self.assertEqual(sup["alphabetCount"], 96)
         named = [r for r in FIXTURE["rows"] if r["id"] in CRED_IDS]
-        self.assertEqual(len(named), 125)
+        self.assertEqual(len(named), 128)
         # Each names a fake credential, and no cell prints it.
         markers = ("qqqqq", "zzzzz", "usertoken", "passtoken", "12:34")
         bad = []

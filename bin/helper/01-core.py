@@ -3626,7 +3626,7 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     reading_t = UrlReading(t, 0, plain_t, True)
     urls_t = reading_t.urls
     spans_t = credential_spans(t, reading_t)
-    others = [r + (False, False) for r in _readings_of(t) if r[4] is not None]
+    others = [r + (False, False, None) for r in _readings_of(t) if r[4] is not None]
 
     n_t = len(t)
 
@@ -3641,13 +3641,19 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     def b_end(j: int) -> int:
         return s_start(place(j - 1)) + 1 if j > 0 else 0
 
-    for x, to_start, to_end in ((s, s_start, s_start), (bare, b_start, b_end)):
-        for text, plain, urls, cspans, ms, me in _readings_of(x):
+    for x, to_start, to_end, written in ((s, s_start, s_start, True), (bare, b_start, b_end, False)):
+        readings = _readings_of(x)
+        # Where x's own reading as written starts a URL (J452): a URL of
+        # x's fold is the same as a t URL only if it starts at one of them,
+        # as _redact_two takes an F URL for an S URL only at an S URL's start.
+        x_starts = {u[0] for u in readings[0][2]} if readings and readings[0][4] is None else set()
+        for text, plain, urls, cspans, ms, me in readings:
             if ms is None:
-                others.append((text, plain, urls, cspans, to_start, to_end, True, x is s))
+                others.append((text, plain, urls, cspans, to_start, to_end, True, written, None))
             else:
                 others.append((text, plain, urls, cspans,
-                               (lambda j, a=ms, b=to_start: b(a(j))), (lambda j, a=me, b=to_end: b(a(j))), True, False))
+                               (lambda j, a=ms, b=to_start: b(a(j))), (lambda j, a=me, b=to_end: b(a(j))), True, False,
+                               (ms, x_starts)))
     url_starts = {u[0]: i for i, u in enumerate(urls_t)}
     url_marks = {u[2]: i for i, u in enumerate(urls_t)}
     cred_starts = [c[0] for c in spans_t]
@@ -3655,7 +3661,7 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
     # leaves a t URL's sentence punctuation printed, `same` the index of the
     # t URL J433's exception keeps it for (J451).
     extras: list[list[Any]] = []
-    for text, plain, urls, cspans, ms, me, by_mark, keeps in others:
+    for text, plain, urls, cspans, ms, me, by_mark, keeps, fold in others:
         x_cred_starts = [c[0] for c in cspans]
         for a, b, _ in cspans:
             lo, hi = ms(a), me(b)
@@ -3664,9 +3670,11 @@ def _shown_union(t: str, s: str, gone: list[int], bare: str, place: Any) -> str:
                 extras.append([lo, hi, "cred", "", keeps, None])
         for u in urls:
             lo = ms(u[0])
-            same = url_starts.get(lo)
-            if same is None and by_mark:
-                same = url_marks.get(me(u[2]))
+            same = None
+            if fold is None or fold[0](u[0]) in fold[1]:
+                same = url_starts.get(lo)
+                if same is None and by_mark:
+                    same = url_marks.get(me(u[2]))
             if same is not None and not (HOST_WITHHELD in _url_shown(text, u, plain)[0]
                                          and HOST_WITHHELD not in _url_shown(t, urls_t[same], plain_t)[0]):
                 continue

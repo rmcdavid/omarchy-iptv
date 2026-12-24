@@ -2243,6 +2243,18 @@ function shownReadings(x) {
   return out
 }
 
+// D-SINK-156 (J452): where the reading as written of shownReadings'
+// `readings` starts a URL, as a table of true: a URL of the fold reading is
+// the same as a stand-in URL only if it starts at one of them, as redactTwo
+// takes an F URL for an S URL only at an S URL's start.
+function shownStarts(readings) {
+  var out = {}
+  if (readings.length > 0 && readings[0].edits === null) {
+    for (var i = 0; i < readings[0].urls.length; i++) out[readings[0].urls[i].start] = true
+  }
+  return out
+}
+
 // D-SINK-156: position `j` of reading `r` as a position of the stand-in
 // text: through the fold's map first (foldMapEnd for an end), then through
 // `table` (sToT for the text as written, bToT for the text with its
@@ -2273,11 +2285,20 @@ function shownUnion(t, s, sToT, bare, bToT) {
   var others = []
   var i, k, n
   var own = shownReadings(t)
-  for (i = 0; i < own.length; i++) if (own[i].edits !== null) others.push({ r: own[i], table: null, bare: false, byMark: false, keeps: false })
+  for (i = 0; i < own.length; i++) {
+    if (own[i].edits !== null) others.push({ r: own[i], table: null, bare: false, byMark: false, keeps: false, starts: null })
+  }
   var rs = shownReadings(s)
-  for (i = 0; i < rs.length; i++) others.push({ r: rs[i], table: sToT, bare: false, byMark: true, keeps: rs[i].edits === null })
+  var sStarts = shownStarts(rs)
+  for (i = 0; i < rs.length; i++) {
+    others.push({ r: rs[i], table: sToT, bare: false, byMark: true, keeps: rs[i].edits === null,
+                  starts: rs[i].edits === null ? null : sStarts })
+  }
   var rb = shownReadings(bare)
-  for (i = 0; i < rb.length; i++) others.push({ r: rb[i], table: bToT, bare: true, byMark: true, keeps: false })
+  var bStarts = shownStarts(rb)
+  for (i = 0; i < rb.length; i++) {
+    others.push({ r: rb[i], table: bToT, bare: true, byMark: true, keeps: false, starts: rb[i].edits === null ? null : bStarts })
+  }
   var starts = {}
   var marks = {}
   for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = i; marks[urlsT[i].markEnd] = i }
@@ -2297,8 +2318,11 @@ function shownUnion(t, s, sToT, bare, bToT) {
     for (i = 0; i < r.urls.length; i++) {
       var u = r.urls[i]
       var at = shownMap(r, u.start, false, o.table, o.bare)
-      var same = starts[at]
-      if (same === undefined && o.byMark) same = marks[shownMap(r, u.markEnd, true, o.table, o.bare)]
+      var same = undefined
+      if (o.starts === null || o.starts[foldMapStart(r.edits, u.start)] === true) {
+        same = starts[at]
+        if (same === undefined && o.byMark) same = marks[shownMap(r, u.markEnd, true, o.table, o.bare)]
+      }
       if (same !== undefined && !(urlShown(r.text, u).indexOf(HOST_WITHHELD) !== -1
                                   && urlShown(t, urlsT[same]).indexOf(HOST_WITHHELD) === -1)) continue
       k = atOrBefore(r.spans, "start", u.start)
@@ -2414,5 +2438,5 @@ export {
   redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
   urlShown, redactUrls, atOrBefore, redactTwo, redactOne, redactSpans,
   scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText,
-  shownReadings, shownMap, shownUnion
+  shownReadings, shownStarts, shownMap, shownUnion
 }

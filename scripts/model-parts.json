@@ -897,6 +897,7 @@
         "isControlCode",
         "shownText",
         "shownReadings",
+        "shownStarts",
         "shownMap",
         "shownUnion"
       ]

@@ -1837,6 +1837,27 @@ var ROWS = [
   "js": {
    "shownText": "x Error [host withheld]!"
   }
+ },
+ {
+  "row": 233,
+  "text": "News %\u00002Fhttp://zzzzzzzzz.test/x HD",
+  "js": {
+   "shownText": "x News %2[host withheld] HD"
+  }
+ },
+ {
+  "row": 234,
+  "text": "News \\\u0000u002fhttp://zzzzzzzzz.test/x HD",
+  "js": {
+   "shownText": "x News \\[host withheld] HD"
+  }
+ },
+ {
+  "row": 235,
+  "text": "News qqqqqq.\u0000http%3A://zzzzzz.test/x HD",
+  "js": {
+   "shownText": "x News [host withheld] HD"
+  }
  }
 ]
 
