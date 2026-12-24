@@ -99,10 +99,10 @@ def delete_label_controls(text: str) -> str:
     names. A host counts: `http:&#47;&#47<NUL>0cdn.test/...` written with
     the `;` named `0cdn.test`, which both readings withhold."""
     held = _CONTROL_CHARS.sub(_joined_entity_end, text)
+    if held.count(HELD_ENTITY_END) == text.count(HELD_ENTITY_END):
+        return held
     plain = _CONTROL_CHARS.sub("", text)
-    if len(held) != len(plain) and _held_takes_reading(held, plain, text):
-        return plain
-    return held
+    return plain if _held_takes_reading(held, plain, text) else held
 
 
 def _label_shown_words(text: str) -> list[str] | None:
