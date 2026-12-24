@@ -1476,14 +1476,23 @@ TestCase {
   // `;` where a deleted control ends an entity's digits; each is linear in
   // this engine. For each shape the time at the long size is at most six
   // times the time at the size a quarter as long, plus 25 ms, and under
-  // 2,000 ms (linear is four times; the reverts of the hidden-region
-  // bisection and of heldDeletion's one walk a run were about ten and
-  // fifteen times), the least of three tries of each kept. Shapes: WT
+  // 2,000 ms (linear is four times; the revert of the hidden-region
+  // bisection measured 6.5 to 7.4 times on WT and about 14 on "many URLs",
+  // and the revert of heldDeletion's one walk a run about 18 times on the
+  // label NULs), the least of three tries of each kept. Shapes: WT
   // `News http://u:p<TAB>w@h.test/x ` and W2 `a<U+30CE>:<U+0001>b@<U+009B> `
-  // through Model.shownText, `a<NUL>://h.test/x ` through it too (16,384
-  // then 65,536 units each); the label `&#64` + n NULs + `0` (n 2,048 then
-  // 8,192) and `&#<NUL>6` repeated (16,384 then 65,536 units) through
-  // Model.sanitizePasteInput for the label.
+  // through Model.shownText, `a<NUL>://h.test/x ` through it too, and (J455,
+  // the settle of the review) "many URLs", `a://b<TAB>c@d ` repeated, whose
+  // URLs each hold a control, so it has many extras and many hidden regions
+  // and isolates the hidden-region filter: its revert is red here by over
+  // two seconds, where WT alone caught it by 20 to 35 ms in the review's
+  // runs (16,384 then 65,536 units each); the label `&#64` + n NULs + `0`
+  // (n 2,048 then 8,192) and `&#<NUL>6` repeated through
+  // Model.sanitizePasteInput for the label, the second measured first,
+  // before the other shapes warm the engine, at 32,768 then 131,072 units
+  // (J455: last, at 16,384 then 65,536, its short size ran in 7 or 8 ms
+  // and its ratio, 5.3 to 7.1, passed on the 25 ms alone; first, at these
+  // sizes, it measured 3.5 to 3.8, 26 to 28 ms then 97 to 100).
   function test_deletingSinksTimeInV4() {
     var C = String.fromCharCode
     function rep(unit, n) { return unit.repeat(Math.ceil(n / unit.length) + 1).substring(0, n) }
@@ -1498,11 +1507,12 @@ TestCase {
     }
     function paste(text) { return Model.sanitizePasteInput("label", text, Model.formCapacity("label")) }
     var shapes = [
+      ["label entities", paste, function (n) { return rep("&#" + C(0) + "6", n) }, 32768],
       ["WT", Model.shownText, function (n) { return rep("News http://u:p" + C(9) + "w@h.test/x ", n) }, 16384],
       ["W2", Model.shownText, function (n) { return rep("a" + C(0x30ce) + ":" + C(1) + "b@" + C(0x9b) + " ", n) }, 16384],
       ["control in the mark", Model.shownText, function (n) { return rep("a" + C(0) + "://h.test/x ", n) }, 16384],
-      ["label NULs", paste, function (n) { return "&#64" + rep(C(0), n) + "0" }, 2048],
-      ["label entities", paste, function (n) { return rep("&#" + C(0) + "6", n) }, 16384]
+      ["many URLs", Model.shownText, function (n) { return rep("a://b" + C(9) + "c@d ", n) }, 16384],
+      ["label NULs", paste, function (n) { return "&#64" + rep(C(0), n) + "0" }, 2048]
     ]
     var slow = []
     for (var i = 0; i < shapes.length; i++) {
