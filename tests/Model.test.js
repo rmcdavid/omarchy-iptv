@@ -8851,9 +8851,9 @@ checkCall("a user who wants their screenshots elsewhere still wins (last token w
 const HYPR_DISPATCH_NAMESPACES = {
   // Proven present, live, against the player window: G-1 and the six-step
   // "enter" transcript. Independently confirmed by reading the installed
-  // stubs: /usr/share/hypr/stubs/hl.meta.lua:908-931 declares
+  // stubs: /usr/share/hypr/stubs/hl.meta.lua:1002-1024 declares
   // HL.DspWindowNamespace with exactly these six among its fields and NO
-  // focus, while :870-889 declares HL.DspNamespace with `focus` at the top
+  // focus, while :963-985 declares HL.DspNamespace with `focus` at the top
   // level beside `window`. Two sources, one answer.
   "hl.dsp.window.float": true,
   "hl.dsp.window.pin": true,

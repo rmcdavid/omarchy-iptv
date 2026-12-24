@@ -2306,7 +2306,12 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4678}
 # ordinary texts, green there by design
 # (docs/QA-RESULTS.md, "The D-SINK-156 round: the deleting sinks read
 # what the guide reads (2026-12-24)"). 3681 tests, OK (skipped=5).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3681}
+# 3681 -> 3689 on 2026-12-24 at the merge of dev 3e41259f into the
+# D-SINK-156 round: the daily run's tests/test_package_citations.py (eight
+# tests, D-DOC-41, the lead's call J500), which raised the floor 3672 ->
+# 3680 on dev without a line of its own. The merged tree's count is in the
+# gate's run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3689}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

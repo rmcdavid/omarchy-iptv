@@ -140,7 +140,7 @@ missing plugin directory:
   and `QAccessibleQuickWindow`.
 
 The bridge is gated on `org.a11y.Status`, and it follows the gate at runtime -
-`qspiaccessiblebridge_p.h:56` declares the slot `void enabledChanged(bool)` and
+Qt 6.11.2's `qspiaccessiblebridge_p.h:56` declares the slot `void enabledChanged(bool)` and
 `:60` `void updateStatus()`. Observed and independently reproduced, by two
 agents on separate buses: with the gate closed, a `qml` process on the wayland
 platform never joins the accessibility bus at all; with the gate forced open
@@ -316,7 +316,7 @@ SRC-A11Y-05 (docs/QA-SOURCES.md:243) "verifies" this rule by grepping for
 `Accessible.description` and never looks at the property that leaks.
 
 **(b) The password field has no name, and the doc asks for something Qt will not
-give.** `qquickaccessibleattached_p.h:91-96`: `QString name() const { if
+give.** Qt 6.11.2's `qquickaccessibleattached_p.h:91-96`: `QString name() const { if
 (m_state.passwordEdit) return QString(); ... }` - verified here by reading the
 installed header. The state bit is set both by Guide.qml:3173 and by the
 control itself from `echoMode` (Guide.qml:3154 `password:`, `Ui/TextField.qml:48`).
@@ -354,7 +354,7 @@ ListItem per row is not deliverable at 10,000 channels and should be reworded
 rather than re-implemented.
 
 **(e) Nothing is ever announced.** Zero `Accessible.announce(` call sites in the
-repo; the API exists on this Qt (`Q_REVISION(6, 8) Q_INVOKABLE void announce(...)`,
+repo; the API exists on this Qt, 6.11.2 when this was written (`Q_REVISION(6, 8) Q_INVOKABLE void announce(...)`,
 qquickaccessibleattached_p.h:244). The banner, the form result line, the
 numeric-entry chip and the no-match transient fire only a NameChanged that
 nothing acts on.
@@ -691,7 +691,7 @@ error. Snapshot and restore the gsettings key per the live-pass rules.
 
 **Q3. The password field: name or `passwordEdit`?**
 Qt blanks `Accessible.name` whenever the passwordEdit state is set
-(qquickaccessibleattached_p.h:91-96), and the control sets that state from
+(Qt 6.11.2's qquickaccessibleattached_p.h:91-96), and the control sets that state from
 `echoMode` regardless of QML. docs/UX-SOURCES.md:1165 and :1192 ask for both.
 Recommendation: **amend the doc**. Keep `passwordEdit` (it is what actually
 protects the value), carry the label in `Accessible.description`, and rewrite
