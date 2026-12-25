@@ -130,6 +130,36 @@ module.exports = function slotRows(t) {
        atBound: { finished: [[false, "B", false]], signals: [], disk: { active: "A", sources: ["A:9", "B:never", "C:never"] } },
        c: "ok", starts: 1 })
 
+  // ---- J907 (the review's SLR-5): three decisions no row above held ----
+  checkCall("D-SRC-103 (J907): an add HELD behind a running cache job and then a switch -- the switch is refused busy and the held add's probe stays the add's (probeBusy reads probeHeld as well as probeInFlight); red on a probeBusy that reads probeInFlight alone, which lets the switch take the slot over the held add", () => {
+    const h = boot()
+    h.cacheHang = true; h.root.queuePrune(); h.drain()
+    const add = h.root.addSource({ playlistUrl: NEW, epgUrl: "", label: "" }); h.runLater()
+    const held = h.root.probeHeld
+    const c = h.root.switchSource(keyOf(C)); h.runLater()
+    return { add: add.ok, held, c: c.ok ? "ok" : c.code, probeMode: h.root.probeMode, probingC: h.root.probingKey === keyOf(C) }
+  }, { add: true, held: true, c: "busy", probeMode: "add", probingC: false })
+
+  checkCall("D-SRC-103 (J907, J901): a probe whose helper cannot start is told to the form as timed out (helper_timeout), not as a helper that produced no output; red on a no-start branch that does not set probeTimedOut", () => {
+    const h = boot()
+    h.ids.sourceProbeProc.noStart = true
+    h.root.switchSource(keyOf(B)); h.runLater()
+    h.elapse(h.root.helperTimeoutMs + 1); h.drain()
+    return h.signals.filter(s => s[0] === "sourceProbeFinished").map(s => [s[1].ok, s[1].code || ""])
+  }, [[false, "helper_timeout"]])
+
+  checkCall("D-SRC-103 (J907, J904): a cancel KEPT inside the start window leaves the probe watchdog armed, so a helper that then never starts still ends at the watchdog's bound (helperTimeoutMs) as the cancel it is, and the slot is free for the next switch; red on a kept cancel that stops the watchdog, which leaves the slot taken until the shell restarts", () => {
+    const h = boot()
+    h.ids.sourceProbeProc.noStart = true
+    h.root.addSource({ playlistUrl: NEW, epgUrl: "", label: "" })
+    const cancel = h.root.cancelProbe(); h.runLater()
+    h.elapse(h.root.helperTimeoutMs + 1); h.drain()
+    const atBound = { busy: h.root.probeBusy(), finished: finished(h).map(f => [f.ok, f.cancelled]), diskHasNew: String(h.stateFile.disk).indexOf("new.example.test") !== -1 }
+    h.ids.sourceProbeProc.noStart = false
+    const again = h.root.switchSource(keyOf(B))
+    return { cancel: cancel.ok, atBound, again: again.ok ? "ok" : again.code }
+  }, { cancel: true, atBound: { busy: false, finished: [[false, true]], diskHasNew: false }, again: "ok" })
+
   // ---- J889: a slot's own handlers run inside the end window ----
   // Measured (precut review hx26): between a helper's end and its exit
   // handler the engine runs the slot's OWN stream handlers -- a collector's
