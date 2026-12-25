@@ -2089,8 +2089,8 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
       reading a sink takes: the text with its controls deleted, which the
       deleting sinks and the guide's reading ask since D-SINK-156, is not
       asked here, so a value whose first URL ends in it at a TAB, VT, FF or
-      CR, with a second mark after that character, stays cut there
-      (D-SINK-173, open).
+      CR stays cut there, whatever follows that character: the rest of its
+      path or its query is the title (D-SINK-173, open).
 
       D-SINK-154 (2026-12-24): and a quoted value whose closing quote, as
       found above, stands inside a credential closes at the next quote
@@ -2510,8 +2510,9 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool) -
     channel's id, and the password's tail and the host went into the title,
     which no redactor reads as a credential. D-SINK-96 grows a BARE value
     over such a quote; this is the quoted twin, and it is narrower: the
-    value closes at the NEXT quote, and the title is kept. Only when every
-    gate holds:
+    value closes at the NEXT quote, and the text after that quote is read
+    as it always was, so the title is kept wherever that quote is the
+    credential's own. Only when every gate holds:
       1. after `shut`, and any whitespace but U+0020 after it, stands a
          character that is no `,` and no U+0020 and not the line's end, and
          no key and its `=` stand after `shut` (_ATTR_KEY_AHEAD): the title's
@@ -2533,8 +2534,16 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool) -
     exactly as `attr="value",<title>` does (F3), and as attributes a `,`
     joins do; a password tail that opens with key characters and a `=`; a
     host no host shape names (`zz@localhost`, as D-SINK-96 leaves it across
-    a `,`); a second inner quote before the `@`; and a closing quote that
-    is missing or glued to more text. D-SINK-171 (open): an `@` of the
+    a `,`); a second inner quote before the `@`; and no later quote on
+    the line, or a next quote glued to more text. And the next quote need
+    not be the credential's own (the lead's call J651, 2026-12-24): where
+    it is the last character of a one-word title, the value takes the
+    title, and the row takes a `u:` id and the fallback name; where a
+    second inner quote follows an `@` and a host-shaped word, the value
+    closes there and the password's tail after that quote's `,` is the
+    name, which prints, less than the cut value did; and where it is the
+    next attribute's opening quote, with whitespace after it, the value
+    takes that key. D-SINK-171 (open): an `@` of the
     credential before the inner quote, the quoted twin of a bare value cut
     after its credential's `@`. D-SINK-172 (open): a host that something
     but `/`, `?`, `#`, `,` or whitespace follows (`zz@cdn.test;B`):
