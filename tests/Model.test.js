@@ -38237,6 +38237,24 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [dirA !== dirB && dirB !== "", h.root.logoSurveyDir === dirA, switched, view(h), h.root.logoConsent.dir === dirB, h.root.logoConsent.dir === dirA,
             M.logoConsentFailure(h.root.logoConsent, h.root.activeCacheDir, ""), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING, h.ids.logoSurveyWatchdog.running]
   }, [true, true, "pending current running+flag bound term:0", "failed:timeout current running+flag+owed nobound term:1", true, false, NO_COUNT, true, false])
+  // J739 (the verify's V-1): a folder change under a survey whose bound is
+  // already RUNNING arms the whole bound again, for the new folder. The row
+  // above lets a whole bound pass after its switch and J734's row switches
+  // where no bound runs, so neither tells thirty seconds from what was left
+  // of the first ask's.
+  checkCall("D-LOGO-28 (J739): a source switch 20 s into a running survey arms the whole bound again -- the ask for the new folder is still counting 29,999 ms after the SWITCH and is answered `failed` at 30 s after it, not at what was left of the first ask's bound", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.elapse(20000)
+    const restarts = h.ids.logoSurveyWatchdog.restarts
+    h.root.switchSource(KB)
+    h.drain()
+    const switched = [view(h), h.ids.logoSurveyWatchdog.restarts - restarts]
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
+    const before = view(h)
+    h.elapse(1)
+    return [M.LOGO_SURVEY_WATCHDOG_MS, switched, before, view(h)]
+  }, [30000, ["pending current running+flag bound term:0", 1], "pending current running+flag bound term:0", "failed:timeout current running+flag+owed nobound term:1"])
   checkCall("D-LOGO-28 (J725): before the state has loaded the ask is answered `failed` as not ready -- no helper, the guide's own Not ready yet -- and Turn on is \"wait\" with nothing written, even over an empty survey; once the state has loaded the same ask starts the helper for the source that was there all along", () => {
     let early = null
     const h = bootSvc({ beforeLoad: b => { early = [b.root.stateLoaded, b.root.activeCacheDir, closed(b)]; b.root.cancelLogoSurvey() } })

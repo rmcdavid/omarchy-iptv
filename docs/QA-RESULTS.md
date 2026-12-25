@@ -55626,3 +55626,85 @@ round; the README's id paragraph now says it. That a favorite or a recent
 saved on the old id stays in the saved state and matches no channel is
 READ on D-SINK-149's row, not re-observed here.
 
+## The verify of D-LOGO-28's settle (2026-12-25)
+
+One independent verifier, read-only, in archive copies of be100afe, node
+only: no Qt engine, no cage, no gate rerun (it read the settle lane's gate
+log). Its brief was to show the settle wrong. It could not show the
+shipped logic wrong; it found one test gap (P4) and four things to note.
+Its drivers and their outputs are kept with the round's files, outside
+the repository.
+
+What it tried that held (OBSERVED by the verifier, node over the service
+harness and the guide stand-in):
+
+- 300 random guide sequences (keys, a pointer click, the harness
+  confirm, the closer's turns, replies landing, source switches, time,
+  exits; boots with a source, with a source kept for repair and with no
+  source): `Turn on` was never taken without a count shown for the
+  folder that is current.
+- 500 random service sequences, 1,239 helper starts: no second helper
+  beside a running one except inside the stretch D-HOST-26's row states,
+  no reply of an older run read as the current one's, no asking left
+  pending without a running bound.
+- The closer (the settle lane's J736) closes no new asking and leaves no
+  failed dialog up; the guide stand-in's refusal of a nested update
+  matches the handler as it now reads. How Qt's engine times the same
+  turn is READ, not observed, by the verifier as by the settle.
+- `setShowLogos(true)` has one caller in the shipped files, the
+  consent's confirm; no IPC verb reaches the consent.
+- The survey's argv and environment are the build's, byte for byte; the
+  not-ready sentence is fixed words; the journal lines name no folder;
+  the helper's stderr is read through the redactor.
+- The records' four figures against the kept evidence (149 and 0; 146
+  and 3, the three named; 491, 0 and 461; 74 with 29 red on the base,
+  which it reran and got the same 29), and D-HOST-26's count of 22 other
+  Process slots by a count of its own.
+- 14 mutants of its own: 7 red, 4 equivalent or nearly so, 3 not
+  equivalent, which are V-1 and V-2 below.
+
+**V-1 (P4), settled by the lead's call J739.** The settle's rule that a
+change of the cache folder under the open dialog arms the whole bound
+was held only where no bound ran at the switch: with
+`logoSurveyWatchdog.restart()` in the folder's change handler made
+conditional on the bound not running, all 74 checks of the consent block
+stayed green, and the new folder got what was left of the first ask's
+bound, ten seconds, not thirty. One row is added (a switch 20 s into a
+running survey: still counting 29,999 ms after the switch, `failed` at
+30 s after it, the bound's restart count up by one at the switch).
+OBSERVED by the lead, the consent block run alone over the tree and over
+a copy of Service.qml with that one line changed: 75 checks, 0 failures
+on the tree; 75 checks, 1 failure under the mutant, this row. The node
+floor moves 4,753 to 4,754.
+
+Noted, nothing changed (J739):
+
+- **V-2.** The closer Timer's `interval: 0` and `repeat: false` are read
+  by no node row: the stand-in runs only its handler, and a 30 s interval
+  and a repeating closer both leave the block green. Both fail closed
+  (the dialog closes late, or the closer asks again and finds nothing to
+  close). The caged key scenario's B12 would see a long interval; nothing
+  observes the repeat.
+- **V-3.** B12's field for Qt's binding-loop warning (`loops:0`) was
+  added after the one red run it would have counted, so it has not been
+  seen red in a scenario run. By reading it would have read 1 there: its
+  mark in the log precedes the key, and the kept line of that run matches
+  its pattern.
+- **V-4.** `consent_wait` bounds its wait on bash's whole-second clock,
+  so a bound of N seconds ends between N-1 and N seconds in (six
+  one-second bounds waited 0.09 to 0.90 s). No consequence was found;
+  the scenario's "20 s" is 19 to 20.
+- **V-5.** D-HOST-26's residual has one more path, there since the
+  build: a helper that never starts, then a cancel before the bound,
+  leaves the slot's flag set with no bound; the next opening counts for
+  30 s with no helper and ends `failed`; the one after starts a helper.
+  It needs a helper that cannot start. The row says so; the flag is not
+  cleared at a cancel, which would free the slot inside the stretch the
+  row names.
+
+Not done by the verify: no Qt engine, cage, key scenario or a11y probe;
+no whole node or python suite; the settle lane's 39 mutants were not
+rerun; D-LOGO-34 and D-LOGO-35 were not measured again; and one
+A-to-B-to-A switch sequence ended on the safe side (the exit unread, a
+rerun scheduled) without the verifier working out why.
+
