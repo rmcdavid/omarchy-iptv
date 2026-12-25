@@ -1,0 +1,1 @@
+{"name": "s-little-idle-full", "ticker": "@SPIKE@/tick.py", "sockPath": "@SCR@/rt/hx.sock", "filePath": "@SCR@/tmp/hx26-file", "argv": ["sh", "-c", "printf hello"], "n": 1000, "w": {"dense": true, "q": true, "tick": true, "sock": true, "file": true}, "tickSecs": 170}

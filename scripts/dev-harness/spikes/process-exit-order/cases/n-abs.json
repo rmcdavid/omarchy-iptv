@@ -1,0 +1,1 @@
+{"name": "n-abs", "ticker": "@SPIKE@/tick.py", "sockPath": "@SCR@/rt/hx.sock", "filePath": "@SCR@/tmp/hx26-file", "argv": ["/nonexistent/hx26"], "n": 200, "w": {"dense": true}, "giveUpMs": 150, "tickSecs": 140}
