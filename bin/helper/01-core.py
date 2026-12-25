@@ -468,6 +468,13 @@ PARSE_BUFFER_MANY = ("%d entries skipped: their addresses set the player's recei
                      "ffs) above " + str(STREAM_BUFFER_BYTES // 1048576) + " MiB, or not as plain numbers")
 STREAM_BUFFER_REFUSAL = ("refused a stream whose address sets the player's receive buffer above "
                          + str(STREAM_BUFFER_BYTES // 1048576) + " MiB, or not as a plain number; not played")
+# D-PERF-20 (J818, J819): the parse's sentences for an #EXTINF line whose
+# free-text fold would read more than ATTR_FOLD_BUDGET characters; the
+# channel is refused, never rewritten. No value of the line is named.
+PARSE_LINE_ONE = ("%d entry skipped: its #EXTINF line holds more escaped address text than the "
+                  "playlist reader reads in one line")
+PARSE_LINE_MANY = ("%d entries skipped: their #EXTINF lines hold more escaped address text than the "
+                   "playlist reader reads in one line")
 # And the schemes that never ask an HTTP proxy but can be handed the
 # address the helper judged: from a playlist that is not local, their host
 # name is replaced by the first address its play-time lookup answered

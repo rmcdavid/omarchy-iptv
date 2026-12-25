@@ -371,7 +371,8 @@ class MemoryLimitTest(unittest.TestCase):
         # address text beside ordinary channels ended the verb as too_large
         # (about 3.1 MiB of the worst shape at the default 512 MiB; at this
         # test's 128 MiB, a 2 MiB line needs over 150 MiB on 3de17811). The
-        # line's fold budget bounds that work: the playlist loads whole. A
+        # line's fold budget bounds that work: the playlist loads, the one line
+        # refused and counted (J818). A
         # memory limit, not a clock: two shapes, the pre-cut review's unit and
         # the worst built, in a bare value with an at spelling in the title.
         size = 2 * 1024 * 1024
@@ -384,7 +385,9 @@ class MemoryLimitTest(unittest.TestCase):
                 cache = os.path.join(self.cache, "c")
                 code, status, stdout, stderr = run_helper("playlist", "--url", str(path), "--cache-dir", cache, limit=128)
                 self.assertEqual(code, 0, stdout[-400:] + stderr[-400:])
-                self.assertEqual(status["channelCount"], 2001)
+                # J818: the one line is refused and counted; the 2,000 load.
+                self.assertEqual(status["channelCount"], 2000)
+                self.assertIn(helper.PARSE_LINE_ONE % 1, status["warnings"])
 
     def test_the_variable_can_only_lower_the_limit(self):
         with mock.patch.dict(os.environ, {LIMIT_ENV: "100000"}):

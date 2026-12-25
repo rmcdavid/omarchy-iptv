@@ -2281,18 +2281,9 @@
     "times": 6000,
     "tail": "\"x\" tvg-id=\"a.b\",Name"
    },
-   "attrs": {
-    "group-title": {
-     "head": "",
-     "unit": "%3A%2F%2F%40",
-     "times": 6000,
-     "tail": "\"x"
-    },
-    "tvg-id": "a.b"
-   },
-   "title": "Name",
+   "refused": true,
    "asTree": false,
-   "why": "over the budget, a quoted value with a stray inner quote is kept to the later quote and the next key is read"
+   "why": "over the budget, refused (J818): a quoted value with a stray inner quote"
   },
   {
    "line": {
@@ -2301,18 +2292,9 @@
     "times": 6000,
     "tail": ",Name"
    },
-   "attrs": {
-    "tvg-id": "a.b",
-    "x": {
-     "head": "",
-     "unit": "&#58;w&#64;h\t",
-     "times": 6000,
-     "tail": ",Name"
-    }
-   },
-   "title": "",
+   "refused": true,
    "asTree": false,
-   "why": "over the budget, the review's line: the bare value keeps its U+0020 token whole and the row has no title"
+   "why": "over the budget, refused (J818): the review's line"
   },
   {
    "line": {
@@ -2321,18 +2303,9 @@
     "times": 6000,
     "tail": " tvg-id=a.b,Name"
    },
-   "attrs": {
-    "x": {
-     "head": "",
-     "unit": "&#58;w&#64;h\t",
-     "times": 5999,
-     "tail": "&#58;w&#64;h"
-    },
-    "tvg-id": "a.b"
-   },
-   "title": "Name",
+   "refused": true,
    "asTree": false,
-   "why": "over the budget, a bare value a space ends keeps its token whole and the next key is read"
+   "why": "over the budget, refused (J818): a bare value a space ends"
   },
   {
    "line": {
@@ -2341,17 +2314,9 @@
     "times": 6000,
     "tail": ",Name &#64;x"
    },
-   "attrs": {
-    "x": {
-     "head": "",
-     "unit": "%3A%2F%2F%40",
-     "times": 6000,
-     "tail": ",Name"
-    }
-   },
-   "title": "&#64;x",
+   "refused": true,
    "asTree": false,
-   "why": "over the budget, a bare value holding a colon spelling with an at spelling later in its token is kept to the token's end"
+   "why": "over the budget, refused (J818): a bare value holding a colon spelling with an at spelling later in its token"
   },
   {
    "line": {
@@ -2476,18 +2441,9 @@
     "times": 6000,
     "tail": "\" tvg-id=\"a.b\",Name"
    },
-   "attrs": {
-    "group-title": {
-     "head": "",
-     "unit": "%3A%2F%2F%40",
-     "times": 6000,
-     "tail": ""
-    },
-    "tvg-id": "a.b"
-   },
-   "title": "Name",
-   "asTree": true,
-   "why": "over the budget, a well-formed hot quoted value reads as 3de17811"
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a well-formed hot quoted value"
   },
   {
    "line": {
@@ -2496,17 +2452,9 @@
     "times": 25000,
     "tail": ",Na&#64;me tvg-id=a.b"
    },
-   "attrs": {
-    "x": {
-     "head": "",
-     "unit": "%2F",
-     "times": 25000,
-     "tail": ""
-    }
-   },
-   "title": "Na&#64;me tvg-id=a.b",
-   "asTree": true,
-   "why": "over the budget, a bare value with no colon reading and an at spelling later in its token ends at its comma, as on 3de17811 (the keep-whole answer asks both)"
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a bare value with no colon reading and an at spelling later in its token ends at its comma, as on 3de17811 (the keep-whole answer asks both)"
   },
   {
    "line": {
@@ -2515,18 +2463,9 @@
     "times": 12000,
     "tail": "http://h.test/a,b&#64;c\tz=1,Name"
    },
-   "attrs": {
-    "x": {
-     "head": "",
-     "unit": "&#58;a",
-     "times": 12000,
-     "tail": "http://h.test/a,b&#64;c"
-    },
-    "z": "1"
-   },
-   "title": "Name",
-   "asTree": true,
-   "why": "over the budget, a bare value whose URL run takes the at spelling, with no at reading after the run, ends at the run, as on 3de17811 (the keep-whole answer asks both)"
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a bare value whose URL run takes the at spelling, with no at reading after the run, ends at the run, as on 3de17811 (the keep-whole answer asks both)"
   },
   {
    "line": {
@@ -2535,17 +2474,39 @@
     "times": 25000,
     "tail": "\"zz&#64;h.test\",Name"
    },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a quoted value with an inner quote and an at spelling after it but no colon reading before it closes at its first quote, as on 3de17811"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%3A%2F%2F%40",
+    "times": 5461,
+    "tail": "%3A%,Name &#64;x"
+   },
    "attrs": {
     "x": {
      "head": "",
-     "unit": "%2F",
-     "times": 25000,
-     "tail": ""
+     "unit": "%3A%2F%2F%40",
+     "times": 5461,
+     "tail": "%3A%"
     }
    },
-   "title": "zz&#64;h.test\",Name",
+   "title": "Name &#64;x",
    "asTree": true,
-   "why": "over the budget, a quoted value with an inner quote and an at spelling after it but no colon reading before it closes at its first quote, as on 3de17811"
+   "why": "the edge: one slice of exactly the budget, 65,536 characters, is paid and read as 3de17811 reads it"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%3A%2F%2F%40",
+    "times": 5461,
+    "tail": "%3A%2,Name &#64;x"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "the edge: one character more, 65,537, is refused"
   }
  ]
 }

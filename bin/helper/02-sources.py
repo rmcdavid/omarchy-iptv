@@ -2019,18 +2019,24 @@ CHNO_ATTRS = ("tvg-chno", "tvg-channel-number", "channel-number")
 ATTR_FOLD_BUDGET = 16 * CUT_CREDENTIAL_WINDOW
 
 
+class AttrLineOverBudget(Exception):
+    """D-PERF-20 (J818): raised by attr_fold where a slice of one attribute
+    line cannot be paid from its budget. It ends that line's parse:
+    parse_m3u refuses an #EXTINF line's channel and counts it, and stores
+    nothing from a header line. Nothing of such a line is stored, shown or
+    fetched, so no answer past the budget can show what the line hid."""
+
+
 def attr_fold(piece: str, left: list[int]) -> Any:
     """fold_reading(piece) inside the line's budget `left` (one int,
     counted down): None where the fold adds no reading (the precheck,
-    asked first, so such a piece costs nothing), the reading where the
-    budget pays for it, and False where the fold may add one and the
-    piece is longer than what is left. On False the caller takes the
-    answer that keeps the value whole, by spelling alone: a line over the
-    budget may keep more whole, never less."""
+    asked first, so such a piece costs nothing), and the reading where the
+    budget pays for it. A slice that may add a reading and is longer than
+    what is left raises AttrLineOverBudget: the line is not read at all."""
     if not free_text_may_add(piece):
         return None
     if len(piece) > left[0]:
-        return False
+        raise AttrLineOverBudget()
     left[0] -= len(piece)
     return fold_reading(piece)
 
@@ -2219,9 +2225,7 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
             if fold_line and not inside and fold_slash_in(text, low, quote):
                 # D-SINK-149: or the fold's reading of that run finds one.
                 fold = attr_fold(text[low:quote], left)
-                # D-PERF-20: over the budget, the quote is read as inside a
-                # URL's run.
-                inside = fold is False or (fold is not None and next_url(fold[0], 0, 0, False) is not None)
+                inside = fold is not None and next_url(fold[0], 0, 0, False) is not None
             if inside:
                 run = _URL_DELIMITER.search(text, quote)
                 run_end = run.start() if run is not None else size
@@ -2299,12 +2303,7 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 reach = _FOLD_MARK_REACH.match(text, end).end() if odd else end
                 if fold_slash_in(text, end if inside else start, reach):
                     fold = attr_fold(text[start:reach], left)
-                    if fold is False:
-                        # D-PERF-20: over the budget, a URL is read in the
-                        # value, its mark as far as a mark may go.
-                        inside = True
-                        grow = max(grow, reach)
-                    elif fold is not None:
+                    if fold is not None:
                         url = next_url(fold[0], 0, 0)
                         if url is not None and start + _fold_map_start(fold[1], fold[2], url[0]) < end:
                             inside = True
@@ -2404,11 +2403,7 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                     # the value's end.
                     if fold_line and fold_at_after(text, end, token_end):
                         fold = attr_fold(text[token_start:token_end], left)
-                        if fold is False:
-                            # D-PERF-20: over the budget, asked of each value
-                            # by spelling alone, below.
-                            spans.append(None)
-                        elif fold is not None:
+                        if fold is not None:
                             folded, edits, starts = fold
                             reading_f = UrlReading(folded, 0, folded.isascii() and folded.isprintable())
                             found = token_credential(folded, 0, len(folded), reading_f)
@@ -2419,15 +2414,6 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                                               reading_f.holding(found[0]) >= 0, -2, (fold, [e[0] for e in edits])])
                     held[token_start] = spans
                 for span in held[token_start]:
-                    if span is None:
-                        # D-PERF-20: the token's fold was over the budget: a
-                        # colon reading in the value and an at reading past
-                        # it keep the value whole to its token's end.
-                        if (fold_colon_from(text, start, grown) >= 0
-                                and fold_at_reading_after(text, grown, token_end)):
-                            grown = token_end
-                            break
-                        continue
                     if span[5] is None:
                         if text.find(":", start, grown) < 0:
                             continue
@@ -2611,8 +2597,7 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool,
     value starts at or after that quote. The gates are asked cheapest
     first; they are a conjunction, so their order decides nothing.
     The fold is asked through parse_attrs' budget for the line, `left`
-    (attr_fold, D-PERF-20); past it gates 3 and 4 are asked by spelling
-    alone: a colon reading before `shut` closes at the next quote."""
+    (attr_fold, D-PERF-20); a slice past it ends the line's parse."""
     size = len(text)
     # Gate 2's quote first, the cheapest test: on an ordinary line the next
     # quote opens the next value, and that value's text follows it.
@@ -2638,10 +2623,6 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool,
             return after
     if folded:
         fold = attr_fold(piece, left)
-        if fold is False:
-            # D-PERF-20: over the budget, a colon reading before the old
-            # quote (an at reading after it is `folded`'s own question).
-            return after if fold_colon_from(piece, 0, cut) >= 0 else -1
         if fold is not None:
             text_f, edits, _starts = fold
             cut_f = _fold_kept(edits, [e[0] for e in edits], cut)
@@ -4266,6 +4247,8 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
     skipped_local = 0
     skipped_port = 0
     skipped_buffer = 0
+    skipped_line = 0
+    swallow_url = False
     dropped_sign_in = 0
     # F-HARNESS-73: this parse's memos, of the authority's rules by scheme
     # and netloc (stream_entry_refusal) and of the group text's reading
@@ -4293,7 +4276,12 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
         if line.startswith("#EXTM3U"):
             is_playlist = True
             past: dict[str, tuple[int, bool]] = {}
-            attrs, _ = parse_attrs(line[len("#EXTM3U"):], past)
+            try:
+                attrs, _ = parse_attrs(line[len("#EXTM3U"):], past)
+            except AttrLineOverBudget:
+                # D-PERF-20 (J818, J819): a header line past the fold's
+                # budget stores nothing.
+                continue
             # A hint whose value ran past its old end keeps only its own
             # piece (own_value), "" when it absorbed what followed it; the
             # other key may still name one.
@@ -4314,7 +4302,18 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
             if pending is not None:
                 skipped_no_url += 1
             past = {}
-            pending = parse_extinf(line, past)
+            swallow_url = False
+            try:
+                pending = parse_extinf(line, past)
+            except AttrLineOverBudget:
+                # D-PERF-20 (J818, J819): the line's parse ends at the first
+                # slice its fold budget cannot pay; its channel is refused
+                # and counted, and its URL line, if one follows, with it.
+                pending = None
+                skipped_line += 1
+                swallow_url = True
+                vlcopt, kodiprop = {}, {}
+                continue
             # A logo whose value ran past its old end keeps only its own
             # piece (own_value): it has no list reading.
             if "tvg-logo" in past:
@@ -4335,6 +4334,10 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
             continue
         # Any other line is the pending entry's location (VLC semantics), even
         # a bare path or free text: those fail the allow-list and are counted.
+        if pending is None and swallow_url:
+            swallow_url = False
+            vlcopt, kodiprop = {}, {}
+            continue
         if pending is None:
             skipped_orphan += 1
             vlcopt, kodiprop = {}, {}
@@ -4408,6 +4411,9 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
     if skipped_buffer:
         # D-SINK-127: a count and the fixed words, never a host or a value.
         warnings.append(counted_sentence(skipped_buffer, PARSE_BUFFER_ONE, PARSE_BUFFER_MANY))
+    if skipped_line:
+        # D-PERF-20: a count and the fixed words, never the line.
+        warnings.append(counted_sentence(skipped_line, PARSE_LINE_ONE, PARSE_LINE_MANY))
     if skipped_local:
         warnings.append(counted_sentence(skipped_local, "%d entry skipped: a stream address on this machine or a local network, from a playlist that is not",
                                          "%d entries skipped: stream addresses on this machine or a local network, from a playlist that is not"))
