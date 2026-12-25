@@ -181,7 +181,10 @@ M3U_MAX_CHANNEL_WARNINGS = 20
 # 280,000 ordinary entries 160, and 256 with a flag emoji in one name in
 # ten; a 62.4 MB guide for 10,000 channels 138, and a 54.9 MB one for
 # 48,000, 206. So 2.0x over the worst of them, 4.7x over MAX_CHANNELS, and
-# a 64 MiB input cannot reach it with ordinary content.
+# a 64 MiB input cannot reach it with ordinary content. A hostile line
+# could, while parse_attrs handed the free-text fold slices no constant
+# bounded: one #EXTINF line of about 3 MiB of escaped address text did,
+# until the line's fold budget (ATTR_FOLD_BUDGET, D-PERF-20).
 MEMORY_LIMIT_MIB = 512
 # Tests and QA LOWER the limit through this (in MiB); a value above the
 # default is ignored, so the variable can never be used to lift it. The

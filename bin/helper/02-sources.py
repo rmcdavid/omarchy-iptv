@@ -2006,6 +2006,35 @@ _FOLD_MARK_REACH = re.compile(r"[^ !\"$'()*+,\-.<=>?@\[\]^_`{|}~]*")
 CHNO_ATTRS = ("tvg-chno", "tvg-channel-number", "channel-number")
 
 
+# D-PERF-20: how many characters of ONE attribute line parse_attrs and
+# quoted_credential_close hand the free-text fold, in all their questions
+# together. The fold keeps 76 to 155 bytes a character of dense text until
+# the line is read, so a slice no constant bounds let one line of about
+# 3 MiB of escaped address text exhaust MEMORY_LIMIT_MIB and refuse the
+# whole playlist. 16 times the cutters' window: 281 times the most any of
+# 101,690 ordinary lines spends (233), about 10 times a line whose every
+# stored field is at its cap and read twice, and at most about 10 MiB and
+# 0.1 s of fold a line. Charged only for a slice the precheck takes, so a
+# base64 logo of any size spends none.
+ATTR_FOLD_BUDGET = 16 * CUT_CREDENTIAL_WINDOW
+
+
+def attr_fold(piece: str, left: list[int]) -> Any:
+    """fold_reading(piece) inside the line's budget `left` (one int,
+    counted down): None where the fold adds no reading (the precheck,
+    asked first, so such a piece costs nothing), the reading where the
+    budget pays for it, and False where the fold may add one and the
+    piece is longer than what is left. On False the caller takes the
+    answer that keeps the value whole, by spelling alone: a line over the
+    budget may keep more whole, never less."""
+    if not free_text_may_add(piece):
+        return None
+    if len(piece) > left[0]:
+        return False
+    left[0] -= len(piece)
+    return fold_reading(piece)
+
+
 def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> tuple[dict[str, str], str]:
     """Parse `key="value" key2=value ...` from the start of `text`.
 
@@ -2158,6 +2187,8 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     # D-SINK-149: the free-text fold's reading is asked only of a line where
     # it may add one (free_text_may_add).
     fold_line = free_text_may_add(text)
+    # D-PERF-20: the line's fold budget, shared by every question below.
+    left = [ATTR_FOLD_BUDGET]
     held: dict[int, Any] = {}
     # The line's URLs, read once and only as far as a token asks (the
     # review of 4d13d71): a reading made a token, from the token's start,
@@ -2187,8 +2218,10 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                           and next_url(window, 0, 0, False) is not None)
             if fold_line and not inside and fold_slash_in(text, low, quote):
                 # D-SINK-149: or the fold's reading of that run finds one.
-                fold = fold_reading(text[low:quote])
-                inside = fold is not None and next_url(fold[0], 0, 0, False) is not None
+                fold = attr_fold(text[low:quote], left)
+                # D-PERF-20: over the budget, the quote is read as inside a
+                # URL's run.
+                inside = fold is False or (fold is not None and next_url(fold[0], 0, 0, False) is not None)
             if inside:
                 run = _URL_DELIMITER.search(text, quote)
                 run_end = run.start() if run is not None else size
@@ -2212,7 +2245,7 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 # D-SINK-154: the quote that closed the value may stand inside
                 # a credential; then the value closes at the next quote
                 # (quoted_credential_close), and it ran past its old end.
-                after = quoted_credential_close(text, start, shut, fold_line)
+                after = quoted_credential_close(text, start, shut, fold_line, left)
                 if after > shut:
                     value = text[start:after]
                     end = after + 1
@@ -2265,8 +2298,13 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 # starts in the value.
                 reach = _FOLD_MARK_REACH.match(text, end).end() if odd else end
                 if fold_slash_in(text, end if inside else start, reach):
-                    fold = fold_reading(text[start:reach])
-                    if fold is not None:
+                    fold = attr_fold(text[start:reach], left)
+                    if fold is False:
+                        # D-PERF-20: over the budget, a URL is read in the
+                        # value, its mark as far as a mark may go.
+                        inside = True
+                        grow = max(grow, reach)
+                    elif fold is not None:
                         url = next_url(fold[0], 0, 0)
                         if url is not None and start + _fold_map_start(fold[1], fold[2], url[0]) < end:
                             inside = True
@@ -2365,8 +2403,12 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                     # (its colon asked of F), when an at spelling stands past
                     # the value's end.
                     if fold_line and fold_at_after(text, end, token_end):
-                        fold = fold_reading(text[token_start:token_end])
-                        if fold is not None:
+                        fold = attr_fold(text[token_start:token_end], left)
+                        if fold is False:
+                            # D-PERF-20: over the budget, asked of each value
+                            # by spelling alone, below.
+                            spans.append(None)
+                        elif fold is not None:
                             folded, edits, starts = fold
                             reading_f = UrlReading(folded, 0, folded.isascii() and folded.isprintable())
                             found = token_credential(folded, 0, len(folded), reading_f)
@@ -2377,6 +2419,15 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                                               reading_f.holding(found[0]) >= 0, -2, (fold, [e[0] for e in edits])])
                     held[token_start] = spans
                 for span in held[token_start]:
+                    if span is None:
+                        # D-PERF-20: the token's fold was over the budget: a
+                        # colon reading in the value and an at reading past
+                        # it keep the value whole to its token's end.
+                        if (fold_colon_from(text, start, grown) >= 0
+                                and fold_at_reading_after(text, grown, token_end)):
+                            grown = token_end
+                            break
+                        continue
                     if span[5] is None:
                         if text.find(":", start, grown) < 0:
                             continue
@@ -2501,7 +2552,8 @@ def last_hosted_at(text: str, lo: int, hi: int, end: int) -> int:
     return -1
 
 
-def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool) -> int:
+def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool,
+                            left: list[int]) -> int:
     """D-SINK-154: the index of the quote a quoted value closes at instead of
     `shut`, the quote the grammar closed it at, or -1. A quoted value ended
     at its first `"` (or, inside a URL's run, where D-SINK-80 closes it), so
@@ -2557,7 +2609,10 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool) -
     Linear: a call reads the value and the text from its quote to the next
     quote, and no later call reads that stretch again, since the next quoted
     value starts at or after that quote. The gates are asked cheapest
-    first; they are a conjunction, so their order decides nothing."""
+    first; they are a conjunction, so their order decides nothing.
+    The fold is asked through parse_attrs' budget for the line, `left`
+    (attr_fold, D-PERF-20); past it gates 3 and 4 are asked by spelling
+    alone: a colon reading before `shut` closes at the next quote."""
     size = len(text)
     # Gate 2's quote first, the cheapest test: on an ordinary line the next
     # quote opens the next value, and that value's text follows it.
@@ -2582,7 +2637,11 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool) -
                 and last_hosted_at(piece, found[1], len(piece), len(piece)) >= 0):
             return after
     if folded:
-        fold = fold_reading(piece)
+        fold = attr_fold(piece, left)
+        if fold is False:
+            # D-PERF-20: over the budget, a colon reading before the old
+            # quote (an at reading after it is `folded`'s own question).
+            return after if fold_colon_from(piece, 0, cut) >= 0 else -1
         if fold is not None:
             text_f, edits, _starts = fold
             cut_f = _fold_kept(edits, [e[0] for e in edits], cut)

@@ -364,6 +364,28 @@ class MemoryLimitTest(unittest.TestCase):
         line = [l for l in done.stderr.splitlines() if l.startswith("HELD ")]
         self.assertEqual(line, ["HELD [%d] LIFTED True" % (512 * 1024 * 1024)], done.stderr)
 
+    def test_one_long_attribute_line_does_not_refuse_the_playlist(self):
+        # D-PERF-20 (2026-12-25): parse_attrs handed the free-text fold slices
+        # no constant bounded, and the fold keeps 76 to 155 bytes a character
+        # of dense text until the line is read, so ONE #EXTINF line of escaped
+        # address text beside ordinary channels ended the verb as too_large
+        # (about 3.1 MiB of the worst shape at the default 512 MiB; at this
+        # test's 128 MiB, a 2 MiB line needs over 150 MiB on 3de17811). The
+        # line's fold budget bounds that work: the playlist loads whole. A
+        # memory limit, not a clock: two shapes, the pre-cut review's unit and
+        # the worst built, in a bare value with an at spelling in the title.
+        size = 2 * 1024 * 1024
+        for unit in ("&#58;w&#64;h\t", "%3A%2F%2F%40"):
+            with self.subTest(unit=unit):
+                path = pathlib.Path(self.cache, "long-line.m3u")
+                path.write_text("#EXTM3U\n" + entries(2000, extra=' tvg-id="c.test" group-title="News"')
+                                + "#EXTINF:-1 x-a=" + (unit * (size // len(unit) + 1))[:size] + ",Long&#64;x\n"
+                                + "http://x.test/long\n", encoding="utf-8")
+                cache = os.path.join(self.cache, "c")
+                code, status, stdout, stderr = run_helper("playlist", "--url", str(path), "--cache-dir", cache, limit=128)
+                self.assertEqual(code, 0, stdout[-400:] + stderr[-400:])
+                self.assertEqual(status["channelCount"], 2001)
+
     def test_the_variable_can_only_lower_the_limit(self):
         with mock.patch.dict(os.environ, {LIMIT_ENV: "100000"}):
             self.assertEqual(helper.memory_limit_bytes(), helper.MEMORY_LIMIT_MIB * 1024 * 1024)
