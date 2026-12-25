@@ -217,7 +217,18 @@ Window {
   readonly property bool sourcesScenario: ["addtyped", "editstored", "sourcesrow", "removelabel",
     "srvtyped", "srvpasted", "editlabel", "labelrow", "labelremove", "probing", "probefail",
     "rbcolon", "rbpass", "rbfeffrow", "rbnbsp", "rbfeffguide", "rbdotted", "rbdottedfail",
-    "rvpaste", "rvpaste2", "rvparen", "rvpct", "rvpctrow", "rvpctedit", "rvdslash", "rvcore"].indexOf(host.scenario) !== -1
+    "rvpaste", "rvpaste2", "rvparen", "rvpct", "rvpctrow", "rvpctedit", "rvdslash", "rvcore",
+    "logosask", "logoscount"].indexOf(host.scenario) !== -1
+  // ---- D-LOGO-28 (the lead's call J715, 2026-12-24): the logo consent
+  // dialog. `logosask` is the dialog as it opens, counting; `logoscount` is
+  // the dialog once the count is in. `logoReply` is the helper's own answer,
+  // the stdout of `logos --top 1` over a cache of four channels (two logos on
+  // cdn.test, one on img.test, one channel with none), byte for byte, so the
+  // fake below reads it through the shipping Model.logoConsentFromReply and
+  // a reply the model refuses closes the dialog here as it does in the shell.
+  readonly property bool logosScenario: host.scenario === "logosask" || host.scenario === "logoscount"
+  readonly property string logoDir: "/probe/cache/sources/k9"
+  readonly property string logoReply: '{"channels": 4, "withLogo": 3, "wouldContact": 3, "refused": 0, "hostCount": 2, "hosts": [{"host": "cdn.test", "channels": 2}], "schemes": {"https": 3}, "allowedSchemes": ["https"], "allowedTypes": ["image/png", "image/jpeg", "image/webp", "image/gif"], "ok": true, "kind": "logos", "action": "survey"}'
   readonly property string typedPrefix: "http://qqqqqq:zzzzzz"
   readonly property string typedEpg: "http://qqqqqq:zzzzzz@cdn.test/xmltv.php?password=zzzzzz"
   readonly property string storedPlaylist: "http://qqqqqq:zz#zz@cdn.test/x"
@@ -415,6 +426,29 @@ Window {
       return { ok: true, id: Model.activeRepairKey(host.repairState) }
     }
     function removeSource() {}
+    // D-LOGO-28 (rule 10): Service.qml's consent, as Service-sources.js
+    // keeps it -- asked, it is `pending` for the directory that is current,
+    // and the answer arrives later (here: at once in `logoscount`, never in
+    // `logosask`); told nobody is waiting, it is `none`; a confirm with no
+    // ready count answers "wait" and writes nothing. The setter counts its
+    // calls so the read-back can say none was made.
+    property bool showLogos: false
+    property string activeCacheDir: host.logoDir
+    property var logoConsent: Model.logoConsentNone()
+    property int logoAsks: 0
+    property int logoSetterCalls: 0
+    function setShowLogos(on) { fakeService.logoSetterCalls += 1; return false }
+    function requestLogoSurvey() {
+      fakeService.logoAsks += 1
+      fakeService.logoConsent = Model.logoConsentPending(fakeService.activeCacheDir)
+      if (host.scenario === "logoscount") fakeService.logoConsent = Model.logoConsentFromReply(host.logoReply, fakeService.activeCacheDir, 0)
+      return true
+    }
+    function cancelLogoSurvey() { fakeService.logoConsent = Model.logoConsentNone() }
+    function confirmLogoConsent() {
+      if (!Model.logoConsentReady(fakeService.logoConsent, fakeService.activeCacheDir)) return "wait"
+      return fakeService.setShowLogos(true) ? "on" : "persist_failed"
+    }
     // repairdone: an address edit is accepted and probed under the edited
     // key, as Service-sources.js updateSource answers one (startProbe hands
     // back the edited record's key).
@@ -741,6 +775,12 @@ Window {
     if (host.scenario === "reshow") out.views = host.viewReadback(item)
     if (host.repairScenario) out.repair = host.repairReadback(item)
     if (host.scenario === "srcshow") out.sources = host.sourceReadback(item)
+    // D-LOGO-28: what the guide and the fake held when the tree was walked
+    // -- states, flags and counts, never the dialog's text.
+    if (host.logosScenario) out.logos = { kind: item.confirmKind, open: item.confirmOpen,
+                                          state: fakeService.logoConsent.state,
+                                          ready: Model.logoConsentReady(fakeService.logoConsent, fakeService.activeCacheDir),
+                                          asks: fakeService.logoAsks, setterCalls: fakeService.logoSetterCalls }
     console.warn("PROBE_READBACK " + JSON.stringify(out))
   }
 
@@ -821,6 +861,10 @@ Window {
     } else if (which === "removelabel" || which === "labelremove") {
       item.openSources()
       item.startRemove()
+    } else if (which === "logosask" || which === "logoscount") {
+      // D-LOGO-28: `g` in Sources, through the shipping toggleLogos.
+      item.openSources()
+      item.toggleLogos()
     } else if (which === "srvtyped" || which === "srvpasted") {
       // Round 4b: the server typed by hand (typed: true) or pasted (false).
       item.openSources()

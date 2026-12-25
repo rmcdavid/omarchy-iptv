@@ -1396,7 +1396,28 @@ this directory had to move with it.
   harness verb that calls the guide's own handlers, no keystroke), which
   must patch `showLogos` alone and leave the URL and the FILE's mirror on
   the stored entry, and F6 then restarts over the entry as the host stored
-  it after the toggle. F5's counts are taken from the switch's own log
+  it after the toggle. [2026-12-24, D-LOGO-28, the lead's call J714: the
+  consent's dialog opens at once and its count arrives from a helper
+  run, so a `confirm` sent straight after `g` is answered "wait" and
+  turns nothing on. The harness shell's `state` reads out
+  `guide.logoConsentReady` -- the shipping `Model.logoConsentReady` over
+  the guide's own consent and folder, asked for first, so `null` over a
+  staged tree from before the round, whose guide holds no consent and
+  whose model has no such function -- and the scenario's `consent_wait`
+  waits on it after every `g` that a confirm follows (L, U, B12 and Y4):
+  at most 20 s, until the count is in for the list that is current or
+  the dialog is no longer up, and it says so when it gives up; on `null`
+  it waits the 0.3 s that older tree's scenario made, whose dialog holds
+  its count as it opens. `qa-lib-test.sh` pins the four sites, the
+  function, the `null` branch and the readout's line.] [2026-12-24,
+  the settle of the round's review, J732 and F-HARNESS-175: the 20 s is
+  wall time now, by bash's `SECONDS`, so up to one second and one read
+  more; until then it was 200 reads, about 36 s on this machine. "The
+  dialog is no longer up" is `confirmKind` reading anything but `logos`:
+  the guide's `confirmKind` is `remove` at every other time, never the
+  empty string the wait asked for until then, so that branch could not
+  fire on a real guide. `qa-lib-test.sh` now also RUNS the function, cut
+  from the scenario's text, over stub states.] F5's counts are taken from the switch's own log
   mark and L's from the toggle's (F2's drop line used to pre-satisfy
   F5's `left:yes`). `cleanup()` records
   the live shell's children by parent pid before it reaps, so a TERM
@@ -1726,7 +1747,11 @@ service's watchdog stops it at 15 s, `init_pids` (an exact-argv scan of
 blocks as `init-timeout` (R23c). B11 a no-write start draws the
 notification's own words and no form, and `ipc editable` -- a census of
 editable text inputs under the guide, new this round -- reads 0 (R23e,
-D-CLIP-1). B12 the logo toggle there says the no-write reason (R23f). B13 a
+D-CLIP-1). B12 the logo toggle there says the no-write reason (R23f), and
+since D-LOGO-28's settle (J736, 2026-12-24) its readout ends `loops:0`, the
+count of Qt's "Binding loop detected" lines in that shell's log: the
+dialog's close for a count that cannot be given was made inside the turn
+that opened it, Qt dropped it, and the check was red on it. B13 a
 fresh install's drawn copy is the first-run form's (R23h: `state`'s
 `emptyTitle` / `emptyProse` now report what is DRAWN, with `emptyShown`,
 `firstRunHead` and `stateBlocked` beside them). B14 a FIFO at state.json
@@ -2904,3 +2929,27 @@ None is part of the gate.
   refuses to start one any other way and stops if the crash journal moves.
   `RESULT-2026-11-24.txt` holds both runs. It crashes by design and is
   never part of the gate; `split-service.py --check`'s `closure` rule is.
+- `spikes/process-exit-order/run.sh`: the order in which ONE Quickshell
+  `Process` whose stdout is a `StdioCollector` with `waitForEnd` ends a run
+  (D-LOGO-28, the lead's call J709; D-HOST-26). `shell.qml` declares the
+  slot as Service.qml declares its helper slots, logs every event with the
+  milliseconds since its case began and the count of a 1 ms Timer's ticks,
+  and at each fall of `running` asks a 0 ms Timer and `Qt.callLater` whether
+  the exit had been handled by then. Eight cases: one run that prints; a
+  run that prints nothing after one that printed (what the collector's text
+  holds at the second exit); 300,000 bytes and exit 3; a process that exits
+  while a child of its own holds the pipe; SIGTERM, and `signal(15)` with no
+  run; a command that cannot be started; and a second start tried from the
+  0 ms Timer and from the handler of the fall itself. `run.sh` runs
+  `quickshell -p` on a copy of it under gdb (debuginfod off; a signal other
+  than SIGCHLD stops it and the batch kills it), offscreen, on
+  `private-bus.sh`'s bus, with no display variables, in a 0700 work folder
+  of its own under `$TMPDIR`; it holds no window and starts only `sh`,
+  `sleep` and `true`, prints the crash journal's count before and after,
+  and exits 0 only when the probe reached its end. `RESULT-2026-12-24.txt`
+  holds the run on quickshell 0.3.2.r7.g2b4501a-15 and Qt 6.12.1-1: at
+  every exit the collector's `streamFinished`, then the exit handler with
+  `running` already false, then the notification of the fall, with no Timer
+  tick between; both late callers ran after the exit was handled; the
+  second run's text was empty; and what the child that outlived its
+  process printed 0.4 s later was never collected. Not part of the gate.

@@ -427,6 +427,136 @@ class LogoSurveyFixtureTest(unittest.TestCase):
             self.assertNotIn(forbidden, names,
                              "logo_survey must not reach %s" % forbidden)
 
+class LogoSurveyTopTest(unittest.TestCase):
+    """D-LOGO-28: `logos --top N`, the reply the consent dialog is counted
+    from. The shell collects the verb's stdout whole and reads one host of
+    it, so the flag cuts the two parts of the reply that grow with the
+    playlist -- the host list and the scheme map -- to the N busiest and
+    leaves every count the whole survey's. Decided by calling the verb, over
+    a cache written for the test.
+    """
+
+    def verb(self, channels, *flags, raw=None):
+        import contextlib, io, tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            if channels is not None or raw is not None:
+                with open(os.path.join(tmp, "channels.json"), "w") as fh:
+                    if raw is not None:
+                        fh.write(raw)
+                    else:
+                        json.dump({"channels": channels}, fh)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = helper.main(["logos"] + list(flags) + ["--cache-dir", tmp])
+        lines = [line for line in out.getvalue().splitlines() if line.strip()]
+        return code, (json.loads(lines[-1]) if lines else None), out.getvalue(), err.getvalue()
+
+    ROWS = ([ch("b%d" % i, "https://busy.test/%d.png" % i) for i in range(3)]
+            + [ch("a%d" % i, "https://also.test/%d.png" % i) for i in range(3)]
+            + [ch("t0", "https://tail.test/0.png"),
+               ch("h0", "http://plain.test/0.png"), ch("h1", "http://plain.test/1.png"),
+               ch("f0", "ftp://files.test/0.png"), ch("n0")])
+
+    def test_top_one_names_the_busiest_host_and_scheme_and_keeps_every_count(self):
+        code, whole, _, _ = self.verb(self.ROWS)
+        self.assertEqual(code, 0)
+        code, cut, _, _ = self.verb(self.ROWS, "--top", "1")
+        self.assertEqual(code, 0)
+        # A tie between two hosts of three channels breaks by name, as the
+        # whole list orders them.
+        self.assertEqual(whole["hosts"], [{"host": "also.test", "channels": 3},
+                                          {"host": "busy.test", "channels": 3},
+                                          {"host": "tail.test", "channels": 1}])
+        self.assertEqual(whole["schemes"], {"https": 7, "http": 2, "ftp": 1})
+        self.assertEqual(cut["hosts"], whole["hosts"][:1])
+        self.assertEqual(cut["schemes"], {"https": 7})
+        for key in ("channels", "withLogo", "wouldContact", "refused", "hostCount",
+                    "allowedSchemes", "allowedTypes", "ok", "kind", "action"):
+            self.assertEqual(cut[key], whole[key], key)
+        self.assertEqual((cut["channels"], cut["withLogo"], cut["wouldContact"], cut["refused"], cut["hostCount"]),
+                         (11, 10, 7, 3, 3))
+
+    def test_top_two_and_a_top_past_the_end(self):
+        _, whole, _, _ = self.verb(self.ROWS)
+        _, two, _, _ = self.verb(self.ROWS, "--top", "2")
+        self.assertEqual(two["hosts"], whole["hosts"][:2])
+        self.assertEqual(two["schemes"], {"https": 7, "http": 2})
+        _, many, _, _ = self.verb(self.ROWS, "--top", "50")
+        self.assertEqual(many, whole)
+
+    def test_a_scheme_tie_breaks_by_code_point_as_the_hosts_do(self):
+        rows = [ch("a", "zz://x.test/a"), ch("b", "aa://x.test/b"), ch("c", "mm://x.test/c")]
+        _, cut, _, _ = self.verb(rows, "--top", "1")
+        self.assertEqual(cut["schemes"], {"aa": 1})
+        self.assertEqual(cut["hosts"], [])
+
+    def test_top_zero_or_less_lists_nothing_and_still_counts(self):
+        # -1 is the one that tells a floor at zero from a slice from the end.
+        for flag in ("0", "-1", "-3"):
+            code, cut, _, _ = self.verb(self.ROWS, "--top", flag)
+            self.assertEqual(code, 0, flag)
+            self.assertEqual((cut["hosts"], cut["schemes"], cut["hostCount"], cut["wouldContact"]), ([], {}, 3, 7), flag)
+
+    def test_a_top_that_is_no_number_is_a_usage_error_that_names_no_value(self):
+        import contextlib, io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as caught:
+                helper.main(["logos", "--top", "qqqqqq", "--cache-dir", "/nonexistent"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertNotIn("qqqqqq", out.getvalue() + err.getvalue())
+
+    def test_without_the_flag_the_reply_is_the_whole_survey(self):
+        """The CLI's and the fetch's reply are what they were."""
+        code, whole, _, _ = self.verb(self.ROWS)
+        self.assertEqual(code, 0)
+        want = dict(helper.logo_survey(self.ROWS), ok=True, kind="logos", action="survey")
+        self.assertEqual(whole, want)
+
+    def test_no_channel_list_is_refused_with_its_own_code_at_exit_one(self):
+        """What the shell reads as "no count": exit 1 and `no_cache`, one
+        line, with the flag as without it."""
+        for flags in (("--top", "1"), ()):
+            code, reply, stdout, stderr = self.verb(None, *flags)
+            self.assertEqual(code, 1, flags)
+            self.assertEqual((reply["ok"], reply["kind"], reply["action"], reply["error"]["code"]),
+                             (False, "logos", "survey", "no_cache"), flags)
+            self.assertEqual(len(stdout.strip().splitlines()), 1, flags)
+            self.assertNotIn("Traceback", stderr)
+
+    def test_every_shared_case_through_the_verb_reads_as_the_survey_cut_to_one(self):
+        """The fixture both languages are held to, through the verb the
+        dialog asks: every count is the agreed one, and the one host and the
+        one scheme are the agreed lists' busiest."""
+        import pathlib
+        path = pathlib.Path(__file__).resolve().parent / "fixtures" / "logo-survey.json"
+        with open(path) as fh:
+            cases = json.load(fh)["cases"]
+        self.assertGreaterEqual(len(cases), 24)
+        for case in cases:
+            code, got, _, _ = self.verb(case["channels"], "--top", "1")
+            want = case["expect"]
+            self.assertEqual(code, 0, case["name"])
+            for key in ("channels", "withLogo", "wouldContact", "refused", "hostCount"):
+                self.assertEqual(got[key], want[key], "%s / %s" % (case["name"], key))
+            self.assertEqual(got["hosts"], want["hosts"][:1], case["name"])
+            busiest = sorted(want["schemes"].items(), key=lambda pair: (-pair[1], pair[0]))[:1]
+            self.assertEqual(got["schemes"], dict(busiest), case["name"])
+
+    def test_a_caller_that_names_no_top_is_answered_whole(self):
+        """cmd_logos is also called with a namespace built by hand (the
+        fetch tests in this file); one that names no `top` is not an error."""
+        import argparse, contextlib, io, tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "channels.json"), "w") as fh:
+                json.dump({"channels": self.ROWS}, fh)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = helper.cmd_logos(argparse.Namespace(cache_dir=tmp, fetch=False, survey=True, timeout=1))
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(out.getvalue())["hosts"]), 3)
+
+
 class LogoFetchCacheTest(unittest.TestCase):
     """A second fetch must contact nobody, and must still report what is there.
 
