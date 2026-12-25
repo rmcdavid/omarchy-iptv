@@ -55708,3 +55708,92 @@ rerun; D-LOGO-34 and D-LOGO-35 were not measured again; and one
 A-to-B-to-A switch sequence ended on the safe side (the exit unread, a
 rerun scheduled) without the verifier working out why.
 
+
+## The host round for omarchy 4.6.3 (2026-12-25)
+
+Lane B of the lead's host round (worktree host463, cut from dev
+3de17811). The update of 2026-12-25, 14:18 to 14:22 CST
+(`/var/log/pacman.log`), took omarchy and omarchy-settings from 4.6.1-1
+to 4.6.3-1; Quickshell 0.3.2.r7.g2b4501a-15, Qt 6.12.1-1, mpv 0.42.0-3,
+FFmpeg 9.1-2 and python 3.14.10-1 did not change. Board row D-HOST-27;
+calls J870 to J872 in the decisions log.
+
+### How the old host was read
+
+Both versions of both packages were extracted from
+`/var/cache/pacman/pkg/` with bsdtar into the lane's scratch, and each
+package's `usr/share/omarchy/bin` symlinks were replaced by the files of
+its own `usr/bin` (686 in 4.6.1-1, 695 in 4.6.3-1), so the old scripts
+are the old package's. `diff -rq` of the two `usr/share/omarchy` trees:
+210 paths differ (OBSERVED), most of them scripts and translations the
+plugin does not read. The extracted 4.6.3-1 shell and default trees are
+identical to the installed ones (OBSERVED, `diff -rq`, no output).
+
+### What changed that the plugin or a rule here reads (READ, both versions)
+
+- `shell/shell.qml`: a first-party `omarchy.system-update` service in
+  both lists and `updateAvailable` on its proxy; `_hide` lets a dock
+  plugin hide the menu; `summon` of the menu closes the dock's app grid;
+  `hide` deletes a payload still queued for the panel; a new `hideAll`
+  (and IPC verb) hides every open panel, closes the bar's popouts and
+  the app grid. The scoped shell's `_isOpen`, `_updateSettings` and their
+  `pluginOwnsTarget` and `barPluginMayControl` guards are unchanged
+  (4.6.1-1 already had them; the guard the round's brief quotes at line
+  691 sat at 686-690 there).
+- `plugins/bar/Bar.qml`: `closePopouts`, used by `hideAll`; nothing else.
+- `plugins/notifications/Service.qml`: a failed store write is kept
+  unsaved, the file reloaded and the write made again (not while the
+  service is destroyed); `Toast.qml`: the action buttons stay through
+  the deck's grace. `Markup.js` and the notify-host copies' other files
+  are unchanged.
+- `Commons/`: a new singleton `PulseAudio.qml`, used by `UntypedInput`,
+  the OSD and the audio panel; `AudioNodesModel.js` and `UntypedInput.qml`
+  changed with it.
+- `default/hypr/bindings/utilities.lua`: `XF86PowerOff` loses
+  `locked = true`; no chord changed.
+- `omarchy-restart-shell` finds the runtime folder and display for a
+  caller with no `XDG_RUNTIME_DIR` (an SSH caller); `omarchy-crash-watch`
+  skips CMake's try_run probes.
+
+### The citations
+
+79 manifest entries missed on the new host (one entry names two lines of
+the network panel). A line diff (difflib) against the 4.6.1-1 file
+re-pointed 76 whose old lines are unchanged and together on 4.6.3-1; the
+five of them with a changed hunk within 15 lines were read and their
+sentences hold. Three name a window the update edited inside and were
+re-pointed by hand after reading (J871): `Service.qml:1406-1452` to
+1438-1490 in the contract, `shell.qml:620-656` to 624-660 in
+tests/Model.test.js and model/settings.mjs. Two `sed -n` commands beside
+re-pointed citations were given the new numbers. Every verdict is in
+the lane's table (`citations.tsv`, in the round's workflow folder).
+The manifest's `host` is 4.6.3-1.
+
+### Runs (OBSERVED, real exit statuses, on the worktree)
+
+`test_host_citations` 45 tests OK (it was red before). The host-reading
+modules, each run alone: `test_host_bindings` 4, `test_host_config_path`
+4, `test_host_fullscreen_quiet` 5, `test_host_load_patch` 13,
+`test_host_motion` 5, `test_host_notify_codes` 9, `test_host_text_format`
+12, `test_notify_hosts` 5, `test_doc_host_mode` 9, `test_config_shield`
+36, `test_glyph_font` 7, `test_package_citations` 8: all OK, rc 0.
+Fast guards, rc 0: check-theme-names, check-qt-revisions,
+check-text-format, check-color-literals, check-metric-literals,
+check-model-members (per shipped QML file, as check.sh calls it),
+check-board-staleness, check-readme-notices, `release.py check`,
+`omarchy plugin validate .`; check-defect-ledger and
+`test_defect_ledger` once the rows were in (below).
+The modules that build or read the a11y tree, after the stub
+(F-HARNESS-177): `test_bar_shown_names` OK (4 of 4 were red before);
+`test_theme_names` was red at its tripwire (the pinned Commons names lack
+PulseAudio) and is OK once the pin takes it (25 tests); `test_model_members`
+35 OK; the nine `test_harness_*` modules OK (cage_player 8, display 15,
+gpu_sw_check 20, home 12, redact 7, shader_seed 17, shell_model 4,
+sweepers 3, window_mode 9). `test_qmllint_count` 29 OK (run under the heavy lock).
+
+### Not done
+
+No shell, cage, player, a11y probe, key scenario live arm or clip rig;
+no gate. Whether the guide, the bar widget and the chord still work
+under a 4.6.3 shell, and what `hideAll` does to an open guide, is READ
+and INFERRED, not observed.
