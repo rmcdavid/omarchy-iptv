@@ -2408,7 +2408,17 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
 # error) and ten one-decision mutants red (docs/QA-RESULTS.md, "The line
 # budget (D-PERF-20, 2026-12-25)"). The loader counts 3,737; the gate's
 # count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3737}
+# 3737 -> 3740 on 2026-12-25 (the line budget's settle, the lead's calls
+# J818 to J827): past the budget the channel is refused and counted, never
+# rewritten, and test_attr_grammar 54 -> 57 (LineBudgetTest, eleven: the
+# budget's size, the fold handed at most the budget, a line under it, a
+# base64 logo, a line over it refused and counted, the sentences, a
+# header line, the exact edge, the fold-side readers' count at four
+# sizes, the fixture's rows, and the fold asked only through the budget).
+# Red on 6674b5cb (19 failures and 4
+# errors) and eight one-decision mutants red. The loader counts 3,740;
+# the gate's count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3740}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

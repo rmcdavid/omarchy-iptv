@@ -55720,6 +55720,13 @@ the drivers, the patch it applied and every whole output under
 W/cutleft/build/linecap-out/. Marks: OBSERVED = run; READ = read in the
 source; INFERRED = reasoned from those.
 
+[Superseded in part, 2026-12-25: the rule as built, its tests, its mutants,
+its counts and what it did not run below are the first build's (6674b5cb),
+which kept a value whole by spelling past the budget. Its review and the
+settle replaced that answer with a refusal of the line's channel (J818);
+"The review and the settle (2026-12-25)" at the end of this section is the
+rule on the tree. The reproduction and the candidates stand.]
+
 ### The reproduction (the design lane's, OBSERVED)
 
 `parse_attrs` (bin/helper/02-sources.py) handed the free-text fold a slice
@@ -55888,3 +55895,70 @@ MiB and 0.1 s, and a line near 64 MiB is then bounded by its own copies, on
 every build). Qt's engine: nothing in the shell was changed or timed; its
 own fold over text no constant bounds is D-PERF-21, read and not measured.
 The gate (the lead's to run).
+
+### The review and the settle (2026-12-25)
+
+The build (6674b5cb) had an adversarial review of its own (the lead's call
+J817; W/cutleft/review/linecap-review.md, its drivers and whole outputs
+under W/cutleft/review/linecap-tools/). It broke both of the build's
+claims, OBSERVED in process on git archive copies:
+
+- LCR-2 (P3): past the budget, a bare value's token whose fold the budget
+  refused asked the as-written at reading of every value in the token, so
+  the work was values times token length. `'#EXTINF:-1 ' + 'a=x:/\t' *
+  32000 + 'b=' + chr(0xFF20) + ' ,News HD'` (192,023 characters, with
+  `\t` a TAB) parsed in 51.35 s on the build, 0.23 s on 3de17811 and 0.14 s
+  on 0.22.1.
+- LCR-1 (P3): the keep-whole answers were not "never less". A quote read
+  as inside a URL's run that never closes made the rest of the line the
+  title, and a value grown past a later duplicate key let the earlier
+  value stand: 7 of 741 over-budget lines at the real budget, and 511 of
+  56,130 line-budget pairs with the budget lowered, showed at a sink a
+  title, group, tvg-name or id that 3de17811 hides; none stored a logo or
+  hint with a credential.
+- LCR-3 (P4): seven one-decision mutants survived the build's tests.
+- LCR-4 (P4): two records were false of the tree for time (D-PERF-21's
+  "bounded" and this section's "bounded by its own copies").
+
+The lead settled it (J818 to J827): every repair the review named was a
+new rule with sink consequences of its own, so past the budget the line
+is not read at all. The settle's build is e644f779 and c2c2ceab on the
+cutleft branch, its outputs under W/cutleft/build/linecap-settle-out/.
+
+The rule on the tree (READ): `attr_fold` raises `AttrLineOverBudget` where
+a slice the fold's precheck accepts is longer than what is left of the
+line's 65,536; `parse_attrs` and `quoted_credential_close` do not catch
+it; `parse_m3u` does, alone. For an #EXTINF line the channel is refused
+and counted as `skipped_line` (`PARSE_LINE_ONE`, `PARSE_LINE_MANY` in
+bin/helper/01-core.py, which name no value), the URL line after it is
+swallowed (not counted as an orphan) and the #EXTVLCOPT and #KODIPROP it
+gathered are dropped; an #EXTGRP before it still carries to the next
+entry, as for any refused entry. For the #EXTM3U header nothing from the
+line is stored and the list is still a playlist. The keep-whole answers,
+the `span is None` branch and the growth answer are gone.
+
+The tests (OBSERVED, linecap-settle-out/): LineBudgetTest, eleven tests,
+and test_m3u_bounds: Ran 40, OK on e644f779. LineBudgetTest on 6674b5cb's
+code: Ran 11, FAILED (failures=19, errors=4). The fixture's `budget` rows:
+16 (9 refused, 7 read as 3de17811), the exact edge among them (65,536
+paid and read as 3de17811; 65,537 refused). The count test holds the
+characters handed to `fold_reading` to at most the budget at 4,000,
+8,000, 16,000 and 32,000 units of the review's shape, and the four
+as-written spelling readers to at most twice the line: they read each
+slice once, as on 3de17811, so their total is linear in the line
+(448,000 at 32,000 units), not under a constant of the budget (J823).
+
+The mutants (OBSERVED, linecap-settle-out/mutants.txt, a sealed git
+archive copy each): no refusal RED (27 failures); refused but the row
+stored RED (14); a budget per place RED (8); the charge before the
+precheck RED (3 errors); `>=` for `>` at the edge RED (2 errors); a fresh
+budget for `quoted_credential_close` SURVIVED, then RED (1) after
+c2c2ceab's row; the header not covered RED (1 error); the URL line not
+swallowed RED (14). Of the review's seven survivors, four went with the
+code they mutated, R1 and R11 are held by the rows above, and R10 (charge
+only slices over 64) is held by the edge test, INFERRED, not run as a
+mutant.
+
+### Counts on the settled tree
+
+Pending (J827).
