@@ -1133,7 +1133,14 @@ AUTHORITY_REFUSALS = {
     "alike": "URL host holds a letter that looks like /, ? or :",
     # D-SRC-99 (2026-12-21; the lead's call J270): a name the idna codec
     # cannot write in ASCII, which every fetch refuses (HOST_IDNA_REFUSAL).
-    "idna": "URL host has a part that is empty or too long, starts with xn--, or mixes right-to-left and left-to-right letters",
+    # [2026-12-25, J840 (the lead's call under the owner's standing authority
+    # of 2026-11-09): split in two, each sentence true of what it refuses;
+    # host_idna_refusal chooses. `idna` keeps the empty, too long and xn--
+    # parts; `idna_bidi` is the codec's bidi check, and says what works.]
+    "idna": ("URL host has a part that is empty, longer than 63 characters (an international part counted in its "
+             "xn-- form) or not ASCII and starting with xn--"),
+    "idna_bidi": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with "
+                  "such a letter or that holds a left-to-right letter; type that part in its xn-- form"),
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
@@ -1255,9 +1262,12 @@ def read_authority(body: str) -> dict[str, Any]:
         # validators accepted it: an empty label, one of 64 or more as
         # written or as its xn-- form, a label beginning xn-- that is not
         # ASCII, stringprep's bidi rule. Model.readAuthority mirrors the
-        # codec (hostIdnaRefused).
-        if host and host_a_label(lower_host(host)) is None:
-            return refused("idna")
+        # codec (hostIdnaRefused). [2026-12-25, J840: the reason is
+        # host_idna_refusal's, `idna_bidi` for the bidi rule, `idna` for the
+        # rest; the set refused is host_a_label's, unchanged.]
+        idna = host_idna_refusal(lower_host(host)) if host else ""
+        if idna:
+            return refused(idna)
     if not bracketed and ("[" in userinfo or "]" in userinfo):
         return refused("bracket")
     if host == "":

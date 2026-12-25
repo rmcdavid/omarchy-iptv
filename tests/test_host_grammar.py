@@ -27,6 +27,7 @@ Qt's own engine (tests/test_proto_v4.run_qml), and holds them equal, and
 holds every address both accept to what urllib reads. Nothing here looks a
 name up: no fetch is made, and urllib.request.Request is only built.
 """
+import collections
 import json
 import os
 import pathlib
@@ -80,7 +81,7 @@ class TablesTest(unittest.TestCase):
                           len(TABLES["b1"])), (19, 26, 301, 27))
         kinds = {c.get("why") for c in FIXTURE["vectors"] if not c["ok"]}
         self.assertTrue({"fold_host", "fold_userinfo", "bracket", "literal", "host", "port_text", "port_range",
-                         "case_fold", "literal_dot", "letter", "alike"} <= kinds)
+                         "case_fold", "literal_dot", "letter", "alike", "idna", "idna_bidi"} <= kinds)
         # D-SINK-136 (2026-12-19): six stream rows more (the class's).
         # [2026-12-20, D-SINK-142: and one more, a letter drawn as `/`.]
         self.assertEqual((len(TABLES["caseFoldRanges"]), len(expand(TABLES["caseFoldRanges"])), len(FIXTURE["streams"])),
@@ -885,6 +886,11 @@ def stringprep_ranges(member):
     return out
 
 
+# D-SRC-99's two reasons since J840 (2026-12-25): the codec's bidi check,
+# and the rest of what the codec refuses.
+IDNA_WHYS = ("idna", "idna_bidi")
+
+
 IDNA_NODE_SCRIPT = (
     'const M=require(process.env.HOST_GRAMMAR_MODEL);'
     'const hosts=JSON.parse(require("fs").readFileSync(0,"utf8"));'
@@ -928,12 +934,18 @@ class IdnaMirrorTest(unittest.TestCase):
                          (stringprep_ranges(stringprep.in_table_d1), stringprep_ranges(stringprep.in_table_d2)))
 
     def test_both_readers_refuse_the_same_hosts_as_idna(self):
+        """[2026-12-25, J840: and give the same reason, `idna` or
+        `idna_bidi`, where the comparison was refused or not; both reasons
+        are common in the corpus. Red on the model mutated to send every
+        refusal to either one.]"""
         mine = [helper.read_authority(host + "/x")["why"] for host in self.hosts]
         wrong = [(ascii(host[:40]), m, n) for host, m, n in zip(self.hosts, mine, self.node["why"])
-                 if (m == "idna") != (n == "idna")]
-        refused = sum(1 for m in mine if m == "idna")
+                 if (m in IDNA_WHYS or n in IDNA_WHYS) and m != n]
+        refused = sum(1 for m in mine if m in IDNA_WHYS)
         self.assertEqual((len(wrong), wrong[:6]), (0, []))
         self.assertTrue(len(self.hosts) // 10 < refused < len(self.hosts) * 9 // 10, refused)
+        for why in IDNA_WHYS:
+            self.assertGreater(mine.count(why), len(self.hosts) // 100, why)
 
     def test_the_helpers_refusal_is_the_codecs(self):
         """read_authority's `idna` is exactly where the codec refuses the
@@ -941,16 +953,55 @@ class IdnaMirrorTest(unittest.TestCase):
         wrong = []
         for host in self.hosts:
             why = helper.read_authority(host + "/x")["why"]
-            if why not in ("", "idna"):
+            if why not in ("",) + IDNA_WHYS:
                 continue
             try:
                 helper.lower_host(host).encode("idna")
                 refused = False
             except UnicodeError:
                 refused = True
-            if refused != (why == "idna"):
+            if refused != (why in IDNA_WHYS):
                 wrong.append((ascii(host[:40]), why))
         self.assertEqual((len(wrong), wrong[:6]), (0, []))
+
+    def test_j840_idna_bidi_is_exactly_the_codecs_bidi_refusal(self):
+        """J840 (2026-12-25; the lead's call under the owner's standing
+        authority of 2026-11-09): of the hosts read_authority refuses for
+        the codec, `idna_bidi` is exactly those where the codec's own error
+        is nameprep's bidi requirement, `idna` the rest. The codec's reason
+        text is this test's oracle only; the helper does not read it. Red
+        on the helper mutated to send every refusal to either reason."""
+        wrong, seen = [], collections.Counter()
+        for host in self.hosts:
+            why = helper.read_authority(host + "/x")["why"]
+            if why not in IDNA_WHYS:
+                continue
+            try:
+                helper.lower_host(host).encode("idna")
+                codec = "writes"
+            except UnicodeError as error:
+                codec = "idna_bidi" if str(error.reason).startswith("Violation of BIDI requirement") else "idna"
+            seen[why] += 1
+            if codec != why:
+                wrong.append((ascii(host[:40]), why, codec))
+        self.assertEqual((len(wrong), wrong[:6]), (0, []))
+        self.assertTrue(all(seen[why] > 0 for why in IDNA_WHYS), dict(seen))
+
+    def test_j840_each_reason_says_its_own_sentence_naming_no_host(self):
+        """J840: `idna` says the empty, too long and xn-- parts and no
+        remedy; `idna_bidi` says the bidi rule and that the part's xn--
+        form works, pinned by the literal in both mirrors (the node suite
+        holds the model's), over every fixture row of each reason."""
+        sentences = {"idna": ("URL host has a part that is empty, longer than 63 characters (an international part "
+                              "counted in its xn-- form) or not ASCII and starting with xn--"),
+                     "idna_bidi": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start "
+                                   "and end with such a letter or that holds a left-to-right letter; type that part in "
+                                   "its xn-- form")}
+        rows = [c for c in FIXTURE["vectors"] if c.get("why") in IDNA_WHYS]
+        got = [(ascii(c["input"][:50]), helper.validate_source_url(c["input"])["message"]) for c in rows]
+        want = [(ascii(c["input"][:50]), sentences[c["why"]]) for c in rows]
+        self.assertEqual(got, want)
+        self.assertEqual(collections.Counter(c["why"] for c in rows), collections.Counter({"idna": 9, "idna_bidi": 11}))
 
 
 class DifferentialTest(unittest.TestCase):
@@ -1557,8 +1608,10 @@ class IdnFetchTest(unittest.TestCase):
         got = []
         for url in IDN_REFUSED:
             told = helper.validate_source_url(url)
+            # [2026-12-25, J840: the first, a bidi refusal, says idna_bidi's.]
+            why = "idna_bidi" if url == IDN_REFUSED[0] else "idna"
             self.assertEqual((told["ok"], told["code"], told["message"]),
-                             (False, "invalid", helper.AUTHORITY_REFUSALS["idna"]), ascii(url))
+                             (False, "invalid", helper.AUTHORITY_REFUSALS[why]), ascii(url))
             code, message, asked, looked_up, hosts = fetch_handed(url, "EPG")
             got.append((ascii(url), code, message, asked, looked_up, hosts))
         sentence = "EPG " + getattr(helper, "HOST_IDNA_REFUSAL", "<none>")

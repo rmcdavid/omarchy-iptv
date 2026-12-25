@@ -385,7 +385,12 @@ function sourceErrorMessage(code, opts) {
     // D-SRC-99 (2026-12-21; the lead's call J270 under the owner's standing
     // authority of 2026-11-09): `idna`, a host name the idna codec cannot
     // write in ASCII, which every fetch refuses.
-    url_idna: "The host has a part that is empty or too long, starts with xn--, or mixes right-to-left and left-to-right letters",
+    // [2026-12-25, J840 (the lead's call under the owner's standing
+    // authority of 2026-11-09): split in two, each sentence true of what it
+    // refuses; hostIdnaRefusal chooses. `idna` keeps the empty, too long and
+    // xn-- parts; `idna_bidi`, the codec's bidi check, says what works.]
+    url_idna: "The host has a part that is empty, longer than 63 characters (an international part counted in its xn-- form) or not ASCII and starting with xn--",
+    url_idna_bidi: "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form",
     user_control: innerCharSentence("username", false),
     pass_control: innerCharSentence("password", false),
     relative_path: "Use an absolute path (starts with /, not ~)",
@@ -926,7 +931,7 @@ var DELIMITER_FOLDS = [0x2047, 0x2048, 0x2049, 0x2100, 0x2101, 0x2105, 0x2106, 0
 // the character cannot be part of a host name.
 // D-SINK-129 (2026-12-12): `literal_dot`, an IPv4 literal followed by a dot.
 var AUTHORITY_MESSAGE_CODES = { fold_host: "url_fold_host", fold_userinfo: "url_fold_userinfo", bracket: "url_bracket",
-  case_fold: "url_fold_host", literal_dot: "url_literal_dot", idna: "url_idna" }
+  case_fold: "url_fold_host", literal_dot: "url_literal_dot", idna: "url_idna", idna_bidi: "url_idna_bidi" }
 
 // One index walk over the code units, a surrogate pair read as the one code
 // point it is (a lone surrogate is none of the rule's), so linear (D-PERF-3).
@@ -1692,8 +1697,12 @@ function validateSourceUrl(text, opts) {
 // both validators accepted it, the Sources form saved it, and every fetch
 // of it failed: an empty label (`cdn..test`), a label of 64 or more (as
 // written, or as its xn-- form), a label beginning `xn--` that is not
-// ASCII, and a label that holds a right-to-left letter with a left-to-right
-// one, or does not begin and end with one (stringprep's bidi rule). The
+// ASCII, and a label that holds a letter of stringprep's table D.1
+// (Hebrew, Arabic, Syriac, Thaana as Unicode 3.2 had them) with one of
+// table D.2, or does not begin and end with one of D.1 (stringprep's bidi
+// rule). [2026-12-25, J842: a right-to-left script Unicode encoded later
+// (NKo, Adlam, Samaritan, Mandaic, ...) is under no bidi test, and an
+// Arabic letter added after 3.2 (U+0620, U+08A0 on) counts as neither.] The
 // codec's rules, read in CPython 3.14's encodings/idna.py: an ASCII name
 // is split at `.` and every label but the last is 1 to 63 long, the last
 // under 64; any other name drops one trailing empty label and writes each
@@ -1857,37 +1866,65 @@ function punycodeLength(codes) {
   return out
 }
 
-// Whether ToASCII writes one label of a name that is not ASCII.
-function idnaLabelWritable(label) {
+// Why ToASCII refuses one label of a name that is not ASCII: "" when it
+// writes it, "idna_bidi" when nameprep's bidi check refuses it (checked
+// first, as nameprep checks it before ToASCII's length and xn-- steps),
+// "idna" for the rest. [2026-12-25, J840: split from idnaLabelWritable,
+// which answers the same set.]
+function idnaLabelRefusal(label) {
   var prepped = label.normalize("NFKC")
   var codes = idnaCodes(prepped)
   var randal = false
   for (var i = 0; i < codes.length; i++) if (inIdnaRanges(IDNA_RANDAL_RANGES, codes[i])) randal = true
   if (randal) {
-    for (var j = 0; j < codes.length; j++) if (inIdnaRanges(IDNA_LCAT_RANGES, codes[j])) return false
-    if (!inIdnaRanges(IDNA_RANDAL_RANGES, codes[0]) || !inIdnaRanges(IDNA_RANDAL_RANGES, codes[codes.length - 1])) return false
+    for (var j = 0; j < codes.length; j++) if (inIdnaRanges(IDNA_LCAT_RANGES, codes[j])) return "idna_bidi"
+    if (!inIdnaRanges(IDNA_RANDAL_RANGES, codes[0]) || !inIdnaRanges(IDNA_RANDAL_RANGES, codes[codes.length - 1])) return "idna_bidi"
   }
-  if (!NON_ASCII_RE.test(prepped)) return prepped.length > 0 && prepped.length < 64
-  if (prepped.substring(0, 4).toLowerCase() === "xn--") return false
-  return 4 + punycodeLength(codes) < 64
+  if (!NON_ASCII_RE.test(prepped)) return prepped.length > 0 && prepped.length < 64 ? "" : "idna"
+  if (prepped.substring(0, 4).toLowerCase() === "xn--") return "idna"
+  return 4 + punycodeLength(codes) < 64 ? "" : "idna"
 }
 
-// Whether the helper's idna codec refuses `host` (a host name, lowered,
-// no port; "" is written as "").
-function hostIdnaRefused(host) {
+// Whether ToASCII writes one label of a name that is not ASCII.
+function idnaLabelWritable(label) {
+  return idnaLabelRefusal(label) === ""
+}
+
+// Why the helper's idna codec refuses `host` (a host name, lowered, no
+// port; "" is written as ""): "", "idna" or "idna_bidi", as the helper's
+// host_idna_refusal answers; the codec stops at the first label it cannot
+// write, and so does this. [2026-12-25, J840 (the lead's call under the
+// owner's standing authority of 2026-11-09).]
+// [2026-12-25, J846 (PC-MODEL-3): right only behind readAuthority's earlier
+// host checks (hostNameRefused and the ones before it). It leaves out
+// nameprep's B.1 removal, B.2 folding and prohibited characters, and reads
+// NFKC in this engine's Unicode, so on hosts those checks refuse (labels
+// holding U+200C, U+00DF or U+0929, or of marks alone) it disagrees with
+// the codec both ways, and on the hosts they accept it agrees. It is asked
+// once, last; moving it ahead of them, or calling it on a host they have
+// not judged, needs what it leaves out put back first.]
+function hostIdnaRefusal(host) {
   var text = str(host)
-  if (text === "") return false
+  if (text === "") return ""
   var labels = text.split(".")
   if (!NON_ASCII_RE.test(text)) {
     for (var i = 0; i < labels.length; i++) {
-      if (labels[i].length === 0 && i < labels.length - 1) return true
-      if (labels[i].length >= 64) return true
+      if (labels[i].length === 0 && i < labels.length - 1) return "idna"
+      if (labels[i].length >= 64) return "idna"
     }
-    return false
+    return ""
   }
   if (labels[labels.length - 1] === "") labels.pop()
-  for (var j = 0; j < labels.length; j++) if (!idnaLabelWritable(labels[j])) return true
-  return false
+  for (var j = 0; j < labels.length; j++) {
+    var why = idnaLabelRefusal(labels[j])
+    if (why !== "") return why
+  }
+  return ""
+}
+
+// Whether the helper's idna codec refuses `host` (hostIdnaRefusal's set).
+function hostIdnaRefused(host) {
+  return hostIdnaRefusal(host) !== ""
 }
 
 // D-SINK-115 (2026-11-16): the one reading of an http(s) URL's authority,
@@ -1898,7 +1935,7 @@ function hostIdnaRefused(host) {
 // its leading zeros ("" for none), `tail` from the first `/`, `?` or `#`
 // on; `why` one of "char", "fold_host", "fold_userinfo", "bracket",
 // "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host",
-// "letter", "alike", "idna", "empty", "port_text", "port_range" when not ok ("letter"
+// "letter", "alike", "idna", "idna_bidi", "empty", "port_text", "port_range" when not ok ("letter"
 // since D-SINK-136: a host name past ASCII holding a code point that is no
 // letter, mark or digit of HOST_LETTER_RANGES; J229 (1); "alike" since
 // D-SINK-142: one holding a letter hostHoldsDelimiterAlike refuses, J243).
@@ -1981,7 +2018,10 @@ function readAuthority(body) {
     if (/[:\[\]]/.test(host) || hostNameRefused(host)) return refused("host")
     // D-SRC-99 (2026-12-21; J270): and a name the helper's idna codec
     // cannot write in ASCII, asked of the lowered name the fetch hands it.
-    if (hostIdnaRefused(lowerHost(host))) return refused("idna")
+    // [2026-12-25, J840: `idna_bidi` for the bidi check, `idna` for the
+    // rest (hostIdnaRefusal); the set refused is unchanged.]
+    var idnaWhy = hostIdnaRefusal(lowerHost(host))
+    if (idnaWhy !== "") return refused(idnaWhy)
   }
   if (!bracketed && (userinfo.indexOf("[") !== -1 || userinfo.indexOf("]") !== -1)) return refused("bracket")
   if (host === "") return refused("empty")
@@ -4468,11 +4508,11 @@ export {
   formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
   looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, UNSAFE_PATH_ROOTS,
   pathUnderUnsafeRoot, validateSourceUrl, IDNA_RANDAL_RANGES,
-  IDNA_LCAT_RANGES, inIdnaRanges, idnaCodes, punycodeLength,
-  idnaLabelWritable, hostIdnaRefused, readAuthority, normalizeSourceUrl,
-  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
-  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
-  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
+  IDNA_LCAT_RANGES, inIdnaRanges, idnaCodes, punycodeLength, idnaLabelRefusal,
+  idnaLabelWritable, hostIdnaRefusal, hostIdnaRefused, readAuthority,
+  normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE,
+  IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral,
+  ipv4Class, ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
   ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
   urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
   FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,

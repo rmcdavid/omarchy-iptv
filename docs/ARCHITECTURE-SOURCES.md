@@ -1113,9 +1113,24 @@ validators to the same answers.]**
    helper's idna codec cannot write in ASCII: an empty label, a label of
    64 or more as written or as its xn-- form, a label that is not ASCII
    and begins `xn--`, and a label that breaks stringprep's bidi rule (a
-   right-to-left letter beside a left-to-right one, or a right-to-left
-   label that does not begin and end with a right-to-left letter). A
-   saved source of the kind is kept for repair.]
+   letter of stringprep's table D.1 -- Hebrew, Arabic, Syriac, Thaana as
+   Unicode 3.2 had them -- beside one of table D.2, or a label holding one
+   of D.1 that does not begin and end with one of D.1). A saved source of
+   the kind is kept for repair.]
+   [2026-12-25, the pre-cut review (on dev, unreleased; the lead's calls
+   J840 and J842 under the owner's standing authority of 2026-11-09): a
+   right-to-left script Unicode encoded later (NKo, Adlam, Samaritan,
+   Mandaic, ...) is under no bidi test, and an Arabic letter added after
+   3.2 (U+0620, U+08A0 on) counts as neither D.1 nor D.2, so a label that
+   starts or ends with one beside a D.1 letter is refused. And the
+   refusal is two reasons since J840, the same set name for name: `idna`
+   for an empty part, a part too long as written or as its xn-- form, and
+   a part that is not ASCII and begins `xn--`; `idna_bidi` for the bidi
+   rule, whose sentence says to type that part in its xn-- form, which
+   both validators accept (15,400 of the audit's 15,400 generated names
+   the rule refuses). Over the audit's 139,332 generated names the split
+   moves no verdict in either mirror, and the two mirrors give the same
+   reason for every name (15,272 `idna_bidi`, 128 `idna`, OBSERVED).]
    [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's calls J241 to
    J245, J251, J259 and J264 under the owner's standing authority of
    2026-11-09): no
