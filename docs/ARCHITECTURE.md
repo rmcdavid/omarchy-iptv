@@ -3341,8 +3341,9 @@ which needs the dev harness and is UNVERIFIED. A transient the lane
 recorded rather than hid: between a switch and the new playlist loading, a
 fetch still running for the OLD directory flushes names tagged for it, blank
 in every slot but counted by `ipc status`.
-**The consent's count (D-LOGO-28, 2026-12-24; the lead's calls J700 to J724
-under the owner's standing authority of 2026-11-09).** The number the logo
+**The consent's count (D-LOGO-28, 2026-12-24; the lead's calls J700 to J724,
+and J725 to J735 from the settle of its review, under the owner's standing
+authority of 2026-11-09).** The number the logo
 consent dialog shows is not computed in the shell. Until this round the
 dialog's message ran `Model.logoSurvey` over every channel at each
 evaluation, the source validator included, on the main thread (about half a
@@ -3368,8 +3369,11 @@ stub's `helper_damaged` only at exit 1; any other pair, a reply over
 `Model.LOGO_SURVEY_REPLY_MAX` (65,536 bytes, refused before it is parsed),
 counts that do not agree with each other, and a busiest host that
 `logoAuthorityHost` does not read back as itself are all `failed`
-(`Model.logoConsentFromReply`), and the one journal line a failure leaves
-is fixed words, the code and the exit number;
+(`Model.logoConsentFromReply`), and a failure leaves two journal lines at
+most: the helper's own stderr, when it wrote any, printed by the slot's
+collector through `Model.redactUrls`, and the service's line of fixed
+words, the code and the exit number (J732; until the settle this said
+"the one journal line");
 (3) one helper at a time: an ask while a survey is in flight stops it
 (SIGTERM, sent only while the Process runs), leaves its reply unread and
 starts the wanted one from a 50 ms Timer after its exit, never from inside
@@ -3377,14 +3381,48 @@ the exit handler; a channel list that lands (`applyChannels`) and a source
 switch under the open dialog are such asks;
 (4) "in flight" is a flag the service owns (`logoSurveyInFlight`), set
 where `runHelper` is called and cleared only at the top of the exit handler
-and in the give-up path, because the Process's own `running` is recorded
-as falling before the exit handler runs (F-RWD-23; not seen on the
-installed host, D-HOST-26);
+and, in the give-up path, only where the Process already reads as not
+running, because the Process's own `running` is recorded as falling before
+the exit handler runs (F-RWD-23; not seen on the installed host,
+D-HOST-26). A command that could not start gives a fall of `running` and
+no exit (measured), so that give-up is what frees the slot; it cannot tell
+such a run from one whose `running` fell a moment before its exit handler,
+so a bound that passes exactly in that stretch frees the slot one exit
+early -- the residual J726 states, on D-HOST-26's row;
 (5) the bound is `Model.LOGO_SURVEY_WATCHDOG_MS`, 30 s, per ASK: every ask
-arms all of it, and at the bound the service sends SIGTERM and answers
-`failed` in that turn, the late exit left unread;
-(6) with no source at all there is no folder to ask about, and the answer
-is the empty survey at once, without the helper (D-LOGO-33, open).
+arms all of it, and so does a change of the cache folder under the open
+dialog (J734), so a wanted consent is never pending without a running
+bound -- a list that neither loads nor fails ends as `failed` after 30 s.
+At the bound the service answers `failed` in that turn, for the folder
+that is current. A helper still running then is sent SIGTERM and KEEPS the
+slot (`logoSurveyExitOwed`, J726): its exit, whenever it comes, is read as
+nothing; an ask made meanwhile waits for that exit as it waits for any
+survey in flight, so no second helper starts beside it, and the wanted
+survey starts from the 50 ms Timer after it. The bound sends 15 and never
+9, so a helper that ignores SIGTERM keeps the slot until the shell
+restarts and every later ask ends at its own bound as `failed`: stated,
+not fixed. [Until the settle this said "the late exit left unread" and no
+more: the give-up cleared the flag, so an ask inside the stretch before
+that exit started a second helper, and the first one's exit was read as
+the second's answer.];
+(6) an ask stands on one of four grounds, and `Model.logoConsentGround`
+says which, from the loaded flag, the cache layout's flag and the stored
+state, never from the cache folder's name, which is empty on three of them
+(J725): `source`, a usable source is selected, the one ground the helper
+is asked on; `none`, the state is loaded, the layout is ready and NO source
+is selected at all, where the answer is the empty survey at once, without
+the helper, and `Turn on` is taken (D-LOGO-33, open); `repair`, the stored
+pointer names a source kept for repair, which is J704's case -- `failed`
+as `no_cache`, with its sentence; and `not_ready`, the state not yet
+loaded or the cache layout still migrating, `failed` with its own code and
+the guide's "Not ready yet" words (the no-write refusal while the state
+file's writes are refused, J735). `startLogoSurvey` and
+`confirmLogoConsent` both ask it (`Model.logoConsentUnasked`,
+`Model.logoConsentConfirmable`), so a confirm is refused in the last two
+whatever the consent object holds, a stale empty survey included. [Until
+the settle the empty survey answered every empty folder, and `Turn on` was
+taken before the state had loaded, while the layout migrated and over a
+repair pointer.]
 `--top N` cuts the reply's host list and scheme map to the N busiest and
 leaves every count whole, so the shell collects a few hundred bytes where
 the full survey of 10,000 distinct hosts is hundreds of kilobytes to
