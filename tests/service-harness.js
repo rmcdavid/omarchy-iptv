@@ -38,7 +38,63 @@
 function makeIds(h) {
   // A process fake RECORDS the signals it is sent (R24g): whether a TERM or
   // a KILL ends it is the double's decision below, never the service's.
-  const proc = name => ({ name, running: false, command: [], environment: {}, signals: [], signal(n) { this.signals.push(n) } })
+  const proc = name => liveProc(name, null, null)
+  // F-HARNESS-183 (J888, rule 10): a Process reads as Quickshell 0.3.2 on
+  // Qt 6.12.1 was measured to read it (precut review hx26, 2026-12-25).
+  // (1) `running` reads true in the statement after `running = true`, but
+  //     `runningChanged`, and so every BINDING on `running`, arrives only at
+  //     the start's notice, a later turn: `seenRunning` is what a binding
+  //     reads (rootBindingText rewrites `<id>Proc.running` in a readonly
+  //     binding to it), and it follows `running` only when h.later runs the
+  //     notice queued at each change. At the end the notice is queued after
+  //     the exit, so inside the exit handler a binding still reads true.
+  // (2) A start assigned to a Process that reads running starts nothing then
+  //     and is not dropped: it is KEPT, and when the run ends the Process is
+  //     started again by itself, with the command and environment then
+  //     assigned (`keptStarts` counts them; `starts` counts every start).
+  // (3) `noStart` (or `noStartWhen()`): a command that cannot start reads
+  //     running true after the assignment, falls a turn later with one
+  //     `runningChanged` and gives no start, no stream end and no exit.
+  // `onStart(p)`, for a fake that runs its helper, is called at each start.
+  function liveProc(name, onStart, noStartWhen) {
+    const p = { name, command: [], environment: {}, signals: [], signal(n) { this.signals.push(n) },
+                _running: false, _seen: false, noStart: false, keptStarts: 0, starts: 0, noStarts: 0, _kept: false }
+    const notice = () => h.later.push({ fn: () => { p._seen = p._running }, args: [] })
+    const own = {
+      get() { return p._running },
+      set(v) { if (v === true) p._start(); else p._end() },
+      enumerable: true, configurable: true
+    }
+    // A test (or player-world.js) that replaces `running` with a recorder
+    // of its own takes the live reading back for its bindings: the lag is
+    // modelled only while the fake's own `running` is in place.
+    Object.defineProperty(p, "seenRunning", {
+      get() { return Object.getOwnPropertyDescriptor(p, "running").get === own.get ? p._seen : p.running },
+      enumerable: false, configurable: true
+    })
+    p._start = () => {
+      if (p._running) { p._kept = true; p.keptStarts++; return }
+      p._running = true
+      if (p.noStart || (noStartWhen && noStartWhen())) {
+        p.noStarts++
+        h.later.push({ fn: () => { p._running = false; p._seen = false }, args: [] })
+        return
+      }
+      p.starts++
+      notice()
+      if (onStart) onStart(p)
+    }
+    // The run is over: `running` reads false now, its binding after the
+    // exit handler, and a kept start runs after that.
+    p._end = () => {
+      if (!p._running) return
+      p._running = false
+      notice()
+      if (p._kept) { p._kept = false; h.later.push({ fn: () => { p._start() }, args: [] }) }
+    }
+    Object.defineProperty(p, "running", own)
+    return p
+  }
   // cacheProc RUNS (R22b, rule 10): the cache layout's start-up save is one of
   // the state writers, and the round-11 harness stubbed startCacheLayout as
   // "current" and so could not see it. Setting `running` queues the helper's
@@ -47,21 +103,14 @@ function makeIds(h) {
   // D-SRC-37 (c): and RECORDS its signals like the other process fakes; with
   // h.cacheHang true the helper never answers (a stalled cache directory),
   // which is the run the slot's watchdog exists for.
-  const cacheProc = { name: "cacheProc", command: [], environment: {}, signals: [], signal(n) { this.signals.push(n) }, _running: false }
-  Object.defineProperty(cacheProc, "running", {
-    get() { return cacheProc._running },
-    set(v) {
-      cacheProc._running = v
-      if (v === true) {
-        // What the HELPER parses (helperView): since D-SINK-48 the keys ride
-        // in the environment and the command names only the verb.
-        const command = helperView(cacheProc.command, cacheProc.environment)
-        h.cacheRuns.push(command)
-        if (h.cacheHang) return
-        h.later.push({ fn: () => { cacheProc._running = false; h.root.handleCacheExit(h.cacheAnswer(command)) }, args: [] })
-      }
-    }
-  })
+  const cacheProc = liveProc("cacheProc", p => {
+    // What the HELPER parses (helperView): since D-SINK-48 the keys ride
+    // in the environment and the command names only the verb.
+    const command = helperView(p.command, p.environment)
+    h.cacheRuns.push(command)
+    if (h.cacheHang) return
+    h.later.push({ fn: () => { if (!p._running) return; p._end(); h.root.handleCacheExit(h.cacheAnswer(command)) }, args: [] })
+  }, null)
   // D-SINK-103: `state private` RUNS, as cacheProc does, because every write
   // of state.json now waits for its reply: setting `running` queues the
   // helper's work on the file as the double holds it (helperPrivate below,
@@ -73,22 +122,18 @@ function makeIds(h) {
   // Connections calls. `h.privateHang` leaves it running (a stalled
   // filesystem) for the watchdog; `h.privateAnswer()` replaces the helper's
   // answer ({ code, reply, raises }); h.privateExit() delivers a held exit.
-  const statePrivateProc = { name: "statePrivateProc", command: [], environment: {}, signals: [], signal(n) { this.signals.push(n) }, _running: false }
-  Object.defineProperty(statePrivateProc, "running", {
-    get() { return statePrivateProc._running },
-    set(v) {
-      statePrivateProc._running = v
-      if (v !== true) return
-      h.privateRuns.push(statePrivateProc.command.slice())
-      if (h.privateHang) return
-      h.later.push({ fn: () => {
-        if (!statePrivateProc._running) return
-        const out = h.privateAnswer ? h.privateAnswer() : helperPrivate(h.stateFile)
-        if (out.raises) h.stateFile.reload()
-        h.later.push({ fn: () => { if (!statePrivateProc._running) return; statePrivateProc._running = false; h.root.handleStatePrivateExit(out.code, out.reply) }, args: [] })
-      }, args: [] })
-    }
-  })
+  // F-HARNESS-183: `h.privateNoStart` is a `state private` whose helper
+  // cannot start (a failed fork or exec): no exit ever comes.
+  const statePrivateProc = liveProc("statePrivateProc", p => {
+    h.privateRuns.push(p.command.slice())
+    if (h.privateHang) return
+    h.later.push({ fn: () => {
+      if (!p._running) return
+      const out = h.privateAnswer ? h.privateAnswer() : helperPrivate(h.stateFile)
+      if (out.raises) h.stateFile.reload()
+      h.later.push({ fn: () => { if (!p._running) return; p._end(); h.root.handleStatePrivateExit(out.code, out.reply) }, args: [] })
+    }, args: [] })
+  }, () => h.privateNoStart === true)
   // Timers do not run; restart() and stop() are COUNTED, so a test can see
   // that a watchdog was armed (R23c) without the harness running its clock.
   // And `running` reads as QML's Timer reads it after each of them (rule 10;
@@ -1167,13 +1212,20 @@ function parsedSet(svc) {
   return v
 }
 
+// F-HARNESS-183: a binding reads a Process's `running` through
+// `runningChanged`, which lags the Process (liveProc), so in a readonly
+// binding's text `<id>Proc.running` reads the fake's `seenRunning`.
+function rootBindingText(expr) {
+  return String(expr).replace(/\b([A-Za-z_][A-Za-z0-9_]*Proc)\.running\b/g, "$1.seenRunning")
+}
+
 function bootService(svc, Model, o) {
   const parsed = parsedSet(svc)
   const serviceText = parsed.set.service
   const opts = o || {}
   const h = { clock: opts.clock || 1760000000000, later: [], cacheRuns: [], signals: [], warnings: [], journal: [], detached: [], detachedRuns: [], turns: 0, cacheHang: false,
               notifyRuns: [], notifyServer: null, notifyHang: false, allowDetachedNotice: 0,
-              privateRuns: [], privateHang: false, privateAnswer: null }
+              privateRuns: [], privateHang: false, privateAnswer: null, privateNoStart: false }
   // F-HARNESS-100: `section`, `bare` and `barSections` (own key, undefined
   // allowed: the 4.0.x kit) place the entry and choose the host's kit.
   const kit = { section: opts.section, bare: opts.bare, fresh: opts.fresh }
@@ -1294,10 +1346,13 @@ function bootService(svc, Model, o) {
   const sockBody = sockAt === -1 ? null : handlerBlock(serviceText.slice(sockAt), "onConnectionStateChanged: {")
   h.socketChanged = sockBody ? compile("", sockBody, "playerSocket_onConnectionStateChanged") : null
   const onHostSettingsChanged = onHostText ? compile("", onHostText, "onHostSettingsChanged") : () => {}
-  // Properties. A readonly binding is re-evaluated on every read.
+  // Properties. A readonly binding is re-evaluated on every read, but one
+  // over a Process's `running` reads the value its last notice gave
+  // (F-HARNESS-183: rootBindingText).
   for (const p of props) {
     if (p.readonly && p.expr !== null) {
-      const get = p.block ? compile("", p.expr, "binding_" + p.name) : compile("", "return (" + p.expr + ")", "binding_" + p.name)
+      const expr = rootBindingText(p.expr)
+      const get = p.block ? compile("", expr, "binding_" + p.name) : compile("", "return (" + expr + ")", "binding_" + p.name)
       Object.defineProperty(root, p.name, { get() { try { return bindingValue(p.type, get()) } catch (e) { return defaultOf(p.type) } }, enumerable: true, configurable: true })
       continue
     }
@@ -1623,7 +1678,7 @@ function bootService(svc, Model, o) {
     const out = io.reply !== undefined ? { code: io.code === undefined ? 0 : io.code, reply: io.reply, raises: false } : helperPrivate(h.stateFile)
     if (out.raises) h.stateFile.reload()
     h.runLater()
-    p._running = false
+    p._end()
     root.handleStatePrivateExit(out.code, out.reply)
     h.runLater()
     return true
@@ -1780,7 +1835,7 @@ function bootService(svc, Model, o) {
   // command, through the handler the real exit calls. False when none runs.
   h.cacheExit = () => {
     if (!ids.cacheProc._running) return false
-    ids.cacheProc._running = false
+    ids.cacheProc._end()
     root.handleCacheExit(h.cacheAnswer(ids.cacheProc.command.slice()))
     h.runLater()
     return true
@@ -1842,7 +1897,9 @@ function bootService(svc, Model, o) {
     h.ignoreTerm = io.ignoreTerm === true
     if (io.timeout && io.hangAt === "mkdir") {
       // The mkdir itself hangs (a hung filesystem): the init is never reached.
-      ids.mkdirProc.running = true
+      // F-HARNESS-183: never a start on a running fake (the service may
+      // have started it already), which the engine would keep.
+      if (!ids.mkdirProc.running) ids.mkdirProc.running = true
       h.hang = hangOut(ids.mkdirProc, (sig) => { onMkdirExited(sig, 1); h.runLater() })
       return
     }
@@ -1851,7 +1908,7 @@ function bootService(svc, Model, o) {
       // R23c: the init never answers. It dies having printed nothing and
       // changed nothing, and QProcess reports the exit -- a signal death --
       // to the shipping exit handler.
-      ids.stateInitProc.running = true
+      if (!ids.stateInitProc.running) ids.stateInitProc.running = true
       h.stateInitStdout.text = ""
       h.hang = hangOut(ids.stateInitProc, (sig) => { onInitExited(sig, 1); h.runLater() })
       return

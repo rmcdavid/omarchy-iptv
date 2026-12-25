@@ -21384,7 +21384,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
 
   checkCall("D-SRC-69 (SR7 unchanged): a cancelled add's folder is still removed -- the running probe's and the HELD one's, which has no helper to stop and finishes as cancelled at once", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A)], KA), "lag")
-    add(h)
+    add(h); h.runLater()  // F-HARNESS-183: the start's notice, so the probe reads as running (a cancel or a read inside the start window is tests/service-slot-rows.js's)
     h.root.cancelProbe()
     const signalled = h.ids.sourceProbeProc.signals.slice()
     h.probeExit(""); h.drain()
@@ -21704,7 +21704,8 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const beside = () => migratedText([rec(A), REPR], KA, { favorites: ["t:bbc1.uk"] })
     // Whether the FILE still holds the record kept for repair, both strings as stored.
     const keptIn = h => (h.file().repairSources || []).filter(r => r.key === RK).map(r => [r.url === RURL, r.epgUrl === REPG])
-    const started = h => [h.root.probing, h.root.probingKey, h.root.switching]
+    // F-HARNESS-183: read after the start's notice, as the guide draws it.
+    const started = h => { h.runLater(); return [h.root.probing, h.root.probingKey, h.root.switching] }
     for (const mode of ["lag", "echo"]) {
       checkCall("D-SRC-78 T18 (" + mode + " host): switchSource and retrySource on a source kept for repair answer needs_repair and start nothing; status lists it by key with no host and says the stored source needs repair", () => {
         const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
@@ -21901,7 +21902,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
 
   checkCall("D-SRC-70: the reachable path -- the active source never fetched, its URL added again from the form (duplicate -> retrySource), the re-check cancelled: the active source keeps its folder, its record and its place, and the cancel is reported as one", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, migratedText([unfetched(), rec(B)], KA), "lag")
-    const asked = addAgain(h)
+    const asked = addAgain(h); h.runLater()  // F-HARNESS-183: the start's notice, so the probe reads as running (a cancel or a read inside the start window is tests/service-slot-rows.js's)
     const probe = [h.root.probing, h.root.probeMode, nm(h.root.probeDirKey)]
     h.root.cancelProbe(); h.probeExit(""); h.drain()
     return { asked, probe, removed: named(removed(h)), active: nm(h.root.activeSourceKey), records: h.root.userState.sources.map(s => nm(s.key)), finished: finished(h) }
@@ -21911,7 +21912,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const h = boot({ sourceKey: KA, showLogos: false }, migratedText([unfetched(), rec(B)], KA), "lag")
     h.cacheHang = true
     h.root.queuePrune(); h.drain()           // a prune keeping A and B, running
-    addAgain(h)
+    addAgain(h); h.runLater()  // F-HARNESS-183: the start's notice, so the probe reads as running (a cancel or a read inside the start window is tests/service-slot-rows.js's)
     h.root.cancelProbe(); h.probeExit(""); h.drain()
     const queued = h.root.cacheQueue.map(j => j.args[0] + " " + nm(j.args[j.args.indexOf("--key") + 1]))
     h.cacheHang = false; while (h.cacheExit()) {} h.drain()
@@ -21919,7 +21920,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const g = boot({ sourceKey: KA, showLogos: false }, migratedText([unfetched(), rec(B)], KA), "lag")
     g.cacheHang = true
     g.root.queuePrune(); g.drain()
-    addAgain(g)
+    addAgain(g); g.runLater()
     g.root.cancelProbe(); g.probeExit(""); g.drain()
     sw(g, KB); g.drain()                     // B has a cache: the switch commits at once
     g.cacheHang = false; while (g.cacheExit()) {} g.drain()
