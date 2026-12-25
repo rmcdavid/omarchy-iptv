@@ -55739,8 +55739,8 @@ with HXV-1 (D-SRC-103, P3, reach INFERRED and rare); HX26-3 confirmed
 (F-HARNESS-183); the main answer supported by its own recount (8 window
 hits in 25,835 runs, all 8 in the no-start backtrace case).
 
-**The harness (F-HARNESS-183).** Every Process fake lags its bindings to a
-notice queued at each change, keeps a start on a running fake and runs it
+**The harness (F-HARNESS-183).** Every Process fake the harness makes
+(`liveProc`) lags its bindings to a notice queued at each change, keeps a start on a running fake and runs it
 at its end with the command assigned last, and can be told not to start.
 Whole node suite on 3de17811 (a `git archive` copy, so the two D-REL-16
 checks that need `.git` fail in both runs): 4,754 checks, 2 failures; the
@@ -55779,6 +55779,17 @@ verb (add, edit, switch, retry, and a removal of that key) answers busy.
 The round's notes said 30 s; that was wrong. The start window is 1 to 2 ms
 idle, so the reach is INFERRED rare. A row holds the watchdog staying
 armed (J907).
+
+**Fakes that bypass the harness's Process (J905, the review's SLR-3,
+READ on the tree).** "Every Process fake" was too wide. A test that
+redefines a fake's `running` with a recorder of its own reads none of the
+three facts: tests/Model.test.js:22197, :22770, :22888, :22963, :23319,
+:24410, :24875, :30122, :36328, :37125 and :37798, and
+tests/player-world.js:157 and :171 -- thirteen, one more than the review
+listed (:30122, a `spy` the player-world rows put over playerProc and
+controlProc). :26476 wraps the live descriptor and keeps the facts. The
+notification runs' fakes (tests/service-harness.js:343-367) set
+`_running` themselves. F-HARNESS-183's row names them as its residual.
 
 **J889's sweep.** No slot stream handler or inline `onExited` in
 Service.qml or its code-behinds names `running`, starts a helper or writes
