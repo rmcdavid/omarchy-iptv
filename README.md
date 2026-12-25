@@ -942,7 +942,14 @@ id: it takes another id and joins no guide, and a favorite, a recent, or
 the last-played or session record saved on it is removed, so star it
 again once the playlist has been fetched again. Once the shell runs this
 release, it fetches the active playlist again at its first start, and
-each other playlist at its first switch to it. Up to 50 sources are kept, and this list is the
+each other playlist at its first switch to it. A channel whose `tvg-id`
+or title that reading takes differently for another reason also takes
+another id: a line whose values are joined by tabs without quotes and
+hold a `:` and a later `@`, in any spelling, as a retina logo's
+`logo%402x.png` does, loses its logo, its group and its `tvg-id`, and can
+lose the start of its title. A favorite, a recent or the last-played
+record saved on the old id is not removed there: it stays in the saved
+state and matches no channel, so star the channel again. Up to 50 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is

@@ -1736,6 +1736,52 @@ requests and raise the batch.
      watchdog's 180 (OBSERVED at 4 MiB only; D-SINK-152, open). The lesson: a precheck in front of a second
      reading is a second copy of that reading's grammar; hold it to the reading
      by generation, not by the shapes the design had in mind.]**
+     **[2026-12-25, D-SINK-154 and D-SINK-157 (the attribute-cutter round, on
+     dev, unreleased; the lead's calls J600 to J627 and, in the settle of
+     its review, J650 to J672, under the owner's standing authority of
+     2026-11-09): D-SINK-154's inner quote is no longer aside. A quoted
+     attribute value whose closing quote stands inside a credential closes
+     at the next quote, when what follows the old quote is no `,`, U+0020
+     or key, the next quote ends at a `,`, whitespace or the line's end
+     with no U+0020 before it, the value so closed holds the credential
+     across the old quote, and a host follows its at sign; the title is
+     kept where that quote is the credential's own. It need not be: a
+     one-word title's last character, a second inner quote after a host,
+     or the next attribute's opening quote closes the value too, each a
+     row of the fixture. And the three readings the cutter asks of a bare
+     value -- the narrow mark, the D-SINK-95 reading, the fold's -- are
+     each asked and the furthest end taken, where they were asked in turn
+     and a scheme-less mark hid the URL a later reading finds. Three, and
+     not every reading a sink takes: the text with its controls deleted,
+     which the deleting sinks read since D-SINK-156, is not asked, so a
+     value whose first URL ends at a TAB, VT, FF or CR stays cut there
+     whatever follows, bare and quoted, and at the player's title the
+     stored row shows what the value uncut would not (D-SINK-173, open:
+     2,880 of the bare family's 20,208 lines, 192 of the quoted family's
+     18,112). Left beside it: a `,` or a key and `=` after the inner
+     quote, a one-label host, a second inner quote before the at sign, a
+     next quote glued to more text or no later quote on the line
+     (D-SINK-170, accepted); a U+0020 between the credential's host and
+     the closing quote (D-SINK-174, open); a value cut after its
+     credential's at sign (D-SINK-171) and a host that a `;` follows
+     (D-SINK-172), both open; and D-SINK-34's space. And where a value
+     left cut is a guide hint or a logo, the piece is stored and fetched,
+     for a `user:password@` login at an address whose host is the user
+     name and whose port is the password's digit head (D-SINK-175, open;
+     there before the round and closed for the shape the gates admit;
+     held by call at the logo survey and the shell's hint verdict, no
+     fetch run). None of 101,605 ordinary lines moves; 372 of 158,193
+     built in the rule's own shape do. The lessons: readings asked in turn
+     are a rule nobody wrote down, the order; ask each reading the cutter
+     has and take the furthest, and put a precheck in front of one only
+     where a test can force it open. A rule that grows a value is judged
+     on the ordinary lines nearest its shape, counted, before it is judged
+     on the leak. "Prints the same uncut" is a claim about ONE sink: count
+     what a rule leaves sink by sink, never as a union over sinks, and
+     hold it by a test that hands the uncut value to the same sink. And a
+     zero from a family that cannot produce the thing is no result: before
+     a census says "none at this sink", ask whether one of its lines could
+     show there on any tree.]**
      The lesson of the whole entry: a
      scheme allowlist answers "what kind of thing is this", never "where
      does it go", and the second question is the one a provider abuses.
@@ -2257,7 +2303,12 @@ part a function belongs in. `scripts/split-helper.py --check`, which the gate
 runs, proves that the loader is exactly what the list generates and sits
 directly after the shield; that every part carries its header, compiles, and
 matches its entry (the length and CRC-32 of its text with CRLF read as LF);
-and that `bin/helper/` holds nothing else except names starting with `.`.
+and that `bin/helper/` holds nothing else except names starting with `.`;
+and, since F-GATE-50 (2026-12-25, on dev), that no top-level name is bound
+in two of the helper's files, the stub among them, by a def, a class or an
+assignment, or by one of those in one file and an import in another (two
+files may import one name): the parts share one namespace, so the later
+binding would replace the earlier for every part.
 Each entry is a part's (name, length, crc32), so EVERY edit to a part changes
 the stub: run `scripts/split-helper.py --seal` after any part edit. Until you
 do, the stub refuses that part with `helper_damaged` and every helper test
@@ -2608,5 +2659,8 @@ that adds or edits a file under `scripts/` runs, before each commit, the
 python modules that read scripts by shape: those two and
 `test_desk_judges`, `test_harness_cage_player`, `test_harness_home`,
 `test_key_scenario_only`, `test_model_members` and `test_plugin_id`.
-History is not rewritten for it: the merge commit names the commits a
-bisect would find red, and why.]**
+And a board row, even a stub, goes in the commit that first cites its
+id (the lead's call J659): two commits of the attribute-cutter build
+cited five new ids before their rows and are red under the defect ledger
+guard alone. History is not rewritten for it: the merge commit names the
+commits a bisect would find red, and why.]**

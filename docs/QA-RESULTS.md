@@ -55594,3 +55594,35 @@ The settle's scripts and every output quoted here (`red.py` and its logs,
 `pins.py`, `bare_split.py`, `timing.py`, `calls.py`, `j655-red.txt`,
 `add_rows.py`, `edit_tests.py`) are under
 `workflow-scripts/attr154/settle/out/`, in the lead's session folder.
+
+### At the merge (2026-12-25, the lead)
+
+The branch took `dev` with D-LOGO-28 on it (three conflicts, each two
+rounds adding at one place: the board, this file, the python floor; both
+sides kept). `python3 -I scripts/split-helper.py --check` is ok on the
+merged tree with no re-seal: the two rounds changed different parts. The
+loader counts 3,728 python tests there (3,690 with D-LOGO-28's ten and
+this round's twenty-eight), and the floor is that.
+
+The settle lane's calls J662 to J669 are confirmed (the lead's call J670).
+The settle was verified by the lead, not by an agent (J671): the helper's
+code is the build's -- `bin/helper/02-sources.py` and `01-core.py` at
+764ba9f6 against 65b4e441, compared by syntax tree with docstrings
+dropped, equal (OBSERVED); of the shipped files the settle changed only
+that part's docstrings and its entry in the stub -- and the guard's diff
+was read whole. The whole gate ran on the merged tree, not on the branch
+alone (J661).
+
+The README sentence J608 left to the lead (J672), OBSERVED by calling
+the merged tree's helper (`parse_m3u`, `<TAB>` a U+0009):
+
+    #EXTINF:-1 tvg-id=uk:bbc1<TAB>tvg-logo=http://x.test/logo%402x.png<TAB>group-title=News,BBC One
+       id n:ba2719ef, name 'One', group 'Ungrouped', no tvg-id, no logo
+    the same line with each value quoted, and with U+0020 for each <TAB>
+       id t:uk:bbc1, name 'BBC One', group 'News', the logo
+
+That is D-SINK-149's cost, on dev since 2026-12-23 and unchanged by this
+round; the README's id paragraph now says it. That a favorite or a recent
+saved on the old id stays in the saved state and matches no channel is
+READ on D-SINK-149's row, not re-observed here.
+
