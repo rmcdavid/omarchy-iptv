@@ -54127,3 +54127,740 @@ it, or withhold a little more where a control character splits an address
 log and ARCHITECTURE's section 6 bracket carry J473 and J474. Nothing in
 code changed, so the mutant table and every sweep above stand; the gate was
 re-run on the tree with these records.
+
+## D-LOGO-28: the consent count off the main thread (2026-12-24)
+
+The build lane's evidence for D-LOGO-28 on the branch `dlogo28`, cut from
+dev df8864be (the lead's calls J700 to J724 under the owner's standing
+authority of 2026-11-09). Every claim is marked OBSERVED (run here, on
+2026-12-24, with the command or the check named) or READ; what nothing
+observed is listed under "What is UNVERIFIED" and nowhere called done.
+The crash journal (`journalctl -o json
+MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 | wc -l`) read 7 before the
+work, 7 after each qml, cage and spike run named below, and 7 at the end.
+
+[2026-12-24, the settle of this round's review (the lead's call J731): the
+outputs of the runs this section reports -- the caged scenario and probe
+runs, the Qt timings, the helper's wall times and the mutant table -- were
+not kept, so its numbers are the build lane's unkept runs. "The review of
+D-LOGO-28, settled (2026-12-24)", below, takes the runs again on the
+settled code with their files kept, and says what changed after this
+section was written.]
+
+**What changed.** `g` in Sources opens the logo consent dialog at once,
+reading that the hosts are being counted. The guide asks the service
+(`requestLogoSurvey`), which runs the helper's `logos --top 1` for the
+active source's cache folder in a slot of its own (`logoSurveyProc`) under
+a bound of 30 s per ask, and keeps the answer as a consent object -- `none`,
+`pending`, `ready` or `failed` -- tagged with the folder it was asked for.
+The dialog's message is `Model.logoConsentMessage` over that object, and
+`Turn on` is taken only through `Service.confirmLogoConsent()`, which
+writes the setting only for a ready count of the folder that is current.
+A count that cannot be given closes the dialog with one sentence, and logos
+stay off. Nothing in this build's guide calls `Service.logoSurvey()` or the
+model's survey any more (READ: a grep for both over Guide.qml, Service.qml,
+the four code-behinds and BarWidget.qml finds the forwarder and its body
+alone).
+
+### The main thread, before and after (OBSERVED)
+
+`/usr/lib/qt6/bin/qml` over a probe that imports the branch's `Model.mjs`,
+`QT_QPA_PLATFORM=offscreen`, under gdb (`handle all nopass`, `run`, `kill`)
+with `prlimit --core=0`, the disk cache off, a decoy HOME and XDG folders,
+at nice 10 under the heavy lock; Qt 6.12.1. 10,000 channel rows built in
+the probe, three shapes of logo address. "Before" is what the dialog's
+binding ran at every evaluation on df8864be,
+`Model.confirmLogosMessage(Model.logoSurvey(channels))`, four evaluations,
+first and best of the three warm; "after" is what it runs now over the
+helper's own reply for the same rows, `Model.logoConsentMessage(
+Model.logoConsentFromReply(reply, dir, 0), dir)`, the mean of 2,000
+readings (the parse is the service's, once per answer; the guide's binding
+runs only the second call). The two messages were compared in the probe and
+are the same string for all three shapes.
+
+| 10,000 rows | before, first / best warm | after, per reading |
+|---|---|---|
+| short logos on one host (`https://cdn.test/logo<i>.png`) | 499 / 491 ms | 0.066 ms |
+| short logos on distinct hosts (`https://cdn<i>.test/a.png`) | 806 / 759 ms | 0.047 ms |
+| distinct 253-character hosts under `.test` | 2,727 / 2,587 ms | 0.203 ms |
+
+Between the ask and the answer the service runs none of the model's
+per-logo work, and from `g` to `Turn on` the guide runs none: two node
+checks count the calls of `logoSurvey`, `logoContactHost`,
+`validateSourceUrl` and `logoAuthorityHosts` through a counting model and
+read 0 for each, the second over a list of 3,000 logos with the dialog's
+message read five times while counting and five times counted (the rows
+"(I8)" of the D-LOGO-28 block in tests/Model.test.js).
+
+### How long the answer takes (OBSERVED)
+
+`python3 -I bin/omarchy-iptv logos --top 1 --cache-dir <dir>` over a
+`channels.json` of the same three shapes, wall time of the whole process
+from a Python parent, five runs each, at nice 10 under the heavy lock, load
+average 1.6 to 1.7 on this two-core machine:
+
+| 10,000 rows | wall, five runs | reply |
+|---|---|---|
+| one host | 769, 760, 793, 776, 764 ms | 323 bytes |
+| distinct short hosts | 757, 753, 768, 769, 762 ms | 324 bytes |
+| distinct 253-character hosts | 1,411, 1,394, 1,402, 1,478, 1,373 ms | 568 bytes |
+
+The shell is free for that time: the dialog is up, counting, and can be
+cancelled. The same survey without `--top` answers 409,176 bytes over the
+distinct short hosts and 2,820,286 over the long ones, which the shell
+would collect whole before reading one host of it; `--top N` bounds the
+host list and the scheme map (J701), and the counts stay the whole
+survey's.
+
+### Red first (OBSERVED)
+
+Each new check was run against the tree before the change: a `git archive`
+of df8864be with the new test files, and for node the new harness, copied
+in.
+
+| Suite | On df8864be | On the branch |
+|---|---|---|
+| tests/test_logos.py (`LogoSurveyTopTest`, 9 new methods) | 66 tests, 6 errors: the six that pass `--top` (argparse's exit 2); the other three hold what is true with and without the flag | 66 tests, OK |
+| tests/test_reply_bounds.py (`LogoSurveyReplyBoundTest`, 1 new method: 20 hosts and 21 schemes as written, cut to one of each, and ten times the rows adding under 16 characters to the cut reply) | 24 tests, 1 error | 24 tests, OK |
+| tests/test_plugin_dir_untouched.py (a `logos top` row in its verb table, no new method) | 4 tests, 3 failures, the row in each | 4 tests, OK |
+| tests/Model.test.js, the block between `// BEGIN D-LOGO-28` and `// END D-LOGO-28`, run alone | 48 checks, 48 failures: 19 `requestLogoSurvey is not a function`, 12 `Guide.qml declares 0 bound logoConsentOpen`, 7 `logoConsentFromReply is not a function`, 4 `logoSurveyArgv`, 2 `logoConsentFailed`, 1 each `logoConsentPending`, `logoConsentEmpty`, `confirmLogoConsent`, and one reading the two constants as undefined | 48 checks, 0 failures |
+| tests/Model.test.js, whole | 4,679 checks (the floor) | 4,727 checks, 0 failures |
+| the D-SINK-50 builder list and the D-SINK-48 spawn sweep (the lane-p2a block, 17 checks), with the new builder and slot added to their lists (J719) | -- | a builder that drops `-I`: 2 failures of 17 (both); a slot started past `runHelper`: 1 failure of 17 (the sweep); the tree: 0 |
+| tests/a11y/check_bus.py `consent` (6 ids, 16 checks with the scenes' tree and settle checks) | -- | 16 checks, 0 failures; four mutants below |
+
+The 48 node checks are 12 over the model's reading, 3 that hand the REAL
+verb's stdout to it (J712: every case of the shared fixture
+`tests/fixtures/logo-survey.json` written as a cache and asked through
+`Model.logoSurveyArgv` and `Model.helperSpawn`; a folder with no channel
+list; a stub whose part is damaged), 20 over the service in
+tests/service-harness.js, and 13 over the guide's own text compiled from
+Guide.qml. The service harness gained the slot's ids, `logoSurveyEnds()`
+(the Process reads `running` false, its exit not yet delivered) and
+`logoSurveyExit(code, text)`, which runs the slot's own `onExited`
+compiled from Service.qml's Connections block, so the fake's exit is the
+shipping handler's. Service.qml's `onActiveCacheDirChanged` line is driven
+from the harness (`checkActiveDir`), not marked unverified: the row "the
+active source is removed under the open dialog" is red on a mutant that
+deadens it.
+
+### Mutants (OBSERVED)
+
+One decision changed per mutant, in a scratch copy of the branch, and the
+block run alone against it.
+
+**The helper's cut** (bin/helper/06-failed.py, resealed in the copy; the
+two python modules): six mutants, all red -- the scheme map not cut, the
+host list not cut, `args.top` read without the fallback, the scheme tie
+broken by insertion order, no floor at zero, and the counts cut with the
+lists. Failures in tests/test_logos.py and tests/test_reply_bounds.py for
+each, in that order: 5 and 1; 4 and 1; 12 errors and 0; 2 and 0; 1 and 0;
+3 and 1.
+
+**The model, the service and the guide** (70 mutants over
+model/logos.mjs, model/mpv.mjs, Service-sources.js, Service.qml and
+Guide.qml, against the node block): on the block's first form (47 checks)
+63 were red and 7 were not. Four of the seven were real gaps, each closed
+by a check that is red on it: the bound's give-up leaving a waiting ask's
+flag set (a late exit then started a helper nobody was waiting for: the
+J705 per-ask row now ends with that exit), the guide opening the dialog
+beside a service that cannot be asked, in two forms (the J718 row now
+reads every mode the guide was given, where the dialog opening and closing
+in one turn had read as never opened), and the dialog opening on `Turn on`
+(a new row beside a service whose ask leaves its consent object as it was;
+the guide's own line sets the selection, and the service's first answer
+had hidden it). After them, 48 checks: 67 red, 3 equivalent, stated here
+as J712 asks:
+
+- `cancelLogoSurvey` leaving `logoSurveyAgain` set (the critic's S7): the
+  exit handler reads and clears that flag before it tests whether anybody
+  is waiting, and an ask made before that exit sets it again, so no path
+  reads the stale value.
+- the reply tagged with the folder current at its arrival instead of the
+  one the survey was started for (the spec's M5): equivalent while the exit
+  handler leaves unread a reply whose folder is no longer the current one,
+  which its own mutant (red) holds; the pair is required, as the spec says.
+- `logoSurveyGaveUp` answering `failed` whatever the state, without its
+  test for `pending`: the bound runs only while an ask is unanswered (a
+  read stops it, and the mutant that leaves it running is red), so the
+  test is a second layer no path reaches.
+
+The critic's S5 (`startLogoSurvey` without `logoSurveyRerun.stop()`) is
+NOT equivalent in the build: it is red on the row "an ask inside the 50 ms
+before a waiting start". Its S6 named a line the build does not have; the
+give-up's `logoSurveyRerun.stop()` that replaced it is red on the row "the
+bound passes while a waiting start is 50 ms away". The J709 mutant "keyed
+on running again" is red on the `exitWindow` row alone, and "keyed on the
+flag alone" on the row of a helper the bound gave up on that is still
+running. The J710 mutant (the confirm not comparing the folder) is red on
+`readyThenSwitched`. One mutant's run printed 71 KB of a failing value and
+its tally line was cut; its one FAIL line was read.
+
+**The probe's scenes** (tests/a11y, below): four mutants of the shipping
+guide, each run in its own cage -- the message composed from the model's
+old survey (L2-CONSENT-01 and -04 red), the message carrying a saved
+source's credentialed label (01, 03, 04 and 06), the guide asking twice
+(02 and 05), and `g` calling the setter (02 and 05).
+
+### The exit-order spike (J709; OBSERVED once)
+
+`scripts/dev-harness/spikes/process-exit-order/run.sh`, whose output is
+`RESULT-2026-12-24.txt` beside it: `quickshell -p` over one `Process`
+whose stdout is a `StdioCollector` with `waitForEnd`, declared as
+Service.qml declares its slots, under gdb, offscreen, on
+`private-bus.sh`'s bus, with no display variables -- NOT in a nested cage,
+which the call named: the probe holds no window, so it was run with no
+display at all, which is the stricter form. quickshell
+0.3.2.r7.g2b4501a-15, Qt 6.12.1-1. Eight cases, every event logged with
+the count of a 1 ms Timer's ticks:
+
+- At every exit the order was the collector's `streamFinished`, then the
+  exit handler, in which `running` already read false, then the
+  notification of `running`'s fall. No Timer tick fell between them.
+- A 0 ms Timer and a `Qt.callLater`, both armed at that notification, ran
+  after the exit had been handled, in every case; the two cases that try a
+  second start from them, or from the fall's own handler, never got to
+  make it.
+- The collector's text at the exit of a run that printed nothing, 50 ms
+  after one that printed, was empty.
+- 300,000 bytes arrived whole at an exit with code 3; SIGTERM gave code 15
+  with status 1; `signal(15)` with no run returned; a command that cannot
+  be started gave a fall of `running` and no exit at all.
+- A child that outlived its process and printed 0.4 s later: none of that
+  was collected, and the exit was not held for it.
+
+So on this host the window in which another handler runs with `running`
+false and the exit unread was not seen, and the slot's flag is the second
+layer, not a measured need. The no-exit case IS a measured need for the
+give-up path: a helper that cannot start sends no exit, so the flag is
+cleared there too. What this leaves is on D-HOST-26's row.
+
+### The live scenario (J714; OBSERVED)
+
+The dialog's count now arrives from a helper run, so a `confirm` sent
+straight after `g` is answered "wait" and turns nothing on. The dev
+harness's `state` reads out `guide.logoConsentReady` (the shipping
+`Model.logoConsentReady` over the guide's own consent and folder), and
+key-scenario's `consent_wait` waits on it, at most 20 s, after each `g`
+that a confirm follows: at L, U, B12 and Y4. [The settle, J732: the bound
+was 200 reads, about 36 s by the review's measure; it is 20 s by the wall
+clock since F-HARNESS-175.] The harness shell asks for
+the model's function first (F-HARNESS-19's rule), so over a staged tree
+from before this round the readout is null, and there the wait is the
+0.3 s that tree's scenario made, since its dialog holds its count as it
+opens. scripts/qa-lib-test.sh pins the four sites, the function, that
+branch and the readout's line in one check (its six counts read
+`0 3 4 0 0 0` on df8864be and `4 3 0 1 1 1` on the branch), and its own
+total moves 924 -> 925: 925 checks, 0 failures.
+
+`scripts/dev-harness/key-scenario.sh live` on the branch, run on
+`scripts/dev-harness/private-bus.sh`'s bus in the nested headless cage the
+scenario starts itself, with DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, the
+Hyprland signature and QT_QPA_PLATFORMTHEME unset,
+`OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1`, a private TMPDIR and
+XDG_RUNTIME_DIR, at nice 10 under the heavy lock: **149 passed, 0 failed**
+(mode live, 687.9 s), the count dev last recorded. Its transcript
+(`key-20261224-183306-669950.out`, 254 lines) was read whole: no FAIL, no
+SKIP and no "gave up" line, so no wait ran out. It starts no player. That
+is the run on the round's last harness; a first run, before the readout
+asked for the model's function first, read the same 149 and 0 (695.4 s,
+`key-20261224-170012-426255.out`). And the same scenario over the tree
+before the round, `--baseline df8864be`, which takes the null branch at
+all four sites: 149 passed, 0 failed (678.9 s,
+`key-20261224-184444-736241.out`, read whole the same way), so the wait
+changes nothing for an older tree and the scenario's count does not tell
+the two trees apart; the node block is what does. The
+lines that bear on this round: L1 and L2 (logos on over the failed disk,
+one entry write patched alone), U2 (the toggle with no source: the empty
+survey at once, D-LOGO-33's half), Y4 (on then off, both handed to the
+host) and B12 (in the no-write mode the toggle's refusal says that mode's
+reason, never the `omarchy bar set` advice, with no write). What the
+scenario cannot see -- the counting sentence, the selection, a confirm
+that answers "wait" -- is held by the compiled-guide rows in node.
+
+### The dialog on the accessibility bus (J715; OBSERVED)
+
+The probe's rig can show the dialog: its accessible name is its message
+(`Accessible.name: root.confirmMessage` on the host kit's ConfirmDialog in
+Guide.qml), as the remove dialog's scene already read. Two scenes were
+added to tests/a11y/host_guide.qml, `logosask` and `logoscount`, both
+through the shipping `toggleLogos` over the host's fake service, which
+keeps a consent as Service-sources.js does; the count's scene hands the
+fake the real verb's reply over a four-channel cache, byte for byte, read
+by the shipping `Model.logoConsentFromReply`. tests/a11y/check_bus.py's new
+group `consent`, L2-CONSENT-01 to -06: the one dialog on the bus beside the
+guide's own is named with the counting sentences and then with the count's
+(the composer, the literal and the bus agree); the guide asked its service
+once and never called the setter; no node carries a piece of the saved
+source's credential. Each scene's tree is 13 nodes, floor and ceiling: the
+Sources list's twelve and the dialog. The host kit's two buttons are not on
+the bus under this dialog, as they are not under the remove dialog
+(`removelabel`, 13 nodes), so a screen reader is handed the message and not
+the choice; that is the kit's, older than this round, and is in the lane's
+report to the lead rather than filed here.
+
+Run as `python3 tests/a11y/check_bus.py consent` inside a nested headless
+cage started through `qa_cage_up` and stopped through `qa_cage_down`, on
+`private-bus.sh`'s bus, with DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, the
+Hyprland signature and QT_QPA_PLATFORMTHEME unset and a short private
+TMPDIR and XDG_RUNTIME_DIR, at nice 10 under the heavy lock: 16 checks, 0
+failures on the branch; the four mutants above.
+
+The whole probe (`scripts/a11y-probe.sh`), run the same way with the two
+scenes in it: **491 checks, 0 failures, 461 distinct ids**, on its
+baseline -- the 477 and 447 the D-SRC-87 round recorded on 2026-12-18 and
+fourteen more, the six `L2-CONSENT` ids and each scene's tree, ceiling,
+settle and read-back checks. The gate's own
+`python3 -m unittest discover -s tests/a11y` (the fidelity guard) reads 35
+tests, OK, on the branch.
+
+**The probe was off its baseline before this round, and that is fixed
+here (F-HARNESS-174).** The first whole run read 491 checks and 2
+failures: `L2-CEIL-rvhelp`, 155 nodes against a ceiling of 144, and
+`L2-CEIL-wallhelp`, 148 against 137, the Keys panel over the list and over
+the wall. Neither is this round's: the probe's `sources` group on a copy
+of untouched df8864be, in the same rig, reads 244 checks and the same 2
+failures with the same sizes. D-SRC-93 (0faddca9, 2026-12-19) added the
+keyboard map's `First-run form` section, and the two scenes were not
+measured again; the probe needs a nested cage, so the gate does not run
+it. By a model call the key map counts 8 sections and 65 rows on be68d66f,
+the tree last measured, and 9 and 70 on df8864be, every other section's
+count unchanged. The second run's node dump (`A11Y_NODES_JSON`, 0600 in a
+private folder) names the eleven in both scenes: the heading `First-run
+form` and the five rows under it, a key and its words each (`Enter`, `load
+/ fix / save`; `Tab`, `next field`; `Ctrl+V`, `paste / replace`; `Esc`,
+`close / clear / back`; `Ctrl+R`, `reveal / hide`), directly above
+`Confirmations and errors`; 155 less 11 is 144 and 148 less 11 is 137. So
+both scenes are entered at 155 and 148, floor and ceiling (`TREE_KEYS_174`
+in tests/a11y/check_bus.py), raised for a tree that grew by named nodes,
+never to make a run green, and the run above is the one after.
+
+### The helper's total and the shell's (J722; READ, with one observation)
+
+The count shown is the helper's over the cached `channels.json`, not the
+shell's over its list in memory. They are held equal by the shared fixture
+(every case, through the real verb, in the J712 row), and they can differ
+in two places: a row of the cache that is not an object, which the helper
+counts among its channels and the shell's list does not hold (OBSERVED by
+the round's critic on a hand-made cache: 12 against 9; the helper's own
+parse never writes such a row), and a cache of more than 50,000 rows, which
+both the parse and the shell cap at (READ), so only a cache no parse wrote
+can differ there. The sentence differs only in its "of N channels".
+
+### Rule 15: where else (READ)
+
+- Other work on the main thread for logos: the service's map of logo
+  authorities when logos are on (`Service.qml`, `logoAuthorityHosts`),
+  which stays, as D-SINK-112's row says; and the fetch's summary line,
+  parsed three times with a host list nothing reads (D-LOGO-32, filed).
+- Other slots that decide "free" by `running` and read a collector at the
+  exit: fourteen, listed on D-HOST-26's row, unchanged. [The settle,
+  J730: 22 other slots read `running`, 13 of them in this shape; the row
+  names them all now.]
+- Other dialogs whose confirm could be taken before their message is
+  readable: the remove dialog composes its message in the same turn from
+  the row under the cursor; there is no third dialog.
+- Other doors to the setting: `omarchy bar set` and the host's settings
+  write `showLogos` with no count, unchanged (J724, on D-LOGO-28's row);
+  and with no source at all the dialog still takes `Turn on` over the empty
+  survey (D-LOGO-33, filed).
+- The two hand-kept inventories that would not have seen the new slot and
+  builder (F-GATE-54, filed; both extended by hand here).
+
+### The gate's first run, and what it found (OBSERVED)
+
+The gate was run once on the round's committed head, as the lead's brief
+gives it (a private short TMPDIR and XDG_RUNTIME_DIR, no display
+variables, nice 10 under the heavy lock), and was red on one test of
+3,700: tests/test_harness_shell_model.py's
+`test_every_member_a_staged_tree_lacks_is_asked_for_first`. The dev
+harness's shell.qml runs over whatever tree a scenario stages, and its
+new readout called `Model.logoConsentReady` without asking for it, so a
+`--baseline` run over any older tree would have thrown in every state
+read (F-HARNESS-19's defect, by the same road). The lane's targeted
+runs had not included that file: a targeted run is not the gate.
+Fixed as above (the readout asks first; `consent_wait` has its null
+branch; the pin holds both), and observed at the sink by the
+`--baseline df8864be` live run. Every other step of that first run was
+green: node 4,727 checks, and 4,727 without the own-write echo; the QML
+spec 124; the harness predicates 925; the a11y fidelity guard 35. The
+gate's run on the final head is in the lane's return.
+
+### What is UNVERIFIED
+
+- The dialog on a display: its key path and its selection are held by the
+  compiled-guide rows in node, and the live scenario drives the guide's own
+  handlers through the harness's `sourcesKey` verb, which sends no key.
+  Nobody has pressed `g`, Tab and Enter on the production PanelWindow.
+- What a screen reader SAYS when the dialog's name changes under it, from
+  counting to the count: the probe walks the tree and observes no events.
+  The name on the bus at each moment is observed.
+- The window the slot's flag is for (J709): READ from F-RWD-23's record,
+  not seen in the spike.
+- SIGTERM ending the real helper in the middle of a survey: the spike saw
+  `signal(15)` end `sleep`, and the harness holds what the service does
+  when the exit comes or never comes; the helper itself was not signalled
+  mid-run.
+- The timings are one machine's, two cores, under gdb at nice 10; they are
+  sizes, not budgets, and no gate check holds them (J717).
+
+## The review of D-LOGO-28, settled (2026-12-24)
+
+Two lenses reviewed the build at cd975c42: one read what the dialog does
+(L1-1 to L1-3), the other the tests and the records (L2-1 to L2-9). The
+lead's calls on them are J725 to J734, taken under the owner's standing
+authority of 2026-11-09, and this section is the lane that did them (its
+own calls are J735 and J736; J737 was not taken). Every count here is
+OBSERVED by that lane on 2026-12-24 unless it says READ; the evidence
+files it names are kept beside the round's calls, in the lead's
+`workflow-scripts/dlogo28/settle/evidence/` (mode 0700, files 0600),
+outside /tmp. The section above is the build's record and is left as it
+was written; where this one corrects it, it says so.
+
+### What each finding changed
+
+| Finding | Call | What was wrong | What changed |
+|---|---|---|---|
+| L1-1 (P3) | J725, J735 | `startLogoSurvey` answered the empty survey whenever the active cache folder was empty. That is also true before the saved state has loaded, while the cache layout migrates and while the stored pointer names a source kept for repair, and `Turn on` was taken in all three: the setting written for a source whose list was never counted | `Model.logoConsentGround(stateLoaded, cacheReady, state)` reads which of four states holds from the base properties, never from the folder's name: `source`, `none`, `repair`, `not_ready`. The ask (`Model.logoConsentUnasked`) answers the empty survey only for `none`; `repair` is `failed` as `no_cache` (J704's sentence); `not_ready` is `failed` with its own code and the guide's `Not ready yet` words. The confirm asks the same ground (`Model.logoConsentConfirmable`) and is refused in the last two whatever the consent holds. In the no-write mode a `not_ready` failure closes the dialog with that mode's refusal, as J704's `no_cache` does (J735): a start over a state file that does not parse never loads the state, and its sentence is the one key-scenario's B12 has always read |
+| L1-2, L2-2 (P4) | J726 | The give-up at the bound cleared `logoSurveyInFlight` while the helper it had just signalled still owed its exit. An ask made once the Process read as not running started a second helper, and the first one's exit, arriving then, was read as the second's answer: after a source switch, the old source's count shown and taken for the new one | A give-up that signals a running helper keeps the flag and sets `logoSurveyExitOwed`. That exit is read as nothing in every part (no answer, no survey started on a folder change), and an ask made meanwhile waits for it as for any survey in flight. The flag is cleared at a give-up only when the Process already reads as not running |
+| L1-3 (P4) | J727 | J711's "a `Turn on` chosen while it was counting is not a yes to the count just drawn" holds for Enter and not for the pointer: the host's dialog confirms on a click whatever the selection is | Filed as D-LOGO-34, open; no timer built. docs/UX.md, D-LOGO-28's row and the comment at `logoConsentTurn` say the reset covers the keyboard only |
+| L2-1 | J728 | D-LOGO-33's row named Y4 as a no-source confirm (it has a source) and called the confirm "OBSERVED in node" where no row called it | The row is corrected; a node row confirms with no source and reads `on` and one write |
+| L2-3 (a), (b), (d) | J729 | One-decision mutants of the confirm's refused write, of the folder the give-up answers for and of the reply's byte count in its two-byte and surrogate branches survived all 48 checks | Four rows: the service's refused write, the guide's sentence for it, the give-up after a switch, and the byte count at 65,536 and 65,537 for U+00E9, U+1F4FA and U+20AC |
+| L2-4 | J730 | D-HOST-26's row named fourteen other slots; there are 22 | The row names all 22, in four groups (below) |
+| L2-5 | J731 | The build's caged runs and timings rested on its records' words: the transcripts went with its scratch | Taken again on the settled code and kept (below) |
+| L2-6 | J732 | ARCHITECTURE rule (2) said a failure leaves one journal line; the slot's stderr collector prints a second | The rule names both, and a row hands the slot a stderr line holding a credentialed URL and reads the journal |
+| L2-8 | J732 | `consent_wait`'s bound was 200 reads, written down as "at most 20 s" | A wall deadline; and F-HARNESS-175, found on the way: its closed-dialog branch asked for a `confirmKind` no real guide reads |
+| L2-9 | J732 | The probe host's `logoReply` literal was called the helper's reply "byte for byte" and nothing held it; what the I8 counting model and the guide stand-in cannot see was unsaid | A node row runs the real verb over the cache the literal's comment describes and compares; both comments say their limits |
+| L2-7 | J733 | Three of the branch's commits (1705d68a, 032ef845, a0f32efb) are red on tests/test_harness_shell_model.py | The history stays; the lead names them in the merge commit, and merges with a merge commit. The settle's own red commits are named with them: 37447b93 and 788f774a, red on the caged scenario's B12 (J736, below), and 133c9145 to 8a804b6e, red on one test of tests/test_harness_shader_seed.py (under the mutants, below) |
+| the reviewer's unchecked FileView case | J734 | After a folder change under the open dialog the ask is made only when a channel list loads or fails to load, so a list that never reports left the dialog counting with no bound | The bound is armed at the folder change: a wanted consent is never pending without a running bound |
+| seen in passing by L1 | J734 | The survey counts host spellings | Filed as D-LOGO-35, open, pre-existing; observed with both mirrors (below) |
+| found by this lane's own first run for J731 | J736 | The lane's first code for J725 answered `failed` inside the guide's own ask, and the guide closed the dialog from the change handler that found it: inside the update of its `mode` binding, where Qt drops the change. The dialog stayed up reading as counting. The node rows read it as closed, because the guide stand-in read its bindings live (F-HARNESS-176) | The close is made in a turn of its own (a zero-interval Timer in Guide.qml); the stand-in holds its bindings and refuses a nested update as Qt does; key-scenario's B12 counts the engine's warning (below) |
+
+### The four states (J725), as the harness reads them
+
+The states are reached through tests/service-harness.js as the reviewer
+reached them: the ask made in the harness's `beforeLoad` hook (the state
+not yet loaded); a state at `cacheLayout: 1` with the cache job held
+(`cacheHang`); and a stored pointer at a source kept for repair (key
+`abcdef12`, address `http://239.255.0.2./list.m3u`, D-SRC-78). On cd975c42
+each read `consent ready`, the "nobody" sentence, and `confirm -> on` with
+the setting written. On the settled tree: before the load, `failed` as
+`not_ready`, no helper, `Turn on` answers `wait` with nothing written, and
+once the state has loaded the same ask starts the helper for the source
+that was there all along; while the layout migrates, the same, and the
+helper starts when the layout is ready; over the repair pointer, `failed`
+as `no_cache` with `No channel list to count yet`, no helper. Through
+Guide.qml's own handlers, compiled from its text: `g` before the load opens
+the dialog, and the guide's next turn closes it with `Not ready yet` and
+tells the service nobody is waiting (J736, below: not in the opening turn).
+
+The sentences the review named as saying more than the tree did were
+read again against the settled tree. J704's record ("an answer the helper
+could not give never reads as nobody") and the README's "while the source
+you are using has no channel list to count yet, or the count cannot be
+made, logos stay off" hold now as they were written, and are unchanged.
+D-LOGO-33's row and docs/ARCHITECTURE.md's rule (6) are corrected, and
+docs/RULING-LOGOS.md's bracket has a dated correction beside it.
+
+One thing stays, on D-LOGO-33's row: an empty survey answered with no
+source selected stays ready while another program's write of the state
+file names a source kept for repair. The folder is "" before and after, so
+nothing asks again; the confirm is refused, and the dialog keeps its old
+sentence until the next ask or `Cancel`. Held by a row; not observed on a
+display.
+
+### The close in a turn of its own (J736, F-HARNESS-176)
+
+J731's first caged run was of 37447b93, this lane's first code for the
+calls above, and it was RED: `key-scenario: 148 passed, 1 failed`, the one
+being B12, with `gave up waiting 20s for the logo consent's count
+(confirmKind:logos ready:false)` above it and `says:other` in its readout
+(`key-live-37447b93-B12-red.out`). That run's shell log holds one line of
+the kind in 698 s: `QML Guide ... Binding loop detected for property
+"mode"` (`key-live-37447b93-binding-loop.txt`).
+
+What happened, READ against that line. B12's start never loads its state,
+so J725 answers `failed` without a helper, inside `requestLogoSurvey()`.
+The guide calls that from `onLogoConsentOpenChanged`, which runs inside the
+update of its `mode` binding (the `g` that set the mode to `confirmLogos`).
+The answer's change handler, `logoConsentTurn`, then set the mode back to
+`sources`, and Qt refuses to update a binding that is inside its own
+update: the mode stayed `confirmLogos`. The sentence had been drawn and
+was gone after its 3 s; the dialog stayed up reading as counting, `Turn
+on` answered "wait", and logos stayed off, until Cancel. On cd975c42 no
+path answered `failed` in the opening turn (its failures came from the
+helper's exit, and its empty survey closes nothing), so this was the
+settle's own defect, on a commit that was never merged.
+
+The node rows for the same state had passed, with a dialog that "opens and
+closes in that turn": `makeGuide` stood in for the guide's bindings with
+getters read live, so a mode set inside the mode's own update took effect
+there. That is a test double more forgiving than the real thing (rule 10),
+filed as F-HARNESS-176 and fixed: the stand-in holds `mode`,
+`logoConsentOpen`, `logoConsent` and `logoConsentDir`, updates each by
+notification, refuses and records an update asked of a binding inside its
+own update, and fires the guide's Timer only when a row's `tick()` gives it
+its turn.
+
+The fix is the guide's: `logoConsentTurn` puts the selection back on
+`Cancel` as before and, for an answer with no count, arms
+`logoConsentCloser`, a zero-interval Timer; `logoConsentClose`, its turn,
+asks again from the start and closes the dialog with the sentence. So a
+dialog cancelled before that turn is left alone and nothing is said, and
+one that a landing channel list has put back to counting stays up.
+
+Red first (rules 10 and 11). The final block with the stricter stand-in,
+over the fixed tree with only Guide.qml taken from 37447b93: **74 checks,
+7 failures** (`j736-block-red-on-37447b93-guide.txt`) -- the two rows of
+the fail-closed grounds, which read `mode` refused and the dialog still
+up, as the cage did; the three rows of a failed helper run and of J734's
+bound, which read the service's `none` refused inside the guide's
+`logoConsent` update; and J736's two own rows. Over the fixed tree: 0. Six
+one-decision mutants of the closer are in the table below, all red.
+
+By that same stand-in the BUILD's close after a failed helper run
+(cd975c42) was made inside the update of the guide's `logoConsent` binding
+too, and the block's last row is red on cd975c42 for it. That refusal is
+read from the stand-in and was not observed in an engine: the caged
+scenario drives no failed helper run, and the 37447b93 run's log holds the
+one line for `mode` and no other. By READING it left the guide holding the
+`failed` answer of a closed dialog until the next ask replaced it.
+
+Siblings, searched by shape (rule 15): every `on...Changed` handler in
+Guide.qml that can set the guide's state. `logoConsentAsk`'s own close,
+for a service that cannot be asked, is made from `onServiceChanged`, which
+is no binding's update; from `onLogoConsentOpenChanged` it is reachable
+only if the dialog opens beside such a service, and `toggleLogos` refuses
+to open it there in the same turn (READ; left as it is). `onDetailChanged`
+closes the programme panel from the `detail` binding's own handler: the
+nested update Qt would refuse there writes the value the binding already
+holds (READ, not observed, not changed, no row filed). `fieldFocused` sets
+the form's focus from a focus handler; the two live runs, which drive the
+form, logged no line for it (the 37447b93 run's log holds the one line for
+`mode`, the 761e8f49 run's none).
+
+### The give-up and the owed exit (J726)
+
+The reviewers' two sequences are rows. G1: an ask, the bound at 30 s (the
+helper signalled, `failed` in that turn), the Process then reading as not
+running with its exit still owed, a second ask, and only then the first
+helper's exit carrying a whole reply at exit 0. On cd975c42 the second ask
+started a second helper and the old reply was shown as its answer and
+taken by `Turn on`. On the settled tree the second ask starts nothing and
+reads `pending`, the owed exit is read as nothing, and the wanted survey
+starts 50 ms after it. G2 is the same with a source switch before the
+second ask: the old source's count is never shown or taken as the new
+source's. Three more rows: an owed exit starts no survey of its own after
+a folder change; the owed mark does not outlive its slot (a second bound
+that finds the Process not running frees the slot and drops the mark); and
+a helper that ignores SIGTERM keeps the slot -- every later ask starts no
+second helper, sends the signal again and ends at its own bound as
+`failed`. That last is stated, not fixed: the bound sends 15, never 9.
+
+What stays, on D-HOST-26's row: at a give-up the service can read only the
+Process's `running`. Not running is the helper that could not start, which
+sends no exit at all (the spike's measurement), and, indistinguishable
+from it, a run inside the stretch between the fall of `running` and its
+exit handler. So a bound that passes exactly in that stretch frees the
+slot one exit early. The stretch was not seen on the installed host.
+
+### The other Process slots (J730; READ by a script, no slot run)
+
+The build's sentence under "Rule 15: where else" above says "fourteen,
+listed on D-HOST-26's row". Counted again over Service.qml and its four
+code-behinds at the settled head (`j730-process-slots.txt`, a script's
+print of every `Process` block, its collectors and every `<slot>.running`
+site): 24 blocks, which are 23 slots of the service and `notifyRun`, made
+once per post by a Component. Besides `logoSurveyProc`, 22 slots read
+`running`:
+
+| Group | Slots |
+|---|---|
+| a start guarded by `running`, and a collector read at exit (13) | `playlistProc`, `epgProc`, `cacheProc`, `configShieldProc`, `clipboardProc`, `stateModeProc`, `statePrivateProc`, `controlProc`, `playerProc`, `relayAskProc`, `hyprClientsProc`, `hyprMonitorsProc`, `sourceProbeProc` (through `probing`) |
+| a start guarded by `running`, no collector read at exit (2) | `failedProc`, `logoFetchProc` (a SplitParser reads it while it runs) |
+| a collector read at exit, the start gated by a flag or made once (4) | `stateInitProc`, `hyprPeekProc`, `hyprDispatchProc`, `hyprInfoProc` |
+| neither; `running` read only by a watchdog (3) | `mkdirProc`, `whichProc`, `hyprWhichProc` |
+
+The eight the build's list left out are `clipboardProc`,
+`configShieldProc`, `stateInitProc`, `mkdirProc`, `hyprWhichProc`,
+`hyprInfoProc`, `hyprPeekProc` and `hyprDispatchProc`. The first group is
+the shape D-HOST-26 is about.
+
+### Red first, and the mutants (rules 10 and 11)
+
+The D-LOGO-28 block in tests/Model.test.js went from 48 checks to 74. The
+settled block with the settled tests/service-harness.js, pointed at
+cd975c42's code (`IPTV_MODEL`, `IPTV_SERVICE_QML`, `IPTV_GUIDE_QML` and
+`IPTV_HELPER` at a `git archive` of it): **74 checks, 29 failures**
+(`block-74-red-on-cd975c42.txt`). Of the 29, four are J736's (its two own
+rows and the two older rows of a failed helper run, which now read the
+closer's turn). Of the other 25, 22 are red for the decision
+their name gives: the four model rows and the six service and guide rows of
+J725 (ten), the five new rows of J726 and three older rows whose printed
+slot state now holds the owed mark, and J734's two new rows with two
+older rows that a switch now reads differently. The other three -- J728's row
+and J729's two service rows -- are red there only because they also print
+a state another call added; what holds each of them is its mutant, below,
+as it is for the four rows that are green on cd975c42 by design (the byte
+count, the journal row, the guide's sentence for a refused write, and the
+probe host's literal). On the settled tree: 74 checks, 0 failures; the
+whole file, 4753 checks, 0 failures.
+
+One-decision mutants of the settled code, each run against the block from
+a scratch copy of the tree (`settle-mutants.txt`): 39 in all, 37 red. The
+nine the review named are among them: N1, T6, G21, T14, Mo20, Mo22 and
+Mo24, which survived the build's 48 checks, are red now; T7 and G22
+survive, as below.
+
+| Mutant | Call | One decision broken | Red rows of 74 |
+|---|---|---|---|
+| S1 | J725 | the ask answers the empty survey wherever no helper is asked | 7 |
+| S2 | J725 | the confirm does not ask the ground | 4 |
+| M1 | J725 | the ground ignores the loaded flag | 1 |
+| M2 | J725 | the ground ignores the cache layout's flag | 1 |
+| M3 | J725 | a repair pointer reads as no source | 5 |
+| M4 | J725 | a repair pointer is answered as not ready | 4 |
+| M5 | J725 | the empty survey is answered for `none` even with a folder | 1 |
+| M6 | J725 | outside `source` and `none` the confirm falls through to a ready count | 5 |
+| N1 | J728 | the confirm refuses with no source (the review's mutant) | 3 |
+| M8 | J735 | a `not_ready` failure ignores the no-write mode | 2 |
+| M9 | J725 | `not_ready` closes with the generic sentence | 5 |
+| M10 | J725 | on `source` the confirm takes a count with no folder | 1 |
+| S3 | J726 | the give-up frees the slot whatever was signalled | 9 |
+| S4 | J726 | the owed mark is never set | 9 |
+| S5 | J726 | an owed exit is read as an answer | 3 |
+| S6 | J726 | an owed exit starts a survey after a folder change | 1 |
+| S7 | J726 | the bound's Timer says nothing was signalled | 9 |
+| S8 | J726 | a give-up on a helper not running keeps the slot | 2 |
+| S9 | J726 | a give-up on a helper not running keeps the owed mark | 1 |
+| S14 | J726 | the exit handler does not clear the owed mark | 6 |
+| S15 | J726 | the bound's Timer says a helper was signalled, always | 2 |
+| S10 | J734 | a folder change under the dialog arms no bound | 4 |
+| S11 | J734 | a folder change under the dialog leaves the old answer | 6 |
+| T6 | J729 | the confirm ignores the setter's answer (the review's) | 2 |
+| G21 | J729 | the guide says logos are on for every outcome (the review's) | 1 |
+| T14 | J729 | the give-up answers for the folder the survey started for (the review's) | 3 |
+| Mo20 | J729 | a surrogate half counts three bytes (the review's) | 1 |
+| Mo22 | J729 | a surrogate half counts one byte (the review's) | 1 |
+| Mo24 | J729 | a two-byte character counts one (the review's) | 1 |
+| S13 | J732 | the slot's stderr line is printed unredacted | 1 |
+| T7 | J729 | an exit after a cancel leaves the bound's Timer alone (the review's) | 0, survives |
+| G22 | J729 | `confirmLogos` answers `wait` with no service (the review's) | 0, survives |
+| L1 | J732 | the probe host's `logoReply` literal, one digit altered | 1 |
+| G-a | J736 | the change handler closes the dialog itself (the guide as it was) | 7 |
+| G-b | J736 | the closer's turn does not ask again for a failure | 1 |
+| G-c | J736 | the closer's turn does not ask whether the dialog is open | 1 |
+| G-d | J736 | the Timer's turn does nothing | 5 |
+| G-e | J736 | the change handler never arms the Timer | 6 |
+| G-f | J736 | the change handler arms the Timer at every answer | 1 |
+
+The two lines the reviewer read as lines no path reaches were left as they
+are (J729): neither could be shown unreachable. `confirmLogos`' no-service
+answer is reached by the dev harness's own `sourcesKey confirm`, which
+calls the handler whatever the mode and whatever the service's state; in
+the guide's own key path READING finds no way to it (J718's guard, and the
+close when the service is replaced). The `logoSurveyWatchdog.stop()` in the
+exit handler's not-wanted branch is reached at every exit that follows a
+cancel; it stops a timer that READING shows is already stopped (the bound
+is armed at three sites, each behind `logoConsentWanted`, and the one
+place that flag falls stops it), so its mutant survives as an equivalent.
+
+`consent_wait` (F-HARNESS-175, J732), driven by scripts/qa-lib-test.sh over
+a stubbed `ipc`, five states. Three return and are run with no real wait;
+the two that give up are asked for a bound of one second with a real half
+second between reads, and their read count is printed as `by-time` when
+it is four or fewer. The settled function reads `rc:0 reads:3`, `rc:0
+reads:1`, `rc:0 reads:1`, `rc:1 reads:by-time gave-up`, `rc:1
+reads:by-time gave-up`, in 2.2 s; cd975c42's reads `rc:0 reads:3`, `rc:1
+reads:200 gave-up`, `rc:0 reads:1`, `rc:1 reads:10 gave-up`, `rc:1
+reads:10 gave-up`, in 26.5 s; and the settled function with its bound made
+six times too long reads 10 and 11 at the two give-ups
+(`consent-wait-red-on-cd975c42.txt`).
+scripts/qa-lib-test.sh whole: 926 passed, 0 failed.
+
+That is the check's second form, and the first was this lane's mistake.
+The first moved bash's own clock from its stubbed `sleep` by assigning it,
+so that no real time passed (it read `rc:1 reads:3 gave-up` at a 20 s
+bound, and cd975c42's `reads:200`). tests/test_harness_shader_seed.py
+refuses, in every script under scripts/, an assignment to a name bash
+owns, and the lane had run that module at no commit: its per-commit list
+was the tests of the files it touched and tests/test_harness_shell_model.py.
+The lane's first whole gate run, on 8a804b6e, was red on that one test and
+on nothing else (`gate-g122-red-8a804b6e.txt`: 3,700 python tests, 1
+failure; node 4,753 checks, the QML spec 124 and the harness predicates
+926 all passing). So the lane's five commits from 133c9145 to 8a804b6e are
+red on that test, and are named to the lead for the merge commit beside
+J733's three. The scenario's own `consent_wait` reads the clock and never
+sets it, and is unchanged since 761e8f49.
+
+### The evidence, taken again and kept (J731)
+
+All four runs are of 761e8f49, the settle's code commit after J736;
+the commits after it change records, one floor and the form of one check
+in scripts/qa-lib-test.sh (above), which none of the four runs executes.
+(The same four were
+first run on 37447b93: its live run is the red one above, and its run
+without the wait is kept as `key-nowait-37447b93.out`.) Each ran at nice
+10 under the heavy lock, one at a time, with DISPLAY, WAYLAND_DISPLAY,
+WAYLAND_SOCKET,
+the Hyprland signature and QT_QPA_PLATFORMTHEME unset and a private short
+TMPDIR and XDG_RUNTIME_DIR; the two scenario runs and the probe on
+`scripts/dev-harness/private-bus.sh`'s bus, in a nested headless cage
+(the scenario's own; the probe's through `qa_cage_up` and `qa_cage_down`),
+`OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1` for the scenario. No window, key,
+pointer or notification reached the desk, and no player was started.
+
+| Run | Result | Kept as |
+|---|---|---|
+| `scripts/dev-harness/key-scenario.sh live` | `key-scenario: 149 passed, 0 failed`, 679.4 s; B12 reads `says:no-write advice:none writes:0 loops:0`; that run's shell log holds 0 `Binding loop` lines (the 37447b93 run's held one) | `key-live-761e8f49.out`, `key-live-761e8f49-binding-loops.txt` |
+| the same, with `consent_wait` cut to `return 0` in the archive copy (`key-nowait-the-cut.txt`) | `key-scenario: 146 passed, 3 failed`, 724.3 s: L1, L2 and Y4 are red, each a `g` whose confirm is answered "wait" because the count has not arrived, and every other check passes. So the wait is held by three checks of the scenario, and is not only a guard against a race; the 37447b93 run without it read the same three | `key-nowait-761e8f49.out` |
+| `scripts/a11y-probe.sh`, whole, in its own nested cage | `491 checks, 0 failures`, `461 distinct ids`, on its empty baseline | `a11y-probe-761e8f49.txt`, `a11y-probe-761e8f49-cage.txt` |
+| the dialog's message in Qt's engine (qml under gdb, offscreen; the round's three 10,000-channel shapes) | before, the survey in the shell: best of three warm 447, 738 and 2254 ms (first 489, 762, 2283); after, a reading of the message over the helper's answer: 0.018, 0.029 and 0.009 ms. The helper's `logos --top 1`, five runs each: 711 to 753, 720 to 765 and 1192 to 1231 ms of wall time, replies of 323, 324 and 568 bytes | `v4-timing-761e8f49.txt` |
+
+The scenario's transcript names its tree as the archive copy and `761e8f49`, the branch's head when it ran. The crash journal read 7 before the four runs and after each (`j731-runs-761e8f49.txt`).
+The timings are one machine's, two cores, at nice 10 under gdb; they are sizes, as the build's were, and no gate check holds them.
+
+### The build's numbers that no kept file supports
+
+Marked here as the review asked (L2-5): these are the build lane's own
+runs, whose outputs went with its scratch. Beside each is what a kept run
+or the review counted.
+
+| The build's number | Where it stands now |
+|---|---|
+| key-scenario live 149 passed, 0 failed, three runs (two on the branch, one `--baseline df8864be`) | the build lane's unkept runs; the settled code's run is above, kept |
+| the a11y probe, 491 checks, 0 failures, 461 ids; the `consent` group's 16 and 0 with its four caged mutants; the base's `sources` group at 244 and 2 | the build lane's unkept runs; the whole probe on the settled code is above, kept. The four caged mutants and the base's run were not taken again |
+| the Qt timings (499 and 491 ms, 806 and 759, 2,727 and 2,587; 0.066, 0.047 and 0.203 ms a reading) and the helper's wall times (0.75 to 0.8 s, 1.4 to 1.5 s) | the build lane's unkept runs; the settled code's timing is above, kept. The review's lens L1 timed the message in node only, and ran no V4 probe |
+| 67 of 70 one-decision mutants red | the build lane's unkept table. The review's lens L2 ran 97 of its own against the 48-check block and the python modules: 84 red, 13 survivors, seven of them the gaps J728 and J729 closed; this lane's are above, kept |
+| the process-exit-order spike's eight cases | RESULT-2026-12-24.txt is in the tree; the review read it and did not run it, and neither did this lane |
+
+### What stays UNVERIFIED
+
+- Everything the build's list above says, unchanged: the dialog under real
+  keys on the production PanelWindow, what a screen reader says when the
+  dialog's name changes, the stretch the slot's flag is for, and SIGTERM
+  ending the real helper mid-survey.
+- D-LOGO-34's second click on a display: shown in node by the review
+  against the host dialog's two rules; no pointer was allowed in either
+  round.
+- A guide that goes away with the dialog open without `opened` going
+  false first (the reviewer's unchecked item). READ: `logoConsentWanted`
+  would stay true, and every channel list that landed would start a
+  `logos --top 1` helper until the next guide instance cancels it; no
+  wrong consent follows from it. Not tried.
+- A cache an older release's parse wrote, against the 65,536-byte reply
+  bound (J701). READ: with `--top 1` the reply holds one host and one
+  scheme, and a parse-written cache keeps a logo only when it is http or
+  https and at most 2,048 characters; an older release's parse was not
+  read and no such cache was tried.
+- The stale empty survey over a repair pointer, and J734's bound after a
+  switch, on a display: both are rows in node.
+- J736's closer after a FAILED HELPER RUN in an engine: the cage observed
+  it for the answer given in the opening turn (B12) and drives no failed
+  run. And the refusal the stricter stand-in reads in the build's close
+  after such a run (the guide's `logoConsent` binding): the stand-in's
+  reading, not an engine's.
+- The stand-in's notification order where two of its bindings move in one
+  step (the service's answer, then its folder) is the stand-in's own; Qt's
+  was not measured.
+- That the survey's number is never LOWER than the hosts contacted
+  (D-LOGO-35): READ, not counted.

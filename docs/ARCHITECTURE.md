@@ -3341,6 +3341,112 @@ which needs the dev harness and is UNVERIFIED. A transient the lane
 recorded rather than hid: between a switch and the new playlist loading, a
 fetch still running for the OLD directory flushes names tagged for it, blank
 in every slot but counted by `ipc status`.
+**The consent's count (D-LOGO-28, 2026-12-24; the lead's calls J700 to J724,
+and J725 to J735 from the settle of its review, under the owner's standing
+authority of 2026-11-09).** The number the logo
+consent dialog shows is not computed in the shell. Until this round the
+dialog's message ran `Model.logoSurvey` over every channel at each
+evaluation, the source validator included, on the main thread (about half a
+second at 10,000 logos, seconds over long distinct hosts; docs/QA-RESULTS.md,
+"D-LOGO-28: the consent count off the main thread (2026-12-24)"). Now
+`Service.requestLogoSurvey`, which the guide calls when the dialog opens,
+runs the helper's `logos --top 1` for the active source's cache folder in
+a slot of its own, `logoSurveyProc`, through `Service.runHelper`
+(`Model.logoSurveyArgv`; the folder travels in the environment like every
+private value). The answer is a consent object the service holds,
+`{ state, dir, survey, code, part }`: `none` while nobody asks, `pending`
+from the turn of the ask, `ready` with the counts and the ONE busiest host,
+or `failed` with a code. Seven rules, each held by a node check that is red
+without it:
+(1) the tag is the folder the survey was STARTED for, never the one current
+when the reply lands (the logo set's rule above), and
+`Model.logoConsentReady` compares it with the current folder at every
+reading -- in the guide's message and in `Service.confirmLogoConsent`,
+which is the only way the dialog writes the setting (`setShowLogos` is
+unchanged, and asks nothing);
+(2) a reply is read as a survey only at exit 0, and `no_cache` or the
+stub's `helper_damaged` only at exit 1; any other pair, a reply over
+`Model.LOGO_SURVEY_REPLY_MAX` (65,536 bytes, refused before it is parsed),
+counts that do not agree with each other, and a busiest host that
+`logoAuthorityHost` does not read back as itself are all `failed`
+(`Model.logoConsentFromReply`), and a failure leaves two journal lines at
+most: the helper's own stderr, when it wrote any, printed by the slot's
+collector through `Model.redactUrls`, and the service's line of fixed
+words, the code and the exit number (J732; until the settle this said
+"the one journal line");
+(3) one helper at a time: an ask while a survey is in flight stops it
+(SIGTERM, sent only while the Process runs), leaves its reply unread and
+starts the wanted one from a 50 ms Timer after its exit, never from inside
+the exit handler; a channel list that lands (`applyChannels`) and a source
+switch under the open dialog are such asks;
+(4) "in flight" is a flag the service owns (`logoSurveyInFlight`), set
+where `runHelper` is called and cleared only at the top of the exit handler
+and, in the give-up path, only where the Process already reads as not
+running, because the Process's own `running` is recorded as falling before
+the exit handler runs (F-RWD-23; not seen on the installed host,
+D-HOST-26). A command that could not start gives a fall of `running` and
+no exit (measured), so that give-up is what frees the slot; it cannot tell
+such a run from one whose `running` fell a moment before its exit handler,
+so a bound that passes exactly in that stretch frees the slot one exit
+early -- the residual J726 states, on D-HOST-26's row;
+(5) the bound is `Model.LOGO_SURVEY_WATCHDOG_MS`, 30 s, per ASK: every ask
+arms all of it, and so does a change of the cache folder under the open
+dialog (J734), so a wanted consent is never pending without a running
+bound -- a list that neither loads nor fails ends as `failed` after 30 s.
+At the bound the service answers `failed` in that turn, for the folder
+that is current. A helper still running then is sent SIGTERM and KEEPS the
+slot (`logoSurveyExitOwed`, J726): its exit, whenever it comes, is read as
+nothing; an ask made meanwhile waits for that exit as it waits for any
+survey in flight, so no second helper starts beside it, and the wanted
+survey starts from the 50 ms Timer after it. The bound sends 15 and never
+9, so a helper that ignores SIGTERM keeps the slot until the shell
+restarts and every later ask ends at its own bound as `failed`: stated,
+not fixed. [Until the settle this said "the late exit left unread" and no
+more: the give-up cleared the flag, so an ask inside the stretch before
+that exit started a second helper, and the first one's exit was read as
+the second's answer.];
+(6) an ask stands on one of four grounds, and `Model.logoConsentGround`
+says which, from the loaded flag, the cache layout's flag and the stored
+state, never from the cache folder's name, which is empty on three of them
+(J725): `source`, a usable source is selected, the one ground the helper
+is asked on; `none`, the state is loaded, the layout is ready and NO source
+is selected at all, where the answer is the empty survey at once, without
+the helper, and `Turn on` is taken (D-LOGO-33, open); `repair`, the stored
+pointer names a source kept for repair, which is J704's case -- `failed`
+as `no_cache`, with its sentence; and `not_ready`, the state not yet
+loaded or the cache layout still migrating, `failed` with its own code and
+the guide's "Not ready yet" words (the no-write refusal while the state
+file's writes are refused, J735). `startLogoSurvey` and
+`confirmLogoConsent` both ask it (`Model.logoConsentUnasked`,
+`Model.logoConsentConfirmable`), so a confirm is refused in the last two
+whatever the consent object holds, a stale empty survey included. [Until
+the settle the empty survey answered every empty folder, and `Turn on` was
+taken before the state had loaded, while the layout migrated and over a
+repair pointer.];
+(7) the guide closes the dialog for an asking that ended with no count in
+a turn of its own, never inside the change handler that found the answer
+(J736): the handler arms `logoConsentCloser`, a zero-interval Timer in
+`Guide.qml`, and its turn (`logoConsentClose`) asks again from the start,
+so a dialog cancelled in between is left alone and one a new ask has put
+back to counting stays up. On the three grounds no helper is asked on, the
+answer is in before the dialog's opening turn is over, inside the update
+of the guide's `mode` binding, and Qt refuses to update a binding that is
+updating ("Binding loop detected for property"): a mode set from that
+handler was dropped, and the dialog stayed up reading as counting, `Turn
+on` answered "wait", until Cancel. [Observed at the settle, on its own
+first code (37447b93), in the caged key-scenario's B12, which now counts
+that warning in the shell's log. The node rows had read a dialog that
+closed, because the guide stand-in read its bindings live; it holds them
+and refuses a nested update as Qt does now (F-HARNESS-176). By that
+stand-in the build's close after a failed helper run was made inside the
+update of the guide's `logoConsent` binding too, and the service's `none`
+that followed was refused; that one is read from the stand-in, not
+observed in an engine, and left no state a later ask did not replace.]
+`--top N` cuts the reply's host list and scheme map to the N busiest and
+leaves every count whole, so the shell collects a few hundred bytes where
+the full survey of 10,000 distinct hosts is hundreds of kilobytes to
+megabytes. `Model.logoSurvey` and `Service.logoSurvey()` stay, as the
+shared fixture's JavaScript mirror and for a guide of an older build.
 **The gate observes both sinks (harness lane, lane commit e3ffdab).**
 `scripts/dev-harness/logo-scenario.sh check-tree` runs the shipping helper
 as a subprocess over a loopback https provider and the row slot's `Image`
@@ -5423,6 +5529,20 @@ The model, `Model.mjs` and `model/*.mjs` (ES modules since D-REL-5,
   three agree. **[2026-11-25, D-REL-16: and two more, its build stamp var
   and its row in `BUILD_FILES` (below); the build stamp guard is red until
   both are there.]**
+- **A new public name** (2026-12-24, D-DOC-52; the lead's call J720 under
+  the owner's standing authority of 2026-11-09). A name QML or a test reads
+  as `Model.X` is declared in its part, and then added BY HAND to that
+  part's `export { ... } from "./model/<part>.mjs"` block in `Model.mjs`.
+  `node scripts/split-model.mjs --relink` then writes the part's own
+  generated export line and the imports of every part that names it, and
+  `--check` judges the tree. The script takes the public names FROM those
+  blocks (READ: `publicNames` is the aggregator's re-exports) and adds none
+  itself, so a name left out of its block stays private to the model: QML
+  that reads it is refused by `scripts/check-model-members.py`, and a node
+  test reads `undefined`. A name used only across parts needs no block
+  entry; `--relink` alone links it. CLAUDE.md said this section held the
+  step for a new public name from D-REL-5 on, and until this entry it held
+  only the step for a new part.
 - Pure functions, `var`/`function` declarations at the top level, no
   Quickshell or Qt globals (`Qt.md5` etc. are not available in node).
 - **Init locality.** A top-level initializer reads only declarations of its

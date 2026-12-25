@@ -973,6 +973,13 @@ function logoFetchArgv(helperPath, cacheDir) {
   return helperArgv(helperPath, ["logos", "--fetch", "--cache-dir", str(cacheDir)])
 }
 
+// D-LOGO-28. The survey the consent dialog shows: the same verb
+// with no `--fetch`, so it reads the cache and contacts nothing, and `--top`
+// so the reply lists only the busiest host (the counts stay whole).
+function logoSurveyArgv(helperPath, cacheDir) {
+  return helperArgv(helperPath, ["logos", "--top", "1", "--cache-dir", str(cacheDir)])
+}
+
 // ---- M3-02: audio and subtitle tracks
 //
 // `player tracks` lists; with a selection it selects FIRST and then lists,
@@ -1231,7 +1238,7 @@ export {
   HELPER_ARGS_ENV, HELPER_ARGS_FLAG, HELPER_PRIVATE_VALUE,
   HELPER_PRIVATE_LIST, HELPER_PRIVATE_ATTACHED, helperSpawn, cacheRunArgv,
   playlistFetchArgv, fetchStateDir, playlistProbeArgv, epgFetchArgv,
-  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv,
+  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv, logoSurveyArgv,
   playerTracksArgv, trackChoice, parseTracks, LANG_NAMES, trackLanguage,
   trackLabel, trackDetail, trackRows, trackCursorHome, moveTrackCursor,
   TRACKS_RECOVERY_MAX, shouldRefreshTracks, trackPanelMessage,

@@ -1371,6 +1371,43 @@ wait_for() {
   echo "   gave up waiting ${secs}s for '$want' from: $*"
   return 1
 }
+# D-LOGO-28 (2026-12-24, J714). The logo consent's dialog opens at once and
+# its count arrives from a helper run, so a confirm sent straight after `g`
+# is answered "wait" and turns nothing on. Wait, bounded, until the guide
+# reads a count for the list that is current (state's logoConsentReady) or
+# the dialog is no longer up (it closes itself when no count can be given,
+# and it never opens beside a service that cannot be asked). A state that
+# cannot be read is neither, and is waited out. It SAYS it gave up.
+# Over a staged tree from before D-LOGO-28 (`--baseline <ref>`) the readout
+# is null: that tree's dialog holds its count as it opens, so the wait is
+# the 0.3 s its scenario made.
+# F-HARNESS-175 (J732): "no longer up" is confirmKind reading anything but
+# `logos`. The guide's confirmKind is `logos` while this dialog is up and
+# `remove` at every other time -- never "", which is what this asked for
+# until the settle, so the branch could not fire on a real guide and a
+# dialog that had closed itself was waited out to the bound. No run had
+# met it: where no count could be given the dialog used to stay up as
+# ready with zeros.
+# The bound is wall time (J732): it gives up once `secs` seconds have
+# passed by bash's SECONDS, which counts whole seconds, so up to one second
+# and one more read past it, however long each read of the state takes.
+# Until the settle it counted `secs * 10` reads, each a state query and two
+# python starts on top of its 0.1 s, and a nominal 20 s was about 36.
+consent_wait() {
+  local secs=${1:-20} s r k
+  local deadline=$((SECONDS + secs))
+  while (( SECONDS < deadline )); do
+    s=$(ipc state)
+    r=$(qa_json_field "d['guide']['logoConsentReady']" "$s")
+    [[ $r == true ]] && return 0
+    if [[ $r == NULL ]]; then sleep 0.3; return 0; fi
+    k=$(qa_json_field "d['guide']['confirmKind']" "$s")
+    [[ $r == false && $k != logos && $k != NOSTATE && $k != NOFIELD ]] && return 0
+    sleep 0.1
+  done
+  echo "   gave up waiting ${secs}s for the logo consent's count (confirmKind:$(qa_json_field "d['guide']['confirmKind']" "$s") ready:$(qa_json_field "d['guide']['logoConsentReady']" "$s"))"
+  return 1
+}
 wait_gone() {
   local p=$1 secs=$2 i
   for ((i = 0; i < secs * 10; i++)); do [[ ! -e $p ]] && return 0; sleep 0.1; done
@@ -2127,7 +2164,7 @@ shell_arm() {
   log_mark
   ipc open '{}' >/dev/null; sleep 0.5
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  ipc sourcesKey g >/dev/null; sleep 0.3
+  ipc sourcesKey g >/dev/null; consent_wait || true
   ipc sourcesKey confirm >/dev/null
   wait_for 1 10 log_since 'updateEntryInline' >/dev/null || true
   wait_for yes 5 stored_has showLogos >/dev/null || true
@@ -2191,7 +2228,7 @@ shell_arm() {
   log_mark
   ipc open '{}' >/dev/null; sleep 0.5
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  ipc sourcesKey g >/dev/null; sleep 0.3
+  ipc sourcesKey g >/dev/null; consent_wait || true
   ipc sourcesKey confirm >/dev/null
   wait_for 1 10 log_since 'updateEntryInline io' >/dev/null || true
   wait_for yes 5 stored_has showLogos >/dev/null || true
@@ -2770,7 +2807,7 @@ open(sys.argv[2], "w").write(json.dumps(out, indent=2) + "\n")' "$R_FX" "$STATE"
   # value from the CLI between the two, stayed green. ON needs the count
   # confirmed (the guide's own `g` then `confirm`), OFF does not.
   log_mark
-  ipc sourcesKey g >/dev/null; sleep 0.3; ipc sourcesKey confirm >/dev/null
+  ipc sourcesKey g >/dev/null; consent_wait || true; ipc sourcesKey confirm >/dev/null
   wait_for true 10 logos >/dev/null || true
   sleep 0.5
   on1="$(logos)/$(log_since 'updateEntryInline io')"
@@ -3176,12 +3213,30 @@ PYSEED
      "kind:$(qa_json_field "d['guide']['emptyKind']" "$gs") form:$(qa_json_field "d['guide']['firstRunForm']" "$gs") editable:$(qa_json_field "d['editable']" "$(ipc editable)") shown:$(qa_json_field "d['guide']['emptyShown']" "$gs") title:$([[ $(qa_json_field "d['guide']['emptyTitle']" "$gs") == "$want_title" ]] && echo notice || echo other) prose:$([[ $(qa_json_field "d['guide']['emptyProse']" "$gs") == "$want_body" ]] && echo notice || echo other) sent:$(grep -aF -c -- "$want_body" "$NOTIFY_LOG")" \
      "kind:stateUnreadable form:false editable:0 shown:true title:notice prose:notice sent:1"
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  ipc sourcesKey g >/dev/null; sleep 0.3
-  ipc sourcesKey confirm >/dev/null; sleep 0.5
+  # D-LOGO-28 (J704, J725, J735): in this mode the count's own outcome is
+  # the refusal. This start's state never loads, so nothing can be said of
+  # any source: the dialog closes itself, at the guide's first turn after
+  # the one it opened in, with the no-write sentence, and the confirm below
+  # is answered "wait" and says nothing more. (Where the mode begins
+  # mid-session over a count that is ready, the confirm meets the same
+  # sentence at the setter; a staged tree from before D-LOGO-28 says it
+  # there too.) Either way nothing is written. The footer is read on both
+  # sides of the confirm: the sentence is a transient, and which side it is
+  # drawn on is the tree's.
+  # J736: the answer is in before the opening turn is over, and a close
+  # made inside that turn sets the guide's mode inside the update of the
+  # mode's own binding. Qt refuses that update ("Binding loop detected"),
+  # the dialog stayed up reading as counting, and this check was red: the
+  # wait below gave up at 20 s with the sentence long gone. `loops` counts
+  # that warning in this shell's log, so the refusal is read where Qt
+  # writes it and not only by what it left on screen.
+  ipc sourcesKey g >/dev/null; consent_wait || true
   foot=$(qa_json_field "d['guide']['footer']" "$(ipc state)")
+  ipc sourcesKey confirm >/dev/null; sleep 0.5
+  foot="$foot | $(qa_json_field "d['guide']['footer']" "$(ipc state)")"
   ck "B12 in that mode the logo toggle's refusal says the no-write reason, never the persist_failed advice (omarchy bar set)" \
-     "says:$([[ $foot == *"state.json could not be read"* ]] && echo no-write || echo other) advice:$([[ $foot == *"omarchy bar set"* ]] && echo bar-set || echo none) writes:$(log_since 'updateEntryInline')" \
-     "says:no-write advice:none writes:0"
+     "says:$([[ $foot == *"state.json could not be read"* ]] && echo no-write || echo other) advice:$([[ $foot == *"omarchy bar set"* ]] && echo bar-set || echo none) writes:$(log_since 'updateEntryInline') loops:$(log_since 'Binding loop detected')" \
+     "says:no-write advice:none writes:0 loops:0"
   ipc close >/dev/null
   stop_shell
 

@@ -128,6 +128,7 @@ class PluginDirUntouchedTest(unittest.TestCase):
             ("epg", ["epg", "--url", str(self.data / "guide.xml"), "--now", EPG_NOW] + cache),
             ("epg now-only", ["epg", "--now-only", "--now", EPG_NOW] + cache),
             ("logos", ["logos"] + cache),
+            ("logos top", ["logos", "--top", "1"] + cache),
             ("failed mark", ["failed", "mark", "--id", "x", "--now", "5"] + cache),
             ("failed list", ["failed", "list"] + cache),
             ("failed clear", ["failed", "clear"] + cache),
@@ -172,7 +173,7 @@ class PluginDirUntouchedTest(unittest.TestCase):
         wrong = dict((name, code) for name, code in statuses.items() if code == 2)
         self.assertEqual(wrong, {})
         for name in ("version", "state init", "state private", "state mode", "source add",
-                     "playlist", "epg", "epg now-only", "logos", "state show"):
+                     "playlist", "epg", "epg now-only", "logos", "logos top", "state show"):
             self.assertEqual(statuses[name], 0, name)
 
     def test_folders_named_on_the_command_line(self):

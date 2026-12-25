@@ -277,6 +277,19 @@ def cmd_logos(args: argparse.Namespace) -> int:
         emit(error_payload("logos", error, action="fetch" if args.fetch else "survey"))
         return EXIT_ERROR
     survey = logo_survey(channels)
+    # D-LOGO-28: `--top N` lists at most N hosts and counts at most N
+    # schemes, the busiest first (a tie by code point, as the hosts are
+    # ordered), in every reply of this verb; hostCount, wouldContact and the
+    # other counts stay the whole survey's. The shell collects this reply
+    # whole before it reads it, and the consent dialog reads one host of it:
+    # without the cut the reply lists every host and every scheme as written
+    # that the cache holds. getattr, because a caller that builds its own
+    # namespace may name no such flag.
+    top = getattr(args, "top", None)
+    if top is not None:
+        keep = max(0, top)
+        survey["hosts"] = survey["hosts"][:keep]
+        survey["schemes"] = dict(sorted(survey["schemes"].items(), key=lambda pair: (-pair[1], pair[0]))[:keep])
     if not args.fetch:
         emit(dict(survey, ok=True, kind="logos", action="survey"))
         return 0

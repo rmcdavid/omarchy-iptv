@@ -228,6 +228,35 @@ credential runs masked as `<cred>` (F-HARNESS-106).
 - `L2-PANEL-01..04` (rvhelp, rvtracks, rvdetail, wallhelp): the Keys, Tracks or Programme panel is on the bus once, and each channel once -- no hidden tile beside the list.
 - `L2-CEIL-<scenario>` beside `L2-TREE-<scenario>` for every scenario (section 3).
 
+### 4.10 The logo consent dialog (D-LOGO-28; 2026-12-24)
+
+Two host scenarios, both through the shipping `toggleLogos` over the host's
+fake service, which keeps a consent the way the service does and counts how
+often it was asked and how often its setter was called. `logosask` stops
+with the ask unanswered; `logoscount` hands the fake the helper's own reply
+over a four-channel cache, byte for byte, read by the shipping
+`Model.logoConsentFromReply`. The dialog's accessible name is its message,
+so these hold what the bus carries at each of the two moments.
+[2026-12-24, the settle of the round's review (J732, J731): "byte for byte"
+is held now -- a node row runs the real verb over the cache the literal's
+comment describes and compares its stdout with the literal, red when one
+digit of the literal is altered. The whole probe was run again on the
+settled code (761e8f49): 491 checks, 0 failures, 461 ids, the file kept
+(QA-RESULTS "The review of D-LOGO-28, settled (2026-12-24)").]
+
+- `L2-CONSENT-01..03` (logosask): the one dialog on the bus beside the guide's own is named by the counting sentences (the composer, the literal and the bus agree); the guide asked its service once, the consent reads `pending`, and the setter was not called; no node carries a piece of a saved source's credential.
+- `L2-CONSENT-04..06` (logoscount): the dialog is named by the count the helper gave; asked once, `ready`, the setter not called; no credential piece.
+
+Shown red by four mutants of the shipping guide, each in its own cage
+(QA-RESULTS "D-LOGO-28: the consent count off the main thread
+(2026-12-24)"). Not observed: what a screen reader says when the name
+changes under the open dialog, since the probe walks the tree and observes
+no events; and the dialog's two buttons, which the host kit puts on the bus
+under neither this dialog nor the remove dialog.
+[2026-12-24: with these two scenes the probe counts 491 checks, 0
+failures, 461 ids, after the Keys panel's two sizes were measured again
+(F-HARNESS-174).]
+
 ## 5. The fidelity guard
 
 The harness grades a *generated copy* of `Guide.qml`, rehosted out of a

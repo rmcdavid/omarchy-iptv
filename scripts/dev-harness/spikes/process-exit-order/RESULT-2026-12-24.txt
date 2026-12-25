@@ -1,0 +1,73 @@
+SPIKE order: start1 @0ms t0
+     > running=true @2ms t0
+     > started @2ms t0
+     > streamFinished(text="hello") @4ms t1
+     > exited#1(code=0 status=0 text="hello" running=false) @4ms t1
+     > running=false(exits handled: 1) @4ms t1
+     > callLater(exits handled: 1) @6ms t2
+     > timer0(exits handled: 1) @6ms t2
+SPIKE stale: start1 @0ms t0
+     > running=true @4ms t0
+     > started @4ms t0
+     > streamFinished(text="first") @4ms t1
+     > exited#1(code=0 status=0 text="first" running=false) @4ms t1
+     > running=false(exits handled: 1) @4ms t1
+     > callLater(exits handled: 1) @5ms t1
+     > timer0(exits handled: 1) @5ms t1
+     > start2 @55ms t43
+     > running=true @68ms t43
+     > started @68ms t43
+     > streamFinished(text="") @84ms t46
+     > exited#2(code=0 status=0 text="" running=false) @84ms t46
+     > running=false(exits handled: 2) @84ms t46
+     > callLater(exits handled: 2) @84ms t47
+     > timer0(exits handled: 2) @84ms t47
+SPIKE big: start1 @0ms t0
+     > running=true @3ms t0
+     > started @3ms t0
+     > streamFinished(text=300000 chars) @11ms t4
+     > exited#1(code=3 status=0 text=300000 chars running=false) @11ms t4
+     > running=false(exits handled: 1) @11ms t4
+     > callLater(exits handled: 1) @11ms t5
+     > timer0(exits handled: 1) @11ms t5
+SPIKE held: start1 @0ms t0
+     > running=true @1ms t1
+     > started @1ms t1
+     > streamFinished(text="first") @4ms t3
+     > exited#1(code=0 status=0 text="first" running=false) @4ms t3
+     > running=false(exits handled: 1) @4ms t3
+     > callLater(exits handled: 1) @4ms t4
+     > timer0(exits handled: 1) @4ms t4
+SPIKE signal: start1 @0ms t0
+     > running=true @2ms t1
+     > started @2ms t1
+     > signal(15) @151ms t136
+     > streamFinished(text="") @155ms t136
+     > exited#1(code=15 status=1 text="" running=false) @155ms t136
+     > signal(15) with no run: returned @155ms t136
+     > running=false(exits handled: 1) @155ms t136
+     > callLater(exits handled: 1) @155ms t137
+     > timer0(exits handled: 1) @156ms t137
+SPIKE nostart: start1 @0ms t0
+     > running=false(exits handled: 0) @12ms t0
+     > callLater(exits handled: 0) @12ms t1
+     > timer0(exits handled: 0) @12ms t1
+SPIKE later: start1 @0ms t0
+     > running=true @1ms t1
+     > started @1ms t1
+     > streamFinished(text="first") @3ms t3
+     > exited#1(code=0 status=0 text="first" running=false) @3ms t3
+     > running=false(exits handled: 1) @3ms t3
+     > callLater(exits handled: 1) @3ms t4
+     > timer0(exits handled: 1) @3ms t4
+SPIKE now: start1 @0ms t0
+     > running=true @2ms t0
+     > started @2ms t0
+     > streamFinished(text="first") @4ms t2
+     > exited#1(code=0 status=0 text="first" running=false) @4ms t2
+     > running=false(exits handled: 1) @4ms t2
+     > callLater(exits handled: 1) @5ms t3
+     > timer0(exits handled: 1) @5ms t3
+SPIKE END
+quickshell 0.3.2.r7.g2b4501a-15, Qt 6.12.1-1
+crash journal before: 7, after: 7

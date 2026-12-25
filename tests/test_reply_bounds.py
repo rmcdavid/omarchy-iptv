@@ -484,6 +484,47 @@ class FirstLoadReasonBoundTest(unittest.TestCase):
         self.assertEqual(verdict, {"state": "failed", "reason": "HTTP error 403 Forbidden", "ended": "end-file", "fileError": ""})
 
 
+class LogoSurveyReplyBoundTest(unittest.TestCase):
+    """D-LOGO-28, rule 15 over the replies the shell collects whole: the
+    consent dialog's ask, `logos --top 1`. A survey lists every host logos
+    would contact and counts every scheme as written, so its two lists grow
+    with the playlist; the flag bounds the host list and the scheme map, and
+    the counts say how many there are. Ordinary rows, every one with a host
+    and a scheme of its own, which is the shape that grows both."""
+
+    def survey(self, rows, *flags):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "channels.json"), "w") as fh:
+                json.dump({"channels": rows}, fh)
+            code, reply, stdout, _ = run_main(["logos"] + list(flags) + ["--cache-dir", tmp])
+        self.assertEqual(code, 0)
+        return reply, stdout
+
+    @staticmethod
+    def rows(count):
+        # Half over https, each from a host of its own; half over a scheme of
+        # its own, which nothing fetches and the survey still counts.
+        return [{"id": "t:%d" % i, "name": "N%d" % i, "url": "http://127.0.0.1/%d" % i,
+                 "logo": ("https://h%d.test/a.png" % i) if i % 2 == 0 else ("x%d://h%d.test/a.png" % (i, i))}
+                for i in range(count)]
+
+    def test_top_one_lists_one_host_and_one_scheme_however_many_there_are(self):
+        whole, whole_text = self.survey(self.rows(40))
+        self.assertEqual((len(whole["hosts"]), len(whole["schemes"])), (20, 21))
+        cut, cut_text = self.survey(self.rows(40), "--top", "1")
+        self.assertEqual((len(cut["hosts"]), len(cut["schemes"])), (1, 1))
+        self.assertEqual(cut["schemes"], {"https": 20})
+        self.assertEqual((cut["hostCount"], cut["wouldContact"], cut["refused"], cut["withLogo"]), (20, 20, 20, 40))
+        # Ten times the rows: the whole reply grows with them, the cut one by
+        # the digits of its counts alone.
+        more, more_text = self.survey(self.rows(400), "--top", "1")
+        self.assertEqual((len(more["hosts"]), len(more["schemes"]), more["hostCount"]), (1, 1, 200))
+        self.assertLess(len(more_text) - len(cut_text), 16)
+        _, more_whole_text = self.survey(self.rows(400))
+        self.assertGreater(len(more_whole_text), 8 * len(more_text))
+        self.assertGreater(len(more_whole_text), 5 * len(whole_text))
+
+
 class InternalErrorBoundTest(unittest.TestCase):
     """main()'s answer to a bug is part of every verb's reply. Since
     D-SINK-115 (2026-11-16) it names the exception by its class alone, in the

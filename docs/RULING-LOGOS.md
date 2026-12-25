@@ -119,6 +119,28 @@ made to hosts neither we nor the user chose — the playlist author did.
 Rule 6 is the part this ruling adds to the plan rather than merely approving.
 It is implemented as `omarchy-iptv logos --survey`, which reads the cache and
 contacts nothing.
+[2026-12-24, D-LOGO-28 (the lead's calls J700 to J724 under the owner's
+standing authority of 2026-11-09): the dialog itself now asks that verb --
+`logos --top 1`, through the service's `logoSurveyProc` -- where it had
+computed the count in the shell from the model's mirror, on the main
+thread. Until the helper has answered for the list that is current, the
+dialog says it is counting and `Turn on` does nothing; if it cannot
+answer -- no channel list yet, damaged files, an unreadable reply, 30 s
+without one -- the dialog closes and logos stay off. With no source at all
+the dialog still shows the empty survey and takes `Turn on` (D-LOGO-33,
+open), and the settings route turns logos on with no count, as before.]
+[2026-12-24, the settle of D-LOGO-28's review (the lead's call J725 under
+the owner's standing authority of 2026-11-09): "no source at all" above
+means exactly that -- the saved state loaded, the cache layout ready and
+no source selected. The build answered the empty survey whenever the
+active cache folder was empty, which is also true before the state has
+loaded, while the cache layout migrates and while the stored pointer names
+a source kept for repair, and `Turn on` was taken in all of them. Those
+three now close the dialog with logos off, as a count that cannot be given
+does, and a confirm is refused in them whatever was counted before. A
+second pointer click on `Turn on` as the count lands is accepted, with the
+count on screen (D-LOGO-34, open). The number counts host SPELLINGS, so it
+can be higher than the hosts contacted (D-LOGO-35, open).]
 
 ## Built so far (2026-09-23)
 

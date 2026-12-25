@@ -314,6 +314,47 @@ Item {
   // again on every keystroke (Model.logoAuthorityHosts).
   readonly property var logoAuthorityHosts: root.showLogos ? Model.logoAuthorityHosts(root.channels) : Model.keyedMap()
   function logoSurvey() { return ServiceSources.logoSurvey() }
+  // D-LOGO-28. The consent dialog's answer (Model.logoConsentNone and its
+  // siblings): { state, dir, survey, code, part }, tagged with the cache
+  // directory the helper's survey was started for. The guide's dialog reads
+  // it, and Model.logoConsentReady compares the tag with the directory that
+  // is current at every reading.
+  property var logoConsent: Model.logoConsentNone()
+  // True from the dialog's opening to its closing (requestLogoSurvey,
+  // cancelLogoSurvey).
+  property bool logoConsentWanted: false
+  // The cache directory the survey in logoSurveyProc was started for.
+  property string logoSurveyDir: ""
+  // A survey was started and its exit has not been handled. The slot is
+  // keyed on THIS, not on logoSurveyProc.running alone: a Process whose
+  // stdout is collected to its end reads `running` false before its exit
+  // handler has run, and an ask made between the two would start a second
+  // run and then read the first run's exit as its answer. Set where the
+  // helper is started (startLogoSurvey) and cleared at the top of the exit
+  // handler (handleLogoSurveyExit). The bound's give-up (logoSurveyGaveUp)
+  // clears it only when the Process already reads as not running: a command
+  // that could not start sends no exit at all (measured, the
+  // process-exit-order spike), so nothing else would ever free the slot.
+  // That reading cannot tell such a run from one inside the stretch above,
+  // so a bound that passes exactly there frees the slot one exit early: the
+  // residual D-HOST-26's row states (J726).
+  property bool logoSurveyInFlight: false
+  // The bound gave up on a helper that was still running (J726): its exit
+  // is owed. Until it arrives the slot stays taken -- logoSurveyInFlight
+  // stays set, so an ask made meanwhile waits for it and starts no second
+  // helper -- and when it arrives it is read as nothing, whatever it
+  // printed. A helper that ignores SIGTERM therefore keeps the slot taken
+  // until the shell restarts, and every later ask ends at its own bound.
+  property bool logoSurveyExitOwed: false
+  // An ask arrived while a survey was in flight: that survey's exit starts
+  // the one wanted now, and what it printed is not read.
+  property bool logoSurveyAgain: false
+  function requestLogoSurvey() { return ServiceSources.requestLogoSurvey() }
+  function startLogoSurvey(waited) { return ServiceSources.startLogoSurvey(waited) }
+  function cancelLogoSurvey() { return ServiceSources.cancelLogoSurvey() }
+  function handleLogoSurveyExit(exitCode, text) { return ServiceSources.handleLogoSurveyExit(exitCode, text) }
+  function logoSurveyGaveUp(signalled) { return ServiceSources.logoSurveyGaveUp(signalled) }
+  function confirmLogoConsent() { return ServiceSources.confirmLogoConsent() }
   // D-SINK-19: "there is an active source", not "the bar entry holds a URL".
   // The entry holds no URL at all after this change, so the old test would
   // read as unconfigured for every install -- which is exactly what an OLDER
@@ -3065,6 +3106,20 @@ Item {
     root.clearSourceData()
     root.pendingFreshness = root.activeCacheDir !== ""
     if (root.activeCacheDir === "") root.finishSwitch()
+    // D-LOGO-28: with no directory no channel list loads or fails to load,
+    // so an open consent dialog is answered here; with one, applyChannels
+    // asks when the list lands or cannot be read. Until it does the dialog
+    // is counting for the new directory, and it is counting under the
+    // bound (J734): a list that neither loads nor fails to load ends the
+    // ask as `failed` after 30 s. A wanted consent is never pending without
+    // a running bound.
+    if (root.logoConsentWanted) {
+      if (root.activeCacheDir === "") root.startLogoSurvey()
+      else {
+        root.logoConsent = Model.logoConsentPending(root.activeCacheDir)
+        logoSurveyWatchdog.restart()
+      }
+    }
     // D-LOGO-20 (R32f): a source became active -- a switch, or the first
     // source added -- so the folders of the sources left behind are aged
     // now, not at the next start. `pruned` is set by the start-up prune
@@ -4219,6 +4274,48 @@ Item {
         logoRerunDebounce.restart()
       }
     }
+  }
+
+  // D-LOGO-28. The consent dialog's survey: the helper's `logos --top 1`,
+  // which reads the cache and contacts nothing. One JSON line, read at the
+  // exit with the exit code (Model.logoConsentFromReply); nothing of it is
+  // logged. Started only through startLogoSurvey, which owns the slot.
+  Process {
+    id: logoSurveyProc
+    stdout: StdioCollector { id: logoSurveyStdout; waitForEnd: true }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim() !== "") console.warn("omarchy-iptv logo survey:", Model.redactUrls(text.trim()))
+    }
+  }
+  Connections {
+    target: logoSurveyProc
+    function onExited(exitCode, exitStatus) { root.handleLogoSurveyExit(exitCode, logoSurveyStdout.text) }
+  }
+  Timer {
+    // The bound on one ASK (Model.LOGO_SURVEY_WATCHDOG_MS), armed by
+    // startLogoSurvey for each: a helper still running is sent SIGTERM, and
+    // the dialog is answered "failed" at once, in the same turn, without
+    // waiting for an exit whose only reading would be that
+    // (logoSurveyGaveUp, which is told whether one was signalled: that
+    // helper's exit is owed, and is left unread when it comes).
+    id: logoSurveyWatchdog
+    interval: Model.LOGO_SURVEY_WATCHDOG_MS
+    repeat: false
+    onTriggered: {
+      var running = logoSurveyProc.running
+      if (running) logoSurveyProc.signal(15)
+      root.logoSurveyGaveUp(running)
+    }
+  }
+  Timer {
+    // Starts the survey a newer ask is waiting for, once the one it replaced
+    // has exited: never from inside the exit handler (logoRerunDebounce's
+    // shape).
+    id: logoSurveyRerun
+    interval: 50
+    repeat: false
+    onTriggered: root.startLogoSurvey(true)
   }
 
   // Names seen on the stream but not yet folded into `logoHave`. A plain

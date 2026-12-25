@@ -336,6 +336,24 @@ TREE_REPAIR_78 = {
 }
 TREE_FLOOR.update(TREE_REPAIR_78)
 TREE_CEIL.update(TREE_REPAIR_78)
+# F-HARNESS-174 (2026-12-24, found by the D-LOGO-28 lane's whole-probe run):
+# D-SRC-93 (0faddca9, 2026-12-19) added the keyboard map's `First-run form`
+# section, and the Keys panel's two scenes were not measured again: the
+# probe is not part of the gate, and it had read 155 against 144 and 148
+# against 137 since, on untouched df8864be too. The eleven nodes are that
+# section's heading and its five rows, a key and its words each, read by
+# name from the run's node dump; nothing else joined either tree. Raised,
+# floor and ceiling, to the size measured that day.
+TREE_KEYS_174 = {"rvhelp": 155, "wallhelp": 148}
+TREE_FLOOR.update(TREE_KEYS_174)
+TREE_CEIL.update(TREE_KEYS_174)
+# D-LOGO-28 (2026-12-24, the lead's call J715): the logo consent dialog's
+# two scenes at their first measured sizes, floor and ceiling: the Sources
+# list's twelve nodes and the dialog's one. The host kit's two buttons are
+# not on the bus, as under the remove dialog (removelabel, 13).
+TREE_CONSENT_28 = {"logosask": 13, "logoscount": 13}
+TREE_FLOOR.update(TREE_CONSENT_28)
+TREE_CEIL.update(TREE_CONSENT_28)
 
 
 def check_tree_size(name, nodes):
@@ -1585,6 +1603,66 @@ def column_on_bus(nodes, rb):
     return out
 
 
+# ---- D-LOGO-28 (the lead's call J715, 2026-12-24): the logo consent dialog.
+#
+# The dialog's accessible name IS its message (Guide.qml: `Accessible.name:
+# root.confirmMessage` on the ConfirmDialog), and since D-LOGO-28 that
+# message is first a sentence that says the hosts are being counted and then
+# the count the helper gave. Two scenes, both through the shipping
+# toggleLogos over the host's fake service (host_guide.qml): `logosask`, the
+# dialog as it opens, and `logoscount`, the dialog once the helper's own
+# reply has been read by the shipping Model.logoConsentFromReply. What this
+# does NOT observe: what a screen reader SAYS when the name changes under an
+# open dialog -- the probe walks the tree and observes no events (the same
+# limit as the text-change half of D-A11Y-1) -- and the production
+# PanelWindow, the real Service.qml and a real screen reader.
+LOGO_DIR = "/probe/cache/sources/k9"
+LOGO_COUNTING = "Counting the hosts that logos would contact\u2026\nNothing is contacted to count them."
+LOGO_COUNTED = ("Turning logos on will contact 2 hosts, the busiest being cdn.test (2 channels).\n"
+                "3 of 4 channels carry a logo. Each one is fetched once and cached.\n"
+                "No credentials are ever sent with a logo request.")
+
+
+def logo_reply():
+    """The helper's reply the host hands its fake service, read from the
+    host's own line so the composer below is asked about the same bytes."""
+    text = open(os.path.join(HERE, "host_guide.qml"), encoding="utf-8").read()
+    hits = [line for line in text.splitlines() if line.startswith("  readonly property string logoReply: '")]
+    if len(hits) != 1 or not hits[0].endswith("'"):
+        return None
+    return hits[0][len("  readonly property string logoReply: '"):-1]
+
+
+def check_consent():
+    reply = logo_reply()
+    for cid, name, want, literal, expr in (
+            ("L2-CONSENT-01", "logosask", {"kind": "logos", "open": True, "state": "pending", "ready": False, "asks": 1, "setterCalls": 0},
+             LOGO_COUNTING, "M.logoConsentMessage(M.logoConsentPending(%s), %s)" % (json.dumps(LOGO_DIR), json.dumps(LOGO_DIR))),
+            ("L2-CONSENT-04", "logoscount", {"kind": "logos", "open": True, "state": "ready", "ready": True, "asks": 1, "setterCalls": 0},
+             LOGO_COUNTED, "M.logoConsentMessage(M.logoConsentFromReply(%s, %s, 0), %s)"
+             % (json.dumps(reply or ""), json.dumps(LOGO_DIR), json.dumps(LOGO_DIR)))):
+        nodes, rb = guide(name)
+        if not nodes:
+            continue
+        n = int(cid[-2:])
+        composed = model_try(expr)
+        dialogs = with_role(nodes, "dialog")
+        check(cid, composed == literal and len(dialogs) == 2 and len(pick(nodes, "dialog", literal)) == 1,
+              "D-LOGO-28: the logo consent dialog %s (the composer, the literal and the bus agree, and it is the "
+              "one dialog on the bus beside the guide's own)" % ("says it is counting as it opens, before any count" if name == "logosask"
+                                          else "is named by the count the helper gave, the shipping reading of its reply"),
+              "composed %r, dialogs %r" % (shown(composed or ""), [shown(d["name"]) for d in dialogs]))
+        got = ((rb or {}).get("LATE") or {}).get("logos") or {}
+        check("L2-CONSENT-%02d" % (n + 1), got == want,
+              "D-LOGO-28: %s -- the guide asked its service once, the service's consent is `%s`, and the setter "
+              "was not called" % (name, want["state"]),
+              "read back %r, wanted %r" % (got, want))
+        leaked = cred_leaks(nodes)
+        check("L2-CONSENT-%02d" % (n + 2), not leaked,
+              "D-LOGO-28: nothing in the %s tree carries a piece of a saved source's credential" % name,
+              "; ".join(leaked))
+
+
 def check_window():
     # F-HARNESS-143: the probe's guide window is SHOWN -- the frame that holds
     # the guide's tree carries `showing` -- so Qt polishes it and lays its item
@@ -2242,6 +2320,7 @@ def main():
                      ("sources", check_sources), ("reshow", check_reshow),
                      ("srcshow", check_srcshow),
                      ("repair", check_repair),
+                     ("consent", check_consent),
                      ("column", check_column), ("window", check_window)):
         if only and name not in only:
             continue

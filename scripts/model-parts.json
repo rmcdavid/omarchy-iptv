@@ -485,7 +485,23 @@
         "LOGO_DEADLINE_MS",
         "LOGO_RUN_DEADLINE_MS",
         "LOGO_FETCH_WATCHDOG_MS",
-        "logoSummaryNotice"
+        "logoSummaryNotice",
+        "LOGO_SURVEY_WATCHDOG_MS",
+        "LOGO_SURVEY_REPLY_MAX",
+        "LOGO_CONSENT_CODES",
+        "logoConsentNone",
+        "logoConsentPending",
+        "logoConsentFailed",
+        "logoConsentEmpty",
+        "logoConsentGround",
+        "logoConsentUnasked",
+        "logoCount",
+        "logoReplyOver",
+        "logoConsentFromReply",
+        "logoConsentReady",
+        "logoConsentConfirmable",
+        "logoConsentFailure",
+        "logoConsentMessage"
       ]
     },
     {
@@ -658,6 +674,7 @@
         "fetchEnvironment",
         "failedArgv",
         "logoFetchArgv",
+        "logoSurveyArgv",
         "playerTracksArgv",
         "trackChoice",
         "parseTracks",

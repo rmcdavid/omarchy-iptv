@@ -621,6 +621,8 @@ def build_parser() -> argparse.ArgumentParser:
     logos.add_argument("--fetch", action="store_true",
                        help="download the logos (contacts the hosts --survey lists)")
     logos.add_argument("--timeout", type=float, default=10.0)
+    logos.add_argument("--top", type=int, default=None,
+                       help="list at most this many hosts, and count at most this many schemes, in the reply, the busiest first (the other counts stay whole)")
     logos.set_defaults(func=cmd_logos)
 
     failed = sub.add_parser("failed", help="the dead-channel marks of one source's cache")
