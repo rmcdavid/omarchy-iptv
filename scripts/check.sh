@@ -2329,7 +2329,19 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4679}
 # (2026-12-24)"). The settled tree's count is in the gate's run.
 # 3690 on 2026-12-24 (the lead's call J478, F-EPG-24): the census grader
 # reads a figure as a whole number, one new test method.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3690}
+# 3690 -> 3712 on 2026-12-24 (the attribute-cutter round, D-SINK-154 and
+# D-SINK-157, the lead's calls J600 to J627), re-levelled to the count on
+# the tree: test_attr_grammar 33 -> 44 (the rule on the two rows' shapes
+# and its prechecks forced open, two; InnerQuoteCredentialTest, five;
+# LaterReadingTest, two; UncutValueTest, two, J623), red on the shipping
+# helper (10 of the judged 42 fail there) and, for UncutValueTest, red
+# both on the judged sentence's pins and on a gate dropped;
+# test_split_helper 48 -> 59 (F-GATE-50's OneNamespaceTest, ten, and one
+# of ThisTreeTest, red on the script as it was: 9 failures and 1 error)
+# (docs/QA-RESULTS.md, "D-SINK-154 and D-SINK-157: a quoted value's inner
+# quote and a bare value's later readings (2026-12-24)"). The loader
+# counts 3,712; the gate's count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3712}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

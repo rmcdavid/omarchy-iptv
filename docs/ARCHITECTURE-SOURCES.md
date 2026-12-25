@@ -1763,7 +1763,13 @@ and are not changed (J271, J279).
      cutters and `fold_space` ask this reading too, mapped back, so they
      keep together what it reads; past a cut's window it is asked by
      spelling only (D-SINK-153). So a change to this fold also moves
-     stored names, groups and tvg-ids, and with them channel ids.]
+     stored names, groups and tvg-ids, and with them channel ids.] [2026-12-24,
+     D-SINK-154 and D-SINK-157 (on dev, unreleased; the lead's calls J600
+     and J601 under the owner's standing authority of 2026-11-09): the
+     attribute grammar asks this reading at two more places -- a bare
+     value's fold reading is asked even after another reading found a
+     mark, and a quoted value's inner quote is judged against the
+     credential the fold reads -- so the same holds for them.]
    - **Held by** `tests/fixtures/free-text-fold.json`, one fixture for both
      mirrors and, through `tests/fixtures/free-text-fold.js`, which
      `scripts/gen-free-text-cases.mjs` writes from it, for Qt's engine, every

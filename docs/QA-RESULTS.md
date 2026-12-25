@@ -54127,3 +54127,384 @@ it, or withhold a little more where a control character splits an address
 log and ARCHITECTURE's section 6 bracket carry J473 and J474. Nothing in
 code changed, so the mutant table and every sweep above stand; the gate was
 re-run on the tree with these records.
+
+## D-SINK-154 and D-SINK-157: a quoted value's inner quote and a bare value's later readings (2026-12-24)
+
+The attribute-cutter round closes two cuts of the helper's M3U attribute
+grammar, `parse_attrs` (bin/helper/02-sources.py). Built on branch
+`attr154` from dev df8864be under the lead's calls J600 to J627 under the
+owner's standing authority of 2026-11-09 (docs/STATUS.md's decisions log,
+2026-12-24), from a design round: two designs, a judge's spec with
+proposals P1 to P20, and a critic's reading, K1 to K6. Board rows:
+D-SINK-154 and D-SINK-157 fixed on dev, unreleased; D-SINK-170 accepted;
+D-SINK-171, D-SINK-172, D-SINK-173 and D-SINK-174 filed open; F-GATE-50
+fixed; D-SINK-34 and D-SINK-155 bracketed. The build lane made three
+commits: the grammar, both halves with their tests (f72cdd80); the guard of
+F-GATE-50 (56c14909); and the records with this section. Nothing here ran
+on the owner's desktop, player or install; nothing looked a name up; no
+file under `~/.cache` or `~/.local/state` and no real provider playlist was
+read; no qml, native or player run was needed, and none was made. Marks:
+OBSERVED = run by the build lane on the branch's code, or on 8fba877d's
+where it says so (the design's base, a `git archive` copy); READ = read in
+the source or in the design's records; INFERRED = derived from what was
+observed. Code points are written U+XXXX, `<TAB>`, `<CR>`; the credential
+stand-ins are `qqqqqq` and `zz` or `zzzzzz`, every host under `.test`.
+"Shows" below is exact: a sink shows the distinct runs of the credential's
+letters in what it prints, each counted once by its length; "the value
+uncut" is the attribute's value as the line writes it (a bare value to the
+line's end, a quoted one to its last quote), handed to the SAME sink as the
+stored row; a count is of one sink, never of a union over sinks (J620).
+
+What each row was (OBSERVED on 8fba877d). D-SINK-154: a quoted value ended
+at its first `"`, so `tvg-id="qqqqqq:zz"zz@cdn.test",Name` stored the
+tvg-id `qqqqqq:zz`, the id `t:qqqqqq:zz` and the name `zz@cdn.test",Name`,
+which no redactor reads as a credential. D-SINK-157: the bare branch asked
+a value's readings in turn, each only while none before it had found a
+mark, so in `tvg-logo=:<U+0001>/<U+0000>/x<CR>://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name`
+the narrow scheme-less mark hid the URL the D-SINK-95 reading finds across
+the CR, the value was cut there, and the row was named
+`://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name`.
+
+### The two rules
+
+- **D-SINK-157 (J600).** The bare branch asks the three readings the
+  cutter has -- the narrow mark, the D-SINK-95 reading, the fold's -- and
+  grows the value from the furthest end any gives. A reading asked after
+  one that found a mark is asked only where the character that ended the
+  value is not printable ASCII (`odd`) and a slash, as that reading reads
+  one, stands in the reach after the value's end (`may_hold_mark`,
+  `fold_slash_in`). The line above is stored whole: no logo, the title
+  empty, the name `Channel 1`, a `u:` id.
+- **D-SINK-154 (J601).** A quoted value whose closing quote stands inside
+  a credential closes at the NEXT quote (`quoted_credential_close`), and
+  the title is kept, when four gates hold: after the old quote, past any
+  whitespace but U+0020, stands a character that is no `,`, no U+0020 and
+  not the line's end, and no key and `=`; the next quote stands before any
+  U+0020 and before a `,`, whitespace or the line's end; the value it
+  becomes, from its last U+0020 on, holds a credential, as written or as
+  the free-text fold writes it, whose colon stands before the old quote
+  and whose at sign after it; and a host follows an at sign of it. The
+  line above stores no tvg-id, the name `Name` and an `n:` id.
+- **Three readings, not every reading a sink takes (J620).** The cutter
+  does not ask the text with its controls deleted, which the deleting sinks
+  and the guide's reading ask since D-SINK-156. So "every reading is
+  asked" is written nowhere; the helper's comments, the fixture and the
+  board say "the three readings the cutter asks", and the class that
+  reading would close is D-SINK-173.
+- **The code is the judged text.** bin/helper/02-sources.py on the branch
+  equals the judge's proposed helper with its comments and docstrings
+  removed (OBSERVED: the two files' syntax trees are equal once every
+  docstring is dropped; the comments and docstrings differ by J620's
+  wording and by the residuals J621 and J622 name).
+
+Two designs were judged (READ, the judge's spec). Both reached the same
+rule for D-SINK-157. For D-SINK-154 the narrower design was taken. Not
+taken, each measured by the design: growing across `",` (20 of 20,000
+provider-like lines moved, 11 losing a `t:` id, J602); closing at the
+token's last quote, which swallows a TAB-joined attribute (J604); a quote
+after the credential's at sign (D-SINK-171, with its bare twin); dropping
+the host gate (1,680 more family lines close and 186 more ordinary words
+are taken, J603); widening `host_shaped` (D-SINK-172).
+
+### Red first (OBSERVED)
+
+| What ran | Result |
+|---|---|
+| the judged tests and fixture on the shipping helper (df8864be's, before any helper edit) | 42 tests, failures=10: the three fixture tests, three of `InnerQuoteCredentialTest`, both of `LaterReadingTest`, two of `RuleTest` |
+| the shipping tests and fixture (8fba877d's) on the built helper | 33 tests, failures=4: the two fixture answer tests, the held-apart test, `test_parse_attrs_is_the_rule` |
+| the built module on the built tree | 44 tests, OK, 30.4 s at nice 10 under the heavy lock |
+| J623's two tests with the pins the judged sentence implies (no line of D-SINK-173's or D-SINK-174's class) | both FAIL: the quoted census holds 192 + 2,240 + 2,240 + 336 lines the pins lack, the bare one 2,400 |
+| J623's two tests with the built pins on a helper with a gate dropped | mutant 154-2 (a U+0020 before the next quote is no gate): the quoted test FAILS (8,312 / 8,312 / 1,232 lines showing a letter become 5,176 / 5,176 / 672); mutant 157-1 (the D-SINK-95 reading asked only while none before it found a mark): the bare test FAILS (3,800 become 7,812, the title's 2,400 become 6,412, the redactor's 0 become 4,012) |
+
+The node check of the shared fixture reads the rows, not the helper, so it
+is green on both trees and is no red-first evidence; it holds `held >= 88`
+rows, exactly 88 on the built fixture (OBSERVED).
+
+### The fixture and the module
+
+tests/fixtures/attr-grammar.json: 134 rows at 8fba877d, 169 as judged, 175
+on the branch. Every new or changed row was answered by the helper under
+test through a script, never typed. The six rows the build added (J620 to
+J622) each carry `open` and `uncut`:
+
+| Row | Line | Id |
+|---|---|---|
+| 169 | `tvg-logo=x:<U+2215><U+2215>x<CR>://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name` | D-SINK-173 |
+| 170 | `tvg-name=http://a.test/x<TAB>://cdn.test/live/qqqqqq/zzzzzz/1.ts,Name` | D-SINK-173 |
+| 171 | `tvg-logo="http://cdn.test/live/qqqqqq"<TAB>zzzzzz/1.ts",Name` | D-SINK-173 |
+| 172 | `group-title="http://cdn.test/get.php?username=qqqqqq"<TAB>&password=zzzzzz",Name` | D-SINK-173 |
+| 173 | `tvg-name="qqqqqq:zz"zz@cdn.test HD",Name` | D-SINK-174 |
+| 174 | `tvg-id="qqqqqq:zz"zz@cdn.test (backup)",Name` | D-SINK-174 |
+
+The script that wrote them asserted of each, by call: the stored row
+shows a letter; the value uncut shows none at the player's title; a tvg-id
+made of it is refused; D-SINK-173's uncut value shows a letter at the
+as-written redactor and D-SINK-174's shows none; and `id_reading` of a
+`t:` id made of D-SINK-174's uncut value is `[id withheld]`. The
+held-apart test asks the same of the rows on every run. The fixture-whole
+test pins `(175, {"leak": 93, "cost": 15, "accepted": 6, "stored": 109,
+"header": 10, "left": 6, "open": 11, "residual": 3})`, where `accepted`
+counts D-SINK-34's rows and `left` D-SINK-170's; a row's `accepted` may
+name D-SINK-34, -150, -155 or -170 (6, 1, 2 and 6 rows) and its `open`
+D-SINK-171 to D-SINK-174 (3, 2, 4 and 2 rows); `FIXTURE_BRANCHES` stays
+`(13, 7)`, since the six rows take neither new branch.
+
+tests/test_attr_grammar.py: 33 tests at 8fba877d, 42 as judged, 44 on the
+branch. The two the build added are `UncutValueTest`'s (J623): over the
+quoted family (18,112 lines: the design's 13,440, the same lines with ` HD`
+or `/a b` after the host on one lead and trailer, 4,480, and a path or
+query credential cut by the quote and a TAB, VT, FF or CR, 192) and the
+bare family (16,848 lines: the design's 7,248, and the same with a plain
+first URL and with the credential in the query), every line whose stored
+row shows a letter at a helper sink has its uncut value handed to that
+sink; a line whose uncut value shows less must fall in a class an id names
+(D-SINK-34, -150, -155, -170 to -174), and the counts by id and sink are
+pinned. The whole families take about 14 s of the module's 30 (OBSERVED),
+so no slice was taken (J630).
+
+### What the rules leave, sink by sink (OBSERVED, both trees, one process)
+
+The helper's sinks: the player's title (`player_title_text`, which deletes
+controls before it redacts), the as-written redactor (`redact_urls`), the
+row's id (`id_reading`) and the logo survey's hosts. No line of either
+family shows a letter in the logo survey on either tree.
+
+The quoted families:
+
+| Family and sink | Lines whose stored row shows a letter, 8fba877d | built | of the built, the uncut value shows less | by id |
+|---|---|---|---|---|
+| the design's 13,440: the player's title | 10,920 | 4,200 | 2,520 | D-SINK-170 2,520 (840 a `,`, 1,680 the host `localhost` after another follower); the other 1,680, a space after the inner quote, show the same (D-SINK-34's class) |
+| the design's 13,440: the as-written redactor | 10,920 | 4,200 | 2,520 | the same |
+| the design's 13,440: the row's id | 1,680 | 672 | 672 | D-SINK-170 462; D-SINK-34's space 210 |
+| the widened 18,112: the player's title | 15,032 | 8,312 | 6,072 | D-SINK-170 3,640; D-SINK-174 2,240; D-SINK-173 192; the other 2,240 are the space |
+| the widened 18,112: the as-written redactor | 15,032 | 8,312 | 5,880 | D-SINK-170 3,640; D-SINK-174 2,240; D-SINK-173's 192 show the same there |
+| the widened 18,112: the row's id | 2,240 | 1,232 | 1,232 | D-SINK-170 616; D-SINK-174 336; D-SINK-34's space 280 |
+
+The bare families:
+
+| Family and sink | Lines whose stored row shows a letter, 8fba877d | built | of the built, the uncut value shows less | by id |
+|---|---|---|---|---|
+| the design's 7,248: the player's title | 3,824 | 1,300 | 600 | D-SINK-173 600 (a TAB, VT, FF or CR, 150 each, after a first mark written with a slash look-alike); the other 700 show the same: 500 with a narrow first mark and one of those four controls, 200 with NBSP, U+0085, NUL or U+001F |
+| the design's 7,248: the as-written redactor | 3,824 | 1,300 | 0 | all 1,300 show the same |
+| the widened 16,848: the player's title | 8,824 | 3,800 | 2,400 | D-SINK-173 2,400 (150 for each control, a look-alike or a plain first URL, a path or a query credential); 1,400 show the same |
+| the widened 16,848: the as-written redactor | 8,824 | 3,800 | 0 | all 3,800 show the same |
+
+So the judged spec's sentence, that every leftover line of D-SINK-157's
+family "prints the same with its value uncut", holds at the as-written
+redactor and fails for 600 of the 1,300 at the player's title, as the
+critic found (K1); it is written nowhere. And at the row's id a space after
+the inner quote is not "the same uncut": the stored `t:qqqqqq:zz` prints,
+and the uncut value is no tvg-id at all (`tvg_id_refused` is True of it, so
+the row would take an `n:` id). The test counts those lines under D-SINK-34
+at that sink (J631, taken by the build lane, for the lead to confirm).
+
+### What moves on ordinary text (OBSERVED: the judge's `x1j.py` on the built tree against 8fba877d)
+
+"Moved" compares `parse_attrs`'s answer with 8fba877d's; "ids moved" the
+row `parse_m3u` stores.
+
+| Corpus | Lines | Moved | Ids moved |
+|---|---|---|---|
+| design B's provider-like lines (seed 154) | 20,000 | 0 | 0 |
+| design B's `#EXTM3U` headers with guide hints (seed 155) | 600 | 0 | 0 |
+| the repository's `*.m3u` and every line a file under `tests/` or `scripts/` spells | 845 | 0 | 0 |
+| design A's provider-shaped lines (seed 154) | 40,000 | 0 | 0 |
+| design A's cost titles (seed 1154): plain, quoted, a stray quote | 11,947 + 1,543 + 1,510 | 0 | 0 |
+| the D-SINK-149 round's design B lines | 20,000 | 0 | 0 |
+| the D-SINK-149 round's design A lines | 5,160 | 0 | 0 |
+| total | 101,605 | 0 | 0 |
+| the near-miss set (ordinary names and words put on purpose into the quoted rule's own shape) | 158,193 | 372 | 372 |
+
+The 372 are one form: a quoted value whose last word holds a colon, the
+inner quote, then nothing (60: the word's own first letter follows the
+quote), a TAB (66), a VT (66), an NBSP (60), `-` (60) or `\|` (60), then
+a word with an at sign and a dotted host, a quote and the title. It is the
+defect's shape with other letters; the value becomes one value, withheld
+at its sinks, and the title is kept (J615).
+
+### Which ids move (OBSERVED on the design's two families; the rows by call)
+
+| Shape | Id on 8fba877d | Id on the branch | Family lines |
+|---|---|---|---|
+| D-SINK-154, the cut value was the tvg-id | `t:<user name>:<password's head>` | `n:<hash of the real title>` | 1,008 of 13,440 |
+| D-SINK-154, the cut value was another attribute (5,040), or a tvg-id the id rule already refused, a URL (672) | `n:<hash of the tail and the title>` | `n:<hash of the title>` | 5,712 of 13,440 |
+| D-SINK-154, a tvg-id after the grown value is now read (`group-title="qqqqqq%3Azz"zz%40cdn.test" tvg-id="A.1",Name`) | `n:` | `t:A.1` | by shape |
+| D-SINK-157 | `n:<hash of the path and the title>` | `u:<hash of the stream's URL>` (2,024), or, where the key is tvg-name and the whole value becomes the name, `n:` (500) | 2,524 of 7,248 |
+| the near-miss form with the value a tvg-id (`tvg-id="uk:bbc1"info@provider.test",Title`) | `t:uk:bbc1` | `n:<hash of the title>` | by shape (the 372 near-miss lines all take another id); 0 of the ordinary lines |
+| a row that shared the cut tvg-id with it takes the `t:` id and joins a guide (J625): after `tvg-id="uk:bbc1"info@provider.test",One`, the row `tvg-id="uk:bbc1",Two` | `n:be248829` | `t:uk:bbc1` | by shape; its own line reads the same |
+
+A favourite, a recent, the last-played record or a resume session holds the
+id it was made on, so one made on a moved id finds no row after the
+refetch, as when a provider renames a channel; nothing is deleted or
+rewritten, and no state reader changes (J606). A star made on a
+D-SINK-154-shaped channel before the refetch keeps `t:qqqqqq:zz`, which
+`id_reading` prints as held (OBSERVED: `tvg_id_refused("qqqqqq:zz")` is
+False, as it is of `uk:bbc1`). On `#EXTM3U`, a guide hint that was fetched
+cut inside its credential is no hint now, and a second hint after it is
+adopted (OBSERVED: `url-tvg="http://epg.test/g.xml?a=qqqqqq:zz"<TAB>zz@cdn.test" x-tvg-url="http://epg.test/b.xml"`
+gave the hint `http://epg.test/g.xml?a=qqqqqq:zz` on 8fba877d and
+`http://epg.test/b.xml` on the branch).
+
+### The mutants (OBSERVED: the judge's runner with J623's two tests added, 17 tests a mutant)
+
+28 mutants of the built text, each one replacement compiled into a fresh
+helper namespace, nothing on disk changed. The control fails nothing; 26
+are red; 2 survive, as on the judged text.
+
+| Mutant | Red in | J623's test among them |
+|---|---|---|
+| 157-1 the D-SINK-95 reading asked only while none before it found a mark | 7 | bare |
+| 157-2 the fold's reading asked only while none before it found a mark | 8 | bare |
+| 157-3 both, the shipping order whole | 8 | bare |
+| 157-4 the D-SINK-95 reading's end replaces the furthest | 4 | |
+| 157-5 the fold reading's end replaces the furthest | 2 | |
+| 157-6 the D-SINK-95 precheck reads only an ASCII slash | 7 | bare |
+| 157-7 the D-SINK-95 precheck reads only the look-alikes | 7 | bare |
+| 157-8 the fold's precheck asks `may_hold_mark`, not `fold_slash_in` | 8 | |
+| 157-9 the fold's precheck always reads from the value's end | 6 | |
+| 157-10 `odd` is a C0 control only | 3 | |
+| 157-11 a later reading asked whatever ended the value | SURVIVED | |
+| 154-1 a `,` after the quote is no gate | 7 | quoted |
+| 154-2 a U+0020 before the next quote is no gate | 7 | quoted |
+| 154-3 the key and `=` after the quote are no gate | 5 | |
+| 154-4 whitespace after the quote is not skipped before the comma test | 2 | |
+| 154-5 the next quote may be glued to more text | 6 | |
+| 154-6 any credential in the piece counts (as written) | 5 | |
+| 154-7 any credential in the piece counts (the fold's reading) | 3 | |
+| 154-8 no host is asked (as written) | 8 | quoted |
+| 154-9 no host is asked (the fold's reading) | 4 | quoted |
+| 154-10 the fold's reading is not asked | 8 | quoted |
+| 154-11 the grown value's old end is not recorded | 3 | |
+| 154-12 the piece is read from the token's start | 2 | |
+| 154-13 the piece is the whole value, not its last U+0020 token | 3 | |
+| 154-14 the as-written reading asks for an at sign anywhere in the piece | SURVIVED | |
+| 154-15 the rule is not asked at all | 8 | quoted |
+| 154-16 the value closes at its token's LAST proper quote | 6 | |
+| 154-17 the quote may stand after the credential's at sign | 5 | |
+
+The two survivors are prechecks made wider, which change cost and no
+answer (157-11 asks a later reading on every value; 154-14 lets more
+pieces reach the credential reading, which then refuses them); the
+forced-open test is what holds a precheck made narrower (157-6 to 157-9).
+
+### The cost (OBSERVED: the judge's `jq8.py`; best of 3, trees interleaved in one process, wall clock less the thread's queue wait, nice 10 under the heavy lock, load 1.9)
+
+`parse_m3u` over 10,000 channels, ms, 8fba877d against the branch (the
+branch loaded twice, so the two figures show the run's own spread):
+
+| List | 8fba877d | Branch |
+|---|---|---|
+| P0 PerformanceTest's own list (rule 7) | 430 | 436, 433 |
+| P1 the same, TAB-joined | 433 | 437, 434 |
+| P2 quoted ids with colons, names with `@`, TAB-joined | 520 | 558, 554 |
+| P3 the same, space-joined | 520 | 523, 524 |
+| P4 bare URL values, TAB-joined (D-SINK-157's extra readings) | 638 | 684, 690 |
+| P5 D-SINK-157's own shape 10,000 times | 559 | 488, 484 |
+| P6 quoted values glued to text with a later quote | 318 | 333, 339 |
+| P7 D-SINK-154's leak shape 10,000 times, ASCII | 318 | 635, 637 |
+| P8 D-SINK-154's leak shape 10,000 times, fold spellings | 670 | 884, 883 |
+| S1, S6, S7, S5 (D-PERF-13's shapes) | 541, 739, 733, 761 | 545, 754, 747, 763 (the second load) |
+| W1, W3, W4 (D-PERF-15's shapes) | 3541, 1461, 1595 | 3549, 1462, 1594 (the second load) |
+
+Rule 7 holds with the margin it had (433 and 436 ms against 430 on the
+list the suite times). Ordinary lists are inside the run's spread (P0, P1,
+P3); a list whose every line passes the caller's test costs about 7% (P2),
+one of bare URL values 7 to 8% (P4), and one of quoted values glued to
+text with a later quote 5 to 7% (P6). The defect's own shapes cost more
+because they are read now (P7 about 2.0 times, P8 about 1.3 times), under
+a second. D-PERF-13's and D-PERF-15's shapes are within 3%.
+
+`parse_attrs` on one long line, ms at 12,500 / 25,000 / 50,000 / 100,000
+repetitions (best of 2):
+
+| Shape | Branch | 8fba877d |
+|---|---|---|
+| L2 `a="x:y"z@h.test"` with TABs (every value grows) | 123 / 239 / 476 / 972 | 0 / 0 / 0 / 0 |
+| L3 `a="x:y"z`, no space, one `@h.test"` last | 20 / 42 / 88 / 171 | 13 / 27 / 53 / 108 |
+| L4 `a=://x<CR>://` (D-SINK-157: every value asks again) | 80 / 163 / 324 / 666 | 0 / 0 / 0 / 0 |
+| L5 `a=://x<TAB>` with `%2F` (the fold asked again) | 67 / 133 / 260 / 525 | 33 / 66 / 129 / 260 |
+| L6 `a="x:y"<TAB>z`, `@h.test"` last | 22 / 41 / 83 / 169 | 13 / 25 / 54 / 109 |
+| L7 `a="x:y"z@h.test"` with spaces (every token grows) | 120 / 241 / 493 / 982 | 1 / 1 / 3 / 5 |
+| L8 `a="x%3Ay"z%40h.test"` with TABs (the fold, every value) | 221 / 441 / 882 / 1776 | 0 / 0 / 1 / 1 |
+| B4 `a=x:y"z@h.test` with spaces (the bare twin of L7) | 81 / 161 / 338 / 689 | 88 / 159 / 326 / 672 |
+
+Every row doubles as its length doubles, so no shape is super-linear, and
+`LinearTest` holds L1 to L8 in the suite. 8fba877d's zeros are the defect
+(those values were not read). The quoted rule's worst line measured costs
+0.85 us a character (L8, 1,776 ms over 2.1 M characters) against 0.46 for
+the bare twin the shipping helper already grows (B4, 689 ms over 1.5 M),
+about 1.8 times.
+INFERRED from the linearity, not measured at that size: a 64 MiB playlist
+that is one L8 line parses in about 57 s here at nice 10, under the
+playlist watchdog's 180 s.
+
+### F-GATE-50: a name two helper files bind (OBSERVED)
+
+`scripts/split-helper.py --check` walks the stub and each part
+(`top_level_bindings`) and refuses a name bound at the top level of two
+files as a function, a class or an assignment's target (J612, J633,
+J634). Red first: the eleven new tests against the script as it was, 9
+failures and 1 error; the one that passed is the test of what is NOT a
+second binding. On the tree the walk reads 1,297 names over the stub and
+the twelve parts, none in two files, and no part's top level holds a
+compound statement, so there was no deliberate rebinding to tell from an
+accident. Mutants of the walk, each run against the guard's eleven tests
+and ThisTreeTest in a scratch copy:
+
+| Mutant | Red in |
+|---|---|
+| G1 only `def`s are read | 10, the assignment case among them |
+| G2 a class is not read | 5 |
+| G3 a plain assignment is not read | 7 |
+| G4 an annotated or augmented assignment is not read | 1 |
+| G5 an annotation with no value counts | 1 |
+| G6 an unpacked target is not walked | 1 |
+| G7 a starred target is not walked | 1 |
+| G8 a compound statement's body is not walked | 1 |
+| G9 an `except` body is not walked | 1 |
+| G10 the stub's names are not read | 1 |
+| G11 a file binding its own name again is refused | 1 |
+| G12 every binding in the later file is told | 1 |
+| G13 a function's or a class's own body is walked | 4 |
+| G14 an attribute or an item assigned is read as its base name | 1 |
+| G15 an import binds a name | 12 |
+| G16 only an assignment's first target is read | 1 |
+| G17 the guard is not asked at all | 9 |
+
+### Floors, neighbours, guards
+
+- Python: the loader counts 3,712 tests on the branch, 3,690 at df8864be:
+  tests/test_attr_grammar.py 33 to 44, tests/test_split_helper.py 48 to 59.
+  `PY_TESTS_MIN` 3690 -> 3712. Node: 4,679 checks, 0 failures, unchanged
+  (the shared-fixture check is one check before and after). QML spec and
+  qa-lib-test: unchanged; no QML, model code or harness file changes (the
+  model's one edit is a comment).
+- The neighbours on the branch: tests/test_free_text_fold.py 22 tests OK,
+  tests/test_cut_urls.py 42 OK, tests/test_channel_ids.py 43 OK,
+  tests/test_helper.py 44 OK, tests/test_split_helper.py 59 OK, `node
+  tests/Model.test.js` 4679 checks, 0 failure(s).
+- `DESTINATION_RULES`: `git show main:bin/helper/01-core.py` reads 6 on
+  2026-12-24, so 7 stays (J605) and reaches every installed cache at the
+  next release.
+- The gate ran on the committed branch after this section was written; its
+  folder, exit status and count lines are in the lane's report.
+
+### What was not done, and where the scripts are
+
+- No real provider playlist was read; every count is over generated text
+  or text the repository holds.
+- No qml, node-in-Qt, native or player run: the change is the helper's
+  parse and a comment in the model. The helper's `shown_text` and the
+  shell sinks (`Model.shownText`, `Model.sinkText`, the notification
+  body) were not re-run by the build lane on the uncut values; what the
+  critic observed of them is marked so on D-SINK-173's row.
+- No rule for D-SINK-171 to D-SINK-174 was prototyped (J627).
+- The design's per-sink table of twelve sinks (the judged spec's section
+  2) was not re-run.
+- CLAUDE.md, README.md and CHANGELOG.md are the lead's (J608, J609, J624).
+
+The design's corpora and scripts are under
+`workflow-scripts/attr154/design/measure/{a,b,j}`; the build's own
+(`mut.py`, `red2.py`, `census.py`, `ids.py`, `add_rows.py`,
+`gate50_mut.py`) and every output quoted here under
+`workflow-scripts/attr154/build/`, in the lead's session folder.
