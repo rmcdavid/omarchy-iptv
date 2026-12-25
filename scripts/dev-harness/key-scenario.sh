@@ -1381,14 +1381,28 @@ wait_for() {
 # Over a staged tree from before D-LOGO-28 (`--baseline <ref>`) the readout
 # is null: that tree's dialog holds its count as it opens, so the wait is
 # the 0.3 s its scenario made.
+# F-HARNESS-175 (J732): "no longer up" is confirmKind reading anything but
+# `logos`. The guide's confirmKind is `logos` while this dialog is up and
+# `remove` at every other time -- never "", which is what this asked for
+# until the settle, so the branch could not fire on a real guide and a
+# dialog that had closed itself was waited out to the bound. No run had
+# met it: where no count could be given the dialog used to stay up as
+# ready with zeros.
+# The bound is wall time (J732): it gives up once `secs` seconds have
+# passed by bash's SECONDS, which counts whole seconds, so up to one second
+# and one more read past it, however long each read of the state takes.
+# Until the settle it counted `secs * 10` reads, each a state query and two
+# python starts on top of its 0.1 s, and a nominal 20 s was about 36.
 consent_wait() {
-  local secs=${1:-20} i s r
-  for ((i = 0; i < secs * 10; i++)); do
+  local secs=${1:-20} s r k
+  local deadline=$((SECONDS + secs))
+  while (( SECONDS < deadline )); do
     s=$(ipc state)
     r=$(qa_json_field "d['guide']['logoConsentReady']" "$s")
     [[ $r == true ]] && return 0
     if [[ $r == NULL ]]; then sleep 0.3; return 0; fi
-    [[ $(qa_json_field "d['guide']['confirmKind']" "$s") == "" ]] && return 0
+    k=$(qa_json_field "d['guide']['confirmKind']" "$s")
+    [[ $r == false && $k != logos && $k != NOSTATE && $k != NOFIELD ]] && return 0
     sleep 0.1
   done
   echo "   gave up waiting ${secs}s for the logo consent's count (confirmKind:$(qa_json_field "d['guide']['confirmKind']" "$s") ready:$(qa_json_field "d['guide']['logoConsentReady']" "$s"))"
@@ -3199,13 +3213,19 @@ PYSEED
      "kind:$(qa_json_field "d['guide']['emptyKind']" "$gs") form:$(qa_json_field "d['guide']['firstRunForm']" "$gs") editable:$(qa_json_field "d['editable']" "$(ipc editable)") shown:$(qa_json_field "d['guide']['emptyShown']" "$gs") title:$([[ $(qa_json_field "d['guide']['emptyTitle']" "$gs") == "$want_title" ]] && echo notice || echo other) prose:$([[ $(qa_json_field "d['guide']['emptyProse']" "$gs") == "$want_body" ]] && echo notice || echo other) sent:$(grep -aF -c -- "$want_body" "$NOTIFY_LOG")" \
      "kind:stateUnreadable form:false editable:0 shown:true title:notice prose:notice sent:1"
   ipc sourcesKey enter >/dev/null; sleep 0.3
-  # D-LOGO-28 (J704): in this mode the count's own outcome is the refusal.
-  # With no channel list the dialog closes itself with the no-write
-  # sentence; with a count, the confirm below meets the same sentence at
-  # the setter. Either way nothing is written.
+  # D-LOGO-28 (J704, J725, J735): in this mode the count's own outcome is
+  # the refusal. This start's state never loads, so nothing can be said of
+  # any source: the dialog closes itself, in the turn it opened, with the
+  # no-write sentence, and the confirm below is answered "wait" and says
+  # nothing more. (Where the mode begins mid-session over a count that is
+  # ready, the confirm meets the same sentence at the setter; a staged tree
+  # from before D-LOGO-28 says it there too.) Either way nothing is
+  # written. The footer is read on both sides of the confirm: the sentence
+  # is a transient, and which side it is drawn on is the tree's.
   ipc sourcesKey g >/dev/null; consent_wait || true
-  ipc sourcesKey confirm >/dev/null; sleep 0.5
   foot=$(qa_json_field "d['guide']['footer']" "$(ipc state)")
+  ipc sourcesKey confirm >/dev/null; sleep 0.5
+  foot="$foot | $(qa_json_field "d['guide']['footer']" "$(ipc state)")"
   ck "B12 in that mode the logo toggle's refusal says the no-write reason, never the persist_failed advice (omarchy bar set)" \
      "says:$([[ $foot == *"state.json could not be read"* ]] && echo no-write || echo other) advice:$([[ $foot == *"omarchy bar set"* ]] && echo bar-set || echo none) writes:$(log_since 'updateEntryInline')" \
      "says:no-write advice:none writes:0"

@@ -2089,6 +2089,35 @@ is "L, U and Y reach setShowLogos through the guide's Sources key path, and F, U
 # round it is null, and the wait is the 0.3 s that tree's scenario made.
 is "key-scenario waits for the logo consent's count before each of its four confirms, by the harness's logoConsentReady readout" \
    "$(qa_count '^  ipc sourcesKey g >/dev/null; consent_wait \|\| true(; ipc sourcesKey confirm >/dev/null)?$' "$KS") $(qa_count '^  ipc sourcesKey confirm >/dev/null' "$KS") $(qa_count 'sourcesKey g >/dev/null; sleep' "$KS") $(qa_count '^consent_wait\(\) \{$' "$KS") $(qa_count 'logoConsentReady: g\.logoConsent === undefined \|\| typeof Model\.logoConsentReady !== "function" \? null : Model\.logoConsentReady\(g\.logoConsent, g\.logoConsentDir\),$' "$ROOT/scripts/dev-harness/shell.qml") $(qa_count '^    if \[\[ \$r == NULL \]\]; then sleep 0\.3; return 0; fi$' "$KS")" "4 3 0 1 1 1"
+# F-HARNESS-175, J732 (2026-12-24, the settle of D-LOGO-28's review): the
+# wait itself, DRIVEN -- key-scenario's own consent_wait, cut from its text,
+# over states shaped as the dev harness's readout shapes them (the guide's
+# confirmKind is `logos` while the consent dialog is up and `remove` at
+# every other time, never ""), with `ipc` answering from a list and `sleep`
+# moving the shell's own SECONDS seven at a time, so the bound is seen to
+# be wall time without a real wait. Five runs: the count arrives at the
+# third read; the dialog has closed itself (one read -- the function this
+# replaces asked for confirmKind "" there, which no real guide reads, and
+# waited the whole bound out: 200 reads and "gave up"); a staged tree from
+# before the round (the null readout, one read); a dialog that counts for
+# ever, behind a state that could not be read at first; and a readout
+# with neither field. The last two give up, and SAY so, at the first read
+# past 20 s of SECONDS -- three reads at seven a sleep -- where the old
+# loop counted 200 reads however long each took.
+cw_run() {
+  ( d=$(mktemp -d "$TMP/cw.XXXXXX") || exit 1
+    eval "$(awk '/^consent_wait\(\) \{/,/^\}/' "$KS")"
+    n=0; for st in "$@"; do printf '%s' "$st" >"$d/s$n"; n=$((n + 1)); done
+    : >"$d/reads"
+    ipc() { local k; k=$(wc -l <"$d/reads"); echo x >>"$d/reads"; (( k >= n )) && k=$((n - 1)); cat "$d/s$k"; }
+    sleep() { SECONDS=$((SECONDS + 7)); }
+    out=$(consent_wait 20); rc=$?
+    printf 'rc:%s reads:%s%s' "$rc" "$(wc -l <"$d/reads")" "$([[ $out == *"gave up waiting 20s"* ]] && echo ' gave-up')" )
+}
+CW_COUNTING='{"guide":{"logoConsentReady":false,"confirmKind":"logos"}}'
+is "key-scenario's consent_wait, driven: it returns when the count is ready, when the consent dialog is no longer up as the REAL guide reads that (confirmKind remove), and at once over a tree from before the round; a state that cannot be read or holds neither field is waited out; and it gives up, saying so, by wall time" \
+   "$(cw_run "$CW_COUNTING" "$CW_COUNTING" '{"guide":{"logoConsentReady":true,"confirmKind":"logos"}}') | $(cw_run '{"guide":{"logoConsentReady":false,"confirmKind":"remove"}}') | $(cw_run '{"guide":{"logoConsentReady":null,"confirmKind":"logos"}}') | $(cw_run 'not json' "$CW_COUNTING") | $(cw_run '{"guide":{}}')" \
+   "rc:0 reads:3 | rc:0 reads:1 | rc:0 reads:1 | rc:1 reads:3 gave-up | rc:1 reads:3 gave-up"
 # Round 10 (Y4): the stored entry's showLogos is read through hostEntry's
 # storedShowLogos, which HarnessLib.storedOwnedValue answers for the two
 # OWNED keys only -- a retired URL key reads null through it -- and Y4 is
@@ -5279,7 +5308,12 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # waits for the logo consent's count before each of its four confirms, by
 # the dev harness's logoConsentReady readout. Red on df8864be's scenario
 # and harness shell: its six counts read 0 3 4 0 0 0 there.
-EXPECTED=925
+# 925 -> 926 on 2026-12-24 (F-HARNESS-175, the lead's call J732, the settle
+# of D-LOGO-28's review): key-scenario's consent_wait, cut from its text and
+# driven over a stubbed ipc -- five states in one check. Red on cd975c42's
+# function: the closed dialog and the two give-ups each read 200 times
+# there, where they read once and three times.
+EXPECTED=926
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then

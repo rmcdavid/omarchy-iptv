@@ -1409,7 +1409,15 @@ this directory had to move with it.
   the dialog is no longer up, and it says so when it gives up; on `null`
   it waits the 0.3 s that older tree's scenario made, whose dialog holds
   its count as it opens. `qa-lib-test.sh` pins the four sites, the
-  function, the `null` branch and the readout's line.] F5's counts are taken from the switch's own log
+  function, the `null` branch and the readout's line.] [2026-12-24,
+  the settle of the round's review, J732 and F-HARNESS-175: the 20 s is
+  wall time now, by bash's `SECONDS`, so up to one second and one read
+  more; until then it was 200 reads, about 36 s on this machine. "The
+  dialog is no longer up" is `confirmKind` reading anything but `logos`:
+  the guide's `confirmKind` is `remove` at every other time, never the
+  empty string the wait asked for until then, so that branch could not
+  fire on a real guide. `qa-lib-test.sh` now also RUNS the function, cut
+  from the scenario's text, over stub states.] F5's counts are taken from the switch's own log
   mark and L's from the toggle's (F2's drop line used to pre-satisfy
   F5's `left:yes`). `cleanup()` records
   the live shell's children by parent pid before it reaps, so a TERM
