@@ -55810,6 +55810,14 @@ named) on a scratch copy whose state-private `onStreamFinished` reads
 text: `logoFetchProc`'s `onRead` calls `onLogoLine`, which writes
 `logoHave` and the logo queue, and passes.
 
+**The sweep's holes (F-HARNESS-178, J906, the review's SLR-4, OBSERVED
+in node).** The review's driver `sweep-holes.js` fed J889's sweep one
+handler per shape: a `{` on the next line, a string holding `//` before a
+write, an `execDetached` start, a bracket write, a `.signal(9)`, an
+`onRunningChanged` handler, an `onErrorOccurred`-style handler and an
+`Object.assign` write each PASS; a bracket read of `running` and the plain
+write are refused. Filed open; the tree's own handlers pass as written.
+
 **The spike's verdict, run once** (`chunk.sh` on the five cases, then
 `verdict.py`; `qa_desk_verdict` answered 0 for the engine's display before
 each case): all six facts hold -- orders `R1 T S E X R0` in every run of
