@@ -54155,6 +54155,14 @@ uncut" is the attribute's value as the line writes it (a bare value to the
 line's end, a quoted one to its last quote), handed to the SAME sink as the
 stored row; a count is of one sink, never of a union over sinks (J620).
 
+[2026-12-24: the round's review is settled in "The review of the attribute-cutter round, settled (2026-12-24)", below, which corrects
+this section in four places, each bracketed where it stands: the logo
+survey's sentence, the bare family's counts, the worst line measured, and
+what F-GATE-50's guard counts as a binding. The fixture's and the module's
+counts given here (175 rows, 44 tests, `FIXTURE_BRANCHES` `(13, 7)`,
+`held >= 88`, 3,712 python tests) are the build's; the settle's are in
+that section.]
+
 What each row was (OBSERVED on 8fba877d). D-SINK-154: a quoted value ended
 at its first `"`, so `tvg-id="qqqqqq:zz"zz@cdn.test",Name` stored the
 tvg-id `qqqqqq:zz`, the id `t:qqqqqq:zz` and the name `zz@cdn.test",Name`,
@@ -54267,7 +54275,13 @@ so no slice was taken (J630).
 The helper's sinks: the player's title (`player_title_text`, which deletes
 controls before it redacts), the as-written redactor (`redact_urls`), the
 row's id (`id_reading`) and the logo survey's hosts. No line of either
-family shows a letter in the logo survey on either tree.
+family shows a letter in the logo survey on either tree. [2026-12-24, the
+settle of the round's review (the lead's call J650): that is no result.
+Neither family can show a letter there on any tree: the survey counts an
+https logo whose host has two labels and whose port is digits, and the
+families hold no `https://`, a one-label user name, a head that is no
+digits, and no header line. The family that can, and what it shows
+(D-SINK-175), is in "The review of the attribute-cutter round, settled (2026-12-24)", below.]
 
 The quoted families:
 
@@ -54288,6 +54302,12 @@ The bare families:
 | the design's 7,248: the as-written redactor | 3,824 | 1,300 | 0 | all 1,300 show the same |
 | the widened 16,848: the player's title | 8,824 | 3,800 | 2,400 | D-SINK-173 2,400 (150 for each control, a look-alike or a plain first URL, a path or a query credential); 1,400 show the same |
 | the widened 16,848: the as-written redactor | 8,824 | 3,800 | 0 | all 3,800 show the same |
+
+[2026-12-24, the settle of the round's review (the lead's calls J652 and
+J657): every line of both bare families carries a second mark after the
+character that ends the value, so these are those families' counts.
+D-SINK-173's bare half needs no second mark; the widened family with the
+lines that carry none is 20,208 lines, and its counts are in "The review of the attribute-cutter round, settled (2026-12-24)", below.]
 
 So the judged spec's sentence, that every leftover line of D-SINK-157's
 family "prints the same with its value uncut", holds at the as-written
@@ -54437,6 +54457,10 @@ about 1.8 times.
 INFERRED from the linearity, not measured at that size: a 64 MiB playlist
 that is one L8 line parses in about 57 s here at nice 10, under the
 playlist watchdog's 180 s.
+[2026-12-24, the settle of the round's review (the lead's call J653): L8
+is not the rule's worst spelling. The same line with its colon and at sign
+written as numeric entities costs more a character; the figure and the
+inference restated from it are in "The review of the attribute-cutter round, settled (2026-12-24)", below.]
 
 ### F-GATE-50: a name two helper files bind (OBSERVED)
 
@@ -54470,6 +54494,13 @@ and ThisTreeTest in a scratch copy:
 | G15 an import binds a name | 12 |
 | G16 only an assignment's first target is read | 1 |
 | G17 the guard is not asked at all | 9 |
+
+[2026-12-24, the settle of the round's review (the lead's call J655, which
+amends J634): G15's reading is the rule now and no mutant. A name a
+top-level import binds is a binding that a def, a class or an assignment in
+another file may not take, in either order, and only an import against an
+import is allowed; the walk is every top-level compound statement. The
+tests that hold it and their red runs are in "The review of the attribute-cutter round, settled (2026-12-24)", below.]
 
 ### Floors, neighbours, guards
 
@@ -54508,3 +54539,301 @@ The design's corpora and scripts are under
 (`mut.py`, `red2.py`, `census.py`, `ids.py`, `add_rows.py`,
 `gate50_mut.py`) and every output quoted here under
 `workflow-scripts/attr154/build/`, in the lead's session folder.
+
+## The review of the attribute-cutter round, settled (2026-12-24)
+
+The round above ("D-SINK-154 and D-SINK-157: a quoted value's inner quote
+and a bare value's later readings (2026-12-24)") was reviewed by two
+reviewers, R1 (the rules and the sinks) and R2 (the tests, the guard and
+the records). They returned thirteen findings, four P4 and nine nits;
+none is a leak the round made, and one, R1-1, is a P4 that was there before
+it. The lead settled them in the calls J650 to J661 under the owner's
+standing authority of 2026-11-09 (docs/STATUS.md's decisions log,
+2026-12-24), and the settle lane made the changes on branch `attr154` in
+four commits on top of 65b4e441: the guard (J655), two docstrings and the
+re-sealed stub (J651, J652), the tests and the fixture with D-SINK-175's
+board row (J650 to J657), and these records. The settle lane's own calls
+are J662 to J669, for the lead to confirm. The section is dated the day of
+the calls; the lane's last runs ended in the first hours of 2026-12-25
+(J669).
+
+No rule of the helper changed: bin/helper/02-sources.py differs from
+65b4e441's in two docstrings alone (OBSERVED: the two syntax trees are
+equal once every docstring is dropped), and the stub is re-sealed for the
+new text. Nothing here ran on the owner's desktop, player or install; no
+qml, native or player run was made; nothing was fetched and no name was
+looked up, so "fetched" below is what the reader that decides a fetch
+answers, by call, and never a request; no file under `~/.cache` or
+`~/.local/state` and no real provider playlist was read. No full gate was
+run (J661): the lead gates the merged tree. Marks as above: OBSERVED = run
+by the settle lane on the branch, or on df8864be's helper where it says so
+(the branch's base, whose `bin/` is the shipping helper's and equals
+8fba877d's, put under the branch's tests in a scratch copy); READ; INFERRED.
+The stand-ins are `qqqqqq`, `qq.qqqq`, `zz`, `zzzzzz` and digits, every
+host under `.test` but the one-label `localhost`.
+
+### The calls, one by one (no defect ids: the review's own numbers)
+
+| Call | Review | What changed |
+|---|---|---|
+| J650 | R1-1 | D-SINK-175 filed open; a family of its own pinned at two fetching sinks (`FetchedPieceTest`), five fixture rows; clauses on the rows of D-SINK-170, -172, -173, -174 and -34; the logo survey's sentence corrected |
+| J651 | R1-2 | no rule change; D-SINK-154's row, D-SINK-170's (d) and (f) and `quoted_credential_close`'s docstring say what the next quote can be; three fixture rows |
+| J652 | R1-3 | parse_attrs's docstring loses "with a second mark after that character"; one bare fixture row; the bare family gains the lines with no second mark and is re-pinned |
+| J653 | R1-4 | the numeric-entity spelling is the worst line measured, re-taken once; the 64 MiB inference restated; the shape joins LinearTest |
+| J654 | R1-5, R2-6 | LinearTest's first shape is `a="x:"b` repeated, counted once; its comment says what was seen |
+| J655 | R2-1, R2-4 | F-GATE-50's guard counts an import as a binding; tests for a `for`, a `while`, a `with` and a `match` body; the not-judged list |
+| J656 | R2-2 | two fixture rows hold gate 3's left bound |
+| J657 | R2-5 | `bare_class` answers D-SINK-173 at the player's title only |
+| J658 | R2-7, R2-8 (b) | four sentences corrected; D-SINK-157's description cell bracketed |
+| J659 | R2-3, R2-8 (a) | nothing on the branch: history stays, and D-SINK-175's row is in the commit that first cites it |
+| J660, J661 | | the build lane's calls confirmed; no timing pin for the two surviving wider prechecks, which change cost and no answer; no full gate |
+
+### D-SINK-175: what a piece left cut fetches (J650; OBSERVED by call, nothing fetched)
+
+A URL-valued `tvg-logo` or `url-tvg` cut inside its credential is stored
+as the logo or the guide hint wherever the grammar leaves the value cut,
+and that piece is an address. Two readers decide a fetch, and both were
+asked (J662): the helper's `logo_survey` over the stored row's logo
+(`wouldContact`, the hosts turning logos on would contact), and the
+shell's `Model.epgHintVerdict` over the stored `epgUrlHint` under an https
+playlist on another host (its `url`, the address the guide fetch is
+given). The value uncut -- a quoted one to its last quote, a bare one to
+the line's end -- went to the same reader. A line counts where the reader
+would fetch the stored piece and nothing for the value uncut.
+
+UncutValueTest's two families cannot show this at any tree: the survey
+counts an https logo whose host has two labels and whose port is digits
+(R1-1, OBSERVED there: `https://qq.qqqq:zz` and `https://qqqqqq:12` give
+`wouldContact` 0, and so does `http://`), and the families hold no
+`https://`, a one-label user name, a head that is no digits and no header
+line. So the family is its own, and small: thirteen shapes of
+`https://qq.qqqq:12` and of a path or a query credential on
+`https://cdn.test`, seven joiners after the cut (nothing, U+0020, TAB, VT,
+FF, CR, NBSP), `tvg-logo` on an `#EXTINF` line and `url-tvg` on the
+header: 182 lines, 91 a sink.
+
+| Class | Id | Lines a sink, branch | df8864be's helper |
+|---|---|---|---|
+| D-SINK-170's six stops, the four controls | D-SINK-175 | 24 | 24 |
+| a `;` after the credential's host (D-SINK-172), the four controls | D-SINK-175 | 4 | 4 |
+| a U+0020 between the host and the closing quote (D-SINK-174), the four controls | D-SINK-175 | 4 | 4 |
+| a path and a query credential, quoted and bare (D-SINK-173), the four controls | D-SINK-175 | 16 | 16 |
+| a U+0020 as the joiner, all thirteen shapes | D-SINK-34 | 13 | 13 |
+| the shape every gate of the quoted rule admits, the four controls | none | 0 | 4 |
+| the piece glued to what follows, or a NBSP as the joiner | none | 0 | 0 |
+
+The two sinks give the same counts. The addresses, pinned by class and
+sink: for a `user:password@` login the logo `https://qq.qqqq:12` and the
+adopted hint `https://qq.qqqq:12/`, the user name as the host and the
+password's digit head as the port; for a path or a query credential
+`https://cdn.test/live/qqqqqq` and
+`https://cdn.test/get.php?username=qqqqqq`, the credential's own host with
+the user name in the address. That a dotted user name is then looked up is
+READ in D-SINK-34's bracket of 2026-11-05 on the board; no lookup was run.
+A piece that holds user information (D-SINK-171's shape,
+`https://qq.qqqq:1@2`) is refused by both readers and is not in the family
+(J663).
+
+One fixture row a class (J664), each `open: "D-SINK-175"` with its
+`uncut`, each answered by the helper through a script:
+
+| Row | Line | Stop |
+|---|---|---|
+| 181 | `#EXTINF:-1 tvg-logo="https://qq.qqqq:12"<TAB>34zz@localhost/l.png",Name` | D-SINK-170 (c) |
+| 182 | `#EXTM3U url-tvg="https://qq.qqqq:12"<TAB>34zz@cdn.test;B"` | D-SINK-172 |
+| 183 | `#EXTINF:-1 tvg-logo=https://cdn.test/get.php?username=qqqqqq<TAB>&password=zzzzzz,Name` | D-SINK-173, bare |
+| 184 | `#EXTM3U url-tvg="https://cdn.test/get.php?username=qqqqqq"<TAB>&password=zzzzzz"` | D-SINK-173, quoted |
+| 185 | `#EXTINF:-1 tvg-logo="https://qq.qqqq:12"<TAB>34zz@cdn.test/l x.png",Name` | D-SINK-174 |
+
+Not made worse by the round, and closed where its gates admit the line:
+`tvg-logo="https://qq.qqqq:12"<TAB>34zz@cdn.test/l.png"` and its `url-tvg`
+twin store the piece on df8864be's helper and store none on the branch.
+Not closed here: the review's rule (record in `past` a quoted hint or logo
+whose closing quote gate 1 alone reads as not its own, so the piece is
+never fetched) moves what ordinary lines fetch, nothing has counted that,
+and it goes to the follow-up round with D-SINK-171 to D-SINK-174 (J627).
+
+### What the next quote can be (J651; OBSERVED on both helpers)
+
+The quoted rule closes at the NEXT quote, whosever it is. Three rows pin
+today's answers, so that a later round changes them on purpose:
+
+| Row | Line | df8864be's helper | Branch |
+|---|---|---|---|
+| 175 | `tvg-id="uk:bbc1"info@provider.test,One"` | id `t:uk:bbc1`, name `info@provider.test,One"` | the value takes the title: a `u:` id, the name `Channel 1` |
+| 176 | `tvg-id="qqqqqq:zz"zz@cdn.test",zz@x.test",Name` | id `t:qqqqqq:zz`, name `zz@cdn.test",zz@x.test",Name` | no tvg-id, an `n:` id, name `zz@x.test",Name`: less prints than before |
+| 177 | `tvg-name="uk:bbc1"x@y.test<TAB>group-title=" News",Name` | tvg-name `uk:bbc1`, name `x@y.test<TAB>group-title=" News",Name` | tvg-name `uk:bbc1"x@y.test<TAB>group-title=`, the group not read, name `News",Name` |
+
+Rows 175 and 177 are `cost` rows and row 176 is `accepted` D-SINK-170, a
+seventh (J667). With a U+0020 in row 175's title, or no space after row
+177's opening quote, the line reads as it always has (R1-2, OBSERVED
+there). Whether gate 2 should refuse a quote that a key and `=` precede is
+a question for the follow-up round's brief, which is the lead's.
+
+### D-SINK-173's bare half needs no second mark (J652, J657; OBSERVED)
+
+A bare URL value that a TAB, VT, FF or CR ends is cut there whatever
+follows. Row 178,
+`tvg-logo=http://cdn.test/get.php?username=qqqqqq<TAB>&password=zzzzzz,Name`,
+stores the logo `http://cdn.test/get.php?username=qqqqqq` and the name
+`&password=zzzzzz,Name` on both helpers; the value uncut shows nothing at
+the player's title and the same tail at the as-written redactor. Every
+line of the build's bare family carried a second mark, so its 2,400 was
+that family's count. The family with a `second` of nothing added (J668),
+3,360 more lines:
+
+| The bare family, 20,208 lines | df8864be's helper | Branch |
+|---|---|---|
+| the stored row shows a letter at the player's title | 10,984 | 5,960 |
+| the stored row shows a letter at the as-written redactor | 10,984 | 5,960 |
+| of those, the value uncut shows less at the player's title (D-SINK-173) | 7,904 | 2,880 |
+| of those, the value uncut shows less at the as-written redactor | 5,024, in no id's class | 0 |
+
+On the branch the 2,880 are the build's 2,400 and 480 with no second mark:
+120 for each of the four controls, 30 each for a look-alike or a plain
+first URL with a path or a query credential. Of the 3,360 lines with no
+second mark, 2,160 show a letter at each sink. The 5,024 are J657's red:
+`bare_class` named D-SINK-173 for either sink, so the helper before the
+round, which shows less uncut at the as-written redactor too, passed the
+class assertion and failed only at the pins; it answers the player's title
+alone now, and that helper is red at the class (below).
+
+### Gate 3's left bound (J656; OBSERVED)
+
+The bound, the credential's colon before the old quote, had no test that
+could go red (R2-2). Two rows hold it: row 179,
+`tvg-id="qqqqqq"qq%3Azzzzzz%40cdn.test",Name`, the fold's twin (`accepted`
+D-SINK-155: the id `t:qqqqqq` is the user name's head, and nothing prints
+the password), and row 180,
+`group-title="http://u@h.test/x"<TAB>qq:zzzzzz@cdn.test",Name`, a quoted
+URL with an at sign before the inner quote and a scheme-less credential
+after it (the group is the URL, the name the credential, which every sink
+withholds). Without the bound as written (the review's R21) row 180 stores
+the group `http://u@h.test/x"<TAB>qq:zzzzzz@cdn.test` and the name `Name`;
+without it in the fold's reading (Q18) row 179 stores the whole text as
+the tvg-id's value and loses its `t:` id.
+
+### Red first: the module on other helpers (OBSERVED, one sweep under the heavy lock at nice 10)
+
+The whole of tests/test_attr_grammar.py, 46 tests, over a scratch copy of
+the branch whose helper is the one named. A mutant is one replacement
+written into the copy's bin/helper/02-sources.py and sealed there.
+
+| Helper | Result | The settle's tests among the failures |
+|---|---|---|
+| the branch's own | OK, 32.1 s | |
+| df8864be's `bin/`, the shipping helper | failures=13 | `FetchedPieceTest`'s census, at the 8 lines of the shape every gate admits, in no class; the bare `UncutValueTest`, at the 5,024 lines in no class; the quoted `UncutValueTest` |
+| R21, gate 3's left bound dropped as written | failures=2 | the two fixture answer tests, at row 180 |
+| Q18, the same in the fold's reading | failures=3 | the two fixture answer tests and the held-apart test, at row 179 |
+| 154-16, the value closes at its token's LAST proper quote | failures=7 | `LinearTest`, at the new first shape (6.38 s against its bound of 3.13); `FetchedPieceTest`'s census (D-SINK-170's 24 a sink become 20) |
+| 154-2, a U+0020 before the next quote is no gate | failures=9 | both of `FetchedPieceTest` (D-SINK-174's 4 a sink become none, D-SINK-34's 13 become 10; row 185 stores no logo); the quoted `UncutValueTest` |
+| 154-8, no host is asked, as written | failures=10 | both of `FetchedPieceTest` (D-SINK-170's 24 a sink become 20, D-SINK-172's 4 none; row 181 stores no logo); the quoted `UncutValueTest` |
+| 154-12, the piece is read from the token's start | failures=2 | none: `LinearTest` is green under it, as its comment now says, and two answer tests hold it |
+
+The shipping helper failed 10 of the judged 42 tests in the build's run;
+the three more are the two of `UncutValueTest` and `FetchedPieceTest`'s
+census. The other new rows and `FetchedPieceTest`'s fixture test pin
+classes that are the same on both helpers, by design, and are red only
+under a dropped gate.
+
+### The cost (J653, J654; OBSERVED, under the heavy lock at nice 10, load 1.2)
+
+`parse_attrs` on one long line, best of 3, the thread's CPU time:
+
+| Shape | 200,000 characters | 400,000 characters |
+|---|---|---|
+| F1 `a="x&#58;y"z&#64;h.test"<TAB>`, numeric entities | 281 ms, 1.41 us a character | 528 ms, 1.32 |
+| L8 `a="x%3Ay"z%40h.test"<TAB>`, percent | 159 ms, 0.79 | 344 ms, 0.86 |
+| L2 `a="x:y"z@h.test"<TAB>`, as written | 113 ms, 0.57 | 226 ms, 0.56 |
+| a quoted value with no inner quote | 14 ms, 0.07 | 28 ms, 0.07 |
+
+So the quoted rule's worst line measured is the numeric-entity spelling,
+1.32 to 1.41 us a character here (the review took 1.33 to 1.36), about
+1.5 to 1.8 times L8 in the same run, and it doubles with its length.
+INFERRED from that linearity, not measured at that size: a 64 MiB playlist
+that is one such line parses in about 89 to 94 s here at nice 10, where
+the section above inferred 57 s from L8, under the playlist watchdog's
+180 s. The shape is in `LinearTest` now.
+
+`LinearTest`'s first shape was `a="x:"!` repeated, whose comment said
+every quote is asked and refused. Counted once with a wrapper around
+`quoted_credential_close`: on 1,000 repetitions and `@h.test"` the old
+shape makes 1 call (`!` is no key character, so the line is one attribute
+and a remainder), and `a="x:"b` repeated makes 1,000, 999 refused at gate
+2 and the last closed. The two wider-precheck mutants that survive the
+build's table (157-11, 154-14) get no timing pin (J660): they change cost
+and no answer, a wall-time pin on a precheck's width is noise on this
+machine, `LinearTest` holds the growth and the 10,000-channel test rule 7.
+
+### F-GATE-50: an import is a binding (J655; OBSERVED)
+
+`scripts/split-helper.py --check` reads every top-level name with whether
+an import bound it (`top_level_names`). A name an import binds, by its
+`as` or else the first word of what it names, may not be taken by a def, a
+class or an assignment in another file, in either order; an import
+against an import is allowed; a name is told once, and not again for each
+later file that imports it (J665). The walk was already every top-level
+compound statement; the docstring and the records said an `if` or a
+`try`. On the tree: 1,297 names bound by a def, a class or an assignment
+and 24 names bound by 36 top-level imports, no name in both sets, and
+`--check` is green. Four tests are new (OneNamespaceTest holds fourteen),
+and ThisTreeTest reads the imports too. Each run below is
+OneNamespaceTest and ThisTreeTest, 18 tests, in a scratch copy:
+
+| Script | Result |
+|---|---|
+| the branch's own (65b4e441) | failures=2, errors=1: the two import tests and ThisTreeTest's reading |
+| G-d, only an `if` and a `try` are walked | failures=1: the compound-statement test |
+| S1, an import binds nothing | failures=3 |
+| S2, an import against an import is refused too | failures=15 |
+| S3, only the later def, class or assignment is refused | failures=1 |
+| S4, the name is the module's first word, whatever `as` says | failures=1 |
+| S5, the name is the whole dotted name | failures=1 |
+| S6, every later import over a refused binding is told again | failures=1 |
+| S7, a star import names `*` | SURVIVED: equivalent, since no def, class or assignment can bind `*` |
+| S8, an import is one more plain binding | failures=16 |
+
+The whole of tests/test_split_helper.py on the branch: 63 tests, OK, 38.2 s
+under the heavy lock at nice 10. The test of a `type` alias is skipped
+below Python 3.12 (J665).
+
+### The fixture, the module and the floors
+
+- tests/fixtures/attr-grammar.json: 175 rows to 186. The fixture-whole
+  test pins `(186, {"leak": 94, "cost": 17, "accepted": 6, "stored": 120,
+  "header": 12, "left": 7, "open": 17, "residual": 4})`; `open` names
+  D-SINK-171 to D-SINK-175 (3, 2, 5, 2 and 5 rows); `FIXTURE_BRANCHES` is
+  `(16, 7)`, since J651's three rows take the quoted-credential branch. The
+  `why` of the four rows whose value is not stored (126, 134, 139, 141)
+  says "read whole" (J658, J666).
+- tests/test_attr_grammar.py: 44 tests to 46 (`FetchedPieceTest`'s two).
+  tests/test_split_helper.py: 59 to 63.
+- The loader counts 3,718 python tests on the branch, 3,712 before.
+  `PY_TESTS_MIN` 3712 -> 3718.
+- The node check of the shared fixture reads 92 rows, 88 before, and its
+  own floor is `held >= 92`; no node check was added or removed, so the
+  node floor does not move.
+- The lane's last runs of the two modules and the node suite, each
+  command's exit status and count line, are in the lane's report.
+
+### What was not done, and where the scripts are
+
+- No full gate (J661), no push, no merge. CLAUDE.md, README.md and
+  CHANGELOG.md are the lead's; the corrected bracket for CLAUDE.md is in
+  the lane's report as text.
+- Nothing was fetched or looked up: D-SINK-175's two sinks are readers
+  asked by call. The helper's `logos --fetch` and the guide fetch were not
+  run on a stored piece.
+- No rule for D-SINK-171 to D-SINK-175 was prototyped, and the review's
+  rule for R1-1 was not counted on ordinary text (J650, J627).
+- The build's 28 mutants were not re-run whole: six of them and the
+  review's two were, as the table above lists.
+- The quoted family's counts were not re-taken on df8864be's helper; they
+  did not move, and the control run holds its pins.
+- The review's F10, F3 and other spellings were not re-timed: J653 asks
+  for the worst one, once.
+
+The settle's scripts and every output quoted here (`red.py` and its logs,
+`pins.py`, `bare_split.py`, `timing.py`, `calls.py`, `j655-red.txt`,
+`add_rows.py`, `edit_tests.py`) are under
+`workflow-scripts/attr154/settle/out/`, in the lead's session folder.

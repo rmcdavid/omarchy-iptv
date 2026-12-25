@@ -1192,13 +1192,13 @@ across the old quote, and a host follows its at sign; the title is kept
 Three readings, and not every reading a sink takes: the text with its
 controls deleted, which the deleting sinks and the guide's reading ask
 since D-SINK-156, is not asked, so a bare value whose first URL ends at a
-TAB, VT, FF or CR with a second mark after it stays cut, and so does a
+TAB, VT, FF or CR stays cut there, whatever follows, and so does a
 quoted value whose inner quote and such a control stand in a URL's path
 or query (D-SINK-173, open). There the stored row shows a letter of the
-credential that the value uncut does not at the player's title, on 2,400
-of the bare family's 16,848 lines and on 192 of the quoted family's
+credential that the value uncut does not at the player's title, on 2,880
+of the bare family's 20,208 lines and on 192 of the quoted family's
 18,112, and at the as-written redactor on none (OBSERVED by the round's
-build lane). What the
+build lane, the bare family as its review's settle re-pinned it). What the
 quoted rule leaves beside it: D-SINK-170 (accepted, six stops); a U+0020
 between the credential's host and the closing quote (D-SINK-174, open); a
 value cut after its credential's at sign (D-SINK-171) and a host that a
@@ -1206,6 +1206,21 @@ value cut after its credential's at sign (D-SINK-171) and a host that a
 which stays D-SINK-34's class at the redactors. The counts, sink by sink,
 and the costs are on D-SINK-154's and D-SINK-157's rows in `STATUS.md`.
 `DESTINATION_RULES` stays 7.]**
+**[2026-12-24, the settle of that round's review (the lead's calls J650
+to J652 under the owner's standing authority of 2026-11-09; on dev,
+unreleased): the bracket above said a bare value stays cut at the control
+"with a second mark after it" and counted 2,400 of the bare family's
+16,848 lines. It needs no second mark -- the rest of the URL's own path or
+query is the title -- and the family, re-pinned with those lines, is the
+20,208 above. The quote the quoted rule closes at is the NEXT one,
+whosever it is: a one-word title's last character, a second inner quote
+after a host, or the next attribute's opening quote (D-SINK-154's row
+states each). And where a value the grammar leaves cut is a guide hint or
+a logo, the piece is stored and fetched: for a `user:password@` login at
+an address whose host is the user name and whose port is the password's
+digit head, for a path or query credential at the credential's own host
+with the user name in it (D-SINK-175, open; there before the round, and
+closed for the shape the quoted rule's gates admit).]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is

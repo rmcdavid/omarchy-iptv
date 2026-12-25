@@ -2341,7 +2341,17 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4679}
 # (docs/QA-RESULTS.md, "D-SINK-154 and D-SINK-157: a quoted value's inner
 # quote and a bare value's later readings (2026-12-24)"). The loader
 # counts 3,712; the gate's count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3712}
+# 3712 -> 3718 on 2026-12-24 (the settle of the attribute-cutter round's
+# review, the lead's calls J650 to J661), re-levelled to the count on the
+# tree: test_attr_grammar 44 -> 46 (FetchedPieceTest, two, D-SINK-175: red
+# on the shipping helper at the shape every gate admits, and its pins red
+# under a gate dropped); test_split_helper 59 -> 63 (an import is a
+# binding, two; every top-level compound statement; a `type` alias is not
+# judged; J655), red on the branch's own script (2 failures and 1 error of
+# 18) (docs/QA-RESULTS.md, "The review of the attribute-cutter round,
+# settled (2026-12-24)"). The loader counts 3,718; the gate's count is in
+# its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3718}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
