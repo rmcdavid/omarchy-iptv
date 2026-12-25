@@ -136,6 +136,23 @@ to the stub works as the one file did, never a path from argv or the
 environment), and its comment says why it exists. A damaged part ends the
 run before anything runs: see "A damaged part" below.
 
+**[2026-12-24, F-GATE-50: one namespace has a cost the list above does not
+name. A top-level name a later part binds replaces an earlier part's for
+every caller, the earlier part's own functions included, and each part
+still compiles and matches its entry, so nothing said so; a prototype of
+the attribute-cutter round did it, and only a test module the change did
+not touch went red. `split-helper.py --check` now refuses a top-level name
+that two of the helper's files, the stub and its parts, bind as a function,
+a class or an assignment's target -- an unpacked, annotated or augmented
+target and one inside a top-level `if` or `try` included -- and names both
+files and both lines. A file may bind its own name again. Not judged: a
+name inside a function or a class, an attribute or an item assigned, an
+annotation with no value, an import (every part opens with the same `from
+__future__` line), and a name only a `for`, a `with`, an `except ... as` or
+an assignment expression binds, which no part's top level holds today. So a
+new function or constant takes a name no other part has, and the gate names
+the part that has it.]**
+
 **B: real Python modules with imports** (the shape D-REL-5 gave the JS
 model). Rejected: it changes semantics rather than layout. A name imported
 from another part is bound at import time, so the tests' monkeypatches stop

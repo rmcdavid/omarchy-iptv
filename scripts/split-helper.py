@@ -38,7 +38,12 @@ MODES (exactly one):
             directly after the shield, so nothing is compiled before it; every
             name is a file under bin/helper/ that starts with HEADER, matches
             its entry and compiles, and bin/helper/ holds nothing else but
-            names starting with "." (which the stub ignores too).
+            names starting with "." (which the stub ignores too); and no
+            top-level name is bound in two of the helper's files (the
+            stub and its parts) as a function, a class or an
+            assignment's target: the parts share one namespace, so the
+            later binding replaces the earlier for every caller
+            (F-GATE-50).
             The size ceiling is release.py's, on every allowlisted file, and
             its resolver proves every part ships.
   --seal    after an ordinary edit to a part (the parts are cut once and then
@@ -51,6 +56,7 @@ Python 3 standard library only; ASCII only.
 """
 
 import argparse
+import ast
 import os
 import re
 import subprocess
@@ -404,6 +410,39 @@ def write_text(path, text):
     os.chmod(path, mode)
 
 
+def top_level_bindings(text, rel):
+    """[(name, line)] for every name `text` binds at its top level as a
+    function, a class or an assignment's target (F-GATE-50). Inside a
+    compound statement there too: an `if` or a `try` at the top level
+    binds the module's own names. Never inside a function or a class,
+    whose names are their own, and never an import: every part opens with
+    the same `from __future__` line. An attribute or an item assigned
+    binds no name, and an annotation with no value binds none."""
+    found = []
+    todo = list(ast.parse(text, rel).body)
+    while todo:
+        node = todo.pop(0)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            found.append((node.name, node.lineno))
+            continue
+        targets = []
+        if isinstance(node, ast.Assign):
+            targets = list(node.targets)
+        elif isinstance(node, ast.AugAssign) or (isinstance(node, ast.AnnAssign) and node.value is not None):
+            targets = [node.target]
+        while targets:
+            target = targets.pop(0)
+            if isinstance(target, ast.Name):
+                found.append((target.id, node.lineno))
+            elif isinstance(target, (ast.Tuple, ast.List)):
+                targets.extend(target.elts)
+            elif isinstance(target, ast.Starred):
+                targets.append(target.value)
+        todo.extend(child for child in ast.iter_child_nodes(node)
+                    if isinstance(child, (ast.stmt, ast.excepthandler, ast.match_case)))
+    return found
+
+
 def check(root):
     problems = []
     try:
@@ -429,6 +468,7 @@ def check(root):
                         'shield; nothing may be compiled before it (D-SINK-9)' % STUB)
     part_dir = os.path.join(root, PART_DIR)
     on_disk = set(os.listdir(part_dir)) if os.path.isdir(part_dir) else set()
+    sources = [(STUB, stub)]
     for entry in records:
         name = entry[0]
         rel = '%s/%s' % (PART_DIR, name)
@@ -447,6 +487,24 @@ def check(root):
             compile(text, rel, 'exec', dont_inherit=True)
         except SyntaxError as error:
             problems.append('%s does not compile: %s' % (rel, error))
+        else:
+            sources.append((rel, text))
+    # F-GATE-50: one namespace. The stub compiles every part into its own
+    # globals, in this order, so a top-level name a later file binds
+    # replaces the earlier file's for every caller, the earlier file's own
+    # functions included, and nothing above notices: each part compiles
+    # and matches its entry. A file may bind its own name again. Every
+    # text here parses: the stub was read for its list above, and a part
+    # that does not compile was left out.
+    owner, told = {}, set()
+    for rel, text in sources:
+        for name, line in top_level_bindings(text, rel):
+            first = owner.setdefault(name, (rel, line))
+            if first[0] != rel and (name, rel) not in told:
+                told.add((name, rel))
+                problems.append('%s binds the top-level name %s (line %d), which %s already binds '
+                                '(line %d): the parts share one namespace, so the later one replaces '
+                                'the earlier for every caller' % (rel, name, line, first[0], first[1]))
     # Nothing is exempt but what the stub exempts, a bytecode directory
     # included, so the gate is never more forgiving than the helper it
     # judges (rule 10): the stub ignores a name starting with "." (an

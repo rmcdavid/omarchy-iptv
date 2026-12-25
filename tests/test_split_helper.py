@@ -289,6 +289,108 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(any("assigns no HELPER_PARTS" in p for p in self.problems(tree)))
 
 
+class OneNamespaceTest(unittest.TestCase):
+    """F-GATE-50 (2026-12-24): the stub compiles every part into ONE
+    namespace, so a top-level name a later part binds replaces an earlier
+    part's for every caller, and nothing else notices: each part compiles
+    and matches its entry, and the changed part's own tests can pass.
+    `--check` refuses a name bound at the top level of two of the helper's
+    files as a function, a class or an assignment's target. The fixture is
+    two parts of a cut tree, each given a few lines and sealed, so the only
+    problem a check can find is the name's."""
+
+    FIRST, SECOND = "03-io-playlist.py", "07-player.py"
+
+    def tree(self, first, second):
+        tree = Tree(self).split()
+        for name, more in ((self.FIRST, first), (self.SECOND, second)):
+            if more:
+                rel = "%s/%s" % (helper_files.PART_DIR, name)
+                tree.write_file(rel, tree.read(rel) + more)
+        tree.run_script("--seal")
+        return tree
+
+    def problems(self, first, second):
+        return split.check(self.tree(first, second).root)
+
+    def assert_refused(self, first, second, name):
+        problems = self.problems(first, second)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("binds the top-level name %s " % name, problems[0])
+        self.assertTrue(problems[0].startswith("%s/%s " % (helper_files.PART_DIR, self.SECOND)), problems[0])
+        self.assertIn("%s/%s already binds" % (helper_files.PART_DIR, self.FIRST), problems[0])
+
+    def test_a_function_two_parts_define_is_red(self):
+        first, second = "def twice() -> int:\n    return 1\n", "\n\ndef twice() -> int:\n    return 2\n"
+        self.assert_refused(first, second, "twice")
+        # And why: the helper still runs, and the later part's is the one
+        # every caller gets, the earlier part's own included.
+        tree = self.tree(first + "\n\ndef asks() -> int:\n    return twice()\n", second)
+        loader = importlib.machinery.SourceFileLoader("one_namespace_probe", tree.path(helper_files.STUB))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader("one_namespace_probe", loader))
+        loader.exec_module(module)
+        self.assertEqual(module.asks(), 2)
+        done = tree.run_script("--check")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stderr.count("\n"), 1, done.stderr)
+        self.assertIn("split-helper: %s/%s binds the top-level name twice (line " % (helper_files.PART_DIR, self.SECOND),
+                      done.stderr)
+
+    def test_an_assignment_two_parts_make_is_red(self):
+        # The case a guard that reads only `def`s passes.
+        self.assert_refused("LIMIT = 1\n", "LIMIT = 2\n", "LIMIT")
+
+    def test_a_class_two_parts_define_is_red(self):
+        self.assert_refused("class Box:\n    size = 1\n", "\n\nclass Box:\n    size = 2\n", "Box")
+
+    def test_the_name_is_what_is_judged_whatever_binds_it(self):
+        self.assert_refused("def reading() -> int:\n    return 1\n", "reading = None\n", "reading")
+        self.assert_refused("Shape = 1\n", "\n\nclass Shape:\n    pass\n", "Shape")
+
+    def test_an_unpacked_target_is_a_target(self):
+        self.assert_refused("REST = ()\n", "HEAD, (NEXT, *REST) = 1, (2, 3)\n", "REST")
+        self.assert_refused("[LOW, HIGH] = 1, 2\n", "HIGH = 3\n", "HIGH")
+        self.assert_refused("ONE = TWO = 1\n", "TWO = 2\n", "TWO")
+
+    def test_an_annotated_or_augmented_assignment_is_one(self):
+        self.assert_refused("COUNT: int = 1\n", "COUNT = 2\n", "COUNT")
+        self.assert_refused("TOTAL = 1\n", "TOTAL += 1\n", "TOTAL")
+        # An annotation with no value binds nothing.
+        self.assertEqual(self.problems("LATER: int\n", "LATER = 2\n"), [])
+
+    def test_a_name_bound_inside_a_top_level_statement_is_bound_at_the_top_level(self):
+        self.assert_refused("if True:\n    def late() -> int:\n        return 1\n",
+                            "try:\n    late = 2\nexcept Exception:\n    pass\n", "late")
+        self.assert_refused("HANDLED = 1\n", "try:\n    pass\nexcept Exception:\n    HANDLED = 2\n", "HANDLED")
+        self.assert_refused("CHOSEN = 1\n", "if False:\n    pass\nelse:\n    CHOSEN = 2\n", "CHOSEN")
+
+    def test_a_name_the_stub_binds_is_a_parts_to_leave_alone_too(self):
+        problems = self.problems("", "\n\ndef shield_environment() -> bool:\n    return False\n")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("binds the top-level name shield_environment ", problems[0])
+        self.assertIn("%s already binds" % helper_files.STUB, problems[0])
+
+    def test_one_line_a_name_and_file_however_often_it_is_bound(self):
+        problems = self.problems("AGAIN = 1\n", "AGAIN = 2\nAGAIN = 3\n\n\ndef AGAIN() -> int:\n    return 4\n")
+        self.assertEqual(len(problems), 1, problems)
+        tree = self.tree("AGAIN = 1\nOTHER = 1\n", "AGAIN = 2\nOTHER = 2\n")
+        self.assertEqual(len(split.check(tree.root)), 2)
+
+    def test_what_is_not_a_second_binding(self):
+        # A part may bind its own name again; a function's locals and a
+        # class's attributes are its own; an attribute or an item assigned
+        # binds no name; and an import every part carries is none (each
+        # part opens with the same `from __future__` line).
+        for first, second in [
+                ("AGAIN = 1\nAGAIN = 2\n\n\ndef again() -> int:\n    return 1\n\n\ndef again() -> int:\n    return 2\n", ""),
+                ("def one() -> int:\n    local = 1\n    return local\n", "\n\ndef two() -> int:\n    local = 2\n    return local\n"),
+                ("class Left:\n    shared = 1\n\n    def same(self) -> int:\n        return 1\n",
+                 "\n\nclass Right:\n    shared = 2\n\n    def same(self) -> int:\n        return 2\n"),
+                ("HOLDER = {}\n", "HOLDER['key'] = 2\nHOLDER.update(more=3)\nsection_3.mark = 1\n"),
+                ("import json\nfrom os import path as where\n", "import json\nfrom os import path as where\n")]:
+            self.assertEqual(self.problems(first, second), [], (first, second))
+
+
 class SealTest(unittest.TestCase):
     """--seal: the tool for an ordinary edit to a part, after which --check
     is green again. The parts are cut once and then edited as code."""
@@ -898,6 +1000,23 @@ class ThisTreeTest(unittest.TestCase):
 
     def test_the_tree_checks_clean(self):
         self.assertEqual(split.check(str(ROOT)), [])
+
+    def test_the_check_read_this_trees_names(self):
+        """F-GATE-50: the clean check above is of a walk that read the
+        tree: every part's functions, classes and constants, each bound in
+        one file."""
+        seen = {}
+        names = helper_files.part_names((ROOT / helper_files.STUB).read_text(encoding="utf-8"))
+        for rel in [helper_files.STUB] + ["%s/%s" % (helper_files.PART_DIR, name) for name in names]:
+            for name, _line in split.top_level_bindings((ROOT / rel).read_text(encoding="utf-8"), rel):
+                seen.setdefault(name, set()).add(rel)
+        self.assertGreater(len(seen), 1200)
+        self.assertEqual({name: sorted(rels) for name, rels in seen.items() if len(rels) > 1}, {})
+        self.assertEqual([seen[name] for name in ("shield_environment", "DESTINATION_RULES", "UrlReading",
+                                                   "parse_attrs", "main")],
+                         [{helper_files.STUB}, {"%s/01-core.py" % helper_files.PART_DIR},
+                          {"%s/01-core.py" % helper_files.PART_DIR},
+                          {"%s/02-sources.py" % helper_files.PART_DIR}, {"%s/11-cli.py" % helper_files.PART_DIR}])
 
     def test_the_parts_are_the_owners_layout(self):
         """docs/HELPER-SPLIT.md, decided 2026-10-15: these eleven, in this
