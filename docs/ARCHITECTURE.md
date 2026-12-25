@@ -1175,6 +1175,52 @@ inside numeric entities at most about 100 ms at the clipboard's cap of
 settle's 370 ms left out J455's many-URL shape, and its about 18 times
 held only where no `;` is written); text with no control costs what it
 did. Open beside it: D-SINK-158, D-SINK-159 (`STATUS.md`).]**
+**[2026-12-24, D-SINK-154 and D-SINK-157 (on dev, unreleased; the lead's
+calls J600 to J627 under the owner's standing authority of 2026-11-09):
+two cuts of `parse_attrs` are closed. The three readings the cutter asks
+of a bare value -- the narrow mark, the D-SINK-95 reading, the fold's --
+are each asked and the value grows from the furthest end any gives, where
+each was asked only while none before it had found a mark, so a
+scheme-less mark in the value hid the URL a later reading finds across the
+control that ended it (D-SINK-157). And a quoted value whose closing quote
+stands inside a credential closes at the next quote
+(`quoted_credential_close`): only when what follows the old quote is no
+`,`, U+0020 or key, the next quote ends at a `,`, whitespace or the line's
+end with no U+0020 before it, the value it becomes holds a credential
+across the old quote, and a host follows its at sign; the title is kept
+(D-SINK-154, which the bracket of 2026-12-23 above lists as staying).
+Three readings, and not every reading a sink takes: the text with its
+controls deleted, which the deleting sinks and the guide's reading ask
+since D-SINK-156, is not asked, so a bare value whose first URL ends at a
+TAB, VT, FF or CR stays cut there, whatever follows, and so does a
+quoted value whose inner quote and such a control stand in a URL's path
+or query (D-SINK-173, open). There the stored row shows a letter of the
+credential that the value uncut does not at the player's title, on 2,880
+of the bare family's 20,208 lines and on 192 of the quoted family's
+18,112, and at the as-written redactor on none (OBSERVED by the round's
+build lane, the bare family as its review's settle re-pinned it). What the
+quoted rule leaves beside it: D-SINK-170 (accepted, six stops); a U+0020
+between the credential's host and the closing quote (D-SINK-174, open); a
+value cut after its credential's at sign (D-SINK-171) and a host that a
+`;` follows (D-SINK-172), both open; and a space after the inner quote,
+which stays D-SINK-34's class at the redactors. The counts, sink by sink,
+and the costs are on D-SINK-154's and D-SINK-157's rows in `STATUS.md`.
+`DESTINATION_RULES` stays 7.]**
+**[2026-12-24, the settle of that round's review (the lead's calls J650
+to J652 under the owner's standing authority of 2026-11-09; on dev,
+unreleased): the bracket above said a bare value stays cut at the control
+"with a second mark after it" and counted 2,400 of the bare family's
+16,848 lines. It needs no second mark -- the rest of the URL's own path or
+query is the title -- and the family, re-pinned with those lines, is the
+20,208 above. The quote the quoted rule closes at is the NEXT one,
+whosever it is: a one-word title's last character, a second inner quote
+after a host, or the next attribute's opening quote (D-SINK-154's row
+states each). And where a value the grammar leaves cut is a guide hint or
+a logo, the piece is stored and fetched: for a `user:password@` login at
+an address whose host is the user name and whose port is the password's
+digit head, for a path or query credential at the credential's own host
+with the user name in it (D-SINK-175, open; there before the round, and
+closed for the shape the quoted rule's gates admit).]**
 
 Why environ is the route. `/proc/<pid>/cmdline` is readable by every uid on
 an ordinary proc mount; that was the exposure. `/proc/<pid>/environ` is
@@ -1526,6 +1572,12 @@ running the older model compares the cache's stamp with that model's own
 for every bump the active source's refetch comes at the first start of the
 new shell and each other's at its first swap after it (READ:
 `Model.cacheBeforeDestinationRules`).]**
+**[2026-12-24, D-SINK-154 and D-SINK-157 (the lead's call J605 under the
+owner's standing authority of 2026-11-09): the same 7 carries their
+refetch too, since no release carries 7 yet (`main` holds 6, OBSERVED
+2026-12-24): a cache before them can list a name that is the tail of a
+credential a quoted value was cut inside, or the path of a URL a bare
+value was cut before. A cut that released 7 before them would need 8.]**
 
 PROXIES, decided. urllib's default `ProxyHandler` honours `http_proxy` and
 `https_proxy`, and `make_opener` keeps it, so through a proxy the socket

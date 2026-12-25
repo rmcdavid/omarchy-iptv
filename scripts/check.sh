@@ -1329,7 +1329,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # and the two that survive named (docs/QA-RESULTS.md, "The review of
 # D-LOGO-28, settled (2026-12-24)").
 # 4753 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4753}
+# 4753 -> 4754 on 2026-12-25 (the verify of D-LOGO-28's settle, the lead's
+# call J739): one row, a source switch 20 s into a running survey arms the
+# whole bound again. Red under the verify's mutant, a restart made only
+# when no bound runs (the consent block: 75 checks, 1 failure, this row);
+# 75 and 0 on the tree (docs/QA-RESULTS.md, "The verify of D-LOGO-28's
+# settle (2026-12-25)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2365,7 +2371,33 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4753}
 # are red (docs/QA-RESULTS.md, "D-LOGO-28: the consent count off the main
 # thread (2026-12-24)"). 3700 tests by the loader's count; the gate's run
 # is in the lane's return.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3700}
+# 3690 -> 3712 on 2026-12-24 (the attribute-cutter round, D-SINK-154 and
+# D-SINK-157, the lead's calls J600 to J627), re-levelled to the count on
+# the tree: test_attr_grammar 33 -> 44 (the rule on the two rows' shapes
+# and its prechecks forced open, two; InnerQuoteCredentialTest, five;
+# LaterReadingTest, two; UncutValueTest, two, J623), red on the shipping
+# helper (10 of the judged 42 fail there) and, for UncutValueTest, red
+# both on the judged sentence's pins and on a gate dropped;
+# test_split_helper 48 -> 59 (F-GATE-50's OneNamespaceTest, ten, and one
+# of ThisTreeTest, red on the script as it was: 9 failures and 1 error)
+# (docs/QA-RESULTS.md, "D-SINK-154 and D-SINK-157: a quoted value's inner
+# quote and a bare value's later readings (2026-12-24)"). The loader
+# counts 3,712; the gate's count is in its run.
+# 3712 -> 3718 on 2026-12-24 (the settle of the attribute-cutter round's
+# review, the lead's calls J650 to J661), re-levelled to the count on the
+# tree: test_attr_grammar 44 -> 46 (FetchedPieceTest, two, D-SINK-175: red
+# on the shipping helper at the shape every gate admits, and its pins red
+# under a gate dropped); test_split_helper 59 -> 63 (an import is a
+# binding, two; every top-level compound statement; a `type` alias is not
+# judged; J655), red on the branch's own script (2 failures and 1 error of
+# 18) (docs/QA-RESULTS.md, "The review of the attribute-cutter round,
+# settled (2026-12-24)"). The loader counts 3,718; the gate's count is in
+# its run.
+# 3700 and 3718 -> 3728 on 2026-12-25, at the merge of the two rounds
+# (D-LOGO-28 first, then the attribute-cutter round): ten and twenty-eight
+# over dev's 3,690, no test of one touching the other's. The loader counts
+# 3,728 on the merged tree; the gate's count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3728}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -18528,10 +18528,17 @@ checkCall("D-SINK-78 (shared fixture): the shell lists each row under the group 
 // defect too (the review's F17). The join to the parse -- that the shipping
 // parse_m3u stores exactly these rows, a dropped URL tvg-id among them -- is
 // tests/test_attr_grammar.py's, which is red against 96b8496. D-SINK-149's
-// round adds three rows held apart: D-SINK-150's look-alike outside its
-// context and D-SINK-154's open split are left out, and D-SINK-155's row is
-// held to never showing a letter of the password. D-SINK-157's five rows
-// pin an open split too, and are left out the same way (`c.open`).
+// round adds rows held apart: D-SINK-150's look-alike outside its context
+// is left out, and D-SINK-155's row is held to never showing a letter of
+// the password. Since the round of D-SINK-154 and D-SINK-157 (2026-12-24)
+// the seven rows that pinned those splits hold the rows the
+// fixed helper stores, and are read here as every row is. What
+// D-SINK-154's rule leaves (`accepted` D-SINK-170) is left out, as
+// D-SINK-34's class is, and so is a row that pins an open split
+// (`c.open`: D-SINK-171 to D-SINK-175): those rows print by their id's
+// statement. The settle of that round's review (2026-12-24) adds four rows
+// read here, 92 in all: two stated costs of the next quote (J651) and the
+// two rows that hold the left bound of the quoted rule's third gate (J656).
 const attrGrammar = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/attr-grammar.json"), "utf8"))
 checkCall("D-SINK-80 (shared fixture): no row the helper writes for an attribute line shows a letter of a credential at a shell sink", function () {
   const bad = []
@@ -18566,7 +18573,7 @@ checkCall("D-SINK-80 (shared fixture): no row the helper writes for an attribute
     }
     shown.forEach(function (x) { if (leaks(x[1])) bad.push([c.why, x[0], x[1]]) })
   })
-  return { held: held >= 30, bad: bad.slice(0, 4) }
+  return { held: held >= 92, bad: bad.slice(0, 4) }
 }, { held: true, bad: [] })
 checkCall("hidden groups: a star in a hidden group still shows in Favorites; a saved search does not see the group", function () {
   // Decision 1, both halves, on one state. The star is a thing the user did
@@ -38230,6 +38237,24 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [dirA !== dirB && dirB !== "", h.root.logoSurveyDir === dirA, switched, view(h), h.root.logoConsent.dir === dirB, h.root.logoConsent.dir === dirA,
             M.logoConsentFailure(h.root.logoConsent, h.root.activeCacheDir, ""), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING, h.ids.logoSurveyWatchdog.running]
   }, [true, true, "pending current running+flag bound term:0", "failed:timeout current running+flag+owed nobound term:1", true, false, NO_COUNT, true, false])
+  // J739 (the verify's V-1): a folder change under a survey whose bound is
+  // already RUNNING arms the whole bound again, for the new folder. The row
+  // above lets a whole bound pass after its switch and J734's row switches
+  // where no bound runs, so neither tells thirty seconds from what was left
+  // of the first ask's.
+  checkCall("D-LOGO-28 (J739): a source switch 20 s into a running survey arms the whole bound again -- the ask for the new folder is still counting 29,999 ms after the SWITCH and is answered `failed` at 30 s after it, not at what was left of the first ask's bound", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.elapse(20000)
+    const restarts = h.ids.logoSurveyWatchdog.restarts
+    h.root.switchSource(KB)
+    h.drain()
+    const switched = [view(h), h.ids.logoSurveyWatchdog.restarts - restarts]
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
+    const before = view(h)
+    h.elapse(1)
+    return [M.LOGO_SURVEY_WATCHDOG_MS, switched, before, view(h)]
+  }, [30000, ["pending current running+flag bound term:0", 1], "pending current running+flag bound term:0", "failed:timeout current running+flag+owed nobound term:1"])
   checkCall("D-LOGO-28 (J725): before the state has loaded the ask is answered `failed` as not ready -- no helper, the guide's own Not ready yet -- and Turn on is \"wait\" with nothing written, even over an empty survey; once the state has loaded the same ask starts the helper for the source that was there all along", () => {
     let early = null
     const h = bootSvc({ beforeLoad: b => { early = [b.root.stateLoaded, b.root.activeCacheDir, closed(b)]; b.root.cancelLogoSurvey() } })

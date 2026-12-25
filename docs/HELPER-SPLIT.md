@@ -136,6 +136,34 @@ to the stub works as the one file did, never a path from argv or the
 environment), and its comment says why it exists. A damaged part ends the
 run before anything runs: see "A damaged part" below.
 
+**[2026-12-24, F-GATE-50: one namespace has a cost the list above does not
+name. A top-level name a later part binds replaces an earlier part's for
+every caller, the earlier part's own functions included, and each part
+still compiles and matches its entry, so nothing said so; a prototype of
+the attribute-cutter round did it, and only a test module the change did
+not touch went red. `split-helper.py --check` now refuses a top-level name
+that two of the helper's files, the stub and its parts, bind as a function,
+a class or an assignment's target -- an unpacked, annotated or augmented
+target and one inside any top-level compound statement (an `if`, a `try`,
+a `for`, a `while`, a `with` or a `match`) included -- and names both
+files and both lines. A name a top-level `import` or `from ... import`
+binds is a binding too (the lead's call J655 under the owner's standing
+authority of 2026-11-09, which amends J634: until the settle of the
+round's review an import was not read, and `json = None` in one part
+passed the guard while it replaced the module for every part that
+imports it): a function, a class or an assignment in ANOTHER file may not
+take it, in either order, and the name is the one `as` gives, or else the
+first word of what the import names. An import against an import stays
+allowed: every part opens with the same `from __future__` line, and two
+files that import one module bind one object. A file may bind its own name
+again. Not judged: a name inside a function or a class, an attribute or an
+item assigned, an annotation with no value, a name only a `for`, a `with`,
+an `except ... as`, an assignment expression or a `match` capture binds, a
+`type` alias, and a `del`, none of which a part's top level holds today
+(OBSERVED 2026-12-24: assignments, imports, docstrings and the stub's one
+`if`). So a new function or constant takes a name no other file binds or
+imports, and the gate names the file that has it.]**
+
 **B: real Python modules with imports** (the shape D-REL-5 gave the JS
 model). Rejected: it changes semantics rather than layout. A name imported
 from another part is bound at import time, so the tests' monkeypatches stop
