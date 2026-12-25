@@ -2078,6 +2078,27 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
       is. The token's credential is asked once a token, over one reading of
       the line's URLs.
 
+      D-SINK-157 (2026-12-24): the three readings the cutter asks of a bare
+      value above -- the narrow mark, the D-SINK-95 reading, the fold's --
+      are each asked, and the value grows from the FURTHEST end any of them
+      gives. Asked in turn, each only while none before it had found a
+      mark, a narrow scheme-less mark in the value hid the URL a later
+      reading finds across the character that ended the value
+      (`tvg-logo=:<SOH>/<NUL>/x<CR>://cdn.test/live/U/P/1.ts,Name` was cut
+      at the CR, and the title printed the path). Three, and not every
+      reading a sink takes: the text with its controls deleted, which the
+      deleting sinks and the guide's reading ask since D-SINK-156, is not
+      asked here, so a value whose first URL ends in it at a TAB, VT, FF or
+      CR, with a second mark after that character, stays cut there
+      (D-SINK-173, open).
+
+      D-SINK-154 (2026-12-24): and a quoted value whose closing quote, as
+      found above, stands inside a credential closes at the next quote
+      instead (quoted_credential_close, which states its four gates and
+      what it leaves): `tvg-id="qqqqqq:zz"zz@cdn.test",Name` is one value,
+      which every sink withholds, and the title is `Name`. A value so closed
+      ran past its old end, so `past` records it as a URL's is.
+
     Why: a URL takes the rest of its run (split_groups' shape, D-SINK-78),
     and that is what both redactors read as one URL: they end it only at the
     six delimiters, so a URL stored whole redacts to its host whatever `"`,
@@ -2186,6 +2207,16 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                     # In the stored value's coordinates: the value is stripped
                     # below, so its leading whitespace is taken off.
                     old = quote - start - (len(value) - len(value.lstrip()))
+            shut = end - 1
+            if (tokens or fold_line) and shut + 1 < size and text[shut + 1] not in ", ":
+                # D-SINK-154: the quote that closed the value may stand inside
+                # a credential; then the value closes at the next quote
+                # (quoted_credential_close), and it ran past its old end.
+                after = quoted_credential_close(text, start, shut, fold_line)
+                if after > shut:
+                    value = text[start:after]
+                    end = after + 1
+                    old = quote - start - (len(value) - len(value.lstrip()))
         else:
             match = _ATTR_BARE.match(text, pos)
             if match is None:
@@ -2202,30 +2233,44 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 last = _URL_MARK.match(text, colon) if colon != -1 else None
             inside = urls and (last is not None or _URL_MARK.search(text, start, end) is not None)
             grow = end if last is None else max(end, last.end())
-            if urls and not plain and not inside:
+            # D-SINK-157: the three readings the cutter asks -- the narrow
+            # mark above, the D-SINK-95 reading, the fold's -- are each asked
+            # and the furthest end taken (the text with its controls deleted
+            # is not one of them: D-SINK-173, open).
+            # Asked in turn, each only while none before it had found a mark,
+            # a narrow scheme-less mark in the value hid the URL a later
+            # reading finds across the character that ended the value, which
+            # was cut there, its path or query credential the title. A
+            # reading asked after one that found a mark can move the end only
+            # when its own mark ends past the value's end, so it is asked
+            # again only where the character that ended the value is not
+            # printable ASCII (`odd`: only then does a reach go past the
+            # value) and a slash, as that reading reads one, stands in the
+            # reach after the value's end (may_hold_mark, fold_slash_in): a
+            # mark ends at its second slash.
+            odd = end < size and not (" " <= text[end] <= "~")
+            if urls and not plain and (odd or not inside):
                 # D-SINK-95: the value, and the run of `:`, FILLER and SLASH
                 # after it when FILLER ended it, read as the redactors read.
-                reach = end
-                if end < size and not (" " <= text[end] <= "~"):
-                    reach = _MARK_REACH.match(text, end).end()
-                url = next_url(text[start:reach], 0, 0)
-                if url is not None:
-                    inside = True
-                    grow = max(end, start + url[2])
-            if fold_line and not inside:
+                reach = _MARK_REACH.match(text, end).end() if odd else end
+                if not inside or may_hold_mark(text[end:reach]):
+                    url = next_url(text[start:reach], 0, 0)
+                    if url is not None:
+                        inside = True
+                        grow = max(grow, start + url[2])
+            if fold_line and (odd or not inside):
                 # D-SINK-149: or the fold's reading finds one. The fold's mark
                 # may go on past the FILLER that ended the value, spelled in
                 # escapes (_FOLD_MARK_REACH); a URL counts only when its scheme
                 # starts in the value.
-                reach = end
-                if end < size and not (" " <= text[end] <= "~"):
-                    reach = _FOLD_MARK_REACH.match(text, end).end()
-                fold = fold_reading(text[start:reach]) if fold_slash_in(text, start, reach) else None
-                if fold is not None:
-                    url = next_url(fold[0], 0, 0)
-                    if url is not None and start + _fold_map_start(fold[1], fold[2], url[0]) < end:
-                        inside = True
-                        grow = max(end, start + _fold_map_end(fold[1], fold[2], url[2]))
+                reach = _FOLD_MARK_REACH.match(text, end).end() if odd else end
+                if fold_slash_in(text, end if inside else start, reach):
+                    fold = fold_reading(text[start:reach])
+                    if fold is not None:
+                        url = next_url(fold[0], 0, 0)
+                        if url is not None and start + _fold_map_start(fold[1], fold[2], url[0]) < end:
+                            inside = True
+                            grow = max(grow, start + _fold_map_end(fold[1], fold[2], url[2]))
             grown = end
             if inside:
                 run = _URL_DELIMITER.search(text, grow)
@@ -2453,6 +2498,90 @@ def last_hosted_at(text: str, lo: int, hi: int, end: int) -> int:
         if host_shaped(text, at + 1, end):
             return at
         at = text.rfind("@", lo, at)
+    return -1
+
+
+def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool) -> int:
+    """D-SINK-154: the index of the quote a quoted value closes at instead of
+    `shut`, the quote the grammar closed it at, or -1. A quoted value ended
+    at its first `"` (or, inside a URL's run, where D-SINK-80 closes it), so
+    a credential holding a `"` was cut there: `tvg-id="qqqqqq:zz"zz@cdn.test"`
+    stored the user name and the password's head as the tvg-id and the
+    channel's id, and the password's tail and the host went into the title,
+    which no redactor reads as a credential. D-SINK-96 grows a BARE value
+    over such a quote; this is the quoted twin, and it is narrower: the
+    value closes at the NEXT quote, and the title is kept. Only when every
+    gate holds:
+      1. after `shut`, and any whitespace but U+0020 after it, stands a
+         character that is no `,` and no U+0020 and not the line's end, and
+         no key and its `=` stand after `shut` (_ATTR_KEY_AHEAD): the title's
+         comma, a space, and an attribute glued, TAB-joined or NBSP-joined to
+         the quote read as they always have;
+      2. the next `"` stands before any U+0020 and is followed by a `,`,
+         whitespace or the line's end;
+      3. the value it would become, from its last U+0020 on, read by itself
+         as the redactors read a stored text (token_credential, of the text
+         as written or as the free-text fold writes it), holds a credential
+         whose colon stands before `shut` and whose `@` stands after it;
+      4. a host follows an `@` of that credential, ending the value or
+         before a `/`, `?`, `#`, `,` or whitespace in it (last_hosted_at):
+         a provider's credential names a host, and `"TV:32"@60Hz"` does not.
+    What it leaves, stated: a space after the inner quote, which is
+    D-SINK-34's class (at the redactors the uncut value prints the same
+    tail; a `t:` id made of the cut tvg-id prints where the uncut value is
+    no tvg-id at all). D-SINK-170 (accepted): a `,` after it, which reads
+    exactly as `attr="value",<title>` does (F3), and as attributes a `,`
+    joins do; a password tail that opens with key characters and a `=`; a
+    host no host shape names (`zz@localhost`, as D-SINK-96 leaves it across
+    a `,`); a second inner quote before the `@`; and a closing quote that
+    is missing or glued to more text. D-SINK-171 (open): an `@` of the
+    credential before the inner quote, the quoted twin of a bare value cut
+    after its credential's `@`. D-SINK-172 (open): a host that something
+    but `/`, `?`, `#`, `,` or whitespace follows (`zz@cdn.test;B`):
+    host_shaped ends a host at those characters alone, for the bare branch
+    too. D-SINK-174 (open): a U+0020 between the credential's host and the
+    closing quote (`zz@cdn.test HD"`, gate 2). D-SINK-173 (open), its quoted
+    half: a URL whose credential stands in its path or query, cut by the
+    quote and a TAB, VT, FF or CR after it: gate 3 asks for a
+    `user:password@` credential, and no reading asked here reads the text
+    with that control deleted.
+    Linear: a call reads the value and the text from its quote to the next
+    quote, and no later call reads that stretch again, since the next quoted
+    value starts at or after that quote. The gates are asked cheapest
+    first; they are a conjunction, so their order decides nothing."""
+    size = len(text)
+    # Gate 2's quote first, the cheapest test: on an ordinary line the next
+    # quote opens the next value, and that value's text follows it.
+    after = text.find('"', shut + 1)
+    if after < 0 or not (after + 1 == size or text[after + 1] == "," or text[after + 1].isspace()):
+        return -1
+    ahead = shut + 1
+    while ahead < after and text[ahead] != " " and text[ahead].isspace():
+        ahead += 1
+    if ahead == after or text[ahead] in ", " or text.find(" ", ahead, after) >= 0:
+        return -1
+    lo = max(start, text.rfind(" ", start, shut) + 1)
+    piece = text[lo:after]
+    cut = shut - lo
+    own = piece.find(":", 0, cut) >= 0 and piece.find("@", cut) >= 0
+    folded = fold_line and fold_at_after(piece, cut, len(piece))
+    if not (own or folded) or _ATTR_KEY_AHEAD.match(text, shut + 1) is not None:
+        return -1
+    if own:
+        found = token_credential(piece, 0, len(piece), UrlReading(piece, 0, piece.isascii() and piece.isprintable()))
+        if (found is not None and found[0] < cut < found[1]
+                and last_hosted_at(piece, found[1], len(piece), len(piece)) >= 0):
+            return after
+    if folded:
+        fold = fold_reading(piece)
+        if fold is not None:
+            text_f, edits, _starts = fold
+            cut_f = _fold_kept(edits, [e[0] for e in edits], cut)
+            found = token_credential(text_f, 0, len(text_f),
+                                     UrlReading(text_f, 0, text_f.isascii() and text_f.isprintable()))
+            if (found is not None and found[0] < cut_f < found[1]
+                    and last_hosted_at(text_f, found[1], len(text_f), len(text_f)) >= 0):
+                return after
     return -1
 
 

@@ -1691,13 +1691,17 @@ function entryWith(entry, patch, opts) {
 // made on it at the next load; 7 is also D-SINK-149 (the lead's call J365,
 // released in the same cut): a cache before it can hold a name, a group, a
 // group list or a tvg-id cut or split inside a credential or URL the
-// free-text fold reads, which every sink then prints in part. The service
-// refetches a cache written under an older version, or carrying
-// none, once, whatever its age, from the first start of a shell running
-// this model: the active source's at that start, each other's at its next
-// swap (a shell still running an older model reads such a cache as
-// current). The helper's DESTINATION_RULES; joined by the destinations
-// fixture.
+// free-text fold reads, which every sink then prints in part. And 7 is
+// D-SINK-154 and D-SINK-157 (2026-12-24, the lead's call J605, released in
+// the same cut): a cache before them can hold a name that is the tail of a
+// credential a quoted value was cut inside, or the path of a URL a bare
+// value was cut before, with the credential's head in the tvg-id, the `t:`
+// id or a group. The service refetches a cache written under an older
+// version, or carrying none, once, whatever its age, from the first start
+// of a shell running this model: the active source's at that start, each
+// other's at its next swap (a shell still running an older model reads
+// such a cache as current). The helper's DESTINATION_RULES; joined by the
+// destinations fixture.
 var DESTINATION_RULES = 7
 
 function cacheBeforeDestinationRules(status) {

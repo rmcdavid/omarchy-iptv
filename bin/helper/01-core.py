@@ -289,6 +289,11 @@ ADDRESS_CLASSES = ("global", "loopback", "private", "shared", "link-local",
 # released in the same cut): a cache before it can hold a name, a group, a
 # group list or a tvg-id cut or split inside a credential or URL the
 # free-text fold reads, which every sink then prints in part.
+# And 7 is D-SINK-154 and D-SINK-157 (2026-12-24, the lead's call J605,
+# released in the same cut): a cache before them can hold a name that is the
+# tail of a credential a quoted value was cut inside, or the path of a URL a
+# bare value was cut before, with the credential's head in the tvg-id, the
+# `t:` id or a group.
 DESTINATION_RULES = 7
 # The same for a guide window (its meta line's `guideRules`): 1 is the fold
 # that keeps a URL's run whole (D-SINK-79: a window written before it can hold
