@@ -55770,6 +55770,16 @@ add/switch guards back on `probing`: 1; M7 the removal guard back on
 `startProbe`'s own guard refuses the second switch (the two guards back
 each other on that path).
 
+**The kept cancel's bound (J904, the review's SLR-2, READ).** A cancel
+made before the start notice stops nothing: `cancelProbe` returns before
+`probeWatchdog.stop()` (Service-sources.js), so the cancelled helper runs
+to its end or to the probe watchdog's bound, `helperTimeoutMs`, 180 s
+(Service.qml), and until then `probeBusy()` reads true and every probe
+verb (add, edit, switch, retry, and a removal of that key) answers busy.
+The round's notes said 30 s; that was wrong. The start window is 1 to 2 ms
+idle, so the reach is INFERRED rare. A row holds the watchdog staying
+armed (J907).
+
 **J889's sweep.** No slot stream handler or inline `onExited` in
 Service.qml or its code-behinds names `running`, starts a helper or writes
 a root property: 12 handlers read, none refused; red (1 failure, the line

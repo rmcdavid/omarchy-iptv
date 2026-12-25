@@ -1083,7 +1083,9 @@
     // D-SRC-103 (HXV-1): a helper started this turn whose start notice has
     // not arrived (`probing`, the binding, still reads false) is not
     // signalled: the cancel is KEPT, so its exit reads probeCancelled and
-    // saves nothing, and the watchdog still bounds it.
+    // saves nothing. The probe watchdog stays armed and is its only bound:
+    // the helper runs to its end or to helperTimeoutMs (180 s), and until
+    // then every probe verb answers busy (J904).
     if (!root.probing) return root.sourceResult(true, "ok", "", key)
     probeWatchdog.stop()
     sourceProbeProc.signal(15)
