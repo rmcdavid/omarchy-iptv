@@ -39,7 +39,7 @@ stands inside a credential closes at the next quote
 (quoted_credential_close), and the three readings the cutter asks of a bare
 value are each asked and the furthest end taken. The seven rows that pinned
 the old splits hold the new answers. What the two rules leave is held apart:
-six rows `accepted` D-SINK-170, and eleven that pin an open split (`open`
+seven rows `accepted` D-SINK-170, and seventeen that pin an open split (`open`
 D-SINK-171, a value cut after its credential's at sign; D-SINK-172, a host
 that a `;` follows; D-SINK-173, a URL the reading with the text's controls
 deleted runs on across a TAB, VT, FF or CR, which the cutter does not ask;
@@ -47,6 +47,16 @@ D-SINK-174, a U+0020 between the credential's host and the closing quote),
 each of which still prints a letter of its credential, so a round that
 closes one changes its row. UncutValueTest counts what is left sink by sink
 over the two families (the lead's call J623).
+
+The settle of that round's review (2026-12-24, the lead's calls J650 to
+J658): five of the seventeen are `open` D-SINK-175, a URL-valued logo or
+guide hint cut at an inner quote that a TAB, VT, FF or CR follows, or,
+bare, at that control, whose stored piece is FETCHED; FetchedPieceTest
+pins that class by class over a
+small family of its own, at the two readers that decide a fetch. Three rows
+pin what the quoted rule's next quote can be when it is not the
+credential's own (J651), one the bare half of D-SINK-173 with no second
+mark (J652), and two the left bound of the rule's third gate (J656).
 """
 import json
 import os
@@ -159,7 +169,7 @@ class FixtureTest(unittest.TestCase):
         # the stated costs, D-SINK-34's class, the parsed rows and the rows
         # held apart (D-SINK-150 and D-SINK-155 accepted, what D-SINK-154's
         # rule leaves, D-SINK-170, and the open splits D-SINK-171 to
-        # D-SINK-174) all there. The seven rows that were `open` before the
+        # D-SINK-175) all there. The seven rows that were `open` before the
         # round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers.
         kinds = {"leak": [c for c in CASES if leaked(c["line"]) and "accepted" not in c and "open" not in c],
                  "cost": [c for c in CASES if "cost" in c],
@@ -170,14 +180,15 @@ class FixtureTest(unittest.TestCase):
                  "open": [c for c in CASES if "open" in c],
                  "residual": [c for c in CASES if c.get("accepted") in ("D-SINK-150", "D-SINK-155")]}
         self.assertEqual((len(CASES), {k: len(v) for k, v in kinds.items()}),
-                         (175, {"leak": 93, "cost": 15, "accepted": 6, "stored": 109, "header": 10,
-                                "left": 6, "open": 11, "residual": 3}))
+                         (186, {"leak": 94, "cost": 17, "accepted": 6, "stored": 120, "header": 12,
+                                "left": 7, "open": 17, "residual": 4}))
         self.assertEqual({c.get("accepted") for c in CASES},
                          {None, "D-SINK-34", "D-SINK-150", "D-SINK-155", "D-SINK-170"})
         self.assertEqual({c.get("open") for c in CASES},
-                         {None, "D-SINK-171", "D-SINK-172", "D-SINK-173", "D-SINK-174"})
-        self.assertEqual({c.get("open") for c in CASES if "uncut" in c}, {"D-SINK-173", "D-SINK-174"})
-        self.assertEqual([c["why"] for c in CASES if c.get("open") in ("D-SINK-173", "D-SINK-174")
+                         {None, "D-SINK-171", "D-SINK-172", "D-SINK-173", "D-SINK-174", "D-SINK-175"})
+        self.assertEqual({c.get("open") for c in CASES if "uncut" in c},
+                         {"D-SINK-173", "D-SINK-174", "D-SINK-175"})
+        self.assertEqual([c["why"] for c in CASES if c.get("open") in ("D-SINK-173", "D-SINK-174", "D-SINK-175")
                           and "uncut" not in c], [])
         self.assertTrue(all(not leaked(c["line"]) for c in kinds["cost"]))
         self.assertEqual(SECRET, "qz")
@@ -766,11 +777,13 @@ def reference(text, trace):
 # parse_attrs' readings, each a superset of where its reading can change an
 # answer (RuleTest holds them exact); how often RuleTest.dense(154, 30000)
 # takes the two rules' branches, at least; and how often the fixture's rows
-# do, exactly (quoted-credential, bare-later).
+# do, exactly (quoted-credential, bare-later): 13 and 7 as the round built
+# it, and 16 since J651's three rows, each of which closes at a next quote
+# that is not the credential's own.
 PRECHECKS = ("fold_slash_in", "fold_at_after", "free_text_may_add", "may_hold_mark")
 DENSE_QUOTED, DENSE_LATER = 500, 700
 HELD_APART = ("D-SINK-150", "D-SINK-155", "D-SINK-170", "D-SINK-171", "D-SINK-172", "D-SINK-173", "D-SINK-174")
-FIXTURE_BRANCHES = (13, 7)
+FIXTURE_BRANCHES = (16, 7)
 
 
 class RuleTest(unittest.TestCase):
@@ -1162,7 +1175,10 @@ class UncutValueTest(unittest.TestCase):
     is every line of D-SINK-157's shape -- a key, a first mark, a word, the
     character that ends the value, a second mark -- with a first mark that
     is a plain URL among them, and the credential in the second URL's path
-    or its query.
+    or its query; and, since the settle of the round's review (the lead's
+    call J652), the same with no second mark at all, where the text after
+    the character goes on as the first URL's own path: D-SINK-173's bare
+    half needs no second mark.
 
     For every line where a stored field or the row's id shows a letter of
     the credential at a helper sink, the attribute's value as the line
@@ -1177,8 +1193,13 @@ class UncutValueTest(unittest.TestCase):
 
     Red with the pins a sentence that says every leftover line "prints the
     same with its value uncut" implies (zero for D-SINK-173's and
-    D-SINK-174's classes), and red under a helper that drops a gate of
-    either rule."""
+    D-SINK-174's classes), and red under a helper that drops a gate (not
+    every gate of either rule: the gates these two tests pass are each red
+    in another test of this module). The bare half's class assertion is
+    live too since the settle of the round's review (the lead's call J657):
+    bare_class names D-SINK-173 at the player's title alone, so the helper
+    before the round, whose bare lines show less at the as-written redactor
+    as well, is red there and not only at the pins."""
 
     CONTROLS = (("TAB", "\t"), ("VT", "\x0b"), ("FF", "\x0c"), ("CR", "\r"))
     SINKS = ("player_title_text", "redact_urls", "logo_survey", "id_reading")
@@ -1187,7 +1208,7 @@ class UncutValueTest(unittest.TestCase):
     IDS = ("D-SINK-34",) + HELD_APART
     RUN = re.compile("[" + SECRET + "]+")
 
-    QUOTED_LINES, BARE_LINES = 18112, 16848
+    QUOTED_LINES, BARE_LINES = 18112, 20208
     QUOTED_LEAKING = {"player_title_text": 8312, "redact_urls": 8312, "id_reading": 1232}
     QUOTED_LESS = {("D-SINK-170", "player_title_text"): 3640, ("D-SINK-170", "redact_urls"): 3640,
                    ("D-SINK-170", "id_reading"): 616,
@@ -1195,8 +1216,8 @@ class UncutValueTest(unittest.TestCase):
                    ("D-SINK-174", "player_title_text"): 2240, ("D-SINK-174", "redact_urls"): 2240,
                    ("D-SINK-174", "id_reading"): 336,
                    ("D-SINK-34", "id_reading"): 280}
-    BARE_LEAKING = {"player_title_text": 3800, "redact_urls": 3800}
-    BARE_LESS = {("D-SINK-173", "player_title_text"): 2400}
+    BARE_LEAKING = {"player_title_text": 5960, "redact_urls": 5960}
+    BARE_LESS = {("D-SINK-173", "player_title_text"): 2880}
 
     @classmethod
     def quoted_family(cls):
@@ -1240,7 +1261,7 @@ class UncutValueTest(unittest.TestCase):
         firsts = [":\x01/\x00/", ":\x01//", "-://", "://", ":/\x00/", "x:" + slash * 2, "http://a.test/"]
         words = ["x", "http", "", "=http", "Z", "http\x00"]
         odds = cls.CONTROLS + (("NEL", chr(0x85)), ("NBSP", chr(0xa0)), ("NUL", "\x00"), ("US", "\x1f"))
-        seconds = ["://", ":\x01/\x00/", ":" + slash * 2, "%3A//", ":" + wide_slash + "/"]
+        seconds = ["://", ":\x01/\x00/", ":" + slash * 2, "%3A//", ":" + wide_slash + "/", ""]
         tails = ["cdn.test/live/qqqqqq/zzzzzz/1.ts,Name", "cdn.test/get.php?username=qqqqqq&password=zzzzzz,Name"]
         for key in ("tvg-logo", "a", "group-title", "tvg-id", "tvg-name"):
             for first in firsts:
@@ -1275,8 +1296,10 @@ class UncutValueTest(unittest.TestCase):
     def bare_class(made, sink):
         """A bare value is cut where the three readings the cutter asks end
         it; the reading with the text's controls deleted goes on across a
-        TAB, VT, FF or CR alone."""
-        return "D-SINK-173" if made["odd"] in ("TAB", "VT", "FF", "CR") else None
+        TAB, VT, FF or CR alone, and only a sink that deletes a control
+        before it redacts takes that reading: D-SINK-173's class is the
+        player's title, never the as-written redactor (J657)."""
+        return "D-SINK-173" if sink == "player_title_text" and made["odd"] in ("TAB", "VT", "FF", "CR") else None
 
     def shows(self, texts):
         return sum(len(run) for run in {run for text in texts for run in self.RUN.findall(text)})
@@ -1613,6 +1636,168 @@ class TvgIdTest(unittest.TestCase):
         self.assertEqual((total, sorted(alias["exact"])), (2, ["a.us"]))
 
 
+def shell_hint_urls(values):
+    """The address the shell adopts as a guide hint for each stored value,
+    or "": Model.epgHintVerdict's `url`, in node, under an https playlist on
+    another host."""
+    script = ('const M=require("./Model.mjs");'
+              'const values=JSON.parse(require("fs").readFileSync(0,"utf8"));'
+              'process.stdout.write(JSON.stringify(values.map(v=>'
+              'M.epgHintVerdict({epgUrlHint:v},"https://prov.test/get.php").url||"")))')
+    done = subprocess.run(["node", "-e", script], input=json.dumps(values), capture_output=True,
+                          text=True, cwd=ROOT, timeout=300)
+    if done.returncode != 0:
+        raise AssertionError(done.stderr[-800:])
+    return json.loads(done.stdout)
+
+
+class FetchedPieceTest(unittest.TestCase):
+    """D-SINK-175 (the lead's call J650, 2026-12-24; P4, open; there before
+    the round of D-SINK-154 and D-SINK-157 and not made worse by it): a
+    URL-valued `tvg-logo` or `url-tvg` cut at an inner quote that a TAB,
+    VT, FF or CR follows is stored, and FETCHED, wherever the quoted rule
+    refuses to close it (D-SINK-170's stops, D-SINK-172's, D-SINK-174's) or
+    does not read it (D-SINK-173, quoted and bare). For a `user:password@`
+    login the stored address names the user name as its host and the
+    password's digit head as its port; for a credential in the path or the
+    query the piece goes to the credential's own host and carries the user
+    name. UncutValueTest's two families cannot show it -- no `https://`, a
+    user name of one label, a head that is no digit, no header line -- so
+    "no line shows a letter in the logo survey" was no result. This small
+    family of its own can: `https://`, a dotted user name, a digit head,
+    `tvg-logo` on an `#EXTINF` line and `url-tvg` on the header, what joins
+    the inner quote to the rest, and the stops.
+
+    Two sinks, each the reader that decides a fetch: the helper's logo
+    survey over the stored row's logo (the logos it would contact a host
+    for), and the shell's Model.epgHintVerdict over the stored guide hint
+    (the address it adopts). The attribute's value as the line writes it,
+    not cut, is handed to the SAME sink. A line counts where the sink would
+    fetch the stored piece and nothing for the value uncut; each such line
+    must fall in a class an id names, and the counts and the addresses are
+    pinned by id and sink. A U+0020 after the inner quote is the ordinary
+    close, D-SINK-34's class; the four controls after it are D-SINK-175's,
+    under the id of the stop that keeps the value cut.
+
+    Red on the helper before the round at the class no id names, the shape
+    every gate of D-SINK-154's rule admits (that helper stored the logo and
+    the hint; this one stores none), and red under a helper that drops a
+    gate: the pins move."""
+
+    JOINERS = (("glued", ""), ("space", " ")) + UncutValueTest.CONTROLS + (("NBSP", chr(0xa0)),)
+    LOGIN = "https://qq.qqqq:12"
+    # (the stop, the id that names it, whether the value is quoted, the
+    # value around what joins it `{J}`, what stands after its closing quote:
+    # None for no closing quote)
+    SHAPES = (("every gate admits", None, True, LOGIN + '"{J}34zz@cdn.test/l.png', ""),
+              ("a `,` after the inner quote", "D-SINK-170", True, LOGIN + '"{J},34zz@cdn.test/l.png', ""),
+              ("a key and `=` after it", "D-SINK-170", True, LOGIN + '"{J}z=34zz@cdn.test/l.png', ""),
+              ("a host of one label", "D-SINK-170", True, LOGIN + '"{J}34zz@localhost/l.png', ""),
+              ("a second inner quote before the at sign", "D-SINK-170", True, LOGIN + '"{J}3"4zz@cdn.test/l.png', ""),
+              ("a closing quote glued to more text", "D-SINK-170", True, LOGIN + '"{J}34zz@cdn.test/l.png', "x"),
+              ("no closing quote", "D-SINK-170", True, LOGIN + '"{J}34zz@cdn.test/l.png', None),
+              ("a `;` after the host", "D-SINK-172", True, LOGIN + '"{J}34zz@cdn.test;B', ""),
+              ("a U+0020 before the closing quote", "D-SINK-174", True, LOGIN + '"{J}34zz@cdn.test/l x.png', ""),
+              ("a path credential", "D-SINK-173", True, 'https://cdn.test/live/qqqqqq"{J}zzzzzz/1.png', ""),
+              ("a query credential", "D-SINK-173", True,
+               'https://cdn.test/get.php?username=qqqqqq"{J}&password=zzzzzz', ""),
+              ("a bare path credential", "D-SINK-173", False, "https://cdn.test/live/qqqqqq{J}/zzzzzz/1.png", ""),
+              ("a bare query credential", "D-SINK-173", False,
+               "https://cdn.test/get.php?username=qqqqqq{J}&password=zzzzzz", ""))
+    SINKS = ("logo_survey", "epgHintVerdict")
+    # The classes a fixture row stands for: an id and whether the value is
+    # quoted.
+    ROWS = [("D-SINK-170", True), ("D-SINK-172", True), ("D-SINK-173", False), ("D-SINK-173", True),
+            ("D-SINK-174", True)]
+
+    LINES = 182
+    # 96 lines are D-SINK-175's, 48 a sink: D-SINK-170's six stops, four
+    # controls each; D-SINK-172's and D-SINK-174's one; D-SINK-173's two
+    # quoted and two bare. And the thirteen shapes with a U+0020.
+    FETCHED = {("D-SINK-170", "logo_survey"): 24, ("D-SINK-170", "epgHintVerdict"): 24,
+               ("D-SINK-172", "logo_survey"): 4, ("D-SINK-172", "epgHintVerdict"): 4,
+               ("D-SINK-173", "logo_survey"): 16, ("D-SINK-173", "epgHintVerdict"): 16,
+               ("D-SINK-174", "logo_survey"): 4, ("D-SINK-174", "epgHintVerdict"): 4,
+               ("D-SINK-34", "logo_survey"): 13, ("D-SINK-34", "epgHintVerdict"): 13}
+    # The login's piece names the user name as its host and the password's
+    # digit head as its port (the shell writes the adopted hint with its
+    # path); the path's and the query's go to the credential's own host
+    # with the user name in them.
+    PATHS = ["https://cdn.test/get.php?username=qqqqqq", "https://cdn.test/live/qqqqqq"]
+    ADDRESSES = {("D-SINK-170", "logo_survey"): [LOGIN], ("D-SINK-170", "epgHintVerdict"): [LOGIN + "/"],
+                 ("D-SINK-172", "logo_survey"): [LOGIN], ("D-SINK-172", "epgHintVerdict"): [LOGIN + "/"],
+                 ("D-SINK-173", "logo_survey"): PATHS, ("D-SINK-173", "epgHintVerdict"): PATHS,
+                 ("D-SINK-174", "logo_survey"): [LOGIN], ("D-SINK-174", "epgHintVerdict"): [LOGIN + "/"],
+                 ("D-SINK-34", "logo_survey"): PATHS + [LOGIN], ("D-SINK-34", "epgHintVerdict"): PATHS + [LOGIN + "/"]}
+
+    @classmethod
+    def family(cls):
+        """[(what the line is built from, the value uncut, the line)]: a
+        quoted value uncut runs to its last quote, a bare one to the line's
+        end."""
+        out = []
+        for stop, held, quoted, shape, glued in cls.SHAPES:
+            for joiner_name, joiner in cls.JOINERS:
+                whole = shape.replace("{J}", joiner)
+                value = whole if not quoted else '"' + whole + ("" if glued is None else '"' + glued)
+                made = {"stop": stop, "held": "D-SINK-34" if joiner_name == "space" else held, "quoted": quoted,
+                        "joiner": joiner_name}
+                out.append((dict(made, sink="logo_survey"), whole if quoted else whole + ",Name",
+                            "#EXTINF:-1 tvg-logo=%s,Name" % value))
+                out.append((dict(made, sink="epgHintVerdict"), whole, "#EXTM3U url-tvg=%s" % value))
+        return out
+
+    @staticmethod
+    def fetched(family):
+        """[(the address the line's sink would fetch for the stored row, the
+        address it would fetch for the value uncut)], "" for none."""
+        def surveyed(value):
+            return value if value and helper.logo_survey([{"logo": value}])["wouldContact"] else ""
+
+        rows = [parse_line(line) for _, _, line in family]
+        hints = shell_hint_urls([doc["epgUrlHint"] for doc, _ in rows] + [whole for _, whole, _ in family])
+        out = []
+        for index, ((made, whole, _), (_doc, channel)) in enumerate(zip(family, rows)):
+            if made["sink"] == "logo_survey":
+                out.append((surveyed(channel.get("logo") or ""), surveyed(whole)))
+            else:
+                out.append((hints[index], hints[len(family) + index]))
+        return out
+
+    def test_a_piece_fetched_where_the_value_uncut_is_none_is_in_a_class_an_id_names(self):
+        family = self.family()
+        self.assertEqual(len(family), self.LINES)
+        counts, addresses, loose = {}, {}, []
+        for (made, _whole, line), (stored, uncut) in zip(family, self.fetched(family)):
+            if not stored or uncut:
+                continue
+            if made["held"] is None:
+                loose.append((ascii(line), stored))
+            key = (made["held"], made["sink"])
+            counts[key] = counts.get(key, 0) + 1
+            addresses.setdefault(key, set()).add(stored)
+        self.assertEqual(loose[:4], [])
+        self.assertEqual(counts, self.FETCHED)
+        self.assertEqual({key: sorted(found) for key, found in addresses.items()}, self.ADDRESSES)
+
+    def test_the_fixture_holds_one_row_a_class_and_each_is_fetched(self):
+        family = {line: (made, whole) for made, whole, line in self.family()}
+        rows = [c for c in CASES if c.get("open") == "D-SINK-175"]
+        made_of = [family[c["line"]][0] for c in rows]
+        self.assertEqual(sorted((made["held"], made["quoted"]) for made in made_of), self.ROWS)
+        self.assertEqual({made["sink"] for made in made_of}, set(self.SINKS))
+        controls = [name for name, _ in UncutValueTest.CONTROLS]
+        read = self.fetched([(family[c["line"]][0], c["uncut"], c["line"]) for c in rows])
+        for c, made, (stored, uncut) in zip(rows, made_of, read):
+            self.assertEqual(c["uncut"], family[c["line"]][1], c["why"])
+            self.assertIn(made["joiner"], controls, c["why"])
+            # The stored piece is the one the row names, the sink would
+            # fetch it, and it would fetch nothing for the value uncut.
+            kept = c["stored"]["logo" if made["sink"] == "logo_survey" else "epgUrlHint"]
+            self.assertEqual((stored.rstrip("/"), uncut), (kept, ""), c["why"])
+            self.assertTrue(leaked(stored), c["why"])
+
+
 class LinearTest(unittest.TestCase):
     """parse_attrs runs once a line on text no cap bounds first, so its URL
     rule may not search back from each quote or each colon: four times the
@@ -1644,13 +1829,28 @@ class LinearTest(unittest.TestCase):
               # asked for a credential across it, reading the value and the
               # text to the next quote and no further: every quote asked and
               # refused, every value grown (joined by TABs, by spaces, and in
-              # the fold's spellings), and one credential a line of quotes
-              # long. A reading from the token's start a call, the round's
-              # first prototype, is quadratic on the TAB-joined ones.
-              lambda n: 'a="x:"!' * (n // 7) + '@h.test"',
+              # the fold's spellings, the numeric entities among them: the
+              # worst line measured, J653), and one credential a line of
+              # quotes long. The first shape is `a="x:"b` repeated since the
+              # settle of the round's review (the lead's call J654): the rule
+              # is called at each value's closing quote and refuses at its
+              # second gate (1,000 calls for 1,000 values, counted once: 999
+              # refused, and the last, the line's own credential, closed),
+              # where the `!` that stood for the `b` made it one call a
+              # line: `!` is no key character, so the line was one
+              # attribute and its remainder. What
+              # these shapes hold, as seen: they go red under a close at the
+              # token's LAST proper quote, which reads on from every quote
+              # (the build's mutant 154-16). A reading from the token's
+              # start a call is not held here -- it stops reading the line
+              # at its second value and is green on every shape -- and is
+              # held by the answer tests (RuleTest's shapes and
+              # InnerQuoteCredentialTest's ordinary lines).
+              lambda n: 'a="x:"b' * (n // 7) + '@h.test"',
               lambda n: 'a="x:y"z@h.test"\t' * (n // 17),
               lambda n: 'a="x:y"z@h.test" ' * (n // 17),
               lambda n: 'a="x%3Ay"z%40h.test"\t' * (n // 21),
+              lambda n: 'a="x&#58;y"z&#64;h.test"\t' * (n // 25),
               lambda n: 'a="x:y"z' * (n // 8) + '@h.test"',
               lambda n: 'a="x:y"\tz' * (n // 9) + '@h.test"',
               # D-SINK-157: a bare value a control ends before a slash is

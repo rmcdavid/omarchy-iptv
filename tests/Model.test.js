@@ -18532,8 +18532,10 @@ checkCall("D-SINK-78 (shared fixture): the shell lists each row under the group 
 // fixed helper stores, and are read here as every row is. What
 // D-SINK-154's rule leaves (`accepted` D-SINK-170) is left out, as
 // D-SINK-34's class is, and so is a row that pins an open split
-// (`c.open`: D-SINK-171 to D-SINK-174): those rows print by their id's
-// statement.
+// (`c.open`: D-SINK-171 to D-SINK-175): those rows print by their id's
+// statement. The settle of that round's review (2026-12-24) adds four rows
+// read here, 92 in all: two stated costs of the next quote (J651) and the
+// two rows that hold the left bound of the quoted rule's third gate (J656).
 const attrGrammar = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "fixtures/attr-grammar.json"), "utf8"))
 checkCall("D-SINK-80 (shared fixture): no row the helper writes for an attribute line shows a letter of a credential at a shell sink", function () {
   const bad = []
@@ -18568,7 +18570,7 @@ checkCall("D-SINK-80 (shared fixture): no row the helper writes for an attribute
     }
     shown.forEach(function (x) { if (leaks(x[1])) bad.push([c.why, x[0], x[1]]) })
   })
-  return { held: held >= 88, bad: bad.slice(0, 4) }
+  return { held: held >= 92, bad: bad.slice(0, 4) }
 }, { held: true, bad: [] })
 checkCall("hidden groups: a star in a hidden group still shows in Favorites; a saved search does not see the group", function () {
   // Decision 1, both halves, on one state. The star is a thing the user did

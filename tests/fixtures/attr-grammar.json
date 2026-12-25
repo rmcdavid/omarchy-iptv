@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174); `uncut`, on a row of the last two, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds.",
+ "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds.",
  "secret": "qz",
  "cases": [
   {
@@ -1382,7 +1382,7 @@
     "tvg-id": "qqqqqq:zz\"zz@cdn.test"
    },
    "title": "Name",
-   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is stored whole, every sink withholds it, and the title is kept; the tvg-id, a credential, is dropped and the row takes a name id (until that day this row pinned the split: the tvg-id `qqqqqq:zz`, the id `t:qqqqqq:zz` and the name `zz@cdn.test\",Name`)",
+   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is read whole and the title is kept (nothing of it is stored); the tvg-id, a credential, is dropped and the row takes a name id (until that day this row pinned the split: the tvg-id `qqqqqq:zz`, the id `t:qqqqqq:zz` and the name `zz@cdn.test\",Name`)",
    "stored": {
     "name": "Name",
     "group": "Ungrouped",
@@ -1496,7 +1496,7 @@
     "group-title": "News"
    },
    "title": "Title",
-   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is stored whole, every sink withholds it, and the title is kept; J408's shape, a quoted URL value whose inner quote a TAB follows, which D-SINK-80's growth closed at that quote: the credential is read across the TAB, as every redactor reads it, and the attribute after the closing quote is read",
+   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is read whole and the title is kept (nothing of it is stored); J408's shape, a quoted URL value whose inner quote a TAB follows, which D-SINK-80's growth closed at that quote: the credential is read across the TAB, as every redactor reads it, and the attribute after the closing quote is read",
    "stored": {
     "name": "Title",
     "group": "News",
@@ -1570,7 +1570,7 @@
     "tvg-id": "qqqqqq:zz\"zz@localhost:8080"
    },
    "title": "Name",
-   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is stored whole, every sink withholds it, and the title is kept; a host of one label and a port is a host (host_shaped)",
+   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is read whole and the title is kept (nothing of it is stored); a host of one label and a port is a host (host_shaped)",
    "stored": {
     "name": "Name",
     "group": "Ungrouped",
@@ -1600,7 +1600,7 @@
     "x-tvg-url": "http://epg.example.test/g.xml"
    },
    "title": "",
-   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is stored whole, every sink withholds it, and the title is kept; on #EXTM3U the hint that ran past its old end is no address (own_value), and the attribute after it, read now, is the hint",
+   "why": "D-SINK-154 (2026-12-24): a quoted value whose closing quote stands inside a credential closes at the next quote (quoted_credential_close), so the value is read whole and the title is kept (nothing of it is stored); on #EXTM3U the hint that ran past its old end is no address (own_value), and the attribute after it, read now, is the hint",
    "stored": {
     "epgUrlHint": "http://epg.example.test/g.xml"
    }
@@ -2107,6 +2107,170 @@
    },
    "open": "D-SINK-174",
    "uncut": "qqqqqq:zz\"zz@cdn.test (backup)"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"uk:bbc1\"info@provider.test,One\"",
+   "attrs": {
+    "tvg-id": "uk:bbc1\"info@provider.test,One"
+   },
+   "title": "",
+   "why": "D-SINK-154, what its next quote can be when it is not the credential's own (the lead's call J651, 2026-12-24, pinned to today's answer so that a later round changes it on purpose): the next quote is the last character of a one-word title, so the value takes the title; the tvg-id it becomes is refused, and the row takes a `u:` id and the fallback name where it had the id `t:uk:bbc1` and the name `info@provider.test,One\"`. With a U+0020 in the title the quote stands after a space and the line reads as it always has",
+   "stored": {
+    "name": "Channel 1",
+    "group": "Ungrouped",
+    "id": "u:",
+    "tvgId": null
+   },
+   "cost": "a quoted value with a `:` in its last word, an inner quote, a word with an at sign and a host glued after it, and a one-word title that ends in a quote is one value with no title: the row is named by its position"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"qqqqqq:zz\"zz@cdn.test\",zz@x.test\",Name",
+   "attrs": {
+    "tvg-id": "qqqqqq:zz\"zz@cdn.test"
+   },
+   "title": "zz@x.test\",Name",
+   "why": "D-SINK-154, what its next quote can be when it is not the credential's own (the lead's call J651, 2026-12-24, pinned to today's answer so that a later round changes it on purpose): a second inner quote follows an at sign and a host-shaped word inside the password, so the value closes there, at the first quote that every gate admits, and the password's tail after that quote's `,` is the name, which prints: less than the cut value did (the tvg-id `qqqqqq:zz` and the name `zz@cdn.test\",zz@x.test\",Name`), and D-SINK-170's stop (a) after a close",
+   "stored": {
+    "name": "zz@x.test\",Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "tvgId": null
+   },
+   "accepted": "D-SINK-170"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-name=\"uk:bbc1\"x@y.test\tgroup-title=\" News\",Name",
+   "attrs": {
+    "tvg-name": "uk:bbc1\"x@y.test\tgroup-title="
+   },
+   "title": "News\",Name",
+   "why": "D-SINK-154, what its next quote can be when it is not the credential's own (the lead's call J651, 2026-12-24, pinned to today's answer so that a later round changes it on purpose): the next quote is the next attribute's opening quote, with a space after it, so the value takes that key: the tvg-name is `uk:bbc1\"x@y.test<TAB>group-title=`, the group is not read, and the name is `News\",Name`. With no space after that opening quote the line reads as it always has",
+   "stored": {
+    "name": "News\",Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "tvgName": "uk:bbc1\"x@y.test\tgroup-title="
+   },
+   "cost": "a quoted value with a `:` in its last word, an inner quote and a word with an at sign and a host glued after it, TAB-joined to an attribute whose quoted value opens with a space, takes that attribute's key into itself"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=http://cdn.test/get.php?username=qqqqqq\t&password=zzzzzz,Name",
+   "attrs": {
+    "tvg-logo": "http://cdn.test/get.php?username=qqqqqq"
+   },
+   "title": "&password=zzzzzz,Name",
+   "why": "D-SINK-173 (open), the bare half with no second mark (the lead's call J652, 2026-12-24): a bare URL value that a TAB ends is cut there whatever follows, so the logo is the URL to its user name and the rest of its query, the password, is the name, which prints; the uncut value reads as one URL to the sinks that delete a control before they redact and shows its host alone. The bare twin of the quoted row above; this row pins today's split, which that row's round changes",
+   "stored": {
+    "name": "&password=zzzzzz,Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "logo": "http://cdn.test/get.php?username=qqqqqq"
+   },
+   "open": "D-SINK-173",
+   "uncut": "http://cdn.test/get.php?username=qqqqqq\t&password=zzzzzz,Name"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"qqqqqq\"qq%3Azzzzzz%40cdn.test\",Name",
+   "attrs": {
+    "tvg-id": "qqqqqq"
+   },
+   "title": "qq%3Azzzzzz%40cdn.test\",Name",
+   "why": "D-SINK-155 (accepted), the quoted twin in the fold's spelling (the lead's call J656, 2026-12-24): the credential's colon, written `%3A`, stands after the inner quote, so the fold's reading of gate 3 refuses to close the value there (its left bound, which no row held: a helper that drops it stores the whole text as the tvg-id's value); the id `t:qqqqqq` is the user name's head, the title reads as a credential and is withheld, and nothing prints the password",
+   "stored": {
+    "name": "qq%3Azzzzzz%40cdn.test\",Name",
+    "group": "Ungrouped",
+    "id": "t:qqqqqq",
+    "tvgId": "qqqqqq"
+   },
+   "accepted": "D-SINK-155"
+  },
+  {
+   "line": "#EXTINF:-1 group-title=\"http://u@h.test/x\"\tqq:zzzzzz@cdn.test\",Name",
+   "attrs": {
+    "group-title": "http://u@h.test/x"
+   },
+   "title": "qq:zzzzzz@cdn.test\",Name",
+   "why": "D-SINK-154, gate 3's left bound as written (the lead's call J656, 2026-12-24): a quoted URL whose run holds an at sign before the inner quote, TAB-joined to a scheme-less credential. The URL's own colon is no credential's, so the credential the value would hold starts after the quote and the value stays closed there: the group is the URL, and the name is the credential, which every sink withholds (a helper that drops the bound takes the credential into the group and names the row `Name`)",
+   "stored": {
+    "name": "qq:zzzzzz@cdn.test\",Name",
+    "group": "http://u@h.test/x",
+    "id": "n:",
+    "tvgId": null
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=\"https://qq.qqqq:12\"\t34zz@localhost/l.png\",Name",
+   "attrs": {
+    "tvg-logo": "https://qq.qqqq:12"
+   },
+   "title": "34zz@localhost/l.png\",Name",
+   "why": "D-SINK-175 (open; the lead's call J650, 2026-12-24): a URL-valued logo or guide hint cut inside its credential, at an inner quote that a TAB, VT, FF or CR follows or, bare, at that control, is stored and FETCHED. Here the quoted rule refuses to close the value at D-SINK-170's stop (c), a host no host shape names, so the logo is the piece before the inner quote: an address whose host is the user name and whose port is the password's digit head, which the logo survey would contact; the value uncut is no logo; this row pins today's split, which that row's round changes",
+   "stored": {
+    "name": "34zz@localhost/l.png\",Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "logo": "https://qq.qqqq:12"
+   },
+   "open": "D-SINK-175",
+   "uncut": "https://qq.qqqq:12\"\t34zz@localhost/l.png"
+  },
+  {
+   "line": "#EXTM3U url-tvg=\"https://qq.qqqq:12\"\t34zz@cdn.test;B\"",
+   "attrs": {
+    "url-tvg": "https://qq.qqqq:12"
+   },
+   "title": "\t34zz@cdn.test;B\"",
+   "why": "D-SINK-175 (open; the lead's call J650, 2026-12-24): a URL-valued logo or guide hint cut inside its credential, at an inner quote that a TAB, VT, FF or CR follows or, bare, at that control, is stored and FETCHED. Here the quoted rule refuses to close the value where a `;` follows the credential's host (D-SINK-172), so the guide hint is the piece before the inner quote: an address whose host is the user name and whose port is the password's digit head, which the shell adopts under an https playlist; the value uncut is no hint; this row pins today's split, which that row's round changes",
+   "stored": {
+    "epgUrlHint": "https://qq.qqqq:12"
+   },
+   "open": "D-SINK-175",
+   "uncut": "https://qq.qqqq:12\"\t34zz@cdn.test;B"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=https://cdn.test/get.php?username=qqqqqq\t&password=zzzzzz,Name",
+   "attrs": {
+    "tvg-logo": "https://cdn.test/get.php?username=qqqqqq"
+   },
+   "title": "&password=zzzzzz,Name",
+   "why": "D-SINK-175 (open; the lead's call J650, 2026-12-24): a URL-valued logo or guide hint cut inside its credential, at an inner quote that a TAB, VT, FF or CR follows or, bare, at that control, is stored and FETCHED. Here a bare URL value that a TAB ends is cut there (D-SINK-173's bare half), so the logo is the URL to its user name, which the logo survey would contact at the credential's own host with the user name in it, and the password is the name; the value uncut is no logo; this row pins today's split, which that row's round changes",
+   "stored": {
+    "name": "&password=zzzzzz,Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "logo": "https://cdn.test/get.php?username=qqqqqq"
+   },
+   "open": "D-SINK-175",
+   "uncut": "https://cdn.test/get.php?username=qqqqqq\t&password=zzzzzz,Name"
+  },
+  {
+   "line": "#EXTM3U url-tvg=\"https://cdn.test/get.php?username=qqqqqq\"\t&password=zzzzzz\"",
+   "attrs": {
+    "url-tvg": "https://cdn.test/get.php?username=qqqqqq"
+   },
+   "title": "\t&password=zzzzzz\"",
+   "why": "D-SINK-175 (open; the lead's call J650, 2026-12-24): a URL-valued logo or guide hint cut inside its credential, at an inner quote that a TAB, VT, FF or CR follows or, bare, at that control, is stored and FETCHED. Here the quoted rule does not read a credential in a URL's query (D-SINK-173's quoted half), so the guide hint is the URL to its user name, which the shell adopts and would fetch from the credential's own host with the user name in it; the value uncut is no hint; this row pins today's split, which that row's round changes",
+   "stored": {
+    "epgUrlHint": "https://cdn.test/get.php?username=qqqqqq"
+   },
+   "open": "D-SINK-175",
+   "uncut": "https://cdn.test/get.php?username=qqqqqq\"\t&password=zzzzzz"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=\"https://qq.qqqq:12\"\t34zz@cdn.test/l x.png\",Name",
+   "attrs": {
+    "tvg-logo": "https://qq.qqqq:12"
+   },
+   "title": "34zz@cdn.test/l x.png\",Name",
+   "why": "D-SINK-175 (open; the lead's call J650, 2026-12-24): a URL-valued logo or guide hint cut inside its credential, at an inner quote that a TAB, VT, FF or CR follows or, bare, at that control, is stored and FETCHED. Here the quoted rule refuses to close the value where a U+0020 stands between the credential's host and the closing quote (D-SINK-174), so the logo is the piece before the inner quote: an address whose host is the user name and whose port is the password's digit head, which the logo survey would contact; the value uncut is no logo; this row pins today's split, which that row's round changes",
+   "stored": {
+    "name": "34zz@cdn.test/l x.png\",Name",
+    "group": "Ungrouped",
+    "id": "n:",
+    "logo": "https://qq.qqqq:12"
+   },
+   "open": "D-SINK-175",
+   "uncut": "https://qq.qqqq:12\"\t34zz@cdn.test/l x.png"
   }
  ]
 }
