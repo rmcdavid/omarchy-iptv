@@ -112,6 +112,12 @@ COMMONS = {
     "WatchedFile.qml": "transform",
     "InputMethodProfile.js": "copy",
     "UntypedInput.qml": "stub",
+    # omarchy 4.6.3: a new singleton the qmldir names, so every importer of
+    # qs.Commons compiles it. Its logic stands on Pipewire.defaultAudioSink
+    # and a `pactl subscribe` Process (it imports Quickshell.Services.Pipewire),
+    # and only UntypedInput (stubbed), the OSD and the audio panel use it,
+    # none of which the tree runs (F-HARNESS-177).
+    "PulseAudio.qml": "stub",
 }
 
 QS_BLOCKS = ("Process", "FileView", "Connections", "IpcHandler")

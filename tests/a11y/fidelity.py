@@ -499,6 +499,9 @@ KIT_PATCHED = {
     "Commons/UntypedInput.qml":
         "a PROBE STUB: it stands on Quickshell.Services.Pipewire, which no "
         "transform can remove",
+    "Commons/PulseAudio.qml":
+        "a PROBE STUB (omarchy 4.6.3): it stands on Quickshell.Services.Pipewire "
+        "and a pactl Process, which no transform can remove",
 }
 
 
