@@ -97,9 +97,12 @@ class ThemeNameGuard(unittest.TestCase):
         # omarchy 4.6.0-1 (2026-12-07, D-HOST-19) added the plain type
         # WatchedFile; no Qt or Quickshell module the shipped files import
         # exports that name (the theme name guard is green with it read).
+        # omarchy 4.6.3-1 (2026-12-25, D-HOST-27) added the singleton
+        # PulseAudio; nor is that name exported by a module the shipped files
+        # import (the guard green with it read, 283 uses).
         self.assertEqual({n: "qs.Commons" for n in (
             "AudioNodes", "Border", "Color", "I18n", "InputDevices", "InputMethodState", "IpcRegistry",
-            "ShellIpc", "Style", "Translations", "UntypedInput", "Util", "WatchedFile")},
+            "PulseAudio", "ShellIpc", "Style", "Translations", "UntypedInput", "Util", "WatchedFile")},
             {n: m for n, m in self.kit.items() if m == "qs.Commons"})
         self.assertIn("BarWidget", self.kit)
         quick = guard.module_names("QtQuick", None, QML_DIR)
