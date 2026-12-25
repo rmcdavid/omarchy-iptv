@@ -31,7 +31,7 @@ KEPT, byte for byte, from /usr/share/omarchy/shell/shell.qml:
            setPluginEnabled 1815 (omarchy-plugin-disable's call), enablePlugin
            1819 (omarchy-plugin-enable's call), summon, listPlugins; the rig's
            block goes in before the root's closing brace, the last of
-           shell.qml:2181-2182
+           shell.qml:2229-2230
 LEFT OUT: 24-26 (AppLibrary, BrightnessKeys, BackgroundIntro: launchers,
   brightness keys, the boot intro), 242-278 (the bar itself: Bar.qml and the
   bar-option Loaders, the session's bar), 1094-1101 (the AppLibrary
@@ -69,12 +69,12 @@ none the output is the same, byte for byte, as without this paragraph.
                no first-party service, overlay, panel or menu.
   --probe      LOGGING ONLY: inserts a call to the rig block's
                rigwBeforeApi(key, manifest, where) on its own line above
-               shell.qml 1005 (ensureService's `inst.shell = ...`) and above
+               shell.qml 1010 (ensureService's `inst.shell = ...`) and above
                1005 (_syncServices's `kept.shell = ...`), which reads the
                host's API cache (_pluginShellApis and its descriptors) as
                createScopedPluginShell is about to, and logs it. The block
                must define rigwBeforeApi.
-  --hold-sync  THE RED CONTROL: inserts, as syncPluginApis's (shell.qml:906) first
+  --hold-sync  THE RED CONTROL: inserts, as syncPluginApis's (shell.qml:911) first
                statement, a return while the block's rigHoldSync is true, so
                a service's API keeps the barConfig createObject's property
                map gave it until the block releases it. The block must
@@ -106,14 +106,14 @@ BAR = (242, 278)
 # Lines the options insert ABOVE a host line, each held to that line's text.
 PROBE_AT = {
     958: ("      if (\"shell\" in inst) inst.shell = shell.pluginShellFor(manifest)\n",
-          "      shell.rigwBeforeApi(key, manifest, \"ensureService\")  // RIG ADAPTATION (logging only): above shell.qml 1005\n"),
+          "      shell.rigwBeforeApi(key, manifest, \"ensureService\")  // RIG ADAPTATION (logging only): above shell.qml 1010\n"),
     1005: ("          if (kept && \"shell\" in kept) kept.shell = shell.pluginShellFor(m)\n",
-           "          shell.rigwBeforeApi(id, m, \"kept\")  // RIG ADAPTATION (logging only): above shell.qml 1071\n"),
+           "          shell.rigwBeforeApi(id, m, \"kept\")  // RIG ADAPTATION (logging only): above shell.qml 1076\n"),
 }
 SYNC_AT = 886
 SYNC_OLD = "  function syncPluginApis() {\n"
 SYNC_NEW = ("    if (shell.rigHoldSync === true) { shell.rigNote(\"syncPluginApis held\"); return }"
-            "  // RIG ADAPTATION (red control): shell.qml 906\n")
+            "  // RIG ADAPTATION (red control): shell.qml 911\n")
 WIDGET_ONLY = ["bar-widget"]
 
 

@@ -628,11 +628,11 @@ var BAR_SECTIONS = ["left", "center", "right"]
 // D-HOST-15 (P2). The list a section is read from: a real Array, or the
 // SEQUENCE Qt makes of one that crossed createObject's property map --
 // nothing else. The host hands the service a PluginShellApi it makes fresh
-// at every creation (ensureService, shell.qml:1005, through
-// createScopedPluginShell, shell.qml:620-656: fresh in 238 of 238 creations on every
+// at every creation (ensureService, shell.qml:1010, through
+// createScopedPluginShell, shell.qml:624-660: fresh in 238 of 238 creations on every
 // path the host takes, lane-dh15m in the host's own shell.qml, omarchy
 // 4.5.0-3, Qt 6.12.0, 2026-11-27), whose barConfig is set in that map. Until
-// the host's next syncPluginApis assigns it a parsed copy from script (shell.qml:924),
+// the host's next syncPluginApis assigns it a parsed copy from script (shell.qml:929),
 // the service reads it back as Qt's wrappers: the barConfig and its layout a
 // V4ReferenceObject, every section a V4Sequence, every entry in one a
 // V4ReferenceObject. Array.isArray refuses a V4Sequence, so in that window

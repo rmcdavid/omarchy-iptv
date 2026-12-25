@@ -940,7 +940,7 @@ ShellRoot {
   // 4.6.0-1's lines, re-read 2026-12-09, D-HOST-19):
   //   shell.qml:65  property var shellConfig
   //   shell.qml:87  onShellConfigChanged: ... pluginRegistry.pluginsChanged()
-  //       -> Connections (shell.qml:1171) -> syncPluginApis() (shell.qml:906)
+  //       -> Connections (shell.qml:1176) -> syncPluginApis() (shell.qml:911)
   //       -> shellApi.barConfig = publicBarConfig() (shell.qml:358 -> shell.barConfig)
   //   shell.qml:146 readonly property var barConfig: effectiveBarConfig()
   // A QML change handler runs BEFORE the bindings that depend on the same
@@ -970,7 +970,7 @@ ShellRoot {
     fakeHost.shellConfig = JSON.parse(JSON.stringify(nextConfig))
   }
 
-  // shell.qml syncPluginApis (shell.qml:906-929): every plugin api is handed a fresh
+  // shell.qml syncPluginApis (shell.qml:911-934): every plugin api is handed a fresh
   // deep copy of whatever `shell.barConfig` currently reads as.
   function syncPluginApis() {
     // The lagging host reads the `barConfig` binding, which inside
@@ -1074,7 +1074,7 @@ ShellRoot {
     function toggle(id, payloadJson) { return isPluginOpen(id) ? hide(id) : summon(id, payloadJson) }
     function isPluginOpen(id) { return guideLoader.item ? guideLoader.item.opened === true : false }
     // shell.qml updateEntryInline (shell.qml:1081-1120 on 4.0.6,
-    // shell.qml:1204-1243 on 4.5.0)
+    // shell.qml:1209-1248 on 4.5.0)
     // exactly, as HarnessLib.hostUpdateEntry (F-HARNESS-100; held to the
     // installed host's own text by tests/Model.test.js): rewrite every
     // object entry with our id in the host's sections in a clone (a
@@ -1168,7 +1168,7 @@ ShellRoot {
   Loader {
     id: guideLoader
     // F-HARNESS-100: loaded ONCE and never rebuilt, which is 4.5.0's
-    // in-place panel sync (shell.qml:1423-1464: a ListModel kept in step by
+    // in-place panel sync (shell.qml:1467-1508: a ListModel kept in step by
     // syncPanelEntries, so a pluginsChanged -- every shell.json write, our
     // own settings writes included -- leaves a keepLoaded overlay standing;
     // only a full plugin reload rebuilds it). 4.0.x handed its Instantiator
