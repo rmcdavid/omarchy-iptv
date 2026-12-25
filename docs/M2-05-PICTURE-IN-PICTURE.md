@@ -194,11 +194,11 @@ copy must say "stays with you", never "always on top".
 
 | Claim seen in the raw notes | Why it is wrong | What to do instead |
 |---|---|---|
-| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not, on omarchy 4.0.3 (read 2026-09-14; D-DOC-44). `omarchy-hyprland-window-pop:29,32,34` are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (`omarchy-hyprland-window-pop:11`). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. [2026-12-07, D-DOC-44, READ: on omarchy 4.5.0-3 its resize, move and center dispatches are each handed the window by address, so this row's premise is 4.0.3's.] | Take the legacy spelling from `omarchy-capture-webcam-resize:143-149` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
+| "`omarchy-hyprland-window-pop` uses `resizewindowpixel` / `movewindowpixel`" | It does not, on omarchy 4.0.3 (read 2026-09-14; D-DOC-44). `omarchy-hyprland-window-pop:29,32,34` are `resizeactive exact W H`, `moveactive X Y` and `centerwindow` - **active-window** dispatchers with no selector parameter. It gets away with it because it only ever acts on `hyprctl activewindow -j` (`omarchy-hyprland-window-pop:11`). Copied literally into a plugin that must not focus the player, it resizes and moves whatever the user is working in. [2026-12-07, D-DOC-44, READ: on omarchy 4.5.0-3 its resize, move and center dispatches are each handed the window by address, so this row's premise is 4.0.3's.] [2026-12-25, D-DOC-44, READ on omarchy 4.6.1-1: the cell to the right is 4.0.3's advice too. Both host scripts now dispatch `hl.dsp.window.resize` and `hl.dsp.window.move` with the window named, and keep the legacy spellings only as a fallback behind them. The plugin shipped that form (the verb table in model/pip.mjs), and under a Lua config a legacy spelling handed to `hyprctl dispatch` does not parse (gate G-1), so nothing here takes the legacy spelling.] | Take the legacy spelling from `omarchy-capture-webcam-resize:143-149` instead: `resizewindowpixel "exact W H,address:0x.."` and `movewindowpixel "exact X Y,address:0x.."` - note the comma. |
 | "`hyprctl getprop <w> float` returns `prop not found`, therefore a rule cannot touch a mapped window" | The inference is invalid: the same probe returns `prop not found` for `tile`, `maximize`, `pseudo`, `no_initial_focus` (all real rule effects) and for `ontop`, `alwaysontop`, `above` (not anything at all). `getprop` only reports absence from the setprop table. | We do not use rules anyway. Where the question does bite - a user's pasted float rule re-applying on a commit or a title change - it is gate G-5, not a settled fact. |
 | "`docs/UX.md` and `docs/M2-03-CHANNEL-NUMBERS.md` disagree on the key" | They do not. `docs/M2-03-CHANNEL-NUMBERS.md:329-330` reads "`p` stays free for M2-05 picture in picture, and `Shift+Enter` stays reserved for it (UX.md 3.1)". | No ruling needed on the conflict. A ruling **is** needed on `Shift+Enter`, for a different reason: it is unreachable (open question 1). |
 | "mpv `--ontop` might work; book display time to find out" | It cannot. No stacking request in xdg-shell, no layer shell in the mpv binary, no Wayland stay-on-top code. | Gate G-9 exists only to confirm the negative cheaply, not to discover an option. |
-| "The player window is translucent right now; the opacity defect is live" | Not observed. `hyprctl -j clients` returns one client and it is not ours; `pgrep -x mpv` is empty. The rule chain reasoning is sound but no `omarchy-iptv` window has existed during any investigation. | Treat as an inference. Gate G-11 settles it with one command once a player window exists. |
+| "The player window is translucent right now; the opacity defect is live" | Not observed. `hyprctl -j clients` returns one client and it is not ours; `pgrep -x mpv` is empty. The rule chain reasoning is sound but no `omarchy-iptv` window has existed during any investigation. | Treat as an inference. Gate G-11 settles it with one command once a player window exists. [2026-12-25, D-DOC-42: gate G-11 has run since this row was written. On Omarchy 4.0 it proved the translucency (docs/QA-RESULTS.md, "G-11 - PROVEN"). READ on omarchy 4.6.1-1: the host's default window rules register no opacity for every window; they opt in terminals, a short list of app classes, LocalSend and the tag the transparency hotkey sets, and the class `omarchy-iptv` is in none of them, so the player is opaque there unless the user opts it in. Not observed on a display on 4.6.1-1.] |
 | "Omarchy's helpers are argv helpers" | Every one of them runs `hyprctl dispatch "<interpolated Lua>"` first and only falls back to the classic dispatcher on failure. On this machine the Lua arm is what runs. | Our primary spelling is the Lua form. The "argv only" commitment in `docs/PLAN-M2.md:77` (A5) is about process launching and is still honoured: one argv vector, no shell. The Lua string is a separate boundary and gets its own rule (4.11). |
 | "mpv's IPC has no error channel" / "`osd-width` answers `property unavailable` with no VO" | Both wrong. An unknown property returns `property not found` and a malformed value returns `unsupported format for accessing property`; what mpv does **not** report is platform semantics. And `osd-width`/`osd-height` return `success` with value **0** when there is no VO - a readback check written to the original description fails open. | Never verify a window property by its `set_property` reply. Verify by `hyprctl -j clients`. `current-window-scale` is the only mpv readback that fails closed. |
 
@@ -663,6 +663,12 @@ and it is not PiP's job to settle it; and the float line plus gate G-5.
 registers no default opacity; it opts terminals, a few apps and the
 `transparent` tag in, so the premise above is 4.0.3's. Whether the player is
 translucent on 4.5.0-3 at all is unmeasured.]
+[2026-12-25, D-DOC-42, READ on omarchy 4.6.1-1: the same holds there. The
+player's class `omarchy-iptv` is in none of the host's opt-in rules, so by
+reading the player is opaque without any paste, which is what the shipped
+`contrib/windows.lua` already tells a user; G-11 proved the translucency on
+Omarchy 4.0 (docs/QA-RESULTS.md, "G-11 - PROVEN"). Not observed on a display
+on 4.6.1-1.]
 
 `contrib/bindings.lua` gains one commented optional line:
 
@@ -890,7 +896,13 @@ Each is a ruling to be appended as PIP1..PIP9 in section 13.
    tags every window and the anchored media-opacity rules at `apps/system.lua:40-51`
    do not match `omarchy-iptv` (read on omarchy 4.0.3, D-DOC-42). This is an inference; gate G-11 settles it.
    [2026-12-06, D-DOC-42, READ: on omarchy 4.5.0-3 a window is opaque unless it
-   opts in, so this question rests on a premise of 4.0.3.] The
+   opts in, so this question rests on a premise of 4.0.3.]
+   [2026-12-25, D-DOC-42: G-11 ran and proved the translucency on Omarchy 4.0
+   (docs/QA-RESULTS.md, "G-11 - PROVEN"), and the contrib paste is what
+   shipped. READ on omarchy 4.6.1-1: the class `omarchy-iptv` is in none of
+   the host's opt-in rules, so the question does not arise there; not
+   observed on a display on 4.6.1-1.]
+   The
    runtime alternative is `hyprctl setprop address:0x.. opaque true` as part of
    PiP-on - `opaque` is a real dynamic property on this build.
    **Recommendation:** keep it a contrib paste with the `size` syntax fixed;
