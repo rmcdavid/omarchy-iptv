@@ -2397,7 +2397,18 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
 # (D-LOGO-28 first, then the attribute-cutter round): ten and twenty-eight
 # over dev's 3,690, no test of one touching the other's. The loader counts
 # 3,728 on the merged tree; the gate's count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3728}
+# 3728 -> 3737 on 2026-12-25 (the line budget, D-PERF-20, the lead's calls
+# J800 to J807), re-levelled to the count on the tree: test_attr_grammar
+# 46 -> 54 (LineBudgetTest, eight: the fold's work counted on six long
+# lines, a line under the budget, a base64 logo, a credential past the
+# budget, a logo or hint grown past it, the fixture's built rows, the
+# budget's size and that neither function folds but through it);
+# test_m3u_bounds +1 (one long line under a 128 MiB limit, by
+# subprocess). Red on 3de17811 (6 of the 9 fail there: 11 failures and 1
+# error) and ten one-decision mutants red (docs/QA-RESULTS.md, "The line
+# budget (D-PERF-20, 2026-12-25)"). The loader counts 3,737; the gate's
+# count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3737}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

@@ -55708,3 +55708,183 @@ rerun; D-LOGO-34 and D-LOGO-35 were not measured again; and one
 A-to-B-to-A switch sequence ended on the safe side (the exit unread, a
 rerun scheduled) without the verifier working out why.
 
+## The line budget (D-PERF-20, 2026-12-25)
+
+The pre-cut review of 2026-12-25 (its PC-HELPER-1) found that one long
+#EXTINF line could make the `playlist` verb refuse a whole playlist on dev,
+where 0.22.1 loads it. A design lane measured it and proposed a rule
+(W/cutleft/design/linecap.md, its drivers and whole outputs under
+W/cutleft/design/measure-linecap/); the lead's calls J800 to J807 took the
+rule; a build lane built it on the cutleft branch from dev 3de17811, with
+the drivers, the patch it applied and every whole output under
+W/cutleft/build/linecap-out/. Marks: OBSERVED = run; READ = read in the
+source; INFERRED = reasoned from those.
+
+### The reproduction (the design lane's, OBSERVED)
+
+`parse_attrs` (bin/helper/02-sources.py) handed the free-text fold a slice
+no constant bounded at four places: (a) a quoted value's run before its
+quote; (b) a bare value and its mark's reach; (c) a bare value's U+0020
+token, whose fold was kept until the line's walk ended; (d)
+`quoted_credential_close`'s value and the text to the next quote. A line is
+bounded only by the source's 64 MiB. The fold keeps about 76 bytes a
+character on the review's unit (`&#58;q&#64;h` and a TAB) and about 155 on
+the worst shape built (`%3A%2F%2F%40` in a bare value with an at spelling in
+the title), so the helper's 512 MiB limit (`MEMORY_LIMIT_MIB`, set as
+RLIMIT_DATA by `limit_memory`) was reached at about 6 MiB and 3 MiB of line:
+beside 2,000 ordinary channels, last good 6,094,848 and 3,080,192
+characters, first `too_large` 6,160,384 and 3,145,728 (bisected in
+65,536-character steps). 0.22.1 loaded all 2,001 at every size tried, up to
+a 32 MiB line. In process, one 4 MiB line: 2.9 s and +320 MiB (review's
+unit), 5.2 s and +650 MiB (worst), against 0.02 to 0.07 s on 0.22.1.
+Memory is one line's; time is the total's: the same 4 MiB of hot text over
+64 to 16,384 lines costs the tree 2.8 to 6.0 s and 0 to 15 MiB, which is
+D-PERF-15's open half, not this row.
+
+### The candidates (the design lane's counts, OBSERVED)
+
+Over the attribute rounds' ordinary lines (101,690, rebuilt with their own
+generators and seeds), long-logo lines (a seeded sample given a 1 to 8 MiB
+`data:` logo in six forms) and a family of 598 lines with a credential past
+the cap: (A) a budget a line, keep whole past it: 0 ordinary lines moved, 0
+of 810 quoted logos joined by spaces, 1 of 300 joined by TABs, 0 of 730 in
+the other forms, nothing shown at any sink that the tree hides; (A2) read as
+written past it: shows the credential on 525 of the 598; (B) cut the line to
+65,536 before parsing: every long-logo line moves; (B2) skip such a line:
+every long-logo line lost; (C) a cap on each slice: does not bound a line,
+since a line can hold many slices; (D) a budget for the whole parse: not
+prototyped (it would bound D-PERF-15's time, and once spent it would keep
+credential shapes whole on ordinary lines). J800 takes A, J801 its
+constant, J802 its stated cost, J803 leaves D-PERF-15 open.
+
+### The rule as built
+
+`ATTR_FOLD_BUDGET = 16 * CUT_CREDENTIAL_WINDOW` (65,536) and
+`attr_fold(piece, left)` directly above `parse_attrs`: None when the fold's
+own precheck (`free_text_may_add`) says the fold adds nothing, asked first,
+so such a piece costs nothing; False when the piece is longer than what is
+left of the line's budget; else the budget is charged the piece's length and
+`fold_reading` answers. `parse_attrs` makes one `left` a line and asks each
+of the four places through it; on False each place takes the answer that
+keeps more whole, by spelling: (a) the quote is read as inside a URL's run;
+(b) a URL is read in the value, its mark to its reach; (c) the token's span
+list gets a None, and a None grows the value to its token's end when a
+colon reading stands in the value and an at reading after it
+(`fold_colon_from`, `fold_at_reading_after`, the spelling tests
+`cut_free_text` already reads by past its window); (d)
+`quoted_credential_close(text, start, shut, fold_line, left)` closes at the
+next quote when a colon reading stands before the old quote. The budget is a
+REQUIRED argument of `quoted_credential_close` (its one caller is
+`parse_attrs`), so neither function holds a `fold_reading(` call; only
+`attr_fold` does (held by a test, J807). A value any answer grows past its
+old end is recorded in `past` as before, so a logo or guide hint so grown is
+stored as its own piece or not at all. The comment at `MEMORY_LIMIT_MIB`
+(bin/helper/01-core.py) gains that a hostile line could reach the limit
+until this budget. The prototype's mutant switch (`_ATTR_FOLD_KEEPS`) is not
+shipped.
+
+### The tests (OBSERVED; red on 3de17811, green on the build)
+
+tests/test_attr_grammar.py `LineBudgetTest`, eight tests, no clock: the
+fold's work is counted in the characters the shipping `fold_reading` is
+handed (wrapped, and counted only where its precheck lets the fold read),
+and answers are compared.
+- T1: six lines (five of 262,144 characters a place, and one of 132,977
+  where every place spends under the budget and the line over it) hand the
+  fold at most 65,536. On 3de17811: 524,271, 262,140, 262,140, 262,142,
+  525,223 and 197,415; on the build 0, 0, 0, 0, 61,523 and 64,755.
+- T2: a 16,407-character line is still folded whole: 32,767 on both.
+- T3: a 262,144-character base64 logo line hands the fold nothing and
+  answers its tvg-id, group, title and logo length.
+- T4: six lines with a credential past the budget (its own slice over it,
+  and the budget spent before it, bare and quoted) show no two credential
+  letters at the name, the tvg-name or a group, at the shown text, the
+  player's title or the redactor.
+- A logo or guide hint grown past the budget is never stored with its login,
+  nor stored whole when only the budget's answer grew it. One cost shows
+  there (probe-m6b-m9.txt): a logo or hint whose last run, after a space, is
+  no URL as written and holds a colon and a slash escape before a stray
+  quote, past a spent budget, was stored on 3de17811 as the piece before
+  the quote (`http://cdn.test/a b%3A%2Fc.png`); the build stores none.
+- T6: the fixture's `budget` rows (14, in a built form, `head` + `unit` x
+  `times` + `tail`, since their lines are 72,000 characters to 1 MiB): four
+  that the rule answers differently from 3de17811 (section 3.3's), and ten
+  that must read as 3de17811 reads them, among them a slice the precheck
+  refuses (no charge and no keep-whole answer), a refused slice just under
+  the budget before a small value the fold reads, a 1 MiB base64 logo beside
+  a small hot value, base64 with a stray quote and with a TAB and a later at
+  sign, and one row each for the spelling halves of (c) and the colon test
+  of (d).
+- The budget is sixteen windows; neither function calls `fold_reading` but
+  through `attr_fold`, and the budget has no default.
+tests/test_m3u_bounds.py `MemoryLimitTest`, one test (T5): the shipping verb
+as a subprocess under `OMARCHY_IPTV_MEMORY_LIMIT_MB=128` on 2,000 ordinary
+channels and one 2 MiB line, two shapes: 2,001 channels on the build;
+`too_large` on 3de17811 on both. The 2 MiB size is the design's (its
+recommended 4 MiB would widen the margin; the build takes about 1.3 s for
+all nine tests, the tree about 4.6 s).
+Counts: on 3de17811, 6 of the 9 fail (11 failures and 1 error over their
+subtests: T1's six lines, T5's two shapes, the logo test, the fixture rows,
+the shape test and the constant); T2, T3 and T4 pass there, as guards of
+what the build must keep. On the build, 9 of 9 pass. Whole outputs:
+red-before.txt, green-after.txt, out-counts-readme.txt.
+
+### The mutants (OBSERVED, mutants.txt; each one decision changed in a sealed copy)
+
+| | mutant | red tests (of the 9) |
+|---|---|---|
+| M1 | no budget (2**62) | 5: T1 (all 6 lines), T5 (both shapes), logo, rows, constant |
+| M2 | over the budget read as written (None) | 3: T4, logo, rows |
+| M3 | the charge removed | 2: T1 (many tokens; every place), logo |
+| M4 | a refused slice charged or refused: the precheck after the length test | 1: rows (the refused slice just under the budget; the slash escapes with an at spelling later) |
+| M5 | a budget per place, not per line | 1: T1 (many tokens; every place) |
+| M6a | (c)'s spelling test without its colon half | 1: rows (no colon reading, an at spelling later) |
+| M6b | (c)'s spelling test without its at half | 1: rows (a URL run past the at spelling) |
+| M7 | (d) closes without its colon test | 1: rows (inner quote, at after, no colon before) |
+| M8 | (a) answers "not inside" | 2: logo, rows |
+| M9 | a value the budget grew not recorded in `past` | 1: logo (stored whole with its quote) |
+
+M4, M6a, M6b, M7 and M9 survived the first run of the tests; each row or
+case named above was added for it and seen to turn it red. The design's
+note that the precheck-first order is held only by an answer row stands:
+the 1 MiB base64 row does not hold it by itself, since base64 holds no
+spelling the places' own guards (`fold_slash_in`, `fold_at_after`) take,
+so it never reaches the budget; the refused-slice rows hold it.
+
+### Counts on the build (OBSERVED, with the design's drivers)
+
+Over the 101,690 ordinary lines (rebuilt: the same per-source counts as the
+design's), 0 move against 3de17811 (out-compare.txt). Long logos: 0 of 600
+x 1 MiB, 150 x 4 MiB and 60 x 8 MiB quoted logos joined by spaces; 1 of 300
+joined by TABs (its name `KC@BUF 20:15` becomes `20:15` and its logo is not
+stored: the stated cost); 0 of 300 with `&#39;` in the title, 300 bare, 100
+x 256 KiB and 30 x 1 MiB percent-encoded SVG. Those are the design lane's
+figures to the line.
+The credential family past the budget (out-family-verb.txt; family.py, 299
+lines a placement; `new` 3de17811, `proto` the build, `protoA` M2, the
+as-written answer): P0, no padding, 299 of 299 rows equal on every arm; P1
+(the credential's own slice over the budget) and P2 (the budget spent
+before it), 598 lines: the build shows nothing at any sink that 3de17811
+hides (name, group, tvg-name, the logo and hint shown, the id: 0 each) and
+stores no logo or hint with the credential (0 and 0); its rows equal the
+tree's on 229 of P1's 299 (the other 70 keep more in the value, withholding
+the same) and on 299 of P2's. The as-written answer shows the credential
+on 250 of P1 and 275 of P2 (525 of 598) and stores six logos with it. The
+design lane's figures to the line.
+The shipping verb, 2,000 ordinary channels and one line, one run each (wall
+s / the reply's durationMs / the child's peak RSS MiB / channels; load 4.7):
+no line 0.45 / 107 / 35 / 2,000; the review's unit at 4 MiB 0.56 / 223 / 63
+/ 2,001 and at 7 MiB 0.64 / 298 / 84 / 2,001; the worst shape at 4 MiB 0.54
+/ 202 / 63 / 2,001, at 7 MiB 0.61 / 274 / 84 / 2,001 (0.22.1: 0.56 / 255 /
+82 / 2,001) and at 32 MiB 1.23 / 889 / 259 / 2,001 (0.22.1: 1.08 / 757 /
+257 / 2,001). 3de17811 refused the 7 MiB lines (`too_large`, the design
+lane's run); the build's peak is 0.22.1's within 2 MiB.
+
+### What was not run
+
+The 64 MiB cap (the largest line run is 32 MiB; its figures are
+INFERRED: one line now costs the fold at most 65,536 characters, about 10
+MiB and 0.1 s, and a line near 64 MiB is then bounded by its own copies, on
+every build). Qt's engine: nothing in the shell was changed or timed; its
+own fold over text no constant bounds is D-PERF-21, read and not measured.
+The gate (the lead's to run).

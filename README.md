@@ -949,7 +949,12 @@ hold a `:` and a later `@`, in any spelling, as a retina logo's
 `logo%402x.png` does, loses its logo, its group and its `tvg-id`, and can
 lose the start of its title. A favorite, a recent or the last-played
 record saved on the old id is not removed there: it stays in the saved
-state and matches no channel, so star the channel again. Up to 50 sources are kept, and this list is the
+state and matches no channel, so star the channel again. A playlist line
+whose attributes hold more than 65,536 characters of escaped or look-alike
+address text is read with those values kept whole rather than decoded
+further, so such a channel can lose the start of its title, or all of it
+to its fallback name; ordinary lines, long inline `data:` logos included,
+read as before. Up to 50 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is
