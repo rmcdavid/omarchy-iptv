@@ -237,6 +237,12 @@ with the ask unanswered; `logoscount` hands the fake the helper's own reply
 over a four-channel cache, byte for byte, read by the shipping
 `Model.logoConsentFromReply`. The dialog's accessible name is its message,
 so these hold what the bus carries at each of the two moments.
+[2026-12-24, the settle of the round's review (J732, J731): "byte for byte"
+is held now -- a node row runs the real verb over the cache the literal's
+comment describes and compares its stdout with the literal, red when one
+digit of the literal is altered. The whole probe was run again on the
+settled code (761e8f49): 491 checks, 0 failures, 461 ids, the file kept
+(QA-RESULTS "The review of D-LOGO-28, settled (2026-12-24)").]
 
 - `L2-CONSENT-01..03` (logosask): the one dialog on the bus beside the guide's own is named by the counting sentences (the composer, the literal and the bus agree); the guide asked its service once, the consent reads `pending`, and the setter was not called; no node carries a piece of a saved source's credential.
 - `L2-CONSENT-04..06` (logoscount): the dialog is named by the count the helper gave; asked once, `ready`, the setter not called; no credential piece.

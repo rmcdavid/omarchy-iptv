@@ -1313,7 +1313,23 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # one-decision mutants red and three equivalent, each named
 # (docs/QA-RESULTS.md, "D-LOGO-28: the consent count off the main thread
 # (2026-12-24)"). 4727 checks, 0 failures.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4727}
+# 4727 -> 4753 on 2026-12-24 at the settle of that round's review (the
+# lead's calls J725 to J734 and the settle lane's J735 and J736),
+# re-levelled to the count on the tree: the block is 74 checks, 26 more --
+# the ground an ask stands on, in the model and through the service and
+# the guide (10, J725 and J735), the owed exit of a helper the bound gave
+# up on (5, J726), the bound at a folder change (2, J734), the confirm
+# with no source (1, J728), the refused write, the guide's sentence for
+# it, the give-up's folder and the reply's bytes in every width (4, J729),
+# the helper's stderr line read redacted with the a11y host's reply held
+# to the real verb's stdout (2, J732), and the dialog's close in a turn of
+# its own with no binding asked to update inside its own update (2, J736;
+# the guide stand-in refuses such an update as Qt does, F-HARNESS-176).
+# 29 of the 74 red on cd975c42's code; 37 of 39 one-decision mutants red,
+# and the two that survive named (docs/QA-RESULTS.md, "The review of
+# D-LOGO-28, settled (2026-12-24)").
+# 4753 checks, 0 failures.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4753}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
