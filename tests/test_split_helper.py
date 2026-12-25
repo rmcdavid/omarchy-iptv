@@ -295,9 +295,11 @@ class OneNamespaceTest(unittest.TestCase):
     part's for every caller, and nothing else notices: each part compiles
     and matches its entry, and the changed part's own tests can pass.
     `--check` refuses a name bound at the top level of two of the helper's
-    files as a function, a class or an assignment's target. The fixture is
-    two parts of a cut tree, each given a few lines and sealed, so the only
-    problem a check can find is the name's."""
+    files as a function, a class or an assignment's target, and (the
+    lead's call J655) a name one file binds so and another imports, in
+    either order; two files that import one name are allowed. The fixture
+    is two parts of a cut tree, each given a few lines and sealed, so the
+    only problem a check can find is the name's."""
 
     FIRST, SECOND = "03-io-playlist.py", "07-player.py"
 
@@ -364,6 +366,50 @@ class OneNamespaceTest(unittest.TestCase):
         self.assert_refused("HANDLED = 1\n", "try:\n    pass\nexcept Exception:\n    HANDLED = 2\n", "HANDLED")
         self.assert_refused("CHOSEN = 1\n", "if False:\n    pass\nelse:\n    CHOSEN = 2\n", "CHOSEN")
 
+    def test_every_top_level_compound_statement_is_walked(self):
+        # J655: a `for`, a `while`, a `with` and a `match` body, and a
+        # loop's `else`, bind the module's names as an `if` and a `try` do.
+        self.assert_refused("LOOPED = 1\n", "for _n in (1,):\n    LOOPED = 2\n", "LOOPED")
+        self.assert_refused("def spun() -> int:\n    return 1\n",
+                            "while False:\n    def spun() -> int:\n        return 2\n", "spun")
+        self.assert_refused("HELD = 1\n", "with memoryview(b''):\n    HELD = 2\n", "HELD")
+        self.assert_refused("AFTER = 1\n", "for _n in ():\n    pass\nelse:\n    AFTER = 2\n", "AFTER")
+        self.assert_refused("MATCHED = 1\n", "match 1:\n    case 1:\n        MATCHED = 2\n", "MATCHED")
+        # And one inside another.
+        self.assert_refused("DEEP = 1\n", "if True:\n    for _n in (1,):\n        with memoryview(b''):\n"
+                                           "            DEEP = 2\n", "DEEP")
+
+    def test_an_import_is_a_binding_another_files_def_class_or_assignment_may_not_take(self):
+        # J655: `json = None` in a second part took the name from every
+        # caller of the first part's `import json`, and the guard passed.
+        self.assert_refused("import json\n", "json = None\n", "json")
+        self.assert_refused("import json\n", "\n\ndef json() -> int:\n    return 1\n", "json")
+        self.assert_refused("import json\n", "\n\nclass json:\n    pass\n", "json")
+        # In either order: the later import replaces the earlier binding.
+        self.assert_refused("json = None\n", "import json\n", "json")
+        self.assert_refused("def loads() -> int:\n    return 1\n", "from json import loads\n", "loads")
+        # The name an import binds: what `as` gives it, or else the first
+        # word of what it names.
+        self.assert_refused("import json as text\n", "text = 1\n", "text")
+        self.assert_refused("from json import loads as reads\n", "reads = 1\n", "reads")
+        self.assert_refused("import xml.dom\n", "xml = 1\n", "xml")
+        self.assertEqual(self.problems("import xml.dom as tree\n", "xml = 1\ndom = 2\n"), [])
+        self.assertEqual(self.problems("from json import *\n", "loads = 1\n"), [])
+        # Inside a top-level statement too.
+        self.assert_refused("try:\n    import json\nexcept ImportError:\n    pass\n", "json = None\n", "json")
+        # A file that imports a name and binds it again is its own
+        # business, until another file imports it over that binding.
+        self.assertEqual(self.problems("import json\njson = None\n", ""), [])
+        self.assert_refused("import json\njson = None\n", "import json\n", "json")
+
+    def test_a_name_every_part_imports_is_one_no_part_may_define(self):
+        # Every part opens with `from __future__ import annotations`, which
+        # binds the name in the one namespace.
+        problems = self.problems("", "annotations = {}\n")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("binds the top-level name annotations ", problems[0])
+        self.assertIn("%s already binds" % helper_files.STUB, problems[0])
+
     def test_a_name_the_stub_binds_is_a_parts_to_leave_alone_too(self):
         problems = self.problems("", "\n\ndef shield_environment() -> bool:\n    return False\n")
         self.assertEqual(len(problems), 1, problems)
@@ -379,16 +425,25 @@ class OneNamespaceTest(unittest.TestCase):
     def test_what_is_not_a_second_binding(self):
         # A part may bind its own name again; a function's locals and a
         # class's attributes are its own; an attribute or an item assigned
-        # binds no name; and an import every part carries is none (each
-        # part opens with the same `from __future__` line).
+        # binds no name; and an import against an import is none (each
+        # part opens with the same `from __future__` line), whatever form
+        # either takes. Not judged either (J655's list): a name a `match`
+        # capture binds, and a `del`.
         for first, second in [
                 ("AGAIN = 1\nAGAIN = 2\n\n\ndef again() -> int:\n    return 1\n\n\ndef again() -> int:\n    return 2\n", ""),
                 ("def one() -> int:\n    local = 1\n    return local\n", "\n\ndef two() -> int:\n    local = 2\n    return local\n"),
                 ("class Left:\n    shared = 1\n\n    def same(self) -> int:\n        return 1\n",
                  "\n\nclass Right:\n    shared = 2\n\n    def same(self) -> int:\n        return 2\n"),
                 ("HOLDER = {}\n", "HOLDER['key'] = 2\nHOLDER.update(more=3)\nsection_3.mark = 1\n"),
-                ("import json\nfrom os import path as where\n", "import json\nfrom os import path as where\n")]:
+                ("import json\nfrom os import path as where\n", "import json\nfrom os import path as where\n"),
+                ("import json\n", "from json import loads as json\n"),
+                ("CAUGHT = 1\n", "match 1:\n    case CAUGHT:\n        pass\n"),
+                ("GONE = 1\n", "del GONE\n")]:
             self.assertEqual(self.problems(first, second), [], (first, second))
+
+    @unittest.skipIf(sys.version_info < (3, 12), "the `type` statement is Python 3.12's")
+    def test_a_type_alias_is_not_judged(self):
+        self.assertEqual(self.problems("Alias = 1\n", "type Alias = int\n"), [])
 
 
 class SealTest(unittest.TestCase):
@@ -1012,6 +1067,16 @@ class ThisTreeTest(unittest.TestCase):
                 seen.setdefault(name, set()).add(rel)
         self.assertGreater(len(seen), 1200)
         self.assertEqual({name: sorted(rels) for name, rels in seen.items() if len(rels) > 1}, {})
+        # J655: and its imports, none of which a def, a class or an
+        # assignment of any file takes.
+        brought = {}
+        for rel in [helper_files.STUB] + ["%s/%s" % (helper_files.PART_DIR, name) for name in names]:
+            for name, _line in split.top_level_imports((ROOT / rel).read_text(encoding="utf-8"), rel):
+                brought.setdefault(name, set()).add(rel)
+        self.assertGreater(len(brought), 20)
+        self.assertEqual(len(brought["annotations"]), len(names) + 1)
+        self.assertIn(helper_files.STUB, brought["sys"])
+        self.assertEqual(sorted(set(seen) & set(brought)), [])
         self.assertEqual([seen[name] for name in ("shield_environment", "DESTINATION_RULES", "UrlReading",
                                                    "parse_attrs", "main")],
                          [{helper_files.STUB}, {"%s/01-core.py" % helper_files.PART_DIR},
