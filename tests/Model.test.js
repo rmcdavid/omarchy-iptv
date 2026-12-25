@@ -38315,6 +38315,21 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
   // here too. The host's dialog is the one thing stood in for, by its two
   // rules (read in the host's ConfirmDialog): Enter is canceled() at index 0
   // and confirmed() otherwise, and Tab moves the index.
+  //
+  // F-HARNESS-176 (J736). The four bindings that have a change handler here
+  // -- `mode`, `logoConsentOpen`, `logoConsent`, `logoConsentDir` -- are HELD
+  // values, updated one notification at a time as Qt updates a binding: the
+  // expression is evaluated again and, when the value moved, the handler
+  // runs and the bindings that read it are notified. A binding asked to
+  // update while it is inside its own update is REFUSED and keeps its value,
+  // which is Qt's "Binding loop detected" (QQmlBinding::update's updating
+  // flag); the refusal is recorded in seen.loops and nothing asks again.
+  // Until the settle these were getters read live, so a `mode` set from
+  // inside the handlers its own update had started took effect here and was
+  // dropped by the engine: the rows read a dialog that closed in the turn it
+  // opened where the caged scenario's stayed up (its B12). The guide's
+  // zero-interval Timer (logoConsentCloser) is stood in for by its two calls
+  // and fired by tick(), a turn of its own as the engine's is.
   const guideFns = H.rootFunctions(guideText)
   const guideProps = H.rootProperties(guideText)
   const guideHandler = name => {
@@ -38326,27 +38341,38 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return guideText.slice(open + 1, H.matchBrace(guideText, open))
   }
   const dialogLine = name => (guideText.match(new RegExp("^          " + name + ": (.*)$", "m")) || [])[1] || ""
+  // Every refusal of every guide this block makes, for the block's last row.
+  const refusedUpdates = []
   const makeGuide = (service, model) => {
     const removeDialog = { selectedIndex: 1 }
-    const seen = { transient: [], refocus: 0, reports: 0, modes: [] }
+    const seen = { transient: [], refocus: 0, reports: 0, modes: [], loops: [] }
     const held = { opened: true, guide: M.withMode(M.guideState(M.SCOPE_ALL), "sources"), service: service || null }
     const root = { sourceCursor: 0 }
-    const compile = (args, body) => new Function("root", "Model", "removeDialog", "return function (" + args + ") { with (root) {\n" + body + "\n} }")(root, model || M, removeDialog)
-    let sync = () => {}
-    for (const name of ["opened", "guide", "service"]) {
-      Object.defineProperty(root, name, { get() { return held[name] }, set(v) { held[name] = v; sync() }, enumerable: true })
-    }
+    const closer = { armed: false, restart() { closer.armed = true }, stop() { closer.armed = false } }
+    const compile = (args, body) => new Function("root", "Model", "removeDialog", "logoConsentCloser", "return function (" + args + ") { with (root) {\n" + body + "\n} }")(root, model || M, removeDialog, closer)
+    let sync = () => {}, notify = () => {}, changed = () => {}
+    Object.defineProperty(root, "guide", { get() { return held.guide }, set(v) { held.guide = v; notify("mode") }, enumerable: true })
+    Object.defineProperty(root, "opened", { get() { return held.opened }, set(v) { held.opened = v; notify("logoConsentOpen") }, enumerable: true })
+    Object.defineProperty(root, "service", { get() { return held.service }, set(v) { held.service = v; changed() }, enumerable: true })
+    const bound = {}
     for (const name of ["mode", "inSources", "confirmOpen", "confirmKind", "serviceReady", "stateBlocked", "showLogos", "copy",
                         "logoConsentOpen", "logoConsent", "logoConsentDir", "confirmMessage"]) {
       const p = guideProps.filter(q => q.name === name)
       if (p.length !== 1 || p[0].expr === null) throw new Error("Guide.qml declares " + p.length + " bound `" + name + "`")
       const get = compile("", p[0].block ? p[0].expr : "return (" + p[0].expr + ")")
-      Object.defineProperty(root, name, { get, enumerable: true })
+      if (["mode", "logoConsentOpen", "logoConsent", "logoConsentDir"].indexOf(name) === -1) Object.defineProperty(root, name, { get, enumerable: true })
+      else {
+        bound[name] = { get, value: undefined, updating: false }
+        Object.defineProperty(root, name, { get() { return bound[name].value }, enumerable: true })
+      }
     }
+    for (const name of ["mode", "logoConsentOpen", "logoConsent", "logoConsentDir"]) bound[name].value = bound[name].get()
     for (const name of ["toggleLogos", "logoConsentAsk", "logoConsentTurn", "confirmLogos", "cancelRemove", "setGuide"]) {
       if (!guideFns[name]) throw new Error("Guide.qml has no function " + name)
       root[name] = compile(guideFns[name].args, guideFns[name].body)
     }
+    // The closer's own function: absent from a Guide.qml from before J736.
+    if (guideFns.logoConsentClose) root.logoConsentClose = compile(guideFns.logoConsentClose.args, guideFns.logoConsentClose.body)
     const setGuide = root.setGuide
     root.setGuide = next => { seen.modes.push(next.mode); return setGuide(next) }
     root.disarmPointer = () => {}
@@ -38357,25 +38383,39 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     root.confirmRemove = () => { throw new Error("the remove dialog's confirm was reached") }
     const on = { service: compile("", guideHandler("onServiceChanged")), open: compile("", guideHandler("onLogoConsentOpenChanged")),
                  consent: compile("", guideHandler("onLogoConsentChanged")), dir: compile("", guideHandler("onLogoConsentDirChanged")) }
-    const last = { service: held.service, open: false, consent: root.logoConsent, dir: root.logoConsentDir }
+    const after = { mode: () => notify("logoConsentOpen"), logoConsentOpen: () => on.open(), logoConsent: () => on.consent(), logoConsentDir: () => on.dir() }
+    notify = name => {
+      const b = bound[name]
+      if (b.updating) { seen.loops.push(name); refusedUpdates.push(name); return }
+      b.updating = true
+      try {
+        const v = b.get()
+        if (v !== b.value) { b.value = v; after[name]() }
+      } finally { b.updating = false }
+    }
+    // The service's answer and its folder, asked for once each and again
+    // while either moves. A refused update ends the asking: the engine does
+    // not ask a binding twice for one change.
     sync = () => {
       for (let turn = 0; turn < 64; turn++) {
-        if (held.service !== last.service) { last.service = held.service; on.service(); continue }
-        const open = root.logoConsentOpen
-        if (open !== last.open) { last.open = open; on.open(); continue }
-        const consent = root.logoConsent
-        if (consent !== last.consent) { last.consent = consent; on.consent(); continue }
-        const dir = root.logoConsentDir
-        if (dir !== last.dir) { last.dir = dir; on.dir(); continue }
-        return
+        const loops = seen.loops.length, was = [bound.logoConsent.value, bound.logoConsentDir.value]
+        notify("logoConsent"); notify("logoConsentDir")
+        if (seen.loops.length !== loops || (was[0] === bound.logoConsent.value && was[1] === bound.logoConsentDir.value)) return
       }
       throw new Error("the guide's change handlers did not settle")
     }
+    changed = () => { on.service(); sync() }
     const onCanceled = compile("", dialogLine("onCanceled")), onConfirmed = compile("", dialogLine("onConfirmed"))
-    return { root, removeDialog, seen, sync,
+    // The Timer's own onTriggered line, from the block that carries its id;
+    // "" over a Guide.qml from before it, where tick() fires nothing.
+    const closerAt = guideText.indexOf("id: logoConsentCloser")
+    const closerText = closerAt === -1 ? "" : (guideText.slice(closerAt, guideText.indexOf("\n  }", closerAt)).match(/^\s*onTriggered: (.*)$/m) || [])[1] || ""
+    const onCloser = compile("", closerText)
+    return { root, removeDialog, seen, sync, closer,
              key: k => { if (k === "g") root.toggleLogos(); else if (k === "tab") removeDialog.selectedIndex = removeDialog.selectedIndex === 0 ? 1 : 0
                          else if (k === "enter") { if (removeDialog.selectedIndex === 0) onCanceled(); else onConfirmed() } else if (k === "esc") onCanceled(); sync() },
-             turnOn: () => { onConfirmed(); sync() } }
+             turnOn: () => { onConfirmed(); sync() },
+             tick: () => { if (!closer.armed) return false; closer.armed = false; onCloser(); sync(); return true } }
   }
   // The service's answer notifies the guide inside the assignment.
   // What this stand-in does not drive (J732, the review's L2-9): it notifies
@@ -38384,7 +38424,9 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
   // at a source switch -- the folder's first, the consent's second -- is not
   // made here; a row that switches calls g.sync() itself, after the switch.
   // The mutant that drops the folder from the guide's reading is red all
-  // the same.
+  // the same. Since F-HARNESS-176 a sync asks the consent's binding and
+  // then the folder's, each by notification: that order is this stand-in's
+  // own too, where the two move in one step.
   const attach = (h, g) => {
     for (const name of ["logoConsent", "stateWriteBlocked"]) {
       const d = Object.getOwnPropertyDescriptor(h.root, name)
@@ -38474,21 +38516,26 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
     const counting = shown(g)
     h.elapse(1)
-    return [switched, counting, shown(g).slice(0, 1), g.seen.transient, h.root.showLogos, h.root.logoConsentWanted, view(h), h.surveyRuns.length]
-  }, [[["confirmLogos", "cancel", "counting"], "pending current idle bound term:0"], ["confirmLogos", "cancel", "counting"], ["sources"], [NO_COUNT], false, false,
-      "none nodir idle nobound term:0", 1])
+    const fired = g.tick()
+    return [switched, counting, fired, shown(g).slice(0, 1), g.seen.transient, h.root.showLogos, h.root.logoConsentWanted, view(h), h.surveyRuns.length, g.seen.loops]
+  }, [[["confirmLogos", "cancel", "counting"], "pending current idle bound term:0"], ["confirmLogos", "cancel", "counting"], true, ["sources"], [NO_COUNT], false, false,
+      "none nodir idle nobound term:0", 1, []])
   checkCall("D-LOGO-28 (J703, J704, J721): an asking that ends with no count closes the dialog with one sentence and logos stay off -- the bound, no channel list, damaged files, an unreadable reply -- and the service is told nobody is waiting", () => {
     const close = (end) => {
       const { h, g } = pair()
       g.key("g"); g.key("tab")
       end(h)
-      return [shown(g).slice(0, 1), g.seen.transient, h.root.showLogos, h.root.logoConsentWanted, h.root.logoConsent.state, g.seen.refocus]
+      // The answer is in and the close is the Timer's: until its turn the
+      // dialog is up, on Cancel, and nothing has been said.
+      const found = [shown(g).slice(0, 2), g.seen.transient.length, g.closer.armed]
+      g.tick()
+      return [found, shown(g).slice(0, 1), g.seen.transient, h.root.showLogos, h.root.logoConsentWanted, h.root.logoConsent.state, g.seen.refocus, g.seen.loops]
     }
     return [close(h => h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)), close(h => h.logoSurveyExit(1, line(noCache()))), close(h => h.logoSurveyExit(1, line(damaged("05-ipc-logos.py")))),
             close(h => h.logoSurveyExit(0, "")), close(h => h.logoSurveyExit(1, line(good())))]
-  }, [[["sources"], [NO_COUNT], false, false, "none", 2], [["sources"], [NO_LIST], false, false, "none", 2],
-      [["sources"], ["Plugin files damaged (05-ipc-logos.py)" + DOT + "reinstall the plugin"], false, false, "none", 2],
-      [["sources"], [NO_COUNT], false, false, "none", 2], [["sources"], [NO_COUNT], false, false, "none", 2]])
+  }, [[[["confirmLogos", "cancel"], 0, true], ["sources"], [NO_COUNT], false, false, "none", 2, []], [[["confirmLogos", "cancel"], 0, true], ["sources"], [NO_LIST], false, false, "none", 2, []],
+      [[["confirmLogos", "cancel"], 0, true], ["sources"], ["Plugin files damaged (05-ipc-logos.py)" + DOT + "reinstall the plugin"], false, false, "none", 2, []],
+      [[["confirmLogos", "cancel"], 0, true], ["sources"], [NO_COUNT], false, false, "none", 2, []], [[["confirmLogos", "cancel"], 0, true], ["sources"], [NO_COUNT], false, false, "none", 2, []]])
   checkCall("D-LOGO-28 (J704): in the no-write mode, a list that could not be counted closes the dialog with that mode's own refusal -- the sentence a confirm would have met there -- and the setter is never called to find it out", () => {
     const { h, g } = pair()
     let setterCalls = 0
@@ -38498,8 +38545,9 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     const writes = h.host.writes.length
     g.key("g"); g.key("tab")
     h.logoSurveyExit(1, line(noCache()))
-    return [g.root.stateBlocked, shown(g).slice(0, 1), g.seen.transient, setterCalls, h.host.writes.length - writes, h.root.showLogos]
-  }, ["unparsed", ["sources"], [NO_WRITE], 0, 0, false])
+    g.tick()
+    return [g.root.stateBlocked, shown(g).slice(0, 1), g.seen.transient, setterCalls, h.host.writes.length - writes, h.root.showLogos, g.seen.loops]
+  }, ["unparsed", ["sources"], [NO_WRITE], 0, 0, false, []])
   checkCall("D-LOGO-28 (J729): Turn on over a count that is ready, with the state's writes refused -- the dialog closes with the no-write refusal and does NOT say logos are on: the guide says so only for the service's \"on\"; the setter was called once and wrote nothing", () => {
     const { h, g } = pair()
     g.key("g")
@@ -38521,33 +38569,74 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [g.root.stateBlocked, before.slice(0, 2), shown(g).slice(0, 1), g.seen.transient, g.seen.transient.includes(g.root.copy.logosOn), setterCalls, h.host.writes.length - writes, h.root.showLogos,
             shown(k.g).slice(0, 1), k.g.seen.transient.includes(k.g.root.copy.logosOn), k.g.seen.transient.length, k.h.root.showLogos]
   }, ["unparsed", ["confirmLogos", "cancel"], ["sources"], [NO_WRITE], false, 1, 0, false, ["sources"], false, 1, false])
-  checkCall("D-LOGO-28 (J725): `g` before the state has loaded -- the dialog opens and closes in that turn with Not ready yet, the service is told nobody is waiting, no helper is asked; and the guide's own confirm, called with no dialog as the dev harness's verb calls it, says nothing and writes nothing", () => {
+  checkCall("D-LOGO-28 (J725, J736): `g` before the state has loaded -- the answer is in before the dialog's opening turn is over, and the dialog is NOT closed inside that turn: it is up, on Cancel, with the closer armed and no binding asked to update inside its own update; at the guide's next turn it closes with Not ready yet, the service is told nobody is waiting, no helper is asked; and the guide's own confirm, called with no dialog as the dev harness's verb calls it, says nothing and writes nothing", () => {
     let early = null
     const h = bootSvc({ beforeLoad: b => {
       const g = attach(b, makeGuide(b.root))
       const writes = b.host.writes.length
       g.key("g")
-      const first = [shown(g).slice(0, 1), g.seen.transient.slice(), g.seen.modes.slice(), b.root.logoConsentWanted, brief(b.root.logoConsent), b.ids.logoSurveyProc.running]
+      const opened = [shown(g).slice(0, 2), g.seen.transient.slice(), g.seen.modes.slice(), b.root.logoConsentWanted, brief(b.root.logoConsent), g.closer.armed, g.seen.loops.slice()]
+      const fired = g.tick()
+      const first = [fired, shown(g).slice(0, 1), g.seen.transient.slice(), g.seen.modes.slice(), b.root.logoConsentWanted, brief(b.root.logoConsent), b.ids.logoSurveyProc.running]
       g.root.confirmLogos()
-      early = [b.root.stateLoaded, first, shown(g).slice(0, 1), g.seen.transient.slice(), b.root.showLogos, b.host.writes.length - writes]
+      early = [b.root.stateLoaded, opened, first, shown(g).slice(0, 1), g.seen.transient.slice(), b.root.showLogos, b.host.writes.length - writes, g.seen.loops, g.tick()]
     } })
     return [h.compileErrors, early, h.root.stateLoaded, h.root.showLogos, h.host.writes.filter(w => w && w.showLogos === true).length]
-  }, [[], [false, [["sources"], [NOT_READY], ["confirmLogos", "sources"], false, "none", false], ["sources"], [NOT_READY], false, 0], true, false, 0])
+  }, [[], [false, [["confirmLogos", "cancel"], [], ["confirmLogos"], true, "failed:not_ready", true, []],
+           [true, ["sources"], [NOT_READY], ["confirmLogos", "sources"], false, "none", false], ["sources"], [NOT_READY], false, 0, [], false], true, false, 0])
   checkCall("D-LOGO-28 (J725, J735): `g` while the pointer names a source kept for repair closes the dialog with J704's sentence; and in a no-write START -- the state file does not parse, so the state never loads -- with that mode's own refusal, the setter never called: the state key-scenario's B12 drives", () => {
     const rep = pair({ entry: { sourceKey: REPAIR_KEY, showLogos: false }, stateText: groundText([repairRec, rec(B)], REPAIR_KEY) })
     rep.g.key("g")
-    const repair = [rep.h.root.activeNeedsRepair, shown(rep.g).slice(0, 1), rep.g.seen.transient, rep.g.seen.modes, rep.h.root.showLogos, rep.h.root.logoConsentWanted, rep.h.surveyRuns.length]
+    const repairUp = [shown(rep.g).slice(0, 1), rep.g.seen.transient.length, rep.g.tick()]
+    const repair = [rep.h.root.activeNeedsRepair, repairUp, shown(rep.g).slice(0, 1), rep.g.seen.transient, rep.g.seen.modes, rep.h.root.showLogos, rep.h.root.logoConsentWanted, rep.h.surveyRuns.length, rep.g.seen.loops]
     const nw = pair({ stateText: "{\"version\": 2, \"sources\": [" })
     let setterCalls = 0
     const keep = nw.h.root.setShowLogos
     nw.h.root.setShowLogos = function () { setterCalls++; return keep.apply(nw.h.root, arguments) }
     const writes = nw.h.host.writes.length
     nw.g.key("g")
+    const up = [shown(nw.g).slice(0, 1), nw.g.seen.transient.length, nw.g.tick()]
     const closedItself = [shown(nw.g).slice(0, 1), nw.g.seen.transient.slice(), nw.g.seen.modes.slice()]
     nw.g.root.confirmLogos()
-    return [repair, [nw.h.root.stateLoaded, nw.g.root.stateBlocked], closedItself, nw.g.seen.transient, setterCalls, nw.h.host.writes.length - writes, nw.h.root.showLogos, nw.h.surveyRuns.length]
-  }, [[true, ["sources"], [NO_LIST], ["confirmLogos", "sources"], false, false, 0],
-      [false, "unparsed"], [["sources"], [NO_WRITE], ["confirmLogos", "sources"]], [NO_WRITE], 0, 0, false, 0])
+    return [repair, [nw.h.root.stateLoaded, nw.g.root.stateBlocked], up, closedItself, nw.g.seen.transient, setterCalls, nw.h.host.writes.length - writes, nw.h.root.showLogos, nw.h.surveyRuns.length, nw.g.seen.loops]
+  }, [[true, [["confirmLogos"], 0, true], ["sources"], [NO_LIST], ["confirmLogos", "sources"], false, false, 0, []],
+      [false, "unparsed"], [["confirmLogos"], 0, true], [["sources"], [NO_WRITE], ["confirmLogos", "sources"]], [NO_WRITE], 0, 0, false, 0, []])
+  checkCall("D-LOGO-28 (J736): the closer's turn asks again -- a Cancel before it leaves it nothing to do and nothing is said; a list that lands before it puts the dialog back to counting and it stays up, to show the count that follows; and no path through the dialog asks a binding to update inside its own update: a count turned on, a cancel, a failure, a service that goes away", () => {
+    const a = pair({ entry: { sourceKey: REPAIR_KEY, showLogos: false }, stateText: groundText([repairRec, rec(B)], REPAIR_KEY) })
+    a.g.key("g")
+    const armed = [shown(a.g).slice(0, 2), a.g.closer.armed]
+    a.g.key("enter")
+    const cancelled = [shown(a.g).slice(0, 1), a.g.closer.armed, a.g.tick(), shown(a.g).slice(0, 1), a.g.seen.transient, a.h.root.logoConsentWanted, a.g.seen.loops]
+    const b = pair()
+    b.g.key("g")
+    b.h.logoSurveyExit(1, line(noCache()))
+    const failed = [brief(b.h.root.logoConsent), b.g.closer.armed]
+    land(b.h, 4)
+    const asked = [brief(b.h.root.logoConsent), b.g.tick(), shown(b.g), b.g.seen.transient.length]
+    b.h.logoSurveyExit(0, from("late.test"))
+    const counted = [shown(b.g), b.g.closer.armed, b.g.tick()]
+    b.g.key("tab"); b.g.key("enter")
+    b.h.drain()
+    const c = pair()
+    c.g.key("g")
+    c.g.root.service = null
+    // A service whose answer still reads `failed` after the dialog was
+    // cancelled (it takes no notice of the cancel): the closer's turn is
+    // for an OPEN dialog, so nothing is said after a Cancel.
+    let d = null
+    const deaf = { showLogos: false, setShowLogos() { return true }, activeCacheDir: "/c/sources/x", logoConsent: M.logoConsentNone(),
+                   requestLogoSurvey() { deaf.logoConsent = M.logoConsentFailed("/c/sources/x", "timeout"); d.sync(); return false }, cancelLogoSurvey() {}, confirmLogoConsent() { return "wait" } }
+    d = makeGuide(deaf)
+    d.key("g")
+    const deafArmed = d.closer.armed
+    d.key("enter")
+    const after = [deafArmed, brief(deaf.logoConsent), d.tick(), shown(d).slice(0, 1), d.seen.transient, d.seen.modes, d.seen.loops]
+    return [armed, cancelled, failed, asked, counted, [shown(b.g).slice(0, 1), b.h.root.showLogos, b.g.seen.loops], [shown(c.g).slice(0, 1), c.g.seen.loops], after]
+  }, [[["confirmLogos", "cancel"], true], [["sources"], true, true, ["sources"], [], false, []],
+      ["failed:no_cache", true], ["pending", true, ["confirmLogos", "cancel", "counting"], 0],
+      [["confirmLogos", "cancel", "Turning logos on will contact 2 hosts, the busiest being late.test (2 channels)."], false, false],
+      [["sources"], true, []], [["sources"], []],
+      [true, "failed:timeout", true, ["sources"], [], ["confirmLogos", "sources"], []]])
   checkCall("D-LOGO-28 (J713): the service is replaced under the open dialog -- the new one has been asked nothing, so the guide asks it; and a service that is gone, or cannot be asked, closes the dialog saying the plugin is not ready rather than counting for good", () => {
     const first = pair(), second = bootSvc()
     const g = attach(second, first.g)
@@ -38611,6 +38700,8 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     g.key("tab"); g.key("enter")
     return [counting, counts[4], serviceSurveys, names.filter(n => calls[n] !== 0), h.root.showLogos]
   }, [[], "Turning logos on will contact 1 host, the busiest being cdn.test (3,000 channels).", 0, [], true])
+  // Last on purpose: it reads what every row above left behind.
+  checkCall("D-LOGO-28 (J736, F-HARNESS-176): in every row of this block, no guide asked one of its bindings to update inside that binding's own update, which Qt refuses and the stand-in refuses with it", () => refusedUpdates, [])
   fs.rmSync(scratch, { recursive: true, force: true })
 })()
 // END D-LOGO-28

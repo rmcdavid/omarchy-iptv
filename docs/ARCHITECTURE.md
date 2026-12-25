@@ -3356,7 +3356,7 @@ a slot of its own, `logoSurveyProc`, through `Service.runHelper`
 private value). The answer is a consent object the service holds,
 `{ state, dir, survey, code, part }`: `none` while nobody asks, `pending`
 from the turn of the ask, `ready` with the counts and the ONE busiest host,
-or `failed` with a code. Six rules, each held by a node check that is red
+or `failed` with a code. Seven rules, each held by a node check that is red
 without it:
 (1) the tag is the folder the survey was STARTED for, never the one current
 when the reply lands (the logo set's rule above), and
@@ -3422,7 +3422,26 @@ file's writes are refused, J735). `startLogoSurvey` and
 whatever the consent object holds, a stale empty survey included. [Until
 the settle the empty survey answered every empty folder, and `Turn on` was
 taken before the state had loaded, while the layout migrated and over a
-repair pointer.]
+repair pointer.];
+(7) the guide closes the dialog for an asking that ended with no count in
+a turn of its own, never inside the change handler that found the answer
+(J736): the handler arms `logoConsentCloser`, a zero-interval Timer in
+`Guide.qml`, and its turn (`logoConsentClose`) asks again from the start,
+so a dialog cancelled in between is left alone and one a new ask has put
+back to counting stays up. On the three grounds no helper is asked on, the
+answer is in before the dialog's opening turn is over, inside the update
+of the guide's `mode` binding, and Qt refuses to update a binding that is
+updating ("Binding loop detected for property"): a mode set from that
+handler was dropped, and the dialog stayed up reading as counting, `Turn
+on` answered "wait", until Cancel. [Observed at the settle, on its own
+first code (37447b93), in the caged key-scenario's B12, which now counts
+that warning in the shell's log. The node rows had read a dialog that
+closed, because the guide stand-in read its bindings live; it holds them
+and refuses a nested update as Qt does now (F-HARNESS-176). By that
+stand-in the build's close after a failed helper run was made inside the
+update of the guide's `logoConsent` binding too, and the service's `none`
+that followed was refused; that one is read from the stand-in, not
+observed in an engine, and left no state a later ask did not replace.]
 `--top N` cuts the reply's host list and scheme map to the N busiest and
 leaves every count whole, so the shell collects a few hundred bytes where
 the full survey of 10,000 distinct hosts is hundreds of kilobytes to

@@ -3215,20 +3215,28 @@ PYSEED
   ipc sourcesKey enter >/dev/null; sleep 0.3
   # D-LOGO-28 (J704, J725, J735): in this mode the count's own outcome is
   # the refusal. This start's state never loads, so nothing can be said of
-  # any source: the dialog closes itself, in the turn it opened, with the
-  # no-write sentence, and the confirm below is answered "wait" and says
-  # nothing more. (Where the mode begins mid-session over a count that is
-  # ready, the confirm meets the same sentence at the setter; a staged tree
-  # from before D-LOGO-28 says it there too.) Either way nothing is
-  # written. The footer is read on both sides of the confirm: the sentence
-  # is a transient, and which side it is drawn on is the tree's.
+  # any source: the dialog closes itself, at the guide's first turn after
+  # the one it opened in, with the no-write sentence, and the confirm below
+  # is answered "wait" and says nothing more. (Where the mode begins
+  # mid-session over a count that is ready, the confirm meets the same
+  # sentence at the setter; a staged tree from before D-LOGO-28 says it
+  # there too.) Either way nothing is written. The footer is read on both
+  # sides of the confirm: the sentence is a transient, and which side it is
+  # drawn on is the tree's.
+  # J736: the answer is in before the opening turn is over, and a close
+  # made inside that turn sets the guide's mode inside the update of the
+  # mode's own binding. Qt refuses that update ("Binding loop detected"),
+  # the dialog stayed up reading as counting, and this check was red: the
+  # wait below gave up at 20 s with the sentence long gone. `loops` counts
+  # that warning in this shell's log, so the refusal is read where Qt
+  # writes it and not only by what it left on screen.
   ipc sourcesKey g >/dev/null; consent_wait || true
   foot=$(qa_json_field "d['guide']['footer']" "$(ipc state)")
   ipc sourcesKey confirm >/dev/null; sleep 0.5
   foot="$foot | $(qa_json_field "d['guide']['footer']" "$(ipc state)")"
   ck "B12 in that mode the logo toggle's refusal says the no-write reason, never the persist_failed advice (omarchy bar set)" \
-     "says:$([[ $foot == *"state.json could not be read"* ]] && echo no-write || echo other) advice:$([[ $foot == *"omarchy bar set"* ]] && echo bar-set || echo none) writes:$(log_since 'updateEntryInline')" \
-     "says:no-write advice:none writes:0"
+     "says:$([[ $foot == *"state.json could not be read"* ]] && echo no-write || echo other) advice:$([[ $foot == *"omarchy bar set"* ]] && echo bar-set || echo none) writes:$(log_since 'updateEntryInline') loops:$(log_since 'Binding loop detected')" \
+     "says:no-write advice:none writes:0 loops:0"
   ipc close >/dev/null
   stop_shell
 

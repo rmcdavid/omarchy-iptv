@@ -1747,7 +1747,11 @@ service's watchdog stops it at 15 s, `init_pids` (an exact-argv scan of
 blocks as `init-timeout` (R23c). B11 a no-write start draws the
 notification's own words and no form, and `ipc editable` -- a census of
 editable text inputs under the guide, new this round -- reads 0 (R23e,
-D-CLIP-1). B12 the logo toggle there says the no-write reason (R23f). B13 a
+D-CLIP-1). B12 the logo toggle there says the no-write reason (R23f), and
+since D-LOGO-28's settle (J736, 2026-12-24) its readout ends `loops:0`, the
+count of Qt's "Binding loop detected" lines in that shell's log: the
+dialog's close for a count that cannot be given was made inside the turn
+that opened it, Qt dropped it, and the check was red on it. B13 a
 fresh install's drawn copy is the first-run form's (R23h: `state`'s
 `emptyTitle` / `emptyProse` now report what is DRAWN, with `emptyShown`,
 `firstRunHead` and `stateBlocked` beside them). B14 a FIFO at state.json

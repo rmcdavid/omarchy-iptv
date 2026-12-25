@@ -2846,9 +2846,24 @@ Item {
   // off, and the Sources line says why -- in the no-write mode, where no
   // channel list could be counted or the plugin was not ready to count
   // (J735), with that mode's own refusal, which a confirm would have met.
+  // The close is not made here (J736): this runs inside a change handler,
+  // and where the answer came in the turn the dialog opened -- no helper is
+  // asked before the state has loaded or over a source kept for repair --
+  // that handler runs inside the update of `mode` itself. Qt refuses to
+  // update a binding that is updating ("Binding loop detected"), so a mode
+  // set from here was dropped and the dialog stayed up, reading as counting
+  // until Cancel (observed in the caged scenario, B12). The close is
+  // logoConsentCloser's, in a turn of its own, where it asks again.
   function logoConsentTurn() {
     if (!root.logoConsentOpen) return
     removeDialog.selectedIndex = 0
+    if (Model.logoConsentFailure(root.logoConsent, root.logoConsentDir, root.stateBlocked) !== "") logoConsentCloser.restart()
+  }
+
+  // logoConsentCloser's turn. Asked again from the start: by now the dialog
+  // may have been cancelled, or a new ask may have put it back to counting.
+  function logoConsentClose() {
+    if (!root.logoConsentOpen) return
     var failure = Model.logoConsentFailure(root.logoConsent, root.logoConsentDir, root.stateBlocked)
     if (failure === "") return
     root.setGuide(Model.withMode(root.guide, "sources"))
@@ -3147,6 +3162,16 @@ Item {
     interval: 0
     repeat: false
     onTriggered: root.rebuildDisplay()
+  }
+
+  // D-LOGO-28 (J736). The consent dialog's close for an asking that ended
+  // with no count, made in a turn of its own and never inside the change
+  // handler that found the answer (logoConsentTurn says why).
+  Timer {
+    id: logoConsentCloser
+    interval: 0
+    repeat: false
+    onTriggered: root.logoConsentClose()
   }
 
   Timer {
