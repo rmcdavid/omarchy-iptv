@@ -1335,7 +1335,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # when no bound runs (the consent block: 75 checks, 1 failure, this row);
 # 75 and 0 on the tree (docs/QA-RESULTS.md, "The verify of D-LOGO-28's
 # settle (2026-12-25)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
+# 4754 -> 4765 on 2026-12-25 (the helper-slot round, the lead's calls J885
+# to J894): eleven rows in tests/service-slot-rows.js -- D-STATE-18,
+# D-SRC-103 and their controls, J889's sweep and its self-test, and
+# F-HARNESS-183's engine facts. Five are red on 3de17811's service with
+# the new harness (11 checks, 5 failures), 0 on the fix (docs/QA-RESULTS.md,
+# "The helper-slot round (D-HOST-26 measured, D-STATE-18, D-SRC-103;
+# 2026-12-25)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4765}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

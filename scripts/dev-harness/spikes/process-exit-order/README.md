@@ -13,7 +13,8 @@ compositor and no player, and send no key.
   `verdict.py` (D-HOST-26, J893): the measurement of the precut review hx26
   (2026-12-25, quickshell 0.3.2.r7.g2b4501a-15, Qt 6.12.1), cut down to the
   five cases that hold the six facts the service's slot rules rest on.
-  `verdict.py` names the six in its header.
+  `verdict.py` names the six in its header; `RESULT-2026-12-25-verdict.txt`
+  is its first run (all six hold).
 
 ## When to run the verdict
 

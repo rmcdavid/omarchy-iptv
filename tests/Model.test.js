@@ -32913,16 +32913,19 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         // finishStatePrivate, after its reply is confirmed; that finish is
         // reached from the run's exit (a Process signal, never a handler of
         // stateFile's), its watchdog and requestStatePrivate's refusal of a
-        // second run -- the last two with a reply that is not ok.
+        // second run -- the last two with a reply that is not ok. D-STATE-18
+        // (J886): the watchdog reaches it twice, for a run that never
+        // started (no exit ever comes) and for one past its bound.
         privateDoneRaised: [calls(/root\.statePrivateDone = true/g),
                             /if \(!reply \|\| reply\.ok !== true\) \{[\s\S]*?return\n    \}[\s\S]*root\.statePrivateDone = true/.test(fnOf("finishStatePrivate"))],
         privateFinishFrom: [calls(/root\.finishStatePrivate\(/g),
                             /root\.finishStatePrivate\(Model\.statePrivateReply\(text, exitCode\)\)/.test(fnOf("handleStatePrivateExit")),
-                            /id: statePrivateWatchdog[\s\S]{0,700}root\.finishStatePrivate\(\{ ok: false, why: "timeout" \}\)/.test(serviceSource),
+                            /id: statePrivateWatchdog[\s\S]{0,1500}root\.finishStatePrivate\(\{ ok: false, why: "timeout" \}\)/.test(serviceSource),
+                            /id: statePrivateWatchdog[\s\S]{0,1100}root\.finishStatePrivate\(\{ ok: false, why: "not-started" \}\)/.test(serviceSource),
                             /root\.finishStatePrivate\(\{ ok: false, why: "still-running" \}\)/.test(fnOf("requestStatePrivate"))]
       }
     }, { setText: 1, finishCalls: 2, finishFromLater: true, finishFromWatchdog: true, laterOnly: [1, 1, 2, 2], waitEnd: [3, true, true],
-         verifyDoneRaised: [1, true], writeTurnRaised: [1, true], privateDoneRaised: [1, true], privateFinishFrom: [3, true, true, true] })
+         verifyDoneRaised: [1, true], writeTurnRaised: [1, true], privateDoneRaised: [1, true], privateFinishFrom: [4, true, true, true, true] })
     checkCall("R26a (D-SRC-35): Model.stateBlockRecheck -- a source verb re-reads a liftable no-write mode, never init-timeout, never from inside a load, never while a read is already out, and not when nothing is blocked", () => {
       const R = c => M.stateBlockRecheck(c)
       return [R({ blocked: "absent" }), R({ blocked: "permission" }), R({ blocked: "unparsed" }), R({ blocked: "init-timeout" }),

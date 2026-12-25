@@ -3440,7 +3440,15 @@ D-HOST-26). A command that could not start gives a fall of `running` and
 no exit (measured), so that give-up is what frees the slot; it cannot tell
 such a run from one whose `running` fell a moment before its exit handler,
 so a bound that passes exactly in that stretch frees the slot one exit
-early -- the residual J726 states, on D-HOST-26's row;
+early -- the residual J726 states, on D-HOST-26's row [2026-12-25,
+D-HOST-26 measured (J885): on the installed host no handler but the slot's
+own runs between a helper's end and its exit handler, so a guard that
+reads the Process's own `running` is whole at both ends and that stretch
+is not reached by a Timer; a guard must never read a BINDING on `running`,
+which follows the Process a turn late at a start and after the exit
+handler at an end (D-SRC-103), and no code assigns a start to a Process
+that reads running, because the engine keeps it and runs it when the
+first run ends];
 (5) the bound is `Model.LOGO_SURVEY_WATCHDOG_MS`, 30 s, per ASK: every ask
 arms all of it, and so does a change of the cache folder under the open
 dialog (J734), so a wanted consent is never pending without a running
@@ -4369,7 +4377,11 @@ Performance budget (10k channels):
    0600 file and nothing it makes is wider: the temporary is 0600 from its
    open to its rename, the file 0600 after it. A reply that is not a
    confirmation writes nothing (the save fails as a failed write does), and
-   `state mode` after the landing stays as the second layer. What remains:
+   `state mode` after the landing stays as the second layer. [2026-12-25,
+   D-STATE-18: so does a run whose helper could not start, at the
+   watchdog's bound, as `not-started` (no card, as a timeout); until then it
+   sent no exit, its pending flag stayed set, and every later save joined it
+   until the shell restarted.] What remains:
    the time between the run's last look at the file (its chmod, when it
    makes one) and the writer's open, about 20 ms (measured to the writer's
    link of its temporary, which follows its open: 17.3-23.2 ms over 10 runs
