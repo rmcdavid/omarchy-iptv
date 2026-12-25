@@ -1952,6 +1952,13 @@ class LineBudgetTest(unittest.TestCase):
         left = [5]
         self.assertIsNone(helper.attr_fold("ABCDEFGHIJ", left))   # the precheck first: no charge
         self.assertEqual(left, [5])
+        # quoted_credential_close pays from the line's budget, never a fresh
+        # one: a bare value spends all but 6, and the inner quote's question
+        # (25 characters, asked there) cannot be paid.
+        line = ("#EXTINF:-1 x-a=" + self.rep("&#47;", self.BUDGET - 6)
+                + ' tvg-name="qqqqqq%3Azz"zz%40cdn.test",Name')
+        with self.assertRaises(helper.AttrLineOverBudget):
+            helper.parse_extinf(line, {})
 
     def test_the_fold_side_readers_are_handed_a_bounded_count(self):
         # T7 (J820, LCR-2). No clock: on the review's shape at 4,000, 8,000,
