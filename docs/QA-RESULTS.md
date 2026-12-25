@@ -54333,10 +54333,14 @@ straight after `g` is answered "wait" and turns nothing on. The dev
 harness's `state` reads out `guide.logoConsentReady` (the shipping
 `Model.logoConsentReady` over the guide's own consent and folder), and
 key-scenario's `consent_wait` waits on it, at most 20 s, after each `g`
-that a confirm follows: at L, U, B12 and Y4. scripts/qa-lib-test.sh pins
-the four sites, the function and the readout's line in one check (its
-five counts read `0 3 4 0 0` on df8864be and `4 3 0 1 1` on the branch),
-and its own total moves 924 -> 925: 925 checks, 0 failures.
+that a confirm follows: at L, U, B12 and Y4. The harness shell asks for
+the model's function first (F-HARNESS-19's rule), so over a staged tree
+from before this round the readout is null, and there the wait is the
+0.3 s that tree's scenario made, since its dialog holds its count as it
+opens. scripts/qa-lib-test.sh pins the four sites, the function, that
+branch and the readout's line in one check (its six counts read
+`0 3 4 0 0 0` on df8864be and `4 3 0 1 1 1` on the branch), and its own
+total moves 924 -> 925: 925 checks, 0 failures.
 
 `scripts/dev-harness/key-scenario.sh live` on the branch, run on
 `scripts/dev-harness/private-bus.sh`'s bus in the nested headless cage the
@@ -54344,9 +54348,17 @@ scenario starts itself, with DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, the
 Hyprland signature and QT_QPA_PLATFORMTHEME unset,
 `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1`, a private TMPDIR and
 XDG_RUNTIME_DIR, at nice 10 under the heavy lock: **149 passed, 0 failed**
-(mode live, 695.4 s), the count dev last recorded. Its transcript
-(`key-20261224-170012-426255.out`, 254 lines) was read whole: no FAIL, no
-SKIP and no "gave up" line, so no wait ran out. It starts no player. The
+(mode live, 687.9 s), the count dev last recorded. Its transcript
+(`key-20261224-183306-669950.out`, 254 lines) was read whole: no FAIL, no
+SKIP and no "gave up" line, so no wait ran out. It starts no player. That
+is the run on the round's last harness; a first run, before the readout
+asked for the model's function first, read the same 149 and 0 (695.4 s,
+`key-20261224-170012-426255.out`). And the same scenario over the tree
+before the round, `--baseline df8864be`, which takes the null branch at
+all four sites: 149 passed, 0 failed (678.9 s,
+`key-20261224-184444-736241.out`, read whole the same way), so the wait
+changes nothing for an older tree and the scenario's count does not tell
+the two trees apart; the node block is what does. The
 lines that bear on this round: L1 and L2 (logos on over the failed disk,
 one entry write patched alone), U2 (the toggle with no source: the empty
 survey at once, D-LOGO-33's half), Y4 (on then off, both handed to the
@@ -54441,6 +54453,25 @@ can differ there. The sentence differs only in its "of N channels".
   survey (D-LOGO-33, filed).
 - The two hand-kept inventories that would not have seen the new slot and
   builder (F-GATE-54, filed; both extended by hand here).
+
+### The gate's first run, and what it found (OBSERVED)
+
+The gate was run once on the round's committed head, as the lead's brief
+gives it (a private short TMPDIR and XDG_RUNTIME_DIR, no display
+variables, nice 10 under the heavy lock), and was red on one test of
+3,700: tests/test_harness_shell_model.py's
+`test_every_member_a_staged_tree_lacks_is_asked_for_first`. The dev
+harness's shell.qml runs over whatever tree a scenario stages, and its
+new readout called `Model.logoConsentReady` without asking for it, so a
+`--baseline` run over any older tree would have thrown in every state
+read (F-HARNESS-19's defect, by the same road). The lane's targeted
+runs had not included that file: a targeted run is not the gate.
+Fixed as above (the readout asks first; `consent_wait` has its null
+branch; the pin holds both), and observed at the sink by the
+`--baseline df8864be` live run. Every other step of that first run was
+green: node 4,727 checks, and 4,727 without the own-write echo; the QML
+spec 124; the harness predicates 925; the a11y fidelity guard 35. The
+gate's run on the final head is in the lane's return.
 
 ### What is UNVERIFIED
 

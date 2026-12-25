@@ -1378,11 +1378,16 @@ wait_for() {
 # the dialog is no longer up (it closes itself when no count can be given,
 # and it never opens beside a service that cannot be asked). A state that
 # cannot be read is neither, and is waited out. It SAYS it gave up.
+# Over a staged tree from before D-LOGO-28 (`--baseline <ref>`) the readout
+# is null: that tree's dialog holds its count as it opens, so the wait is
+# the 0.3 s its scenario made.
 consent_wait() {
-  local secs=${1:-20} i s
+  local secs=${1:-20} i s r
   for ((i = 0; i < secs * 10; i++)); do
     s=$(ipc state)
-    [[ $(qa_json_field "d['guide']['logoConsentReady']" "$s") == true ]] && return 0
+    r=$(qa_json_field "d['guide']['logoConsentReady']" "$s")
+    [[ $r == true ]] && return 0
+    if [[ $r == NULL ]]; then sleep 0.3; return 0; fi
     [[ $(qa_json_field "d['guide']['confirmKind']" "$s") == "" ]] && return 0
     sleep 0.1
   done

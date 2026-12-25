@@ -1401,12 +1401,15 @@ this directory had to move with it.
   run, so a `confirm` sent straight after `g` is answered "wait" and
   turns nothing on. The harness shell's `state` reads out
   `guide.logoConsentReady` -- the shipping `Model.logoConsentReady` over
-  the guide's own consent and folder, `null` for a guide that has
-  neither -- and the scenario's `consent_wait` waits on it after every
-  `g` that a confirm follows (L, U, B12 and Y4): at most 20 s, until the
-  count is in for the list that is current or the dialog is no longer up,
-  and it says so when it gives up. `qa-lib-test.sh` pins the four sites,
-  the function and the readout's line.] F5's counts are taken from the switch's own log
+  the guide's own consent and folder, asked for first, so `null` over a
+  staged tree from before the round, whose guide holds no consent and
+  whose model has no such function -- and the scenario's `consent_wait`
+  waits on it after every `g` that a confirm follows (L, U, B12 and Y4):
+  at most 20 s, until the count is in for the list that is current or
+  the dialog is no longer up, and it says so when it gives up; on `null`
+  it waits the 0.3 s that older tree's scenario made, whose dialog holds
+  its count as it opens. `qa-lib-test.sh` pins the four sites, the
+  function, the `null` branch and the readout's line.] F5's counts are taken from the switch's own log
   mark and L's from the toggle's (F2's drop line used to pre-satisfy
   F5's `left:yes`). `cleanup()` records
   the live shell's children by parent pid before it reaps, so a TERM

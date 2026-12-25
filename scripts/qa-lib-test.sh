@@ -2084,9 +2084,11 @@ is "L, U and Y reach setShowLogos through the guide's Sources key path, and F, U
 # run, so every `g` that is followed by a confirm waits for it first --
 # consent_wait, bounded, on state's logoConsentReady or a dialog that is no
 # longer up -- at L, U, Y4 and B12, and no `g` is followed by a confirm
-# after a bare sleep. The readout it waits on is the dev harness's own.
+# after a bare sleep. The readout it waits on is the dev harness's own,
+# asked for first (F-HARNESS-19): over a staged tree from before the
+# round it is null, and the wait is the 0.3 s that tree's scenario made.
 is "key-scenario waits for the logo consent's count before each of its four confirms, by the harness's logoConsentReady readout" \
-   "$(qa_count '^  ipc sourcesKey g >/dev/null; consent_wait \|\| true(; ipc sourcesKey confirm >/dev/null)?$' "$KS") $(qa_count '^  ipc sourcesKey confirm >/dev/null' "$KS") $(qa_count 'sourcesKey g >/dev/null; sleep' "$KS") $(qa_count '^consent_wait\(\) \{$' "$KS") $(qa_count 'logoConsentReady: g\.logoConsent === undefined \? null : Model\.logoConsentReady\(g\.logoConsent, g\.logoConsentDir\),$' "$ROOT/scripts/dev-harness/shell.qml")" "4 3 0 1 1"
+   "$(qa_count '^  ipc sourcesKey g >/dev/null; consent_wait \|\| true(; ipc sourcesKey confirm >/dev/null)?$' "$KS") $(qa_count '^  ipc sourcesKey confirm >/dev/null' "$KS") $(qa_count 'sourcesKey g >/dev/null; sleep' "$KS") $(qa_count '^consent_wait\(\) \{$' "$KS") $(qa_count 'logoConsentReady: g\.logoConsent === undefined \|\| typeof Model\.logoConsentReady !== "function" \? null : Model\.logoConsentReady\(g\.logoConsent, g\.logoConsentDir\),$' "$ROOT/scripts/dev-harness/shell.qml") $(qa_count '^    if \[\[ \$r == NULL \]\]; then sleep 0\.3; return 0; fi$' "$KS")" "4 3 0 1 1 1"
 # Round 10 (Y4): the stored entry's showLogos is read through hostEntry's
 # storedShowLogos, which HarnessLib.storedOwnedValue answers for the two
 # OWNED keys only -- a retired URL key reads null through it -- and Y4 is
@@ -5276,7 +5278,7 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # 924 -> 925 on 2026-12-24 (D-LOGO-28, the lead's call J714): key-scenario
 # waits for the logo consent's count before each of its four confirms, by
 # the dev harness's logoConsentReady readout. Red on df8864be's scenario
-# and harness shell: its five counts read 0 3 4 0 0 there.
+# and harness shell: its six counts read 0 3 4 0 0 0 there.
 EXPECTED=925
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
