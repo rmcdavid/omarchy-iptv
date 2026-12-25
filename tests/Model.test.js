@@ -11338,6 +11338,28 @@ checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the e
 }, [20, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
   "The host holds a letter that looks like /, ? or :. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
     : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")]), ["/", ":", "?"], [], []])
+// D-SRC-99, J840 (2026-12-25; the lead's call under the owner's standing
+// authority of 2026-11-09): the codec's refusal is two reasons. `idna` says
+// the empty, too long and xn-- parts and no remedy; `idna_bidi`, the codec's
+// bidi check, says that rule and that the part's xn-- form works, pinned by
+// the literal (the python suite pins the helper's), over every fixture row
+// of each reason, and through the EPG field's prefix. hostIdnaRefused keeps
+// its set: hostIdnaRefusal's answer, refused or not. The fixture's new rows
+// are red on 3de17811 (11 of 29 rows per mirror, each a bidi row that read
+// `idna`); this check is red on the model mutated to send every refusal to
+// either reason.
+checkCall("D-SRC-99 (J840): an idna refusal and an idna_bidi refusal each say their own sentence, the second with the xn-- remedy, and neither names a host", () => {
+  const rows = GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi")
+  const counts = {}
+  rows.forEach(c => { counts[c.why] = (counts[c.why] || 0) + 1 })
+  return [counts, rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
+    Model.validateSourceUrl("http://" + String.fromCodePoint(0x5d0) + "1.test/x", { kind: "epg" }).message,
+    rows.map(c => [c.input.slice(0, 50), Model.hostIdnaRefused(Model.lowerHost(c.input.split("/")[2])), Model.hostIdnaRefusal(Model.lowerHost(c.input.split("/")[2]))])]
+}, [{ idna: 9, idna_bidi: 11 }, GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi").map(c => [c.input.slice(0, 50), c.why === "idna"
+  ? "The host has a part that is empty, longer than 63 characters (an international part counted in its xn-- form) or not ASCII and starting with xn--"
+  : "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form"]),
+  "EPG: the host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form",
+  GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi").map(c => [c.input.slice(0, 50), true, c.why])])
 // J259 (2026-12-20, the settle of the look-alike round's review; the lead's
 // call under the owner's standing authority of 2026-11-09): the alike rule is
 // asked of the host as lowerHost stores it too, so a host whose lowered form

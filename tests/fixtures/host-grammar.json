@@ -5395,8 +5395,8 @@
    "input": "http://\u05d0a.test/get.php",
    "ok": false,
    "code": "invalid",
-   "why": "idna",
-   "note": "D-SRC-99 (2026-12-21; J270): a label that breaks the bidi rule, which D-SINK-119 kept and every fetch refused before any lookup, is refused by the validators (`idna`)"
+   "why": "idna_bidi",
+   "note": "D-SRC-99 (2026-12-21; J270): a label that breaks the bidi rule, which D-SINK-119 kept and every fetch refused before any lookup, is refused by the validators (`idna`) [2026-12-25, J840: `idna_bidi`, the codec's bidi check, split from `idna`]"
   },
   {
    "input": "http://cdn..test/get.php",
@@ -5458,8 +5458,8 @@
    "input": "http://a\u05d0.test/get.php",
    "ok": false,
    "code": "invalid",
-   "why": "idna",
-   "note": "D-SRC-99: a right-to-left letter after a left-to-right one"
+   "why": "idna_bidi",
+   "note": "D-SRC-99: a right-to-left letter after a left-to-right one [2026-12-25, J840: `idna_bidi`, the codec's bidi check, split from `idna`]"
   },
   {
    "input": "http://\u05d01\u05d1.test/get.php",
@@ -5472,8 +5472,8 @@
    "input": "http://\u05d01.test/get.php",
    "ok": false,
    "code": "invalid",
-   "why": "idna",
-   "note": "D-SRC-99: a right-to-left label must end with a right-to-left letter"
+   "why": "idna_bidi",
+   "note": "D-SRC-99: a right-to-left label must end with a right-to-left letter [2026-12-25, J840: `idna_bidi`, the codec's bidi check, split from `idna`]"
   },
   {
    "input": "http://cdn.test./get.php",
@@ -5488,6 +5488,146 @@
    "code": "invalid",
    "why": "idna",
    "note": "D-SRC-99: an empty label in a name that is not ASCII"
+  },
+  {
+   "input": "http://\u05e9\u05dc\u05d5\u05dd2.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): a Hebrew word and an ASCII digit; refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://\u0643\u062a\u0628\u0662.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): an Arabic word and an Arabic-Indic digit; refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://\u0643\u062a\u0628\u064e.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): an Arabic word ending in a vowel mark (fatha); refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://\u078b\u07a8\u0788\u07ac\u0780\u07a8.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): a Thaana word, ending in a vowel sign as nearly every Dhivehi word does; refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://tv\u05e9\u05dc\u05d5\u05dd.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): Latin letters in a Hebrew part; refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://\u05d0\u05d1\u0430.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): a Cyrillic letter in a Hebrew part (a left-to-right letter that is not Latin); refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://xn--\u05d0\u05d1.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): a part beginning xn-- with Hebrew letters: the codec's bidi check comes before its xn-- check; refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://a\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-99, J840 (2026-12-25): Hebrew letters after a Latin one, 71 long: the codec's bidi check comes before its length check; refused by the codec's bidi check (`idna_bidi`)"
+  },
+  {
+   "input": "http://\u05d0\u05d1..test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna",
+   "note": "D-SRC-99, J840 (2026-12-25): an empty part after a right-to-left part (`idna`)"
+  },
+  {
+   "input": "http://\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna",
+   "note": "D-SRC-99, J840 (2026-12-25): a right-to-left part the bidi check passes, whose xn-- form is 64 or more (`idna`)"
+  },
+  {
+   "input": "http://xn--a-zhc.test/get.php",
+   "ok": true,
+   "url": "http://xn--a-zhc.test/get.php",
+   "host": "xn--a-zhc.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--a-0hc.test/get.php",
+   "ok": true,
+   "url": "http://xn--a-0hc.test/get.php",
+   "host": "xn--a-0hc.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--1-zhc.test/get.php",
+   "ok": true,
+   "url": "http://xn--1-zhc.test/get.php",
+   "host": "xn--1-zhc.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--2-9hcuf1d.test/get.php",
+   "ok": true,
+   "url": "http://xn--2-9hcuf1d.test/get.php",
+   "host": "xn--2-9hcuf1d.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--ngbd8e0f.test/get.php",
+   "ok": true,
+   "url": "http://xn--ngbd8e0f.test/get.php",
+   "host": "xn--ngbd8e0f.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--ngbd8e0b.test/get.php",
+   "ok": true,
+   "url": "http://xn--ngbd8e0b.test/get.php",
+   "host": "xn--ngbd8e0b.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--hqbpi0jcw.test/get.php",
+   "ok": true,
+   "url": "http://xn--hqbpi0jcw.test/get.php",
+   "host": "xn--hqbpi0jcw.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--tv-cmd1ag3e.test/get.php",
+   "ok": true,
+   "url": "http://xn--tv-cmd1ag3e.test/get.php",
+   "host": "xn--tv-cmd1ag3e.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--80a54fda.test/get.php",
+   "ok": true,
+   "url": "http://xn--80a54fda.test/get.php",
+   "host": "xn--80a54fda.test",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses is accepted"
+  },
+  {
+   "input": "http://xn--a-0hcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna",
+   "note": "D-SRC-99, J840 (2026-12-25): the xn-- form of a part the bidi check refuses, itself 64 or more (`idna`)"
   },
   {
    "input": "http://cafe\u0301.test/get.php",
