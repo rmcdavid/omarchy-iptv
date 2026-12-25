@@ -38762,6 +38762,14 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   return [fold, ran]
 }, [["B", "C 2"], ["A", "B1", "B2"]])
 
+// ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----
+//
+// Rows over the harness's measured Process (tests/service-slot-rows.js).
+// Red on 3de17811's Service.qml and code-behinds: 5 of the 11 (the two
+// D-STATE-18 and D-SRC-103 rows' controls and the J889 sweep stay green).
+require("./service-slot-rows.js")({ check, checkCall, Model,
+  svcSet: serviceReader.serviceSet(process.env.IPTV_SERVICE_QML || require("path").join(__dirname, "../Service.qml")) })
+
 // ---- D-HOST-5, rule 15: every notice the service posted in this run went through its kind's slot ----
 //
 // Every service boot in this process (tests/service-harness.js) records each

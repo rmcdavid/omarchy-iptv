@@ -38,7 +38,7 @@
   // retry, `commit` whether success writes the settings.
   function startProbe(key, dirKey, mode, commit) {
     var rec = root.probeRecord(mode, key)
-    if (!rec || root.probing) {
+    if (!rec || root.probeBusy()) {
       root.probeAdd = null
       root.probeEdit = null
       if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
@@ -92,12 +92,14 @@
     // re-check of source B never runs with source A's URL (the assignment
     // replaces, measured; see Model.fetchEnvironment). D-SINK-40: a URL the
     // user is adding or re-checking is theirs.
+    root.probeInFlight = true
     root.runHelper(sourceProbeProc, Model.playlistProbeArgv(root.helperPath, Model.sourceCacheDir(root.cacheDir, dirKey)),
                    Model.fetchEnvironmentFor(rec.url, { origin: "user" }))
     probeWatchdog.restart()
   }
 
   function handleProbeExit(text) {
+    root.probeInFlight = false
     probeWatchdog.stop()
     var key = root.probingKey
     var dirKey = root.probeDirKey
@@ -864,7 +866,7 @@
     root.recheckStateBlock()
     if (root.stateWriteBlocked !== "") return root.sourceResult(false, "state_unreadable", Model.sourceErrorMessage("state_unreadable"), "")
     if (!root.stateLoaded || !root.cacheReady) return root.sourceResult(false, "not_ready", Model.sourceErrorMessage("not_ready"), "")
-    if (root.probing || root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), root.probingKey)
+    if (root.probeBusy() || root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), root.probingKey)
     return null
   }
 
@@ -944,7 +946,7 @@
     root.recheckStateBlock()
     if (root.stateWriteBlocked !== "") return root.sourceResult(false, "state_unreadable", Model.sourceErrorMessage("state_unreadable"), key)
     if (!root.stateLoaded || !root.cacheReady) return root.sourceResult(false, "not_ready", Model.sourceErrorMessage("not_ready"), key)
-    if (root.probing && (root.probingKey === key || root.probeDirKey === key)) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
+    if (root.probeBusy() && (root.probingKey === key || root.probeDirKey === key)) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
     if (root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
     // D-SRC-78: read BEFORE the removal, against the STORED pointer, so
     // removing the record kept for repair it names settles the bar mirror too.
@@ -1068,14 +1070,23 @@
   // probe's cache directory is discarded, a pending add or replacement is
   // dropped and sourceProbeFinished carries `cancelled: true`.
   function cancelProbe() {
-    if (!root.probing) return root.sourceResult(true, "ok", "", "")
+    if (!root.probeBusy()) return root.sourceResult(true, "ok", "", "")
     var key = root.probingKey
     root.probeCancelled = true
-    probeWatchdog.stop()
     // D-SRC-69: a probe still held behind a cache job has no process to
     // signal; it ends here, as a cancel, through the same exit path.
-    if (root.probeHeld) root.handleProbeExit("")
-    else sourceProbeProc.signal(15)
+    if (root.probeHeld) {
+      probeWatchdog.stop()
+      root.handleProbeExit("")
+      return root.sourceResult(true, "ok", "", key)
+    }
+    // D-SRC-103 (HXV-1): a helper started this turn whose start notice has
+    // not arrived (`probing`, the binding, still reads false) is not
+    // signalled: the cancel is KEPT, so its exit reads probeCancelled and
+    // saves nothing, and the watchdog still bounds it.
+    if (!root.probing) return root.sourceResult(true, "ok", "", key)
+    probeWatchdog.stop()
+    sourceProbeProc.signal(15)
     return root.sourceResult(true, "ok", "", key)
   }
 
@@ -1664,9 +1675,12 @@
   }
 
   // D-SINK-18. Start the shield, or remember to start it again. Setting
-  // `running = true` on a Process that is already running is not a queue, so
-  // a second request while one is in flight is folded into one re-run on exit
-  // -- the same shape as playlistRerun / epgRerun in Service.qml.
+  // `running = true` on a Process that is already running is never done:
+  // the engine KEEPS such a start and runs the Process again by itself when
+  // the run ends, with the command assigned last (measured on Quickshell
+  // 0.3.2 and Qt 6.12.1, 2026-12-25, J894), so a second request while one is
+  // in flight is folded into one re-run on exit, started here, after the
+  // guard -- the same shape as playlistRerun / epgRerun in Service.qml.
   function runConfigShield() {
     if (configShieldProc.running) {
       root.configShieldRerun = true
