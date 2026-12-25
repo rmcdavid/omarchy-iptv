@@ -3,6 +3,11 @@
 Everything below was read from the live install. Sources are cited so you can
 re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
 
+**[2026-12-25, D-HOST-27: last read on omarchy 4.6.3-1 and omarchy-settings
+4.6.3-1, installed 2026-12-25 14:18-14:22 CST over 4.6.1-1 (there was no 4.6.2
+here); Quickshell, Qt, mpv, FFmpeg and python did not change. The table below
+is as dated in its rows; the brackets marked D-HOST-27 say what 4.6.3 changed.]**
+
 ## Versions and tooling present
 
 | Thing | Value |
@@ -29,6 +34,10 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   of the kit must hold a loadable file for each: MEASURED 2026-11-06,
   F-HARNESS-99, `tests/a11y/make_tree.py`), `Ui/` (module `qs.Ui`),
   `services/PluginRegistry.qml` (manifest schema of record), `plugins/` (first-party).
+  [2026-12-25, D-HOST-27: on 4.6.3-1 `qs.Commons` names an eleventh singleton,
+  `PulseAudio` (the default sink's ports, read from `pactl subscribe` beside
+  Pipewire), used by `UntypedInput`, the OSD and the audio panel; the plugin
+  uses none of them, and the a11y tree stubs it (F-HARNESS-177). READ.]
 - Docs: `/usr/share/omarchy/shell/README.md`, `/usr/share/omarchy/shell/plugins/README.md`,
   `/usr/share/omarchy/shell/plugins/bar/README.md`.
 - User plugins: `~/.config/omarchy/plugins/<plugin-id>/` (git checkout; saving any
@@ -102,7 +111,7 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   4.5.0-3 are H J K L R U V Z (4.0.6: H I J K L Q R T U V Z), and `SUPER + ALT + T`
   is free on 4.0.4, 4.0.6 and 4.5.0. On omarchy-settings 4.6.0-1 (2026-12-09) the
   same eight letters and `SUPER + ALT + T` are free, read over both files of
-  `bindings/regions/`, where 4.6.0 keeps the region's app hotkeys (F-GATE-35). [2026-12-15, D-HOST-25: on omarchy-settings 4.6.1-1 the only change to the bindings is two lid switches for `gpio-keys` in `utilities.lua`, which move Activity's line; no chord changed, so the same letters and `SUPER + ALT + T` are free.] `tests/test_host_bindings.py` parses every
+  `bindings/regions/`, where 4.6.0 keeps the region's app hotkeys (F-GATE-35). [2026-12-15, D-HOST-25: on omarchy-settings 4.6.1-1 the only change to the bindings is two lid switches for `gpio-keys` in `utilities.lua`, which move Activity's line; no chord changed, so the same letters and `SUPER + ALT + T` are free.] [2026-12-25, D-HOST-27: on omarchy-settings 4.6.3-1 the only change to the bindings is that `XF86PowerOff` (Power menu) is no longer bound with `locked = true`, which moves Theme menu's line by three; no chord changed, so the same letters and `SUPER + ALT + T` are free (READ in both packages; `tests/test_host_bindings.py` green on the new host, OBSERVED).] `tests/test_host_bindings.py` parses every
   stock `o.bind`, `o.rebind`, `o.bind_toggle` and `o.bind_hold` chord, the
   `code:NN` loops included, and is red when a chord `contrib/bindings.lua` binds,
   suggests or calls free, or `README.md` names for the plugin, is stock-bound.
@@ -158,6 +167,16 @@ re-read them. `$OMARCHY_PATH` = `/usr/share/omarchy` and is READ-ONLY.
   `open(payloadJson)`, `close()`, `toggle()`. Summoned from anywhere with
   `omarchy-shell shell summon|toggle|hide <id> '<json>'`; from QML via `shell.summon(...)`.
   Dismiss with `shell.hide(manifest.id)` so the host's open-state stays in sync.
+  [2026-12-25, D-HOST-27: on omarchy 4.6.3-1 `hide` also drops a payload still
+  queued for a panel that has not loaded, so a `summon` with a payload and a
+  `hide` before the load no longer hand that payload to the next open; a new
+  IPC verb, `omarchy-shell shell hideAll`, hides every open panel (the guide
+  through its `close()`, as any `hide`), closes the bar's popouts and the
+  dock's app grid; summoning the menu closes the app grid; and a first-party
+  `omarchy.system-update` service and bar widget are new, with
+  `updateAvailable` on the proxy a bar plugin is given. The plugin asks only
+  for its own service and posts no payload a `hide` could race. READ in both
+  packages' shell.qml; nothing run.]
 
 ## Overlay window recipe (from plugins/clipboard/Clipboard.qml and emojis/Emojis.qml)
 
@@ -573,6 +592,12 @@ and MEASURED in Qt 6.12.0's engine over the installed files by
   which the `dismiss` IPC verb now calls so that it also closes a card still
   being posted; that moved every later line, and nothing this section reads
   changed. The plugin calls no `dismiss`.]
+  [2026-12-25, D-HOST-27: re-read on omarchy 4.6.3-1. The service now
+  retries a store write its FileView reports failed, and a toast keeps its
+  action buttons through the deck's grace after the pointer leaves; that
+  moved every later line, and nothing this section reads changed (the
+  notify-host copies' readers are byte-identical, `tests/test_notify_hosts.py`
+  green, OBSERVED).]
 
 So on 4.5.0 escaping a body's entities no longer neutralises its markup.
 The host-round map measured it (Qt 6.12.0 offscreen, 45 adversarial bodies
@@ -663,6 +688,10 @@ characters and a live row to 16,384 (`Store.js:175-176`). A row is stored as SEN
 grammar above (`Store.js:140`, `:146-159`), so a stored body draws its links
 again. A card sent with the freedesktop `transient` hint is kept out of all
 three files (`Service.qml:1308-1319`).
+[2026-12-25, D-HOST-27: on omarchy 4.6.3-1 a write the FileView reports
+failed is marked unsaved, the file reloaded and the write made again, except
+while the service is being destroyed; the three files, their modes and the
+atomic writes are as above. READ.]
 
 **Fullscreen quiet (D-HOST-20, READ on omarchy 4.6.0-1, 2026-12-10).** Since
 4.6.0 a card is kept off the screen while a window in real fullscreen is on
