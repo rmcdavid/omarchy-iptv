@@ -2093,31 +2093,40 @@ is "key-scenario waits for the logo consent's count before each of its four conf
 # wait itself, DRIVEN -- key-scenario's own consent_wait, cut from its text,
 # over states shaped as the dev harness's readout shapes them (the guide's
 # confirmKind is `logos` while the consent dialog is up and `remove` at
-# every other time, never ""), with `ipc` answering from a list and `sleep`
-# moving the shell's own SECONDS seven at a time, so the bound is seen to
-# be wall time without a real wait. Five runs: the count arrives at the
-# third read; the dialog has closed itself (one read -- the function this
-# replaces asked for confirmKind "" there, which no real guide reads, and
-# waited the whole bound out: 200 reads and "gave up"); a staged tree from
-# before the round (the null readout, one read); a dialog that counts for
-# ever, behind a state that could not be read at first; and a readout
-# with neither field. The last two give up, and SAY so, at the first read
-# past 20 s of SECONDS -- three reads at seven a sleep -- where the old
-# loop counted 200 reads however long each took.
+# every other time, never ""), with `ipc` answering from a list. Five runs.
+# Three return, and are run with a `sleep` that waits for nothing: the
+# count arrives at the third read; the dialog has closed itself (one read
+# -- the function this replaces asked for confirmKind "" there, which no
+# real guide reads, and waited the whole bound out: 200 reads and "gave
+# up"); and a staged tree from before the round (the null readout, one
+# read). Two give up, and SAY so: a dialog that counts for ever, behind a
+# state that could not be read at first, and a readout with neither field.
+# Those two are asked for a bound of one second with a real half second
+# between reads, so the bound is seen to be wall time: by the clock no
+# more than three reads fit, printed as `by-time` (four or fewer), where
+# the old loop made ten reads for a one-second bound however long each
+# took. The bound is the scenario's own clock, bash's, read and never set:
+# this check's first form moved that clock from its stubbed sleep, and
+# tests/test_harness_shader_seed.py refuses, in every harness script, an
+# assignment to a name bash owns (the gate's first run on the settle found
+# it; about 2 s of real wait is the price of not setting it).
 cw_run() {
-  ( d=$(mktemp -d "$TMP/cw.XXXXXX") || exit 1
+  ( secs=$1 nap=$2; shift 2
+    d=$(mktemp -d "$TMP/cw.XXXXXX") || exit 1
     eval "$(awk '/^consent_wait\(\) \{/,/^\}/' "$KS")"
     n=0; for st in "$@"; do printf '%s' "$st" >"$d/s$n"; n=$((n + 1)); done
     : >"$d/reads"
     ipc() { local k; k=$(wc -l <"$d/reads"); echo x >>"$d/reads"; (( k >= n )) && k=$((n - 1)); cat "$d/s$k"; }
-    sleep() { SECONDS=$((SECONDS + 7)); }
-    out=$(consent_wait 20); rc=$?
-    printf 'rc:%s reads:%s%s' "$rc" "$(wc -l <"$d/reads")" "$([[ $out == *"gave up waiting 20s"* ]] && echo ' gave-up')" )
+    sleep() { [[ $nap == 0 ]] || command sleep "$nap"; }
+    out=$(consent_wait "$secs"); rc=$?
+    reads=$(wc -l <"$d/reads")
+    [[ $nap != 0 ]] && (( reads <= 4 )) && reads=by-time
+    printf 'rc:%s reads:%s%s' "$rc" "$reads" "$([[ $out == *"gave up waiting ${secs}s"* ]] && echo ' gave-up')" )
 }
 CW_COUNTING='{"guide":{"logoConsentReady":false,"confirmKind":"logos"}}'
 is "key-scenario's consent_wait, driven: it returns when the count is ready, when the consent dialog is no longer up as the REAL guide reads that (confirmKind remove), and at once over a tree from before the round; a state that cannot be read or holds neither field is waited out; and it gives up, saying so, by wall time" \
-   "$(cw_run "$CW_COUNTING" "$CW_COUNTING" '{"guide":{"logoConsentReady":true,"confirmKind":"logos"}}') | $(cw_run '{"guide":{"logoConsentReady":false,"confirmKind":"remove"}}') | $(cw_run '{"guide":{"logoConsentReady":null,"confirmKind":"logos"}}') | $(cw_run 'not json' "$CW_COUNTING") | $(cw_run '{"guide":{}}')" \
-   "rc:0 reads:3 | rc:0 reads:1 | rc:0 reads:1 | rc:1 reads:3 gave-up | rc:1 reads:3 gave-up"
+   "$(cw_run 20 0 "$CW_COUNTING" "$CW_COUNTING" '{"guide":{"logoConsentReady":true,"confirmKind":"logos"}}') | $(cw_run 20 0 '{"guide":{"logoConsentReady":false,"confirmKind":"remove"}}') | $(cw_run 20 0 '{"guide":{"logoConsentReady":null,"confirmKind":"logos"}}') | $(cw_run 1 0.5 'not json' "$CW_COUNTING") | $(cw_run 1 0.5 '{"guide":{}}')" \
+   "rc:0 reads:3 | rc:0 reads:1 | rc:0 reads:1 | rc:1 reads:by-time gave-up | rc:1 reads:by-time gave-up"
 # Round 10 (Y4): the stored entry's showLogos is read through hostEntry's
 # storedShowLogos, which HarnessLib.storedOwnedValue answers for the two
 # OWNED keys only -- a retired URL key reads null through it -- and Y4 is
@@ -5311,8 +5320,9 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # 925 -> 926 on 2026-12-24 (F-HARNESS-175, the lead's call J732, the settle
 # of D-LOGO-28's review): key-scenario's consent_wait, cut from its text and
 # driven over a stubbed ipc -- five states in one check. Red on cd975c42's
-# function: the closed dialog and the two give-ups each read 200 times
-# there, where they read once and three times.
+# function: the closed dialog reads 200 times there, where it reads once,
+# and each give-up at a one-second bound ten times, where the clock ends
+# it within four.
 EXPECTED=926
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"

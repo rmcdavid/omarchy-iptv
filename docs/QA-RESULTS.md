@@ -54530,7 +54530,7 @@ was written; where this one corrects it, it says so.
 | L2-6 | J732 | ARCHITECTURE rule (2) said a failure leaves one journal line; the slot's stderr collector prints a second | The rule names both, and a row hands the slot a stderr line holding a credentialed URL and reads the journal |
 | L2-8 | J732 | `consent_wait`'s bound was 200 reads, written down as "at most 20 s" | A wall deadline; and F-HARNESS-175, found on the way: its closed-dialog branch asked for a `confirmKind` no real guide reads |
 | L2-9 | J732 | The probe host's `logoReply` literal was called the helper's reply "byte for byte" and nothing held it; what the I8 counting model and the guide stand-in cannot see was unsaid | A node row runs the real verb over the cache the literal's comment describes and compares; both comments say their limits |
-| L2-7 | J733 | Three of the branch's commits (1705d68a, 032ef845, a0f32efb) are red on tests/test_harness_shell_model.py | The history stays; the lead names them in the merge commit, and merges with a merge commit |
+| L2-7 | J733 | Three of the branch's commits (1705d68a, 032ef845, a0f32efb) are red on tests/test_harness_shell_model.py | The history stays; the lead names them in the merge commit, and merges with a merge commit. The settle's own red commits are named with them: 37447b93 and 788f774a, red on the caged scenario's B12 (J736, below), and 133c9145 to 8a804b6e, red on one test of tests/test_harness_shader_seed.py (under the mutants, below) |
 | the reviewer's unchecked FileView case | J734 | After a folder change under the open dialog the ask is made only when a channel list loads or fails to load, so a list that never reports left the dialog counting with no bound | The bound is armed at the folder change: a wanted consent is never pending without a running bound |
 | seen in passing by L1 | J734 | The survey counts host spellings | Filed as D-LOGO-35, open, pre-existing; observed with both mirrors (below) |
 | found by this lane's own first run for J731 | J736 | The lane's first code for J725 answered `failed` inside the guide's own ask, and the guide closed the dialog from the change handler that found it: inside the update of its `mode` binding, where Qt drops the change. The dialog stayed up reading as counting. The node rows read it as closed, because the guide stand-in read its bindings live (F-HARNESS-176) | The close is made in a turn of its own (a zero-interval Timer in Guide.qml); the stand-in holds its bindings and refuses a nested update as Qt does; key-scenario's B12 counts the engine's warning (below) |
@@ -54765,17 +54765,39 @@ is armed at three sites, each behind `logoConsentWanted`, and the one
 place that flag falls stops it), so its mutant survives as an equivalent.
 
 `consent_wait` (F-HARNESS-175, J732), driven by scripts/qa-lib-test.sh over
-a stubbed `ipc`, five states: the settled function reads `rc:0 reads:3`,
-`rc:0 reads:1`, `rc:0 reads:1`, `rc:1 reads:3 gave-up`, `rc:1 reads:3
-gave-up`; cd975c42's reads `rc:0 reads:3`, `rc:1 reads:200 gave-up`, `rc:0
-reads:1`, `rc:1 reads:200 gave-up`, `rc:1 reads:200 gave-up`, in 43.6 s of
-real time against 0.9 (`consent-wait-red-on-cd975c42.txt`).
+a stubbed `ipc`, five states. Three return and are run with no real wait;
+the two that give up are asked for a bound of one second with a real half
+second between reads, and their read count is printed as `by-time` when
+it is four or fewer. The settled function reads `rc:0 reads:3`, `rc:0
+reads:1`, `rc:0 reads:1`, `rc:1 reads:by-time gave-up`, `rc:1
+reads:by-time gave-up`, in 2.2 s; cd975c42's reads `rc:0 reads:3`, `rc:1
+reads:200 gave-up`, `rc:0 reads:1`, `rc:1 reads:10 gave-up`, `rc:1
+reads:10 gave-up`, in 26.5 s; and the settled function with its bound made
+six times too long reads 10 and 11 at the two give-ups
+(`consent-wait-red-on-cd975c42.txt`).
 scripts/qa-lib-test.sh whole: 926 passed, 0 failed.
+
+That is the check's second form, and the first was this lane's mistake.
+The first moved bash's own clock from its stubbed `sleep` by assigning it,
+so that no real time passed (it read `rc:1 reads:3 gave-up` at a 20 s
+bound, and cd975c42's `reads:200`). tests/test_harness_shader_seed.py
+refuses, in every script under scripts/, an assignment to a name bash
+owns, and the lane had run that module at no commit: its per-commit list
+was the tests of the files it touched and tests/test_harness_shell_model.py.
+The lane's first whole gate run, on 8a804b6e, was red on that one test and
+on nothing else (`gate-g122-red-8a804b6e.txt`: 3,700 python tests, 1
+failure; node 4,753 checks, the QML spec 124 and the harness predicates
+926 all passing). So the lane's five commits from 133c9145 to 8a804b6e are
+red on that test, and are named to the lead for the merge commit beside
+J733's three. The scenario's own `consent_wait` reads the clock and never
+sets it, and is unchanged since 761e8f49.
 
 ### The evidence, taken again and kept (J731)
 
 All four runs are of 761e8f49, the settle's code commit after J736;
-the commits after it change records and floors only. (The same four were
+the commits after it change records, one floor and the form of one check
+in scripts/qa-lib-test.sh (above), which none of the four runs executes.
+(The same four were
 first run on 37447b93: its live run is the red one above, and its run
 without the wait is kept as `key-nowait-37447b93.out`.) Each ran at nice
 10 under the heavy lock, one at a time, with DISPLAY, WAYLAND_DISPLAY,
