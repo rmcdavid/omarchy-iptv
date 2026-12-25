@@ -2116,10 +2116,14 @@ class LinearTest(unittest.TestCase):
             small, large = self.best(shape(8000)), self.best(shape(32000))
             self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
 
+    # Both sizes are past the line's fold budget (D-PERF-20), which refuses
+    # such a line at its first slice and so would time the refusal, not the
+    # token search; the budget is lifted here so the search is what is timed.
     def test_parse_attrs_is_linear_when_tabs_separate_the_values(self):
-        for shape in self.LONG_SHAPES:
-            small, large = self.best(shape(100000)), self.best(shape(400000))
-            self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
+        with mock.patch.object(helper, "ATTR_FOLD_BUDGET", 1 << 40):
+            for shape in self.LONG_SHAPES:
+                small, large = self.best(shape(100000)), self.best(shape(400000))
+                self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
 
 
 if __name__ == "__main__":
