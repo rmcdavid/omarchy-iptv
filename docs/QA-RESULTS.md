@@ -55708,3 +55708,167 @@ rerun; D-LOGO-34 and D-LOGO-35 were not measured again; and one
 A-to-B-to-A switch sequence ended on the safe side (the exit unread, a
 rerun scheduled) without the verifier working out why.
 
+
+## The pre-cut review of the unreleased range (2026-12-25)
+
+The lead's pre-cut review read 0.22.1 (`main` bd048cd9) to dev 3de17811 as
+one change, through four lenses (upgrade, helper, model, shell), a verify
+of every finding with the gaps the lenses left, and an audit of the
+right-to-left host rule; a settle lane carried out the lead's calls J840
+to J849 (decisions log, 2026-12-25). No lens found a P1, P2 or P3. Every
+lens ran from `git archive` copies with decoy folders, no network and no
+lookup; the crash journal read 7 before and after each.
+
+### What each lens ran
+
+- **Upgrade.** 3,245 saved-source records through both builds' state
+  readers and writers, model and helper (0.22.1: usable 2,528, repair 549,
+  dropped 168; this tree: 2,329, 758, 158; usable -> repair 199, dropped ->
+  repair 10, usable -> dropped 0, repair -> dropped 0; the two mirrors agree
+  on all 3,245 in both builds). A whole 0.22.1 state of 37 sources loaded
+  and saved by this tree: 0 sources lost, 0 source fields changed; 104,750
+  saved ids (0.22.1 deletes 31, this tree 1,208, the new 1,177 all fold
+  spellings of `:` then `@`). Channel ids across generated corpora: 0
+  ordinary (common or seen tier) channels change id (weighted mix: 0 of
+  8,493 common and 0 of 9,801 seen; every change the fold-shaped tvg-id).
+  17,688 ordinary texts through the redactors: 13 differences, all names
+  with a fold shape. Caches built by 0.22.1's verbs read by this tree's and
+  back again, round trip equal in the fields compared.
+- **Helper.** `git diff 87ffe883 3de17811 -- bin` (2,789 added and 198
+  removed lines). Ordinary input: 6,000 texts, 3,000 addresses and 3,000
+  labels, 0 differences; 400 playlists of 4,111 channels, the only
+  differences the 99 channels D-SINK-127 refuses. 20,000 texts with a
+  credential in every spelling the fold decodes: 0 printed the password.
+  30,000 texts against the precheck supersets: 0 violations. 16 stream
+  buffer edges, as documented.
+- **Model.** About 230,000 generated inputs through 20 model and helper
+  pairs: no mirror disagreement the range introduced (the three below
+  predate it); 26,136 decoded spellings refused and printing no credential.
+- **Shell.** The service's logo survey slot, the guide's consent dialog,
+  the repair head and the migration notices, driven in node over the
+  service harness: survey fuzz 4,000 + 1,000 seeds x 50 steps, guide and
+  service pair fuzz 4,000 seeds x 60, save fuzz 11,751 + 11,957 + 12,158
+  disk checks, migration fuzz 1,000 seeds x 25 in two host modes: 0
+  failures; each driver red on a one-decision mutant.
+- **Right-to-left audit.** 139,332 generated names over 37 right-to-left
+  script groups, five answers each (this tree's model and helper, 0.22.1's
+  two, the codec): the two mirrors agree on every verdict and reason.
+- **Verify.** Every finding re-run on its own inputs; 0.22.1's model in the
+  mirror drivers (only-new disagreements 0); a source repaired in place and
+  a held migration round-tripped between the builds (0 fields changed in 3
+  x 2 crossings, no erasure in 8).
+
+### Findings, verdicts and what was done
+
+- **RTL-1 / PC-UPGRADE-2 (P4).** The `idna` sentence, "... or mixes
+  right-to-left and left-to-right letters", was true of 3,096 of the 15,400
+  generated names the rule refuses (12,160 mix nothing) and named no
+  remedy, though the xn-- form of every one is accepted (15,400 of 15,400).
+  Fixed (J840): the reason is split in both mirrors, the same set name for
+  name, `idna` for an empty part, a part too long as written or as its
+  xn-- form and a part not ASCII that begins `xn--`, `idna_bidi` for the
+  codec's bidi check with the sentence ending "type that part in its xn--
+  form". Red first: the 20 new host-grammar rows and the 3 re-reasoned
+  ones, counted over the 29 rows whose reason is either or whose note
+  names J840, read 11 wrong of 29 in each mirror on 3de17811 (every bidi row answered `idna`) and 0 wrong in either mirror on
+  the settle's tree. Mutants, one decision each, run over test_host_grammar's
+  IdnaMirrorTest, VectorTest, TablesTest and IdnFetchTest (22 tests, 0
+  failures on the tree): the helper's split sent all to `idna`, 5
+  failures; all to `idna_bidi`, 5; the model's sent all to `idna`, 1 (the
+  mirror comparison) and in the node suite 2 of 4,755 (the host-grammar
+  vector row and the J840 row); all to `idna_bidi`, 1 and the same 2. (Each
+  node mutant run read 2 more, the D-REL-16 build rows, which read the
+  copy's missing git checkout, not the mutation; the tree reads 4,755 and
+  0.) Counted over the 29 rows: helper wrong 11 and 9, model
+  wrong 11 and 9. Over the audit's
+  139,332 names: 0 verdicts moved in either mirror against 3de17811; the
+  15,400 `idna` refusals are now 15,272 `idna_bidi` and 128 `idna` (the
+  audit predicted 15,256 and 144 by its own classifier; 16 of its 144
+  xn-- names, those of the Arabic, Hebrew, Syriac and Thaana groups, hold a
+  letter of table D.1 beside the `x` and `n`, which the codec's bidi check
+  refuses before its xn-- check); 0 reason disagreements; each `idna_bidi` exactly where
+  the codec's own error is its bidi requirement. The README's paragraph
+  says the two in two sentences.
+- **RTL-2 / PC-VERIFY-2 (P4, record).** D-SINK-145's row said the
+  CONTEXTO code points are "accepted in any label"; 23 of the 25 are
+  refused at the start or end of a label holding a Hebrew or Arabic letter
+  and U+05F3 and U+05F4 in a label holding a Latin letter. Corrected
+  (J841), with CLAUDE.md's one sentence; the row stays open.
+- **RTL-3 (P4, record).** "Right-to-left letter" meant stringprep's table
+  D.1; corrected in ARCHITECTURE-SOURCES, D-SRC-99's row and the model's
+  comment (J842).
+- **RTL-4 (P4, design).** The rule is IDNA2003's: it refuses 9,064
+  generated names RFC 5893 allows and accepts 20,448 it forbids, deciding
+  nothing about where a fetch goes. Filed open as D-SRC-102 (J843).
+- **PC-UPGRADE-1 (P4).** A channel that shared its tvg-id or name with an
+  entry this tree skips (D-SINK-127) or reads differently (D-SINK-149)
+  takes another id. Recorded (J844): the README's id paragraph and both
+  rows. Observed again on the settle's tree: two entries with tvg-id
+  `ard.de`, the first asking for `fifo_size=2000000`, leave `t:ard.de`
+  where `fifo_size=1000000` gives two `n:` ids; two named `ZDF` leave
+  `n:9b8d9377` where both kept are `u:` ids.
+- **PC-HELPER-2 (nit).** D-EPG-19's "a stored address is its own validated
+  target" is false for 7 of the verify's 17 stored texts (capitals, a
+  default port, `file://`, `~/`, a host with no path): such a window takes
+  a new key once and is refetched over the old file; no file is orphaned
+  (the verify refuted the review's concern). The row corrected (J845); the
+  same sentence in bin/helper/04-epg.py's docstring is not changed by this
+  settle (J851).
+- **PC-MODEL-1 (P4, predates the range).** Node's Unicode 17.0 and
+  Python's 16.0.0 differ in NFKC and NFKD as well as in lower-casing (9
+  differences over 36,667 addresses and 22,000 labels, the same on 0.22.1's
+  model). D-SRC-12's row gains the half (J846).
+- **PC-MODEL-2 (P4, predates the range; recorded here only, J846).**
+  `hostClass` and `host_class` trim differently (U+0085, U+FEFF) and read a
+  bracketed IPv4 literal differently: 3 hosts, the same on 0.22.1's model.
+  Every caller hands them a host the validators already refused in these
+  shapes, so no decision differs.
+- **PC-MODEL-3 (P4, ordering).** `hostIdnaRefused` disagrees with the codec
+  on 518 of 20,000 IDN hosts, every one a host `hostNameRefused` already
+  refuses. A comment at `hostIdnaRefusal` now says it is right only behind
+  those checks (J846).
+- **PC-UPGRADE-4 (nit).** A derived label's number can change when a
+  neighbour is kept for repair (3 of 3,245 records: "list.m3u 5" ->
+  "list.m3u 4"); a typed label never changes and nothing saved is lost.
+  Accepted (J847). The verify left it read only; not run again here.
+- **PC-UPGRADE-3 and PC-VERIFY-1 (nits, release notes).** Below (J848).
+- **PC-HELPER-1 (P4) and PC-SHELL-1 (P4).** Not this settle's (J849): the
+  first, one long attribute line of hot text refusing a playlist as
+  `too_large` where 0.22.1 loaded it, goes to the attribute cutter's
+  follow-up build; the second, a stale survey count in the stretch
+  D-HOST-26 names, to a measurement of the exit window.
+
+### What no lens ran
+
+No qml, no Qt engine run, no nested cage, no key scenario and no a11y
+probe: the Guide.qml form's submit functions were read, not driven, and
+the right-to-left sentences were checked in node and in the helper only.
+The settle ran the python modules with Qt's qml probes skipped (they start
+qml without gdb); the gate runs them. No player, relay or network fetch;
+no lookup of any name. The xn-- forms are "accepted" by both validators
+and "fetched" by inference from the codec writing an ASCII name as itself.
+
+### The changelog draft's corrections, owed at the cut (J848)
+
+The draft lives outside the repository (against dev 8fba877d); the cut
+must carry these:
+
+1. "827 of 20,000" (D-SINK-149's line) is measured against a3f79424, the
+   tree just before that round, not 0.22.1: against 0.22.1 the same corpus
+   moves 1,909 lines and 1,510 ids, the other 1,163 lines all D-SINK-151's
+   documented tvg-id. Name the baseline (PC-VERIFY-1).
+2. The two rounds merged after the draft have no line: the attribute-cutter
+   round (D-SINK-154, D-SINK-157) and the logo consent's count (D-LOGO-28)
+   (PC-UPGRADE-3).
+3. Emoji hosts and an Arabic tatweel host, which 0.22.1 fetched, are kept
+   for repair by D-SINK-136's letter class; the line should say so of
+   these, and that they are not registrable IDNA2008 names (two of the
+   three shapes) or historic.
+4. C3's sentence about the codec's refusal takes J840's two sentences: the
+   empty, too long and xn-- parts, then a part in Hebrew, Arabic, Syriac or
+   Thaana letters that does not start and end with such a letter or holds a
+   left-to-right letter, typed in its xn-- form; none of these could be
+   fetched by 0.22.1 either.
+5. C5 and C7 take J844's clause: a channel that shared its tvg-id or its
+   name with an entry now skipped or read differently takes another id
+   too.
