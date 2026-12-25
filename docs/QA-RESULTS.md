@@ -55791,6 +55791,17 @@ controlProc). :26476 wraps the live descriptor and keeps the facts. The
 notification runs' fakes (tests/service-harness.js:343-367) set
 `_running` themselves. F-HARNESS-183's row names them as its residual.
 
+**A no-start whose fall is handled after the bound (D-HOST-28, J903, the
+review's SLR-1; OBSERVED in node, READ in the code).** Both no-start
+paths read the Process's `running` at the watchdog's bound. Held behind
+the timer by the review's driver `latefall.js`, the fall of a helper that
+never started is handled after the bound, so the watchdog signals 15 to
+nothing and no exit comes: on the round's tree the probe slot stays taken
+(the next switch busy; 3de17811 freed it, its guards read `probing`) and
+on both trees `state private` stays pending with nothing written. Filed
+open, not fixed: the fix the review proposed has the mirror order
+(a start notice held behind the timer) and waits for a measurement.
+
 **J889's sweep.** No slot stream handler or inline `onExited` in
 Service.qml or its code-behinds names `running`, starts a helper or writes
 a root property: 12 handlers read, none refused; red (1 failure, the line

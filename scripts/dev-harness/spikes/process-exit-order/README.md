@@ -45,8 +45,9 @@ are stale.
   under prlimit): inside the assignment, or from the event loop a turn
   later as an exec failure is (fact 4). The no-start paths of the
   state-private and probe watchdogs (D-STATE-18, D-SRC-103) read the
-  Process at their bound, so they hold either way; a slot that reads
-  `running` in the assignment's own turn would not.
+  Process at their bound, so they hold either way while the fall is
+  handled before the bound; one handled after it is D-HOST-28. A slot
+  that reads `running` in the assignment's own turn would not hold.
 - `running = false` on a running slot, a kept start after a no-start, a
   helper that ignores SIGTERM, and the production shell (drawn, not under
   ptrace).
