@@ -126,7 +126,9 @@ function makeIds(h) {
     // h.logoSurveyExit(code, text) delivers that exit through
     // root.handleLogoSurveyExit with the helper's own reply text. A run that
     // never started is h.logoSurveyEnds() with no exit after it. h.elapse
-    // drives the slot's two Timers from their own blocks.
+    // drives the slot's two Timers from their own blocks, and
+    // h.logoSurveyStderr(text) hands the slot's stderr collector what the
+    // helper wrote there, through its own onStreamFinished line (J732).
     logoSurveyProc: proc("logoSurveyProc"),
     logoSurveyStdout: { text: "" },
     logoSurveyWatchdog: timer("logoSurveyWatchdog"),
@@ -1665,6 +1667,22 @@ function bootService(svc, Model, o) {
     if (text !== undefined) ids.logoSurveyStdout.text = String(text)
     onLogoSurveyExited(code, 0)
     h.runLater()
+  }
+  // J732: the slot's stderr collector, from its own onStreamFinished line --
+  // the one handler between the slot's id and its Connections block (the
+  // stdout collector has none). `text` is what the helper wrote to stderr,
+  // whole, as the collector holds it when the stream ends; what reaches the
+  // journal is the handler's decision. A tree without the slot, or whose
+  // slot has no such line, logs nothing here and answers false.
+  const surveySlotAt = serviceText.indexOf("id: logoSurveyProc")
+  const surveySlot = surveySlotAt === -1 || surveyAt === -1 || surveyAt < surveySlotAt ? "" : serviceText.slice(surveySlotAt, surveyAt)
+  const surveyStderrText = (surveySlot.match(/^\s*onStreamFinished: (.*)$/m) || [])[1] || ""
+  const onLogoSurveyStderr = compile("text", surveyStderrText, "onLogoSurveyStderr")
+  h.logoSurveyStderr = (text) => {
+    if (surveyStderrText === "") return false
+    onLogoSurveyStderr(String(text))
+    h.runLater()
+    return true
   }
   // The start-up init's exit, with the double's reply and side effects.
   h.helperInit = (code, empty) => {

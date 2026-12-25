@@ -330,10 +330,22 @@ Item {
   // stdout is collected to its end reads `running` false before its exit
   // handler has run, and an ask made between the two would start a second
   // run and then read the first run's exit as its answer. Set where the
-  // helper is started (startLogoSurvey), cleared only at the top of the exit
-  // handler (handleLogoSurveyExit) and where the bound gives up
-  // (logoSurveyGaveUp).
+  // helper is started (startLogoSurvey) and cleared at the top of the exit
+  // handler (handleLogoSurveyExit). The bound's give-up (logoSurveyGaveUp)
+  // clears it only when the Process already reads as not running: a command
+  // that could not start sends no exit at all (measured, the
+  // process-exit-order spike), so nothing else would ever free the slot.
+  // That reading cannot tell such a run from one inside the stretch above,
+  // so a bound that passes exactly there frees the slot one exit early: the
+  // residual D-HOST-26's row states (J726).
   property bool logoSurveyInFlight: false
+  // The bound gave up on a helper that was still running (J726): its exit
+  // is owed. Until it arrives the slot stays taken -- logoSurveyInFlight
+  // stays set, so an ask made meanwhile waits for it and starts no second
+  // helper -- and when it arrives it is read as nothing, whatever it
+  // printed. A helper that ignores SIGTERM therefore keeps the slot taken
+  // until the shell restarts, and every later ask ends at its own bound.
+  property bool logoSurveyExitOwed: false
   // An ask arrived while a survey was in flight: that survey's exit starts
   // the one wanted now, and what it printed is not read.
   property bool logoSurveyAgain: false
@@ -341,7 +353,7 @@ Item {
   function startLogoSurvey(waited) { return ServiceSources.startLogoSurvey(waited) }
   function cancelLogoSurvey() { return ServiceSources.cancelLogoSurvey() }
   function handleLogoSurveyExit(exitCode, text) { return ServiceSources.handleLogoSurveyExit(exitCode, text) }
-  function logoSurveyGaveUp() { return ServiceSources.logoSurveyGaveUp() }
+  function logoSurveyGaveUp(signalled) { return ServiceSources.logoSurveyGaveUp(signalled) }
   function confirmLogoConsent() { return ServiceSources.confirmLogoConsent() }
   // D-SINK-19: "there is an active source", not "the bar entry holds a URL".
   // The entry holds no URL at all after this change, so the old test would
@@ -3096,8 +3108,18 @@ Item {
     if (root.activeCacheDir === "") root.finishSwitch()
     // D-LOGO-28: with no directory no channel list loads or fails to load,
     // so an open consent dialog is answered here; with one, applyChannels
-    // asks when the list lands or cannot be read.
-    if (root.activeCacheDir === "" && root.logoConsentWanted) root.startLogoSurvey()
+    // asks when the list lands or cannot be read. Until it does the dialog
+    // is counting for the new directory, and it is counting under the
+    // bound (J734): a list that neither loads nor fails to load ends the
+    // ask as `failed` after 30 s. A wanted consent is never pending without
+    // a running bound.
+    if (root.logoConsentWanted) {
+      if (root.activeCacheDir === "") root.startLogoSurvey()
+      else {
+        root.logoConsent = Model.logoConsentPending(root.activeCacheDir)
+        logoSurveyWatchdog.restart()
+      }
+    }
     // D-LOGO-20 (R32f): a source became active -- a switch, or the first
     // source added -- so the folders of the sources left behind are aged
     // now, not at the next start. `pruned` is set by the start-up prune
@@ -4275,13 +4297,15 @@ Item {
     // startLogoSurvey for each: a helper still running is sent SIGTERM, and
     // the dialog is answered "failed" at once, in the same turn, without
     // waiting for an exit whose only reading would be that
-    // (logoSurveyGaveUp). The exit that follows is left unread.
+    // (logoSurveyGaveUp, which is told whether one was signalled: that
+    // helper's exit is owed, and is left unread when it comes).
     id: logoSurveyWatchdog
     interval: Model.LOGO_SURVEY_WATCHDOG_MS
     repeat: false
     onTriggered: {
-      if (logoSurveyProc.running) logoSurveyProc.signal(15)
-      root.logoSurveyGaveUp()
+      var running = logoSurveyProc.running
+      if (running) logoSurveyProc.signal(15)
+      root.logoSurveyGaveUp(running)
     }
   }
   Timer {

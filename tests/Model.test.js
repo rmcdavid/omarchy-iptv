@@ -37492,8 +37492,13 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
 // Red first: on df8864be (the tree before the change) every check of this
 // block is red, and each decision is shown by a one-decision mutant; both
 // are in docs/QA-RESULTS.md, "D-LOGO-28: the consent count off the main
-// thread (2026-12-24)". IPTV_MODEL, IPTV_SERVICE_QML, IPTV_GUIDE_QML and
-// IPTV_HELPER point the block at another tree's file.
+// thread (2026-12-24)". The rows the review's settle added (J725 to J734:
+// the ground an ask stands on, the owed exit, the bound at a switch, the
+// refused write, the byte count, the stderr line, the probe host's reply)
+// are red on cd975c42, the build's head, or under their own mutants: "The
+// review of D-LOGO-28, settled (2026-12-24)" there. IPTV_MODEL,
+// IPTV_SERVICE_QML, IPTV_GUIDE_QML and IPTV_HELPER point the block at
+// another tree's file.
 ;(function () {
   const fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process")
   const H = require("./service-harness.js")
@@ -37589,6 +37594,30 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [pad(65536).length, brief(read(pad(65536), 0)), over, parsed, wide.length < 65536, Buffer.byteLength(wide) > 65536, brief(read(wide, 0)),
             brief(read(line(good({ note: String.fromCharCode(0x20ac).repeat(100) })), 0))]
   }, [65536, "ready", "failed:unreadable", [], true, true, "failed:unreadable", "ready"])
+  // J729 (the review's L2-3 d): the row above walks three-byte characters
+  // alone. The count has a branch for a two-byte character and one for each
+  // half of a surrogate pair, and each is held here on both sides of the
+  // bound, by replies one byte apart: an undercount in either branch reads
+  // a reply that is over the bound. (Half of a pair alone is not a case: the
+  // collector's text is decoded from UTF-8, which writes no lone half.)
+  checkCall("D-LOGO-28 (J701, J729): the reply's bytes are counted as UTF-8 in every width -- a reply of two-byte characters, and one of astral characters (four bytes, two units each), is read at exactly 65,536 bytes and `failed` at 65,537, where its units alone are far under the bound", () => {
+    const fit = (ch, bytes) => {
+      // A valid survey whose `note` is `ch` repeated, padded with spaces
+      // before the closing line break to exactly `bytes` bytes.
+      const width = Buffer.byteLength(ch)
+      const empty = Buffer.byteLength(line(good({ note: "" })))
+      const n = Math.floor((bytes - empty - 8) / width)
+      const body = line(good({ note: ch.repeat(n) }))
+      const text = body.slice(0, -1) + " ".repeat(bytes - Buffer.byteLength(body)) + "\n"
+      return text
+    }
+    const two = String.fromCharCode(0xe9), astral = String.fromCodePoint(0x1f4fa), three = String.fromCharCode(0x20ac)
+    const side = ch => {
+      const at = fit(ch, 65536), over = fit(ch, 65537)
+      return [Buffer.byteLength(at), Buffer.byteLength(over), at.length < 65536 && at.length * 3 > 65536, over.length < 65536, brief(read(at, 0)), brief(read(over, 0))]
+    }
+    return [side(two), side(astral), side(three)]
+  }, [[65536, 65537, true, true, "ready", "failed:unreadable"], [65536, 65537, true, true, "ready", "failed:unreadable"], [65536, 65537, true, true, "ready", "failed:unreadable"]])
   checkCall("D-LOGO-28: what the dialog says -- only a ready answer for the current directory borrows the survey's sentences; none, pending, failed, no answer at all and an answer for another directory are the counting line, which names nothing", () => {
     const ready = read(line(good()), 0)
     const others = [null, undefined, {}, "ready", M.logoConsentNone(), M.logoConsentPending(DIR), M.logoConsentFailed(DIR, "timeout"), M.logoConsentFailed(DIR, "no_cache"),
@@ -37617,6 +37646,50 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     const c = M.logoConsentEmpty("")
     return [brief(c), c.dir, M.logoConsentReady(c, ""), M.logoConsentReady(c, DIR), M.logoConsentMessage(c, "") === M.confirmLogosMessage(M.logoSurvey([])), M.logoConsentMessage(c, "").split("\n")[0]]
   }, ["ready", "", true, false, true, "No channel in this playlist offers a logo."])
+  // J725 (the review's L1-1). The cache directory is "" in four different
+  // states, and only one of them is "no source at all". The state texts are
+  // the ones the service rows below boot from.
+  const NOT_READY = "Not ready yet" + DOT + "try again in a moment"
+  const groundRec = url => ({ key: M.sourceKey(M.normalizeSourceUrl(url, { origin: "cli" })), url, epgUrl: "", kind: "http", label: url.split("/")[2], labelCustom: false, origin: "cli", addedAt: 10, lastUsed: 20, fetchedAt: 30, channelCount: 9, groupCount: 2 })
+  // A saved source a validator refuses (D-SINK-129's shape): kept for repair.
+  const REPAIR_KEY = "abcdef12"
+  const repairRec = { key: REPAIR_KEY, url: "http://239.255.0.2./list.m3u", epgUrl: "", kind: "http", label: "x", labelCustom: false, origin: "cli", addedAt: 10, lastUsed: 20, fetchedAt: 30, channelCount: 9, groupCount: 2 }
+  const groundText = (sources, activeKey, layout) => JSON.stringify({ version: 2, cacheLayout: layout === undefined ? 2 : layout, favorites: [], recents: [], sources, activeKey, entryMigrated: true }) + "\n"
+  checkCall("D-LOGO-28 (J725): the ground an ask stands on -- `source` only with the state loaded, the cache layout ready and a usable source active; `none` only there with no source selected at all; `repair` where the stored pointer names a source kept for repair; and `not_ready` whenever the state has not loaded or the layout is not ready, whatever the state holds", () => {
+    const usable = groundRec("http://a.example.test/list.m3u")
+    const active = M.parseState(groundText([usable], usable.key))
+    const nobody = M.parseState(groundText([usable], ""))
+    const dangling = M.parseState(groundText([usable], "0badc0de"))
+    const repair = M.parseState(groundText([repairRec, usable], REPAIR_KEY))
+    const keptAside = M.parseState(groundText([repairRec, usable], usable.key))
+    const g = (loaded, ready, st) => M.logoConsentGround(loaded, ready, st)
+    return [[M.activeKeyOf(active) !== "", M.activeRepairKey(repair), M.activeKeyOf(repair), M.activeRepairKey(keptAside)],
+            [g(true, true, active), g(true, true, keptAside), g(true, true, nobody), g(true, true, dangling), g(true, true, M.emptyState()), g(true, true, null), g(true, true, undefined), g(true, true, repair)],
+            [g(false, false, active), g(false, true, active), g(true, false, active), g(false, true, nobody), g(true, false, nobody), g(true, false, repair), g(false, true, repair),
+             g(undefined, undefined, active), g("true", true, active), g(true, "true", active), g(1, 1, active), g(null, true, nobody)]]
+  }, [[true, REPAIR_KEY, "", ""],
+      ["source", "source", "none", "none", "none", "none", "none", "repair"],
+      ["not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready", "not_ready"]])
+  checkCall("D-LOGO-28 (J725): what is answered where no helper is asked -- the empty survey only for `none` with no directory; `repair` is the failure a source with no channel list has; and `not_ready`, a ground nobody knows, `source` itself and `none` beside a directory are `failed` as not ready, never \"nobody\"", () => {
+    const u = (ground, dir) => brief(M.logoConsentUnasked(ground, dir)) + "@" + JSON.stringify(M.logoConsentUnasked(ground, dir).dir)
+    return [u("none", ""), u("none", undefined), u("repair", ""), u("repair", DIR), u("not_ready", ""), u("not_ready", DIR), u("none", DIR), u("source", ""), u("source", DIR),
+            u(undefined, ""), u("", ""), u("ready", ""), u(null, DIR), M.LOGO_CONSENT_CODES]
+  }, ["ready@\"\"", "ready@\"\"", "failed:no_cache@\"\"", "failed:no_cache@" + JSON.stringify(DIR), "failed:not_ready@\"\"", "failed:not_ready@" + JSON.stringify(DIR), "failed:not_ready@" + JSON.stringify(DIR),
+      "failed:not_ready@\"\"", "failed:not_ready@" + JSON.stringify(DIR), "failed:not_ready@\"\"", "failed:not_ready@\"\"", "failed:not_ready@\"\"", "failed:not_ready@" + JSON.stringify(DIR),
+      ["unreadable", "no_cache", "helper_damaged", "timeout", "not_ready"]])
+  checkCall("D-LOGO-28 (J725): which Turn on is taken -- on `source`, a count that is ready for the directory that is current, and never with no directory; on `none`, the empty survey with no directory; on `repair`, `not_ready` and any ground nobody knows, nothing, whatever the consent object holds", () => {
+    const count = read(line(good()), 0), empty = M.logoConsentEmpty("")
+    const c = (ground, consent, dir) => M.logoConsentConfirmable(ground, consent, dir)
+    return [[c("source", count, DIR), c("none", empty, ""), c("none", empty, undefined)],
+            [c("source", count, OTHER), c("source", count, ""), c("source", empty, ""), c("source", empty, DIR), c("source", M.logoConsentPending(DIR), DIR), c("source", M.logoConsentFailed(DIR, "timeout"), DIR), c("source", null, DIR),
+             c("none", count, DIR), c("none", empty, DIR), c("none", M.logoConsentPending(""), ""), c("none", null, ""),
+             c("repair", empty, ""), c("repair", count, DIR), c("not_ready", empty, ""), c("not_ready", count, DIR), c(undefined, empty, ""), c("", count, DIR), c("ready", empty, ""), c(true, count, DIR)]]
+  }, [[true, true, true], [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]])
+  checkCall("D-LOGO-28 (J725, J735): the sentence a `not_ready` failure closes the dialog with is the guide's own for a plugin that is not ready -- and in the no-write mode, whose start is a state that never loads, it is that mode's refusal, as J704 has it for a list that could not be counted", () => {
+    const f = M.logoConsentFailed("", "not_ready")
+    return [brief(f), M.logoConsentFailure(f, "", ""), M.logoConsentFailure(f, "", "") === M.sourceErrorMessage("not_ready"), M.logoConsentFailure(f, "", "unparsed"), M.logoConsentFailure(f, "", undefined),
+            M.logoConsentFailure(f, DIR, ""), M.logoConsentFailure(M.logoConsentFailed(DIR, "not_ready"), DIR, ""), M.logoConsentMessage(f, "") === COUNTING, M.logoConsentReady(f, "")]
+  }, ["failed:not_ready", NOT_READY, true, NO_WRITE, NOT_READY, "", NOT_READY, true, false])
 
   // ---- the REAL verb's stdout, handed to the model's reading (J712) ----
   //
@@ -37652,6 +37725,21 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     })
     return [cases.length >= 24, wrong, hosts >= 10]
   }, [true, [], true])
+  // J732 (the review's L2-9): the accessibility probe's host hands its fake
+  // service a reply it holds as a literal, said to be the verb's own stdout
+  // over a cache of four channels. Until the settle that was a copy joined
+  // by hand; here the verb is run over that cache and the two are compared.
+  checkCall("D-LOGO-28 (J732): the reply tests/a11y/host_guide.qml hands its fake service IS the helper's own `logos --top 1` stdout over the four-channel cache its comment describes, byte for byte -- two logos on cdn.test, one on img.test, one channel with none", () => {
+    const hostText = fs.readFileSync(path.join(__dirname, "a11y/host_guide.qml"), "utf8")
+    const open = "  readonly property string logoReply: '"
+    const lines = hostText.split("\n").filter(l => l.startsWith(open) && l.endsWith("'"))
+    const literal = lines.length === 1 ? lines[0].slice(open.length, -1) : null
+    const dir = cacheOf("a11yhost", [{ name: "One", logo: "https://cdn.test/one.png" }, { name: "Two", logo: "https://cdn.test/two.png" },
+                                     { name: "Three", logo: "https://img.test/three.png" }, { name: "Four" }])
+    const run = runSurvey(dir)
+    const said = M.logoConsentMessage(M.logoConsentFromReply(run.text, dir, run.code), dir)
+    return [lines.length, run.code, run.text === literal + "\n", literal !== null && !/[\\']/.test(literal), said.split("\n")[0]]
+  }, [1, 0, true, true, "Turning logos on will contact 2 hosts, the busiest being cdn.test (2 channels)."])
   checkCall("D-LOGO-28 (J712, J704): a folder with no channel list is the helper's `no_cache` at exit 1, which reads as `failed` with its own code -- never as a survey of zero", () => {
     const dir = cacheOf("nolist", null)
     const run = runSurvey(dir)
@@ -37703,7 +37791,7 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
   const view = h => {
     const p = h.ids.logoSurveyProc, c = h.root.logoConsent || {}
     return [brief(c), c.dir === "" ? "nodir" : c.dir === h.root.activeCacheDir ? "current" : "other",
-            (p.running ? "running" : "idle") + (h.root.logoSurveyInFlight ? "+flag" : "") + (h.root.logoSurveyAgain ? "+again" : ""),
+            (p.running ? "running" : "idle") + (h.root.logoSurveyInFlight ? "+flag" : "") + (h.root.logoSurveyExitOwed ? "+owed" : "") + (h.root.logoSurveyAgain ? "+again" : ""),
             (h.ids.logoSurveyWatchdog.running ? "bound" : "nobound") + (h.ids.logoSurveyRerun.running ? "+rerun" : ""),
             "term:" + p.signals.filter(s => s === 15).length + (p.signals.some(s => s !== 15) ? "+other" : "")].join(" ")
   }
@@ -37779,7 +37867,7 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [ended, inWindow, afterOld, second, view(h), topHost(h)]
   }, [true, ["pending current idle+flag+again bound term:0", 1], ["pending current idle bound+rerun term:0", false, null, 1],
       ["pending current running+flag bound term:0", 2], "ready current idle nobound term:0", "new.test"])
-  checkCall("D-LOGO-28 (J705): the bound -- nothing at 29,999 ms; at 30,000 the helper is sent SIGTERM and the answer is `failed` in that turn, without waiting for an exit; Turn on answers \"wait\"; and a whole reply at exit 0 that arrives after it is left unread", () => {
+  checkCall("D-LOGO-28 (J705, J726): the bound -- nothing at 29,999 ms; at 30,000 the helper is sent SIGTERM and the answer is `failed` in that turn, without waiting for an exit; the slot stays taken, that exit owed; Turn on answers \"wait\"; and a whole reply at exit 0 that arrives after it is left unread, with the dialog still open, and frees the slot", () => {
     const h = bootSvc()
     h.root.requestLogoSurvey()
     h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
@@ -37790,7 +37878,7 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     const late = view(h)
     h.elapse(1000)
     return [before, at, late, view(h), h.surveyRuns.length, h.root.showLogos, said(h)]
-  }, ["pending current running+flag bound term:0", ["failed:timeout current running nobound term:1", NO_COUNT, "wait"], "failed:timeout current idle nobound term:1",
+  }, ["pending current running+flag bound term:0", ["failed:timeout current running+flag+owed nobound term:1", NO_COUNT, "wait"], "failed:timeout current idle nobound term:1",
       "failed:timeout current idle nobound term:1", 1, false, ["omarchy-iptv: the logo survey gave no count (timeout, 30 s); logos stay off"]])
   checkCall("D-LOGO-28 (J705): the bound is per ASK -- an ask at 20 s re-arms all of it, and the survey it waited for, started after the stopped one exits, runs inside that ask's bound and does not arm another", () => {
     const h = bootSvc()
@@ -37815,8 +37903,8 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     k.logoSurveyExit(0, from("late.test"))
     k.elapse(1000)
     return [started, before, failed, gaveUp, view(k), k.surveyRuns.length]
-  }, [["pending current running+flag bound term:1", 2, 2], "pending current running+flag bound term:1", "failed:timeout current running nobound term:2",
-      "failed:timeout current running nobound term:2", "failed:timeout current idle nobound term:2", 1])
+  }, [["pending current running+flag bound term:1", 2, 2], "pending current running+flag bound term:1", "failed:timeout current running+flag+owed nobound term:2",
+      "failed:timeout current running+flag+owed nobound term:2", "failed:timeout current idle nobound term:2", 1])
   checkCall("D-LOGO-28: the bound passes while a waiting start is 50 ms away -- `failed`, and that start never happens", () => {
     const h = bootSvc()
     h.root.requestLogoSurvey()
@@ -37866,8 +37954,95 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     const started = [view(h), h.surveyRuns.length]
     h.logoSurveyExit(0, from("new.test"))
     return [closed, again, waiting, afterExit, started, view(h), topHost(h)]
-  }, ["none nodir running nobound term:2", false, ["pending current running+again bound term:3", 1], ["pending current idle bound+rerun term:3", false],
+  }, ["none nodir running+flag+owed nobound term:2", false, ["pending current running+flag+owed+again bound term:3", 1], ["pending current idle bound+rerun term:3", false],
       ["pending current running+flag bound term:3", 2], "ready current idle nobound term:3", "new.test"])
+  // J726 (the review's L1-2 and L2-2, its probes G1 and G2). The bound gave
+  // up on a helper that was running; the helper then ends, and the Process
+  // reads `running` false with that exit not yet delivered -- the stretch
+  // J709's flag is for. An ask made there used to start a second helper
+  // and then read the first run's exit as its answer.
+  checkCall("D-LOGO-28 (J726, G1): after the bound gave up on a running helper the slot stays taken until that helper's exit arrives -- an ask made once the Process reads not running, the exit still owed, starts NO second helper; the owed exit, a whole reply at exit 0, is read as nothing and starts the survey wanted now; Turn on is \"wait\" throughout", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    h.root.cancelLogoSurvey()
+    const closed = view(h)
+    const ended = h.logoSurveyEnds()
+    const again = h.root.requestLogoSurvey()
+    const inStretch = [view(h), h.surveyRuns.length, h.root.confirmLogoConsent()]
+    h.logoSurveyExit(0, from("old.test"))
+    const afterOwed = [view(h), ready(h), topHost(h), h.surveyRuns.length, h.root.confirmLogoConsent()]
+    h.elapse(50)
+    const started = [view(h), h.surveyRuns.length]
+    h.logoSurveyExit(0, from("new.test"))
+    return [closed, ended, again, inStretch, afterOwed, started, view(h), topHost(h), h.root.showLogos]
+  }, ["none nodir running+flag+owed nobound term:2", true, false, ["pending current idle+flag+owed+again bound term:2", 1, "wait"],
+      ["pending current idle bound+rerun term:2", false, null, 1, "wait"], ["pending current running+flag bound term:2", 2], "ready current idle nobound term:2", "new.test", false])
+  checkCall("D-LOGO-28 (J726, G2): the same with a source switch before the second ask -- the old source's count, arriving as the owed exit, is never shown or taken as the new source's; the survey that follows is started for the new folder", () => {
+    const h = bootSvc()
+    const dirA = h.root.activeCacheDir
+    h.root.requestLogoSurvey()
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    h.root.cancelLogoSurvey()
+    h.logoSurveyEnds()
+    const sw = h.root.switchSource(KB)
+    h.drain()
+    const dirB = h.root.activeCacheDir
+    h.root.requestLogoSurvey()
+    const asked = [view(h), h.surveyRuns.length]
+    h.logoSurveyExit(0, from("old.test"))
+    const afterOwed = [view(h), ready(h), topHost(h), h.root.confirmLogoConsent(), h.root.showLogos]
+    h.elapse(50)
+    const last = h.surveyRuns[h.surveyRuns.length - 1]
+    return [!!(sw && sw.ok), dirA !== dirB && dirB !== "", asked, afterOwed, h.surveyRuns.length, last[last.indexOf("--cache-dir") + 1] === dirB, view(h)]
+  }, [true, true, ["pending current idle+flag+owed+again bound term:2", 1], ["pending current idle bound+rerun term:2", false, null, "wait", false], 2, true,
+      "pending current running+flag bound term:2"])
+  checkCall("D-LOGO-28 (J726): an owed exit is read as nothing in every part -- with the answer still `failed` and a source switched to meanwhile it starts no survey of its own for the new folder, whose list has not landed: the ask stays pending under the bound the switch armed, and the list landing asks", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    h.root.switchSource(KB)
+    h.drain()
+    const switched = view(h)
+    h.logoSurveyExit(0, from("old.test"))
+    h.elapse(50)
+    const afterOwed = [view(h), h.surveyRuns.length, ready(h)]
+    land(h, 4)
+    return [switched, afterOwed, view(h), h.surveyRuns.length]
+  }, ["pending current running+flag+owed bound term:1", ["pending current idle bound term:1", 1, false], "pending current running+flag bound term:1", 2])
+  checkCall("D-LOGO-28 (J726): the owed mark does not outlive the slot it marks -- a second bound that finds the Process not running frees the slot and drops the mark, so the next survey's own reply is read", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    h.root.cancelLogoSurvey()
+    h.logoSurveyEnds()
+    h.root.requestLogoSurvey()
+    const waiting = view(h)
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    const freed = view(h)
+    h.root.cancelLogoSurvey()
+    const started = [h.root.requestLogoSurvey(), view(h), h.surveyRuns.length]
+    h.logoSurveyExit(0, from("new.test"))
+    return [waiting, freed, started, view(h), topHost(h)]
+  }, ["pending current idle+flag+owed+again bound term:2", "failed:timeout current idle nobound term:2", [true, "pending current running+flag bound term:2", 2], "ready current idle nobound term:2", "new.test"])
+  checkCall("D-LOGO-28 (J726): a helper that ignores SIGTERM keeps the slot taken -- every later ask waits for an exit that never comes, starts no second helper, is sent the signal again and ends at its own bound as `failed`; stated, not fixed", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    const first = view(h)
+    h.root.cancelLogoSurvey()
+    const second = [h.root.requestLogoSurvey(), view(h)]
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
+    const before = view(h)
+    h.elapse(1)
+    const secondEnd = [view(h), M.logoConsentFailure(h.root.logoConsent, h.root.activeCacheDir, "")]
+    h.root.cancelLogoSurvey()
+    const third = [h.root.requestLogoSurvey(), view(h)]
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    return [first, second, before, secondEnd, third, view(h), h.surveyRuns.length, h.root.showLogos]
+  }, ["failed:timeout current running+flag+owed nobound term:1", [false, "pending current running+flag+owed+again bound term:3"], "pending current running+flag+owed+again bound term:3",
+      ["failed:timeout current running+flag+owed nobound term:4", NO_COUNT], [false, "pending current running+flag+owed+again bound term:6"],
+      "failed:timeout current running+flag+owed nobound term:7", 1, false])
   checkCall("D-LOGO-28: the dialog closes while the helper runs -- SIGTERM, no answer kept -- and opens again before that exit: the old run's reply is unread and the new survey starts after it", () => {
     const h = bootSvc()
     h.root.requestLogoSurvey()
@@ -37926,26 +38101,169 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     const forB = last[last.indexOf("--cache-dir") + 1] === dirB
     h.logoSurveyExit(0, from("b-list.test"))
     return [!!(sw && sw.ok), dirA !== dirB && dirB !== "", mid, afterA, forB, h.surveyRuns.length, view(h), topHost(h), h.root.logoConsent.dir === dirB]
-  }, [true, true, ["pending other running+flag bound term:0", true, "wait"], ["pending current idle bound+rerun term:0", false, null], true, 2,
+  }, [true, true, ["pending current running+flag bound term:0", true, "wait"], ["pending current idle bound+rerun term:0", false, null], true, 2,
       "ready current idle nobound term:0", "b-list.test", true])
-  checkCall("D-LOGO-28 (J710, readyThenSwitched): a count that is ready for one source, then a switch, then Turn on -- \"wait\", and nothing is written: the count is another list's", () => {
+  checkCall("D-LOGO-28 (J710, J734, readyThenSwitched): a count that is ready for one source, then a switch, then Turn on -- \"wait\", and nothing is written: the count is another list's. The switch itself makes the answer `pending` for the new folder, under the bound; and with the old count put back in its place by hand the confirm still compares the folder, and takes nothing", () => {
     const h = bootSvc()
     h.root.requestLogoSurvey()
     h.logoSurveyExit(0, line(good()))
     const before = [view(h), ready(h)]
+    const counted = h.root.logoConsent
     const sw = h.root.switchSource(KB)
     h.drain()
     const writes = h.host.writes.length
-    const stands = [h.root.logoConsent.state, h.root.logoConsent.dir === h.root.activeCacheDir, ready(h), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING]
+    const stands = [view(h), ready(h), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING]
     const outcome = h.root.confirmLogoConsent()
+    h.root.logoConsent = counted
+    const forged = [h.root.logoConsent.state, h.root.logoConsent.dir === h.root.activeCacheDir, ready(h), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING, h.root.confirmLogoConsent()]
     h.drain()
-    return [before, !!(sw && sw.ok), stands, outcome, h.root.showLogos, h.host.writes.length - writes]
-  }, [["ready current idle nobound term:0", true], true, ["ready", false, false, true], "wait", false, 0])
+    return [before, !!(sw && sw.ok), stands, outcome, forged, h.root.showLogos, h.host.writes.length - writes]
+  }, [["ready current idle nobound term:0", true], true, ["pending current idle bound term:0", false, true], "wait", ["ready", false, false, true, "wait"], false, 0])
+  checkCall("D-LOGO-28 (J734): a wanted consent is never pending without a running bound -- after a switch under a count that was ready no survey is in flight and the new folder's list has not landed, so the bound is armed at the switch; a list that neither loads nor fails to load ends the ask as `failed` for the folder that is current, 30 s after the switch, and no helper was asked", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.logoSurveyExit(0, line(good()))
+    const restarts = h.ids.logoSurveyWatchdog.restarts
+    h.elapse(5000)
+    h.root.switchSource(KB)
+    h.drain()
+    const switched = [view(h), h.ids.logoSurveyWatchdog.restarts - restarts, h.surveyRuns.length]
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
+    const before = view(h)
+    h.elapse(1)
+    const failed = [view(h), M.logoConsentFailure(h.root.logoConsent, h.root.activeCacheDir, ""), h.root.confirmLogoConsent()]
+    // And the list landing inside the bound asks, with a full bound of its own.
+    const k = bootSvc()
+    k.root.requestLogoSurvey()
+    k.logoSurveyExit(0, line(good()))
+    k.root.switchSource(KB)
+    k.drain()
+    k.elapse(20000)
+    land(k, 4)
+    const landed = [view(k), k.surveyRuns.length]
+    k.elapse(29999)
+    return [switched, before, failed, said(h), h.surveyRuns.length, landed, view(k)]
+  }, [["pending current idle bound term:0", 1, 1], "pending current idle bound term:0", ["failed:timeout current idle nobound term:0", NO_COUNT, "wait"],
+      ["omarchy-iptv: the logo survey gave no count (timeout, 30 s); logos stay off"], 1, ["pending current running+flag bound term:0", 2], "pending current running+flag bound term:0"])
   checkCall("D-LOGO-28: with no source there is no list and no cache -- the answer is the empty survey at once, and no helper is asked", () => {
     const h = bootSvc({ entry: { sourceKey: "", showLogos: false }, stateText: "" })
     const started = h.root.requestLogoSurvey()
     return [h.root.activeCacheDir, started, view(h), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir).split("\n")[0], h.surveyRuns.length, h.ids.logoSurveyProc.command]
   }, ["", false, "ready nodir idle nobound term:0", "No channel in this playlist offers a logo.", 0, []])
+  // J725 (the review's L1-1): the three states in which the cache directory
+  // is "" and a source exists all the same. Each asks, reads the sentence
+  // the guide would close with, and then tries Turn on twice: over the
+  // service's own answer, and over an empty survey put in its place by
+  // hand, because the confirm asks the ground itself and takes nothing there
+  // whatever the consent object holds.
+  const closed = h => {
+    const started = h.root.requestLogoSurvey()
+    const p = h.ids.logoSurveyProc
+    const answered = [started, view(h), p.running, p.command.length, M.logoConsentFailure(h.root.logoConsent, h.root.activeCacheDir, h.root.stateWriteBlocked),
+                      M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING]
+    const writes = h.host.writes.length
+    const first = h.root.confirmLogoConsent()
+    h.root.logoConsent = M.logoConsentEmpty("")
+    const forged = [M.logoConsentReady(h.root.logoConsent, h.root.activeCacheDir), h.root.confirmLogoConsent()]
+    return [answered, first, forged, h.root.showLogos, h.host.writes.length - writes]
+  }
+  // J732 (the review's L2-6): a failed ask can leave TWO journal lines, not
+  // one -- the helper's own stderr, through the slot's collector, and the
+  // service's one line for the answer. The first is the only one that can
+  // hold text the plugin did not write.
+  checkCall("D-LOGO-28 (J732): what a failed ask leaves in the journal -- the helper's stderr through the slot's own collector line, with a URL in it cut down to its host by the model's own redactor, and the service's one line; neither holds the user information, the path or the query, and a helper that wrote nothing to stderr leaves the one line", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    const USER = "viewer7", PASS = "hunter2pass", TOKEN = "tok3nvalue"
+    const url = "http://" + USER + ":" + PASS + "@cdn.example.test/logos/one.png?token=" + TOKEN
+    const before = h.journal.length
+    const handed = h.logoSurveyStderr("Traceback (most recent call last):\nValueError: " + url + "\n")
+    h.logoSurveyExit(1, "")
+    const lines = h.journal.slice(before)
+    const quietRun = bootSvc()
+    quietRun.root.requestLogoSurvey()
+    const q = quietRun.journal.length
+    quietRun.logoSurveyStderr("  \n")
+    quietRun.logoSurveyExit(1, "")
+    return [handed, lines.length, lines.map(l => l.split(":")[0] + ":" + l.split(":")[1].replace(/ gave no count.*$/, " gave no count")), lines[0].endsWith("ValueError: " + M.redactUrls(url)), M.redactUrls(url),
+            [USER, PASS, TOKEN, "/logos/one.png", "?"].filter(t => lines.some(l => l.includes(t))), said(h).length, quietRun.journal.slice(q)]
+  }, [true, 2, ["omarchy-iptv logo survey: Traceback (most recent call last)", "omarchy-iptv: the logo survey gave no count"], true, "cdn.example.test", [], 2,
+      ["omarchy-iptv: the logo survey gave no count (unreadable, exit 1); logos stay off"]])
+  // J728 (the review's L2-1): what a confirm does with no source at all is
+  // D-LOGO-33's open call, and this row is the one that moves with it.
+  checkCall("D-LOGO-28 (J728, D-LOGO-33): with no source selected at all, the state loaded and the layout ready, Turn on over the empty survey is taken -- \"on\", the setting written once, no helper asked", () => {
+    const h = bootSvc({ entry: { sourceKey: "", showLogos: false }, stateText: groundText([], "") })
+    const ground = M.logoConsentGround(h.root.stateLoaded, h.root.cacheReady, h.root.userState)
+    h.root.requestLogoSurvey()
+    const writes = h.host.writes.length
+    const outcome = h.root.confirmLogoConsent()
+    h.drain()
+    const made = h.host.writes.slice(writes)
+    return [ground, h.root.activeCacheDir, view(h), outcome, h.root.showLogos, made.length, made.map(w => w && w.showLogos), h.surveyRuns.length]
+  }, ["none", "", "ready nodir idle nobound term:0", "on", true, 1, [true], 0])
+  // J729 (the review's L2-3 a): the write the confirm asks for is refused.
+  checkCall("D-LOGO-28 (J729): a count that is ready, and a write the state refuses -- the confirm answers `persist_failed`, never \"on\": the setter is called once, nothing is written and logos stay off", () => {
+    const h = bootSvc()
+    h.root.requestLogoSurvey()
+    h.logoSurveyExit(0, line(good()))
+    let setterCalls = 0, setterSaid = null
+    const keep = h.root.setShowLogos
+    h.root.setShowLogos = function () { setterCalls++; setterSaid = keep.apply(h.root, arguments); return setterSaid }
+    h.root.stateWriteBlocked = "unparsed"
+    const writes = h.host.writes.length
+    const outcome = h.root.confirmLogoConsent()
+    h.drain()
+    return [ready(h), M.logoConsentGround(h.root.stateLoaded, h.root.cacheReady, h.root.userState), outcome, setterCalls, setterSaid, h.root.showLogos, h.host.writes.length - writes]
+  }, [true, "source", "persist_failed", 1, false, false, 0])
+  // J729 (the review's L2-3 b): the give-up answers for the folder that is
+  // current, not the one the survey was started for.
+  checkCall("D-LOGO-28 (J729): the bound passes after a source switch under a running survey, with no exit -- the answer is `failed` for the folder that is CURRENT, so the dialog's closing sentence is not empty and nothing is left counting without a bound", () => {
+    const h = bootSvc()
+    const dirA = h.root.activeCacheDir
+    h.root.requestLogoSurvey()
+    h.elapse(10000)
+    h.root.switchSource(KB)
+    h.drain()
+    const dirB = h.root.activeCacheDir
+    const switched = view(h)
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS)
+    return [dirA !== dirB && dirB !== "", h.root.logoSurveyDir === dirA, switched, view(h), h.root.logoConsent.dir === dirB, h.root.logoConsent.dir === dirA,
+            M.logoConsentFailure(h.root.logoConsent, h.root.activeCacheDir, ""), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir) === COUNTING, h.ids.logoSurveyWatchdog.running]
+  }, [true, true, "pending current running+flag bound term:0", "failed:timeout current running+flag+owed nobound term:1", true, false, NO_COUNT, true, false])
+  checkCall("D-LOGO-28 (J725): before the state has loaded the ask is answered `failed` as not ready -- no helper, the guide's own Not ready yet -- and Turn on is \"wait\" with nothing written, even over an empty survey; once the state has loaded the same ask starts the helper for the source that was there all along", () => {
+    let early = null
+    const h = bootSvc({ beforeLoad: b => { early = [b.root.stateLoaded, b.root.activeCacheDir, closed(b)]; b.root.cancelLogoSurvey() } })
+    const after = [h.root.stateLoaded, h.root.cacheReady, h.root.activeCacheDir !== "", h.root.showLogos, h.host.writes.filter(w => w && w.showLogos === true).length]
+    const started = h.root.requestLogoSurvey()
+    return [h.compileErrors, early, after, started, view(h), h.surveyRuns.length]
+  }, [[], [false, "", [[false, "failed:not_ready nodir idle nobound term:0", false, 0, NOT_READY, true], "wait", [true, "wait"], false, 0]],
+      [true, true, true, false, 0], true, "pending current running+flag bound term:0", 1])
+  checkCall("D-LOGO-28 (J725): while the cache layout migrates -- the state loaded, a source active, its folder not yet known -- the ask is `failed` as not ready and Turn on takes nothing; when the layout is ready the ask starts the helper", () => {
+    const h = bootSvc({ stateText: groundText([rec(A), rec(B)], KA, 1), beforeLoad: b => { b.cacheHang = true } })
+    const during = [h.root.stateLoaded, h.root.cacheReady, h.root.cacheMigrating, h.root.activeSourceKey === KA, h.root.activeCacheDir, closed(h)]
+    h.root.cancelLogoSurvey()
+    h.cacheHang = false
+    while (h.cacheExit()) {}
+    h.drain()
+    const started = h.root.requestLogoSurvey()
+    return [during, h.root.cacheReady, h.root.activeCacheDir !== "", started, view(h), h.surveyRuns.length, h.root.showLogos]
+  }, [[true, false, true, true, "", [[false, "failed:not_ready nodir idle nobound term:0", false, 0, NOT_READY, true], "wait", [true, "wait"], false, 0]],
+      true, true, true, "pending current running+flag bound term:0", 1, false])
+  checkCall("D-LOGO-28 (J725): while the stored pointer names a source kept for repair a source IS selected and has no channel list to count -- `failed` as `no_cache`, J704's sentence, no helper -- and Turn on takes nothing, even over an empty survey", () => {
+    const h = bootSvc({ entry: { sourceKey: REPAIR_KEY, showLogos: false }, stateText: groundText([repairRec, rec(B)], REPAIR_KEY) })
+    return [h.root.stateLoaded, h.root.cacheReady, h.root.activeNeedsRepair, h.root.activeSourceKey, h.root.activeCacheDir, closed(h), h.surveyRuns.length]
+  }, [true, true, true, "", "", [[false, "failed:no_cache nodir idle nobound term:0", false, 0, NO_LIST, true], "wait", [true, "wait"], false, 0], 0])
+  checkCall("D-LOGO-28 (J725): an empty survey answered while no source was selected is not a yes once the pointer names a source kept for repair -- the folder is still \"\", the consent object still reads ready for it, and Turn on is \"wait\"; the next ask is `failed`", () => {
+    const h = bootSvc({ entry: { sourceKey: "", showLogos: false }, stateText: groundText([], "") })
+    h.root.requestLogoSurvey()
+    const before = [view(h), M.logoConsentConfirmable(M.logoConsentGround(h.root.stateLoaded, h.root.cacheReady, h.root.userState), h.root.logoConsent, h.root.activeCacheDir)]
+    h.foreign(sf => { sf.disk = groundText([repairRec], REPAIR_KEY); sf.exists = true })
+    h.drain()
+    const writes = h.host.writes.length
+    const stale = [h.root.activeNeedsRepair, h.root.activeCacheDir, view(h), M.logoConsentReady(h.root.logoConsent, h.root.activeCacheDir), h.root.confirmLogoConsent(), h.root.showLogos, h.host.writes.length - writes]
+    h.root.startLogoSurvey()
+    return [before, stale, view(h), h.surveyRuns.length]
+  }, [["ready nodir idle nobound term:0", true], [true, "", "ready nodir idle nobound term:0", true, "wait", false, 0], "failed:no_cache nodir idle nobound term:0", 0])
   checkCall("D-LOGO-28 (J712): the active source is removed under the open dialog -- no list will load for no folder, so Service.qml's own onActiveCacheDirChanged answers it: the empty survey, once the survey that was running has exited", () => {
     const h = bootSvc({ stateText: stateText([rec(A)], KA) })
     h.root.requestLogoSurvey()
@@ -37961,6 +38279,13 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [before[0], running, !!(removed && removed.ok), gone, view(h), M.logoConsentMessage(h.root.logoConsent, h.root.activeCacheDir).split("\n")[0], h.surveyRuns.length]
   }, ["ready current idle nobound term:0", "pending current running+flag bound term:0", true, ["", "pending nodir running+flag+again bound term:1", 1],
       "ready nodir idle nobound term:1", "No channel in this playlist offers a logo.", 2])
+  // What the two I8 rows count (J732, the review's L2-9): calls made on the
+  // model OBJECT the service or the guide is handed, each named function
+  // wrapped. A model function that calls another inside the module is not
+  // seen by that, so "none of the model's per-logo work" is held for the
+  // calls the service and the guide make themselves, and no wider. The
+  // main-thread time of the dialog's message is measured apart, in V4
+  // (docs/QA-RESULTS.md, "The review of D-LOGO-28, settled").
   checkCall("D-LOGO-28 (I8): between the ask and the answer the service runs none of the model's per-logo work -- no survey, no validator, no host reading -- whatever the list's size; and Service.logoSurvey, kept for its other callers, still answers (J707, unchanged)", () => {
     const calls = {}
     const names = ["logoSurvey", "confirmLogosMessage", "validateSourceUrl", "logoContactHost", "logoAuthorityHosts", "logoAuthorityHost", "logoSlot"].filter(n => typeof M[n] === "function")
@@ -38053,6 +38378,13 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
              turnOn: () => { onConfirmed(); sync() } }
   }
   // The service's answer notifies the guide inside the assignment.
+  // What this stand-in does not drive (J732, the review's L2-9): it notifies
+  // on assignments to `logoConsent` and `stateWriteBlocked` and on nothing
+  // else, so the order the real engine re-evaluates the guide's bindings in
+  // at a source switch -- the folder's first, the consent's second -- is not
+  // made here; a row that switches calls g.sync() itself, after the switch.
+  // The mutant that drops the folder from the guide's reading is red all
+  // the same.
   const attach = (h, g) => {
     for (const name of ["logoConsent", "stateWriteBlocked"]) {
       const d = Object.getOwnPropertyDescriptor(h.root, name)
@@ -38130,6 +38462,21 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     return [chosen, switched, shown(g), g.seen.transient, h.root.showLogos, h.host.writes.length - writes]
   }, [["confirmLogos", "turn-on", "Turning logos on will contact 2 hosts, the busiest being cdn.test (2 channels)."], ["confirmLogos", "cancel", "counting"],
       ["confirmLogos", "cancel", "counting"], [], false, 0])
+  checkCall("D-LOGO-28 (J734): a source switch under a count, and a channel list that never reports for the new folder -- the dialog does not count for ever: 30 s after the switch it closes with the could-not-count sentence, logos off, and the service is told nobody is waiting", () => {
+    const { h, g } = pair()
+    g.key("g")
+    h.logoSurveyExit(0, line(good()))
+    g.key("tab")
+    h.root.switchSource(KB)
+    h.drain()
+    g.sync()
+    const switched = [shown(g), view(h)]
+    h.elapse(M.LOGO_SURVEY_WATCHDOG_MS - 1)
+    const counting = shown(g)
+    h.elapse(1)
+    return [switched, counting, shown(g).slice(0, 1), g.seen.transient, h.root.showLogos, h.root.logoConsentWanted, view(h), h.surveyRuns.length]
+  }, [[["confirmLogos", "cancel", "counting"], "pending current idle bound term:0"], ["confirmLogos", "cancel", "counting"], ["sources"], [NO_COUNT], false, false,
+      "none nodir idle nobound term:0", 1])
   checkCall("D-LOGO-28 (J703, J704, J721): an asking that ends with no count closes the dialog with one sentence and logos stay off -- the bound, no channel list, damaged files, an unreadable reply -- and the service is told nobody is waiting", () => {
     const close = (end) => {
       const { h, g } = pair()
@@ -38153,6 +38500,54 @@ checkCall("D-REL-15: adoptActive (Service-sources.js, through its forwarder) def
     h.logoSurveyExit(1, line(noCache()))
     return [g.root.stateBlocked, shown(g).slice(0, 1), g.seen.transient, setterCalls, h.host.writes.length - writes, h.root.showLogos]
   }, ["unparsed", ["sources"], [NO_WRITE], 0, 0, false])
+  checkCall("D-LOGO-28 (J729): Turn on over a count that is ready, with the state's writes refused -- the dialog closes with the no-write refusal and does NOT say logos are on: the guide says so only for the service's \"on\"; the setter was called once and wrote nothing", () => {
+    const { h, g } = pair()
+    g.key("g")
+    h.logoSurveyExit(0, line(good()))
+    let setterCalls = 0
+    const keep = h.root.setShowLogos
+    h.root.setShowLogos = function () { setterCalls++; return keep.apply(h.root, arguments) }
+    h.root.stateWriteBlocked = "unparsed"
+    g.sync()
+    const writes = h.host.writes.length
+    const before = shown(g)
+    g.key("tab"); g.key("enter")
+    // And the other answer the service has: one the guide does not know.
+    const k = pair()
+    k.g.key("g")
+    k.h.logoSurveyExit(0, line(good()))
+    k.h.root.confirmLogoConsent = () => "something_else"
+    k.g.key("tab"); k.g.key("enter")
+    return [g.root.stateBlocked, before.slice(0, 2), shown(g).slice(0, 1), g.seen.transient, g.seen.transient.includes(g.root.copy.logosOn), setterCalls, h.host.writes.length - writes, h.root.showLogos,
+            shown(k.g).slice(0, 1), k.g.seen.transient.includes(k.g.root.copy.logosOn), k.g.seen.transient.length, k.h.root.showLogos]
+  }, ["unparsed", ["confirmLogos", "cancel"], ["sources"], [NO_WRITE], false, 1, 0, false, ["sources"], false, 1, false])
+  checkCall("D-LOGO-28 (J725): `g` before the state has loaded -- the dialog opens and closes in that turn with Not ready yet, the service is told nobody is waiting, no helper is asked; and the guide's own confirm, called with no dialog as the dev harness's verb calls it, says nothing and writes nothing", () => {
+    let early = null
+    const h = bootSvc({ beforeLoad: b => {
+      const g = attach(b, makeGuide(b.root))
+      const writes = b.host.writes.length
+      g.key("g")
+      const first = [shown(g).slice(0, 1), g.seen.transient.slice(), g.seen.modes.slice(), b.root.logoConsentWanted, brief(b.root.logoConsent), b.ids.logoSurveyProc.running]
+      g.root.confirmLogos()
+      early = [b.root.stateLoaded, first, shown(g).slice(0, 1), g.seen.transient.slice(), b.root.showLogos, b.host.writes.length - writes]
+    } })
+    return [h.compileErrors, early, h.root.stateLoaded, h.root.showLogos, h.host.writes.filter(w => w && w.showLogos === true).length]
+  }, [[], [false, [["sources"], [NOT_READY], ["confirmLogos", "sources"], false, "none", false], ["sources"], [NOT_READY], false, 0], true, false, 0])
+  checkCall("D-LOGO-28 (J725, J735): `g` while the pointer names a source kept for repair closes the dialog with J704's sentence; and in a no-write START -- the state file does not parse, so the state never loads -- with that mode's own refusal, the setter never called: the state key-scenario's B12 drives", () => {
+    const rep = pair({ entry: { sourceKey: REPAIR_KEY, showLogos: false }, stateText: groundText([repairRec, rec(B)], REPAIR_KEY) })
+    rep.g.key("g")
+    const repair = [rep.h.root.activeNeedsRepair, shown(rep.g).slice(0, 1), rep.g.seen.transient, rep.g.seen.modes, rep.h.root.showLogos, rep.h.root.logoConsentWanted, rep.h.surveyRuns.length]
+    const nw = pair({ stateText: "{\"version\": 2, \"sources\": [" })
+    let setterCalls = 0
+    const keep = nw.h.root.setShowLogos
+    nw.h.root.setShowLogos = function () { setterCalls++; return keep.apply(nw.h.root, arguments) }
+    const writes = nw.h.host.writes.length
+    nw.g.key("g")
+    const closedItself = [shown(nw.g).slice(0, 1), nw.g.seen.transient.slice(), nw.g.seen.modes.slice()]
+    nw.g.root.confirmLogos()
+    return [repair, [nw.h.root.stateLoaded, nw.g.root.stateBlocked], closedItself, nw.g.seen.transient, setterCalls, nw.h.host.writes.length - writes, nw.h.root.showLogos, nw.h.surveyRuns.length]
+  }, [[true, ["sources"], [NO_LIST], ["confirmLogos", "sources"], false, false, 0],
+      [false, "unparsed"], [["sources"], [NO_WRITE], ["confirmLogos", "sources"]], [NO_WRITE], 0, 0, false, 0])
   checkCall("D-LOGO-28 (J713): the service is replaced under the open dialog -- the new one has been asked nothing, so the guide asks it; and a service that is gone, or cannot be asked, closes the dialog saying the plugin is not ready rather than counting for good", () => {
     const first = pair(), second = bootSvc()
     const g = attach(second, first.g)

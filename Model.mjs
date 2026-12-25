@@ -123,7 +123,8 @@ export {
   LOGO_RUN_DEADLINE_MS, LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice,
   LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES,
   logoConsentNone, logoConsentPending, logoConsentFailed, logoConsentEmpty,
-  logoConsentFromReply, logoConsentReady, logoConsentFailure,
+  logoConsentGround, logoConsentUnasked, logoConsentFromReply,
+  logoConsentReady, logoConsentConfirmable, logoConsentFailure,
   logoConsentMessage
 } from "./model/logos.mjs"
 export {

@@ -715,11 +715,16 @@
       return false
     }
     logoSurveyRerun.stop()
-    if (dir === "") {
-      // No source at all: no list, nobody to contact, and no cache for the
-      // helper to read.
+    var ground = Model.logoConsentGround(root.stateLoaded, root.cacheReady, root.userState)
+    if (ground !== "source" || dir === "") {
+      // No helper is asked: there is no folder for it to read. Which of
+      // three things that means is the model's to say, and only one of them
+      // is the empty survey -- no source selected at all. Before the state
+      // has loaded, while the cache layout migrates and while the stored
+      // pointer names a source kept for repair the answer is `failed`, and
+      // the dialog closes with logos off (J725).
       logoSurveyWatchdog.stop()
-      root.logoConsent = Model.logoConsentEmpty("")
+      root.logoConsent = Model.logoConsentUnasked(ground === "source" ? "not_ready" : ground, dir)
       return false
     }
     // The tag is the directory the survey is STARTED for (D-LOGO-11): the
@@ -749,17 +754,20 @@
 
   function handleLogoSurveyExit(exitCode, text) {
     // The survey that was in flight is over, whatever is done with it.
-    // `flown` false is the exit of a run the bound already answered for
-    // (logoSurveyGaveUp): it is left unread.
+    // `owed` is the exit of a run the bound already answered for
+    // (logoSurveyGaveUp): it is left unread, and so is one that arrives
+    // with no run in flight (`flown` false).
     var flown = root.logoSurveyInFlight
     root.logoSurveyInFlight = false
+    var owed = root.logoSurveyExitOwed
+    root.logoSurveyExitOwed = false
     var again = root.logoSurveyAgain
     root.logoSurveyAgain = false
     if (!root.logoConsentWanted) {
       logoSurveyWatchdog.stop()
       return
     }
-    if (again || (flown && root.logoSurveyDir !== root.activeCacheDir)) {
+    if (again || (flown && !owed && root.logoSurveyDir !== root.activeCacheDir)) {
       // A newer ask is waiting, or the directory this survey was started for
       // is no longer the current one: the reply is not read. The next is
       // started through a Timer, never from inside the exit handler
@@ -768,7 +776,7 @@
       logoSurveyRerun.restart()
       return
     }
-    if (!flown) return
+    if (!flown || owed) return
     logoSurveyWatchdog.stop()
     var consent = Model.logoConsentFromReply(text, root.logoSurveyDir, exitCode)
     // Fixed words and a number: no host, no path, nothing of the reply
@@ -778,13 +786,21 @@
   }
 
   // The bound passed with an ask unanswered (logoSurveyWatchdog, whose own
-  // block has sent SIGTERM to a helper still running). The dialog is
-  // answered "failed" now, for the directory that is current, so it closes;
-  // the exit that follows, if one does, is left unread, and so is the
-  // waiting ask. A helper that never started sends no exit at all, which is
-  // why the flag is cleared here as well: the next ask may start one.
-  function logoSurveyGaveUp() {
-    root.logoSurveyInFlight = false
+  // block has sent SIGTERM to a helper still running and says so here). The
+  // dialog is answered "failed" now, for the directory that is current, so
+  // it closes, and the waiting ask is dropped. A helper that was signalled
+  // owes its exit (J726): the slot stays taken until that exit arrives, it
+  // is read as nothing, and an ask made meanwhile waits for it as it waits
+  // for any survey in flight. Only a Process that already reads as not
+  // running frees the slot here: a helper that never started sends no exit
+  // at all, so the next ask may start one.
+  function logoSurveyGaveUp(signalled) {
+    if (signalled === true) {
+      if (root.logoSurveyInFlight) root.logoSurveyExitOwed = true
+    } else {
+      root.logoSurveyInFlight = false
+      root.logoSurveyExitOwed = false
+    }
     root.logoSurveyAgain = false
     logoSurveyRerun.stop()
     if (!root.logoConsentWanted || root.logoConsent.state !== "pending") return
@@ -795,10 +811,14 @@
   // The dialog's Turn on, and the only way it writes the setting. -> "on"
   // (the setting is written), "wait" (there is no count for the list that is
   // current now: nothing is written, and the dialog stays as it is), or
-  // "persist_failed". setShowLogos itself asks nothing, as before: the
-  // settings route turns logos on with no count.
+  // "persist_failed". The ground is asked again here, as startLogoSurvey
+  // asks it (J725): before the state has loaded, while the cache layout
+  // migrates and while the pointer names a source kept for repair nothing is
+  // taken, whatever the consent object holds. setShowLogos itself asks
+  // nothing, as before: the settings route turns logos on with no count.
   function confirmLogoConsent() {
-    if (!Model.logoConsentReady(root.logoConsent, root.activeCacheDir)) return "wait"
+    var ground = Model.logoConsentGround(root.stateLoaded, root.cacheReady, root.userState)
+    if (!Model.logoConsentConfirmable(ground, root.logoConsent, root.activeCacheDir)) return "wait"
     return root.setShowLogos(true) ? "on" : "persist_failed"
   }
 

@@ -2838,10 +2838,14 @@ Item {
   // D-LOGO-28. The answer under the open dialog changed, or the directory it
   // is read against did. The selection goes back to Cancel at every change:
   // a Turn on chosen while the dialog was counting, or over an older count,
-  // is not a yes to the count that has just been drawn. And an asking that
-  // ended with no count closes the dialog: logos stay off, and the Sources
-  // line says why -- in the no-write mode, where no channel list could be
-  // counted, with that mode's own refusal, which a confirm would have met.
+  // is not a yes to the count that has just been drawn. That holds for the
+  // keyboard only (J727): the host's dialog confirms on a pointer click of
+  // its second button whatever the selection is, so a second click made as
+  // the count lands is taken, with the count on screen (D-LOGO-34, open).
+  // And an asking that ended with no count closes the dialog: logos stay
+  // off, and the Sources line says why -- in the no-write mode, where no
+  // channel list could be counted or the plugin was not ready to count
+  // (J735), with that mode's own refusal, which a confirm would have met.
   function logoConsentTurn() {
     if (!root.logoConsentOpen) return
     removeDialog.selectedIndex = 0

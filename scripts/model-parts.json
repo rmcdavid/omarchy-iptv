@@ -493,10 +493,13 @@
         "logoConsentPending",
         "logoConsentFailed",
         "logoConsentEmpty",
+        "logoConsentGround",
+        "logoConsentUnasked",
         "logoCount",
         "logoReplyOver",
         "logoConsentFromReply",
         "logoConsentReady",
+        "logoConsentConfirmable",
         "logoConsentFailure",
         "logoConsentMessage"
       ]

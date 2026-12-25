@@ -12,9 +12,12 @@ import {
   formatCount, pluralChannels
 } from "./epg.mjs"
 import {
-  refusalMessage, validateSourceUrl, readAuthority, hostClass,
-  absorbedAttribute, dotlessHost
+  sourceErrorMessage, refusalMessage, validateSourceUrl, readAuthority,
+  hostClass, absorbedAttribute, dotlessHost
 } from "./sources.mjs"
+import {
+  activeRepairKey, activeKeyOf
+} from "./source-records.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -1073,10 +1076,13 @@ var LOGO_SURVEY_WATCHDOG_MS = 30000
 // bytes; the service collects whatever the helper prints, whole.
 var LOGO_SURVEY_REPLY_MAX = 65536
 // Why an ask ended with no count. `unreadable`: no reply this can read as a
-// survey. `no_cache`: the helper found no channel list to count.
-// `helper_damaged`: the helper's own files are not the ones it names.
-// `timeout`: the bound passed.
-var LOGO_CONSENT_CODES = ["unreadable", "no_cache", "helper_damaged", "timeout"]
+// survey. `no_cache`: there is no channel list to count -- the helper found
+// none, or the source that is selected is one kept for repair, which has
+// none (logoConsentGround). `helper_damaged`: the helper's own files are not
+// the ones it names. `timeout`: the bound passed. `not_ready`: the state has
+// not loaded or the cache layout is not ready, so nothing can be said of
+// any source yet.
+var LOGO_CONSENT_CODES = ["unreadable", "no_cache", "helper_damaged", "timeout", "not_ready"]
 
 function logoConsentNone() {
   return { state: "none", dir: "", survey: null, code: "", part: "" }
@@ -1091,13 +1097,49 @@ function logoConsentFailed(dir, code, part) {
   return { state: "failed", dir: str(dir), survey: null, code: c, part: c === "helper_damaged" ? str(part) : "" }
 }
 
-// No source is active: there is no list, nobody to contact and no cache for
-// the helper to read, so the counts are zeros and no helper is asked. Only
-// that case: a source whose list the helper could not read is "failed"
-// (`no_cache`), never this.
+// No source is selected at all: there is no list, nobody to contact and no
+// cache for the helper to read, so the counts are zeros and no helper is
+// asked. Only that case (logoConsentGround's "none", through
+// logoConsentUnasked): a source whose list the helper could not read, a
+// source kept for repair and a shell that has not loaded its state are
+// "failed", never this.
 function logoConsentEmpty(dir) {
   return { state: "ready", dir: str(dir), code: "", part: "",
            survey: { channels: 0, withLogo: 0, wouldContact: 0, refused: 0, hostCount: 0, hosts: [] } }
+}
+
+// D-LOGO-28 (J725). Where an ask for the count stands before any helper is
+// asked, from the service's own state -- never from the cache directory
+// alone, which is "" in three of these four and told them apart for nobody:
+//   "source"     a usable source is active: its folder is the helper's to
+//                count.
+//   "none"       the state is loaded, the cache layout is ready and no
+//                source is selected at all: the empty survey (D-LOGO-33).
+//   "repair"     the stored pointer names a source kept for repair
+//                (D-SRC-78): a source IS selected, and it has no channel
+//                list to count.
+//   "not_ready"  the state has not loaded, or the cache layout is not ready
+//                (it migrates): which of the others holds is not known yet.
+// `state` is the service's userState, read here through the same two
+// readers the service's own bindings use, so a caller inside a change
+// handler never reads a binding that has not been evaluated again yet.
+function logoConsentGround(stateLoaded, cacheReady, state) {
+  if (stateLoaded !== true || cacheReady !== true) return "not_ready"
+  if (activeKeyOf(state) !== "") return "source"
+  return activeRepairKey(state) !== "" ? "repair" : "none"
+}
+
+// The answer on a ground no helper is asked on, for the cache directory
+// that is current (`dir`, "" on all three). Only "none" with no directory is
+// the empty survey; "repair" is the failure a source with no channel list
+// has; anything else -- "not_ready", a ground this does not know, a
+// directory beside a ground that has none -- is "failed" as not ready. An
+// answer nobody could give never reads as "nobody would be contacted".
+function logoConsentUnasked(ground, dir) {
+  var d = str(dir)
+  if (ground === "none" && d === "") return logoConsentEmpty("")
+  if (ground === "repair") return logoConsentFailed(d, "no_cache")
+  return logoConsentFailed(d, "not_ready")
 }
 
 // A whole number at least zero, as the survey's counts are.
@@ -1175,17 +1217,37 @@ function logoConsentReady(consent, dir) {
     && !!consent.survey && typeof consent.survey === "object" && consent.dir === str(dir)
 }
 
+// May a Turn on be taken now? Only on the two grounds that have an answer
+// to consent to -- a count of the active source's folder, or the empty
+// survey where no source is selected at all -- and only for an answer that
+// is ready for the directory that is current. On "repair" and "not_ready"
+// nothing is taken, whatever the consent object holds: an empty survey
+// answered while no source was selected is not a yes once one is.
+function logoConsentConfirmable(ground, consent, dir) {
+  var d = str(dir)
+  if (ground === "source") return d !== "" && logoConsentReady(consent, d)
+  if (ground === "none") return d === "" && logoConsentReady(consent, "")
+  return false
+}
+
 // Did the asking end without a count, for the directory that is current
 // now? "" when not, else the one sentence the Sources line shows as the
 // dialog closes. `blocked` is the no-write mode's reason ("" outside it):
-// there, where no channel list could be counted, the sentence is the
-// refusal a confirm would have met, and nothing is written to find that out.
+// there, where no channel list could be counted or the state never loaded
+// (which is that mode's own start: the file could not be read), the
+// sentence is the refusal a confirm would have met, and nothing is written
+// to find that out.
 function logoConsentFailure(consent, dir, blocked) {
   if (!consent || typeof consent !== "object" || consent.state !== "failed" || consent.dir !== str(dir)) return ""
   if (consent.code === "helper_damaged") return helperDamagedReason({ part: consent.part })
   if (consent.code === "no_cache") {
     if (str(blocked) !== "") return refusalMessage("persist_failed", blocked)
     return "No channel list to count yet" + SEP + "logos stay off"
+  }
+  if (consent.code === "not_ready") {
+    if (str(blocked) !== "") return refusalMessage("persist_failed", blocked)
+    // The guide's own words for a plugin that is not ready yet.
+    return sourceErrorMessage("not_ready")
   }
   return "Could not count the hosts logos would contact" + SEP + "logos stay off"
 }
@@ -1212,7 +1274,8 @@ export {
   logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS, LOGO_RUN_DEADLINE_MS,
   LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice, LOGO_SURVEY_WATCHDOG_MS,
   LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES, logoConsentNone,
-  logoConsentPending, logoConsentFailed, logoConsentEmpty, logoCount,
-  logoReplyOver, logoConsentFromReply, logoConsentReady, logoConsentFailure,
+  logoConsentPending, logoConsentFailed, logoConsentEmpty, logoConsentGround,
+  logoConsentUnasked, logoCount, logoReplyOver, logoConsentFromReply,
+  logoConsentReady, logoConsentConfirmable, logoConsentFailure,
   logoConsentMessage
 }
