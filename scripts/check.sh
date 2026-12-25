@@ -1335,7 +1335,13 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # when no bound runs (the consent block: 75 checks, 1 failure, this row);
 # 75 and 0 on the tree (docs/QA-RESULTS.md, "The verify of D-LOGO-28's
 # settle (2026-12-25)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
+# 4754 -> 4755 on 2026-12-25 (the settle of the pre-cut review, the lead's
+# call J840): one row, each of the codec's two refusals, idna and
+# idna_bidi, says its own sentence over every fixture row of its reason.
+# Red, with the host-grammar vector row, on the model mutated to send
+# every refusal to either reason (docs/QA-RESULTS.md, "The pre-cut review
+# of the unreleased range (2026-12-25)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4755}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2397,7 +2403,14 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
 # (D-LOGO-28 first, then the attribute-cutter round): ten and twenty-eight
 # over dev's 3,690, no test of one touching the other's. The loader counts
 # 3,728 on the merged tree; the gate's count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3728}
+# 3728 -> 3730 on 2026-12-25 (the settle of the pre-cut review, the lead's
+# call J840): test_host_grammar 2 more, idna_bidi exactly where the codec's
+# own error is its bidi requirement, and each reason's own sentence; both
+# red on the helper mutated to send every refusal to either reason (5
+# failures of 22 each) (docs/QA-RESULTS.md, "The pre-cut review of the
+# unreleased range (2026-12-25)"). The loader counts 3,730; the gate's
+# count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3730}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

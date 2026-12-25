@@ -11350,8 +11350,8 @@ checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the e
 // either reason.
 checkCall("D-SRC-99 (J840): an idna refusal and an idna_bidi refusal each say their own sentence, the second with the xn-- remedy, and neither names a host", () => {
   const rows = GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi")
-  const counts = {}
-  rows.forEach(c => { counts[c.why] = (counts[c.why] || 0) + 1 })
+  const counts = { idna: 0, idna_bidi: 0 }
+  rows.forEach(c => { counts[c.why] += 1 })
   return [counts, rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
     Model.validateSourceUrl("http://" + String.fromCodePoint(0x5d0) + "1.test/x", { kind: "epg" }).message,
     rows.map(c => [c.input.slice(0, 50), Model.hostIdnaRefused(Model.lowerHost(c.input.split("/")[2])), Model.hostIdnaRefusal(Model.lowerHost(c.input.split("/")[2]))])]
