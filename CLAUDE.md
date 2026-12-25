@@ -525,7 +525,10 @@ requests and raise the batch.
      on, and 380 since the probe's window is shown, 2026-12-03)
      [2026-12-13, D-SRC-78 (released in 0.22.1): 460 checks, 0 failures,
      430 ids since the repair scenes (L2-REPAIR-01 to -23), observed by
-     the keep18100 round's lane C and again by its settle's verifier]. The text-event half is
+     the keep18100 round's lane C and again by its settle's verifier]
+     [2026-12-25, D-LOGO-28 (on dev, unreleased): 491 checks, 0 failures,
+     461 ids with the consent scenes (L2-CONSENT-01 to -06), observed on
+     761e8f49 by the round's settle lane, its output kept]. The text-event half is
      read, not measured: the probe walks the tree and observes no events.]**
      **[2026-11-12, round 4 of the security review (D-SINK-97..99,
      D-A11Y-12), three lessons. A hidden Item stays in Qt's accessibility
@@ -565,7 +568,8 @@ requests and raise the batch.
      missed most of this because its window was never shown, so Qt never
      polished it. It is shown now (380 checks, 0 failures, an empty
      baseline [2026-12-13, D-SRC-78: 460 checks, 0 failures, with the
-     repair scenes]), and `scripts/a11y-probe.sh` refuses, before it starts
+     repair scenes] [2026-12-25, D-LOGO-28: 491 checks, 0 failures, with
+     the consent scenes]), and `scripts/a11y-probe.sh` refuses, before it starts
      anything, a target one of its questions SHOWS to be the desk's: the
      socket `WAYLAND_DISPLAY` names, made absolute and asked of
      `qa_target_nested` with the wlroots variables unset, under the
@@ -2059,6 +2063,21 @@ requests and raise the batch.
 10. A test double must never be more forgiving than the real thing. When you
    change a fake to match reality, prove it with counts: the suite must fail
    against the code that shipped the bug and pass against the fix.
+   **[2026-12-25, F-HARNESS-176 (on dev, unreleased; the settle of
+   D-LOGO-28's review): a stand-in for QML bindings refuses what the engine
+   refuses. Qt updates a binding one notification at a time and refuses to
+   update one that is inside its own update (its `Binding loop detected`
+   warning); the refused binding keeps its value and nothing asks it again.
+   The node guide stand-in read Guide.qml's bindings live, so when a change
+   handler set the guide's mode back inside the update that had just set it,
+   the node rows read a dialog that closed where the caged key scenario's
+   stayed up, counting for good, logos off. The stand-in now refuses a
+   nested update as Qt does. Two things follow. A state change that answers
+   a change handler is made in a turn of its own (a zero-interval Timer, the
+   settle lane's call J736), never inside the handler. And
+   `scripts/dev-harness/key-scenario.sh live`, which `check.sh` does not
+   run, was the only observer that caught it: a change to Guide.qml's change
+   handlers wants a caged run before it is called done.]**
 11. Prove every new test catches something. Run it against the code as it was
    before your change and report both counts. When the code is new and there
    is no "before", mutate the shipping function instead: break one decision
@@ -2297,6 +2316,31 @@ lane-l3b's proposal, 2026-11-25); they ran and passed on 2026-11-25
 (QA-RESULTS "D-REL-16: L3's caged arms (lane-l3cage, 2026-11-25)"), and
 it was released as 0.21.0 on the owner's word, its notes naming the cache
 removal.
+A helper slot whose reply is read in its exit handler is keyed on a flag
+the service owns, never on the Process's `running` alone (D-LOGO-28, on
+dev, unreleased; the lead's calls J709 and J726 under the owner's standing
+authority of 2026-11-09). `logoSurveyProc` is the model:
+`logoSurveyInFlight` is set where `runHelper` is called and cleared at the
+top of the exit handler; a bound that signalled a helper still running
+leaves the slot taken until that helper's exit arrives and reads that exit
+as nothing (`logoSurveyExitOwed`), and frees the slot itself only when the
+Process already reads as not running. Measured once on the installed host
+on 2026-12-24 (`scripts/dev-harness/spikes/process-exit-order/`): at an
+exit the collector's text comes first, then the exit handler, in which
+`running` already reads false; and a command that cannot start gives a
+fall of `running` and NO exit, so a slot needs a give-up path of its own.
+A helper that ignores SIGTERM keeps the slot until the shell restarts
+(stated, not fixed). The 22 other Process slots still decide by `running`
+(D-HOST-26, open; read by a script, none was run). A new slot or a new
+argv builder is added by hand to the lists of the two node sweeps that
+hold every helper spawn to its isolation and to `Service.runHelper`
+(D-SINK-50's builders, D-SINK-48's Process ids), or neither judges it
+(F-GATE-54, open). And "there is nothing to ask about" is answered from
+base state, never from an empty derived name: `activeCacheDir` is empty on
+four grounds -- no source selected, the state not yet loaded, the cache
+layout migrating, a pointer to a source kept for repair -- and only the
+first is the consent's empty survey; `Model.logoConsentGround` says which,
+to the ask and to the confirm alike (J725).
 A rule implemented in both JavaScript and Python gets one
 shared JSON fixture that both implementations run.
 
@@ -2553,3 +2597,16 @@ This project is built by role lanes running in separate git worktrees.
 
 Small and logical, present tense, explaining why rather than restating the
 diff. Never commit a red `check.sh`.
+**[2026-12-25, the D-LOGO-28 round: a targeted run is not the gate. Two
+lanes of that round committed trees the gate refuses, each on a module no
+per-commit list of theirs held: a harness readout that called a model
+member it had not asked for (`tests/test_harness_shell_model.py`, the file
+a new readout of the harness shell must pass), and a harness check that
+assigned a name bash owns, its clock (`tests/test_harness_shader_seed.py`;
+a harness script never assigns one, a test's stub included). So a lane
+that adds or edits a file under `scripts/` runs, before each commit, the
+python modules that read scripts by shape: those two and
+`test_desk_judges`, `test_harness_cage_player`, `test_harness_home`,
+`test_key_scenario_only`, `test_model_members` and `test_plugin_id`.
+History is not rewritten for it: the merge commit names the commits a
+bisect would find red, and why.]**

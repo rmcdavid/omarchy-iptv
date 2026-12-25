@@ -54864,3 +54864,23 @@ or the review counted.
   was not measured.
 - That the survey's number is never LOWER than the hosts contacted
   (D-LOGO-35): READ, not counted.
+
+### At the merge (2026-12-25, the lead)
+
+The merged tree is be100afe's, byte for byte (`git diff be100afe <merge>`
+prints nothing), so the settle lane's gate on be100afe is a gate on it. The
+merge commit names the commits a bisect would find red, and why (the lead's
+call J733).
+
+**F-UX-8 (P4, guide, open), filed on the lead's call J738** under the
+owner's standing authority of 2026-11-09. The settle lane's report names a
+sibling of F-HARNESS-176 by shape and left it for the lead to id or drop:
+Guide.qml's `onDetailChanged` closes the programme panel from inside the
+change handler of `detail`, the binding the panel is a view of. READ, by
+the lane and again by the lead: the handler calls `closePanel()` when a
+programme ends under the open panel; the update Qt would refuse there
+writes the value `detail` already holds (null), so by reading the panel
+still closes, and the shell may log a `Binding loop detected` line when it
+does. NOT observed: no scenario ends a programme under an open panel, and
+nothing was run in an engine for it. Filed so that the shape is on the
+board and not only in a report; its row says what would settle it.
