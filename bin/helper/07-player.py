@@ -2178,9 +2178,13 @@ def player_environment(environ: Any = None) -> dict[str, str]:
     (URL_ENV, ARGS_ENV) and less the two names FFmpeg reads
     (PLAYER_PROXY_ENV), each copied to its uppercase spelling where that is
     absent, so a program the user enabled under the player keeps the user's
-    proxy. Nothing is set for FFmpeg: the pin is its only proxy."""
+    proxy. Nothing is set for FFmpeg: the pin is its only proxy.
+
+    D-SINK-185: and less the two TLS key log names (PLAYER_KEYLOG_ENV), so
+    no library under the player writes a connection's secrets to a file
+    the session named."""
     env = dict(os.environ if environ is None else environ)
-    for name in (URL_ENV, ARGS_ENV):
+    for name in (URL_ENV, ARGS_ENV) + PLAYER_KEYLOG_ENV:
         env.pop(name, None)
     for lower, upper in PLAYER_PROXY_ENV:
         value = env.pop(lower, None)
@@ -2283,7 +2287,9 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     prctl = _prctl()
     player_env = player_environment() if env is None else env
     relay_env = dict(os.environ)
-    for name in (URL_ENV, ARGS_ENV):
+    # D-SINK-185: the key log names go from the relay's copy too. The relay
+    # does no TLS and starts no child, so this is the second layer.
+    for name in (URL_ENV, ARGS_ENV) + PLAYER_KEYLOG_ENV:
         relay_env.pop(name, None)
     relay = relay_argv()
     try:

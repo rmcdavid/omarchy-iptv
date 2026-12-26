@@ -1421,7 +1421,9 @@ carry channel ids — most do — are not affected at all.
   computer that takes over the relay's port could receive the player's
   plain-`http` requests, provider credentials included; and a wrapper that
   sets `no_proxy` or `http_proxy` for the real player sends the
-  connections those name past the relay, unchecked. The relay is one
+  connections those name past the relay, unchecked. The player is started
+  without `SSLKEYLOGFILE` and `GNUTLS_KEYLOGFILE`, so it writes no TLS key
+  log even when your session sets one. The relay is one
   more small program per player, about 25 MB of memory while idle, and it
   stops with the player.
 

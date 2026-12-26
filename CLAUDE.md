@@ -2072,6 +2072,28 @@ requests and raise the batch.
      shell's output does. D-SINK-48's sweep keeps every helper argv free of
      private values; a new Process whose argv carried one would print it
      whenever its start failed.
+   - **The TLS key log** (D-SINK-185, 2026-12-26, the wide review of the
+     0.23.0 release tree; on dev, unreleased; the lead's call J947 under
+     the owner's standing authority of 2026-11-09). A TLS library writes
+     each connection's secrets to the file `SSLKEYLOGFILE` names, and the
+     player inherited the session's environment but for four names.
+     Measured by the review's disk lens and its verifier with ffprobe
+     (FFmpeg n9.1 on GnuTLS 3.8.14, the libraries mpv 0.42.0 links; no
+     player was run): a credentialed https fetch with the variable set left
+     five secrets in the file, 0600 under the player's umask of 077 and
+     0644 under 022 (an existing file keeps its mode and is appended to),
+     and with them a capture of that connection decrypts the request
+     (inferred from TLS 1.3, not decrypted). Only a session that sets the
+     variable was affected. The spawn now drops `SSLKEYLOGFILE` and
+     `GNUTLS_KEYLOGFILE`, which older GnuTLS reads, from the player's
+     environment and its relay's (`PLAYER_KEYLOG_ENV`,
+     `player_environment`); the helper's own fetches do not read the name
+     under `python3 -I` (observed by the verifier). The test asks the
+     kernel: the stub player's `/proc/<pid>/environ`, and the relay's names
+     at its exec. The cost, stated: a user who set the variable to debug
+     TLS gets no key log from the plugin's player. The lesson: an
+     environment variable a LIBRARY reads is a file sink the program never
+     opened; ask what each inherited name makes a library write.
    When you add a sink, add it here.
 6. Files the plugin writes: cache under `~/.cache/omarchy-iptv/sources/<key>/`,
    state at `~/.local/state/omarchy-iptv/state.json`, socket (and, since

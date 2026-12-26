@@ -409,6 +409,21 @@ RELAY_GONE = "the player's relay does not answer"
 # its uppercase spelling where that is absent, which FFmpeg ignores and a
 # child program the user enabled (yt-dlp under --ytdl=yes) reads.
 PLAYER_PROXY_ENV = (("http_proxy", "HTTP_PROXY"), ("no_proxy", "NO_PROXY"))
+# D-SINK-185 (2026-12-26; the lead's call J947 under the owner's standing
+# authority of 2026-11-09): the two names a TLS library reads as "write this
+# connection's secrets to that file", which the player and its relay are
+# started without. With SSLKEYLOGFILE set in the session, FFmpeg's GnuTLS
+# under the player wrote the stream's TLS secrets there (MEASURED by the
+# wide review's disk lens and its verifier, 2026-12-26: ffprobe of FFmpeg
+# n9.1 on GnuTLS 3.8.14, the libraries mpv 0.42.0 links; five secrets, the
+# file 0600 under the player's umask and 0644 under 022; an existing file
+# keeps its mode and is appended to), and a capture of that connection
+# then decrypts the request, provider credentials included. GnuTLS 3.8.14
+# reads SSLKEYLOGFILE only; older GnuTLS read GNUTLS_KEYLOGFILE; libcurl,
+# which mpv links and the helper turns off, reads SSLKEYLOGFILE too. The
+# cost, stated: a user who set the variable to debug TLS gets no key log
+# from the plugin's player.
+PLAYER_KEYLOG_ENV = ("SSLKEYLOGFILE", "GNUTLS_KEYLOGFILE")
 # D-SINK-102, decision 10 (the lead's call under the owner's standing
 # authority of 2026-11-09): from a playlist that is not local, the schemes
 # whose connections no proxy option reaches and whose address cannot be

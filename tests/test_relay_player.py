@@ -353,6 +353,29 @@ class SpawnPlayerTest(test_player.PlayerTestCase):
         # parent, as the spawn makes it. Nothing signals a pid read this way.
         self.assertEqual(helper.proc_parent(player), relay)
 
+    def test_the_player_and_its_relay_are_started_without_the_tls_key_log_names(self):
+        """D-SINK-185 (2026-12-26; the lead's call J947 under the owner's
+        standing authority of 2026-11-09): with SSLKEYLOGFILE set in the
+        session, FFmpeg's GnuTLS under the player wrote the stream's TLS
+        secrets to that file (measured by the wide review's disk lens and its
+        verifier with ffprobe on the libraries the player links), and a
+        capture then decrypts the credentialed request. The spawn drops
+        that name and GNUTLS_KEYLOGFILE, which older GnuTLS reads, from the
+        player's environment and from its relay's. The kernel is asked:
+        the stub player's own /proc environ after the shipping `player
+        start`, and the relay's names at its exec (probed_start: the relay
+        runs non-dumpable, so its environ is not readable afterwards). A
+        name beside them is kept in both, so each reading is of a real
+        environment."""
+        keylog = os.path.join(self.dir, "keys.log")
+        self.env(SSLKEYLOGFILE=keylog, GNUTLS_KEYLOGFILE=keylog)
+        probed, player, relay = self.probed_start()
+        env = proc_environ(player)
+        self.assertEqual(sorted(name for name in env if name in (b"SSLKEYLOGFILE", b"GNUTLS_KEYLOGFILE", b"STUB_MPV_OWNER")),
+                         [b"STUB_MPV_OWNER"])
+        self.assertEqual(probed["names"], ["STUB_MPV_OWNER"])
+        self.assertFalse(os.path.lexists(keylog))
+
     @staticmethod
     def fd_table(pid):
         """/proc/<pid>/fd: descriptor number -> what it names. Readable for
@@ -384,7 +407,8 @@ class SpawnPlayerTest(test_player.PlayerTestCase):
         "    fds[name] = [link, not int(flags.split()[1], 8) & 0o2000000]\n"
         "core = [l for l in open('/proc/self/limits') if l.startswith('Max core file size')][0].split()[4:6]\n"
         "fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)\n"
-        "os.write(fd, json.dumps({'core': core, 'fds': fds}).encode()); os.close(fd)\n"
+        "names = sorted(n for n in os.environ if n in ('SSLKEYLOGFILE', 'GNUTLS_KEYLOGFILE', 'STUB_MPV_OWNER'))\n"
+        "os.write(fd, json.dumps({'core': core, 'fds': fds, 'names': names}).encode()); os.close(fd)\n"
         "os.execv(sys.argv[2], sys.argv[2:])\n")
 
     def probed_start(self):
@@ -602,6 +626,35 @@ class SpawnPlayerTest(test_player.PlayerTestCase):
                          (1, "not_running", True, helper.RELAY_REGISTER_REFUSAL), stderr)
         self.assertEqual(len(self.spawned_launches()), 1, "the player never started")
         self.assertEqual(helper.find_player(self.sock), [], "the player this start spawned was left on the socket")
+
+
+class PlayerEnvironmentTest(unittest.TestCase):
+    """player_environment by call: what the player is handed, name by name."""
+
+    GIVEN = {"SSLKEYLOGFILE": "/k/keys.log", "GNUTLS_KEYLOGFILE": "/k/gnutls.log", "SSL_CERT_FILE": "/k/ca.pem",
+             "http_proxy": "http://proxy.example.test:3128", "no_proxy": "*", "NO_PROXY": "mine.example.test",
+             "PATH": "/usr/bin", "HOME": "/k/home"}
+
+    def test_the_key_log_names_go_with_the_private_and_the_proxy_names_and_nothing_else_does(self):
+        """D-SINK-185: SSLKEYLOGFILE and GNUTLS_KEYLOGFILE are dropped
+        beside the private URL and arguments and the two lowercase proxy
+        names (D-SINK-102); every other name is handed on as it is, a
+        certificate file's among them."""
+        given = dict(self.GIVEN)
+        given.update({helper.URL_ENV: "http://qqqqqq:zzzzzz@cdn.example.test/x", helper.ARGS_ENV: "[]"})
+        before = dict(given)
+        self.assertEqual(helper.player_environment(given),
+                         {"SSL_CERT_FILE": "/k/ca.pem", "HTTP_PROXY": "http://proxy.example.test:3128",
+                          "NO_PROXY": "mine.example.test", "PATH": "/usr/bin", "HOME": "/k/home"})
+        self.assertEqual(given, before, "the caller's mapping was changed")
+        self.assertEqual(helper.PLAYER_KEYLOG_ENV, ("SSLKEYLOGFILE", "GNUTLS_KEYLOGFILE"))
+
+    def test_with_no_argument_it_reads_this_process_and_drops_the_same_names(self):
+        with mock.patch.dict(os.environ, self.GIVEN):
+            got = helper.player_environment()
+            self.assertEqual(sorted(n for n in got if "KEYLOG" in n or n in ("http_proxy", "no_proxy")), [])
+            self.assertEqual((got.get("SSL_CERT_FILE"), got.get("PATH")), ("/k/ca.pem", "/usr/bin"))
+            self.assertEqual(os.environ.get("SSLKEYLOGFILE"), "/k/keys.log")
 
 
 class RelayPathTooLongTest(test_player.GateTestCase):
