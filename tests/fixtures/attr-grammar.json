@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds. `budget` (D-PERF-20, 2026-12-25) holds lines longer than the fixture can write out, in a built form: a `line`, and any `attrs` value or `title`, that is an object stands for `head` + `unit` repeated `times` + `tail`. They hold the line's fold budget (parse_attrs, ATTR_FOLD_BUDGET): a line whose attributes hand the free-text fold more than the budget keeps those values whole by spelling, so it may keep more whole, never less; `asTree` says whether 3de17811, before the budget, gave the same answer (a slice the fold's precheck refuses, a base64 logo among them, spends nothing).",
+ "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds. `budget` (D-PERF-20, 2026-12-25) holds lines longer than the fixture can write out, in a built form: a `line`, and any `attrs` value or `title`, that is an object stands for `head` + `unit` repeated `times` + `tail`. They hold the line's fold budget (parse_attrs, ATTR_FOLD_BUDGET): a line whose attributes hand the free-text fold more than the budget is refused (`refused`: parse_extinf raises, and the parse stores nothing of the line and counts its channel); `asTree` says whether 3de17811, before the budget, gave the same answer (a slice the fold's precheck refuses, a base64 logo among them, spends nothing).",
  "secret": "qz",
  "cases": [
   {
@@ -2278,7 +2278,7 @@
    "line": {
     "head": "#EXTINF:-1 group-title=\"",
     "unit": "%3A%2F%2F%40",
-    "times": 6000,
+    "times": 192000,
     "tail": "\"x\" tvg-id=\"a.b\",Name"
    },
    "refused": true,
@@ -2289,7 +2289,7 @@
    "line": {
     "head": "#EXTINF:-1 tvg-id=a.b x=",
     "unit": "&#58;w&#64;h\t",
-    "times": 6000,
+    "times": 192000,
     "tail": ",Name"
    },
    "refused": true,
@@ -2300,7 +2300,7 @@
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "&#58;w&#64;h\t",
-    "times": 6000,
+    "times": 192000,
     "tail": " tvg-id=a.b,Name"
    },
    "refused": true,
@@ -2311,7 +2311,7 @@
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "%3A%2F%2F%40",
-    "times": 6000,
+    "times": 192000,
     "tail": ",Name &#64;x"
    },
    "refused": true,
@@ -2322,14 +2322,14 @@
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "%2F%2F",
-    "times": 12000,
+    "times": 384000,
     "tail": ",Name &#64;x"
    },
    "attrs": {
     "x": {
      "head": "",
      "unit": "%2F%2F",
-     "times": 12000,
+     "times": 384000,
      "tail": ""
     }
    },
@@ -2341,14 +2341,14 @@
    "line": {
     "head": "#EXTINF:-1 x=\"",
     "unit": "%2F%2F",
-    "times": 12000,
+    "times": 384000,
     "tail": "\",Name"
    },
    "attrs": {
     "x": {
      "head": "",
      "unit": "%2F%2F",
-     "times": 12000,
+     "times": 384000,
      "tail": ""
     }
    },
@@ -2360,14 +2360,14 @@
    "line": {
     "head": "#EXTINF:-1 x=\"",
     "unit": "%2F%2F",
-    "times": 10921,
+    "times": 349524,
     "tail": "\" group-title=\"News%3ASports%2FMovies%3AKids\"x\" tvg-id=\"a.b\",Name"
    },
    "attrs": {
     "x": {
      "head": "",
      "unit": "%2F%2F",
-     "times": 10921,
+     "times": 349524,
      "tail": ""
     },
     "group-title": "News%3ASports%2FMovies%3AKids"
@@ -2380,46 +2380,46 @@
    "line": {
     "head": "#EXTINF:-1 tvg-logo=\"data:image/png;base64,",
     "unit": "QUJD",
-    "times": 262144,
+    "times": 1048576,
     "tail": "\" group-title=\"News%3ASports%2FMovies%3AKids\"x\" tvg-id=\"a.b\",Name"
    },
    "attrs": {
     "tvg-logo": {
      "head": "data:image/png;base64,",
      "unit": "QUJD",
-     "times": 262144,
+     "times": 1048576,
      "tail": ""
     },
     "group-title": "News%3ASports%2FMovies%3AKids"
    },
    "title": "x\" tvg-id=\"a.b\",Name",
    "asTree": true,
-   "why": "a 1 MiB base64 logo beside a small hot value reads as 3de17811: base64 spends nothing"
+   "why": "a 4 MiB base64 logo beside a small hot value reads as 3de17811: base64 spends nothing"
   },
   {
    "line": {
     "head": "#EXTINF:-1 tvg-logo=\"data:image/png;base64,",
     "unit": "QUJD",
-    "times": 20000,
+    "times": 640000,
     "tail": "\"x\" tvg-id=\"a.b\",Name"
    },
    "attrs": {
     "tvg-logo": {
      "head": "data:image/png;base64,",
      "unit": "QUJD",
-     "times": 20000,
+     "times": 640000,
      "tail": ""
     }
    },
    "title": "x\" tvg-id=\"a.b\",Name",
    "asTree": true,
-   "why": "80,000 characters of base64 with a stray quote and a later key read as 3de17811"
+   "why": "2,560,000 characters of base64 with a stray quote and a later key read as 3de17811"
   },
   {
    "line": {
     "head": "#EXTINF:-1 tvg-logo=data:image/png;base64,",
     "unit": "QUJD",
-    "times": 20000,
+    "times": 640000,
     "tail": "\ttvg-id=a.b,Name me@home"
    },
    "attrs": {
@@ -2428,24 +2428,24 @@
    "title": {
     "head": "",
     "unit": "QUJD",
-    "times": 20000,
+    "times": 640000,
     "tail": "\ttvg-id=a.b,Name me@home"
    },
    "asTree": true,
-   "why": "80,000 characters of base64, bare, joined by a TAB, an at sign later, read as 3de17811"
+   "why": "2,560,000 characters of base64, bare, joined by a TAB, an at sign later, read as 3de17811"
   },
   {
    "line": {
     "head": "#EXTINF:-1 group-title=\"",
     "unit": "%3A%2F%2F%40",
-    "times": 6000,
+    "times": 192000,
     "tail": "\" tvg-id=\"a.b\",Name"
    },
    "attrs": {
     "group-title": {
      "head": "",
      "unit": "%3A%2F%2F%40",
-     "times": 6000,
+     "times": 192000,
      "tail": ""
     },
     "tvg-id": "a.b"
@@ -2458,7 +2458,7 @@
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "%2F",
-    "times": 25000,
+    "times": 800000,
     "tail": ",Na&#64;me tvg-id=a.b"
    },
    "refused": true,
@@ -2469,7 +2469,7 @@
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "&#58;a",
-    "times": 12000,
+    "times": 384000,
     "tail": "http://h.test/a,b&#64;c\tz=1,Name"
    },
    "refused": true,
@@ -2480,7 +2480,7 @@
    "line": {
     "head": "#EXTINF:-1 x=\"",
     "unit": "%2F",
-    "times": 25000,
+    "times": 800000,
     "tail": "\"zz&#64;h.test\",Name"
    },
    "refused": true,
@@ -2491,31 +2491,31 @@
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "%3A%2F%2F%40",
-    "times": 5461,
-    "tail": "%3A%,Name &#64;x"
+    "times": 174762,
+    "tail": "%3A%2F%2,Name &#64;x"
    },
    "attrs": {
     "x": {
      "head": "",
      "unit": "%3A%2F%2F%40",
-     "times": 5461,
-     "tail": "%3A%"
+     "times": 174762,
+     "tail": "%3A%2F%2"
     }
    },
    "title": "Name &#64;x",
    "asTree": true,
-   "why": "the edge: one slice of exactly the budget, 65,536 characters, is paid and read as 3de17811 reads it"
+   "why": "the edge: one slice of exactly the budget, 2,097,152 characters, is paid and read as 3de17811 reads it"
   },
   {
    "line": {
     "head": "#EXTINF:-1 x=",
     "unit": "%3A%2F%2F%40",
-    "times": 5461,
-    "tail": "%3A%2,Name &#64;x"
+    "times": 174762,
+    "tail": "%3A%2F%2F,Name &#64;x"
    },
    "refused": true,
    "asTree": false,
-   "why": "the edge: one character more, 65,537, is refused"
+   "why": "the edge: one character more, 2,097,153, is refused"
   }
  ]
 }

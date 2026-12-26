@@ -2008,15 +2008,26 @@ CHNO_ATTRS = ("tvg-chno", "tvg-channel-number", "channel-number")
 
 # D-PERF-20: how many characters of ONE attribute line parse_attrs and
 # quoted_credential_close hand the free-text fold, in all their questions
-# together. The fold keeps 76 to 155 bytes a character of dense text until
-# the line is read, so a slice no constant bounds let one line of about
-# 3 MiB of escaped address text exhaust MEMORY_LIMIT_MIB and refuse the
-# whole playlist. 16 times the cutters' window: 281 times the most any of
-# 101,690 ordinary lines spends (233), about 10 times a line whose every
-# stored field is at its cap and read twice, and at most about 10 MiB and
-# 0.1 s of fold a line. Charged only for a slice the precheck takes, so a
-# base64 logo of any size spends none.
-ATTR_FOLD_BUDGET = 16 * CUT_CREDENTIAL_WINDOW
+# together. A slice no constant bounds let one line of about 3 MiB of
+# escaped address text exhaust MEMORY_LIMIT_MIB and refuse the whole
+# playlist. One fixed number (J928, J930): 2**21 folded characters a line.
+# The fold keeps its edit map in flat arrays (FoldEdits) and costs at most
+# 40.6 bytes a character while it runs (measured on its costliest text
+# found, U+2AFB with an astral code point every 2,048 characters; 28.2
+# held until the line is read), so one line pays at most about 81 MiB of
+# fold against a limit of 512. It is 9,000 times the most any of 101,690
+# ordinary lines spends (233) and twice the most a line of the long-value
+# families spends, a 1 MiB `data:` logo read as one slice (1,048,764).
+# Charged only for a slice the precheck takes, and a quoted value's fold
+# is asked only where its answer can move the value (_quoted_run_close),
+# so a quoted base64 or escaped logo of any size that closes at its own
+# quote spends none. Stated costs (J930): an escaped value longer than the
+# budget that is glued to the next attribute, or read as one bare token,
+# has its channel refused where 0.22.1 kept it; and a line at the budget's
+# edge in the costliest text needs about 140 MiB beside 2,000 channels,
+# where a lowered limit of 128 refuses the playlist (the shipping limit
+# loads it beside 50,000 heavy channels at 443).
+ATTR_FOLD_BUDGET = 2097152
 
 
 class AttrLineOverBudget(Exception):

@@ -1814,9 +1814,14 @@ class LineBudgetTest(unittest.TestCase):
     MiB of escaped address text exhausted the helper's memory limit and
     refused the whole playlist (the pre-cut review's PC-HELPER-1). No clock
     here: the fold's work is counted in the characters it is handed, through
-    the shipping fold_reading, wrapped; the answers are compared."""
+    the shipping fold_reading, wrapped; the answers are compared.
 
-    BUDGET = 65536
+    The budget is one fixed number, 2**21 (J928, J930; 65,536 until then,
+    which refused a channel for a long escaped logo, J909): every line here
+    is built from the number, so each is as far past it, or as close under
+    it, as its row at 65,536 was."""
+
+    BUDGET = 2097152
     HOT = "%3A%2F%2F%40"
     ENT = "&#58;w&#64;h\t"            # the review's unit (its letter is no credential's)
     N = 4 * BUDGET
@@ -1833,12 +1838,14 @@ class LineBudgetTest(unittest.TestCase):
             "bare, an at spelling after": "#EXTINF:-1 tvg-id=a x=" + rep(hot, n) + ",Name &#64;x",
             "quoted": '#EXTINF:-1 tvg-id=a group-title="' + rep(hot, n) + '"x=1,Name',
             "quoted, an inner quote": '#EXTINF:-1 tvg-id=a x="q:' + rep(hot, n) + '"zz&#64;h.test",Name',
-            "many tokens": "#EXTINF:-1 " + " ".join("x%d=%s\ty%d=&#64;" % (i, rep(hot, 4096), i)
-                                                  for i in range(n // 4096)) + ",Name",
-            # Each place spends under the budget, the line over it: a budget
-            # kept per place, not per line, is red here.
+            # 64 tokens of a sixteenth of the budget each: four budgets.
+            "many tokens": "#EXTINF:-1 " + " ".join("x%d=%s\ty%d=&#64;" % (i, rep(hot, cls.BUDGET // 16), i)
+                                                  for i in range(64)) + ",Name",
+            # Each place spends under the budget (a 64th of it a slice), the
+            # line over it: a budget kept per place, not per line, is red here.
             "every place under the budget": "#EXTINF:-1 " + " ".join(
-                'g%d="q:%s"zz&#64;h.test" x%d=%s\ty%d=&#64;' % (i, rep(hot, 1024), i, rep(hot, 1024), i)
+                'g%d="q:%s"zz&#64;h.test" x%d=%s\ty%d=&#64;' % (i, rep(hot, cls.BUDGET // 64), i,
+                                                                 rep(hot, cls.BUDGET // 64), i)
                 for i in range(64)) + ",Name",
         }
 
@@ -1865,13 +1872,15 @@ class LineBudgetTest(unittest.TestCase):
         except helper.AttrLineOverBudget:
             return None
 
-    def test_the_budget_is_sixteen_windows(self):
+    def test_the_budget_is_two_to_the_twenty_first(self):
+        # J930: one fixed number, a plain integer, whatever the line's length.
         self.assertEqual(helper.ATTR_FOLD_BUDGET, self.BUDGET)
-        self.assertEqual(helper.ATTR_FOLD_BUDGET, 16 * helper.CUT_CREDENTIAL_WINDOW)
+        self.assertEqual((helper.ATTR_FOLD_BUDGET, type(helper.ATTR_FOLD_BUDGET)), (2 ** 21, int))
 
     def test_a_line_hands_the_fold_at_most_the_budget(self):
-        # T1. On 3de17811: 524,271, 262,140, 262,140, 262,142, 525,223 and
-        # 197,415 characters.
+        # T1. On 3de17811 a line was handed to the fold whole, some twice: at
+        # a 32nd of these sizes 524,271, 262,140, 262,140, 262,142, 525,223
+        # and 197,415 characters, against 65,536.
         for name, line in self.lines().items():
             with self.subTest(name):
                 got = self.fold_characters(lambda: self.refused_or_read(line))
@@ -1879,7 +1888,8 @@ class LineBudgetTest(unittest.TestCase):
 
     def test_a_line_under_the_budget_is_folded_as_before(self):
         # T2. A budget set too low, or a rule that refuses every slice, is
-        # red: a 16,407-character line is handed to the fold whole, twice.
+        # red: a line of a quarter of the budget is handed to the fold whole,
+        # twice.
         line = "#EXTINF:-1 tvg-id=a x=" + self.rep(self.ENT, self.BUDGET // 4) + ",Name"
         got = self.fold_characters(lambda: helper.parse_extinf(line, {}))
         self.assertGreater(got, 2 * (self.BUDGET // 4) - 128, got)
@@ -1980,8 +1990,9 @@ class LineBudgetTest(unittest.TestCase):
             helper.parse_extinf(line, {})
 
     def test_the_fold_side_readers_are_handed_a_bounded_count(self):
-        # T7 (J820, LCR-2). No clock: on the review's shape at 4,000, 8,000,
-        # 16,000 and 32,000 units, the fold (fold_reading) is handed at most
+        # T7 (J820, LCR-2). No clock: on the review's shape at 0.85, 1.7, 3.4
+        # and 6.8 times the budget (128,000 to 1,024,000 units of 14
+        # characters), the fold (fold_reading) is handed at most
         # the budget, whatever the size; and the spelling readers that judge
         # a slice before the fold is asked of it are handed, in all, at most
         # twice the line: each slice once, as on 3de17811 (the line must be
@@ -1991,7 +2002,7 @@ class LineBudgetTest(unittest.TestCase):
         # piece its length. free_text_may_add, asked once of the whole line
         # (fold_line) as on 3de17811, is not counted.
         spelling = ("fold_at_reading_after", "fold_colon_from", "fold_at_after", "fold_slash_in")
-        for units in (4000, 8000, 16000, 32000):
+        for units in (128000, 256000, 512000, 1024000):
             line = "#EXTINF:-1 x=" + ("w" + self.ENT) * units + ",Name"
             seen = {"fold_reading": 0, "spelling": 0}
             saved = {n: getattr(helper, n) for n in spelling + ("fold_reading",)}
@@ -2135,9 +2146,10 @@ class LinearTest(unittest.TestCase):
             small, large = self.best(shape(8000)), self.best(shape(32000))
             self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
 
-    # Both sizes are past the line's fold budget (D-PERF-20), which refuses
-    # such a line at its first slice and so would time the refusal, not the
-    # token search; the budget is lifted here so the search is what is timed.
+    # A line past its fold budget (D-PERF-20) is refused at its first slice,
+    # which would time the refusal, not the token search: both sizes were
+    # past the budget of 65,536, and neither is past 2**21 (J930). The budget
+    # stays lifted here, so the search is what is timed whatever the number.
     def test_parse_attrs_is_linear_when_tabs_separate_the_values(self):
         with mock.patch.object(helper, "ATTR_FOLD_BUDGET", 1 << 40):
             for shape in self.LONG_SHAPES:

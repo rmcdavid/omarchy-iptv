@@ -1268,9 +1268,10 @@ class FoldEdits:
     __slots__ = ("sa", "sb", "fa", "fb")
 
     def __init__(self, n: int = 0) -> None:
-        # int32 while every position fits (any text under 2**31 code
-        # points; the folded text is at most twice the text), else int64.
-        code = "i" if 2 * n < 2 ** 31 else "q"
+        # int32 while every position fits, else int64: a character folds
+        # to at most three (U+2AFB to `///`), so a position in the folded
+        # text is under three times the text's length.
+        code = "i" if 3 * n < 2 ** 31 else "q"
         self.sa = array.array(code)
         self.sb = array.array(code)
         self.fa = array.array(code)
