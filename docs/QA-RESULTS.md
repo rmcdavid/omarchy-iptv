@@ -55959,6 +55959,43 @@ code they mutated, R1 and R11 are held by the rows above, and R10 (charge
 only slices over 64) is held by the edge test, INFERRED, not run as a
 mutant.
 
-### Counts on the settled tree
+### Counts on the settled tree (OBSERVED, the settle's third lane)
 
-Pending (J827).
+Drivers and whole outputs under W/cutleft/build/linecap-settle3-out/.
+
+- The review's families (census.py, which runs the review's own line
+  generator; each line set in a whole list beside two ordinary channels
+  and, where 3de17811 names them, a twin by tvg-id and a twin by name):
+  at the real budget, 741 of 1,500 lines are over it and all 741 are
+  refused, counted in the one-entry sentence and store nothing; no other
+  row differs but a twin's id, which moves when the refused channel leaves
+  (651 by name, 79 by tvg-id); the 759 under it read as 3de17811. With
+  the budget lowered to 0, 1, 9, 40, 150, 600 and 2,500, 54,548
+  line-budget pairs over it read the same way (twins: 47,603 by name,
+  5,268 by tvg-id; 757 twins past a lowered budget are refused and
+  counted too), 50,452 under it read as 3de17811, and 8,041 with the
+  header line over it store no hint.
+- The review's 192,023-character line, in process through `parse_m3u`,
+  one run each: 3de17811 0.21 s, 6674b5cb 48.13 s, the settled tree 0.00
+  s (refused).
+- The shipping `playlist` verb, 2,000 ordinary channels and one line (wall
+  s / the reply's durationMs / the child's peak RSS MiB / channels): no
+  line 0.48 / 115 / 37 / 2,000 (3de17811 0.48 / 116 / 35 / 2,000); the
+  review's line 0.49 / 120 / 37 / 2,000 and one entry counted (3de17811
+  0.80 / 342 / 36 / 2,001); the design's worst shape at 4 MiB 0.57 / 206
+  / 65 / 2,000 and one entry counted (3de17811 `too_large` at 512 MiB
+  after 5.40 s).
+- The design's corpora (compare3.py, the design's compare.py with the
+  tree as its rule): 0 of 101,690 ordinary lines refused or moved; 0 of
+  600 x 1 MiB, 150 x 4 MiB and 60 x 8 MiB quoted base64 logos joined by
+  spaces, 0 of 300 with `&#39;` in the title, 0 of 300 bare; 4 of 300
+  joined by TABs refused (the design's one mover, `KC@BUF 20:15`, and
+  three more whose logo a TAB joins to the next attribute); and 99 of
+  100 x 256 KiB and 30 of 30 x 1 MiB percent-encoded SVG `data:` logos
+  refused. The SVG body carries an escaped `http://`, so the fold reads
+  the whole value and the budget cannot pay it: such a channel is left
+  out of the list. The first build read all 130 as 3de17811, and the
+  README's sentence that long inline `data:` logos read as before holds
+  for base64 logos, not for these.
+- Not run: the 64 MiB cap; Qt's engine (D-PERF-21 is read, not
+  measured); the gate (the lead's to run).
