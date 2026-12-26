@@ -953,7 +953,16 @@ state and matches no channel, so star the channel again. A channel that
 shared its `tvg-id` or its title with another entry that this release
 skips (one asking for an outsized receive buffer, for instance) or reads
 differently takes another id too, and what was saved on its old id
-matches no channel in the same way. Up to 50 sources are kept, and this list is the
+matches no channel in the same way.
+A playlist line
+whose attributes hold more than 2,097,152 characters of escaped or
+look-alike address text is not read: that channel is left out of the list
+and counted in the load's warning. Ordinary lines read as before, and so
+does a long inline `data:` logo in quotes with a space after it, at any
+length; one longer than that number that runs into the next attribute
+with no space, or sits on a line whose values are joined by tabs, can
+take its channel out of the list, where 0.22.1 listed it. Up to 50
+sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is

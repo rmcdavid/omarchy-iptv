@@ -57,6 +57,12 @@ small family of its own, at the two readers that decide a fetch. Three rows
 pin what the quoted rule's next quote can be when it is not the
 credential's own (J651), one the bare half of D-SINK-173 with no second
 mark (J652), and two the left bound of the rule's third gate (J656).
+
+D-PERF-20 (2026-12-25): the readings above hand the free-text fold at most
+ATTR_FOLD_BUDGET characters of one line, in all their questions together;
+past it the line's parse ends and its channel is refused and counted
+(LineBudgetTest, and the fixture's `budget` rows in a built form, since
+their lines are too long to write out). The lead's calls J800 to J822.
 """
 import json
 import os
@@ -1798,6 +1804,276 @@ class FetchedPieceTest(unittest.TestCase):
             self.assertTrue(leaked(stored), c["why"])
 
 
+class LineBudgetTest(unittest.TestCase):
+    """D-PERF-20 (2026-12-25): parse_attrs and quoted_credential_close hand
+    the free-text fold at most ATTR_FOLD_BUDGET characters of one attribute
+    line, in all their questions together; a slice the budget cannot pay for
+    ends the line's parse, and its channel is refused and counted (J818).
+    Before the budget
+    the fold was handed slices no constant bounded, and one line of about 3
+    MiB of escaped address text exhausted the helper's memory limit and
+    refused the whole playlist (the pre-cut review's PC-HELPER-1). No clock
+    here: the fold's work is counted in the characters it is handed, through
+    the shipping fold_reading, wrapped; the answers are compared.
+
+    The budget is one fixed number, 2**21 (J928, J930; 65,536 until then,
+    which refused a channel for a long escaped logo, J909): every line here
+    is built from the number, so each is as far past it, or as close under
+    it, as its row at 65,536 was."""
+
+    BUDGET = 2097152
+    HOT = "%3A%2F%2F%40"
+    ENT = "&#58;w&#64;h\t"            # the review's unit (its letter is no credential's)
+    N = 4 * BUDGET
+
+    @staticmethod
+    def rep(unit, n):
+        return unit * (n // len(unit))
+
+    @classmethod
+    def lines(cls):
+        rep, hot, n = cls.rep, cls.HOT, cls.N
+        return {
+            "bare, the review's line": "#EXTINF:-1 tvg-id=a x=" + rep(cls.ENT, n) + ",Name",
+            "bare, an at spelling after": "#EXTINF:-1 tvg-id=a x=" + rep(hot, n) + ",Name &#64;x",
+            "quoted": '#EXTINF:-1 tvg-id=a group-title="' + rep(hot, n) + '"x=1,Name',
+            "quoted, an inner quote": '#EXTINF:-1 tvg-id=a x="q:' + rep(hot, n) + '"zz&#64;h.test",Name',
+            # 64 tokens of a sixteenth of the budget each: four budgets.
+            "many tokens": "#EXTINF:-1 " + " ".join("x%d=%s\ty%d=&#64;" % (i, rep(hot, cls.BUDGET // 16), i)
+                                                  for i in range(64)) + ",Name",
+            # Each place spends under the budget (a 64th of it a slice), the
+            # line over it: a budget kept per place, not per line, is red here.
+            "every place under the budget": "#EXTINF:-1 " + " ".join(
+                'g%d="q:%s"zz&#64;h.test" x%d=%s\ty%d=&#64;' % (i, rep(hot, cls.BUDGET // 64), i,
+                                                                 rep(hot, cls.BUDGET // 64), i)
+                for i in range(64)) + ",Name",
+        }
+
+    def fold_characters(self, call):
+        """The characters parse_attrs' readings hand the shipping
+        fold_reading during call() that its precheck lets the fold read
+        (free_text_may_add), its memo emptied first."""
+        seen = [0]
+        real = helper.fold_reading
+
+        def counting(text):
+            if helper.free_text_may_add(text):
+                seen[0] += len(text)
+            return real(text)
+        helper.FOLD_LAST.clear()
+        with mock.patch.object(helper, "fold_reading", counting):
+            call()
+        return seen[0]
+
+    @staticmethod
+    def refused_or_read(line):
+        try:
+            return helper.parse_extinf(line, {})
+        except helper.AttrLineOverBudget:
+            return None
+
+    def test_the_budget_is_two_to_the_twenty_first(self):
+        # J930: one fixed number, a plain integer, whatever the line's length.
+        self.assertEqual(helper.ATTR_FOLD_BUDGET, self.BUDGET)
+        self.assertEqual((helper.ATTR_FOLD_BUDGET, type(helper.ATTR_FOLD_BUDGET)), (2 ** 21, int))
+
+    def test_a_line_hands_the_fold_at_most_the_budget(self):
+        # T1. On 3de17811 a line was handed to the fold whole, some twice: at
+        # a 32nd of these sizes 524,271, 262,140, 262,140, 262,142, 525,223
+        # and 197,415 characters, against 65,536.
+        for name, line in self.lines().items():
+            with self.subTest(name):
+                got = self.fold_characters(lambda: self.refused_or_read(line))
+                self.assertLessEqual(got, self.BUDGET, (name, len(line), got))
+
+    def test_a_line_under_the_budget_is_folded_as_before(self):
+        # T2. A budget set too low, or a rule that refuses every slice, is
+        # red: a line of a quarter of the budget is handed to the fold whole,
+        # twice.
+        line = "#EXTINF:-1 tvg-id=a x=" + self.rep(self.ENT, self.BUDGET // 4) + ",Name"
+        got = self.fold_characters(lambda: helper.parse_extinf(line, {}))
+        self.assertGreater(got, 2 * (self.BUDGET // 4) - 128, got)
+
+    def test_a_base64_logo_spends_nothing(self):
+        # T3. base64 holds nothing the fold's precheck takes: four budgets of
+        # it spend nothing and read as 3de17811 read them. Followed by a
+        # space the value's fold is not asked at all (J928, B1); glued to the
+        # next attribute it is asked, of the whole value, and the precheck,
+        # asked before the charge, refuses the slice.
+        for join in (" ", ""):
+            line = ('#EXTINF:-1 tvg-id="a.b" tvg-logo="data:image/png;base64,' + "QUJD" * (self.N // 4)
+                    + '"' + join + 'group-title="News",Name &#39;s')
+            asked, real = [], helper.attr_fold
+
+            def counting(piece, left):
+                asked.append(len(piece))
+                return real(piece, left)
+            got = []
+            with self.subTest(join=join), mock.patch.object(helper, "attr_fold", counting):
+                self.assertEqual(self.fold_characters(lambda: got.append(helper.parse_extinf(line, {}))), 0)
+                attrs, title = got[0]
+                self.assertEqual((attrs["tvg-id"], attrs["group-title"], title, len(attrs["tvg-logo"])),
+                                 ("a.b", "News", "Name &#39;s", self.N + 22))
+                self.assertEqual(asked, [] if join else [self.N + 22])
+
+    def test_a_quoted_value_that_closes_at_its_quote_spends_nothing(self):
+        # J928, B1: where the URL run after the closing quote closes at that
+        # quote (whitespace follows it, or `",` ends the line's run), the
+        # fold's answer cannot move the value, so it is not asked: a percent-
+        # encoded SVG logo of any length reads as 3de17811 read it. Glued to
+        # the next attribute, the same value's fold can move it and is asked:
+        # its slice, longer than the budget, refuses the line.
+        svg = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fw.test%2Fsvg%22%3E" + "%3Cp%2F%3E" * (self.N // 10)
+        for join in (" ", "\t", chr(0xa0) + " "):
+            line = '#EXTINF:-1 tvg-id="a.b" tvg-logo="' + svg + '"' + join + 'group-title="News",Name'
+            with self.subTest(join=ascii(join)):
+                got = []
+                self.assertEqual(self.fold_characters(lambda: got.append(helper.parse_extinf(line, {}))), 0)
+                self.assertEqual((got[0][0]["tvg-logo"], got[0][0]["tvg-id"]), (svg, "a.b"))
+        glued = '#EXTINF:-1 tvg-id="a.b" tvg-logo="' + svg + '"group-title="News",Name'
+        self.assertIsNone(self.refused_or_read(glued))
+
+    def refused_lines(self):
+        """Lines whose fold the budget cannot pay, each holding a synthetic
+        login: its own slice over the budget, and the budget spent before
+        it, bare and quoted; and the review's shapes."""
+        own = self.rep("&#47;", self.BUDGET + 500)
+        spent = self.rep("&#47;", self.BUDGET - 6)
+        return ["#EXTINF:-1 x-a=" + own + "\ttvg-name=qqqqqq%3Azz,zz%40cdn.test,Name",
+                '#EXTINF:-1 tvg-name="' + own + 'qqqqqq%3Azz"zz%40cdn.test",Name',
+                "#EXTINF:-1 x-a=" + own + " tvg-name=qqqqqq%3Azz,zz%40cdn.test,Name",
+                # Glued to the next attribute, so the quoted value's fold can
+                # move it and is asked (J928, B1).
+                '#EXTINF:-1 x-a="' + own + '"tvg-name="qqqqqq%3Azz"zz%40cdn.test",Name',
+                "#EXTINF:-1 x-a=" + spent + " group-title=qqqqqq&#58;zz,zz&#64;cdn.test,Name",
+                '#EXTINF:-1 x-a="' + spent + '"group-title="qqqqqq&#58;zz"zz&#64;cdn.test",Name',
+                "#EXTINF:-1 tvg-logo=" + own + "\ttvg-logo=http://qqqqqq:12,34%40cdn.test/a.png,Name",
+                ] + list(self.lines().values())
+
+    def test_a_line_over_the_budget_is_refused_and_counted(self):
+        # T4 (J818, J819). Nothing of the line is stored: the channel is not
+        # in the list, its URL line is not counted as an orphan, the entry
+        # after it is read as before, and the one sentence counts it. On
+        # 6674b5cb each line was kept with a damaged title.
+        after = "#EXTINF:-1 tvg-id=\"n.test\",Next\nhttp://x.test/next\n"
+        for line in self.refused_lines():
+            with self.subTest(line=ascii(line[:30] + line[-40:])):
+                doc = helper.parse_m3u("#EXTM3U\n" + line + "\n#EXTVLCOPT:http-referrer=r\n" + STREAM + "\n" + after)
+                self.assertEqual([c["name"] for c in doc["channels"]], ["Next"])
+                self.assertEqual(doc["warnings"], [helper.PARSE_LINE_ONE % 1])
+                self.assertNotRegex(json.dumps(doc), "q{2}")
+        doc = helper.parse_m3u("#EXTM3U\n" + "".join(line + "\n" + STREAM + "\n" for line in self.refused_lines()[:3]))
+        self.assertEqual((doc["channels"], doc["warnings"]), ([], [helper.PARSE_LINE_MANY % 3]))
+
+    def test_the_sentences_name_no_value(self):
+        self.assertEqual(helper.PARSE_LINE_ONE % 1, "1 entry skipped: its #EXTINF line holds more escaped address "
+                         "text than the playlist reader reads in one line")
+        self.assertEqual(helper.PARSE_LINE_MANY % 2, "2 entries skipped: their #EXTINF lines hold more escaped "
+                         "address text than the playlist reader reads in one line")
+
+    def test_a_header_line_over_the_budget_stores_nothing(self):
+        # J819: a guide hint on a header line past the budget is not stored,
+        # wherever it stands on the line, and the list's channels are read.
+        own = self.rep("&#47;", self.BUDGET + 500)
+        spent = self.rep("&#47;", self.BUDGET - 6)
+        for line in ("#EXTM3U url-tvg=http://cdn.test/g.xml x-a=" + own + "\tx=1",
+                     "#EXTM3U x-a=" + own + "\turl-tvg=http://qqqqqq:12,34%40cdn.test/g.xml",
+                     '#EXTM3U x-a="' + spent + '" url-tvg="http://qqqqqq:12"34&#64;cdn.test/g.xml"'):
+            doc, channel = parse_line(line)
+            self.assertEqual((doc["epgUrlHint"], doc["warnings"], channel["name"]), ("", [], "Plain Title"))
+
+    def test_the_edge_of_the_budget(self):
+        # J821: a slice that exactly spends what is left is paid; one more
+        # character is refused (the fixture's last two rows hold it in a line).
+        left = [10]
+        self.assertIsNotNone(helper.attr_fold("%3A%2F%40x", left))
+        self.assertEqual(left, [0])
+        with self.assertRaises(helper.AttrLineOverBudget):
+            helper.attr_fold("%3A%2F%40xy", [10])
+        left = [5]
+        self.assertIsNone(helper.attr_fold("ABCDEFGHIJ", left))   # the precheck first: no charge
+        self.assertEqual(left, [5])
+        # quoted_credential_close pays from the line's budget, never a fresh
+        # one: a bare value spends all but 6, and the inner quote's question
+        # (25 characters, asked there) cannot be paid.
+        line = ("#EXTINF:-1 x-a=" + self.rep("&#47;", self.BUDGET - 6)
+                + ' tvg-name="qqqqqq%3Azz"zz%40cdn.test",Name')
+        with self.assertRaises(helper.AttrLineOverBudget):
+            helper.parse_extinf(line, {})
+
+    def test_the_fold_side_readers_are_handed_a_bounded_count(self):
+        # T7 (J820, LCR-2). No clock: on the review's shape at 0.85, 1.7, 3.4
+        # and 6.8 times the budget (128,000 to 1,024,000 units of 14
+        # characters), the fold (fold_reading) is handed at most
+        # the budget, whatever the size; and the spelling readers that judge
+        # a slice before the fold is asked of it are handed, in all, at most
+        # twice the line: each slice once, as on 3de17811 (the line must be
+        # read). On 6674b5cb the keep-whole answer asked fold_colon_from and
+        # fold_at_reading_after once a token, each over the rest of the line.
+        # A reader given (text, lo, hi) is charged hi - lo, one given a
+        # piece its length. free_text_may_add, asked once of the whole line
+        # (fold_line) as on 3de17811, is not counted.
+        spelling = ("fold_at_reading_after", "fold_colon_from", "fold_at_after", "fold_slash_in")
+        for units in (128000, 256000, 512000, 1024000):
+            line = "#EXTINF:-1 x=" + ("w" + self.ENT) * units + ",Name"
+            seen = {"fold_reading": 0, "spelling": 0}
+            saved = {n: getattr(helper, n) for n in spelling + ("fold_reading",)}
+
+            def wrap(real, key):
+                def counted(*args):
+                    if len(args) >= 3 and isinstance(args[1], int) and isinstance(args[2], int):
+                        seen[key] += max(0, args[2] - args[1])
+                    else:
+                        seen[key] += sum(len(a) for a in args if isinstance(a, str))
+                    return real(*args)
+                return counted
+            helper.FOLD_LAST.clear()
+            try:
+                for n in saved:
+                    setattr(helper, n, wrap(saved[n], "fold_reading" if n == "fold_reading" else "spelling"))
+                self.refused_or_read(line)
+            finally:
+                for n, f in saved.items():
+                    setattr(helper, n, f)
+            with self.subTest(units=units):
+                self.assertLessEqual(seen["fold_reading"], self.BUDGET, seen)
+                self.assertLessEqual(seen["spelling"], 2 * len(line), (len(line), seen))
+
+    def test_the_fixture_rows_answer_as_stated(self):
+        # T6. The fixture's built rows: a refused row's line raises the
+        # refusal; every other row reads as stated, and those marked asTree
+        # read as 3de17811 read them.
+        rows = FIXTURE["budget"]
+        self.assertEqual((len(rows), sum(1 for r in rows if r.get("refused")), sum(1 for r in rows if r["asTree"])),
+                         (16, 8, 8))
+
+        def built(x):
+            return x if isinstance(x, str) else x["head"] + x["unit"] * x["times"] + x["tail"]
+        for row in rows:
+            if row.get("refused"):
+                with self.assertRaises(helper.AttrLineOverBudget, msg=row["why"]):
+                    helper.parse_extinf(built(row["line"]))
+                continue
+            attrs, title = helper.parse_extinf(built(row["line"]))
+            self.assertEqual(attrs, {k: built(v) for k, v in row["attrs"].items()}, row["why"])
+            self.assertEqual(title, built(row["title"]), row["why"])
+
+    def test_neither_function_asks_the_fold_but_through_the_budget(self):
+        # A fold question the next round adds in either function asks
+        # through attr_fold (the lead's call J807, as J818 left it: past the
+        # budget the line is refused); only attr_fold calls fold_reading,
+        # and no answer past the budget remains in either function.
+        import inspect
+        for fn in (helper.parse_attrs, helper.quoted_credential_close):
+            source = inspect.getsource(fn)
+            self.assertNotIn("fold_reading(", source, fn.__name__)
+            self.assertNotIn("fold is False", source, fn.__name__)
+            self.assertNotIn("AttrLineOverBudget", source, fn.__name__)
+        self.assertIn("left", inspect.signature(helper.quoted_credential_close).parameters)
+        self.assertIs(inspect.signature(helper.quoted_credential_close).parameters["left"].default,
+                      inspect.Parameter.empty)
+
+
 class LinearTest(unittest.TestCase):
     """parse_attrs runs once a line on text no cap bounds first, so its URL
     rule may not search back from each quote or each colon: four times the
@@ -1882,10 +2158,15 @@ class LinearTest(unittest.TestCase):
             small, large = self.best(shape(8000)), self.best(shape(32000))
             self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
 
+    # A line past its fold budget (D-PERF-20) is refused at its first slice,
+    # which would time the refusal, not the token search: both sizes were
+    # past the budget of 65,536, and neither is past 2**21 (J930). The budget
+    # stays lifted here, so the search is what is timed whatever the number.
     def test_parse_attrs_is_linear_when_tabs_separate_the_values(self):
-        for shape in self.LONG_SHAPES:
-            small, large = self.best(shape(100000)), self.best(shape(400000))
-            self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
+        with mock.patch.object(helper, "ATTR_FOLD_BUDGET", 1 << 40):
+            for shape in self.LONG_SHAPES:
+                small, large = self.best(shape(100000)), self.best(shape(400000))
+                self.assertLess(large, 8 * small + 0.002, ascii(shape(16)[:16]))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds.",
+ "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds. `budget` (D-PERF-20, 2026-12-25) holds lines longer than the fixture can write out, in a built form: a `line`, and any `attrs` value or `title`, that is an object stands for `head` + `unit` repeated `times` + `tail`. They hold the line's fold budget (parse_attrs, ATTR_FOLD_BUDGET): a line whose attributes hand the free-text fold more than the budget is refused (`refused`: parse_extinf raises, and the parse stores nothing of the line and counts its channel); `asTree` says whether 3de17811, before the budget, gave the same answer (a slice the fold's precheck refuses, a base64 logo among them, spends nothing).",
  "secret": "qz",
  "cases": [
   {
@@ -2271,6 +2271,251 @@
    },
    "open": "D-SINK-175",
    "uncut": "https://qq.qqqq:12\"\t34zz@cdn.test/l x.png"
+  }
+ ],
+ "budget": [
+  {
+   "line": {
+    "head": "#EXTINF:-1 group-title=\"",
+    "unit": "%3A%2F%2F%40",
+    "times": 192000,
+    "tail": "\"x\" tvg-id=\"a.b\",Name"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a quoted value with a stray inner quote"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 tvg-id=a.b x=",
+    "unit": "&#58;w&#64;h\t",
+    "times": 192000,
+    "tail": ",Name"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): the review's line"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "&#58;w&#64;h\t",
+    "times": 192000,
+    "tail": " tvg-id=a.b,Name"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a bare value a space ends"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%3A%2F%2F%40",
+    "times": 192000,
+    "tail": ",Name &#64;x"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a bare value holding a colon spelling with an at spelling later in its token"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%2F%2F",
+    "times": 384000,
+    "tail": ",Name &#64;x"
+   },
+   "attrs": {
+    "x": {
+     "head": "",
+     "unit": "%2F%2F",
+     "times": 384000,
+     "tail": ""
+    }
+   },
+   "title": "Name &#64;x",
+   "asTree": true,
+   "why": "over the budget, a bare value with no colon spelling and an at spelling later reads as 3de17811 (the precheck refuses the slice: no charge, no keep-whole answer)"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=\"",
+    "unit": "%2F%2F",
+    "times": 384000,
+    "tail": "\",Name"
+   },
+   "attrs": {
+    "x": {
+     "head": "",
+     "unit": "%2F%2F",
+     "times": 384000,
+     "tail": ""
+    }
+   },
+   "title": "Name",
+   "asTree": true,
+   "why": "a quoted value of slash escapes alone that the precheck refuses, longer than the budget, reads as 3de17811"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=\"",
+    "unit": "%2F%2F",
+    "times": 349524,
+    "tail": "\" group-title=\"News%3ASports%2FMovies%3AKids\"x\" tvg-id=\"a.b\",Name"
+   },
+   "attrs": {
+    "x": {
+     "head": "",
+     "unit": "%2F%2F",
+     "times": 349524,
+     "tail": ""
+    },
+    "group-title": "News%3ASports%2FMovies%3AKids"
+   },
+   "title": "x\" tvg-id=\"a.b\",Name",
+   "asTree": true,
+   "why": "a refused slice just under the budget spends none of it: a small value after it is still folded, so its stray quote ends it as on 3de17811"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 tvg-logo=\"data:image/png;base64,",
+    "unit": "QUJD",
+    "times": 1048576,
+    "tail": "\" group-title=\"News%3ASports%2FMovies%3AKids\"x\" tvg-id=\"a.b\",Name"
+   },
+   "attrs": {
+    "tvg-logo": {
+     "head": "data:image/png;base64,",
+     "unit": "QUJD",
+     "times": 1048576,
+     "tail": ""
+    },
+    "group-title": "News%3ASports%2FMovies%3AKids"
+   },
+   "title": "x\" tvg-id=\"a.b\",Name",
+   "asTree": true,
+   "why": "a 4 MiB base64 logo beside a small hot value reads as 3de17811: base64 spends nothing"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 tvg-logo=\"data:image/png;base64,",
+    "unit": "QUJD",
+    "times": 640000,
+    "tail": "\"x\" tvg-id=\"a.b\",Name"
+   },
+   "attrs": {
+    "tvg-logo": {
+     "head": "data:image/png;base64,",
+     "unit": "QUJD",
+     "times": 640000,
+     "tail": ""
+    }
+   },
+   "title": "x\" tvg-id=\"a.b\",Name",
+   "asTree": true,
+   "why": "2,560,000 characters of base64 with a stray quote and a later key read as 3de17811"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 tvg-logo=data:image/png;base64,",
+    "unit": "QUJD",
+    "times": 640000,
+    "tail": "\ttvg-id=a.b,Name me@home"
+   },
+   "attrs": {
+    "tvg-logo": "data:image/png;base64"
+   },
+   "title": {
+    "head": "",
+    "unit": "QUJD",
+    "times": 640000,
+    "tail": "\ttvg-id=a.b,Name me@home"
+   },
+   "asTree": true,
+   "why": "2,560,000 characters of base64, bare, joined by a TAB, an at sign later, read as 3de17811"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 group-title=\"",
+    "unit": "%3A%2F%2F%40",
+    "times": 192000,
+    "tail": "\" tvg-id=\"a.b\",Name"
+   },
+   "attrs": {
+    "group-title": {
+     "head": "",
+     "unit": "%3A%2F%2F%40",
+     "times": 192000,
+     "tail": ""
+    },
+    "tvg-id": "a.b"
+   },
+   "title": "Name",
+   "asTree": true,
+   "why": "a well-formed hot quoted value longer than the budget, its quote followed by whitespace, reads as 3de17811: its fold could not move the value, so it is not asked and spends nothing (J928, B1)"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%2F",
+    "times": 800000,
+    "tail": ",Na&#64;me tvg-id=a.b"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a bare value with no colon reading and an at spelling later in its token ends at its comma, as on 3de17811 (the keep-whole answer asks both)"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "&#58;a",
+    "times": 384000,
+    "tail": "http://h.test/a,b&#64;c\tz=1,Name"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a bare value whose URL run takes the at spelling, with no at reading after the run, ends at the run, as on 3de17811 (the keep-whole answer asks both)"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=\"",
+    "unit": "%2F",
+    "times": 800000,
+    "tail": "\"zz&#64;h.test\",Name"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "over the budget, refused (J818): a quoted value with an inner quote and an at spelling after it but no colon reading before it closes at its first quote, as on 3de17811"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%3A%2F%2F%40",
+    "times": 174762,
+    "tail": "%3A%2F%2,Name &#64;x"
+   },
+   "attrs": {
+    "x": {
+     "head": "",
+     "unit": "%3A%2F%2F%40",
+     "times": 174762,
+     "tail": "%3A%2F%2"
+    }
+   },
+   "title": "Name &#64;x",
+   "asTree": true,
+   "why": "the edge: one slice of exactly the budget, 2,097,152 characters, is paid and read as 3de17811 reads it"
+  },
+  {
+   "line": {
+    "head": "#EXTINF:-1 x=",
+    "unit": "%3A%2F%2F%40",
+    "times": 174762,
+    "tail": "%3A%2F%2F,Name &#64;x"
+   },
+   "refused": true,
+   "asTree": false,
+   "why": "the edge: one character more, 2,097,153, is refused"
   }
  ]
 }

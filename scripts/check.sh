@@ -2446,7 +2446,40 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4774}
 # test_logos 3 more, the survey's host key held to Python's ipaddress, to
 # thirteen names and to the model's; red on three helper mutants and two
 # of the model (docs/QA-RESULTS.md, "D-LOGO-35 (2026-12-26)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3735}
+# 3728 -> 3737 on 2026-12-25 (the line budget, D-PERF-20, the lead's calls
+# J800 to J807), re-levelled to the count on the tree: test_attr_grammar
+# 46 -> 54 (LineBudgetTest, eight: the fold's work counted on six long
+# lines, a line under the budget, a base64 logo, a credential past the
+# budget, a logo or hint grown past it, the fixture's built rows, the
+# budget's size and that neither function folds but through it);
+# test_m3u_bounds +1 (one long line under a 128 MiB limit, by
+# subprocess). Red on 3de17811 (6 of the 9 fail there: 11 failures and 1
+# error) and ten one-decision mutants red (docs/QA-RESULTS.md, "The line
+# budget (D-PERF-20, 2026-12-25)"). The loader counts 3,737; the gate's
+# count is in its run.
+# 3737 -> 3740 on 2026-12-25 (the line budget's settle, the lead's calls
+# J818 to J827): past the budget the channel is refused and counted, never
+# rewritten, and test_attr_grammar 54 -> 57 (LineBudgetTest, eleven: the
+# budget's size, the fold handed at most the budget, a line under it, a
+# base64 logo, a line over it refused and counted, the sentences, a
+# header line, the exact edge, the fold-side readers' count at four
+# sizes, the fixture's rows, and the fold asked only through the budget).
+# Red on 6674b5cb (19 failures and 4
+# errors) and eight one-decision mutants red. The loader counts 3,740;
+# the gate's count is in its run.
+# D-PERF-20's second rule (2026-12-26, the cutleft branch; the lead's calls
+# J928 to J930): one budget of 2,097,152 over a flat edit map.
+# test_attr_grammar 57 -> 58 (a quoted value that closes at its own quote
+# spends nothing), test_free_text_fold 22 -> 26 (FoldEditsTest: the edit
+# map held index by index) and test_m3u_bounds 29 -> 30 (a line the budget
+# pays loads at a 224 MiB limit). 21 one-decision mutants, 20 red; the
+# survivor is stated beside the memory row. The loader counts 3,746 on
+# the branch, which is cut from dev 3de17811: the lead re-levels at the
+# merge.
+# Re-levelled at the merge onto dev 21519d0b (2026-12-26, the lead): dev's
+# 3,735 and the line budget's 18 (3,728 -> 3,746 on its branch). The
+# loader counts 3,753 on the merged tree; the gate's count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3753}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

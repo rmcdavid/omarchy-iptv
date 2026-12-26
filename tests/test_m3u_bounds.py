@@ -364,6 +364,67 @@ class MemoryLimitTest(unittest.TestCase):
         line = [l for l in done.stderr.splitlines() if l.startswith("HELD ")]
         self.assertEqual(line, ["HELD [%d] LIFTED True" % (512 * 1024 * 1024)], done.stderr)
 
+    def test_one_long_attribute_line_does_not_refuse_the_playlist(self):
+        # D-PERF-20 (2026-12-25): parse_attrs handed the free-text fold slices
+        # no constant bounded, and the fold kept 76 to 155 bytes a character
+        # of dense text until the line was read, so ONE #EXTINF line of escaped
+        # address text beside ordinary channels ended the verb as too_large
+        # (about 3.1 MiB of the worst shape at the default 512 MiB; at this
+        # test's 128 MiB, a 2 MiB line needs over 150 MiB on 3de17811). The
+        # line's fold budget bounds that work: the playlist loads, the one line
+        # refused and counted (J818). A
+        # memory limit, not a clock: two shapes, the pre-cut review's unit and
+        # the worst built, in a bare value with an at spelling in the title.
+        # Each line is a few characters past the budget of 2**21 (J930), so it
+        # is refused at its first slice or after one fold: what a line the
+        # budget PAYS costs is the next test's.
+        size = 2 * 1024 * 1024
+        for unit in ("&#58;w&#64;h\t", "%3A%2F%2F%40"):
+            with self.subTest(unit=unit):
+                path = pathlib.Path(self.cache, "long-line.m3u")
+                path.write_text("#EXTM3U\n" + entries(2000, extra=' tvg-id="c.test" group-title="News"')
+                                + "#EXTINF:-1 x-a=" + (unit * (size // len(unit) + 1))[:size] + ",Long&#64;x\n"
+                                + "http://x.test/long\n", encoding="utf-8")
+                cache = os.path.join(self.cache, "c")
+                code, status, stdout, stderr = run_helper("playlist", "--url", str(path), "--cache-dir", cache, limit=128)
+                self.assertEqual(code, 0, stdout[-400:] + stderr[-400:])
+                # J818: the one line is refused and counted; the 2,000 load.
+                self.assertEqual(status["channelCount"], 2000)
+                self.assertIn(helper.PARSE_LINE_ONE % 1, status["warnings"])
+
+    def test_a_line_at_the_budgets_edge_loads_under_a_lowered_limit(self):
+        # D-PERF-20 (J928, J930): what the budget buys. One line whose bare
+        # value is just under ATTR_FOLD_BUDGET characters of the fold's
+        # costliest text measured -- U+2AFB, which folds to three characters,
+        # with an astral code point every 2,048, so every piece the fold
+        # joins is four bytes a character -- is folded whole, once: about 81
+        # MiB while the fold runs, with its edit map in flat arrays. Beside
+        # 2,000 channels the verb loads it, its channel kept, under 224 MiB:
+        # measured refused at 168 and loaded at 172 (2026-12-26), so the
+        # limit here is 30% over the boundary, which moves with the
+        # allocator (F-GATE-23). With the edit map a list of tuples, as on
+        # 3f711928, the same line is refused here; a saving smaller than
+        # the margin is not held (the fold's pieces joined every 4,096:
+        # about 16 MiB at this line).
+        hot = helper.ATTR_FOLD_BUDGET - 64
+        unit = chr(0x1F600) + chr(0x2AFB) * 2047
+        line = '#EXTINF:-1 p="x" y=a' + (unit * (hot // 2048 + 1))[:hot] + " ,Edge&#64;x"
+        # The budget pays for the slice: all of the hot text, in one question.
+        asked = []
+        with mock.patch.object(helper, "fold_reading", lambda text: asked.append(len(text))):
+            helper.parse_extinf(line, {})
+        self.assertEqual(len(asked), 1, asked)
+        self.assertGreater(asked[0], hot)
+        self.assertLessEqual(asked[0], helper.ATTR_FOLD_BUDGET)
+        path = pathlib.Path(self.cache, "edge-line.m3u")
+        path.write_text("#EXTM3U\n" + entries(2000, extra=' tvg-id="c.test" group-title="News"')
+                        + line + "\nhttp://x.test/edge\n", encoding="utf-8")
+        cache = os.path.join(self.cache, "c")
+        code, status, stdout, stderr = run_helper("playlist", "--url", str(path), "--cache-dir", cache, limit=224)
+        self.assertEqual(code, 0, stdout[-400:] + stderr[-400:])
+        self.assertEqual(status["channelCount"], 2001)
+        self.assertEqual([w for w in status["warnings"] if "skipped" in w], [])
+
     def test_the_variable_can_only_lower_the_limit(self):
         with mock.patch.dict(os.environ, {LIMIT_ENV: "100000"}):
             self.assertEqual(helper.memory_limit_bytes(), helper.MEMORY_LIMIT_MIB * 1024 * 1024)
