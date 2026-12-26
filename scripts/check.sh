@@ -2479,7 +2479,15 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4774}
 # Re-levelled at the merge onto dev 21519d0b (2026-12-26, the lead): dev's
 # 3,735 and the line budget's 18 (3,728 -> 3,746 on its branch). The
 # loader counts 3,753 on the merged tree; the gate's count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3753}
+# The settle of the second rule's review (2026-12-26, the rel0230 branch;
+# the lead's calls J937 and J938): the fold's memo is let go before the
+# next fold is built and when a line's parse ends. test_free_text_fold
+# 26 -> 28 (FoldMemoTest), test_attr_grammar 58 -> 60 (a line's fold is
+# dead when its parse ends; the run memo answers only inside its run)
+# and test_m3u_bounds 30 -> 31 (two lines at the budget's edge hold one
+# fold). Eight one-decision mutants, each red. The loader counts 3,758
+# on the branch's tip; the gate's count is in its run.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3758}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

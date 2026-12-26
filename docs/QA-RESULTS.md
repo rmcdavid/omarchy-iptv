@@ -56719,3 +56719,186 @@ number (the census drivers of the settle were not re-run: the refusal's
 code is unchanged, and LineBudgetTest and the fixture hold it); the
 mutant J911 owes the TAB-joined timing test, whose comment changed here
 and whose code did not.
+
+### The review of the line budget's second rule, settled (2026-12-26)
+
+The review is W/cutleft/review3/review.md (seven findings, LR-1 to LR-7,
+none above P3); the release preparation's README audit added RP-1. The
+lead's calls J936 to J939 under the owner's standing authority of
+2026-11-09; the settle lane on the integration branch rel0230 (tip
+d241578f when it started), commits fb1eaa0c, d4268040 and a4c0e4db and
+the records' commit. Drivers and whole outputs: W/rel0230/out/; the
+lane's report is W/rel0230/settle-report.md, where its own findings are
+RS-1 to RS-3. OBSERVED unless marked. Trees: "fixed" is the branch after
+fb1eaa0c, "before" is d241578f, and 0.22.1 is v0.22.1's `bin`. Every
+verb run is the tree's shipping `playlist` verb under `env -i`, decoy
+folders, `python3 -I` and `prlimit --core=0`, at the helper's own 512
+MiB unless a limit is named. The costliest text is the build's: U+2AFB
+with an astral code point every 2,048 characters; an edge line is one
+#EXTINF line whose bare value holds just under 2,097,152 characters of
+it.
+
+LR-5 (P3), fixed. The fold's one-entry memo (`FOLD_LAST`) kept the last
+line's answer while the next line's fold was built, and after the parse
+returned. `fold_reading` now empties it before it builds the next
+answer; `parse_attrs` became the way out of its walk
+(`_parse_attrs_walk`, the old body) and empties it in a `finally`, so
+the budget's refusal passes it too. Its callers are `parse_extinf` and
+`parse_m3u`'s header line, no other (READ). Rule 15: the helper's other
+memos keyed by text hold bounded answers (the group split's text is cut
+to 512 characters first; the parse memos hold 1,024 entries of at most
+256 characters), and the model has no such memo.
+
+| measure (tracemalloc; memo_probe.py) | before | fixed |
+|---|---|---|
+| `parse_m3u`, one edge line: peak / held at the return | 112.4 / 64.3 MiB | 112.4 / 0.0 |
+| `parse_m3u`, two distinct edge lines: peak / held | 192.7 / 64.3 MiB | 128.4 / 0.0 |
+| `fold_reading` called twice: the second call's peak | 136.7 MiB | 80.4 |
+
+Without tracemalloc, the second edge line raises one process's
+high-water mark by 69 to 77 MiB before the fix (seven runs of three
+probes) and by 5 to 6 MiB after it (six runs).
+
+| list, through the verb (sink_show.sh, lr2_sizes.sh) | fixed | before | 0.22.1 |
+|---|---|---|---|
+| 11,000 emoji-titled channels, one edge line | 11,001 at 374 MiB, 7.6 s | 11,001 at 481 | 11,001 at 374 |
+| the same, two distinct edge lines (the review's show) | 11,002 at 395 MiB, 11.3 s | `too_large` | 11,002 at 394, 3.9 s |
+| the same, seven distinct edge lines | 11,007 at 424 MiB, 28.2 s | `too_large` | not run |
+| 15,000 emoji-titled channels, one edge line (LR-2's list) | 15,001 at 497 to 512 MiB | `too_large` | 15,001 at 511 |
+| 49,999 heavy channels, one edge line | 50,000 at 371 MiB, 12.5 s | 50,000 at 443 | 50,000 at 354, 8.6 s |
+| 2,000 plain channels, seven distinct edge lines | 2,007 at 244 MiB, 25.1 s | 2,007 at 326, 25.6 s | 2,007 at 137, 1.0 s |
+| 2,000 plain channels, seven identical edge lines | 2,007 at 244 MiB, 24.5 s | 2,007 at 226, 5.2 s | not run |
+
+The last row is the fix's cost (RS-1): the memo used to answer a line
+repeated word for word, and a line's fold is now let go with its parse.
+Distinct lines cost the same on both trees. The row above it is the
+review's own (24.6 s in its run): seven such lines take 25 s where
+0.22.1 takes 1.0, and the budget, a line's, bounds no such sum.
+
+No answer changes (fuzz.py, the review's driver; fuzz2.py; fuzz_run.sh):
+23,300 generated lines, four seeds, the digests of `parse_extinf`'s
+answer, of `fold_reading` of the body and of `redact_urls` of the line,
+byte for byte equal between fixed and before (`cmp` 0 on each of four
+files); and 12,000 more lines in 240 playlists through `parse_m3u`, a
+header line and every fifth #EXTINF line written twice in a row so that
+a repeat crosses lines, whole text and line by line: equal, and the two
+forms never differ.
+
+| tree (lr5_run.sh) | FoldMemoTest (2) | LineBudgetTest's fold-lifetime row | the two-line memory row |
+|---|---|---|---|
+| before, under the new tests | red: the let-go test | red in all five rows | red: 77.1 MiB against a bound of 36 |
+| fixed | OK | OK | OK (5 to 6 MiB) |
+| the release before the build taken out | red: the let-go test | OK | OK |
+| the release at the parse's end taken out | OK | red in five rows | OK |
+| the release on the return only, no `finally` | OK | red: the refused line's row | OK |
+| the memo off | red: both | OK | OK |
+| the memo never emptied by `fold_reading` | red: both | OK | OK |
+
+Either release alone bounds the two-line peak, so each is held by an
+answer's life (a weak reference to its edit map's column), and the
+memory row is red only with both out.
+
+LR-2 (P3), accepted (J938). On the review's run, before the fix, 15,000
+emoji-titled channels and one edge line were `too_large` where 0.22.1
+loads 15,001. On the fixed tree that list loads. By size, with and
+without the line, fixed and 0.22.1 side by side: 15,000, 16,000, 16,250,
+16,500 and 16,750 channels load on both, with the line and without it
+(peaks 490 to 521 MiB of process), and 17,000 are refused on both, with
+it and without it; 12,000 to 13,500 channels with an emoji in every
+field load on both. So no size was found where the line loses a list
+0.22.1 loads. The line's parse still asks up to 112 MiB while it runs,
+so a list within that of the limit where the line stands can still be
+lost (INFERRED). What refuses 17,000 is D-PERF-23.
+
+LR-3, filed as D-PERF-23 (open, P3; J938). Older than the round: about
+20 KiB a channel for one emoji in a title on lines of about 1,600
+characters (the review's run). At an ordinary line length (gen_ord.py,
+about 200 bytes an entry) 50,000 channels peak at 114 MiB with no flag
+and at 222 with one in each title (102 and 224 on 0.22.1): about 2.2
+KiB a channel, inside the limit at the channel cap.
+
+LR-6 (P4), a test row; and J911's owed mutant. A copy of every tracked
+file, one mutant at a time (lr6_run.sh):
+
+| tree | the run-memo row | the tab-joined timing test | linear on every shape | whole test_attr_grammar |
+|---|---|---|---|---|
+| fixed | OK | OK | OK | 60 OK |
+| the memo answers any later quote (the review's) | red: the line is refused | OK | OK | 1 failure |
+| the memo never used (RS-2) | OK | OK | red: 0.441 s against 0.243 | 1 failure |
+| a token's bounds searched once a value (J911) | OK | red: 0.753 s against 0.532 | OK | 1 failure |
+
+With the memo never used the answers stay and a line of quoted values
+glued in one run is quadratic (memo_cost.py): 0.031, 0.460, 4.39 and
+69.6 s at 8,000, 32,000, 100,000 and 400,000 characters, against 0.003,
+0.013, 0.042 and 0.165 s.
+
+LR-1, LR-4 and RP-1, the README (a4c0e4db). Each sentence by a call on
+the fixed tree and on 0.22.1 (readme_calls.py: 24 tab-joined lines, 19
+budget lists).
+
+- The number is the line's total: three unquoted values of 700,000
+  characters each, joined by tabs and each holding an escape, are left
+  out and counted where 0.22.1 lists the channel; two are listed on
+  both.
+- A quoted value whose closing quote a space, a tab or the title's comma
+  follows is not counted: a 2.2 MB and a 16 MB percent-encoded SVG logo
+  store the same row on both trees. A 4 MB base64 logo glued to the next
+  attribute does too.
+- Glued to the next attribute, a 2.2 MB percent-encoded logo is left out
+  and counted where 0.22.1 lists it (the stated cost, LB2-5). At 1.1 MB
+  and at 300 characters it is stored with that attribute inside it, the
+  group lost, where 0.22.1 reads the group; a plain address so glued
+  loses the group on both, and an escaped logo that names no address
+  keeps it on both (RS-3: D-SINK-149's reading, which the README had not
+  said).
+- A header line whose glued value is past the number stores no guide
+  address and adds no warning, where 0.22.1 stores the address; with a
+  space after the value both store it (LR-4, accepted, P4).
+- A tab-joined line of unquoted values loses values where a `:` in one
+  value stands before an escaped or look-alike `@` in a later one: an id
+  `uk:bbc1`, a `tvg-shift=1:30`, a time in a name or another address,
+  before a retina logo's `%402x`, `&#64;2x` or a fullwidth at sign. It
+  loses that value and those after it and the title up to the next
+  space, where 0.22.1 keeps all of it. A plain id beside the retina
+  logo, the logo's own port or path colon, a value with the `:` after
+  the logo, the same values in quotes or joined by spaces, and two
+  retina logos lose nothing on either tree. A plain `@` loses the same
+  on both trees.
+
+LR-7 (P4). The edge line beside 2,000 channels, by limit (edge_limit.sh,
+144 to 224 MiB): the fixed tree refuses at 176 and loads at 180; before,
+172 and 176. With the build's run (168 and 172) and the review's (180
+and 184) the lowest loading limit is 172 to 184 MiB; the code's comment
+and the edge test's say the range. The test's 224 is 22 to 30% over it.
+
+Before each of the four commits, each to its own exit status: the
+eleven static guards (0 each) and the python modules test_attr_grammar
+(60), test_free_text_fold (28), test_m3u_bounds (31), test_url_marks
+(19), test_group_split (14), test_epg_fold (28) and test_redaction_cost
+(28), all OK; before the README's commit also the twelve modules that
+read the README, and before the records' the eight that read scripts by
+shape. No gate was run by the lane. The python loader counts 3,758 on
+the tip (3,753 before: FoldMemoTest two, LineBudgetTest two, the memory
+row one).
+
+The commands, each from W/rel0230/out/, with S the lane's scratch folder
+holding the trees S/tip (the fixed tree), S/base (d241578f) and S/r221
+(v0.22.1's `bin`); a run over a minute or 300 MiB went under the shared
+heavy lock at nice 10:
+
+    python3 -B memo_probe.py S/tip          (and S/base)
+    python3 -B rss_two_lines.py S/tip       (and S/base; three runs each)
+    sink_show.sh S
+    lr2_sizes.sh S 15000 16000 17000
+    lr2_sizes.sh S 16250 16500 16750
+    KIND=astral lr2_sizes.sh S 12000 13000 13500
+    edge_limit.sh S tip,base 144 152 160 164 168 172 176 180 184 188 192 200 224
+    fuzz_run.sh S W/rel0230/out
+    mut/lr5_run.sh <the worktree> S
+    mut/lr6_run.sh S
+    python3 -B memo_cost.py S/tip           (and the memo-never copy)
+    RS_SCRATCH=S python3 -I readme_calls.py tabs tip,r221
+    RS_SCRATCH=S python3 -I readme_calls.py budget tip,r221
+    ord_run.sh S 10000 50000
+    guards.sh <the worktree>
+    modules.sh <the worktree> <output prefix> <module ...>
