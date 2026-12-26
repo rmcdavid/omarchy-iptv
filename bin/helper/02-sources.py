@@ -2024,9 +2024,10 @@ CHNO_ATTRS = ("tvg-chno", "tvg-channel-number", "channel-number")
 # quote spends none. Stated costs (J930): an escaped value longer than the
 # budget that is glued to the next attribute, or read as one bare token,
 # has its channel refused where 0.22.1 kept it; and a line at the budget's
-# edge in the costliest text needs about 140 MiB beside 2,000 channels,
-# where a lowered limit of 128 refuses the playlist (the shipping limit
-# loads it beside 50,000 heavy channels at 443).
+# edge in the costliest text needs a limit of about 170 MiB beside 2,000
+# channels (refused at 168, loaded at 172), so one lowered to 128 refuses it
+# (the shipping limit loads it beside 50,000 heavy channels at a peak of
+# 443).
 ATTR_FOLD_BUDGET = 2097152
 
 

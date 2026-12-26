@@ -1895,14 +1895,26 @@ class LineBudgetTest(unittest.TestCase):
         self.assertGreater(got, 2 * (self.BUDGET // 4) - 128, got)
 
     def test_a_base64_logo_spends_nothing(self):
-        # T3. base64 holds nothing the fold's precheck takes.
-        line = ('#EXTINF:-1 tvg-id="a.b" tvg-logo="data:image/png;base64,' + "QUJD" * (self.N // 4)
-                + '" group-title="News",Name &#39;s')
-        got = []
-        self.assertEqual(self.fold_characters(lambda: got.append(helper.parse_extinf(line, {}))), 0)
-        attrs, title = got[0]
-        self.assertEqual((attrs["tvg-id"], attrs["group-title"], title, len(attrs["tvg-logo"])),
-                         ("a.b", "News", "Name &#39;s", self.N + 22))
+        # T3. base64 holds nothing the fold's precheck takes: four budgets of
+        # it spend nothing and read as 3de17811 read them. Followed by a
+        # space the value's fold is not asked at all (J928, B1); glued to the
+        # next attribute it is asked, of the whole value, and the precheck,
+        # asked before the charge, refuses the slice.
+        for join in (" ", ""):
+            line = ('#EXTINF:-1 tvg-id="a.b" tvg-logo="data:image/png;base64,' + "QUJD" * (self.N // 4)
+                    + '"' + join + 'group-title="News",Name &#39;s')
+            asked, real = [], helper.attr_fold
+
+            def counting(piece, left):
+                asked.append(len(piece))
+                return real(piece, left)
+            got = []
+            with self.subTest(join=join), mock.patch.object(helper, "attr_fold", counting):
+                self.assertEqual(self.fold_characters(lambda: got.append(helper.parse_extinf(line, {}))), 0)
+                attrs, title = got[0]
+                self.assertEqual((attrs["tvg-id"], attrs["group-title"], title, len(attrs["tvg-logo"])),
+                                 ("a.b", "News", "Name &#39;s", self.N + 22))
+                self.assertEqual(asked, [] if join else [self.N + 22])
 
     def test_a_quoted_value_that_closes_at_its_quote_spends_nothing(self):
         # J928, B1: where the URL run after the closing quote closes at that

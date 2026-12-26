@@ -54,6 +54,12 @@ as given prints whole, or a reading names the host the `;` form prints.
 Row 243 holds J434's clip of a span mapped from the text as written to
 the stand-in text's end (J456). The fixture's `deleting` block is read by
 tests/deleting_corpora.py.
+
+D-PERF-20 (2026-12-26; J928): the fold keeps its edit map in four flat
+arrays (FoldEdits), read as the list of tuples it replaced. FoldEditsTest
+holds the map to what it is at every index, each of its readers to the
+same reader over a plain list, and its integers' width (a character folds
+to at most three).
 """
 import hashlib
 import json
@@ -320,6 +326,132 @@ class MapTest(unittest.TestCase):
             self.assertEqual(folded, m["folded"])
             self.assertEqual([helper._fold_map_start(edits, starts, j) for j in range(len(folded) + 1)], m["start"])
             self.assertEqual([helper._fold_map_end(edits, starts, j) for j in range(1, len(folded) + 1)], m["end"])
+
+
+class FoldEditsTest(unittest.TestCase):
+    """D-PERF-20 (J928): free_text_fold's edit map is four flat arrays of
+    machine integers, (sa, sb, fa, fb) an edit: text[sa:sb] became
+    F[fa:fb]. The fixture's rows hold the fold's answers; these hold the
+    map itself, index by index, so an array read or written one place off
+    is red here whatever the answers it happens to leave alone."""
+
+    T3, ASTRAL = chr(0x2AFB), chr(0x1F600)
+
+    @classmethod
+    def texts(cls):
+        """Texts whose every fold changes its length, so the map names every
+        change: escapes, U+2AFB (one character to three), U+2AFD (to two),
+        beside an astral code point; `long` crosses the 4,096 pieces the
+        fold joins at, twice."""
+        t3, a = cls.T3, cls.ASTRAL
+        return {
+            "one edit": "x%3Ay",
+            "escapes": "a%3A%2F%2Fb%40c &#58;w&#64;h x" * 3,
+            "look-alikes": "y=a" + t3 * 9 + " b" + chr(0x2AFD) + "h.test/" + t3 + "x",
+            "astral": a + "y=a" + t3 * 5 + a + "%40x" + a,
+            "an edit first and last": "%3Aab" + t3,
+            "long": ("p%3Aq" + t3 + "r&#64;s" + a) * 1500,
+        }
+
+    def test_the_map_names_every_change_and_nothing_else(self):
+        for name, text in self.texts().items():
+            folded, edits = helper.free_text_fold(text)
+            self.assertIsInstance(edits, helper.FoldEdits, name)
+            self.assertGreater(len(edits), 0, name)
+            columns = (list(edits.sa), list(edits.sb), list(edits.fa), list(edits.fb))
+            self.assertEqual({len(c) for c in columns}, {len(edits)}, name)
+            at, at_f = 0, 0
+            for k, (sa, sb, fa, fb) in enumerate(zip(*columns)):
+                where = (name, k)
+                # The text between two edits is copied, character for
+                # character, and the edit replaces text of another length.
+                self.assertLessEqual(at, sa, where)
+                self.assertLess(sa, sb, where)
+                self.assertLessEqual(fa, fb, where)
+                self.assertEqual(text[at:sa], folded[at_f:fa], where)
+                self.assertNotEqual(sb - sa, fb - fa, where)
+                self.assertNotEqual(text[sa:sb], folded[fa:fb], where)
+                at, at_f = sb, fb
+            self.assertEqual(text[at:], folded[at_f:], name)
+            # And the edit's own text is what the fold writes for it, alone.
+            for sa, sb, fa, fb in list(zip(*columns))[:50]:
+                if text[sa] in "%&":
+                    self.assertEqual(helper.free_text_fold(text[sa:sb])[0], folded[fa:fb], (name, sa))
+
+    def test_the_map_reads_as_the_list_it_replaces(self):
+        rows = [(0, 3, 0, 1), (5, 8, 3, 4), (9, 10, 5, 8)]
+        edits = helper.FoldEdits(20)
+        for row in rows:
+            edits.add(*row)
+        self.assertEqual((len(edits), bool(edits), bool(helper.FoldEdits())), (3, True, False))
+        self.assertEqual([edits[0], edits[1], edits[2], edits[-1], edits[-3]], rows + [rows[2], rows[0]])
+        self.assertEqual((edits[1:], edits[:2], edits[1:2]), (rows[1:], rows[:2], rows[1:2]))
+        self.assertEqual(list(edits), rows)
+        self.assertEqual([tuple(e) for e in edits], rows)
+        self.assertTrue(edits == rows)
+        self.assertFalse(edits == rows[:2])
+        self.assertFalse(edits == [rows[0], rows[2], rows[1]])
+        with self.assertRaises(IndexError):
+            edits[3]
+        self.assertEqual((list(edits.sa), list(edits.sb), list(edits.fa), list(edits.fb)),
+                         ([0, 5, 9], [3, 8, 10], [0, 3, 5], [1, 4, 8]))
+        # The columns the readers bisect: the arrays themselves, no copy, and
+        # the same numbers out of a plain list of tuples.
+        self.assertIs(helper._edit_column(edits, 0), edits.sa)
+        self.assertIs(helper._edit_column(edits, 2), edits.fa)
+        self.assertEqual((helper._edit_column(rows, 0), helper._edit_column(rows, 2)), ([0, 5, 9], [0, 3, 5]))
+
+    def test_every_reader_answers_as_over_a_list(self):
+        readings = 0
+        for name, text in self.texts().items():
+            folded, edits = helper.free_text_fold(text)
+            rows = list(zip(list(edits.sa), list(edits.sb), list(edits.fa), list(edits.fb)))
+            starts, sas = helper._edit_column(edits, 2), helper._edit_column(edits, 0)
+            row_starts, row_sas = [r[2] for r in rows], [r[0] for r in rows]
+            self.assertEqual([helper._fold_map_start(edits, starts, j) for j in range(len(folded) + 2)],
+                             [helper._fold_map_start(rows, row_starts, j) for j in range(len(folded) + 2)], name)
+            self.assertEqual([helper._fold_map_end(edits, starts, j) for j in range(len(folded) + 2)],
+                             [helper._fold_map_end(rows, row_starts, j) for j in range(len(folded) + 2)], name)
+            self.assertEqual([helper._fold_kept(edits, sas, j) for j in range(len(text) + 2)],
+                             [helper._fold_kept(rows, row_sas, j) for j in range(len(text) + 2)], name)
+            # And against the map's meaning, at every edit's own corners.
+            for sa, sb, fa, fb in rows:
+                where = (name, sa)
+                self.assertEqual(helper._fold_map_start(edits, starts, fa), sa, where)
+                self.assertEqual(helper._fold_map_end(edits, starts, fb), sb, where)
+                self.assertEqual(helper._fold_map_start(edits, starts, fb), sb, where)
+                self.assertEqual(helper._fold_kept(edits, sas, sa), fa, where)
+                self.assertEqual(helper._fold_kept(edits, sas, sb), fb, where)
+                if sb - sa > 1:
+                    # A prefix that ends inside an edit's text does not hold it.
+                    self.assertEqual(helper._fold_kept(edits, sas, sa + 1), fa, where)
+            # fold_reading hands the readers the fa column (it answers None
+            # where the precheck says the fold adds no reading).
+            helper.FOLD_LAST.clear()
+            reading = helper.fold_reading(text)
+            if reading is not None:
+                readings += 1
+                self.assertIs(reading[2], reading[1].fa, name)
+                self.assertEqual((reading[0], list(reading[1])), (folded, rows), name)
+        self.assertGreaterEqual(readings, 3)
+
+    def test_the_integers_are_wide_enough(self):
+        # LB2-6. A character folds to at most three (U+2AFB to `///`), so a
+        # position in the folded text is under three times the text's
+        # length: 32-bit integers while that is under 2**31, 64-bit past it.
+        self.assertEqual(max(len(to) for to in helper.FREE_TEXT_ALIKES.values()), 3)
+        folded, edits = helper.free_text_fold("a" + self.T3 * 4)
+        self.assertEqual((folded, edits[-1]), ("a" + "/" * 12, (4, 5, 10, 13)))
+        most = (2 ** 31 - 1) // 3
+        narrow, wide = helper.FoldEdits(most), helper.FoldEdits(most + 1)
+        self.assertEqual([(a.typecode, a.itemsize) for a in (narrow.sa, narrow.sb, narrow.fa, narrow.fb)], [("i", 4)] * 4)
+        self.assertEqual([(a.typecode, a.itemsize) for a in (wide.sa, wide.sb, wide.fa, wide.fb)], [("q", 8)] * 4)
+        narrow.add(most - 1, most, 3 * most - 3, 3 * most)
+        self.assertEqual(narrow[0], (most - 1, most, 3 * most - 3, 3 * most))
+        wide.add(most, most + 1, 3 * most, 3 * most + 3)
+        self.assertEqual(wide[0], (most, most + 1, 3 * most, 3 * most + 3))
+        with self.assertRaises(OverflowError):
+            narrow.add(most, most + 1, 3 * most, 3 * most + 3)
 
 
 class SupersetTest(unittest.TestCase):
