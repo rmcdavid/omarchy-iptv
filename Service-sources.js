@@ -1847,7 +1847,10 @@
   }
 
   function onLogoLine(line) {
-    var name = Model.logoStreamName(line)
+    // D-LOGO-32: one parse of the line (Model.logoLineRead), where the three
+    // readers each parsed it.
+    var read = Model.logoLineRead(line)
+    var name = read.name
     if (name !== "") {
       root.logoPending.push(name)
       logoFlushTimer.restart()
@@ -1857,7 +1860,7 @@
     // that went away between the stream and the end is not claimed. An EMPTY
     // summary replaces too: everything swept (D-LOGO-11) means nothing
     // announced, and a length guard here once let a stale set outlive it.
-    var names = Model.logoSummaryNames(line)
+    var names = read.names
     if (names !== null) {
       root.logoPending = []
       root.logoHave = Model.logoHaveSet(names, root.logoFetchDir)
@@ -1867,7 +1870,7 @@
     // limit, or found another run holding the folder, exits 0 and says so
     // on a stderr this Process never reads; this is the one line that
     // reaches the journal. Counted, fixed words, no URL (rule 5).
-    var notice = Model.logoSummaryNotice(line)
+    var notice = read.notice
     if (notice !== "") console.log(notice)
   }
 

@@ -1357,7 +1357,11 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # held past 40 minutes).
 # 4769 on the tree that holds both (the second integration of 2026-12-25):
 # the pre-cut settle's one row and the helper-slot round's fourteen.
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4769}
+# 4769 -> 4772 on 2026-12-26 (D-LOGO-32, the nightly; the lead's call J941):
+# the fetch line's one reader, onLogoLine's parse count, and the fetch's
+# own argv run on the shipping helper; all three red on c51d2a12's model
+# and service (docs/QA-RESULTS.md, "D-LOGO-32 (2026-12-26)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4772}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
@@ -2430,7 +2434,10 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4769}
 # test_host_grammar 1 more, the xn-- remedy told exactly where the typed
 # xn-- form validates; red on the helper mutated to tell it always, never
 # or one character late (docs/QA-RESULTS.md, "D-SRC-104 (2026-12-26)").
-PY_TESTS_MIN=${PY_TESTS_MIN:-3731}
+# 3731 -> 3732 on 2026-12-26 (D-LOGO-32, the nightly; the lead's call J941):
+# test_logos 1 more, the fetch's summary honours `--top 0` on both its
+# paths; red on the helper mutated to cut only for the survey.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3732}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

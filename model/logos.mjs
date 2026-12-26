@@ -951,21 +951,46 @@ function logoColumnShown(rows, enabled, logoDir, hosts) {
   return false
 }
 
+// D-LOGO-32 (2026-12-26, the nightly; the lead's call J941 under the owner's
+// standing authority of 2026-11-09). One line of the fetch's stdout, parsed
+// ONCE -> { name, names, notice }: what logoStreamName, logoSummaryNames and
+// logoSummaryNotice answer for it, each of which parsed the line itself, so
+// the service's onLogoLine parsed the summary three times on the shell's
+// main thread. `name` is a progress line's name ("" for any other line);
+// `names` the summary's announced list, possibly empty (null for any line
+// that is not a summary carrying one); `notice` the summary's one journal
+// line ("" where it needs none). Defensive on purpose: a line at a time from
+// a long-running process, and a malformed one must cost that logo, not the
+// run.
+function logoLineRead(line) {
+  var read = { name: "", names: null, notice: "" }
+  var text = str(line).trim()
+  if (text === "") return read
+  var doc
+  try {
+    doc = JSON.parse(text)
+  } catch (e) {
+    return read
+  }
+  if (!doc || typeof doc !== "object") return read
+  var kind = str(doc.kind)
+  if (kind === "logo") {
+    read.name = str(doc.name)
+    return read
+  }
+  if (Array.isArray(doc) || kind !== "logos") return read
+  if (doc.names && typeof doc.names === "object") {
+    read.names = asList(doc.names).filter(function (n) { return typeof n === "string" && n !== "" })
+  }
+  read.notice = logoSummaryNoticeOf(doc)
+  return read
+}
+
 // D-LOGO-8. One name off the fetch's progress stream, or "" for any line that
 // is not one -- including the summary object, which the caller handles
-// separately. Defensive on purpose: this parses a line at a time from a
-// long-running process, and a malformed one must cost that logo, not the run.
+// separately. [2026-12-26, D-LOGO-32: logoLineRead's `name`.]
 function logoStreamName(line) {
-  var text = str(line).trim()
-  if (text === "") return ""
-  try {
-    var doc = JSON.parse(text)
-    if (!doc || typeof doc !== "object") return ""
-    if (str(doc.kind) !== "logo") return ""
-    return str(doc.name)
-  } catch (e) {
-    return ""
-  }
+  return logoLineRead(line).name
 }
 
 // What the helper's fetch reported, parsed defensively. Anything unreadable
@@ -991,18 +1016,9 @@ function logoNamesFrom(stdoutText) {
 // it must REPLACE the set rather than be ignored for being short. A guard of
 // `names.length > 0` on the caller's side kept a stale set alive through
 // exactly that summary.
+// [2026-12-26, D-LOGO-32: logoLineRead's `names`.]
 function logoSummaryNames(line) {
-  var text = str(line).trim()
-  if (text === "") return null
-  try {
-    var doc = JSON.parse(text)
-    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return null
-    if (str(doc.kind) !== "logos") return null
-    if (!doc.names || typeof doc.names !== "object") return null
-    return asList(doc.names).filter(function (n) { return typeof n === "string" && n !== "" })
-  } catch (e) {
-    return null
-  }
+  return logoLineRead(line).names
 }
 
 // D-LOGO-16 (R30e). The helper's deadlines, mirrored from LOGO_DEADLINE
@@ -1028,16 +1044,13 @@ var LOGO_FETCH_WATCHDOG_MS = LOGO_RUN_DEADLINE_MS + LOGO_DEADLINE_MS + 60 * 1000
 // service never reads, so logos stopped arriving in silence. Composed from
 // the summary's numbers and fixed words only, never a host, a name or a URL;
 // a number that is not a whole number reads as 0.
+// [2026-12-26, D-LOGO-32: logoLineRead's `notice`; the sentence is
+// logoSummaryNoticeOf's, over the summary already parsed.]
 function logoSummaryNotice(line) {
-  var text = str(line).trim()
-  if (text === "") return ""
-  var doc
-  try {
-    doc = JSON.parse(text)
-  } catch (e) {
-    return ""
-  }
-  if (!doc || typeof doc !== "object" || Array.isArray(doc) || str(doc.kind) !== "logos") return ""
+  return logoLineRead(line).notice
+}
+
+function logoSummaryNoticeOf(doc) {
   function whole(value) {
     return typeof value === "number" && isFinite(value) && value >= 0 ? Math.floor(value) : 0
   }
@@ -1270,12 +1283,12 @@ export {
   FOOTER_DROP_ORDER, footerHintWidth, fitFooterHints, footerHintMarkup,
   WALL_MAX_COLUMNS, WALL_PLATE_ASPECT, wallGeometry, wallTile, arrowAction,
   wallStep, logoDirFor, logoHaveSet, logoHaveIsSet, logoHaveMerge,
-  logoHaveCount, logoFetchPlan, logoColumnShown, logoStreamName,
+  logoHaveCount, logoFetchPlan, logoColumnShown, logoLineRead, logoStreamName,
   logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS, LOGO_RUN_DEADLINE_MS,
-  LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice, LOGO_SURVEY_WATCHDOG_MS,
-  LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES, logoConsentNone,
-  logoConsentPending, logoConsentFailed, logoConsentEmpty, logoConsentGround,
-  logoConsentUnasked, logoCount, logoReplyOver, logoConsentFromReply,
-  logoConsentReady, logoConsentConfirmable, logoConsentFailure,
-  logoConsentMessage
+  LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice, logoSummaryNoticeOf,
+  LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES,
+  logoConsentNone, logoConsentPending, logoConsentFailed, logoConsentEmpty,
+  logoConsentGround, logoConsentUnasked, logoCount, logoReplyOver,
+  logoConsentFromReply, logoConsentReady, logoConsentConfirmable,
+  logoConsentFailure, logoConsentMessage
 }

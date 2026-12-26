@@ -56153,3 +56153,29 @@ does not move: the changed check is one check).
 **Not run.** No browser and no resolver: what a browser shows for such a
 name stays unobserved, which is why the README no longer says it. The qml
 spec and the full python suite ran only in the gate.
+
+## D-LOGO-32 (2026-12-26): the logo fetch's summary lists no host, and is parsed once
+
+The nightly run; branch `nightly-dlogo32` off dev c51d2a12; the lead's
+call J941 under the owner's standing authority of 2026-11-09.
+
+**What changed.** `Model.logoFetchArgv` is `logos --fetch --top 0
+--cache-dir <dir>`. `Model.logoLineRead(line)` parses one line of the
+fetch's stdout and answers `{ name, names, notice }`; `onLogoLine`
+(Service-sources.js) reads it once, and `logoStreamName`,
+`logoSummaryNames` and `logoSummaryNotice` return its three fields.
+
+**OBSERVED, python** (`tests.test_logos.LogoSurveyTopTest`, 10 tests OK):
+`cmd_logos` with `fetch=True, top=0` over eleven rows and a stub fetcher
+answers `hosts` [], `schemes` {}, `hostCount` 3, `wouldContact` 7 and its
+names whole, on the fetching path and with `lock_logo_dir` raising
+`LogoFolderBusy`; with no `top` the same runs list 3 hosts and 3 schemes.
+Mutant (the cut made only when `--fetch` is absent): 1 failure of 10.
+
+**OBSERVED, node.** On the code before (the new checks over c51d2a12's
+model and service): the three new checks red and nothing else. On the
+fix: 4,772 checks, 0 failures (4,769 before).
+
+**Not run.** Qt's engine was not timed again; no real fetch ran (the
+node check's cache holds only `http` and `ftp` logos, which the helper
+refuses before any lookup, so it contacted nobody).

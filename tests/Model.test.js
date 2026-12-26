@@ -3693,6 +3693,70 @@ checkCall("D-SRC-45 / D-LOGO-12: the no_cache refusal names nothing, and a summa
     call(fx.notices[0].line)
     return f.log
   }, [["log", fx.notices[1].expect], ["log", fx.notices[5].expect]])
+
+  // D-LOGO-32 (2026-12-26, the nightly; the lead's call J941 under the
+  // owner's standing authority of 2026-11-09). The fetch's summary line
+  // carried the survey's whole host list, which nothing in the shell reads,
+  // and onLogoLine parsed that line three times on the main thread.
+  checkCall("D-LOGO-32: logoLineRead reads a line once into a progress name, the summary's names and its notice", function () {
+    const lines = [JSON.stringify({ ok: true, kind: "logo", name: "ab12cd34" }), JSON.stringify({ kind: "logo", name: "" }),
+      JSON.stringify({ kind: "logos", names: ["a", "", 7, "b"] }), JSON.stringify({ kind: "logos", names: [] }),
+      JSON.stringify({ kind: "logos", busy: true }), fx.notices[1].line, "  " + JSON.stringify({ kind: "logos", names: ["c"] }) + " \n",
+      JSON.stringify([{ kind: "logos", names: ["a"] }]), JSON.stringify({ kind: "other", names: ["a"] }), "not json", "", "null", "7"]
+    return lines.map(function (line) { const r = M.logoLineRead(line); return [r.name, r.names, r.notice] })
+  }, [["ab12cd34", null, ""], ["", null, ""], ["", ["a", "b"], ""], ["", [], ""],
+      ["", null, "[iptv] logo fetch skipped: another fetch is running for this source"],
+      ["", M.logoSummaryNames(fx.notices[1].line), fx.notices[1].expect], ["", ["c"], ""],
+      ["", null, ""], ["", null, ""], ["", null, ""], ["", null, ""], ["", null, ""], ["", null, ""]])
+  checkCall("D-LOGO-32: onLogoLine parses each line once, a summary included (three times before)", function () {
+    const f = fakes()
+    const fn = H.rootFunctions(svcText).onLogoLine
+    if (!fn) return "no onLogoLine"
+    const root = { logoPending: [], logoHave: {}, logoFetchSeq: 0, logoFetchDir: "/c/logos" }
+    const scope = Object.assign({}, f.scope, { root, logoFlushTimer: { restart() {} } })
+    const call = new Function("scope", "with (scope) { return function (" + fn.args + ") {" + fn.body + "\n} }")(scope)
+    const real = JSON.parse
+    const counts = []
+    try {
+      ;[JSON.stringify({ ok: true, kind: "logo", name: "ab12cd34" }), JSON.stringify({ kind: "logos", names: ["ab12cd34"] }),
+        fx.notices[1].line, "not json"].forEach(function (line) {
+        let n = 0
+        JSON.parse = function () { n++; return real.apply(JSON, arguments) }
+        call(line)
+        JSON.parse = real
+        counts.push(n)
+      })
+    } finally {
+      JSON.parse = real
+    }
+    return [counts, root.logoPending.length, root.logoFetchSeq, f.log.length]
+  }, [[1, 1, 1, 1], 0, 2, 1])
+  checkCall("D-LOGO-32: the fetch's own argv, run on the shipping helper over a cache that contacts nobody, prints a summary with no host and no scheme and every count whole; without `--top 0` the same run lists them", function () {
+    const cp = require("child_process"), os = require("os")
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "dlogo32-"))
+    try {
+      const cache = path.join(work, "cache")
+      fs.mkdirSync(cache, { mode: 0o700 })
+      const rows = ["http://plain.test/0.png", "http://plain.test/1.png", "ftp://files.test/0.png"].map(function (logo, i) {
+        return { id: "c" + i, name: "C" + i, group: "G", url: "http://127.0.0.1/" + i, logo: logo }
+      })
+      fs.writeFileSync(path.join(cache, "channels.json"), JSON.stringify({ channels: rows }))
+      const env = Object.assign({}, process.env, { HOME: work, XDG_CONFIG_HOME: path.join(work, "config"),
+        XDG_CACHE_HOME: path.join(work, "xcache"), XDG_STATE_HOME: path.join(work, "state"), XDG_DATA_HOME: path.join(work, "data") })
+      const run = function (argv) {
+        const out = cp.spawnSync(argv[0], argv.slice(1), { encoding: "utf8", env: env, timeout: 60000 })
+        const lines = (out.stdout || "").trim().split("\n")
+        let last = null
+        try { last = JSON.parse(lines[lines.length - 1]) } catch (e) { return ["unparsed", out.status, out.stdout + out.stderr] }
+        return [out.status, last.action, last.hosts, last.schemes, last.withLogo, last.wouldContact, last.names]
+      }
+      const argv = M.logoFetchArgv(path.join(__dirname, "..", "bin", "omarchy-iptv"), cache)
+      const at = argv.indexOf("--top")
+      return [run(argv), at === -1 ? "no --top" : run(argv.slice(0, at).concat(argv.slice(at + 2)))]
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true })
+    }
+  }, [[0, "fetch", [], {}, 3, 0, []], [0, "fetch", [], { http: 2, ftp: 1 }, 3, 0, []]])
 })()
 
 checkCall("D-LOGO-11 blocker (d): a fetch running for another directory restarts, for the same one it is skipped", function () {

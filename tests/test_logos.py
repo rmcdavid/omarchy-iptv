@@ -497,6 +497,46 @@ class LogoSurveyTopTest(unittest.TestCase):
             self.assertEqual(code, 0, flag)
             self.assertEqual((cut["hosts"], cut["schemes"], cut["hostCount"], cut["wouldContact"]), ([], {}, 3, 7), flag)
 
+    def test_dlogo32_the_fetchs_summary_honours_top_zero_on_both_its_paths(self):
+        """D-LOGO-32 (2026-12-26, the nightly; the lead's call J941 under
+        the owner's standing authority of 2026-11-09): the shell's fetch
+        asks `--fetch --top 0`, so the summary line it parses on its main
+        thread lists no host and no scheme, on the path that fetches and on
+        the path that finds another fetch holding the folder; the counts,
+        and the names the shell replaces its set from, stay whole. The
+        fetcher is a stub: nothing is looked up or contacted. Red on the
+        helper mutated to make the cut only for the survey."""
+        import argparse, contextlib, io, tempfile
+        from unittest import mock
+
+        def fetch(lock_error, top):
+            with tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "channels.json"), "w") as fh:
+                    json.dump({"channels": [dict(row, id="c%d" % i) for i, row in enumerate(self.ROWS)]}, fh)
+                out, err = io.StringIO(), io.StringIO()
+                args = argparse.Namespace(cache_dir=tmp, fetch=True, survey=False, timeout=1, top=top)
+                patches = [mock.patch.object(helper, "fetch_logo", lambda url, timeout, budget=None: (SAMPLE["image/png"], "image/png"))]
+                if lock_error:
+                    patches.append(mock.patch.object(helper, "lock_logo_dir", side_effect=helper.LogoFolderBusy))
+                with contextlib.ExitStack() as stack:
+                    for patch in patches:
+                        stack.enter_context(patch)
+                    stack.enter_context(contextlib.redirect_stdout(out))
+                    stack.enter_context(contextlib.redirect_stderr(err))
+                    code = helper.cmd_logos(args)
+            return code, json.loads([line for line in out.getvalue().splitlines() if line.strip()][-1])
+
+        # Ten names on the fetching path: the stub stands where the real
+        # fetcher refuses the http and ftp logos, so all ten files land.
+        for lock_error, names in ((False, 10), (True, 0)):
+            code, cut = fetch(lock_error, 0)
+            self.assertEqual(code, 0, lock_error)
+            self.assertEqual((cut["action"], cut["busy"], cut["hosts"], cut["schemes"], cut["hostCount"], cut["wouldContact"],
+                              len(cut["names"])), ("fetch", lock_error, [], {}, 3, 7, names), lock_error)
+            code, whole = fetch(lock_error, None)
+            self.assertEqual((code, len(whole["hosts"]), whole["schemes"], whole["hostCount"], len(whole["names"])),
+                             (0, 3, {"https": 7, "http": 2, "ftp": 1}, 3, names), lock_error)
+
     def test_a_top_that_is_no_number_is_a_usage_error_that_names_no_value(self):
         import contextlib, io
         out, err = io.StringIO(), io.StringIO()

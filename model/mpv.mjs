@@ -969,8 +969,13 @@ function failedArgv(helperPath, action, id, cacheDir) {
   return helperArgv(helperPath, ["failed", verb, "--id", str(id), "--cache-dir", str(cacheDir)])
 }
 
+// D-LOGO-32 (2026-12-26, the nightly; the lead's call J941 under the owner's
+// standing authority of 2026-11-09): `--top 0`, so the fetch's summary line
+// lists no host and no scheme. The shell reads neither from that line, and
+// without the cut it carried every host the cache names (2.8 MB at 10,000
+// long hosts), parsed on the shell's main thread. The counts stay whole.
 function logoFetchArgv(helperPath, cacheDir) {
-  return helperArgv(helperPath, ["logos", "--fetch", "--cache-dir", str(cacheDir)])
+  return helperArgv(helperPath, ["logos", "--fetch", "--top", "0", "--cache-dir", str(cacheDir)])
 }
 
 // D-LOGO-28. The survey the consent dialog shows: the same verb

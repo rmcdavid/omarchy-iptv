@@ -118,7 +118,7 @@ export {
   logoFile, logoSlot, WALL_KEY, FOOTER_DROP_ORDER, footerHintWidth,
   fitFooterHints, footerHintMarkup, WALL_MAX_COLUMNS, WALL_PLATE_ASPECT,
   wallGeometry, wallTile, arrowAction, wallStep, logoDirFor, logoHaveSet,
-  logoHaveMerge, logoHaveCount, logoFetchPlan, logoColumnShown,
+  logoHaveMerge, logoHaveCount, logoFetchPlan, logoColumnShown, logoLineRead,
   logoStreamName, logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS,
   LOGO_RUN_DEADLINE_MS, LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice,
   LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES,
