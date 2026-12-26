@@ -695,7 +695,7 @@ them is rejected, not negotiated.
 | No stream address on any command line | req 9, section 6 | PiP argv contains a window address, integers and constants. Section 4.11 makes that a rule with a regex, twice |
 | The user's own mpv key bindings stay live | `docs/ARCHITECTURE-PLAYER.md` 5 req 10 amendment, PO-11 | PiP writes two mpv properties (`auto-window-resize`, one `user-data` key). No `--no-config`, no input-conf change, no binding touched. `Alt+0/1/2`, `f` and `T` keep working, and read-then-act means using them cannot desynchronise us |
 | Settings are declared in the manifest schema | `docs/ARCHITECTURE.md` 6 | Three keys, section 6, clamped in `Model.js` |
-| No sudo; argv vectors only, never a shell | CLAUDE.md 2 and 4 | One `Process` with a `command` array. Never `bar.run()` (`PluginBarApi.qml:91-93` -> `Bar.qml:1051-1055` -> `Util.qml:95-97` is `bash -lc`), never `Util.execArgv` (also `bash -lc`, just data-safe) |
+| No sudo; argv vectors only, never a shell | CLAUDE.md 2 and 4 | One `Process` with a `command` array. Never `bar.run()` (`PluginBarApi.qml:91-93` -> `Bar.qml:1068-1072` -> `Util.qml:95-97` is `bash -lc`), never `Util.execArgv` (also `bash -lc`, just data-safe) |
 | The plugin writes only its three paths | CLAUDE.md 6 | PiP writes **no file at all**. Not `~/.config`, not `~/.local/state`, not `~/.cache`, not `/usr/share/omarchy` |
 | Guide opens in under 150 ms on the 10k cache | CLAUDE.md 7, MR9 | PiP does no work at load time and nothing per channel row |
 | URL redaction at every sink | CLAUDE.md 5, MR10 | The footer line and the IPC reply are constants plus booleans. Privacy sweep in the same commit |

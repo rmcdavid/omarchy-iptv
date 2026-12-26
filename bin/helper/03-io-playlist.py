@@ -355,6 +355,57 @@ def host_a_label(host: Any) -> str | None:
         return None
 
 
+def host_idna_refusal(host: Any) -> str:
+    """D-SRC-99, J840 (2026-12-25; the lead's call under the owner's
+    standing authority of 2026-11-09): why host_a_label refuses `host`, as
+    read_authority says it: "" when it writes the name, "idna_bidi" when the
+    first part the codec refuses fails nameprep's bidi check (a part holding
+    a letter of stringprep's table D.1 that holds one of D.2 too, or that
+    does not start and end with one of D.1), "idna" for every other refusal
+    (an empty part, one too long as written or as its xn-- form, one not
+    ASCII that begins xn--, a dot the codec reads that is not `.`). The set
+    refused is host_a_label's exactly; only the reason is chosen here.
+    The codec walks the parts in order and raises at the first it cannot
+    write, and within a part nameprep's bidi check comes before the length
+    and xn-- checks, so a part that fails both is `idna_bidi`, as
+    Model.hostIdnaRefusal answers."""
+    if host_a_label(host) is not None:
+        return ""
+    text = str(host or "")
+    if text.isascii() or any(dot in text for dot in IDNA_DOTS):
+        return "idna"
+    import encodings.idna
+    parts = text.split(".")
+    if parts and parts[-1] == "":
+        parts.pop()
+    for part in parts:
+        try:
+            encodings.idna.ToASCII(part)
+        except UnicodeError:
+            return "idna_bidi" if _nameprep_bidi_refused(part) else "idna"
+    return "idna"
+
+
+def _nameprep_bidi_refused(part: str) -> bool:
+    """Whether encodings.idna.nameprep refuses `part` by its bidi check:
+    its mapping (B.1 removed, B.2 folded) and Unicode 3.2's NFKC, then no
+    prohibited character (that refusal comes first and is not the bidi
+    one), then RFC 3454 section 6's two tests over tables D.1 and D.2."""
+    import stringprep
+    from unicodedata import ucd_3_2_0
+    mapped = "".join(stringprep.map_table_b2(ch) for ch in part if not stringprep.in_table_b1(ch))
+    label = ucd_3_2_0.normalize("NFKC", mapped)
+    prohibited = (stringprep.in_table_c12, stringprep.in_table_c22, stringprep.in_table_c3, stringprep.in_table_c4,
+                  stringprep.in_table_c5, stringprep.in_table_c6, stringprep.in_table_c7, stringprep.in_table_c8,
+                  stringprep.in_table_c9)
+    if any(test(ch) for ch in label for test in prohibited):
+        return False
+    randal = [stringprep.in_table_d1(ch) for ch in label]
+    if not any(randal):
+        return False
+    return any(stringprep.in_table_d2(ch) for ch in label) or not randal[0] or not randal[-1]
+
+
 def a_label_target(target: str) -> str | None:
     """D-SINK-119: `target`, an http(s) URL with no user information
     (split_userinfo's), with its host written as its A-label (host_a_label),

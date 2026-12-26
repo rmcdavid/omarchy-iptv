@@ -949,7 +949,11 @@ hold a `:` and a later `@`, in any spelling, as a retina logo's
 `logo%402x.png` does, loses its logo, its group and its `tvg-id`, and can
 lose the start of its title. A favorite, a recent or the last-played
 record saved on the old id is not removed there: it stays in the saved
-state and matches no channel, so star the channel again. Up to 50 sources are kept, and this list is the
+state and matches no channel, so star the channel again. A channel that
+shared its `tvg-id` or its title with another entry that this release
+skips (one asking for an outsized receive buffer, for instance) or reads
+differently takes another id too, and what was saved on its old id
+matches no channel in the same way. Up to 50 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is
@@ -1215,10 +1219,13 @@ carry channel ids — most do — are not affected at all.
   while the system's resolver would have looked it up as a name.
   A source or guide address whose host has an empty part (`cdn..test`), a
   part longer than 63 characters (an international part counted in its
-  `xn--` form), an international part that itself starts with `xn--`, or
-  a part that mixes right-to-left and left-to-right
-  letters is refused when it is typed, because no fetch of it could
-  succeed; one saved by an earlier version is kept in Sources for repair.
+  `xn--` form) or an international part that itself starts with `xn--` is
+  refused when it is typed, because no fetch of it could succeed. So is one
+  with a part in Hebrew, Arabic, Syriac or Thaana letters that does not
+  start and end with such a letter or that holds a left-to-right letter (a
+  word followed by a digit, or ending in a vowel mark), which is fetched
+  when that part is typed in its `xn--` form, as a browser shows it; one of
+  either kind saved by an earlier version is kept in Sources for repair.
   A user
   name or password that holds `[` or `]` is
   written `%5B` and `%5D`, and one holding a character that reads as `/`,

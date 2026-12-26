@@ -54,7 +54,7 @@ library (`json`, `re`, `urllib`, `gzip`, `socket`, `xml.etree`).
  +------------------------------ omarchy-shell (Quickshell) --------------------------+
  |                                                                                    |
  |  BarWidget.qml (1 per monitor)      Guide.qml (overlay, keepLoaded)                |
- |    bar.shell.serviceFor(id) ----+     service (injected, shell.qml:1512)           |
+ |    bar.shell.serviceFor(id) ----+     service (injected, shell.qml:1556)           |
  |    label = service.nowPlaying   |       filter -> Model.filterChannels(<=300 rows) |
  |    click/scroll -> service.*    |       Enter  -> service.playId(id)               |
  |                                 v                                                  |

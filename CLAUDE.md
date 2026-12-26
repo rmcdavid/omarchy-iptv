@@ -1642,7 +1642,7 @@ requests and raise the batch.
      an Allowed one in a run with no ASCII letter or digit, letters and
      marks drawn like a delimiter that ICU gives no delimiter skeleton, and
      a typed xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO code points
-     (D-SINK-145). Open beside it: D-SINK-143, D-SINK-146, D-SINK-147.
+     (D-SINK-145) where D-SRC-99's codec rule does not refuse them. Open beside it: D-SINK-143, D-SINK-146, D-SINK-147.
      [2026-12-22: D-SINK-143 and D-SINK-147 fixed on dev (the free-text
      round; the lead's calls J271 to J320), unreleased.] The
      lesson: data the runtime lacks ships as a literal held to its source at

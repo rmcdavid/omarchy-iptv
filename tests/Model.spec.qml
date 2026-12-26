@@ -4145,10 +4145,10 @@ TestCase {
   // D-HOST-15 (P2): the bar config as a FRESH PluginShellApi carries it, on
   // V4's own wrappers. The host makes that object with
   // `pluginShellApiComponent.createObject(null, { ..., barConfig:
-  // shell.publicBarConfig() })` (shell.qml 651-656) over a QtObject whose
+  // shell.publicBarConfig() })` (shell.qml 655-660) over a QtObject whose
   // `property var barConfig: ({})` is this one's
   // (services/PluginShellApi.qml:17), and until its next syncPluginApis assigns a parsed copy from script
-  // (shell.qml:924) the service reads Qt's wrappers back: each section a V4Sequence
+  // (shell.qml:929) the service reads Qt's wrappers back: each section a V4Sequence
   // that Array.isArray refuses (measured in the host's own shell.qml by
   // lane-dh15m, 2026-11-27). The premise is asserted here too, so a Qt that
   // stops making the sequence turns this red and the reading is re-measured.

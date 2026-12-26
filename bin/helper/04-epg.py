@@ -557,7 +557,12 @@ def source_key(url: str) -> str:
     the hash of the text stripped by Python's whole whitespace set, so a
     text the fetch refuses, or a local path with an edge, keyed the window
     of the address it stripped to and was answered from it. A stored
-    address is its own validated target, so its window keeps its key.
+    address the fetch does not rewrite is its own validated target, so
+    its window keeps its key. One the fetch normalises (capitals in its
+    scheme or host, a default port, `file://`, `~/`, a host with no path)
+    takes a new key once: its window is fetched again, once, over the old
+    file (J845, 2026-12-25; the sentence here said every stored address
+    keeps its key).
     D-EPG-20 (J206): encoded with surrogatepass, so a guide file whose name
     is not UTF-8 (a lone surrogate, as surrogateescape reads its byte) is
     keyed and fetched, where it ended `internal` at every fetch."""

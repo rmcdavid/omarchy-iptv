@@ -3807,7 +3807,7 @@ checkCall("D-SINK-19: no owned write can put a URL in the host's file, and the g
     Model.RETIRED_SETTINGS.filter(function (k) { return keyPatch[k] !== undefined }).length,
     Model.RETIRED_SETTINGS.filter(function (k) { return logoPatch[k] !== undefined }).length,
     // the entry handed to updateEntryInline has them REMOVED, not emptied:
-    // the host stores exactly what we pass (shell.qml:1218)
+    // the host stores exactly what we pass (shell.qml:1223)
     Object.prototype.hasOwnProperty.call(entry, "playlistUrl"),
     Object.prototype.hasOwnProperty.call(entry, "epgUrl"),
     text.indexOf("s3cret"), text.indexOf("http"),
@@ -11338,6 +11338,28 @@ checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the e
 }, [20, ["encode", "xn"], GRAMMAR.vectors.filter(c => c.why === "alike").map(c => [c.input.slice(0, 50),
   "The host holds a letter that looks like /, ? or :. " + (c.fix === "encode" ? "If a password holds /, ? or #, write them as %2F, %3F and %23."
     : "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form.")]), ["/", ":", "?"], [], []])
+// D-SRC-99, J840 (2026-12-25; the lead's call under the owner's standing
+// authority of 2026-11-09): the codec's refusal is two reasons. `idna` says
+// the empty, too long and xn-- parts and no remedy; `idna_bidi`, the codec's
+// bidi check, says that rule and that the part's xn-- form works, pinned by
+// the literal (the python suite pins the helper's), over every fixture row
+// of each reason, and through the EPG field's prefix. hostIdnaRefused keeps
+// its set: hostIdnaRefusal's answer, refused or not. The fixture's new rows
+// are red on 3de17811 (11 of 29 rows per mirror, each a bidi row that read
+// `idna`); this check is red on the model mutated to send every refusal to
+// either reason.
+checkCall("D-SRC-99 (J840): an idna refusal and an idna_bidi refusal each say their own sentence, the second with the xn-- remedy, and neither names a host", () => {
+  const rows = GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi")
+  const counts = { idna: 0, idna_bidi: 0 }
+  rows.forEach(c => { counts[c.why] += 1 })
+  return [counts, rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
+    Model.validateSourceUrl("http://" + String.fromCodePoint(0x5d0) + "1.test/x", { kind: "epg" }).message,
+    rows.map(c => [c.input.slice(0, 50), Model.hostIdnaRefused(Model.lowerHost(c.input.split("/")[2])), Model.hostIdnaRefusal(Model.lowerHost(c.input.split("/")[2]))])]
+}, [{ idna: 9, idna_bidi: 11 }, GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi").map(c => [c.input.slice(0, 50), c.why === "idna"
+  ? "The host has a part that is empty, longer than 63 characters (an international part counted in its xn-- form) or not ASCII and starting with xn--"
+  : "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form"]),
+  "EPG: the host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form",
+  GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi").map(c => [c.input.slice(0, 50), true, c.why])])
 // J259 (2026-12-20, the settle of the look-alike round's review; the lead's
 // call under the owner's standing authority of 2026-11-09): the alike rule is
 // asked of the host as lowerHost stores it too, so a host whose lowered form
@@ -16809,7 +16831,7 @@ check("own write: reconcile treats the echo of our own value as no change at all
 
 // A `false` return from updateEntryInline is only a failure when the entry
 // cannot be rewritten at all; with a writable entry it is the host's
-// `!dirty` branch (shell.qml:1240), i.e. the value is
+// `!dirty` branch (shell.qml:1245), i.e. the value is
 // already stored.
 const layoutOf = (entry) => ({ layout: { left: [], center: [], right: [{ id: "omarchy.clock" }, entry] } })
 check("persist: an object entry with our id is writable", Model.barEntryWritable(layoutOf({ id: "io.github.rmcdavid.iptv", playlistUrl: "http://h.test/a.m3u" }), "io.github.rmcdavid.iptv"), true)
@@ -36766,9 +36788,9 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
 // ---- D-HOST-15 (P2): the bar entry in the form a FRESH PluginShellApi carries it ----
 //
 // The host hands the service a PluginShellApi it makes fresh at every
-// creation (ensureService, shell.qml 1005, through createScopedPluginShell,
-// shell.qml:620-656), with barConfig set in createObject's property map, and until its
-// next syncPluginApis assigns a parsed copy from script (shell.qml:924) the service
+// creation (ensureService, shell.qml 1010, through createScopedPluginShell,
+// shell.qml:624-660), with barConfig set in createObject's property map, and until its
+// next syncPluginApis assigns a parsed copy from script (shell.qml:929) the service
 // reads that map back as Qt's own wrappers. Measured by lane-dh15m in the
 // host's own shell.qml (omarchy 4.5.0-3, Qt 6.12.0, a nested headless cage,
 // 2026-11-27; QA-RESULTS "D-HOST-15: the barConfig window on the host's own
