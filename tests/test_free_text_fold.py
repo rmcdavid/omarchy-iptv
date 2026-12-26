@@ -60,12 +60,19 @@ arrays (FoldEdits), read as the list of tuples it replaced. FoldEditsTest
 holds the map to what it is at every index, each of its readers to the
 same reader over a plain list, and its integers' width (a character folds
 to at most three).
+
+The review of that rule (2026-12-26; J937): fold_reading's one-entry memo
+kept the last answer while the next fold was built, so two folds stood side
+by side. FoldMemoTest holds the memo to repeating its one answer and to
+letting it go before the next fold is built.
 """
+import gc
 import hashlib
 import json
 import os
 import unicodedata
 import unittest
+import weakref
 from unittest import mock
 
 from helper_loader import load_helper
@@ -452,6 +459,65 @@ class FoldEditsTest(unittest.TestCase):
         self.assertEqual(wide[0], (most, most + 1, 3 * most, 3 * most + 3))
         with self.assertRaises(OverflowError):
             narrow.add(most, most + 1, 3 * most, 3 * most + 3)
+
+
+class FoldMemoTest(unittest.TestCase):
+    """fold_reading's memo (FOLD_LAST) holds one answer, the last, and only
+    repeats it. The review of the line budget's second rule (J937): the
+    memo was emptied after the next fold was built, so the last answer
+    stood beside the next one's work -- 56.3 MiB of a text at the budget's
+    edge under the next text's 80.4, two folds where the records said one.
+    No memory is measured here (tests/test_m3u_bounds.py measures the
+    parse): an answer's life is read off a weak reference to its edit
+    map's column, the array every answer hands out."""
+
+    A = "x%3A%2F%2Fa&#64;b " * 40
+    B = "y%3A%2F%2Fa&#64;b " * 40
+
+    def setUp(self):
+        helper.FOLD_LAST.clear()
+        self.addCleanup(helper.FOLD_LAST.clear)
+
+    def test_the_memo_repeats_its_one_answer(self):
+        built = []
+        real = helper.free_text_fold
+
+        def counting(text):
+            built.append(text)
+            return real(text)
+        with mock.patch.object(helper, "free_text_fold", counting):
+            first = helper.fold_reading(self.A)
+            again = helper.fold_reading(self.A)
+            other = helper.fold_reading(self.B)
+            back = helper.fold_reading(self.A)
+        self.assertIsNotNone(first)
+        # The same text asked twice in a row is folded once and answered
+        # with the same object; one entry, so a text asked after another is
+        # folded again, to an equal answer.
+        self.assertIs(again, first)
+        self.assertEqual(built, [self.A, self.B, self.A])
+        self.assertEqual((back[0], list(back[1]), list(back[2])), (first[0], list(first[1]), list(first[2])))
+        self.assertEqual(other[0], first[0].replace("x", "y"))
+        self.assertEqual(len(helper.FOLD_LAST), 1)
+
+    def test_the_last_answer_is_let_go_before_the_next_fold_is_built(self):
+        first = helper.fold_reading(self.A)
+        held = weakref.ref(first[2])
+        del first
+        gc.collect()
+        self.assertIsNotNone(held(), "the memo holds the last answer for a repeat")
+        seen = []
+        real = helper.free_text_fold
+
+        def watching(text):
+            gc.collect()
+            seen.append(held() is None)
+            return real(text)
+        with mock.patch.object(helper, "free_text_fold", watching):
+            second = helper.fold_reading(self.B)
+        # When the next text's fold starts, nothing holds the last answer.
+        self.assertEqual(seen, [True])
+        self.assertIsNotNone(second)
 
 
 class SupersetTest(unittest.TestCase):

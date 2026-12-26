@@ -2034,21 +2034,30 @@ CHNO_ATTRS = ("tvg-chno", "tvg-channel-number", "channel-number")
 # playlist. One fixed number (J928, J930): 2**21 folded characters a line.
 # The fold keeps its edit map in flat arrays (FoldEdits) and costs at most
 # 40.6 bytes a character while it runs (measured on its costliest text
-# found, U+2AFB with an astral code point every 2,048 characters; 28.2
-# held until the line is read), so one line pays at most about 81 MiB of
-# fold against a limit of 512. It is 9,000 times the most any of 101,690
-# ordinary lines spends (233) and twice the most a line of the long-value
-# families spends, a 1 MiB `data:` logo read as one slice (1,048,764).
+# found, U+2AFB with an astral code point every 2,048 characters), and
+# its answer, 28.2 bytes a character, is held until the line's parse ends
+# and no longer (FOLD_LAST, J937). So the parse holds one fold at a time,
+# at most about 81 MiB against a limit of 512, however many such lines a
+# playlist holds: by tracemalloc the parse of one line at the budget's
+# edge peaks at 112 MiB (its fold, and 32 MiB of copies of the line's own
+# text) and of two distinct ones at 128, where d241578f, which kept the
+# last answer beside the next line's fold and after it, peaked at 193 and
+# held 64 when the parse returned. The budget is 9,000 times the most any
+# of 101,690 ordinary lines spends (233) and twice the most a line of the
+# long-value families spends, a 1 MiB `data:` logo read as one slice
+# (1,048,764).
 # Charged only for a slice the precheck takes, and a quoted value's fold
 # is asked only where its answer can move the value (_quoted_run_close),
 # so a quoted base64 or escaped logo of any size that closes at its own
 # quote spends none. Stated costs (J930): an escaped value longer than the
 # budget that is glued to the next attribute, or read as one bare token,
 # has its channel refused where 0.22.1 kept it; and a line at the budget's
-# edge in the costliest text needs a limit of about 170 MiB beside 2,000
-# channels (refused at 168, loaded at 172), so one lowered to 128 refuses it
-# (the shipping limit loads it beside 50,000 heavy channels at a peak of
-# 443).
+# edge in the costliest text needs a limit of 172 to 184 MiB beside 2,000
+# channels (the boundary moves with the allocator and the run: the lowest
+# limit that loaded it was 172, 176, 180 and 184 in four measurements,
+# each refused 4 MiB under), so one lowered to 128 refuses it (the
+# shipping limit loads it beside 49,999 heavy channels at a peak of 371
+# MiB, where d241578f peaked at 443 and 0.22.1 at 354).
 ATTR_FOLD_BUDGET = 2097152
 
 
@@ -2230,6 +2239,19 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     (M3uPathBudgetTests), against a8e8174's 21.9 and 76.5; the quoted form
     73.4 and 293.4, against 6.4 and 16.9. Linear, four times the cost for
     four times the input."""
+    try:
+        return _parse_attrs_walk(text, past)
+    finally:
+        # The line's last fold is let go with its parse, by its return and
+        # by the budget's refusal alike (FOLD_LAST, J937): the one way out
+        # of every attribute line's parse, an #EXTINF line's and a header's.
+        FOLD_LAST.clear()
+
+
+def _parse_attrs_walk(text: str, past: dict[str, tuple[int, bool]] | None) -> tuple[dict[str, str], str]:
+    """parse_attrs' walk over one line, whose docstring holds the rule.
+    Called by parse_attrs alone, which lets the line's fold go when the
+    walk ends."""
     attrs: dict[str, str] = {}
     pos = 0
     size = len(text)

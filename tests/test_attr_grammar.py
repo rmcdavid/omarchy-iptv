@@ -64,6 +64,7 @@ past it the line's parse ends and its channel is refused and counted
 (LineBudgetTest, and the fixture's `budget` rows in a built form, since
 their lines are too long to write out). The lead's calls J800 to J822.
 """
+import gc
 import json
 import os
 import random
@@ -71,6 +72,7 @@ import re
 import subprocess
 import time
 import unittest
+import weakref
 from unittest import mock
 
 import url_reading_rule as rule
@@ -2058,13 +2060,64 @@ class LineBudgetTest(unittest.TestCase):
             self.assertEqual(attrs, {k: built(v) for k, v in row["attrs"].items()}, row["why"])
             self.assertEqual(title, built(row["title"]), row["why"])
 
+    def test_a_lines_fold_is_let_go_when_its_parse_ends(self):
+        # The review of the second rule (J937). fold_reading keeps its last
+        # answer for a repeat, and nothing let it go when the line's parse
+        # ended: the fold of a line at the budget's edge, 56.3 MiB, stood
+        # beside the next line's and stayed for the rest of the parse.
+        # parse_attrs is the one way out of every attribute line's parse, an
+        # #EXTINF line's and a header's, by its return and by the budget's
+        # refusal: when it is left, nothing holds an answer the fold gave
+        # the line. An answer's life is read off a weak reference to its
+        # edit map's column; no size is needed to see it, so the lines are
+        # small and the refusal's budget is lowered to three slices' worth.
+        hot = self.rep(self.HOT, 1200)
+        tokens = "#EXTINF:-1 " + " ".join("x%d=%s\ty%d=&#64;" % (i, hot, i) for i in range(8)) + ",Name"
+        rows = [
+            ("a quoted value glued to the next attribute", None,
+             lambda: helper.parse_extinf('#EXTINF:-1 tvg-id=a group-title="' + hot + '"x=1,Name', {})),
+            ("a bare value, an at spelling after it", None,
+             lambda: helper.parse_extinf("#EXTINF:-1 tvg-id=a x=" + hot + ",Name &#64;x", {})),
+            ("a quoted value holding an inner quote", None,
+             lambda: helper.parse_extinf('#EXTINF:-1 tvg-id=a x="q:' + hot + '"zz&#64;h.test",Name', {})),
+            ("a header line, through parse_m3u", None,
+             lambda: helper.parse_m3u("#EXTM3U x-a=" + hot + "\ty=&#64;1\n#EXTINF:-1,Plain\n" + STREAM + "\n")),
+            ("a line refused after two slices were paid", 3 * len(hot),
+             lambda: helper.parse_extinf(tokens, {})),
+        ]
+        real = helper.fold_reading
+        for name, budget, call in rows:
+            answers = []
+
+            def watched(text):
+                answer = real(text)
+                if answer is not None:
+                    answers.append(weakref.ref(answer[2]))
+                return answer
+            helper.FOLD_LAST.clear()
+            refused = False
+            with mock.patch.object(helper, "fold_reading", watched), \
+                    mock.patch.object(helper, "ATTR_FOLD_BUDGET", budget or helper.ATTR_FOLD_BUDGET):
+                try:
+                    call()
+                except helper.AttrLineOverBudget:
+                    refused = True
+            gc.collect()
+            with self.subTest(name):
+                self.assertEqual(refused, budget is not None)
+                self.assertGreater(len(answers), 1 if refused else 0, "the fold answered")
+                self.assertEqual([ref() is None for ref in answers], [True] * len(answers))
+        helper.FOLD_LAST.clear()
+
     def test_neither_function_asks_the_fold_but_through_the_budget(self):
         # A fold question the next round adds in either function asks
         # through attr_fold (the lead's call J807, as J818 left it: past the
         # budget the line is refused); only attr_fold calls fold_reading,
         # and no answer past the budget remains in either function.
+        # parse_attrs is its walk (_parse_attrs_walk) and the way out of it.
         import inspect
-        for fn in (helper.parse_attrs, helper.quoted_credential_close):
+        self.assertIn("_parse_attrs_walk(text, past)", inspect.getsource(helper.parse_attrs))
+        for fn in (helper.parse_attrs, helper._parse_attrs_walk, helper.quoted_credential_close):
             source = inspect.getsource(fn)
             self.assertNotIn("fold_reading(", source, fn.__name__)
             self.assertNotIn("fold is False", source, fn.__name__)

@@ -400,12 +400,12 @@ class MemoryLimitTest(unittest.TestCase):
         # joins is four bytes a character -- is folded whole, once: about 81
         # MiB while the fold runs, with its edit map in flat arrays. Beside
         # 2,000 channels the verb loads it, its channel kept, under 224 MiB:
-        # measured refused at 168 and loaded at 172 (2026-12-26), so the
-        # limit here is 30% over the boundary, which moves with the
-        # allocator (F-GATE-23). With the edit map a list of tuples, as on
-        # 3f711928, the same line is refused here; a saving smaller than
-        # the margin is not held (the fold's pieces joined every 4,096:
-        # about 16 MiB at this line).
+        # the lowest limit that loads it was measured at 172, 176, 180 and
+        # 184 MiB in four runs (2026-12-26), so the limit here is 22 to 30%
+        # over the boundary, which moves with the allocator (F-GATE-23).
+        # With the edit map a list of tuples, as on 3f711928, the same line
+        # is refused here; a saving smaller than the margin is not held
+        # (the fold's pieces joined every 4,096: about 16 MiB at this line).
         hot = helper.ATTR_FOLD_BUDGET - 64
         unit = chr(0x1F600) + chr(0x2AFB) * 2047
         line = '#EXTINF:-1 p="x" y=a' + (unit * (hot // 2048 + 1))[:hot] + " ,Edge&#64;x"
@@ -424,6 +424,68 @@ class MemoryLimitTest(unittest.TestCase):
         self.assertEqual(code, 0, stdout[-400:] + stderr[-400:])
         self.assertEqual(status["channelCount"], 2001)
         self.assertEqual([w for w in status["warnings"] if "skipped" in w], [])
+
+    def test_two_lines_at_the_budgets_edge_hold_one_fold(self):
+        # The review of the second rule (J937). fold_reading kept its last
+        # answer while the next fold was built and after the line was read,
+        # so the SECOND distinct line at the budget's edge was folded beside
+        # the first one's fold: two folds where the rule's records said one
+        # (by tracemalloc, the parse of these two lines peaked at 192.7 MiB
+        # on d241578f and peaks at 128.4 here; two folds in a row 136.7
+        # against 80.4). The shipping parse_m3u is fed the two lines of the
+        # test above, made distinct, one at a time, in a process of its
+        # own, and that process's memory high-water mark is read when the
+        # second line is asked for and when the parse returns. No limit is
+        # set and nothing is refused: the second line may raise the mark by
+        # at most 36 MiB. Measured 5 to 6 MiB here and 69 to 77 on
+        # d241578f (ten runs of each, 2026-12-26), so the bound is 30 MiB
+        # from each, over twice the 12 MiB the allocator moved the edge
+        # line's own boundary between runs (F-GATE-23). Either release
+        # alone bounds this mark -- the answer let go before the next fold
+        # is built, or when the line's parse ends -- so each is held by a
+        # test of its own, by the answer's life and not by memory
+        # (tests/test_free_text_fold.py FoldMemoTest,
+        # tests/test_attr_grammar.py LineBudgetTest).
+        probe = ("import resource, sys\n"
+                 "sys.path.insert(0, sys.argv[1])\n"
+                 "from helper_loader import load_helper\n"
+                 "helper = load_helper()\n"
+                 "hot = helper.ATTR_FOLD_BUDGET - 64\n"
+                 "unit = chr(0x1F600) + chr(0x2AFB) * 2047\n"
+                 "lines = ['#EXTINF:-1 p=\"x\" y=a%d' % k + (unit * (hot // 2048 + 1))[:hot] + ' ,Edge&#64;x\\n'\n"
+                 "         for k in (1, 2)]\n"
+                 "folded, marks = [], []\n"
+                 "real = helper.free_text_fold\n"
+                 "def counting(text):\n"
+                 "    folded.append(len(text))\n"
+                 "    return real(text)\n"
+                 "helper.free_text_fold = counting\n"
+                 "def high():\n"
+                 "    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n"
+                 "def feed():\n"
+                 "    yield '#EXTM3U\\n'\n"
+                 "    yield lines[0]\n"
+                 "    yield 'http://x.test/1\\n'\n"
+                 "    marks.append(high())\n"
+                 "    yield lines[1]\n"
+                 "    yield 'http://x.test/2\\n'\n"
+                 "parsed = helper.parse_m3u(feed())\n"
+                 "marks.append(high())\n"
+                 "print(len(parsed['channels']), len(parsed['warnings']), hot, marks[0], marks[1], *folded)\n")
+        done = subprocess.run([sys.executable, "-B", "-c", probe, str(ROOT / "tests")],
+                              capture_output=True, text=True, timeout=600)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        channels, warnings, hot, first, second, *folded = map(int, done.stdout.split())
+        # Both lines are read, each folded once and whole: the memo answers
+        # for neither, and the budget pays for both. (The fold is also asked
+        # of each channel's short texts; those are not the lines'.)
+        self.assertEqual((channels, warnings), (2, 0))
+        whole = [size for size in folded if size > hot]
+        self.assertEqual(len(whole), 2, folded)
+        self.assertLessEqual(max(whole), helper.ATTR_FOLD_BUDGET)
+        # ru_maxrss is in KiB.
+        self.assertLessEqual((second - first) / 1024.0, 36.0,
+                             "the second line raised the high-water mark by %d KiB" % (second - first))
 
     def test_the_variable_can_only_lower_the_limit(self):
         with mock.patch.dict(os.environ, {LIMIT_ENV: "100000"}):

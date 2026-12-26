@@ -1410,7 +1410,14 @@ def _fold_map_end(edits: list[tuple[int, int, int, int]], starts: list[int], j: 
 # fold_reading's last answer, by its text: a cutter asks the same text's
 # reading more than once in a row (group_split_protects, then group_parts),
 # and one entry is all that repeats. A dict changed in place, holding one
-# entry, as SPLIT_GROUPS_LAST is.
+# entry, as SPLIT_GROUPS_LAST is. The entry is let go before the next
+# fold is built (fold_reading) and when an attribute line's parse ends
+# (parse_attrs), so that no more than one fold is held for it (the review
+# of the line budget's second rule, J937): kept, it stood beside the next
+# line's fold, 56.3 MiB of a line at the budget's edge under the next
+# one's 80.4, and stayed after the parse. It only ever repeats an answer,
+# so letting it go changes none; the same slice asked first by the next
+# line is folded again.
 FOLD_LAST: dict[str, Any] = {}
 
 
@@ -1430,9 +1437,10 @@ def fold_reading(text: str) -> tuple[str, list[tuple[int, int, int, int]], list[
     last = FOLD_LAST.get(text, False)
     if last is not False:
         return last
+    # The last answer goes before the next is built, not after (J937).
+    FOLD_LAST.clear()
     folded, edits = free_text_fold(text)
     answer = None if folded == text else (folded, edits, _edit_column(edits, 2))
-    FOLD_LAST.clear()
     FOLD_LAST[text] = answer
     return answer
 
