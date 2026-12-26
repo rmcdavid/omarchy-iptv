@@ -1992,8 +1992,14 @@ def acquire_lock(path: str, timeout: float) -> int:
         # under it -- is a named refusal, not main()'s `internal` with the
         # path. settle_under_lock still reads any failure here as "cannot
         # take the lock" and leaves the socket alone.
+        # D-PLY-112 (2026-12-26; the lead's call J948 under the owner's
+        # standing authority of 2026-11-09): O_NOFOLLOW. A link at the
+        # lock's name was followed, so its target was made 0600, emptied and
+        # written with the lock record, and a link to nothing made the file.
+        # Now the open fails ELOOP and is the named refusal above, whose
+        # sentence names no path; the target is not opened at all.
         try:
-            fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+            fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         except OSError as io_error:
             raise runtime_unwritable("open the player's lock file", io_error) from None
         try:

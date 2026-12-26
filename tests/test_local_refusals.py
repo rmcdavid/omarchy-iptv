@@ -349,6 +349,80 @@ class LocalRefusalTest(unittest.TestCase):
         self.assertNotIn("Traceback", err)
         self.assertTrue(untouched())
 
+    # D-PLY-112 (2026-12-26; the lead's call J948 under the owner's standing
+    # authority of 2026-11-09). The lock's open was O_CREAT|O_RDWR alone, so
+    # a link at player.lock was followed: its target was made 0600, emptied
+    # and written with the lock record, and a link to nothing made the file
+    # (the wide review's disk lens, confirmed by its verifier). It carries
+    # O_NOFOLLOW now: the three verbs that take the lock answer
+    # `runtime_unwritable` in the lock's own sentence, which names no path,
+    # and the target is left as it was -- its bytes, its mode, its mtime,
+    # its inode. The probe, which takes the lock only to settle a stale
+    # socket, still answers and leaves it too. Every run is the shipping
+    # helper with a scratch socket folder, never the default one.
+    LINKED_LOCK = "could not open the player's lock file (Too many levels of symbolic links)"
+
+    def linked_lock(self, dangling):
+        """A 0700 runtime folder whose player.lock is a link to a file of
+        this test (or to nothing); -> (folder, what the link and its target
+        are now)."""
+        self.scratch()
+        folder = self.root / "run" / "omarchy-iptv"
+        folder.mkdir(parents=True, mode=0o700)
+        os.chmod(folder, 0o700)
+        target = self.root / "precious.txt"
+        if not dangling:
+            target.write_bytes(b"precious\n")
+            os.chmod(target, 0o644)
+            os.utime(target, ns=(1600000000 * 10**9, 1600000000 * 10**9))
+        os.symlink(target, folder / "player.lock")
+
+        def seen():
+            try:
+                info = os.lstat(target)
+                held = (target.read_bytes(), info.st_mode & 0o7777, info.st_mtime_ns, info.st_ino)
+            except FileNotFoundError:
+                held = None
+            return os.readlink(folder / "player.lock"), sorted(os.listdir(folder)), held
+        return folder, seen
+
+    def test_a_link_at_the_players_lock_is_refused_and_its_target_left_as_it_was(self):
+        for dangling in (False, True):
+            for verb in ("stop", "start", "restart"):
+                with self.subTest(verb=verb, dangling=dangling):
+                    folder, seen = self.linked_lock(dangling)
+                    before = seen()
+                    argv = ["player", verb, "--socket", str(folder / "mpv.sock"), "--lock-timeout", "1"]
+                    want = {"ok": False, "kind": "player." + verb,
+                            "error": {"code": "runtime_unwritable", "message": self.LINKED_LOCK}, "seq": 0}
+                    if verb != "stop":
+                        cache, first = self.seeded_cache()
+                        argv += ["--cache-dir", str(cache), "--id", first, "--seq", "1", "--spawn-timeout", "1",
+                                 "--first-load-timeout", "1"]
+                        want.update({"id": first, "seq": 1})
+                    code, lines, err = self.helper(argv)
+                    self.assertEqual(len(lines), 1, (lines, err))
+                    self.assertEqual((code, json.loads(lines[0])), (1, want), err)
+                    self.assertNotIn("Traceback", err)
+                    self.assertNotIn(str(self.root), lines[0])
+                    self.assertEqual(seen(), before, "the link or its target was changed")
+                    self.assertEqual(before[1], ["player.lock"])
+                    self.assertEqual(before[2] is None, dangling)
+
+    def test_the_probe_still_answers_over_a_linked_lock_and_leaves_its_target(self):
+        for dangling in (False, True):
+            with self.subTest(dangling=dangling):
+                folder, seen = self.linked_lock(dangling)
+                # A stale socket file, so the probe's settle asks for the lock.
+                (folder / "mpv.sock").write_text("", encoding="utf-8")
+                before = seen()
+                code, lines, err = self.helper(["player", "probe", "--socket", str(folder / "mpv.sock")])
+                self.assertEqual((code, len(lines)), (0, 1), err)
+                reply = json.loads(lines[0])
+                self.assertEqual((reply["ok"], reply["kind"], reply["running"]), (True, "player.probe", False))
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(seen(), before, "the link or its target was changed")
+
     # D-SRC-74, rule 15: every `cache` subverb over each damage at a key, the
     # way the shell's cacheProc runs it. ONE answer per damage, and where a
     # subverb differs, the reason: `prune` sweeps the sources folder and
