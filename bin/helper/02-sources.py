@@ -2411,7 +2411,7 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                                 spans.append([token_start + _fold_map_start(edits, starts, found[1]),
                                               token_start + _fold_map_start(edits, starts, found[2]),
                                               token_start + _fold_map_end(edits, starts, found[2] + _trailing_cut(folded[found[2]:])),
-                                              reading_f.holding(found[0]) >= 0, -2, (fold, [e[0] for e in edits])])
+                                              reading_f.holding(found[0]) >= 0, -2, (fold, _edit_column(edits, 0))])
                     held[token_start] = spans
                 for span in held[token_start]:
                     if span[5] is None:
@@ -2625,7 +2625,7 @@ def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool,
         fold = attr_fold(piece, left)
         if fold is not None:
             text_f, edits, _starts = fold
-            cut_f = _fold_kept(edits, [e[0] for e in edits], cut)
+            cut_f = _fold_kept(edits, _edit_column(edits, 0), cut)
             found = token_credential(text_f, 0, len(text_f),
                                      UrlReading(text_f, 0, text_f.isascii() and text_f.isprintable()))
             if (found is not None and found[0] < cut_f < found[1]

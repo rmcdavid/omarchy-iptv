@@ -1257,6 +1257,57 @@ def _free_colon_context(text: str, i: int, j: int, code: int) -> bool:
     return ("!" <= after <= "~" and after != "@") or (after != "" and after in FREE_TEXT_COLON_CHARS)
 
 
+class FoldEdits:
+    """D-PERF-20, design A: free_text_fold's edit map, (sa, sb, fa, fb) an
+    edit, held as four flat arrays of machine integers rather than a list of
+    tuples of Python ints (about 106 bytes an edit, measured, against 16).
+    Reads as the list it replaces: len, index (a tuple), iteration,
+    truthiness and equality with a list of tuples. `sa` and `fa` are the
+    columns the map's readers bisect, handed out without a copy."""
+
+    __slots__ = ("sa", "sb", "fa", "fb")
+
+    def __init__(self, n: int = 0) -> None:
+        # int32 while every position fits (any text under 2**31 code
+        # points; the folded text is at most twice the text), else int64.
+        code = "i" if 2 * n < 2 ** 31 else "q"
+        self.sa = array.array(code)
+        self.sb = array.array(code)
+        self.fa = array.array(code)
+        self.fb = array.array(code)
+
+    def add(self, sa: int, sb: int, fa: int, fb: int) -> None:
+        self.sa.append(sa)
+        self.sb.append(sb)
+        self.fa.append(fa)
+        self.fb.append(fb)
+
+    def __len__(self) -> int:
+        return len(self.sa)
+
+    def __bool__(self) -> bool:
+        return len(self.sa) > 0
+
+    def __getitem__(self, k: Any) -> Any:
+        if isinstance(k, slice):
+            return list(zip(self.sa[k], self.sb[k], self.fa[k], self.fb[k]))
+        return (self.sa[k], self.sb[k], self.fa[k], self.fb[k])
+
+    def __iter__(self) -> Any:
+        return zip(self.sa, self.sb, self.fa, self.fb)
+
+    def __eq__(self, other: object) -> bool:
+        return list(self) == list(other)  # type: ignore[call-overload]
+
+
+def _edit_column(edits: Any, k: int) -> Any:
+    """Column k (0 sa, 2 fa) of an edit map: the array itself for a
+    FoldEdits, a list for anything else."""
+    if isinstance(edits, FoldEdits):
+        return edits.sa if k == 0 else edits.fa
+    return [e[k] for e in edits]
+
+
 def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
     """(F, edits): `text` with its escaped and look-alike `/`, `:` and `@`
     decoded once and folded, each look-alike in its context read on `text`
@@ -1276,7 +1327,8 @@ def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
         return text, []
     finder = _FREE_ESCAPE if plain else (_FREE_ANY if escapes else _FREE_ALIKE)
     out: list[str] = []
-    edits: list[tuple[int, int, int, int]] = []
+    chunks: list[str] = []
+    edits = FoldEdits(len(text))
     copied = flen = 0
     done, held = -1, False
     group_end, beside = -1, False
@@ -1317,14 +1369,20 @@ def free_text_fold(text: str) -> tuple[str, list[tuple[int, int, int, int]]]:
         out.append(text[copied:i])
         flen += i - copied
         if len(folded) != j - i:
-            edits.append((i, j, flen, flen + len(folded)))
+            edits.add(i, j, flen, flen + len(folded))
         out.append(folded)
         flen += len(folded)
         copied = j
+        if len(out) >= 4096:
+            # D-PERF-20, design A: join the pieces as they come, so the
+            # list holds at most 4,096 pointers, not two an edit.
+            chunks.append("".join(out))
+            out.clear()
     if copied == 0:
         return text, []
     out.append(text[copied:])
-    return "".join(out), edits
+    chunks.append("".join(out))
+    return "".join(chunks), edits
 
 
 def _fold_map_start(edits: list[tuple[int, int, int, int]], starts: list[int], j: int) -> int:
@@ -1372,7 +1430,7 @@ def fold_reading(text: str) -> tuple[str, list[tuple[int, int, int, int]], list[
     if last is not False:
         return last
     folded, edits = free_text_fold(text)
-    answer = None if folded == text else (folded, edits, [e[2] for e in edits])
+    answer = None if folded == text else (folded, edits, _edit_column(edits, 2))
     FOLD_LAST.clear()
     FOLD_LAST[text] = answer
     return answer
@@ -2112,7 +2170,7 @@ def redact_tokens(text: str) -> str:
     if may:
         folded, edits = free_text_fold(text)
         if folded != text:
-            starts = [e[2] for e in edits]
+            starts = _edit_column(edits, 2)
             spans += [(_fold_map_start(edits, starts, a), _fold_map_end(edits, starts, b))
                       for a, b, _ in _token_spans(folded)]
             spans.sort()
@@ -3396,7 +3454,7 @@ def _redact_two(s: str, f: str, edits: list[tuple[int, int, int, int]]) -> str:
     plain_f = f.isascii() and f.isprintable()
     reading_f = UrlReading(f, 0, plain_f, True)
     spans_f = credential_spans(f, reading_f)
-    starts = [e[2] for e in edits]
+    starts = _edit_column(edits, 2)
     s_url_starts = {u[0] for u in urls_s}
     s_cred_starts = [t[0] for t in spans_s]
     f_cred_starts = [t[0] for t in spans_f]
@@ -3608,7 +3666,7 @@ def _readings_of(x: str) -> list[tuple[str, bool, list[tuple[int, int, int, int]
     if free_text_may_add(x):
         f, edits = free_text_fold(x)
         if f != x and redaction_can_change(f):
-            starts = [e[2] for e in edits]
+            starts = _edit_column(edits, 2)
             plain_f = f.isascii() and f.isprintable()
             reading_f = UrlReading(f, 0, plain_f, True)
             out.append((f, plain_f, reading_f.urls, credential_spans(f, reading_f),
@@ -4032,10 +4090,10 @@ def cut_free_text(text: str, limit: int, separator: str = "") -> str:
         # as it is is its own reading (an ASCII colon before an at sign
         # spelled past the window).
         folded_w, edits_w = free_text_fold(text[low:hi])
-        fold = (folded_w, edits_w, [e[2] for e in edits_w])
+        fold = (folded_w, edits_w, _edit_column(edits_w, 2))
     if fold is not None:
         folded, edits, starts = fold
-        sas = [e[0] for e in edits]
+        sas = _edit_column(edits, 0)
         # The run's first URL as the fold reads it, dropped to when the cut
         # keeps its whole mark, as the text's own is.
         url_f = next_url(folded, 0, 0, False) if may_hold_mark(folded) else None
