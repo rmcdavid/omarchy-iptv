@@ -964,7 +964,15 @@ differently takes another id too, and what was saved on its old id
 matches no channel in the same way. 0.23.0 also reads differently some
 lines that hold a `"` inside a login, or a control character inside an
 unquoted address, and such a channel can take another id in the same
-way.
+way. And a value in quotes that holds a web address written with escapes
+(such as `https%3A%2F%2F` for `https://`), with the next attribute
+written straight after its closing quote, is read together with that
+attribute, whose value is lost. Such a line can lose its group; it can
+lose its `tvg-id`, and the channel then takes another id in the same
+way; and on the playlist's first line it can lose the guide address that
+line names. 0.22.1 read all three, and already read a plain web address
+written that way together with the next attribute. With a space after
+the closing quote such a line reads as before.
 A playlist line can hold a `/`, `:` or `@` written as an escape (such as
 `%2F` or `&#58;`) or as a look-alike character, and 0.23.0 reads such
 text a second time with those decoded: at most 2,097,152 characters of
@@ -979,11 +987,10 @@ base64 holds no such escape and is never counted. The same logo with the
 next attribute written straight after its closing quote is counted
 whole: longer than the number, it takes its channel out of the list;
 shorter, and holding a web address in escaped form as an SVG's does, it
-is read together with that attribute, whose value is lost, as 0.22.1
-already read a plain web address written that way. The playlist's first
-line is held to the same number: past it, the guide address that line
-names is not used, and nothing is added to the warning. Ordinary lines
-read as before. Up to 50
+is read together with that attribute, whose value is lost, as said
+above. The playlist's first line is held to the same number: past it, the
+guide address that line names is not used, and nothing is added to the
+warning. Ordinary lines read as before. Up to 50
 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead

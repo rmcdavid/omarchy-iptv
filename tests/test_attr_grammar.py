@@ -63,6 +63,15 @@ ATTR_FOLD_BUDGET characters of one line, in all their questions together;
 past it the line's parse ends and its channel is refused and counted
 (LineBudgetTest, and the fixture's `budget` rows in a built form, since
 their lines are too long to write out). The lead's calls J800 to J822.
+
+D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): since
+D-SINK-149 a quoted value that holds a web address in an escaped spelling
+is read together with an attribute written straight after its closing
+quote, as a plain address so written always was. 0.22.1 read such a line's
+group, tvg-id and guide address; the README says what is lost. Twelve rows
+pin the reading (GluedEscapedValueTest): two spellings before a
+group-title, a tvg-id and a header's url-tvg, each beside its twin with a
+space after the quote, which reads as 0.22.1 read it.
 """
 import gc
 import json
@@ -187,8 +196,10 @@ class FixtureTest(unittest.TestCase):
                  "left": [c for c in CASES if c.get("accepted") == "D-SINK-170"],
                  "open": [c for c in CASES if "open" in c],
                  "residual": [c for c in CASES if c.get("accepted") in ("D-SINK-150", "D-SINK-155")]}
+        # D-SINK-186's twelve rows (2026-12-26): six stated costs, their six
+        # twins, four of the twelve on a header line, all with a stored row.
         self.assertEqual((len(CASES), {k: len(v) for k, v in kinds.items()}),
-                         (186, {"leak": 94, "cost": 17, "accepted": 6, "stored": 120, "header": 12,
+                         (198, {"leak": 94, "cost": 23, "accepted": 6, "stored": 132, "header": 16,
                                 "left": 7, "open": 17, "residual": 4}))
         self.assertEqual({c.get("accepted") for c in CASES},
                          {None, "D-SINK-34", "D-SINK-150", "D-SINK-155", "D-SINK-170"})
@@ -348,6 +359,96 @@ def sweep():
                                                                        or (form in ("user", "pass") and cut != " "))}
                             out.append((meta, head, title))
     return out
+
+
+class GluedEscapedValueTest(unittest.TestCase):
+    """D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26).
+
+    A quoted value that holds a web address in an escaped spelling
+    (`https%3A%2F%2F`, `https&#58;&#47;&#47;`), with the next attribute
+    written straight after its closing quote, is read together with that
+    attribute: the fold's reading finds an address in the value
+    (D-SINK-149), so the value takes its run, and the run ends at the next
+    whitespace, not at the quote. 0.22.1 read the attribute; a plain
+    address so written lost it on every release. So such a line loses its
+    group, or its tvg-id (and the channel takes a name id), or on the
+    playlist's first line the guide address. Shortening the run is a
+    change to what the redactors withhold, so it is not made here: the
+    README states the cost and these rows pin today's reading, so that a
+    change to it is seen. Each row's twin, the same line with one space
+    after the quote, keeps what 0.22.1 kept. The fixture's own tests run
+    the rows too; here each is a subtest of its own, so a change names the
+    rows it moves."""
+
+    COSTS = [c for c in CASES if str(c.get("cost", "")).startswith("D-SINK-186")]
+    TWINS = [c for c in CASES if c["why"].startswith("D-SINK-186, the twin")]
+    LOST = {"group-title": ("group", "Ungrouped", "News"),
+            "tvg-id": ("id", "n:", "t:sp1"),
+            "url-tvg": ("epgUrlHint", "", "http://epg.test/g.xml")}
+
+    def pairs(self):
+        """[(cost row, twin row, the attribute glued)]: a cost row is
+        followed in the fixture by its twin, whose line is the cost row's
+        with one U+0020 after the value's closing quote."""
+        out = []
+        for c in self.COSTS:
+            twin = CASES[CASES.index(c) + 1]
+            self.assertIn(twin, self.TWINS, c["line"])
+            self.assertEqual(twin["line"], c["line"].replace('b.png"', 'b.png" ', 1), c["line"])
+            key = [k for k in self.LOST if 'b.png"%s=' % k in c["line"]]
+            self.assertEqual(len(key), 1, c["line"])
+            out.append((c, twin, key[0]))
+        return out
+
+    def stored(self, line):
+        doc, channel = parse_line(line)
+        return {"name": channel["name"], "group": channel["group"], "id": channel["id"],
+                "tvgId": channel.get("tvgId"), "logo": channel.get("logo"), "epgUrlHint": doc["epgUrlHint"]}
+
+    def test_the_fixture_holds_both_spellings_before_each_attribute_and_a_twin_each(self):
+        pairs = self.pairs()
+        self.assertEqual((len(self.COSTS), len(self.TWINS)), (6, 6))
+        self.assertEqual(sorted((key, "%3A%2F%2F" in c["line"], "&#58;&#47;&#47;" in c["line"]) for c, _, key in pairs),
+                         sorted((key, pct, not pct) for key in self.LOST for pct in (True, False)))
+        self.assertEqual(sorted(key for c, _, key in pairs if c["line"].startswith("#EXTM3U")), ["url-tvg", "url-tvg"])
+        self.assertTrue(all("cost" not in twin for _, twin, _ in pairs))
+
+    def test_the_glued_value_takes_the_next_attribute_with_it(self):
+        for c, _, key in self.pairs():
+            with self.subTest(line=c["line"]):
+                field, lost, _ = self.LOST[key]
+                self.assertEqual(list(parse(c["line"])), [c["attrs"], c["title"]])
+                name = [k for k in c["attrs"] if k.endswith("logo")][0]
+                self.assertNotIn(key, c["attrs"])
+                self.assertTrue(c["attrs"][name].endswith('b.png"%s="%s' % (key, {"group-title": "News", "tvg-id": "sp1",
+                                                                              "url-tvg": "http://epg.test/g.xml"}[key])))
+                got = self.stored(c["line"])
+                if field == "id":
+                    self.assertTrue(got["id"].startswith(lost), got)
+                    self.assertIsNone(got["tvgId"])
+                else:
+                    self.assertEqual(got[field], lost)
+                self.assertIsNone(got["logo"])
+
+    def test_the_twin_with_a_space_after_the_quote_reads_as_0_22_1_read_it(self):
+        for _, twin, key in self.pairs():
+            with self.subTest(line=twin["line"]):
+                field, _, kept = self.LOST[key]
+                self.assertEqual(list(parse(twin["line"])), [twin["attrs"], twin["title"]])
+                self.assertEqual(twin["attrs"][key], {"group-title": "News", "tvg-id": "sp1",
+                                                      "url-tvg": "http://epg.test/g.xml"}[key])
+                self.assertEqual(self.stored(twin["line"])[field], kept)
+
+    def test_a_plain_address_so_written_is_read_the_same_way(self):
+        # The comparison the README makes: the plain spelling glued loses
+        # the same attribute, as it did on every release (the fixture's row
+        # `an attribute glued straight after a URL value is absorbed`).
+        for c, _, key in self.pairs():
+            plain = c["line"].replace("https%3A%2F%2F", "https://").replace("https&#58;&#47;&#47;", "https://")
+            with self.subTest(line=plain):
+                field, lost, _ = self.LOST[key]
+                got = self.stored(plain)
+                self.assertTrue(got[field].startswith(lost) if field == "id" else got[field] == lost, got)
 
 
 def sweep_rows():

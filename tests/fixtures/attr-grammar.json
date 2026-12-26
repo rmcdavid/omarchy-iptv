@@ -1,5 +1,5 @@
 {
- "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule, `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds. `budget` (D-PERF-20, 2026-12-25) holds lines longer than the fixture can write out, in a built form: a `line`, and any `attrs` value or `title`, that is an object stands for `head` + `unit` repeated `times` + `tail`. They hold the line's fold budget (parse_attrs, ATTR_FOLD_BUDGET): a line whose attributes hand the free-text fold more than the budget is refused (`refused`: parse_extinf raises, and the parse stores nothing of the line and counts its channel); `asTree` says whether 3de17811, before the budget, gave the same answer (a slice the fold's precheck refuses, a base64 logo among them, spends nothing).",
+ "about": "D-SINK-80 (2026-11-05): the M3U attribute grammar, the helper's parse_attrs (bin/helper 02-sources.py), which serves #EXTINF and #EXTM3U. The shell has no M3U parser, so this fixture is the helper's alone (tests/test_attr_grammar.py). `line` is a whole #EXTINF or #EXTM3U line; `attrs` is what the attributes parse to; `title` is parse_extinf's title, or for #EXTM3U the remainder parse_attrs returns (discarded by parse_m3u). `stored`, where present, is the row parse_m3u writes for that line followed by a stream URL (the header's `epgUrlHint` for #EXTM3U): `id` ending in `:` is a scheme prefix only, and a null field is absent; since the recheck of the review's F1 (2026-11-06) a logo or a guide hint whose value ran past where every earlier release ended it is stored as none (own_value), unless a hint's comma-joined list opens exactly there. `plain` false holds a case to the sinks that delete control characters before they redact (the player's title, the notification body) only. `cost` marks a stated cost of the URL-run rule (the six rows whose `cost` begins D-SINK-186, each followed by its twin with a space after the quote, are tests/test_attr_grammar.py's GluedEscapedValueTest: the stated cost of D-SINK-149's reading in a quoted value, pinned so that a change to it is seen), `accepted` D-SINK-34's accepted class (an ASCII delimiter inside a URL ends its run at every redactor, so no grammar keeps it whole for them). `accepted` also names the row of a stated residual that still prints: D-SINK-150's, D-SINK-155's, and D-SINK-170's, which is what D-SINK-154's quoted rule leaves. `open` names an open defect whose row pins today's split, which that defect's round changes (D-SINK-171, D-SINK-172, D-SINK-173, D-SINK-174, D-SINK-175); `uncut`, on a row of the last three, is the attribute's value as the line writes it, not cut (a bare value to the line's end, a quoted one to its last quote), which tests/test_attr_grammar.py hands to the sinks beside the stored row; a row `open` D-SINK-175 is a line of that module's FetchedPieceTest family, whose stored logo or guide hint the reader that decides a fetch would fetch, where it would fetch nothing for `uncut`; the seven rows that were `open` before the round of D-SINK-154 and D-SINK-157 (2026-12-24) hold its answers. The credential is spelt in `secret`'s letters, which nothing else here holds. `budget` (D-PERF-20, 2026-12-25) holds lines longer than the fixture can write out, in a built form: a `line`, and any `attrs` value or `title`, that is an object stands for `head` + `unit` repeated `times` + `tail`. They hold the line's fold budget (parse_attrs, ATTR_FOLD_BUDGET): a line whose attributes hand the free-text fold more than the budget is refused (`refused`: parse_extinf raises, and the parse stores nothing of the line and counts its channel); `asTree` says whether 3de17811, before the budget, gave the same answer (a slice the fold's precheck refuses, a base64 logo among them, spends nothing).",
  "secret": "qz",
  "cases": [
   {
@@ -2271,6 +2271,190 @@
    },
    "open": "D-SINK-175",
    "uncut": "https://qq.qqqq:12\"\t34zz@cdn.test/l x.png"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"g1\" tvg-logo=\"https%3A%2F%2Flogo.test/b.png\"group-title=\"News\",One",
+   "attrs": {
+    "tvg-id": "g1",
+    "tvg-logo": "https%3A%2F%2Flogo.test/b.png\"group-title=\"News"
+   },
+   "title": "One",
+   "why": "D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): a quoted value holding a web address in its percent spelling, with group-title written straight after its closing quote, is read together with that attribute since D-SINK-149, as a plain address so written always was (the row `an attribute glued straight after a URL value is absorbed into the URL`); 0.22.1 read the group",
+   "stored": {
+    "name": "One",
+    "group": "Ungrouped",
+    "id": "t:g1",
+    "tvgId": "g1",
+    "logo": null
+   },
+   "cost": "D-SINK-186: its group is lost"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"g1\" tvg-logo=\"https%3A%2F%2Flogo.test/b.png\" group-title=\"News\",One",
+   "attrs": {
+    "tvg-id": "g1",
+    "tvg-logo": "https%3A%2F%2Flogo.test/b.png",
+    "group-title": "News"
+   },
+   "title": "One",
+   "why": "D-SINK-186, the twin: the same line with a space after the closing quote (the percent spelling before group-title) reads as 0.22.1 read it, the group kept",
+   "stored": {
+    "name": "One",
+    "group": "News",
+    "id": "t:g1",
+    "tvgId": "g1",
+    "logo": null
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=\"https%3A%2F%2Flogo.test/b.png\"tvg-id=\"sp1\" group-title=\"Sports\",Sport",
+   "attrs": {
+    "tvg-logo": "https%3A%2F%2Flogo.test/b.png\"tvg-id=\"sp1",
+    "group-title": "Sports"
+   },
+   "title": "Sport",
+   "why": "D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): a quoted value holding a web address in its percent spelling, with tvg-id written straight after its closing quote, is read together with that attribute since D-SINK-149, as a plain address so written always was (the row `an attribute glued straight after a URL value is absorbed into the URL`); 0.22.1 read the tvg-id",
+   "stored": {
+    "name": "Sport",
+    "group": "Sports",
+    "id": "n:",
+    "tvgId": null,
+    "logo": null
+   },
+   "cost": "D-SINK-186: its tvg-id is lost and the channel takes a name id"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=\"https%3A%2F%2Flogo.test/b.png\" tvg-id=\"sp1\" group-title=\"Sports\",Sport",
+   "attrs": {
+    "tvg-logo": "https%3A%2F%2Flogo.test/b.png",
+    "tvg-id": "sp1",
+    "group-title": "Sports"
+   },
+   "title": "Sport",
+   "why": "D-SINK-186, the twin: the same line with a space after the closing quote (the percent spelling before tvg-id) reads as 0.22.1 read it, the tvg-id kept",
+   "stored": {
+    "name": "Sport",
+    "group": "Sports",
+    "id": "t:sp1",
+    "tvgId": "sp1",
+    "logo": null
+   }
+  },
+  {
+   "line": "#EXTM3U x-logo=\"https%3A%2F%2Flogo.test/b.png\"url-tvg=\"http://epg.test/g.xml\"",
+   "attrs": {
+    "x-logo": "https%3A%2F%2Flogo.test/b.png\"url-tvg=\"http://epg.test/g.xml"
+   },
+   "title": "",
+   "why": "D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): a quoted value holding a web address in its percent spelling, with url-tvg written straight after its closing quote, is read together with that attribute since D-SINK-149, as a plain address so written always was (the row `an attribute glued straight after a URL value is absorbed into the URL`); 0.22.1 read the guide address",
+   "stored": {
+    "epgUrlHint": ""
+   },
+   "cost": "D-SINK-186: the playlist's guide address is lost"
+  },
+  {
+   "line": "#EXTM3U x-logo=\"https%3A%2F%2Flogo.test/b.png\" url-tvg=\"http://epg.test/g.xml\"",
+   "attrs": {
+    "x-logo": "https%3A%2F%2Flogo.test/b.png",
+    "url-tvg": "http://epg.test/g.xml"
+   },
+   "title": "",
+   "why": "D-SINK-186, the twin: the same line with a space after the closing quote (the percent spelling before url-tvg) reads as 0.22.1 read it, the guide address kept",
+   "stored": {
+    "epgUrlHint": "http://epg.test/g.xml"
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"g1\" tvg-logo=\"https&#58;&#47;&#47;logo.test/b.png\"group-title=\"News\",One",
+   "attrs": {
+    "tvg-id": "g1",
+    "tvg-logo": "https&#58;&#47;&#47;logo.test/b.png\"group-title=\"News"
+   },
+   "title": "One",
+   "why": "D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): a quoted value holding a web address in its entity spelling, with group-title written straight after its closing quote, is read together with that attribute since D-SINK-149, as a plain address so written always was (the row `an attribute glued straight after a URL value is absorbed into the URL`); 0.22.1 read the group",
+   "stored": {
+    "name": "One",
+    "group": "Ungrouped",
+    "id": "t:g1",
+    "tvgId": "g1",
+    "logo": null
+   },
+   "cost": "D-SINK-186: its group is lost"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-id=\"g1\" tvg-logo=\"https&#58;&#47;&#47;logo.test/b.png\" group-title=\"News\",One",
+   "attrs": {
+    "tvg-id": "g1",
+    "tvg-logo": "https&#58;&#47;&#47;logo.test/b.png",
+    "group-title": "News"
+   },
+   "title": "One",
+   "why": "D-SINK-186, the twin: the same line with a space after the closing quote (the entity spelling before group-title) reads as 0.22.1 read it, the group kept",
+   "stored": {
+    "name": "One",
+    "group": "News",
+    "id": "t:g1",
+    "tvgId": "g1",
+    "logo": null
+   }
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=\"https&#58;&#47;&#47;logo.test/b.png\"tvg-id=\"sp1\" group-title=\"Sports\",Sport",
+   "attrs": {
+    "tvg-logo": "https&#58;&#47;&#47;logo.test/b.png\"tvg-id=\"sp1",
+    "group-title": "Sports"
+   },
+   "title": "Sport",
+   "why": "D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): a quoted value holding a web address in its entity spelling, with tvg-id written straight after its closing quote, is read together with that attribute since D-SINK-149, as a plain address so written always was (the row `an attribute glued straight after a URL value is absorbed into the URL`); 0.22.1 read the tvg-id",
+   "stored": {
+    "name": "Sport",
+    "group": "Sports",
+    "id": "n:",
+    "tvgId": null,
+    "logo": null
+   },
+   "cost": "D-SINK-186: its tvg-id is lost and the channel takes a name id"
+  },
+  {
+   "line": "#EXTINF:-1 tvg-logo=\"https&#58;&#47;&#47;logo.test/b.png\" tvg-id=\"sp1\" group-title=\"Sports\",Sport",
+   "attrs": {
+    "tvg-logo": "https&#58;&#47;&#47;logo.test/b.png",
+    "tvg-id": "sp1",
+    "group-title": "Sports"
+   },
+   "title": "Sport",
+   "why": "D-SINK-186, the twin: the same line with a space after the closing quote (the entity spelling before tvg-id) reads as 0.22.1 read it, the tvg-id kept",
+   "stored": {
+    "name": "Sport",
+    "group": "Sports",
+    "id": "t:sp1",
+    "tvgId": "sp1",
+    "logo": null
+   }
+  },
+  {
+   "line": "#EXTM3U x-logo=\"https&#58;&#47;&#47;logo.test/b.png\"url-tvg=\"http://epg.test/g.xml\"",
+   "attrs": {
+    "x-logo": "https&#58;&#47;&#47;logo.test/b.png\"url-tvg=\"http://epg.test/g.xml"
+   },
+   "title": "",
+   "why": "D-SINK-186 (accepted and stated; the lead's call J950, 2026-12-26): a quoted value holding a web address in its entity spelling, with url-tvg written straight after its closing quote, is read together with that attribute since D-SINK-149, as a plain address so written always was (the row `an attribute glued straight after a URL value is absorbed into the URL`); 0.22.1 read the guide address",
+   "stored": {
+    "epgUrlHint": ""
+   },
+   "cost": "D-SINK-186: the playlist's guide address is lost"
+  },
+  {
+   "line": "#EXTM3U x-logo=\"https&#58;&#47;&#47;logo.test/b.png\" url-tvg=\"http://epg.test/g.xml\"",
+   "attrs": {
+    "x-logo": "https&#58;&#47;&#47;logo.test/b.png",
+    "url-tvg": "http://epg.test/g.xml"
+   },
+   "title": "",
+   "why": "D-SINK-186, the twin: the same line with a space after the closing quote (the entity spelling before url-tvg) reads as 0.22.1 read it, the guide address kept",
+   "stored": {
+    "epgUrlHint": "http://epg.test/g.xml"
+   }
   }
  ],
  "budget": [
