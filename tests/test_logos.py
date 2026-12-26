@@ -427,6 +427,71 @@ class LogoSurveyFixtureTest(unittest.TestCase):
             self.assertNotIn(forbidden, names,
                              "logo_survey must not reach %s" % forbidden)
 
+class LogoSurveyKeyTest(unittest.TestCase):
+    """D-LOGO-35 (2026-12-26, the nightly; the lead's call J942 under the
+    owner's standing authority of 2026-11-09): the survey counts and names
+    a host under one spelling. The shared fixture's five cases hold the
+    counts in both mirrors; this holds the spelling itself, to Python's
+    own `ipaddress` for an IPv6 literal, and the model's to the helper's
+    over the same seeded spellings."""
+
+    NODE = ('const M=require(process.env.LOGO_KEY_MODEL);'
+            'const hosts=JSON.parse(require("fs").readFileSync(0,"utf8"));'
+            'process.stdout.write(JSON.stringify(hosts.map(h=>M.logoSurveyKey(h))))')
+
+    @classmethod
+    def setUpClass(cls):
+        import random
+        rng = random.Random(35)
+        cls.literals = []
+        for _ in range(4000):
+            groups = [rng.choice((0, 0, 0, 1, 0xa, 0x1111, 0xffff, rng.randrange(65536))) for _ in range(8)]
+            if groups[:5] == [0, 0, 0, 0, 0] and groups[5] == 0xffff:
+                continue
+            value = 0
+            for group in groups:
+                value = value * 65536 + group
+            style = rng.randrange(4)
+            texts = [("%x", "%04x", "%X", "%04X")[style] % group for group in groups]
+            zeros = [(i, j) for i in range(8) for j in range(i + 1, 9) if not any(groups[i:j])]
+            if zeros and rng.random() < 0.6:
+                i, j = rng.choice(zeros)
+                written = ":".join(texts[:i]) + "::" + ":".join(texts[j:])
+            else:
+                written = ":".join(texts)
+            cls.literals.append(("[" + written.lower() + "]", value))
+        cls.names = ["cdn.test", "cdn.test.", "a.b.c.test.", "8.8.8.8", "1.2", "x..", ".", "", "[", "[]", "[zz]", "[::1", "cdn.test.."]
+
+    def test_an_ipv6_literal_is_written_as_pythons_ipaddress_compresses_it(self):
+        import ipaddress
+        wrong = []
+        for written, value in self.literals:
+            want = "[" + ipaddress.IPv6Address(value).compressed + "]"
+            got = helper.logo_survey_key(written)
+            if got != want:
+                wrong.append((written, got, want))
+        self.assertEqual((len(wrong), wrong[:5]), (0, []))
+        self.assertGreater(len(self.literals), 3500)
+        self.assertGreater(len({helper.logo_survey_key(w) for w, _ in self.literals}), 2000)
+
+    def test_a_name_loses_one_trailing_dot_and_nothing_else_changes(self):
+        got = [helper.logo_survey_key(name) for name in self.names]
+        self.assertEqual(got, ["cdn.test", "cdn.test", "a.b.c.test", "8.8.8.8", "1.2", "x..", ".", "", "[", "[]", "[zz]", "[::1",
+                               "cdn.test.."])
+
+    def test_the_models_key_is_the_helpers(self):
+        import pathlib
+        import subprocess
+        root = pathlib.Path(__file__).resolve().parent.parent
+        hosts = [written for written, _ in self.literals] + self.names
+        done = subprocess.run(["node", "-e", self.NODE], input=json.dumps(hosts), capture_output=True, text=True, cwd=root,
+                              timeout=120, env=dict(os.environ, LOGO_KEY_MODEL=os.environ.get("LOGO_KEY_MODEL") or str(root / "Model.mjs")))
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        mine = [helper.logo_survey_key(host) for host in hosts]
+        wrong = [(h, m, n) for h, m, n in zip(hosts, mine, json.loads(done.stdout)) if m != n]
+        self.assertEqual((len(wrong), wrong[:5]), (0, []))
+
+
 class LogoSurveyTopTest(unittest.TestCase):
     """D-LOGO-28: `logos --top N`, the reply the consent dialog is counted
     from. The shell collects the verb's stdout whole and reads one host of
@@ -572,7 +637,7 @@ class LogoSurveyTopTest(unittest.TestCase):
         path = pathlib.Path(__file__).resolve().parent / "fixtures" / "logo-survey.json"
         with open(path) as fh:
             cases = json.load(fh)["cases"]
-        self.assertGreaterEqual(len(cases), 24)
+        self.assertGreaterEqual(len(cases), 29)
         for case in cases:
             code, got, _, _ = self.verb(case["channels"], "--top", "1")
             want = case["expect"]

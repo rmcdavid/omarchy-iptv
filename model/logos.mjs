@@ -13,7 +13,7 @@ import {
 } from "./epg.mjs"
 import {
   sourceErrorMessage, refusalMessage, validateSourceUrl, readAuthority,
-  hostClass, absorbedAttribute, dotlessHost
+  parseIpv6Groups, hostClass, absorbedAttribute, dotlessHost
 } from "./sources.mjs"
 import {
   activeRepairKey, activeKeyOf
@@ -84,7 +84,9 @@ function logoSurvey(channels) {
       refused++
       continue
     }
-    hosts[parsed.host] = (hosts[parsed.host] || 0) + 1
+    // D-LOGO-35: counted under the host's one spelling (logoSurveyKey).
+    var key = logoSurveyKey(parsed.host)
+    hosts[key] = (hosts[key] || 0) + 1
   }
   var names = []
   for (var host in hosts) if (Object.prototype.hasOwnProperty.call(hosts, host)) names.push(host)
@@ -111,6 +113,44 @@ function logoSurvey(channels) {
     hosts: ordered,
     schemes: schemes
   }
+}
+
+// D-LOGO-35 (2026-12-26, the nightly; the lead's call J942 under the owner's
+// standing authority of 2026-11-09): the spelling the survey counts and
+// names a logo host by, as the helper's logo_survey_key writes it. Folded
+// are only the spellings that are certainly one host: one trailing dot is
+// dropped, and an IPv6 literal is written in its one shortest form
+// (lower-case groups with no leading zero, the first longest run of two or
+// more zero groups as `::`, never a dotted tail). Everything else is counted
+// as written. Only the count and the name shown change.
+function logoSurveyKey(host) {
+  var text = str(host)
+  if (text.charAt(0) === "[") {
+    if (text.charAt(text.length - 1) !== "]") return text
+    var groups = parseIpv6Groups(text.substring(1, text.length - 1).toLowerCase())
+    if (groups === null) return text
+    var best = -1
+    var length = 1
+    for (var start = 0; start < 8; start++) {
+      if (groups[start] !== 0 || (start > 0 && groups[start - 1] === 0)) continue
+      var run = 1
+      while (start + run < 8 && groups[start + run] === 0) run++
+      if (run > length) { best = start; length = run }
+    }
+    if (best === -1) return "[" + logoSurveyGroups(groups) + "]"
+    return "[" + logoSurveyGroups(groups.slice(0, best)) + "::" + logoSurveyGroups(groups.slice(best + length)) + "]"
+  }
+  if (text.length > 1 && text.charAt(text.length - 1) === "." && text.charAt(text.length - 2) !== ".") {
+    return text.substring(0, text.length - 1)
+  }
+  return text
+}
+
+// IPv6 groups as lower-case hex with no leading zero, joined by `:`.
+function logoSurveyGroups(list) {
+  var out = []
+  for (var i = 0; i < list.length; i++) out.push(list[i].toString(16))
+  return out.join(":")
 }
 
 // UTF-16 strings compared by code point, -1, 0 or 1: the order Python's
@@ -1273,22 +1313,22 @@ function logoConsentMessage(consent, dir) {
   return "Counting the hosts that logos would contact" + ELLIPSIS + "\nNothing is contacted to count them."
 }
 export {
-  BUILD_STAMP_LOGOS, LOGO_SCHEMES, optInSetting, logoSurvey,
-  compareCodePoints, codePointAtIndex, logoScheme, logoContactHost,
-  logoRowAuthority, logoAuthorityWritten, logoSchemeLengthTaken,
-  logoAuthorityAt, logoTailPrintable, LOGO_NAME_MAX, LOGO_LABEL_MAX,
-  LOGO_LITERAL_MAX, LOGO_PORT_MAX, logoAuthorityInBounds, logoAuthorityHost,
-  logoAddressCounts, logoPortDigits, logoAuthorityHosts, logoLabelsRefused,
-  splitLogoUrl, logoConsentLines, logoFile, logoSlot, WALL_KEY,
-  FOOTER_DROP_ORDER, footerHintWidth, fitFooterHints, footerHintMarkup,
-  WALL_MAX_COLUMNS, WALL_PLATE_ASPECT, wallGeometry, wallTile, arrowAction,
-  wallStep, logoDirFor, logoHaveSet, logoHaveIsSet, logoHaveMerge,
-  logoHaveCount, logoFetchPlan, logoColumnShown, logoLineRead, logoStreamName,
-  logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS, LOGO_RUN_DEADLINE_MS,
-  LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice, logoSummaryNoticeOf,
-  LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES,
-  logoConsentNone, logoConsentPending, logoConsentFailed, logoConsentEmpty,
-  logoConsentGround, logoConsentUnasked, logoCount, logoReplyOver,
-  logoConsentFromReply, logoConsentReady, logoConsentConfirmable,
-  logoConsentFailure, logoConsentMessage
+  BUILD_STAMP_LOGOS, LOGO_SCHEMES, optInSetting, logoSurvey, logoSurveyKey,
+  logoSurveyGroups, compareCodePoints, codePointAtIndex, logoScheme,
+  logoContactHost, logoRowAuthority, logoAuthorityWritten,
+  logoSchemeLengthTaken, logoAuthorityAt, logoTailPrintable, LOGO_NAME_MAX,
+  LOGO_LABEL_MAX, LOGO_LITERAL_MAX, LOGO_PORT_MAX, logoAuthorityInBounds,
+  logoAuthorityHost, logoAddressCounts, logoPortDigits, logoAuthorityHosts,
+  logoLabelsRefused, splitLogoUrl, logoConsentLines, logoFile, logoSlot,
+  WALL_KEY, FOOTER_DROP_ORDER, footerHintWidth, fitFooterHints,
+  footerHintMarkup, WALL_MAX_COLUMNS, WALL_PLATE_ASPECT, wallGeometry,
+  wallTile, arrowAction, wallStep, logoDirFor, logoHaveSet, logoHaveIsSet,
+  logoHaveMerge, logoHaveCount, logoFetchPlan, logoColumnShown, logoLineRead,
+  logoStreamName, logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS,
+  LOGO_RUN_DEADLINE_MS, LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice,
+  logoSummaryNoticeOf, LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX,
+  LOGO_CONSENT_CODES, logoConsentNone, logoConsentPending, logoConsentFailed,
+  logoConsentEmpty, logoConsentGround, logoConsentUnasked, logoCount,
+  logoReplyOver, logoConsentFromReply, logoConsentReady,
+  logoConsentConfirmable, logoConsentFailure, logoConsentMessage
 }

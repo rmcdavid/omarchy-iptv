@@ -56179,3 +56179,37 @@ fix: 4,772 checks, 0 failures (4,769 before).
 **Not run.** Qt's engine was not timed again; no real fetch ran (the
 node check's cache holds only `http` and `ftp` logos, which the helper
 refuses before any lookup, so it contacted nobody).
+
+## D-LOGO-35 (2026-12-26): the logo survey counts one host once
+
+The nightly run; branch `nightly-dlogo35` off dev 152de960; the lead's
+call J942 under the owner's standing authority of 2026-11-09.
+
+**What changed.** `logo_survey` (helper) and `Model.logoSurvey` key a
+counted host by `logo_survey_key` / `Model.logoSurveyKey`: one trailing
+dot dropped, an IPv6 literal in its shortest form. `logo_contact_host`,
+the slot reading and the fetch are untouched.
+
+**OBSERVED by call, both mirrors agreeing in every count** (the five sets
+are now fixture cases): `cdn.test`, `cdn.test.` and `CDN.test.:8443` one
+host of three logos; five spellings of `2606:4700::1111` one host of
+five; `2001:4860:0:0:1:0:0:1` named `[2001:4860::1:0:0:1]` (the first of
+two equal runs), `2a00:0:0:1:0:0:0:1` named `[2a00:0:0:1::1]` (the
+longer run), `2001:db8:...` refused as before; the six number shapes and
+`8.8.8.8` seven hosts, `8.8.8.8.` refused as before; `a.test..` and `.`
+refused as before. Two older fixture cases moved with the fold, three
+cells: the D-SINK-119 case names `cdn.test` where it named `cdn.test.`,
+and the D-SINK-112 length case counts 2 hosts where it counted 3 (the
+253-character name and the same name with its dot) and names the literal
+with a dotted tail `[2606:4700:1111:2222:3333:4444:ffff:ffff]`.
+
+**OBSERVED, python** (`tests.test_logos`, 70 tests OK): `LogoSurveyKeyTest`
+holds the helper's IPv6 form to `ipaddress.IPv6Address(...).compressed`
+over the seeded spellings (IPv4-mapped addresses left out: no logo with
+one is counted, and Python versions write them differently), thirteen
+names by literal, and the model's key to the helper's over all of them.
+
+**Mutants.** Helper, no fold: the fixture test red. Helper, the last
+longest run: 3 failures. Helper, every trailing dot dropped: 2. Model,
+the last longest run: 1 (the mirror test). Model, a single zero group
+compressed: 1.

@@ -2437,7 +2437,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4772}
 # 3731 -> 3732 on 2026-12-26 (D-LOGO-32, the nightly; the lead's call J941):
 # test_logos 1 more, the fetch's summary honours `--top 0` on both its
 # paths; red on the helper mutated to cut only for the survey.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3732}
+# 3732 -> 3735 on 2026-12-26 (D-LOGO-35, the nightly; the lead's call J942):
+# test_logos 3 more, the survey's host key held to Python's ipaddress, to
+# thirteen names and to the model's; red on three helper mutants and two
+# of the model (docs/QA-RESULTS.md, "D-LOGO-35 (2026-12-26)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3735}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

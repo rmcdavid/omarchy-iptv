@@ -112,20 +112,20 @@ export {
   retiredInputsToKeep, sameOwnWrite
 } from "./model/settings.mjs"
 export {
-  optInSetting, logoSurvey, compareCodePoints, logoScheme, logoContactHost,
-  logoRowAuthority, logoAuthorityHost, logoAddressCounts, logoPortDigits,
-  logoAuthorityHosts, logoLabelsRefused, splitLogoUrl, logoConsentLines,
-  logoFile, logoSlot, WALL_KEY, FOOTER_DROP_ORDER, footerHintWidth,
-  fitFooterHints, footerHintMarkup, WALL_MAX_COLUMNS, WALL_PLATE_ASPECT,
-  wallGeometry, wallTile, arrowAction, wallStep, logoDirFor, logoHaveSet,
-  logoHaveMerge, logoHaveCount, logoFetchPlan, logoColumnShown, logoLineRead,
-  logoStreamName, logoNamesFrom, logoSummaryNames, LOGO_DEADLINE_MS,
-  LOGO_RUN_DEADLINE_MS, LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice,
-  LOGO_SURVEY_WATCHDOG_MS, LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES,
-  logoConsentNone, logoConsentPending, logoConsentFailed, logoConsentEmpty,
-  logoConsentGround, logoConsentUnasked, logoConsentFromReply,
-  logoConsentReady, logoConsentConfirmable, logoConsentFailure,
-  logoConsentMessage
+  optInSetting, logoSurvey, logoSurveyKey, compareCodePoints, logoScheme,
+  logoContactHost, logoRowAuthority, logoAuthorityHost, logoAddressCounts,
+  logoPortDigits, logoAuthorityHosts, logoLabelsRefused, splitLogoUrl,
+  logoConsentLines, logoFile, logoSlot, WALL_KEY, FOOTER_DROP_ORDER,
+  footerHintWidth, fitFooterHints, footerHintMarkup, WALL_MAX_COLUMNS,
+  WALL_PLATE_ASPECT, wallGeometry, wallTile, arrowAction, wallStep,
+  logoDirFor, logoHaveSet, logoHaveMerge, logoHaveCount, logoFetchPlan,
+  logoColumnShown, logoLineRead, logoStreamName, logoNamesFrom,
+  logoSummaryNames, LOGO_DEADLINE_MS, LOGO_RUN_DEADLINE_MS,
+  LOGO_FETCH_WATCHDOG_MS, logoSummaryNotice, LOGO_SURVEY_WATCHDOG_MS,
+  LOGO_SURVEY_REPLY_MAX, LOGO_CONSENT_CODES, logoConsentNone,
+  logoConsentPending, logoConsentFailed, logoConsentEmpty, logoConsentGround,
+  logoConsentUnasked, logoConsentFromReply, logoConsentReady,
+  logoConsentConfirmable, logoConsentFailure, logoConsentMessage
 } from "./model/logos.mjs"
 export {
   stopEscalation, healthTick, healthRelayAction, RELAY_GONE_LINE,

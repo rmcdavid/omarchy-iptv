@@ -1,5 +1,5 @@
 {
-  "note": "Shared by tests/Model.test.js (Model.logoSurvey) and tests/test_logos.py (logo_survey). `expect` is the agreed answer, reviewed by hand: both implementations are checked against it, never against each other, so they cannot drift together. Case 7 is the one that matters most -- a logo URL carrying userinfo is REFUSED and its host is not named, because fetch_logo refuses it and because the consent text is a sink under CLAUDE.md rule 5. Since D-SINK-112 (2026-11-16) both implementations read a logo by one reading, the one the fetch fetches by (logo_contact_host, Model.logoContactHost): a logo is counted only when it would be contacted, and under the host it would be contacted at.",
+  "note": "Shared by tests/Model.test.js (Model.logoSurvey) and tests/test_logos.py (logo_survey). `expect` is the agreed answer, reviewed by hand: both implementations are checked against it, never against each other, so they cannot drift together. Case 7 is the one that matters most -- a logo URL carrying userinfo is REFUSED and its host is not named, because fetch_logo refuses it and because the consent text is a sink under CLAUDE.md rule 5. Since D-SINK-112 (2026-11-16) both implementations read a logo by one reading, the one the fetch fetches by (logo_contact_host, Model.logoContactHost): a logo is counted only when it would be contacted, and under the host it would be contacted at. Since D-LOGO-35 (2026-12-26) a host is counted and named under one spelling (logo_survey_key, Model.logoSurveyKey): one trailing dot dropped, an IPv6 literal in its shortest form; the last five cases are that fold's, each expectation written by hand, and two older cases changed with it (the 253-character name with and without its dot is one host, and the literal with a dotted tail is named in groups).",
   "cases": [
     {
       "name": "empty list",
@@ -731,7 +731,7 @@
         "hostCount": 2,
         "hosts": [
           {
-            "host": "cdn.test.",
+            "host": "cdn.test",
             "channels": 1
           },
           {
@@ -816,23 +816,258 @@
         "withLogo": 9,
         "wouldContact": 3,
         "refused": 6,
-        "hostCount": 3,
+        "hostCount": 2,
         "hosts": [
           {
-            "host": "[2606:4700:1111:2222:3333:4444:255.255.255.255]",
-            "channels": 1
-          },
-          {
             "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.test",
-            "channels": 1
+            "channels": 2
           },
           {
-            "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.test.",
+            "host": "[2606:4700:1111:2222:3333:4444:ffff:ffff]",
             "channels": 1
           }
         ],
         "schemes": {
           "https": 9
+        }
+      }
+    },
+    {
+      "name": "D-LOGO-35: a trailing dot does not split a host, nor does letter case or a port",
+      "channels": [
+        {
+          "logo": "https://cdn.test/a.png"
+        },
+        {
+          "logo": "https://cdn.test./b.png"
+        },
+        {
+          "logo": "https://CDN.test.:8443/c.png"
+        }
+      ],
+      "expect": {
+        "channels": 3,
+        "withLogo": 3,
+        "wouldContact": 3,
+        "refused": 0,
+        "hostCount": 1,
+        "hosts": [
+          {
+            "host": "cdn.test",
+            "channels": 3
+          }
+        ],
+        "schemes": {
+          "https": 3
+        }
+      }
+    },
+    {
+      "name": "D-LOGO-35: one IPv6 address written five ways is one host, named in its shortest form",
+      "channels": [
+        {
+          "logo": "https://[2606:4700::1111]/a.png"
+        },
+        {
+          "logo": "https://[2606:4700:0:0:0:0:0:1111]/b.png"
+        },
+        {
+          "logo": "https://[2606:4700::0:1111]/c.png"
+        },
+        {
+          "logo": "https://[2606:4700::1111]:8443/d.png"
+        },
+        {
+          "logo": "https://[2606:4700:0000:0000:0000:0000:0000:1111]/e.png"
+        }
+      ],
+      "expect": {
+        "channels": 5,
+        "withLogo": 5,
+        "wouldContact": 5,
+        "refused": 0,
+        "hostCount": 1,
+        "hosts": [
+          {
+            "host": "[2606:4700::1111]",
+            "channels": 5
+          }
+        ],
+        "schemes": {
+          "https": 5
+        }
+      }
+    },
+    {
+      "name": "D-LOGO-35: the shortest form takes the first longest run of two or more zero groups, in lower case; a literal that is not global stays refused",
+      "channels": [
+        {
+          "logo": "https://[2001:db8:0:0:1:0:0:1]/a.png"
+        },
+        {
+          "logo": "https://[2001:4860:0:0:1:0:0:1]/a.png"
+        },
+        {
+          "logo": "https://[2001:4860::1:0:0:1]/b.png"
+        },
+        {
+          "logo": "https://[2001:4860:0:1:0:0:0:1]/c.png"
+        },
+        {
+          "logo": "https://[2a00:1450:4001:0:0:0:0:0]/d.png"
+        },
+        {
+          "logo": "https://[2A00:1450:4001::]/e.png"
+        },
+        {
+          "logo": "https://[2a00:0:0:1:0:0:0:1]/f.png"
+        },
+        {
+          "logo": "https://[2a00:1450:0:1:2:3:4:5]/g.png"
+        }
+      ],
+      "expect": {
+        "channels": 8,
+        "withLogo": 8,
+        "wouldContact": 7,
+        "refused": 1,
+        "hostCount": 5,
+        "hosts": [
+          {
+            "host": "[2001:4860::1:0:0:1]",
+            "channels": 2
+          },
+          {
+            "host": "[2a00:1450:4001::]",
+            "channels": 2
+          },
+          {
+            "host": "[2001:4860:0:1::1]",
+            "channels": 1
+          },
+          {
+            "host": "[2a00:0:0:1::1]",
+            "channels": 1
+          },
+          {
+            "host": "[2a00:1450:0:1:2:3:4:5]",
+            "channels": 1
+          }
+        ],
+        "schemes": {
+          "https": 8
+        }
+      }
+    },
+    {
+      "name": "D-LOGO-35: number shapes are counted as written, each a host of its own; an address followed by a dot stays refused",
+      "channels": [
+        {
+          "logo": "https://1.2/a.png"
+        },
+        {
+          "logo": "https://1.2.3/a.png"
+        },
+        {
+          "logo": "https://008.8.8.8/a.png"
+        },
+        {
+          "logo": "https://0x8.8.8.8/a.png"
+        },
+        {
+          "logo": "https://256.1.1.1/a.png"
+        },
+        {
+          "logo": "https://9.9.9.09/a.png"
+        },
+        {
+          "logo": "https://8.8.8.8/a.png"
+        },
+        {
+          "logo": "https://8.8.8.8./a.png"
+        }
+      ],
+      "expect": {
+        "channels": 8,
+        "withLogo": 8,
+        "wouldContact": 7,
+        "refused": 1,
+        "hostCount": 7,
+        "hosts": [
+          {
+            "host": "008.8.8.8",
+            "channels": 1
+          },
+          {
+            "host": "0x8.8.8.8",
+            "channels": 1
+          },
+          {
+            "host": "1.2",
+            "channels": 1
+          },
+          {
+            "host": "1.2.3",
+            "channels": 1
+          },
+          {
+            "host": "256.1.1.1",
+            "channels": 1
+          },
+          {
+            "host": "8.8.8.8",
+            "channels": 1
+          },
+          {
+            "host": "9.9.9.09",
+            "channels": 1
+          }
+        ],
+        "schemes": {
+          "https": 8
+        }
+      }
+    },
+    {
+      "name": "D-LOGO-35: two dots and a lone dot are refused as before, and a tie after the fold is ordered by code point",
+      "channels": [
+        {
+          "logo": "https://a.test./1.png"
+        },
+        {
+          "logo": "https://b.test/1.png"
+        },
+        {
+          "logo": "https://b.test/2.png"
+        },
+        {
+          "logo": "https://a.test/2.png"
+        },
+        {
+          "logo": "https://a.test../3.png"
+        },
+        {
+          "logo": "https://./4.png"
+        }
+      ],
+      "expect": {
+        "channels": 6,
+        "withLogo": 6,
+        "wouldContact": 4,
+        "refused": 2,
+        "hostCount": 2,
+        "hosts": [
+          {
+            "host": "a.test",
+            "channels": 2
+          },
+          {
+            "host": "b.test",
+            "channels": 2
+          }
+        ],
+        "schemes": {
+          "https": 6
         }
       }
     }
