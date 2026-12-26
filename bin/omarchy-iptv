@@ -115,7 +115,7 @@ SHIELDED = shield_environment()
 HELPER_PARTS = (
     ("01-core.py", 275170, 0x73a0e00d),
     ("02-sources.py", 269399, 0x6c71f893),
-    ("03-io-playlist.py", 115270, 0xf955193f),
+    ("03-io-playlist.py", 116410, 0x56b4e51d),
     ("04-epg.py", 91705, 0x115a633e),
     ("05-ipc-logos.py", 75992, 0x75b3d436),
     ("06-failed.py", 55014, 0xefe8995d),

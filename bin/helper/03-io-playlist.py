@@ -1417,7 +1417,23 @@ def fetch_address(url: str, label: str, policy: DestinationPolicy | None = None)
         # it, and no DNS name or address literal holds a `,`. Refused as
         # read, before any lookup, naming no host and no URL (rule 5).
         raise HelperError("bad_url", "%s address the playlist chose is not one URL; not used" % label)
-    return resolve_source(url, label)
+    kind, target = resolve_source(url, label)
+    if policy.origin == ORIGIN_PLAYLIST and kind != "http":
+        # D-SINK-183 (2026-12-26; the lead's call J945 under the owner's
+        # standing authority of 2026-11-09): an address the PROVIDER chose
+        # that is not a web address -- a `file://` address, a bare path, a
+        # `~/` path -- is never read. The shell refuses such a guide hint
+        # before it asks (Model.epgHintVerdict takes http and https only, on
+        # every release that sets the origin), so this is the helper's own
+        # layer made whole: until now read_local_source read the file for
+        # any caller that handed one over with this origin. Asked after
+        # resolve_source, so a text the validator refuses keeps its own
+        # reply, and before the epg verb's cached window, which a window the
+        # user fetched from that file would otherwise answer. The sentence
+        # names no path and no host (rule 5). A path the user typed, with
+        # the user's origin, reads as before.
+        raise HelperError("bad_url", "%s address the playlist chose is not a web address; not used" % label)
+    return kind, target
 
 
 def too_large_inflated(label: str) -> HelperError:

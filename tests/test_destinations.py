@@ -1245,3 +1245,128 @@ class RedirectHostTest(unittest.TestCase):
             want.append((row["location"], row["refused"], [], ace, [ascii(h) for h in ace], False))
         self.assertEqual(got, want)
 
+
+
+class HintedLocalFileTest(unittest.TestCase):
+    """D-SINK-183 (2026-12-26; the lead's call J945 under the owner's
+    standing authority of 2026-11-09): an address the PLAYLIST chose that is
+    not a web address is refused by the helper's own fetch.
+
+    The shell refuses a guide hint that is not http or https before it asks
+    for a fetch (Model.epgHintVerdict), and until now the helper's layer
+    behind it did not: with the origin `playlist`, fetch_address handed a
+    `file://` address, a bare path or a `~/` path on to read_local_source,
+    which read the file. Now such a fetch is `bad_url`, in a sentence that
+    names no path and no host, before the cached window is asked; the same
+    file with the user's own origin reads as before.
+
+    The file is a decoy guide under a throwaway folder that also stands in
+    for HOME (the `~/` spelling), never a file of the user's."""
+
+    REFUSAL = "EPG address the playlist chose is not a web address; not used"
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="omarchy-iptv-hintfile-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.home = os.path.join(self.root, "home")
+        os.makedirs(self.home)
+        self.decoy = os.path.join(self.home, "decoy-guide.xml")
+        with open(self.decoy, "wb") as fh:
+            fh.write(XMLTV)
+        self.cache = os.path.join(self.root, "cache")
+        self.addresses = [("file", "file://" + self.decoy), ("bare", self.decoy), ("home", "~/decoy-guide.xml")]
+
+    def environment(self, origin):
+        return mock.patch.dict(os.environ, {helper.ORIGIN_ENV: origin, "HOME": self.home})
+
+    def refusal(self, call):
+        """-> (code, message) of the HelperError `call` raises, or what it
+        returned as ("read", value)."""
+        try:
+            return "read", call()
+        except helper.HelperError as error:
+            return error.code, error.message
+
+    def names_nothing(self, text):
+        for piece in ("decoy", self.root, os.path.basename(self.root), "home", "file:"):
+            self.assertNotIn(piece, text)
+
+    def verb(self, name, address, origin):
+        """The shipping verb as a subprocess, the service's way."""
+        return run_helper([name, "--cache-dir", self.cache, "--timeout", "5"],
+                          {helper.URL_ENV: address, helper.ORIGIN_ENV: origin, "HOME": self.home})
+
+    def test_fetch_bytes_refuses_each_spelling_the_playlist_chose(self):
+        got = []
+        for origin in ("playlist", "admin"):
+            for spelling, address in self.addresses:
+                with self.environment(origin):
+                    got.append((origin, spelling) + self.refusal(lambda: helper.fetch_bytes(address, 3, "EPG")))
+        self.assertEqual(got, [(origin, spelling, "bad_url", self.REFUSAL)
+                               for origin in ("playlist", "admin") for spelling, _ in self.addresses])
+        self.names_nothing(self.REFUSAL)
+
+    def test_fetch_bytes_reads_the_same_file_for_the_user(self):
+        got = []
+        for spelling, address in self.addresses:
+            with self.environment("user"):
+                got.append((spelling,) + self.refusal(lambda: helper.fetch_bytes(address, 3, "EPG")))
+        self.assertEqual(got, [(spelling, "read", XMLTV) for spelling, _ in self.addresses])
+
+    def test_the_guide_fetch_refuses_each_spelling_and_writes_no_window(self):
+        """fetch_window, the fetch itself (04-epg.py), called as the verb
+        calls it."""
+        os.makedirs(self.cache)
+        got = []
+        for spelling, address in self.addresses:
+            with self.environment("playlist"):
+                outcome = self.refusal(lambda: helper.fetch_window(address, 3, 1781870400, self.cache))
+            got.append((spelling, outcome[0], outcome[1] if outcome[0] != "read" else "a window"))
+        self.assertEqual(got, [(spelling, "bad_url", self.REFUSAL) for spelling, _ in self.addresses])
+        self.assertEqual(os.listdir(self.cache), [])
+        with self.environment("user"):
+            window = helper.fetch_window(self.decoy, 3, 1781870400, self.cache)
+        self.assertEqual((window["sourceHost"], window["programmeCount"]), ("local file", 1))
+
+    def test_the_epg_verb_refuses_each_spelling_and_names_no_path(self):
+        for spelling, address in self.addresses:
+            with self.subTest(spelling=spelling):
+                code, status, err = self.verb("epg", address, "playlist")
+                self.assertEqual((code, status["ok"], status["error"]["code"], status["error"]["message"],
+                                  status["sourceHost"], status.get("fromCache")),
+                                 (1, False, "bad_url", self.REFUSAL, "", None), err)
+                self.names_nothing(json.dumps(status) + err)
+                kept = pathlib.Path(self.cache, helper.EPG_STATUS_FILE).read_text(encoding="utf-8")
+                self.names_nothing(kept)
+                self.assertFalse(pathlib.Path(self.cache, helper.EPG_WINDOW_FILE).exists())
+
+    def test_a_window_the_user_fetched_from_the_file_does_not_answer_the_playlists_hint(self):
+        """The cached-window branch (cmd_epg): the window is asked only
+        after the fetch's whole judgment, so a hint of the same file is
+        refused where the user's own address is answered from the window."""
+        for spelling, address in self.addresses:
+            with self.subTest(spelling=spelling):
+                shutil.rmtree(self.cache, True)
+                seeded = self.verb("epg", address, "user")
+                again = self.verb("epg", address, "user")
+                hinted = self.verb("epg", address, "playlist")
+                self.assertEqual([(code, status["ok"], status.get("fromCache"), (status.get("error") or {}).get("code"))
+                                  for code, status, _err in (seeded, again, hinted)],
+                                 [(0, True, False, None), (0, True, True, None), (1, False, None, "bad_url")],
+                                 seeded[2] + again[2] + hinted[2])
+                self.assertEqual((hinted[1]["error"]["message"], hinted[1]["sourceHost"]), (self.REFUSAL, ""))
+                self.names_nothing(json.dumps(hinted[1]) + hinted[2])
+
+    def test_the_playlist_verb_under_the_playlists_origin_reads_no_file_either(self):
+        """One fix point: fetch_address serves every fetch. No shell asks
+        for a playlist with this origin (Service-sources.js sets `user`);
+        by hand it is refused as the guide is, and the user's reads."""
+        listing = os.path.join(self.home, "decoy-list.m3u")
+        with open(listing, "wb") as fh:
+            fh.write(PLAYLIST)
+        code, status, err = self.verb("playlist", "file://" + listing, "playlist")
+        self.assertEqual((code, status["error"]["code"], status["error"]["message"]),
+                         (1, "bad_url", "playlist address the playlist chose is not a web address; not used"), err)
+        self.names_nothing(json.dumps(status) + err)
+        code, status, err = self.verb("playlist", "file://" + listing, "user")
+        self.assertEqual((code, status["ok"], status["channelCount"]), (0, True, 1), err)
