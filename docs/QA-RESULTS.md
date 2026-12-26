@@ -55802,6 +55802,18 @@ on both trees `state private` stays pending with nothing written. Filed
 open, not fixed: the fix the review proposed has the mirror order
 (a start notice held behind the timer) and waits for a measurement.
 
+**The review's three rows (J907, OBSERVED).** Three rows join
+tests/service-slot-rows.js: a held add then a switch answers busy; a
+probe whose helper never started is told as timed out (`helper_timeout`);
+a cancel kept before the start notice leaves the probe watchdog armed.
+Run with the build's row driver: 14 checks, 0 failures on the tree; each
+of the review's three surviving mutants, applied in a `git archive` copy,
+gives 1 failure, its own row: `probeBusy()` reading `probeInFlight` alone
+(the switch takes the slot, `ok`), the no-start branch without
+`probeTimedOut` (`no_output`), and the kept cancel stopping the watchdog
+(busy at the bound and after). The node floor moves to 4,768 by count
+(the review's 4,765 on b9710dfc plus three); the whole suite was not run.
+
 **J889's sweep.** No slot stream handler or inline `onExited` in
 Service.qml or its code-behinds names `running`, starts a helper or writes
 a root property: 12 handlers read, none refused; red (1 failure, the line

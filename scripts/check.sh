@@ -1342,7 +1342,14 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # the new harness (11 checks, 5 failures), 0 on the fix (docs/QA-RESULTS.md,
 # "The helper-slot round (D-HOST-26 measured, D-STATE-18, D-SRC-103;
 # 2026-12-25)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4765}
+# 4768 since the settle of its review (2026-12-25, the lead's call J907):
+# three rows in tests/service-slot-rows.js, each red on the one mutant the
+# review found surviving (a held add then a switch, a no-start probe told
+# as timed out, a kept cancel leaving the probe watchdog armed). Counted
+# as 4765 (the review's whole-suite run on b9710dfc) plus the driver's
+# 14 rows against 11; the whole suite was not run (the heavy lock was
+# held past 40 minutes).
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4768}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
