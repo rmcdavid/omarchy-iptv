@@ -2041,6 +2041,26 @@ def attr_fold(piece: str, left: list[int]) -> Any:
     return fold_reading(piece)
 
 
+def _quoted_run_close(text: str, quote: int, size: int, runs: list[int]) -> int:
+    """Where a quoted value whose closing quote is `quote` would close if it
+    were inside a URL's run (parse_attrs' `close`; -1 where it would end the
+    parse), with the run's end and its last `",` memoised in `runs` [run end,
+    last `",`] so that quoted values glued in one run scan it once."""
+    if quote < runs[0]:
+        run_end, last_dq = runs[0], runs[1]
+    else:
+        run = _URL_DELIMITER.search(text, quote)
+        run_end = run.start() if run is not None else size
+        last_dq = text.rfind('",', quote, run_end)
+        runs[0], runs[1] = run_end, last_dq
+    tail = run_end
+    while tail > quote + 1 and text[tail - 1].isspace():
+        tail -= 1
+    if text[tail - 1] == '"':
+        return tail - 1
+    return last_dq if last_dq >= quote else -1
+
+
 def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> tuple[dict[str, str], str]:
     """Parse `key="value" key2=value ...` from the start of `text`.
 
@@ -2204,6 +2224,8 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     # inside each token, since no walk, mark or run crosses a U+0020.
     reading: UrlReading | None = None
     token_start = token_end = -1
+    # B1's memo of the URL run after a quote (_quoted_run_close).
+    runs: list[int] = [-1, -1]
     while pos < size:
         match = _ATTR_QUOTED.match(text, pos)
         if match is not None:
@@ -2222,8 +2244,14 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 window = text[low:quote]
                 inside = (not (window.isascii() and window.isprintable())
                           and next_url(window, 0, 0, False) is not None)
-            if fold_line and not inside and fold_slash_in(text, low, quote):
+            if (fold_line and not inside and fold_slash_in(text, low, quote)
+                    and _quoted_run_close(text, quote, size, runs) != quote):
                 # D-SINK-149: or the fold's reading of that run finds one.
+                # Asked only where its answer can move the value (D-PERF-20,
+                # J928, B1): where the run after the quote closes at that
+                # quote, `inside` stores the same value and ends it at the
+                # same place either way, so a long escaped logo followed by
+                # whitespace spends none of the line's fold budget.
                 fold = attr_fold(text[low:quote], left)
                 inside = fold is not None and next_url(fold[0], 0, 0, False) is not None
             if inside:

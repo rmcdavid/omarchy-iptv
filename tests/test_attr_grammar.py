@@ -1831,7 +1831,7 @@ class LineBudgetTest(unittest.TestCase):
         return {
             "bare, the review's line": "#EXTINF:-1 tvg-id=a x=" + rep(cls.ENT, n) + ",Name",
             "bare, an at spelling after": "#EXTINF:-1 tvg-id=a x=" + rep(hot, n) + ",Name &#64;x",
-            "quoted": '#EXTINF:-1 tvg-id=a group-title="' + rep(hot, n) + '",Name',
+            "quoted": '#EXTINF:-1 tvg-id=a group-title="' + rep(hot, n) + '"x=1,Name',
             "quoted, an inner quote": '#EXTINF:-1 tvg-id=a x="q:' + rep(hot, n) + '"zz&#64;h.test",Name',
             "many tokens": "#EXTINF:-1 " + " ".join("x%d=%s\ty%d=&#64;" % (i, rep(hot, 4096), i)
                                                   for i in range(n // 4096)) + ",Name",
@@ -1894,6 +1894,23 @@ class LineBudgetTest(unittest.TestCase):
         self.assertEqual((attrs["tvg-id"], attrs["group-title"], title, len(attrs["tvg-logo"])),
                          ("a.b", "News", "Name &#39;s", self.N + 22))
 
+    def test_a_quoted_value_that_closes_at_its_quote_spends_nothing(self):
+        # J928, B1: where the URL run after the closing quote closes at that
+        # quote (whitespace follows it, or `",` ends the line's run), the
+        # fold's answer cannot move the value, so it is not asked: a percent-
+        # encoded SVG logo of any length reads as 3de17811 read it. Glued to
+        # the next attribute, the same value's fold can move it and is asked:
+        # its slice, longer than the budget, refuses the line.
+        svg = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fw.test%2Fsvg%22%3E" + "%3Cp%2F%3E" * (self.N // 10)
+        for join in (" ", "\t", chr(0xa0) + " "):
+            line = '#EXTINF:-1 tvg-id="a.b" tvg-logo="' + svg + '"' + join + 'group-title="News",Name'
+            with self.subTest(join=ascii(join)):
+                got = []
+                self.assertEqual(self.fold_characters(lambda: got.append(helper.parse_extinf(line, {}))), 0)
+                self.assertEqual((got[0][0]["tvg-logo"], got[0][0]["tvg-id"]), (svg, "a.b"))
+        glued = '#EXTINF:-1 tvg-id="a.b" tvg-logo="' + svg + '"group-title="News",Name'
+        self.assertIsNone(self.refused_or_read(glued))
+
     def refused_lines(self):
         """Lines whose fold the budget cannot pay, each holding a synthetic
         login: its own slice over the budget, and the budget spent before
@@ -1903,9 +1920,11 @@ class LineBudgetTest(unittest.TestCase):
         return ["#EXTINF:-1 x-a=" + own + "\ttvg-name=qqqqqq%3Azz,zz%40cdn.test,Name",
                 '#EXTINF:-1 tvg-name="' + own + 'qqqqqq%3Azz"zz%40cdn.test",Name',
                 "#EXTINF:-1 x-a=" + own + " tvg-name=qqqqqq%3Azz,zz%40cdn.test,Name",
-                '#EXTINF:-1 x-a="' + own + '" tvg-name="qqqqqq%3Azz"zz%40cdn.test",Name',
+                # Glued to the next attribute, so the quoted value's fold can
+                # move it and is asked (J928, B1).
+                '#EXTINF:-1 x-a="' + own + '"tvg-name="qqqqqq%3Azz"zz%40cdn.test",Name',
                 "#EXTINF:-1 x-a=" + spent + " group-title=qqqqqq&#58;zz,zz&#64;cdn.test,Name",
-                '#EXTINF:-1 x-a="' + spent + '" group-title="qqqqqq&#58;zz"zz&#64;cdn.test",Name',
+                '#EXTINF:-1 x-a="' + spent + '"group-title="qqqqqq&#58;zz"zz&#64;cdn.test",Name',
                 "#EXTINF:-1 tvg-logo=" + own + "\ttvg-logo=http://qqqqqq:12,34%40cdn.test/a.png,Name",
                 ] + list(self.lines().values())
 
@@ -2003,7 +2022,7 @@ class LineBudgetTest(unittest.TestCase):
         # read as 3de17811 read them.
         rows = FIXTURE["budget"]
         self.assertEqual((len(rows), sum(1 for r in rows if r.get("refused")), sum(1 for r in rows if r["asTree"])),
-                         (16, 9, 7))
+                         (16, 8, 8))
 
         def built(x):
             return x if isinstance(x, str) else x["head"] + x["unit"] * x["times"] + x["tail"]

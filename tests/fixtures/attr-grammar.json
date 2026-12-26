@@ -2441,9 +2441,18 @@
     "times": 6000,
     "tail": "\" tvg-id=\"a.b\",Name"
    },
-   "refused": true,
-   "asTree": false,
-   "why": "over the budget, refused (J818): a well-formed hot quoted value"
+   "attrs": {
+    "group-title": {
+     "head": "",
+     "unit": "%3A%2F%2F%40",
+     "times": 6000,
+     "tail": ""
+    },
+    "tvg-id": "a.b"
+   },
+   "title": "Name",
+   "asTree": true,
+   "why": "a well-formed hot quoted value longer than the budget, its quote followed by whitespace, reads as 3de17811: its fold could not move the value, so it is not asked and spends nothing (J928, B1)"
   },
   {
    "line": {
