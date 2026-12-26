@@ -56213,3 +56213,33 @@ names by literal, and the model's key to the helper's over all of them.
 longest run: 3 failures. Helper, every trailing dot dropped: 2. Model,
 the last longest run: 1 (the mirror test). Model, a single zero group
 compressed: 1.
+
+## F-GATE-54 (2026-12-26): the helper's slots and argv builders are read from the code
+
+The nightly run; branch `nightly-fgate54` off dev f4283c02; the lead's
+call J943 under the owner's standing authority of 2026-11-09. Test code
+only.
+
+**What changed** (tests/Model.test.js, the lane-p2a block). Two new
+checks enumerate the model's exported `...Argv` functions (27) and
+Service.qml's `Process` ids (24) and hold each to a class; D-SINK-50's
+builder check calls the helper-argv table; D-SINK-48's sweep watches
+every slot read from the `root.runHelper(<id>, ...)` sites, drives the
+relay's question, and reports `undriven`.
+
+**OBSERVED, node.** On the tree: 4,774 checks, 0 failures (4,772 before).
+`relayAskProc`'s run in the sweep: its command carries none of the
+sweep's secrets and its `--relay-pid` reaches the helper.
+With `IPTV_SERVICE_QML` naming a copy that adds `Process { id: strayProc }`
+and a `root.runHelper(strayProc, ...)` site, and `IPTV_MODEL` a copy that
+exports `strayArgv`: the builder check red (`unclassified: ["strayArgv"]`,
+count 28), the slot check red (count 25, `through` holding `strayProc`), and the
+sweep red. That run's other failures are the mutant copies' own: the
+D-SG-3 block, which runs the model from its own path, and D-SRC-37 (c)'s
+inventory, which wants a watchdog for every `*Proc` id. With the relay's drive removed
+from the sweep, on the real tree: the sweep red, `undriven:
+["relayAskProc"]`.
+
+**Not covered, stated.** A builder whose name does not end `Argv`; the
+six `Quickshell.execDetached` starts; a `Process` made outside
+Service.qml's own text (none today: the code-behinds declare none).

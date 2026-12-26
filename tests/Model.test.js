@@ -36331,15 +36331,113 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
   const stateText = (sources, activeKey) => JSON.stringify({ version: 2, cacheLayout: 2, favorites: [], recents: [], sources, activeKey, entryMigrated: true }) + "\n"
   const boot = () => H.bootService(svcSet, M, { entry: { sourceKey: keyOf(PL), showLogos: false }, stateText: stateText([rec(PL)], keyOf(PL)), host: "lag" })
 
-  // D-SINK-50: `python3 -I`, from the one builder, everywhere.
+  // F-GATE-54 (2026-12-26, the nightly; the lead's call J943 under the
+  // owner's standing authority of 2026-11-09). The two sweeps below read
+  // their subjects from lists kept by hand, so a builder or a slot added to
+  // the code and to neither list was judged by neither: `relayAskProc`
+  // (D-PLY-66, 2026-11-17) went through runHelper for five weeks unwatched.
+  // The subjects are read from the code now, and these tables only CLASSIFY
+  // what the code holds; a name the code holds and no table does is red.
+  //   ARGV_HELPER  a builder of a whole helper argv, with the calls D-SINK-50
+  //                judges it by (`python3 -I <helper>` first)
+  //   ARGV_VERB    a builder of a verb's arguments, which its caller hands to
+  //                helperArgv: never an interpreter of its own
+  //   ARGV_OTHER   another program's argv (mpv, the notifier, hyprctl)
+  //   SLOT_BYPASS  a Process that starts the helper past runHelper, with the
+  //                one builder its command comes from; the rule-15 check
+  //                below holds each such builder to carrying nothing private
+  //   SLOT_OTHER   a Process that is not the helper
+  // A slot that goes through runHelper is in no table: it is read from the
+  // `root.runHelper(<id>, ...)` sites, and the sweep watches every one.
+  const HP = "/p/bin/omarchy-iptv"
+  const ARGV_HELPER = {
+    helperArgv: () => [M.helperArgv(HP, ["x"])],
+    playlistFetchArgv: () => [M.playlistFetchArgv(HP, "/c/sources/k", "/s")],
+    playlistProbeArgv: () => [M.playlistProbeArgv(HP, "/c/sources/k")],
+    epgFetchArgv: () => [M.epgFetchArgv(HP, "/c/sources/k", true), M.epgFetchArgv(HP, "/c/sources/k", false)],
+    failedArgv: () => [M.failedArgv(HP, "mark", "t:x", "/c/sources/k")],
+    logoFetchArgv: () => [M.logoFetchArgv(HP, "/c/sources/k")],
+    configShieldArgv: () => [M.configShieldArgv(HP)],
+    clipboardArgv: () => [M.clipboardArgv(HP)],
+    stateModeArgv: () => [M.stateModeArgv(HP, "/s")],
+    stateInitArgv: () => [M.stateInitArgv(HP, "/s")],
+    cacheRunArgv: () => [M.cacheRunArgv(HP, "/c", ["prune"])],
+    statePrivateArgv: () => [M.statePrivateArgv(HP, "/s")],
+    logoSurveyArgv: () => [M.logoSurveyArgv(HP, "/c/sources/k")]
+  }
+  const ARGV_VERB = ["ownerTokenArgv", "playerOrphanCheckArgv", "playerPauseArgv", "playerProbeArgv", "playerRefusedArgv", "playerRestartArgv",
+                     "playerSeekArgv", "playerStartArgv", "playerStopArgv", "playerTracksArgv"]
+  const ARGV_OTHER = ["buildMpvArgv", "focusPlayerArgv", "notifyArgv", "pipDispatchArgv"]
+  const SLOT_BYPASS = { stateInitProc: "stateInitArgv", stateModeProc: "stateModeArgv", statePrivateProc: "statePrivateArgv",
+                        configShieldProc: "configShieldArgv", clipboardProc: "clipboardArgv" }
+  const SLOT_OTHER = ["mkdirProc", "whichProc", "hyprWhichProc", "hyprInfoProc", "hyprClientsProc", "hyprPeekProc", "hyprMonitorsProc",
+                      "hyprDispatchProc", "notifyRun"]
+  // The service's code without its comment lines, Service.qml's own text and
+  // each code-behind's: what the two readers below judge.
+  const svcCode = [svcSet.service].concat(Object.keys(svcSet.files).sort().map(f => svcSet.files[f])).join("\n")
+    .split("\n").filter(l => l.trim().indexOf("//") !== 0).join("\n")
+  // Every Process of Service.qml by its id (the first `id:` after the block
+  // opens), and every Process a `root.runHelper(<id>, ...)` site starts.
+  const processIds = () => {
+    const code = svcSet.service.split("\n").filter(l => l.trim().indexOf("//") !== 0).join("\n")
+    const ids = []
+    const re = /\bProcess\s*\{/g
+    let m
+    while ((m = re.exec(code)) !== null) {
+      const id = /\bid:\s*(\w+)/.exec(code.slice(m.index + m[0].length))
+      ids.push(id ? id[1] : "(no id)")
+    }
+    return ids
+  }
+  const throughRunHelper = () => {
+    const ids = []
+    const re = /\broot\.runHelper\(\s*(\w+)/g
+    let m
+    while ((m = re.exec(svcCode)) !== null) if (ids.indexOf(m[1]) === -1) ids.push(m[1])
+    return ids.sort()
+  }
+  checkCall("F-GATE-54: every `...Argv` function the model exports is classified -- a whole helper argv that D-SINK-50 calls, a verb's arguments, or another program's -- and only the first kind ever builds an interpreter", () => {
+    const exported = Object.keys(M).filter(k => /Argv$/.test(k) && typeof M[k] === "function").sort()
+    const classified = Object.keys(ARGV_HELPER).concat(ARGV_VERB, ARGV_OTHER).sort()
+    const firstItems = names => names.map(n => {
+      let out
+      try { out = M[n](HP, "/a", "/b", "/c") } catch (e) { out = null }
+      return Array.isArray(out) && out.length > 0 ? String(out[0]) : ""
+    })
+    return { unclassified: exported.filter(n => classified.indexOf(n) === -1), stale: classified.filter(n => exported.indexOf(n) === -1),
+             twice: classified.filter((n, i) => classified.indexOf(n) !== i), count: exported.length,
+             interpreters: ARGV_VERB.concat(ARGV_OTHER).filter((n, i) => firstItems(ARGV_VERB.concat(ARGV_OTHER))[i] === "python3"),
+             helperFirst: [...new Set(firstItems(Object.keys(ARGV_HELPER)))] }
+  }, { unclassified: [], stale: [], twice: [], count: 27, interpreters: [], helperFirst: ["python3"] })
+  checkCall("F-GATE-54: every Process of Service.qml is classified -- started through runHelper (read from the call sites, and watched by the D-SINK-48 sweep), a helper slot past runHelper fed by exactly its one builder, or not the helper -- and no slot is in two classes", () => {
+    const ids = processIds()
+    const through = throughRunHelper()
+    const classified = through.concat(Object.keys(SLOT_BYPASS), SLOT_OTHER)
+    const fedBy = id => {
+      const found = []
+      const assign = new RegExp("\\b" + id + "\\.command = Model\\.(\\w+)\\(", "g")
+      let m
+      while ((m = assign.exec(svcCode)) !== null) found.push(m[1])
+      const code = svcSet.service.split("\n").filter(l => l.trim().indexOf("//") !== 0).join("\n")
+      const at = code.search(new RegExp("\\bid:\\s*" + id + "\\b"))
+      const next = code.indexOf("Process {", at)
+      const block = /\bcommand: Model\.(\w+)\(/.exec(code.slice(at, next === -1 ? code.length : next))
+      if (block) found.push(block[1])
+      return [...new Set(found)]
+    }
+    return { count: ids.length, unclassified: ids.filter(id => classified.indexOf(id) === -1), stale: classified.filter(id => ids.indexOf(id) === -1),
+             twice: classified.filter((id, i) => classified.indexOf(id) !== i), repeated: ids.filter((id, i) => ids.indexOf(id) !== i),
+             through,
+             bypassFed: Object.keys(SLOT_BYPASS).filter(id => JSON.stringify(fedBy(id)) !== JSON.stringify([SLOT_BYPASS[id]])),
+             otherFed: SLOT_OTHER.filter(id => fedBy(id).some(b => Object.prototype.hasOwnProperty.call(ARGV_HELPER, b) || ARGV_VERB.indexOf(b) !== -1)) }
+  }, { count: 24, unclassified: [], stale: [], twice: [], repeated: [],
+       through: ["cacheProc", "controlProc", "epgProc", "failedProc", "logoFetchProc", "logoSurveyProc", "playerProc", "playlistProc", "relayAskProc", "sourceProbeProc"],
+       bypassFed: [], otherFed: [] })
+  // D-SINK-50: `python3 -I`, from the one builder, everywhere. [F-GATE-54:
+  // the builders are ARGV_HELPER's, which the check above holds to the
+  // model's exports.]
   checkCall("D-SINK-50: every helper argv builder in the model starts `python3 -I <helper>`", () => {
-    const P = "/p/bin/omarchy-iptv"
-    const built = [M.helperArgv(P, ["x"]), M.playlistFetchArgv(P, "/c/sources/k", "/s"), M.playlistProbeArgv(P, "/c/sources/k"),
-                   M.epgFetchArgv(P, "/c/sources/k", true), M.epgFetchArgv(P, "/c/sources/k", false), M.failedArgv(P, "mark", "t:x", "/c/sources/k"),
-                   M.logoFetchArgv(P, "/c/sources/k"), M.configShieldArgv(P), M.clipboardArgv(P), M.stateModeArgv(P, "/s"),
-                   M.stateInitArgv(P, "/s"), M.cacheRunArgv(P, "/c", ["prune"]), M.statePrivateArgv(P, "/s"),
-                   // D-LOGO-28 (J719): the consent dialog's survey. This list is kept by hand (F-GATE-54).
-                   M.logoSurveyArgv(P, "/c/sources/k")]
+    const built = [].concat.apply([], Object.keys(ARGV_HELPER).map(name => ARGV_HELPER[name]()))
     return built.map(argv => argv.slice(0, 3).join(" "))
   }, Array(14).fill("python3 -I /p/bin/omarchy-iptv"))
   checkCall("D-SINK-50 (service): the control, player, cache, failed, playlist, EPG and state-mode slots run the interpreter isolated, and Service.qml composes no interpreter argv of its own", () => {
@@ -36422,8 +36520,12 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
       let held = p.running
       Object.defineProperty(p, "running", { get() { return held }, set(v) { held = v; if (v === true) runs.push([name, p.command.slice(), H.helperView(p.command, p.environment)]) }, configurable: true })
     }
-    // D-LOGO-28 (J719): logoSurveyProc, the consent dialog's survey. This list is kept by hand (F-GATE-54).
-    for (const name of ["controlProc", "playerProc", "playlistProc", "epgProc", "failedProc", "sourceProbeProc", "logoFetchProc", "logoSurveyProc"]) watch(name)
+    // F-GATE-54: every slot a `root.runHelper(<id>, ...)` site starts, read
+    // from the code (the list was kept by hand, and relayAskProc was never on
+    // it). cacheProc is the one read another way: the harness records its
+    // runs (h.cacheRuns, below).
+    const watched = throughRunHelper().filter(name => name !== "cacheProc")
+    for (const name of watched) watch(name)
     const cacheBefore = h.cacheRuns.length
     h.root.nowPlaying = { id: ID, name: "X", group: "Sports", launchedFrom: SCOPE, since: 1761700000 }
     h.ids.controlProc.running = false
@@ -36445,13 +36547,19 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
     h.root.requestLogoSurvey()
     h.root.addSource({ playlistUrl: "http://new.example.test/get.php?username=n&password=n3w", epgUrl: "", label: "" })
     h.runLater()
+    // F-GATE-54: the relay's question (D-PLY-66), the slot the list missed.
+    h.ids.relayAskProc.running = false
+    h.root.relayAskReport = null
+    h.root.askRelayThenRaise({ notify: true, card: "streamFailed", target: { id: ID, name: "X", relay: { pid: 4243, load: 2 } } })
     // Not the active source's folder, which no cache job takes (D-SRC-70).
     h.root.queueCacheJob(["remove", "--key", "0badf00d"], null)
     h.drain()
     const key = keyOf(PL)
     const secrets = [key, ID, SCOPE, "S3cretPw", "--mpv-arg", "--cache-dir", "--id", "--scope"]
     const onCommand = runs.map(r => [r[0], secrets.filter(x => r[1].some(a => a.indexOf(x) !== -1))])
-    const reached = runs.map(r => [r[0], r[2].some(a => a.indexOf("--cache-dir") === 0)])
+    // The relay's question names no cache folder: its handle's pid is what
+    // must reach the helper.
+    const reached = runs.map(r => [r[0], r[2].some(a => a.indexOf(r[0] === "relayAskProc" ? "--relay-pid" : "--cache-dir") === 0)])
     const cache = h.cacheRuns.slice(cacheBefore)
     return { names: runs.map(r => r[0] + ":" + (r[1].indexOf("player") !== -1 ? r[1][r[1].indexOf("player") + 1] : r[1][3])),
              onCommand: onCommand.filter(x => x[1].length > 0), reached: reached.filter(x => !x[1]).map(x => x[0]),
@@ -36459,11 +36567,14 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
              scopeReached: runs.filter(r => r[0] === "controlProc").map(r => r[2][r[2].indexOf("--scope") + 1] === SCOPE),
              cacheKeys: cache.map(c => c.indexOf("0badf00d") !== -1),
              cacheCommand: [h.ids.cacheProc.command.join(" ").indexOf("0badf00d"), h.ids.cacheProc.command.slice(3)],
+             // F-GATE-54: a slot the code starts through runHelper that this
+             // sweep drives no run of is judged by nothing.
+             undriven: watched.filter(name => !runs.some(r => r[0] === name)),
              compileErrors: h.compileErrors }
   }, { names: ["controlProc:play", "playerProc:start", "playerProc:restart", "playlistProc:playlist", "epgProc:epg", "failedProc:failed",
-               "logoFetchProc:logos", "logoSurveyProc:logos", "sourceProbeProc:playlist"],
+               "logoFetchProc:logos", "logoSurveyProc:logos", "sourceProbeProc:playlist", "relayAskProc:refused"],
        onCommand: [], reached: [], tokenReached: [true, true], scopeReached: [true], cacheKeys: [true],
-       cacheCommand: [-1, ["cache", "remove", "--args-from-env"]], compileErrors: [] })
+       cacheCommand: [-1, ["cache", "remove", "--args-from-env"]], undriven: [], compileErrors: [] })
   // D-SINK-47: the player's half. No user token on the launch argv; the
   // private file named where they stood, before the pin block; none at all
   // when there are no tokens.

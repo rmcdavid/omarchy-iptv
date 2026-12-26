@@ -1361,7 +1361,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # the fetch line's one reader, onLogoLine's parse count, and the fetch's
 # own argv run on the shipping helper; all three red on c51d2a12's model
 # and service (docs/QA-RESULTS.md, "D-LOGO-32 (2026-12-26)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4772}
+# 4772 -> 4774 on 2026-12-26 (F-GATE-54, the nightly; the lead's call J943):
+# the model's exported argv builders and Service.qml's Process ids, each
+# read from the code and held to a class; red on a model copy with a new
+# builder and a service copy with a new slot (docs/QA-RESULTS.md,
+# "F-GATE-54 (2026-12-26)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4774}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

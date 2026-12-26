@@ -2423,9 +2423,17 @@ SIGTERM keeps its slot until the shell restarts (stated, not fixed). The
 node harness's Process fakes read as the engine was measured to
 (F-HARNESS-183, rule 10), except in the thirteen tests that replace a fake's
 `running` with a recorder of their own. A new slot or a new argv builder is
-added by hand to the lists of the two node sweeps that hold every helper
-spawn to its isolation and to `Service.runHelper` (D-SINK-50's builders,
-D-SINK-48's Process ids), or neither judges it (F-GATE-54, open). And "there
+classified in the tables beside the two node sweeps that hold every helper
+spawn to its isolation and to `Service.runHelper` (`ARGV_HELPER`,
+`ARGV_VERB`, `ARGV_OTHER`, `SLOT_BYPASS`, `SLOT_OTHER` in
+tests/Model.test.js): the suite reads every function the model exports
+whose name ends `Argv` and every `Process` id of Service.qml from the code
+and is red on one no table holds, and a slot a `root.runHelper(<id>, ...)`
+site starts is watched by D-SINK-48's sweep, which is red until it drives
+a run of it (F-GATE-54, fixed on dev 2026-12-26, the lead's call J943
+under the owner's standing authority of 2026-11-09; the hand-kept lists
+had missed `relayAskProc` since 2026-11-17). Still read by hand: a
+builder whose name does not end `Argv`, and an `execDetached` start. And "there
 is nothing to ask about" is answered from base state, never from an empty
 derived name: `activeCacheDir` is empty on four grounds -- no source
 selected, the state not yet loaded, the cache layout migrating, a pointer to
