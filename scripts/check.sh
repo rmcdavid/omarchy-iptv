@@ -1341,7 +1341,23 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # Red, with the host-grammar vector row, on the model mutated to send
 # every refusal to either reason (docs/QA-RESULTS.md, "The pre-cut review
 # of the unreleased range (2026-12-25)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4755}
+# 4754 -> 4765 on 2026-12-25 (the helper-slot round, the lead's calls J885
+# to J894): eleven rows in tests/service-slot-rows.js -- D-STATE-18,
+# D-SRC-103 and their controls, J889's sweep and its self-test, and
+# F-HARNESS-183's engine facts. Five are red on 3de17811's service with
+# the new harness (11 checks, 5 failures), 0 on the fix (docs/QA-RESULTS.md,
+# "The helper-slot round (D-HOST-26 measured, D-STATE-18, D-SRC-103;
+# 2026-12-25)").
+# 4768 since the settle of its review (2026-12-25, the lead's call J907):
+# three rows in tests/service-slot-rows.js, each red on the one mutant the
+# review found surviving (a held add then a switch, a no-start probe told
+# as timed out, a kept cancel leaving the probe watchdog armed). Counted
+# as 4765 (the review's whole-suite run on b9710dfc) plus the driver's
+# 14 rows against 11; the whole suite was not run (the heavy lock was
+# held past 40 minutes).
+# 4769 on the tree that holds both (the second integration of 2026-12-25):
+# the pre-cut settle's one row and the helper-slot round's fourteen.
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4769}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity

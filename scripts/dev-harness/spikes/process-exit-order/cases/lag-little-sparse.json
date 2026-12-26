@@ -1,0 +1,1 @@
+{"name": "lag-little-sparse", "ticker": "@SPIKE@/tick.py", "sockPath": "@SCR@/rt/hx.sock", "filePath": "@SCR@/tmp/hx26-file", "argv": ["sh", "-c", "printf hello"], "n": 1000, "w": {"sparse": true}, "tickSecs": 140}

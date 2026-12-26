@@ -55960,3 +55960,140 @@ must carry these:
 5. C5 and C7 take J844's clause: a channel that shared its tvg-id or its
    name with an entry now skipped or read differently takes another id
    too.
+## The helper-slot round (D-HOST-26 measured, D-STATE-18, D-SRC-103; 2026-12-25)
+
+The lead's calls J885 to J894 under the owner's standing authority of
+2026-11-09, on branch `slots` cut from dev 3de17811. Sources: the precut
+review hx26 (a measurement in the engine) and its adversarial verify
+(node over the service harness); their reports and tools are the lead's
+workflow records, and the measurement's tools now live in
+`scripts/dev-harness/spikes/process-exit-order/`.
+
+**The measurement (hx26, OBSERVED; quickshell 0.3.2.r7.g2b4501a-15, Qt
+6.12.1, offscreen under gdb on a private bus).** 25,682 exits read in the
+non-control, non-no-start cases (an `sh` child and the real helper, idle,
+main thread busy and both cores loaded): other JavaScript ran 50,460,932
+times, 49,448,597 of them with a run outstanding and `running` true, and 0
+times in the window between a helper's end and its exit handler. The
+controls (the probe's count of the exit deferred one turn or 2 ms) saw it
+in 2,000 of 2,000 runs (34,042 hits). No-start: 700 of 700 runs read
+`running` true after the assignment and gave no exit. A binding on
+`running` lagged the start by [1, 1, 3] ms idle ([21, 21, 22] under a
+20 ms loop) and read true inside the exit handler 1000 of 1000. A start
+assigned in the start's own turn to a running Process was kept and run
+with the command assigned last (499 of 500 replies the second command's).
+Crash journal 7 before and after every case.
+
+**The verify (OBSERVED in node).** HX26-1 confirmed (D-STATE-18, P3, the
+same watchdog line and join rule in v0.20.0 to v0.22.1); HX26-2 confirmed
+with HXV-1 (D-SRC-103, P3, reach INFERRED and rare); HX26-3 confirmed
+(F-HARNESS-183); the main answer supported by its own recount (8 window
+hits in 25,835 runs, all 8 in the no-start backtrace case).
+
+**The harness (F-HARNESS-183).** Every Process fake the harness makes
+(`liveProc`) lags its bindings to a notice queued at each change, keeps a start on a running fake and runs it
+at its end with the command assigned last, and can be told not to start.
+Whole node suite on 3de17811 (a `git archive` copy, so the two D-REL-16
+checks that need `.git` fail in both runs): 4,754 checks, 2 failures; the
+same with the new harness: 4,754 checks, 13 failures, 11 changed answers.
+Seven read or cancelled a probe before its start notice (D-SRC-69's
+cancel, D-SRC-70's two cancels, D-SRC-78 T18 and D-SRC-87 N3 on both
+hosts): three of them were D-SRC-103 itself, a cancel inside the window
+that 3de17811 ignores; all seven now take the notice first, and the window
+has rows of its own. Four (R24g, mkdir and init, both hosts) were the
+harness's own start on a slot the service had already started, which the
+new fake keeps; the harness no longer makes it.
+
+**Red and green (tests/service-slot-rows.js, 11 rows).** On 3de17811's
+Service.qml and code-behinds with the new harness: 11 checks, 5 failures
+(the D-STATE-18 row, and four D-SRC-103 rows: the cancel in the window,
+the second switch, the removal, the probe that never starts); on the fix:
+11 checks, 0 failures. The whole node suite on the fix (98bd538a, an
+archive copy): 4,765 checks, 3 failures: the two D-REL-16 checks, and R26b (structural), which counted three call sites of `finishStatePrivate` where the no-start path makes four and whose 700-character window no longer reached the timeout call past the new comment; it is corrected in the records commit to four sites, the new one named (so 98bd538a is red on that one check, and history is not rewritten for it); on 3de17811's service with the fix's tests:
+4,765 checks, 7 failures: the two D-REL-16 checks and the five rows above, nothing else.
+
+**Mutants (each in a scratch copy, the 11 rows).** M2 the flag never set:
+6 failures; M3 a cancel that signals before the start notice: 1; M4 the
+probe watchdog without its no-start path: 1; M5 the state-private watchdog
+without its no-start path: 1; M6 the flag never cleared: 1; M1b both the
+add/switch guards back on `probing`: 1; M7 the removal guard back on
+`probing`: 1. M1, the switch guard alone back on `probing`, survives:
+`startProbe`'s own guard refuses the second switch (the two guards back
+each other on that path).
+
+**The kept cancel's bound (J904, the review's SLR-2, READ).** A cancel
+made before the start notice stops nothing: `cancelProbe` returns before
+`probeWatchdog.stop()` (Service-sources.js), so the cancelled helper runs
+to its end or to the probe watchdog's bound, `helperTimeoutMs`, 180 s
+(Service.qml), and until then `probeBusy()` reads true and every probe
+verb (add, edit, switch, retry, and a removal of that key) answers busy.
+The round's notes said 30 s; that was wrong. The start window is 1 to 2 ms
+idle, so the reach is INFERRED rare. A row holds the watchdog staying
+armed (J907).
+
+**Fakes that bypass the harness's Process (J905, the review's SLR-3,
+READ on the tree).** "Every Process fake" was too wide. A test that
+redefines a fake's `running` with a recorder of its own reads none of the
+three facts: tests/Model.test.js:22197, :22770, :22888, :22963, :23319,
+:24410, :24875, :30122, :36328, :37125 and :37798, and
+tests/player-world.js:157 and :171 -- thirteen, one more than the review
+listed (:30122, a `spy` the player-world rows put over playerProc and
+controlProc). :26476 wraps the live descriptor and keeps the facts. The
+notification runs' fakes (tests/service-harness.js:343-367) set
+`_running` themselves. F-HARNESS-183's row names them as its residual.
+
+**A no-start whose fall is handled after the bound (D-HOST-28, J903, the
+review's SLR-1; OBSERVED in node, READ in the code).** Both no-start
+paths read the Process's `running` at the watchdog's bound. Held behind
+the timer by the review's driver `latefall.js`, the fall of a helper that
+never started is handled after the bound, so the watchdog signals 15 to
+nothing and no exit comes: on the round's tree the probe slot stays taken
+(the next switch busy; 3de17811 freed it, its guards read `probing`) and
+on both trees `state private` stays pending with nothing written. Filed
+open, not fixed: the fix the review proposed has the mirror order
+(a start notice held behind the timer) and waits for a measurement.
+
+**The review's three rows (J907, OBSERVED).** Three rows join
+tests/service-slot-rows.js: a held add then a switch answers busy; a
+probe whose helper never started is told as timed out (`helper_timeout`);
+a cancel kept before the start notice leaves the probe watchdog armed.
+Run with the build's row driver: 14 checks, 0 failures on the tree; each
+of the review's three surviving mutants, applied in a `git archive` copy,
+gives 1 failure, its own row: `probeBusy()` reading `probeInFlight` alone
+(the switch takes the slot, `ok`), the no-start branch without
+`probeTimedOut` (`no_output`), and the kept cancel stopping the watchdog
+(busy at the bound and after). The node floor moves to 4,768 by count
+(the review's 4,765 on b9710dfc plus three); the whole suite was not run.
+
+**J889's sweep.** No slot stream handler or inline `onExited` in
+Service.qml or its code-behinds names `running`, starts a helper or writes
+a root property: 12 handlers read, none refused; red (1 failure, the line
+named) on a scratch copy whose state-private `onStreamFinished` reads
+`running` and writes `statePrivatePending`. It judges the handler's own
+text: `logoFetchProc`'s `onRead` calls `onLogoLine`, which writes
+`logoHave` and the logo queue, and passes.
+
+**The sweep's holes (F-HARNESS-178, J906, the review's SLR-4, OBSERVED
+in node).** The review's driver `sweep-holes.js` fed J889's sweep one
+handler per shape: a `{` on the next line, a string holding `//` before a
+write, an `execDetached` start, a bracket write, a `.signal(9)`, an
+`onRunningChanged` handler, an `onErrorOccurred`-style handler and an
+`Object.assign` write each PASS; a bracket read of `running` and the plain
+write are refused. Filed open; the tree's own handlers pass as written.
+
+**The spike's verdict, run once** (`chunk.sh` on the five cases, then
+`verdict.py`; `qa_desk_verdict` answered 0 for the engine's display before
+each case): all six facts hold -- orders `R1 T S E X R0` in every run of
+the four ordered cases; 0 other JavaScript in the window; the control saw
+2,877 window witnesses; no-start 200 of 200 with no exit, `running` read
+true after the assignment 200 times; start lag [1, 1, 3] ms, the binding
+true in the exit handler 1000 of 1000; reply lengths {5: 1, 10: 499}.
+Crash journal 7 before and after. Kept as `RESULT-2026-12-25-verdict.txt`
+beside the spike.
+
+**Not run.** No real shell: nothing here loaded the shipping Service.qml
+in the engine, and the caged key scenario was not run (the probe's reach
+through two queued keys is INFERRED). Not measured: which environment a
+kept start uses, and when a fork failure is reported (inside the
+assignment or a turn later); the spike's README names both. No python
+suite but the modules listed in the round's report.
