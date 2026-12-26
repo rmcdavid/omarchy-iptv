@@ -944,12 +944,20 @@ again once the playlist has been fetched again. Once the shell runs 0.23.0
 or later, it fetches the active playlist again at its first start, and
 each other playlist at its first switch to it. A channel whose `tvg-id`
 or title that reading takes differently for another reason also takes
-another id: a line whose values are joined by tabs without quotes and
-hold a `:` and a later `@`, in any spelling, as a retina logo's
-`logo%402x.png` does, loses its logo, its group and its `tvg-id`, and can
-lose the start of its title. A favorite, a recent or the last-played
-record saved on the old id is not removed there: it stays in the saved
-state and matches no channel, so star the channel again. A channel that
+another id: on a line whose values are joined by tabs without quotes, a
+value that holds a `:` (an id such as `uk:bbc1`, a time, another web
+address) and stands before a value that holds an `@` written as an
+escape or a look-alike character, as a retina logo's `logo%402x.png`
+does, can be read as one login with everything after it up to the next
+space. Such a line loses that value and those after it -- its logo and
+its group, and its `tvg-id` when that is the value with the `:` -- and
+its title up to that space. A line whose only `:` stands in the same
+address as the `@`, as a plain `tvg-id` followed by a retina logo has
+it, reads as before, and so does one whose values are in quotes or
+joined by spaces. Where a channel takes another id for such a reason, a
+favorite, a recent or the last-played record saved on the old id is not
+removed: it stays in the saved state and matches no channel, so star the
+channel again. A channel that
 shared its `tvg-id` or its title with another entry that 0.23.0
 skips (one asking for an outsized receive buffer, for instance) or reads
 differently takes another id too, and what was saved on its old id
@@ -957,14 +965,25 @@ matches no channel in the same way. 0.23.0 also reads differently some
 lines that hold a `"` inside a login, or a control character inside an
 unquoted address, and such a channel can take another id in the same
 way.
-A playlist line
-whose attributes hold more than 2,097,152 characters of escaped or
-look-alike address text is not read: that channel is left out of the list
-and counted in the load's warning. Ordinary lines read as before, and so
-does a long inline `data:` logo in quotes with a space after it, at any
-length; one longer than that number that runs into the next attribute
-with no space, or sits on a line whose values are joined by tabs, can
-take its channel out of the list, where 0.22.1 listed it. Up to 50
+A playlist line can hold a `/`, `:` or `@` written as an escape (such as
+`%2F` or `&#58;`) or as a look-alike character, and 0.23.0 reads such
+text a second time with those decoded: at most 2,097,152 characters of
+one line. A line that needs more is not read: its channel is left out of
+the list and counted in the load's warning, where 0.22.1 listed it. The
+number is the line's total, not one value's: three unquoted values of
+700,000 characters each, joined by tabs and each holding such an escape,
+are over it together. A value in quotes whose closing quote is followed
+by a space, a tab or the title's comma is not counted, so a long escaped
+inline `data:` logo written that way reads as before at any length, and
+base64 holds no such escape and is never counted. The same logo with the
+next attribute written straight after its closing quote is counted
+whole: longer than the number, it takes its channel out of the list;
+shorter, and holding a web address in escaped form as an SVG's does, it
+is read together with that attribute, whose value is lost, as 0.22.1
+already read a plain web address written that way. The playlist's first
+line is held to the same number: past it, the guide address that line
+names is not used, and nothing is added to the warning. Ordinary lines
+read as before. Up to 50
 sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
