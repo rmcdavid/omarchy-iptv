@@ -55797,6 +55797,27 @@ No shell, cage, player, a11y probe, key scenario live arm or clip rig;
 no gate. Whether the guide, the bar widget and the chord still work
 under a 4.6.3 shell, and what `hideAll` does to an open guide, is READ
 and INFERRED, not observed.
+
+### The gate and the caged arms on the tree that was pushed (the lead, 2026-12-25)
+
+The host round and the settle of the pre-cut review were gated as one
+tree (aa3da3e8, merged into dev as 69622036 with the tree unchanged) on
+omarchy 4.6.3-1, Quickshell 0.3.2.r7.g2b4501a-15 and Qt 6.12.1:
+`scripts/check.sh` all green, 16:56 to 18:04 CST, node 4,755 checks and 0
+failures, python 3,730 tests OK (5 skipped). Behind it, on the same tree,
+each at nice 10 under the heavy lock, with DISPLAY, WAYLAND_DISPLAY,
+WAYLAND_SOCKET, the Hyprland signature and QT_QPA_PLATFORMTHEME unset and a
+private TMPDIR and XDG_RUNTIME_DIR (OBSERVED; the lead's call J873):
+
+| Arm | Result |
+|---|---|
+| `scripts/a11y-probe.sh` in a nested headless cage on `private-bus.sh`'s bus | 491 checks, 0 failures, 461 distinct ids, on its empty baseline; exit 0 |
+| `scripts/dev-harness/key-scenario.sh live` on `private-bus.sh`'s bus, in the cage the scenario starts itself, with `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1` | 149 passed, 0 failed (mode live, 700.5 s); exit 0; its transcript (`key-20261225-182022-2971620.out`, 254 lines) holds 149 PASS lines and no FAIL or SKIP line |
+
+The crash journal read 7 before and after. Not run: the owner's own
+shell, a player, the clip rig. The guide under the host's new `hideAll`
+verb is READ only (D-HOST-27).
+
 ## The pre-cut review of the unreleased range (2026-12-25)
 
 The lead's pre-cut review read 0.22.1 (`main` bd048cd9) to dev 3de17811 as
