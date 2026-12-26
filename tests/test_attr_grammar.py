@@ -1935,6 +1935,33 @@ class LineBudgetTest(unittest.TestCase):
         glued = '#EXTINF:-1 tvg-id="a.b" tvg-logo="' + svg + '"group-title="News",Name'
         self.assertIsNone(self.refused_or_read(glued))
 
+    def test_the_run_memo_answers_only_inside_its_run(self):
+        # The review of the second rule (LR-6): _quoted_run_close keeps one
+        # run's end and its last `",` and answers from them only for a quote
+        # inside that run (`quote < runs[0]`). Here the first value is glued
+        # to the next, so their run is kept; the logo's quote stands past
+        # it, closes at itself and spends nothing, at any length. A memo
+        # that answered for the later quote would read the first run's end
+        # as its close, hand the fold the logo, four budgets long, and
+        # refuse the line.
+        svg = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fw.test%2Fsvg%22%3E" + "%3Cp%2F%3E" * (self.N // 10)
+        first = "http%3A%2F%2Fh.test/x"
+        line = '#EXTINF:-1 a="' + first + '"b="1" tvg-logo="' + svg + '" group-title="G",Name'
+        got = []
+        self.assertEqual(self.fold_characters(lambda: got.append(self.refused_or_read(line))), len(first))
+        self.assertIsNotNone(got[0])
+        self.assertEqual((got[0][0]["a"], got[0][0]["tvg-logo"], got[0][0]["group-title"]),
+                         (first + '"b="1', svg, "G"))
+        # The function itself, asked as the walk asks it: the first quote's
+        # answer is its run's last quote, the later quote's is itself.
+        text = line[len("#EXTINF:-1 "):]
+        q1 = text.index('"b="1"')
+        q2 = text.index('" group-title')
+        runs = [-1, -1]
+        self.assertEqual(helper._quoted_run_close(text, q1, len(text), runs), text.index('" tvg-logo'))
+        self.assertEqual(runs[0], text.index(" tvg-logo"))
+        self.assertEqual(helper._quoted_run_close(text, q2, len(text), runs), q2)
+
     def refused_lines(self):
         """Lines whose fold the budget cannot pay, each holding a synthetic
         login: its own slice over the budget, and the budget spent before
@@ -2185,7 +2212,15 @@ class LinearTest(unittest.TestCase):
               # D-SINK-157: a bare value a control ends before a slash is
               # asked its later readings again, over the value and its reach.
               lambda n: "a=:\x01//x\r://y " * (n // 13),
-              lambda n: "a=:\x01//x%2F\t" * (n // 11)]
+              lambda n: "a=:\x01//x%2F\t" * (n // 11),
+              # The settle of the second rule's review (RS-2): quoted values
+              # glued in one run, a slash spelling in each and one colon
+              # spelling on the line, ask _quoted_run_close once a value. Its
+              # memo of the run's end is what keeps that one scan a run: with
+              # the memo never used each value scans to the run's end again
+              # (0.031 s and 0.460 s at these sizes, 69.6 s at 400,000
+              # characters, against 0.003, 0.013 and 0.165 with it).
+              lambda n: 'a="h%2Fx"' * (n // 9) + ' b="%3A"']
 
     def best(self, text):
         times = []
