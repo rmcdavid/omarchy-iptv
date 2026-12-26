@@ -1,0 +1,1 @@
+{"name": "c-ms-sparse", "ticker": "@SPIKE@/tick.py", "sockPath": "@SCR@/rt/hx.sock", "filePath": "@SCR@/tmp/hx26-file", "argv": ["sh", "-c", "printf hello"], "n": 500, "w": {"sparse": true}, "control": "ms", "tickSecs": 170}

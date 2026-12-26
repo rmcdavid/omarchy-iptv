@@ -1,0 +1,5 @@
+s-little-idle-full 150 0
+c-ms-sparse 150 0
+n-abs 120 0
+lag-little-sparse 120 0
+second-same 120 0

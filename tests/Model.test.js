@@ -21406,7 +21406,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
 
   checkCall("D-SRC-69 (SR7 unchanged): a cancelled add's folder is still removed -- the running probe's and the HELD one's, which has no helper to stop and finishes as cancelled at once", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, migratedText([rec(A)], KA), "lag")
-    add(h)
+    add(h); h.runLater()  // F-HARNESS-183: the start's notice, so the probe reads as running (a cancel or a read inside the start window is tests/service-slot-rows.js's)
     h.root.cancelProbe()
     const signalled = h.ids.sourceProbeProc.signals.slice()
     h.probeExit(""); h.drain()
@@ -21726,7 +21726,8 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const beside = () => migratedText([rec(A), REPR], KA, { favorites: ["t:bbc1.uk"] })
     // Whether the FILE still holds the record kept for repair, both strings as stored.
     const keptIn = h => (h.file().repairSources || []).filter(r => r.key === RK).map(r => [r.url === RURL, r.epgUrl === REPG])
-    const started = h => [h.root.probing, h.root.probingKey, h.root.switching]
+    // F-HARNESS-183: read after the start's notice, as the guide draws it.
+    const started = h => { h.runLater(); return [h.root.probing, h.root.probingKey, h.root.switching] }
     for (const mode of ["lag", "echo"]) {
       checkCall("D-SRC-78 T18 (" + mode + " host): switchSource and retrySource on a source kept for repair answer needs_repair and start nothing; status lists it by key with no host and says the stored source needs repair", () => {
         const h = boot({ sourceKey: RK, showLogos: false }, pointed(), mode)
@@ -21923,7 +21924,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
 
   checkCall("D-SRC-70: the reachable path -- the active source never fetched, its URL added again from the form (duplicate -> retrySource), the re-check cancelled: the active source keeps its folder, its record and its place, and the cancel is reported as one", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, migratedText([unfetched(), rec(B)], KA), "lag")
-    const asked = addAgain(h)
+    const asked = addAgain(h); h.runLater()  // F-HARNESS-183: the start's notice, so the probe reads as running (a cancel or a read inside the start window is tests/service-slot-rows.js's)
     const probe = [h.root.probing, h.root.probeMode, nm(h.root.probeDirKey)]
     h.root.cancelProbe(); h.probeExit(""); h.drain()
     return { asked, probe, removed: named(removed(h)), active: nm(h.root.activeSourceKey), records: h.root.userState.sources.map(s => nm(s.key)), finished: finished(h) }
@@ -21933,7 +21934,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const h = boot({ sourceKey: KA, showLogos: false }, migratedText([unfetched(), rec(B)], KA), "lag")
     h.cacheHang = true
     h.root.queuePrune(); h.drain()           // a prune keeping A and B, running
-    addAgain(h)
+    addAgain(h); h.runLater()  // F-HARNESS-183: the start's notice, so the probe reads as running (a cancel or a read inside the start window is tests/service-slot-rows.js's)
     h.root.cancelProbe(); h.probeExit(""); h.drain()
     const queued = h.root.cacheQueue.map(j => j.args[0] + " " + nm(j.args[j.args.indexOf("--key") + 1]))
     h.cacheHang = false; while (h.cacheExit()) {} h.drain()
@@ -21941,7 +21942,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     const g = boot({ sourceKey: KA, showLogos: false }, migratedText([unfetched(), rec(B)], KA), "lag")
     g.cacheHang = true
     g.root.queuePrune(); g.drain()
-    addAgain(g)
+    addAgain(g); g.runLater()
     g.root.cancelProbe(); g.probeExit(""); g.drain()
     sw(g, KB); g.drain()                     // B has a cache: the switch commits at once
     g.cacheHang = false; while (g.cacheExit()) {} g.drain()
@@ -32934,16 +32935,19 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         // finishStatePrivate, after its reply is confirmed; that finish is
         // reached from the run's exit (a Process signal, never a handler of
         // stateFile's), its watchdog and requestStatePrivate's refusal of a
-        // second run -- the last two with a reply that is not ok.
+        // second run -- the last two with a reply that is not ok. D-STATE-18
+        // (J886): the watchdog reaches it twice, for a run that never
+        // started (no exit ever comes) and for one past its bound.
         privateDoneRaised: [calls(/root\.statePrivateDone = true/g),
                             /if \(!reply \|\| reply\.ok !== true\) \{[\s\S]*?return\n    \}[\s\S]*root\.statePrivateDone = true/.test(fnOf("finishStatePrivate"))],
         privateFinishFrom: [calls(/root\.finishStatePrivate\(/g),
                             /root\.finishStatePrivate\(Model\.statePrivateReply\(text, exitCode\)\)/.test(fnOf("handleStatePrivateExit")),
-                            /id: statePrivateWatchdog[\s\S]{0,700}root\.finishStatePrivate\(\{ ok: false, why: "timeout" \}\)/.test(serviceSource),
+                            /id: statePrivateWatchdog[\s\S]{0,1500}root\.finishStatePrivate\(\{ ok: false, why: "timeout" \}\)/.test(serviceSource),
+                            /id: statePrivateWatchdog[\s\S]{0,1100}root\.finishStatePrivate\(\{ ok: false, why: "not-started" \}\)/.test(serviceSource),
                             /root\.finishStatePrivate\(\{ ok: false, why: "still-running" \}\)/.test(fnOf("requestStatePrivate"))]
       }
     }, { setText: 1, finishCalls: 2, finishFromLater: true, finishFromWatchdog: true, laterOnly: [1, 1, 2, 2], waitEnd: [3, true, true],
-         verifyDoneRaised: [1, true], writeTurnRaised: [1, true], privateDoneRaised: [1, true], privateFinishFrom: [3, true, true, true] })
+         verifyDoneRaised: [1, true], writeTurnRaised: [1, true], privateDoneRaised: [1, true], privateFinishFrom: [4, true, true, true, true] })
     checkCall("R26a (D-SRC-35): Model.stateBlockRecheck -- a source verb re-reads a liftable no-write mode, never init-timeout, never from inside a load, never while a read is already out, and not when nothing is blocked", () => {
       const R = c => M.stateBlockRecheck(c)
       return [R({ blocked: "absent" }), R({ blocked: "permission" }), R({ blocked: "unparsed" }), R({ blocked: "init-timeout" }),
@@ -38782,6 +38786,14 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   h.runLater()
   return [fold, ran]
 }, [["B", "C 2"], ["A", "B1", "B2"]])
+
+// ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----
+//
+// Rows over the harness's measured Process (tests/service-slot-rows.js).
+// Red on 3de17811's Service.qml and code-behinds: 5 of the 11 (the two
+// D-STATE-18 and D-SRC-103 rows' controls and the J889 sweep stay green).
+require("./service-slot-rows.js")({ check, checkCall, Model,
+  svcSet: serviceReader.serviceSet(process.env.IPTV_SERVICE_QML || require("path").join(__dirname, "../Service.qml")) })
 
 // ---- D-HOST-5, rule 15: every notice the service posted in this run went through its kind's slot ----
 //

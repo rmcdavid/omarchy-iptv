@@ -2063,6 +2063,15 @@ requests and raise the batch.
      a channel is loaded. Anything more from that stream, a failed start's
      reason among it, needs a line shape read the same way, never a scrub
      of the text.
+   - **The shell's console, through a Process that fails to start** (the
+     helper-slot round, 2026-12-25; measured by the pre-cut review).
+     Quickshell prints the whole command list of ANY Process that fails to
+     start (`WARN: Process failed to start, likely because the binary could
+     not be found. Command: QList(...)`, 700 times in the measurement), so
+     every Process argv is a console sink, and reaches the journal where the
+     shell's output does. D-SINK-48's sweep keeps every helper argv free of
+     private values; a new Process whose argv carried one would print it
+     whenever its start failed.
    When you add a sink, add it here.
 6. Files the plugin writes: cache under `~/.cache/omarchy-iptv/sources/<key>/`,
    state at `~/.local/state/omarchy-iptv/state.json`, socket (and, since
@@ -2367,31 +2376,62 @@ lane-l3b's proposal, 2026-11-25); they ran and passed on 2026-11-25
 (QA-RESULTS "D-REL-16: L3's caged arms (lane-l3cage, 2026-11-25)"), and
 it was released as 0.21.0 on the owner's word, its notes naming the cache
 removal.
-A helper slot whose reply is read in its exit handler is keyed on a flag
-the service owns, never on the Process's `running` alone (D-LOGO-28, on
-dev, unreleased; the lead's calls J709 and J726 under the owner's standing
-authority of 2026-11-09). `logoSurveyProc` is the model:
-`logoSurveyInFlight` is set where `runHelper` is called and cleared at the
-top of the exit handler; a bound that signalled a helper still running
-leaves the slot taken until that helper's exit arrives and reads that exit
-as nothing (`logoSurveyExitOwed`), and frees the slot itself only when the
-Process already reads as not running. Measured once on the installed host
-on 2026-12-24 (`scripts/dev-harness/spikes/process-exit-order/`): at an
-exit the collector's text comes first, then the exit handler, in which
-`running` already reads false; and a command that cannot start gives a
-fall of `running` and NO exit, so a slot needs a give-up path of its own.
-A helper that ignores SIGTERM keeps the slot until the shell restarts
-(stated, not fixed). The 22 other Process slots still decide by `running`
-(D-HOST-26, open; read by a script, none was run). A new slot or a new
-argv builder is added by hand to the lists of the two node sweeps that
-hold every helper spawn to its isolation and to `Service.runHelper`
-(D-SINK-50's builders, D-SINK-48's Process ids), or neither judges it
-(F-GATE-54, open). And "there is nothing to ask about" is answered from
-base state, never from an empty derived name: `activeCacheDir` is empty on
-four grounds -- no source selected, the state not yet loaded, the cache
-layout migrating, a pointer to a source kept for repair -- and only the
-first is the consent's empty survey; `Model.logoConsentGround` says which,
-to the ask and to the confirm alike (J725).
+A helper slot's guard reads the Process's own `running`, or a flag the
+service owns, never a BINDING on `running` (D-HOST-26, closed as measured on
+quickshell 0.3.2.r7.g2b4501a-15 and Qt 6.12.1 by the pre-cut review of
+2026-12-25, whose tools are `scripts/dev-harness/spikes/process-exit-order/`
+with a `verdict.py` to ask the engine again at a host round; the helper-slot
+round, on dev, unreleased; the lead's calls J885 to J908 under the owner's
+standing authority of 2026-11-09). The Process reads running in the
+statement after `running = true`, but `runningChanged`, and so every binding
+on it, arrives when the child has started, a turn later, and at the end only
+after the exit handler: the source probe's four guards read such a binding,
+so a request or a cancel inside the start window was mishandled (D-SRC-103).
+Between a helper's end and its exit handler the engine ran nothing but the
+slot's own stream handlers (a collector's `onStreamFinished`, a binding on
+its text, a SplitParser's `onRead` of an unterminated last piece) and an
+exit handler connected earlier, all with `running` already false: no Timer,
+no `Qt.callLater`, no other Process's handler in 25,682 exits, idle and
+loaded. So a guard on `X.running` is whole at both ends, provided those
+stream handlers start nothing, read no `running` and write no root property;
+a node sweep refuses the shapes it reads (J889) and lets eight through
+(F-HARNESS-178, open). No code assigns `running = true` to a Process that
+reads running: the engine keeps the request and starts the Process again
+when the run ends, with the command assigned last (which environment goes
+with it is unmeasured). A command that cannot start reads running at once
+and falls a moment later with no `started` and NO exit, so a slot that
+latches state at its start needs a no-start path: at its watchdog's bound, a
+run still pending whose Process reads not running never started. The `state
+private` watchdog (D-STATE-18: without it one failed start stalled every
+later save until the shell restarted, in 0.20.0 to 0.22.1) and the probe
+watchdog take that path; the start-up helpers and the cache migration do not
+(D-HOST-33, open, accepted as the baseline), and where the main thread
+handles the fall only after the bound, the watchdog signals a Process that
+is not there, no exit comes and the slot stays taken until the shell
+restarts (D-HOST-28, open). A slot that needs a flag of its own sets it
+where the helper is started and clears it at the top of the exit handler and
+in the no-start path, and its guards read the flag. `logoSurveyProc` is one
+model (`logoSurveyInFlight`, J709, J726): a bound that signalled a helper
+still running leaves the slot taken until that helper's exit arrives and
+reads that exit as nothing (`logoSurveyExitOwed`). The probe is the other
+(`probeInFlight`, `probeHeld`, J887), and one rule is the probe's alone: a
+cancel that arrives before the start notice is kept, not signalled (what
+`signal()` does to a Process not yet started is unmeasured), so that helper
+runs to its end or to the probe's own 180 s watchdog, the probe verbs answer
+busy until then, and its reply is read as cancelled. A helper that ignores
+SIGTERM keeps its slot until the shell restarts (stated, not fixed). The
+node harness's Process fakes read as the engine was measured to
+(F-HARNESS-183, rule 10), except in the thirteen tests that replace a fake's
+`running` with a recorder of their own. A new slot or a new argv builder is
+added by hand to the lists of the two node sweeps that hold every helper
+spawn to its isolation and to `Service.runHelper` (D-SINK-50's builders,
+D-SINK-48's Process ids), or neither judges it (F-GATE-54, open). And "there
+is nothing to ask about" is answered from base state, never from an empty
+derived name: `activeCacheDir` is empty on four grounds -- no source
+selected, the state not yet loaded, the cache layout migrating, a pointer to
+a source kept for repair -- and only the first is the consent's empty
+survey; `Model.logoConsentGround` says which, to the ask and to the confirm
+alike (J725).
 A rule implemented in both JavaScript and Python gets one
 shared JSON fixture that both implementations run.
 

@@ -479,6 +479,16 @@ Item {
   // (handleCacheExit -> launchProbe); every job decided meanwhile counts it
   // in flight (cacheJobContext).
   property bool probeHeld: false
+  // D-SRC-103 (J887): the probe's helper was started and its exit has not
+  // been handled. Set where launchProbe starts it, cleared at the top of
+  // handleProbeExit, and read, with probeHeld, by the probe's guards
+  // (probeBusy). Never `probing`: that binding follows the Process's
+  // `runningChanged`, which arrives when the child has started, a turn
+  // after `running = true` (and, at the end, after the exit handler),
+  // measured on Quickshell 0.3.2 and Qt 6.12.1 (precut review hx26,
+  // 2026-12-25), so a second request or a cancel in that turn read the slot
+  // as free. `probing` stays what the guide draws from.
+  property bool probeInFlight: false
   // D-SRC-69: probes started this session, and per key the count of the
   // LAST one that started writing into sources/<key>. A cache job carries
   // the count it was queued at, so a removal can tell a folder it was asked
@@ -1929,6 +1939,12 @@ Item {
   function retrySource(id) { return ServiceSources.retrySource(id) }
 
   function cancelProbe() { return ServiceSources.cancelProbe() }
+  // D-SRC-103 (J887): the probe slot is taken -- a probe held behind a
+  // cache job, or a helper started whose exit is not yet handled. The
+  // probe's guards read this, never `probing` (see probeInFlight).
+  function probeBusy() {
+    return root.probeInFlight || root.probeHeld
+  }
 
   function requestClipboard() { return ServiceSources.requestClipboard() }
 
@@ -2612,7 +2628,10 @@ Item {
   function runConfigShield() { return ServiceSources.runConfigShield() }
 
   // D-SRC-49 / D-SINK-22 (b)(c). Start `state mode`, or remember to start it
-  // again: `running = true` on a running Process is not a queue, so a second
+  // again: `running = true` is never assigned to a running Process, because
+  // the engine keeps such a start and runs it by itself when the run ends,
+  // with the command assigned last (measured on Quickshell 0.3.2 and Qt
+  // 6.12.1, 2026-12-25, J894), so a second
   // landed save while one runs is folded into one re-run on exit -- the same
   // shape as runConfigShield. Never through cacheProc: that slot's command is
   // `cache --cache-dir`, and a state-file repair on the cache verb is the join
@@ -3706,7 +3725,17 @@ Item {
         root.handleProbeExit("")
         return
       }
-      if (!sourceProbeProc.running) return
+      // D-SRC-103: a helper that could not start sends no exit at all, so
+      // a run still in flight whose Process reads not running is one that
+      // never started (an exit that came has been handled before any Timer
+      // can read the fall): it ends here as a timed-out probe.
+      if (!sourceProbeProc.running) {
+        if (!root.probeInFlight) return
+        console.warn("omarchy-iptv: source probe did not start; giving up")
+        root.probeTimedOut = true
+        root.handleProbeExit("")
+        return
+      }
       console.warn("omarchy-iptv: source probe exceeded " + Math.floor(root.helperTimeoutMs / 1000) + " s, terminating it")
       root.probeTimedOut = true
       sourceProbeProc.signal(15)
@@ -4745,7 +4774,17 @@ Item {
     interval: root.stateInitTimeoutMs
     repeat: false
     onTriggered: {
-      if (!statePrivateProc.running || !root.statePrivatePending) return
+      if (!root.statePrivatePending) return
+      // D-STATE-18 (J886): a helper that could not start sends no exit at
+      // all, and only its exit cleared the pending flag, so every later
+      // save joined it until the shell restarted. A run still pending whose
+      // Process reads not running is one that never started (an exit that
+      // came has been handled before any Timer can read the fall): its save
+      // fails here as a timeout does, and the next change asks again.
+      if (!statePrivateProc.running) {
+        root.finishStatePrivate({ ok: false, why: "not-started" })
+        return
+      }
       console.warn("omarchy-iptv: state private exceeded " + Math.floor(root.stateInitTimeoutMs / 1000) + " s, terminating it")
       root.statePrivateAbandoned = true
       statePrivateProc.signal(15)
