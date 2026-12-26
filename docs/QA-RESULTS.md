@@ -55999,3 +55999,187 @@ Drivers and whole outputs under W/cutleft/build/linecap-settle3-out/.
   for base64 logos, not for these.
 - Not run: the 64 MiB cap; Qt's engine (D-PERF-21 is read, not
   measured); the gate (the lead's to run).
+
+### The second rule (2026-12-26): one budget of 2,097,152, a flat edit map, and a quoted value asked only where its fold can move it
+
+The lead's calls J909, J910 and J928 to J930 under the owner's standing
+authority of 2026-11-09; lane LB2 on the cutleft branch (three lanes, the
+second stopped at the table below, as its brief told it to). Drivers and
+whole outputs: W/cutleft/build2/out/ (steps 1 and 2), out3/ (the table)
+and out4/ (the built tree, the tests, the mutants); the lane's report is
+W/cutleft/build2/report.md. OBSERVED unless marked.
+
+Why a second rule. The budget of 65,536 refused a channel for its logo
+(J909): 99 of 100 lines with a 256 KiB and 30 of 30 with a 1 MiB
+percent-encoded SVG `data:` logo, and 4 of the 300 TAB-joined base64
+lines, each kept by 3de17811 and by 0.22.1. The branch was not merged.
+
+What was built, in four commits on cutleft.
+
+- d879c4a8, the edit map. `free_text_fold` keeps its edits in four flat
+  arrays of machine integers (`FoldEdits`: sa, sb, fa, fb) and joins its
+  pieces every 4,096; the readers bisect the arrays themselves
+  (`_edit_column`). The answers do not move: the fold's five test modules
+  and test_attr_grammar as green as before, and 0 rows differ over the
+  families below. Bytes a folded character, the fold alone, peak while it
+  runs and its answer is held, 1,048,576 characters: `%3A%2F%2Fa%40x`
+  repeated 66.2 before and 5.5 after; `y=a` and U+2AFB repeated 235.4 and
+  22.6; the same behind one astral code point 244.4 and 31.7.
+- 3948c6da, B1. A quoted value's fold is asked only where its answer can
+  move the value: where the URL run after the closing quote closes at
+  that quote, the fold stores the same value and ends it at the same
+  place, so it is not asked and spends nothing. A percent-encoded SVG
+  logo of four budgets followed by a space, a TAB or U+00A0 and a space
+  spends 0 characters and is kept whole.
+- 734880a9, the number. `ATTR_FOLD_BUDGET` = 2,097,152, one fixed number
+  whatever the line's length, the refusal past it unchanged
+  (`AttrLineOverBudget`, counted as `skipped_line`).
+- f4e3e800, the tests and their mutants (below).
+
+The table the number was chosen on (the second lane; scratch copies of
+the helper with only the number changed). The costliest text found is
+U+2AFB with an astral code point every 2,048 characters or closer: 40.6
+bytes a folded character at 1,048,576 characters and 40.2 at 2,097,152,
+where the three shapes measured first gave at most 31.7 (LB2-2: every
+chunk the fold joins is then four bytes a character, and both copies of
+the folded text are alive at the last join).
+
+- 1,048,576: the fold adds 40.6 MiB to one line's read. 4 of the 300
+  TAB-joined lines and the glued 1 MiB logo line are refused, each
+  because a 1 MiB logo with its `data:` head is 51 to 188 characters
+  longer than the number.
+- 2,097,152: the fold adds 80.4 MiB. Every show below holds.
+- 1,572,864, not a power of two, for information: 61.4 MiB, every show
+  holds; not taken (J930: it buys 19 MiB on a hostile line and gives up
+  ordinary values between 1.5 and 2 Mi folded characters).
+
+So no power of two kept the fold at or under the 64 MiB the design asked
+for and met the shows; the lead took 2,097,152 and withdrew the 64 MiB
+line (J930): about 81 MiB, paid only by a line that folds that much,
+against the helper's limit of 512.
+
+The built tree (734880a9; its bin/ equal by digest to the copy that was
+run) against 3de17811, every row re-run there:
+
+- 101,690 ordinary lines: 0 refused, 0 rows differ; the most a kept line
+  spends is 233 characters.
+- 730 long-logo lines (percent-encoded SVG 100 at 256 KiB and 30 at 1
+  MiB; 300 with `&#39;` in the title; 300 bare): 0 refused, 0 differ.
+- 810 space-joined quoted base64 logos (600 at 1 MiB, 150 at 4, 60 at
+  8): 0 refused, 0 differ.
+- 300 TAB-joined base64 logos at 1 MiB: 0 refused, 0 differ; the most a
+  kept line spends is 1,048,764.
+- The design critic's inputs through the `playlist` verb: three channels
+  with a 1 MiB percent-encoded SVG logo, glued to the next attribute,
+  TAB-joined and space-joined, and a header line with 280,000 characters
+  of escape text after its guide hint: rows and hint stored as 3de17811
+  stores them.
+- 34,000 heavy channels (a 700-character title, a 100-character tvg-name
+  and group each) and one line of 8.5 M U+2AFB, at 512 MiB: loaded,
+  34,000 kept, the line refused and counted, peak 274 MiB, 3.0 s.
+  3de17811: `too_large`.
+- The worst shapes at 2, 4 and 6 MiB beside 2,000 channels (four shapes,
+  twelve rows): the 2,000 kept in every row, 2,001 where the line is
+  under the budget; peaks 63 to 191 MiB.
+- tests/test_m3u_bounds.py: 29 OK, its 128 MiB row among them.
+- Inside the parse, a line that pays 2,097,002 characters: the fold adds
+  80.4 MiB on the costliest text (40.2 bytes a character), 64.3 behind
+  one astral code point, 44.4 on U+2AFB alone, 13.5 on percent escapes.
+
+The release preparation's line (its item 1 of 2026-12-26): `#EXTINF:-1
+tvg-id=` and `x%3Ay` with a TAB, 1,600,000 times, then `z%40cdn.test
+group-title="News",Name`: 9,600,054 characters, unquoted. Through each
+tree's own `playlist --url <file> --cache-dir <dir>`:
+
+- beside 2,000 ordinary channels: the built tree answers rc 0 in 0.49 s
+  with 2,000 channels and "1 entry skipped: its #EXTINF line holds more
+  escaped address text than the playlist reader reads in one line", peak
+  99 MiB; 3de17811 answers rc 1 `too_large` after 3.0 s, all 2,001 lost;
+  0.22.1 answers rc 0 in 0.17 s with 2,001, the line stored as a channel
+  whose name is its escape text and whose tvg-id is `x%3Ay`.
+- alone: the built tree answers rc 1 `empty_playlist` in 0.42 s, with no
+  counted sentence, since no channel is left to carry one (LB2-8);
+  3de17811 `too_large`; 0.22.1 one channel.
+- at 1,200,000 repeats (7.2 MB) beside 2,000: the built tree refuses the
+  line and keeps 2,000 in 0.38 s; 3de17811 keeps 2,001 after 3.0 s (name
+  `Name`, group News, the tvg-id dropped as longer than 256); 0.22.1
+  keeps 2,001 in 0.16 s.
+
+What the number costs, as measured.
+
+- An escaped value longer than the budget that is glued to its next
+  attribute, or read as one bare token, has its channel refused where
+  3de17811 and 0.22.1 keep it (LB2-5): a glued percent-encoded SVG logo
+  of 2 MiB and of 3 MiB; 3 of 150 TAB-joined lines with a 2 MiB base64
+  logo and the same 3 of 150 at 4 MiB (the lines whose token holds
+  escape text beside the logo); and the tab-joined line above at 7.2 MB.
+  Space-joined, a 2 MiB percent-encoded SVG logo is kept (0 of 30
+  refused).
+- A line at the budget's edge in the costliest text needs a memory
+  limit of about 170 MiB beside 2,000 plain channels: refused at 168,
+  loaded at 172, peak RSS 184 MiB (LB2-10; the "about 140" of LB2-4 and
+  J930 was the peak of the run refused at 128). A limit lowered to 128
+  therefore refuses that playlist. The shipping 512 loads the line
+  beside 34,000 heavy channels at a peak of 345 MiB and beside 50,000,
+  the channel cap, at 443.
+- Time, read off the same runs and not measured as a table: that line's
+  fold takes 3.7 s beside 2,000 plain channels and about 11 s beside
+  34,000 heavy ones (13.5 s against 2.6 without the line; 7.4 in an
+  earlier run). The cause was not measured (LB2-9).
+
+The tests (f4e3e800).
+
+- test_attr_grammar's LineBudgetTest, twelve: every line is built from
+  the number, 32 times longer than at 65,536 and as far past or under
+  it; the count tests hand the fold at most the budget on lines of four
+  budgets and on the review's shape at 0.85 to 6.8 budgets; the
+  fixture's 16 `budget` rows keep their shapes, 8 refused and 8 read as
+  3de17811 by call on a 3de17811 copy, the edge at 2,097,152 paid and
+  2,097,153 refused; the base64 logo test asks the glued form too, where
+  the whole value is asked and the precheck refuses the slice. 13 s.
+- test_free_text_fold's FoldEditsTest, four: the map names every change
+  and nothing else, on six texts, one past the 4,096-piece join twice;
+  it reads as the list it replaced; each reader answers as over a plain
+  list and as the map means at every edit's corners; the integers are 32
+  bits up to 715,827,882 code points and 64 past it (LB2-6: a character
+  folds to at most three, U+2AFB to `///`; the first build's test and
+  comment said twice).
+- test_m3u_bounds, a second memory row: a line 64 characters under the
+  budget in the costliest text is asked of the fold once, whole, and the
+  verb loads it beside 2,000 channels at 224 MiB, 30% over the boundary.
+- Mutants, each one decision changed in a sealed copy, 21 in all, 20
+  red. The budget doubled: 13 failures in 7 LineBudgetTest tests and
+  the new memory row. The budget off: 28 failures in 7, and the 128 MiB
+  row. The budget at 65,536: the pin, the under-the-budget test and the
+  fixture. The budget sized from the line (the design not taken): 20
+  failures in 7. The charge before the precheck, the edge one off each
+  way, B1 inverted and B1 off: each red in two to four tests. Nine
+  off-by-one or swapped reads and writes of the flat arrays: each red in
+  FoldEditsTest; two of them, `_edit_column` handing out fb for fa and
+  the width test at twice the text, were green in the fold's older tests
+  (MapTest, RowsTest, CuttersTest, EscapeTest). The map as a list of
+  tuples again: FoldEditsTest and both memory rows. The survivor: the
+  fold's pieces never joined, which costs about 16 MiB on the edge line
+  (its boundary moves to between 176 and 192 MiB), inside the memory
+  row's margin; a limit that killed it would sit 4 to 8 MiB over the
+  tree's own boundary, which moves with the allocator (F-GATE-23).
+
+Beside the fold: one plain line near the source cap (D-PERF-22, filed by
+this build, J929). No escape and no look-alike in it, so the fold is
+never asked: `#EXTINF:-1 tvg-id="a.b" x-pad="` and 66,060,288 letters,
+then `" group-title="News",Name`, after one ordinary channel, ends the
+verb as `too_large` at 512 MiB after 0.64 s on the built tree, on
+3de17811 and on 0.22.1 alike, so it is older than this round and in the
+release. Half of it, 33,000,000 letters, loads on all three at a peak of
+254 MiB, about 7.7 bytes for each byte of the line; with one U+00E9 in
+it, 44,000,000 characters load at 328 MiB in this shape. The design
+lanes found it in two other shapes (READ, spec-a.md and spec-b.md of
+W/cutleft/design2: 44,000,000 characters holding one BMP code point, and
+50,000,000 characters of two-byte text, each `too_large` on 3de17811).
+
+Not run by this build: the gate (the lead's); Qt's engine; a timing
+table at the number; the first design's review families at the new
+number (the census drivers of the settle were not re-run: the refusal's
+code is unchanged, and LineBudgetTest and the fixture hold it); the
+mutant J911 owes the TAB-joined timing test, whose comment changed here
+and whose code did not.

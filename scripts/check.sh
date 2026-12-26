@@ -2418,7 +2418,16 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4754}
 # Red on 6674b5cb (19 failures and 4
 # errors) and eight one-decision mutants red. The loader counts 3,740;
 # the gate's count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3740}
+# D-PERF-20's second rule (2026-12-26, the cutleft branch; the lead's calls
+# J928 to J930): one budget of 2,097,152 over a flat edit map.
+# test_attr_grammar 57 -> 58 (a quoted value that closes at its own quote
+# spends nothing), test_free_text_fold 22 -> 26 (FoldEditsTest: the edit
+# map held index by index) and test_m3u_bounds 29 -> 30 (a line the budget
+# pays loads at a 224 MiB limit). 21 one-decision mutants, 20 red; the
+# survivor is stated beside the memory row. The loader counts 3,746 on
+# the branch, which is cut from dev 3de17811: the lead re-levels at the
+# merge.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3746}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
