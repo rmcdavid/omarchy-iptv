@@ -1131,6 +1131,14 @@ validators to the same answers.]**
    the rule refuses). Over the audit's 139,332 generated names the split
    moves no verdict in either mirror, and the two mirrors give the same
    reason for every name (15,272 `idna_bidi`, 128 `idna`, OBSERVED).]
+   [2026-12-26, D-SRC-104 (on dev, unreleased; the lead's calls J920 and
+   J940 under the owner's standing authority of 2026-11-09): three
+   reasons. A bidi refusal whose part is longer than 63 characters in its
+   xn-- form is `idna_bidi_long`, whose sentence names no remedy, since
+   that form is refused in turn (`idna`); `idna_bidi` is the rest, and
+   its sentence says "a left-to-right character", which is table D.2
+   exactly: a digit or a spacing mark of a left-to-right script trips
+   the check as a letter does. The set refused is unchanged.]
    [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's calls J241 to
    J245, J251, J259 and J264 under the owner's standing authority of
    2026-11-09): no

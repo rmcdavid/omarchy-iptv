@@ -368,7 +368,11 @@ def host_idna_refusal(host: Any) -> str:
     The codec walks the parts in order and raises at the first it cannot
     write, and within a part nameprep's bidi check comes before the length
     and xn-- checks, so a part that fails both is `idna_bidi`, as
-    Model.hostIdnaRefusal answers."""
+    Model.hostIdnaRefusal answers.
+    [2026-12-26, D-SRC-104 (the lead's call J940 under the owner's standing
+    authority of 2026-11-09): "idna_bidi_long" where that part's xn-- form
+    is longer than 63 characters, so that typing it, `idna_bidi`'s remedy,
+    would be refused in turn; the set refused is unchanged.]"""
     if host_a_label(host) is not None:
         return ""
     text = str(host or "")
@@ -382,8 +386,20 @@ def host_idna_refusal(host: Any) -> str:
         try:
             encodings.idna.ToASCII(part)
         except UnicodeError:
-            return "idna_bidi" if _nameprep_bidi_refused(part) else "idna"
+            if not _nameprep_bidi_refused(part):
+                return "idna"
+            return "idna_bidi" if len(_nameprep_label(part).encode("punycode")) + 4 < 64 else "idna_bidi_long"
     return "idna"
+
+
+def _nameprep_label(part: str) -> str:
+    """`part` as encodings.idna.nameprep maps it before its checks: B.1
+    removed, B.2 folded, then Unicode 3.2's NFKC. The text whose Punycode,
+    after `xn--`, is the part's xn-- form."""
+    import stringprep
+    from unicodedata import ucd_3_2_0
+    mapped = "".join(stringprep.map_table_b2(ch) for ch in part if not stringprep.in_table_b1(ch))
+    return ucd_3_2_0.normalize("NFKC", mapped)
 
 
 def _nameprep_bidi_refused(part: str) -> bool:
@@ -392,9 +408,7 @@ def _nameprep_bidi_refused(part: str) -> bool:
     prohibited character (that refusal comes first and is not the bidi
     one), then RFC 3454 section 6's two tests over tables D.1 and D.2."""
     import stringprep
-    from unicodedata import ucd_3_2_0
-    mapped = "".join(stringprep.map_table_b2(ch) for ch in part if not stringprep.in_table_b1(ch))
-    label = ucd_3_2_0.normalize("NFKC", mapped)
+    label = _nameprep_label(part)
     prohibited = (stringprep.in_table_c12, stringprep.in_table_c22, stringprep.in_table_c3, stringprep.in_table_c4,
                   stringprep.in_table_c5, stringprep.in_table_c6, stringprep.in_table_c7, stringprep.in_table_c8,
                   stringprep.in_table_c9)

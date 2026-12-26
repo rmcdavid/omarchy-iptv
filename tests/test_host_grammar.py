@@ -81,7 +81,7 @@ class TablesTest(unittest.TestCase):
                           len(TABLES["b1"])), (19, 26, 301, 27))
         kinds = {c.get("why") for c in FIXTURE["vectors"] if not c["ok"]}
         self.assertTrue({"fold_host", "fold_userinfo", "bracket", "literal", "host", "port_text", "port_range",
-                         "case_fold", "literal_dot", "letter", "alike", "idna", "idna_bidi"} <= kinds)
+                         "case_fold", "literal_dot", "letter", "alike", "idna", "idna_bidi", "idna_bidi_long"} <= kinds)
         # D-SINK-136 (2026-12-19): six stream rows more (the class's).
         # [2026-12-20, D-SINK-142: and one more, a letter drawn as `/`.]
         self.assertEqual((len(TABLES["caseFoldRanges"]), len(expand(TABLES["caseFoldRanges"])), len(FIXTURE["streams"])),
@@ -887,8 +887,9 @@ def stringprep_ranges(member):
 
 
 # D-SRC-99's two reasons since J840 (2026-12-25): the codec's bidi check,
-# and the rest of what the codec refuses.
-IDNA_WHYS = ("idna", "idna_bidi")
+# and the rest of what the codec refuses. [2026-12-26, D-SRC-104: and the
+# bidi check on a part whose xn-- form is over 63 characters.]
+IDNA_WHYS = ("idna", "idna_bidi", "idna_bidi_long")
 
 
 IDNA_NODE_SCRIPT = (
@@ -982,26 +983,59 @@ class IdnaMirrorTest(unittest.TestCase):
             except UnicodeError as error:
                 codec = "idna_bidi" if str(error.reason).startswith("Violation of BIDI requirement") else "idna"
             seen[why] += 1
-            if codec != why:
+            if codec != ("idna_bidi" if why == "idna_bidi_long" else why):
                 wrong.append((ascii(host[:40]), why, codec))
         self.assertEqual((len(wrong), wrong[:6]), (0, []))
         self.assertTrue(all(seen[why] > 0 for why in IDNA_WHYS), dict(seen))
+
+    def test_dsrc104_the_xn_remedy_is_told_exactly_where_the_xn_form_validates(self):
+        """D-SRC-104 (2026-12-26; the lead's calls J920 and J940 under the
+        owner's standing authority of 2026-11-09): of the corpus's bidi
+        refusals, `idna_bidi`, whose sentence says to type the part in its
+        xn-- form, is exactly those whose first refused part, so typed,
+        is accepted by the validator, and `idna_bidi_long` exactly those
+        where it is refused in turn. The xn-- form is the codec's own
+        nameprep and Python's punycode codec here, not the helper's
+        reading. Red on the helper mutated to tell the remedy always,
+        never, or one character late."""
+        from unicodedata import ucd_3_2_0
+        wrong, seen = [], collections.Counter()
+        for host in self.hosts:
+            why = helper.read_authority(host + "/x")["why"]
+            if why not in ("idna_bidi", "idna_bidi_long"):
+                continue
+            parts = helper.lower_host(host).split(".")
+            part = next(p for p in parts if helper.host_idna_refusal(p))
+            mapped = "".join(stringprep.map_table_b2(ch) for ch in part if not stringprep.in_table_b1(ch))
+            typed = "xn--" + ucd_3_2_0.normalize("NFKC", mapped).encode("punycode").decode("ascii")
+            told = helper.validate_source_url("http://" + typed + ".test/x")
+            seen[why] += 1
+            if told["ok"] != (why == "idna_bidi"):
+                wrong.append((ascii(host[:40]), why, len(typed), told["ok"]))
+        self.assertEqual((len(wrong), wrong[:6]), (0, []))
+        self.assertTrue(seen["idna_bidi"] > 100 and seen["idna_bidi_long"] > 100, dict(seen))
 
     def test_j840_each_reason_says_its_own_sentence_naming_no_host(self):
         """J840: `idna` says the empty, too long and xn-- parts and no
         remedy; `idna_bidi` says the bidi rule and that the part's xn--
         form works, pinned by the literal in both mirrors (the node suite
-        holds the model's), over every fixture row of each reason."""
+        holds the model's), over every fixture row of each reason.
+        [2026-12-26, D-SRC-104: "a left-to-right character", and
+        `idna_bidi_long` says the rule and that the xn-- form is too long,
+        with no remedy; four rows more, one moved.]"""
         sentences = {"idna": ("URL host has a part that is empty, longer than 63 characters (an international part "
                               "counted in its xn-- form) or not ASCII and starting with xn--"),
                      "idna_bidi": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start "
-                                   "and end with such a letter or that holds a left-to-right letter; type that part in "
-                                   "its xn-- form")}
+                                   "and end with such a letter or that holds a left-to-right character; type that part "
+                                   "in its xn-- form"),
+                     "idna_bidi_long": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not "
+                                        "start and end with such a letter or that holds a left-to-right character, "
+                                        "and whose xn-- form is longer than 63 characters")}
         rows = [c for c in FIXTURE["vectors"] if c.get("why") in IDNA_WHYS]
         got = [(ascii(c["input"][:50]), helper.validate_source_url(c["input"])["message"]) for c in rows]
         want = [(ascii(c["input"][:50]), sentences[c["why"]]) for c in rows]
         self.assertEqual(got, want)
-        self.assertEqual(collections.Counter(c["why"] for c in rows), collections.Counter({"idna": 9, "idna_bidi": 11}))
+        self.assertEqual(collections.Counter(c["why"] for c in rows), collections.Counter({"idna": 9, "idna_bidi": 13, "idna_bidi_long": 2}))
 
 
 class DifferentialTest(unittest.TestCase):

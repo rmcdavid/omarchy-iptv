@@ -11348,18 +11348,27 @@ checkCall("D-SINK-142 (J245): an alike refusal says its own sentence, then the e
 // are red on 3de17811 (11 of 29 rows per mirror, each a bidi row that read
 // `idna`); this check is red on the model mutated to send every refusal to
 // either reason.
-checkCall("D-SRC-99 (J840): an idna refusal and an idna_bidi refusal each say their own sentence, the second with the xn-- remedy, and neither names a host", () => {
-  const rows = GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi")
-  const counts = { idna: 0, idna_bidi: 0 }
+// [2026-12-26, D-SRC-104 (the lead's calls J920 and J940 under the owner's
+// standing authority of 2026-11-09): the bidi sentence says "a left-to-right
+// character", and a bidi refusal whose part is over 63 characters in its
+// xn-- form is `idna_bidi_long`, which says so and names no remedy. The
+// fixture's boundary pair (xn-- forms of 63 and 64 characters) is red on the
+// model mutated to tell the remedy always, never or one character late.]
+const IDNA_ROW = c => c.why === "idna" || c.why === "idna_bidi" || c.why === "idna_bidi_long"
+const IDNA_BIDI_RULE = "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right character"
+checkCall("D-SRC-99 (J840), D-SRC-104: an idna refusal and a bidi refusal each say their own sentence, the bidi one with the xn-- remedy only where that form is short enough, and none names a host", () => {
+  const rows = GRAMMAR.vectors.filter(IDNA_ROW)
+  const counts = { idna: 0, idna_bidi: 0, idna_bidi_long: 0 }
   rows.forEach(c => { counts[c.why] += 1 })
   return [counts, rows.map(c => [c.input.slice(0, 50), Model.validateSourceUrl(c.input).message]),
     Model.validateSourceUrl("http://" + String.fromCodePoint(0x5d0) + "1.test/x", { kind: "epg" }).message,
     rows.map(c => [c.input.slice(0, 50), Model.hostIdnaRefused(Model.lowerHost(c.input.split("/")[2])), Model.hostIdnaRefusal(Model.lowerHost(c.input.split("/")[2]))])]
-}, [{ idna: 9, idna_bidi: 11 }, GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi").map(c => [c.input.slice(0, 50), c.why === "idna"
+}, [{ idna: 9, idna_bidi: 13, idna_bidi_long: 2 }, GRAMMAR.vectors.filter(IDNA_ROW).map(c => [c.input.slice(0, 50), c.why === "idna"
   ? "The host has a part that is empty, longer than 63 characters (an international part counted in its xn-- form) or not ASCII and starting with xn--"
-  : "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form"]),
-  "EPG: the host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form",
-  GRAMMAR.vectors.filter(c => c.why === "idna" || c.why === "idna_bidi").map(c => [c.input.slice(0, 50), true, c.why])])
+  : c.why === "idna_bidi" ? IDNA_BIDI_RULE + SEP + "type that part in its xn-- form"
+    : IDNA_BIDI_RULE + ", and whose xn-- form is longer than 63 characters"]),
+  "EPG: the host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right character" + SEP + "type that part in its xn-- form",
+  GRAMMAR.vectors.filter(IDNA_ROW).map(c => [c.input.slice(0, 50), true, c.why])])
 // J259 (2026-12-20, the settle of the look-alike round's review; the lead's
 // call under the owner's standing authority of 2026-11-09): the alike rule is
 // asked of the host as lowerHost stores it too, so a host whose lowered form

@@ -56118,3 +56118,38 @@ through two queued keys is INFERRED). Not measured: which environment a
 kept start uses, and when a fork failure is reported (inside the
 assignment or a turn later); the spike's README names both. No python
 suite but the modules listed in the round's report.
+
+## D-SRC-104 (2026-12-26): the bidi refusal's sentence, and its remedy only where it works
+
+The nightly run; branch `nightly-dsrc104` off dev 96752471; the lead's
+call J940 under the owner's standing authority of 2026-11-09.
+
+**What changed.** `idna_bidi`'s sentence says "a left-to-right character"
+in both mirrors. `host_idna_refusal` (helper) and `idnaLabelRefusal`
+(model) answer `idna_bidi_long` for a bidi refusal whose part, after
+nameprep's mapping, is longer than 63 characters as `xn--` and its
+Punycode; its sentence ends "and whose xn-- form is longer than 63
+characters" and names no remedy. No verdict moves: the reason word is
+chosen after the refusal.
+
+**OBSERVED, python (`tests.test_host_grammar`, 71 tests OK, 223.6 s).**
+The new test reads every bidi refusal of the mirror corpus (20,000 seeded
+labels and one host per table letter), writes the first refused part's
+xn-- form with Python's own `stringprep`, Unicode 3.2 NFKC and `punycode`
+codec, and hands it to `validate_source_url`: accepted for every
+`idna_bidi`, refused for every `idna_bidi_long`, more than 100 of each.
+The mirror test holds the model to the same reason word host for host.
+
+**Mutants of the helper** (`IdnaMirrorTest`, 6 tests): the remedy told
+always (`< 10**9`), 4 failures; never (`< 0`), 4 failures; one character
+late (`< 65`), 3 failures (the fixture's 64-character row, the new test,
+the mirror test). **Mutant of the model** (`< 65`): the node suite's
+sentence check and the shared fixture's check red (2 failures of 4,769
+checks).
+
+**OBSERVED, node:** 4,769 checks, 0 failures on the fix (the check count
+does not move: the changed check is one check).
+
+**Not run.** No browser and no resolver: what a browser shows for such a
+name stays unobserved, which is why the README no longer says it. The qml
+spec and the full python suite ran only in the gate.

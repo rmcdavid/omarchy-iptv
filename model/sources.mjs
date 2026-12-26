@@ -390,7 +390,14 @@ function sourceErrorMessage(code, opts) {
     // refuses; hostIdnaRefusal chooses. `idna` keeps the empty, too long and
     // xn-- parts; `idna_bidi`, the codec's bidi check, says what works.]
     url_idna: "The host has a part that is empty, longer than 63 characters (an international part counted in its xn-- form) or not ASCII and starting with xn--",
-    url_idna_bidi: "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right letter" + SEP + "type that part in its xn-- form",
+    // [2026-12-26, D-SRC-104 (the lead's calls J920 and J940 under the
+    // owner's standing authority of 2026-11-09): "a left-to-right
+    // character", since a digit or a spacing mark of a left-to-right script
+    // trips the check as a letter does; and `idna_bidi_long` for a part
+    // whose xn-- form is itself over 63 characters, which no spelling
+    // fetches, so it names no remedy.]
+    url_idna_bidi: "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right character" + SEP + "type that part in its xn-- form",
+    url_idna_bidi_long: "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right character, and whose xn-- form is longer than 63 characters",
     user_control: innerCharSentence("username", false),
     pass_control: innerCharSentence("password", false),
     relative_path: "Use an absolute path (starts with /, not ~)",
@@ -931,7 +938,7 @@ var DELIMITER_FOLDS = [0x2047, 0x2048, 0x2049, 0x2100, 0x2101, 0x2105, 0x2106, 0
 // the character cannot be part of a host name.
 // D-SINK-129 (2026-12-12): `literal_dot`, an IPv4 literal followed by a dot.
 var AUTHORITY_MESSAGE_CODES = { fold_host: "url_fold_host", fold_userinfo: "url_fold_userinfo", bracket: "url_bracket",
-  case_fold: "url_fold_host", literal_dot: "url_literal_dot", idna: "url_idna", idna_bidi: "url_idna_bidi" }
+  case_fold: "url_fold_host", literal_dot: "url_literal_dot", idna: "url_idna", idna_bidi: "url_idna_bidi", idna_bidi_long: "url_idna_bidi_long" }
 
 // One index walk over the code units, a surrogate pair read as the one code
 // point it is (a lone surrogate is none of the rule's), so linear (D-PERF-3).
@@ -1871,14 +1878,19 @@ function punycodeLength(codes) {
 // first, as nameprep checks it before ToASCII's length and xn-- steps),
 // "idna" for the rest. [2026-12-25, J840: split from idnaLabelWritable,
 // which answers the same set.]
+// [2026-12-26, D-SRC-104 (the lead's call J940 under the owner's standing
+// authority of 2026-11-09): "idna_bidi_long" where the label's xn-- form is
+// longer than 63 characters, so that `idna_bidi`'s remedy would be refused
+// in turn, as the helper's host_idna_refusal answers.]
 function idnaLabelRefusal(label) {
   var prepped = label.normalize("NFKC")
   var codes = idnaCodes(prepped)
   var randal = false
   for (var i = 0; i < codes.length; i++) if (inIdnaRanges(IDNA_RANDAL_RANGES, codes[i])) randal = true
   if (randal) {
-    for (var j = 0; j < codes.length; j++) if (inIdnaRanges(IDNA_LCAT_RANGES, codes[j])) return "idna_bidi"
-    if (!inIdnaRanges(IDNA_RANDAL_RANGES, codes[0]) || !inIdnaRanges(IDNA_RANDAL_RANGES, codes[codes.length - 1])) return "idna_bidi"
+    var bidi = !inIdnaRanges(IDNA_RANDAL_RANGES, codes[0]) || !inIdnaRanges(IDNA_RANDAL_RANGES, codes[codes.length - 1])
+    for (var j = 0; j < codes.length && !bidi; j++) if (inIdnaRanges(IDNA_LCAT_RANGES, codes[j])) bidi = true
+    if (bidi) return 4 + punycodeLength(codes) < 64 ? "idna_bidi" : "idna_bidi_long"
   }
   if (!NON_ASCII_RE.test(prepped)) return prepped.length > 0 && prepped.length < 64 ? "" : "idna"
   if (prepped.substring(0, 4).toLowerCase() === "xn--") return "idna"
@@ -1891,7 +1903,7 @@ function idnaLabelWritable(label) {
 }
 
 // Why the helper's idna codec refuses `host` (a host name, lowered, no
-// port; "" is written as ""): "", "idna" or "idna_bidi", as the helper's
+// port; "" is written as ""): "", "idna", "idna_bidi" or "idna_bidi_long", as the helper's
 // host_idna_refusal answers; the codec stops at the first label it cannot
 // write, and so does this. [2026-12-25, J840 (the lead's call under the
 // owner's standing authority of 2026-11-09).]
@@ -1935,7 +1947,7 @@ function hostIdnaRefused(host) {
 // its leading zeros ("" for none), `tail` from the first `/`, `?` or `#`
 // on; `why` one of "char", "fold_host", "fold_userinfo", "bracket",
 // "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host",
-// "letter", "alike", "idna", "idna_bidi", "empty", "port_text", "port_range" when not ok ("letter"
+// "letter", "alike", "idna", "idna_bidi", "idna_bidi_long", "empty", "port_text", "port_range" when not ok ("letter"
 // since D-SINK-136: a host name past ASCII holding a code point that is no
 // letter, mark or digit of HOST_LETTER_RANGES; J229 (1); "alike" since
 // D-SINK-142: one holding a letter hostHoldsDelimiterAlike refuses, J243).

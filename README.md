@@ -1222,10 +1222,11 @@ carry channel ids — most do — are not affected at all.
   `xn--` form) or an international part that itself starts with `xn--` is
   refused when it is typed, because no fetch of it could succeed. So is one
   with a part in Hebrew, Arabic, Syriac or Thaana letters that does not
-  start and end with such a letter or that holds a left-to-right letter (a
-  word followed by a digit, or ending in a vowel mark), which is fetched
-  when that part is typed in its `xn--` form, as a browser shows it; one of
-  either kind saved by an earlier version is kept in Sources for repair.
+  start and end with such a letter or that holds a left-to-right character
+  (a word followed by a digit, or ending in a vowel mark), which is fetched
+  when that part is typed in its `xn--` form, unless that form is itself
+  longer than 63 characters; one of either kind saved by an earlier version
+  is kept in Sources for repair.
   A user
   name or password that holds `[` or `]` is
   written `%5B` and `%5D`, and one holding a character that reads as `/`,

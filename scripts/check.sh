@@ -2426,7 +2426,11 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4769}
 # failures of 22 each) (docs/QA-RESULTS.md, "The pre-cut review of the
 # unreleased range (2026-12-25)"). The loader counts 3,730; the gate's
 # count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3730}
+# 3730 -> 3731 on 2026-12-26 (D-SRC-104, the nightly; the lead's call J940):
+# test_host_grammar 1 more, the xn-- remedy told exactly where the typed
+# xn-- form validates; red on the helper mutated to tell it always, never
+# or one character late (docs/QA-RESULTS.md, "D-SRC-104 (2026-12-26)").
+PY_TESTS_MIN=${PY_TESTS_MIN:-3731}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

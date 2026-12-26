@@ -5542,8 +5542,36 @@
    "input": "http://a\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0.test/get.php",
    "ok": false,
    "code": "invalid",
+   "why": "idna_bidi_long",
+   "note": "D-SRC-99, J840 (2026-12-25): Hebrew letters after a Latin one, 71 long: the codec's bidi check comes before its length check; refused by the codec's bidi check (`idna_bidi`) [2026-12-26, D-SRC-104: `idna_bidi_long`, its xn-- form being 78 characters, so the sentence names no remedy]"
+  },
+  {
+   "input": "http://a\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0.test/get.php",
+   "ok": false,
+   "code": "invalid",
    "why": "idna_bidi",
-   "note": "D-SRC-99, J840 (2026-12-25): Hebrew letters after a Latin one, 71 long: the codec's bidi check comes before its length check; refused by the codec's bidi check (`idna_bidi`)"
+   "note": "D-SRC-104 (2026-12-26; J940): Hebrew letters after a Latin one whose xn-- form is 63 characters, the longest that is fetched: the remedy is told"
+  },
+  {
+   "input": "http://a\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0\u05d0.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi_long",
+   "note": "D-SRC-104 (2026-12-26; J940): one letter more, an xn-- form of 64 characters, which is refused in turn: no remedy is told"
+  },
+  {
+   "input": "http://\u05d0\u0967\u05d0.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-104 (2026-12-26; J920): a Devanagari digit between Hebrew letters: a left-to-right character that is no letter; refused by the codec's bidi check"
+  },
+  {
+   "input": "http://\u05d0-\u093e\u0628.test/get.php",
+   "ok": false,
+   "code": "invalid",
+   "why": "idna_bidi",
+   "note": "D-SRC-104 (2026-12-26; J920): a Devanagari spacing mark in a part that starts and ends with right-to-left letters: a left-to-right character that is no letter; refused by the codec's bidi check"
   },
   {
    "input": "http://\u05d0\u05d1..test/get.php",

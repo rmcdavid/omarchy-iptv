@@ -1137,10 +1137,19 @@ AUTHORITY_REFUSALS = {
     # of 2026-11-09): split in two, each sentence true of what it refuses;
     # host_idna_refusal chooses. `idna` keeps the empty, too long and xn--
     # parts; `idna_bidi` is the codec's bidi check, and says what works.]
+    # [2026-12-26, D-SRC-104 (the lead's calls J920 and J940 under the
+    # owner's standing authority of 2026-11-09): "a left-to-right
+    # character", since a digit or a spacing mark of a left-to-right script
+    # trips the check as a letter does; and `idna_bidi_long` for a part
+    # whose xn-- form is itself over 63 characters, which no spelling
+    # fetches, so it names no remedy.]
     "idna": ("URL host has a part that is empty, longer than 63 characters (an international part counted in its "
              "xn-- form) or not ASCII and starting with xn--"),
     "idna_bidi": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with "
-                  "such a letter or that holds a left-to-right letter; type that part in its xn-- form"),
+                  "such a letter or that holds a left-to-right character; type that part in its xn-- form"),
+    "idna_bidi_long": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end "
+                       "with such a letter or that holds a left-to-right character, and whose xn-- form is longer "
+                       "than 63 characters"),
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
@@ -1265,6 +1274,8 @@ def read_authority(body: str) -> dict[str, Any]:
         # codec (hostIdnaRefused). [2026-12-25, J840: the reason is
         # host_idna_refusal's, `idna_bidi` for the bidi rule, `idna` for the
         # rest; the set refused is host_a_label's, unchanged.]
+        # [2026-12-26, D-SRC-104: and `idna_bidi_long` for a bidi refusal
+        # whose part is over 63 characters in its xn-- form.]
         idna = host_idna_refusal(lower_host(host)) if host else ""
         if idna:
             return refused(idna)

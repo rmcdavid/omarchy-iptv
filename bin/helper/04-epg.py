@@ -559,7 +559,9 @@ def source_key(url: str) -> str:
     of the address it stripped to and was answered from it. A stored
     address the fetch does not rewrite is its own validated target, so
     its window keeps its key. One the fetch normalises (capitals in its
-    scheme or host, a default port, `file://`, `~/`, a host with no path)
+    scheme or host, a default port, a port's leading zeros, a fragment,
+    `file://`, `~/`, a host with no path; the last two added to this list
+    by J921, 2026-12-26)
     takes a new key once: its window is fetched again, once, over the old
     file (J845, 2026-12-25; the sentence here said every stored address
     keeps its key).
