@@ -437,8 +437,10 @@ class MemoryLimitTest(unittest.TestCase):
         # own, and that process's memory high-water mark is read when the
         # second line is asked for and when the parse returns. No limit is
         # set and nothing is refused: the second line may raise the mark by
-        # at most 36 MiB. Measured 5 to 6 MiB here and 69 to 77 on
-        # d241578f (ten runs of each, 2026-12-26), so the bound is 30 MiB
+        # at most 36 MiB. Measured 3.6 to 6.0 MiB here and 69 to 77 on
+        # d241578f (2026-12-26: six runs here and seven there in the
+        # settle's kept outputs, three more of each by its verifier, whose
+        # three here read 3.6), so the bound is at least 30 MiB
         # from each, over twice the 12 MiB the allocator moved the edge
         # line's own boundary between runs (F-GATE-23). Either release
         # alone bounds this mark -- the answer let go before the next fold

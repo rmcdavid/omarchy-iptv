@@ -2487,7 +2487,18 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4774}
 # and test_m3u_bounds 30 -> 31 (two lines at the budget's edge hold one
 # fold). Eight one-decision mutants, each red. The loader counts 3,758
 # on the branch's tip; the gate's count is in its run.
-PY_TESTS_MIN=${PY_TESTS_MIN:-3758}
+# The settle of the wide review of the 0.23.0 release tree (2026-12-26,
+# the rel0230 branch; the lead's calls J945, J947, J948 and J950):
+# test_destinations 63 -> 69 (HintedLocalFileTest: a local file named by
+# an address the playlist chose is refused, D-SINK-183), test_relay_player
+# 60 -> 63 (the player and its relay start without the TLS key log names,
+# D-SINK-185), test_local_refusals 13 -> 15 (the player's lock is not
+# opened through a link, D-PLY-112) and test_attr_grammar 60 -> 64
+# (GluedEscapedValueTest: a quoted escaped address glued to the next
+# attribute, D-SINK-186; green by design, red on three mutants). The
+# loader counts 3,773 on the branch's tip; the gate's count is in its
+# run. No node check was added: NODE_CHECKS_MIN stays 4774.
+PY_TESTS_MIN=${PY_TESTS_MIN:-3773}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.

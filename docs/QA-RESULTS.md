@@ -56902,3 +56902,311 @@ heavy lock at nice 10:
     ord_run.sh S 10000 50000
     guards.sh <the worktree>
     modules.sh <the worktree> <output prefix> <module ...>
+
+## The wide review of the 0.23.0 release tree, settled (2026-12-26)
+
+The wide review read d241578f, the tree about to be released as 0.23.0,
+against 0.22.1 (`main` bd048cd9) through five lenses, each with a
+verifier that wrote its own drivers (W/sweep0230/review/ and
+W/sweep0230/verify/, one file a lens in each; drivers and whole outputs
+under W/sweep0230/tools/). No P1 and no P2. The lead's calls on it are
+J944 to J954 (W/cutleft/calls.md, and the decisions log's row of this
+date), each "the lead's call under the owner's standing authority of
+2026-11-09". This part is the record of the review and of the lane that
+built those calls on `rel0230` (its report: W/rel0230/settle2-report.md;
+its drivers and whole outputs: W/rel0230/out2/). Nothing here ran a
+player, a shell, a window or the network; every review and verifier ran
+in `git archive` copies with a decoy HOME, and the crash journal read 7
+before and after each.
+
+### The five lenses and what each covered
+
+**Net** (where the shipped tree connects, and who chose the address). It
+listed twelve kinds of connection: the playlist fetch, the guide fetch
+from an address the user set and from one the playlist names, the source
+check, the logo fetch, the player's http, https and rtmps through the
+relay, the player's rtmp, rtsp, srt, udp and rtp, the relay's hand-on to
+the user's own proxy, the fetches' own proxy handler, Qt's image loader
+(local files of names the helper announced only), the host's toast body
+(nothing fetched) and a multicast join. Run by call: `host_class` over 43
+address literals (every special range; the same on 0.22.1), the logo
+host readers over 19 addresses, the relay's reading of 19 request heads
+(the same on 0.22.1), the toast bodies. Read: the redirect's credential
+drop, the relay's keep-alive rule, which hop makes a playlist local, the
+Xtream composition, and the range's diff in its files. Its verifier ran
+test_destinations (63), test_relay (78) and test_local_refusals (13) on
+its copy, all OK, and drove the relay through a proxy chain of its own.
+
+**Disk** (what is written, with which mode, and what a process shows).
+It listed 16 create or replace sites in the helper, one QML writer, one
+`mkdir` and the sockets. Run: the state file through 10 scenarios under
+two umasks (26 helper runs each); the cache and its side files through
+12 scenarios under two umasks; the host settings' shield; the runtime
+folder; a running fetch's `/proc` environment and memory against a
+reader of the same account (refused) and its command line (no address,
+key or folder); usage errors over 9 command lines holding a credential
+(none echoed by 8; the ninth is a value the user types as a favorite's
+id, stored as typed, the user's own); the journal's and the
+notifications' stated residuals, not filed again. Its verifier read the
+media libraries for other environment names that write files (none),
+every mpv option that writes a file against the option fixture (each
+pinned or reserved where it would carry an address or the stream),
+leftover temporaries and the helper's own dumps: no further finding.
+
+**Decode** (what a provider's bytes cost to read). It listed 26 decode
+surfaces, each with its bound and whether the bound limits what goes in
+or only what is kept. Run: the attribute reader and the line budget over
+27 named shapes at two sizes, 450 random shapes at two sizes (none grew
+by more than 12 times for 8 times the size) and 4,000,000-character
+values under 7 keys in 4 bodies and 2 forms, all linear, no way round
+the budget found; ten lines at the budget's edge (no growth from line to
+line); the logo gate per picture type (6.5 to 33 ms, both trees alike);
+the helper regex guard (97 calls, 96 patterns, 0 open); and the guide
+reader's time for the notes. Its verifier ran every shape again through
+the shipping verbs at the 512 MiB limit, on both trees, one case a
+process.
+
+**Sinks** (what is printed, drawn or put on a bus). A corpus of 932
+address texts with a synthetic user name, password and host (14 slash
+spellings by 8 colon spellings by 7 at spellings in three shapes, 9
+schemes, 16 host shapes a validator refuses, and edge cases), through
+the model's display readers and the helper's mirrors: no validator
+sentence of either kind names the user, the password or the host (0 of
+932 in each mirror); the accessible value of an address field carries
+neither (0 of 932); the free-text readers print a credential piece for 9
+texts, all on the board (3 of D-SINK-34's space inside the authority, 4
+hosts written in xn-- form that spell the letters, D-SINK-144, and 2
+local paths), where 0.22.1's model printed 354 more. Also: 2,639 logo
+texts through the survey and the consent's lines (the busiest host named
+3 times, each a host name by design); 15,544 texts with a control
+character put beside or inside each delimiter (what prints reduces to
+D-SINK-150's accepted escape inside an escape on a one-slash mark, where
+the review notes that the piece printed there is the password); 140
+one-channel playlists through the parse-time cutters (no password
+printed whole); 150 runs of `state source add` and `update` over refused
+texts and `state show` over 5 state files holding 150 refused texts (no
+credential in a reply). Its verifier drove 128 logo spellings and
+400,000 random logo texts, and read the range's new console lines,
+sentences and the survey's host key.
+
+**Upgrade** (what a 0.22.1 user keeps). Playlist entries read by both
+builds and compared: 120,000 ordinary ones in 6 files, a 50,000-entry
+list at the cap, 288 of the long shapes, 8 glued variants, 20 host-rule
+entries and 3 lists skipped whole; 114,742 distinct channel ids through
+both state readers (5 deleted by the new build only, all stated); one
+realistic state of 23 sources and 81 favourites through both models and
+both helpers, 7 states with repeated addresses, 6 crafted states, 16
+damaged state files and 16 damaged cache files (both builds alike), 3
+save scenarios of the helper slots in the service harness, 22 hosts
+through the right-to-left rule and its sentences, and one return to
+0.22.1. Its verifier ran the glued shapes and the lists skipped whole
+again, and showed that a guide cache 0.22.1 wrote is judged by this
+tree's withholding rules when it is shown.
+
+### What was found, the verifier's verdict, and the lead's call
+
+| review id | what | verifier | the lead's call | board |
+|---|---|---|---|---|
+| PH-NET-1 (P4) | the helper's guide fetch read a local file named by an address the playlist chose; only the shell refused it | CONFIRMED, P4; no shipped shell hands one over | J945: fixed before the cut | D-SINK-183, fixed |
+| PH-NET-2 (P4) | through the user's own proxy the relay forwards the provider's spelling of the target and its Host header | CONFIRMED (the bytes observed, the harm inferred), P4 | J946: open, a round of its own after the release | D-SINK-184, open |
+| PH-DISK-1 (P4) | the player inherited SSLKEYLOGFILE and its TLS library wrote the stream's TLS secrets to that file | CONFIRMED, P4 (ffprobe on the same libraries, in a namespace with no network, wrote a 938-byte key log of five secrets) | J947: fixed before the cut, the cost stated | D-SINK-185, fixed |
+| PH-DISK-2 (nit or P4) | the player's lock file was opened through a link, and the link's target rewritten and made private | CONFIRMED, a nit | J948: fixed before the cut | D-PLY-112, fixed |
+| PH-DECODE-1 (P4) | option lines pile up while a channel's lines are read | CONFIRMED, and the refusal the review inferred OBSERVED; raised to P3 | J951: open, P3 | D-PERF-25, open |
+| PH-DECODE-2 (P3) | nested or child elements under one open guide element are kept until it closes | CONFIRMED, worse than stated (12.6 MB, a 24,677-byte gzip) | J951: open, P3 | D-EPG-21, open |
+| PH-DECODE-3 (P3) | guide ids, a programme's channel, display names and episode numbers are folded before they are cut | CONFIRMED, P3 | J951: open, P3 | D-EPG-23, open |
+| PH-DECODE-4 (P4) | the logo consent's count takes about 12 s of its 30 s on the largest list | CONFIRMED, P4; the review's fix only halves it | J951: open, P4 | D-LOGO-36, open |
+| PH-DECODE-5 (P3) | a `#KODIPROP` `stream_headers` value is split whole before any cap | CONFIRMED, worse than stated (16.8 MB, a 16,492-byte gzip) | J951: open, P3 | D-PERF-24, open |
+| PH-DECODE-6 (nit) | the notes' performance sentences against 0.22.1 | CONFIRMED | J953: the notes take the measured numbers | (the notes) |
+| PV-DECODE-1 (new, P3) | many attributes on one guide element, about 40 MiB a MiB | the verifier's own | J951: open, P3 | D-EPG-22, open |
+| PV-DECODE-2 (new, P3) | an `#EXTINF` line keeps any number of attributes; corrects D-PERF-22's "half the cap loads" | the verifier's own | J951: open, P3 | D-PERF-26, open |
+| PH-SINKS-1 (P4) | the logos reply's `schemes` keys print the text before a logo's first `:` | REFUTED as a sink a provider reaches | J952: nothing changes | none |
+| PH-UPGRADE-1 (P3) | a quoted value holding an escaped address, glued to the next attribute, takes that attribute | CONFIRMED, P3; the review's "the id does not change" is wrong for a glued `tvg-id` | J950: accepted and stated | D-SINK-186, accepted |
+| PV-UPGRADE-1 (new, P3) | the same shape takes a first line's guide address and a following `tvg-id` | the verifier's own | J950, the same row | D-SINK-186 |
+| PH-UPGRADE-2 (nit) | the notes said a repair source's cache is cleared under one rule only, and nowhere that its label stops showing | CONFIRMED in part: the cache half true; the label half refuted, the README says it | J953: said for every source kept for repair once shown by call | (the notes) |
+| PH-UPGRADE-3 (P3) | a playlist whose every entry a rule skips says only that it has no channels and keeps the older list | CONFIRMED, P3 | J949: open, the shell's and the helper's fix together after the release; the notes say it | D-M3U-7, open |
+
+The first settle's verifier (W/rel0230/settle-report.verify.md) found no
+claim of that settle false and left three notes, taken by J944 on
+D-PERF-20's row: VF-1, a stated cost (a bare or glued escaped group
+value is folded again by the group cutters: 0.734 s against 0.564 for
+10,000 such channels, nothing on ordinary lines); VF-2, a record fix
+(the second edge line raises the memory high-water mark by 3.6 to 6.0
+MiB on the fixed tree, not 5 to 6, and the comment in
+tests/test_m3u_bounds.py now says the runs the kept outputs hold); VF-3,
+a test gap (the run memo's stored second position is held by no test;
+no answer moved on six lines built for it).
+
+The decode rows' smallest measured sizes, all through the shipping verb
+at its 512 MiB limit, all ending as the bounded `too_large` with the
+older list or guide kept, and all the same on 0.22.1 where it was run:
+
+| id | shape | refused at | loads at | gzipped |
+|---|---|---|---|---|
+| D-EPG-21 | elements nested inside one programme | 12.6 MB | 4.2 MB (230 MiB) | 24,677 bytes |
+| D-EPG-21 | empty children under one programme | 25.2 MB | 12.6 MB (324 MiB) | not run |
+| D-EPG-22 | short attributes on one start tag | 25.2 MB | 12.6 MB (513 MiB) | 6,025,467 bytes |
+| D-EPG-23 | one id, channel, display name or episode number | 25.2 MB | 16.8 MB (426 MiB) | 24,704 bytes |
+| D-PERF-24 | one `stream_headers` value | 16.8 MB | 12.6 MB (455 MiB) | 16,492 bytes |
+| D-PERF-25 | `#EXTVLCOPT` lines, distinct keys, a one-character value | 66.1 MB | 41.9 MB (406 MiB) | 8.65 MB |
+| D-PERF-26 | short attributes on one `#EXTINF` line | 33.6 MB (0.22.1: 41.9 MB, 33.6 not run) | 25.2 MB (384 MiB) | not run |
+
+The sizes are brackets, not bisected. The notes' numbers (J953): the
+guide's worst shape at 4 MiB takes 10.60 s in process (10.57 to 10.75)
+against 5.07 s on 0.22.1 (5.06 to 5.10), three runs each, and 11.17 and
+11.26 s against 5.40 and 5.55 through the verb; about 170 s at the 64
+MiB limit is that number scaled, not run. An ordinary 4 MiB playlist of
+50,000 channels through the verb is 6% slower in the verifier's three
+runs and 8% in the review's; ordinary guides are no slower (0.25 s
+against 0.47, and 0.60 against 0.74).
+
+### PH-SINKS-1, refuted
+
+The code path is real: `logo_survey` keys its `schemes` count by the
+text before a logo's first `:`, and a channel list written by hand that
+holds the logo `qqqqqq:zzzzzz@cdn.test/a.png` gives the reply
+`"schemes": {"qqqqqq": 1}` on both trees. No provider can put such a
+logo there. The one writer of a channel's `logo` is `make_channel`, and
+on every release from v0.1.0 it keeps a logo only when the address's
+scheme reads as http or https (READ by `git show` of each tag's helper);
+the head `logo_scheme` answers is a letter then scheme characters, which
+urlsplit reads as the same scheme, so a stored logo's key is `http`,
+`https` or empty. OBSERVED by the verifier: 64 logo spellings, quoted
+and bare (128 lines), through the shipping `playlist` verb and then
+`logos`, on this tree and on 0.22.1: 18 logos stored, the reply
+`{"http": 12, "https": 6}`, no key naming the user; and 400,000 random
+logo texts over an alphabet of scheme letters, delimiters and controls:
+2,057 kept, none with another key. No shell code reads the field. What
+is left is a user who edits their own cache and sees their own text in
+their own terminal (J952).
+
+### Going back to 0.22.1 (the upgrade lens, OBSERVED)
+
+After this tree's own helper had written the state file, 0.22.1's model
+and helper read it: all 23 sources are usable again (the ten kept for
+repair are addresses 0.22.1 accepts), every address, guide address and
+label byte for byte; the favourites keep the one added under the new
+build and lack the two it deleted (D-SINK-151: a return does not bring
+them back); the last-played record and the session are empty. The
+caches: 0.22.1 reads the new caches' rule number as current, so a
+returning user's lists are not fetched again and the entries the new
+rules skipped stay missing until 0.22.1's own refresh interval passes;
+the cache folders of the ten sources kept for repair were removed by the
+new build, so 0.22.1 fetches those again. Nothing in the notes promises
+a return, and nothing was filed.
+
+### What each lens did not do
+
+- Net: no player, relay process, proxy, ffprobe or qml run; the relay
+  and the address rules were called with literals and stand-in state,
+  and no resolver was asked; the play-time lookup was not driven end to
+  end with a stand-in resolver (its tests pass); FFmpeg's sources are not
+  on the machine, so nothing about FFmpeg was read again, and its own
+  Host handling is the records'.
+- Disk: no player started, so mpv's socket mode, the options file's life
+  and the relay's control socket were read, not run, and the key log was
+  shown with ffprobe on the same libraries, not with mpv; no capture was
+  decrypted; no logo fetch; no qml run.
+- Decode: no 64 MiB run of any fold shape (those figures are scaled); no
+  qml run, the shell's own decoders read only; the sizes above bracketed,
+  not bisected; 0.22.1's logo survey not timed end to end (its verb has
+  no `--top`); the note on a long comment in a guide's prolog not run
+  again; the long escaped line of D-PERF-20 not measured again.
+- Sinks: 0.22.1's helper not run over the corpus (its model was); no
+  qml, shell, player or notification, so the accessibility bus, the drawn
+  mask and the player's title were judged by calling the functions that
+  make them; the fetch-time refusal sentences were read, not driven
+  against a server.
+- Upgrade: no shell run, so what the guide draws for a list kept behind
+  an `empty_playlist` status is inferred from the model's readers; the
+  guide caches and the guide parse were not compared; the player's
+  adoption across the upgrade was not run; `#EXTGRP` and `#EXTVLCOPT`
+  lines with a glued escaped value were not run.
+
+### The settle's own work (OBSERVED; whole outputs in W/rel0230/out2/)
+
+Each fix was seen red before it and holds at least two one-decision
+mutants, each run in a sealed copy of the tree (`mutant.sh`); before each
+commit the fourteen static guards (`guards.sh`) and the modules named
+(`mods.sh`) ran to their own exit status, all 0. No gate was run by the
+lane.
+
+- **D-SINK-183** (3ae218fb). `fetch_address` refuses, as `bad_url` with
+  no path and no host, an address that is not a web address when the
+  fetch's origin is the playlist. New: tests/test_destinations.py,
+  HintedLocalFileTest, 6 tests (the three spellings of a local file
+  through `fetch_bytes`, `fetch_window`, the `epg` verb with and without
+  a window of the user's, the `playlist` verb, and the user's control).
+  Red on acb3d09e: 5 of 6 (the sixth is the control). Mutants, each exit
+  1: the origin test out, the kind test inverted, the origin test
+  reversed. Modules: test_destinations 69, test_epg_window_key 10,
+  test_provider_hosts 28, test_local_refusals 13,
+  test_plugin_dir_untouched 4, test_relay 78, test_relay_player 60.
+- **D-SINK-185** (55953fa7). `PLAYER_KEYLOG_ENV`, dropped by
+  `player_environment` and from the relay's environment in
+  `spawn_player`. New in tests/test_relay_player.py: the stub player's
+  `/proc/<pid>/environ` after the shipping `player start` and the relay's
+  names at its exec, each beside a variable that is kept, and two direct
+  calls. Red before the fix: 3 of 5 run. Mutants, each exit 1: either
+  name left in, the relay keeping them, the player keeping them. No
+  ffprobe or mpv run: the disk verifier's measurement stands. Every place
+  a child's environment is built or inherited was listed with what that
+  child could do with the name (mpv fixed; the relay dropped as a second
+  layer; wl-paste links no TLS library; the helper runs under `-I`).
+  Documents: the README's sentence and CLAUDE.md's sink list.
+- **D-PLY-112** (67ecc558). `acquire_lock` opens with `O_NOFOLLOW`; a
+  link at the name is the existing refusal, `runtime_unwritable`. New in
+  tests/test_local_refusals.py: the shipping `player stop`, `start` and
+  `restart` over a link to a file and over a link to nothing (the reply,
+  the link, and the target's bytes, mode, time and inode), and the probe
+  over a linked lock. Red before the fix: 8 of 8 subtests. Mutants, each
+  exit 1: the flag out, the refusal unnamed, the flag only when the
+  target is absent. By shape: six `O_CREAT` sites in the helper, the
+  other five with `O_EXCL`. Modules: test_local_refusals 15, test_player
+  185, test_relay_player 63, test_relay 78, test_destinations 69,
+  test_plugin_dir_untouched 4, test_player_census 15, test_player_bounds
+  37, test_split_helper 63, test_network_sentences 18, test_defect_ledger
+  52.
+- **D-SINK-186** (131ddc70), no code change. The README's clauses by
+  call through the shipping `playlist` verb on this tree and on 0.22.1
+  (`i4-calls.py`, 27 checks): glued before `group-title` the group is
+  `Ungrouped` where 0.22.1 stored it; before `tvg-id` the channel has no
+  tvg-id and the id `n:2f54deed` where 0.22.1 stored `t:sp1`; before
+  `url-tvg` on the first line no guide address where 0.22.1 stored it;
+  with a space after the quote, and for a value holding no address, both
+  trees read alike; a plain address so written lost the attribute on
+  0.22.1 already. Twelve rows in tests/fixtures/attr-grammar.json (198
+  cases) and GluedEscapedValueTest (4 tests); green on the tip by design,
+  red on three mutants (the quoted branch not asking the fold; the fold's
+  reading taken from every question; a space no longer ending an
+  address's run). The README's sentence that a favorite, a recent or the
+  last-played record on the old id stays and matches no channel is held
+  by a call (`i4-state.py`, 10 checks: 0.22.1's verb and model, this
+  tree's `playlist --state-dir` and `state show`, and the model's
+  readers). Modules: test_attr_grammar 64, test_free_text_fold 28,
+  test_m3u_bounds 31, test_url_marks 19, test_group_split 14, the seven
+  that read the README, test_defect_ledger 52; `node tests/Model.test.js`
+  4,774 checks, 0 failures (the count does not move).
+- **The notes** (W/sweep0230/notes-0230.md, not in the repository until
+  the cut). The cache clearing was shown for every kind of source kept
+  for repair (`i5-prune.py`, 32 checks): ten saved addresses that this
+  tree's rules refuse, each saved by 0.22.1 or written as an older
+  version saved it, lose their cache folders to the start-up prune that
+  `Model.cacheJobArgs` builds and the shipping `cache prune` runs, with
+  the active pointer on a usable source and on a refused one. It is not
+  so for a usable source whose saved guide address is refused: its
+  folder stays, it gets no guide address at a fetch, and the saved text
+  is written back (`i5-guide-only.mjs`). The row a repair source shows
+  is `Saved source`, numbered, with the typed label in no shown field
+  (`i5-repair-view.mjs`). A list skipped whole was run on both trees
+  (`i5-allskipped.py`, 6 checks; D-M3U-7's row), and a file address under
+  the playlist's origin through the `epg` verb on both
+  (`i5-hint-file.txt`).
+- **The floor.** The python loader counts 3,773 on the tip (3,758
+  before: HintedLocalFileTest six, the key log's three, the lock's two,
+  GluedEscapedValueTest four). The node count is 4,774, unchanged.
+
+The lane's two notes of its own, RT-1 and RT-2 in its report, are
+documentation only and wait for the lead's numbers: the player
+architecture document's lists of what the player's environment loses do
+not name the two key-log variables yet, and the README says that a
+repair source's cache is cleared only inside its host-name sentence.
