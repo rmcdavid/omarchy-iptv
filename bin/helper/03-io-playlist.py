@@ -22,8 +22,16 @@ def resolve_source(url: str, label: str = "playlist") -> tuple[str, str]:
     with an information separator, U+0085 or a Unicode space at an end was
     fetched here while the validator, handed the same text by `state source
     add` or the guide's form, refuses it (D-SRC-63: refused, never
-    deleted)."""
-    value = (url or "").strip(_URL_EDGE_SPACE)
+    deleted). D-SINK-138: and the one leading byte-order mark the validator
+    takes first, so a `~` behind it is expanded as the validator would read
+    it. J190 (2026-12-19): read through url_edges_once, so the edges come
+    off exactly once, or not at all where a second pass would change the
+    text, which the validator then refuses. Every caller hands it
+    url_from's output (fetch_bytes, from cmd_playlist and fetch_window, and
+    cmd_playlist itself), on which url_edges_once is the identity: nothing
+    is taken a second time, and the validator's own pass takes nothing
+    more from a text it accepts."""
+    value = url_edges_once(url or "")
     if value.startswith("~"):
         value = os.path.expanduser(value)
     result = validate_source_url(value)
@@ -294,9 +302,11 @@ class ResolveBusy(OSError):
 # D-SINK-116 and D-SINK-117 (2026-11-16): the sentence says the rule as it
 # stands, an allowlist of ASCII, the port's digits and the invisible table.
 # D-SINK-129 (2026-12-12): and an IPv4 literal followed by a dot.
+# D-SINK-136 (2026-12-19): and the class beyond ASCII (HOST_LETTER_RANGES).
 HOST_NAME_REFUSAL = ("refused a host name that holds a character no host name holds (in ASCII anything but a "
-                     "letter, a digit, -, . or _), a second colon, a port that is not digits, whitespace or an "
-                     "invisible character, or that is an address followed by a dot; not looked up")
+                     "letter, a digit, -, . or _; beyond ASCII anything but a letter, a mark or a digit), a "
+                     "second colon, a port that is not digits, whitespace or an invisible character, or that "
+                     "is an address followed by a dot; not looked up")
 
 
 def refuse_host_name(text: Any, with_port: bool = False) -> None:
@@ -343,6 +353,71 @@ def host_a_label(host: Any) -> str | None:
         return text.encode("idna").decode("ascii")
     except UnicodeError:
         return None
+
+
+def host_idna_refusal(host: Any) -> str:
+    """D-SRC-99, J840 (2026-12-25; the lead's call under the owner's
+    standing authority of 2026-11-09): why host_a_label refuses `host`, as
+    read_authority says it: "" when it writes the name, "idna_bidi" when the
+    first part the codec refuses fails nameprep's bidi check (a part holding
+    a letter of stringprep's table D.1 that holds one of D.2 too, or that
+    does not start and end with one of D.1), "idna" for every other refusal
+    (an empty part, one too long as written or as its xn-- form, one not
+    ASCII that begins xn--, a dot the codec reads that is not `.`). The set
+    refused is host_a_label's exactly; only the reason is chosen here.
+    The codec walks the parts in order and raises at the first it cannot
+    write, and within a part nameprep's bidi check comes before the length
+    and xn-- checks, so a part that fails both is `idna_bidi`, as
+    Model.hostIdnaRefusal answers.
+    [2026-12-26, D-SRC-104 (the lead's call J940 under the owner's standing
+    authority of 2026-11-09): "idna_bidi_long" where that part's xn-- form
+    is longer than 63 characters, so that typing it, `idna_bidi`'s remedy,
+    would be refused in turn; the set refused is unchanged.]"""
+    if host_a_label(host) is not None:
+        return ""
+    text = str(host or "")
+    if text.isascii() or any(dot in text for dot in IDNA_DOTS):
+        return "idna"
+    import encodings.idna
+    parts = text.split(".")
+    if parts and parts[-1] == "":
+        parts.pop()
+    for part in parts:
+        try:
+            encodings.idna.ToASCII(part)
+        except UnicodeError:
+            if not _nameprep_bidi_refused(part):
+                return "idna"
+            return "idna_bidi" if len(_nameprep_label(part).encode("punycode")) + 4 < 64 else "idna_bidi_long"
+    return "idna"
+
+
+def _nameprep_label(part: str) -> str:
+    """`part` as encodings.idna.nameprep maps it before its checks: B.1
+    removed, B.2 folded, then Unicode 3.2's NFKC. The text whose Punycode,
+    after `xn--`, is the part's xn-- form."""
+    import stringprep
+    from unicodedata import ucd_3_2_0
+    mapped = "".join(stringprep.map_table_b2(ch) for ch in part if not stringprep.in_table_b1(ch))
+    return ucd_3_2_0.normalize("NFKC", mapped)
+
+
+def _nameprep_bidi_refused(part: str) -> bool:
+    """Whether encodings.idna.nameprep refuses `part` by its bidi check:
+    its mapping (B.1 removed, B.2 folded) and Unicode 3.2's NFKC, then no
+    prohibited character (that refusal comes first and is not the bidi
+    one), then RFC 3454 section 6's two tests over tables D.1 and D.2."""
+    import stringprep
+    label = _nameprep_label(part)
+    prohibited = (stringprep.in_table_c12, stringprep.in_table_c22, stringprep.in_table_c3, stringprep.in_table_c4,
+                  stringprep.in_table_c5, stringprep.in_table_c6, stringprep.in_table_c7, stringprep.in_table_c8,
+                  stringprep.in_table_c9)
+    if any(test(ch) for ch in label for test in prohibited):
+        return False
+    randal = [stringprep.in_table_d1(ch) for ch in label]
+    if not any(randal):
+        return False
+    return any(stringprep.in_table_d2(ch) for ch in label) or not randal[0] or not randal[-1]
 
 
 def a_label_target(target: str) -> str | None:
@@ -563,10 +638,10 @@ class DestinationPolicy:
         if first and self.origin == ORIGIN_USER:
             return True
         if self.first_host != "" and kind == self.first_class and own_host_match(
-                host, port, {"host": self.first_host, "port": self.first_port, "loopback": kind == "loopback"}):
+                host, port, {"host": self.first_host, "port": self.first_port, "loopback": on_this_machine(kind)}):
             return True
         return (self.home != "" and self.home_class != "" and kind == self.home_class and own_host_match(
-            host, port, {"host": self.home, "port": self.home_port, "loopback": kind == "loopback"}))
+            host, port, {"host": self.home, "port": self.home_port, "loopback": on_this_machine(kind)}))
 
     def connected(self, host: str, kind: str, first: bool, port: int | None = None) -> None:
         if first:
@@ -1295,7 +1370,27 @@ def fetch_bytes(url: str, timeout: float, label: str = "playlist",
                 policy: DestinationPolicy | None = None) -> bytes:
     # D-SINK-82: the policy is the environment's when none is given, read
     # here (read_http_source read it itself until now; the same values), so
-    # the list rule below can ask where the URL came from.
+    # the list rule in fetch_address can ask where the URL came from.
+    if policy is None:
+        policy = DestinationPolicy.from_environment(label)
+    kind, target = fetch_address(url, label, policy)
+    if kind == "file":
+        return read_local_source(target, label)
+    return read_http_source(target, timeout, label, policy)
+
+
+def fetch_address(url: str, label: str, policy: DestinationPolicy | None = None) -> tuple[str, str]:
+    """The fetch's whole judgment of an address before any contact: the two
+    refusals of an address the playlist chose, then resolve_source's
+    validation. -> (kind, target), the validated target the fetch reads,
+    or a HelperError naming no host.
+
+    D-EPG-19 (2026-12-19, the validator round; the lead's call J205 under
+    the owner's standing authority of 2026-11-09): factored out of
+    fetch_bytes so the epg verb asks it BEFORE its cached window, and keys
+    the window on the target. Until then the verb answered a refused text
+    from the window of the address it stripped to, and a local path with an
+    edge from another file's window."""
     if policy is None:
         policy = DestinationPolicy.from_environment(label)
     if policy.origin == ORIGIN_PLAYLIST and hint_first_entry(url) != url:
@@ -1323,9 +1418,22 @@ def fetch_bytes(url: str, timeout: float, label: str = "playlist",
         # read, before any lookup, naming no host and no URL (rule 5).
         raise HelperError("bad_url", "%s address the playlist chose is not one URL; not used" % label)
     kind, target = resolve_source(url, label)
-    if kind == "file":
-        return read_local_source(target, label)
-    return read_http_source(target, timeout, label, policy)
+    if policy.origin == ORIGIN_PLAYLIST and kind != "http":
+        # D-SINK-183 (2026-12-26; the lead's call J945 under the owner's
+        # standing authority of 2026-11-09): an address the PROVIDER chose
+        # that is not a web address -- a `file://` address, a bare path, a
+        # `~/` path -- is never read. The shell refuses such a guide hint
+        # before it asks (Model.epgHintVerdict takes http and https only, on
+        # every release that sets the origin), so this is the helper's own
+        # layer made whole: until now read_local_source read the file for
+        # any caller that handed one over with this origin. Asked after
+        # resolve_source, so a text the validator refuses keeps its own
+        # reply, and before the epg verb's cached window, which a window the
+        # user fetched from that file would otherwise answer. The sentence
+        # names no path and no host (rule 5). A path the user typed, with
+        # the user's origin, reads as before.
+        raise HelperError("bad_url", "%s address the playlist chose is not a web address; not used" % label)
+    return kind, target
 
 
 def too_large_inflated(label: str) -> HelperError:
@@ -1638,7 +1746,8 @@ def json_string(text: str) -> str:
 #       (read_local_source), whose isfile check a swap could outrun.
 #   Left as they are, with why:
 #     the player lock's O_CREAT|O_RDWR open (acquire_lock): O_RDWR on
-#       a FIFO does not block on Linux, and its fchmod is gated on S_ISREG;
+#       a FIFO does not block on Linux, and its fchmod is gated on S_ISREG
+#       (since D-PLY-112, 2026-12-26, it carries O_NOFOLLOW too);
 #     the host config shield's open of shell.json: already O_NONBLOCK, and
 #       refused by fstat unless a regular file the euid owns;
 #     the cache walk's directory opens: O_DIRECTORY fails at once on
@@ -1766,8 +1875,17 @@ def reply_text(payload: Any, separators: tuple[str, str] | None = None) -> str:
 # shell restart and stopped an older player the shell would have restarted
 # onto it (the settle round's review), and the status's kept a stale
 # failure mark on the playing channel (the settle round's recheck, both
-# 2026-11-16). Each prints such an id only while a cache written before
-# 0.19.0 still holds the row.
+# 2026-11-16). Each prints such an id while a cache written before 0.19.0,
+# or, for an id only the free-text fold's reading refuses (D-SINK-151),
+# before DESTINATION_RULES 7, still holds the row -- until its refetch
+# lands, which begins at the first start of a shell whose model holds that
+# number: the active source's at that start, each other's at its first swap
+# after it -- and, for a channel playing when the refetch lands (one played
+# since before the update, or one started from the old cache before the
+# refetch lands), until the next zap or stop: the player's record keeps the
+# id, and the shell keeps it for the playing channel while no row holds it
+# (reconcileNowPlaying, which re-resolves only a channel adopted from the
+# player's record, never one played in this session).
 # They were printed raw until then: the state verbs' hidden groups, saved
 # searches and recents, last-played and session names; the playlist and
 # guide warnings that name a channel; the play and start replies' name; and
@@ -1944,11 +2062,22 @@ def url_from(args: argparse.Namespace) -> str:
     """
     # D-SRC-76: the validator's edges and no more (resolve_source), so a
     # --url of nothing but those is absent, and anything else whitespace
-    # leaves at an end reaches the validator, which refuses it.
-    explicit = (getattr(args, "url", None) or "").strip(_URL_EDGE_SPACE)
+    # leaves at an end reaches the validator, which refuses it. D-SINK-138
+    # (2026-12-19): url_edges_off, which takes the validator's leading
+    # byte-order mark too, so the URL every reader of this verb reads --
+    # source_host for channels.json's `sourceHost`, url_port, the parse's
+    # playlist_source -- is the one the validator accepted and the fetch
+    # fetched. J190 (2026-12-19): url_edges_once, so they come off exactly
+    # once; a text a second pass would change (two marks, or a mark after an
+    # edge space) is handed on as typed, and resolve_source, the first step
+    # of every fetch, refuses it with the validator's own answer, inside
+    # each verb's status block, so the reply and the status file carry it.
+    # Every reader is handed that same text, and names no host for it. Such
+    # a --url is not absent: the environment is not read for it.
+    explicit = url_edges_once(getattr(args, "url", None) or "")
     if explicit:
         return explicit
-    return (os.environ.get(URL_ENV) or "").strip(_URL_EDGE_SPACE)
+    return url_edges_once(os.environ.get(URL_ENV) or "")
 
 
 def cmd_playlist(args: argparse.Namespace) -> int:

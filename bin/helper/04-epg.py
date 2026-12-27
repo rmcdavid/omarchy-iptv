@@ -175,9 +175,12 @@ def clean_detail(text: str | None, limit: int) -> str:
     # redaction keeps the plain fold, since no credential is left for it to
     # split.
     text = cut_free_text(fold_space(cut_free_text(text or "", limit * EPG_RAW_FACTOR)).strip(), limit)
-    if not redaction_can_change(text):
+    if not redaction_may_change(text):
         # The common case, and the hot one. redact_urls cannot rewrite text
-        # redaction_can_change refuses, so this guard changes no answer. It was
+        # redaction_may_change refuses, so this guard changes no answer. It
+        # asked redaction_can_change, the text's own reading, until
+        # D-SINK-137 (2026-12-21), and stored `user%3Apass%40host` whole,
+        # which redact_urls now withholds through the fold. It was
         # worth 2.7 s of a 6.3 s 48,000-programme fetch with a 600-character
         # description on every programme, back when the old pattern retried at
         # every word boundary and prose is all word boundaries; redact_urls
@@ -292,8 +295,8 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
                id IS one of those runs is streamed by that row: the join is
                an exact equality between a whole guide id and a whole token
                of the address the row opens. Worth 185 of the 1,453
-               installed channels -- a STREAM-field census, see
-               EPG_MATCH_ADDR -- 40 of them reached by nothing else
+               installed channels on 2026-10-04 -- a STREAM-field census,
+               see EPG_MATCH_ADDR -- 40 of them reached by nothing else
                (F-EPG-11).
 
                The LOGO url is deliberately not indexed. It reaches 8 more
@@ -315,9 +318,9 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
                tvg-id="Name.us@SD" where a guide may declare id="Name.us",
                and the reverse happens too, so every playlist id contributes
                its base whether or not it carries a suffix. Worth, as
-               measured for D-EPG-2 across the published guide index: 735 of
-               the installed 1,453 channels are covered by a guide under the
-               bare id against 582 under channel@feed.
+               measured for D-EPG-2 across the published guide index on
+               2026-10-02: 735 of the installed 1,453 channels were covered by
+               a guide under the bare id against 582 under channel@feed.
       "name"   the normalised channel name, and ONLY when that name belongs
                to exactly one playlist tvg-id. Precision is the acceptance
                criterion: a programme on the wrong channel is worse than a
@@ -336,10 +339,10 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
     MAX_CHANNELS * EPG_ADDR_MAX_TOKENS = 800,000 entries, and the cost is
     linear in address BYTES rather than in rows -- which is why that cap
     exists and why its comment carries the measurement at the caps rather
-    than an argument. On the installed 1,453-channel list this map holds 719
-    tokens; at the caps, 800,000 of them, about 7.5 s and a 178.8 MiB traced
-    peak (about 12 s and 379.4 MiB without the cap, about 1.5 s and 20.0 MiB
-    before ADDR existed).
+    than an argument. On the installed 1,453-channel list this map held 719
+    tokens on 2026-10-04; at the caps, 800,000 of them, about 7.5 s and a
+    178.8 MiB traced peak (about 12 s and 379.4 MiB without the cap, about
+    1.5 s and 20.0 MiB before ADDR existed).
     """
     if not isinstance(channels_doc, dict) or not isinstance(channels_doc.get("channels"), list):
         return None, 0
@@ -458,14 +461,14 @@ def build_alias(channels_doc: Any) -> tuple[dict[str, Any] | None, int]:
         # `addrDroppedPlaylist` counts ambiguous token-CLAIMS. It is NOT the
         # row count its neighbour `nameDroppedPlaylist` is, and it is not
         # bounded by `channelTotal`: a row naming three ambiguous tokens
-        # contributes three. On the owner's 1,453 rows it reports 301 over 70
-        # ambiguous tokens spanning 281 distinct rows. The round that added it
-        # described it as a row count in a test docstring and in the comment
-        # above the loop; both were wrong and both are corrected. Counting
-        # distinct rows EXACTLY would need either a row set per token or a
-        # second scan of every address, and the per-address cost is the thing
-        # EPG_ADDR_MAX_TOKENS exists to bound, so the number stays what it is
-        # and says so here.
+        # contributes three. On the owner's 1,453 rows it reported 301 over 70
+        # ambiguous tokens spanning 281 distinct rows on 2026-10-04. The round
+        # that added it described it as a row count in a test docstring and in
+        # the comment above the loop; both were wrong and both are corrected.
+        # Counting distinct rows EXACTLY would need either a row set per token
+        # or a second scan of every address, and the per-address cost is the
+        # thing EPG_ADDR_MAX_TOKENS exists to bound, so the number stays what
+        # it is and says so here.
         "addrIndexed": len(addrs),
         "addrDroppedPlaylist": addr_dropped,
         # The country-qualifier-stripped name key of each row, for the ADDR
@@ -546,8 +549,27 @@ def match_xmltv_channel(index: dict[str, Any], cid: str,
 
 
 def source_key(url: str) -> str:
+    """The cached window's key for a guide address: the first 16 hex digits
+    of the sha256 of the validated target the fetch reads (fetch_address).
+
+    D-EPG-19 (2026-12-19, the validator round; the lead's call J205 under
+    the owner's standing authority of 2026-11-09): no strip. The key was
+    the hash of the text stripped by Python's whole whitespace set, so a
+    text the fetch refuses, or a local path with an edge, keyed the window
+    of the address it stripped to and was answered from it. A stored
+    address the fetch does not rewrite is its own validated target, so
+    its window keeps its key. One the fetch normalises (capitals in its
+    scheme or host, a default port, a port's leading zeros, a fragment,
+    `file://`, `~/`, a host with no path; the last two added to this list
+    by J921, 2026-12-26)
+    takes a new key once: its window is fetched again, once, over the old
+    file (J845, 2026-12-25; the sentence here said every stored address
+    keeps its key).
+    D-EPG-20 (J206): encoded with surrogatepass, so a guide file whose name
+    is not UTF-8 (a lone surrogate, as surrogateescape reads its byte) is
+    keyed and fetched, where it ended `internal` at every fetch."""
     import hashlib
-    return hashlib.sha256(url.strip().encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(str(url).encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 # The last epoch second that still fits ten digits: 2286-11-20T17:46:39Z.
@@ -1261,7 +1283,8 @@ def window_channels(window: dict[str, Any]) -> dict[str, str]:
 
 
 def needs_refetch(window: dict[str, Any], url: str, now: int, ttl: float, channels_path: str) -> str:
-    """Empty string when the cached window is still good, else the reason."""
+    """Empty string when the cached window is still good, else the reason.
+    `url` is the validated target (fetch_address), D-EPG-19."""
     if window.get("sourceKey") != source_key(url):
         return "source changed"
     # D-STATE-4's sibling: coerce_int, because int() raised on a damaged meta
@@ -1281,6 +1304,8 @@ def needs_refetch(window: dict[str, Any], url: str, now: int, ttl: float, channe
 
 def fetch_window(url: str, timeout: float, now: int, directory: str) -> dict[str, Any]:
     channels_path = os.path.join(directory, CHANNELS_FILE)
+    # D-EPG-19 (J205): the window is keyed on the validated target.
+    _kind, target = fetch_address(url, "EPG")
     data = fetch_bytes(url, timeout, "EPG")
     channels_doc = read_json(channels_path)
     mtime = channels_mtime(channels_path)
@@ -1310,7 +1335,7 @@ def fetch_window(url: str, timeout: float, now: int, directory: str) -> dict[str
         # D-SINK-109: read only by the guide's statuses and epg-now.json's
         # head, which print it, so it is the shown host.
         "sourceHost": shown_source_host(url),
-        "sourceKey": source_key(url),
+        "sourceKey": source_key(target),
         "channelsMtime": mtime,
         # D-SINK-79: the version of the rules this window was written under.
         "guideRules": GUIDE_RULES,
@@ -1594,7 +1619,11 @@ def cmd_epg(args: argparse.Namespace) -> int:
                 else:
                     if not url:
                         raise HelperError("no_source", "no EPG URL configured")
-                    reason = "forced" if args.force else ("no cache" if window is None else needs_refetch(window, url, now, args.ttl, channels_path))
+                    # D-EPG-19 (J205): the fetch's whole judgment first, so a
+                    # text it refuses is refused here and the cached window
+                    # is asked about the target the fetch would read.
+                    _kind, target = fetch_address(url, "EPG")
+                    reason = "forced" if args.force else ("no cache" if window is None else needs_refetch(window, target, now, args.ttl, channels_path))
                     if reason:
                         window = fetch_window(url, args.timeout, now, directory)
                         from_cache = False

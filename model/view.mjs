@@ -35,12 +35,12 @@ import {
   BEHIND_LIVE_SHOW_S, HELP_KEY, SOURCE_KEYS, labelSinkText
 } from "./sources.mjs"
 import {
-  isFormField, formHasText, fieldMaskable
+  isFormField, formHasText, formRepairsHead, fieldMaskable
 } from "./source-records.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_VIEW = "0.22.1"
+var BUILD_STAMP_VIEW = "0.23.0"
 
 // ------------------------------------------------------------ the build's words
 //
@@ -487,7 +487,9 @@ function footerHints(opts) {
   if (mode === "detail" || mode === "help") {
     return [["j/k", "scroll"], ["PgUp/PgDn", "page"], ["Home/End", "ends"], ["Esc", "back"]]
   }
-  if (mode === "sourceEdit" || mode === "sourceXtream") return formHints(o.form)
+  // D-SRC-87: `repairHead` (the guide's binding of the service's
+  // activeNeedsRepair) makes the head's submit verb `fix`.
+  if (mode === "sourceEdit" || mode === "sourceXtream") return formHints(o.form, { repairHead: o.repairHead === true })
   if (mode === "sources") {
     if (o.cursorKind === "add" || o.cursorKind === "xtream") return [["j/k", "move"], ["Enter", "open"], ["Esc", "back"]]
     // D-SRC-78: Enter on a row kept for repair opens the edit form.
@@ -554,8 +556,9 @@ function footerHints(opts) {
     // `pipAvailable` is, because this key is new: there is no shipped
     // wording an absent flag has to keep reading as. The flag is "this row
     // has a programme to show", and on the measurement that opened M4
-    // (D-EPG-2: 0 of 1,453 rows carry one) hinting it unconditionally would
-    // advertise a key that answers nothing on every install we have seen.
+    // (D-EPG-2, 2026-10-02: 0 of 1,453 rows carried one) hinting it
+    // unconditionally would have advertised a key that answered nothing on
+    // every install we had seen.
     if (o.hasDetail === true) list.push([DETAIL_KEY, "detail"])
     // M2-05 section 5. Gated the way `0-9` is: a machine with no Hyprland
     // never advertises a key that can only answer "picture in picture needs
@@ -623,11 +626,16 @@ function scopeVerb(opts) {
 // Hints for an open form (UX-SOURCES 2.3 / 5.3): the submit verb is `load`
 // on the first-run URL form, `save` elsewhere; Esc reads `cancel` for forms
 // from Sources and `clear` / `back` / `close` for the first-run rule.
-function formHints(form) {
+// D-SRC-87 (the lead's call J125): `fix` on the repair head's form and on
+// the Xtream form its link opened (Model.formRepairsHead), which repair the
+// saved source rather than load a new one. `opts.repairHead` is the guide's
+// binding of the service's activeNeedsRepair; keyboardMap passes no opts.
+function formHints(form, opts) {
   var f = form || {}
   if (f.probing) return [["Esc", "cancel"]]
   var firstRun = f.origin === "firstRun"
   var submit = firstRun && f.kind !== "xtream" ? "load" : "save"
+  if (formRepairsHead(f, !!opts && opts.repairHead === true)) submit = "fix"
   var esc = "cancel"
   if (firstRun) {
     if (formHasText(f)) esc = "clear"
@@ -865,7 +873,9 @@ function keyboardMap(opts) {
   // 5. Sources: the list, both cursor kinds, and the logos switch in the
   // state it is actually in. Delete is the remove key's twin, so it takes the
   // remove verb rather than a second spelling of it.
+  // D-SRC-93: and a row kept for repair, whose Enter reads `fix` (D-SRC-78).
   var srcRows = mergeKeyRows([], footerHints({ mode: "sources", showLogos: flag("showLogos", false) }))
+  mergeKeyRows(srcRows, footerHints({ mode: "sources", cursorRepair: true, showLogos: flag("showLogos", false) }))
   mergeKeyRows(srcRows, footerHints({ mode: "sources", cursorKind: "add" }))
   mergeKeyRows(srcRows, [["Delete", verbForKey(srcRows, SOURCE_KEYS.remove)]])
   sections.push({ title: "Sources", rows: srcRows })
@@ -883,6 +893,27 @@ function keyboardMap(opts) {
   ]
   for (var f = 0; f < forms.length; f++) mergeKeyRows(formRows, formHints(forms[f]))
   sections.push({ title: "Source forms", rows: formRows })
+  // 6b. D-SRC-93: the first-run form, in a section of its own. Its Enter
+  // reads `load`, or `fix` on the repair head (D-SRC-87), and its Esc
+  // `close`, `clear` or `back` (UX-SOURCES 2.3), where a form from Sources
+  // reads `save` and `cancel`. Filed apart rather than merged, the lead's
+  // call J186 under the owner's standing authority of 2026-11-09: merged,
+  // one row read `cancel / close / clear / back`, a meaning past what the
+  // panel's narrowest card shows, and it would not say which screen each
+  // word belongs to. The probing form and the button focus read here as
+  // they do in Source forms, so they are not sampled again.
+  var firstRows = []
+  var firstForms = [
+    [{ origin: "firstRun", kind: "url", focus: "playlist", values: {} }, {}],
+    [{ origin: "firstRun", kind: "url", focus: "playlist", values: { playlist: "http://user:pass@host/get.php" } }, {}],
+    [{ origin: "firstRun", kind: "url", focus: "playlist", values: { playlist: "http://user:pass@host/get.php" }, revealed: { playlist: true } }, {}],
+    [{ origin: "firstRun", kind: "url", focus: "playlist", values: {}, parent: "url" }, {}],
+    [{ origin: "firstRun", kind: "url", focus: "playlist", values: {} }, { repairHead: true }],
+    [{ origin: "firstRun", kind: "xtream", focus: "server", values: {} }, {}],
+    [{ origin: "firstRun", kind: "xtream", focus: "server", values: {}, fromHead: true }, { repairHead: true }]
+  ]
+  for (var r = 0; r < firstForms.length; r++) mergeKeyRows(firstRows, formHints(firstForms[r][0], firstForms[r][1]))
+  sections.push({ title: "First-run form", rows: firstRows })
   // 7. Confirmations and the empty state, the last two screens footerHints
   // answers for.
   var elseRows = mergeKeyRows([], footerHints({ mode: "confirmRemove" }))

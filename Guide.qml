@@ -56,7 +56,7 @@ Item {
   // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
   // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
   // names the code that is running, whichever file that unit was saved under.
-  readonly property string buildStamp: "0.22.1"
+  readonly property string buildStamp: "0.23.0"
   // D-REL-16 (the lead's call A1). This file reports its stamp to the service
   // it is handed: at completion, when one is there already, and at every
   // change of `service` -- the host's panel Loader assigns it in its onLoaded,
@@ -67,7 +67,13 @@ Item {
   function reportBuild() {
     if (root.service && typeof root.service.reportBuildStamp === "function") root.service.reportBuildStamp("Guide.qml", root.buildStamp)
   }
-  onServiceChanged: root.reportBuild()
+  onServiceChanged: {
+    root.reportBuild()
+    // D-LOGO-28: a service that arrives, or replaces another, under an open
+    // consent dialog has been asked nothing: it is asked now, or the dialog
+    // closes (logoConsentAsk).
+    root.logoConsentAsk()
+  }
   Component.onCompleted: root.reportBuild()
   // What the service says of the build (Model.serviceBuildNotice): "" with
   // no service, "restart", or "cache" -- a service from before the stamps
@@ -143,8 +149,9 @@ Item {
   // matched: the description, category and episode fields exist only on the
   // epg-now record (Model.parseEpgNowStore / Model.epgEntry), so a channel
   // row on its own cannot answer this question. `entry` is null for a channel
-  // with no tvg-id and for one whose id matched nothing, which is 1,453 of
-  // 1,453 channels on the owner's own install until M4-01 lands (D-EPG-2).
+  // with no tvg-id and for one whose id matched nothing, which was 1,453 of
+  // 1,453 channels on the owner's own install before M4-01 (D-EPG-2,
+  // measured 2026-10-02).
   // D-EPG-11: the entry is parsed out of the store here, for the one row the
   // cursor is on, rather than looked up in a map of every channel.
   readonly property var detailRow: {
@@ -496,6 +503,18 @@ Item {
   // harmless blank.
   readonly property var logoHave: root.serviceReady && root.service.logoHave !== undefined
     ? root.service.logoHave : ({})
+  // D-LOGO-28. The consent dialog's answer is the service's: asked when the
+  // dialog opens, dropped when it closes, and tagged with the cache
+  // directory it was asked for, which is compared with the current one at
+  // every reading (Model.logoConsentReady). This file counts nothing.
+  readonly property bool logoConsentOpen: root.opened && root.mode === "confirmLogos"
+  readonly property var logoConsent: root.serviceReady && root.service.logoConsent !== undefined
+    ? root.service.logoConsent : null
+  readonly property string logoConsentDir: root.serviceReady && root.service.activeCacheDir !== undefined
+    ? String(root.service.activeCacheDir) : ""
+  onLogoConsentOpenChanged: root.logoConsentAsk()
+  onLogoConsentChanged: root.logoConsentTurn()
+  onLogoConsentDirChanged: root.logoConsentTurn()
   // D-LOGO-19. The PATHS of cached logos Qt could not load, for the
   // session: a file that passes every helper header gate and still fails
   // the decoder was pointed at again by every delegate realisation, four
@@ -703,7 +722,8 @@ Item {
   readonly property bool headerShowsSearch: guideMode || inTracks || inPanel || firstRunHead
   readonly property string headerTitle: {
     if (root.mode === "sourceEdit") return root.form && root.form.sourceId !== "" ? root.copy.editSourceTitle : root.copy.addSourceTitle
-    if (root.mode === "sourceXtream") return root.copy.xtreamTitle
+    // D-SRC-87 (J123): the repair head's Xtream form fixes the saved source.
+    if (root.mode === "sourceXtream") return root.formRepairs ? Model.REPAIR_XTREAM_TITLE : root.copy.xtreamTitle
     if (root.inSources || root.confirmOpen) return root.copy.sourcesTitle
     return ""
   }
@@ -727,14 +747,12 @@ Item {
     return root.headerTitle
   }
   readonly property string confirmMessage: {
-    if (root.confirmKind === "logos") {
-      // Ruling rule 6: the user is told the NUMBER before they choose. The
-      // survey reads the cache and contacts nothing, so this costs one pass
-      // over the channel list and no requests.
-      return Model.confirmLogosMessage(
-        root.serviceReady && typeof root.service.logoSurvey === "function"
-          ? root.service.logoSurvey() : {})
-    }
+    // Ruling rule 6: the user is told the NUMBER before they choose.
+    // D-LOGO-28: the count is the helper's own, asked through the service
+    // when the dialog opens (logoConsentAsk), off this thread. Until it has
+    // answered for the list that is current now the dialog says it is
+    // counting; it never reads as "nobody".
+    if (root.confirmKind === "logos") return Model.logoConsentMessage(root.logoConsent, root.logoConsentDir)
     var view = root.sourceAt(root.sourceCursor)
     return view ? Model.confirmRemoveMessage(view.label, view.active, view.repair === true) : ""
   }
@@ -847,6 +865,16 @@ Item {
   // their first-run words. One set of properties, read by the drawn Texts
   // and by the two readers below alike.
   readonly property bool repairHead: root.serviceReady && root.service.activeNeedsRepair === true
+  // D-SRC-87 (the lead's calls J121 and J123): the open form is the repair
+  // head's -- its URL form, or the Xtream form its link opened -- so its
+  // submit repairs the record the stored pointer names (the service's
+  // repairActiveSource), its button reads `Fix` and its footer `Enter fix`.
+  // The same binding the head's words read, so words and action agree.
+  readonly property bool formRepairs: root.formActive && Model.formRepairsHead(root.form, root.repairHead)
+  // D-SRC-87 (J127): the rows of the Sources list that need the user -- a
+  // source kept for repair, or a usable source whose saved EPG address is
+  // kept -- counted on the pinned Sources row. Booleans of the views only.
+  readonly property int repairRowCount: Model.sourcesNeedingRepair(root.sourceList)
   readonly property string unconfiguredTitleText: root.repairHead ? Model.REPAIR_HEAD_TITLE : root.copy.unconfiguredTitle
   readonly property string firstRunProseText: root.repairHead ? Model.REPAIR_FORM_PROSE : root.copy.firstRunProse
   readonly property string unconfiguredProseText: root.repairHead ? Model.REPAIR_EMPTY_PROSE : root.copy.unconfiguredProse
@@ -987,6 +1015,8 @@ Item {
       retry: root.invalidSettingsText === "" && root.emptyKind !== "stateUnreadable", cursorKind: root.sourceCursorKind, form: root.form,
       // D-SRC-78: Enter on a row kept for repair fixes it.
       cursorRepair: root.sourceCursorKind === "source" && !!root.sourceAt(root.sourceCursor) && root.sourceAt(root.sourceCursor).repair === true,
+      // D-SRC-87 (J125): the repair head's form submits with `fix`.
+      repairHead: root.repairHead,
       stateBlocked: root.stateBlocked,
       hasNumbers: root.hasNumbers, numberEntry: root.numberEntryActive ? { active: true } : null,
       // M2-05 section 5: `p pip` only where it can do something.
@@ -2292,10 +2322,14 @@ Item {
     root.refocus()
   }
 
+  // D-SRC-87 (the lead's call J124): the repair head's Xtream form repairs
+  // the saved source, which never counts against the cap, so it opens at the
+  // cap; every other Xtream form is an add and is refused there (SR24).
   function openXtreamForm() {
     if (root.addRefused()) return
-    if (root.sourcesFull()) return
-    root.setGuide(Model.openXtreamForm(root.guide, root.form ? root.form.origin : "sources"))
+    var next = Model.openXtreamForm(root.guide, root.form ? root.form.origin : "sources")
+    if (!Model.formRepairsHead(next.form, root.repairHead) && root.sourcesFull()) return
+    root.setGuide(next)
     root.refocus()
   }
 
@@ -2339,10 +2373,13 @@ Item {
 
   // A synchronous action result -> error line. `duplicate` names the
   // existing source's label; the copy always comes from the model.
+  // D-SRC-87 (the lead's call J126): a repair's duplicate -- the repair
+  // head's, or a Sources repair form's -- says to remove the saved source.
   function resultError(result, field) {
     var code = result && result.code ? String(result.code) : "not_ready"
     var dup = code === "duplicate" && result ? root.findSourceView(result.id) : null
-    return { code: code, field: field, message: Model.sourceErrorMessage(code, { label: dup ? dup.label : "", field: field === "epg" ? "epg" : "" }) }
+    var repair = (!!root.form && root.form.repair === true) || root.formRepairs
+    return { code: code, field: field, message: Model.sourceErrorMessage(code, { label: dup ? dup.label : "", field: field === "epg" ? "epg" : "", repair: repair }) }
   }
 
   // A `duplicate` of a record that never fetched (an earlier add that
@@ -2365,8 +2402,15 @@ Item {
     if (!f || f.probing) return
     if (f.kind === "xtream") { root.submitXtream(); return }
     var values = Model.formSubmitValues(f)
-    var v = Model.validateUrlForm(values, root.sourceList, f.sourceId)
+    // D-SRC-87 (J138): a repair's duplicate says to remove the saved source.
+    var v = Model.validateUrlForm(values, root.sourceList, f.sourceId, { repair: f.repair === true || root.formRepairs })
     if (!v.ok) { root.failForm(v.error); return }
+    // D-SRC-101 (2026-12-19; the lead's call J230 under the owner's standing
+    // authority of 2026-11-09): a held guide line this form has not shown --
+    // a source kept for repair opens on its playlist's line -- stops this
+    // Save once, on the guide field; the next Save goes on (Model.formHeldStop).
+    var held = Model.formHeldStop(root.guide, v)
+    if (held) { root.setGuide(held); root.refocus(); return }
     if (!root.sourcesApi) { root.failForm(root.resultError(null, "playlist")); return }
     var result
     if (f.sourceId !== "") {
@@ -2377,6 +2421,17 @@ Item {
       if (!result || result.ok !== true) { root.failForm(root.resultError(result, "playlist")); return }
       if (changed) { root.startProbe(result.id ? result.id : f.sourceId, v.host, v.kind); return }
       root.finishForm("saved", { id: f.sourceId, channelCount: -1, groupCount: 0 })
+      return
+    }
+    // D-SRC-87 (the lead's call J121): the repair head's Enter repairs the
+    // record the stored pointer names, in place; it never adds a source
+    // beside it and never retries a duplicate. A service without the verb (a
+    // shell running two builds) refuses rather than adds.
+    if (root.formRepairs) {
+      if (typeof root.service.repairActiveSource !== "function") { root.failForm(root.resultError(null, "playlist")); return }
+      result = root.service.repairActiveSource({ label: v.label, playlistUrl: v.playlistUrl, epgUrl: v.epgUrl, kind: v.kind })
+      if (!result || result.ok !== true) { root.failForm(root.resultError(result, "playlist")); return }
+      root.startProbe(result.id, v.host, v.kind)
       return
     }
     if (typeof root.service.addSource !== "function") { root.failForm(root.resultError(null, "playlist")); return }
@@ -2393,11 +2448,13 @@ Item {
     var lv = Model.validateLabel(values.label, root.sourceList, "")
     if (!lv.ok) { root.failForm({ code: lv.code, field: "label", message: lv.message }); return }
     if (!root.sourcesApi || typeof root.service.buildXtreamSource !== "function") { root.failForm(root.resultError(null, "server")); return }
-    var result = root.service.buildXtreamSource({ server: values.server, username: values.username, password: values.password, label: lv.label })
+    // D-SRC-87 (J123): the repair head's Xtream form repairs, never adds.
+    var repairing = root.formRepairs
+    var result = root.service.buildXtreamSource({ server: values.server, username: values.username, password: values.password, label: lv.label, repair: repairing })
     // UX-SOURCES 6.5: the password leaves the form state as soon as the
     // URLs are built; the form is never shown pre-filled again.
     root.writeFormValue("password", "", false)
-    result = root.retryIfUnfetched(result)
+    if (!repairing) result = root.retryIfUnfetched(result)
     if (!result || result.ok !== true) { root.failForm(root.resultError(result, "server")); return }
     root.startProbe(result.id, x.host, "url")
   }
@@ -2422,7 +2479,9 @@ Item {
     // D-SINK-99: the host these lines name is HOST_WITHHELD while the form
     // holds a withheld URL (Model.formLineHost), read before the form closes.
     if (r.ok === true) {
-      var event = root.form.sourceId !== "" ? "saved" : (root.firstRunForm ? "loaded" : "added")
+      // D-SRC-87 (J125): Model.formFinishEvent -- `saved` for an edit and for
+      // the repair head's repair (its success names the replaced record).
+      var event = Model.formFinishEvent(root.form, r)
       root.finishForm(event, { id: id, host: Model.formLineHost(root.form, String(r.host || root.form.probeHost)), channelCount: Number(r.channelCount), groupCount: Number(r.groupCount) })
       return
     }
@@ -2459,7 +2518,8 @@ Item {
       root.rebuildDisplay()
       root.cursorIndex = Model.cursorFor(root.currentRows, root.playingId)
       root.scrollToCursor()
-      root.showTransient(Model.sourceTransient("loaded", counts))
+      // D-SRC-87 (J125): the repair head's repair says `Saved ...`.
+      root.showTransient(Model.sourceTransient(event === "saved" ? "saved" : "loaded", counts))
       root.refocus()
       return
     }
@@ -2742,19 +2802,85 @@ Item {
       else root.showTransient(Model.refusalMessage("persist_failed", root.stateBlocked))
       return
     }
+    // D-LOGO-28: beside a service that cannot be asked for the count
+    // (another build's, loaded beside this guide) no dialog opens: a dialog
+    // without the count is not the consent rule 6 asks for.
+    if (typeof root.service.requestLogoSurvey !== "function" || typeof root.service.confirmLogoConsent !== "function") {
+      root.showTransient(Model.sourceErrorMessage("not_ready"))
+      return
+    }
     removeDialog.selectedIndex = 0
     root.setGuide(Model.startLogosConsent(root.guide, false))
     root.refocus()
   }
 
-  function confirmLogos() {
-    root.setGuide(Model.withMode(root.guide, "sources"))
-    if (root.serviceReady && typeof root.service.setShowLogos === "function"
-        && root.service.setShowLogos(true)) {
-      root.showTransient(root.copy.logosOn)
-    } else {
-      root.showTransient(Model.refusalMessage("persist_failed", root.stateBlocked))
+  // D-LOGO-28. The dialog opened or closed, or the service under it changed:
+  // the service is asked for the count, or told nobody is waiting for it.
+  // Bound to logoConsentOpen, so every way into and out of the dialog passes
+  // here. An open dialog beside a service that cannot be asked -- none at
+  // all, or another build's that replaced the one asked -- would say it is
+  // counting for good, so it closes and says the plugin is not ready.
+  function logoConsentAsk() {
+    if (root.logoConsentOpen) {
+      if (root.serviceReady && typeof root.service.requestLogoSurvey === "function"
+          && typeof root.service.confirmLogoConsent === "function") {
+        root.service.requestLogoSurvey()
+        return
+      }
+      root.setGuide(Model.withMode(root.guide, "sources"))
+      root.showTransient(Model.sourceErrorMessage("not_ready"))
+      root.refocus()
+      return
     }
+    if (root.serviceReady && typeof root.service.cancelLogoSurvey === "function") root.service.cancelLogoSurvey()
+  }
+
+  // D-LOGO-28. The answer under the open dialog changed, or the directory it
+  // is read against did. The selection goes back to Cancel at every change:
+  // a Turn on chosen while the dialog was counting, or over an older count,
+  // is not a yes to the count that has just been drawn. That holds for the
+  // keyboard only (J727): the host's dialog confirms on a pointer click of
+  // its second button whatever the selection is, so a second click made as
+  // the count lands is taken, with the count on screen (D-LOGO-34, open).
+  // And an asking that ended with no count closes the dialog: logos stay
+  // off, and the Sources line says why -- in the no-write mode, where no
+  // channel list could be counted or the plugin was not ready to count
+  // (J735), with that mode's own refusal, which a confirm would have met.
+  // The close is not made here (J736): this runs inside a change handler,
+  // and where the answer came in the turn the dialog opened -- no helper is
+  // asked before the state has loaded or over a source kept for repair --
+  // that handler runs inside the update of `mode` itself. Qt refuses to
+  // update a binding that is updating ("Binding loop detected"), so a mode
+  // set from here was dropped and the dialog stayed up, reading as counting
+  // until Cancel (observed in the caged scenario, B12). The close is
+  // logoConsentCloser's, in a turn of its own, where it asks again.
+  function logoConsentTurn() {
+    if (!root.logoConsentOpen) return
+    removeDialog.selectedIndex = 0
+    if (Model.logoConsentFailure(root.logoConsent, root.logoConsentDir, root.stateBlocked) !== "") logoConsentCloser.restart()
+  }
+
+  // logoConsentCloser's turn. Asked again from the start: by now the dialog
+  // may have been cancelled, or a new ask may have put it back to counting.
+  function logoConsentClose() {
+    if (!root.logoConsentOpen) return
+    var failure = Model.logoConsentFailure(root.logoConsent, root.logoConsentDir, root.stateBlocked)
+    if (failure === "") return
+    root.setGuide(Model.withMode(root.guide, "sources"))
+    root.showTransient(failure)
+    root.refocus()
+  }
+
+  function confirmLogos() {
+    // D-LOGO-28: the service writes the setting only for a count that is
+    // ready for the list that is current now. "wait" is its answer for
+    // anything else: the dialog stays as it is, and nothing more is said.
+    var outcome = root.serviceReady && typeof root.service.confirmLogoConsent === "function"
+      ? root.service.confirmLogoConsent() : "persist_failed"
+    if (outcome === "wait") return
+    root.setGuide(Model.withMode(root.guide, "sources"))
+    if (outcome === "on") root.showTransient(root.copy.logosOn)
+    else root.showTransient(Model.refusalMessage("persist_failed", root.stateBlocked))
     root.refocus()
   }
 
@@ -3036,6 +3162,16 @@ Item {
     interval: 0
     repeat: false
     onTriggered: root.rebuildDisplay()
+  }
+
+  // D-LOGO-28 (J736). The consent dialog's close for an asking that ended
+  // with no count, made in a turn of its own and never inside the change
+  // handler that found the answer (logoConsentTurn says why).
+  Timer {
+    id: logoConsentCloser
+    interval: 0
+    repeat: false
+    onTriggered: root.logoConsentClose()
   }
 
   Timer {
@@ -3722,7 +3858,8 @@ Item {
                 Behavior on color { ColorAnimation { duration: root.rowTintMs } }
                 Accessible.ignored: !visible
                 Accessible.role: Accessible.Button
-                Accessible.name: Model.sourcesRowAccessibleName(root.sourceCount)
+                // D-SRC-87 (J127): with the rows that need repair counted.
+                Accessible.name: Model.sourcesRowAccessibleName(root.sourceCount, root.repairRowCount)
 
                 Text {
                   id: pinnedGlyph
@@ -3756,7 +3893,8 @@ Item {
                   anchors.right: parent.right
                   anchors.rightMargin: Style.space(10)
                   anchors.verticalCenter: parent.verticalCenter
-                  text: Model.formatCount(root.sourceCount)
+                  // D-SRC-87 (J127): `N`, or `N` SEP `K to fix`.
+                  text: Model.sourcesPinnedCountText(root.sourceCount, root.repairRowCount)
                   color: root.foreground
                   // A1 (PO ruling SG2): 0.45 was under 4.5:1 in 23 of 23 themes.
                   // D-RUNG-14: this row takes a hover fill, which lifts the
@@ -3987,8 +4125,9 @@ Item {
                     }
 
                     // The plugin's own mark, for a channel the playlist gives
-                    // no usable picture for -- 82 of 1,462 on this list, and
-                    // the majority on a 27-per-cent-coverage one. Dimmed, so
+                    // no usable picture for -- 82 of 1,462 on the list
+                    // configured on 2026-09-25, and the majority on a
+                    // 27-per-cent-coverage one. Dimmed, so
                     // it reads as "no picture" rather than as content, and it
                     // is the ONE thing on a tile that cannot vanish into the
                     // plate: it takes the theme's foreground, where 64 per
@@ -5410,7 +5549,8 @@ Item {
                 focusable: true
                 activeFocusOnTab: false
                 bordered: true
-                text: root.firstRunHead ? root.copy.buttonLoad : root.copy.buttonSave
+                // D-SRC-87 (J125): `Fix` on the repair head and its Xtream form.
+                text: root.formRepairs ? Model.REPAIR_FIX_BUTTON : (root.firstRunHead ? root.copy.buttonLoad : root.copy.buttonSave)
                 fontFamily: root.fontFamily
                 foreground: root.foreground
                 accent: root.accent

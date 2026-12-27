@@ -85,7 +85,7 @@ Item {
   // build_stamps.py (dev branch) at the cut and held to model/build.mjs's
   // BUILD_FILES row for it. A literal compiles into the unit Qt caches, so it
   // names the code that is running, whichever file that unit was saved under.
-  readonly property string buildStamp: "0.22.1"
+  readonly property string buildStamp: "0.23.0"
   // Each code-behind's stamp, read through its forwarder: a code-behind holds
   // nothing but functions, and its qualifier is named nowhere else (D-REL-14).
   // A loose comment, so the inline view reads each stamp with its own.
@@ -314,6 +314,47 @@ Item {
   // again on every keystroke (Model.logoAuthorityHosts).
   readonly property var logoAuthorityHosts: root.showLogos ? Model.logoAuthorityHosts(root.channels) : Model.keyedMap()
   function logoSurvey() { return ServiceSources.logoSurvey() }
+  // D-LOGO-28. The consent dialog's answer (Model.logoConsentNone and its
+  // siblings): { state, dir, survey, code, part }, tagged with the cache
+  // directory the helper's survey was started for. The guide's dialog reads
+  // it, and Model.logoConsentReady compares the tag with the directory that
+  // is current at every reading.
+  property var logoConsent: Model.logoConsentNone()
+  // True from the dialog's opening to its closing (requestLogoSurvey,
+  // cancelLogoSurvey).
+  property bool logoConsentWanted: false
+  // The cache directory the survey in logoSurveyProc was started for.
+  property string logoSurveyDir: ""
+  // A survey was started and its exit has not been handled. The slot is
+  // keyed on THIS, not on logoSurveyProc.running alone: a Process whose
+  // stdout is collected to its end reads `running` false before its exit
+  // handler has run, and an ask made between the two would start a second
+  // run and then read the first run's exit as its answer. Set where the
+  // helper is started (startLogoSurvey) and cleared at the top of the exit
+  // handler (handleLogoSurveyExit). The bound's give-up (logoSurveyGaveUp)
+  // clears it only when the Process already reads as not running: a command
+  // that could not start sends no exit at all (measured, the
+  // process-exit-order spike), so nothing else would ever free the slot.
+  // That reading cannot tell such a run from one inside the stretch above,
+  // so a bound that passes exactly there frees the slot one exit early: the
+  // residual D-HOST-26's row states (J726).
+  property bool logoSurveyInFlight: false
+  // The bound gave up on a helper that was still running (J726): its exit
+  // is owed. Until it arrives the slot stays taken -- logoSurveyInFlight
+  // stays set, so an ask made meanwhile waits for it and starts no second
+  // helper -- and when it arrives it is read as nothing, whatever it
+  // printed. A helper that ignores SIGTERM therefore keeps the slot taken
+  // until the shell restarts, and every later ask ends at its own bound.
+  property bool logoSurveyExitOwed: false
+  // An ask arrived while a survey was in flight: that survey's exit starts
+  // the one wanted now, and what it printed is not read.
+  property bool logoSurveyAgain: false
+  function requestLogoSurvey() { return ServiceSources.requestLogoSurvey() }
+  function startLogoSurvey(waited) { return ServiceSources.startLogoSurvey(waited) }
+  function cancelLogoSurvey() { return ServiceSources.cancelLogoSurvey() }
+  function handleLogoSurveyExit(exitCode, text) { return ServiceSources.handleLogoSurveyExit(exitCode, text) }
+  function logoSurveyGaveUp(signalled) { return ServiceSources.logoSurveyGaveUp(signalled) }
+  function confirmLogoConsent() { return ServiceSources.confirmLogoConsent() }
   // D-SINK-19: "there is an active source", not "the bar entry holds a URL".
   // The entry holds no URL at all after this change, so the old test would
   // read as unconfigured for every install -- which is exactly what an OLDER
@@ -438,6 +479,16 @@ Item {
   // (handleCacheExit -> launchProbe); every job decided meanwhile counts it
   // in flight (cacheJobContext).
   property bool probeHeld: false
+  // D-SRC-103 (J887): the probe's helper was started and its exit has not
+  // been handled. Set where launchProbe starts it, cleared at the top of
+  // handleProbeExit, and read, with probeHeld, by the probe's guards
+  // (probeBusy). Never `probing`: that binding follows the Process's
+  // `runningChanged`, which arrives when the child has started, a turn
+  // after `running = true` (and, at the end, after the exit handler),
+  // measured on Quickshell 0.3.2 and Qt 6.12.1 (precut review hx26,
+  // 2026-12-25), so a second request or a cancel in that turn read the slot
+  // as free. `probing` stays what the guide draws from.
+  property bool probeInFlight: false
   // D-SRC-69: probes started this session, and per key the count of the
   // LAST one that started writing into sources/<key>. A cache job carries
   // the count it was queued at, so a removal can tell a folder it was asked
@@ -932,6 +983,9 @@ Item {
   // migration again rather than landing its marker (Model.mergeForeignState).
   // A source key, never a URL.
   property string migrationAddedKey: ""
+  // D-SRC-90 (the lead's call J119): the migration's notices owed until the
+  // write carrying its marker has landed ({ setting, reason }, never a URL).
+  property var migrationInputsOwed: []
   property bool stateWriteWaiting: false
   property bool stateWriteWaitExpired: false
   property double stateWriteWaitAt: 0
@@ -1878,12 +1932,19 @@ Item {
   function switchSource(id) { return ServiceSources.switchSource(id) }
 
   function buildXtreamSource(fields) { return ServiceSources.buildXtreamSource(fields) }
+  function repairActiveSource(fields) { return ServiceSources.repairActiveSource(fields) }
 
   function sourceForEdit(id) { return ServiceSources.sourceForEdit(id) }
 
   function retrySource(id) { return ServiceSources.retrySource(id) }
 
   function cancelProbe() { return ServiceSources.cancelProbe() }
+  // D-SRC-103 (J887): the probe slot is taken -- a probe held behind a
+  // cache job, or a helper started whose exit is not yet handled. The
+  // probe's guards read this, never `probing` (see probeInFlight).
+  function probeBusy() {
+    return root.probeInFlight || root.probeHeld
+  }
 
   function requestClipboard() { return ServiceSources.requestClipboard() }
 
@@ -2248,6 +2309,7 @@ Item {
       console.warn("omarchy-iptv: " + Model.migrationHeldAgainLine(merged.migrationHeld))
       root.migrationHeldFull = true
       root.migrationAddedKey = ""
+      root.dropOwedMigrationInputs()
     }
     // R25b (D-SRC-31): an in-app addition the merge dropped at a cap is never
     // dropped silently -- one journal line each (a key, never a URL), and the
@@ -2257,6 +2319,7 @@ Item {
     if (drops.length > 0) root.notify("mergeDropped", { dropped: merged.dropped })
     root.landedState = theirs
     root.userState = merged.state
+    root.tellOwedMigrationInputs()   // D-SRC-90: their file may carry our marker
     // D-SRC-43: the merge equals the other program's file and nothing of
     // ours is in the air -- the disk holds memory, so a failure flag the
     // save that never landed raised has nothing left to be about: cleared
@@ -2565,7 +2628,10 @@ Item {
   function runConfigShield() { return ServiceSources.runConfigShield() }
 
   // D-SRC-49 / D-SINK-22 (b)(c). Start `state mode`, or remember to start it
-  // again: `running = true` on a running Process is not a queue, so a second
+  // again: `running = true` is never assigned to a running Process, because
+  // the engine keeps such a start and runs it by itself when the run ends,
+  // with the command assigned last (measured on Quickshell 0.3.2 and Qt
+  // 6.12.1, 2026-12-25, J894), so a second
   // landed save while one runs is folded into one re-run on exit -- the same
   // shape as runConfigShield. Never through cacheProc: that slot's command is
   // `cache --cache-dir`, and a state-file repair on the cache verb is the join
@@ -2839,6 +2905,9 @@ Item {
   function stripEntryInputs() { return ServiceSources.stripEntryInputs() }
 
   function reportEntryInput(setting, reason) { return ServiceSources.reportEntryInput(setting, reason) }
+  function reportMigrationInput(setting, reason) { return ServiceSources.reportMigrationInput(setting, reason) }
+  function tellOwedMigrationInputs() { return ServiceSources.tellOwedMigrationInputs() }
+  function dropOwedMigrationInputs() { return ServiceSources.dropOwedMigrationInputs() }
 
   function adoptActive(playlist, epg, plan) { return ServiceSources.adoptActive(playlist, epg, plan) }
 
@@ -3056,6 +3125,20 @@ Item {
     root.clearSourceData()
     root.pendingFreshness = root.activeCacheDir !== ""
     if (root.activeCacheDir === "") root.finishSwitch()
+    // D-LOGO-28: with no directory no channel list loads or fails to load,
+    // so an open consent dialog is answered here; with one, applyChannels
+    // asks when the list lands or cannot be read. Until it does the dialog
+    // is counting for the new directory, and it is counting under the
+    // bound (J734): a list that neither loads nor fails to load ends the
+    // ask as `failed` after 30 s. A wanted consent is never pending without
+    // a running bound.
+    if (root.logoConsentWanted) {
+      if (root.activeCacheDir === "") root.startLogoSurvey()
+      else {
+        root.logoConsent = Model.logoConsentPending(root.activeCacheDir)
+        logoSurveyWatchdog.restart()
+      }
+    }
     // D-LOGO-20 (R32f): a source became active -- a switch, or the first
     // source added -- so the folders of the sources left behind are aged
     // now, not at the next start. `pruned` is set by the start-up prune
@@ -3343,6 +3426,7 @@ Item {
           root.stateSaveFailed = false
           root.statePrivateTold = ""         // D-STATE-11: the episode is over
           root.landedState = root.lastSaveState   // R21a: what the disk holds now, the marker included
+          root.tellOwedMigrationInputs()          // D-SRC-90: the migration's notices are true now
           root.recentSaves = []                   // R25a: nothing in flight, so no later reload is an echo
           // R27a: a save held for this write now reads, from a turn of its own.
           root.stateWriteWaitExpired = false
@@ -3354,6 +3438,7 @@ Item {
           // The later write is still in flight: nothing else moves.
           root.landedState = outcome.state
           root.recentSaves = outcome.remaining
+          root.tellOwedMigrationInputs()
         }
         // D-SRC-49 / D-SINK-22 (b)(c): the landed save was the last asked for
         // and nothing is in flight -- the file at the path is ours now, with
@@ -3640,7 +3725,17 @@ Item {
         root.handleProbeExit("")
         return
       }
-      if (!sourceProbeProc.running) return
+      // D-SRC-103: a helper that could not start sends no exit at all, so
+      // a run still in flight whose Process reads not running is one that
+      // never started (an exit that came has been handled before any Timer
+      // can read the fall): it ends here as a timed-out probe.
+      if (!sourceProbeProc.running) {
+        if (!root.probeInFlight) return
+        console.warn("omarchy-iptv: source probe did not start; giving up")
+        root.probeTimedOut = true
+        root.handleProbeExit("")
+        return
+      }
       console.warn("omarchy-iptv: source probe exceeded " + Math.floor(root.helperTimeoutMs / 1000) + " s, terminating it")
       root.probeTimedOut = true
       sourceProbeProc.signal(15)
@@ -4210,6 +4305,48 @@ Item {
     }
   }
 
+  // D-LOGO-28. The consent dialog's survey: the helper's `logos --top 1`,
+  // which reads the cache and contacts nothing. One JSON line, read at the
+  // exit with the exit code (Model.logoConsentFromReply); nothing of it is
+  // logged. Started only through startLogoSurvey, which owns the slot.
+  Process {
+    id: logoSurveyProc
+    stdout: StdioCollector { id: logoSurveyStdout; waitForEnd: true }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim() !== "") console.warn("omarchy-iptv logo survey:", Model.redactUrls(text.trim()))
+    }
+  }
+  Connections {
+    target: logoSurveyProc
+    function onExited(exitCode, exitStatus) { root.handleLogoSurveyExit(exitCode, logoSurveyStdout.text) }
+  }
+  Timer {
+    // The bound on one ASK (Model.LOGO_SURVEY_WATCHDOG_MS), armed by
+    // startLogoSurvey for each: a helper still running is sent SIGTERM, and
+    // the dialog is answered "failed" at once, in the same turn, without
+    // waiting for an exit whose only reading would be that
+    // (logoSurveyGaveUp, which is told whether one was signalled: that
+    // helper's exit is owed, and is left unread when it comes).
+    id: logoSurveyWatchdog
+    interval: Model.LOGO_SURVEY_WATCHDOG_MS
+    repeat: false
+    onTriggered: {
+      var running = logoSurveyProc.running
+      if (running) logoSurveyProc.signal(15)
+      root.logoSurveyGaveUp(running)
+    }
+  }
+  Timer {
+    // Starts the survey a newer ask is waiting for, once the one it replaced
+    // has exited: never from inside the exit handler (logoRerunDebounce's
+    // shape).
+    id: logoSurveyRerun
+    interval: 50
+    repeat: false
+    onTriggered: root.startLogoSurvey(true)
+  }
+
   // Names seen on the stream but not yet folded into `logoHave`. A plain
   // array, mutated in place: nothing binds to it, and rebuilding the map per
   // line would be O(n squared) over 1,436 lines.
@@ -4286,9 +4423,9 @@ Item {
 
   // D-LOGO-3. Turning it ON starts a fetch; turning it OFF must STOP the one
   // already running, or the switch the user just threw goes on contacting
-  // third parties for as long as the fetch takes -- which on a 1,445-channel
-  // list is minutes. The `have` set is cleared in the same turn so the rows
-  // blank immediately rather than after the process dies.
+  // third parties for as long as the fetch takes -- which on the 1,445-channel
+  // list of 2026-09-23 took minutes. The `have` set is cleared in the same
+  // turn so the rows blank immediately rather than after the process dies.
   onShowLogosChanged: {
     if (root.showLogos) {
       root.fetchLogos()
@@ -4637,7 +4774,17 @@ Item {
     interval: root.stateInitTimeoutMs
     repeat: false
     onTriggered: {
-      if (!statePrivateProc.running || !root.statePrivatePending) return
+      if (!root.statePrivatePending) return
+      // D-STATE-18 (J886): a helper that could not start sends no exit at
+      // all, and only its exit cleared the pending flag, so every later
+      // save joined it until the shell restarted. A run still pending whose
+      // Process reads not running is one that never started (an exit that
+      // came has been handled before any Timer can read the fall): its save
+      // fails here as a timeout does, and the next change asks again.
+      if (!statePrivateProc.running) {
+        root.finishStatePrivate({ ok: false, why: "not-started" })
+        return
+      }
       console.warn("omarchy-iptv: state private exceeded " + Math.floor(root.stateInitTimeoutMs / 1000) + " s, terminating it")
       root.statePrivateAbandoned = true
       statePrivateProc.signal(15)

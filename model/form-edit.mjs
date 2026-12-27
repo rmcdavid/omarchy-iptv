@@ -9,7 +9,7 @@ import {
   helperArgv
 } from "./mpv.mjs"
 import {
-  MAX_SOURCE_URL, CONTROL_RE, sanitizeInput, sanitizeUrlInput,
+  MAX_SOURCE_URL, CONTROL_RE, sanitizeInput, sanitizeUrlInput, heldDeletion,
   sourceErrorMessage, HOST_WITHHELD, validateSourceUrl, normalizeSourceUrl,
   deriveLabel, validateLabel, sourceHostWithheld, fetchingLine,
   probeFailureLine, CLIPBOARD_MAX_CHARS
@@ -20,7 +20,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_FORM_EDIT = "0.22.1"
+var BUILD_STAMP_FORM_EDIT = "0.23.0"
 
 // ---- form editing (D-CLIP-1) ----
 //
@@ -197,6 +197,12 @@ function codePointEnd(text, pos) {
 // cannot insert one (typedText).
 var PASTE_LINE_BREAK_RE = /[\n\v\f\r\x85\u2028\u2029]/g
 
+// What a paste into the label field deletes (D-SINK-156): the control
+// characters CONTROL_RE names and the seven line terminators, which adds
+// U+2028 and U+2029 to it, in one pass, so heldDeletion sees every run of
+// deleted characters whole and a wrapped paste cannot join an entity either.
+var LABEL_PASTE_REMOVED_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g
+
 // What a key press may insert, by Qt's own acceptance rule for a TextInput
 // (QInputControl::isAcceptableInput, QTBUG-35734): nothing when the
 // modifiers are exactly Control or exactly Control+Shift, so chords never
@@ -339,6 +345,20 @@ function formProbeMatches(pendingId, result) {
   return str(r.replacedId) !== "" && str(r.replacedId) === pending
 }
 
+// D-SRC-87 (2026-12-18; the lead's call J125 under the owner's standing
+// authority of 2026-11-09): which transient a successful form probe ends on,
+// lifted out of Guide.qml's onProbeFinished (rule 12). `saved` for an edit
+// and for a repair -- the success of a probe that REPLACED a record names it
+// as `replacedId`, which is how the repair head's success reads -- so the
+// head's repair says `Saved ...`, not the first run's bare counts; `loaded`
+// for any other first-run probe; `added` for an add from Sources.
+function formFinishEvent(form, result) {
+  var f = form || {}
+  var r = result || {}
+  if (str(f.sourceId) !== "" || str(r.replacedId) !== "") return "saved"
+  return f.origin === "firstRun" ? "loaded" : "added"
+}
+
 function formProbeField(form) {
   return form && form.kind === "xtream" ? "server" : "playlist"
 }
@@ -425,9 +445,25 @@ function sanitizeFieldInput(field, text, limit) {
 // typing cannot insert a line terminator, which was true of the five C0 and
 // C1 ones only: Qt's acceptance rule types U+2028 and U+2029, and since
 // round 4b typedText removes them too. The submit path reads a value this
-// has already joined.
+// has already joined. D-SINK-156: a paste into the label deletes its control
+// characters and line terminators in one pass (LABEL_PASTE_REMOVED_RE), and
+// writes `;` where a deleted one ended a numeric entity's digits before a
+// character that would continue them (heldDeletion): `&#64<NUL>0` is stored
+// `&#64;0`, where deleting the control made `&#640`, one entity, and the
+// label printed what the pasted text withholds; and the plain deletion
+// where the `;` would take a reading away (J453): `&#x4<NUL>0://f/...`
+// reads `x40` as a scheme, and the `;` printed the label whole. On the
+// round's corpora (a numeric entity split or ended by a control or a line
+// separator, a control at every place of a spelled delimiter, a hex entity
+// split by a control before a scheme's mark, ordinary names), no paste,
+// read alone, stores a label that prints a run of a credential the pasted
+// text's own reading withholds (what remains is D-SINK-158's); a join
+// across two edits (a paste ending `&#64<NUL>` before text that opens with a
+// digit, or one opening `<NUL>0` after `&#x40`) is the user's composition,
+// as typing the same characters is.
 
 function sanitizePasteInput(field, text, limit) {
+  if (str(field) === "label") return sanitizeFieldInput(field, heldDeletion(str(text), LABEL_PASTE_REMOVED_RE), limit)
   return sanitizeFieldInput(field, str(text).replace(PASTE_LINE_BREAK_RE, ""), limit)
 }
 
@@ -443,8 +479,14 @@ function formSubmitValues(form) {
 // form order. `existing` is the source view list (labels + ids), `selfId`
 // the source being edited. Returns the normalized URLs and the label to
 // send to the service (empty label = let the service derive it).
-function validateUrlForm(values, existing, selfId) {
+// D-SRC-87 (2026-12-18; the lead's call J138 under the owner's standing
+// authority of 2026-11-09): `opts.repair === true` when the form repairs a
+// source kept for repair (the repair head, or a Sources repair edit). This
+// check runs before the service's, so a duplicate there says the way out
+// here too (J126's tail), or the form would never show it.
+function validateUrlForm(values, existing, selfId, opts) {
   var v = values || {}
+  var repair = !!opts && opts.repair === true
   var lv = validateLabel(v.label, existing, selfId)
   if (!lv.ok) return { ok: false, error: { code: lv.code, field: "label", message: lv.message } }
   var pv = validateSourceUrl(v.playlist)
@@ -457,8 +499,35 @@ function validateUrlForm(values, existing, selfId) {
     var item = list[i]
     if (item && typeof item === "object" && str(item.url) !== "" && normalizeSourceUrl(item.url) === pv.url && str(item.id !== undefined ? item.id : item.key) !== str(selfId)) dup = item
   }
-  if (dup) return { ok: false, error: { code: "duplicate", field: "playlist", message: sourceErrorMessage("duplicate", { label: dup.label }) } }
+  if (dup) return { ok: false, error: { code: "duplicate", field: "playlist", message: sourceErrorMessage("duplicate", { label: dup.label, repair: repair }) } }
   return { ok: true, error: null, label: lv.label, playlistUrl: pv.url, epgUrl: ev.url, kind: pv.kind === "file" ? "file" : "url", host: pv.host }
+}
+
+// D-SRC-101 (2026-12-19; the lead's call J230 under the owner's standing
+// authority of 2026-11-09): the one stop a URL form's Save makes for a held
+// line it has not shown. An edit form over a source kept for repair opens
+// on its playlist's line, one line at a time (UX-SOURCES 5.4), and may hold
+// its guide too for a reason the validator accepts once trimmed -- a line
+// break or tab at an end, or a path whose last character names another
+// file -- whose line is then the form's `pendingHeld` (editFormOpts). When
+// `validation` (validateUrlForm's answer) is ok, that line is still
+// pending, and its field holds the text the form opened with at this Save
+// (an edit put back included, J232: an edit does not drop the line), this
+// answers the guide state with the line shown on that field, focused
+// there, and the pending line cleared, and Guide.qml's submitForm stops
+// there; the next Save goes on, and stores the trimmed guide the line says
+// it will. Otherwise null, and the Save goes on. Before, the Save stored
+// the trimmed guide with nothing said: for a path, another file.
+function formHeldStop(st, validation) {
+  var f = st && st.form ? st.form : null
+  if (!f || f.kind !== "url" || !validation || validation.ok !== true) return null
+  var p = f.pendingHeld
+  if (!p || str(p.message) === "" || !isFormField(f, p.field)) return null
+  var id = str(p.field)
+  if (str(f.values ? f.values[id] : "") !== str(f.original ? f.original[id] : "")) return null
+  var next = withFormError(st, { code: "invalid", field: id, message: str(p.message) })
+  next.form.pendingHeld = null
+  return next
 }
 
 // Sources list rows: every source, then `Add source`, then `Add Xtream login`.
@@ -524,12 +593,24 @@ function openSources(st, views) {
 // stayed open, or the CLI cleared the playlist meanwhile, UX 1.7 / SR8):
 // the guide behind Sources is first run now, so the return lands in the
 // first-run form (with its `Saved sources (n)` link) instead of a guide mode.
+// D-SRC-92 (2026-12-18; the lead's call J131 under the owner's standing
+// authority of 2026-11-09): and the other way round. Sources opened from the
+// first-run form (returnMode `sourceEdit`) whose list has meanwhile made a
+// source active -- a repair of the record kept for repair, or a Space-switch
+// to a usable row -- returns to the guide (`search`, no form) when
+// `opts.configured === true`, never to the first-run form over a configured
+// guide. An absent or false `configured` keeps the return to the form.
 function closeSources(st, opts) {
   var cur = copyGuide(st)
   var o = opts || {}
   var back = cur.returnMode
   cur.returnMode = ""
   if (back === "sourceEdit" || back === "sourceXtream") {
+    if (o.configured === true) {
+      cur.form = null
+      cur.mode = "search"
+      return cur
+    }
     if (cur.form) { cur.mode = cur.form.kind === "xtream" ? "sourceXtream" : "sourceEdit"; return cur }
     return openFirstRun(cur)
   }
@@ -592,12 +673,13 @@ export {
   clipboardCut, parseClipboardReply, isWordSpace, isWordSeparator, clampIndex,
   editCapacity, editRange, fullRange, editRangeFor, cutApplies, orderedRange,
   wordBoundary, isHighSurrogate, isLowSurrogate, codePointStart, codePointEnd,
-  PASTE_LINE_BREAK_RE, typedText, editInsert, editDelete, withFormError,
-  withFormProbing, formProbeMatches, formProbeField, formHostWithheld,
-  formLineHost, formFetchingLine, formProbeFailureLine, formLabelPlaceholder,
+  PASTE_LINE_BREAK_RE, LABEL_PASTE_REMOVED_RE, typedText, editInsert,
+  editDelete, withFormError, withFormProbing, formProbeMatches,
+  formFinishEvent, formProbeField, formHostWithheld, formLineHost,
+  formFetchingLine, formProbeFailureLine, formLabelPlaceholder,
   URL_INPUT_FIELDS, sanitizeFieldInput, sanitizePasteInput, formSubmitValues,
-  validateUrlForm, sourcesAddRows, sourcesRowCount, sourcesRowKind,
-  sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove, openSources,
-  closeSources, withSourceCursor, startRemove, startLogosConsent, afterRemove,
-  afterSwitch
+  validateUrlForm, formHeldStop, sourcesAddRows, sourcesRowCount,
+  sourcesRowKind, sourcesAddAllowed, sourcesInitialCursor, cursorAfterRemove,
+  openSources, closeSources, withSourceCursor, startRemove, startLogosConsent,
+  afterRemove, afterSwitch
 }

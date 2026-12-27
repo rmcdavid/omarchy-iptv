@@ -15,8 +15,8 @@ import {
   FETCH_URL_ENV, fetchEnvironment
 } from "./mpv.mjs"
 import {
-  hostOf, isUrlSpaceAt, urlSpaceIndex, URL_DELIMITER_CODES, urlDelimiterIndex,
-  slashAlikeCut, redactUrls, sinkText
+  hostOf, hostOfRead, isUrlSpaceAt, urlSpaceIndex, URL_DELIMITER_CODES,
+  urlDelimiterIndex, slashAlikeCut, redactUrls, sinkText
 } from "./privacy.mjs"
 import {
   formatClock, formatCount, pluralChannels, joinParts
@@ -24,7 +24,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SOURCES = "0.22.1"
+var BUILD_STAMP_SOURCES = "0.23.0"
 
 // ------------------------------------------------------------ sources (M2-01)
 //
@@ -150,9 +150,10 @@ function sanitizeInput(text, limit) {
 // value the user meant is unambiguous. Then capped at `limit` UTF-16
 // units. Applied to every paste into a URL field (Guide.qml through
 // sanitizeFieldInput), on submit, inside validateSourceUrl, and on the CLI
-// path (entryInputForm, reconcileSources). The helper's
-// _sanitize_url_input is the mirror; the shared source-urls fixture holds
-// both to it.
+// path (entryInputForm, reconcileSources). [2026-12-19, J231: the helper
+// has no mirror of it. Its validator takes the same edges (url_edges_off)
+// and measures the edged text before any cut (D-SRC-100, J227); the shared
+// source-urls fixture holds both validators to the same answers.]
 function sanitizeUrlInput(text, limit) {
   var s = str(text)
   if (s.charCodeAt(0) === 0xfeff) s = s.substring(1)
@@ -226,6 +227,73 @@ function capCodePoints(text, limit) {
   return cps.length > limit ? cps.slice(0, limit).join("") : str(text)
 }
 
+// D-SINK-156: the helper's _joined_entity_end, for a label's paste
+// (sanitizePasteInput). HELD_ENTITY_END for a deleted character at `i`, its
+// run of deleted characters ending at `end`, that ends a numeric entity's
+// digits with no `;`, where the first kept character after the run would
+// continue those digits (an ASCII digit after `&#` and decimal digits, an
+// ASCII hex digit after `&#x` or `&#X` and hex digits); else "", an
+// entity's opening alone included, so a paste of `&#<NUL>64;` keeps the at
+// sign every reader reads. Deleting the control from `&#64<NUL>0` made
+// `&#640`, one entity, where the pasted text reads an at sign and a `0`.
+var HELD_ENTITY_END = ";"
+var ENTITY_DIGITS = "0123456789abcdefABCDEF"
+
+function heldEntityEndAt(text, i, end) {
+  if (end >= text.length) return ""
+  var next = text.charAt(end)
+  var before = text.substring(Math.max(0, i - 3), i)
+  if (/(&|&#|&#[xX])$/.test(before)) return ""
+  var j = i
+  while (j > 0 && ENTITY_DIGITS.indexOf(text.charAt(j - 1)) !== -1) j--
+  if (j === i) return ""
+  var digits = text.substring(j, i)
+  if (text.substring(j - 2, j) === "&#" && /^[0-9]+$/.test(digits)) return "0123456789".indexOf(next) !== -1 ? HELD_ENTITY_END : ""
+  if (j >= 3 && (text.charAt(j - 1) === "x" || text.charAt(j - 1) === "X") && text.substring(j - 3, j - 1) === "&#") return ENTITY_DIGITS.indexOf(next) !== -1 ? HELD_ENTITY_END : ""
+  return ""
+}
+
+// Every character `re` (a global class) matches deleted, but one written
+// HELD_ENTITY_END where heldEntityEndAt says so. Each run of deleted
+// characters is taken once: its first character is the only one that can
+// end an entity's digits (the character before every later one is deleted,
+// so heldEntityEndAt finds no digit before it), and asking every character
+// of a run walked the rest of the run each time, quadratic in a paste of
+// many controls in a row. An exec loop, never replace() with a function
+// argument, which Qt's engine runs super-linearly in its matches (D-PERF-14).
+// J453 (2026-12-24, the lead's call under the owner's standing authority of
+// 2026-11-09): the `;` is kept only where it takes no reading away, as the
+// helper's delete_label_controls keeps it. In `&#x4<NUL>0://f/...` the
+// pasted text and its plain deletion both read `x40` as a scheme and
+// withhold the label, and the `;` left `0://`, no scheme, so the label
+// printed whole, path included. Where the label written with the `;`
+// prints what the label readings of the pasted text and of its plain
+// deletion both withhold (heldTakesReading), the plain deletion is
+// returned instead, as 0.22.1 returned it; it then prints at most the
+// hosts it names.
+function heldDeletion(text, re) {
+  var s = str(text)
+  var out = ""
+  var copied = 0
+  var held = false
+  re.lastIndex = 0
+  var m
+  while ((m = re.exec(s)) !== null) {
+    var i = m.index
+    var end = i + 1
+    while (end < s.length && s.charAt(end).search(re) === 0) end++
+    var mark = heldEntityEndAt(s, i, end)
+    if (mark !== "") held = true
+    out += s.substring(copied, i) + mark
+    copied = end
+    re.lastIndex = end
+  }
+  out += s.substring(copied)
+  if (!held) return out
+  var plain = s.replace(re, "")
+  return heldTakesReading(out, plain, s) ? plain : out
+}
+
 // While typing (UX-SOURCES 2.3): controls removed and capped, edges kept so
 // a label can be typed with spaces; the trim happens on paste and submit.
 function sanitizeTyping(text, limit) {
@@ -252,8 +320,20 @@ function innerCharSentence(noun, withSpace) {
   return "Remove the " + (withSpace ? "space, " : "") + "tab, line break or control character inside the " + noun
 }
 
+// D-SRC-87 (2026-12-18; the lead's call J126 under the owner's standing
+// authority of 2026-11-09): the tail a `duplicate` refusal of a REPAIR
+// carries -- the repair head's, or a Sources repair form's -- because the
+// record that already holds the address is usually the user's own earlier
+// add beside the source kept for repair (0.22.1's head added instead of
+// repairing), and removing the kept record is then the way out. Declared
+// above sourceErrorMessage, which names it (split-model's declared-first
+// rule).
+var REPAIR_DUPLICATE_TAIL = "remove this saved source instead"
+
 // D-SINK-98: a label in a sentence is labelSinkText of it (round 4b; it
 // says why), here as in every composer that names a source by its label.
+// D-SRC-87: `opts.repair === true` appends REPAIR_DUPLICATE_TAIL to the
+// `duplicate` sentence, and to no other.
 function sourceErrorMessage(code, opts) {
   var o = opts || {}
   var c = str(code)
@@ -291,12 +371,39 @@ function sourceErrorMessage(code, opts) {
     url_bracket: "Write [ and ] in a user name or password as %5B and %5D",
     // D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot.
     url_literal_dot: "Remove the dot after the address",
+    // D-SINK-136 (2026-12-19; the lead's call J200 under the owner's
+    // standing authority of 2026-11-09): `letter`, a host name holding,
+    // beyond ASCII, something that is not a letter, a mark or a digit. Its
+    // own sentence, not the fold's; validateSourceUrl appends the encoding
+    // sentence or the xn-- one (neither names a host).
+    url_letter: "The host holds a character that is not a letter, a mark or a digit",
+    // D-SINK-142 (2026-12-20; the lead's call J245 under the owner's
+    // standing authority of 2026-11-09): `alike`, a host name holding a
+    // letter that looks like a host delimiter; validateSourceUrl appends the
+    // same fix as `letter`'s.
+    url_alike: "The host holds a letter that looks like /, ? or :",
+    // D-SRC-99 (2026-12-21; the lead's call J270 under the owner's standing
+    // authority of 2026-11-09): `idna`, a host name the idna codec cannot
+    // write in ASCII, which every fetch refuses.
+    // [2026-12-25, J840 (the lead's call under the owner's standing
+    // authority of 2026-11-09): split in two, each sentence true of what it
+    // refuses; hostIdnaRefusal chooses. `idna` keeps the empty, too long and
+    // xn-- parts; `idna_bidi`, the codec's bidi check, says what works.]
+    url_idna: "The host has a part that is empty, longer than 63 characters (an international part counted in its xn-- form) or not ASCII and starting with xn--",
+    // [2026-12-26, D-SRC-104 (the lead's calls J920 and J940 under the
+    // owner's standing authority of 2026-11-09): "a left-to-right
+    // character", since a digit or a spacing mark of a left-to-right script
+    // trips the check as a letter does; and `idna_bidi_long` for a part
+    // whose xn-- form is itself over 63 characters, which no spelling
+    // fetches, so it names no remedy.]
+    url_idna_bidi: "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right character" + SEP + "type that part in its xn-- form",
+    url_idna_bidi_long: "The host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with such a letter or that holds a left-to-right character, and whose xn-- form is longer than 63 characters",
     user_control: innerCharSentence("username", false),
     pass_control: innerCharSentence("password", false),
     relative_path: "Use an absolute path (starts with /, not ~)",
     unsafe_path: "Path not allowed",
     too_long: "Too long" + SEP + "max " + formatCount(MAX_SOURCE_URL) + " characters",
-    duplicate: label !== "" ? "Already in Sources as " + quoted : "Already in Sources",
+    duplicate: (label !== "" ? "Already in Sources as " + quoted : "Already in Sources") + (o.repair === true ? SEP + REPAIR_DUPLICATE_TAIL : ""),
     label_too_long: "Label too long" + SEP + "max " + formatCount(MAX_LABEL) + " characters",
     label_taken: "A source named " + quoted + " already exists",
     server_empty: "Enter the server URL",
@@ -615,6 +722,205 @@ function hostHoldsCaseFold(s) {
   return false
 }
 
+// D-SINK-136 (2026-12-19, the validator round; the lead's calls J192 to J200
+// under the owner's standing authority of 2026-11-09): what a host name may
+// hold beyond ASCII is a CLASS, not a list. Beyond ASCII a name holds only a
+// letter, a mark or a digit: General Category Lu, Ll, Lo, Lm, Mn, Mc or Nd
+// read by BOTH engines (node's Unicode 17.0 and Python's 16.0; the code
+// points one reads as a letter and the other as unassigned are left out, so
+// the mirrors accept one set), plus RFC 5892's exceptions that are PVALID or
+// CONTEXTO (U+00DF, U+03C2, U+06FD, U+06FE, U+0F0B, U+3007, U+00B7, U+0375,
+// U+05F3, U+05F4, U+30FB), less its DISALLOWED exceptions (U+0640, U+07FA,
+// U+302E, U+302F, U+3031 to U+3035, U+303B), its ignorable blocks (U+20D0 to
+// U+20FF, U+1D100 to U+1D24F) and Old Hangul Jamo (U+1100 to U+11FF, U+A960
+// to U+A97F, U+D7B0 to U+D7FF), and less canonical combining class 1, the
+// overlay marks (U+0334 to U+0338 among them: a slash overlay). The lists
+// above caught a look-alike only when its compatibility form was a
+// delimiter; a division slash (U+2215), a fraction slash (U+2044) or a big
+// solidus (U+29F8) has none, so a URL whose path was written with one made
+// its user name and password part of the host, and the fetch handed the
+// resolver the A-label, whose ASCII letters Punycode writes in clear. The
+// table is literal (Qt's engine has no \p{} classes); both suites derive it
+// from their engine's data and hold it to the shared host-grammar fixture
+// (H1, on the dev branch). Sorted,
+// so isHostLetterCode is a binary search. The helper's HOST_LETTER_RANGES is
+// the same table.
+var HOST_LETTER_RANGES = [
+  [0x00aa, 0x00aa], [0x00b5, 0x00b5], [0x00b7, 0x00b7], [0x00ba, 0x00ba], [0x00c0, 0x00d6], [0x00d8, 0x00f6],
+  [0x00f8, 0x01c4], [0x01c6, 0x01c7], [0x01c9, 0x01ca], [0x01cc, 0x01f1], [0x01f3, 0x02c1], [0x02c6, 0x02d1],
+  [0x02e0, 0x02e4], [0x02ec, 0x02ec], [0x02ee, 0x02ee], [0x0300, 0x0333], [0x0339, 0x0377], [0x037a, 0x037d],
+  [0x037f, 0x037f], [0x0386, 0x0386], [0x0388, 0x038a], [0x038c, 0x038c], [0x038e, 0x03a1], [0x03a3, 0x03f5],
+  [0x03f7, 0x0481], [0x0483, 0x0487], [0x048a, 0x052f], [0x0531, 0x0556], [0x0559, 0x0559], [0x0560, 0x0588],
+  [0x0591, 0x05bd], [0x05bf, 0x05bf], [0x05c1, 0x05c2], [0x05c4, 0x05c5], [0x05c7, 0x05c7], [0x05d0, 0x05ea],
+  [0x05ef, 0x05f4], [0x0610, 0x061a], [0x0620, 0x063f], [0x0641, 0x0669], [0x066e, 0x06d3], [0x06d5, 0x06dc],
+  [0x06df, 0x06e8], [0x06ea, 0x06ff], [0x0710, 0x074a], [0x074d, 0x07b1], [0x07c0, 0x07f5], [0x07fd, 0x07fd],
+  [0x0800, 0x082d], [0x0840, 0x085b], [0x0860, 0x086a], [0x0870, 0x0887], [0x0889, 0x088e], [0x0897, 0x08e1],
+  [0x08e3, 0x0963], [0x0966, 0x096f], [0x0971, 0x0983], [0x0985, 0x098c], [0x098f, 0x0990], [0x0993, 0x09a8],
+  [0x09aa, 0x09b0], [0x09b2, 0x09b2], [0x09b6, 0x09b9], [0x09bc, 0x09c4], [0x09c7, 0x09c8], [0x09cb, 0x09ce],
+  [0x09d7, 0x09d7], [0x09dc, 0x09dd], [0x09df, 0x09e3], [0x09e6, 0x09f1], [0x09fc, 0x09fc], [0x09fe, 0x09fe],
+  [0x0a01, 0x0a03], [0x0a05, 0x0a0a], [0x0a0f, 0x0a10], [0x0a13, 0x0a28], [0x0a2a, 0x0a30], [0x0a32, 0x0a33],
+  [0x0a35, 0x0a36], [0x0a38, 0x0a39], [0x0a3c, 0x0a3c], [0x0a3e, 0x0a42], [0x0a47, 0x0a48], [0x0a4b, 0x0a4d],
+  [0x0a51, 0x0a51], [0x0a59, 0x0a5c], [0x0a5e, 0x0a5e], [0x0a66, 0x0a75], [0x0a81, 0x0a83], [0x0a85, 0x0a8d],
+  [0x0a8f, 0x0a91], [0x0a93, 0x0aa8], [0x0aaa, 0x0ab0], [0x0ab2, 0x0ab3], [0x0ab5, 0x0ab9], [0x0abc, 0x0ac5],
+  [0x0ac7, 0x0ac9], [0x0acb, 0x0acd], [0x0ad0, 0x0ad0], [0x0ae0, 0x0ae3], [0x0ae6, 0x0aef], [0x0af9, 0x0aff],
+  [0x0b01, 0x0b03], [0x0b05, 0x0b0c], [0x0b0f, 0x0b10], [0x0b13, 0x0b28], [0x0b2a, 0x0b30], [0x0b32, 0x0b33],
+  [0x0b35, 0x0b39], [0x0b3c, 0x0b44], [0x0b47, 0x0b48], [0x0b4b, 0x0b4d], [0x0b55, 0x0b57], [0x0b5c, 0x0b5d],
+  [0x0b5f, 0x0b63], [0x0b66, 0x0b6f], [0x0b71, 0x0b71], [0x0b82, 0x0b83], [0x0b85, 0x0b8a], [0x0b8e, 0x0b90],
+  [0x0b92, 0x0b95], [0x0b99, 0x0b9a], [0x0b9c, 0x0b9c], [0x0b9e, 0x0b9f], [0x0ba3, 0x0ba4], [0x0ba8, 0x0baa],
+  [0x0bae, 0x0bb9], [0x0bbe, 0x0bc2], [0x0bc6, 0x0bc8], [0x0bca, 0x0bcd], [0x0bd0, 0x0bd0], [0x0bd7, 0x0bd7],
+  [0x0be6, 0x0bef], [0x0c00, 0x0c0c], [0x0c0e, 0x0c10], [0x0c12, 0x0c28], [0x0c2a, 0x0c39], [0x0c3c, 0x0c44],
+  [0x0c46, 0x0c48], [0x0c4a, 0x0c4d], [0x0c55, 0x0c56], [0x0c58, 0x0c5a], [0x0c5d, 0x0c5d], [0x0c60, 0x0c63],
+  [0x0c66, 0x0c6f], [0x0c80, 0x0c83], [0x0c85, 0x0c8c], [0x0c8e, 0x0c90], [0x0c92, 0x0ca8], [0x0caa, 0x0cb3],
+  [0x0cb5, 0x0cb9], [0x0cbc, 0x0cc4], [0x0cc6, 0x0cc8], [0x0cca, 0x0ccd], [0x0cd5, 0x0cd6], [0x0cdd, 0x0cde],
+  [0x0ce0, 0x0ce3], [0x0ce6, 0x0cef], [0x0cf1, 0x0cf3], [0x0d00, 0x0d0c], [0x0d0e, 0x0d10], [0x0d12, 0x0d44],
+  [0x0d46, 0x0d48], [0x0d4a, 0x0d4e], [0x0d54, 0x0d57], [0x0d5f, 0x0d63], [0x0d66, 0x0d6f], [0x0d7a, 0x0d7f],
+  [0x0d81, 0x0d83], [0x0d85, 0x0d96], [0x0d9a, 0x0db1], [0x0db3, 0x0dbb], [0x0dbd, 0x0dbd], [0x0dc0, 0x0dc6],
+  [0x0dca, 0x0dca], [0x0dcf, 0x0dd4], [0x0dd6, 0x0dd6], [0x0dd8, 0x0ddf], [0x0de6, 0x0def], [0x0df2, 0x0df3],
+  [0x0e01, 0x0e3a], [0x0e40, 0x0e4e], [0x0e50, 0x0e59], [0x0e81, 0x0e82], [0x0e84, 0x0e84], [0x0e86, 0x0e8a],
+  [0x0e8c, 0x0ea3], [0x0ea5, 0x0ea5], [0x0ea7, 0x0ebd], [0x0ec0, 0x0ec4], [0x0ec6, 0x0ec6], [0x0ec8, 0x0ece],
+  [0x0ed0, 0x0ed9], [0x0edc, 0x0edf], [0x0f00, 0x0f00], [0x0f0b, 0x0f0b], [0x0f18, 0x0f19], [0x0f20, 0x0f29],
+  [0x0f35, 0x0f35], [0x0f37, 0x0f37], [0x0f39, 0x0f39], [0x0f3e, 0x0f47], [0x0f49, 0x0f6c], [0x0f71, 0x0f84],
+  [0x0f86, 0x0f97], [0x0f99, 0x0fbc], [0x0fc6, 0x0fc6], [0x1000, 0x1049], [0x1050, 0x109d], [0x10a0, 0x10c5],
+  [0x10c7, 0x10c7], [0x10cd, 0x10cd], [0x10d0, 0x10fa], [0x10fc, 0x10ff], [0x1200, 0x1248], [0x124a, 0x124d],
+  [0x1250, 0x1256], [0x1258, 0x1258], [0x125a, 0x125d], [0x1260, 0x1288], [0x128a, 0x128d], [0x1290, 0x12b0],
+  [0x12b2, 0x12b5], [0x12b8, 0x12be], [0x12c0, 0x12c0], [0x12c2, 0x12c5], [0x12c8, 0x12d6], [0x12d8, 0x1310],
+  [0x1312, 0x1315], [0x1318, 0x135a], [0x135d, 0x135f], [0x1380, 0x138f], [0x13a0, 0x13f5], [0x13f8, 0x13fd],
+  [0x1401, 0x166c], [0x166f, 0x167f], [0x1681, 0x169a], [0x16a0, 0x16ea], [0x16f1, 0x16f8], [0x1700, 0x1715],
+  [0x171f, 0x1734], [0x1740, 0x1753], [0x1760, 0x176c], [0x176e, 0x1770], [0x1772, 0x1773], [0x1780, 0x17d3],
+  [0x17d7, 0x17d7], [0x17dc, 0x17dd], [0x17e0, 0x17e9], [0x180b, 0x180d], [0x180f, 0x1819], [0x1820, 0x1878],
+  [0x1880, 0x18aa], [0x18b0, 0x18f5], [0x1900, 0x191e], [0x1920, 0x192b], [0x1930, 0x193b], [0x1946, 0x196d],
+  [0x1970, 0x1974], [0x1980, 0x19ab], [0x19b0, 0x19c9], [0x19d0, 0x19d9], [0x1a00, 0x1a1b], [0x1a20, 0x1a5e],
+  [0x1a60, 0x1a7c], [0x1a7f, 0x1a89], [0x1a90, 0x1a99], [0x1aa7, 0x1aa7], [0x1ab0, 0x1abd], [0x1abf, 0x1ace],
+  [0x1b00, 0x1b4c], [0x1b50, 0x1b59], [0x1b6b, 0x1b73], [0x1b80, 0x1bf3], [0x1c00, 0x1c37], [0x1c40, 0x1c49],
+  [0x1c4d, 0x1c7d], [0x1c80, 0x1c8a], [0x1c90, 0x1cba], [0x1cbd, 0x1cbf], [0x1cd0, 0x1cd2], [0x1cd5, 0x1ce1],
+  [0x1ce9, 0x1cfa], [0x1d00, 0x1f15], [0x1f18, 0x1f1d], [0x1f20, 0x1f45], [0x1f48, 0x1f4d], [0x1f50, 0x1f57],
+  [0x1f59, 0x1f59], [0x1f5b, 0x1f5b], [0x1f5d, 0x1f5d], [0x1f5f, 0x1f7d], [0x1f80, 0x1f87], [0x1f90, 0x1f97],
+  [0x1fa0, 0x1fa7], [0x1fb0, 0x1fb4], [0x1fb6, 0x1fbb], [0x1fbe, 0x1fbe], [0x1fc2, 0x1fc4], [0x1fc6, 0x1fcb],
+  [0x1fd0, 0x1fd3], [0x1fd6, 0x1fdb], [0x1fe0, 0x1fec], [0x1ff2, 0x1ff4], [0x1ff6, 0x1ffb], [0x2071, 0x2071],
+  [0x207f, 0x207f], [0x2090, 0x209c], [0x2102, 0x2102], [0x2107, 0x2107], [0x210a, 0x2113], [0x2115, 0x2115],
+  [0x2119, 0x211d], [0x2124, 0x2124], [0x2126, 0x2126], [0x2128, 0x2128], [0x212a, 0x212d], [0x212f, 0x2139],
+  [0x213c, 0x213f], [0x2145, 0x2149], [0x214e, 0x214e], [0x2183, 0x2184], [0x2c00, 0x2ce4], [0x2ceb, 0x2cf3],
+  [0x2d00, 0x2d25], [0x2d27, 0x2d27], [0x2d2d, 0x2d2d], [0x2d30, 0x2d67], [0x2d6f, 0x2d6f], [0x2d7f, 0x2d96],
+  [0x2da0, 0x2da6], [0x2da8, 0x2dae], [0x2db0, 0x2db6], [0x2db8, 0x2dbe], [0x2dc0, 0x2dc6], [0x2dc8, 0x2dce],
+  [0x2dd0, 0x2dd6], [0x2dd8, 0x2dde], [0x2de0, 0x2dff], [0x2e2f, 0x2e2f], [0x3005, 0x3007], [0x302a, 0x302d],
+  [0x303c, 0x303c], [0x3041, 0x3096], [0x3099, 0x309a], [0x309d, 0x309f], [0x30a1, 0x30ff], [0x3105, 0x312f],
+  [0x3131, 0x318e], [0x31a0, 0x31bf], [0x31f0, 0x31ff], [0x3400, 0x4dbf], [0x4e00, 0xa48c], [0xa4d0, 0xa4fd],
+  [0xa500, 0xa60c], [0xa610, 0xa62b], [0xa640, 0xa66f], [0xa674, 0xa67d], [0xa67f, 0xa6e5], [0xa6f0, 0xa6f1],
+  [0xa717, 0xa71f], [0xa722, 0xa788], [0xa78b, 0xa7cd], [0xa7d0, 0xa7d1], [0xa7d3, 0xa7d3], [0xa7d5, 0xa7dc],
+  [0xa7f2, 0xa827], [0xa82c, 0xa82c], [0xa840, 0xa873], [0xa880, 0xa8c5], [0xa8d0, 0xa8d9], [0xa8e0, 0xa8f7],
+  [0xa8fb, 0xa8fb], [0xa8fd, 0xa92d], [0xa930, 0xa953], [0xa980, 0xa9c0], [0xa9cf, 0xa9d9], [0xa9e0, 0xa9fe],
+  [0xaa00, 0xaa36], [0xaa40, 0xaa4d], [0xaa50, 0xaa59], [0xaa60, 0xaa76], [0xaa7a, 0xaac2], [0xaadb, 0xaadd],
+  [0xaae0, 0xaaef], [0xaaf2, 0xaaf6], [0xab01, 0xab06], [0xab09, 0xab0e], [0xab11, 0xab16], [0xab20, 0xab26],
+  [0xab28, 0xab2e], [0xab30, 0xab5a], [0xab5c, 0xab69], [0xab70, 0xabea], [0xabec, 0xabed], [0xabf0, 0xabf9],
+  [0xac00, 0xd7a3], [0xf900, 0xfa6d], [0xfa70, 0xfad9], [0xfb00, 0xfb06], [0xfb13, 0xfb17], [0xfb1d, 0xfb28],
+  [0xfb2a, 0xfb36], [0xfb38, 0xfb3c], [0xfb3e, 0xfb3e], [0xfb40, 0xfb41], [0xfb43, 0xfb44], [0xfb46, 0xfbb1],
+  [0xfbd3, 0xfd3d], [0xfd50, 0xfd8f], [0xfd92, 0xfdc7], [0xfdf0, 0xfdfb], [0xfe00, 0xfe0f], [0xfe20, 0xfe2f],
+  [0xfe70, 0xfe74], [0xfe76, 0xfefc], [0xff10, 0xff19], [0xff21, 0xff3a], [0xff41, 0xff5a], [0xff66, 0xffbe],
+  [0xffc2, 0xffc7], [0xffca, 0xffcf], [0xffd2, 0xffd7], [0xffda, 0xffdc], [0x10000, 0x1000b], [0x1000d, 0x10026],
+  [0x10028, 0x1003a], [0x1003c, 0x1003d], [0x1003f, 0x1004d], [0x10050, 0x1005d], [0x10080, 0x100fa],
+  [0x101fd, 0x101fd], [0x10280, 0x1029c], [0x102a0, 0x102d0], [0x102e0, 0x102e0], [0x10300, 0x1031f],
+  [0x1032d, 0x10340], [0x10342, 0x10349], [0x10350, 0x1037a], [0x10380, 0x1039d], [0x103a0, 0x103c3],
+  [0x103c8, 0x103cf], [0x10400, 0x1049d], [0x104a0, 0x104a9], [0x104b0, 0x104d3], [0x104d8, 0x104fb],
+  [0x10500, 0x10527], [0x10530, 0x10563], [0x10570, 0x1057a], [0x1057c, 0x1058a], [0x1058c, 0x10592],
+  [0x10594, 0x10595], [0x10597, 0x105a1], [0x105a3, 0x105b1], [0x105b3, 0x105b9], [0x105bb, 0x105bc],
+  [0x105c0, 0x105f3], [0x10600, 0x10736], [0x10740, 0x10755], [0x10760, 0x10767], [0x10780, 0x10785],
+  [0x10787, 0x107b0], [0x107b2, 0x107ba], [0x10800, 0x10805], [0x10808, 0x10808], [0x1080a, 0x10835],
+  [0x10837, 0x10838], [0x1083c, 0x1083c], [0x1083f, 0x10855], [0x10860, 0x10876], [0x10880, 0x1089e],
+  [0x108e0, 0x108f2], [0x108f4, 0x108f5], [0x10900, 0x10915], [0x10920, 0x10939], [0x10980, 0x109b7],
+  [0x109be, 0x109bf], [0x10a00, 0x10a03], [0x10a05, 0x10a06], [0x10a0c, 0x10a13], [0x10a15, 0x10a17],
+  [0x10a19, 0x10a35], [0x10a38, 0x10a38], [0x10a3a, 0x10a3a], [0x10a3f, 0x10a3f], [0x10a60, 0x10a7c],
+  [0x10a80, 0x10a9c], [0x10ac0, 0x10ac7], [0x10ac9, 0x10ae6], [0x10b00, 0x10b35], [0x10b40, 0x10b55],
+  [0x10b60, 0x10b72], [0x10b80, 0x10b91], [0x10c00, 0x10c48], [0x10c80, 0x10cb2], [0x10cc0, 0x10cf2],
+  [0x10d00, 0x10d27], [0x10d30, 0x10d39], [0x10d40, 0x10d65], [0x10d69, 0x10d6d], [0x10d6f, 0x10d85],
+  [0x10e80, 0x10ea9], [0x10eab, 0x10eac], [0x10eb0, 0x10eb1], [0x10ec2, 0x10ec4], [0x10efc, 0x10f1c],
+  [0x10f27, 0x10f27], [0x10f30, 0x10f50], [0x10f70, 0x10f85], [0x10fb0, 0x10fc4], [0x10fe0, 0x10ff6],
+  [0x11000, 0x11046], [0x11066, 0x11075], [0x1107f, 0x110ba], [0x110c2, 0x110c2], [0x110d0, 0x110e8],
+  [0x110f0, 0x110f9], [0x11100, 0x11134], [0x11136, 0x1113f], [0x11144, 0x11147], [0x11150, 0x11173],
+  [0x11176, 0x11176], [0x11180, 0x111c4], [0x111c9, 0x111cc], [0x111ce, 0x111da], [0x111dc, 0x111dc],
+  [0x11200, 0x11211], [0x11213, 0x11237], [0x1123e, 0x11241], [0x11280, 0x11286], [0x11288, 0x11288],
+  [0x1128a, 0x1128d], [0x1128f, 0x1129d], [0x1129f, 0x112a8], [0x112b0, 0x112ea], [0x112f0, 0x112f9],
+  [0x11300, 0x11303], [0x11305, 0x1130c], [0x1130f, 0x11310], [0x11313, 0x11328], [0x1132a, 0x11330],
+  [0x11332, 0x11333], [0x11335, 0x11339], [0x1133b, 0x11344], [0x11347, 0x11348], [0x1134b, 0x1134d],
+  [0x11350, 0x11350], [0x11357, 0x11357], [0x1135d, 0x11363], [0x11366, 0x1136c], [0x11370, 0x11374],
+  [0x11380, 0x11389], [0x1138b, 0x1138b], [0x1138e, 0x1138e], [0x11390, 0x113b5], [0x113b7, 0x113c0],
+  [0x113c2, 0x113c2], [0x113c5, 0x113c5], [0x113c7, 0x113ca], [0x113cc, 0x113d3], [0x113e1, 0x113e2],
+  [0x11400, 0x1144a], [0x11450, 0x11459], [0x1145e, 0x11461], [0x11480, 0x114c5], [0x114c7, 0x114c7],
+  [0x114d0, 0x114d9], [0x11580, 0x115b5], [0x115b8, 0x115c0], [0x115d8, 0x115dd], [0x11600, 0x11640],
+  [0x11644, 0x11644], [0x11650, 0x11659], [0x11680, 0x116b8], [0x116c0, 0x116c9], [0x116d0, 0x116e3],
+  [0x11700, 0x1171a], [0x1171d, 0x1172b], [0x11730, 0x11739], [0x11740, 0x11746], [0x11800, 0x1183a],
+  [0x118a0, 0x118e9], [0x118ff, 0x11906], [0x11909, 0x11909], [0x1190c, 0x11913], [0x11915, 0x11916],
+  [0x11918, 0x11935], [0x11937, 0x11938], [0x1193b, 0x11943], [0x11950, 0x11959], [0x119a0, 0x119a7],
+  [0x119aa, 0x119d7], [0x119da, 0x119e1], [0x119e3, 0x119e4], [0x11a00, 0x11a3e], [0x11a47, 0x11a47],
+  [0x11a50, 0x11a99], [0x11a9d, 0x11a9d], [0x11ab0, 0x11af8], [0x11bc0, 0x11be0], [0x11bf0, 0x11bf9],
+  [0x11c00, 0x11c08], [0x11c0a, 0x11c36], [0x11c38, 0x11c40], [0x11c50, 0x11c59], [0x11c72, 0x11c8f],
+  [0x11c92, 0x11ca7], [0x11ca9, 0x11cb6], [0x11d00, 0x11d06], [0x11d08, 0x11d09], [0x11d0b, 0x11d36],
+  [0x11d3a, 0x11d3a], [0x11d3c, 0x11d3d], [0x11d3f, 0x11d47], [0x11d50, 0x11d59], [0x11d60, 0x11d65],
+  [0x11d67, 0x11d68], [0x11d6a, 0x11d8e], [0x11d90, 0x11d91], [0x11d93, 0x11d98], [0x11da0, 0x11da9],
+  [0x11ee0, 0x11ef6], [0x11f00, 0x11f10], [0x11f12, 0x11f3a], [0x11f3e, 0x11f42], [0x11f50, 0x11f5a],
+  [0x11fb0, 0x11fb0], [0x12000, 0x12399], [0x12480, 0x12543], [0x12f90, 0x12ff0], [0x13000, 0x1342f],
+  [0x13440, 0x13455], [0x13460, 0x143fa], [0x14400, 0x14646], [0x16100, 0x16139], [0x16800, 0x16a38],
+  [0x16a40, 0x16a5e], [0x16a60, 0x16a69], [0x16a70, 0x16abe], [0x16ac0, 0x16ac9], [0x16ad0, 0x16aed],
+  [0x16b00, 0x16b36], [0x16b40, 0x16b43], [0x16b50, 0x16b59], [0x16b63, 0x16b77], [0x16b7d, 0x16b8f],
+  [0x16d40, 0x16d6c], [0x16d70, 0x16d79], [0x16e40, 0x16e7f], [0x16f00, 0x16f4a], [0x16f4f, 0x16f87],
+  [0x16f8f, 0x16f9f], [0x16fe0, 0x16fe1], [0x16fe3, 0x16fe4], [0x16ff0, 0x16ff1], [0x17000, 0x187f7],
+  [0x18800, 0x18cd5], [0x18cff, 0x18d08], [0x1aff0, 0x1aff3], [0x1aff5, 0x1affb], [0x1affd, 0x1affe],
+  [0x1b000, 0x1b122], [0x1b132, 0x1b132], [0x1b150, 0x1b152], [0x1b155, 0x1b155], [0x1b164, 0x1b167],
+  [0x1b170, 0x1b2fb], [0x1bc00, 0x1bc6a], [0x1bc70, 0x1bc7c], [0x1bc80, 0x1bc88], [0x1bc90, 0x1bc99],
+  [0x1bc9d, 0x1bc9d], [0x1ccf0, 0x1ccf9], [0x1cf00, 0x1cf2d], [0x1cf30, 0x1cf46], [0x1d400, 0x1d454],
+  [0x1d456, 0x1d49c], [0x1d49e, 0x1d49f], [0x1d4a2, 0x1d4a2], [0x1d4a5, 0x1d4a6], [0x1d4a9, 0x1d4ac],
+  [0x1d4ae, 0x1d4b9], [0x1d4bb, 0x1d4bb], [0x1d4bd, 0x1d4c3], [0x1d4c5, 0x1d505], [0x1d507, 0x1d50a],
+  [0x1d50d, 0x1d514], [0x1d516, 0x1d51c], [0x1d51e, 0x1d539], [0x1d53b, 0x1d53e], [0x1d540, 0x1d544],
+  [0x1d546, 0x1d546], [0x1d54a, 0x1d550], [0x1d552, 0x1d6a5], [0x1d6a8, 0x1d6c0], [0x1d6c2, 0x1d6da],
+  [0x1d6dc, 0x1d6fa], [0x1d6fc, 0x1d714], [0x1d716, 0x1d734], [0x1d736, 0x1d74e], [0x1d750, 0x1d76e],
+  [0x1d770, 0x1d788], [0x1d78a, 0x1d7a8], [0x1d7aa, 0x1d7c2], [0x1d7c4, 0x1d7cb], [0x1d7ce, 0x1d7ff],
+  [0x1da00, 0x1da36], [0x1da3b, 0x1da6c], [0x1da75, 0x1da75], [0x1da84, 0x1da84], [0x1da9b, 0x1da9f],
+  [0x1daa1, 0x1daaf], [0x1df00, 0x1df1e], [0x1df25, 0x1df2a], [0x1e000, 0x1e006], [0x1e008, 0x1e018],
+  [0x1e01b, 0x1e021], [0x1e023, 0x1e024], [0x1e026, 0x1e02a], [0x1e030, 0x1e06d], [0x1e08f, 0x1e08f],
+  [0x1e100, 0x1e12c], [0x1e130, 0x1e13d], [0x1e140, 0x1e149], [0x1e14e, 0x1e14e], [0x1e290, 0x1e2ae],
+  [0x1e2c0, 0x1e2f9], [0x1e4d0, 0x1e4f9], [0x1e5d0, 0x1e5fa], [0x1e7e0, 0x1e7e6], [0x1e7e8, 0x1e7eb],
+  [0x1e7ed, 0x1e7ee], [0x1e7f0, 0x1e7fe], [0x1e800, 0x1e8c4], [0x1e8d0, 0x1e8d6], [0x1e900, 0x1e94b],
+  [0x1e950, 0x1e959], [0x1ee00, 0x1ee03], [0x1ee05, 0x1ee1f], [0x1ee21, 0x1ee22], [0x1ee24, 0x1ee24],
+  [0x1ee27, 0x1ee27], [0x1ee29, 0x1ee32], [0x1ee34, 0x1ee37], [0x1ee39, 0x1ee39], [0x1ee3b, 0x1ee3b],
+  [0x1ee42, 0x1ee42], [0x1ee47, 0x1ee47], [0x1ee49, 0x1ee49], [0x1ee4b, 0x1ee4b], [0x1ee4d, 0x1ee4f],
+  [0x1ee51, 0x1ee52], [0x1ee54, 0x1ee54], [0x1ee57, 0x1ee57], [0x1ee59, 0x1ee59], [0x1ee5b, 0x1ee5b],
+  [0x1ee5d, 0x1ee5d], [0x1ee5f, 0x1ee5f], [0x1ee61, 0x1ee62], [0x1ee64, 0x1ee64], [0x1ee67, 0x1ee6a],
+  [0x1ee6c, 0x1ee72], [0x1ee74, 0x1ee77], [0x1ee79, 0x1ee7c], [0x1ee7e, 0x1ee7e], [0x1ee80, 0x1ee89],
+  [0x1ee8b, 0x1ee9b], [0x1eea1, 0x1eea3], [0x1eea5, 0x1eea9], [0x1eeab, 0x1eebb], [0x1fbf0, 0x1fbf9],
+  [0x20000, 0x2a6df], [0x2a700, 0x2b739], [0x2b740, 0x2b81d], [0x2b820, 0x2cea1], [0x2ceb0, 0x2ebe0],
+  [0x2ebf0, 0x2ee5d], [0x2f800, 0x2fa1d], [0x30000, 0x3134a], [0x31350, 0x323af], [0xe0100, 0xe01ef]]
+
+function isHostLetterCode(code) {
+  var lo = 0
+  var hi = HOST_LETTER_RANGES.length - 1
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1
+    if (code < HOST_LETTER_RANGES[mid][0]) hi = mid - 1
+    else if (code > HOST_LETTER_RANGES[mid][1]) lo = mid + 1
+    else return true
+  }
+  return false
+}
+
+// Whether `s` holds a code point at or above U+0080 that is no letter, mark
+// or digit of HOST_LETTER_RANGES. One walk over the code units, a surrogate
+// pair read as its one code point; a lone surrogate is in no range, so it is
+// refused.
+function hostHoldsNonLetter(s) {
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i)
+    if (c < 0x80) continue
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      var d = s.charCodeAt(i + 1)
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        c = 0x10000 + (c - 0xd800) * 0x400 + (d - 0xdc00)
+        i++
+      }
+    }
+    if (!isHostLetterCode(c)) return true
+  }
+  return false
+}
+
 // D-SINK-115 (2026-11-16): the code points whose compatibility form holds
 // `/`, `?`, `#`, `@` or `:` -- the same 19 under NFKC and NFKD in node 26
 // (Unicode 17.0), Python 3.14 (16.0) and Qt 6.12's engine. The helper's URL
@@ -632,7 +938,7 @@ var DELIMITER_FOLDS = [0x2047, 0x2048, 0x2049, 0x2100, 0x2101, 0x2105, 0x2106, 0
 // the character cannot be part of a host name.
 // D-SINK-129 (2026-12-12): `literal_dot`, an IPv4 literal followed by a dot.
 var AUTHORITY_MESSAGE_CODES = { fold_host: "url_fold_host", fold_userinfo: "url_fold_userinfo", bracket: "url_bracket",
-  case_fold: "url_fold_host", literal_dot: "url_literal_dot" }
+  case_fold: "url_fold_host", literal_dot: "url_literal_dot", idna: "url_idna", idna_bidi: "url_idna_bidi", idna_bidi_long: "url_idna_bidi_long" }
 
 // One index walk over the code units, a surrogate pair read as the one code
 // point it is (a lone surrogate is none of the rule's), so linear (D-PERF-3).
@@ -669,12 +975,36 @@ var AUTHORITY_MESSAGE_CODES = { fold_host: "url_fold_host", fold_userinfo: "url_
 // `a:b` and `user\.x` as one label -- so a bracket, a colon or an `@` could
 // reach it spelled another way. The validator's authority refuses a written
 // one first; U+FF3C and U+FE68 fold to it, 79 code points in all.
+//
+// D-SINK-136 (2026-12-19, the validator round; the lead's calls J192 to
+// J198 under the owner's standing authority of 2026-11-09): and beyond ASCII
+// a name holds only a letter, a mark or a digit (HOST_LETTER_RANGES, whose
+// comment says the class). The tables above are lists, and a list catches a
+// look-alike only when it folds to a delimiter: a division slash, a fraction
+// slash, a big solidus, a ratio or a slash overlay folds to nothing, so a
+// URL whose path was written with one kept its user name and password in
+// the host, and the fetch handed the resolver an A-label holding their
+// letters. Asked of the name as written only: the NFKD fold writes a Hangul
+// syllable as Old Hangul jamo, which the class refuses.
+//
+// D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to
+// J245 under the owner's standing authority of 2026-11-09): and no letter
+// that looks like `/`, `?` or `:` where it would let a user name and
+// password ride into the name (hostHoldsDelimiterAlike, after the letter
+// class, as the helper's host_name_refused asks it).
 var NON_ASCII_RE = /[^\x00-\x7f]/
 function hostNameRefused(host) {
   var s = str(host)
   if (hostNameRefusedAsWritten(s)) return true
   if (literalBeforeDot(s)) return true
   if (!NON_ASCII_RE.test(s)) return false
+  // D-SINK-136: beyond ASCII, a letter, a mark or a digit only
+  // (HOST_LETTER_RANGES), asked of the name as written and never of its
+  // NFKD fold, which writes a Hangul syllable as Old Hangul jamo.
+  if (hostHoldsNonLetter(s)) return true
+  // D-SINK-142: a letter that looks like a host delimiter, refused anywhere
+  // (Restricted) or in a run holding an ASCII letter or digit (Allowed).
+  if (hostHoldsDelimiterAlike(s)) return true
   // D-SINK-119: a look-alike of the name its NFKC form spells.
   if (hostHoldsNfkcChange(s)) return true
   // D-SINK-119, the owner's decision of 2026-11-17: a name the helper's
@@ -683,6 +1013,188 @@ function hostNameRefused(host) {
   if (hostHoldsCaseFold(s)) return true
   var folded = s.normalize("NFKD")
   return folded !== s && hostNameRefusedAsWritten(folded)
+}
+
+// D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to
+// J245 under the owner's standing authority of 2026-11-09): the letters
+// that look like a host delimiter. HOST_LETTER_RANGES keeps every letter,
+// and a few are drawn as `/`, `?` or `:` -- KATAKANA LETTER NO (U+30CE) as
+// `/` -- so `http://cdn.example.test<U+30CE>usertoken<U+30CE>passtoken/x`
+// validated, and the first hop handed the resolver an A-label whose ASCII
+// letters are the user name and the password. Which code point looks like
+// a delimiter is UTS #39's confusables skeleton, data neither engine
+// carries, so the table is literal, [code, mode]: the code points of the
+// letter class whose skeleton, its nonspacing marks removed, is a string of
+// host delimiters (`/ ? # @ : [ ]`), computed from the system ICU and held
+// to it at gate time (the delimiter look-alike guard, on the dev branch).
+// Mode 1, Restricted by UTS #39's Identifier_Status, is refused in any host
+// name; mode 2, Allowed (U+0903, U+0A83, U+30CE, U+4E3F), in a run that
+// holds an ASCII letter or digit (alikeRunBreak says what ends a run). So
+// a Japanese name such as `<U+30D4><U+30A2><U+30CE>.jp` is kept, and a
+// name mixing ASCII and one of them in one run is refused: its real form
+// is its A-label, which the refusal names. The helper's
+// HOST_DELIMITER_ALIKES is the same table.
+var HOST_DELIMITER_ALIKES = [
+  [0x0241, 1], [0x0294, 1], [0x02d0, 1], [0x0903, 2], [0x097d, 1], [0x0a83, 2], [0x13ae, 1], [0x2cc6, 1],
+  [0x2cc7, 1], [0x30ce, 2], [0x4e3f, 2], [0xa4fd, 1]]
+// One character class of the table's code points (all in the Basic
+// Multilingual Plane), never global (no lastIndex), so it is asked with
+// search() alone.
+var HOST_ALIKE_RE = new RegExp("[" + HOST_DELIMITER_ALIKES.map(function (row) { return String.fromCharCode(row[0]) }).join("") + "]")
+
+// D-SINK-140 (2026-12-20; the lead's call J246 under the owner's standing
+// authority of 2026-11-09): the label reader's delimiter look-alikes,
+// [code, fold, mode]: every code point whose skeleton, its nonspacing marks
+// removed, is a string of the label reader's delimiters (`/ \ : @ ? # = & ;
+// .`), folded to that string by labelFoldNfkd before and after its NFKD
+// (mode 1), or after it, in a run holding an ASCII letter or digit (mode 2,
+// an Allowed code point of the letter class). Computed and held as the
+// host table is. The helper's LABEL_DELIMITER_ALIKES is the same table.
+var LABEL_DELIMITER_ALIKES = [
+  [0x0241, "?", 1], [0x0294, "?", 1], [0x02d0, ":", 1], [0x02f8, ":", 1], [0x037e, ";", 1], [0x0589, ":", 1],
+  [0x05c3, ":", 1], [0x0660, ".", 2], [0x06f0, ".", 2], [0x0701, ".", 1], [0x0702, ".", 1], [0x0703, ":", 1],
+  [0x0704, ":", 1], [0x0903, ":", 2], [0x097d, "?", 1], [0x0a83, ":", 2], [0x13ae, "?", 1], [0x1400, "=", 1],
+  [0x16ec, ":", 1], [0x1735, "/", 1], [0x1803, ":", 1], [0x1809, ":", 1], [0x2024, ".", 1],
+  [0x2025, "..", 1], [0x2026, "...", 1], [0x2041, "/", 1], [0x2044, "/", 1], [0x2047, "??", 1],
+  [0x205a, ":", 1], [0x2215, "/", 1], [0x2216, "\\", 1], [0x2236, ":", 1], [0x2250, "=", 1],
+  [0x2251, "=", 1], [0x2257, "=", 1], [0x2259, "=", 1], [0x225a, "=", 1], [0x225e, "=", 1], [0x2260, "=", 1],
+  [0x244a, "\\\\", 1], [0x2571, "/", 1], [0x27cb, "/", 1], [0x27cd, "\\", 1], [0x29f5, "\\", 1],
+  [0x29f6, "/", 1], [0x29f8, "/", 1], [0x29f9, "\\", 1], [0x2a6e, "=", 1], [0x2a74, "::=", 1],
+  [0x2a75, "==", 1], [0x2a76, "===", 1], [0x2afb, "///", 1], [0x2afd, "//", 1], [0x2b96, "=", 1],
+  [0x2cc6, "/", 1], [0x2cc7, "/", 1], [0x2cf9, "\\\\", 1], [0x2e40, "=", 1], [0x2f02, "\\", 1],
+  [0x2f03, "/", 1], [0x3033, "/", 1], [0x30a0, "=", 1], [0x30ce, "/", 2], [0x31d3, "/", 1],
+  [0x31d4, "\\", 1], [0x4e36, "\\", 2], [0x4e3f, "/", 2], [0xa4f8, ".", 1], [0xa4fa, "..", 1],
+  [0xa4fd, ":", 1], [0xa4ff, "=", 1], [0xa60e, ".", 1], [0xa6eb, "?", 1], [0xa778, "&", 1], [0xa789, ":", 1],
+  [0xfe30, ":", 1], [0xfe68, "\\", 1], [0xff1a, ":", 1], [0xff3c, "\\", 1], [0x10a50, ".", 1],
+  [0x11dd9, ":", 1], [0x1d16d, ".", 1], [0x1d20f, "\\", 1], [0x1d23a, "/", 1], [0x1d23b, "\\", 1]]
+
+// J242: what ends a run, for the host rule and the label fold alike: an
+// ASCII character other than 0-9, A-Z, a-z and _. No code unit at or above
+// U+0080 ends one, a surrogate included, so a mark or a letter of any script
+// stays inside it, and `.`, `-` and `:` end it (a port is never in a run).
+function alikeRunBreak(c) {
+  return c < 0x80 && !((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x5f)
+}
+
+function isAsciiAlnumCode(c) {
+  return (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a)
+}
+
+// The run code unit i stands in: [the index after its end, whether it holds
+// an ASCII letter or digit]. One walk each way from i.
+function alikeRun(s, i) {
+  var held = false
+  for (var a = i - 1; a >= 0 && !alikeRunBreak(s.charCodeAt(a)); a--) {
+    if (isAsciiAlnumCode(s.charCodeAt(a))) held = true
+  }
+  var b = i + 1
+  for (; b < s.length && !alikeRunBreak(s.charCodeAt(b)); b++) {
+    if (isAsciiAlnumCode(s.charCodeAt(b))) held = true
+  }
+  return [b, held]
+}
+
+function hostAlikeMode(c) {
+  for (var i = 0; i < HOST_DELIMITER_ALIKES.length; i++) {
+    if (HOST_DELIMITER_ALIKES[i][0] === c) return HOST_DELIMITER_ALIKES[i][1]
+  }
+  return 0
+}
+
+// J244: whether `host` (no port) holds a mode 1 member anywhere, or a mode 2
+// member in a run that holds an ASCII letter or digit. One scan from the
+// first member; each run is walked once, so linear. An ASCII name holds
+// none.
+// J259 (2026-12-20, the settle of the look-alike round's review; the lead's
+// call under the owner's standing authority of 2026-11-09): asked of the
+// host as written and, when that answers false and lowering changes it, of
+// the host as lowerHost lowers it, which is the form readAuthority stores.
+// LATIN CAPITAL LETTER I WITH DOT ABOVE (U+0130) lowers to an ASCII `i` and
+// a mark, so `<U+30CE><U+0130>.test` passed as written and its stored form,
+// `<U+30CE>i<U+0307>.test`, was refused at its next reading: the Save kept
+// a source that the next load moved to repair, and its guide, its host and
+// its derived label read as refused. The written form stays asked because
+// U+0241 and U+13AE lower out of the table (D-SINK-144).
+function hostHoldsDelimiterAlike(host) {
+  var s = str(host)
+  if (hostHoldsDelimiterAlikeAsWritten(s)) return true
+  var lowered = lowerHost(s)
+  return lowered !== s && hostHoldsDelimiterAlikeAsWritten(lowered)
+}
+
+function hostHoldsDelimiterAlikeAsWritten(s) {
+  var first = s.search(HOST_ALIKE_RE)
+  if (first === -1) return false
+  var done = -1
+  for (var i = first; i < s.length; i++) {
+    var mode = hostAlikeMode(s.charCodeAt(i))
+    if (mode === 1) return true
+    if (mode !== 2 || i < done) continue
+    var run = alikeRun(s, i)
+    if (run[1]) return true
+    done = run[0]
+  }
+  return false
+}
+
+// The label table's row for code point c, or null: a binary search, the
+// table being sorted by code point.
+function labelAlikeRow(c) {
+  var lo = 0
+  var hi = LABEL_DELIMITER_ALIKES.length - 1
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1
+    if (c < LABEL_DELIMITER_ALIKES[mid][0]) hi = mid - 1
+    else if (c > LABEL_DELIMITER_ALIKES[mid][0]) lo = mid + 1
+    else return LABEL_DELIMITER_ALIKES[mid]
+  }
+  return null
+}
+
+// J246: `text` with every mode 1 code point of LABEL_DELIMITER_ALIKES
+// replaced by its fold, and, when `context`, every mode 2 code point that
+// stands in a run (alikeRunBreak) holding an ASCII letter or digit, the run
+// read on `text` as given. One walk over the code units, a surrogate pair
+// read as its one code point; ASCII text as it is.
+function labelFoldAlikes(text, context) {
+  var s = str(text)
+  if (!NON_ASCII_RE.test(s)) return s
+  var out = []
+  var last = 0
+  var done = -1
+  var held = false
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i)
+    if (c < 0x80) continue
+    var n = 1
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      var e = s.charCodeAt(i + 1)
+      if (e >= 0xdc00 && e <= 0xdfff) {
+        c = 0x10000 + (c - 0xd800) * 0x400 + (e - 0xdc00)
+        n = 2
+      }
+    }
+    var row = labelAlikeRow(c)
+    if (row !== null && row[2] === 2) {
+      if (!context) row = null
+      else {
+        if (i >= done) {
+          var run = alikeRun(s, i)
+          done = run[0]
+          held = run[1]
+        }
+        if (!held) row = null
+      }
+    }
+    if (row !== null) {
+      out.push(s.substring(last, i), row[1])
+      last = i + n
+    }
+    i += n - 1
+  }
+  if (last === 0) return s
+  out.push(s.substring(last))
+  return out.join("")
 }
 
 // D-SINK-129 (2026-12-12): is `host` (no port) an IPv4 literal, in any
@@ -720,21 +1232,20 @@ function hostNameRefusedAsWritten(s) {
   return false
 }
 
-// D-PERF-3 (R30g). `text.replace(/[?#].*$/, "")`, which is what the file
-// branch below did, without the regex: `.` stops at a line terminator and `$`
-// is the end of the text, so the match was the first `?` or `#` AFTER the
-// last line terminator -- and finding it by retrying `.*$` from every `?` or
-// `#` before one was quadratic. Two index walks give the same cut.
+// D-PERF-3 (R30g). The text before the first `?` or `#`, by one walk. This
+// was `text.replace(/[?#].*$/, "")`, then two index walks that kept that
+// pattern's answer: `.` stops at a line terminator and `$` is the end of the
+// text, so the cut was the first `?` or `#` AFTER the last LF, CR, U+2028 or
+// U+2029, an artefact of `.` and not of the URL grammar.
+// D-SRC-96 (2026-12-19; the lead's call J204 under the owner's standing
+// authority of 2026-11-09): the cut is the first `?` or `#` whatever comes
+// between, which is how the helper's validator reads it (`re.S`), so a
+// `file:` address holding a line separator names the same file in both.
 function cutQueryAndFragment(text) {
   var s = str(text)
-  var from = 0
-  for (var i = s.length - 1; i >= 0; i--) {
+  for (var i = 0; i < s.length; i++) {
     var c = s.charCodeAt(i)
-    if (c === 10 || c === 13 || c === 0x2028 || c === 0x2029) { from = i + 1; break }
-  }
-  for (var j = from; j < s.length; j++) {
-    var d = s.charCodeAt(j)
-    if (d === 63 || d === 35) return s.substring(0, j)
+    if (c === 63 || c === 35) return s.substring(0, i)
   }
   return s
 }
@@ -774,11 +1285,29 @@ function cutQueryAndFragment(text) {
 // than print the username (D-SINK-28) or cross the `/` to the next `@`
 // (D-SINK-29, a password tail). The helper mirrors it as `host_withheld`.
 var ENCODE_SENTENCE = "If a password holds /, ? or #, write them as %2F, %3F and %23."
+// D-SINK-136 (J200): the fix a `letter` refusal names when the host read is
+// the host: an international name is typed as the A-label the resolver is
+// asked for. Names no host.
+// [2026-12-19, J225 (the review's reach R1 and mirrors F1; the lead's call
+// under the owner's standing authority of 2026-11-09): and first, a
+// delimiter's look-alike is typed as the delimiter. The old sentence alone
+// told the user whose path was written with a division slash to convert the
+// host, and the A-label that made, user name and password inside it, is an
+// ASCII name both validators accept. The helper's LETTER_FIXES["xn"] says
+// the same; no list is consulted.]
+var XN_SENTENCE = "If it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form."
 var WARN_AT_AFTER_AUTHORITY = "The host before the first / has no dot and an @ follows it. " + ENCODE_SENTENCE
 // The token a free-text redactor prints in place of a withheld host. Owned
 // here; the helper's HOST_WITHHELD is its mirror and the shared redaction
 // fixture holds both to it.
 var HOST_WITHHELD = "[host withheld]"
+// D-SINK-133 (2026-12-18; the lead's call J145 under the owner's standing
+// authority of 2026-11-09): the helper's own word for a URL run that names
+// no host (its _url_shown). A line the helper wrote is redacted again by the
+// shell, and a run whose host and port read exactly this word prints as
+// itself, not as a withheld host (D-EPG-18's read-back). The helper's
+// HOST_REDACTED is its mirror.
+var HOST_REDACTED = "[redacted]"
 
 // R32a'. The RFC authority of the text after one `scheme://` and what a
 // free-text redactor prints for it: `host` is what follows the authority's
@@ -819,6 +1348,50 @@ var HOST_WITHHELD = "[host withheld]"
 // retried. The helper's `run_host_parts` is the mirror. D-SINK-95: the host
 // it RETURNS stops at its first slash look-alike (slashAlikeCut); `withheld`
 // is asked of the host before that cut, so urlHostWithheld does not move.
+// D-SINK-133 (2026-12-18; the lead's calls J144 to J148 under the owner's
+// standing authority of 2026-11-09): PRINTING, a host is named only from a
+// host and port the source validator's own authority reader accepts. The
+// text it judges is the authority after its last `@`, cut at its first slash
+// look-alike -- the host and port as written, the user information left
+// out, so a malformed user information does not withhold the true host
+// behind it -- and readAuthority refusing it withholds the run, a bracketed
+// literal included: an encoded, folded or entity-spelt `@`, a port that is
+// not digits, a case-fold, look-alike or invisible character, a bracket
+// that holds no IPv6 address. So no free-text sink prints a host out of a
+// host and port the reader refuses as written. A user name still prints
+// where its head reads as a host: D-SINK-34's digits head, and a user
+// information holding a slash look-alike before an encoded or entity `@`
+// (D-SINK-139, open; the lead's call J177 under the owner's standing
+// authority of 2026-11-09), which the cut at the look-alike leaves as a
+// bare name the reader accepts. The password never prints. [2026-12-22,
+// J309: fixed since the free-text round (D-SINK-139, 2026-12-21; the lead's
+// calls J271 to J293 under the owner's standing authority of 2026-11-09).
+// This reading still leaves that name, and no redactor prints it:
+// printingHostParts (model/privacy.mjs) asks this function of the run as
+// written and of its at reading, where every at-sign spelling AT_READING_RE
+// names is `@`, and prints a host only when both name the same one. An at
+// sign spelled by an escape built from an encoded `&` or `%`
+// (`&amp;commat;`, `&#38;#64;`, `%26#64;`, `%25%34%30` and the like), or by
+// Perl's braced backslash-x spelling, is not named, and after a slash
+// look-alike or a `/` the user name before it still prints, never the
+// password (D-SINK-150).] The one
+// exemption is exact: a run whose judged text is HOST_REDACTED, the helper's
+// word for a run with no host, prints as itself (J145). Not the `;`, `=`
+// and `&` cut: it would throw away an entity-spelt `@` and print the user
+// name before it (measured). Not the whole authority either: it withheld
+// true hosts behind a malformed user information (measured). The cost,
+// accepted and stated in ARCHITECTURE-SOURCES 3.1 (J147): a host the
+// fetch refuses is withheld in free text even where it holds no
+// credential -- a glued parameter, a port that is not digits, a case-fold,
+// look-alike, NBSP or Cf host, a bracketed non-literal, a zone without
+// `%25`, a port above 65535, a word joined by U+2028, and a `file://`
+// authority the reader refuses; and, the same cost wider than that list
+// (J182), a glyph glued after a host, a port or a bracketed literal -- an
+// ellipsis, `'s`, CJK fullwidth punctuation, `*`, `|`, `+` -- which joins
+// the judged text. No fast path stands in front of the reading
+// (J148, D-SINK-129's lesson). The predicate (urlHostWithheld, no
+// `printing`) does not ask it, so the Sources form does not move (J146).
+// The helper's run_host_parts is the mirror.
 function runHostParts(body, printing) {
   var s = str(body)
   var sp = urlDelimiterIndex(s)
@@ -827,9 +1400,12 @@ function runHostParts(body, printing) {
   var authority = cut === -1 ? s : s.substring(0, cut)
   var rest = cut === -1 ? "" : s.substring(cut)
   var hostport = authority.substring(authority.lastIndexOf("@") + 1)
+  var judged = slashAlikeCut(hostport)
+  var refused = printing === true && judged !== HOST_REDACTED && !readAuthority(judged).ok
   if (hostport.charAt(0) === "[") {
     var close = hostport.indexOf("]")
-    return { host: slashAlikeCut(close === -1 ? "" : hostport.substring(0, close + 1)), withheld: false }
+    var literal = slashAlikeCut(close === -1 ? "" : hostport.substring(0, close + 1))
+    return { host: literal, withheld: refused && literal !== "" }
   }
   var end = hostport.search(/[:;=&]/)
   var host = end === -1 ? hostport : hostport.substring(0, end)
@@ -852,7 +1428,9 @@ function runHostParts(body, printing) {
   // does the host a stored record shows. The helper's run_host_parts is the
   // mirror.
   if (printing === true && badPort && authority.indexOf("@") !== -1) return { host: slashAlikeCut(host), withheld: true }
-  return { host: slashAlikeCut(host), withheld: laterAt && (dotless || badPort) }
+  var shown = slashAlikeCut(host)
+  if (refused && shown !== "") return { host: shown, withheld: true }
+  return { host: shown, withheld: laterAt && (dotless || badPort) }
 }
 
 // R32a': the predicate alone, over a whole URL (or any text holding one).
@@ -944,6 +1522,36 @@ function lowerHost(text) {
   return (s.indexOf(CAPITAL_SIGMA) === -1 ? s : s.split(CAPITAL_SIGMA).join(SMALL_SIGMA)).toLowerCase()
 }
 
+// D-SRC-98 (2026-12-20; the lead's call J240 under the owner's standing
+// authority of 2026-11-09): whether an absolute path names /proc, /sys or
+// /dev once its dot segments are read lexically -- empty and `.` segments
+// dropped, `..` taking the one before it off, and at the root staying
+// there -- so `/./proc/x`, `/srv/../proc/x` and a decoded
+// `file:///%2E%2E/dev/null` are refused here as `/proc/x` is, rather than
+// saved and refused only by the opener's realpath at read. A symlink is
+// not read (the kernel resolves one before its `..`), so a path through one
+// is the opener's to judge, as before. The path is saved as
+// written; nothing is rewritten. The helper's path_under_unsafe_root is the
+// mirror, and the shared source-urls fixture holds both.
+var UNSAFE_PATH_ROOTS = ["proc", "sys", "dev"]
+
+function pathUnderUnsafeRoot(path) {
+  var kept = []
+  var parts = str(path).split("/")
+  for (var i = 0; i < parts.length; i++) {
+    var seg = parts[i]
+    if (seg === "" || seg === ".") continue
+    if (seg === "..") {
+      kept.pop()
+      continue
+    }
+    kept.push(seg)
+    // Only the first kept segment can make the answer, and a later `..`
+    // can still take it off, so the walk goes on to the end.
+  }
+  return kept.length > 0 && UNSAFE_PATH_ROOTS.indexOf(kept[0]) !== -1
+}
+
 function validateSourceUrl(text, opts) {
   var o = opts || {}
   var field = o.kind === "epg" ? "epg" : "playlist"
@@ -971,7 +1579,7 @@ function validateSourceUrl(text, opts) {
     // it is below, because the state readers (parseState, the helper's
     // normalize_state) drop a record whose url holds one.
     if (hasControlChar(path)) return innerChar()
-    if (/^\/(proc|sys|dev)(\/|$)/.test(path)) return fail("unsafe_path")
+    if (pathUnderUnsafeRoot(path)) return fail("unsafe_path")
     return pass("file", path, "")
   }
   // D-SRC-63 (R32a'''): the URL boundary rule deletes nothing inside the
@@ -1022,7 +1630,19 @@ function validateSourceUrl(text, opts) {
     var decoded
     try { decoded = decodeURIComponent(after.substring(slash)) } catch (e) { return invalid() }
     if (decoded.charAt(0) !== "/") return invalid()
-    return filePath(decoded)
+    // D-SRC-95, D-SRC-97 (2026-12-19; the lead's call J202 under the
+    // owner's standing authority of 2026-11-09): a stored file source is its
+    // decoded path, which the state readers and the fetch read back through
+    // this validator at origin cli; accept only a path that reads back as
+    // itself. A path starting `//` read back as text the gate refuses
+    // (`scheme`), and one ending in a space or a no-break space as another
+    // file, its edge taken. Asked after filePath, so `unsafe_path` keeps its
+    // order; the helper's validate_source_url asks the same.
+    var checked = filePath(decoded)
+    if (!checked.ok) return checked
+    var again = validateSourceUrl(checked.url, { origin: "cli" })
+    if (!again.ok || again.url !== checked.url) return invalid()
+    return checked
   }
   // The `file` branch is above; the other schemes are SOURCE_URL_SCHEMES's.
   if (SOURCE_URL_SCHEMES.indexOf(scheme) === -1) return fail("scheme")
@@ -1036,6 +1656,19 @@ function validateSourceUrl(text, opts) {
   if (urlSpaceIndex(rest) !== -1) return innerChar()
   var read = readAuthority(rest.substring(2))
   if (!read.ok) {
+    // D-SINK-136 (J200, the critique's K4): a `letter` refusal says what the
+    // host holds, and then how to fix it: where the host read is a user
+    // name cut at `?` or `#` (urlHostWithheld), the encoding sentence;
+    // otherwise XN_SENTENCE: a delimiter's look-alike typed as itself, else
+    // the name in its xn-- form (J225).
+    // D-SINK-142 (2026-12-20; the lead's call J245): an `alike` refusal says
+    // its own sentence and then the same fix, chosen the same way.
+    if (read.why === "letter" || read.why === "alike") {
+      var lettered = fail("invalid")
+      lettered.message = sourceErrorMessage(read.why === "alike" ? "url_alike" : "url_letter", { field: field }) + ". " +
+        (urlHostWithheld(s) ? ENCODE_SENTENCE : XN_SENTENCE)
+      return lettered
+    }
     if (Object.prototype.hasOwnProperty.call(AUTHORITY_MESSAGE_CODES, read.why)) {
       var told = fail("invalid")
       told.message = sourceErrorMessage(AUTHORITY_MESSAGE_CODES[read.why], { field: field })
@@ -1064,6 +1697,248 @@ function validateSourceUrl(text, opts) {
   return pass("http", url, host)
 }
 
+// D-SRC-99 (2026-12-21; the lead's call J270 under the owner's standing
+// authority of 2026-11-09): a host name the helper's idna codec cannot
+// write in ASCII is refused by the validator (`idna`), as every fetch
+// already refused it (HOST_IDNA_REFUSAL) before any lookup. Until then
+// both validators accepted it, the Sources form saved it, and every fetch
+// of it failed: an empty label (`cdn..test`), a label of 64 or more (as
+// written, or as its xn-- form), a label beginning `xn--` that is not
+// ASCII, and a label that holds a letter of stringprep's table D.1
+// (Hebrew, Arabic, Syriac, Thaana as Unicode 3.2 had them) with one of
+// table D.2, or does not begin and end with one of D.1 (stringprep's bidi
+// rule). [2026-12-25, J842: a right-to-left script Unicode encoded later
+// (NKo, Adlam, Samaritan, Mandaic, ...) is under no bidi test, and an
+// Arabic letter added after 3.2 (U+0620, U+08A0 on) counts as neither.] The
+// codec's rules, read in CPython 3.14's encodings/idna.py: an ASCII name
+// is split at `.` and every label but the last is 1 to 63 long, the last
+// under 64; any other name drops one trailing empty label and writes each
+// label by ToASCII. The helper's read_authority asks the codec itself
+// (host_a_label); this is its mirror, asked last, on the lowered host,
+// which is what the fetch hands the codec. Nameprep's B.1 and B.2 are left
+// out: the host checks above refuse what they would remove or fold. NFKC
+// is this engine's, not Unicode 3.2's, which differs only for a
+// composition whose parts both came after 3.2 (a Kaithi or Chakma vowel
+// sign, say): it can shorten a label by one code point, never move its
+// bidi verdict, since no such code point is in either table. The two
+// tables are stringprep's D.1 (RandALCat) and D.2 (LCat), Unicode 3.2,
+// held to Python's stringprep by the python suite (the host grammar tests, dev branch).
+var IDNA_RANDAL_RANGES = [
+  [0x05be, 0x05be], [0x05c0, 0x05c0], [0x05c3, 0x05c3], [0x05d0, 0x05ea], [0x05f0, 0x05f4], [0x061b, 0x061b],
+  [0x061f, 0x061f], [0x0621, 0x063a], [0x0640, 0x064a], [0x066d, 0x066f], [0x0671, 0x06d5], [0x06dd, 0x06dd],
+  [0x06e5, 0x06e6], [0x06fa, 0x06fe], [0x0700, 0x070d], [0x0710, 0x0710], [0x0712, 0x072c], [0x0780, 0x07a5],
+  [0x07b1, 0x07b1], [0x200f, 0x200f], [0xfb1d, 0xfb1d], [0xfb1f, 0xfb28], [0xfb2a, 0xfb36], [0xfb38, 0xfb3c],
+  [0xfb3e, 0xfb3e], [0xfb40, 0xfb41], [0xfb43, 0xfb44], [0xfb46, 0xfbb1], [0xfbd3, 0xfd3d], [0xfd50, 0xfd8f],
+  [0xfd92, 0xfdc7], [0xfdf0, 0xfdfc], [0xfe70, 0xfe74], [0xfe76, 0xfefc]]
+
+var IDNA_LCAT_RANGES = [
+  [0x0041, 0x005a], [0x0061, 0x007a], [0x00aa, 0x00aa], [0x00b5, 0x00b5], [0x00ba, 0x00ba], [0x00c0, 0x00d6],
+  [0x00d8, 0x00f6], [0x00f8, 0x0220], [0x0222, 0x0233], [0x0250, 0x02ad], [0x02b0, 0x02b8], [0x02bb, 0x02c1],
+  [0x02d0, 0x02d1], [0x02e0, 0x02e4], [0x02ee, 0x02ee], [0x037a, 0x037a], [0x0386, 0x0386], [0x0388, 0x038a],
+  [0x038c, 0x038c], [0x038e, 0x03a1], [0x03a3, 0x03ce], [0x03d0, 0x03f5], [0x0400, 0x0482], [0x048a, 0x04ce],
+  [0x04d0, 0x04f5], [0x04f8, 0x04f9], [0x0500, 0x050f], [0x0531, 0x0556], [0x0559, 0x055f], [0x0561, 0x0587],
+  [0x0589, 0x0589], [0x0903, 0x0903], [0x0905, 0x0939], [0x093d, 0x0940], [0x0949, 0x094c], [0x0950, 0x0950],
+  [0x0958, 0x0961], [0x0964, 0x0970], [0x0982, 0x0983], [0x0985, 0x098c], [0x098f, 0x0990], [0x0993, 0x09a8],
+  [0x09aa, 0x09b0], [0x09b2, 0x09b2], [0x09b6, 0x09b9], [0x09be, 0x09c0], [0x09c7, 0x09c8], [0x09cb, 0x09cc],
+  [0x09d7, 0x09d7], [0x09dc, 0x09dd], [0x09df, 0x09e1], [0x09e6, 0x09f1], [0x09f4, 0x09fa], [0x0a05, 0x0a0a],
+  [0x0a0f, 0x0a10], [0x0a13, 0x0a28], [0x0a2a, 0x0a30], [0x0a32, 0x0a33], [0x0a35, 0x0a36], [0x0a38, 0x0a39],
+  [0x0a3e, 0x0a40], [0x0a59, 0x0a5c], [0x0a5e, 0x0a5e], [0x0a66, 0x0a6f], [0x0a72, 0x0a74], [0x0a83, 0x0a83],
+  [0x0a85, 0x0a8b], [0x0a8d, 0x0a8d], [0x0a8f, 0x0a91], [0x0a93, 0x0aa8], [0x0aaa, 0x0ab0], [0x0ab2, 0x0ab3],
+  [0x0ab5, 0x0ab9], [0x0abd, 0x0ac0], [0x0ac9, 0x0ac9], [0x0acb, 0x0acc], [0x0ad0, 0x0ad0], [0x0ae0, 0x0ae0],
+  [0x0ae6, 0x0aef], [0x0b02, 0x0b03], [0x0b05, 0x0b0c], [0x0b0f, 0x0b10], [0x0b13, 0x0b28], [0x0b2a, 0x0b30],
+  [0x0b32, 0x0b33], [0x0b36, 0x0b39], [0x0b3d, 0x0b3e], [0x0b40, 0x0b40], [0x0b47, 0x0b48], [0x0b4b, 0x0b4c],
+  [0x0b57, 0x0b57], [0x0b5c, 0x0b5d], [0x0b5f, 0x0b61], [0x0b66, 0x0b70], [0x0b83, 0x0b83], [0x0b85, 0x0b8a],
+  [0x0b8e, 0x0b90], [0x0b92, 0x0b95], [0x0b99, 0x0b9a], [0x0b9c, 0x0b9c], [0x0b9e, 0x0b9f], [0x0ba3, 0x0ba4],
+  [0x0ba8, 0x0baa], [0x0bae, 0x0bb5], [0x0bb7, 0x0bb9], [0x0bbe, 0x0bbf], [0x0bc1, 0x0bc2], [0x0bc6, 0x0bc8],
+  [0x0bca, 0x0bcc], [0x0bd7, 0x0bd7], [0x0be7, 0x0bf2], [0x0c01, 0x0c03], [0x0c05, 0x0c0c], [0x0c0e, 0x0c10],
+  [0x0c12, 0x0c28], [0x0c2a, 0x0c33], [0x0c35, 0x0c39], [0x0c41, 0x0c44], [0x0c60, 0x0c61], [0x0c66, 0x0c6f],
+  [0x0c82, 0x0c83], [0x0c85, 0x0c8c], [0x0c8e, 0x0c90], [0x0c92, 0x0ca8], [0x0caa, 0x0cb3], [0x0cb5, 0x0cb9],
+  [0x0cbe, 0x0cbe], [0x0cc0, 0x0cc4], [0x0cc7, 0x0cc8], [0x0cca, 0x0ccb], [0x0cd5, 0x0cd6], [0x0cde, 0x0cde],
+  [0x0ce0, 0x0ce1], [0x0ce6, 0x0cef], [0x0d02, 0x0d03], [0x0d05, 0x0d0c], [0x0d0e, 0x0d10], [0x0d12, 0x0d28],
+  [0x0d2a, 0x0d39], [0x0d3e, 0x0d40], [0x0d46, 0x0d48], [0x0d4a, 0x0d4c], [0x0d57, 0x0d57], [0x0d60, 0x0d61],
+  [0x0d66, 0x0d6f], [0x0d82, 0x0d83], [0x0d85, 0x0d96], [0x0d9a, 0x0db1], [0x0db3, 0x0dbb], [0x0dbd, 0x0dbd],
+  [0x0dc0, 0x0dc6], [0x0dcf, 0x0dd1], [0x0dd8, 0x0ddf], [0x0df2, 0x0df4], [0x0e01, 0x0e30], [0x0e32, 0x0e33],
+  [0x0e40, 0x0e46], [0x0e4f, 0x0e5b], [0x0e81, 0x0e82], [0x0e84, 0x0e84], [0x0e87, 0x0e88], [0x0e8a, 0x0e8a],
+  [0x0e8d, 0x0e8d], [0x0e94, 0x0e97], [0x0e99, 0x0e9f], [0x0ea1, 0x0ea3], [0x0ea5, 0x0ea5], [0x0ea7, 0x0ea7],
+  [0x0eaa, 0x0eab], [0x0ead, 0x0eb0], [0x0eb2, 0x0eb3], [0x0ebd, 0x0ebd], [0x0ec0, 0x0ec4], [0x0ec6, 0x0ec6],
+  [0x0ed0, 0x0ed9], [0x0edc, 0x0edd], [0x0f00, 0x0f17], [0x0f1a, 0x0f34], [0x0f36, 0x0f36], [0x0f38, 0x0f38],
+  [0x0f3e, 0x0f47], [0x0f49, 0x0f6a], [0x0f7f, 0x0f7f], [0x0f85, 0x0f85], [0x0f88, 0x0f8b], [0x0fbe, 0x0fc5],
+  [0x0fc7, 0x0fcc], [0x0fcf, 0x0fcf], [0x1000, 0x1021], [0x1023, 0x1027], [0x1029, 0x102a], [0x102c, 0x102c],
+  [0x1031, 0x1031], [0x1038, 0x1038], [0x1040, 0x1057], [0x10a0, 0x10c5], [0x10d0, 0x10f8], [0x10fb, 0x10fb],
+  [0x1100, 0x1159], [0x115f, 0x11a2], [0x11a8, 0x11f9], [0x1200, 0x1206], [0x1208, 0x1246], [0x1248, 0x1248],
+  [0x124a, 0x124d], [0x1250, 0x1256], [0x1258, 0x1258], [0x125a, 0x125d], [0x1260, 0x1286], [0x1288, 0x1288],
+  [0x128a, 0x128d], [0x1290, 0x12ae], [0x12b0, 0x12b0], [0x12b2, 0x12b5], [0x12b8, 0x12be], [0x12c0, 0x12c0],
+  [0x12c2, 0x12c5], [0x12c8, 0x12ce], [0x12d0, 0x12d6], [0x12d8, 0x12ee], [0x12f0, 0x130e], [0x1310, 0x1310],
+  [0x1312, 0x1315], [0x1318, 0x131e], [0x1320, 0x1346], [0x1348, 0x135a], [0x1361, 0x137c], [0x13a0, 0x13f4],
+  [0x1401, 0x1676], [0x1681, 0x169a], [0x16a0, 0x16f0], [0x1700, 0x170c], [0x170e, 0x1711], [0x1720, 0x1731],
+  [0x1735, 0x1736], [0x1740, 0x1751], [0x1760, 0x176c], [0x176e, 0x1770], [0x1780, 0x17b6], [0x17be, 0x17c5],
+  [0x17c7, 0x17c8], [0x17d4, 0x17da], [0x17dc, 0x17dc], [0x17e0, 0x17e9], [0x1810, 0x1819], [0x1820, 0x1877],
+  [0x1880, 0x18a8], [0x1e00, 0x1e9b], [0x1ea0, 0x1ef9], [0x1f00, 0x1f15], [0x1f18, 0x1f1d], [0x1f20, 0x1f45],
+  [0x1f48, 0x1f4d], [0x1f50, 0x1f57], [0x1f59, 0x1f59], [0x1f5b, 0x1f5b], [0x1f5d, 0x1f5d], [0x1f5f, 0x1f7d],
+  [0x1f80, 0x1fb4], [0x1fb6, 0x1fbc], [0x1fbe, 0x1fbe], [0x1fc2, 0x1fc4], [0x1fc6, 0x1fcc], [0x1fd0, 0x1fd3],
+  [0x1fd6, 0x1fdb], [0x1fe0, 0x1fec], [0x1ff2, 0x1ff4], [0x1ff6, 0x1ffc], [0x200e, 0x200e], [0x2071, 0x2071],
+  [0x207f, 0x207f], [0x2102, 0x2102], [0x2107, 0x2107], [0x210a, 0x2113], [0x2115, 0x2115], [0x2119, 0x211d],
+  [0x2124, 0x2124], [0x2126, 0x2126], [0x2128, 0x2128], [0x212a, 0x212d], [0x212f, 0x2131], [0x2133, 0x2139],
+  [0x213d, 0x213f], [0x2145, 0x2149], [0x2160, 0x2183], [0x2336, 0x237a], [0x2395, 0x2395], [0x249c, 0x24e9],
+  [0x3005, 0x3007], [0x3021, 0x3029], [0x3031, 0x3035], [0x3038, 0x303c], [0x3041, 0x3096], [0x309d, 0x309f],
+  [0x30a1, 0x30fa], [0x30fc, 0x30ff], [0x3105, 0x312c], [0x3131, 0x318e], [0x3190, 0x31b7], [0x31f0, 0x321c],
+  [0x3220, 0x3243], [0x3260, 0x327b], [0x327f, 0x32b0], [0x32c0, 0x32cb], [0x32d0, 0x32fe], [0x3300, 0x3376],
+  [0x337b, 0x33dd], [0x33e0, 0x33fe], [0x3400, 0x4db5], [0x4e00, 0x9fa5], [0xa000, 0xa48c], [0xac00, 0xd7a3],
+  [0xd800, 0xfa2d], [0xfa30, 0xfa6a], [0xfb00, 0xfb06], [0xfb13, 0xfb17], [0xff21, 0xff3a], [0xff41, 0xff5a],
+  [0xff66, 0xffbe], [0xffc2, 0xffc7], [0xffca, 0xffcf], [0xffd2, 0xffd7], [0xffda, 0xffdc], [0x10300, 0x1031e],
+  [0x10320, 0x10323], [0x10330, 0x1034a], [0x10400, 0x10425], [0x10428, 0x1044d], [0x1d000, 0x1d0f5],
+  [0x1d100, 0x1d126], [0x1d12a, 0x1d166], [0x1d16a, 0x1d172], [0x1d183, 0x1d184], [0x1d18c, 0x1d1a9],
+  [0x1d1ae, 0x1d1dd], [0x1d400, 0x1d454], [0x1d456, 0x1d49c], [0x1d49e, 0x1d49f], [0x1d4a2, 0x1d4a2],
+  [0x1d4a5, 0x1d4a6], [0x1d4a9, 0x1d4ac], [0x1d4ae, 0x1d4b9], [0x1d4bb, 0x1d4bb], [0x1d4bd, 0x1d4c0],
+  [0x1d4c2, 0x1d4c3], [0x1d4c5, 0x1d505], [0x1d507, 0x1d50a], [0x1d50d, 0x1d514], [0x1d516, 0x1d51c],
+  [0x1d51e, 0x1d539], [0x1d53b, 0x1d53e], [0x1d540, 0x1d544], [0x1d546, 0x1d546], [0x1d54a, 0x1d550],
+  [0x1d552, 0x1d6a3], [0x1d6a8, 0x1d7c9], [0x20000, 0x2a6d6], [0x2f800, 0x2fa1d], [0xf0000, 0xffffd],
+  [0x100000, 0x10fffd]]
+
+function inIdnaRanges(table, code) {
+  var lo = 0
+  var hi = table.length - 1
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1
+    if (code < table[mid][0]) hi = mid - 1
+    else if (code > table[mid][1]) lo = mid + 1
+    else return true
+  }
+  return false
+}
+
+// The code points of `s` as numbers, a surrogate pair read as one.
+function idnaCodes(s) {
+  var out = []
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i)
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+      var d = s.charCodeAt(i + 1)
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        out.push((c - 0xd800) * 0x400 + (d - 0xdc00) + 0x10000)
+        i++
+        continue
+      }
+    }
+    out.push(c)
+  }
+  return out
+}
+
+// The length of RFC 3492's Punycode for `codes` (code points, at least one
+// beyond ASCII): the basic code points, a `-` after them when there are
+// any, then one digit per step of each delta's variable-length integer.
+function punycodeLength(codes) {
+  var base = 36
+  var tmin = 1
+  var tmax = 26
+  var basic = 0
+  for (var i = 0; i < codes.length; i++) if (codes[i] < 0x80) basic++
+  var out = basic > 0 ? basic + 1 : 0
+  var n = 0x80
+  var delta = 0
+  var bias = 72
+  var h = basic
+  while (h < codes.length) {
+    var m = Infinity
+    for (var j = 0; j < codes.length; j++) if (codes[j] >= n && codes[j] < m) m = codes[j]
+    delta += (m - n) * (h + 1)
+    n = m
+    for (var k = 0; k < codes.length; k++) {
+      if (codes[k] < n) delta++
+      if (codes[k] !== n) continue
+      var q = delta
+      for (var step = base; ; step += base) {
+        var t = step <= bias ? tmin : (step >= bias + tmax ? tmax : step - bias)
+        if (q < t) break
+        out++
+        q = Math.floor((q - t) / (base - t))
+      }
+      out++
+      // RFC 3492 section 6.1's adapt.
+      var d = h === basic ? Math.floor(delta / 700) : delta >> 1
+      d += Math.floor(d / (h + 1))
+      var shift = 0
+      while (d > ((base - tmin) * tmax) >> 1) {
+        d = Math.floor(d / (base - tmin))
+        shift += base
+      }
+      bias = shift + Math.floor(((base - tmin + 1) * d) / (d + 38))
+      delta = 0
+      h++
+    }
+    delta++
+    n++
+  }
+  return out
+}
+
+// Why ToASCII refuses one label of a name that is not ASCII: "" when it
+// writes it, "idna_bidi" when nameprep's bidi check refuses it (checked
+// first, as nameprep checks it before ToASCII's length and xn-- steps),
+// "idna" for the rest. [2026-12-25, J840: split from idnaLabelWritable,
+// which answers the same set.]
+// [2026-12-26, D-SRC-104 (the lead's call J940 under the owner's standing
+// authority of 2026-11-09): "idna_bidi_long" where the label's xn-- form is
+// longer than 63 characters, so that `idna_bidi`'s remedy would be refused
+// in turn, as the helper's host_idna_refusal answers.]
+function idnaLabelRefusal(label) {
+  var prepped = label.normalize("NFKC")
+  var codes = idnaCodes(prepped)
+  var randal = false
+  for (var i = 0; i < codes.length; i++) if (inIdnaRanges(IDNA_RANDAL_RANGES, codes[i])) randal = true
+  if (randal) {
+    var bidi = !inIdnaRanges(IDNA_RANDAL_RANGES, codes[0]) || !inIdnaRanges(IDNA_RANDAL_RANGES, codes[codes.length - 1])
+    for (var j = 0; j < codes.length && !bidi; j++) if (inIdnaRanges(IDNA_LCAT_RANGES, codes[j])) bidi = true
+    if (bidi) return 4 + punycodeLength(codes) < 64 ? "idna_bidi" : "idna_bidi_long"
+  }
+  if (!NON_ASCII_RE.test(prepped)) return prepped.length > 0 && prepped.length < 64 ? "" : "idna"
+  if (prepped.substring(0, 4).toLowerCase() === "xn--") return "idna"
+  return 4 + punycodeLength(codes) < 64 ? "" : "idna"
+}
+
+// Whether ToASCII writes one label of a name that is not ASCII.
+function idnaLabelWritable(label) {
+  return idnaLabelRefusal(label) === ""
+}
+
+// Why the helper's idna codec refuses `host` (a host name, lowered, no
+// port; "" is written as ""): "", "idna", "idna_bidi" or "idna_bidi_long", as the helper's
+// host_idna_refusal answers; the codec stops at the first label it cannot
+// write, and so does this. [2026-12-25, J840 (the lead's call under the
+// owner's standing authority of 2026-11-09).]
+// [2026-12-25, J846 (PC-MODEL-3): right only behind readAuthority's earlier
+// host checks (hostNameRefused and the ones before it). It leaves out
+// nameprep's B.1 removal, B.2 folding and prohibited characters, and reads
+// NFKC in this engine's Unicode, so on hosts those checks refuse (labels
+// holding U+200C, U+00DF or U+0929, or of marks alone) it disagrees with
+// the codec both ways, and on the hosts they accept it agrees. It is asked
+// once, last; moving it ahead of them, or calling it on a host they have
+// not judged, needs what it leaves out put back first.]
+function hostIdnaRefusal(host) {
+  var text = str(host)
+  if (text === "") return ""
+  var labels = text.split(".")
+  if (!NON_ASCII_RE.test(text)) {
+    for (var i = 0; i < labels.length; i++) {
+      if (labels[i].length === 0 && i < labels.length - 1) return "idna"
+      if (labels[i].length >= 64) return "idna"
+    }
+    return ""
+  }
+  if (labels[labels.length - 1] === "") labels.pop()
+  for (var j = 0; j < labels.length; j++) {
+    var why = idnaLabelRefusal(labels[j])
+    if (why !== "") return why
+  }
+  return ""
+}
+
+// Whether the helper's idna codec refuses `host` (hostIdnaRefusal's set).
+function hostIdnaRefused(host) {
+  return hostIdnaRefusal(host) !== ""
+}
+
 // D-SINK-115 (2026-11-16): the one reading of an http(s) URL's authority,
 // which validateSourceUrl asks (and the logo reading on the dev branch
 // after it): `body` is the text after `scheme://`, its whitespace and
@@ -1071,9 +1946,14 @@ function validateSourceUrl(text, opts) {
 // `host` lower-cased (an IPv6 literal with its brackets), `port` without
 // its leading zeros ("" for none), `tail` from the first `/`, `?` or `#`
 // on; `why` one of "char", "fold_host", "fold_userinfo", "bracket",
-// "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host", "empty",
-// "port_text", "port_range" when not ok. The helper's read_authority is the same
-// reading, held to it by the shared source-urls and host-grammar fixtures.
+// "literal_open", "literal", "literal_after", "case_fold", "literal_dot", "host",
+// "letter", "alike", "idna", "idna_bidi", "idna_bidi_long", "empty", "port_text", "port_range" when not ok ("letter"
+// since D-SINK-136: a host name past ASCII holding a code point that is no
+// letter, mark or digit of HOST_LETTER_RANGES; J229 (1); "alike" since
+// D-SINK-142: one holding a letter hostHoldsDelimiterAlike refuses, J243).
+// The helper's read_authority
+// is the same reading, held to it by the shared source-urls and host-grammar
+// fixtures.
 // It refuses what the helper's URL library refuses to read, which both
 // validators accepted until then and every fetch then ended as an internal
 // error quoting the authority, user information included: a code point
@@ -1132,11 +2012,28 @@ function readAuthority(body) {
     // read_authority does; hostNameRefused refuses it too, so this decides
     // the sentence, never the verdict.
     if (NON_ASCII_RE.test(host) && hostHoldsCaseFold(host)) return refused("case_fold")
+    // D-SINK-136 (2026-12-19): a name holding, beyond ASCII, what is no
+    // letter, mark or digit says so (`letter`, its own sentence); asked
+    // after case_fold, so both mirrors give one reason for a name holding
+    // both, and hostNameRefused refuses it too: the sentence, never the
+    // verdict.
+    if (NON_ASCII_RE.test(host) && hostHoldsNonLetter(host)) return refused("letter")
+    // D-SINK-142 (2026-12-20; the lead's call J243): a name holding a letter
+    // that looks like a host delimiter says so (`alike`, its own sentence);
+    // asked after letter, as the helper's read_authority asks it, and
+    // hostNameRefused refuses it too: the sentence, never the verdict.
+    if (NON_ASCII_RE.test(host) && hostHoldsDelimiterAlike(host)) return refused("alike")
     // D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
     // hostNameRefused refuses too: the sentence, never the verdict.
     if (literalBeforeDot(host)) return refused("literal_dot")
     // D-SINK-86: and a name holding what no name may hold (hostNameRefused).
     if (/[:\[\]]/.test(host) || hostNameRefused(host)) return refused("host")
+    // D-SRC-99 (2026-12-21; J270): and a name the helper's idna codec
+    // cannot write in ASCII, asked of the lowered name the fetch hands it.
+    // [2026-12-25, J840: `idna_bidi` for the bidi check, `idna` for the
+    // rest (hostIdnaRefusal); the set refused is unchanged.]
+    var idnaWhy = hostIdnaRefusal(lowerHost(host))
+    if (idnaWhy !== "") return refused(idnaWhy)
   }
   if (!bracketed && (userinfo.indexOf("[") !== -1 || userinfo.indexOf("]") !== -1)) return refused("bracket")
   if (host === "") return refused("empty")
@@ -1441,11 +2338,18 @@ function urlPortOf(url) {
 // relay on 127.0.0.1:34400 is its own host and 127.0.0.1:631 is not; a LAN or
 // public home keeps any port. `home` is { host: hostKey, port, loopback }. A
 // port that is not known matches none. Mirror of own_host_match.
+// D-SINK-130: the address classes a connect reaches THIS machine at -- the
+// unspecified address (0.0.0.0, `::`) is this machine on Linux, as loopback
+// is. Mirror of on_this_machine.
+function onThisMachine(kind) {
+  return kind === "loopback" || kind === "unspecified"
+}
+
 function ownHostMatch(host, port, home) {
   var h = home && typeof home === "object" ? home : {}
   var key = str(h.host)
   if (key === "" || hostKey(host) !== key) return false
-  if (h.loopback !== true && hostClass(host) !== "loopback") return true
+  if (h.loopback !== true && !onThisMachine(hostClass(host))) return true
   return typeof port === "number" && isFinite(port) && port === h.port
 }
 
@@ -1598,7 +2502,7 @@ function epgHintVerdict(meta, playlistUrl) {
   if (kind !== "" && kind !== "global") {
     // D-SINK-57: the playlist's own host, and on loopback its own PORT.
     var own = { host: home === "" ? "" : hostKey(home), port: urlPortOf(validateSourceUrl(playlistUrl).url),
-                loopback: hostClass(home) === "loopback" }
+                loopback: onThisMachine(hostClass(home)) }
     if (!ownHostMatch(v.host, urlPortOf(v.url), own))
       return { url: "", refused: EPG_HINT_REFUSED_LOCAL, host: shown, plainHttp: false }
   }
@@ -1807,7 +2711,31 @@ function cutHostParams(hostport) {
   return end === -1 ? s : s.substring(0, end)
 }
 
+// D-SINK-133 (2026-12-18; the lead's calls J139, J141 and J142 under the
+// owner's standing authority of 2026-11-09): the Sources row's host[:port]
+// of a SOURCE address, which asks validateSourceUrl (origin cli, its
+// widest) itself and reads no host from text it refuses, nor from any text
+// but its kind `http`: "" for those, whoever calls it. It printed the
+// authority after the last `@` of whatever it was handed, so an encoded
+// authority came back as `qqqqqq%3azzzzzz%40cdn.test` and a port that was a
+// password as `qqqqqq:zzzzzz`, and a `file://` URL's authority, which the
+// validator's file branch never reads, came back whole. Nothing handed it
+// such text; the next caller could. It validates once and reads the text it
+// was handed through hostPortOfRead, so an accepted address reads exactly
+// as before, byte for byte. It costs a validation per call, about 2.1 us in
+// node; the Sources row, which calls it twice, about 4.3 us (measured
+// through sourceView, 2026-12-18; corrected 2026-12-19, the lead's call
+// under the owner's standing authority of 2026-11-09): it runs per source
+// (at most fifty), never per channel. The helper's host_port_of is the
+// mirror.
 function hostPortOf(url) {
+  var v = validateSourceUrl(url, { origin: "cli" })
+  return v.ok && v.kind === "http" ? hostPortOfRead(url) : ""
+}
+
+// The reading itself, ungated and internal: only hostPortOf and deriveLabel
+// call it, each over text the validator accepted as kind `http`.
+function hostPortOfRead(url) {
   var m = str(url).match(/^[a-z][a-z0-9+.-]*:\/\/([^\/?#]*)/i)
   if (!m) return ""
   var authority = m[1]
@@ -1818,17 +2746,25 @@ function hostPortOf(url) {
 
 // Default label: the host (lowercase, leading `www.` dropped, `:port` kept
 // when present) for URLs and the Xtream server; the file name for paths.
+// D-SINK-133 (2026-12-18; the lead's calls J139 to J143 under the owner's
+// standing authority of 2026-11-09): "" for text validateSourceUrl (origin
+// cli) refuses, which uniqueLabel then names `source`. The VALIDATOR's kind
+// picks the branch; `kind` stays in the signature and is not read, because a
+// caller's `file` over an accepted http address derived the label from its
+// query, `get.php?username=...&password=...`. And the old last resort, the
+// text itself when no host read out of it, is gone: it returned a refused
+// address whole, credentials included, to a direct call. One validation per
+// call: the host is read from the validated URL by hostPortOfRead. The
+// helper's derive_label is the mirror.
 function deriveLabel(url, kind) {
-  var text = str(url)
-  var k = str(kind)
-  var v = validateSourceUrl(text, { origin: "cli" })
-  if (k === "file" || v.kind === "file") {
-    var path = v.ok ? v.url : text
-    var name = path.replace(/\/+$/, "").split("/").pop()
+  var v = validateSourceUrl(str(url), { origin: "cli" })
+  if (!v.ok) return ""
+  if (v.kind === "file") {
+    var name = v.url.replace(/\/+$/, "").split("/").pop()
     return capCodePoints(sanitizeInput(name), MAX_LABEL) || "local file"
   }
-  var hostport = hostPortOf(v.ok ? v.url : text)
-  if (hostport === "") return capCodePoints(sanitizeInput(text), MAX_LABEL)
+  var hostport = v.kind === "http" ? hostPortOfRead(v.url) : ""
+  if (hostport === "") return ""
   return capCodePoints(sanitizeInput(hostport.replace(/^www\./, "")), MAX_LABEL)
 }
 
@@ -2023,19 +2959,24 @@ function maskQuery(query) {
 // retried every split of the authority and the path, about k*k/2 steps for
 // k characters of user text. The three index walks below are the same
 // parse: the authority ends at the first `/`, `?` or `#`, the path at the
-// first `?` or `#`, the query at the first `#`, and a fragment holding a line
-// terminator is the one shape the old pattern did not match, so that text
-// comes back unchanged as it always did. Held equal to the old pattern by
-// an oracle in the node suite (dev branch) over the fixtures and seeded
-// ordinary URLs with line breaks before and after a `#`.
+// first `?` or `#`, the query at the first `#`. Held equal to the old
+// pattern, its fragment read as `#[\s\S]*`, by an oracle in the node suite
+// (dev branch) over the fixtures and seeded ordinary URLs with line breaks
+// before and after a `#`.
+//
+// D-SINK-141 (2026-12-19, the validator round; the lead's call J210 under
+// the owner's standing authority of 2026-11-09): a fragment holding a line
+// terminator is masked like any other. The old pattern's `.` stopped at one,
+// so such a text came back unchanged -- the form drew a typed address with
+// its user information and query values unmasked and offered no eye button
+// -- and D-PERF-11 kept that answer on purpose. A copied line ends in a line
+// feed, so the shape is an ordinary paste, not only a U+2028.
 function maskUrl(url) {
   var text = str(url)
   var m = text.match(/^([A-Za-z][A-Za-z0-9+.-]*):\/\//)
   if (!m) return text
   if (m[1].toLowerCase() === "file") return text
   var body = text.substring(m[0].length)
-  var hash = body.indexOf("#")
-  if (hash !== -1 && /[\n\r\u2028\u2029]/.test(body.substring(hash))) return text
   var cut = body.search(/[\/?#]/)
   var authority = cut === -1 ? body : body.substring(0, cut)
   var rest = cut === -1 ? "" : body.substring(cut)
@@ -2070,7 +3011,7 @@ function accessibleStars(value) {
 // D-SINK-97 rule a: LF, VT, FF, CR, U+0085, U+2028 and U+2029. A value that
 // holds one is stars whatever else it holds: the readers below cut at `/`,
 // `?` and `#` and none of them at a line, and maskUrl gave a URL with one
-// after its `#` back whole.
+// after its `#` back whole (until D-SINK-141, 2026-12-19; the rule stands).
 function hasAddressLineTerminator(text) {
   var s = str(text)
   for (var i = 0; i < s.length; i++) {
@@ -2209,8 +3150,15 @@ function sourceHostWithheld(url) {
 // sourceHostWithheld holds, and otherwise hostOf. Display only. The helper's
 // shown_source_host is the mirror (its printer lower-cases and drops an IPv6
 // literal's brackets, so only the decision is shared).
+// D-SINK-133 (2026-12-18; the lead's calls J139, J140 and J142 under the
+// owner's standing authority of 2026-11-09): "" for text validateSourceUrl
+// (origin cli) refuses, whoever calls it -- hostOf's reading of refused text
+// named a user name, a percent-encoded credential or `unknown source` --
+// and one validation per call: the host is hostOfRead's, hostOf's ungated
+// reading, over text the validator accepted.
 function sourceShownHost(url) {
-  var host = hostOf(url)
+  if (!validateSourceUrl(url, { origin: "cli" }).ok) return ""
+  var host = hostOfRead(url)
   if (host === "local file") return host
   return sourceHostWithheld(url) ? HOST_WITHHELD : host
 }
@@ -2369,6 +3317,41 @@ function labelSinkText(text) {
   return sinkText(s) !== s ? HOST_WITHHELD : s
 }
 
+// D-SINK-156 (J453): what labelSinkText prints of `text`, for
+// heldTakesReading: null when it prints the label whole, else the words it
+// prints (the hosts it names, cut at U+0020; none for HOST_WITHHELD). The
+// helper's _label_shown_words.
+function labelShownWords(text) {
+  var shown = labelSinkText(text)
+  if (shown === text) return null
+  var out = []
+  var parts = shown.split(HOST_WITHHELD).join(" ").split(" ")
+  for (var i = 0; i < parts.length; i++) if (parts[i] !== "") out.push(parts[i])
+  return out
+}
+
+// D-SINK-156 (J453): whether the label `held` (heldDeletion's `;` form)
+// prints a word that the label readings of `plain` (the plain deletion)
+// and of `given` (the pasted text, its controls in it) both withhold:
+// neither prints its label whole, and a word of what `held` prints (all of
+// it, when it prints itself whole) is no word either prints. Asked only
+// where a `;` was written. The helper's _held_takes_reading.
+function heldTakesReading(held, plain, given) {
+  var words = labelShownWords(held)
+  if (words !== null && words.length === 0) return false
+  var plainWords = labelShownWords(plain)
+  if (plainWords === null) return false
+  var givenWords = labelShownWords(given)
+  if (givenWords === null) return false
+  if (words === null) words = held.split(" ")
+  var known = {}
+  var i
+  for (i = 0; i < plainWords.length; i++) known["w" + plainWords[i]] = true
+  for (i = 0; i < givenWords.length; i++) known["w" + givenWords[i]] = true
+  for (i = 0; i < words.length; i++) if (words[i] !== "" && known["w" + words[i]] !== true) return true
+  return false
+}
+
 // D-SINK-98, round 4c (the lead's call under the owner's standing authority
 // of 2026-11-09): whether a label READS as an address -- a token of it does
 // (labelTokenReadsAsAddress, the tokens labelSinkText cuts), or sinkText
@@ -2403,7 +3386,8 @@ function labelHoldsField(text) {
 }
 
 // Round 4d: whether the value, on its own text or on its fold (labelFold:
-// NFKD less Cf, and since round 4e its escapes decoded), holds any of: (i)
+// NFKD less Cf, and since round 4e its escapes decoded; since J260, on
+// 2026-12-20, its plain fold too, labelFoldPlain), holds any of: (i)
 // `//` anywhere; (ii) a `:` with a `/`, a backslash or an `@` anywhere after
 // it; (iii) an `@` that is not the value's first character and not
 // preceded by U+0020; (iv) a `=` with a `?`, `;` or `&` anywhere before it;
@@ -2456,7 +3440,10 @@ function labelMayCarryCredential(text) {
   var s = str(text)
   if (labelCarriesDelimiter(s)) return true
   var f = labelFold(s)
-  return f !== s && labelCarriesDelimiter(f)
+  if (f !== s && labelCarriesDelimiter(f)) return true
+  // J260: and the plain fold, when it reads otherwise (labelFoldPlain).
+  var p = labelFoldPlain(s)
+  return p !== s && p !== f && labelCarriesDelimiter(p)
 }
 
 function labelCarriesDelimiter(s) {
@@ -2524,6 +3511,14 @@ function labelCore(token) {
 // `cdn.test/`, which clause d does not read (nothing follows its `/`), so
 // `Server cdn.test/. Login qqqqqq zzzzzz` passed as typed in round 4d where
 // round 4c read it as `cdn.test`. A core only adds readings now.
+// [2026-12-20, J260: and since the look-alike round folds a look-alike to
+// the delimiter it is drawn as (labelFoldNfkd), the plain fold of the core
+// and of the raw text (labelFoldPlain, NFKD less Cf with no look-alike
+// folded) is asked beside the fold whenever it reads otherwise, so the
+// look-alike fold only adds readings against the plain fold as the fold
+// only adds them against the raw text: `get<U+FE30>php?username=...` reads
+// by its plain fold's `..`, where the look-alike fold makes the `:` its
+// skeleton is.]
 function labelTokenReadsAsAddress(token) {
   var raw = str(token)
   var t = labelCore(raw)
@@ -2531,7 +3526,11 @@ function labelTokenReadsAsAddress(token) {
   var f = labelCore(labelFold(t))
   if (f !== t && labelShapeReadsAsAddress(f)) return true
   var g = labelFold(raw)
-  return g !== raw && labelShapeReadsAsAddress(g)
+  if (g !== raw && labelShapeReadsAsAddress(g)) return true
+  var p = labelCore(labelFoldPlain(t))
+  if (p !== t && p !== f && labelShapeReadsAsAddress(p)) return true
+  var q = labelFoldPlain(raw)
+  return q !== raw && q !== g && labelShapeReadsAsAddress(q)
 }
 
 // The shape clauses (round 4c), any one of which makes a token an address:
@@ -2648,6 +3647,23 @@ function labelFold(token) {
   return d === s ? s : labelFoldNfkd(d)
 }
 
+// J260 (2026-12-20, the settle of the look-alike round's review; the lead's
+// call under the owner's standing authority of 2026-11-09): the fold as it
+// stood before the look-alike round -- NFKD less Cf, the escapes decoded,
+// NFKD less Cf again, no look-alike folded (labelNfkdLessCf) -- which every
+// reader that asks labelFold as a reading asks beside it when the two
+// differ, so the look-alike fold only adds readings. Folding first had taken
+// one away: PRESENTATION FORM FOR VERTICAL TWO DOT LEADER (U+FE30) has the
+// skeleton `:` and the NFKD `..`, and `get<U+FE30>php?username=...` read as
+// an address only through that `..` (clause e needs a `.` or `/` before its
+// `?`), so it printed whole where cbe1afa1 withheld it, its entity form
+// `&#65072;` too. The helper's label_fold_plain is the mirror.
+function labelFoldPlain(token) {
+  var s = labelNfkdLessCf(str(token))
+  var d = labelDecode(s)
+  return d === s ? s : labelNfkdLessCf(d)
+}
+
 // Round 4e (I1): the escapes decoded, once, left to right -- the percent
 // escapes %2F %3A %40 %3D %26 %3F %3B and %5C in either case, an HTML
 // numeric entity `&#NN;` or `&#xHH;` naming any code point up to U+10FFFF,
@@ -2687,7 +3703,31 @@ function labelDecode(text) {
   })
 }
 
+// D-SINK-140 (2026-12-20, the look-alike round; the lead's call J246 under
+// the owner's standing authority of 2026-11-09): and the delimiter
+// look-alikes folded, the only place they are: labelFoldAlikes(NFKD(
+// labelFoldAlikes(s, false)) less Cf, true). A division slash, a ratio or a
+// modifier colon has no compatibility form, so no reading held a `/` or a
+// `:`, and `cdn.example.test<U+2215>qqqqqq<U+2215>zzzzzz` printed whole.
+// Mode 1 folds before the NFKD as well as after it (U+FE30's skeleton is
+// `:` and its NFKD `..`; U+2F03's NFKD is the mode 2 letter U+4E3F), and
+// mode 2 only after it, in a run holding an ASCII letter or digit, so
+// `<U+30D4><U+30A2><U+30CE>` reads as typed. Every reader of labelFold
+// inherits it, and asks the plain fold (labelFoldPlain) beside it, so the
+// look-alikes only add readings (J260). The helper's label_fold_nfkd folds
+// the same way. The overlay marks U+0337 and U+0338 have no skeleton of
+// their own and are not folded, and labelHost reads ASCII names only
+// (D-SINK-146, open).
 function labelFoldNfkd(text) {
+  var s = str(text)
+  if (!NON_ASCII_RE.test(s)) return s
+  return labelFoldAlikes(labelNfkdLessCf(labelFoldAlikes(s, false)), true)
+}
+
+// NFKD, then every format character (HOST_FORMAT_RANGES, Unicode's Cf)
+// removed; ASCII text as it is. The fold as it stood before the look-alike
+// round, which labelFoldPlain reads.
+function labelNfkdLessCf(text) {
   var s = str(text)
   if (!NON_ASCII_RE.test(s)) return s
   var d = s.normalize("NFKD")
@@ -2796,7 +3836,8 @@ function labelTokenHost(token) {
 // `cdn-test//qqqqqq.qq/zzzzzz/1.ts` still reads `qqqqqq.qq`, the stated
 // residual of this rule.
 function labelHeadIsAuthority(head) {
-  var readings = [head, labelDecode(head), labelFold(head)]
+  // J260: and the plain fold, a fourth reading (labelFoldPlain).
+  var readings = [head, labelDecode(head), labelFold(head), labelFoldPlain(head)]
   for (var i = 0; i < readings.length; i++) {
     var r = readings[i]
     if (r === "") continue
@@ -2995,9 +4036,18 @@ var REPAIR_ROW_TEXT = "needs repair"
 var REPAIR_ROW_ENTER = "Enter to fix"
 var EPG_REPAIR_ROW_TEXT = "EPG needs repair"
 var REPAIR_HEAD_TITLE = "Your saved source needs repair"
-var REPAIR_FORM_PROSE = "Open Saved sources below to fix its address or remove it"
+// D-SRC-87 (2026-12-18; the lead's calls J121 and J125 under the owner's
+// standing authority of 2026-11-09): the repair head's form REPAIRS the
+// record the stored pointer names (Model.formRepairsHead, the service's
+// repairActiveSource), so its prose and its spoken name say that typing
+// fixes it; its submit is `Fix`, and the Xtream form its link opens is
+// titled REPAIR_XTREAM_TITLE. Until then the head said to open Saved
+// sources while its Enter ADDED a source beside the kept record.
+var REPAIR_FORM_PROSE = "Paste or type its corrected address, then press Enter, or fix or remove it in Saved sources below"
 var REPAIR_EMPTY_PROSE = "Fix its address or remove it in Sources"
-var REPAIR_HEAD_SPOKEN = "Your saved source needs repair, open Saved sources to fix its address or remove it"
+var REPAIR_HEAD_SPOKEN = "Your saved source needs repair, paste or type its corrected address, or fix or remove it in Saved sources"
+var REPAIR_XTREAM_TITLE = "Fix with Xtream login"
+var REPAIR_FIX_BUTTON = "Fix"
 // The banner while the active source's saved EPG address is kept for
 // repair: three parts joined by the model's separator (SEP, model/build.mjs).
 // Written out rather than read from SEP because a part may not read another
@@ -3221,9 +4271,36 @@ function sourcesHeaderRight(n, stateBlocked, path, midSession) {
   return sourcesHeaderCount(n)
 }
 
-// Pinned column row name (UX-SOURCES 7.1).
-function sourcesRowAccessibleName(n) {
-  return "Sources, " + formatCount(n) + " saved"
+// D-SRC-87 (2026-12-18; the lead's call J127 under the owner's standing
+// authority of 2026-11-09): how many rows of the Sources list need the
+// user -- a source kept for repair, or a usable source whose saved EPG
+// address is kept for repair. It reads the two booleans of each view and
+// nothing else, so no composer below is handed a label, a host or an
+// address.
+function sourcesNeedingRepair(views) {
+  var list = asList(views)
+  var n = 0
+  for (var i = 0; i < list.length; i++) if (list[i] && (list[i].repair === true || list[i].epgRepair === true)) n++
+  return n
+}
+
+function repairCountOf(k) {
+  return Math.max(0, Math.floor(Number(k) || 0))
+}
+
+// D-SRC-87 (J127): the pinned `Sources` row's count -- `3`, or `3` SEP `1 to
+// fix` while rows need repair. Integers only.
+function sourcesPinnedCountText(n, k) {
+  var fix = repairCountOf(k)
+  return formatCount(n) + (fix > 0 ? SEP + formatCount(fix) + " to fix" : "")
+}
+
+// Pinned column row name (UX-SOURCES 7.1). D-SRC-87 (J127): with `k` rows
+// needing repair, `, 1 needs repair` / `, 2 need repair`; unchanged without.
+function sourcesRowAccessibleName(n, k) {
+  var fix = repairCountOf(k)
+  var tail = fix === 0 ? "" : ", " + formatCount(fix) + (fix === 1 ? " needs repair" : " need repair")
+  return "Sources, " + formatCount(n) + " saved" + tail
 }
 
 // M2-04 / ruling rule 6. The message the logo switch is thrown against.
@@ -3424,53 +4501,63 @@ export {
   HELP_KEY, SOURCE_KEYS, SOURCE_KEY_RE, SOURCE_ORIGINS, URL_FIELDS,
   FORM_LIMITS, MONTHS, CONTROL_RE, capLength, sanitizeInput, sanitizeUrlInput,
   isUrlEdgeSpace, hasControlChar, trimEdgeSpace, codePoints, codePointLength,
-  capCodePoints, sanitizeTyping, lowerFirst, innerCharSentence,
-  sourceErrorMessage, sourceReason, PERSIST_FAILURE_REASONS,
-  persistFailureMessage, refusalMessage, ZERO_WIDTH_RE, SOURCE_URL_SCHEMES,
-  IPV6_LITERAL_RE, isIpv6Literal, HOST_FORMAT_RANGES, isHostFormatCode,
-  HOST_INVISIBLE_RANGES, isHostInvisibleCode, isHostNameAscii,
-  HOST_NFKC_RANGES, isHostNfkcCode, hostHoldsNfkcChange,
-  HOST_CASE_FOLD_RANGES, isHostCaseFoldCode, hostHoldsCaseFold,
+  capCodePoints, HELD_ENTITY_END, ENTITY_DIGITS, heldEntityEndAt,
+  heldDeletion, sanitizeTyping, lowerFirst, innerCharSentence,
+  REPAIR_DUPLICATE_TAIL, sourceErrorMessage, sourceReason,
+  PERSIST_FAILURE_REASONS, persistFailureMessage, refusalMessage,
+  ZERO_WIDTH_RE, SOURCE_URL_SCHEMES, IPV6_LITERAL_RE, isIpv6Literal,
+  HOST_FORMAT_RANGES, isHostFormatCode, HOST_INVISIBLE_RANGES,
+  isHostInvisibleCode, isHostNameAscii, HOST_NFKC_RANGES, isHostNfkcCode,
+  hostHoldsNfkcChange, HOST_CASE_FOLD_RANGES, isHostCaseFoldCode,
+  hostHoldsCaseFold, HOST_LETTER_RANGES, isHostLetterCode, hostHoldsNonLetter,
   DELIMITER_FOLDS, AUTHORITY_MESSAGE_CODES, NON_ASCII_RE, hostNameRefused,
+  HOST_DELIMITER_ALIKES, HOST_ALIKE_RE, LABEL_DELIMITER_ALIKES, alikeRunBreak,
+  isAsciiAlnumCode, alikeRun, hostAlikeMode, hostHoldsDelimiterAlike,
+  hostHoldsDelimiterAlikeAsWritten, labelAlikeRow, labelFoldAlikes,
   literalBeforeDot, hostNameRefusedAsWritten, cutQueryAndFragment,
-  ENCODE_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD, runHostParts,
-  urlHostWithheld, sourceUrlWarning, formWarningLine, WARN_PLAIN_HTTP,
-  plainHttpLine, formAdviceLine, looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA,
-  lowerHost, validateSourceUrl, readAuthority, normalizeSourceUrl,
-  ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE, IPV6_GROUP_RE,
-  IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral, ipv4Class,
-  ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
+  ENCODE_SENTENCE, XN_SENTENCE, WARN_AT_AFTER_AUTHORITY, HOST_WITHHELD,
+  HOST_REDACTED, runHostParts, urlHostWithheld, sourceUrlWarning,
+  formWarningLine, WARN_PLAIN_HTTP, plainHttpLine, formAdviceLine,
+  looksLikeHost, CAPITAL_SIGMA, SMALL_SIGMA, lowerHost, UNSAFE_PATH_ROOTS,
+  pathUnderUnsafeRoot, validateSourceUrl, IDNA_RANDAL_RANGES,
+  IDNA_LCAT_RANGES, inIdnaRanges, idnaCodes, punycodeLength, idnaLabelRefusal,
+  idnaLabelWritable, hostIdnaRefusal, hostIdnaRefused, readAuthority,
+  normalizeSourceUrl, ADDRESS_CLASSES, ADDRESS_TABLE_V4, IPV4_PART_RE,
+  IPV6_GROUP_RE, IPV4_OCTET_RE, parseIpv4Literal, parseIpv6Groups, ipLiteral,
+  ipv4Class, ipv6Class, hostClass, hostKey, HINT_LIST_RE, hintFirstEntry,
   ABSORBED_URL_RE, absorbedAttribute, dotlessHost, URL_DEFAULT_PORTS,
-  urlPortOf, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
+  urlPortOf, onThisMachine, ownHostMatch, typedHttpHost, FETCH_ORIGIN_ENV,
   FETCH_HOME_HOST_ENV, FETCH_HOME_CLASS_ENV, FETCH_HOME_PORT_ENV,
   fetchEnvironmentFor, EPG_ORIGIN_NONE, EPG_ORIGIN_USER, EPG_ORIGIN_PLAYLIST,
   EPG_HINT_REFUSED_USERINFO, EPG_HINT_REFUSED_LOCAL, EPG_HINT_HOST_MAX,
   epgHintVerdict, epgHintUrl, resolveEpgUrl, epgHintRowState, EPG_HINT_NOTICE,
   epgOriginNotice, isUrlField, sourceKey, isSourceKey, findSource,
   findSourceByUrl, allocateSourceKey, randomSourceKey, sourceCacheDir,
-  cutHostParams, hostPortOf, deriveLabel, labelKey, labelTaken, uniqueLabel,
-  labelKeySets, labelKeySetsAdd, labelKeySetsTake, uniqueLabelOver,
-  defaultSourceLabel, validateLabel, selfStoredLabel, labelReadTaken,
-  maskQuery, maskUrl, accessibleStars, hasAddressLineTerminator,
-  hostPortSplit, isZonelessIpv6Literal, ADDRESS_NAME_RE,
-  addressAccessibleHost, LABEL_NAME_RE, labelHost, isDottedQuad,
-  addressAuthoritySplit, addressAtAfterAuthority, sourceHostWithheld,
-  sourceShownHost, addressAuthorityParts, addressAccessibleValue,
-  labelSinkText, labelReadsAsAddress, labelHoldsField,
-  labelMayCarryCredential, labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL,
-  labelCore, labelTokenReadsAsAddress, LABEL_SCHEME_RE,
-  labelShapeReadsAsAddress, labelSlashAuthority, labelSchemeSlash,
-  labelUserinfoAt, labelHostPath, labelQueryParam, labelFold, LABEL_ESCAPE_RE,
-  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelTokenHost,
-  labelHeadIsAuthority, labelLooseName, labelTokenAuthority, encodeQueryValue,
-  xtreamUrls, validateXtream, pluralGroups, countsLine, sameDay,
-  formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT, REPAIR_ROW_ENTER,
-  EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
-  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, EPG_REPAIR_BANNER, sourceView,
-  repairSourceView, sourceViews, sourceRows, EPG_HINT_ROW_TEXT,
-  EPG_HINT_PLAIN_ROW_TEXT, EPG_HINT_LOCAL_ROW_TEXT,
-  EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText, sourceDetail,
-  sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
+  cutHostParams, hostPortOf, hostPortOfRead, deriveLabel, labelKey,
+  labelTaken, uniqueLabel, labelKeySets, labelKeySetsAdd, labelKeySetsTake,
+  uniqueLabelOver, defaultSourceLabel, validateLabel, selfStoredLabel,
+  labelReadTaken, maskQuery, maskUrl, accessibleStars,
+  hasAddressLineTerminator, hostPortSplit, isZonelessIpv6Literal,
+  ADDRESS_NAME_RE, addressAccessibleHost, LABEL_NAME_RE, labelHost,
+  isDottedQuad, addressAuthoritySplit, addressAtAfterAuthority,
+  sourceHostWithheld, sourceShownHost, addressAuthorityParts,
+  addressAccessibleValue, labelSinkText, labelShownWords, heldTakesReading,
+  labelReadsAsAddress, labelHoldsField, labelMayCarryCredential,
+  labelCarriesDelimiter, LABEL_LEAD, LABEL_TRAIL, labelCore,
+  labelTokenReadsAsAddress, LABEL_SCHEME_RE, labelShapeReadsAsAddress,
+  labelSlashAuthority, labelSchemeSlash, labelUserinfoAt, labelHostPath,
+  labelQueryParam, labelFold, labelFoldPlain, LABEL_ESCAPE_RE,
+  LABEL_ENTITY_NAMES, labelDecode, labelFoldNfkd, labelNfkdLessCf,
+  labelTokenHost, labelHeadIsAuthority, labelLooseName, labelTokenAuthority,
+  encodeQueryValue, xtreamUrls, validateXtream, pluralGroups, countsLine,
+  sameDay, formatLastUsed, formatAgo, REPAIR_LABEL, REPAIR_ROW_TEXT,
+  REPAIR_ROW_ENTER, EPG_REPAIR_ROW_TEXT, REPAIR_HEAD_TITLE, REPAIR_FORM_PROSE,
+  REPAIR_EMPTY_PROSE, REPAIR_HEAD_SPOKEN, REPAIR_XTREAM_TITLE,
+  REPAIR_FIX_BUTTON, EPG_REPAIR_BANNER, sourceView, repairSourceView,
+  sourceViews, sourceRows, EPG_HINT_ROW_TEXT, EPG_HINT_PLAIN_ROW_TEXT,
+  EPG_HINT_LOCAL_ROW_TEXT, EPG_HINT_USERINFO_ROW_TEXT, epgHintRowText,
+  sourceDetail, sourceAccessibleName, sourcesHeaderCount, sourcesHeaderRight,
+  sourcesNeedingRepair, repairCountOf, sourcesPinnedCountText,
   sourcesRowAccessibleName, confirmLogosMessage, confirmRemoveMessage,
   fetchingLine, sourcesProbeLine, PROBE_LOCAL_REFUSALS, failureFromHost,
   probeFailureLine, sourceTransient, CLIPBOARD_TIMEOUT_MS,

@@ -3,7 +3,7 @@
 Live TV that feels like it shipped with Omarchy: one keystroke opens a
 theme-native channel guide, type to find a channel, Enter plays it in mpv.
 
-Status: v0.22.1. Shipped so far: the MVP guide, Sources, the detached player
+Status: v0.23.0. Shipped so far: the MVP guide, Sources, the detached player
 that keeps playing across a shell restart, channel numbers with numeric
 tuning, picture in picture, pausing live TV and winding it back a few
 minutes, a guide that remembers which
@@ -70,7 +70,16 @@ not yet on a running 4.6.0 desktop. 0.22.1 keeps a saved source whose
 address a newer rule refuses in Sources, marked as needing repair, where
 0.22.0 deleted it at its next save -- seen in the test suite and in
 headless test sessions only -- and stops a playlist served from this
-computer from pointing an `srt` channel at its own port number.
+computer from pointing an `srt` channel at its own port number. 0.23.0
+withholds a login whose colon, at sign or slashes are written as an escape
+or a look-alike character wherever a name, a group, a guide text or a
+message is shown, reads a playlist line whole where a quote or a control
+character split a login in two, accepts only letters, marks and digits
+beyond ASCII in a host name, bounds the receive buffer a `udp` or `srt`
+channel may ask the player for and how much of one playlist line is read
+a second time, fixes a saved source that needs repair in place from the
+guide's opening form, and counts the logo dialog's hosts without stalling
+the guide -- seen in the test suite and in headless test sessions only.
 `CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin
@@ -481,7 +490,7 @@ One place they can escape that, worth knowing, and one that used to:
 | `pipSizePercent` | integer 15-60 | `30` | width of the box as a percentage of the monitor (a proportion, so it is right on a laptop and on a large screen) |
 | `pipMargin` | integer 0-200 | `16` | gap between the box and the screen edge, in pixels |
 
-**Channel logos are off by default, and turning them on tells you the cost first.** Logos are hosted by third parties named in your playlist, not by this plugin, so showing them means fetching pictures from whoever the playlist author pointed at. On the list this was measured against that was 63 different hosts, one of them covering two thirds of the channels. Nothing is contacted until you say so: press `g` on the Sources screen and the guide tells you how many hosts it would contact and which one gets the most, counted from your own cached playlist without making a single request. The dialog counts only the hosts a logo would be fetched from: a logo address the fetch would refuse is counted as one that cannot be used, and the dialog names no user name or password the address marks as one (an address whose user name holds a dot and whose password begins with digits and an unencoded `/`, such as `https://user.name:2024/rest@cdn.test/a.png`, reads as a host and a port, and that host is named, because the fetch would contact it). Turning it back off is one keypress and no dialog, and it stops a fetch already in progress -- but the pictures it already downloaded stay on disk, because a cache you might want again in a minute should not be thrown away by a toggle. The logos of a source you are not using are not kept forever: when the shell starts, and again every time you switch source, the logo folders of all saved sources other than the active one and the two you most recently had logos on for are deleted, and those two are deleted once a day has passed since a fetch last ran for them (a fetch marks its folder when it starts and when it ends, so one the shell stopped early still counts; a folder a running fetch holds is left for the next time). Switching back to a source whose folder was deleted fetches its logos again, which contacts its logo hosts again. When you do want the space back, `python3 ~/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv cache logos-clear --key <key>` deletes one source's logos and nothing else: its channel list, its guide data and the source itself are untouched. `ls ~/.cache/omarchy-iptv/sources/` names the keys. Logos are `https` only, fetched once and cached under `~/.cache/omarchy-iptv/`, never re-fetched while the file is there, and a logo request carries none of your playlist's credentials, headers or query string -- a redirect to a non-`https` host is refused rather than followed. Each logo file is capped at 256 KiB: the download stops there, and the body of a redirect on the way is never read at all. A logo has 30 seconds in all, from the lookup of its host's name to its last byte, redirects included, and one fetch starts no new download after an hour; what it leaves is fetched the next time, because a logo already on disk is never fetched again. The cap bounds the download and nothing about what drawing the picture costs: an image decoder works from the size the file's header declares, the bytes do not have to honour it, and a logo of a few hundred bytes can claim to be 20,000 pixels square and cost the shell hundreds of megabytes to draw (a marketplace reviewer reported that against 0.13.3; the measurements are on the `dev` branch at https://github.com/rmcdavid/omarchy-iptv/tree/dev). So a logo is also refused when its header declares a side over 4096 pixels or more than 4,194,304 pixels in all, and a header that cannot be read is refused too. For a GIF the size that counts is the whole area its frames reach, because the decoder places each frame at the position the file gives it: a one-pixel frame placed thousands of pixels from the corner counts as that whole area, and a GIF that declares an empty picture area or an empty frame is refused (a marketplace reviewer reported that against 0.14.1). Those two numbers are not arbitrary: at the bound, the costliest JPEG layout allowed holds about 24 MiB of decoder coefficients, which is the order of memory a logo could already cost before any of this, and a 1920x1080 provider banner passes with room to spare. A PNG can also carry text, colour profiles and other data beside its picture, some of it compressed, and the decoder expands that whatever the file's size suggests (a marketplace reviewer reported that against 0.13.6). So a PNG logo is stored with only what drawing it needs -- its image data and its small colour and transparency settings, copied unchanged, so the picture is the same -- and the rest is dropped; a PNG whose structure cannot be read from start to end is not stored at all. JPEG, GIF and WEBP logos carry nothing the decoder expands beside their pictures and are stored as they arrive, except that a progressive JPEG built from far more passes than any image encoder writes is refused, because the decoder spends time on every pass on the thread every picture in the shell waits behind (since 0.16.0). Logos cached by an earlier version were never checked this way, so each one is checked on the next fetch and removed when it fails the same check a new download gets: its header declares a size over the bound, its header cannot be read, its bytes are not one of the four image types the plugin accepts (JPEG, PNG, GIF, WEBP), it is a JPEG with too many passes, it is a PNG whose structure cannot be read or that is larger than the 256 KiB cap, or it is larger than the cap with its header past the first 128 KiB the check reads (a file no download of the plugin's own could have left there). A cached PNG that passes is rewritten in place with only what drawing it needs, under the same name. You may see a logo disappear, and it comes back only if the provider's file passes when it is fetched again. The check is a read of each cached file in the helper process (its header, and the whole file for a PNG), never a decode, and it covers every cached file for a logo named in the current playlist on every fetch (a file whose address has left the playlist is neither checked nor announced, so it is never drawn; `cache logos-clear` removes it). One source keeps at most 5,000 logo files, so at most about 1.3 GB at the 256 KiB cap: a fetch counts what is already there, and at that ceiling it first deletes the logo files no channel of your current playlist names any more (they are fetched again if a channel names them later). If the folder is still full it stops and fetches the rest only after `cache logos-clear` makes room. Only one fetch runs for a source at a time; a second one started meanwhile (from a terminal, say, or by a shell that restarted while the first was still running) downloads nothing and changes nothing on disk, but it does report the logos already there that pass the check, so a restarted shell draws them rather than blank rows until the first fetch ends. A logo address that failed -- a timeout, a refusal, an error from its host -- is not tried again for a day: the plugin keeps a small note beside each source's logo folder (the address's hash and the reason, never the address) so a dead host costs one try a day rather than one per fetch, and the live logos behind a run of dead addresses are reached by the next fetch instead of waiting behind them every time; `cache logos-clear` removes the note with the folder, so after it every address is tried again. A fetch that stopped at the ceiling or at its one-hour limit, or that found another fetch running, writes one line in the shell's journal saying so and how many logos it left, with no address in it. A folder an earlier version filled past 5,000 is not added to. The ceiling is per source, and every source you keep in the Sources list has its own; together the folders hold, at any moment, at most three of them -- the active source's and the two you most recently had logos on for, about 3.9 GB at the ceiling -- because the shell deletes the rest when it starts and whenever you switch source (above). A channel with no logo gets empty space rather than a placeholder box, and the column is not drawn at all on a list that has none. The same helper's `logos` subcommand prints that survey from the command line and makes no request. Names, groups, guide titles and every other string the plugin itself draws from a playlist or a guide feed are drawn as plain text (the strings it hands to the shell are drawn by the shell as plain text too, except the body of a notification, which the shell's card draws as styled text: on Omarchy 4.0 behind its own image-tag stripper, on 4.5.0 keeping only a few text styles and links. The plugin escapes that body, and since 0.18.0 it also puts an invisible joining mark after every `&` and `<` in it, because 4.5.0's card decodes entities before it reads tags. So markup in a channel name shows as the characters it is written with on both, and the mark is in the text the card keeps in its history and in anything you copy from it), so a playlist cannot route around that switch by hiding a picture tag inside a channel name. One caption on the channel wall did let it through: a marketplace reviewer reported that against 0.9.2, and 0.9.3 closes it.
+**Channel logos are off by default, and turning them on tells you the cost first.** Logos are hosted by third parties named in your playlist, not by this plugin, so showing them means fetching pictures from whoever the playlist author pointed at. On the list this was measured against that was 63 different hosts, one of them covering two thirds of the channels. Nothing is contacted until you say so: press `g` on the Sources screen and the guide tells you how many hosts it would contact and which one gets the most, counted from your own cached playlist without making a single request. The count is shown before `Turn on` does anything, and while the source you are using has no channel list to count yet, or the count cannot be made, logos stay off. While the plugin is still starting, or still moving an older version's cache into place, the dialog closes with a line saying it is not ready yet, and logos stay off then too. With no source in use at all, the dialog says that no channel in this playlist offers a logo, and `Turn on` there turns the setting on all the same: the logos of the first list a later source brings are then fetched with no count shown. And the dialog belongs to the `g` key alone: setting `showLogos` yourself, with `omarchy bar set io.github.rmcdavid.iptv showLogos true`, turns logos on with no count and no dialog. The dialog counts only the hosts a logo would be fetched from: a logo address the fetch would refuse is counted as one that cannot be used, and the dialog names no user name or password the address marks as one (an address whose user name holds a dot and whose password begins with digits and an unencoded `/`, such as `https://user.name:2024/rest@cdn.test/a.png`, reads as a host and a port, and that host is named, because the fetch would contact it). Turning it back off is one keypress and no dialog, and it stops a fetch already in progress -- but the pictures it already downloaded stay on disk, because a cache you might want again in a minute should not be thrown away by a toggle. The logos of a source you are not using are not kept forever: when the shell starts, and again every time you switch source, the logo folders of all saved sources other than the active one and the two you most recently had logos on for are deleted, and those two are deleted once a day has passed since a fetch last ran for them (a fetch marks its folder when it starts and when it ends, so one the shell stopped early still counts; a folder a running fetch holds is left for the next time). Switching back to a source whose folder was deleted fetches its logos again, which contacts its logo hosts again. When you do want the space back, `python3 ~/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv cache logos-clear --key <key>` deletes one source's logos and nothing else: its channel list, its guide data and the source itself are untouched. `ls ~/.cache/omarchy-iptv/sources/` names the keys. Logos are `https` only, fetched once and cached under `~/.cache/omarchy-iptv/`, never re-fetched while the file is there, and a logo request carries none of your playlist's credentials, headers or query string -- a redirect to a non-`https` host is refused rather than followed. Each logo file is capped at 256 KiB: the download stops there, and the body of a redirect on the way is never read at all. A logo has 30 seconds in all, from the lookup of its host's name to its last byte, redirects included, and one fetch starts no new download after an hour; what it leaves is fetched the next time, because a logo already on disk is never fetched again. The cap bounds the download and nothing about what drawing the picture costs: an image decoder works from the size the file's header declares, the bytes do not have to honour it, and a logo of a few hundred bytes can claim to be 20,000 pixels square and cost the shell hundreds of megabytes to draw (a marketplace reviewer reported that against 0.13.3; the measurements are on the `dev` branch at https://github.com/rmcdavid/omarchy-iptv/tree/dev). So a logo is also refused when its header declares a side over 4096 pixels or more than 4,194,304 pixels in all, and a header that cannot be read is refused too. For a GIF the size that counts is the whole area its frames reach, because the decoder places each frame at the position the file gives it: a one-pixel frame placed thousands of pixels from the corner counts as that whole area, and a GIF that declares an empty picture area or an empty frame is refused (a marketplace reviewer reported that against 0.14.1). Those two numbers are not arbitrary: at the bound, the costliest JPEG layout allowed holds about 24 MiB of decoder coefficients, which is the order of memory a logo could already cost before any of this, and a 1920x1080 provider banner passes with room to spare. A PNG can also carry text, colour profiles and other data beside its picture, some of it compressed, and the decoder expands that whatever the file's size suggests (a marketplace reviewer reported that against 0.13.6). So a PNG logo is stored with only what drawing it needs -- its image data and its small colour and transparency settings, copied unchanged, so the picture is the same -- and the rest is dropped; a PNG whose structure cannot be read from start to end is not stored at all. JPEG, GIF and WEBP logos carry nothing the decoder expands beside their pictures and are stored as they arrive, except that a progressive JPEG built from far more passes than any image encoder writes is refused, because the decoder spends time on every pass on the thread every picture in the shell waits behind (since 0.16.0). Logos cached by an earlier version were never checked this way, so each one is checked on the next fetch and removed when it fails the same check a new download gets: its header declares a size over the bound, its header cannot be read, its bytes are not one of the four image types the plugin accepts (JPEG, PNG, GIF, WEBP), it is a JPEG with too many passes, it is a PNG whose structure cannot be read or that is larger than the 256 KiB cap, or it is larger than the cap with its header past the first 128 KiB the check reads (a file no download of the plugin's own could have left there). A cached PNG that passes is rewritten in place with only what drawing it needs, under the same name. You may see a logo disappear, and it comes back only if the provider's file passes when it is fetched again. The check is a read of each cached file in the helper process (its header, and the whole file for a PNG), never a decode, and it covers every cached file for a logo named in the current playlist on every fetch (a file whose address has left the playlist is neither checked nor announced, so it is never drawn; `cache logos-clear` removes it). One source keeps at most 5,000 logo files, so at most about 1.3 GB at the 256 KiB cap: a fetch counts what is already there, and at that ceiling it first deletes the logo files no channel of your current playlist names any more (they are fetched again if a channel names them later). If the folder is still full it stops and fetches the rest only after `cache logos-clear` makes room. Only one fetch runs for a source at a time; a second one started meanwhile (from a terminal, say, or by a shell that restarted while the first was still running) downloads nothing and changes nothing on disk, but it does report the logos already there that pass the check, so a restarted shell draws them rather than blank rows until the first fetch ends. A logo address that failed -- a timeout, a refusal, an error from its host -- is not tried again for a day: the plugin keeps a small note beside each source's logo folder (the address's hash and the reason, never the address) so a dead host costs one try a day rather than one per fetch, and the live logos behind a run of dead addresses are reached by the next fetch instead of waiting behind them every time; `cache logos-clear` removes the note with the folder, so after it every address is tried again. A fetch that stopped at the ceiling or at its one-hour limit, or that found another fetch running, writes one line in the shell's journal saying so and how many logos it left, with no address in it. A folder an earlier version filled past 5,000 is not added to. The ceiling is per source, and every source you keep in the Sources list has its own; together the folders hold, at any moment, at most three of them -- the active source's and the two you most recently had logos on for, about 3.9 GB at the ceiling -- because the shell deletes the rest when it starts and whenever you switch source (above). A channel with no logo gets empty space rather than a placeholder box, and the column is not drawn at all on a list that has none. The same helper's `logos` subcommand prints that survey from the command line and makes no request. Names, groups, guide titles and every other string the plugin itself draws from a playlist or a guide feed are drawn as plain text (the strings it hands to the shell are drawn by the shell as plain text too, except the body of a notification, which the shell's card draws as styled text: on Omarchy 4.0 behind its own image-tag stripper, on 4.5.0 keeping only a few text styles and links. The plugin escapes that body, and since 0.18.0 it also puts an invisible joining mark after every `&` and `<` in it, because 4.5.0's card decodes entities before it reads tags. So markup in a channel name shows as the characters it is written with on both, and the mark is in the text the card keeps in its history and in anything you copy from it), so a playlist cannot route around that switch by hiding a picture tag inside a channel name. One caption on the channel wall did let it through: a marketplace reviewer reported that against 0.9.2, and 0.9.3 closes it.
 
 One warning about `mpvArgs`. Options are filtered, and the ones the plugin
 needs for itself are refused, but a few legitimate options change where your
@@ -834,7 +843,7 @@ own cache, so switching back is instant.
 | Key | Action |
 |---|---|
 | `j` / `k` | move |
-| `Enter` | switch to the source and return to the guide |
+| `Enter` | switch to the source and return to the guide; on a row marked `needs repair`, open its form to fix it |
 | `Space` | switch and stay on the list |
 | `a` | add a source (URL or path) |
 | `c` | add an Xtream Codes login (server, username, password); the URLs are built for you |
@@ -932,7 +941,66 @@ name -- which is usually what happens, because playlists and guides rarely
 come from the same place. A channel the playlist gives no `tvg-id` gets no
 guide data, by name or otherwise. Since 0.18.0 that includes a channel
 whose `tvg-id` is a web address, which is no longer read as an id; such a
-channel also loses its star, so star it again. Up to 50 sources are kept, and this list is the
+channel also loses its star, so star it again. Since 0.23.0 a channel's
+`tvg-id` is also read with its common escapes (such as `%40` or `&#64;`) and its
+look-alike characters between letters or digits (such as a fullwidth
+colon or at sign) decoded, in most spellings though not all. If that
+reading is a web address, or holds a `:` with an `@` after it (as
+`name:password@host` does), the channel is no longer listed under that
+id: it takes another id and joins no guide, and a favorite, a recent, or
+the last-played or session record saved on it is removed, so star it
+again once the playlist has been fetched again. Once the shell runs 0.23.0
+or later, it fetches the active playlist again at its first start, and
+each other playlist at its first switch to it. A channel whose `tvg-id`
+or title that reading takes differently for another reason also takes
+another id: on a line whose values are joined by tabs without quotes, a
+value that holds a `:` (an id such as `uk:bbc1`, a time, another web
+address) and stands before a value that holds an `@` written as an
+escape or a look-alike character, as a retina logo's `logo%402x.png`
+does, can be read as one login with everything after it up to the next
+space. Such a line loses that value and those after it -- its logo and
+its group, and its `tvg-id` when that is the value with the `:` -- and
+its title up to that space. A line whose only `:` stands in the same
+address as the `@`, as a plain `tvg-id` followed by a retina logo has
+it, reads as before, and so does one whose values are in quotes or
+joined by spaces. Where a channel takes another id for such a reason, a
+favorite, a recent or the last-played record saved on the old id is not
+removed: it stays in the saved state and matches no channel, so star the
+channel again. A channel that
+shared its `tvg-id` or its title with another entry that 0.23.0
+skips (one asking for an outsized receive buffer, for instance) or reads
+differently takes another id too, and what was saved on its old id
+matches no channel in the same way. 0.23.0 also reads differently some
+lines that hold a `"` inside a login, or a control character inside an
+unquoted address, and such a channel can take another id in the same
+way. And a value in quotes that holds a web address written with escapes
+(such as `https%3A%2F%2F` for `https://`), with the next attribute
+written straight after its closing quote, is read together with that
+attribute, whose value is lost. Such a line can lose its group; it can
+lose its `tvg-id`, and the channel then takes another id in the same
+way; and on the playlist's first line it can lose the guide address that
+line names. 0.22.1 read all three, and already read a plain web address
+written that way together with the next attribute. With a space after
+the closing quote such a line reads as before.
+A playlist line can hold a `/`, `:` or `@` written as an escape (such as
+`%2F` or `&#58;`) or as a look-alike character, and 0.23.0 reads such
+text a second time with those decoded: at most 2,097,152 characters of
+one line. A line that needs more is not read: its channel is left out of
+the list and counted in the load's warning, where 0.22.1 listed it. The
+number is the line's total, not one value's: three unquoted values of
+700,000 characters each, joined by tabs and each holding such an escape,
+are over it together. A value in quotes whose closing quote is followed
+by a space, a tab or the title's comma is not counted, so a long escaped
+inline `data:` logo written that way reads as before at any length, and
+base64 holds no such escape and is never counted. The same logo with the
+next attribute written straight after its closing quote is counted
+whole: longer than the number, it takes its channel out of the list;
+shorter, and holding a web address in escaped form as an SVG's does, it
+is read together with that attribute, whose value is lost, as said
+above. The playlist's first line is held to the same number: past it, the
+guide address that line names is not used, and nothing is added to the
+warning. Ordinary lines read as before. Up to 50
+sources are kept, and this list is the
 only copy of them. Nothing ever removes a source to make room: at 50, `a`,
 `c` and the Add rows say `Sources is full (50) · remove one first` instead
 of opening a form; a playlist that another program adds while yours is
@@ -944,13 +1012,18 @@ version kept on the bar waits there until there is room (Settings above).
 starts refusing a kind of address that a source of yours was saved with, the
 source stays in Sources as `Saved source` (numbered 2, 3 and on when there
 are several), marked `needs repair`, with its address unchanged in the
-plugin's file. It is never fetched or played; its address is shown nowhere
+plugin's file. It is never fetched or played, and its cached channels,
+guide and logos are cleared at the next start; its address is shown nowhere
 but its edit form, where it is drawn as stars until you press `Ctrl+R`, and
 the label it had is shown nowhere at all, so type one when you fix it. It
 counts toward the 50 sources Sources holds. Press `Enter` on the row to fix
 the address: the corrected one is fetched first and replaces the entry only
 when that works. Or press `x` to remove it. If it was the active source, the
-guide opens on `Your saved source needs repair` and the bar says so too. A
+guide opens on `Your saved source needs repair`: paste or type its corrected
+address there and press `Enter` to fix it in place (its saved EPG address is
+kept unless you type one, and `Use Xtream login instead` fixes it with a
+login), and the bar says so too. A source that needs repair while another
+one plays is counted on the `Sources` row under the group list. A
 saved EPG address that is refused is kept the same way: the source still
 plays, its row says `EPG needs repair`, and no guide is fetched for it --
 not even the one the playlist names -- until you fix or empty that field.
@@ -1062,9 +1135,22 @@ carry channel ids — most do — are not affected at all.
   shell shows the name (the guide, the bar, notifications, `status`, the
   window title), text that reads like a login (`user:password@host` with
   no scheme, or a word, a colon and later an `@` in the same word, such as
-  `Sports:Live@HD`) is shown as `[host withheld]`, control characters are
-  left out of the window title and notifications, and mpv property
-  expansion is disabled for the window title.
+  `Sports:Live@HD`) is shown as `[host withheld]`, and so, in most
+  spellings though not all, is such text when its colon or at sign is
+  written in a common escape (`%40`, `&#64;`, `&commat;` and the like) or
+  as a character drawn like one between letters or digits (a fullwidth
+  colon or at sign, a ratio sign), control characters are left out of the
+  window title and notifications, and what would read as a login or an
+  address with them left out is withheld as the guide withholds it, and
+  mpv property expansion is disabled for the window title. A web address
+  whose `//` is written in a common escape (`http%3A%2F%2F`, `&#47;`) or
+  as one character drawn as two or three slashes is, in most spellings
+  though not all, withheld whole, host included, where the plain spelling
+  shows its host. One written with two
+  of the common single-slash look-alikes (a division slash, a fullwidth
+  solidus), or with a look-alike colon typed before plain slashes, shows
+  its host as the plain spelling does; a few rarer single-slash look-alikes
+  are withheld whole.
 - On Omarchy 4.0 the player window is rendered slightly translucent under
   the defaults. Omarchy 4.0 exempts media players from its default opacity by
   class name, and ours is `omarchy-iptv` rather than `mpv`, so the exemption
@@ -1146,20 +1232,50 @@ carry channel ids — most do — are not affected at all.
   guide address, a logo -- may not: a playlist or guide download sent there
   shows `Refused a local address`, and a logo there is not fetched (a
   redirect that stays on the host you typed is fine; on this computer
-  -- `127.0.0.1`, `localhost` -- the host is the address AND the port, so a
-  local relay such as Threadfin may redirect within its own port but not
-  to another program's). When the server's
+  -- `127.0.0.1`, `localhost`, or the same computer typed as `0.0.0.0` or
+  `[::]` -- the host is the address AND the port, so a local relay such as
+  Threadfin may redirect within its own port but not to another
+  program's). When the server's
   answer is not HTTP at all, or a redirect names an address the HTTP
   library cannot read, the error names only the kind of failure
   (`BadStatusLine`, `InvalidURL`), never the text of it. A refusal of an
   address the provider chose names no host.
-- A host name may hold letters, digits, `-`, `.` and `_` in ASCII, no
+- A host name may hold letters, digits, `-`, `.` and `_` in ASCII and,
+  beyond ASCII, only letters, combining marks and digits: an international
+  name is accepted (except one using a letter newer than Unicode 16, or
+  Korean written as separate jamo), and a symbol, an emoji, a look-alike of
+  `/` such as a division or fraction slash, or a private-use or unassigned
+  character is not (type a look-alike of `/` as `/` itself; write an emoji
+  or symbol name in its `xn--` form). Nor is a letter whose Unicode
+  confusable skeleton is exactly `/`, `?` or `:`, where a reader could
+  take the name for a user name and password and a host: twelve letters
+  today, eight of them refused anywhere, and four -- katakana NO, the CJK
+  ideograph U+4E3F, and the Devanagari and Gujarati visarga -- refused
+  only beside an ASCII letter or digit (a-z, A-Z, 0-9, in the name as
+  typed or as lowered, where a capital I with a dot above becomes `i`; a
+  letter or digit of another script, or an accented letter typed as one
+  character, does not count) in the same stretch of the name, which a
+  `.`, a `-` or a port's `:` ends, so
+  `cdn.test` followed by katakana NO and `user` is refused and a Japanese
+  or Hindi name that uses one is kept (a real name that uses one beside
+  ASCII letters or digits is written in its `xn--` form). It holds no
   invisible character and no character that is another one written
   differently (a fullwidth letter, a circled digit); a source, guide,
   redirect, logo or channel host holding anything else is refused before
   it is looked up. So, since 0.22.0, is a numeric address with a dot after
   it (`192.168.1.5.`, `239.255.0.1.`): the plugin read it as the address
-  while the system's resolver would have looked it up as a name. A user
+  while the system's resolver would have looked it up as a name.
+  A source or guide address whose host has an empty part (`cdn..test`), a
+  part longer than 63 characters (an international part counted in its
+  `xn--` form) or an international part that itself starts with `xn--` is
+  refused when it is typed, because no fetch of it could succeed. So is one
+  with a part in Hebrew, Arabic, Syriac or Thaana letters that does not
+  start and end with such a letter or that holds a left-to-right character
+  (a word followed by a digit, or ending in a vowel mark), which is fetched
+  when that part is typed in its `xn--` form, unless that form is itself
+  longer than 63 characters; one of either kind saved by an earlier version
+  is kept in Sources for repair.
+  A user
   name or password that holds `[` or `]` is
   written `%5B` and `%5D`, and one holding a character that reads as `/`,
   `?`, `#`, `@` or `:` (a fullwidth colon) is written as that character's
@@ -1171,8 +1287,10 @@ carry channel ids — most do — are not affected at all.
   iota -- because it would be fetched under its folded name
   (`strasse.test` for a host written with the sharp s) while the Sources
   list showed it as you wrote it: write the folded name instead. A saved
-  source whose host holds one, or is such a dotted address, is kept in
-  Sources as needing repair and never fetched, a saved guide address with
+  source whose host holds one, or any other character refused above, or is
+  such a dotted address, is kept in Sources as needing repair and never
+  fetched (its cached channels, guide and logos are cleared at the next
+  start until it is fixed and fetched again), a saved guide address with
   such a host is kept the same way (Sources above), and a channel with such
   a host is skipped. That includes a source
   or guide address
@@ -1218,7 +1336,8 @@ carry channel ids — most do — are not affected at all.
   sets (`Authorization`, `Cookie`, `Proxy-Authorization`, `Host`) is kept
   only for channels on the playlist's own server -- on this computer, its
   own port. A playlist served from this computer (a relay such as Threadfin
-  or xTeVe on `127.0.0.1`) may name channels on your network, but its
+  or xTeVe on `127.0.0.1`, or typed as `0.0.0.0`) may name channels on your
+  network, but its
   channels on this computer must be on the relay's own port; one on another
   port is another program's, and is skipped. So is an `srt` channel at the
   relay's own port number: the relay answers web connections there, and
@@ -1240,6 +1359,25 @@ carry channel ids — most do — are not affected at all.
   says `Could not look up the stream's address` and marks nothing; as a
   change of channel while another plays, the player simply stays where it
   was, with a line in the shell's journal and no card.
+- A playlist may not ask the player for an outsized receive buffer either.
+  A `udp://` channel's `fifo_size` and an `srt://` channel's `ffs` set how
+  much memory the player keeps for the stream it receives, and no player
+  option can lower the number an address carries. One that asks for more
+  than 200 MiB -- the most the player's own cache keeps by default --
+  that is, a `fifo_size` above 1,115,506 (packets of 188 bytes) or an `ffs`
+  above 139,810 (packets of up to 1,500 bytes; the SRT library keeps a
+  little of its own beside each, so a full buffer of that many is about
+  216 MiB), or one not written as a plain number (`max`, `1e7`, `10M`), is
+  skipped from any playlist, a file or one on your own network included,
+  and counted in the guide footer's `Playlist warning: ...`. The values
+  seen in practice, such as `fifo_size=1000000`, are kept. If a playlist
+  of your own carries a larger number, lower it or remove it in the file.
+  A channel list saved by an earlier version keeps such a channel in the
+  guide until its next refresh; when it is the channel that starts the
+  player, its failure card says `Unsupported URL`, and as a change of
+  channel while another plays, the player stays where it was, with a line
+  in the shell's journal and no card. An address you play yourself with
+  the helper's `play --url` is your own, and its numbers are not checked.
 - A channel whose server answers with a playlist instead of a stream -- a
   plain `.m3u` or `.pls` "redirector" -- is not played: its entries were
   never checked by any of the above, and could make the player listen on
@@ -1300,7 +1438,9 @@ carry channel ids — most do — are not affected at all.
   computer that takes over the relay's port could receive the player's
   plain-`http` requests, provider credentials included; and a wrapper that
   sets `no_proxy` or `http_proxy` for the real player sends the
-  connections those name past the relay, unchecked. The relay is one
+  connections those name past the relay, unchecked. The player is started
+  without `SSLKEYLOGFILE` and `GNUTLS_KEYLOGFILE`, so it writes no TLS key
+  log even when your session sets one. The relay is one
   more small program per player, about 25 MB of memory while idle, and it
   stops with the player.
 
@@ -1333,7 +1473,8 @@ itself unavailable rather than half working.
   (safe to delete; rebuilt on refresh). A 0.1.0 single cache is migrated on
   first start.
   `playlist-status.json`, `epg-status.json` and the helper's replies name a
-  channel as the guide shows it: an address in a name appears as its host,
+  channel as the guide shows it, or withhold a little more where a control
+  character splits an address: an address in a name appears as its host,
   its control characters are removed, and the line and paragraph separators
   and text-direction characters appear as `\uXXXX` escapes (as DEL and the
   C1 controls do wherever else a reply holds them).
@@ -1468,14 +1609,19 @@ Nothing inside the plugin directory is written at runtime.
   guide-data URL was set on the bar only after a playlist the plugin cannot
   use had been read, and before the plugin has recorded the one-time move
   into Sources (the first moments after the shell starts; for the whole
-  session if that write fails), it is removed with `epgUrl in the bar
-  settings came with a playlistUrl that was not a usable URL, and was
-  removed with it. Add or edit sources in the guide's Sources screen.` Since
-  0.22.1 that sentence is wrong about the playlist: it was not removed but
-  kept in Sources as a source needing repair (**Bar setting moved**, below),
-  so add the guide-data URL in its edit form when you fix it. Once the move
-  is recorded, a guide-data URL set on the bar gets **Bar setting ignored**,
-  as above. Up to and including 0.22.0 a playlist URL the plugin could not
+  session if that write fails), it goes beside that playlist, which is in
+  Sources as a source needing repair: **Bar setting moved**, `epgUrl in the
+  bar settings was moved into Sources beside the playlistUrl that is listed
+  there as needing repair`, or the not-kept sentence above when that source
+  already holds a guide-data URL of its own. (In 0.22.1 it was removed
+  instead, with `epgUrl in the bar settings came with a playlistUrl that was
+  not a usable URL, and was removed with it`, which was wrong about the
+  playlist: that was kept in Sources.) Once the move is recorded, a
+  guide-data URL set on the bar gets **Bar setting ignored**, as above.
+  When Sources was full at the move, the bar's settings are held in the
+  plugin's own file and taken off the bar; a notification about them then
+  says `from the bar settings, held while Sources was full,` where these
+  say `in the bar settings`. Up to and including 0.22.0 a playlist URL the plugin could not
   use was removed here too, with the guide-data URL beside it: `playlistUrl
   in the bar settings was not a usable URL and was removed, with the epgUrl
   beside it. Add or edit sources in the guide's Sources screen.`

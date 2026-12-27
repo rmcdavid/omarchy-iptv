@@ -18,7 +18,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_MPV = "0.22.0"
+var BUILD_STAMP_MPV = "0.23.0"
 
 // ------------------------------------------------------------ mpv
 
@@ -969,8 +969,20 @@ function failedArgv(helperPath, action, id, cacheDir) {
   return helperArgv(helperPath, ["failed", verb, "--id", str(id), "--cache-dir", str(cacheDir)])
 }
 
+// D-LOGO-32 (2026-12-26, the nightly; the lead's call J941 under the owner's
+// standing authority of 2026-11-09): `--top 0`, so the fetch's summary line
+// lists no host and no scheme. The shell reads neither from that line, and
+// without the cut it carried every host the cache names (2.8 MB at 10,000
+// long hosts), parsed on the shell's main thread. The counts stay whole.
 function logoFetchArgv(helperPath, cacheDir) {
-  return helperArgv(helperPath, ["logos", "--fetch", "--cache-dir", str(cacheDir)])
+  return helperArgv(helperPath, ["logos", "--fetch", "--top", "0", "--cache-dir", str(cacheDir)])
+}
+
+// D-LOGO-28. The survey the consent dialog shows: the same verb
+// with no `--fetch`, so it reads the cache and contacts nothing, and `--top`
+// so the reply lists only the busiest host (the counts stay whole).
+function logoSurveyArgv(helperPath, cacheDir) {
+  return helperArgv(helperPath, ["logos", "--top", "1", "--cache-dir", str(cacheDir)])
 }
 
 // ---- M3-02: audio and subtitle tracks
@@ -1231,7 +1243,7 @@ export {
   HELPER_ARGS_ENV, HELPER_ARGS_FLAG, HELPER_PRIVATE_VALUE,
   HELPER_PRIVATE_LIST, HELPER_PRIVATE_ATTACHED, helperSpawn, cacheRunArgv,
   playlistFetchArgv, fetchStateDir, playlistProbeArgv, epgFetchArgv,
-  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv,
+  FETCH_URL_ENV, fetchEnvironment, failedArgv, logoFetchArgv, logoSurveyArgv,
   playerTracksArgv, trackChoice, parseTracks, LANG_NAMES, trackLanguage,
   trackLabel, trackDetail, trackRows, trackCursorHome, moveTrackCursor,
   TRACKS_RECOVERY_MAX, shouldRefreshTracks, trackPanelMessage,

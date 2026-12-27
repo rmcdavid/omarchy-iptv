@@ -29,13 +29,112 @@ def truncate_utf16(text: str, limit: int) -> str:
 def sanitize_input(value: Any, limit: int) -> str:
     """Model.sanitizeInput: one leading byte-order mark (a paste artefact,
     SR15) dropped, control characters (CR, LF, TAB included) removed, ASCII
-    space and NBSP trimmed, capped at `limit` UTF-16 units. Applied at every
-    field boundary and again inside validate_source_url."""
+    space and NBSP trimmed, capped at `limit` UTF-16 units. Applied at a
+    name's boundary. [2026-12-19, J231: validate_source_url has not read
+    through it since D-SRC-63 (R32a''', 2026-10-22), which this said it
+    did; a URL's edges are url_edges_off's.]"""
     text = "" if value is None else str(value)
     if text.startswith("\ufeff"):
         text = text[1:]
     text = _CONTROL_CHARS.sub("", text)
     return truncate_utf16(text.strip(" \u00a0"), limit)
+
+
+def _joined_entity_end(match: re.Match[str]) -> str:
+    """A label's control, as delete_label_controls deletes it (D-SINK-156):
+    HELD_ENTITY_END where the control ends the digits of a numeric entity
+    (_held_control's J374 reading) and the first character kept after its
+    run of controls would continue those digits (an ASCII digit after
+    decimal digits, an ASCII hex digit after hex digits), so the deletion
+    cannot join two numbers into one entity; else nothing. A control after
+    an entity's opening alone (`&`, `&#`, `&#x`) is deleted, so a user who
+    pasted one into `&#64;` keeps the at sign every reader reads. The digit
+    asked after decimal digits is one of the ten ASCII ones, never
+    str.isdigit's class, which holds U+0664 and U+00B2 and which the
+    model's mirror (heldEntityEndAt) does not read as a digit. Every
+    control of a run but its first answers nothing, its previous character
+    being a control, so a run is walked once. delete_label_controls then
+    keeps the plain deletion wherever the label so written takes a reading
+    away (J453, _held_takes_reading)."""
+    if _held_control(match) == "":
+        return ""
+    text = match.string
+    i = match.start()
+    if text.endswith(("&", "&#", "&#x", "&#X"), 0, i):
+        return ""
+    end = match.end()
+    while end < len(text) and _CONTROL_CHARS.match(text, end):
+        end += 1
+    if end == len(text):
+        return ""
+    nxt = text[end]
+    j = i
+    while j > 0 and text[j - 1] in _ENTITY_DIGITS:
+        j -= 1
+    decimal = text[j - 2:j] == "&#" and text[j:i].isdigit()
+    return HELD_ENTITY_END if (nxt in "0123456789" if decimal else nxt in _ENTITY_DIGITS) else ""
+
+
+def delete_label_controls(text: str) -> str:
+    """A label given to `sources add` or `sources edit --label`, its
+    controls deleted (D-SINK-156): every control (_CONTROL_CHARS) but one
+    that ends a numeric entity's digits before a character that would
+    continue them, which is written HELD_ENTITY_END (_joined_entity_end).
+    Deleting `<NUL>` from `&#64<NUL>0` made `&#640`, one entity, where the
+    text as given reads an at sign and a `0`; the label is stored
+    `&#64;0`, so the stored label prints nothing the text as given
+    withholds. Model.heldDeletion is the mirror for the Sources form's
+    paste.
+
+    J453 (2026-12-24, the settle of the round's review; the lead's call
+    under the owner's standing authority of 2026-11-09): the `;` is kept
+    only where it takes no reading away. In `&#x4<NUL>0://f/...` the text
+    as given and its plain deletion both read `x40` as a scheme and
+    withhold the label, and the `;` left `0://`, no scheme, so the label
+    printed whole, path included. Where the label written with the `;`
+    prints what the label reading of the text as given and the label
+    reading of the plain deletion both withhold (_held_takes_reading), the
+    plain deletion is stored instead, as 0.22.1 stored it: its reading
+    does not print it whole there, so it prints at most the hosts it
+    names. A host counts: `http:&#47;&#47<NUL>0cdn.test/...` written with
+    the `;` named `0cdn.test`, which both readings withhold."""
+    held = _CONTROL_CHARS.sub(_joined_entity_end, text)
+    if held.count(HELD_ENTITY_END) == text.count(HELD_ENTITY_END):
+        return held
+    plain = _CONTROL_CHARS.sub("", text)
+    return plain if _held_takes_reading(held, plain, text) else held
+
+
+def _label_shown_words(text: str) -> list[str] | None:
+    """What label_sink_text prints of `text`, for _held_takes_reading: None
+    when it prints the label whole, else the words it prints (the hosts it
+    names, cut at U+0020; none for HOST_WITHHELD)."""
+    shown = label_sink_text(text)
+    if shown == text:
+        return None
+    return [word for word in shown.replace(HOST_WITHHELD, " ").split(" ") if word != ""]
+
+
+def _held_takes_reading(held: str, plain: str, given: str) -> bool:
+    """Whether the label `held` (delete_label_controls' `;` form) prints a
+    word that the label readings of `plain` (the plain deletion) and of
+    `given` (the label as given, its controls in it) both withhold (J453):
+    neither prints its label whole, and a word of what `held` prints (all
+    of it, when it prints itself whole) is no word either prints. Asked
+    only where a `;` was written. Model.heldTakesReading is the mirror."""
+    words = _label_shown_words(held)
+    if words == []:
+        return False
+    plain_words = _label_shown_words(plain)
+    if plain_words is None:
+        return False
+    given_words = _label_shown_words(given)
+    if given_words is None:
+        return False
+    if words is None:
+        words = [word for word in held.split(" ") if word != ""]
+    known = set(plain_words) | set(given_words)
+    return any(word not in known for word in words)
 
 
 def cap_code_points(text: str, limit: int) -> str:
@@ -51,21 +150,56 @@ def _validation(ok: bool, code: str, message: str, kind: str = "", url: str = ""
 _URL_EDGE_SPACE = URL_DELIMITER_CHARS + "\xa0"
 
 
-def _sanitize_url_input(value: Any, limit: int) -> str:
-    """Model.sanitizeUrlInput, the boundary rule for a URL (D-SRC-63,
-    R32a''', 2026-10-22): NOTHING inside the text is deleted. sanitize_input
-    served validate_source_url until then and rewrote the URL --
-    `http://u:pa<TAB>ss@h.test/x` validated as the password `pass`, here as
-    in the model, and a multi-line value collapsed into one URL nobody
-    typed. A reader REFUSES whitespace and control characters, and it can
-    only refuse what reaches it. What is taken off: one leading byte-order
-    mark (SR15), and the six ASCII whitespace characters plus NBSP off both
-    ENDS (a trailing newline, a tab-indented line); then the cap in UTF-16
-    units. The shared source-urls fixture holds both mirrors to it."""
+def url_edges_off(value: Any) -> str:
+    """The validator's own edges of a typed URL taken off, and nothing else:
+    one leading byte-order mark (SR15), then _URL_EDGE_SPACE off both ends.
+    validate_source_url reads a URL through it and measures what it gives
+    before anything is cut (D-SRC-100, J227), and the fetch verbs' url_from
+    and resolve_source read one through url_edges_once, which takes it
+    exactly once (J190, below). It is not idempotent: a second pass takes a
+    second mark.
+
+    D-SINK-138 (2026-12-19; the lead's call J175 under the owner's standing
+    authority of 2026-11-09): D-SRC-76 gave url_from and resolve_source the
+    _URL_EDGE_SPACE strip and left the byte-order mark the validator takes
+    first, so a typed `--url` or $OMARCHY_IPTV_URL that started with U+FEFF
+    was fetched as its http source while source_host read the text with the
+    mark as `local file`. channels.json then said `local file`, and play
+    time judged a remote playlist's channels as a local file's: D-SINK-101's
+    lookup was skipped."""
     text = "" if value is None else str(value)
     if text.startswith("\ufeff"):
         text = text[1:]
-    return truncate_utf16(text.strip(_URL_EDGE_SPACE), limit)
+    return text.strip(_URL_EDGE_SPACE)
+
+
+def url_edges_once(value: Any) -> str:
+    """A typed or environment URL with the validator's edges taken off
+    exactly ONCE: url_edges_off(value) when a second pass would change
+    nothing, and otherwise `value` as given, unchanged. That is a text of
+    two or three leading marks, a mark after an edge space, mark-space-mark
+    or mark-NBSP-mark: the text the validator reads from it still opens
+    with a byte-order mark, which no scheme, path or `~` does, so the
+    validator refuses it (`scheme` when a `.` or `:` comes before the first
+    `/`, else `relative_path`; `too_long` or `invalid` first, as for any
+    text), and so does resolve_source, which reads through this too.
+    Idempotent: on its own output it is the identity, so resolve_source,
+    handed url_from's text, takes nothing a second time.
+
+    D-SINK-138 (2026-12-19; the lead's call J190 under the owner's standing
+    authority of 2026-11-09, which completes J175): url_from,
+    resolve_source and the validator's own boundary (then a function of its
+    own, removed by J231) each took the edges, and url_edges_off is not
+    idempotent, so a text of two marks was fetched as its http source while
+    source_host, url_port and playlist_source read url_from's text with one
+    mark left: channels.json said `local file`, and play time skipped
+    D-SINK-101's lookup. Now the fetch verbs act on, and every reader is
+    handed, the text the validator is handed: one it reads unchanged, or one
+    it refuses."""
+    edged = url_edges_off(value)
+    if url_edges_off(edged) == edged:
+        return edged
+    return "" if value is None else str(value)
 
 
 def _validate_path(path: str) -> dict[str, Any]:
@@ -74,10 +208,31 @@ def _validate_path(path: str) -> dict[str, Any]:
     # url holds a control character.
     if _CONTROL_CHARS.search(path):
         return _validation(False, "invalid", "path contains a control character")
-    for prefix in UNSAFE_PATH_PREFIXES:
-        if path == prefix or path.startswith(prefix + "/"):
-            return _validation(False, "unsafe_path", "paths under /proc, /sys and /dev are not allowed")
+    if path_under_unsafe_root(path):
+        return _validation(False, "unsafe_path", "paths under /proc, /sys and /dev are not allowed")
     return _validation(True, "ok", "", "file", path, "")
+
+
+def path_under_unsafe_root(path: str) -> bool:
+    """Mirror of Model's pathUnderUnsafeRoot (D-SRC-98, 2026-12-20; the
+    lead's call J240 under the owner's standing authority of 2026-11-09):
+    whether an absolute path names /proc, /sys or /dev once its dot
+    segments are read lexically -- empty and `.` segments dropped, `..`
+    taking the one before it off and staying at the root -- so `/./proc/x`
+    and `/srv/../proc/x` are refused here, not only by read_local_source's
+    realpath at read. A symlink is not read (the kernel resolves one before
+    its `..`), so a path through one is the opener's to judge. Not posixpath.normpath, which keeps a leading `//`; the
+    shared source-urls fixture holds both mirrors."""
+    kept: list[str] = []
+    for seg in str(path).split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            if kept:
+                kept.pop()
+            continue
+        kept.append(seg)
+    return bool(kept) and ("/" + kept[0]) in UNSAFE_PATH_PREFIXES
 
 
 def looks_like_host(text: str) -> bool:
@@ -279,6 +434,221 @@ HOST_CASE_FOLD_RANGES = ((0x00DF, 0x00DF), (0x0345, 0x0345), (0x03C2, 0x03C2), (
                          (0x1FC2, 0x1FC4), (0x1FC7, 0x1FC7), (0x1FCC, 0x1FCC), (0x1FF2, 0x1FF4),
                          (0x1FF7, 0x1FF7), (0x1FFC, 0x1FFC))
 _HOST_CASE_FOLDS = frozenset(chr(code) for first, last in HOST_CASE_FOLD_RANGES for code in range(first, last + 1))
+# D-SINK-136 (2026-12-19, the validator round; the lead's calls J192 to J200
+# under the owner's standing authority of 2026-11-09): what a host name may
+# hold beyond ASCII is a CLASS, not a list. Beyond ASCII a name holds only a
+# letter, a mark or a digit: General Category Lu, Ll, Lo, Lm, Mn, Mc or Nd
+# read by BOTH engines (Python's Unicode 16.0 and node's 17.0; the code
+# points one reads as a letter and the other as unassigned are left out, so
+# the mirrors accept one set), plus RFC 5892's exceptions that are PVALID or
+# CONTEXTO, less its DISALLOWED exceptions, its ignorable blocks and Old
+# Hangul Jamo, and less canonical combining class 1 (the overlay marks,
+# U+0334 to U+0338 among them). Model.HOST_LETTER_RANGES is the same table,
+# and its comment says the class at length. The suite derives it from
+# Python's own data and holds it to the shared host-grammar fixture (H1, on
+# the dev branch), so a Python upgrade that moves a letter turns it red
+# until it is derived again.
+# Looked up by bisect over the range starts, not a regex (the helper regex
+# guard).
+HOST_LETTER_RANGES = (
+    (0x00AA, 0x00AA), (0x00B5, 0x00B5), (0x00B7, 0x00B7), (0x00BA, 0x00BA), (0x00C0, 0x00D6), (0x00D8, 0x00F6),
+    (0x00F8, 0x01C4), (0x01C6, 0x01C7), (0x01C9, 0x01CA), (0x01CC, 0x01F1), (0x01F3, 0x02C1), (0x02C6, 0x02D1),
+    (0x02E0, 0x02E4), (0x02EC, 0x02EC), (0x02EE, 0x02EE), (0x0300, 0x0333), (0x0339, 0x0377), (0x037A, 0x037D),
+    (0x037F, 0x037F), (0x0386, 0x0386), (0x0388, 0x038A), (0x038C, 0x038C), (0x038E, 0x03A1), (0x03A3, 0x03F5),
+    (0x03F7, 0x0481), (0x0483, 0x0487), (0x048A, 0x052F), (0x0531, 0x0556), (0x0559, 0x0559), (0x0560, 0x0588),
+    (0x0591, 0x05BD), (0x05BF, 0x05BF), (0x05C1, 0x05C2), (0x05C4, 0x05C5), (0x05C7, 0x05C7), (0x05D0, 0x05EA),
+    (0x05EF, 0x05F4), (0x0610, 0x061A), (0x0620, 0x063F), (0x0641, 0x0669), (0x066E, 0x06D3), (0x06D5, 0x06DC),
+    (0x06DF, 0x06E8), (0x06EA, 0x06FF), (0x0710, 0x074A), (0x074D, 0x07B1), (0x07C0, 0x07F5), (0x07FD, 0x07FD),
+    (0x0800, 0x082D), (0x0840, 0x085B), (0x0860, 0x086A), (0x0870, 0x0887), (0x0889, 0x088E), (0x0897, 0x08E1),
+    (0x08E3, 0x0963), (0x0966, 0x096F), (0x0971, 0x0983), (0x0985, 0x098C), (0x098F, 0x0990), (0x0993, 0x09A8),
+    (0x09AA, 0x09B0), (0x09B2, 0x09B2), (0x09B6, 0x09B9), (0x09BC, 0x09C4), (0x09C7, 0x09C8), (0x09CB, 0x09CE),
+    (0x09D7, 0x09D7), (0x09DC, 0x09DD), (0x09DF, 0x09E3), (0x09E6, 0x09F1), (0x09FC, 0x09FC), (0x09FE, 0x09FE),
+    (0x0A01, 0x0A03), (0x0A05, 0x0A0A), (0x0A0F, 0x0A10), (0x0A13, 0x0A28), (0x0A2A, 0x0A30), (0x0A32, 0x0A33),
+    (0x0A35, 0x0A36), (0x0A38, 0x0A39), (0x0A3C, 0x0A3C), (0x0A3E, 0x0A42), (0x0A47, 0x0A48), (0x0A4B, 0x0A4D),
+    (0x0A51, 0x0A51), (0x0A59, 0x0A5C), (0x0A5E, 0x0A5E), (0x0A66, 0x0A75), (0x0A81, 0x0A83), (0x0A85, 0x0A8D),
+    (0x0A8F, 0x0A91), (0x0A93, 0x0AA8), (0x0AAA, 0x0AB0), (0x0AB2, 0x0AB3), (0x0AB5, 0x0AB9), (0x0ABC, 0x0AC5),
+    (0x0AC7, 0x0AC9), (0x0ACB, 0x0ACD), (0x0AD0, 0x0AD0), (0x0AE0, 0x0AE3), (0x0AE6, 0x0AEF), (0x0AF9, 0x0AFF),
+    (0x0B01, 0x0B03), (0x0B05, 0x0B0C), (0x0B0F, 0x0B10), (0x0B13, 0x0B28), (0x0B2A, 0x0B30), (0x0B32, 0x0B33),
+    (0x0B35, 0x0B39), (0x0B3C, 0x0B44), (0x0B47, 0x0B48), (0x0B4B, 0x0B4D), (0x0B55, 0x0B57), (0x0B5C, 0x0B5D),
+    (0x0B5F, 0x0B63), (0x0B66, 0x0B6F), (0x0B71, 0x0B71), (0x0B82, 0x0B83), (0x0B85, 0x0B8A), (0x0B8E, 0x0B90),
+    (0x0B92, 0x0B95), (0x0B99, 0x0B9A), (0x0B9C, 0x0B9C), (0x0B9E, 0x0B9F), (0x0BA3, 0x0BA4), (0x0BA8, 0x0BAA),
+    (0x0BAE, 0x0BB9), (0x0BBE, 0x0BC2), (0x0BC6, 0x0BC8), (0x0BCA, 0x0BCD), (0x0BD0, 0x0BD0), (0x0BD7, 0x0BD7),
+    (0x0BE6, 0x0BEF), (0x0C00, 0x0C0C), (0x0C0E, 0x0C10), (0x0C12, 0x0C28), (0x0C2A, 0x0C39), (0x0C3C, 0x0C44),
+    (0x0C46, 0x0C48), (0x0C4A, 0x0C4D), (0x0C55, 0x0C56), (0x0C58, 0x0C5A), (0x0C5D, 0x0C5D), (0x0C60, 0x0C63),
+    (0x0C66, 0x0C6F), (0x0C80, 0x0C83), (0x0C85, 0x0C8C), (0x0C8E, 0x0C90), (0x0C92, 0x0CA8), (0x0CAA, 0x0CB3),
+    (0x0CB5, 0x0CB9), (0x0CBC, 0x0CC4), (0x0CC6, 0x0CC8), (0x0CCA, 0x0CCD), (0x0CD5, 0x0CD6), (0x0CDD, 0x0CDE),
+    (0x0CE0, 0x0CE3), (0x0CE6, 0x0CEF), (0x0CF1, 0x0CF3), (0x0D00, 0x0D0C), (0x0D0E, 0x0D10), (0x0D12, 0x0D44),
+    (0x0D46, 0x0D48), (0x0D4A, 0x0D4E), (0x0D54, 0x0D57), (0x0D5F, 0x0D63), (0x0D66, 0x0D6F), (0x0D7A, 0x0D7F),
+    (0x0D81, 0x0D83), (0x0D85, 0x0D96), (0x0D9A, 0x0DB1), (0x0DB3, 0x0DBB), (0x0DBD, 0x0DBD), (0x0DC0, 0x0DC6),
+    (0x0DCA, 0x0DCA), (0x0DCF, 0x0DD4), (0x0DD6, 0x0DD6), (0x0DD8, 0x0DDF), (0x0DE6, 0x0DEF), (0x0DF2, 0x0DF3),
+    (0x0E01, 0x0E3A), (0x0E40, 0x0E4E), (0x0E50, 0x0E59), (0x0E81, 0x0E82), (0x0E84, 0x0E84), (0x0E86, 0x0E8A),
+    (0x0E8C, 0x0EA3), (0x0EA5, 0x0EA5), (0x0EA7, 0x0EBD), (0x0EC0, 0x0EC4), (0x0EC6, 0x0EC6), (0x0EC8, 0x0ECE),
+    (0x0ED0, 0x0ED9), (0x0EDC, 0x0EDF), (0x0F00, 0x0F00), (0x0F0B, 0x0F0B), (0x0F18, 0x0F19), (0x0F20, 0x0F29),
+    (0x0F35, 0x0F35), (0x0F37, 0x0F37), (0x0F39, 0x0F39), (0x0F3E, 0x0F47), (0x0F49, 0x0F6C), (0x0F71, 0x0F84),
+    (0x0F86, 0x0F97), (0x0F99, 0x0FBC), (0x0FC6, 0x0FC6), (0x1000, 0x1049), (0x1050, 0x109D), (0x10A0, 0x10C5),
+    (0x10C7, 0x10C7), (0x10CD, 0x10CD), (0x10D0, 0x10FA), (0x10FC, 0x10FF), (0x1200, 0x1248), (0x124A, 0x124D),
+    (0x1250, 0x1256), (0x1258, 0x1258), (0x125A, 0x125D), (0x1260, 0x1288), (0x128A, 0x128D), (0x1290, 0x12B0),
+    (0x12B2, 0x12B5), (0x12B8, 0x12BE), (0x12C0, 0x12C0), (0x12C2, 0x12C5), (0x12C8, 0x12D6), (0x12D8, 0x1310),
+    (0x1312, 0x1315), (0x1318, 0x135A), (0x135D, 0x135F), (0x1380, 0x138F), (0x13A0, 0x13F5), (0x13F8, 0x13FD),
+    (0x1401, 0x166C), (0x166F, 0x167F), (0x1681, 0x169A), (0x16A0, 0x16EA), (0x16F1, 0x16F8), (0x1700, 0x1715),
+    (0x171F, 0x1734), (0x1740, 0x1753), (0x1760, 0x176C), (0x176E, 0x1770), (0x1772, 0x1773), (0x1780, 0x17D3),
+    (0x17D7, 0x17D7), (0x17DC, 0x17DD), (0x17E0, 0x17E9), (0x180B, 0x180D), (0x180F, 0x1819), (0x1820, 0x1878),
+    (0x1880, 0x18AA), (0x18B0, 0x18F5), (0x1900, 0x191E), (0x1920, 0x192B), (0x1930, 0x193B), (0x1946, 0x196D),
+    (0x1970, 0x1974), (0x1980, 0x19AB), (0x19B0, 0x19C9), (0x19D0, 0x19D9), (0x1A00, 0x1A1B), (0x1A20, 0x1A5E),
+    (0x1A60, 0x1A7C), (0x1A7F, 0x1A89), (0x1A90, 0x1A99), (0x1AA7, 0x1AA7), (0x1AB0, 0x1ABD), (0x1ABF, 0x1ACE),
+    (0x1B00, 0x1B4C), (0x1B50, 0x1B59), (0x1B6B, 0x1B73), (0x1B80, 0x1BF3), (0x1C00, 0x1C37), (0x1C40, 0x1C49),
+    (0x1C4D, 0x1C7D), (0x1C80, 0x1C8A), (0x1C90, 0x1CBA), (0x1CBD, 0x1CBF), (0x1CD0, 0x1CD2), (0x1CD5, 0x1CE1),
+    (0x1CE9, 0x1CFA), (0x1D00, 0x1F15), (0x1F18, 0x1F1D), (0x1F20, 0x1F45), (0x1F48, 0x1F4D), (0x1F50, 0x1F57),
+    (0x1F59, 0x1F59), (0x1F5B, 0x1F5B), (0x1F5D, 0x1F5D), (0x1F5F, 0x1F7D), (0x1F80, 0x1F87), (0x1F90, 0x1F97),
+    (0x1FA0, 0x1FA7), (0x1FB0, 0x1FB4), (0x1FB6, 0x1FBB), (0x1FBE, 0x1FBE), (0x1FC2, 0x1FC4), (0x1FC6, 0x1FCB),
+    (0x1FD0, 0x1FD3), (0x1FD6, 0x1FDB), (0x1FE0, 0x1FEC), (0x1FF2, 0x1FF4), (0x1FF6, 0x1FFB), (0x2071, 0x2071),
+    (0x207F, 0x207F), (0x2090, 0x209C), (0x2102, 0x2102), (0x2107, 0x2107), (0x210A, 0x2113), (0x2115, 0x2115),
+    (0x2119, 0x211D), (0x2124, 0x2124), (0x2126, 0x2126), (0x2128, 0x2128), (0x212A, 0x212D), (0x212F, 0x2139),
+    (0x213C, 0x213F), (0x2145, 0x2149), (0x214E, 0x214E), (0x2183, 0x2184), (0x2C00, 0x2CE4), (0x2CEB, 0x2CF3),
+    (0x2D00, 0x2D25), (0x2D27, 0x2D27), (0x2D2D, 0x2D2D), (0x2D30, 0x2D67), (0x2D6F, 0x2D6F), (0x2D7F, 0x2D96),
+    (0x2DA0, 0x2DA6), (0x2DA8, 0x2DAE), (0x2DB0, 0x2DB6), (0x2DB8, 0x2DBE), (0x2DC0, 0x2DC6), (0x2DC8, 0x2DCE),
+    (0x2DD0, 0x2DD6), (0x2DD8, 0x2DDE), (0x2DE0, 0x2DFF), (0x2E2F, 0x2E2F), (0x3005, 0x3007), (0x302A, 0x302D),
+    (0x303C, 0x303C), (0x3041, 0x3096), (0x3099, 0x309A), (0x309D, 0x309F), (0x30A1, 0x30FF), (0x3105, 0x312F),
+    (0x3131, 0x318E), (0x31A0, 0x31BF), (0x31F0, 0x31FF), (0x3400, 0x4DBF), (0x4E00, 0xA48C), (0xA4D0, 0xA4FD),
+    (0xA500, 0xA60C), (0xA610, 0xA62B), (0xA640, 0xA66F), (0xA674, 0xA67D), (0xA67F, 0xA6E5), (0xA6F0, 0xA6F1),
+    (0xA717, 0xA71F), (0xA722, 0xA788), (0xA78B, 0xA7CD), (0xA7D0, 0xA7D1), (0xA7D3, 0xA7D3), (0xA7D5, 0xA7DC),
+    (0xA7F2, 0xA827), (0xA82C, 0xA82C), (0xA840, 0xA873), (0xA880, 0xA8C5), (0xA8D0, 0xA8D9), (0xA8E0, 0xA8F7),
+    (0xA8FB, 0xA8FB), (0xA8FD, 0xA92D), (0xA930, 0xA953), (0xA980, 0xA9C0), (0xA9CF, 0xA9D9), (0xA9E0, 0xA9FE),
+    (0xAA00, 0xAA36), (0xAA40, 0xAA4D), (0xAA50, 0xAA59), (0xAA60, 0xAA76), (0xAA7A, 0xAAC2), (0xAADB, 0xAADD),
+    (0xAAE0, 0xAAEF), (0xAAF2, 0xAAF6), (0xAB01, 0xAB06), (0xAB09, 0xAB0E), (0xAB11, 0xAB16), (0xAB20, 0xAB26),
+    (0xAB28, 0xAB2E), (0xAB30, 0xAB5A), (0xAB5C, 0xAB69), (0xAB70, 0xABEA), (0xABEC, 0xABED), (0xABF0, 0xABF9),
+    (0xAC00, 0xD7A3), (0xF900, 0xFA6D), (0xFA70, 0xFAD9), (0xFB00, 0xFB06), (0xFB13, 0xFB17), (0xFB1D, 0xFB28),
+    (0xFB2A, 0xFB36), (0xFB38, 0xFB3C), (0xFB3E, 0xFB3E), (0xFB40, 0xFB41), (0xFB43, 0xFB44), (0xFB46, 0xFBB1),
+    (0xFBD3, 0xFD3D), (0xFD50, 0xFD8F), (0xFD92, 0xFDC7), (0xFDF0, 0xFDFB), (0xFE00, 0xFE0F), (0xFE20, 0xFE2F),
+    (0xFE70, 0xFE74), (0xFE76, 0xFEFC), (0xFF10, 0xFF19), (0xFF21, 0xFF3A), (0xFF41, 0xFF5A), (0xFF66, 0xFFBE),
+    (0xFFC2, 0xFFC7), (0xFFCA, 0xFFCF), (0xFFD2, 0xFFD7), (0xFFDA, 0xFFDC), (0x10000, 0x1000B), (0x1000D, 0x10026),
+    (0x10028, 0x1003A), (0x1003C, 0x1003D), (0x1003F, 0x1004D), (0x10050, 0x1005D), (0x10080, 0x100FA),
+    (0x101FD, 0x101FD), (0x10280, 0x1029C), (0x102A0, 0x102D0), (0x102E0, 0x102E0), (0x10300, 0x1031F),
+    (0x1032D, 0x10340), (0x10342, 0x10349), (0x10350, 0x1037A), (0x10380, 0x1039D), (0x103A0, 0x103C3),
+    (0x103C8, 0x103CF), (0x10400, 0x1049D), (0x104A0, 0x104A9), (0x104B0, 0x104D3), (0x104D8, 0x104FB),
+    (0x10500, 0x10527), (0x10530, 0x10563), (0x10570, 0x1057A), (0x1057C, 0x1058A), (0x1058C, 0x10592),
+    (0x10594, 0x10595), (0x10597, 0x105A1), (0x105A3, 0x105B1), (0x105B3, 0x105B9), (0x105BB, 0x105BC),
+    (0x105C0, 0x105F3), (0x10600, 0x10736), (0x10740, 0x10755), (0x10760, 0x10767), (0x10780, 0x10785),
+    (0x10787, 0x107B0), (0x107B2, 0x107BA), (0x10800, 0x10805), (0x10808, 0x10808), (0x1080A, 0x10835),
+    (0x10837, 0x10838), (0x1083C, 0x1083C), (0x1083F, 0x10855), (0x10860, 0x10876), (0x10880, 0x1089E),
+    (0x108E0, 0x108F2), (0x108F4, 0x108F5), (0x10900, 0x10915), (0x10920, 0x10939), (0x10980, 0x109B7),
+    (0x109BE, 0x109BF), (0x10A00, 0x10A03), (0x10A05, 0x10A06), (0x10A0C, 0x10A13), (0x10A15, 0x10A17),
+    (0x10A19, 0x10A35), (0x10A38, 0x10A38), (0x10A3A, 0x10A3A), (0x10A3F, 0x10A3F), (0x10A60, 0x10A7C),
+    (0x10A80, 0x10A9C), (0x10AC0, 0x10AC7), (0x10AC9, 0x10AE6), (0x10B00, 0x10B35), (0x10B40, 0x10B55),
+    (0x10B60, 0x10B72), (0x10B80, 0x10B91), (0x10C00, 0x10C48), (0x10C80, 0x10CB2), (0x10CC0, 0x10CF2),
+    (0x10D00, 0x10D27), (0x10D30, 0x10D39), (0x10D40, 0x10D65), (0x10D69, 0x10D6D), (0x10D6F, 0x10D85),
+    (0x10E80, 0x10EA9), (0x10EAB, 0x10EAC), (0x10EB0, 0x10EB1), (0x10EC2, 0x10EC4), (0x10EFC, 0x10F1C),
+    (0x10F27, 0x10F27), (0x10F30, 0x10F50), (0x10F70, 0x10F85), (0x10FB0, 0x10FC4), (0x10FE0, 0x10FF6),
+    (0x11000, 0x11046), (0x11066, 0x11075), (0x1107F, 0x110BA), (0x110C2, 0x110C2), (0x110D0, 0x110E8),
+    (0x110F0, 0x110F9), (0x11100, 0x11134), (0x11136, 0x1113F), (0x11144, 0x11147), (0x11150, 0x11173),
+    (0x11176, 0x11176), (0x11180, 0x111C4), (0x111C9, 0x111CC), (0x111CE, 0x111DA), (0x111DC, 0x111DC),
+    (0x11200, 0x11211), (0x11213, 0x11237), (0x1123E, 0x11241), (0x11280, 0x11286), (0x11288, 0x11288),
+    (0x1128A, 0x1128D), (0x1128F, 0x1129D), (0x1129F, 0x112A8), (0x112B0, 0x112EA), (0x112F0, 0x112F9),
+    (0x11300, 0x11303), (0x11305, 0x1130C), (0x1130F, 0x11310), (0x11313, 0x11328), (0x1132A, 0x11330),
+    (0x11332, 0x11333), (0x11335, 0x11339), (0x1133B, 0x11344), (0x11347, 0x11348), (0x1134B, 0x1134D),
+    (0x11350, 0x11350), (0x11357, 0x11357), (0x1135D, 0x11363), (0x11366, 0x1136C), (0x11370, 0x11374),
+    (0x11380, 0x11389), (0x1138B, 0x1138B), (0x1138E, 0x1138E), (0x11390, 0x113B5), (0x113B7, 0x113C0),
+    (0x113C2, 0x113C2), (0x113C5, 0x113C5), (0x113C7, 0x113CA), (0x113CC, 0x113D3), (0x113E1, 0x113E2),
+    (0x11400, 0x1144A), (0x11450, 0x11459), (0x1145E, 0x11461), (0x11480, 0x114C5), (0x114C7, 0x114C7),
+    (0x114D0, 0x114D9), (0x11580, 0x115B5), (0x115B8, 0x115C0), (0x115D8, 0x115DD), (0x11600, 0x11640),
+    (0x11644, 0x11644), (0x11650, 0x11659), (0x11680, 0x116B8), (0x116C0, 0x116C9), (0x116D0, 0x116E3),
+    (0x11700, 0x1171A), (0x1171D, 0x1172B), (0x11730, 0x11739), (0x11740, 0x11746), (0x11800, 0x1183A),
+    (0x118A0, 0x118E9), (0x118FF, 0x11906), (0x11909, 0x11909), (0x1190C, 0x11913), (0x11915, 0x11916),
+    (0x11918, 0x11935), (0x11937, 0x11938), (0x1193B, 0x11943), (0x11950, 0x11959), (0x119A0, 0x119A7),
+    (0x119AA, 0x119D7), (0x119DA, 0x119E1), (0x119E3, 0x119E4), (0x11A00, 0x11A3E), (0x11A47, 0x11A47),
+    (0x11A50, 0x11A99), (0x11A9D, 0x11A9D), (0x11AB0, 0x11AF8), (0x11BC0, 0x11BE0), (0x11BF0, 0x11BF9),
+    (0x11C00, 0x11C08), (0x11C0A, 0x11C36), (0x11C38, 0x11C40), (0x11C50, 0x11C59), (0x11C72, 0x11C8F),
+    (0x11C92, 0x11CA7), (0x11CA9, 0x11CB6), (0x11D00, 0x11D06), (0x11D08, 0x11D09), (0x11D0B, 0x11D36),
+    (0x11D3A, 0x11D3A), (0x11D3C, 0x11D3D), (0x11D3F, 0x11D47), (0x11D50, 0x11D59), (0x11D60, 0x11D65),
+    (0x11D67, 0x11D68), (0x11D6A, 0x11D8E), (0x11D90, 0x11D91), (0x11D93, 0x11D98), (0x11DA0, 0x11DA9),
+    (0x11EE0, 0x11EF6), (0x11F00, 0x11F10), (0x11F12, 0x11F3A), (0x11F3E, 0x11F42), (0x11F50, 0x11F5A),
+    (0x11FB0, 0x11FB0), (0x12000, 0x12399), (0x12480, 0x12543), (0x12F90, 0x12FF0), (0x13000, 0x1342F),
+    (0x13440, 0x13455), (0x13460, 0x143FA), (0x14400, 0x14646), (0x16100, 0x16139), (0x16800, 0x16A38),
+    (0x16A40, 0x16A5E), (0x16A60, 0x16A69), (0x16A70, 0x16ABE), (0x16AC0, 0x16AC9), (0x16AD0, 0x16AED),
+    (0x16B00, 0x16B36), (0x16B40, 0x16B43), (0x16B50, 0x16B59), (0x16B63, 0x16B77), (0x16B7D, 0x16B8F),
+    (0x16D40, 0x16D6C), (0x16D70, 0x16D79), (0x16E40, 0x16E7F), (0x16F00, 0x16F4A), (0x16F4F, 0x16F87),
+    (0x16F8F, 0x16F9F), (0x16FE0, 0x16FE1), (0x16FE3, 0x16FE4), (0x16FF0, 0x16FF1), (0x17000, 0x187F7),
+    (0x18800, 0x18CD5), (0x18CFF, 0x18D08), (0x1AFF0, 0x1AFF3), (0x1AFF5, 0x1AFFB), (0x1AFFD, 0x1AFFE),
+    (0x1B000, 0x1B122), (0x1B132, 0x1B132), (0x1B150, 0x1B152), (0x1B155, 0x1B155), (0x1B164, 0x1B167),
+    (0x1B170, 0x1B2FB), (0x1BC00, 0x1BC6A), (0x1BC70, 0x1BC7C), (0x1BC80, 0x1BC88), (0x1BC90, 0x1BC99),
+    (0x1BC9D, 0x1BC9D), (0x1CCF0, 0x1CCF9), (0x1CF00, 0x1CF2D), (0x1CF30, 0x1CF46), (0x1D400, 0x1D454),
+    (0x1D456, 0x1D49C), (0x1D49E, 0x1D49F), (0x1D4A2, 0x1D4A2), (0x1D4A5, 0x1D4A6), (0x1D4A9, 0x1D4AC),
+    (0x1D4AE, 0x1D4B9), (0x1D4BB, 0x1D4BB), (0x1D4BD, 0x1D4C3), (0x1D4C5, 0x1D505), (0x1D507, 0x1D50A),
+    (0x1D50D, 0x1D514), (0x1D516, 0x1D51C), (0x1D51E, 0x1D539), (0x1D53B, 0x1D53E), (0x1D540, 0x1D544),
+    (0x1D546, 0x1D546), (0x1D54A, 0x1D550), (0x1D552, 0x1D6A5), (0x1D6A8, 0x1D6C0), (0x1D6C2, 0x1D6DA),
+    (0x1D6DC, 0x1D6FA), (0x1D6FC, 0x1D714), (0x1D716, 0x1D734), (0x1D736, 0x1D74E), (0x1D750, 0x1D76E),
+    (0x1D770, 0x1D788), (0x1D78A, 0x1D7A8), (0x1D7AA, 0x1D7C2), (0x1D7C4, 0x1D7CB), (0x1D7CE, 0x1D7FF),
+    (0x1DA00, 0x1DA36), (0x1DA3B, 0x1DA6C), (0x1DA75, 0x1DA75), (0x1DA84, 0x1DA84), (0x1DA9B, 0x1DA9F),
+    (0x1DAA1, 0x1DAAF), (0x1DF00, 0x1DF1E), (0x1DF25, 0x1DF2A), (0x1E000, 0x1E006), (0x1E008, 0x1E018),
+    (0x1E01B, 0x1E021), (0x1E023, 0x1E024), (0x1E026, 0x1E02A), (0x1E030, 0x1E06D), (0x1E08F, 0x1E08F),
+    (0x1E100, 0x1E12C), (0x1E130, 0x1E13D), (0x1E140, 0x1E149), (0x1E14E, 0x1E14E), (0x1E290, 0x1E2AE),
+    (0x1E2C0, 0x1E2F9), (0x1E4D0, 0x1E4F9), (0x1E5D0, 0x1E5FA), (0x1E7E0, 0x1E7E6), (0x1E7E8, 0x1E7EB),
+    (0x1E7ED, 0x1E7EE), (0x1E7F0, 0x1E7FE), (0x1E800, 0x1E8C4), (0x1E8D0, 0x1E8D6), (0x1E900, 0x1E94B),
+    (0x1E950, 0x1E959), (0x1EE00, 0x1EE03), (0x1EE05, 0x1EE1F), (0x1EE21, 0x1EE22), (0x1EE24, 0x1EE24),
+    (0x1EE27, 0x1EE27), (0x1EE29, 0x1EE32), (0x1EE34, 0x1EE37), (0x1EE39, 0x1EE39), (0x1EE3B, 0x1EE3B),
+    (0x1EE42, 0x1EE42), (0x1EE47, 0x1EE47), (0x1EE49, 0x1EE49), (0x1EE4B, 0x1EE4B), (0x1EE4D, 0x1EE4F),
+    (0x1EE51, 0x1EE52), (0x1EE54, 0x1EE54), (0x1EE57, 0x1EE57), (0x1EE59, 0x1EE59), (0x1EE5B, 0x1EE5B),
+    (0x1EE5D, 0x1EE5D), (0x1EE5F, 0x1EE5F), (0x1EE61, 0x1EE62), (0x1EE64, 0x1EE64), (0x1EE67, 0x1EE6A),
+    (0x1EE6C, 0x1EE72), (0x1EE74, 0x1EE77), (0x1EE79, 0x1EE7C), (0x1EE7E, 0x1EE7E), (0x1EE80, 0x1EE89),
+    (0x1EE8B, 0x1EE9B), (0x1EEA1, 0x1EEA3), (0x1EEA5, 0x1EEA9), (0x1EEAB, 0x1EEBB), (0x1FBF0, 0x1FBF9),
+    (0x20000, 0x2A6DF), (0x2A700, 0x2B739), (0x2B740, 0x2B81D), (0x2B820, 0x2CEA1), (0x2CEB0, 0x2EBE0),
+    (0x2EBF0, 0x2EE5D), (0x2F800, 0x2FA1D), (0x30000, 0x3134A), (0x31350, 0x323AF), (0xE0100, 0xE01EF))
+_HOST_LETTER_STARTS = tuple(first for first, _ in HOST_LETTER_RANGES)
+
+
+def host_letter_code(code: int) -> bool:
+    """D-SINK-136: is `code` a letter, a mark or a digit of HOST_LETTER_RANGES?"""
+    at = bisect.bisect_right(_HOST_LETTER_STARTS, code) - 1
+    return at >= 0 and code <= HOST_LETTER_RANGES[at][1]
+
+
+# D-SINK-136 (2026-12-19; the lead's call J228 under the owner's standing
+# authority of 2026-11-09): HOST_LETTER_RANGES' Basic Multilingual Plane as
+# one byte per code point, 1 for a letter, mark or digit. Built from the
+# table by _host_letter_bmp on the first name that holds a code point past
+# ASCII, never at start-up, so a helper that meets only ASCII hosts never
+# pays its 64 KiB or its build.
+_HOST_LETTER_BMP = None
+
+
+def _host_letter_bmp() -> bytearray:
+    global _HOST_LETTER_BMP
+    table = _HOST_LETTER_BMP
+    if table is None:
+        table = bytearray(0x10000)
+        for first, last in HOST_LETTER_RANGES:
+            if first > 0xFFFF:
+                break
+            last = min(last, 0xFFFF)
+            table[first:last + 1] = b"\x01" * (last + 1 - first)
+        _HOST_LETTER_BMP = table
+    return table
+
+
+def host_holds_non_letter(name: str) -> bool:
+    """D-SINK-136: does `name` hold a code point at or above U+0080 that is
+    no letter, mark or digit of HOST_LETTER_RANGES? A lone surrogate is in
+    no range, so it is refused.
+
+    [2026-12-19, J228 (the review's mirrors F2): each DISTINCT code point is
+    asked once, a BMP one of _host_letter_bmp's table and an astral one by
+    host_letter_code's bisect. The walk bisected every character, and on
+    10,000 distinct hosts of 85 letters the in-process parse rose from 860
+    to 1,224 ms, over constraint 7's second. The every-code-point checks
+    (test_host_grammar H1, test_host_names) hold it to the table.]"""
+    if name.isascii():
+        return False
+    table = _host_letter_bmp()
+    for ch in set(name):
+        code = ord(ch)
+        if code < 0x80:
+            continue
+        if code <= 0xFFFF:
+            if not table[code]:
+                return True
+        elif not host_letter_code(code):
+            return True
+    return False
 # What an IPv6 literal's zone may hold: _IPV6_LITERAL's `%25[A-Za-z0-9._~-]+`.
 _ZONE_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~-")
 
@@ -371,7 +741,27 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
 
     D-SINK-129 (2026-12-12): and an IPv4 literal followed by one dot
     (literal_before_dot), which host_class reads as the address and the
-    resolver reads as a name to look up."""
+    resolver reads as a name to look up.
+
+    D-SINK-136 (2026-12-19, the validator round; the lead's calls J192 to
+    J198 under the owner's standing authority of 2026-11-09): and beyond
+    ASCII a name holds only a letter, a mark or a digit (HOST_LETTER_RANGES,
+    host_holds_non_letter). The tables above are lists, and a list catches a
+    look-alike only when it folds to a delimiter: a division slash, a
+    fraction slash, a big solidus, a ratio or a slash overlay folds to
+    nothing, so a URL whose path was written with one kept its user name
+    and password in the host, and the first hop handed the resolver an
+    A-label holding their letters. Asked of the name as written, after the
+    ASCII return and before the look-alike table; never of the NFKD fold,
+    which writes a Hangul syllable as Old Hangul jamo.
+
+    D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to
+    J245 under the owner's standing authority of 2026-11-09): and no letter
+    that looks like `/`, `?` or `:` where it would carry a user name and
+    password into the name (host_holds_delimiter_alike: a Restricted one in
+    any name, an Allowed one in a run that holds an ASCII letter or digit),
+    asked directly after the letter class. A port's colon ends a run, so
+    `<U+4F8B>.<U+30D4><U+30A2><U+30CE>:8080` passes with_port."""
     name = str(text or "")
     if _host_name_refused_as_written(name, with_port):
         return True
@@ -379,6 +769,14 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
         return True
     if name.isascii():
         return False
+    if host_holds_non_letter(name):
+        # D-SINK-136: beyond ASCII, a letter, a mark or a digit only.
+        return True
+    if host_holds_delimiter_alike(name):
+        # D-SINK-142: a letter that looks like a host delimiter, refused
+        # anywhere (Restricted) or in a run holding an ASCII letter or digit
+        # (Allowed); with a port, its colon ends the run.
+        return True
     if not _HOST_NFKC_CHANGES.isdisjoint(name):
         # D-SINK-119: a look-alike of the name its NFKC form spells.
         return True
@@ -389,6 +787,139 @@ def host_name_refused(text: Any, with_port: bool = False) -> bool:
     import unicodedata
     folded = unicodedata.normalize("NFKD", name)
     return folded != name and (folded.count(":") > name.count(":") or _host_name_refused_as_written(folded, with_port))
+
+
+# D-SINK-142 (2026-12-20, the look-alike round; the lead's calls J241 to J245
+# under the owner's standing authority of 2026-11-09): the letters that look
+# like a host delimiter. HOST_LETTER_RANGES keeps every letter, and a few are
+# drawn as `/`, `?` or `:` -- KATAKANA LETTER NO (U+30CE) as `/` -- so
+# `http://cdn.example.test<U+30CE>usertoken<U+30CE>passtoken/x` validated,
+# and the first hop handed the resolver an A-label whose ASCII letters are
+# the user name and the password. Which code point looks like a delimiter is
+# UTS #39's confusables skeleton, data neither runtime carries, so the table
+# is literal, {code: mode}: the code points of the letter class whose
+# skeleton, its nonspacing marks removed, is a string of host delimiters
+# (`/ ? # @ : [ ]`), computed from the system ICU and held to it at gate time
+# (the delimiter look-alike guard, on the dev branch). Mode 1, Restricted by
+# UTS #39's Identifier_Status, is refused in any host name; mode 2, Allowed
+# (U+0903, U+0A83, U+30CE, U+4E3F), in a run that holds an ASCII letter or
+# digit (_alike_run). Model.HOST_DELIMITER_ALIKES is the same table.
+HOST_DELIMITER_ALIKES = {
+    0x0241: 1, 0x0294: 1, 0x02D0: 1, 0x0903: 2, 0x097D: 1, 0x0A83: 2, 0x13AE: 1, 0x2CC6: 1, 0x2CC7: 1,
+    0x30CE: 2, 0x4E3F: 2, 0xA4FD: 1
+}
+# D-SINK-140 (2026-12-20; the lead's call J246): the label reader's
+# delimiter look-alikes, {code: (fold, mode)}: every code point whose
+# skeleton, its nonspacing marks removed, is a string of the label reader's
+# delimiters (`/ \ : @ ? # = & ; .`), folded to that string by
+# label_fold_nfkd before and after its NFKD (mode 1), or after it, in a run
+# holding an ASCII letter or digit (mode 2, an Allowed code point of the
+# letter class). Model.LABEL_DELIMITER_ALIKES is the same table.
+LABEL_DELIMITER_ALIKES = {
+    0x0241: ("?", 1), 0x0294: ("?", 1), 0x02D0: (":", 1), 0x02F8: (":", 1), 0x037E: (";", 1),
+    0x0589: (":", 1), 0x05C3: (":", 1), 0x0660: (".", 2), 0x06F0: (".", 2), 0x0701: (".", 1),
+    0x0702: (".", 1), 0x0703: (":", 1), 0x0704: (":", 1), 0x0903: (":", 2), 0x097D: ("?", 1),
+    0x0A83: (":", 2), 0x13AE: ("?", 1), 0x1400: ("=", 1), 0x16EC: (":", 1), 0x1735: ("/", 1),
+    0x1803: (":", 1), 0x1809: (":", 1), 0x2024: (".", 1), 0x2025: ("..", 1), 0x2026: ("...", 1),
+    0x2041: ("/", 1), 0x2044: ("/", 1), 0x2047: ("??", 1), 0x205A: (":", 1), 0x2215: ("/", 1),
+    0x2216: ("\\", 1), 0x2236: (":", 1), 0x2250: ("=", 1), 0x2251: ("=", 1), 0x2257: ("=", 1),
+    0x2259: ("=", 1), 0x225A: ("=", 1), 0x225E: ("=", 1), 0x2260: ("=", 1), 0x244A: ("\\\\", 1),
+    0x2571: ("/", 1), 0x27CB: ("/", 1), 0x27CD: ("\\", 1), 0x29F5: ("\\", 1), 0x29F6: ("/", 1),
+    0x29F8: ("/", 1), 0x29F9: ("\\", 1), 0x2A6E: ("=", 1), 0x2A74: ("::=", 1), 0x2A75: ("==", 1),
+    0x2A76: ("===", 1), 0x2AFB: ("///", 1), 0x2AFD: ("//", 1), 0x2B96: ("=", 1), 0x2CC6: ("/", 1),
+    0x2CC7: ("/", 1), 0x2CF9: ("\\\\", 1), 0x2E40: ("=", 1), 0x2F02: ("\\", 1), 0x2F03: ("/", 1),
+    0x3033: ("/", 1), 0x30A0: ("=", 1), 0x30CE: ("/", 2), 0x31D3: ("/", 1), 0x31D4: ("\\", 1),
+    0x4E36: ("\\", 2), 0x4E3F: ("/", 2), 0xA4F8: (".", 1), 0xA4FA: ("..", 1), 0xA4FD: (":", 1),
+    0xA4FF: ("=", 1), 0xA60E: (".", 1), 0xA6EB: ("?", 1), 0xA778: ("&", 1), 0xA789: (":", 1),
+    0xFE30: (":", 1), 0xFE68: ("\\", 1), 0xFF1A: (":", 1), 0xFF3C: ("\\", 1), 0x10A50: (".", 1),
+    0x11DD9: (":", 1), 0x1D16D: (".", 1), 0x1D20F: ("\\", 1), 0x1D23A: ("/", 1), 0x1D23B: ("\\", 1)
+}
+_HOST_ALIKE = re.compile("[" + "".join(map(chr, sorted(HOST_DELIMITER_ALIKES))) + "]")
+_LABEL_ALIKE = re.compile("[" + "".join(map(chr, sorted(LABEL_DELIMITER_ALIKES))) + "]")
+# J242: what ends a run, for the host rule and the label fold alike: an ASCII
+# character other than 0-9, A-Z, a-z and _. Nothing past ASCII ends one, so
+# a mark or a letter of any script stays inside it, and `.`, `-` and `:` end
+# it (a port is never in a run).
+_ALIKE_RUN_BREAK = re.compile("[\\x00-/:-@\\x5b-\\x5e`\\x7b-\\x7f]")
+_ASCII_ALNUM = re.compile("[0-9A-Za-z]")
+
+
+def _alike_run(text: str, at: int, floor: int) -> tuple[int, bool]:
+    """J242: the run the character at `at` stands in, which starts at or
+    after `floor` (an earlier run's end, or -1): (the index after its end,
+    whether it holds an ASCII letter or digit). Each run is read once."""
+    behind = text[at::-1] if floor <= 0 else text[at:floor - 1:-1]
+    before = _ALIKE_RUN_BREAK.search(behind)
+    start = max(floor, 0) if before is None else at - before.start() + 1
+    after = _ALIKE_RUN_BREAK.search(text, at)
+    end = len(text) if after is None else after.start()
+    return end, _ASCII_ALNUM.search(text, start, end) is not None
+
+
+def host_holds_delimiter_alike(name: str) -> bool:
+    """J244: does `name` hold a mode 1 member of HOST_DELIMITER_ALIKES
+    anywhere, or a mode 2 member in a run that holds an ASCII letter or
+    digit? One scan for the members; a Restricted one answers, an Allowed
+    one reads only the run around it, each run once. An ASCII name holds
+    none. Model.hostHoldsDelimiterAlike is the validator's half.
+
+    J259 (2026-12-20, the settle of the look-alike round's review; the
+    lead's call under the owner's standing authority of 2026-11-09): asked
+    of the name as written and, when that answers False and lowering
+    changes it, of the name as lower_host lowers it, the form read_authority
+    stores. LATIN CAPITAL LETTER I WITH DOT ABOVE (U+0130) lowers to an
+    ASCII `i` and a mark, so `<U+30CE><U+0130>.test` passed as written and
+    its stored form was refused at its next reading. The written form stays
+    asked because U+0241 and U+13AE lower out of the table (D-SINK-144)."""
+    if name.isascii():
+        return False
+    if _host_holds_delimiter_alike_as_written(name):
+        return True
+    lowered = lower_host(name)
+    return lowered != name and _host_holds_delimiter_alike_as_written(lowered)
+
+
+def _host_holds_delimiter_alike_as_written(name: str) -> bool:
+    """host_holds_delimiter_alike's one reading, of `name` as it is."""
+    done = -1
+    for hit in _HOST_ALIKE.finditer(name):
+        if HOST_DELIMITER_ALIKES[ord(hit.group())] == 1:
+            return True
+        at = hit.start()
+        if at < done:
+            continue
+        done, held = _alike_run(name, at, done)
+        if held:
+            return True
+    return False
+
+
+def label_fold_alikes(text: str, context: bool) -> str:
+    """Model.labelFoldAlikes (J246): `text` with every mode 1 member of
+    LABEL_DELIMITER_ALIKES replaced by its fold, and, when `context`, every
+    mode 2 member that stands in a run holding an ASCII letter or digit,
+    the run read on `text` as given; ASCII text as it is."""
+    if text.isascii():
+        return text
+    out: list[str] = []
+    last, done, held = 0, -1, False
+    for hit in _LABEL_ALIKE.finditer(text):
+        at = hit.start()
+        fold, mode = LABEL_DELIMITER_ALIKES[ord(hit.group())]
+        if mode == 2:
+            if not context:
+                continue
+            if at >= done:
+                done, held = _alike_run(text, at, done)
+            if not held:
+                continue
+        out.append(text[last:at])
+        out.append(fold)
+        last = at + 1
+    if not out:
+        return text
+    out.append(text[last:])
+    return "".join(out)
 
 
 def literal_before_dot(host: str) -> bool:
@@ -465,7 +996,15 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
     cli = origin == "cli"
     # D-SRC-63 (R32a'''): the URL boundary rule deletes nothing inside the
     # text, so what sanitize_input used to rewrite is refused below instead.
-    value = _sanitize_url_input(text, MAX_SOURCE_URL + 1)
+    # D-SRC-100 (2026-12-19; the lead's call J227 under the owner's standing
+    # authority of 2026-11-09): the edged text is MEASURED before anything
+    # cuts it, as Model.validateSourceUrl measures it. It was cut at
+    # MAX_SOURCE_URL + 1 units first, and truncate_utf16 drops a whole
+    # surrogate pair that straddles the cut, so a 2,050-unit text ending in
+    # an astral character passed the length test and was accepted as its
+    # first 2,048 units: another address or another file, which
+    # `state source add` stored.
+    value = url_edges_off(text)
     if value == "":
         return _validation(False, "empty", "no source URL or path given")
     if utf16_length(value) > MAX_SOURCE_URL:
@@ -513,7 +1052,21 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
             return _validation(False, "invalid", "file URL path is not valid UTF-8")
         if not path.startswith("/"):
             return _validation(False, "invalid", "file URL path is not absolute")
-        return _validate_path(path)
+        # D-SRC-95, D-SRC-97 (2026-12-19; the lead's call J202 under the
+        # owner's standing authority of 2026-11-09): a stored file source is
+        # its decoded path, which the state readers and the fetch read back
+        # through this validator at origin cli; accept only a path that reads
+        # back as itself. A path starting `//` read back as text the gate
+        # refuses (`scheme`), and one ending in a space or a no-break space
+        # as another file, its edge taken. Asked after _validate_path, so
+        # `unsafe_path` keeps its order; Model.validateSourceUrl asks the same.
+        checked = _validate_path(path)
+        if not checked["ok"]:
+            return checked
+        again = validate_source_url(checked["url"], "cli")
+        if not again["ok"] or again["url"] != checked["url"]:
+            return _validation(False, "invalid", "file URL path cannot be saved as written: it starts with // or ends in a space")
+        return checked
     if scheme not in ("http", "https"):
         return _validation(False, "scheme", "unsupported source scheme%s (use http, https or an absolute path)" % scheme_phrase(scheme))
     if not rest.startswith("//"):
@@ -522,6 +1075,16 @@ def validate_source_url(text: Any, origin: str = "form") -> dict[str, Any]:
         return _validation(False, "invalid", "URL contains whitespace")
     read = read_authority(rest[2:])
     if not read["ok"]:
+        if read["why"] in ("letter", "alike"):
+            # D-SINK-136 (J200, the critique's K4): and how to fix it, as
+            # Model.validateSourceUrl says it: where the host read is a user
+            # name cut at `?` or `#` (host_withheld), how to encode the
+            # password; otherwise a delimiter's look-alike typed as itself,
+            # else the xn-- form (J225). Neither names a host. D-SINK-142
+            # (2026-12-20; J245): `alike` says its own sentence, then the
+            # same fix, chosen the same way.
+            fix = LETTER_FIXES["encode" if host_withheld(value) else "xn"]
+            return _validation(False, "invalid", AUTHORITY_REFUSALS[read["why"]] + "; " + fix)
         return _validation(False, "invalid", AUTHORITY_REFUSALS[read["why"]])
     host, port, userinfo, tail = read["host"], read["port"], read["userinfo"], read["tail"]
     if port == ("80" if scheme == "http" else "443"):
@@ -562,9 +1125,50 @@ AUTHORITY_REFUSALS = {
     "case_fold": "URL host holds a character that cannot be part of a host name",
     # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot.
     "literal_dot": "URL host is an address followed by a dot; remove the dot",
+    # D-SINK-136 (2026-12-19; the lead's call J200): its own sentence;
+    # validate_source_url adds the fix (LETTER_FIXES).
+    "letter": "URL host holds a character that is not a letter, a mark or a digit",
+    # D-SINK-142 (2026-12-20; the lead's call J245): a letter that looks like a
+    # host delimiter; validate_source_url adds the same fix as `letter`'s.
+    "alike": "URL host holds a letter that looks like /, ? or :",
+    # D-SRC-99 (2026-12-21; the lead's call J270): a name the idna codec
+    # cannot write in ASCII, which every fetch refuses (HOST_IDNA_REFUSAL).
+    # [2026-12-25, J840 (the lead's call under the owner's standing authority
+    # of 2026-11-09): split in two, each sentence true of what it refuses;
+    # host_idna_refusal chooses. `idna` keeps the empty, too long and xn--
+    # parts; `idna_bidi` is the codec's bidi check, and says what works.]
+    # [2026-12-26, D-SRC-104 (the lead's calls J920 and J940 under the
+    # owner's standing authority of 2026-11-09): "a left-to-right
+    # character", since a digit or a spacing mark of a left-to-right script
+    # trips the check as a letter does; and `idna_bidi_long` for a part
+    # whose xn-- form is itself over 63 characters, which no spelling
+    # fetches, so it names no remedy.]
+    "idna": ("URL host has a part that is empty, longer than 63 characters (an international part counted in its "
+             "xn-- form) or not ASCII and starting with xn--"),
+    "idna_bidi": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end with "
+                  "such a letter or that holds a left-to-right character; type that part in its xn-- form"),
+    "idna_bidi_long": ("URL host has a part in Hebrew, Arabic, Syriac or Thaana letters that does not start and end "
+                       "with such a letter or that holds a left-to-right character, and whose xn-- form is longer "
+                       "than 63 characters"),
     "empty": "URL has no host name",
     "port_text": "URL port is not a number",
     "port_range": "URL port is above 65535",
+}
+
+
+# D-SINK-136 (J200): the fix a `letter` refusal names, by whether the host
+# read is a user name cut at `?` or `#` (host_withheld).
+# [2026-12-19, J225 (the review's reach R1 and mirrors F1; the lead's call
+# under the owner's standing authority of 2026-11-09): the `xn` fix says
+# first to type a delimiter's look-alike as the delimiter. Its old words,
+# "write an international name in its xn-- form", told the user whose path
+# was written with a division slash to convert the host, and the A-label
+# that made, user name and password inside it, is an ASCII name both
+# validators accept and the resolver is asked for. No list is consulted:
+# the sentence is true of every refused character.]
+LETTER_FIXES = {
+    "encode": "if a password holds /, ? or #, write them as %2F, %3F and %23",
+    "xn": "if it stands for /, ?, # or :, type that character itself; otherwise write the name in its xn-- form",
 }
 
 
@@ -638,6 +1242,18 @@ def read_authority(body: str) -> dict[str, Any]:
         # both mirrors give one reason for a name that holds more than one.
         if not host.isascii() and not _HOST_CASE_FOLDS.isdisjoint(host):
             return refused("case_fold")
+        # D-SINK-136 (2026-12-19): a name holding, beyond ASCII, what is no
+        # letter, mark or digit says so (`letter`); host_name_refused
+        # refuses it too, so this decides the sentence and never the
+        # verdict. Asked after case_fold, as the model asks it.
+        if not host.isascii() and host_holds_non_letter(host):
+            return refused("letter")
+        # D-SINK-142 (2026-12-20; the lead's call J243): a name holding a
+        # letter that looks like a host delimiter says so (`alike`);
+        # host_name_refused refuses it too, so this decides the sentence and
+        # never the verdict. Asked after letter, as the model asks it.
+        if not host.isascii() and host_holds_delimiter_alike(host):
+            return refused("alike")
         # D-SINK-129 (2026-12-12): an IPv4 literal followed by a dot, which
         # host_name_refused refuses too, so this decides the sentence and
         # never the verdict.
@@ -648,6 +1264,21 @@ def read_authority(body: str) -> dict[str, Any]:
         # _ipv6_url_literal instead.
         if _BARE_HOST_CHARS.search(host) or host_name_refused(host):
             return refused("host")
+        # D-SRC-99 (2026-12-21; the lead's call J270 under the owner's
+        # standing authority of 2026-11-09): and a name the idna codec
+        # cannot write in ASCII (host_a_label), asked of the lowered name
+        # the fetch hands it, which refused it before any lookup while both
+        # validators accepted it: an empty label, one of 64 or more as
+        # written or as its xn-- form, a label beginning xn-- that is not
+        # ASCII, stringprep's bidi rule. Model.readAuthority mirrors the
+        # codec (hostIdnaRefused). [2026-12-25, J840: the reason is
+        # host_idna_refusal's, `idna_bidi` for the bidi rule, `idna` for the
+        # rest; the set refused is host_a_label's, unchanged.]
+        # [2026-12-26, D-SRC-104: and `idna_bidi_long` for a bidi refusal
+        # whose part is over 63 characters in its xn-- form.]
+        idna = host_idna_refusal(lower_host(host)) if host else ""
+        if idna:
+            return refused(idna)
     if not bracketed and ("[" in userinfo or "]" in userinfo):
         return refused("bracket")
     if host == "":
@@ -779,7 +1410,30 @@ def host_port_of(url: str) -> str:
     `:`, `;`, `=` and `&` since R32a'. The printed host[:port] now ends at
     the first of the three (the `:` port is kept); validation is unchanged
     (D-SINK-27). The cut is `cut_host_params`, shared with `logo_host`.
+
+    D-SINK-133 (2026-12-18; the lead's calls J139, J141 and J142 under the
+    owner's standing authority of 2026-11-09): it asks validate_source_url
+    (origin cli, its widest) itself and reads no host from text it
+    refuses, nor from any text but its kind `http`: "" for those, whoever
+    calls it. It printed the authority after the last `@` of whatever it
+    was handed -- an encoded authority whole, a user name before a port
+    that was a password, a `file://` URL's authority, which the
+    validator's file branch never reads. It validates once and reads the
+    text it was handed through _host_port_read, so an accepted address
+    reads exactly as before. It runs per source, never per channel.
     """
+    if not isinstance(url, str):
+        return ""
+    checked = validate_source_url(url, origin="cli")
+    if not checked["ok"] or checked["kind"] != "http":
+        return ""
+    return _host_port_read(url)
+
+
+def _host_port_read(url: str) -> str:
+    """host_port_of's reading, ungated: called by host_port_of and
+    derive_label only, each over text validate_source_url accepted as kind
+    `http`."""
     match = re.match(r"^[A-Za-z][A-Za-z0-9+.\-]*://([^/?#]*)", url)
     if not match:
         return ""
@@ -792,16 +1446,28 @@ def host_port_of(url: str) -> str:
 def derive_label(url: str, kind: str) -> str:
     """Model.deriveLabel (UX-SOURCES.md 5.6): host (lower-case, leading www.
     removed, :port kept when it is not the default) for http(s); the file
-    name for paths; capped at MAX_LABEL code points (SR19, SR20, SR22)."""
+    name for paths; capped at MAX_LABEL code points (SR19, SR20, SR22).
+
+    D-SINK-133 (2026-12-18; the lead's calls J139 to J143 under the
+    owner's standing authority of 2026-11-09): "" for text
+    validate_source_url (origin cli) refuses, which unique_label names
+    `source`. The VALIDATOR's kind picks the branch; `kind` stays in the
+    signature and is not read, because a caller's `file` over an accepted
+    http address derived the label from its query, credentials included.
+    The old last resort, the text itself when no host read out of it, is
+    gone: it returned a refused address whole to a direct call. One
+    validation per call: the host is _host_port_read's, over the validated
+    URL. Model.deriveLabel is the mirror."""
     text = "" if url is None else str(url)
     checked = validate_source_url(text, origin="cli")
-    if kind == "file" or checked["kind"] == "file":
-        source = checked["url"] if checked["ok"] else text
-        name = source.rstrip("/").rsplit("/", 1)[-1]
+    if not checked["ok"]:
+        return ""
+    if checked["kind"] == "file":
+        name = checked["url"].rstrip("/").rsplit("/", 1)[-1]
         return cap_code_points(sanitize_input(name, MAX_SOURCE_URL), MAX_LABEL) or "local file"
-    hostport = host_port_of(checked["url"] if checked["ok"] else text)
+    hostport = _host_port_read(checked["url"]) if checked["kind"] == "http" else ""
     if hostport == "":
-        return cap_code_points(sanitize_input(text, MAX_SOURCE_URL), MAX_LABEL)
+        return ""
     if hostport.startswith("www."):
         hostport = hostport[4:]
     return cap_code_points(sanitize_input(hostport, MAX_SOURCE_URL), MAX_LABEL)
@@ -967,7 +1633,25 @@ def redaction_finds(text: str) -> bool:
     finds as its host alone and a credential token as HOST_WITHHELD, so it
     changes the text exactly when it finds either. Not `redact_urls(text) !=
     text`: the helper prints a named scheme with its host, so `http://cdn.test`
-    comes back as itself here and as `cdn.test` there."""
+    comes back as itself here and as `cdn.test` there.
+
+    D-SINK-137 (2026-12-21; J277): and when the text's fold
+    (free_text_fold) finds either, since the model then withholds what the
+    fold's reading adds. Exactly when Model.sinkText changes the text: the
+    fold finding something the text does not always leaves something
+    withheld, and the printed host's at reading acts only on a URL the text
+    itself holds."""
+    if _reading_finds(text):
+        return True
+    if not free_text_may_add(text):
+        return False
+    folded, _ = free_text_fold(text)
+    return folded != text and _reading_finds(folded)
+
+
+def _reading_finds(text: str) -> bool:
+    """Whether the reading of `text` as written finds a URL or a credential
+    token."""
     if not redaction_can_change(text):
         return False
     reading = UrlReading(text, 0, text.isascii() and text.isprintable(), True)
@@ -1011,7 +1695,9 @@ def label_core(token: str) -> str:
 
 def label_token_reads_as_address(token: str) -> bool:
     """Model.labelTokenReadsAsAddress: a shape clause holds of the token's
-    core, its raw text, the core of its fold, or its fold."""
+    core, its raw text, the core of its fold, or its fold; and (J260) the
+    core of its plain fold, or its plain fold (label_fold_plain), where
+    they read otherwise, so the look-alike fold only adds readings."""
     core = label_core(token)
     if label_shape_reads_as_address(core) or label_shape_reads_as_address(token):
         return True
@@ -1019,7 +1705,13 @@ def label_token_reads_as_address(token: str) -> bool:
     if folded_core != core and label_shape_reads_as_address(folded_core):
         return True
     folded = label_fold(token)
-    return folded != token and label_shape_reads_as_address(folded)
+    if folded != token and label_shape_reads_as_address(folded):
+        return True
+    plain_core = label_core(label_fold_plain(core))
+    if plain_core != core and plain_core != folded_core and label_shape_reads_as_address(plain_core):
+        return True
+    plain = label_fold_plain(token)
+    return plain != token and plain != folded and label_shape_reads_as_address(plain)
 
 
 def label_shape_reads_as_address(t: str) -> bool:
@@ -1095,6 +1787,20 @@ def label_fold(token: str) -> str:
     return s if decoded == s else label_fold_nfkd(decoded)
 
 
+def label_fold_plain(token: str) -> str:
+    """Model.labelFoldPlain (J260, 2026-12-20, the settle of the look-alike
+    round's review; the lead's call under the owner's standing authority of
+    2026-11-09): the fold as it stood before the look-alike round, NFKD
+    less the format characters, the escapes decoded once, NFKD less them
+    again, no look-alike folded (_label_nfkd_less_cf). Asked beside
+    label_fold wherever it is a reading, so the look-alike fold only adds
+    readings: U+FE30's skeleton is `:` and its NFKD `..`, and
+    `get<U+FE30>php?username=...` read as an address only by that `..`."""
+    s = _label_nfkd_less_cf(token)
+    decoded = label_decode(s)
+    return s if decoded == s else _label_nfkd_less_cf(decoded)
+
+
 def _label_code_point(digits: str, base: int) -> int:
     """The number `digits` spells, or 0x110000 when it is past U+10FFFF
     (read without int() over a long run: a numeric entity's digits are the
@@ -1141,7 +1847,24 @@ def _host_format_code(code: int) -> bool:
 
 def label_fold_nfkd(text: str) -> str:
     """Model.labelFoldNfkd: NFKD, then every format character
-    (HOST_FORMAT_RANGES, Unicode's Cf) removed; ASCII text as it is."""
+    (HOST_FORMAT_RANGES, Unicode's Cf) removed; ASCII text as it is.
+
+    D-SINK-140 (2026-12-20, the look-alike round; the lead's call J246
+    under the owner's standing authority of 2026-11-09): and the delimiter
+    look-alikes folded, the only place they are:
+    label_fold_alikes(NFKD(label_fold_alikes(text, False)) less Cf, True).
+    Mode 1 folds before the NFKD as well as after it, mode 2 only after it,
+    in a run holding an ASCII letter or digit. The overlay marks U+0337 and
+    U+0338 are not folded (D-SINK-146, open)."""
+    if text.isascii():
+        return text
+    return label_fold_alikes(_label_nfkd_less_cf(label_fold_alikes(text, False)), True)
+
+
+def _label_nfkd_less_cf(text: str) -> str:
+    """NFKD, then every format character (HOST_FORMAT_RANGES) removed;
+    ASCII text as it is (Model.labelNfkdLessCf): the fold before the
+    look-alike round, which label_fold_plain reads."""
     if text.isascii():
         return text
     import unicodedata
@@ -1164,8 +1887,9 @@ def label_token_host(token: str) -> str:
 
 def label_head_is_authority(head: str) -> bool:
     """Model.labelHeadIsAuthority: the head before a `//` at the token's
-    first `/` is itself an authority on any of its three readings."""
-    for reading in (head, label_decode(head), label_fold(head)):
+    first `/` is itself an authority on any of its readings: its text, its
+    escapes decoded, its fold, and (J260) its plain fold."""
+    for reading in (head, label_decode(head), label_fold(head), label_fold_plain(head)):
         if reading == "":
             continue
         if "@" in reading or label_host(reading) != "":
@@ -1289,6 +2013,10 @@ _ATTR_BARE = re.compile(r'\s*([A-Za-z0-9_.\-]+)=([^\s,"]+)')
 # growth across whitespace from a URL's own colon is gated on (parse_attrs,
 # the review of e038d58).
 _ATTR_KEY_AHEAD = re.compile(r'\s*[A-Za-z0-9_.\-]+=')
+# How far a bare value's mark may go on past the FILLER that ended it as the
+# free-text fold reads it (parse_attrs, D-SINK-149): _MARK_REACH's class and
+# the characters an escape is spelled with, matched at one start.
+_FOLD_MARK_REACH = re.compile(r"[^ !\"$'()*+,\-.<=>?@\[\]^_`{|}~]*")
 
 # Channel-number attributes, in precedence order (M2-03 1.1, ruling CN11).
 # `tvg-chno` is what every asset in this repo uses; the two aliases are read
@@ -1297,6 +2025,82 @@ _ATTR_KEY_AHEAD = re.compile(r'\s*[A-Za-z0-9_.\-]+=')
 # for. Keys arrive lower-cased from parse_attrs, so the match is
 # case-insensitive, and both the quoted and the bare form are already handled.
 CHNO_ATTRS = ("tvg-chno", "tvg-channel-number", "channel-number")
+
+
+# D-PERF-20: how many characters of ONE attribute line parse_attrs and
+# quoted_credential_close hand the free-text fold, in all their questions
+# together. A slice no constant bounds let one line of about 3 MiB of
+# escaped address text exhaust MEMORY_LIMIT_MIB and refuse the whole
+# playlist. One fixed number (J928, J930): 2**21 folded characters a line.
+# The fold keeps its edit map in flat arrays (FoldEdits) and costs at most
+# 40.6 bytes a character while it runs (measured on its costliest text
+# found, U+2AFB with an astral code point every 2,048 characters), and
+# its answer, 28.2 bytes a character, is held until the line's parse ends
+# and no longer (FOLD_LAST, J937). So the parse holds one fold at a time,
+# at most about 81 MiB against a limit of 512, however many such lines a
+# playlist holds: by tracemalloc the parse of one line at the budget's
+# edge peaks at 112 MiB (its fold, and 32 MiB of copies of the line's own
+# text) and of two distinct ones at 128, where d241578f, which kept the
+# last answer beside the next line's fold and after it, peaked at 193 and
+# held 64 when the parse returned. The budget is 9,000 times the most any
+# of 101,690 ordinary lines spends (233) and twice the most a line of the
+# long-value families spends, a 1 MiB `data:` logo read as one slice
+# (1,048,764).
+# Charged only for a slice the precheck takes, and a quoted value's fold
+# is asked only where its answer can move the value (_quoted_run_close),
+# so a quoted base64 or escaped logo of any size that closes at its own
+# quote spends none. Stated costs (J930): an escaped value longer than the
+# budget that is glued to the next attribute, or read as one bare token,
+# has its channel refused where 0.22.1 kept it; and a line at the budget's
+# edge in the costliest text needs a limit of 172 to 184 MiB beside 2,000
+# channels (the boundary moves with the allocator and the run: the lowest
+# limit that loaded it was 172, 176, 180 and 184 in four measurements,
+# each refused 4 MiB under), so one lowered to 128 refuses it (the
+# shipping limit loads it beside 49,999 heavy channels at a peak of 371
+# MiB, where d241578f peaked at 443 and 0.22.1 at 354).
+ATTR_FOLD_BUDGET = 2097152
+
+
+class AttrLineOverBudget(Exception):
+    """D-PERF-20 (J818): raised by attr_fold where a slice of one attribute
+    line cannot be paid from its budget. It ends that line's parse:
+    parse_m3u refuses an #EXTINF line's channel and counts it, and stores
+    nothing from a header line. Nothing of such a line is stored, shown or
+    fetched, so no answer past the budget can show what the line hid."""
+
+
+def attr_fold(piece: str, left: list[int]) -> Any:
+    """fold_reading(piece) inside the line's budget `left` (one int,
+    counted down): None where the fold adds no reading (the precheck,
+    asked first, so such a piece costs nothing), and the reading where the
+    budget pays for it. A slice that may add a reading and is longer than
+    what is left raises AttrLineOverBudget: the line is not read at all."""
+    if not free_text_may_add(piece):
+        return None
+    if len(piece) > left[0]:
+        raise AttrLineOverBudget()
+    left[0] -= len(piece)
+    return fold_reading(piece)
+
+
+def _quoted_run_close(text: str, quote: int, size: int, runs: list[int]) -> int:
+    """Where a quoted value whose closing quote is `quote` would close if it
+    were inside a URL's run (parse_attrs' `close`; -1 where it would end the
+    parse), with the run's end and its last `",` memoised in `runs` [run end,
+    last `",`] so that quoted values glued in one run scan it once."""
+    if quote < runs[0]:
+        run_end, last_dq = runs[0], runs[1]
+    else:
+        run = _URL_DELIMITER.search(text, quote)
+        run_end = run.start() if run is not None else size
+        last_dq = text.rfind('",', quote, run_end)
+        runs[0], runs[1] = run_end, last_dq
+    tail = run_end
+    while tail > quote + 1 and text[tail - 1].isspace():
+        tail -= 1
+    if text[tail - 1] == '"':
+        return tail - 1
+    return last_dq if last_dq >= quote else -1
 
 
 def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> tuple[dict[str, str], str]:
@@ -1371,6 +2175,27 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
       is. The token's credential is asked once a token, over one reading of
       the line's URLs.
 
+      D-SINK-157 (2026-12-24): the three readings the cutter asks of a bare
+      value above -- the narrow mark, the D-SINK-95 reading, the fold's --
+      are each asked, and the value grows from the FURTHEST end any of them
+      gives. Asked in turn, each only while none before it had found a
+      mark, a narrow scheme-less mark in the value hid the URL a later
+      reading finds across the character that ended the value
+      (`tvg-logo=:<SOH>/<NUL>/x<CR>://cdn.test/live/U/P/1.ts,Name` was cut
+      at the CR, and the title printed the path). Three, and not every
+      reading a sink takes: the text with its controls deleted, which the
+      deleting sinks and the guide's reading ask since D-SINK-156, is not
+      asked here, so a value whose first URL ends in it at a TAB, VT, FF or
+      CR stays cut there, whatever follows that character: the rest of its
+      path or its query is the title (D-SINK-173, open).
+
+      D-SINK-154 (2026-12-24): and a quoted value whose closing quote, as
+      found above, stands inside a credential closes at the next quote
+      instead (quoted_credential_close, which states its four gates and
+      what it leaves): `tvg-id="qqqqqq:zz"zz@cdn.test",Name` is one value,
+      which every sink withholds, and the title is `Name`. A value so closed
+      ran past its old end, so `past` records it as a URL's is.
+
     Why: a URL takes the rest of its run (split_groups' shape, D-SINK-78),
     and that is what both redactors read as one URL: they end it only at the
     six delimiters, so a URL stored whole redacts to its host whatever `"`,
@@ -1414,6 +2239,19 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     (M3uPathBudgetTests), against a8e8174's 21.9 and 76.5; the quoted form
     73.4 and 293.4, against 6.4 and 16.9. Linear, four times the cost for
     four times the input."""
+    try:
+        return _parse_attrs_walk(text, past)
+    finally:
+        # The line's last fold is let go with its parse, by its return and
+        # by the budget's refusal alike (FOLD_LAST, J937): the one way out
+        # of every attribute line's parse, an #EXTINF line's and a header's.
+        FOLD_LAST.clear()
+
+
+def _parse_attrs_walk(text: str, past: dict[str, tuple[int, bool]] | None) -> tuple[dict[str, str], str]:
+    """parse_attrs' walk over one line, whose docstring holds the rule.
+    Called by parse_attrs alone, which lets the line's fold go when the
+    walk ends."""
     attrs: dict[str, str] = {}
     pos = 0
     size = len(text)
@@ -1427,7 +2265,12 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     # (D-SINK-96, the bare branch below): a line holds no credential unless
     # it holds a `:` and an `@`.
     tokens = ":" in text and "@" in text
-    held: dict[int, tuple[int, int, int] | None] = {}
+    # D-SINK-149: the free-text fold's reading is asked only of a line where
+    # it may add one (free_text_may_add).
+    fold_line = free_text_may_add(text)
+    # D-PERF-20: the line's fold budget, shared by every question below.
+    left = [ATTR_FOLD_BUDGET]
+    held: dict[int, Any] = {}
     # The line's URLs, read once and only as far as a token asks (the
     # review of 4d13d71): a reading made a token, from the token's start,
     # read on to the next URL or the line's end for each, quadratic in a
@@ -1436,6 +2279,8 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
     # inside each token, since no walk, mark or run crosses a U+0020.
     reading: UrlReading | None = None
     token_start = token_end = -1
+    # B1's memo of the URL run after a quote (_quoted_run_close).
+    runs: list[int] = [-1, -1]
     while pos < size:
         match = _ATTR_QUOTED.match(text, pos)
         if match is not None:
@@ -1454,6 +2299,16 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 window = text[low:quote]
                 inside = (not (window.isascii() and window.isprintable())
                           and next_url(window, 0, 0, False) is not None)
+            if (fold_line and not inside and fold_slash_in(text, low, quote)
+                    and _quoted_run_close(text, quote, size, runs) != quote):
+                # D-SINK-149: or the fold's reading of that run finds one.
+                # Asked only where its answer can move the value (D-PERF-20,
+                # J928, B1): where the run after the quote closes at that
+                # quote, `inside` stores the same value and ends it at the
+                # same place either way, so a long escaped logo followed by
+                # whitespace spends none of the line's fold budget.
+                fold = attr_fold(text[low:quote], left)
+                inside = fold is not None and next_url(fold[0], 0, 0, False) is not None
             if inside:
                 run = _URL_DELIMITER.search(text, quote)
                 run_end = run.start() if run is not None else size
@@ -1472,6 +2327,16 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                     # In the stored value's coordinates: the value is stripped
                     # below, so its leading whitespace is taken off.
                     old = quote - start - (len(value) - len(value.lstrip()))
+            shut = end - 1
+            if (tokens or fold_line) and shut + 1 < size and text[shut + 1] not in ", ":
+                # D-SINK-154: the quote that closed the value may stand inside
+                # a credential; then the value closes at the next quote
+                # (quoted_credential_close), and it ran past its old end.
+                after = quoted_credential_close(text, start, shut, fold_line, left)
+                if after > shut:
+                    value = text[start:after]
+                    end = after + 1
+                    old = quote - start - (len(value) - len(value.lstrip()))
         else:
             match = _ATTR_BARE.match(text, pos)
             if match is None:
@@ -1488,21 +2353,49 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 last = _URL_MARK.match(text, colon) if colon != -1 else None
             inside = urls and (last is not None or _URL_MARK.search(text, start, end) is not None)
             grow = end if last is None else max(end, last.end())
-            if urls and not plain and not inside:
+            # D-SINK-157: the three readings the cutter asks -- the narrow
+            # mark above, the D-SINK-95 reading, the fold's -- are each asked
+            # and the furthest end taken (the text with its controls deleted
+            # is not one of them: D-SINK-173, open).
+            # Asked in turn, each only while none before it had found a mark,
+            # a narrow scheme-less mark in the value hid the URL a later
+            # reading finds across the character that ended the value, which
+            # was cut there, its path or query credential the title. A
+            # reading asked after one that found a mark can move the end only
+            # when its own mark ends past the value's end, so it is asked
+            # again only where the character that ended the value is not
+            # printable ASCII (`odd`: only then does a reach go past the
+            # value) and a slash, as that reading reads one, stands in the
+            # reach after the value's end (may_hold_mark, fold_slash_in): a
+            # mark ends at its second slash.
+            odd = end < size and not (" " <= text[end] <= "~")
+            if urls and not plain and (odd or not inside):
                 # D-SINK-95: the value, and the run of `:`, FILLER and SLASH
                 # after it when FILLER ended it, read as the redactors read.
-                reach = end
-                if end < size and not (" " <= text[end] <= "~"):
-                    reach = _MARK_REACH.match(text, end).end()
-                url = next_url(text[start:reach], 0, 0)
-                if url is not None:
-                    inside = True
-                    grow = max(end, start + url[2])
+                reach = _MARK_REACH.match(text, end).end() if odd else end
+                if not inside or may_hold_mark(text[end:reach]):
+                    url = next_url(text[start:reach], 0, 0)
+                    if url is not None:
+                        inside = True
+                        grow = max(grow, start + url[2])
+            if fold_line and (odd or not inside):
+                # D-SINK-149: or the fold's reading finds one. The fold's mark
+                # may go on past the FILLER that ended the value, spelled in
+                # escapes (_FOLD_MARK_REACH); a URL counts only when its scheme
+                # starts in the value.
+                reach = _FOLD_MARK_REACH.match(text, end).end() if odd else end
+                if fold_slash_in(text, end if inside else start, reach):
+                    fold = attr_fold(text[start:reach], left)
+                    if fold is not None:
+                        url = next_url(fold[0], 0, 0)
+                        if url is not None and start + _fold_map_start(fold[1], fold[2], url[0]) < end:
+                            inside = True
+                            grow = max(grow, start + _fold_map_end(fold[1], fold[2], url[2]))
             grown = end
             if inside:
                 run = _URL_DELIMITER.search(text, grow)
                 grown = run.start() if run is not None else size
-            if tokens and text.find(":", start, grown) >= 0:
+            if (tokens and text.find(":", start, grown) >= 0) or fold_line:
                 # D-SINK-96 (the review of cbd6679): a value holding a `:`
                 # whose token's credential (token_credential, read on the
                 # U+0020 token around it) starts before the value's end and
@@ -1563,31 +2456,72 @@ def parse_attrs(text: str, past: dict[str, tuple[int, bool]] | None = None) -> t
                 # value, the two searches read the whole line when TABs
                 # separate its values, quadratic (12.6 s for parse_attrs on
                 # `a=x:@<TAB>` repeated to 1.6M characters).
+                # D-SINK-149: the token's credential as the free-text fold
+                # reads it is a second span beside the text's own, judged the
+                # same way (its colon in the value and its hosted at asked of
+                # the fold, mapped back), so a credential whose `:` or `@` is
+                # spelled in an escape or a look-alike grows the value as an
+                # ASCII one does, across a TAB-joined line's attributes too.
                 if start >= token_end:
                     token_start = text.rfind(" ", 0, start) + 1
                     token_end = text.find(" ", end)
                     if token_end < 0:
                         token_end = size
                 if token_start not in held:
-                    if reading is None:
-                        reading = UrlReading(text, 0, plain)
-                    found = token_credential(text, token_start, token_end, reading)
-                    # (its `@`, the span's start, the span's end, whether its
-                    # colon is a URL's own, the last `@` in the span a host
-                    # follows: -2 until a gated growth asks).
-                    held[token_start] = (None if found is None else
-                                         [found[1], found[2], found[2] + _trailing_cut(text[found[2]:token_end]),
-                                          reading.holding(found[0]) >= 0, -2])
-                span = held[token_start]
-                if span is not None and span[0] >= grown and span[1] < grown < span[2]:
-                    if text[grown] == "," or (span[3] and text[grown].isspace()
-                                              and _ATTR_KEY_AHEAD.match(text, grown) is not None):
-                        if span[4] == -2:
-                            span[4] = last_hosted_at(text, span[1], span[2], token_end)
-                        if span[4] >= grown:
-                            grown = span[2]
+                    spans: list[Any] = []
+                    if tokens:
+                        if reading is None:
+                            reading = UrlReading(text, 0, plain)
+                        found = token_credential(text, token_start, token_end, reading)
+                        # (its `@`, the span's start, the span's end, whether its
+                        # colon is a URL's own, the last `@` in the span a host
+                        # follows: -2 until a gated growth asks, and the fold
+                        # it was read on: None for the text as written).
+                        if found is not None:
+                            spans.append([found[1], found[2], found[2] + _trailing_cut(text[found[2]:token_end]),
+                                          reading.holding(found[0]) >= 0, -2, None])
+                    # D-SINK-149: and the token's credential as the free-text
+                    # fold reads it, mapped back, judged as the text's own is
+                    # (its colon asked of F), when an at spelling stands past
+                    # the value's end.
+                    if fold_line and fold_at_after(text, end, token_end):
+                        fold = attr_fold(text[token_start:token_end], left)
+                        if fold is not None:
+                            folded, edits, starts = fold
+                            reading_f = UrlReading(folded, 0, folded.isascii() and folded.isprintable())
+                            found = token_credential(folded, 0, len(folded), reading_f)
+                            if found is not None:
+                                spans.append([token_start + _fold_map_start(edits, starts, found[1]),
+                                              token_start + _fold_map_start(edits, starts, found[2]),
+                                              token_start + _fold_map_end(edits, starts, found[2] + _trailing_cut(folded[found[2]:])),
+                                              reading_f.holding(found[0]) >= 0, -2, (fold, _edit_column(edits, 0))])
+                    held[token_start] = spans
+                for span in held[token_start]:
+                    if span[5] is None:
+                        if text.find(":", start, grown) < 0:
+                            continue
                     else:
-                        grown = span[2]
+                        (folded, edits, starts), sas = span[5]
+                        if folded.find(":", _fold_kept(edits, sas, start - token_start),
+                                       _fold_kept(edits, sas, grown - token_start)) < 0:
+                            continue
+                    if span[0] >= grown and span[1] < grown < span[2]:
+                        if text[grown] == "," or (span[3] and text[grown].isspace()
+                                                  and _ATTR_KEY_AHEAD.match(text, grown) is not None):
+                            if span[4] == -2:
+                                if span[5] is None:
+                                    span[4] = last_hosted_at(text, span[1], span[2], token_end)
+                                else:
+                                    lo = _fold_kept(edits, sas, span[1] - token_start)
+                                    hi_ = _fold_kept(edits, sas, span[2] - token_start)
+                                    got = last_hosted_at(folded, lo, hi_, len(folded))
+                                    span[4] = -1 if got < 0 else token_start + _fold_map_start(edits, starts, got)
+                            if span[4] >= grown:
+                                grown = span[2]
+                                break
+                        else:
+                            grown = span[2]
+                            break
             if grown != end:
                 # A bare value starts with no whitespace, so this is its
                 # offset in the stored value. A list opening is judged in
@@ -1684,6 +2618,102 @@ def last_hosted_at(text: str, lo: int, hi: int, end: int) -> int:
         if host_shaped(text, at + 1, end):
             return at
         at = text.rfind("@", lo, at)
+    return -1
+
+
+def quoted_credential_close(text: str, start: int, shut: int, fold_line: bool,
+                            left: list[int]) -> int:
+    """D-SINK-154: the index of the quote a quoted value closes at instead of
+    `shut`, the quote the grammar closed it at, or -1. A quoted value ended
+    at its first `"` (or, inside a URL's run, where D-SINK-80 closes it), so
+    a credential holding a `"` was cut there: `tvg-id="qqqqqq:zz"zz@cdn.test"`
+    stored the user name and the password's head as the tvg-id and the
+    channel's id, and the password's tail and the host went into the title,
+    which no redactor reads as a credential. D-SINK-96 grows a BARE value
+    over such a quote; this is the quoted twin, and it is narrower: the
+    value closes at the NEXT quote, and the text after that quote is read
+    as it always was, so the title is kept wherever that quote is the
+    credential's own. Only when every gate holds:
+      1. after `shut`, and any whitespace but U+0020 after it, stands a
+         character that is no `,` and no U+0020 and not the line's end, and
+         no key and its `=` stand after `shut` (_ATTR_KEY_AHEAD): the title's
+         comma, a space, and an attribute glued, TAB-joined or NBSP-joined to
+         the quote read as they always have;
+      2. the next `"` stands before any U+0020 and is followed by a `,`,
+         whitespace or the line's end;
+      3. the value it would become, from its last U+0020 on, read by itself
+         as the redactors read a stored text (token_credential, of the text
+         as written or as the free-text fold writes it), holds a credential
+         whose colon stands before `shut` and whose `@` stands after it;
+      4. a host follows an `@` of that credential, ending the value or
+         before a `/`, `?`, `#`, `,` or whitespace in it (last_hosted_at):
+         a provider's credential names a host, and `"TV:32"@60Hz"` does not.
+    What it leaves, stated: a space after the inner quote, which is
+    D-SINK-34's class (at the redactors the uncut value prints the same
+    tail; a `t:` id made of the cut tvg-id prints where the uncut value is
+    no tvg-id at all). D-SINK-170 (accepted): a `,` after it, which reads
+    exactly as `attr="value",<title>` does (F3), and as attributes a `,`
+    joins do; a password tail that opens with key characters and a `=`; a
+    host no host shape names (`zz@localhost`, as D-SINK-96 leaves it across
+    a `,`); a second inner quote before the `@`; and no later quote on
+    the line, or a next quote glued to more text. And the next quote need
+    not be the credential's own (the lead's call J651, 2026-12-24): where
+    it is the last character of a one-word title, the value takes the
+    title, and the row takes a `u:` id and the fallback name; where a
+    second inner quote follows an `@` and a host-shaped word, the value
+    closes there and the password's tail after that quote's `,` is the
+    name, which prints, less than the cut value did; and where it is the
+    next attribute's opening quote, with whitespace after it, the value
+    takes that key. D-SINK-171 (open): an `@` of the
+    credential before the inner quote, the quoted twin of a bare value cut
+    after its credential's `@`. D-SINK-172 (open): a host that something
+    but `/`, `?`, `#`, `,` or whitespace follows (`zz@cdn.test;B`):
+    host_shaped ends a host at those characters alone, for the bare branch
+    too. D-SINK-174 (open): a U+0020 between the credential's host and the
+    closing quote (`zz@cdn.test HD"`, gate 2). D-SINK-173 (open), its quoted
+    half: a URL whose credential stands in its path or query, cut by the
+    quote and a TAB, VT, FF or CR after it: gate 3 asks for a
+    `user:password@` credential, and no reading asked here reads the text
+    with that control deleted.
+    Linear: a call reads the value and the text from its quote to the next
+    quote, and no later call reads that stretch again, since the next quoted
+    value starts at or after that quote. The gates are asked cheapest
+    first; they are a conjunction, so their order decides nothing.
+    The fold is asked through parse_attrs' budget for the line, `left`
+    (attr_fold, D-PERF-20); a slice past it ends the line's parse."""
+    size = len(text)
+    # Gate 2's quote first, the cheapest test: on an ordinary line the next
+    # quote opens the next value, and that value's text follows it.
+    after = text.find('"', shut + 1)
+    if after < 0 or not (after + 1 == size or text[after + 1] == "," or text[after + 1].isspace()):
+        return -1
+    ahead = shut + 1
+    while ahead < after and text[ahead] != " " and text[ahead].isspace():
+        ahead += 1
+    if ahead == after or text[ahead] in ", " or text.find(" ", ahead, after) >= 0:
+        return -1
+    lo = max(start, text.rfind(" ", start, shut) + 1)
+    piece = text[lo:after]
+    cut = shut - lo
+    own = piece.find(":", 0, cut) >= 0 and piece.find("@", cut) >= 0
+    folded = fold_line and fold_at_after(piece, cut, len(piece))
+    if not (own or folded) or _ATTR_KEY_AHEAD.match(text, shut + 1) is not None:
+        return -1
+    if own:
+        found = token_credential(piece, 0, len(piece), UrlReading(piece, 0, piece.isascii() and piece.isprintable()))
+        if (found is not None and found[0] < cut < found[1]
+                and last_hosted_at(piece, found[1], len(piece), len(piece)) >= 0):
+            return after
+    if folded:
+        fold = attr_fold(piece, left)
+        if fold is not None:
+            text_f, edits, _starts = fold
+            cut_f = _fold_kept(edits, _edit_column(edits, 0), cut)
+            found = token_credential(text_f, 0, len(text_f),
+                                     UrlReading(text_f, 0, text_f.isascii() and text_f.isprintable()))
+            if (found is not None and found[0] < cut_f < found[1]
+                    and last_hosted_at(text_f, found[1], len(text_f), len(text_f)) >= 0):
+                return after
     return -1
 
 
@@ -1881,6 +2911,38 @@ def _listen_refusal(url: str, scheme: str, host: str, params: list[tuple[str, st
     if scheme in MULTICAST_ONLY_SCHEMES and host_class(host) != "multicast":
         return "multicast_only"
     return ""
+
+
+def stream_buffer_refused(scheme: str, params: list[tuple[str, str]]) -> bool:
+    """D-SINK-127: whether a channel's address asks the player for a receive
+    buffer over STREAM_BUFFER_BYTES, or asks in any form but plain digits.
+    `scheme` lower-cased, `params` stream_params' pairs. Only the (scheme,
+    name) pairs of STREAM_BUFFER_LIMITS are judged -- udp's `fifo_size`,
+    srt's `ffs` -- and EVERY pair with such a name, where FFmpeg keeps the
+    last (n9.1 utils.c:653-703): stricter, never looser.
+
+    The value is decoded once with plus-as-space, as FFmpeg decodes it
+    (utils.c:690), and must then be 1 to STREAM_BUFFER_DIGITS ASCII digits
+    no larger than the maximum. FFmpeg reads an int option as an EXPRESSION
+    (opt.c:486-500: `max`, `default`, `1e7`, `10M`, `1Gi`, `2^24`, `0x..`),
+    which the helper does not evaluate, so every other spelling -- a sign,
+    a space, an empty value, a bare name, a decoded NUL -- is refused. A
+    run of ASCII digits is the decimal number FFmpeg reads (its hex form
+    needs `0x`; leading zeros are not octal). Length and ASCII are asked
+    before int(), which reads fullwidth digits and `1_000` and raises past
+    4,300 digits. No pattern: three string tests and one int(). An empty
+    value fails isdigit(), so the length needs no lower end; and since only
+    ASCII digits pass, reading `+` as a space changes no verdict -- it is
+    FFmpeg's reading, kept so the value judged is the one FFmpeg reads."""
+    for name, value in params:
+        limit = STREAM_BUFFER_LIMITS.get((scheme, name))
+        if limit is None:
+            continue
+        text = urllib.parse.unquote_plus(value)
+        if not (len(text) <= STREAM_BUFFER_DIGITS and text.isascii() and text.isdigit()
+                and int(text) <= limit):
+            return True
+    return False
 
 
 # D-SINK-87 (the owner, 2026-11-08): no channel stream address that names a
@@ -2422,7 +3484,10 @@ def stream_entry_refusal(url: str, source: dict[str, Any],
     asked last, in that order: the rules before them classify a literal and
     look nothing up, so a line two rules refuse keeps the older reason, and
     the parse's host rule still answers row for row as play time's does
-    (the destinations fixture, dev branch)."""
+    (the destinations fixture, dev branch). `buffer` (D-SINK-127: a udp
+    `fifo_size` or srt `ffs` over STREAM_BUFFER_LIMITS, or not plain digits,
+    stream_buffer_refused) is asked after all of them, outside the memo,
+    from every playlist, local ones included."""
     if url.startswith("-") or _CONTROL_CHARS.search(url):
         return "scheme", ""
     try:
@@ -2450,13 +3515,19 @@ def stream_entry_refusal(url: str, source: dict[str, Any],
     # -- and a list naming one host pays for it once (EntryMemoTest). A
     # netloc longer than PARSE_MEMO_KEY_CHARS is asked every time.
     if memo is None or scheme in STREAM_QUERY_HOST_SCHEMES or len(parts.netloc) > PARSE_MEMO_KEY_CHARS:
-        return _authority_refusal(url, parts, host, scheme, source, params), host
-    key = (scheme, parts.netloc)
-    refusal = memo.get(key)
-    if refusal is None:
         refusal = _authority_refusal(url, parts, host, scheme, source, params)
-        if len(memo) < PARSE_MEMO_ENTRIES:
-            memo[key] = refusal
+    else:
+        key = (scheme, parts.netloc)
+        refusal = memo.get(key)
+        if refusal is None:
+            refusal = _authority_refusal(url, parts, host, scheme, source, params)
+            if len(memo) < PARSE_MEMO_ENTRIES:
+                memo[key] = refusal
+    # D-SINK-127: the receive buffer the address asks for, last and OUTSIDE
+    # the memo, whose key holds no query (srt's is remembered), and only
+    # where no other rule refused the line, so an older reason keeps winning.
+    if refusal == "" and stream_buffer_refused(scheme, params):
+        refusal = "buffer"
     return refusal, host
 
 
@@ -2528,7 +3599,7 @@ def playlist_source(kind: str, url: str, connected_class: str = "", first_class:
         return {"host": "", "port": None, "loopback": False, "local": True}
     host = url_host(url)
     return {"host": host_key(host), "port": url_port(url),
-            "loopback": first_class == "loopback" or host_class(host) == "loopback",
+            "loopback": on_this_machine(first_class) or on_this_machine(host_class(host)),
             "local": connected_class not in ("", "global", "unresolved")}
 
 
@@ -2593,7 +3664,7 @@ def _own_port_refusal(kind: str, scheme: str, source: dict[str, Any]) -> str:
     whose fetch ended on a public host, which is the same port comparison,
     own_host_match) and stream_answer_refusal's own-host answer
     (08-player-verbs.py). A scheme the table does not hold is refused."""
-    if (kind in ("loopback", "unspecified") and source.get("loopback")
+    if (on_this_machine(kind) and source.get("loopback")
             and STREAM_SCHEME_TRANSPORTS.get(scheme) != PLAYLIST_TRANSPORT):
         return "port"
     return ""
@@ -2610,7 +3681,7 @@ def _class_refusal(kind: str, host: str, scheme: str, source: dict[str, Any], po
     if kind == "multicast" and scheme in MULTICAST_ONLY_SCHEMES:
         return ""
     if source.get("local"):
-        if kind in ("loopback", "unspecified") and source.get("loopback"):
+        if on_this_machine(kind) and source.get("loopback"):
             want = source.get("port")
             same = (isinstance(port, int) and not isinstance(port, bool)
                     and isinstance(want, int) and not isinstance(want, bool) and port == want)
@@ -2656,6 +3727,17 @@ GROUP_SEPARATOR = ";"
 SPLIT_GROUPS_LAST: dict[str, list[str]] = {}
 
 
+def group_fold_url(folded: str) -> tuple[int, int, int, int] | None:
+    """D-SINK-149: the first URL the redactors read in `folded`, a group
+    text's free-text fold, or None, asked only where may_hold_mark lets a
+    mark start. The two group cutters (group_split_protects, group_parts)
+    ask it, and it is a function of its own so that the gate test that
+    forces every precheck open can force this one too: a narrower precheck
+    written in its place, at either cutter, changes what they keep (the
+    lead's call J388 under the owner's standing authority of 2026-11-09)."""
+    return next_url(folded, 0, 0, False) if may_hold_mark(folded) else None
+
+
 def group_split_protects(value: str) -> bool:
     """Whether any `;` of `value` can stand where split_groups keeps it in
     its group: the value holds a `;` and either a mark (a SLASH and
@@ -2665,11 +3747,19 @@ def group_split_protects(value: str) -> bool:
     space, or first, opens its run, so no mark or token can stand before it
     there: when every `;` is one of those (`A ;B`, `a:// ;` repeated) none
     can be kept and nothing is searched. A text with no SLASH is not
-    searched for a mark, so a run of `:` with no `//` costs no attempt."""
+    searched for a mark, so a run of `:` with no `//` costs no attempt.
+    D-SINK-149: the same question is asked of the free-text fold's reading
+    (fold_reading), so a token or a mark spelled in an escape or a
+    look-alike the fold reads protects its `;` as an ASCII one does."""
     count = value.count(GROUP_SEPARATOR)
     if count == 0 or count == value.count(" " + GROUP_SEPARATOR) + value.startswith(GROUP_SEPARATOR):
         return False
     if ":" in value and "@" in value:
+        return True
+    # D-SINK-149: the same question of the free-text fold's reading.
+    fold = fold_reading(value)
+    if fold is not None and ((":" in fold[0] and "@" in fold[0])
+                             or group_fold_url(fold[0]) is not None):
         return True
     if "/" not in value and (value.isascii() or _SLASH_ALIKE.search(value) is None):
         return False
@@ -2683,11 +3773,17 @@ def group_parts(value: str) -> list[str]:
     since no mark or token can stand before it there, so a run whose every
     `;` is one of those is not asked. Any other run is asked once, by
     url_mark_any over the run's own slice and one find for its first `:`
-    and one for its last `@`; each `;` is then read once."""
+    and one for its last `@`; each `;` is then read once. D-SINK-149: the
+    run's slice of the value's free-text fold is asked the same three
+    questions, mapped back, and the earlier mark and colon and the later at
+    win, the at at the end of its spelling, so the `;` inside `&#64;` stays
+    in its group."""
     parts: list[str] = []
     piece = 0
     size = len(value)
     i = 0
+    whole: Any = False
+    was: list[int] = []
     while True:
         space = value.find(" ", i)
         run_end = size if space < 0 else space
@@ -2702,6 +3798,37 @@ def group_parts(value: str) -> list[str]:
                 mark = url_mark_any(run, 0)
                 colon = run.find(":")
                 at = run.rfind("@")
+                # D-SINK-149: and the run's slice of the value's free-text
+                # fold, read once a call (fold_reading's memo holds what
+                # group_split_protects read), its edits moved to the run's own
+                # offsets: no edit holds a space, and a space-bounded run
+                # folds as the whole value does there.
+                fold = None
+                if whole is False:
+                    whole = fold_reading(value)
+                    if whole is not None:
+                        was = [e[0] for e in whole[1]]
+                if whole is not None:
+                    wf, we, _ = whole
+                    fa_, fb_ = _fold_kept(we, was, i), _fold_kept(we, was, run_end)
+                    ka, kb = bisect.bisect_left(was, i), bisect.bisect_left(was, run_end)
+                    sub = [(a - i, b - i, c - fa_, d - fa_) for a, b, c, d in we[ka:kb]]
+                    if sub or wf[fa_:fb_] != run:
+                        fold = (wf[fa_:fb_], sub, [e[2] for e in sub])
+                if fold is not None:
+                    folded, edits, starts = fold
+                    url = group_fold_url(folded)
+                    if url is not None:
+                        m = _fold_map_start(edits, starts, url[1])
+                        mark = m if mark < 0 else min(mark, m)
+                    cf = folded.find(":")
+                    af = folded.rfind("@")
+                    if 0 <= cf < af:
+                        c = _fold_map_start(edits, starts, cf)
+                        colon = c if colon < 0 else min(colon, c)
+                        # The end of the `@`'s spelling, so a `;` inside
+                        # `&#64;` stays in its group.
+                        at = max(at, _fold_map_end(edits, starts, af + 1))
             while semi >= 0:
                 inside = semi - i
                 if not ((mark >= 0 and inside > mark) or (0 <= colon < inside < at)):
@@ -2736,7 +3863,10 @@ def split_groups(value: str) -> list[str]:
     a run at every sink, as it does for cut_free_text. The cost: a group
     written straight after a URL or a token, with no space before its `;`,
     is part of that group (`Movies;Sci:Fi;Kids@Home` lists `Movies` and
-    `Sci:Fi;Kids@Home`).
+    `Sci:Fi;Kids@Home`). D-SINK-149: a mark, a colon and an at sign the
+    free-text fold reads count as the text's own do, so
+    `Movies;Sci<U+FF1A>Fi;Kids<U+FF20>Home` lists `Movies` and
+    `Sci<U+FF1A>Fi;Kids<U+FF20>Home`, as its ASCII twin does.
 
     Linear (rule 15 over R30h, lane-bounds-h): a `name not in groups` test
     per part scanned the list, k*k/2 comparisons for k parts, and a
@@ -2930,14 +4060,32 @@ def bounded_option(key: str, value: str, store: dict[str, str], bounds: dict[str
         store[key] = value
 
 
-def tvg_id_refused(tvg_id: str) -> bool:
-    """Whether the parse reads a tvg-id as absent: one holding a mark the
+def _tvg_id_reading_refused(text: str) -> bool:
+    """tvg_id_refused's questions of one reading of a tvg-id: a mark the
     redactors' reading finds (url_mark_any, D-SINK-80, D-SINK-95), or a `:`
-    with an `@` after it, the token a redactor withholds (D-SINK-96); kept,
-    the row's `t:` id would carry it raw. One function since D-SINK-111
-    (2026-11-16), which asks it of a stored id's tail too."""
-    colon = tvg_id.find(":")
-    return url_mark_any(tvg_id) >= 0 or (colon >= 0 and tvg_id.find("@", colon + 1) >= 0)
+    with an `@` after it, the token a redactor withholds (D-SINK-96).
+    tvgIdReadingRefused in the model's state part is the mirror, a name
+    of that part alone, which Model does not export."""
+    colon = text.find(":")
+    return url_mark_any(text) >= 0 or (colon >= 0 and text.find("@", colon + 1) >= 0)
+
+
+def tvg_id_refused(tvg_id: str) -> bool:
+    """Whether the parse reads a tvg-id as absent: _tvg_id_reading_refused
+    asked of it as written and, where free_text_fold changes it, of the
+    fold's reading too, its escaped and look-alike `/`, `:` and `@` decoded
+    once and folded in their contexts (D-SINK-151, the owner's decision of
+    2026-12-22 on the lead's recommendation). So a credential or a URL
+    spelled `%40`, `&#64;` or with a fullwidth at sign is refused as its
+    plain spelling is; kept, the row's `t:` id would carry it raw. No
+    precheck stands in front of the fold, which would be a second grammar.
+    One function since D-SINK-111 (2026-11-16), which asks it of a stored
+    id's tail too, so both state readers delete what it refuses.
+    Model.tvgIdRefused is the mirror."""
+    if _tvg_id_reading_refused(tvg_id):
+        return True
+    folded, _edits = free_text_fold(tvg_id)
+    return folded != tvg_id and _tvg_id_reading_refused(folded)
 
 
 # D-SINK-111 (2026-11-16): what a helper reply prints in place of a channel
@@ -2951,14 +4099,18 @@ def channel_id_withheld(channel_id: Any) -> bool:
     `t:` id is the row's tvg-id, and one the parse refuses today
     (tvg_id_refused) can still be stored: 0.18.0 and earlier made
     `t:qqqqqq:zzzzzz@cdn.test` from tvg-id="qqqqqq:zzzzzz@cdn.test" (0.17.0
-    `t:http://...` too), and nothing re-derives a stored favorite, recent,
+    `t:http://...` too), every release before DESTINATION_RULES 7 made
+    `t:qqqqqq%3Azzzzzz%40cdn.test`, whose credential only the free-text
+    fold's reading finds (D-SINK-151), and nothing re-derives a stored
+    favorite, recent,
     session or player record (remap_state_file maps id scheme 1 alone). A
     `#n` suffix (suffix_ids) is part of the tail it asks. Every other id is
     a hash and is never withheld. Since the owner's decision of 2026-11-16
     both state readers DELETE such an id on load (normalize_state,
     Model.parseState), so no state reply holds one; what still prints the
     token is a player's record an older build wrote, a failed.json mark and
-    a reply about a row of a cache written before 0.19.0."""
+    a reply about a row of a cache written before 0.19.0, or, for an id
+    only the fold's reading refuses, before DESTINATION_RULES 7."""
     text = channel_id if isinstance(channel_id, str) else ""
     return text.startswith("t:") and tvg_id_refused(text[2:])
 
@@ -2992,6 +4144,12 @@ def make_channel(attrs: dict[str, str], title: str, url: str, extgrp: str,
     # D-SINK-95 and D-SINK-96 (2026-11-11): so is a tvg-id holding a mark the
     # redactors' reading finds (url_mark_any), or a `:` with an `@` after it,
     # the token a redactor withholds; kept, the id would carry it raw.
+    # D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+    # recommendation): and one whose free-text fold's reading
+    # (free_text_fold: its escaped and look-alike `/`, `:` and `@` decoded
+    # once, in their contexts) holds either, so `qqqqqq%3Azzzzzz%40cdn.test`
+    # and `http%3A%2F%2F...` are refused as their plain spellings are, and
+    # lose the guide as they do.
     if tvg_id_refused(tvg_id):
         tvg_id = ""
     tvg_name = cut_text(attrs.get("tvg-name", "").strip(), M3U_MAX_NAME, "tvgName", bounds)
@@ -3171,6 +4329,9 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
     skipped_listen = 0
     skipped_local = 0
     skipped_port = 0
+    skipped_buffer = 0
+    skipped_line = 0
+    swallow_url = False
     dropped_sign_in = 0
     # F-HARNESS-73: this parse's memos, of the authority's rules by scheme
     # and netloc (stream_entry_refusal) and of the group text's reading
@@ -3198,7 +4359,12 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
         if line.startswith("#EXTM3U"):
             is_playlist = True
             past: dict[str, tuple[int, bool]] = {}
-            attrs, _ = parse_attrs(line[len("#EXTM3U"):], past)
+            try:
+                attrs, _ = parse_attrs(line[len("#EXTM3U"):], past)
+            except AttrLineOverBudget:
+                # D-PERF-20 (J818, J819): a header line past the fold's
+                # budget stores nothing.
+                continue
             # A hint whose value ran past its old end keeps only its own
             # piece (own_value), "" when it absorbed what followed it; the
             # other key may still name one.
@@ -3219,7 +4385,18 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
             if pending is not None:
                 skipped_no_url += 1
             past = {}
-            pending = parse_extinf(line, past)
+            swallow_url = False
+            try:
+                pending = parse_extinf(line, past)
+            except AttrLineOverBudget:
+                # D-PERF-20 (J818, J819): the line's parse ends at the first
+                # slice its fold budget cannot pay; its channel is refused
+                # and counted, and its URL line, if one follows, with it.
+                pending = None
+                skipped_line += 1
+                swallow_url = True
+                vlcopt, kodiprop = {}, {}
+                continue
             # A logo whose value ran past its old end keeps only its own
             # piece (own_value): it has no list reading.
             if "tvg-logo" in past:
@@ -3240,6 +4417,10 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
             continue
         # Any other line is the pending entry's location (VLC semantics), even
         # a bare path or free text: those fail the allow-list and are counted.
+        if pending is None and swallow_url:
+            swallow_url = False
+            vlcopt, kodiprop = {}, {}
+            continue
         if pending is None:
             skipped_orphan += 1
             vlcopt, kodiprop = {}, {}
@@ -3264,6 +4445,12 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
             skipped_local += 1                # D-SINK-41: a LAN literal from a public list
         elif refusal == "port":
             skipped_port += 1                 # D-SINK-57, D-SINK-126: this machine, not the relay's own server
+        elif refusal == "buffer":
+            skipped_buffer += 1               # D-SINK-127: a receive buffer over the bound, or not plain digits
+        elif refusal:
+            # D-M3U-6 (J111): a reason with no arm of its own is counted as an
+            # unsupported scheme, never kept: the chain fails closed.
+            skipped_scheme += 1
         elif len(channels) >= MAX_CHANNELS:
             over_cap += 1
         else:
@@ -3304,6 +4491,12 @@ def parse_m3u(text: Any, source: dict[str, Any] | None = None) -> dict[str, Any]
     if skipped_listen:
         warnings.append(counted_sentence(skipped_listen, "%d entry skipped: the stream would listen on this machine for anyone to send to",
                                          "%d entries skipped: the streams would listen on this machine for anyone to send to"))
+    if skipped_buffer:
+        # D-SINK-127: a count and the fixed words, never a host or a value.
+        warnings.append(counted_sentence(skipped_buffer, PARSE_BUFFER_ONE, PARSE_BUFFER_MANY))
+    if skipped_line:
+        # D-PERF-20: a count and the fixed words, never the line.
+        warnings.append(counted_sentence(skipped_line, PARSE_LINE_ONE, PARSE_LINE_MANY))
     if skipped_local:
         warnings.append(counted_sentence(skipped_local, "%d entry skipped: a stream address on this machine or a local network, from a playlist that is not",
                                          "%d entries skipped: stream addresses on this machine or a local network, from a playlist that is not"))

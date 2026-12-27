@@ -19,11 +19,11 @@ import {
 import {
   CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_STORED_URL, MAX_LABEL,
   SOURCE_ORIGINS, FORM_LIMITS, CONTROL_RE, capLength, sanitizeInput,
-  sanitizeUrlInput, capCodePoints, sourceErrorMessage, validateSourceUrl,
-  isUrlField, isSourceKey, findSource, findSourceByUrl, allocateSourceKey,
-  deriveLabel, uniqueLabel, validateLabel, maskUrl, accessibleStars,
-  addressAccessibleValue, labelSinkText, labelHoldsField, sourceView,
-  sourceViews
+  sanitizeUrlInput, isUrlEdgeSpace, capCodePoints, sourceErrorMessage,
+  validateSourceUrl, isUrlField, isSourceKey, findSource, findSourceByUrl,
+  allocateSourceKey, deriveLabel, uniqueLabel, validateLabel, maskUrl,
+  accessibleStars, addressAccessibleValue, labelSinkText, labelHoldsField,
+  sourceView, sourceViews
 } from "./sources.mjs"
 import {
   withFormError
@@ -31,7 +31,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_SOURCE_RECORDS = "0.22.1"
+var BUILD_STAMP_SOURCE_RECORDS = "0.23.0"
 
 // ---- state records and reducers (ARCHITECTURE-SOURCES 2.1, 3.5)
 
@@ -81,6 +81,11 @@ function normalizeSourceRecord(raw) {
   if (!isSourceKey(key) || url === "" || url.length > MAX_SOURCE_URL || hasControlChars(url)) return null
   var pv = validateSourceUrl(url, { origin: "cli" })
   if (!pv.ok) return null
+  // D-SRC-97 (2026-12-19; the lead's calls J203 and J226 under the owner's
+  // standing authority of 2026-11-09): a stored path the gate would read as
+  // another file is kept for repair (repairSourceRecord), never fetched,
+  // written back as stored (storedPathRepointed).
+  if (storedPathRepointed(url, pv.kind)) return null
   url = pv.url
   var kind = pv.kind
   // D-SRC-78 (2026-12-12): a stored guide address a validator refuses is
@@ -180,16 +185,40 @@ function storedGuideText(raw) {
   return epg !== "" ? epg : storedText(raw.epgUrlKept)
 }
 
+// D-SRC-97 (2026-12-19, the validator round; the lead's calls J203 and
+// J226 under the owner's standing authority of 2026-11-09): does a stored
+// address the validator reads as `kind` name a file other than the one the
+// cli gate reads? Only a bare or `~` path whose LAST code unit is an edge
+// the gate takes (isUrlEdgeSpace) does: 0.22.x's form stored
+// `file:///srv/c.m3u%20` as `/srv/c.m3u `, and both state readers read that
+// as `/srv/c.m3u`, another file, and could drop a record that named
+// `/srv/c.m3u` as its duplicate; the guide field the same way, the trimmed
+// path written back on every save. A leading edge, a leading byte-order
+// mark and the edges around a `file:` URL name the same file (a space in a
+// file URL's path is written %20), so they stay usable, as 0.22.1 read them
+// (J226 narrowed J203, which kept every edged file text). Asked by
+// normalizeSourceRecord, guideAddressVerdict and editFormOpts; the helper's
+// stored_path_repointed is its mirror.
+function storedPathRepointed(text, kind) {
+  var t = str(text)
+  if (kind !== "file" || t === "" || !isUrlEdgeSpace(t.charCodeAt(t.length - 1))) return false
+  var first = sanitizeUrlInput(t, MAX_SOURCE_URL).charAt(0)
+  return first === "/" || first === "~"
+}
+
 // D-SRC-78: a stored guide address -> { epgUrl, kept }. Usable under the
 // rule of D-SINK-23 (at most MAX_SOURCE_URL units, no control character,
 // the validator accepts it): `epgUrl` is its validated form. Otherwise a
 // non-empty string of at most MAX_STORED_URL units is KEPT as written and
 // `epgUrl` is "" (no guide is fetched for the source); anything else is "".
+// [2026-12-19, D-SRC-97's guide half (J226): a stored guide path the gate
+// would read as another file (storedPathRepointed) is kept too, never
+// re-pointed or rewritten.]
 function guideAddressVerdict(text) {
   var epg = str(text)
   if (epg.length <= MAX_SOURCE_URL && !hasControlChars(epg)) {
     var ev = validateSourceUrl(epg, { origin: "cli", kind: "epg" })
-    if (ev.ok) return { epgUrl: ev.url, kept: "" }
+    if (ev.ok && !storedPathRepointed(epg, ev.kind)) return { epgUrl: ev.url, kept: "" }
   }
   if (epg !== "" && epg.length <= MAX_STORED_URL) return { epgUrl: "", kept: epg }
   return { epgUrl: "", kept: "" }
@@ -345,6 +374,14 @@ function updateSource(state, key, fields, nowSec) {
     if (!lv.ok) return { ok: false, code: lv.code, message: lv.message, state: st, key: rec.key, urlChanged: false, replacedKey: "" }
     patch.label = lv.label !== "" ? lv.label : uniqueLabel(deriveLabel(rec.url, rec.kind), sourceLabels(st), rec.key)
     patch.labelCustom = lv.label !== ""
+    // D-SRC-83 (2026-12-14; the lead's call J97 under the owner's standing
+    // authority of 2026-11-09): the Sources form prefills the stored label
+    // and hands it back on every submit, so a DERIVED label that comes back
+    // unchanged stays derived. Read as typed, it was frozen: D-SINK-17's
+    // heal on load re-derives only a label the user did not choose, and a
+    // changed address no longer re-derived it. The helper's `--label` is a
+    // value the user gave on purpose and is unchanged.
+    if (lv.label !== "" && rec.labelCustom !== true && lv.label === str(rec.label)) patch.labelCustom = false
   }
   if (f.epgUrl !== undefined) {
     var ev = validateSourceUrl(f.epgUrl, { kind: "epg" })
@@ -399,7 +436,8 @@ function repairSourceUpdate(st, rep, fields, nowSec) {
   var pv = validateSourceUrl(f.playlistUrl)
   if (!pv.ok) return fail(pv.code, pv.message, rep.key)
   var dup = findSourceByUrl(st.sources, pv.url)
-  if (dup) return fail("duplicate", sourceErrorMessage("duplicate", { label: dup.label }), dup.key)
+  // D-SRC-87 (the lead's call J126): a repair's duplicate says the way out.
+  if (dup) return fail("duplicate", sourceErrorMessage("duplicate", { label: dup.label, repair: true }), dup.key)
   var label = ""
   var labelCustom = false
   if (f.label !== undefined && str(f.label) !== "") {
@@ -421,9 +459,13 @@ function repairSourceUpdate(st, rep, fields, nowSec) {
     epgKept = guide.kept
   }
   var newKey = allocateSourceKey(sourceKeyHolders(st), pv.url)
+  // D-SRC-87 (the lead's call J123): a repair made from the repair head's
+  // Xtream form records origin `xtream`, as an Xtream add does; every other
+  // repair keeps the stored origin. JS only: the helper's `state source
+  // update` takes no origin.
   var replacement = {
     key: newKey, url: pv.url, epgUrl: epgUrl, kind: pv.kind, label: label, labelCustom: labelCustom,
-    origin: str(rep.origin), addedAt: Math.max(0, Math.floor(Number(rep.addedAt) || 0)), lastUsed: nowInt(nowSec),
+    origin: str(f.origin) === "xtream" ? "xtream" : str(rep.origin), addedAt: Math.max(0, Math.floor(Number(rep.addedAt) || 0)), lastUsed: nowInt(nowSec),
     fetchedAt: 0, channelCount: 0, groupCount: 0
   }
   if (epgKept !== "") replacement.epgUrlKept = epgKept
@@ -778,6 +820,20 @@ function entryPlaylistUnusable(raw) {
   return !validateSourceUrl(text, { origin: "cli" }).ok
 }
 
+// D-SRC-91 (2026-12-14; the lead's call J95): the record kept for repair
+// that holds the entry's playlist text, while the migration is running and
+// that playlist was not read again this time (seen); null otherwise. The
+// text is compared as the migration stored it (entryInputForm's), so it is
+// the record the first reconcile added or reused.
+function keptBeside(state, rawPlaylist, adoptUrl, migrating) {
+  if (!migrating || adoptUrl) return null
+  var text = entryInputForm("playlistUrl", rawPlaylist).text
+  if (text === "") return null
+  var repairs = repairSourcesOf(state)
+  for (var i = 0; i < repairs.length; i++) if (repairs[i] && str(repairs[i].url) === text) return repairs[i]
+  return null
+}
+
 // D-SRC-64 (round 7, 2026-10-22, the owner's decision): A HELD MIGRATION
 // PARKS BOTH URLS IN THE STATE. With step 1 `full`, the pair step 1 read --
 // the playlist's text and the guide URL's form text, which R28b holds
@@ -810,7 +866,8 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var out = { state: st, key: "", changed: false, moved: false, adoptedUrl: false, adoptedEpg: false,
               refusedEpg: false, noSourceEpg: false, invalid: null, added: "", full: false, heldEpg: false,
               epgWithInvalid: false, marked: false, writeEntry: false, parked: false,
-              mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false }
+              mirrorKey: "", keptForRepair: false, keptEpg: false, keptKey: "", epgNotKept: false,
+              playlistParked: false, epgParked: false, keptEpgBeside: false }
   var repairKey = ""
   // R18a: the one normaliser (entryInputForm). `url` is the sanitized text
   // reconcileSources validates; `epg` is the whole form, so a guide URL of
@@ -835,7 +892,14 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   var fromParked = adoptUrl && entryUrl === "" && parked !== null
   var url = fromParked ? entryInputForm("playlistUrl", parked.playlistUrl).text : entryUrl
   var epg = adoptEpg ? entryInputForm("epgUrl", e.epgUrl) : entryInputForm("epgUrl", "")
-  if (parked !== null && epg.text === "") epg = entryInputForm("epgUrl", parked.epgUrl)
+  // D-DOC-51 (2026-12-14; the lead's call J94): which input came from the
+  // parked pair rather than the bar entry, so a notice about it does not
+  // say it is "in the bar settings" (the hold took it off the bar).
+  out.playlistParked = fromParked
+  if (parked !== null && epg.text === "") {
+    epg = entryInputForm("epgUrl", parked.epgUrl)
+    out.epgParked = epg.text !== ""
+  }
   var resolved = false
   if (url !== "") {
     // Step 1. The guide URL is NOT handed to reconcileSources here: the R4
@@ -944,12 +1008,31 @@ function adoptActiveSource(state, entry, nowSec, origin, opts) {
   // just refused, or (not adopted again because it was seen) the one the
   // entry still carries.
   var playlistUnusable = out.invalid !== null || (!adoptUrl && entryPlaylistUnusable(e.playlistUrl))
+  // D-SRC-91: the record kept for repair an unusable, seen playlist names.
+  var beside = epg.text !== "" && playlistUnusable ? keptBeside(out.state, e.playlistUrl, adoptUrl, o.migrating === true) : null
   if (out.keptForRepair) {
     // D-SRC-82: the guide input rode into the record kept for repair (its
     // `epgUrl`), or, beside a reused record's own guide text, was not kept
     // (D-SRC-85); it is adopted onto no other source.
   } else if (epg.text !== "" && out.full) {
     out.heldEpg = true
+  } else if (beside !== null) {
+    // D-SRC-91 (2026-12-14; the lead's call J95 under the owner's standing
+    // authority of 2026-11-09): the unusable playlist on the entry is one
+    // the migration already KEPT for repair (seen, so not read again) and a
+    // guide setting arrives beside it before the marker lands. It came with
+    // that playlist, so it goes where the playlist went, by D-SRC-85's rule
+    // for that record's one guide slot: an empty slot takes it
+    // (`keptEpgBeside`), the same text changes nothing, other text of its
+    // own stays and the input is told as not kept. Until this it was told
+    // as removed WITH the playlist, which was in Sources, and was lost.
+    var slot = str(beside.epgUrl)
+    if (slot === "") {
+      out.state = withRepairSources(out.state, repairSourcesOf(out.state).map(function (x) { return x === beside ? copySourceRecord(x, { epgUrl: epg.text }) : x }))
+      out.keptEpgBeside = true
+    } else if (slot !== epg.text) {
+      out.epgNotKept = true
+    }
   } else if (epg.text !== "" && playlistUnusable) {
     out.epgWithInvalid = true
   } else if (epg.text !== "") {
@@ -1123,6 +1206,21 @@ function probeCommitPlan(input) {
   var act = "none"
   if (it.commit === true) act = str(it.newKey) === str(it.activeKey) ? "reload" : "switch"
   return { wasActive: wasActive, act: act }
+}
+
+// D-SRC-88 (2026-12-14; the lead's call J96 under the owner's standing
+// authority of 2026-11-09): whether an edit's probe commits the switch to
+// the replacement (startProbe's `commit`). An edit of the source the STORED
+// pointer names does, as it always has (D-SRC-78: a record kept for repair
+// it names included); so does the repair of a record kept for repair while
+// the pointer names nothing, as an add does, because a repaired source is
+// the user's only usable one at that moment. An edit of any other source
+// leaves the active source where it is.
+function editProbeCommits(state, key) {
+  var k = str(key)
+  var stored = storedActiveKeyOf(state)
+  if (k !== "" && k === stored) return true
+  return stored === "" && k !== "" && !!findRepairSource(state, k)
 }
 
 // The state the commit publishes: the pointer folded in when the active
@@ -1392,13 +1490,22 @@ function formAddressRefused(field, value) {
 // a credential), no host, no counts. A stored address the form would refuse
 // is HELD (`playlistHeld`, `epgHeld`): its mask is one `*` per character,
 // because maskUrl gives such text back whole.
+// [2026-12-19, D-SRC-101 (the lead's call J230 under the owner's standing
+// authority of 2026-11-09): a record kept for repair holds its guide
+// when the form refuses it OR a usable record's guide would be kept, by
+// the state reader's own predicate (guideAddressVerdict: a
+// line break or tab at an end, D-SRC-89, or a path whose last character
+// names another file, J226). Held for the form's refusal alone, such a
+// guide opened drawn through maskUrl with its edge invisible and no line,
+// and an unchanged Save stored the trimmed guide: for a path, another file.
+// The same on 0.22.1.]
 function sourceForEdit(state, key) {
   var rec = findSource(state ? state.sources : [], key)
   if (!rec) {
     var rep = findRepairSource(state, key)
     if (!rep) return null
     var repEpg = str(rep.epgUrl)
-    var repEpgHeld = formAddressRefused("epg", repEpg)
+    var repEpgHeld = formAddressRefused("epg", repEpg) || guideAddressVerdict(repEpg).kept !== ""
     return {
       id: str(rep.key), key: str(rep.key), label: "", labelCustom: false,
       kind: "url", host: "", origin: str(rep.origin),
@@ -1418,20 +1525,67 @@ function sourceForEdit(state, key) {
   }
 }
 
+// D-SRC-89 (2026-12-15; the lead's call J101 under the owner's standing
+// authority of 2026-11-09): the result line for a held field whose stored
+// text the reader refuses for a control character the form's validator
+// trims away -- a line break or a tab at an end. The validator has no
+// sentence for it, so without this the form opened with none, and an
+// unchanged Save stored the trimmed address with nothing said.
+var HELD_TRIMMED_MESSAGE = "Saved with a line break or tab at an end; Save removes it"
+// D-SRC-97 (2026-12-19; the lead's call J226 under the owner's standing
+// authority of 2026-11-09): the result line for a held path, playlist or
+// guide, that a state reader keeps because its last character is an edge
+// the gate takes, so it names another file (storedPathRepointed): true of a
+// space, a no-break space and an invisible edge alike. The validator
+// accepts the text once trimmed, so without it the form opened with no line
+// and an unchanged Save re-pointed the source to the trimmed file.
+var HELD_REPOINTED_MESSAGE = "Saved with a space or an invisible character at its end, which names another file; Save removes it"
+
 // D-SRC-78: what Model.openEditForm is handed beside the values, from
 // sourceForEdit's answer: the held fields, whether the record is kept for
 // repair, and the result line the form opens on -- the validator's own
-// sentence for the first held field in form order, focused there.
+// sentence for the first held field in form order, focused there; or, for
+// a held field the validator accepts once trimmed, HELD_TRIMMED_MESSAGE;
+// or, for a held path a state reader kept as naming another file,
+// HELD_REPOINTED_MESSAGE (D-SRC-97, J226).
+// [2026-12-19, D-SRC-101 (the lead's call J230 under the owner's standing
+// authority of 2026-11-09): still one line at a time (UX-SOURCES 5.4), and
+// `pending` beside it, null or { field: "epg", message }: when the playlist
+// is held and the guide is held for a reason the validator accepts once
+// trimmed (HELD_TRIMMED_MESSAGE or HELD_REPOINTED_MESSAGE), that guide line
+// is the form's pending held line, which formHeldStop shows once at the
+// first Save whose values validate while the guide holds the text the form
+// opened with (J232, J235). A guide the validator refuses needs
+// none: the Save is refused on it with the validator's own sentence.]
 function editFormOpts(rec) {
   var r = rec || {}
   var held = { playlist: r.playlistHeld === true, epg: r.epgHeld === true }
-  var out = { held: held, repair: r.repair === true, field: "", message: "" }
-  var v = null
-  if (held.playlist) { v = validateSourceUrl(str(r.playlistUrl)); out.field = "playlist" }
-  else if (held.epg) { v = validateSourceUrl(str(r.epgUrl), { kind: "epg" }); out.field = "epg" }
-  if (v && !v.ok) out.message = str(v.message)
+  var out = { held: held, repair: r.repair === true, field: "", message: "", pending: null }
+  var line = null
+  if (held.playlist) { line = heldFieldLine("playlist", r.playlistUrl); out.field = "playlist" }
+  else if (held.epg) { line = heldFieldLine("epg", r.epgUrl); out.field = "epg" }
+  if (line && line.message !== "") out.message = line.message
   else out.field = ""
+  if (held.playlist && held.epg) {
+    var guide = heldFieldLine("epg", r.epgUrl)
+    if (guide.accepted && guide.message !== "") out.pending = { field: "epg", message: guide.message }
+  }
   return out
+}
+
+// D-SRC-101 (J230): a held address field's line, from its stored text ->
+// { message, accepted }: the validator's own sentence (accepted false);
+// HELD_TRIMMED_MESSAGE for text it accepts once a line break or tab at an
+// end is trimmed (D-SRC-89); HELD_REPOINTED_MESSAGE for a path a state
+// reader kept as naming another file (D-SRC-97, J226); else "". Lifted out
+// of editFormOpts, which asks it of the first held field and of the guide.
+function heldFieldLine(field, text) {
+  var t = str(text)
+  var v = str(field) === "epg" ? validateSourceUrl(t, { kind: "epg" }) : validateSourceUrl(t)
+  if (!v.ok) return { message: str(v.message), accepted: false }
+  if (hasControlChars(t)) return { message: HELD_TRIMMED_MESSAGE, accepted: true }
+  if (storedPathRepointed(t, v.kind)) return { message: HELD_REPOINTED_MESSAGE, accepted: true }
+  return { message: "", accepted: true }
 }
 
 // IPC `status` list: label / host / counts, never a URL -- the label through
@@ -1466,7 +1620,7 @@ function activeSourceSummary(state, activeKey, nowSec) {
 // retired URL keys, `patch` applied, `id` forced.
 //
 // D-SINK-19. The host builds the stored entry as `{id} + everything in what
-// we hand it` (shell.qml:1218-1219), so a key we leave out is a key that is
+// we hand it` (shell.qml:1223-1224), so a key we leave out is a key that is
 // GONE from the file -- which is how the credential actually leaves, rather
 // than being overwritten with an empty string that still says what shape the
 // old entry had. A `patch` may name a retired key explicitly and that value
@@ -1529,11 +1683,26 @@ function entryWith(entry, patch, opts) {
 // which the helper then refuses at every play; and, in the same unreleased
 // round, D-SINK-119's look-alikes and case folds (the owner's decision of
 // 2026-11-17 leaves the number at 6: no release wrote a 6, and the helper
-// refuses such a cached channel at play whatever the cache's number). The
-// service refetches a cache written under an older version, or carrying none, at the next start or swap, once, whatever
-// its age. The helper's DESTINATION_RULES; joined by the destinations
-// fixture.
-var DESTINATION_RULES = 6
+// refuses such a cached channel at play whatever the cache's number). 7 is
+// D-SINK-151 (2026-12-22, the lead's call J324): a cache before it can hold a
+// row whose `t:` id carries a credential or a URL the free-text fold reads
+// (an escape or a look-alike in its context), which nothing refuses at
+// play, the shell's IPC prints raw, and both state readers delete a star
+// made on it at the next load; 7 is also D-SINK-149 (the lead's call J365,
+// released in the same cut): a cache before it can hold a name, a group, a
+// group list or a tvg-id cut or split inside a credential or URL the
+// free-text fold reads, which every sink then prints in part. And 7 is
+// D-SINK-154 and D-SINK-157 (2026-12-24, the lead's call J605, released in
+// the same cut): a cache before them can hold a name that is the tail of a
+// credential a quoted value was cut inside, or the path of a URL a bare
+// value was cut before, with the credential's head in the tvg-id, the `t:`
+// id or a group. The service refetches a cache written under an older
+// version, or carrying none, once, whatever its age, from the first start
+// of a shell running this model: the active source's at that start, each
+// other's at its next swap (a shell still running an older model reads
+// such a cache as current). The helper's DESTINATION_RULES; joined by the
+// destinations fixture.
+var DESTINATION_RULES = 7
 
 function cacheBeforeDestinationRules(status) {
   return !!(status && status.ok === true && !(Number(status.destinationRules) >= DESTINATION_RULES))
@@ -1617,9 +1786,22 @@ function copyForm(form) {
     // D-SRC-78: the address fields that hold stored text a validator
     // refuses, drawn and published as stars until the field validates.
     held: { playlist: !!(f.held && f.held.playlist), epg: !!(f.held && f.held.epg) },
+    // D-SRC-101 (2026-12-19; the lead's call J230 under the owner's
+    // standing authority of 2026-11-09): the held guide line the form has
+    // not shown yet (editFormOpts' `pending`), null once formHeldStop has
+    // shown it; an edit leaves it, and formHeldStop asks the field's text
+    // at the Save (J232, J235).
+    pendingHeld: f.pendingHeld && str(f.pendingHeld.field) !== "" && str(f.pendingHeld.message) !== ""
+      ? { field: str(f.pendingHeld.field), message: str(f.pendingHeld.message) } : null,
     // D-SRC-78: the form edits a source kept for repair, so any save
     // is an address change (the repair goes through the probe).
     repair: f.repair === true,
+    // D-SRC-87 (the lead's call J123): an Xtream form the repair head's
+    // `Use Xtream login instead` opened (Model.openXtreamForm), which
+    // repairs as the head does. An Xtream form opened from Sources has
+    // origin firstRun too when Sources was entered through the head's link,
+    // so the origin alone cannot tell them apart.
+    fromHead: f.fromHead === true,
     parent: f.parent ? copyForm(f.parent) : null
   }
 }
@@ -1701,6 +1883,9 @@ function openAddForm(st) {
 
 // D-SRC-78: `opts` from editFormOpts -- `held`, `repair`, and a
 // result line (`field`, `message`) the form opens on, focused on that field.
+// [2026-12-19, D-SRC-101 (J230): and `pending`, the held guide line the
+// form keeps for its first Save whose values validate while the guide holds
+// the text the form opened with (formHeldStop; J232, J235).]
 function openEditForm(st, sourceId, values, opts) {
   var next = openForm(st, "url", "sources", sourceId, values)
   var o = opts || {}
@@ -1708,14 +1893,52 @@ function openEditForm(st, sourceId, values, opts) {
   if (!f) return next
   f.held = { playlist: !!(o.held && o.held.playlist), epg: !!(o.held && o.held.epg) }
   f.repair = o.repair === true
+  var p = o.pending
+  f.pendingHeld = p && isFormField(f, p.field) && str(p.message) !== "" ? { field: str(p.field), message: str(p.message) } : null
   if (str(o.message) !== "" && isFormField(f, o.field)) return withFormError(next, { code: "invalid", field: str(o.field), message: str(o.message) })
   return next
 }
 
+// D-SRC-87 (J123): `fromHead` is set when the form is opened from the
+// first-run URL form itself (mode sourceEdit), never from Sources (mode
+// sources), whose `c` and Add Xtream row keep that form as their parent.
 function openXtreamForm(st, origin) {
   var cur = copyGuide(st)
   var from = str(origin) || (cur.form ? cur.form.origin : "sources")
-  return openForm(cur, "xtream", from, "", null)
+  var next = openForm(cur, "xtream", from, "", null)
+  if (next.form) next.form.fromHead = cur.mode === "sourceEdit" && !!cur.form && cur.form.kind === "url" && cur.form.origin === "firstRun"
+  return next
+}
+
+// D-SRC-87 (2026-12-18; the lead's calls J121 and J123 under the owner's
+// standing authority of 2026-11-09): whether this form's submit REPAIRS the
+// record the stored pointer names rather than adding a source. True only
+// on the repair head (`activeNeedsRepair`, the service's flag the guide
+// binds as repairHead): its first-run URL form, or the Xtream form that
+// form's link opened (`fromHead`). The guide and the service read the
+// pointer at the moment of submit, so the head's words and Enter's action
+// agree.
+function formRepairsHead(form, activeNeedsRepair) {
+  var f = form || {}
+  if (activeNeedsRepair !== true || f.origin !== "firstRun" || str(f.sourceId) !== "") return false
+  if (f.kind === "xtream") return f.fromHead === true
+  return f.kind === "url"
+}
+
+// D-SRC-87 (J121, J122, J123): the fields the head's repair hands
+// updateSource's repair branch. The typed playlist address; the EPG
+// address only when one was typed -- an empty field leaves the key out, so
+// the saved EPG address rides over (usable as epgUrl, refused as
+// epgUrlKept) rather than being cleared; the label only when one was
+// typed (else the repair derives it from the NEW address, never the stored
+// one); and origin `xtream` for the head's Xtream form.
+function repairHeadFields(fields) {
+  var f = fields || {}
+  var out = { playlistUrl: str(f.playlistUrl) }
+  if (str(f.epgUrl) !== "") out.epgUrl = str(f.epgUrl)
+  if (str(f.label) !== "") out.label = str(f.label)
+  if (f.kind === "xtream") out.origin = "xtream"
+  return out
 }
 
 // Leave a form. "cancel" returns to the parent form (values kept), to
@@ -1773,6 +1996,10 @@ function withFormValue(st, field, value, opts) {
   // value is one the form accepts, and never takes it again; from then on
   // it follows the standing rules for a typed address.
   if ((id === "playlist" || id === "epg") && f.held) f.held[id] = f.held[id] === true && formAddressRefused(id, f.values[id])
+  // D-SRC-101 (J230, J232): the pending held line is about the text the
+  // form opened with, and an edit leaves it where it is: formHeldStop asks
+  // the field's text at the Save, so a guide edited and then put back stops
+  // once as an untouched one does, and one left edited never stops.
   if (f.error && f.error.field === id) f.error = null
   return cur
 }
@@ -1984,24 +2211,26 @@ function withFormReveal(st, field, revealed) {
 export {
   BUILD_STAMP_SOURCE_RECORDS, hasControlChars, warnState,
   normalizeSourceRecord, repairSourceRecord, storedRecordFields,
-  storedGuideText, guideAddressVerdict, repairSourcesOf, copySourceRecord,
-  replaceSource, nowInt, sourceLabels, reducerFail, sourcesFull,
-  sourceKeyHolders, findRepairSource, storedActiveKeyOf, activeRepairKey,
-  withRepairSources, addSource, updateSource, repairSourceUpdate,
-  removeSource, touchSource, statusFetchedAt, sourceStatsDiffer,
-  withSourceStats, activeKeyText, activeKeyOf, activeSourceRecord,
-  withActiveKey, invalidInputBlocks, reconcileAction, entryPlaylistUnusable,
-  adoptActiveSource, activeEpgUrlOf, pointerWritePlan, probeCommitPlan,
-  probeCommitState, pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop,
-  cacheJobArgs, probeWaitsFor, reconcileSources, reconcileOrigin,
-  formAddressRefused, sourceForEdit, editFormOpts, sourcesSummary,
-  activeSourceSummary, entryWith, DESTINATION_RULES,
-  cacheBeforeDestinationRules, cacheStale, formFields, isFormField, formLimit,
-  FORM_SLACK, formCapacity, emptyValues, copyValues, copyForm, formState,
-  formFocusOrder, formHasText, firstFieldWithText, guideWithForm, openForm,
-  openFirstRun, openAddForm, openEditForm, openXtreamForm, closeForm,
-  withFormPatch, withFormValue, labelHeldAfter, withFormFocus, moveFormFocus,
-  fieldMaskable, fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked,
-  ADDRESS_FIELDS, fieldAccessibleValue, fieldAccessibleDescription,
-  toggleReveal, withFormReveal
+  storedGuideText, storedPathRepointed, guideAddressVerdict, repairSourcesOf,
+  copySourceRecord, replaceSource, nowInt, sourceLabels, reducerFail,
+  sourcesFull, sourceKeyHolders, findRepairSource, storedActiveKeyOf,
+  activeRepairKey, withRepairSources, addSource, updateSource,
+  repairSourceUpdate, removeSource, touchSource, statusFetchedAt,
+  sourceStatsDiffer, withSourceStats, activeKeyText, activeKeyOf,
+  activeSourceRecord, withActiveKey, invalidInputBlocks, reconcileAction,
+  entryPlaylistUnusable, keptBeside, adoptActiveSource, activeEpgUrlOf,
+  pointerWritePlan, probeCommitPlan, editProbeCommits, probeCommitState,
+  pruneArgs, pruneKeeps, cacheJobKey, cacheJobDrop, cacheJobArgs,
+  probeWaitsFor, reconcileSources, reconcileOrigin, formAddressRefused,
+  sourceForEdit, HELD_TRIMMED_MESSAGE, HELD_REPOINTED_MESSAGE, editFormOpts,
+  heldFieldLine, sourcesSummary, activeSourceSummary, entryWith,
+  DESTINATION_RULES, cacheBeforeDestinationRules, cacheStale, formFields,
+  isFormField, formLimit, FORM_SLACK, formCapacity, emptyValues, copyValues,
+  copyForm, formState, formFocusOrder, formHasText, firstFieldWithText,
+  guideWithForm, openForm, openFirstRun, openAddForm, openEditForm,
+  openXtreamForm, formRepairsHead, repairHeadFields, closeForm, withFormPatch,
+  withFormValue, labelHeldAfter, withFormFocus, moveFormFocus, fieldMaskable,
+  fieldHeld, fieldDisplayText, fieldRevealed, fieldMasked, ADDRESS_FIELDS,
+  fieldAccessibleValue, fieldAccessibleDescription, toggleReveal,
+  withFormReveal
 }

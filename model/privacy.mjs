@@ -25,12 +25,13 @@ import {
   formatCount, pluralChannels
 } from "./epg.mjs"
 import {
-  CONTROL_RE, HOST_WITHHELD, runHostParts
+  CONTROL_RE, isAsciiAlnumCode, alikeRun, HOST_WITHHELD, runHostParts,
+  validateSourceUrl
 } from "./sources.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_PRIVACY = "0.22.0"
+var BUILD_STAMP_PRIVACY = "0.23.0"
 
 // ---- D-SINK-18: the container the host settings file is, before a URL goes
 // into it.
@@ -322,12 +323,20 @@ function playerPauseArgv(socket, state) {
 // password then no longer splits the URL there (D-SINK-34's cost) on this
 // sink; and the whole body loses any left at the exit, before the escape.
 // The name and the reason as notifyArgv composes them for a body: as
-// shownText reads them (D-SINK-110), redacted as the row redacts them and
-// with no control left; the name cleaned and never empty. Named so the node
+// shownText reads them (D-SINK-110), redacted as the row redacts them, or
+// more where the text with its controls deleted, or as written, reads as a
+// login or an address the stand-in text does not (D-SINK-156), and with no
+// control left; the name cleaned and never empty. Named so the node
 // suite's sweeps call what the notification shows rather than a composition
 // of their own (the review of cbd6679). Until D-SINK-110 the controls were
 // deleted BEFORE the redaction, and a control inside a typo-shaped
-// address's port made a numeric port of it and printed the username.
+// address's port made a numeric port of it and printed the username. Since
+// D-SINK-156 shownText also withholds what the text as written and the text
+// with its controls deleted read, each with its fold, less an extra that
+// only repeats what a URL of its stand-in text does not print; on the
+// round's corpora, which shownText's comment names, it prints nothing the
+// guide, its own printed text or the text with its controls deleted
+// withholds.
 function notifyNameText(name) {
   return cleanName(shownText(name)) || "Channel"
 }
@@ -629,9 +638,25 @@ function playerCardStep(list, counted, now) {
 // validateSourceUrl and the helper's urllib read; the round-2 reading that
 // showed the host after a later at-sign is withdrawn. The free-text
 // redactor below reads differently, on purpose, and says why.
+// D-SINK-133 (2026-12-18; the lead's calls J139, J140 and J142 under the
+// owner's standing authority of 2026-11-09): text validateSourceUrl (origin
+// cli) refuses reads as `unknown source`, the label's own no-host answer,
+// whoever calls it, and hostOf with it. It named the user name of a port
+// that was a password, an encoded authority whole, and the host of an
+// `rtsp://` or `ftp://` address no source may hold. Empty text stays "". One
+// validation per call: the reading itself is sourceLabelRead, ungated, which
+// hostOfRead serves to sourceShownHost after its own validation.
 function sourceLabel(url) {
   var text = str(url).trim()
   if (text === "") return ""
+  if (!validateSourceUrl(url, { origin: "cli" }).ok) return "unknown source"
+  return sourceLabelRead(text)
+}
+
+// sourceLabel's reading of trimmed, non-empty text, ungated and internal:
+// only sourceLabel and hostOfRead call it, each over text the validator
+// accepted.
+function sourceLabelRead(text) {
   if (/^file:/i.test(text)) return "local file"
   // D-SINK-1's authority rule, which this spelling did not get when
   // redactUrls got it: userinfo runs to the LAST `@` of the authority
@@ -668,7 +693,17 @@ function sourceLabel(url) {
 }
 
 function hostOf(url) {
-  var label = sourceLabel(url)
+  return labelAfterScheme(sourceLabel(url))
+}
+
+// hostOf's reading, ungated and internal: sourceShownHost's, which has
+// already asked the validator (D-SINK-133, J142).
+function hostOfRead(url) {
+  var text = str(url).trim()
+  return labelAfterScheme(text === "" ? "" : sourceLabelRead(text))
+}
+
+function labelAfterScheme(label) {
   var at = label.indexOf("://")
   return at === -1 ? label : label.substring(at + 3)
 }
@@ -690,7 +725,17 @@ function hostOf(url) {
 // text printed the username and the password in every sink that runs it. The
 // credentials are tokens of the whole text, across its URLs, shaped `a:b@c`
 // (tokenCredential), withheld whole, where a `user:pass@host` with no scheme
-// went out whole.
+// went out whole. [2026-12-20: a `:` drawn by another code point (U+2236,
+// U+FF1A, U+02D0, U+A789, U+0903) is no `:` to this arm, so such a token
+// prints whole, in both mirrors (D-SINK-143, open).] [2026-12-22, J309: fixed
+// since the free-text round (D-SINK-143, 2026-12-21; the lead's calls J271 to
+// J293 under the owner's standing authority of 2026-11-09). It is still no
+// `:` to this arm, and redactUrls reads the text a second time as
+// freeTextFold writes it, where a colon look-alike after an ASCII letter,
+// digit, `.`, `_` or `-` (U+0903 and U+0A83 after a letter or digit only),
+// and before printable ASCII other than `@` or before another colon
+// look-alike, is a `:`: such a token is withheld whole, in both mirrors. One
+// outside that context still prints (D-SINK-150).]
 // What follows is the history of the URL arm, whose host rule is unchanged.
 //
 // F-SINK-11. The scan is ANCHORED ON the slashes of a mark (it was `://`
@@ -919,12 +964,95 @@ function isLetterCode(c) {
 //
 // The slash look-alikes a provider's text draws as `/`: each reads as a
 // slash, and the host a redactor prints is cut at the first of them
-// (runHostParts). The helper's SLASH_ALIKE_CHARS is the mirror. U+30CE,
-// U+4E3F and U+2CC6 are left out: they are common letters.
+// (runHostParts). The helper's SLASH_ALIKE_CHARS is the mirror.
+// [2026-12-20, D-SINK-142 and D-SINK-140 (the lead's call J248): the list is
+// held at gate time to the code points of the Basic Multilingual Plane
+// outside the letter class whose UTS #39 skeleton is exactly `/`, with every
+// code point whose NFKD is `/` (the delimiter look-alike guard, on the dev
+// branch). U+1D23A is left out: this reader reads code units, where a
+// surrogate is FILLER, and free text withholds a host holding it already.
+// The letters drawn as `/` (U+2CC6, U+2CC7, U+30CE, U+4E3F) stay out: a host
+// holding one beside ASCII is refused now, so free text withholds it, and a
+// cut at one would misname a real name, `<U+30D4><U+30A2><U+30CE>.jp` as
+// `<U+30D4><U+30A2>`. A code point drawn as two or three slashes, or as a
+// slash with a mark (U+2AFD, U+2AFB, U+29F6), is not read as one (J247,
+// D-SINK-147, open).] [2026-12-22, J309: fixed since the free-text round
+// (D-SINK-147, 2026-12-21; the lead's calls J271 to J293 under the owner's
+// standing authority of 2026-11-09). This list still leaves them out, and
+// redactUrls reads a text a second time as freeTextFold writes it, where
+// U+2AFD is `//`, U+2AFB `///` and U+29F6 `/`: an address whose `//` is one
+// of the first two, or two U+29F6, is withheld whole, host included, and one
+// U+29F6 is one slash, as `http:/host` prints.]
 var SLASH_ALIKE_CODES = [0x1735, 0x2041, 0x2044, 0x2215, 0x2571, 0x27cb, 0x29f8, 0x2f03, 0x3033, 0x31d3, 0xff0f]
 // Whether a text holds one, natively: one character class built from the
 // list, never global (no lastIndex), so it is asked with test() alone.
 var SLASH_ALIKE_RE = new RegExp("[" + String.fromCharCode.apply(null, SLASH_ALIKE_CODES) + "]")
+
+// D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21,
+// the free-text round; the lead's calls J271 to J293 under the owner's
+// standing authority of 2026-11-09). The readers above count three
+// delimiters, `:`, `@` and `/`, and a provider can write each of them another
+// way: as an escape, or as a character drawn like it. So redactUrls reads a
+// text twice, as written (S) and as freeTextFold writes it (F), and withholds
+// what F's reading adds; nothing of F is printed. The look-alikes, [code,
+// fold], sorted: the label table's entries whose fold holds `/` or `:`, and
+// every code point whose NFKD is exactly `/`, `:` or `@`, less the eleven
+// one-slash look-alikes (SLASH_ALIKE_CODES) -- 31, held to both sources by
+// the node suite. Each folds in its context, read on S as written: a colon
+// look-alike after an ASCII letter, digit, `.`, `_` or `-` (U+0903 and U+0A83
+// after an ASCII letter or digit only) and before printable ASCII other than
+// `@` or another colon look-alike (J274); an at look-alike before an ASCII
+// letter, a digit or `[`; U+30CE and U+4E3F in a run holding an ASCII letter
+// or digit (alikeRun), where the code unit directly before or directly after
+// their group (the U+30CE and U+4E3F that stand together) is printable ASCII
+// (J296, 2026-12-22, the settle of the review; the lead's call under the
+// owner's standing authority of 2026-11-09: a spaceless Japanese line is one
+// run, so `NHK<U+306E><U+30CE><U+30EA><U+30CE><U+30EA>` read as a URL and
+// whole titles were withheld); the other slash look-alikes always. One entry is not
+// its source's fold (J295, 2026-12-22, the settle of the review; the lead's
+// call under the owner's standing authority of 2026-11-09): U+2A74 folds to
+// `:`, where the label table folds it to `::=`, whose `=` ended F's mark
+// before slashes the fold decodes, so `http<U+2A74>%2F%2F...` printed whole.
+// The helper's FREE_TEXT_ALIKES is the mirror. Offsets here are code units:
+// an astral look-alike folds to one unit and records an edit.
+var FREE_TEXT_ALIKES = [[0x02d0, ":"], [0x02f8, ":"], [0x0589, ":"], [0x05c3, ":"], [0x0703, ":"], [0x0704, ":"],
+  [0x0903, ":"], [0x0a83, ":"], [0x16ec, ":"], [0x1803, ":"], [0x1809, ":"], [0x205a, ":"], [0x2236, ":"],
+  [0x29f6, "/"], [0x2a74, ":"], [0x2afb, "///"], [0x2afd, "//"], [0x2cc6, "/"], [0x2cc7, "/"], [0x30ce, "/"],
+  [0x4e3f, "/"], [0xa4fd, ":"], [0xa789, ":"], [0xfe13, ":"], [0xfe30, ":"], [0xfe55, ":"], [0xfe6b, "@"],
+  [0xff1a, ":"], [0xff20, "@"], [0x11dd9, ":"], [0x1d23a, "/"]]
+// The escapes, decoded once (J273), as the helper's _FREE_ESCAPE: `%2F`,
+// `%3A`, `%40`; a numeric entity, decimal or hex, any leading zeros and an
+// optional `;`, not followed by another digit, of `/`, `:` or `@`, of a
+// look-alike above but U+30CE and U+4E3F, or of a one-slash look-alike; the
+// backslash-u spellings of the three; JSON's escaped solidus; and `&sol;`,
+// `&colon;` and `&commat;`. An escape inside an escape, the backslash-x
+// spelling, `%u`, a look-alike in percent-encoded UTF-8, a named entity of a
+// look-alike, and the octal, braced and capital-U backslash spellings (a
+// backslash and three octal digits; the backslash-u spelling with its digits
+// in braces; a backslash, a capital U and four or eight digits) are not read
+// (D-SINK-150; J298, 2026-12-22). FREE_ANY_RE adds the look-alikes,
+// FREE_ALIKE_RE is the look-alikes alone. Each is global and asked by
+// freeTextFoldWalk alone: through replace(), which starts at 0 and leaves
+// lastIndex at 0, or through its exec loop, which sets lastIndex to 0
+// before it starts and which exec leaves at 0 once it finds no more.
+var FREE_ESCAPE_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);/g
+var FREE_ALIKE_RE = /[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
+var FREE_ANY_RE = /%(?:2[Ff]|3[Aa]|40)|&#0*(?:47|58|64|720|760|1417|1475|1795|1796|2307|2691|5868|5941|6147|6153|8257|8260|8282|8725|8758|9585|10187|10742|10744|10868|11003|11005|11462|11463|12035|12339|12755|42237|42889|65043|65072|65109|65131|65295|65306|65312|73177|119354)(?![0-9]);?|&#[xX]0*(?:2[Ff]|3[Aa]|40|2[Dd]0|2[Ff]8|589|5[Cc]3|703|704|903|[Aa]83|16[Ee][Cc]|1735|1803|1809|2041|2044|205[Aa]|2215|2236|2571|27[Cc][Bb]|29[Ff]6|29[Ff]8|2[Aa]74|2[Aa][Ff][Bb]|2[Aa][Ff][Dd]|2[Cc][Cc]6|2[Cc][Cc]7|2[Ff]03|3033|31[Dd]3|[Aa]4[Ff][Dd]|[Aa]789|[Ff][Ee]13|[Ff][Ee]30|[Ff][Ee]55|[Ff][Ee]6[Bb]|[Ff][Ff]0[Ff]|[Ff][Ff]1[Aa]|[Ff][Ff]20|11[Dd][Dd]9|1[Dd]23[Aa])(?![0-9A-Fa-f]);?|\x5cu00(?:2[Ff]|3[Aa]|40)|\x5c\/|&(?:sol|colon|commat);|[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u29f6\u2a74\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f\ua4fd\ua789\ufe13\ufe30\ufe55\ufe6b\uff1a\uff20]|\ud807\uddd9|\ud834\ude3a/g
+// freeTextMayAdd's questions, each a superset of what the fold can make of
+// its delimiter; never global, so test() and search() alike.
+var FREE_COLON_AFTER_RE = /[0-9A-Za-z._-](?:[\u02d0\u02f8\u0589\u05c3\u0703\u0704\u0903\u0a83\u16ec\u1803\u1809\u205a\u2236\u2a74\ua4fd\ua789\ufe13\ufe30\ufe55\uff1a]|\ud807\uddd9)/
+var FREE_AT_BEFORE_RE = /[\ufe6b\uff20][0-9A-Za-z\[]/
+var FREE_SLASH_RE = /[\u1735\u2041\u2044\u2215\u2571\u27cb\u29f8\u2f03\u3033\u31d3\uff0f\u29f6\u2afb\u2afd\u2cc6\u2cc7\u30ce\u4e3f]|\ud834\ude3a/
+var FREE_COLON_ESCAPE_RE = /%3[Aa]|\x5cu003[Aa]|&colon;/
+var FREE_AT_ESCAPE_RE = /%40|\x5cu0040|&commat;/
+var FREE_SLASH_ESCAPE_RE = /%2[Ff]|\x5cu002[Ff]|\x5c\/|&sol;/
+var FREE_NON_ASCII_RE = /[^\x00-\x7f]/
+var FREE_ASCII_LETTER_RE = /[A-Za-z]/
+// The printed host's at reading (D-SINK-139, D-SINK-148; J275), as the
+// helper's _AT_READING: every spelling of `@` a decoder might read, decoded
+// once and with no context, case-insensitive, with the fold's lookaheads
+// after an entity. Wider than the fold: it may only withhold.
+var AT_READING_RE = /%(?:25)*40|&(?:[Aa][Mm][Pp];)*#0*(?:64|65312|65131)(?![0-9]);?|&(?:[Aa][Mm][Pp];)*#[xX]0*(?:40|[Ff][Ff]20|[Ff][Ee]6[Bb])(?![0-9A-Fa-f]);?|\x5c[uU]0*40|\x5c[uU]\{0*40\}|\x5c[xX]40|\x5c100|%[uU]0040|&[Cc][Oo][Mm][Mm][Aa][Tt];|%[Ee][Ff]%[Bb][Cc]%[Aa]0|%[Ee][Ff]%[Bb]9%[Aa][Bb]/g
 
 function isSlashAlikeCode(c) {
   return c >= 0x1735 && SLASH_ALIKE_CODES.indexOf(c) !== -1
@@ -1122,6 +1250,236 @@ function redactionCanChange(text) {
   var s = typeof text === "string" ? text : str(text)
   if (s.indexOf("/") !== -1 || SLASH_ALIKE_RE.test(s)) return true
   return s.indexOf(":") !== -1 && s.indexOf("@") !== -1
+}
+
+// The look-alike's fold, or null: a binary search over FREE_TEXT_ALIKES.
+function freeTextAlikeFold(code) {
+  var lo = 0
+  var hi = FREE_TEXT_ALIKES.length
+  while (lo < hi) {
+    var mid = (lo + hi) >> 1
+    var c = FREE_TEXT_ALIKES[mid][0]
+    if (c === code) return FREE_TEXT_ALIKES[mid][1]
+    if (c < code) lo = mid + 1
+    else hi = mid
+  }
+  return null
+}
+
+// The digits of a numeric entity from `at`, its leading zeros stripped (J294,
+// 2026-12-22, the settle of the free-text round's review; the lead's call
+// under the owner's standing authority of 2026-11-09): parseInt reads any
+// number of them, and the helper's int() refuses a base-10 run past 4,300
+// digits, so both mirrors strip them and read the same digits. What is left
+// is one of the values FREE_ESCAPE_RE lists.
+function freeEntityDigits(p, at) {
+  var k = at
+  while (k < p.length - 1 && p.charCodeAt(k) === 0x30) k++
+  return p.substring(k)
+}
+
+// The one character an escape FREE_ESCAPE_RE matches spells.
+function freeEscapeValue(piece) {
+  var p = piece.toLowerCase()
+  if (p.charAt(p.length - 1) === ";") p = p.substring(0, p.length - 1)
+  if (p.substring(0, 3) === "&#x") return String.fromCodePoint(parseInt(freeEntityDigits(p, 3), 16))
+  if (p.substring(0, 2) === "&#") return String.fromCodePoint(parseInt(freeEntityDigits(p, 2), 10))
+  if (p.charAt(0) === "%") return String.fromCharCode(parseInt(p.substring(1), 16))
+  if (p === "\x5c/") return "/"
+  if (p.substring(0, 2) === "\x5cu") return String.fromCharCode(parseInt(p.substring(2), 16))
+  return p === "&sol" ? "/" : p === "&colon" ? ":" : "@"
+}
+
+// Whether the colon look-alike `code`, written as s[i, j), reads as a
+// colon (J274): the code unit before it an ASCII letter or digit, or `.`,
+// `_` or `-` (not for U+0903 and U+0A83), and the code point after it
+// printable ASCII other than `@`, or another colon look-alike.
+function freeColonContext(s, i, j, code) {
+  var before = i > 0 ? s.charCodeAt(i - 1) : -1
+  if (!isAsciiAlnumCode(before)
+      && !((before === 0x2e || before === 0x5f || before === 0x2d) && code !== 0x0903 && code !== 0x0a83)) return false
+  if (j >= s.length) return false
+  var after = s.codePointAt(j)
+  if (after >= 0x21 && after <= 0x7e) return after !== 0x40
+  var fold = freeTextAlikeFold(after)
+  return fold !== null && fold.charAt(0) === ":"
+}
+
+// { folded, edits }: `text` with its escaped and look-alike `/`, `:` and
+// `@` decoded once and folded, each look-alike in its context read on
+// `text` as written; an entity of a look-alike is read as that code point,
+// folded when its context holds (J273). edits [sa, sb, fa, fb], code units,
+// text[sa, sb) -> folded[fa, fb), only where the lengths differ, so a
+// caller asks `folded !== text`, never `edits`. One pass, by one replace()
+// for a text of at most FREE_FOLD_REPLACE_UNITS code units, and past that by
+// a RegExp exec loop that keeps the changed pieces and joins them once; both
+// give every match to foldStep in order, so they read alike (the lead's call
+// J342, 2026-12-22, as settled). Qt's engine costs a replace() with a
+// function argument time super-linear in the matches, 0.8 to 3.3 s for a
+// text of 65,536 code units where the loop takes about 80 ms; and an exec
+// loop costs it memory it does not collect until a later collection, which
+// then runs slow: 6,000 texts of 254 units, 63 escapes each, fold in about
+// 1.3 s a pass by replace() and in 8 to 81 s a pass by the loop, four passes
+// in one engine, and a loop that did nothing for a match grew the process
+// by about 100 MB a pass. A name, title, description, label or address the
+// shell shows is shorter than the bound; a longer text is a stored id an
+// old release or a hand edit wrote, or a helper's whole stderr on its way
+// to the console. Many such texts pay the loop's memory: 200 stored ids of
+// 5,000 units took 0.9 to 6.1 s a parse and grew the process to 729 MB,
+// where replace() took 0.9 s at 77 MB, while one of 65,536 units took 62 to
+// 80 ms against 1.3 s (J359; no release since 0.14.3 writes a tvg-id past
+// 256 code points). The helper's free_text_fold is the mirror. The tvg-id rule (tvgIdRefused) asks this reading too, so a
+// change here can delete stored channel ids on load (D-SINK-151): a change
+// that moves the shared withheld-ids fixture's superset counts (dev branch)
+// waits for the owner's word.
+var FREE_FOLD_REPLACE_UNITS = 4096
+function freeTextFold(text) {
+  return freeTextFoldWalk(text, null)
+}
+
+// True where freeTextFold walks `text` with one replace(), false where it
+// walks it with the exec loop: by its length in code units, at most
+// FREE_FOLD_REPLACE_UNITS (the lead's call J359). Its answers cannot show in
+// the fold's, so the tests ask this at the bound.
+function freeTextFoldByReplace(text) {
+  return str(text).length <= FREE_FOLD_REPLACE_UNITS
+}
+
+// freeTextFold by the walk `byReplace` names, true for replace() and false
+// for the exec loop, whatever the text's length; null picks by the length,
+// as freeTextFold does. The tests hold the two walks to each other.
+function freeTextFoldWalk(text, byReplace) {
+  var s = str(text)
+  var plain = !FREE_NON_ASCII_RE.test(s)
+  var escapes = s.indexOf("%") !== -1 || s.indexOf("&") !== -1 || s.indexOf("\x5c") !== -1
+  if (plain && !escapes) return { folded: s, edits: [] }
+  var edits = []
+  var delta = 0
+  var done = -1
+  var held = false
+  var groupEnd = -1
+  var beside = false
+  // The match `piece` at `at` as the fold writes it, its edit recorded, or
+  // null where it stays as written (a look-alike out of its context).
+  function foldStep(piece, at) {
+    var j = at + piece.length
+    var spelled = piece.charCodeAt(0) < 0x80
+    var value = spelled ? freeEscapeValue(piece) : piece
+    var code = value.codePointAt(0)
+    var rule = freeTextAlikeFold(code)
+    var out = value
+    if (rule !== null) {
+      var ok = true
+      if (rule.charAt(0) === ":") {
+        ok = freeColonContext(s, at, j, code)
+      } else if (rule === "@") {
+        var after = j < s.length ? s.charCodeAt(j) : -1
+        ok = after === 0x5b || isAsciiAlnumCode(after)
+      } else if (code === 0x30ce || code === 0x4e3f) {
+        if (at >= done) {
+          var run = alikeRun(s, at)
+          done = run[0]
+          held = run[1]
+        }
+        if (at >= groupEnd) {
+          groupEnd = j
+          while (groupEnd < s.length && (s.charCodeAt(groupEnd) === 0x30ce || s.charCodeAt(groupEnd) === 0x4e3f)) groupEnd++
+          var before = at > 0 ? s.charCodeAt(at - 1) : -1
+          var next = groupEnd < s.length ? s.charCodeAt(groupEnd) : -1
+          beside = (before >= 0x21 && before <= 0x7e) || (next >= 0x21 && next <= 0x7e)
+        }
+        ok = held && beside
+      }
+      if (ok) out = rule
+      else if (!spelled) return null
+    }
+    if (out.length !== piece.length) edits.push([at, j, at + delta, at + delta + out.length])
+    delta += out.length - piece.length
+    return out
+  }
+  var re = plain ? FREE_ESCAPE_RE : escapes ? FREE_ANY_RE : FREE_ALIKE_RE
+  if (byReplace === true || (byReplace === null && freeTextFoldByReplace(s))) {
+    var folded = s.replace(re, function (piece, at) {
+      var written = foldStep(piece, at)
+      return written === null ? piece : written
+    })
+    return { folded: folded, edits: edits }
+  }
+  var pieces = []
+  var last = 0
+  var m
+  re.lastIndex = 0
+  while ((m = re.exec(s)) !== null) {
+    var out = foldStep(m[0], m.index)
+    if (out !== null && out !== m[0]) {
+      pieces.push(s.substring(last, m.index), out)
+      last = m.index + m[0].length
+    }
+  }
+  if (last === 0) return { folded: s, edits: edits }
+  pieces.push(s.substring(last))
+  return { folded: pieces.join(""), edits: edits }
+}
+
+// The last edit whose fa is at or before `j`, or -1.
+function foldEditAt(edits, j) {
+  var lo = 0
+  var hi = edits.length
+  while (lo < hi) {
+    var mid = (lo + hi) >> 1
+    if (edits[mid][2] <= j) lo = mid + 1
+    else hi = mid
+  }
+  return lo - 1
+}
+
+// Where the fold's position `j` starts in the text as written: a start
+// inside a replacement maps to its source's start.
+function foldMapStart(edits, j) {
+  var k = foldEditAt(edits, j)
+  if (k < 0) return j
+  var e = edits[k]
+  return j < e[3] ? e[0] : e[1] + (j - e[3])
+}
+
+// Where the fold's end position `j` ends in the text as written: an end
+// inside a replacement maps to its source's end.
+function foldMapEnd(edits, j) {
+  if (j <= 0) return 0
+  var k = foldEditAt(edits, j - 1)
+  if (k >= 0 && j - 1 < edits[k][3]) return edits[k][1]
+  return foldMapStart(edits, j - 1) + 1
+}
+
+// False only where freeTextFold's reading can add nothing to the text's
+// own: a credential needs a colon reading and an at reading; a URL needs a
+// colon reading -- any code unit outside ASCII, since the mark reader takes
+// any STAND_IN for a mark's colon -- a slash reading and an ASCII letter. A
+// numeric entity may spell any of the three (J276), so `&#` answers true. A
+// superset, held by generation in the node suite. The helper's
+// free_text_may_add is the mirror.
+function freeTextMayAdd(text) {
+  var s = str(text)
+  var plain = !FREE_NON_ASCII_RE.test(s)
+  var escapes = s.indexOf("%") !== -1 || s.indexOf("&") !== -1 || s.indexOf("\x5c") !== -1
+  if (plain && !escapes) return false
+  if (escapes && s.indexOf("&#") !== -1) return true
+  var colon = s.indexOf(":") !== -1 || (!plain && s.search(FREE_COLON_AFTER_RE) >= 0)
+    || (escapes && s.search(FREE_COLON_ESCAPE_RE) >= 0)
+  if (colon && (s.indexOf("@") !== -1 || (!plain && s.search(FREE_AT_BEFORE_RE) >= 0)
+                || (escapes && s.search(FREE_AT_ESCAPE_RE) >= 0))) return true
+  if (!(colon || !plain) || s.search(FREE_ASCII_LETTER_RE) < 0) return false
+  return s.indexOf("/") !== -1 || (!plain && s.search(FREE_SLASH_RE) >= 0)
+    || (escapes && s.search(FREE_SLASH_ESCAPE_RE) >= 0)
+}
+
+// Whether redactUrls can rewrite `text`: a superset, so a caller may skip
+// the call on false (sinkText). redactionCanChange is exact for the text's
+// own reading and stays as it is; the helper's redaction_may_change is the
+// mirror.
+function redactionMayChange(text) {
+  var s = typeof text === "string" ? text : str(text)
+  return redactionCanChange(s) || freeTextMayAdd(s)
 }
 
 // The index of the URL in `urls` whose span [start, runEnd) holds `pos`, or
@@ -1418,15 +1776,37 @@ function credentialSpans(text, urls) {
 // D-SINK-96 over a text read as free text, with no URL in it: every
 // credential token printed as HOST_WITHHELD and its trailing punctuation.
 // redactUrls reads the same tokens across its URLs; the helper's
-// redact_tokens is the mirror.
+// redact_tokens is the mirror. D-SINK-137 (2026-12-21; J282): and every
+// credential token of its fold (freeTextFold), mapped back, so an encoded or
+// look-alike `:` or `@` does not print the token whole; the spans of the two
+// readings are joined where they overlap.
 function redactTokens(text) {
   var s = str(text)
-  var held = credentialSpans(s, [])
+  var may = freeTextMayAdd(s)
+  if (!(s.indexOf(":") !== -1 && s.indexOf("@") !== -1) && !may) return s
+  var held = []
+  var spans = credentialSpans(s, [])
+  var h
+  for (h = 0; h < spans.length; h++) held.push([spans[h].start, spans[h].end])
+  if (may) {
+    var fold = freeTextFold(s)
+    if (fold.folded !== s) {
+      spans = credentialSpans(fold.folded, [])
+      for (h = 0; h < spans.length; h++) {
+        held.push([foldMapStart(fold.edits, spans[h].start), foldMapEnd(fold.edits, spans[h].end)])
+      }
+      held.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] })
+    }
+  }
   var out = ""
   var copied = 0
-  for (var h = 0; h < held.length; h++) {
-    out += s.substring(copied, held[h].start) + HOST_WITHHELD
-    copied = held[h].end
+  for (h = 0; h < held.length; h++) {
+    if (held[h][0] < copied) {
+      if (held[h][1] > copied) copied = held[h][1]
+      continue
+    }
+    out += s.substring(copied, held[h][0]) + HOST_WITHHELD
+    copied = held[h][1]
   }
   return out + s.substring(copied)
 }
@@ -1448,6 +1828,30 @@ function urlAlreadyWithheld(s, u) {
 // that ended the run.
 function urlShownEnd(s, u) {
   return urlAlreadyWithheld(s, u) ? u.markEnd + HOST_WITHHELD.length : u.runEnd
+}
+
+// The run with every at-sign spelling AT_READING_RE reads, and U+FE6B and
+// U+FF20, as `@`.
+function atReading(run) {
+  var s = str(run)
+  if (s.indexOf("%") !== -1 || s.indexOf("&") !== -1 || s.indexOf("\x5c") !== -1) s = s.replace(AT_READING_RE, "@")
+  if (FREE_NON_ASCII_RE.test(s)) s = s.replace(/[\ufe6b\uff20]/g, "@")
+  return s
+}
+
+// runHostParts(body, true), asked of the run as written and of its at
+// reading (atReading): the host prints only when both print the same host,
+// and the at reading's host is never printed. So a user name a slash
+// look-alike or a `/` ends, before an encoded or look-alike `@`, is not
+// printed as the host (D-SINK-139, D-SINK-148). The helper's
+// printing_host_parts is the mirror.
+function printingHostParts(body) {
+  var parts = runHostParts(body, true)
+  var other = atReading(body)
+  if (other === body) return parts
+  var alt = runHostParts(other, true)
+  if (parts.withheld || alt.withheld || parts.host !== alt.host) return { host: parts.host, withheld: true }
+  return parts
 }
 
 // What redactUrls prints for one URL no credential holds: the host,
@@ -1511,13 +1915,109 @@ function urlShown(s, u) {
   // tab INSIDE a password splits the run, so `http://myuser:pa ss@cdn.test/x`
   // prints `myuser ss@cdn.test/x` -- the fixture pins that output for
   // each delimiter and the host for every other whitespace code point.
-  var parts = runHostParts(s.substring(u.markEnd, runEnd), true)
+  var parts = printingHostParts(s.substring(u.markEnd, runEnd))
   var host = parts.withheld ? HOST_WITHHELD : parts.host
   return (host !== "" ? host : "[url]") + s.substring(runEnd, u.runEnd)
 }
 
+// D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and D-SINK-148 (2026-12-21,
+// the free-text round; the lead's calls J271 to J293 under the owner's
+// standing authority of 2026-11-09): the text is read twice, as written and
+// as freeTextFold writes it, and what the second reading finds that the
+// first does not is withheld, mapped back to the text as written
+// (redactTwo). An address whose `//` is written in an escape the fold
+// decodes, or as one code point drawn as two or three slashes, is withheld
+// whole, host included, where the plain spelling shows its host, and one
+// written with two of the eleven one-slash look-alikes the mark reader
+// reads, or with a colon look-alike written as itself before plain slashes,
+// prints its host as the plain spelling does (J306, 2026-12-22, scoped by
+// J317 and J318). Nothing of the fold is printed. A text freeTextMayAdd refuses is read once
+// (redactOne). The helper's redact_urls is the mirror.
 function redactUrls(text) {
   var s = str(text)
+  if (!freeTextMayAdd(s)) return redactOne(s)
+  var fold = freeTextFold(s)
+  return fold.folded === s ? redactOne(s) : redactTwo(s, fold.folded, fold.edits)
+}
+
+// The index of the last entry of `items` whose `key` is at or before `x`,
+// or -1 (items sorted by it).
+function atOrBefore(items, key, x) {
+  var lo = 0
+  var hi = items.length
+  while (lo < hi) {
+    var mid = (lo + hi) >> 1
+    if (items[mid][key] <= x) lo = mid + 1
+    else hi = mid
+  }
+  return lo - 1
+}
+
+// redactUrls over `s`, whose fold `f` differs from it: S's answer, with
+// HOST_WITHHELD over what F's reading adds to S's, mapped back to S. An
+// extra is F's credential span that no S credential span holds, and F's URL
+// whose start is no S URL's and which starts in no F credential's token, to
+// its run's end less its punctuation (or past an already-printed
+// HOST_WITHHELD, D-EPG-18). An extra that holds part of an S URL takes the
+// whole URL in, and overlapping spans are merged. The helper's _redact_two
+// is the mirror; it prints an F URL's named scheme before HOST_WITHHELD.
+function redactTwo(s, f, edits) {
+  if (!redactionCanChange(s) && !redactionCanChange(f)) return s
+  var urlsS = urlList(s, SLASH_ALIKE_RE.test(s))
+  var spansS = credentialSpans(s, urlsS)
+  var urlsF = urlList(f, SLASH_ALIKE_RE.test(f))
+  var spansF = credentialSpans(f, urlsF)
+  var extras = []
+  var i, k
+  for (i = 0; i < spansF.length; i++) {
+    var lo = foldMapStart(edits, spansF[i].start)
+    var hi = foldMapEnd(edits, spansF[i].end)
+    k = atOrBefore(spansS, "start", lo)
+    if (!(k >= 0 && hi <= spansS[k].end)) extras.push({ start: lo, end: hi })
+  }
+  for (i = 0; i < urlsF.length; i++) {
+    var u = urlsF[i]
+    var at = foldMapStart(edits, u.start)
+    k = atOrBefore(urlsS, "start", at)
+    if (k >= 0 && urlsS[k].start === at) continue
+    k = atOrBefore(spansF, "start", u.start)
+    if (k >= 0 && u.start < spansF[k].tokenEnd) continue
+    var endF = urlAlreadyWithheld(f, u) ? urlShownEnd(f, u)
+      : u.runEnd - trailingPunctuationLength(f.substring(u.markEnd, u.runEnd))
+    extras.push({ start: at, end: foldMapEnd(edits, endF) })
+  }
+  if (extras.length === 0) return redactionCanChange(s) ? redactSpans(s, urlsS, spansS) : s
+  var shown = []
+  for (i = 0; i < urlsS.length; i++) shown.push({ start: urlsS[i].start, end: urlShownEnd(s, urlsS[i]) })
+  for (i = 0; i < extras.length; i++) {
+    var e = extras[i]
+    var first = atOrBefore(shown, "end", e.start) + 1
+    var past = atOrBefore(shown, "start", e.end - 1) + 1
+    if (first < past && (shown[first].start < e.start || shown[past - 1].end > e.end)) {
+      e.start = Math.min(e.start, shown[first].start)
+      e.end = Math.max(e.end, shown[past - 1].end)
+    }
+  }
+  var held = []
+  for (i = 0; i < spansS.length; i++) held.push([spansS[i].start, spansS[i].end, spansS[i].tokenEnd])
+  for (i = 0; i < extras.length; i++) held.push([extras[i].start, extras[i].end, extras[i].end])
+  held.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] })
+  var merged = []
+  for (i = 0; i < held.length; i++) {
+    var last = merged.length > 0 ? merged[merged.length - 1] : null
+    if (last !== null && held[i][0] < last.end) {
+      last.end = Math.max(last.end, held[i][1])
+      last.tokenEnd = Math.max(last.tokenEnd, held[i][2])
+    } else {
+      merged.push({ start: held[i][0], end: held[i][1], tokenEnd: held[i][2] })
+    }
+  }
+  return redactSpans(s, urlsS, merged)
+}
+
+// redactUrls over one reading, the text as written: every URL as urlShown
+// prints it and every credential token as HOST_WITHHELD.
+function redactOne(s) {
   // Exact: with no SLASH there is no mark, and with no `:` or no `@` no
   // token, so nothing below could change the text.
   if (!redactionCanChange(s)) return s
@@ -1526,7 +2026,18 @@ function redactUrls(text) {
   // them (D-SINK-96, tokenCredential), each withheld from its span's start
   // to its token's end, a URL inside it with it.
   var urls = urlList(s, SLASH_ALIKE_RE.test(s))
-  var held = credentialSpans(s, urls)
+  return redactSpans(s, urls, credentialSpans(s, urls))
+}
+
+// S's answer from S's reading: every URL of `urls` as urlShown prints it,
+// and each span ({ start, end, tokenEnd }, sorted) as HOST_WITHHELD, a URL
+// that starts before its token's end with it. redactOne and redactTwo both
+// finish here, so a text the fold adds nothing to is read once more by
+// neither (J297, 2026-12-22, the settle of the free-text round's review; the
+// lead's call under the owner's standing authority of 2026-11-09: redactTwo's
+// answer for it read S a third time, through redactOne, after its own two
+// readings).
+function redactSpans(s, urls, held) {
   var out = ""
   var copied = 0                       // everything before this is already in `out`
   var ui = 0
@@ -1576,19 +2087,23 @@ function scrubUrls(text) {
 // not both a `:` and an `@` -- and the node suite asserts the two agree over
 // every input it is given. It was `indexOf("://")` until D-SINK-95 and
 // D-SINK-96, which skipped every URL whose mark an odd character breaks and
-// every scheme-less `user:pass@host`.
+// every scheme-less `user:pass@host`. Since D-SINK-137 it asks
+// redactionMayChange, a superset that also takes a text whose fold
+// (freeTextFold) redactUrls reads: `user%3Apass%40host` went out whole
+// through the old exit.
 //
 // WHY AT THE SINK and not at one caller. The strings these sinks compose come
 // from an XMLTV programme title and an M3U channel name, both written by the
 // provider. Until M4-01 the matcher matched 0 of 1,453 channels on the
 // owner's install, so the row's now/next title was empty on every row and the
-// gap was theoretical; M4-01 made it 227 channels of provider-written titles.
-// Redacting in the composers (rowDetail, rowAccessibleName, formatEpgLine)
-// AND at the epgFields boundary that feeds them means a caller that hands a
-// raw title in is still safe, which a fix at one caller does not give.
+// gap was theoretical; M4-01 made it 227 channels of provider-written titles
+// (both counted on 2026-10-03, when this was written). Redacting in the
+// composers (rowDetail, rowAccessibleName, formatEpgLine) AND at the
+// epgFields boundary that feeds them means a caller that hands a raw title in
+// is still safe, which a fix at one caller does not give.
 function sinkText(value) {
   var s = str(value)
-  return redactionCanChange(s) ? redactUrls(s) : s
+  return redactionMayChange(s) ? redactUrls(s) : s
 }
 
 // D-SINK-110 (2026-11-16): what shownText puts where a control stood that it
@@ -1605,7 +2120,9 @@ function isControlCode(c) {
 }
 
 // D-SINK-110: provider text as the notification body prints it -- redacted
-// as the guide row redacts it (sinkText) and with no control character
+// as the guide row redacts it (sinkText), or more where the text with its
+// controls deleted, or as written, reads as a login or an address the
+// stand-in text does not (D-SINK-156), and with no control character
 // left. The helper's shown_text is the mirror (the player's title and its
 // stderr); the shared shown-text fixture (dev branch) holds both.
 //
@@ -1624,14 +2141,37 @@ function isControlCode(c) {
 //   and never counts and which ends no run: a control inside a port leaves
 //   it non-numeric, as the row reads it;
 // and every control left in the redacted text is deleted. A text with no
-// control is sinkText's answer itself. Idempotent; linear.
+// control is sinkText's answer itself. What it adds to the stand-in reading
+// (D-SINK-156, shownUnion): it reads, besides its own text, the text as
+// written and the text with its controls deleted, each with its fold, and
+// withholds what they withhold, mapped back, less an extra that only
+// repeats what a URL of the stand-in text already does not print. A control
+// that splits a spelling or a slash letter's run, or whose deletion makes
+// one, is read so, and so is one that moves where the text with its
+// controls deleted starts a URL; and so is a control right after a URL's
+// mark, where the guide withholds a host that starts with it (D-SINK-160),
+// that URL printed as the guide prints it, its sentence punctuation
+// included; and a control that ends the text, which the text as written
+// still holds (D-SINK-161). On the round's corpora (numeric entities split
+// or ended by a control, a control at every place of a spelled delimiter or
+// of a URL whose slashes are spelled twenty ways, a control in a URL's
+// scheme, inside its mark or right after it, a control ending the text, and
+// a control inside an escape in front of a scheme or inside a scheme whose
+// colon is spelled as an escape), it prints nothing the guide, its own
+// printed text or the text with its controls deleted withholds, as the
+// helper does. Idempotent wherever sinkText is a fixed point of its own
+// output, which it is not on every text (D-SINK-159); linear.
 function shownText(value) {
   var s = str(value)
   // The controls that end the text are deleted, as the old reading deleted
   // every control: nothing follows them for an address to run on to, and
   // read as SHOWN_STAND_IN one would hold an address's sentence punctuation
   // inside its run (`... http://h.test/x.<LF>` printed `h.test` and lost
-  // the `.`).
+  // the `.`). The union still reads the text as written, with them
+  // (D-SINK-161): the guide reads a host that holds one, and withholds it,
+  // so a text that ends in a control is never sinkText's answer alone,
+  // whether or not a control is left before them.
+  var written = s
   var cut = s.length
   while (cut > 0 && isControlCode(s.charCodeAt(cut - 1))) cut--
   if (cut < s.length) s = s.substring(0, cut)
@@ -1639,7 +2179,7 @@ function shownText(value) {
   for (var i = 0; i < s.length; i++) {
     if (isControlCode(s.charCodeAt(i))) holes.push(i)
   }
-  if (holes.length === 0) return sinkText(s)
+  if (holes.length === 0 && cut === written.length) return sinkText(s)
   var bare = s.replace(CONTROL_RE, "")
   // The kept character j of `bare` stands at j + (the controls before it) in
   // `s`; shift[h] is how many kept characters precede control h.
@@ -1665,15 +2205,225 @@ function shownText(value) {
   var out = ""
   var copied = 0
   var si = 0
+  // sToT[i]: how many code units of the stand-in text come from s[0, i);
+  // past s, in the trailing controls of the text as written, the stand-in
+  // text's end (D-SINK-161).
+  var sToT = new Array(written.length + 1)
+  var gone = 0
+  var from = 0
   for (var k = 0; k < holes.length; k++) {
     var at = holes[k]
     while (si < spans.length && spans[si][1] <= at) si++
     out += s.substring(copied, at)
+    for (var q = from; q <= at; q++) sToT[q] = q - gone
     if (!(si < spans.length && spans[si][0] <= at)) out += SHOWN_STAND_IN
+    else gone++
+    from = at + 1
     copied = at + 1
   }
+  for (var r = from; r <= s.length; r++) sToT[r] = r - gone
   out += s.substring(copied)
-  return sinkText(out).replace(CONTROL_RE, "")
+  for (var w = s.length + 1; w <= written.length; w++) sToT[w] = out.length
+  var bToT = new Array(bare.length + 1)
+  for (var j = 0; j < bare.length; j++) bToT[j] = sToT[place(j)]
+  bToT[bare.length] = out.length
+  return shownUnion(out, written, sToT, bare, bToT).replace(CONTROL_RE, "")
+}
+
+// D-SINK-156: redactUrls' readings of `x`, for shownUnion: as written and,
+// where the fold adds one, as freeTextFold writes it, each with the fold's
+// edits (null for the reading as written). A reading redactionCanChange
+// refuses holds nothing to withhold and is left out. The helper's
+// _readings_of.
+function shownReadings(x) {
+  var out = []
+  if (redactionCanChange(x)) {
+    var urls = urlList(x, SLASH_ALIKE_RE.test(x))
+    out.push({ text: x, urls: urls, spans: credentialSpans(x, urls), edits: null })
+  }
+  if (freeTextMayAdd(x)) {
+    var fold = freeTextFold(x)
+    if (fold.folded !== x && redactionCanChange(fold.folded)) {
+      var urlsF = urlList(fold.folded, SLASH_ALIKE_RE.test(fold.folded))
+      out.push({ text: fold.folded, urls: urlsF, spans: credentialSpans(fold.folded, urlsF), edits: fold.edits })
+    }
+  }
+  return out
+}
+
+// D-SINK-156 (J452): where the reading as written of shownReadings'
+// `readings` starts a URL, as a table of true: a URL of the fold reading is
+// the same as a stand-in URL only if it starts at one of them, as redactTwo
+// takes an F URL for an S URL only at an S URL's start.
+function shownStarts(readings) {
+  var out = {}
+  if (readings.length > 0 && readings[0].edits === null) {
+    for (var i = 0; i < readings[0].urls.length; i++) out[readings[0].urls[i].start] = true
+  }
+  return out
+}
+
+// D-SINK-156: position `j` of reading `r` as a position of the stand-in
+// text: through the fold's map first (foldMapEnd for an end), then through
+// `table` (sToT for the text as written, bToT for the text with its
+// controls deleted, null for the stand-in text itself). An end of `bare`
+// maps past the stand-in character of the last kept character before it,
+// so a span that ends at a deleted control does not take the next kept
+// character in.
+function shownMap(r, j, end, table, bare) {
+  var x = r.edits === null ? j : (end ? foldMapEnd(r.edits, j) : foldMapStart(r.edits, j))
+  if (table === null) return x
+  if (end && bare) return x > 0 ? table[x - 1] + 1 : 0
+  return table[x]
+}
+
+// D-SINK-156: sinkText(t)'s answer with HOST_WITHHELD also over what the
+// readings of s (the text as written, its trailing controls included, the
+// guide row's) and of bare (every control deleted, what the sink prints)
+// add to t's own, mapped to t, and nothing of them printed. An extra is
+// dropped where it adds nothing: a URL that starts where a t URL starts,
+// or, in a reading of s or bare (each with its fold), whose mark ends where
+// a t URL's mark ends; a URL of s's fold or bare's is taken for a t URL
+// only where that text's own reading as written starts a URL where it does
+// (J452). Wherever a matching t URL was found, t's own fold reading
+// included, the URL is kept all the same when its own printed form
+// withholds the host and that t URL's does not (D-SINK-160), and printed as
+// the guide prints that URL with its host withheld, the t URL's sentence
+// punctuation after it (J451). Also dropped: an extra inside its reading's
+// own credential token, and one wholly inside a t URL's run past what that
+// URL prints and before its sentence punctuation. An extra that holds part
+// of a t URL takes that URL in, to the end of what it prints, or, for one
+// J433 keeps or one of the text as written, only to where its sentence
+// punctuation starts (J451). The helper's _shown_union, whose docstring
+// states the rule.
+function shownUnion(t, s, sToT, bare, bToT) {
+  var urlsT = urlList(t, SLASH_ALIKE_RE.test(t))
+  var spansT = credentialSpans(t, urlsT)
+  var others = []
+  var i, k, n
+  var own = shownReadings(t)
+  for (i = 0; i < own.length; i++) {
+    if (own[i].edits !== null) others.push({ r: own[i], table: null, bare: false, byMark: false, keeps: false, starts: null })
+  }
+  var rs = shownReadings(s)
+  var sStarts = shownStarts(rs)
+  for (i = 0; i < rs.length; i++) {
+    others.push({ r: rs[i], table: sToT, bare: false, byMark: true, keeps: rs[i].edits === null,
+                  starts: rs[i].edits === null ? null : sStarts })
+  }
+  var rb = shownReadings(bare)
+  var bStarts = shownStarts(rb)
+  for (i = 0; i < rb.length; i++) {
+    others.push({ r: rb[i], table: bToT, bare: true, byMark: true, keeps: false, starts: rb[i].edits === null ? null : bStarts })
+  }
+  var starts = {}
+  var marks = {}
+  for (i = 0; i < urlsT.length; i++) { starts[urlsT[i].start] = i; marks[urlsT[i].markEnd] = i }
+  // Each extra keeps, beside its span, `keeps` when it leaves a t URL's
+  // sentence punctuation printed, and `same`, the index of the t URL J433's
+  // exception keeps it for, or -1 (J451).
+  var extras = []
+  for (n = 0; n < others.length; n++) {
+    var o = others[n]
+    var r = o.r
+    for (i = 0; i < r.spans.length; i++) {
+      var lo = shownMap(r, r.spans[i].start, false, o.table, o.bare)
+      var hi = shownMap(r, r.spans[i].end, true, o.table, o.bare)
+      k = atOrBefore(spansT, "start", lo)
+      if (!(k >= 0 && hi <= spansT[k].end)) extras.push({ start: lo, end: hi, keeps: o.keeps, same: -1 })
+    }
+    for (i = 0; i < r.urls.length; i++) {
+      var u = r.urls[i]
+      var at = shownMap(r, u.start, false, o.table, o.bare)
+      var same = undefined
+      if (o.starts === null || o.starts[foldMapStart(r.edits, u.start)] === true) {
+        same = starts[at]
+        if (same === undefined && o.byMark) same = marks[shownMap(r, u.markEnd, true, o.table, o.bare)]
+      }
+      if (same !== undefined && !(urlShown(r.text, u).indexOf(HOST_WITHHELD) !== -1
+                                  && urlShown(t, urlsT[same]).indexOf(HOST_WITHHELD) === -1)) continue
+      k = atOrBefore(r.spans, "start", u.start)
+      if (k >= 0 && u.start < r.spans[k].tokenEnd) continue
+      var endX = urlAlreadyWithheld(r.text, u) ? urlShownEnd(r.text, u)
+        : u.runEnd - trailingPunctuationLength(r.text.substring(u.markEnd, u.runEnd))
+      extras.push({ start: at, end: shownMap(r, endX, true, o.table, o.bare),
+                    keeps: o.keeps || same !== undefined, same: same === undefined ? -1 : same })
+    }
+  }
+  // An extra wholly inside a t URL's run past its authority, and before its
+  // sentence punctuation, is not printed by that URL.
+  var hidden = []
+  for (i = 0; i < urlsT.length; i++) {
+    if (urlAlreadyWithheld(t, urlsT[i])) {
+      hidden.push([urlsT[i].markEnd, urlsT[i].markEnd + HOST_WITHHELD.length])
+      continue
+    }
+    var run = t.substring(urlsT[i].markEnd, urlsT[i].runEnd)
+    var keep = run.length - trailingPunctuationLength(run)
+    var parts = printingHostParts(run.substring(0, keep))
+    var cut = parts.withheld || parts.host === "" ? 0 : run.length
+    for (var c = 0; c < cut; c++) {
+      var ch = run.charCodeAt(c)
+      if (ch === 47 || ch === 63 || ch === 35) { cut = c; break }
+    }
+    hidden.push([urlsT[i].markEnd + cut, urlsT[i].markEnd + keep])
+  }
+  // The hidden regions come one a t URL, in order, each inside its own URL's
+  // run, so they are disjoint and sorted: an extra lies inside one exactly
+  // when it lies inside the last that starts at or before its start, which
+  // one binary search finds (a scan of every region for every extra was
+  // quadratic in a text of many URLs and many controls).
+  var kept = []
+  for (i = 0; i < extras.length; i++) {
+    var lo2 = 0
+    var hi2 = hidden.length
+    while (lo2 < hi2) {
+      var mid = (lo2 + hi2) >> 1
+      if (hidden[mid][0] <= extras[i].start) lo2 = mid + 1
+      else hi2 = mid
+    }
+    var inside = lo2 > 0 && extras[i].end <= hidden[lo2 - 1][1]
+    if (!inside && extras[i].start < extras[i].end) kept.push(extras[i])
+  }
+  extras = kept
+  if (extras.length === 0) return redactionCanChange(t) ? redactSpans(t, urlsT, spansT) : t
+  var shown = []
+  for (i = 0; i < urlsT.length; i++) {
+    var shownEnd = urlShownEnd(t, urlsT[i])
+    // Where its sentence punctuation starts (J451): an extra that keeps it
+    // takes the URL in only that far, and the punctuation prints after it,
+    // as the guide prints it after a host it withholds.
+    var keptEnd = urlAlreadyWithheld(t, urlsT[i]) ? shownEnd
+      : urlsT[i].runEnd - trailingPunctuationLength(t.substring(urlsT[i].markEnd, urlsT[i].runEnd))
+    shown.push({ start: urlsT[i].start, end: shownEnd, kept: keptEnd })
+  }
+  for (i = 0; i < extras.length; i++) {
+    var e = extras[i]
+    var first = atOrBefore(shown, "end", e.start) + 1
+    var past = atOrBefore(shown, "start", e.end - 1) + 1
+    if (first < past) {
+      var right = e.keeps ? shown[past - 1].kept : shown[past - 1].end
+      if (shown[first].start < e.start || right > e.end) {
+        e.start = Math.min(e.start, shown[first].start)
+        e.end = Math.max(e.end, right)
+      }
+    }
+  }
+  var held = []
+  for (i = 0; i < spansT.length; i++) held.push([spansT[i].start, spansT[i].end, spansT[i].tokenEnd])
+  for (i = 0; i < extras.length; i++) held.push([extras[i].start, extras[i].end, extras[i].end])
+  held.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] })
+  var merged = []
+  for (i = 0; i < held.length; i++) {
+    var last = merged.length > 0 ? merged[merged.length - 1] : null
+    if (last !== null && held[i][0] < last.end) {
+      last.end = Math.max(last.end, held[i][1])
+      last.tokenEnd = Math.max(last.tokenEnd, held[i][2])
+    } else {
+      merged.push({ start: held[i][0], end: held[i][1], tokenEnd: held[i][2] })
+    }
+  }
+  return redactSpans(t, urlsT, merged)
 }
 export {
   BUILD_STAMP_PRIVACY, CONFIG_SHIELD_UNKNOWN, CONFIG_SHIELD_PRIVATE,
@@ -1685,15 +2435,25 @@ export {
   NOTIFY_POST_TIMEOUT_MS, notifyReplaceId, notifyReplyId, notifySlot,
   withNotifySlot, notifyPost, notifyAnswered, PLAYER_CARD_KINDS,
   PLAYER_CARD_WAIT_MS, PLAYER_CARD_POLL_MS, playerCardHeld, playerCardHold,
-  playerCardStep, sourceLabel, hostOf, SPACE_RE, isSpaceAt, URL_SPACE_CODES,
-  isUrlSpaceAt, urlSpaceIndex, stripSpace, URL_DELIMITER_CODES,
-  isUrlDelimiterAt, urlDelimiterIndex, trailingPunctuationLength,
-  isSchemeRestCode, isLetterCode, SLASH_ALIKE_CODES, SLASH_ALIKE_RE,
-  isSlashAlikeCode, slashAlikeCut, isUrlSlashCode, isCrossableCode,
-  isUrlFillerCode, isMarkStandInCode, nextUrlSlash, wideCount, urlSchemeStart,
-  urlFrom, urlAt, urlList, redactionCanChange, lastUrlBefore, urlHolding,
-  eligibleColon, SPACELESS_RANGES, isSpacelessCode, countedEnds,
-  tokenCredential, NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential,
-  credentialSpans, redactTokens, urlAlreadyWithheld, urlShownEnd, urlShown,
-  redactUrls, scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText
+  playerCardStep, sourceLabel, sourceLabelRead, hostOf, hostOfRead,
+  labelAfterScheme, SPACE_RE, isSpaceAt, URL_SPACE_CODES, isUrlSpaceAt,
+  urlSpaceIndex, stripSpace, URL_DELIMITER_CODES, isUrlDelimiterAt,
+  urlDelimiterIndex, trailingPunctuationLength, isSchemeRestCode,
+  isLetterCode, SLASH_ALIKE_CODES, SLASH_ALIKE_RE, FREE_TEXT_ALIKES,
+  FREE_ESCAPE_RE, FREE_ALIKE_RE, FREE_ANY_RE, FREE_COLON_AFTER_RE,
+  FREE_AT_BEFORE_RE, FREE_SLASH_RE, FREE_COLON_ESCAPE_RE, FREE_AT_ESCAPE_RE,
+  FREE_SLASH_ESCAPE_RE, FREE_NON_ASCII_RE, FREE_ASCII_LETTER_RE,
+  AT_READING_RE, isSlashAlikeCode, slashAlikeCut, isUrlSlashCode,
+  isCrossableCode, isUrlFillerCode, isMarkStandInCode, nextUrlSlash,
+  wideCount, urlSchemeStart, urlFrom, urlAt, urlList, redactionCanChange,
+  freeTextAlikeFold, freeEntityDigits, freeEscapeValue, freeColonContext,
+  FREE_FOLD_REPLACE_UNITS, freeTextFold, freeTextFoldByReplace,
+  freeTextFoldWalk, foldEditAt, foldMapStart, foldMapEnd, freeTextMayAdd,
+  redactionMayChange, lastUrlBefore, urlHolding, eligibleColon,
+  SPACELESS_RANGES, isSpacelessCode, countedEnds, tokenCredential,
+  NAMED_SCHEMES, OPENING_CHARS, unnamedSchemeCredential, credentialSpans,
+  redactTokens, urlAlreadyWithheld, urlShownEnd, atReading, printingHostParts,
+  urlShown, redactUrls, atOrBefore, redactTwo, redactOne, redactSpans,
+  scrubUrls, sinkText, SHOWN_STAND_IN, isControlCode, shownText,
+  shownReadings, shownStarts, shownMap, shownUnion
 }

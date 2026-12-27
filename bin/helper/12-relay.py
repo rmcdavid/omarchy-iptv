@@ -182,7 +182,7 @@ class RelayTypedPolicy(DestinationPolicy):
         self.typed = {"host": record.get("host") or "", "port": record.get("port")}
 
     def typed_first(self, host: str, kind: str, first: bool, port: int | None) -> bool:
-        return first and own_host_match(host, port, dict(self.typed, loopback=kind == "loopback"))
+        return first and own_host_match(host, port, dict(self.typed, loopback=on_this_machine(kind)))
 
     def permits(self, host: str, kind: str, first: bool, port: int | None = None) -> bool:
         return super().permits(host, kind, self.typed_first(host, kind, first, port), port)

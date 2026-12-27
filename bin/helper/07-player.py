@@ -1992,8 +1992,14 @@ def acquire_lock(path: str, timeout: float) -> int:
         # under it -- is a named refusal, not main()'s `internal` with the
         # path. settle_under_lock still reads any failure here as "cannot
         # take the lock" and leaves the socket alone.
+        # D-PLY-112 (2026-12-26; the lead's call J948 under the owner's
+        # standing authority of 2026-11-09): O_NOFOLLOW. A link at the
+        # lock's name was followed, so its target was made 0600, emptied and
+        # written with the lock record, and a link to nothing made the file.
+        # Now the open fails ELOOP and is the named refusal above, whose
+        # sentence names no path; the target is not opened at all.
         try:
-            fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+            fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         except OSError as io_error:
             raise runtime_unwritable("open the player's lock file", io_error) from None
         try:
@@ -2178,9 +2184,13 @@ def player_environment(environ: Any = None) -> dict[str, str]:
     (URL_ENV, ARGS_ENV) and less the two names FFmpeg reads
     (PLAYER_PROXY_ENV), each copied to its uppercase spelling where that is
     absent, so a program the user enabled under the player keeps the user's
-    proxy. Nothing is set for FFmpeg: the pin is its only proxy."""
+    proxy. Nothing is set for FFmpeg: the pin is its only proxy.
+
+    D-SINK-185: and less the two TLS key log names (PLAYER_KEYLOG_ENV), so
+    no library under the player writes a connection's secrets to a file
+    the session named."""
     env = dict(os.environ if environ is None else environ)
-    for name in (URL_ENV, ARGS_ENV):
+    for name in (URL_ENV, ARGS_ENV) + PLAYER_KEYLOG_ENV:
         env.pop(name, None)
     for lower, upper in PLAYER_PROXY_ENV:
         value = env.pop(lower, None)
@@ -2283,7 +2293,9 @@ def spawn_player(argv: list[str], cwd: str, proxy_fd: int, control_fd: int,
     prctl = _prctl()
     player_env = player_environment() if env is None else env
     relay_env = dict(os.environ)
-    for name in (URL_ENV, ARGS_ENV):
+    # D-SINK-185: the key log names go from the relay's copy too. The relay
+    # does no TLS and starts no child, so this is the second layer.
+    for name in (URL_ENV, ARGS_ENV) + PLAYER_KEYLOG_ENV:
         relay_env.pop(name, None)
     relay = relay_argv()
     try:

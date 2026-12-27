@@ -123,9 +123,17 @@ def normalize_saved_search(entry: Any) -> dict[str, Any] | None:
 # session records, by both state readers (Model.parseState is the mirror,
 # held to the shared withheld-ids fixture): channel_id_withheld, the tvg-id
 # rule over the id's tail, and nothing else. No current parse makes such an
-# id (the row takes an `n:` or `u:` id), so the guide never named it and the
-# user could not remove it; nothing reachable is lost. The file loses it at
-# the next save, which every state verb that writes makes.
+# id (the row takes an `n:` or `u:` id). Since D-SINK-151 (the owner's
+# decision of 2026-12-22 on the lead's recommendation) the rule asks the
+# tail as the free-text fold writes it too, and a cache written before
+# DESTINATION_RULES 7 can still list a row whose id only the fold's reading
+# refuses until that cache is refetched (from the first start of a shell
+# whose model holds DESTINATION_RULES 7: the active source's at that start,
+# each other's at its first swap after it): a favorite or a record made on
+# it then is deleted at the next load, silently, and that star is lost.
+# Otherwise the guide never named such an id and the user could not remove
+# it, so nothing else reachable is lost. The file loses it at the next
+# save, which every state verb that writes makes.
 def normalize_played(entry: Any) -> dict[str, Any] | None:
     # D-STATE-6: an id is a string or the record is none, and a name is a
     # string or empty (stored_text), as Model.loadedPlayedRecord reads them.
@@ -284,6 +292,12 @@ def normalize_source(raw: Any) -> dict[str, Any] | None:
     playlist = validate_source_url(url, origin="cli")
     if not playlist["ok"]:
         return None
+    # D-SRC-97 (2026-12-19; the lead's calls J203 and J226 under the owner's
+    # standing authority of 2026-11-09): a stored path the cli gate would
+    # read as another file is kept for repair (repair_source), never
+    # fetched, written back as stored (stored_path_repointed).
+    if stored_path_repointed(url, playlist["kind"]):
+        return None
     guide = guide_address_verdict(stored_guide_text(raw))
     fields = stored_record_fields(raw)
     record = {
@@ -369,15 +383,39 @@ def stored_guide_text(raw: dict[str, Any]) -> str:
     return epg if epg != "" else stored_text(raw.get("epgUrlKept"))
 
 
+def stored_path_repointed(text: str, kind: str) -> bool:
+    """D-SRC-97 (2026-12-19, the validator round; the lead's calls J203 and
+    J226 under the owner's standing authority of 2026-11-09): does a stored
+    address the validator reads as `kind` name a file other than the one
+    the cli gate reads? Only a bare or `~` path whose LAST code unit is an
+    edge the gate takes (_URL_EDGE_SPACE) does: 0.22.x's form stored
+    `file:///srv/c.m3u%20` as `/srv/c.m3u `, and both state readers read
+    that as `/srv/c.m3u`, another file, and could drop a record that named
+    `/srv/c.m3u` as its duplicate; the guide field the same way, the trimmed
+    path written back on every save. A leading edge, a leading byte-order
+    mark and the edges around a `file:` URL name the same file (a space in
+    a file URL's path is written %20), so they stay usable, as 0.22.1 read
+    them (J226 narrowed J203, which kept every edged file text). Both
+    normalize_source and guide_address_verdict ask it, and
+    Model.storedPathRepointed is its mirror."""
+    if kind != "file" or text == "" or text[-1] not in _URL_EDGE_SPACE:
+        return False
+    return url_edges_off(text)[:1] in ("/", "~")
+
+
 def guide_address_verdict(text: str) -> dict[str, str]:
     """Mirror of Model's guideAddressVerdict (D-SRC-78): a stored guide
     address -> {"epgUrl", "kept"}. Usable (at most MAX_SOURCE_URL units as
     stored, no control character, the validator accepts it or reads it as
     empty): `epgUrl` is its validated form. Otherwise a non-empty string of
-    at most MAX_STORED_URL units is kept as written, `epgUrl` ""."""
+    at most MAX_STORED_URL units is kept as written, `epgUrl` "".
+
+    [2026-12-19, D-SRC-97's guide half (J226): a stored guide path the cli
+    gate would read as another file (stored_path_repointed) is kept too,
+    never re-pointed or rewritten.]"""
     if utf16_length(text) <= MAX_SOURCE_URL and not _CONTROL_CHARS.search(text):
         verdict = validate_source_url(text, origin="cli")
-        if verdict["ok"]:
+        if verdict["ok"] and not stored_path_repointed(text, verdict["kind"]):
             return {"epgUrl": verdict["url"], "kept": ""}
         if verdict["code"] == "empty":
             # Model.validateSourceUrl answers an empty guide address as ok.
@@ -498,8 +536,23 @@ def normalize_state(raw: Any) -> dict[str, Any]:
     if isinstance(sources, list) or isinstance(repair_input, list):
         sources = (sources if isinstance(sources, list) else []) + (repair_input if isinstance(repair_input, list) else [])
         candidates: list[dict[str, Any]] = []
-        for item in sources:
+        past_cap = 0
+        # D-STATE-16: a dropped record's key -> the key of the kept record
+        # whose address it repeats, for the pointer below.
+        followed: dict[str, str] = {}
+        for index, item in enumerate(sources):
             if len(state["sources"]) >= MAX_SOURCES:
+                # D-STATE-17 (2026-12-14; the lead's call J93 under the
+                # owner's standing authority of 2026-11-09): at most
+                # MAX_SOURCES_PAST_CAP records are asked past the cap, of
+                # any kind; the rest are not read, and one line says how
+                # many, naming no key. Walking every one took a second over
+                # 20,000 records.
+                if past_cap >= MAX_SOURCES_PAST_CAP:
+                    log("state: did not read %d source records stored after the first %d past the limit"
+                        % (len(sources) - index, MAX_SOURCES_PAST_CAP))
+                    break
+                past_cap += 1
                 # D-STATE-15 (the lead's call J58): past the fiftieth usable
                 # record a usable record is dropped untold, as it always
                 # was, but one with the repair shape still waits in
@@ -530,7 +583,11 @@ def normalize_state(raw: Any) -> dict[str, Any]:
                 continue
             if utf16_length(stored_guide_text(item)) > MAX_STORED_URL:
                 log("state: cleared the epgUrl of source %s (too long)" % record["key"])
-            if find_source(state["sources"], record["key"]) or find_source_by_url(state["sources"], record["url"]):
+            if find_source(state["sources"], record["key"]):
+                continue
+            twin = find_source_by_url(state["sources"], record["url"])
+            if twin is not None:
+                followed.setdefault(record["key"], twin["key"])
                 continue
             # D-SINK-17, the half the first fix missed. derive_label's output
             # is STORED, so repairing the derivation does nothing for a record
@@ -578,6 +635,14 @@ def normalize_state(raw: Any) -> dict[str, Any]:
             repairs.append(candidate)
         if repairs:
             state["repairSources"] = repairs
+        # D-STATE-16 (2026-12-15; the lead's call J100 under the owner's
+        # standing authority of 2026-11-09): a pointer naming a record
+        # dropped because it repeats a kept record's address follows that
+        # address to the record kept, unless a kept record (valid or kept
+        # for repair) holds the key itself. Model.parseState does the same.
+        active = state["activeKey"]
+        if active in followed and active not in held:
+            state["activeKey"] = followed[active]
     return state
 
 
@@ -668,6 +733,17 @@ def check_custom_label(cleaned: str, others: list[str], stored: str | None = Non
     return custom
 
 
+def cleaned_label(label: Any) -> str:
+    """A label as `sources add` and `sources edit --label` store it: its
+    controls deleted as delete_label_controls deletes them (D-SINK-156), a
+    `;` kept where a deleted control would join two digits of a numeric
+    entity, unless the label so written prints what the label as given and
+    its plain deletion both withhold (J453), and ASCII space and NBSP
+    trimmed. The state readers keep the plain deletion, since a change
+    there would rewrite saved labels."""
+    return delete_label_controls("" if label is None else str(label)).strip(" \u00a0")
+
+
 def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any, origin: str, now: int) -> str:
     """Append a history record (the CLI counterpart of Model.addSource);
     raises the UX-SOURCES.md 5.4 codes plus duplicate / too_many /
@@ -689,7 +765,7 @@ def add_source_record(state: dict[str, Any], url: Any, epg_url: Any, label: Any,
     if len(sources) + len(repair_sources_of(state)) >= MAX_SOURCES:
         raise HelperError("too_many", "the source history holds at most %d sources" % MAX_SOURCES)
     labels = [record["label"] for record in sources]
-    cleaned = _CONTROL_CHARS.sub("", "" if label is None else str(label)).strip(" \u00a0")
+    cleaned = cleaned_label(label)
     if cleaned != "":
         final_label, label_custom = check_custom_label(cleaned, labels), True
     else:
@@ -843,7 +919,7 @@ def update_source_record(state: dict[str, Any], key: str, url: Any, epg_url: Any
         # repair, or state_as_written would write the kept text back over it.
         record.pop("epgUrlKept", None)
     if label is not None:
-        cleaned = _CONTROL_CHARS.sub("", str(label)).strip(" \u00a0")
+        cleaned = cleaned_label(label)
         others = [item["label"] for item in sources if item is not record]
         if cleaned == "":
             record["label"] = unique_label(derive_label(record["url"], record["kind"]), others)

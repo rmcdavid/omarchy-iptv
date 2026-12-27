@@ -136,7 +136,7 @@ def cached_source(document: dict[str, Any]) -> dict[str, Any]:
     # which a remote playlist's own host is held to at play time
     # (stream_lookup_refusal, D-SINK-101).
     return {"host": host_key(host), "port": port,
-            "loopback": klass == "loopback" or host_class(host) == "loopback", "local": local, "class": klass}
+            "loopback": on_this_machine(klass) or on_this_machine(host_class(host)), "local": local, "class": klass}
 
 
 # D-SINK-101 (the marketplace maintainer on #14817, against 0.19.0; fixed on
@@ -394,6 +394,18 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
     a zap into a running player, is D-PLY-42's untold refusal (open, the
     owner's call): no card and no mark.
 
+    D-SINK-127 (2026-12-15; the lead's calls J102 to J117 under the owner's
+    standing authority of 2026-11-09): and a cached channel only, from ANY
+    playlist, local ones included, whose address asks the player for a
+    receive buffer over STREAM_BUFFER_BYTES -- a udp `fifo_size` or srt
+    `ffs` over STREAM_BUFFER_LIMITS -- or asks in any form but plain digits
+    (stream_buffer_refused), asked after the label rule and before the
+    lookup, so such a name is never looked up. Refused as
+    `unsupported_scheme` with one fixed sentence, STREAM_BUFFER_REFUSAL,
+    routed as D-SINK-87's is; a cache written before the rule lists such a
+    channel until its next refresh and refuses it here at every play. A
+    typed `--url` is the user's own number and is not judged (PO-5).
+
     D-SINK-101 (2026-11-13): and a cached channel only, last, whose host is
     a NAME: looked up here and every address judged as a literal would be
     (stream_lookup_refusal). An address that would be refused refuses it as
@@ -447,6 +459,10 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
             raise HelperError("local_address", STREAM_LITERAL_REFUSAL)
         if stream_label_refused(url, url_host(url), stream_scheme(url), source):
             raise HelperError("local_address", STREAM_LABEL_REFUSAL)
+        # D-SINK-127: a receive buffer over the bound, or not plain digits,
+        # from any playlist, before the lookup and the pin.
+        if stream_buffer_refused(scheme, stream_params(url)):
+            raise HelperError("unsupported_scheme", STREAM_BUFFER_REFUSAL)
         # D-SINK-101: last, so a name every rule above refuses is never
         # looked up (D-SINK-83's lesson: the lookup is a disclosure).
         resolved, answers = stream_lookup(url, source)
@@ -475,7 +491,14 @@ def player_target(channel_id: str, raw_url: str, directory: str) -> dict[str, An
             transport = "tcp" if scheme == "rtsp" else ""
         relay = {key: source[key] for key in ("host", "port", "loopback", "local", "class") if key in source}
     else:
-        relay = {"origin": ORIGIN_USER, "host": url_host(url), "port": url_port(url)}
+        # D-SINK-131 (2026-12-15; the lead's call J98 under the owner's
+        # standing authority of 2026-11-09): a port number is two services,
+        # one per transport (D-SINK-126), and the relay carries TCP alone, so
+        # a typed address whose scheme does not connect over TCP hands it no
+        # port. On this machine own_host_match then grants no connection the
+        # first hop's freedom; elsewhere it compares the host only, as before.
+        tcp = STREAM_SCHEME_TRANSPORTS.get(scheme) == PLAYLIST_TRANSPORT
+        relay = {"origin": ORIGIN_USER, "host": url_host(url), "port": url_port(url) if tcp else None}
     # D-PLY-110 (2026-12-12; the lead's call J21 under the owner's standing
     # authority of 2026-11-09): the player is handed the scheme in lower
     # case, the form every rule above judged it in. mpv and FFmpeg compare a
@@ -1224,7 +1247,9 @@ def feed_gate(client: MpvIpc, vouched_pid: int | None = None) -> int:
 def player_title_text(name: str) -> str:
     """What apply_channel sets as the player's title and media title (after
     the `$>` prefix on the title): the name as shown_text prints it, which
-    is redacted as the guide row redacts it and holds no control character
+    is redacted as the guide row redacts it, or more where the text with
+    its controls deleted, or as written, reads as a login or an address the
+    stand-in text does not (D-SINK-156), and holds no control character
     (F-SINK-14, F-SINK-16). It deleted the controls BEFORE the redaction
     until D-SINK-110 (2026-11-16), and a control in a typo-shaped
     address's port then made a numeric port of it and printed the
@@ -1293,7 +1318,10 @@ def apply_channel(client: MpvIpc, target: dict[str, Any], stash: dict[str, Any] 
     # F-SINK-14 (2026-10-29): the name the window title and media-title show
     # is the one the guide row shows -- redact_urls, Model.sinkText's mirror
     # (the shared shown-names fixture, dev branch, runs both), over
-    # shown_name's choice of name (D-PLY-63, player_target). A name holding a
+    # shown_name's choice of name (D-PLY-63, player_target) -- or more
+    # withheld where the text with its controls deleted, or as written,
+    # reads as a login or an address the stand-in text does not
+    # (D-SINK-156, shown_text). A name holding a
     # credentialed URL put the whole URL in the compositor's toplevel title,
     # where every client that lists windows reads it. `$>` stays (S-01).
     # F-SINK-16: and with no control character in it. The parse keeps a
@@ -1357,7 +1385,17 @@ def apply_channel(client: MpvIpc, target: dict[str, Any], stash: dict[str, Any] 
     # word, which reads "not marked". Last, so that a connection lost first
     # leaves the mark standing: the cost of that is one more re-establish at
     # a later shell start, never a migrated player read as settled.
-    for prop, value in ((USER_DATA_STASH, dict(stash, entryId=entry_id) if stash is not None else None),
+    #
+    # D-PLY-109: a load with no stash of its own (a bare `play`, the CLI's
+    # form) leaves the player's stash naming the entry id of the file before
+    # it, and the rewind zero point keyed to that id would read as this
+    # file's, so `behindLive` counted the earlier file's play too. The
+    # zero point is cleared to an empty map, which is no zero point
+    # (rewind_node_valid), and the next read inside a range takes one for
+    # this file. A load with a stash moves the entry id, which retires the
+    # old point already.
+    for prop, value in ((USER_DATA_REWIND, {} if stash is None else None),
+                        (USER_DATA_STASH, dict(stash, entryId=entry_id) if stash is not None else None),
                         (USER_DATA_OWNER, owner), (USER_DATA_TLS, "")):
         if value is None:
             continue

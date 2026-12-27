@@ -598,6 +598,47 @@ def logo_labels_refused(host: str) -> bool:
     return any(label == "" for label in labels[:-1]) or any(len(label) >= 64 for label in labels)
 
 
+def logo_survey_key(host: str) -> str:
+    """D-LOGO-35 (2026-12-26, the nightly; the lead's call J942 under the
+    owner's standing authority of 2026-11-09): the spelling the survey
+    counts and names a logo host by (logo_contact_host's answer, lowered,
+    no port). The survey keyed a host by its text, so the number the
+    consent dialog shows counted `cdn.test` and `cdn.test.` as two hosts
+    and every way of writing one IPv6 address as one each. Folded here are
+    only the spellings that are certainly one host: one trailing dot is
+    dropped (the same DNS name, written whole), and an IPv6 literal is
+    written in its one shortest form (lower-case groups with no leading
+    zero, the first longest run of two or more zero groups as `::`, never a
+    dotted tail). Everything else is counted as written, a number shape
+    such as `1.2` or `0x8.8.8.8` included: where one of those lands is the
+    fetch's question, and counting two that are one errs toward a higher
+    number, never a lower. Only the count and the name shown change;
+    nothing is fetched by this spelling. Model.logoSurveyKey is the same
+    fold, held to it by the shared logo-survey fixture."""
+    if host.startswith("["):
+        address = parse_ip_literal(host)
+        if address is None or address.version != 6:
+            return host
+        value = int(address)
+        groups = [(value >> (16 * (7 - index))) & 0xFFFF for index in range(8)]
+        best, length = -1, 1
+        for start in range(8):
+            if groups[start] != 0 or (start > 0 and groups[start - 1] == 0):
+                continue
+            run = 1
+            while start + run < 8 and groups[start + run] == 0:
+                run += 1
+            if run > length:
+                best, length = start, run
+        if best == -1:
+            return "[" + ":".join("%x" % group for group in groups) + "]"
+        return ("[" + ":".join("%x" % group for group in groups[:best]) + "::"
+                + ":".join("%x" % group for group in groups[best + length:]) + "]")
+    if len(host) > 1 and host.endswith(".") and not host.endswith(".."):
+        return host[:-1]
+    return host
+
+
 def logo_survey(channels: Any) -> dict[str, Any]:
     """Who enabling logos would contact, counted from the cache.
 
@@ -611,7 +652,9 @@ def logo_survey(channels: Any) -> dict[str, Any]:
     reading (the credential-sink rule, engineering rule 5: the consent
     dialog is a sink). Hosts with the same count are ordered by code point,
     as Model.logoSurvey orders them (D-SINK-112: the shell's survey ordered
-    them by UTF-16 unit)."""
+    them by UTF-16 unit).
+    D-LOGO-35 (2026-12-26): a host is counted under logo_survey_key's one
+    spelling of it, so two spellings that are certainly one host are one."""
     rows = channels if isinstance(channels, list) else []
     hosts: dict[str, int] = {}
     schemes: dict[str, int] = {}
@@ -630,7 +673,8 @@ def logo_survey(channels: Any) -> dict[str, Any]:
         if not host:
             refused += 1
             continue
-        hosts[host] = hosts.get(host, 0) + 1
+        key = logo_survey_key(host)
+        hosts[key] = hosts.get(key, 0) + 1
     ordered = sorted(hosts.items(), key=lambda pair: (-pair[1], pair[0]))
     return {
         "channels": len(rows),

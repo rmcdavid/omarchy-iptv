@@ -7,7 +7,7 @@
   // changed it, written by build_stamps.py (dev branch) at the cut. The first
   // function here, because a move appends at the end; Service.qml reads it
   // through its forwarder.
-  function buildStampSources() { return "0.22.1" }
+  function buildStampSources() { return "0.23.0" }
 
   function beginSwitch() {
     root.switchStartedAt = Date.now()
@@ -38,7 +38,7 @@
   // retry, `commit` whether success writes the settings.
   function startProbe(key, dirKey, mode, commit) {
     var rec = root.probeRecord(mode, key)
-    if (!rec || root.probing) {
+    if (!rec || root.probeBusy()) {
       root.probeAdd = null
       root.probeEdit = null
       if (!rec) return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), key)
@@ -92,12 +92,14 @@
     // re-check of source B never runs with source A's URL (the assignment
     // replaces, measured; see Model.fetchEnvironment). D-SINK-40: a URL the
     // user is adding or re-checking is theirs.
+    root.probeInFlight = true
     root.runHelper(sourceProbeProc, Model.playlistProbeArgv(root.helperPath, Model.sourceCacheDir(root.cacheDir, dirKey)),
                    Model.fetchEnvironmentFor(rec.url, { origin: "user" }))
     probeWatchdog.restart()
   }
 
   function handleProbeExit(text) {
+    root.probeInFlight = false
     probeWatchdog.stop()
     var key = root.probingKey
     var dirKey = root.probeDirKey
@@ -325,6 +327,38 @@
     root.writeOwnedEntry({}, "refused bar setting", false, true)
   }
 
+  // D-SRC-90 (2026-12-16; the lead's call J119 under the owner's standing
+  // authority of 2026-11-09). A notice the migration sends -- moved, kept,
+  // removed -- is true only once the write carrying its marker has LANDED:
+  // until then a foreign write that fills Sources can hold the migration
+  // again (D-SRC-84), and the user was told the playlist moved and then
+  // that it did not. So while the landed state carries no marker the notice
+  // is OWED, in order and once per setting and reason, and told by
+  // tellOwedMigrationInputs when a landed state carries the marker; a hold
+  // drops what is owed (dropOwedMigrationInputs), and the retry, or the one
+  // "Sources is full" card, tells what is true then. A save that never lands
+  // tells nothing: the bar entry still holds both URLs (R13).
+  function reportMigrationInput(setting, reason) {
+    if (Model.entryMigratedOf(root.landedState)) return root.reportEntryInput(setting, reason)
+    var owed = root.migrationInputsOwed.slice()
+    var id = String(setting) + ":" + String(reason)
+    for (var i = 0; i < owed.length; i++) if (owed[i].setting + ":" + owed[i].reason === id) return
+    owed.push({ setting: String(setting), reason: String(reason) })
+    root.migrationInputsOwed = owed
+  }
+
+  function tellOwedMigrationInputs() {
+    if (root.migrationInputsOwed.length === 0 || !Model.entryMigratedOf(root.landedState)) return
+    var owed = root.migrationInputsOwed
+    root.migrationInputsOwed = []
+    for (var i = 0; i < owed.length; i++) root.reportEntryInput(owed[i].setting, owed[i].reason)
+  }
+
+  function dropOwedMigrationInputs() {
+    if (root.migrationInputsOwed.length > 0) console.warn("omarchy-iptv: the bar entry's migration is held again; " + root.migrationInputsOwed.length + " notice(s) about it were not sent")
+    root.migrationInputsOwed = []
+  }
+
   // R21b. The one report of a value taken off the bar entry without being
   // adopted: a desktop notification and a console line, both the sentence
   // Model.entryInputNotice composes from the setting's NAME and the reason --
@@ -362,8 +396,11 @@
     root.settingsInvalid = out.invalid
     // R21c: a guide URL the migration found with no source to guide, and one
     // that does not validate, are reported and stripped -- never held.
-    if (out.noSourceEpg) root.reportEntryInput("epgUrl", "no-source")
-    if (out.refusedEpg) root.reportEntryInput("epgUrl", "invalid")
+    // D-DOC-51 (the lead's call J94): a value the migration read from the
+    // pair parked in state.json, not from the bar entry, is told as from
+    // the bar settings and held, never as in them (Model.entryInputReason).
+    if (out.noSourceEpg) root.reportMigrationInput("epgUrl", "no-source")
+    if (out.refusedEpg) root.reportMigrationInput("epgUrl", Model.entryInputReason("invalid", out.epgParked))
     // D-SRC-82: a refused value the migration KEPT -- the playlist as a
     // source that needs repair, or the guide URL beside the active source --
     // is told once, as kept, never as removed.
@@ -371,14 +408,17 @@
     // migration did NOT keep -- the record it would land on holds guide
     // text of its own -- is told as not kept, and the playlist's notice
     // then names no guide setting.
-    if (out.keptForRepair) root.reportEntryInput("playlistUrl", out.epgNotKept ? "kept-alone" : "kept")
-    if (out.keptEpg) root.reportEntryInput("epgUrl", "kept")
-    if (out.epgNotKept) root.reportEntryInput("epgUrl", "not-kept")
+    if (out.keptForRepair) root.reportMigrationInput("playlistUrl", Model.entryInputReason(out.epgNotKept ? "kept-alone" : "kept", out.playlistParked))
+    if (out.keptEpg) root.reportMigrationInput("epgUrl", Model.entryInputReason("kept", out.epgParked))
+    if (out.epgNotKept) root.reportMigrationInput("epgUrl", Model.entryInputReason("not-kept", out.epgParked))
+    // D-SRC-91 (the lead's call J95): a guide setting put beside a playlist
+    // the migration had already kept for repair.
+    if (out.keptEpgBeside) root.reportMigrationInput("epgUrl", "kept-beside")
     // R29d: a guide URL that came with an unusable playlist is told WITH it,
     // in one notice, and goes with it (the owned write strips both once the
     // marker has landed); never adopted onto the active source.
-    if (out.invalid) root.reportEntryInput("playlistUrl", out.epgWithInvalid ? "invalid-pair" : "invalid")
-    else if (out.epgWithInvalid) root.reportEntryInput("epgUrl", "invalid-pair")
+    if (out.invalid) root.reportMigrationInput("playlistUrl", Model.entryInputReason(out.epgWithInvalid ? "invalid-pair" : "invalid", out.playlistParked))
+    else if (out.epgWithInvalid) root.reportMigrationInput("epgUrl", Model.entryInputReason("invalid-pair", out.epgParked))
     if (out.marked) console.warn("omarchy-iptv: migrating the bar entry: its URLs are read this once, and the Sources screen is where sources are kept from now on")
     // D-SRC-84 (the lead's call J53): or the record the migration kept for
     // repair, so a foreign write that fills Sources holds the migration
@@ -645,6 +685,145 @@
   // consent when the real answer is countable.
   function logoSurvey() { return Model.logoSurvey(root.channels) }
 
+  // D-LOGO-28. The consent dialog's count, asked of the helper: its `logos`
+  // survey reads the cache the fetch will read, with the reading the fetch
+  // will use, off the shell's main thread. The guide asks when the dialog
+  // opens (requestLogoSurvey) and says when it closes (cancelLogoSurvey);
+  // while it is open, every channel list that loads asks again
+  // (applyChannels), because the list under the count has changed.
+  function requestLogoSurvey() {
+    root.logoConsentWanted = true
+    return root.startLogoSurvey()
+  }
+
+  // One slot, one helper at a time. -> true when a survey was started in
+  // this call. Every call is an ask: the consent is "pending" from this turn
+  // and the bound is armed for it, in full. `waited` true is logoSurveyRerun
+  // starting the survey an ask already made was waiting for.
+  function startLogoSurvey(waited) {
+    if (!root.logoConsentWanted) return false
+    var dir = root.activeCacheDir
+    if (root.logoSurveyInFlight || logoSurveyProc.running) {
+      // A survey is in flight: started and its exit not yet handled (the
+      // flag, which holds through the stretch where the Process already
+      // reads as not running), or still running after the bound gave up on
+      // it. It read an older list, or another directory. It is stopped,
+      // nothing it printed is read, and its exit starts the one wanted now
+      // (logoSurveyRerun). No second helper is started beside it.
+      root.logoSurveyAgain = true
+      root.logoConsent = Model.logoConsentPending(dir)
+      logoSurveyWatchdog.restart()
+      if (logoSurveyProc.running) logoSurveyProc.signal(15)
+      return false
+    }
+    logoSurveyRerun.stop()
+    var ground = Model.logoConsentGround(root.stateLoaded, root.cacheReady, root.userState)
+    if (ground !== "source" || dir === "") {
+      // No helper is asked: there is no folder for it to read. Which of
+      // three things that means is the model's to say, and only one of them
+      // is the empty survey -- no source selected at all. Before the state
+      // has loaded, while the cache layout migrates and while the stored
+      // pointer names a source kept for repair the answer is `failed`, and
+      // the dialog closes with logos off (J725).
+      logoSurveyWatchdog.stop()
+      root.logoConsent = Model.logoConsentUnasked(ground === "source" ? "not_ready" : ground, dir)
+      return false
+    }
+    // The tag is the directory the survey is STARTED for (D-LOGO-11): the
+    // reply is read as an answer for it, never for whatever is current when
+    // it lands.
+    root.logoSurveyDir = dir
+    root.logoConsent = Model.logoConsentPending(dir)
+    // The bound is per ask: the start of a survey that a waiting ask already
+    // armed it for runs inside that ask's bound.
+    if (!(waited === true && logoSurveyWatchdog.running)) logoSurveyWatchdog.restart()
+    root.logoSurveyInFlight = true
+    root.runHelper(logoSurveyProc, Model.logoSurveyArgv(root.helperPath, dir), {})
+    return true
+  }
+
+  // The dialog closed. A survey still in flight is stopped and its exit
+  // left unread; logoSurveyInFlight stays set until that exit is handled, so
+  // an ask made before it waits for it.
+  function cancelLogoSurvey() {
+    root.logoConsentWanted = false
+    root.logoSurveyAgain = false
+    logoSurveyRerun.stop()
+    logoSurveyWatchdog.stop()
+    root.logoConsent = Model.logoConsentNone()
+    if (logoSurveyProc.running) logoSurveyProc.signal(15)
+  }
+
+  function handleLogoSurveyExit(exitCode, text) {
+    // The survey that was in flight is over, whatever is done with it.
+    // `owed` is the exit of a run the bound already answered for
+    // (logoSurveyGaveUp): it is left unread, and so is one that arrives
+    // with no run in flight (`flown` false).
+    var flown = root.logoSurveyInFlight
+    root.logoSurveyInFlight = false
+    var owed = root.logoSurveyExitOwed
+    root.logoSurveyExitOwed = false
+    var again = root.logoSurveyAgain
+    root.logoSurveyAgain = false
+    if (!root.logoConsentWanted) {
+      logoSurveyWatchdog.stop()
+      return
+    }
+    if (again || (flown && !owed && root.logoSurveyDir !== root.activeCacheDir)) {
+      // A newer ask is waiting, or the directory this survey was started for
+      // is no longer the current one: the reply is not read. The next is
+      // started through a Timer, never from inside the exit handler
+      // (logoRerunDebounce's shape), inside the bound its ask armed.
+      root.logoConsent = Model.logoConsentPending(root.activeCacheDir)
+      logoSurveyRerun.restart()
+      return
+    }
+    if (!flown || owed) return
+    logoSurveyWatchdog.stop()
+    var consent = Model.logoConsentFromReply(text, root.logoSurveyDir, exitCode)
+    // Fixed words and a number: no host, no path, nothing of the reply
+    // (rule 5).
+    if (consent.state === "failed") console.warn("omarchy-iptv: the logo survey gave no count (" + consent.code + ", exit " + exitCode + "); logos stay off")
+    root.logoConsent = consent
+  }
+
+  // The bound passed with an ask unanswered (logoSurveyWatchdog, whose own
+  // block has sent SIGTERM to a helper still running and says so here). The
+  // dialog is answered "failed" now, for the directory that is current, so
+  // it closes, and the waiting ask is dropped. A helper that was signalled
+  // owes its exit (J726): the slot stays taken until that exit arrives, it
+  // is read as nothing, and an ask made meanwhile waits for it as it waits
+  // for any survey in flight. Only a Process that already reads as not
+  // running frees the slot here: a helper that never started sends no exit
+  // at all, so the next ask may start one.
+  function logoSurveyGaveUp(signalled) {
+    if (signalled === true) {
+      if (root.logoSurveyInFlight) root.logoSurveyExitOwed = true
+    } else {
+      root.logoSurveyInFlight = false
+      root.logoSurveyExitOwed = false
+    }
+    root.logoSurveyAgain = false
+    logoSurveyRerun.stop()
+    if (!root.logoConsentWanted || root.logoConsent.state !== "pending") return
+    console.warn("omarchy-iptv: the logo survey gave no count (timeout, " + Math.floor(Model.LOGO_SURVEY_WATCHDOG_MS / 1000) + " s); logos stay off")
+    root.logoConsent = Model.logoConsentFailed(root.activeCacheDir, "timeout")
+  }
+
+  // The dialog's Turn on, and the only way it writes the setting. -> "on"
+  // (the setting is written), "wait" (there is no count for the list that is
+  // current now: nothing is written, and the dialog stays as it is), or
+  // "persist_failed". The ground is asked again here, as startLogoSurvey
+  // asks it (J725): before the state has loaded, while the cache layout
+  // migrates and while the pointer names a source kept for repair nothing is
+  // taken, whatever the consent object holds. setShowLogos itself asks
+  // nothing, as before: the settings route turns logos on with no count.
+  function confirmLogoConsent() {
+    var ground = Model.logoConsentGround(root.stateLoaded, root.cacheReady, root.userState)
+    if (!Model.logoConsentConfirmable(ground, root.logoConsent, root.activeCacheDir)) return "wait"
+    return root.setShowLogos(true) ? "on" : "persist_failed"
+  }
+
   // Debounced: settings changes, timers and the bar's middle click all funnel
   // through here so the helper never runs twice for one user action.
   // The URLs are read directly, never through the derived `configured` /
@@ -687,7 +866,7 @@
     root.recheckStateBlock()
     if (root.stateWriteBlocked !== "") return root.sourceResult(false, "state_unreadable", Model.sourceErrorMessage("state_unreadable"), "")
     if (!root.stateLoaded || !root.cacheReady) return root.sourceResult(false, "not_ready", Model.sourceErrorMessage("not_ready"), "")
-    if (root.probing || root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), root.probingKey)
+    if (root.probeBusy() || root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), root.probingKey)
     return null
   }
 
@@ -754,8 +933,9 @@
     // moves until the probe succeeds.
     root.probeEdit = Model.findSource(updated.state.sources, updated.key)
     // D-SRC-78: the STORED pointer, so a repair of the record it names
-    // commits the switch to the repaired source.
-    return root.startProbe(key, updated.key, "edit", key === Model.storedActiveKeyOf(root.userState))
+    // commits the switch to the repaired source; D-SRC-88: so does a repair
+    // while the pointer names nothing (Model.editProbeCommits).
+    return root.startProbe(key, updated.key, "edit", Model.editProbeCommits(root.userState, key))
   }
 
   // Remove a source (S7): drops the record, deletes its cache directory
@@ -766,7 +946,7 @@
     root.recheckStateBlock()
     if (root.stateWriteBlocked !== "") return root.sourceResult(false, "state_unreadable", Model.sourceErrorMessage("state_unreadable"), key)
     if (!root.stateLoaded || !root.cacheReady) return root.sourceResult(false, "not_ready", Model.sourceErrorMessage("not_ready"), key)
-    if (root.probing && (root.probingKey === key || root.probeDirKey === key)) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
+    if (root.probeBusy() && (root.probingKey === key || root.probeDirKey === key)) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
     if (root.switching) return root.sourceResult(false, "busy", Model.sourceErrorMessage("busy"), key)
     // D-SRC-78: read BEFORE the removal, against the STORED pointer, so
     // removing the record kept for repair it names settles the bar mirror too.
@@ -835,11 +1015,35 @@
   // xmltv.php URLs (no scheme guessing, no userinfo, credentials never
   // truncated) and they are added as an ordinary source. The password lives
   // only inside the URLs from here on; it is never stored or logged on its own.
+  // D-SRC-87 (the lead's call J123): `repair: true` is the repair head's
+  // Xtream form, whose URLs repair the record the stored pointer names, as
+  // the head's own Enter does (repairActiveSource); the built xmltv URL
+  // replaces its saved EPG address.
   function buildXtreamSource(fields) {
     var f = fields || {}
     var built = Model.xtreamUrls(f.server, f.username, f.password)
     if (!built.ok) return root.sourceResult(false, built.code, built.message, "", built.field)
+    if (f.repair === true) return root.repairActiveSource({ playlistUrl: built.playlistUrl, epgUrl: built.epgUrl, label: f.label, kind: "xtream" })
     return root.addSource({ playlistUrl: built.playlistUrl, epgUrl: built.epgUrl, label: f.label, kind: "xtream" })
+  }
+
+  // D-SRC-87 (2026-12-18; the lead's calls J121-J124 under the owner's
+  // standing authority of 2026-11-09): the repair head's submit. It repairs
+  // the record kept for repair that the STORED pointer names, read now, at
+  // submit (Model.activeRepairKey, the test activeNeedsRepair binds), through
+  // updateSource's repair branch: a replacement under a new key, probed
+  // first, which replaces the kept record and becomes active only when the
+  // probe succeeds (editProbeCommits: the pointer names it). It never adds,
+  // so the cap does not refuse it (an edit removes the old record before the
+  // new one is counted). Model.repairHeadFields leaves an empty EPG field
+  // out, so the saved EPG address rides over. `unknown_source` when the
+  // pointer names no such record (a usable source is active, or none is).
+  function repairActiveSource(fields) {
+    var gate = root.sourcesReady()
+    if (gate) return gate
+    var key = Model.activeRepairKey(root.userState)
+    if (key === "") return root.sourceResult(false, "unknown_source", Model.sourceErrorMessage("unknown_source"), "")
+    return root.updateSource(key, Model.repairHeadFields(fields))
   }
 
   // The only call that hands a URL to the guide: the edit form binds
@@ -866,14 +1070,25 @@
   // probe's cache directory is discarded, a pending add or replacement is
   // dropped and sourceProbeFinished carries `cancelled: true`.
   function cancelProbe() {
-    if (!root.probing) return root.sourceResult(true, "ok", "", "")
+    if (!root.probeBusy()) return root.sourceResult(true, "ok", "", "")
     var key = root.probingKey
     root.probeCancelled = true
-    probeWatchdog.stop()
     // D-SRC-69: a probe still held behind a cache job has no process to
     // signal; it ends here, as a cancel, through the same exit path.
-    if (root.probeHeld) root.handleProbeExit("")
-    else sourceProbeProc.signal(15)
+    if (root.probeHeld) {
+      probeWatchdog.stop()
+      root.handleProbeExit("")
+      return root.sourceResult(true, "ok", "", key)
+    }
+    // D-SRC-103 (HXV-1): a helper started this turn whose start notice has
+    // not arrived (`probing`, the binding, still reads false) is not
+    // signalled: the cancel is KEPT, so its exit reads probeCancelled and
+    // saves nothing. The probe watchdog stays armed and is its only bound:
+    // the helper runs to its end or to helperTimeoutMs (180 s), and until
+    // then every probe verb answers busy (J904).
+    if (!root.probing) return root.sourceResult(true, "ok", "", key)
+    probeWatchdog.stop()
+    sourceProbeProc.signal(15)
     return root.sourceResult(true, "ok", "", key)
   }
 
@@ -935,6 +1150,9 @@
     // restart of a player another build launched, which waits for the channel
     // LIST (restart on adoption); reestablishAdopted asks both.
     root.reestablishAdopted()
+    // D-LOGO-28: an open consent dialog counted the list this
+    // one replaces.
+    if (root.logoConsentWanted) root.startLogoSurvey()
   }
 
   // D-ID-3. Move the loaded state onto the id scheme of the channel set that
@@ -1305,7 +1523,7 @@
   // already in state.json, which is what every binding here reads. The
   // failure HERE is only a missing host or an entry updateEntryInline cannot
   // rewrite: `false` from a writable entry is its `!dirty` branch
-  // (shell.qml:1240), i.e. the host already stores exactly what we asked
+  // (shell.qml:1245), i.e. the host already stores exactly what we asked
   // for, which is success.
   //
   // R13 / SR25 as amended: `announce` false. The key is already in
@@ -1459,9 +1677,12 @@
   }
 
   // D-SINK-18. Start the shield, or remember to start it again. Setting
-  // `running = true` on a Process that is already running is not a queue, so
-  // a second request while one is in flight is folded into one re-run on exit
-  // -- the same shape as playlistRerun / epgRerun in Service.qml.
+  // `running = true` on a Process that is already running is never done:
+  // the engine KEEPS such a start and runs the Process again by itself when
+  // the run ends, with the command assigned last (measured on Quickshell
+  // 0.3.2 and Qt 6.12.1, 2026-12-25, J894), so a second request while one is
+  // in flight is folded into one re-run on exit, started here, after the
+  // guard -- the same shape as playlistRerun / epgRerun in Service.qml.
   function runConfigShield() {
     if (configShieldProc.running) {
       root.configShieldRerun = true
@@ -1626,7 +1847,10 @@
   }
 
   function onLogoLine(line) {
-    var name = Model.logoStreamName(line)
+    // D-LOGO-32: one parse of the line (Model.logoLineRead), where the three
+    // readers each parsed it.
+    var read = Model.logoLineRead(line)
+    var name = read.name
     if (name !== "") {
       root.logoPending.push(name)
       logoFlushTimer.restart()
@@ -1636,7 +1860,7 @@
     // that went away between the stream and the end is not claimed. An EMPTY
     // summary replaces too: everything swept (D-LOGO-11) means nothing
     // announced, and a length guard here once let a stale set outlive it.
-    var names = Model.logoSummaryNames(line)
+    var names = read.names
     if (names !== null) {
       root.logoPending = []
       root.logoHave = Model.logoHaveSet(names, root.logoFetchDir)
@@ -1646,7 +1870,7 @@
     // limit, or found another run holding the folder, exits 0 and says so
     // on a stderr this Process never reads; this is the one line that
     // reaches the journal. Counted, fixed words, no URL (rule 5).
-    var notice = Model.logoSummaryNotice(line)
+    var notice = read.notice
     if (notice !== "") console.log(notice)
   }
 

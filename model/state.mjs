@@ -3,8 +3,8 @@ import {
   STATE_VERSION, SCOPE_RECENT, SCOPE_FAVORITES, MAX_HIDDEN_GROUPS, SEP
 } from "./build.mjs"
 import {
-  str, storedText, asList, keyedMap, hasOwnKey, normalizeText, searchKey,
-  tokenize, channelId
+  str, storedText, asList, keyedMap, hasOwnKey, ownKeyValue, normalizeText,
+  searchKey, tokenize, channelId
 } from "./text.mjs"
 import {
   primaryGroup, rowGroup, groupSearchText
@@ -22,7 +22,7 @@ import {
   helperArgv
 } from "./mpv.mjs"
 import {
-  stripSpace, urlAt, scrubUrls, sinkText, isControlCode
+  stripSpace, urlAt, freeTextFold, scrubUrls, sinkText, isControlCode
 } from "./privacy.mjs"
 import {
   formatClock, formatCount, pluralChannels
@@ -38,7 +38,7 @@ import {
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
-var BUILD_STAMP_STATE = "0.22.1"
+var BUILD_STAMP_STATE = "0.23.0"
 
 // ------------------------------------------------------------ state
 
@@ -503,16 +503,76 @@ function withMigrationPending(state, pending) {
 // normalize_state is the mirror; the shared withheld-ids fixture holds both).
 // channelIdWithheld is the helper's channel_id_withheld: a `t:` id whose tail
 // the parse's tvg-id rule refuses (tvgIdRefused), and nothing else. No
-// current parse makes such an id (the row takes an `n:` or `u:` id), so the
-// guide never named it and the user could not remove it.
+// current parse makes such an id (the row takes an `n:` or `u:` id). Since
+// D-SINK-151 (the owner's decision of 2026-12-22 on the lead's
+// recommendation) the rule asks the tail as the free-text fold writes it
+// too, and a cache written before DESTINATION_RULES 7 can still list a row
+// whose id only the fold's reading refuses until that cache is refetched
+// (from the first start of a shell running this model: the active source's
+// at that start, each other's at its first swap after it): a favorite or a
+// record made on it then is deleted at the next load, silently, and that
+// star is lost. Otherwise the guide never named such an id and the user
+// could not remove it, so nothing else reachable is lost.
 //
-// tvgIdRefused is the helper's tvg_id_refused: a mark the redactors' reading
-// finds (url_mark_any: a `:` and two `/` with only controls between them,
-// or a URL urlAt reads), or a `:` with an `@` after it. Index walks: one
-// pass for the narrow mark (no control is a `:`, so the runs a colon scans
-// do not overlap), and urlAt's own linear reading.
+// tvgIdRefused is the helper's tvg_id_refused: tvgIdReadingRefused asked of
+// the tvg-id as written and, where freeTextFold changes it, of the fold's
+// reading too (D-SINK-151), with no precheck in front of the fold.
+// tvgIdReadingRefused is the helper's _tvg_id_reading_refused: a mark the
+// redactors' reading finds (url_mark_any: a `:` and two `/` with only
+// controls between them, or a URL urlAt reads), or a `:` with an `@` after
+// it. Index walks: one pass for the narrow mark (no control is a `:`, so
+// the runs a colon scans do not overlap), and urlAt's own linear reading.
+//
+// TVG_ID_MEMO (D-SINK-151, the lead's calls J331 and J340): the shell runs
+// parseState at least four times a save (the save's own read of the file,
+// and the two canonical forms of each sameState at the reload), and
+// recordPlayed saves on every play, so tvgIdRefused keeps its answer for a
+// text of at most TVG_ID_MEMO_KEY_CHARS code units in `held`, an object
+// with no prototype, read as an own key only, beside its own entry
+// `count`; when the count reaches TVG_ID_MEMO_ENTRIES the next answer goes
+// into a fresh one (tvgIdMemoRenew). A longer text is computed every time.
+// It holds the function's own answer for the same string and nothing else,
+// so the one module instance every component shares answers as a
+// memo-less one would. Not a Map: Qt's engine keeps a Map as two arrays
+// with no hash, so every lookup scans it, and a memo of a few thousand
+// ordinary ids cost more than no memo; an object's own keys are hashed
+// there. The memo is the model's one piece of state a function writes, so
+// its writes name its container through a local or a parameter, never
+// through the top-level binding itself. `held` starts as keyedMap's form, written out because
+// an initializer may not call another part's function. The helper keeps
+// none: its normalize_state runs once a process.
+var TVG_ID_MEMO = { held: Object.create(null), count: 0 }
+var TVG_ID_MEMO_ENTRIES = 4096
+var TVG_ID_MEMO_KEY_CHARS = 512
+
 function tvgIdRefused(text) {
   var s = str(text)
+  var memo = s.length <= TVG_ID_MEMO_KEY_CHARS ? TVG_ID_MEMO : null
+  if (memo !== null) {
+    var held = ownKeyValue(memo.held, s)
+    if (held === true || held === false) return held
+  }
+  var refused = tvgIdReadingRefused(s)
+  if (!refused) {
+    var folded = freeTextFold(s).folded
+    refused = folded !== s && tvgIdReadingRefused(folded)
+  }
+  if (memo !== null) {
+    if (memo.count >= TVG_ID_MEMO_ENTRIES) tvgIdMemoRenew(memo)
+    memo.held[s] = refused
+    memo.count++
+  }
+  return refused
+}
+
+// A fresh memo in `memo`: an empty object with no prototype and a count of
+// zero (the tests call it to start from an empty memo).
+function tvgIdMemoRenew(memo) {
+  memo.held = keyedMap()
+  memo.count = 0
+}
+
+function tvgIdReadingRefused(s) {
   var colon = s.indexOf(":")
   if (colon !== -1 && s.indexOf("@", colon + 1) !== -1) return true
   for (var i = colon; i !== -1; i = s.indexOf(":", i + 1)) {
@@ -641,6 +701,9 @@ function parseState(text) {
   // `constructor` read as already seen on a plain `{}`.
   var seenUrl = keyedMap()
   var seenKey = keyedMap()
+  // D-STATE-16: a dropped record's key -> the key of the kept record whose
+  // address it repeats, for the pointer below.
+  var followed = keyedMap()
   for (var s = 0; s < srcs.length && state.sources.length < MAX_SOURCES; s++) {
     var rec = normalizeSourceRecord(srcs[s])
     if (!rec) {
@@ -654,7 +717,11 @@ function parseState(text) {
       if (isSourceKey(badKey)) warnState("dropped source " + badKey + " (invalid url)")
       continue
     }
-    if (seenUrl[rec.url] || seenKey[rec.key]) continue
+    if (seenKey[rec.key]) continue
+    if (seenUrl[rec.url]) {
+      if (!followed[rec.key]) followed[rec.key] = seenUrl[rec.url]
+      continue
+    }
     // D-SINK-17, the half the first fix missed. `deriveLabel`'s output is
     // STORED, so repairing the derivation does nothing for a record written
     // before the repair: an install that added
@@ -685,7 +752,7 @@ function parseState(text) {
     // alike stay alike until one is edited (a typed label is the user's and
     // is never rewritten). One reading a label, so O(n) per load; the
     // helper's normalize_state does the same.
-    seenUrl[rec.url] = true
+    seenUrl[rec.url] = rec.key
     seenKey[rec.key] = true
     state.sources.push(rec)
   }
@@ -725,6 +792,12 @@ function parseState(text) {
   // and resolved to "" by activeKeyOf, because dropping it at parse time
   // would hide the case the migration has to decide about.
   state.activeKey = activeKeyText(parsed.activeKey)
+  // D-STATE-16 (2026-12-15; the lead's call J100 under the owner's standing
+  // authority of 2026-11-09): a pointer naming a record dropped because it
+  // repeats a kept record's address follows that address to the record
+  // kept, unless a kept record (valid or kept for repair) holds the key
+  // itself. The helper's normalize_state does the same.
+  if (followed[state.activeKey] && !seenKey[state.activeKey]) state.activeKey = followed[state.activeKey]
   // D-SINK-19 round 11, R21a: the migration marker. Absent unless exactly
   // true (entryMigratedOf).
   if (parsed.entryMigrated === true) state.entryMigrated = true
@@ -2481,11 +2554,12 @@ export {
   savedSearchRows, savedSearchArrivals, savedSearchDepartures,
   savedSearchFooter, withSavedSearch, withoutSavedSearch, STORED_DECIMAL,
   STORED_TEXT_MAX, storedInt, savedSearchRecord, emptyState, entryMigratedOf,
-  withEntryMigrated, migrationPendingOf, withMigrationPending, tvgIdRefused,
-  channelIdWithheld, loadedPlayedRecord, playedRecord, cloneState,
-  withCacheLayout, parseState, pushPlayedRecord, stateOnLoad, isFavorite,
-  toggleFavorite, pushRecent, recordPlayed, clearSession, stateSession,
-  deadSessionVerdict, PLAYER_OUTCOME_SURVIVES, PLAYER_OUTCOMES,
+  withEntryMigrated, migrationPendingOf, withMigrationPending, TVG_ID_MEMO,
+  TVG_ID_MEMO_ENTRIES, TVG_ID_MEMO_KEY_CHARS, tvgIdRefused, tvgIdMemoRenew,
+  tvgIdReadingRefused, channelIdWithheld, loadedPlayedRecord, playedRecord,
+  cloneState, withCacheLayout, parseState, pushPlayedRecord, stateOnLoad,
+  isFavorite, toggleFavorite, pushRecent, recordPlayed, clearSession,
+  stateSession, deadSessionVerdict, PLAYER_OUTCOME_SURVIVES, PLAYER_OUTCOMES,
   sessionAfterOutcome, withFavorites, hiddenGroupList, hiddenGroupSet,
   isGroupHidden, toggleHiddenGroup, browsableChannels, hideAction, hideVerb,
   removeRecent, trimRecents, MAX_FAILED, FAILED_TTL_SEC, parseFailed,
