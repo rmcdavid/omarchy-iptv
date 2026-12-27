@@ -501,6 +501,116 @@ STREAM_PIN_REFUSAL = ("could not look up the stream's host name to hand the play
 # A channel header that would address the relay, not the stream server:
 # dropped at play time (player_target), with one log line and no value.
 RELAY_HEADER_NAMES = frozenset(("proxy-authorization", "proxy-connection"))
+# ------------------------------------------------------------ recording
+#
+# The bounds of "recording the current channel" (M2-06), beside the
+# player's. ARCHITECTURE-RECORDING.md (dev branch), section 4, holds the
+# table these are read from, with the call behind each value; a name that
+# document gives is the name here, the rest are the build's. The rules that
+# read them are in bin/helper/13-record.py. Every size is counted in powers
+# of 1,024 and said MiB or GiB (J998, J1016).
+RECORD_MIB = 1024 * 1024
+RECORD_GIB = 1024 * RECORD_MIB
+# The keeper's tick: one look for an intent, the bounds, the reads of the
+# player, the file's name against its inode, the stamp renewed. A bound is
+# read at a tick, so a recording can pass one by a tick of input.
+RECORD_TICK_S = 5
+# Where a recording starts: this many seconds before the picture, or at the
+# start of the cached range when that is nearer (J986).
+RECORD_BACK_S = 5
+# The start verb's wait on the report pipe: for the keeper's pid line, then
+# for the keeper's word; after it the verb answers `starting`.
+RECORD_START_WINDOW_S = 8
+# The stop verb's wait for the record lock's holder to finish (J996, J1018).
+RECORD_STOP_WAIT_S = 3
+# A start's, the toggle's and the acknowledge verb's wait for a lock held
+# over a record that is not live; `busy` when it runs out (J1020). It is
+# the stop wait.
+RECORD_LOCK_WAIT_S = RECORD_STOP_WAIT_S
+# The unit of the first-bytes and stall rules: the player's writer hands
+# the file whole blocks of this many bytes (a killed player loses at most
+# one), and a recording owes RECORD_BLOCKS_OWED of them at the input rate
+# the player reports (J984, J998).
+RECORD_BLOCK_BYTES = 262144
+RECORD_BLOCKS_OWED = 3
+# First bytes: clamp(3 x 262,144 / rate, 20 s, 300 s) without growth of the
+# file after the dump was sent ends the start as `start_failed`, detail
+# `no_bytes` (J1023).
+RECORD_FIRST_BYTES_MIN_S = 20
+RECORD_FIRST_BYTES_MAX_S = 300
+# Stall: clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while the
+# cache's end moves ends the recording as `write_failed`.
+RECORD_STALL_MIN_S = 60
+RECORD_STALL_MAX_S = 900
+# No data: this long with `pause` false, no rate reported and neither the
+# cache's end nor the file moving ends the recording as `no_data` (J997).
+RECORD_NO_DATA_S = 120
+# After a `success` nobody of ours asked for, how long the keeper waits for
+# the event that says why (it followed by 0 to 85 ms when measured, J983).
+RECORD_EVENT_WAIT_S = 0.5
+# The final-size step, whole: the size is read once the player has let the
+# file go; past this the size as last read is written and the record is
+# marked `unsettled`, and nothing is removed (J1014, J1020).
+RECORD_SIZE_WAIT_S = 2
+# Its fallback when the player's descriptor list cannot be read: two equal
+# reads this far apart, inside RECORD_SIZE_WAIT_S (J998).
+RECORD_SIZE_STEP_S = 0.1
+# A keeper's monotonic stamp older than this, with the lock still held, is
+# a keeper that stopped answering: the shell runs the stop verb's stale
+# path (J965, J1002).
+RECORD_STALE_S = 30
+# The stop verb's wait for the lock after the stale path's kill; `busy`
+# and the record untouched when it runs out (J1012).
+RECORD_KILL_WAIT_S = 2
+# One line from the player on the keeper's connection: a longer one is
+# dropped to its newline and never buffered (J992).
+RECORD_LINE_BYTES = 65536
+# The size bound. The setting `recordMaxGiB` is a whole number of GiB
+# inside RECORD_MAX_GIB_MIN..MAX; the helper's own --max-bytes is clamped
+# to RECORD_MAX_BYTES_MIN..MAX, and only that argument (a human, the rig)
+# reaches under 1 GiB (J979, J998). The keeper ends at it: `limit_size`.
+RECORD_MAX_GIB_DEFAULT = 20
+RECORD_MAX_GIB_MIN = 1
+RECORD_MAX_GIB_MAX = 1024
+RECORD_MAX_BYTES_DEFAULT = RECORD_MAX_GIB_DEFAULT * RECORD_GIB
+RECORD_MAX_BYTES_MIN = 64 * RECORD_MIB
+RECORD_MAX_BYTES_MAX = RECORD_MAX_GIB_MAX * RECORD_GIB
+# The duration bound. The setting `recordMaxMinutes` is whole minutes
+# inside RECORD_MAX_MINUTES_MIN..MAX; the helper's own --max-seconds is
+# clamped to RECORD_MAX_SECONDS_MIN..MAX (J965, J979). The keeper ends at
+# it, by CLOCK_BOOTTIME: `limit_time`.
+RECORD_MAX_MINUTES_DEFAULT = 240
+RECORD_MAX_MINUTES_MIN = 1
+RECORD_MAX_MINUTES_MAX = 1440
+RECORD_MAX_SECONDS_DEFAULT = RECORD_MAX_MINUTES_DEFAULT * 60
+RECORD_MAX_SECONDS_MIN = 60
+RECORD_MAX_SECONDS_MAX = RECORD_MAX_MINUTES_MAX * 60
+# The free-space floor, a constant no setting moves: a start needs the
+# floor, half the floor again and the cache's forward bytes free
+# (`disk_low`), and a running recording ends under the floor. The helper's
+# --min-free-bytes replaces it for a human and the rig (J964, J979).
+RECORD_MIN_FREE_BYTES = 2 * RECORD_GIB
+# The name rule (section 5.2): a channel name longer than this many code
+# points gives no channel part, because the gate reads the whole name or
+# nothing (J968); the channel part is at most RECORD_NAME_PART_BYTES of
+# UTF-8; the collision counter runs 2..RECORD_NAME_COUNTER_MAX; and a file
+# name is at most RECORD_NAME_BYTES: 5 + 19 + 1 + 80 + 4 + 3.
+RECORD_NAME_GATE_CODE_POINTS = 256
+RECORD_NAME_PART_BYTES = 80
+RECORD_NAME_COUNTER_MAX = 9
+RECORD_NAME_BYTES = 112
+# The folder rules (section 5.1): the base folder setting, in bytes of
+# UTF-8, as typed and as expanded; and how much of the process's own mount
+# table is read before the folder is refused as one nothing can place.
+RECORD_DIR_BYTES = 1024
+RECORD_MOUNTS_BYTES = 1024 * 1024
+# The filesystems a recording may be written to (J975, J982): a write that
+# blocks holds the WHOLE player, so a network share or a FUSE mount is
+# refused; a memory-backed folder is RAM; FAT, exFAT and NTFS cannot hold
+# mode 0600. Mandatory: no override ships.
+RECORD_FILESYSTEMS = frozenset(("ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs", "zfs", "bcachefs"))
+# `recordings list`: at most this many rows, the rest counted as `more`.
+RECORD_LIST_ROWS = 500
 EPG_NOW_FILE = "epg-now.json"
 EPG_STATUS_FILE = "epg-status.json"
 # Helper-private programme window (not a QML contract). Line 1 is a JSON

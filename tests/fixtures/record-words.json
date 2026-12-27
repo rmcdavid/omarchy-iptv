@@ -1,0 +1,372 @@
+{
+  "_comment": [
+    "Recording (M2-06): the words of docs/ARCHITECTURE-RECORDING.md section 6 and",
+    "the start_failed details of its 2.7. One fixture for the helper",
+    "(bin/helper/13-record.py, run by tests/test_record.py) and for the shell's",
+    "model (model/record.mjs). Data only.",
+    "`reasons`: a record's final word. `picture` is what the line on the picture",
+    "is: `saved` (the Recording saved line), `phrase` (Recording stopped:",
+    "<phrase>. Saved ...) or `none`. `card` is the reason's sentence on the one",
+    "card, null for the three endings the user asked for, which get no card.",
+    "`{limit}` stands for the bound in force, said as record-amounts.json says",
+    "it (`limit`: time or size); `{detail}` for the sentence of the record's",
+    "detail. A word outside the table reads as `unknownReason`, a detail outside",
+    "it as `unknownDetail`.",
+    "`refusals`: a verb's own answer; `busy` is said by the verb that asks, and",
+    "the acknowledge verb's says nothing.",
+    "The phrases the calls did not word are the document's own, to be read",
+    "again at the build (J1016). ASCII only."
+  ],
+  "reasons": [
+    {
+      "word": "stopped",
+      "picture": "saved",
+      "phrase": null,
+      "card": null,
+      "limit": null
+    },
+    {
+      "word": "player_quit",
+      "picture": "none",
+      "phrase": null,
+      "card": null,
+      "limit": null
+    },
+    {
+      "word": "player_stopped",
+      "picture": "phrase",
+      "phrase": "the player stopped",
+      "card": null,
+      "limit": null
+    },
+    {
+      "word": "player_ended",
+      "picture": "phrase",
+      "phrase": "the player was stopped",
+      "card": "The player was stopped.",
+      "limit": null
+    },
+    {
+      "word": "channel_changed",
+      "picture": "phrase",
+      "phrase": "channel changed",
+      "card": "You changed channel.",
+      "limit": null
+    },
+    {
+      "word": "reloaded",
+      "picture": "phrase",
+      "phrase": "the channel was reloaded",
+      "card": "The channel was reloaded.",
+      "limit": null
+    },
+    {
+      "word": "restarted",
+      "picture": "phrase",
+      "phrase": "the player was restarted",
+      "card": "The player was restarted.",
+      "limit": null
+    },
+    {
+      "word": "stream_ended",
+      "picture": "phrase",
+      "phrase": "the stream ended",
+      "card": "The stream ended.",
+      "limit": null
+    },
+    {
+      "word": "stream_failed",
+      "picture": "phrase",
+      "phrase": "the stream failed",
+      "card": "The stream failed.",
+      "limit": null
+    },
+    {
+      "word": "player_idle",
+      "picture": "phrase",
+      "phrase": "playback stopped",
+      "card": "Playback stopped.",
+      "limit": null
+    },
+    {
+      "word": "stopped_elsewhere",
+      "picture": "phrase",
+      "phrase": "stopped",
+      "card": "It was stopped.",
+      "limit": null
+    },
+    {
+      "word": "no_data",
+      "picture": "phrase",
+      "phrase": "no data arrived",
+      "card": "No data arrived.",
+      "limit": null
+    },
+    {
+      "word": "disk_low",
+      "picture": "phrase",
+      "phrase": "disk almost full",
+      "card": "The disk is almost full.",
+      "limit": null
+    },
+    {
+      "word": "file_gone",
+      "picture": "phrase",
+      "phrase": "its file was moved or removed",
+      "card": "Its file was moved or removed.",
+      "limit": null
+    },
+    {
+      "word": "write_failed",
+      "picture": "phrase",
+      "phrase": "could not write the file",
+      "card": "The player could not write the file.",
+      "limit": null
+    },
+    {
+      "word": "tracks_changed",
+      "picture": "phrase",
+      "phrase": "the tracks changed",
+      "card": "The tracks changed.",
+      "limit": null
+    },
+    {
+      "word": "interrupted",
+      "picture": "phrase",
+      "phrase": "stopped unexpectedly",
+      "card": "The recorder stopped unexpectedly.",
+      "limit": null
+    },
+    {
+      "word": "player_gone",
+      "picture": "none",
+      "phrase": null,
+      "card": "The player stopped.",
+      "limit": null
+    },
+    {
+      "word": "limit_time",
+      "picture": "phrase",
+      "phrase": "{limit} limit",
+      "card": "It reached the {limit} limit.",
+      "limit": "time"
+    },
+    {
+      "word": "limit_size",
+      "picture": "phrase",
+      "phrase": "{limit} limit",
+      "card": "It reached the {limit} limit.",
+      "limit": "size"
+    },
+    {
+      "word": "start_failed",
+      "picture": "none",
+      "phrase": null,
+      "card": "{detail}",
+      "limit": null
+    },
+    {
+      "word": "keeper_lost",
+      "picture": "none",
+      "phrase": null,
+      "card": "The recorder stopped unexpectedly.",
+      "limit": null
+    },
+    {
+      "word": "ended",
+      "picture": "none",
+      "phrase": null,
+      "card": "It ended early.",
+      "limit": null
+    }
+  ],
+  "unknownReason": "ended",
+  "noCard": [
+    "stopped",
+    "player_stopped",
+    "player_quit"
+  ],
+  "details": [
+    {
+      "detail": "no_player",
+      "sentence": "The player did not answer."
+    },
+    {
+      "detail": "outdated",
+      "sentence": "The player is from another version of the plugin."
+    },
+    {
+      "detail": "no_range",
+      "sentence": "There was nothing to record from yet."
+    },
+    {
+      "detail": "no_file",
+      "sentence": "The file could not be created."
+    },
+    {
+      "detail": "dump_refused",
+      "sentence": "The player refused to write the file."
+    },
+    {
+      "detail": "no_keeper",
+      "sentence": "The recorder did not start."
+    },
+    {
+      "detail": "no_bytes",
+      "sentence": "This channel cannot be recorded."
+    }
+  ],
+  "unknownDetail": "no_keeper",
+  "refusals": [
+    {
+      "word": "not_running",
+      "sentence": "Nothing is playing."
+    },
+    {
+      "word": "not_playing",
+      "sentence": "Nothing is playing."
+    },
+    {
+      "word": "changed",
+      "sentence": "The channel just changed. Try again."
+    },
+    {
+      "word": "outdated",
+      "sentence": "The player is restarting. Press the key again."
+    },
+    {
+      "word": "already_recording",
+      "sentence": "A recording is already running."
+    },
+    {
+      "word": "busy",
+      "verb": "stop",
+      "sentence": "The recording could not be stopped yet."
+    },
+    {
+      "word": "busy",
+      "verb": "start",
+      "sentence": "The last recording is still being finished. Try again."
+    },
+    {
+      "word": "busy",
+      "verb": "toggle",
+      "sentence": "The last recording is still being finished. Try again."
+    },
+    {
+      "word": "busy",
+      "verb": "ack",
+      "sentence": ""
+    },
+    {
+      "word": "no_folder",
+      "sentence": "The recordings folder does not exist."
+    },
+    {
+      "word": "folder_unusable",
+      "sentence": "The recordings folder cannot be used."
+    },
+    {
+      "word": "disk_low",
+      "sentence": "Not enough free space to record."
+    },
+    {
+      "word": "name_taken",
+      "sentence": "Could not name the recording. Try again."
+    },
+    {
+      "word": "cannot_record",
+      "sentence": "This channel cannot be recorded."
+    },
+    {
+      "word": "spawn_failed",
+      "sentence": "Could not start the recorder."
+    }
+  ],
+  "picture": {
+    "startWord": "recording",
+    "start": "Recording",
+    "saved": "Recording saved: {minutes}, {size}",
+    "nothing": "Nothing was recorded",
+    "stopped": "Recording stopped: {phrase}. Saved {minutes}, {size}",
+    "maxLength": 80
+  },
+  "card": {
+    "title": "Recording stopped",
+    "saved": "Saved {minutes} ({size}).",
+    "nothing": "Nothing was saved.",
+    "gap": "The recording may have a gap.",
+    "unanswered": "The disk may be slow or stuck."
+  },
+  "cards": [
+    {
+      "word": "stopped",
+      "sentence": ""
+    },
+    {
+      "word": "player_stopped",
+      "sentence": ""
+    },
+    {
+      "word": "player_quit",
+      "sentence": ""
+    },
+    {
+      "word": "channel_changed",
+      "sentence": "You changed channel."
+    },
+    {
+      "word": "limit_time",
+      "sentence": "It reached the 4 hour limit."
+    },
+    {
+      "word": "limit_time",
+      "maxSeconds": 5400,
+      "sentence": "It reached the 90 minute limit."
+    },
+    {
+      "word": "limit_size",
+      "sentence": "It reached the 20 GiB limit."
+    },
+    {
+      "word": "limit_size",
+      "maxBytes": 67108864,
+      "sentence": "It reached the 64 MiB limit."
+    },
+    {
+      "word": "start_failed",
+      "detail": "no_file",
+      "sentence": "The file could not be created."
+    },
+    {
+      "word": "start_failed",
+      "detail": "no_bytes",
+      "sentence": "This channel cannot be recorded."
+    },
+    {
+      "word": "start_failed",
+      "detail": "something_new",
+      "sentence": "The recorder did not start."
+    },
+    {
+      "word": "start_failed",
+      "sentence": "The recorder did not start."
+    },
+    {
+      "word": "keeper_lost",
+      "sentence": "The recorder stopped unexpectedly."
+    },
+    {
+      "word": "ended",
+      "sentence": "It ended early."
+    },
+    {
+      "word": "a_word_from_a_later_build",
+      "sentence": "It ended early."
+    },
+    {
+      "word": 5,
+      "sentence": "It ended early."
+    }
+  ]
+}

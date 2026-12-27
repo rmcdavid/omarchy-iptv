@@ -1,0 +1,429 @@
+{
+  "_comment": [
+    "Recording (M2-06): the amounts of docs/ARCHITECTURE-RECORDING.md section 4.",
+    "One unit for a size everywhere (J998, J1016): powers of 1,024, said MiB or",
+    "GiB. One fixture for the helper (record_size_text, record_minutes_text,",
+    "record_limit_time_text, record_clamp and the two free-space rules; run by",
+    "tests/test_record.py) and for the shell's model. Data only.",
+    "`sizes`: whole MiB, rounded down, under 1 GiB; from there GiB with one",
+    "decimal, rounded down, no decimal when it is 0. `minutes`: whole minutes,",
+    "rounded down. `limitTime`: the duration bound as the limit phrases print",
+    "it; the size bound is printed as a size. A value that is no count (null,",
+    "a negative number, text, a boolean) reads as 0.",
+    "`clamps`: `maxSeconds`, `maxBytes` and `minFreeBytes` are the helper's own",
+    "arguments; `recordMaxMinutes` and `recordMaxGiB` are the settings' ranges.",
+    "A value that is not a whole number reads as the default.",
+    "`startSpace`: a start is refused under the floor, half the floor again and",
+    "the cache's forward bytes. `runningSpace`: a running recording ends under",
+    "the floor. ASCII only."
+  ],
+  "units": {
+    "MiB": 1048576,
+    "GiB": 1073741824
+  },
+  "settings": {
+    "recordMaxGiB": {
+      "min": 1,
+      "max": 1024,
+      "default": 20
+    },
+    "recordMaxMinutes": {
+      "min": 1,
+      "max": 1440,
+      "default": 240
+    }
+  },
+  "defaults": {
+    "maxSeconds": 14400,
+    "maxBytes": 21474836480,
+    "minFreeBytes": 2147483648
+  },
+  "sizes": [
+    {
+      "bytes": 0,
+      "text": "0 MiB"
+    },
+    {
+      "bytes": 1048575,
+      "text": "0 MiB"
+    },
+    {
+      "bytes": 1048576,
+      "text": "1 MiB"
+    },
+    {
+      "bytes": 5242880,
+      "text": "5 MiB"
+    },
+    {
+      "bytes": 880803840,
+      "text": "840 MiB"
+    },
+    {
+      "bytes": 1073741823,
+      "text": "1023 MiB"
+    },
+    {
+      "bytes": 1073741824,
+      "text": "1 GiB"
+    },
+    {
+      "bytes": 1181116006,
+      "text": "1 GiB"
+    },
+    {
+      "bytes": 1181116007,
+      "text": "1.1 GiB"
+    },
+    {
+      "bytes": 1610612736,
+      "text": "1.5 GiB"
+    },
+    {
+      "bytes": 3489660928,
+      "text": "3.2 GiB"
+    },
+    {
+      "bytes": 21474836480,
+      "text": "20 GiB"
+    },
+    {
+      "bytes": 1099511627775,
+      "text": "1023.9 GiB"
+    },
+    {
+      "bytes": 1099511627776,
+      "text": "1024 GiB"
+    },
+    {
+      "bytes": -5,
+      "text": "0 MiB"
+    },
+    {
+      "bytes": null,
+      "text": "0 MiB"
+    },
+    {
+      "bytes": "840",
+      "text": "0 MiB"
+    },
+    {
+      "bytes": true,
+      "text": "0 MiB"
+    }
+  ],
+  "minutes": [
+    {
+      "seconds": 0,
+      "text": "0 min"
+    },
+    {
+      "seconds": 59,
+      "text": "0 min"
+    },
+    {
+      "seconds": 60,
+      "text": "1 min"
+    },
+    {
+      "seconds": 725,
+      "text": "12 min"
+    },
+    {
+      "seconds": 14400,
+      "text": "240 min"
+    },
+    {
+      "seconds": 86400,
+      "text": "1440 min"
+    },
+    {
+      "seconds": -60,
+      "text": "0 min"
+    },
+    {
+      "seconds": null,
+      "text": "0 min"
+    },
+    {
+      "seconds": "725",
+      "text": "0 min"
+    }
+  ],
+  "limitTime": [
+    {
+      "seconds": 14400,
+      "text": "4 hour"
+    },
+    {
+      "seconds": 3600,
+      "text": "1 hour"
+    },
+    {
+      "seconds": 86400,
+      "text": "24 hour"
+    },
+    {
+      "seconds": 5400,
+      "text": "90 minute"
+    },
+    {
+      "seconds": 60,
+      "text": "1 minute"
+    },
+    {
+      "seconds": 75,
+      "text": "75 second"
+    },
+    {
+      "seconds": 3601,
+      "text": "3601 second"
+    }
+  ],
+  "limitSize": [
+    {
+      "bytes": 21474836480,
+      "text": "20 GiB"
+    },
+    {
+      "bytes": 67108864,
+      "text": "64 MiB"
+    },
+    {
+      "bytes": 1610612736,
+      "text": "1.5 GiB"
+    }
+  ],
+  "clamps": [
+    {
+      "kind": "maxSeconds",
+      "value": 0,
+      "out": 60
+    },
+    {
+      "kind": "maxSeconds",
+      "value": 59,
+      "out": 60
+    },
+    {
+      "kind": "maxSeconds",
+      "value": 60,
+      "out": 60
+    },
+    {
+      "kind": "maxSeconds",
+      "value": 14400,
+      "out": 14400
+    },
+    {
+      "kind": "maxSeconds",
+      "value": 86400,
+      "out": 86400
+    },
+    {
+      "kind": "maxSeconds",
+      "value": 86401,
+      "out": 86400
+    },
+    {
+      "kind": "maxSeconds",
+      "value": null,
+      "out": 14400
+    },
+    {
+      "kind": "maxSeconds",
+      "value": "600",
+      "out": 14400
+    },
+    {
+      "kind": "maxSeconds",
+      "value": 600.5,
+      "out": 14400
+    },
+    {
+      "kind": "maxSeconds",
+      "value": true,
+      "out": 14400
+    },
+    {
+      "kind": "maxBytes",
+      "value": 1,
+      "out": 67108864
+    },
+    {
+      "kind": "maxBytes",
+      "value": 67108863,
+      "out": 67108864
+    },
+    {
+      "kind": "maxBytes",
+      "value": 67108864,
+      "out": 67108864
+    },
+    {
+      "kind": "maxBytes",
+      "value": 21474836480,
+      "out": 21474836480
+    },
+    {
+      "kind": "maxBytes",
+      "value": 1099511627776,
+      "out": 1099511627776
+    },
+    {
+      "kind": "maxBytes",
+      "value": 1099511627777,
+      "out": 1099511627776
+    },
+    {
+      "kind": "maxBytes",
+      "value": null,
+      "out": 21474836480
+    },
+    {
+      "kind": "minFreeBytes",
+      "value": -1,
+      "out": 0
+    },
+    {
+      "kind": "minFreeBytes",
+      "value": 0,
+      "out": 0
+    },
+    {
+      "kind": "minFreeBytes",
+      "value": 1048576,
+      "out": 1048576
+    },
+    {
+      "kind": "minFreeBytes",
+      "value": 5000000000000,
+      "out": 5000000000000
+    },
+    {
+      "kind": "minFreeBytes",
+      "value": null,
+      "out": 2147483648
+    },
+    {
+      "kind": "recordMaxMinutes",
+      "value": 0,
+      "out": 1
+    },
+    {
+      "kind": "recordMaxMinutes",
+      "value": 1,
+      "out": 1
+    },
+    {
+      "kind": "recordMaxMinutes",
+      "value": 240,
+      "out": 240
+    },
+    {
+      "kind": "recordMaxMinutes",
+      "value": 1440,
+      "out": 1440
+    },
+    {
+      "kind": "recordMaxMinutes",
+      "value": 1441,
+      "out": 1440
+    },
+    {
+      "kind": "recordMaxMinutes",
+      "value": null,
+      "out": 240
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": 0,
+      "out": 1
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": 1,
+      "out": 1
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": 20,
+      "out": 20
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": 1024,
+      "out": 1024
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": 1025,
+      "out": 1024
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": "7",
+      "out": 20
+    },
+    {
+      "kind": "recordMaxGiB",
+      "value": null,
+      "out": 20
+    }
+  ],
+  "startSpace": [
+    {
+      "free": 3221225472,
+      "floor": 2147483648,
+      "forward": 0,
+      "refused": false
+    },
+    {
+      "free": 3221225471,
+      "floor": 2147483648,
+      "forward": 0,
+      "refused": true
+    },
+    {
+      "free": 3221225472,
+      "floor": 2147483648,
+      "forward": 157286400,
+      "refused": true
+    },
+    {
+      "free": 3378511872,
+      "floor": 2147483648,
+      "forward": 157286400,
+      "refused": false
+    },
+    {
+      "free": 3221225472,
+      "floor": 2147483648,
+      "forward": -5,
+      "refused": false
+    },
+    {
+      "free": 0,
+      "floor": 0,
+      "forward": 0,
+      "refused": false
+    }
+  ],
+  "runningSpace": [
+    {
+      "free": 2147483647,
+      "floor": 2147483648,
+      "low": true
+    },
+    {
+      "free": 2147483648,
+      "floor": 2147483648,
+      "low": false
+    },
+    {
+      "free": 0,
+      "floor": 0,
+      "low": false
+    }
+  ]
+}

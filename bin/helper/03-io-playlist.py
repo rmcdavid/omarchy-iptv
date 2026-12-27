@@ -1921,6 +1921,14 @@ REPLY_READINGS = (
     ("state.lastPlayed.id", "id"),
     ("state.session.id", "id"),
     ("failed[].id", "id"),
+    # Recording (ARCHITECTURE-RECORDING.md (dev branch), 2.6 and 5.4): the
+    # recordings folder as the surfaces show it, which is the
+    # user's own setting text, and a recording's file name, which carries
+    # the channel's letters: the record's `file`, and each row of
+    # `recordings list`. No row for an id: the record holds none (J1015).
+    ("folder", "text"),
+    ("file", "text"),
+    ("recordings[].name", "text"),
 )
 
 # The paths a kind of reply prints as held (above): the record id of the

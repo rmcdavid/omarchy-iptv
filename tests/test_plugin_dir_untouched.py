@@ -16,6 +16,10 @@ the XDG variables; and the XDG variables unset, so the helper falls back to
 HOME. Each arm must also leave the files it is asked for in the scratch
 folders, or a verb that did nothing would pass.
 
+The recording verbs that only read, `recordings dir` and `recordings list`
+(M2-06), are driven with the default base and with a base inside the
+plugin folder, which the helper refuses.
+
 Not driven, and so not held here: `player start` and `player restart`
 (they start a player and its relay), `play` with a player listening,
 `clipboard` (it runs wl-paste), `logos --fetch` and any fetch over the
@@ -24,6 +28,7 @@ to the cache folder Qt is given) is not seen by this test either.
 """
 import hashlib
 import importlib.util
+import json
 import os
 import pathlib
 import shutil
@@ -141,6 +146,12 @@ class PluginDirUntouchedTest(unittest.TestCase):
             ("player probe", ["player", "probe", "--ipc-timeout", "1"] + sock),
             ("player pause", ["player", "pause", "--ipc-timeout", "1"] + sock),
             ("player stop", ["player", "stop", "--ipc-timeout", "1", "--lock-timeout", "1"] + sock),
+            # Recording (M2-06): the two verbs that only read, with the
+            # default base and with a base inside the plugin folder itself.
+            ("recordings dir", ["recordings", "dir"]),
+            ("recordings list", ["recordings", "list"] + sock),
+            ("recordings dir plugin", ["recordings", "dir", "--record-dir", str(self.plugin)]),
+            ("recordings list plugin", ["recordings", "list", "--record-dir", str(self.plugin / "bin")] + sock),
         ]
         statuses = {}
         for name, args in steps:
@@ -175,6 +186,9 @@ class PluginDirUntouchedTest(unittest.TestCase):
         for name in ("version", "state init", "state private", "state mode", "source add",
                      "playlist", "epg", "epg now-only", "logos", "logos top", "state show"):
             self.assertEqual(statuses[name], 0, name)
+        # A base inside the plugin folder is refused by the helper itself.
+        for name in ("recordings dir plugin", "recordings list plugin"):
+            self.assertEqual(statuses[name], 1, name)
 
     def test_folders_named_on_the_command_line(self):
         statuses = self.drive(self.environment(xdg=True), self.work / "c2", self.work / "s2",
@@ -190,6 +204,20 @@ class PluginDirUntouchedTest(unittest.TestCase):
         statuses = self.drive(self.environment(xdg=False), self.home / ".cache",
                               self.home / ".local" / "state" / "omarchy-iptv", None, named=False)
         self.check_statuses(statuses)
+
+    def test_a_recordings_base_inside_the_plugin_folder_is_refused(self):
+        # Recording (M2-06, unit row U13): the folder rule names the plugin
+        # folder as one no recording may be written into, found from the
+        # helper's own place on disk, and the verbs make nothing there.
+        env = self.environment(xdg=True)
+        for base in (self.plugin, self.plugin / "bin", self.plugin / "bin" / "helper"):
+            for verb in ("dir", "list"):
+                done = self.run_verb(env, "recordings", verb, "--record-dir", str(base))
+                reply = json.loads(done.stdout.decode("utf-8").strip().splitlines()[-1])
+                self.assertEqual((done.returncode, reply["ok"], reply["rule"], reply["error"]["code"]),
+                                 (1, False, "inside", "folder_unusable"), (verb, base))
+                self.assertNotIn(str(self.plugin), done.stdout.decode("utf-8") + done.stderr.decode("utf-8"))
+        self.assertFalse((self.plugin / "omarchy-iptv").exists())
 
     def test_the_reading_sees_a_file_made_and_removed(self):
         scratch = self.plugin / "bin" / "helper" / "x.tmp"

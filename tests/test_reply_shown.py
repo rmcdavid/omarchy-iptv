@@ -205,6 +205,15 @@ class BoundaryTest(unittest.TestCase):
             # The settle round (D-SINK-111): the `failed` verb's marks.
             "failed[].id": {"ok": True, "kind": "failed", "action": "list", "count": 2,
                             "failed": [{"id": "t:news.us", "at": 1}, {"id": LEGACY_ID, "at": 2}]},
+            # Recording (M2-06): the folder as shown, the record's file
+            # name and the rows of `recordings list`.
+            "folder": {"ok": True, "kind": "recordings.dir", "folder": "~/" + p("Videos") + "/omarchy-iptv",
+                       "exists": True},
+            "file": {"ok": True, "kind": "player.record.status", "file": "IPTV 2026-12-26 21.05.33 " + p("News") + ".ts"},
+            "recordings[].name": {"ok": True, "kind": "recordings.list", "folder": "~/Videos/omarchy-iptv",
+                                  "recordings": [{"name": "IPTV 2026-12-26 21.05.33 " + p("News") + ".ts",
+                                                  "bytes": 1, "mtime": 2, "live": False}],
+                                  "more": 0, "other": 0},
         }
 
     def test_every_field_is_read_at_emit(self):

@@ -1,0 +1,286 @@
+{
+  "_comment": [
+    "Recording (M2-06): the one line the keeper puts on the picture",
+    "(docs/ARCHITECTURE-RECORDING.md section 6), composed by record_osd_text in",
+    "the helper ALONE: the shell never composes it, so this fixture has no node",
+    "reader. `show-text` property-expands its argument, so the line is a row of",
+    "the word table and counts, never text: tests/test_record.py asserts that",
+    "every text here, and every text the composer makes, is ASCII, holds no `$`",
+    "and is at most `maxLength` characters. `maxSeconds` and `maxBytes` are the",
+    "bounds in force, which the two limit phrases print; absent, the defaults.",
+    "The amounts are record-amounts.json's. ASCII only."
+  ],
+  "maxLength": 80,
+  "cases": [
+    {
+      "note": "the start",
+      "word": "recording",
+      "seconds": 0,
+      "bytes": 0,
+      "text": "Recording"
+    },
+    {
+      "note": "the user's stop",
+      "word": "stopped",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording saved: 12 min, 840 MiB"
+    },
+    {
+      "note": "J1025: a stop before the first byte",
+      "word": "stopped",
+      "seconds": 0,
+      "bytes": 0,
+      "text": "Nothing was recorded"
+    },
+    {
+      "note": "J1025: a zap before the first byte",
+      "word": "channel_changed",
+      "seconds": 3,
+      "bytes": 0,
+      "text": "Nothing was recorded"
+    },
+    {
+      "note": "the duration bound in force",
+      "word": "limit_time",
+      "seconds": 14403,
+      "bytes": 3489660928,
+      "text": "Recording stopped: 4 hour limit. Saved 240 min, 3.2 GiB"
+    },
+    {
+      "note": "a duration bound of 90 minutes",
+      "word": "limit_time",
+      "seconds": 5400,
+      "bytes": 880803840,
+      "maxSeconds": 5400,
+      "text": "Recording stopped: 90 minute limit. Saved 90 min, 840 MiB"
+    },
+    {
+      "note": "the helper's own smallest duration bound",
+      "word": "limit_time",
+      "seconds": 61,
+      "bytes": 5242880,
+      "maxSeconds": 60,
+      "text": "Recording stopped: 1 minute limit. Saved 1 min, 5 MiB"
+    },
+    {
+      "note": "the size bound in force",
+      "word": "limit_size",
+      "seconds": 8460,
+      "bytes": 21474837480,
+      "text": "Recording stopped: 20 GiB limit. Saved 141 min, 20 GiB"
+    },
+    {
+      "note": "the helper's own smallest size bound",
+      "word": "limit_size",
+      "seconds": 61,
+      "bytes": 67108864,
+      "maxBytes": 67108864,
+      "text": "Recording stopped: 64 MiB limit. Saved 1 min, 64 MiB"
+    },
+    {
+      "note": "the longest line: 76 characters",
+      "word": "file_gone",
+      "seconds": 86400,
+      "bytes": 1099511627775,
+      "text": "Recording stopped: its file was moved or removed. Saved 1440 min, 1023.9 GiB"
+    },
+    {
+      "note": "a line that would pass 80 characters loses its amounts",
+      "word": "stopped",
+      "seconds": 60000000000000000000000000000000,
+      "bytes": 10000000000000000000000000000000000000000,
+      "text": "Recording saved"
+    },
+    {
+      "note": "the same for a phrase",
+      "word": "file_gone",
+      "seconds": 60000000000000000000000000000000,
+      "bytes": 10000000000000000000000000000000000000000,
+      "text": "Recording stopped: its file was moved or removed"
+    },
+    {
+      "note": "no line: the player is gone",
+      "word": "player_gone",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "no line: the user closed the player",
+      "word": "player_quit",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "no line: a start that failed",
+      "word": "start_failed",
+      "seconds": 0,
+      "bytes": 0,
+      "text": ""
+    },
+    {
+      "note": "no line: the keeper was lost",
+      "word": "keeper_lost",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "no line: the word of an unknown ending",
+      "word": "ended",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "no line: a word the table does not know",
+      "word": "a_word_from_a_later_build",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "no line: a property expansion as the word",
+      "word": "${path}",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "no line: the word is no text",
+      "word": null,
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": ""
+    },
+    {
+      "note": "text where a count belongs reads as 0",
+      "word": "stopped",
+      "seconds": "${path}",
+      "bytes": "${path}",
+      "text": "Nothing was recorded"
+    },
+    {
+      "note": "text as the seconds reads as 0",
+      "word": "stopped",
+      "seconds": "$x",
+      "bytes": 880803840,
+      "text": "Recording saved: 0 min, 840 MiB"
+    },
+    {
+      "note": "text as a bound reads as 0",
+      "word": "limit_time",
+      "seconds": 725,
+      "bytes": 880803840,
+      "maxSeconds": "${path}",
+      "text": "Recording stopped: 0 second limit. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of player_stopped",
+      "word": "player_stopped",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the player stopped. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of player_ended",
+      "word": "player_ended",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the player was stopped. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of channel_changed",
+      "word": "channel_changed",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: channel changed. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of reloaded",
+      "word": "reloaded",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the channel was reloaded. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of restarted",
+      "word": "restarted",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the player was restarted. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of stream_ended",
+      "word": "stream_ended",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the stream ended. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of stream_failed",
+      "word": "stream_failed",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the stream failed. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of player_idle",
+      "word": "player_idle",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: playback stopped. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of stopped_elsewhere",
+      "word": "stopped_elsewhere",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: stopped. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of no_data",
+      "word": "no_data",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: no data arrived. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of disk_low",
+      "word": "disk_low",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: disk almost full. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of file_gone",
+      "word": "file_gone",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: its file was moved or removed. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of write_failed",
+      "word": "write_failed",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: could not write the file. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of tracks_changed",
+      "word": "tracks_changed",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: the tracks changed. Saved 12 min, 840 MiB"
+    },
+    {
+      "note": "the phrase of interrupted",
+      "word": "interrupted",
+      "seconds": 725,
+      "bytes": 880803840,
+      "text": "Recording stopped: stopped unexpectedly. Saved 12 min, 840 MiB"
+    }
+  ]
+}

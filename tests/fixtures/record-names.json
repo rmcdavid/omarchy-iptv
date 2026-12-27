@@ -1,0 +1,570 @@
+{
+  "_comment": [
+    "Recording (M2-06): the name rule of docs/ARCHITECTURE-RECORDING.md 5.2,",
+    "`IPTV YYYY-MM-DD HH.MM.SS[ <channel>][ (n)].ts`. Run by tests/test_record.py",
+    "over the helper's record_name_part, record_name and record_name_read; the",
+    "name is made in the helper alone, so this fixture has no node reader.",
+    "`parts`: the channel part for a channel name, \"\" for none. `files`: the",
+    "file name for a local time, a channel name and a counter; `error` true",
+    "where the grammar has no place for the input. `reads`: what the reader",
+    "`recordings list` uses makes of a file name, null where it does not fit.",
+    "Synthetic logins only (qqqqqq, zzzzzz, hosts under .test). ASCII only:",
+    "text beyond ASCII is written as JSON escapes."
+  ],
+  "gateCodePoints": 256,
+  "partBytes": 80,
+  "nameBytes": 112,
+  "counterMax": 9,
+  "parts": [
+    {
+      "note": "a plain name is kept",
+      "name": "BBC One HD",
+      "part": "BBC One HD"
+    },
+    {
+      "note": "empty: no channel part",
+      "name": "",
+      "part": ""
+    },
+    {
+      "note": "not text: no channel part",
+      "name": null,
+      "part": ""
+    },
+    {
+      "note": "not text: no channel part",
+      "name": 5,
+      "part": ""
+    },
+    {
+      "note": "parentheses become spaces, spaces collapse",
+      "name": "Sky Sports F1 (HD)",
+      "part": "Sky Sports F1 HD"
+    },
+    {
+      "note": "+ and digits are kept",
+      "name": "ITV2 +1",
+      "part": "ITV2 +1"
+    },
+    {
+      "note": "spaces and - go at the ends",
+      "name": "  -Rai 1-  ",
+      "part": "Rai 1"
+    },
+    {
+      "note": "a dot, a slash and a colon become spaces",
+      "name": "CNN. Live/News: 24",
+      "part": "CNN Live News 24"
+    },
+    {
+      "note": "a dot and a colon between letters",
+      "name": "A.B:C",
+      "part": "A B C"
+    },
+    {
+      "note": "nothing kept: no channel part",
+      "name": "***",
+      "part": ""
+    },
+    {
+      "note": "a name never begins - or .",
+      "name": "-.news",
+      "part": "news"
+    },
+    {
+      "note": "no parenthesis reaches the part, so ` (n)` is the counter's alone",
+      "name": "(2)",
+      "part": "2"
+    },
+    {
+      "note": "a control is deleted by the gate's reading and is a space in the part",
+      "name": "BBC\u0007 One",
+      "part": "BBC One"
+    },
+    {
+      "note": "NFC: a decomposed name gives the composed letters",
+      "name": "Te\u0301le\u0301",
+      "part": "T\u00e9l\u00e9"
+    },
+    {
+      "note": "a letter beyond ASCII is kept",
+      "name": "\u4f8b TV",
+      "part": "\u4f8b TV"
+    },
+    {
+      "note": "right-to-left letters are kept; the fixed head stays first",
+      "name": "\u05d0\u05d0\u05d0",
+      "part": "\u05d0\u05d0\u05d0"
+    },
+    {
+      "note": "a pictograph is no letter",
+      "name": "News \ud83d\udcfa HD",
+      "part": "News HD"
+    },
+    {
+      "note": "a division slash is no letter",
+      "name": "a\u2215b",
+      "part": "a b"
+    },
+    {
+      "note": "a lone surrogate is no letter",
+      "name": "\ud800TV",
+      "part": "TV"
+    },
+    {
+      "note": "a host name reads as words",
+      "name": "cdn.test",
+      "part": "cdn test"
+    },
+    {
+      "note": "J968: a login in the name gives no channel part",
+      "name": "News http://qqqqqq:zzzzzz@cdn.test/live",
+      "part": ""
+    },
+    {
+      "note": "J968: an address with no login is withheld by the redactor too",
+      "name": "watch http://cdn.test/live now",
+      "part": ""
+    },
+    {
+      "note": "J968: a login token with no scheme, behind padding, inside the bound",
+      "name": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB qqqqqq:zzzzzz@cdn.test",
+      "part": ""
+    },
+    {
+      "note": "J968: a login spelled in escapes the fold reads",
+      "name": "x http%3A%2F%2Fqqqqqq%3Azzzzzz%40cdn.test%2Fa",
+      "part": ""
+    },
+    {
+      "note": "J968: a login behind a fullwidth colon",
+      "name": "http\uff1a//qqqqqq:zzzzzz@cdn.test/x",
+      "part": ""
+    },
+    {
+      "note": "J968: a login past code point 256 behind padding: the name is over the bound, no part",
+      "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA http://qqqqqq:zzzzzz@cdn.test/x",
+      "part": ""
+    },
+    {
+      "note": "J968: exactly at the bound the name is gated whole, and the part is cut to 80 bytes",
+      "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "part": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "note": "J968: one code point over the bound gives no channel part, clean or not",
+      "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "part": ""
+    },
+    {
+      "note": "the cut is between code points: 50 two-byte letters give 40",
+      "name": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+      "part": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+    },
+    {
+      "note": "the cut is between code points: 30 three-byte letters give 26, 78 bytes",
+      "name": "\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b",
+      "part": "\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b\u4f8b"
+    },
+    {
+      "note": "a cut that leaves a space at the end is stripped again",
+      "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA B",
+      "part": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "files": [
+    {
+      "note": "the document's example",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "BBC One HD",
+      "counter": 1,
+      "file": "IPTV 2026-12-26 21.05.33 BBC One HD.ts"
+    },
+    {
+      "note": "a collision: the counter",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "BBC One HD",
+      "counter": 2,
+      "file": "IPTV 2026-12-26 21.05.33 BBC One HD (2).ts"
+    },
+    {
+      "note": "no channel part",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "",
+      "counter": 1,
+      "file": "IPTV 2026-12-26 21.05.33.ts"
+    },
+    {
+      "note": "no channel part, the last counter",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": null,
+      "counter": 9,
+      "file": "IPTV 2026-12-26 21.05.33 (9).ts"
+    },
+    {
+      "note": "a login in the name: the file is named by its time alone",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "News http://qqqqqq:zzzzzz@cdn.test/live",
+      "counter": 1,
+      "file": "IPTV 2026-12-26 21.05.33.ts"
+    },
+    {
+      "note": "the longest name: 5 + 19 + 1 + 80 + 4 + 3 = 112 bytes",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "counter": 9,
+      "file": "IPTV 2026-12-26 21.05.33 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA (9).ts"
+    },
+    {
+      "note": "single digits are padded; a leap second is a time",
+      "when": [
+        987,
+        1,
+        2,
+        3,
+        4,
+        60
+      ],
+      "name": "x",
+      "counter": 1,
+      "file": "IPTV 0987-01-02 03.04.60 x.ts"
+    },
+    {
+      "note": "no counter 0",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "x",
+      "counter": 0,
+      "error": true
+    },
+    {
+      "note": "no counter 10",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "x",
+      "counter": 10,
+      "error": true
+    },
+    {
+      "note": "no month 13",
+      "when": [
+        2026,
+        13,
+        26,
+        21,
+        5,
+        33
+      ],
+      "name": "x",
+      "counter": 1,
+      "error": true
+    },
+    {
+      "note": "no hour 24",
+      "when": [
+        2026,
+        12,
+        26,
+        24,
+        5,
+        33
+      ],
+      "name": "x",
+      "counter": 1,
+      "error": true
+    },
+    {
+      "note": "no year of five digits",
+      "when": [
+        10000,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "name": "x",
+      "counter": 1,
+      "error": true
+    },
+    {
+      "note": "five numbers are no time",
+      "when": [
+        2026,
+        12,
+        26,
+        21,
+        5
+      ],
+      "name": "x",
+      "counter": 1,
+      "error": true
+    }
+  ],
+  "reads": [
+    {
+      "name": "IPTV 2026-12-26 21.05.33 BBC One HD.ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          33
+        ],
+        "channel": "BBC One HD",
+        "counter": 1
+      }
+    },
+    {
+      "name": "IPTV 2026-12-26 21.05.33 BBC One HD (2).ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          33
+        ],
+        "channel": "BBC One HD",
+        "counter": 2
+      }
+    },
+    {
+      "name": "IPTV 2026-12-26 21.05.33.ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          33
+        ],
+        "channel": "",
+        "counter": 1
+      }
+    },
+    {
+      "name": "IPTV 2026-12-26 21.05.33 (9).ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          33
+        ],
+        "channel": "",
+        "counter": 9
+      }
+    },
+    {
+      "name": "IPTV 2026-12-26 21.05.33 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA (9).ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          33
+        ],
+        "channel": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "counter": 9
+      }
+    },
+    {
+      "name": "IPTV 2026-12-26 21.05.33 T\u00e9l\u00e9.ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          33
+        ],
+        "channel": "T\u00e9l\u00e9",
+        "counter": 1
+      }
+    },
+    {
+      "name": "IPTV 2026-12-26 21.05.60.ts",
+      "read": {
+        "when": [
+          2026,
+          12,
+          26,
+          21,
+          5,
+          60
+        ],
+        "channel": "",
+        "counter": 1
+      }
+    },
+    {
+      "note": "another extension",
+      "name": "IPTV 2026-12-26 21.05.33 BBC One HD.mkv",
+      "read": null
+    },
+    {
+      "note": "another extension of the same length",
+      "name": "IPTV 2026-12-26 21.05.33.tx",
+      "read": null
+    },
+    {
+      "note": "the extension in capitals",
+      "name": "IPTV 2026-12-26 21.05.33 BBC.TS",
+      "read": null
+    },
+    {
+      "note": "the head is fixed, capitals and all",
+      "name": "iptv 2026-12-26 21.05.33.ts",
+      "read": null
+    },
+    {
+      "note": "no month 13",
+      "name": "IPTV 2026-13-26 21.05.33.ts",
+      "read": null
+    },
+    {
+      "note": "no second 61",
+      "name": "IPTV 2026-12-26 21.05.61.ts",
+      "read": null
+    },
+    {
+      "note": "colons in the time",
+      "name": "IPTV 2026-12-26 21:05:33.ts",
+      "read": null
+    },
+    {
+      "note": "two spaces before the channel",
+      "name": "IPTV 2026-12-26 21.05.33  BBC.ts",
+      "read": null
+    },
+    {
+      "note": "a space at the channel's end",
+      "name": "IPTV 2026-12-26 21.05.33 BBC .ts",
+      "read": null
+    },
+    {
+      "note": "a - at the channel's start",
+      "name": "IPTV 2026-12-26 21.05.33 -x.ts",
+      "read": null
+    },
+    {
+      "note": "counter 1 is never written",
+      "name": "IPTV 2026-12-26 21.05.33 (1).ts",
+      "read": null
+    },
+    {
+      "note": "no counter 10",
+      "name": "IPTV 2026-12-26 21.05.33 (10).ts",
+      "read": null
+    },
+    {
+      "note": "a dot in the channel",
+      "name": "IPTV 2026-12-26 21.05.33 BBC.One.ts",
+      "read": null
+    },
+    {
+      "note": "two counters",
+      "name": "IPTV 2026-12-26 21.05.33 BBC (2) (3).ts",
+      "read": null
+    },
+    {
+      "note": "a channel of 81 bytes",
+      "name": "IPTV 2026-12-26 21.05.33 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.ts",
+      "read": null
+    },
+    {
+      "note": "a second extension",
+      "name": "IPTV 2026-12-26 21.05.33.ts.ts",
+      "read": null
+    },
+    {
+      "note": "a decomposed letter is not what the rule writes",
+      "name": "IPTV 2026-12-26 21.05.33 Te\u0301.ts",
+      "read": null
+    },
+    {
+      "note": "fullwidth digits are no digits",
+      "name": "IPTV \uff12026-12-26 21.05.33.ts",
+      "read": null
+    },
+    {
+      "note": "a hidden name",
+      "name": ".IPTV 2026-12-26 21.05.33.ts",
+      "read": null
+    },
+    {
+      "note": "nothing after the head",
+      "name": "IPTV .ts",
+      "read": null
+    },
+    {
+      "note": "not text",
+      "name": 7,
+      "read": null
+    }
+  ]
+}

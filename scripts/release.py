@@ -126,6 +126,7 @@ ALLOWLIST = (
     'bin/helper/10-state.py',
     'bin/helper/11-cli.py',
     'bin/helper/12-relay.py',
+    'bin/helper/13-record.py',
     'contrib/bindings.lua',
     'contrib/omarchy-menu.jsonc',
     'contrib/windows.lua',

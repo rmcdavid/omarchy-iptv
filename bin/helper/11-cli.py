@@ -698,6 +698,17 @@ def build_parser() -> argparse.ArgumentParser:
     # D-CLIP-1 (R8): the bounded clipboard read the shell's paste runs.
     clipboard = sub.add_parser("clipboard", help="read the Wayland clipboard through wl-paste, at most 32 KiB, under a deadline; prints one JSON object and never logs the text")
     clipboard.set_defaults(func=cmd_clipboard)
+    # Recording (M2-06): the two verbs that only read. --record-dir is the
+    # `recordDir` setting; the shell hands it over as a private value, and a
+    # human types it in their own shell. A refusal never echoes it.
+    recordings = sub.add_parser("recordings", help="the recordings folder and the recordings in it (reads only)")
+    recordings_actions = recordings.add_subparsers(dest="action", required=True)
+    recordings_common = argparse.ArgumentParser(add_help=False)
+    recordings_common.add_argument("--record-dir", default=None, help="the base folder (default: ~/Videos); recordings are in its omarchy-iptv folder")
+    recordings_list = recordings_actions.add_parser("list", parents=[recordings_common], help="the plugin's own recordings, newest first, at most 500, read without following a link")
+    recordings_list.add_argument("--socket", default=None, help="default: $XDG_RUNTIME_DIR/omarchy-iptv/mpv.sock (whose record marks the recording that is running)")
+    recordings_actions.add_parser("dir", parents=[recordings_common], help="the recordings folder as shown, or which folder rule it fails; never echoes a typed path")
+    recordings.set_defaults(func=cmd_recordings)
     return parser
 
 
