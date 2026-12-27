@@ -57210,3 +57210,60 @@ documentation only and wait for the lead's numbers: the player
 architecture document's lists of what the player's environment loses do
 not name the two key-log variables yet, and the README says that a
 repair source's cache is cleared only inside its host-name sentence.
+
+## 0.23.0: the cut's gate and caged runs (2026-12-26)
+
+The release tree is the integration branch `rel0230` at b53bdf18: dev
+21519d0b, the line budget's second rule (merge f93d4dd2), the README
+corrections (merge d241578f), the settle of the line budget's review
+(fb1eaa0c to acb3d09e), the settle of the wide review (3ae218fb to
+c172d11c, and the record corrections 2cb32f4c), and the cut's
+preparation (b53bdf18: version 0.23.0 in manifest.json and
+`Model.PLUGIN_VERSION`, the build stamps of the cut on fifteen runtime
+files and model/build.mjs's table, written by `build_stamps.py --cut`
+against `main` bd048cd9 with `--strict` and `--check` clean after it,
+the README's status line and paragraph, and CHANGELOG.md's 0.23.0
+section dated 2026-12-26). Every run below is on that commit with a
+clean worktree; this section, the cut's two rows on the board and
+CLAUDE.md's two brackets are the only edits made after them, and they
+change no shipped file.
+
+Before the gate the lead read the marketplace again (2026-12-27T00:28Z):
+`site/catalog.json` gives `version` 0.22.1, `verificationCommit`
+bd048cd9, `verificationCoverage` `snapshot-verified`,
+`upstreamObservedCommit` bd048cd9 and `repositoryRelease` v0.22.1; #18219
+is closed `approved-and-verified` (2026-12-15T02:10Z); #18100, #15671,
+#14817, #14290, #13611 and #12636 are open, the last comment on each
+ours. Origin's `main` is bd048cd9, its `dev` 21519d0b, and it holds no
+v0.23 tag.
+
+| Run | Local time (CST) | Command | Result |
+|---|---|---|---|
+| G1 | 18:31-19:18 | `scripts/check.sh`, alone, under the heavy lock, `nice -n 10`, DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET, HYPRLAND_INSTANCE_SIGNATURE and QT_QPA_PLATFORMTHEME unset, TMPDIR and XDG_RUNTIME_DIR under /tmp/claude-1000/g135 | **rc 0, `check.sh: all green`**: node 4774 checks with 0 failures, python 3773 tests OK (5 skipped), QML spec 124 passed, relay scenario 320 checks; HEAD b53bdf18 before and after, worktree clean |
+| A1 | 19:19:31-19:22:03 | `scripts/a11y-probe.sh` as the child of a nested headless cage (`WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1`) on `private-bus.sh`'s bus, the same variables unset | **491 checks, 0 failures**, 461 distinct ids, on its empty baseline ("exactly the 0 recorded failures, and nothing else"), exit 0 |
+| K1 | 19:22:03-19:33:13 | `scripts/dev-harness/key-scenario.sh live` on `private-bus.sh`'s bus, in its own nested cage, `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1` | **149 passed, 0 failed**, exit 0 (148 lettered checks and the floor line, "the scenario ran every check it has (148)"), shell arm 669.0 s (transcript key-20261226-192203-1445476) |
+| D5 | 19:33:13-19:57:34 | `player-scenario.sh --only P15 --cross-trials 12 --cross-v8-trials 3`, through the ply28-p13 spike's `rig.sh` in its SCENARIO mode on `private-bus.sh`'s bus (the player on the software-GPU lever), `PLY28_CAGE_SECS=2400` | **21 passed, 0 failed**, 0 skipped, 20 assertions executed ("the harness ran every check P15 has (20)"); the gated arms A, B and C read OK in 36 of 36 trials, twelve each; the reported-only variants read V8 OK in 3 of 3 and V8L PLAYED,NAMED in 3 of 3; no card on the notification stand-in (0 lines); "the coredump journal did not move"; load 1.02 1.11 1.05 at the start and 2.08 2.95 2.64 at the end (transcript player-20261226-193313-1510872) |
+
+The crash journal read 7 before the caged runs and 7 after them. The
+consoles and the transcripts are kept with the lead's session records,
+not in the tree.
+
+A first launch of the gate at 18:31 started nothing: its scratch folder
+name (g131) was one the nightly run of the same day had used, so the
+command stopped at its `mkdir`, and the log beside it was that run's
+(the false start wrote its own exit status, 1, over that run's status
+file in scratch; the nightly's result is in its own records). Seen at
+once by the head file it never wrote; the gate above is the relaunch
+under a fresh name.
+
+Recorded here late: the key scenario's live run that went with the
+helper-slot round's push of 2026-12-25, on fa2553f6, whose tree is dev
+96752471's: 149 passed, 0 failed, 684.5 s (transcript
+key-20261225-200740-4122122). No section of this file held it.
+
+Not measured by these runs: anything on the owner's desktop, a real
+Hyprland session, a player with a window, a screen reader, or a shell
+already running when the update lands. D5 was run because Service.qml
+differs from `main` (the save and probe slots among the changes),
+though Service-player.js, Service-pip.js and Service-rewind.js do not;
+no record asked it of this release (the lead's call J956).

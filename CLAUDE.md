@@ -160,6 +160,19 @@ approves a request that targets our HEAD: `site/catalog.json`, read at
 `verificationCoverage` `update-unverified`, `verificationStatus`
 `unverified`, `upstreamObservedCommit` 10d78e8 (the new `main` not yet
 observed) and `repositoryRelease` v0.21.0.]**
+**[2026-12-26, F-M3-30: the bracket above was overtaken two days after it
+was written. #18219 closed `approved-and-verified` on 2026-12-15T02:10Z, so
+the verified snapshot has been 0.22.1 (`main` bd048cd9) since then
+(`site/catalog.json`, read 2026-12-27T00:28Z: `version` 0.22.1,
+`verificationCommit` bd048cd9, `verificationCheckedAt`
+2026-12-15T02:09:42Z, `verificationCoverage` `snapshot-verified`,
+`repositoryRelease` v0.22.1); this file said 0.21.0 for eleven days.
+#18100, #15671, #14817, #14290, #13611 and #12636 stay open, as filed.]**
+**[2026-12-26: the owner gave the word for 0.23.0 ("Cut 0.23.0 and file its
+marketplace ver."). The cut waited only for the lead's conditions (the line
+budget merged, the wide review of the release tree settled, a green gate
+and the caged runs on the release tree); its `main`, its request and this
+file's opening are recorded by the post-cut sweep.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
