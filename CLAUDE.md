@@ -4,7 +4,15 @@ A native Omarchy shell plugin: a keyboard-first live TV guide with EPG,
 favorites, source management, and mpv playback. One plugin id,
 `io.github.rmcdavid.iptv`, with three kinds: `bar-widget`, `overlay`,
 `service`. It runs inside the single long-running `omarchy-shell`
-Quickshell process. Released through v0.22.1 (2026-12-13: D-SRC-78, the marketplace
+Quickshell process. Released through v0.23.0 (2026-12-26: a login whose colon, at sign
+or slashes are written as an escape or as a look-alike character is withheld wherever a
+channel name, a group, a guide title or a message is shown (the free-text round, D-SINK-137),
+a host name holds, beyond ASCII, only letters, marks and digits (D-SINK-136), the guide's
+opening `Your saved source needs repair` form fixes the saved source in place (D-SRC-87), and
+the logo consent dialog no longer stalls the guide while it counts (D-LOGO-28); `main`
+5b66fa52, the GitHub Release marked Latest, `[Verify]` #19824 filed the same day, on the
+owner's word).
+Before it, v0.22.1 (2026-12-13: D-SRC-78, the marketplace
 maintainer's finding on #18100 against 0.22.0 -- a saved source, or a saved EPG address,
 that a validator refuses is kept for repair or explicit removal, never fetched,
 where 0.22.0 erased it at the next save, and every network refusal stands -- with the
@@ -34,7 +42,7 @@ at play time and every answer judged by the literal rule, the playlist's own hos
 included; `main` 9e006be, the GitHub Release marked Latest, `[Verify]` #14874 filed the
 same day, and a reply on #14817 on the owner's word). Before it, v0.19.0 (2026-11-12:
 the security review's rounds 3 and 4 with the host-name rounds D-SINK-86 to -94; `main`
-34fac24, `[Verify]` #14817). **[2026-12-12, F-M3-29: the marketplace's verified snapshot is 0.21.0 (`main` ba9306b) since 2026-12-03T21:55:22Z (`verificationCheckedAt`); #16628 closed `approved-and-verified` by the marketplace's publication at 21:57Z. #14874 had closed the same way on 2026-11-23T04:41Z, re-pointed to 1321aff, so 0.20.0 was the snapshot between. Read in `site/catalog.json` on 2026-12-12 (`verificationCoverage` `snapshot-verified`, `repositoryRelease` v0.21.0). #15671, #14817, #14290, #13611 and #12636 stay open, as filed.]** The sentence this replaces said the marketplace's verified snapshot was still 0.17.0 (`main` 787a33b,
+34fac24, `[Verify]` #14817). **[2026-12-12, F-M3-29: the marketplace's verified snapshot is 0.21.0 (`main` ba9306b) since 2026-12-03T21:55:22Z (`verificationCheckedAt`); #16628 closed `approved-and-verified` by the marketplace's publication at 21:57Z. #14874 had closed the same way on 2026-11-23T04:41Z, re-pointed to 1321aff, so 0.20.0 was the snapshot between. Read in `site/catalog.json` on 2026-12-12 (`verificationCoverage` `snapshot-verified`, `repositoryRelease` v0.21.0). #15671, #14817, #14290, #13611 and #12636 stay open, as filed.]** **[2026-12-26, F-M3-30: the verified snapshot is 0.22.1 (`main` bd048cd9) since 2026-12-15T02:09:42Z (`verificationCheckedAt`); #18219 closed `approved-and-verified` at 02:10:55Z. Read in `site/catalog.json` on 2026-12-27T02:10Z (`verificationCoverage` `snapshot-verified`, `repositoryRelease` v0.22.1). It stays 0.22.1 until a maintainer approves a request that targets our HEAD; #19824, 0.23.0's, is the only one that does.]** The sentence this replaces said the marketplace's verified snapshot was still 0.17.0 (`main` 787a33b,
 2026-11-02: restart on adoption), since 2026-11-03T01:31:53Z through #13709. Four of the last releases were cut for a finding
 the marketplace maintainer raised -- D-SINK-8, D-TEXT-1, D-SINK-13, and then
 D-SINK-16 against the release that fixed D-SINK-13, on the verification
@@ -171,8 +179,21 @@ the verified snapshot has been 0.22.1 (`main` bd048cd9) since then
 **[2026-12-26: the owner gave the word for 0.23.0 ("Cut 0.23.0 and file its
 marketplace ver."). The cut waited only for the lead's conditions (the line
 budget merged, the wide review of the release tree settled, a green gate
-and the caged runs on the release tree); its `main`, its request and this
-file's opening are recorded by the post-cut sweep.]**
+and the caged runs on the release tree), and was made on them: 0.23.0 is
+`main` 5b66fa52 and its request is #19824 (the bracket below, from the
+post-cut sweep, which also moved this file's opening to v0.23.0).]**
+**[2026-12-26: 0.23.0 (`main` 5b66fa52) was cut on the owner's word and its
+request filed as #19824, validated with its security baseline passed at
+2026-12-27T02:08Z (20:08 CST on the 26th); no reply was posted on an older
+request. We closed none: #19824, #18100, #15671, #14817, #14290, #13611
+and #12636 stay open, as filed. Only #19824 targets our HEAD, no hold
+follows it, and the verified snapshot stays 0.22.1 until a maintainer
+approves a request that targets our HEAD: `site/catalog.json`, read at
+02:10Z, gives `version` 0.22.1, `verificationCommit` bd048cd9,
+`verificationCheckedAt` 2026-12-15T02:09:42Z, `verificationCoverage`
+`snapshot-verified`, `verificationStatus` `verified`,
+`upstreamObservedCommit` bd048cd9 (the new `main` not yet observed) and
+`repositoryRelease` v0.22.1.]**
 Neither can be approved as filed: neither Target
 commit is our HEAD, and one edited to 787a33b would be refused as already
 the listing. Once `main` moves, either could be approved only if its Target
@@ -539,7 +560,7 @@ requests and raise the batch.
      [2026-12-13, D-SRC-78 (released in 0.22.1): 460 checks, 0 failures,
      430 ids since the repair scenes (L2-REPAIR-01 to -23), observed by
      the keep18100 round's lane C and again by its settle's verifier]
-     [2026-12-25, D-LOGO-28 (on dev, unreleased): 491 checks, 0 failures,
+     [2026-12-25, D-LOGO-28 (released in 0.23.0): 491 checks, 0 failures,
      461 ids with the consent scenes (L2-CONSENT-01 to -06), observed on
      761e8f49 by the round's settle lane, its output kept]. The text-event half is
      read, not measured: the probe walks the tree and observes no events.]**
@@ -1504,7 +1525,7 @@ requests and raise the batch.
      none of it, and ask what the writer writes.]
      The lesson: a validator that accepts what the next reader cannot read
      is a second grammar, and that reader's refusal sentence is a sink.]**
-     **[2026-12-18, D-SINK-133 (on dev, unreleased; the lead's calls J139
+     **[2026-12-18, D-SINK-133 (released in 0.23.0; the lead's calls J139
      to J185 and J188 to J191 under the owner's standing authority of 2026-11-09): a reader
      that names a host of a source address for display asks the source
      validator itself and names none from text it refuses -- a host reader
@@ -1518,7 +1539,7 @@ requests and raise the batch.
      or empty password head still prints the user name, and the tail after
      the delimiter. Open beside it: D-SINK-136, D-SINK-137, D-SINK-139,
      D-SRC-94, D-SRC-95. [2026-12-22: D-SINK-137 and D-SINK-139 fixed on
-     dev (the free-text round; the lead's calls J271 to J320), unreleased.]
+     dev (the free-text round; the lead's calls J271 to J320), released in 0.23.0.]
      The lesson: a reader its caller must
      remember to guard is a sink waiting for its next caller; let the
      reader ask the question the fetch asks.]**
@@ -1558,8 +1579,8 @@ requests and raise the batch.
      stands for a service, say which transport, and ask it at every place
      the number admits. Open beside it: D-SINK-130, D-SINK-131.
      [2026-12-15: both fixed on dev (the daily run; the lead's calls J98
-     and J99), unreleased.]]**
-     **[2026-12-15, D-SINK-127 (on dev, unreleased; the lead's calls J102
+     and J99), released in 0.23.0.]]**
+     **[2026-12-15, D-SINK-127 (released in 0.23.0; the lead's calls J102
      to J117 under the owner's standing authority of 2026-11-09): what a
      stream address may ask the player to HOLD. FFmpeg reads a udp
      address's `fifo_size` and an srt address's `ffs` from its query,
@@ -1594,7 +1615,7 @@ requests and raise the batch.
      an allocation the provider makes in this machine's memory; ask what
      each number SIZES, not only where each name points. Open beside it:
      D-SINK-134.]**
-     **[2026-12-19, D-SINK-136, D-SRC-95 and D-SRC-97 (on dev, unreleased;
+     **[2026-12-19, D-SINK-136, D-SRC-95 and D-SRC-97 (released in 0.23.0;
      the lead's calls J192 to J217 under the owner's standing authority of
      2026-11-09): what a host name may hold beyond ASCII is a class, not a
      list. A name holds, beyond ASCII, only a letter, a mark or a digit --
@@ -1633,7 +1654,7 @@ requests and raise the batch.
      next reader accepts as a name, compute that from the platform's data
      and refuse the rest, and ask a validator's output whether the next
      reader reads it as itself.]**
-     **[2026-12-20, D-SINK-142 and D-SINK-140 (on dev, unreleased; the
+     **[2026-12-20, D-SINK-142 and D-SINK-140 (released in 0.23.0; the
      lead's calls J241 to J266 under the owner's standing authority of
      2026-11-09): letters that look like delimiters are no longer all
      accepted. A host letter whose Unicode confusable skeleton (UTS #39,
@@ -1657,13 +1678,13 @@ requests and raise the batch.
      a typed xn-- A-label (D-SINK-144); RFC 5892's CONTEXTO code points
      (D-SINK-145) where D-SRC-99's codec rule does not refuse them. Open beside it: D-SINK-143, D-SINK-146, D-SINK-147.
      [2026-12-22: D-SINK-143 and D-SINK-147 fixed on dev (the free-text
-     round; the lead's calls J271 to J320), unreleased.] The
+     round; the lead's calls J271 to J320), released in 0.23.0.] The
      lesson: data the runtime lacks ships as a literal held to its source at
      gate time; a context rule is counted over real text before it is a
      rule; and a fold that replaces a character takes a reading away unless
      the old reading is still asked.]**
      **[2026-12-22, D-SINK-137, -139, -143, -147 and -148 (the free-text round,
-     on dev, unreleased; the lead's calls J271 to J320 under the owner's
+     released in 0.23.0; the lead's calls J271 to J320 under the owner's
      standing authority of 2026-11-09): the free-text redactors read every text
      twice, as written and with its `/`, `:` and `@` decoded once from their
      percent, numeric-entity, backslash-u and named-entity spellings and JSON's
@@ -1709,8 +1730,8 @@ requests and raise the batch.
      fold's reading too, mapped back, so they keep whole what it reads, as
      they keep the text's own reading (D-SINK-34's space, D-SINK-154's inner
      quote and D-SINK-155's delimiter in a user name aside); past a cut's
-     window it is asked by spelling only (D-SINK-149 and D-SINK-153, on dev,
-     unreleased). On the guide's worst shape measured, a description with a
+     window it is asked by spelling only (D-SINK-149 and D-SINK-153, released
+     in 0.23.0). On the guide's worst shape measured, a description with a
      hot character in every stretch, that costs about 10.2 s at 4 MiB against
      95c9af1a's 8.3, about 163 s at the 64 MiB cap INFERRED, beside the
      watchdog's 180 (D-SINK-152). A sink that deletes a control before it
@@ -1724,7 +1745,7 @@ requests and raise the batch.
      `;` where a deleted control would join two digits of a numeric entity,
      unless that takes away a reading the pasted text has, while the state
      readers keep the plain deletion (D-SINK-156, D-SINK-160 and D-SINK-161,
-     on dev, unreleased; D-SINK-158 and D-SINK-159 open; the corpora it was
+     released in 0.23.0; D-SINK-158 and D-SINK-159 open; the corpora it was
      measured on are in docs/QA-RESULTS.md, "The D-SINK-156 round"). It costs
      up to about 11 times on a dense shape of controls, at most about 430 ms
      for 65,536 units of the worst shape measured in Qt's engine, and a label
@@ -1736,8 +1757,8 @@ requests and raise the batch.
      refuses (D-SINK-151, the owner's decision of 2026-12-22 on the lead's
      recommendation); a later change to the fold that moves the
      withheld-ids fixture's superset counts deletes stored ids, so it waits
-     for the owner's word (J338). [2026-12-22, D-PERF-14 (on dev,
-     unreleased; the lead's calls J342 and J359 under the owner's standing
+     for the owner's word (J338). [2026-12-22, D-PERF-14 (released in
+     0.23.0; the lead's calls J342 and J359 under the owner's standing
      authority of 2026-11-09): Qt's engine runs `replace()` with a function
      argument super-linearly in its matches, and an exec loop's garbage goes
      uncollected until a later, slow collection, so the fold walks a text of
@@ -1749,8 +1770,8 @@ requests and raise the batch.
      watchdog's 180 (OBSERVED at 4 MiB only; D-SINK-152, open). The lesson: a precheck in front of a second
      reading is a second copy of that reading's grammar; hold it to the reading
      by generation, not by the shapes the design had in mind.]**
-     **[2026-12-25, D-SINK-154 and D-SINK-157 (the attribute-cutter round, on
-     dev, unreleased; the lead's calls J600 to J627 and, in the settle of
+     **[2026-12-25, D-SINK-154 and D-SINK-157 (the attribute-cutter round,
+     released in 0.23.0; the lead's calls J600 to J627 and, in the settle of
      its review, J650 to J672, under the owner's standing authority of
      2026-11-09): D-SINK-154's inner quote is no longer aside. A quoted
      attribute value whose closing quote stands inside a credential closes
@@ -2057,7 +2078,7 @@ requests and raise the batch.
      (every probe writes neutral header values over the playing
      channel's own; no effect seen on an open file). D-SINK-127 is fixed
      on dev (2026-12-15, the bracket under "Where provider data sends
-     this machine"). D-SINK-128 is accepted and said in the README.]**
+     this machine"), released in 0.23.0. D-SINK-128 is accepted and said in the README.]**
      The lesson is D-SINK-2's, generalised: a DENYLIST of a program's options
      rots with every release of that program; a classification the gate
      checks against the program itself does not.
@@ -2086,7 +2107,7 @@ requests and raise the batch.
      private values; a new Process whose argv carried one would print it
      whenever its start failed.
    - **The TLS key log** (D-SINK-185, 2026-12-26, the wide review of the
-     0.23.0 release tree; on dev, unreleased; the lead's call J947 under
+     0.23.0 release tree; released in 0.23.0; the lead's call J947 under
      the owner's standing authority of 2026-11-09). A TLS library writes
      each connection's secrets to the file `SSLKEYLOGFILE` names, and the
      player inherited the session's environment but for four names.
@@ -2154,8 +2175,8 @@ requests and raise the batch.
 10. A test double must never be more forgiving than the real thing. When you
    change a fake to match reality, prove it with counts: the suite must fail
    against the code that shipped the bug and pass against the fix.
-   **[2026-12-25, F-HARNESS-176 (on dev, unreleased; the settle of
-   D-LOGO-28's review): a stand-in for QML bindings refuses what the engine
+   **[2026-12-25, F-HARNESS-176 (its stand-in on dev, the guide's own
+   change released in 0.23.0; the settle of D-LOGO-28's review): a stand-in for QML bindings refuses what the engine
    refuses. Qt updates a binding one notification at a time and refuses to
    update one that is inside its own update (its `Binding loop detected`
    warning); the refused binding keeps its value and nothing asks it again.
@@ -2417,7 +2438,7 @@ service owns, never a BINDING on `running` (D-HOST-26, closed as measured on
 quickshell 0.3.2.r7.g2b4501a-15 and Qt 6.12.1 by the pre-cut review of
 2026-12-25, whose tools are `scripts/dev-harness/spikes/process-exit-order/`
 with a `verdict.py` to ask the engine again at a host round; the helper-slot
-round, on dev, unreleased; the lead's calls J885 to J908 under the owner's
+round, released in 0.23.0; the lead's calls J885 to J908 under the owner's
 standing authority of 2026-11-09). The Process reads running in the
 statement after `running = true`, but `runningChanged`, and so every binding
 on it, arrives when the child has started, a turn later, and at the end only
