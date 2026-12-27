@@ -754,7 +754,7 @@ before write:
   save still parked). The rulings are at the end of
   `ARCHITECTURE-SOURCES.md` (round 19).]
 
-**[2026-12-13, D-SRC-78 (on dev, branch keep18100, unreleased; the lead's
+**[2026-12-13, D-SRC-78 (branch keep18100, released in 0.22.1; the lead's
 calls J45 to J65 under the owner's standing authority of 2026-11-09): the
 file has a written form and a memory form, and a record a validator refuses
 is kept.** The written form is the format above, unchanged: no new key and
@@ -1100,8 +1100,8 @@ token, a channel whose id moves, a line whose bare value holds a colon
 and a later at sign the fold reads, each stated whole below) and what
 stays as it was (D-SINK-34's space, D-SINK-154, D-SINK-155) are on
 D-SINK-149's row in `STATUS.md`.]**
-**[2026-12-23, the settle of the D-SINK-149 round's review (on dev,
-unreleased; the lead's calls J395 to J412 under the owner's standing
+**[2026-12-23, the settle of the D-SINK-149 round's review (released in
+0.23.0; the lead's calls J395 to J412 under the owner's standing
 authority of 2026-11-09): inside a span `fold_space` holds, a control it
 would delete directly after an open entity prefix with no digit yet
 (`&`, `&#`, `&#x`, `&#X`) is written as `;` too (J396), and past a cut's
@@ -1207,8 +1207,8 @@ which stays D-SINK-34's class at the redactors. The counts, sink by sink,
 and the costs are on D-SINK-154's and D-SINK-157's rows in `STATUS.md`.
 `DESTINATION_RULES` stays 7.]**
 **[2026-12-24, the settle of that round's review (the lead's calls J650
-to J652 under the owner's standing authority of 2026-11-09; on dev,
-unreleased): the bracket above said a bare value stays cut at the control
+to J652 under the owner's standing authority of 2026-11-09; released in
+0.23.0): the bracket above said a bare value stays cut at the control
 "with a second mark after it" and counted 2,400 of the bare family's
 16,848 lines. It needs no second mark -- the rest of the URL's own path or
 query is the title -- and the family, re-pinned with those lines, is the
@@ -1378,8 +1378,8 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   judged a string another reader would resolve. A name that only ends in
   a number (`cdn.5.`) is still a name. A stored source or guide URL of
   the shape is dropped on load (the lead's call under the owner's
-  standing authority of 2026-11-09). [2026-12-13, D-SRC-78 (on dev,
-  unreleased; the lead's call J45 under the owner's standing authority of
+  standing authority of 2026-11-09). [2026-12-13, D-SRC-78 (released in
+  0.22.1; the lead's call J45 under the owner's standing authority of
   2026-11-09, which replaces this one): no longer so. Such a source is
   kept for repair and such a guide URL kept beside its source; neither is
   fetched, and every save writes both back (`ARCHITECTURE-SOURCES.md`,
@@ -1413,7 +1413,7 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   with `url_fold_host`'s sentence), the stream gate at the parse and at
   play, the connection layer and the relay's authority reader, and a
   stored source holding one is dropped on load and a guide URL cleared
-  [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the
+  [2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under the
   owner's standing authority of 2026-11-09, which replaces the owner's
   decision of 2026-11-17 to drop): no longer so; such a source is kept for
   repair and such a guide URL kept beside its source, neither fetched]. A
@@ -1429,7 +1429,7 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   stored source holding a newly refused shape is dropped on load, a guide
   URL holding one cleared, such a channel skipped at the parse and refused
   at play from an older cache (`DESTINATION_RULES` 6). [2026-12-13,
-  D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's
+  D-SRC-78 (released in 0.22.1; the lead's call J45 under the owner's
   standing authority of 2026-11-09, which replaces the owner's decision of
   2026-11-16 to drop): the stored source and the guide URL are no longer
   dropped or cleared on load but kept for repair, never fetched; the
@@ -1499,7 +1499,7 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   the name in its `xn--` form (J225: the first sentence named only the
   `xn--` form, and following it made the credential shape's A-label,
   which both validators accept).]
-  [2026-12-21, D-SRC-99 (on dev, unreleased; J270): the codec's label
+  [2026-12-21, D-SRC-99 (released in 0.23.0; J270): the codec's label
   rules are the validators' too now (`idna`), so such a name is refused
   when typed and kept for repair when stored.]
 - Non-global is `address_class` (bin/helper/01-core.py) over an EXPLICIT
@@ -1594,7 +1594,7 @@ and refused everywhere else (`network`, `Could not resolve host`); the cost
 is that, behind a proxy with no local DNS, a provider redirect to another
 host fails. Refusing every proxied provider-chosen hop was the alternative
 and would break every CDN redirect behind a proxy.
-**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, unreleased):
+**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, released in 0.20.0):
 the player's traffic meets this rule too.** The relay the player is pinned to
 (ARCHITECTURE-PLAYER section 20) chains to the user's proxy by FFmpeg's own
 reading of `http_proxy` and `no_proxy` -- lowercase only, an `http://`
@@ -1621,7 +1621,7 @@ What remains, each with its size:
 - Streams are mpv's, not the helper's: ARCHITECTURE-PLAYER.md section 19
   holds what the parse-time gate covers and what FFmpeg still follows.
   **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16,
-  unreleased): for a playlist that is not local, the player's http and
+  released in 0.20.0): for a playlist that is not local, the player's http and
   https connections, and rtmps's, are now the helper's to judge.** The
   player is pinned to a relay the helper runs as its parent (`player
   relay`, `bin/helper/12-relay.py`), which looks every target up itself and
@@ -1752,13 +1752,13 @@ still can. What it does not hold (the settle of the round's recheck, J36):
 a name is judged at the helper's play-time lookup only, and a local
 relay's rtmp, rtsp and srt names reach the player unpinned, an existing
 residual this rule does not widen (docs/ARCHITECTURE-PLAYER.md 20.1's
-bracket and 20.9). D-SINK-130 is fixed on dev (2026-12-15, the lead's call
+bracket and 20.9). D-SINK-130 is fixed, released in 0.23.0 (2026-12-15, the lead's call
 J99): a source typed at the unspecified address, `http://0.0.0.0:P/`, or
 whose first hop connected there, reached this machine and was read as a
 local source that is not loopback, so neither this rule nor D-SINK-57's held
 for it; both readers now read the unspecified class as this machine
 (`on_this_machine`, and `onThisMachine` in model/sources.mjs). D-SINK-131, beside it here until
-2026-12-15, is fixed on dev (the lead's call J98): a typed `--url` of a scheme
+2026-12-15, is fixed, released in 0.23.0 (the lead's call J98): a typed `--url` of a scheme
 that does not connect over TCP hands the relay no port, so no proxied TCP
 connection under its load to that port number on this machine gets the
 first hop's freedom.
@@ -3114,8 +3114,8 @@ found: "where else is the active key derived", "where else does a record leave
 the list", "who else reads the input pair". `Model.parseState` dropping
 invalid records and `Model.reconcileSources` evicting at the cap can both
 leave the file's `activeKey` dangling -> `Model.activeKeyOf` validates on
-every read (fixture section `resolve`). [2026-12-13, D-SRC-78 (on dev,
-unreleased): `parseState` no longer drops a record a validator refuses; it
+every read (fixture section `resolve`). [2026-12-13, D-SRC-78 (released in
+0.22.1): `parseState` no longer drops a record a validator refuses; it
 keeps it for repair, and a stored `activeKey` naming one is kept as stored
 -- `activeKeyOf` still answers `""` for it, `storedActiveKeyOf` names it.] The helper's `remove_source_record`
 and its id-remap already clear or carry the pointer; unchanged, now run by the
@@ -5441,7 +5441,7 @@ Performance budget (10k channels):
     guide at all, by name either, since every match publishes under the
     tvg-id (the review's F15). The row takes an `n:` or `u:` id. An `@` alone (`CNN.us@HD`) is
     kept.]**
-    **[2026-12-22, D-SINK-151 (on dev, unreleased; the owner's decision of
+    **[2026-12-22, D-SINK-151 (released in 0.23.0; the owner's decision of
     2026-12-22 on the lead's recommendation, and the lead's calls J323 to
     J339 under the owner's standing authority of 2026-11-09): since D-SINK-95
     and D-SINK-96 a tvg-id holding a mark the redactors' reading finds, or a

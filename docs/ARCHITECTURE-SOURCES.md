@@ -133,8 +133,8 @@ under ~/.config or /usr/share/omarchy was modified.
 | `entryInputs` | object `{ playlistUrl?, epgUrl? }`, optional; each slot `{ digest, at, stripped? }` | **WITHDRAWN 2026-10-13 (round 11, R21d; the round-11 rulings at the end of this file).** The key, its readers and writers and the helper's preservation of it are deleted, and both readers drop it from a file an earlier build of this chain wrote (shared fixture `tests/fixtures/state-keys.json`, `round 9 and 10 keys are dropped by both readers ...`). The text below is the round-9 and round-10 description, kept as written; the names in it are cited without the `Model.` prefix because they are no longer exports. D-SINK-19 round 10 (R20b, 2026-10-12; lane-key-z1 5b21950, lane A). WHAT THE SERVICE HAS ALREADY CONSUMED FROM THE BAR ENTRY, one slot per retired input (`Model.RETIRED_SETTINGS`). Until round 10 the only record of it was in memory (`Service.reconciledPlaylistUrl`, `reconciledEpgUrl`), so a restart began with every value on the entry fresh and adopted it again, seen NOW: a guide URL left there by a failed write (D-SRC-18) or written back by the lagging host's patch-only logo toggle (D-SINK-20's restart half) replaced a later in-app edit that had landed. `digest` is `entryInputDigest` of the consumed value: two FNV-1a 32-bit passes over the setting name and the value's ONE form (`Model.entryInputForm`), 16 lowercase hex digits -- a digest and never the value, because a REFUSED input is consumed too and can carry a credential the plugin strips from `shell.json` on purpose (rule 5), and the only question ever asked of a slot is whether the entry's value is THIS one (a collision makes one fresh input read as consumed, about 2^-64 per comparison; lane A's arithmetic). `at` is when it was consumed, in ms, recorded as R20b rules and decided on by nothing. `stripped: true` once an owned write has handed the host an entry WITHOUT that value (`entryInputsAfterWrite`); from then on the same value on the entry at the next start is the user setting it AGAIN -- an `omarchy bar set ... playlistUrl A` made while the shell was down -- and is fresh, which the lagging host, whose publish never shows our strip, would otherwise hide. The slot moves with its snapshot (`entryInputsAfterMove`), and the first reconcile after a start seeds the snapshot from it (`entryInputSeed`). It is NOT saved for its own sake: it rides the next state save, because a save issued for the slot alone held the strip behind it (R13) and reproduced the hidden re-set 308258f fixed (lane A: the R19c re-stamp case went red with an eager save). Absent when no slot is set; additive at version 2 on the `pendingEpg` precedent; read through `entryInputsOf` and `entryInputsRecord`, written through `withEntryInputs`; taught to `Model.parseState`, `Model.cloneState` (the seventh key that whitelist carries) and the helper's `normalize_state` (`normalize_entry_inputs`, which refuses a digest that is not 16 lowercase hex digits and never computes one) on the same day and the same shared fixture, and printed by the helper as it is, digests only, on the `activeKey` precedent. What a digest of a refused credential is, held in this 0600 file: a 64-bit confirmation oracle for a guess, the class `What REMAINS` item 1 in `ARCHITECTURE.md` section 6 describes for the 32-bit key in `shell.json`, and never a way back to the value. |
 | `sources[]` | array, max 50 | Ordered by `addedAt`; the UI sorts by `lastUsed` desc [UX-ASSUMPTION]. **After D-SINK-19 this array is the ONLY copy of the source list** (SR39 cost 3): `shell.json` no longer holds the active URL, so there is nothing left to rebuild a lost record from. |
 | `key` | string | `^[0-9a-f]{8}(-[0-9]{1,3})?$`, unique in the array; the cache directory name. |
-| `url` | string, 1-2048 | Normalized playlist URL (section 3.1); unique in the array; **the identity**. Carries provider credentials; the file is 0600 (README note, same class as shell.json). **Reader parity (D-SINK-23, second half; the lead's ruling, 2026-10-24).** Both readers validate a STORED `url` as origin `cli` and keep the VALIDATED form, and both DROP a record whose `url` does not validate: the helper's `normalize_source` always did (`validate_source_url`, a `state: dropped source <key> (invalid url: <code>)` line), and `Model.normalizeSourceRecord` kept the text as written with length and control checks only, so a hand-edited file -- which the README invites -- held a URL the two mirrors read, keyed and redacted differently (`http://HOST.test?password=x` was one record to the shell and `http://host.test/?password=x` to the helper). The cost, stated: a hand-edited record the shell used to keep and the helper already dropped on its next write (`http://h.test:abc/`, `./list.m3u`, a bare host, `ftp://`, `/proc/...`) is now dropped by the shell too, journaled by key (`parseState`), never by URL; a `~/path` reads as `file` in both. Shared fixture `tests/fixtures/state-reader-urls.json`, run by `Model.parseState` in `tests/Model.test.js` and by `normalize_state` in `tests/test_helper.py`. **[2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so. A record whose `url` does not validate is not dropped but kept for repair, in both readers, up to 4,096 units, and written back at every save; never fetched. Section 2.6.]** |
-| `epgUrl` | string, 0-2048 | Normalized EPG URL or `""`. Same parity rule as `url` (D-SINK-23): validated on read in both mirrors, a value that does not validate is CLEARED and the record kept (the same fixture pins it). **[2026-12-13, D-SRC-78 and D-SRC-79 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so. Such a value is kept beside its record (`epgUrlKept` in memory, `epgUrl` in the file), up to 4,096 units, and no guide is fetched for that source until it is fixed or emptied. Section 2.6.]** |
+| `url` | string, 1-2048 | Normalized playlist URL (section 3.1); unique in the array; **the identity**. Carries provider credentials; the file is 0600 (README note, same class as shell.json). **Reader parity (D-SINK-23, second half; the lead's ruling, 2026-10-24).** Both readers validate a STORED `url` as origin `cli` and keep the VALIDATED form, and both DROP a record whose `url` does not validate: the helper's `normalize_source` always did (`validate_source_url`, a `state: dropped source <key> (invalid url: <code>)` line), and `Model.normalizeSourceRecord` kept the text as written with length and control checks only, so a hand-edited file -- which the README invites -- held a URL the two mirrors read, keyed and redacted differently (`http://HOST.test?password=x` was one record to the shell and `http://host.test/?password=x` to the helper). The cost, stated: a hand-edited record the shell used to keep and the helper already dropped on its next write (`http://h.test:abc/`, `./list.m3u`, a bare host, `ftp://`, `/proc/...`) is now dropped by the shell too, journaled by key (`parseState`), never by URL; a `~/path` reads as `file` in both. Shared fixture `tests/fixtures/state-reader-urls.json`, run by `Model.parseState` in `tests/Model.test.js` and by `normalize_state` in `tests/test_helper.py`. **[2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so. A record whose `url` does not validate is not dropped but kept for repair, in both readers, up to 4,096 units, and written back at every save; never fetched. Section 2.6.]** |
+| `epgUrl` | string, 0-2048 | Normalized EPG URL or `""`. Same parity rule as `url` (D-SINK-23): validated on read in both mirrors, a value that does not validate is CLEARED and the record kept (the same fixture pins it). **[2026-12-13, D-SRC-78 and D-SRC-79 (released in 0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so. Such a value is kept beside its record (`epgUrlKept` in memory, `epgUrl` in the file), up to 4,096 units, and no guide is fetched for that source until it is fixed or emptied. Section 2.6.]** |
 | `epgSetAt` | epoch MILLISECONDS, optional | **WITHDRAWN 2026-10-13 (round 11, R21d; the round-11 rulings at the end of this file).** The key, its readers and writers and the helper's preservation of it are deleted, and both readers drop it from a file an earlier build of this chain wrote (shared fixture `tests/fixtures/state-keys.json`, `round 9 and 10 keys are dropped by both readers ...`). The text below is the round-9 and round-10 description, kept as written; the names in it are cited without the `Model.` prefix because they are no longer exports. D-SINK-19 round 9 (R19c). When this record's guide URL was last SET: by the add form at SUBMIT time (`Service.addSource` hands `Date.now()` to `Model.addSource`, which stamps it only when the form carries a guide URL), by the edit form when the edit CHANGES the guide URL (`Model.updateSource`; the form re-sends every field, so a label-only edit is not a guide-URL input, and a playlist-URL edit carries the stamp to the replacement record), by the adoption of a CLI input beside an active source (`Model.adoptActiveSource` with the input's `seenAt`; an input equal to the guide URL the record already holds is not re-stamped, 308258f), or by a pending value that wins (`epgByTime`). Absent when 0: a record written before R19 has none and reads as 0, older than any stamped input (`epgSetAtOf`), and a record that never had one serializes exactly as before (`Model.normalizeSourceRecord`). Milliseconds from the wall clock on both sides, so a clock stepped backwards between two inputs inverts their order -- recorded, not handled (lane A's reading (e)). Not taught to the helper's `normalize_source` either: a helper write resets every record's stamp to 0, so a value held later wins over an in-app edit at the next active move (the open item in the `pendingEpg` row) [round 10: D-SRC-20, closed by R20a, below]. **Amended 2026-10-12 (round 10, R20a; lane-key-z1 5b21950).** `normalize_source` carries `epgSetAt` when it is above 0, coerced as `Model.normalizeSourceRecord` coerces it, and absent otherwise (shared fixture: `epgSetAt kept on a record`, `coerced (1e3 -> 1000)`, `0, negative or junk is absent, never 0`, `junk text is absent`). The helper is also the third route that SETS a guide URL, which round 9's R19c search named and left unstamped: `state source add --epg-url` stamps it, and `state source update --epg-url` stamps it only when the guide URL CHANGES, as `Model.updateSource` does, in milliseconds (`--now` seconds times 1000, else the wall clock; `test_r20a_a_guide_url_the_helper_sets_is_stamped_with_its_time_and_an_unchanged_one_is_not`). That the helper's explicit-input route should stamp is lane A's reading of "never invented" as applying to the readers, for the lead to confirm. |
 | `kind` | `"http"` or `"file"` | From validation. |
 | `label` | string, 1-64 | Sanitized (section 6); default from `Model.defaultSourceLabel`. |
@@ -161,7 +161,7 @@ one CLI call would erase the history.
    keys: `Model.parseState` only picks known keys; `normalize_state` too).
 2. `version` 2: also read `sources` (records failing the field rules above
    are dropped; duplicate `url` or `key` keeps the first) and `cacheLayout`.
-   [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): a record whose
+   [2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09): a record whose
    address alone fails is kept for repair, not dropped; a valid record
    wins a key over it; section 2.6.]
 3. Seeding the active source: the service calls `Model.reconcileSources`
@@ -227,8 +227,8 @@ record another program added for the same playlist meanwhile (a hand-run
 `state source add`; that record then takes the parked guide URL as its own
 when it differs, R4) -- and is dropped in the same state write that sets the
 marker; it is also dropped when the retry refuses the playlist as invalid
-(reported, marker set, as the entry's copy was) [2026-12-13, D-SRC-82 (on
-dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so; a refused parked pair lands as a
+(reported, marker set, as the entry's copy was) [2026-12-13, D-SRC-82 (released in
+0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09): no longer so; a refused parked pair lands as a
 record kept for repair holding both strings, section 2.6, 19]; it is never dropped
 otherwise, because a drop without a landing would lose the only copy. A hold
 whose state write FAILED leaves the entry as it is (the keep rule reads the
@@ -554,14 +554,14 @@ or explicit removal." Every refusal on the network is unchanged.
     succeeds, removes the record kept for repair and saves. A cancelled or
     failed probe leaves it exactly as it was. The repaired source becomes
     active when the stored pointer named the record, or named nothing (as
-    an add does: D-SRC-88, fixed on dev 2026-12-14, the lead's call J96,
+    an add does: D-SRC-88, fixed 2026-12-14, released in 0.23.0, the lead's call J96,
     `Model.editProbeCommits`); while another source is active it stays
     active. Its label is the one typed in the form, or the one
     derived from the NEW address; the stored label is never carried. The
     form closes when the probe succeeds (D-SRC-80: `formProbeMatches` takes
     the success's `replacedId`).
     The repair head takes the same path (D-SRC-87, the lead's calls J121
-    to J126, 2026-12-18, on dev). While the stored pointer names a record
+    to J126, 2026-12-18, released in 0.23.0). While the stored pointer names a record
     kept for repair and nothing usable is active, the first-run form's
     Enter and its `Fix` button, and the Xtream form its `Use Xtream login
     instead` link opens (marked `fromHead`, `Model.formRepairsHead`), call
@@ -669,7 +669,7 @@ or explicit removal." Every refusal on the network is unchanged.
     the entry's refused playlist for repair and before its marker lands is
     reported `invalid` from the guide's side, whose sentence says the
     playlist was removed with it although it is kept, and is not kept
-    (D-SRC-91, P4; shipped as stated in 0.22.1) [2026-12-14, fixed on dev,
+    (D-SRC-91, P4; shipped as stated in 0.22.1) [2026-12-14, fixed, released in 0.23.0,
     the lead's call J95: such a guide setting goes beside the playlist,
     into the record kept for repair that holds it, by (a)'s slot rule --
     an empty slot takes it (`kept-beside`), the same text changes nothing,
@@ -735,7 +735,7 @@ or explicit removal." Every refusal on the network is unchanged.
     accepts once trimmed (a line break or tab at an end) opens held on the
     sentence that Save removes it, and an unchanged Save repairs it
     (D-SRC-89, fixed 2026-12-15, the lead's call J101).
-    [2026-12-19, D-SRC-101 (on dev, unreleased; the lead's call J230
+    [2026-12-19, D-SRC-101 (released in 0.23.0; the lead's call J230
     under the owner's standing authority of 2026-11-09): on a record kept
     for repair the guide field is held when the form refuses it or a usable
     record's guide would be kept -- `guideAddressVerdict` keeps it (a line
@@ -794,9 +794,9 @@ or explicit removal." Every refusal on the network is unchanged.
     refusal sentence when it opens (J134). Until 2026-12-18 such a record
     was announced only in Sources, and a user on the repair head who typed
     a corrected address added a new source beside the old record (D-SRC-87,
-    fixed on dev by 14).
+    fixed by 14, released in 0.23.0).
 38. The display readers ask the question the fetch asks (D-SINK-133, fixed
-    on dev 2026-12-18, the lead's calls J139 to J185 and J188 to J190). Every reader of a
+    2026-12-18, released in 0.23.0, the lead's calls J139 to J185 and J188 to J190). Every reader of a
     source address -- the Sources row's host (`hostPortOf`,
     `host_port_of`), the derived label (`deriveLabel`, `derive_label`),
     `sourceLabel` and `hostOf`, the shown host (`sourceShownHost`,
@@ -836,13 +836,13 @@ or explicit removal." Every refusal on the network is unchanged.
 39. In the race of 19 (a foreign write fills Sources while the migration's
     save is outstanding) the user is first told the playlist moved into
     Sources and then that it was not; nothing is lost, the pair is parked
-    (D-SRC-90, fixed on dev 2026-12-16, the lead's call J119: the
+    (D-SRC-90, fixed 2026-12-16, released in 0.23.0, the lead's call J119: the
     migration's notices wait until its save has landed).
 40. The helper's reader asks at most fifty records past the cap to find
     late repair candidates, and says how many it did not read; a record
     kept for repair stored later than that is dropped with that count and
     no key line. Before the bound (0.22.1) it walked every one, and 20,000
-    records took 1.1 s where they took 0.01 s (D-STATE-17, fixed on dev).
+    records took 1.1 s where they took 0.01 s (D-STATE-17, fixed, released in 0.23.0).
 41. Observation: the gate holds the model, the helper, the service through
     the node harness, and Qt's engine for the writer (the QML spec's round
     trip of six fixture cases). The a11y probe's L2-REPAIR-01 to -28 and
@@ -857,10 +857,10 @@ or explicit removal." Every refusal on the network is unchanged.
     returns to that form only while the guide is not configured; once a
     source is active -- after a repair from Sources, or a Space-switch
     there -- it lands in the guide (search, no form): `Model.closeSources`
-    with `{configured: true}` (D-SRC-92, fixed on dev 2026-12-18, the
+    with `{configured: true}` (D-SRC-92, fixed 2026-12-18, released in 0.23.0, the
     lead's call J131).
-43. What the validator round moves to repair (2026-12-19, on dev,
-    unreleased; the lead's calls J192 to J203 and J216 under the owner's
+43. What the validator round moves to repair (2026-12-19, released in
+    0.23.0; the lead's calls J192 to J203 and J216 under the owner's
     standing authority of 2026-11-09). A saved source or guide address
     whose host holds, beyond ASCII, anything but a letter, a mark or a
     digit (D-SINK-136): an emoji or symbol host such as
@@ -970,7 +970,7 @@ validators to the same answers.]**
    (`[\u0000-\u001f\u007f-\u009f]`) anywhere in `s` -> `bad_url`
    (D-SRC-63: refused, never deleted; both state readers drop a record
    whose url holds one, so accepting it would store a source the next load
-   discards) [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09): the
+   discards) [2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09): the
    readers keep such a record for repair now; the refusal stands]. A decoded `file:` path is checked again in step 2
    (`file:///a%09b` decodes to a tab).
 2. `s` starts with `/` or `~` -> `kind: "file"`, `url: s` (no `~`
@@ -978,7 +978,7 @@ validators to the same answers.]**
    string; the helper expands `~` when it reads). A prefix of `/proc/`,
    `/sys/`, `/dev/` (or exactly those) -> `unsafe_path` (the helper's
    `read_local_source` remains authoritative at fetch time). [2026-12-20,
-   D-SRC-98 (on dev, unreleased; the lead's call J240 under the owner's
+   D-SRC-98 (released in 0.23.0; the lead's call J240 under the owner's
    standing authority of 2026-11-09): the prefix is asked of the path with
    its dot segments read lexically -- empty and `.` segments dropped, `..`
    taking the one before it off, never above the root -- so
@@ -994,8 +994,8 @@ validators to the same answers.]**
    `bin/omarchy-iptv:561-563`); the path is percent-decoded
    (`decodeURIComponent`, a throw -> `bad_url`), must start with `/`, then
    step 2 applies. `file:///srv/tv/local.m3u` and `/srv/tv/local.m3u` are the
-   same source. **[2026-12-19, D-SRC-95, D-SRC-96 and D-SRC-97 (on dev,
-   unreleased; the lead's calls J202 to J204 under the owner's standing
+   same source. **[2026-12-19, D-SRC-95, D-SRC-96 and D-SRC-97 (released in
+   0.23.0; the lead's calls J202 to J204 under the owner's standing
    authority of 2026-11-09).]** The path ends at the first `?` or `#`,
    whatever comes between, in both mirrors: the model started its search
    after the last line terminator, U+2028 and U+2029 included, so
@@ -1065,14 +1065,14 @@ validators to the same answers.]**
    Qt's engine does not match at U+180E (D-SINK-118). The costs, the
    owner's decision of 2026-11-16: a stored source holding a newly refused
    shape is dropped on load and a guide URL holding one cleared
-   [2026-12-13, D-SRC-78 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09, which replaces this
+   [2026-12-13, D-SRC-78 (released in 0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09, which replaces this
    decision): no longer so; both are kept for repair, never fetched,
    section 2.6]; a user
    name or password holding a raw `[`, `]` or a delimiter look-alike is
    typed percent-encoded. The accepted classes stay: the typed host in
    structured fields (R32a), D-SINK-35's dotted user name before a
    digits-only password prefix, D-SRC-12's 28 code points.]
-   **[2026-12-19, D-SINK-136 (on dev, unreleased; the lead's calls J192 to
+   **[2026-12-19, D-SINK-136 (released in 0.23.0; the lead's calls J192 to
    J201 under the owner's standing authority of 2026-11-09): what a host
    name holds beyond ASCII is a class, not a list.]** Beyond ASCII it holds
    only a letter, a mark or a digit: `HOST_LETTER_RANGES` in both mirrors
@@ -1107,7 +1107,7 @@ validators to the same answers.]**
    (`letterBeyondPython` in the shared host-grammar fixture). Still
    accepted: letters and marks that look like delimiters (D-SINK-142), and
    names the idna codec refuses for its label rules (D-SRC-99).
-   [2026-12-21, D-SRC-99 (on dev, unreleased; the lead's call J270 under
+   [2026-12-21, D-SRC-99 (released in 0.23.0; the lead's call J270 under
    the owner's standing authority of 2026-11-09): no longer so for the
    codec's label rules. Both validators refuse, as `idna`, a host the
    helper's idna codec cannot write in ASCII: an empty label, a label of
@@ -1117,7 +1117,7 @@ validators to the same answers.]**
    Unicode 3.2 had them -- beside one of table D.2, or a label holding one
    of D.1 that does not begin and end with one of D.1). A saved source of
    the kind is kept for repair.]
-   [2026-12-25, the pre-cut review (on dev, unreleased; the lead's calls
+   [2026-12-25, the pre-cut review (released in 0.23.0; the lead's calls
    J840 and J842 under the owner's standing authority of 2026-11-09): a
    right-to-left script Unicode encoded later (NKo, Adlam, Samaritan,
    Mandaic, ...) is under no bidi test, and an Arabic letter added after
@@ -1139,7 +1139,7 @@ validators to the same answers.]**
    its sentence says "a left-to-right character", which is table D.2
    exactly: a digit or a spacing mark of a left-to-right script trips
    the check as a letter does. The set refused is unchanged.]
-   [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's calls J241 to
+   [2026-12-20, D-SINK-142 (released in 0.23.0; the lead's calls J241 to
    J245, J251, J259 and J264 under the owner's standing authority of
    2026-11-09): no
    longer so for a letter whose UTS #39 confusables skeleton, its
@@ -1378,8 +1378,8 @@ validators to the same answers.]**
    empty, and the tail after it still prints. A user information holding a
    slash look-alike before an encoded or entity `@` prints its user name
    too, the cut at the look-alike leaving a bare name the reader accepts
-   (D-SINK-139, open, older than D-SINK-133; J177) [2026-12-22: fixed on
-   dev by the free-text round's printed-host union, J275, for the at-sign
+   (D-SINK-139, open, older than D-SINK-133; J177) [2026-12-22: fixed,
+   released in 0.23.0, by the free-text round's printed-host union, J275, for the at-sign
    spellings that union names; after a slash look-alike an escape built
    from an encoded `&` or `%` still prints the user name, never the
    password (J298, D-SINK-150 (c)); the bracket at the end of this
@@ -1636,7 +1636,7 @@ by the helper for a syntactic reason; the helper keeps the runtime refusals
 (`not_found`, `unsafe_path` after realpath, `too_large`, ...).
 
 **[2026-12-22, D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and
-D-SINK-148 (the free-text round, on dev, unreleased; the lead's calls J271
+D-SINK-148 (the free-text round, released in 0.23.0; the lead's calls J271
 to J293 under the owner's standing authority of 2026-11-09, taken
 2026-12-21, and the settle's J294 to J320, 2026-12-22): the free-text
 redactors read every text twice.]** The text as
@@ -1774,20 +1774,20 @@ and are not changed (J271, J279).
      parse-time cutters and `fold_space`'s guard read an ASCII `:` and `@`
      (D-SINK-149), and so does a `t:` id's credential test, whose widening
      deletes stored ids and waits for the owner (D-SINK-151). [2026-12-22,
-     D-SINK-151 (on dev, unreleased; the owner's decision of 2026-12-22 on
+     D-SINK-151 (released in 0.23.0; the owner's decision of 2026-12-22 on
      the lead's recommendation): no longer so. The credential test asks the
      id as written and as this fold writes it, and both state readers
      delete what it refuses, so a later change to this fold that moves the
      withheld-ids fixture's superset counts deletes stored ids and waits
      for the owner's word (J338); tests/fixtures/withheld-ids.json holds
      those counts in Python, node and Qt's engine.] [2026-12-23,
-     D-SINK-149 (on dev, unreleased; the lead's calls J360 to J382 under
+     D-SINK-149 (released in 0.23.0; the lead's calls J360 to J382 under
      the owner's standing authority of 2026-11-09): and the parse-time
      cutters and `fold_space` ask this reading too, mapped back, so they
      keep together what it reads; past a cut's window it is asked by
      spelling only (D-SINK-153). So a change to this fold also moves
      stored names, groups and tvg-ids, and with them channel ids.] [2026-12-24,
-     D-SINK-154 and D-SINK-157 (on dev, unreleased; the lead's calls J600
+     D-SINK-154 and D-SINK-157 (released in 0.23.0; the lead's calls J600
      and J601 under the owner's standing authority of 2026-11-09): the
      attribute grammar asks this reading at two more places -- a bare
      value's fold reading is asked even after another reading found a
@@ -2712,8 +2712,8 @@ edit the control's copy and the next bound write would overwrite it.
    `validate_source_url` inside `resolve_source`. Local paths under
    `/proc`, `/sys`, `/dev` are refused in both places; realpath, regular
    file, 64 MB cap stay in `read_local_source`.
-   **[2026-12-19, the validator round (D-SINK-136, D-SRC-95, D-SRC-97; on
-   dev, unreleased; the lead's calls J192 to J203 under the owner's
+   **[2026-12-19, the validator round (D-SINK-136, D-SRC-95, D-SRC-97; released in
+   0.23.0; the lead's calls J192 to J203 under the owner's
    standing authority of 2026-11-09).]** Two of this surface's rules are
    classes computed by call now, not lists. A host name's code points
    beyond ASCII are the letter class `HOST_LETTER_RANGES` (3.1, step 5),
@@ -2923,7 +2923,7 @@ edit the control's copy and the next bound write would overwrite it.
      U+10FFFF), the eight delimiters' HTML names (`&colon;`, `&sol;`,
      `&commat;`, `&quest;`, `&amp;`, `&equals;`, `&semi;`, `&bsol;`,
      case-sensitive, `;` required) and backslash-u00HH, then NFKD less Cf
-     again. [2026-12-20, D-SINK-140 (on dev, unreleased; the lead's calls
+     again. [2026-12-20, D-SINK-140 (released in 0.23.0; the lead's calls
      J246 and J260 under the owner's standing authority of 2026-11-09):
      the NFKD less Cf is now `labelFoldNfkd`, which folds the label
      reader's delimiter look-alikes around it -- every code point whose

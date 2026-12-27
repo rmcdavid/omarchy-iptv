@@ -382,7 +382,7 @@ round-8/9 node pins are deleted (R21d).]
 | closed | `open()` configured | `search` | shipped |
 | `list` | `o` | `sources` | `returnMode = "list"` |
 | `search` | Sources row click | `sources` | `returnMode = "search"` |
-| `sourceEdit[firstRun]` | `Saved sources (n)` | `sources` | `returnMode = "sourceEdit"`; `Esc` in Sources returns to the form while nothing is configured, and to the guide (`search`, no form) once a source is active, after a repair or a switch there (D-SRC-92, 2026-12-18, on dev) |
+| `sourceEdit[firstRun]` | `Saved sources (n)` | `sources` | `returnMode = "sourceEdit"`; `Esc` in Sources returns to the form while nothing is configured, and to the guide (`search`, no form) once a source is active, after a repair or a switch there (D-SRC-92, 2026-12-18, released in 0.23.0) |
 | `sources` | `Esc`, `o` | `returnMode` | view restored |
 | `sources` | `Enter`, click | `search` | switched; query cleared; transient |
 | `sources` | `Space` | `sources` | switched in place |
@@ -1469,7 +1469,7 @@ Key names at opacity 0.7, verbs at 0.45, as shipped.
 | `user_too_long` / `pass_too_long` | over `LIMITS.user` / `LIMITS.pass`, 256 | `Username too long - max 256 characters` / `Password too long - max 256 characters` (256 since D-DOC-24, 2026-10-22; this row said 128) | |
 
 One error at a time, first failing field in form order; focus moves to it.
-**[2026-12-19, D-SRC-101 (on dev, unreleased; the lead's call J230 under
+**[2026-12-19, D-SRC-101 (released in 0.23.0; the lead's call J230 under
 the owner's standing authority of 2026-11-09): and one held line at a time.
 An edit form on a source kept for repair opens on its playlist's line; when
 its guide is held too for a reason the validator accepts once trimmed, the
@@ -1893,7 +1893,7 @@ the marker lands. Pinned in node through the shipping `Service.qml` on
 both hosts and both own-echo modes (`R29d (<tag>): ...`, three pins, each
 red on lane-sweep-c2) and in `tests/fixtures/active-key.json`, and live by
 key-scenario B40 (A keeps its own, one card, the guide URL in no file)
-[2026-12-13, D-SRC-82 (on dev, unreleased; the lead's call J45 under the owner's standing authority of 2026-11-09 and J60): no longer so;
+[2026-12-13, D-SRC-82 (released in 0.22.1; the lead's call J45 under the owner's standing authority of 2026-11-09 and J60): no longer so;
 the unusable playlist is kept as a source kept for repair holding the guide
 URL beside it, B40 and K1 want that pair and the `Bar setting moved` card,
 section 5.11] and
@@ -2600,7 +2600,7 @@ screen (3.2.6), nor in round 15 of the `Saving has stopped` header or the
 
 ---
 
-### 5.11 Sources kept for repair (D-SRC-78, D-SRC-79; released in 0.22.1, 2026-12-13; D-SRC-87, D-SRC-92 on dev, 2026-12-18)
+### 5.11 Sources kept for repair (D-SRC-78, D-SRC-79; released in 0.22.1, 2026-12-13; D-SRC-87, D-SRC-92 released in 0.23.0, 2026-12-26)
 
 The lead's calls J45 to J65 under the owner's standing authority of
 2026-11-09; the rules are docs/ARCHITECTURE-SOURCES.md section 2.6. A saved
@@ -2636,7 +2636,7 @@ the field. The label field opens empty; the guide field holds the stored
 guide text, held the same way when the validator refuses it. A held field
 stops being held the first time its value validates (the guide field:
 also when it is emptied), and then follows the rules of section 4.4 for a
-typed address. **[2026-12-19, D-SRC-101 (on dev, unreleased; the lead's
+typed address. **[2026-12-19, D-SRC-101 (released in 0.23.0; the lead's
 call J230 under the owner's standing authority of 2026-11-09): the guide
 field is held too when the validator accepts the stored guide only once
 trimmed -- a line break or tab at an end, or a path whose last character
@@ -2675,7 +2675,7 @@ reads `Fix its address or remove it in Sources` (`REPAIR_EMPTY_PROSE`). On
 the bus the form's dialog is named `Your saved source needs repair, paste
 or type its corrected address, or fix or remove it in Saved sources`
 (`REPAIR_HEAD_SPOKEN`), not `Set up a playlist`. The `Saved sources` link
-counts the row. Since D-SRC-87 (2026-12-18, on dev; the lead's calls J121
+counts the row. Since D-SRC-87 (2026-12-18, released in 0.23.0; the lead's calls J121
 to J126) the head FIXES the saved source rather than adding one beside it:
 its fields start empty, its submit button reads `Fix` (`REPAIR_FIX_BUTTON`)
 and its footer `Enter fix · Tab next field · Ctrl+V paste · Esc close`, and
@@ -2739,15 +2739,15 @@ full, rather than from the bar entry, each of these four, `invalid` and
 `invalid-pair` reads `<setting> from the bar settings, held while Sources
 was full,` where it reads `<setting> in the bar settings`, the rest of the
 sentence and the title unchanged: the hold took the value off the bar
-(D-DOC-51, fixed on dev 2026-12-14, the lead's call J94; the reason the
+(D-DOC-51, fixed 2026-12-14, released in 0.23.0, the lead's call J94; the reason the
 harness records carries `-parked`, `Model.entryInputReason`). `no-source` and `retired` are unchanged: refused guide text with no
 source to belong to, or found after the migration, is not kept. In the
 race where another program fills Sources while the migration's save is
 outstanding, the user is told only section 5.9's `Sources is full` card;
 nothing is lost, the pair is parked. Every notice in this table that the
 migration sends waits until the state write carrying its marker has landed,
-and one the hold overtakes is never sent (D-SRC-90, fixed on dev
-2026-12-16, the lead's call J119); the retry after a removal sends its own.
+and one the hold overtakes is never sent (D-SRC-90, fixed
+2026-12-16, released in 0.23.0, the lead's call J119); the retry after a removal sends its own.
 
 ## 6. Privacy behaviors as UI rules (R12, decision 4)
 

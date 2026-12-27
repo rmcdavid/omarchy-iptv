@@ -514,7 +514,7 @@ markup grammar below in Qt's own engine over the installed files
 (`tests/host_v4.py`) and holds every link opener under
 `plugins/notifications/` to a census. A moved line stays green: the line
 numbers below are for the reader, not the test. [2026-12-06, D-DOC-33
-(branch dd33, on dev, unreleased): no longer so. `tests/test_host_citations.py`
+(branch dd33, on dev): no longer so. `tests/test_host_citations.py`
 pins each line number in the table below to the declaration its row names,
 so a moved line turns the gate red as a re-measurement request;
 `tests/test_host_text_format.py` still judges the declaration wherever it
@@ -740,8 +740,8 @@ The plugin keeps to the rule. Every card it posts is `--app-name IPTV`, never
 one of the names that pass (which would pass the user's own Do Not Disturb as
 well), and never `--transient`, because the history is the only trace a
 quieted card leaves (tests/Model.test.js, "D-HOST-20: every event notifyArgv
-composes posts as app IPTV"). **[2026-12-10, D-HOST-20 (lane-dh20, on dev,
-unreleased): it does not race the rule with its own window either. The four
+composes posts as app IPTV"). **[2026-12-10, D-HOST-20 (lane-dh20, released in
+0.22.0): it does not race the rule with its own window either. The four
 cards a player's end posts -- Stream failed, Could not start playback,
 Playback stopped, Audio or Video output failed -- wait while the shell's own
 `Quickshell.Hyprland` view counts a window of class `omarchy-iptv` in real

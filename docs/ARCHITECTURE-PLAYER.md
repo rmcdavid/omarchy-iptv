@@ -363,7 +363,7 @@ player tracks  --socket S [--audio ID|no] [--sub ID|no] [--ipc-timeout 2.0]
 ```
 
 **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16,
-unreleased): one more verb, internal, `player relay --child=PID`.** It is
+released in 0.20.0): one more verb, internal, `player relay --child=PID`.** It is
 the player's relay (section 20), and nothing but the player's spawn starts
 it: `spawn_player` execs it as `<the helper's interpreter> -I <the stub,
 resolved> player relay --child=<the player's pid>`, with the two listeners
@@ -1309,7 +1309,7 @@ amends the raced check's two "nothing attached" rows red first. QA-RESULTS,
 the lead's bracket at the end of "The rechecks of e609619, settled
 (lane-ply83efix, 2026-11-30)".]
 
-**[2026-12-01, lane-rereadfix (branch reread, unreleased; the lead's calls
+**[2026-12-01, lane-rereadfix (branch reread, released in 0.21.0; the lead's calls
 N3, O2 and P1 to P12 under the owner's standing authority of 2026-11-09):
 D-PLY-87, D-PLY-89, D-PLY-90 and D-PLY-91 fixed together; the re-read's
 lifecycle, stated once.** The table's ambiguous row ("re-probe once after
@@ -1431,7 +1431,7 @@ build's player found idle, or without a stash, with nothing listed, and a
 second event inside the next 500 ms (QA-RESULTS "D-PLY-80's D5: the cross-shell race in a cage (lane-d5cage, 2026-12-02)", "What a cage could not
 place"). Node only, as above.]**
 
-**[2026-12-04, lane-lookfix (branch look, unreleased; the lead's calls V1 to
+**[2026-12-04, lane-lookfix (branch look, released in 0.22.0; the lead's calls V1 to
 V14 under the owner's standing authority of 2026-11-09): D-PLY-86, D-PLY-88,
 D-PLY-92, D-PLY-93, D-PLY-94 and D-PLY-96 fixed together, with D-PLY-97; the
 exits where this shell ended a question about a player that may still live
@@ -1778,7 +1778,7 @@ the format list, so it reads "migrated" on the first probe after the update
 and pays the one rebuffer of the second row [2026-11-02: it is replaced
 instead, 4.5.2].
 
-**[2026-12-12, D-HOST-24 (fixed on dev, unreleased; the lead's calls J17
+**[2026-12-12, D-HOST-24 (released in 0.22.0; the lead's calls J17
 to J20 under the owner's standing authority of 2026-11-09): "exactly" has
 one exception, in the probe alone.** The helper's own loadfile of an rtp
 address carries two lists for that file (4.12.2's rtp row), and its
@@ -1915,7 +1915,7 @@ and after a load. The word is the whole answer. No element of the
 candidate's argv is returned, logged or compared out loud, because an older
 player's argv holds the user's mpvArgs tokens (rule 5).
 
-**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, unreleased;
+**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, released in 0.20.0;
 decisions 15 and 16 of its design, the lead's calls under the owner's
 standing authority of 2026-11-09): the verdict gains the player's relay
 (section 20).]**
@@ -2141,7 +2141,7 @@ replaced 1.16-1.26 s after the refresh that landed the list went out, and
 66.9 s after the refresh. With the same late list, a player v0.16.0 launched was left
 playing (L8).
 
-**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, unreleased;
+**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, released in 0.20.0;
 decision 15, the lead's call under the owner's standing authority of
 2026-11-09): a player with no relay is never deferred.** Every player of
 0.19.x and before was launched with no relay pin, so its TLS readings count
@@ -2974,7 +2974,7 @@ take-over's wait ends, and the take-over's flag with its settle.**
   -- the look and the backstop ask nothing while a channel is named -- so
   the player the take-over was settling, or the other instance's listed
   later start's, plays under an idle bar after the play's card.
-  [2026-12-04, lane-lookfix: fixed on dev, unreleased; 4.5's bracket of
+  [2026-12-04, lane-lookfix: released in 0.22.0; 4.5's bracket of
   this date.]
 - L9: D-PLY-82's class also reaches a lower start at the backstop's "the
   detached stop landed after all" with no player up (pinned); where a wait
@@ -3533,7 +3533,7 @@ deleted from the file, with FFmpeg's `verifyhost` deleted, and with the
 | Pin | The layer it holds |
 |---|---|
 | `--watch-later-dir=<runtime>/watch-later` | the resume record names the stream path; a named profile moved it to `$HOME` (measured) |
-| `--http-proxy=http://127.0.0.1:<port>` | **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, unreleased)]** the player's relay (section 20), `<port>` the listener the spawn bound (`mpv_relay_pin`, `Model.mpvRelayPin`). It carries no credential, so on its own it DENIES everything: the relay answers 407 and FFmpeg, having nothing to answer with, gives up after two tries (measured); each load the helper registers carries its own token as a per-file `http-proxy` (20.3). Set from the command line, so a `[protocol.http]` or `[protocol.https]` profile naming another proxy sets nothing over it (measured: the profile still applied and set no `http-proxy`; with neither the pin nor a per-file value, the profile's decoy received the GET). Refused as a token (reversing D-SINK-51's warning); read back before every load as exactly this value or the current file's per-file form, never set at runtime (20.3) |
+| `--http-proxy=http://127.0.0.1:<port>` | **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, released in 0.20.0)]** the player's relay (section 20), `<port>` the listener the spawn bound (`mpv_relay_pin`, `Model.mpvRelayPin`). It carries no credential, so on its own it DENIES everything: the relay answers 407 and FFmpeg, having nothing to answer with, gives up after two tries (measured); each load the helper registers carries its own token as a per-file `http-proxy` (20.3). Set from the command line, so a `[protocol.http]` or `[protocol.https]` profile naming another proxy sets nothing over it (measured: the profile still applied and set no `http-proxy`; with neither the pin nor a per-file value, the profile's decoy received the GET). Refused as a token (reversing D-SINK-51's warning); read back before every load as exactly this value or the current file's per-file form, never set at runtime (20.3) |
 | `--load-scripts=no` | D-SINK-4; a named profile turned autoload back on (measured) |
 | `--scripts-clr` | a plain mpv.conf `script=` line loaded a script despite `--load-scripts=no`, and the script read the credentialed path (measured) |
 | `--input-commands-clr` | commands run at startup: `load-script`, `run`, `set` (D-SINK-45; a plain mpv.conf line ran them, measured) |
@@ -3628,7 +3628,7 @@ journal 81 before and after every run (the lane's rig, the QA-RESULTS block):
 | rtsp, mpv's default TCP transport (a fake server streaming MP2T interleaved) | plays, binds nothing | plays |
 | rtsp with the user's `--rtsp-transport=udp` | reaches SETUP and binds its RTP/RTCP pair -- the user's warned choice (D-SINK-53); with the global list alone it stopped at DESCRIBE, which is why an rtsp channel's loadfile adds `rtp,udp`. **[2026-12-12, D-SINK-128: over this transport FFmpeg's rtsp demuxer also answers with RTCP receiver reports whose SDES CNAME is this computer's host name, sent to the server's RTCP port or the address its SETUP reply names (READ at n9.1, not measured); accepted as part of the warned choice and said in the README (the lead's call DL4).]** **[2026-10-29, lane-p2a, D-SINK-65: FFmpeg's own `rtsp_transport` through `--demuxer-lavf-o` binds the same pair, and it takes FLAGS: `udp`, `1`, `0x1`, `2*0.5`, `+udp`, `-tcp`, `0`, `udp+tcp`, quoted, bracketed, `%3%udp`, `udp_multicast`, the `-append`/`-set` forms, beside another key and as a later repeat all bound (13 of 19 spellings, inside `unshare -rn`); `tcp`, `http`, `tcp+http` and every `rtsp_flags` spelling bound nothing (the numeric `listen`, 2, fails without the `listen_timeout` the read-back removes). Both mirrors now warn on every occurrence of the key unless each value is a plain `+`-join of tcp, http and https -- W27 holds every binding spelling to a warning; an mpv.conf line is unwarned, as `--rtsp-transport` there is]** | binds |
 | rtsp whose server answers a TCP request with a UDP transport | binds nothing | -- |
-| udp and rtp multicast (`ffmpeg` senders on 239.x) | play, bind the group **[2026-12-11, D-HOST-23: rtp only on mpv 0.41.0; on 0.42.0 an rtp channel fails closed at the pinned format list (4.12.2's rtp row)]** **[2026-12-11, D-HOST-23 fixed on dev: an rtp channel plays again on 0.42.0, through the helper's own loadfile, which carries that file's own two lists (4.12.2's rtp row); measured on every gate run by the relay rig's R27]** | the same |
+| udp and rtp multicast (`ffmpeg` senders on 239.x) | play, bind the group **[2026-12-11, D-HOST-23: rtp only on mpv 0.41.0; on 0.42.0 an rtp channel fails closed at the pinned format list (4.12.2's rtp row)]** **[2026-12-11, D-HOST-23 fixed, released in 0.22.0: an rtp channel plays again on 0.42.0, through the helper's own loadfile, which carries that file's own two lists (4.12.2's rtp row); measured on every gate run by the relay rig's R27]** | the same |
 | srt as caller (an `ffmpeg` srt listener) | plays (its own ephemeral UDP socket, a caller's) | the same |
 | mms, mmsh | reach the server (mpv maps mms to mmsh, HTTP) | the same |
 | a server answering with an SDP body, `.sdp` and `.ts` | nothing binds (W12) | binds 0.0.0.0:P and P+1 |
@@ -3691,7 +3691,7 @@ chooses FFmpeg's own `libcurl` protocol for http(s). Neither carries a
 filter word; `libcurl` is not on the pinned protocol list, so a set
 `prefer_libcurl` fails closed (INFERRED, not exercised; D-SINK-121).
 docs/QA-RESULTS.md, "D-HOST-21 (1)-(3)".]**
-**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased: the
+**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), released in 0.22.0: the
 inference is now a measurement, and the refusal no longer rests on it.**
 MEASURED in the relay rig (`tests/relay_rig.py` R22, mpv 0.42.0, FFmpeg n9.1,
 inside `unshare -rn`, literal addresses only) on a00f2c58: a player whose
@@ -3721,7 +3721,7 @@ list `channel_load_options` composes, and the node suite the model's.
 docs/QA-RESULTS.md, "D-SINK-121: prefer_libcurl refused and measured
 (2026-12-11)".]**
 **[2026-12-11, D-SINK-121 round 2 and D-SINK-122, fixed on dev (branch
-dsink121), unreleased: "in every spelling" above held for every spelling
+dsink121), released in 0.22.0: "in every spelling" above held for every spelling
 but letter case, and the paragraph's premise, carried since D-SINK-43,
 that FFmpeg matches option names exactly, is true of `av_opt_find` and
 false of the options DICTIONARY the keys travel in.** FFmpeg n9.1's
@@ -3806,7 +3806,7 @@ which opened a second address the token named and sent it the channel's
 provider headers (measured, D-SINK-51). `--http-proxy` is WARNED, not
 refused: for a plain-http stream the proxy receives the whole credentialed
 request line and the headers (measured), and some users need one.
-**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, unreleased;
+**[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16, released in 0.20.0;
 decision 8, the lead's call under the owner's standing authority of
 2026-11-09): `--http-proxy` is PINNED to the player's relay and refused as
 a token (the pin block above), and a `--demuxer-lavf-o` token naming
@@ -4019,7 +4019,7 @@ reads, found by searching the n9.0.1 source for `io_open`,
 | imf | ASSETMAP.xml beside the CPL, then every asset URI it names, any scheme the protocol list admits | excluded (W19) |
 | concat | every file its ffconcat list names: relative names on its own host under `safe=1`, any URL under `safe=0` | excluded (W20, W25) |
 | sdp | rtp/udp at the addresses and ports the SDP names | excluded, and the protocol list has no rtp (W12) |
-| rtp | its own URL (probed by the name `rtp:` only), then rtp built from the packets | excluded; an `rtp://` channel is played by mpv's stream layer as `mpegts` (measured) **[2026-12-11, D-HOST-23: on mpv 0.41.0 only. mpv 0.42.0's `open_f` hands an `rtp:` URL to this demuxer by name (READ in v0.42.0's stream/stream_lavf.c; v0.41.0 has no such branch), so the pinned format list refuses it: MEASURED inside `unshare -rn` through `player start` and `play`, an `rtp://` multicast channel fails closed with `rtp: Format not on whitelist` (the first load `failed`, its reason `avformat_open_input() failed`), while a udp and an srt channel still play as `mpegts`. A plain mpv 0.42.0 with the same format list plus `rtp` and the protocol list `rtp,udp` plays it; with `rtp` on the format list and the helper's own protocol list it stops at `Protocol 'rtp' not on whitelist`. Still excluded; whether rtp channels should play again is a decision, D-HOST-23's row.]** **[2026-12-11, D-HOST-23 fixed on dev, unreleased (the lead's calls J1 to J6 under the owner's standing authority of 2026-11-09): still excluded from the pinned list. The helper's own loadfile of an `rtp://` channel carries `format_whitelist=rtp,mpegts` and `protocol_whitelist=rtp,udp` for that file alone (`channel_load_options`, `MPV_RTP_FORMATS`, `MPV_RTP_PROTOCOLS`), so this demuxer is reachable from that load and from no other: when the file ends the map reads the pinned lists again, and another client's plain load of an rtp address is refused as before (MEASURED by the relay rig's R27 on mpv 0.42.0). `mpegts` is on the per-file list for an mpv whose stream layer opens rtp itself (0.41, READ, not run). What the demuxer opens, READ in n9.1's rtsp.c and rtpproto.c and MEASURED by R27: the address twice through the rtp protocol, read-only, which opens udp beneath it -- two UDP sockets bound to the group address on the channel's port and the next one, nothing else, and no datagram sent. Its option `rtp_flags` is refused in a token and removed before every load (written as a number it reaches bits that are not this demuxer's own, and 4 faulted ffprobe under gdb); its section is classified in the option guard (`demuxer=rtp`); and the stream gate judges the names its second open cuts out of a `sources` or `block` value, 127 bytes a word. docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42 (2026-12-11)".]** **[2026-12-12, the rechecks of that build: "two UDP sockets" is true of an address with no query; a playlist's `rtcpport` names the port of a third, bound to the group like the others (MEASURED). The first accepted datagram's payload type, one of 14 static types, picks what the demuxer builds (READ), and one 16-byte RTCP datagram holding a BYE, from any sender on the group, ends the file and the player (MEASURED; a udp channel can be disturbed by any sender to its group as well). A `player probe` while an rtp channel plays reads the file's own two lists as a changed player, so the shell reloads the channel at each reattach: D-HOST-24, open.]** |
+| rtp | its own URL (probed by the name `rtp:` only), then rtp built from the packets | excluded; an `rtp://` channel is played by mpv's stream layer as `mpegts` (measured) **[2026-12-11, D-HOST-23: on mpv 0.41.0 only. mpv 0.42.0's `open_f` hands an `rtp:` URL to this demuxer by name (READ in v0.42.0's stream/stream_lavf.c; v0.41.0 has no such branch), so the pinned format list refuses it: MEASURED inside `unshare -rn` through `player start` and `play`, an `rtp://` multicast channel fails closed with `rtp: Format not on whitelist` (the first load `failed`, its reason `avformat_open_input() failed`), while a udp and an srt channel still play as `mpegts`. A plain mpv 0.42.0 with the same format list plus `rtp` and the protocol list `rtp,udp` plays it; with `rtp` on the format list and the helper's own protocol list it stops at `Protocol 'rtp' not on whitelist`. Still excluded; whether rtp channels should play again is a decision, D-HOST-23's row.]** **[2026-12-11, D-HOST-23 released in 0.22.0 (the lead's calls J1 to J6 under the owner's standing authority of 2026-11-09): still excluded from the pinned list. The helper's own loadfile of an `rtp://` channel carries `format_whitelist=rtp,mpegts` and `protocol_whitelist=rtp,udp` for that file alone (`channel_load_options`, `MPV_RTP_FORMATS`, `MPV_RTP_PROTOCOLS`), so this demuxer is reachable from that load and from no other: when the file ends the map reads the pinned lists again, and another client's plain load of an rtp address is refused as before (MEASURED by the relay rig's R27 on mpv 0.42.0). `mpegts` is on the per-file list for an mpv whose stream layer opens rtp itself (0.41, READ, not run). What the demuxer opens, READ in n9.1's rtsp.c and rtpproto.c and MEASURED by R27: the address twice through the rtp protocol, read-only, which opens udp beneath it -- two UDP sockets bound to the group address on the channel's port and the next one, nothing else, and no datagram sent. Its option `rtp_flags` is refused in a token and removed before every load (written as a number it reaches bits that are not this demuxer's own, and 4 faulted ffprobe under gdb); its section is classified in the option guard (`demuxer=rtp`); and the stream gate judges the names its second open cuts out of a `sources` or `block` value, 127 bytes a word. docs/QA-RESULTS.md, "D-HOST-23: rtp channels on mpv 0.42 (2026-12-11)".]** **[2026-12-12, the rechecks of that build: "two UDP sockets" is true of an address with no query; a playlist's `rtcpport` names the port of a third, bound to the group like the others (MEASURED). The first accepted datagram's payload type, one of 14 static types, picks what the demuxer builds (READ), and one 16-byte RTCP datagram holding a BYE, from any sender on the group, ends the file and the player (MEASURED; a udp channel can be disturbed by any sender to its group as well). A `player probe` while an rtp channel plays reads the file's own two lists as a changed player, so the shell reloads the channel at each reattach: D-HOST-24, open.]** |
 | sap | the SAP multicast address, then an sdp child (probed by the name `sap:` only; read in the source) | excluded |
 | vobsub | its own URL with `.sub` for its extension, same host | excluded (sec-int fetched the `.sub` of an index a server answered with; the tree fetches nothing past the index) |
 | mlv | up to 100 siblings of its own URL, same host (read) | excluded |
@@ -4084,7 +4084,7 @@ into `ffmpegSections` with its decisions kept, and `recursion_limit`, which
 it left unclassified, is classified allowed. docs/QA-RESULTS.md, "F-GATE-37:
 every FFmpeg key the demuxer map reaches, classified (2026-12-11)".]**
 
-**[2026-12-11, D-HOST-23 (fixed on dev, unreleased): the sections the map
+**[2026-12-11, D-HOST-23 (released in 0.22.0): the sections the map
 reaches are 28. `demuxer=rtp` is read through the two lists the helper's own
 loadfile of an rtp channel carries (`MPV_RTP_FORMATS`, `MPV_RTP_PROTOCOLS`,
 taken from the helper by call, as the pinned lists are). There `rtp_flags`
@@ -4487,7 +4487,7 @@ and nothing private. `launch_verdict` reads it back off `/proc` to tell a
 player this build launched from one another build launched.]**
 
 **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16,
-unreleased): the pin block now opens, after `--watch-later-dir=`, with
+released in 0.20.0): the pin block now opens, after `--watch-later-dir=`, with
 `--http-proxy=http://127.0.0.1:<port>`, the player's relay (section 20).
 It names a port on this machine and carries no credential, so the argv
 stays URL-free (S-03's sweeps read it with exactly that form left out:
@@ -4685,7 +4685,7 @@ heap, is host-owned and dumpable: the same sink one layer up, outside this
 plugin's reach, recorded for the owner.
 
 **The relay (D-SINK-102, 2026-11-14; the `dsink102` branch, merged into `dev` on 2026-11-16,
-unreleased), a process and a sink.** A second process now sits beside each
+released in 0.20.0), a process and a sink.** A second process now sits beside each
 player: its parent, the relay (section 20), the helper's own stub run as
 `player relay`. It is a sink because every http and https request the
 player makes passes through it, so it holds request lines and headers --
@@ -5564,7 +5564,7 @@ one, made FFmpeg open listeners the protocol list had to admit.
   `check_proxied` refuses a target the playlist chose that it cannot
   resolve.]
   **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16,
-  unreleased): (a), (b) and (c) are closed for a playlist that is not
+  released in 0.20.0): (a), (b) and (c) are closed for a playlist that is not
   local, and (d) narrows to the user's own proxy.** The marketplace
   maintainer raised them on #14290 against 0.19.1. Section 20 says how and
   for which schemes: http, https and rtmps reach the network only through
@@ -5716,7 +5716,7 @@ no proxy option, and are played only from a local playlist, 20.5).
 Built on the `dsink102` branch, cut from dev 7c1784c: 05267a1 (the
 judgment of one answer lifted out of the play-time lookup), a0e3f14 (the
 relay, `bin/helper/12-relay.py`), 866bf34 (the player bound to it) and
-365db65 (the scenario). Merged into `dev` on 2026-11-16, unreleased. Every call in it is the
+365db65 (the scenario). Merged into `dev` on 2026-11-16, released in 0.20.0. Every call in it is the
 lead's under the owner's standing authority of 2026-11-09, numbered as in
 the decisions log row of 2026-11-14, and the owner may overturn any.
 Tags: MEASURED by the design's headless rigs on 2026-11-14 and 2026-11-15
@@ -5738,7 +5738,7 @@ is not on the pinned protocol list, so a set `prefer_libcurl` fails closed
 (INFERRED, not exercised; D-SINK-121). mpv 0.42.0 replaced mpv 0.41.0 in the same update
 and its sources were read only in part: its demux_lavf.c gives a nested
 open to mpv's own curl backend first (D-SINK-120's ground).]**
-**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased: the
+**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), released in 0.22.0: the
 relay rig's R22 MEASURED it on a00f2c58 -- a `prefer_libcurl` the map held
 failed every HLS segment open against the pinned protocol list, and no
 connection reached the provider but through the relay -- and the key is now
@@ -5766,7 +5766,7 @@ hop and judged against the address actually connected to:
   literal refused at play is `local_address` with one fixed sentence that
   names no host (`STREAM_LITERAL_REFUSAL`, D-SINK-113), and the `status`
   reply names nothing of the playing address (D-SINK-114).]
-  [2026-12-19, D-SINK-136 (on dev, unreleased; the lead's calls J192 to
+  [2026-12-19, D-SINK-136 (released in 0.23.0; the lead's calls J192 to
   J201 under the owner's standing authority of 2026-11-09): and, beyond
   ASCII, anything but a letter, a mark or a digit (`HOST_LETTER_RANGES`,
   asked of the name as written). A remote playlist's rtmp, rtsp or srt
@@ -5780,7 +5780,7 @@ hop and judged against the address actually connected to:
   international stream host (Cyrillic, Hangul) is still handed on.]
 - From a LOCAL playlist the LAN is allowed, a loopback relay's channels are
   held to its own port (D-SINK-57), and a local file may name any address.
-  **[2026-12-12, D-SINK-126 (on dev, unreleased; the lead's calls J29 to J33
+  **[2026-12-12, D-SINK-126 (released in 0.22.1; the lead's calls J29 to J33
   under the owner's standing authority of 2026-11-09): and to the transport
   its server answers on. A loopback relay's channel on this machine passes
   only at the relay's port over TCP, so its `srt` channel at that port
@@ -6065,7 +6065,7 @@ removed and counted at the read-back, because mpv applies the demuxer's
 options after the network options and a plain mpv.conf line naming another
 proxy there sent the HLS demuxer's reopen past the relay (measured;
 decision 8, 4.12.1).
-**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased: and a
+**[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), released in 0.22.0: and a
 `--demuxer-lavf-o` or `--stream-lavf-o` token naming `libcurl` is refused,
 and the key `prefer_libcurl` removed and counted at the read-back, because
 it makes an http(s) open choose FFmpeg n9.1's own libcurl protocol, which
@@ -6074,7 +6074,7 @@ itself. Measured on a00f2c58 (R22): with the key set, every HLS segment
 open was refused as not on the pinned protocol list, so nothing passed the
 relay, by that list alone; `libcurl` stays off every list the helper writes
 (4.12.1).]**
-**[2026-12-11, D-SINK-122, fixed on dev (branch dsink121), unreleased: and
+**[2026-12-11, D-SINK-122, fixed on dev (branch dsink121), released in 0.22.0: and
 a key in ANOTHER LETTER CASE, which the read-back above compared by exact
 spelling and so missed. mpv applies the demuxer's options after the network
 options into one FFmpeg dictionary, whose keys compare ignoring ASCII case,
@@ -6458,7 +6458,7 @@ Not measured: the shipped relay under a real live player at 20 Mbit/s.
   control byte or a space in a CONNECT target). n9.1's own `libcurl`
   protocol is held off by the pinned protocol list (INFERRED); how libcurl
   itself resolves was not read.]**
-  **[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), unreleased:
+  **[2026-12-11, D-SINK-121, fixed on dev (branch dsink121), released in 0.22.0:
   held off MEASURED now, not only inferred (R22 on a00f2c58: every segment
   open refused against the list, nothing past the relay), and the key that
   chooses it refused and removed (20.3). How libcurl itself resolves is
