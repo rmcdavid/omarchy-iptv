@@ -245,9 +245,12 @@ class BoundedReaderTest(unittest.TestCase):
 
     def test_a_deadline_already_past_is_an_ipc_error_and_a_closed_peer_is_none(self):
         peer, client = self.bounded()
+        watched = client.sock = WatchedSocket(peer.near, client)
         with self.assertRaises(helper.HelperError) as caught:
             client.read_line(time.monotonic() - 1)
         self.assertEqual(caught.exception.code, "ipc_error")
+        # Past its deadline the reader does not ask the socket at all.
+        self.assertEqual(watched.asked, [])
         peer.far.sendall(b"half a line")
         peer.far.close()
         self.assertIsNone(client.read_line(time.monotonic() + 10))
