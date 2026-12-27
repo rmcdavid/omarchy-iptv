@@ -57578,3 +57578,92 @@ code-behinds, no problem. Node: 4,775 checks, 0 failures.
 **Still let through (OBSERVED).** `root[k] = line` with a computed `k`;
 `[root.probingKey] = [line]`; a root function the handler calls, which
 J889 leaves to that function's own rows.
+
+## The recording spike (2026-12-27)
+
+The measurement behind docs/ARCHITECTURE-RECORDING.md (M2-06, recording
+the current channel). Four lanes (SP1 to SP4) and a verifier (SV), one
+workflow, before any code: the design's paper claims about mpv's
+`dump-cache` were measured on the real player, and the lead's calls J981
+to J995 settle what they showed. Nothing in the tree changed. The rig,
+its drivers and its transcripts are kept outside the tree; the gate's
+recording scenario, once built, re-observes the decisive rows
+(docs/ARCHITECTURE-RECORDING.md 10.5).
+
+**What it ran on.** mpv 0.42.0 and FFmpeg n9.1, the helper of dev
+3764201c (a `git archive` copy), inside a namespace with no network
+(`unshare -rn`), on a scratch socket and scratch HOME and XDG folders,
+headless (`--vo=null --ao=null --force-window=no`), under the heavy
+lock, the player through the helper's own `player start` (SP2 and SP3
+through a gdb wrapper named `mpv`, with a plain control that agrees).
+Fixtures: 30 minutes of H.264 and AAC at 3.95 Mbit/s as HLS with
+two-second MPEG-TS segments and as raw MPEG-TS over http, the login as
+user information and as path segments, with header strings and a title,
+synthetic only; for S5 and S7 also MP2, HEVC with AC-3, fragmented MP4,
+a WebVTT track, two audio tracks, and udp, rtp, srt, rtsp and rtmp; for
+S8 a 20.3 Mbit/s stream. The player's connections went through the
+relay (its only TCP peer in 60 of 60 samples). Real video output: none.
+
+**The items.**
+
+| Item | What was asked | Result | Runs | Lane |
+|---|---|---|---|---|
+| S1 | does one asynchronous `dump-cache` record what plays, and does the file hold the login | 4 of 4 files open as `video/MP2T` (26.35 to 28.03 s); a byte search for the login, its Basic form, header marks, host, port, path words and title: 0 hits; no part of them on any command line sampled every 50 ms; mpv holds one regular-file descriptor | 4, and 4 again by SV | SP1, SV |
+| S2 (a) | does a held connection stay served | 300 of 300 asks inside 100 ms over 5 min on HLS (slowest 2.4 ms), 120 of 120 over 2 min on raw MPEG-TS; 0 unsolicited lines; file 502.7 kB/s for 493.6 sent | one a shape | SP1 |
+| S2 (b) | does the dump end with its connection | last growth seen 0.03, 0.03, 0.03 s after a close and 0.03, 0.13, 0.03 s after a SIGKILL of the holder, at 0.1 s sampling; mpv lets the file go; the picture plays on; every file opens; a second dump starts cleanly | 6, and 6 again by SV (0.03 x5, 0.13) | SP1, SV |
+| S2 (c) | what the dump's reply says at each ending | SP1-1: `success` for the stop (1 ms), a second dump (1 ms), a load (0.329 s after the helper started), the stream's end (5.629 s on HLS, 3.052 s on raw MPEG-TS) and a quit (2 ms); `end-file` follows by 0 to 85 ms; a target that cannot be opened: `error running command` at once | once each | SP1 |
+| S2 (d) | does the start freeze the picture | fell behind at most 0.053 s up to 90 s behind live, 0.125 s at 300 s behind and at the quota (HLS); the cached range (149.7 to 153.9 MB) in the file within 0.5 s | 48 starts; SV at 0 and 90 s (0.048 s) | SP1, SV |
+| S2 (e) | start positions | every position clamps; nothing refused, no file empty; a start at the cache's end is 5.12 s ahead of the picture and not at a keyframe (SP1-2) | once each | SP1 |
+| S2 (f) | does a stopped holder hold the picture | holder SIGSTOPped 60 s: `time-pos` moved, 8 pause commands answered in under 1 ms, a third connection's 60 asks slowest 0.3 ms (1.9 ms under a flood), file 484.4 kB/s; observed properties merged under the flood (SP1-4), the reply not lost | once plain, once flooded | SP1 |
+| SF | `stream-record` set at runtime | starts at the cache's END (5.16 s, and 33.88 s when 33.9 s behind), not at a keyframe; the plain form survives a load and the next channel overwrites the same inode | once each | SP1 |
+| S3 (i) | the disk fills (a 32 MiB tmpfs) | no reply and no event on the issuing connection for 60 s; the picture went on; freed space did not revive the writing; mpv's log: `recorder`, `Failed writing packet.`, once a packet | once each, HLS | SP2 |
+| S3 (ii) | the file unlinked; the folder renamed | mpv writes the unlinked inode (29,884,416 bytes in 60 s), nothing shows; the file follows a renamed folder | once each | SP2 |
+| S3 (iii) | a target whose reader stops (a FIFO) | SP2-1: the WHOLE player hangs: nothing answers on any connection, a stop from another connection gets no reply in 10 s; `demux` in `write`, main thread in `futex` (6 of 6); onset 1.197 to 1.599 s (HLS, under gdb), under 0.05 to 0.143 s (raw, plain); `status` and `play` answer `ipc_error` after 2.35 s, `player stop` after 4.42 s on its kill rung | 8 hangs in 4 sessions; 3 cycles a shape; the verbs once | SP2 |
+| S3 (iii) | a target whose reader dies | the player survives (SIGPIPE ignored); `Failed writing packet.` per packet in the log | twice | SP2 |
+| S3 (iv) | a filesystem that delays | NOT runnable without root; a FIFO reader that read 0.5 s and slept 4.5 s held the picture for each sleep (23.08 s of picture in 60 s) | once | SP2 |
+| S4 | the path and the mode | (a) a pre-created 0600 file keeps inode and mode; a file mpv makes is 0644 under umask 022 and 0600 under 077; (b) links are followed, targets truncated or created; (c) an existing file is truncated; (d) exactly the named file, 11 of 11 odd names; (e) one new descriptor, no socket; (f) a relative name lands in the socket's folder, `~/` is HOME, no extension is refused | plain and under gdb agree | SP2 |
+| S6 | a load against a running dump | the load alone ends any dump: `success` 0.328 to 0.332 s after the helper started, then `end-file` (stop, the old entry id) and `start-file` (the new); 398 packets each, all of one channel; stop first: the dump's reply 0.3 to 0.6 ms after the stop, the file let go within 0.8 to 1.1 ms | A 3, and 3 by SV; B 6, and 6 by SV; C once | SP2, SV |
+| entry id | is `playlist/0/id` new at every load | 13 loads, 13 new ids, the same address included | 13 | SP2 |
+| S5 | do the files open after every ending | 68 of 68; 35 of 35 for stop, load, quit, SIGTERM and SIGKILL on seven inputs; errors only after SIGKILL and only in the last 2 s; 9 of 9 files cut by SIGKILL open | 37 runs | SP3 |
+| tracks | SP3-2, -3, -4 | a track newly selected ends the dump with `error running command` about 0.05 s later (5 of 5); deselecting does not (2 of 2); the file holds the tracks selected at the start (one audio, 8 of 8); a WebVTT track is written as a private data stream | 1 to 3 a case | SP3 |
+| discontinuity | SP3-1 | timestamps going back: every packet refused in silence, the file still (12,845,056 bytes at every 5 s reading for 60 s) until the new timestamps passed the old maximum, about 52 s missing, continuous timestamps; a forward jump of 200 s is recorded | 2 of 2 each | SP3 |
+| S7 | the other schemes | udp, rtp, srt, rtsp, rtmp: a seekable range, the dump writes, the file opens; udp and rtp from `time-pos` leave 16 to 17 undecodable video packets at the head (3 of 3), from `time-pos - 5` none (2 of 2) | 8 of 8 | SP3 |
+| pause | SP3-5 | past a forward quota shrunk to 8 MiB nothing is read or written, and it goes on at the resume; HLS: a 54.04 s hole for a 76.6 s pause; raw MPEG-TS: none | once each | SP3 |
+| steps | SP3-7 | the file grows in 262,144-byte steps (66 of 66 sizes) | - | SP3 |
+| S8 | the long hold | the holding connection: one line in 3,600 s, its own reply, 0.31 ms after the stop; the player's memory 318,412 kB at the dump's start and 323,848 kB at its end, the no-dump control within 0.8 MB; CPU 5.01% of a core with and without; file 1,803,581,008 bytes, 3,608.06 s for 3,600.0 s, 0 errors, ratio to input 1.0127 (1.0025 at 20.3 Mbit/s); another connection 511 of 511 asks, slowest 1.565 ms; the keeper's floor by stand-in 27.6 MB, ready in 0.31 s | single long runs | SP4 |
+
+**The verifier.** SV re-ran S1, S2 (b), S2 (d) at 0 and 90 s and S6 with
+the kept rig unchanged; its re-runs "agree with the lanes' numbers to
+the millisecond or the byte in every case run". Its count, in its own
+words: "Of 27 verdict lines across the four files: 12 supported (S1, S2
+(a), (b), (c), (d), S3 (iii) in substance, S6 and RX-6, S5, SP3-1,
+SP3-2, SP4's three); 3 unsupported as stated (S2 (f), SF's numbers, S3
+(iii)'s hang figure); 0 wrong; 12 not opened by me beyond the lane's own
+quotes (S2 (e), S3 (i), (ii), (iii) killed, (iv), S4 (a)-(f) as one,
+SP3-3..9 as one, S7, the pause, SP4-4..6)." The three it calls
+unsupported as stated are single runs or three cycles; none changed a
+call. Its remarks that a call uses: the dump's reply comes BEFORE mpv
+closes the file, and the size still moved in the 2 s after both replies
+(SV-12, SP4-4: 30,288 to 179,176 bytes over four readings), so the final
+size is read once the file has stopped changing (J983).
+
+**Not measured.** A start while paused (SV-1). A real video output: every
+run used null outputs (SV-2). Three-run repeats of S2 (c), (e), (f) and
+SF, and S2 (c) on raw MPEG-TS (SV-3). S2 (d) at 300 s and at the quota
+on raw MPEG-TS (SV-4). A real filesystem that delays, S3 (i) and (ii) on
+raw MPEG-TS (SV-5). The leak search on files of the other schemes: S1
+searched http channels only (SV-6). An event during a long hold, and any
+hold past one hour (SV-7). Audio renditions as separate HLS playlists,
+DVB subtitles, teletext, more than one fMP4 and one HEVC input (SV-8).
+What the service does with `ipc_error` from `status` against a hung
+writer: read in the tree by the design's revision, not run (SV-9). The
+owner's desk, S9 (SV-11). J994 makes these the recording scenario's
+rows, the service harness's row, or the owner's desk items.
+
+**Found beside it.** D-PLY-113 (P4, open): the helper's existing IPC
+line reader has a deadline and no byte bound (SP4-1; the design had
+called it "the IPC client's existing line bound"). Not part of the
+recording build: the keeper gets a bounded reader of its own (J992).
+
+**The crash journal** read 7 before the spike and 7 after it, and 7
+before and after the revision that wrote the design document.
