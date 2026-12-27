@@ -2414,7 +2414,9 @@ The third settle's readings, the same way:
   that could not be settled is a field named `unsettled`. The keeper
   removes the intent before it releases the lock, and releases the
   lock by an unlock, because the start verb can hold the same open
-  file.
+  file. When the 2 s run out with the file still held, nothing is
+  removed, since J1014 forbids a removal the player's write could
+  follow; an empty file can then stay.
 - J1021's sweep by the start verb also removes a temporary name that a
   writer left by dying before its link. A ladder's rungs that land on
   the next recording's player are stated beside the stop message the
