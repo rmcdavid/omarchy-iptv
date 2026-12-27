@@ -107,6 +107,80 @@ and cannot be read or written right now, and a caller must branch on
 implicit, because a double whose made-up details read as measurements is how a
 test double stops being evidence (CLAUDE.md rule 14).
 
+DUMP-CACHE (the recording; docs/ARCHITECTURE-RECORDING.md 2.1 and 10.2).
+What follows is how mpv 0.42.0 answered the recording spike of 2026-12-27
+over a real IPC socket, replayed by the self-test from the `dumpCache`
+transcripts of tests/fixtures/stub-mpv-ipc.json:
+
+  * a dump that starts gets NO reply while it runs. Its own reply arrives
+    when it is over, on the connection that sent it, and reads `success`
+    for a stop (from that connection or another), for a second dump (the
+    first ends, the second runs, no other line), for a load, for the
+    stream's end and for a quit. It reads `error running command` only
+    for a start whose target cannot be opened or whose name has no
+    extension (at once, nothing made) and for a newly selected track
+    (the set itself answers `success`; no `end-file`; a deselected track
+    ends nothing).
+  * the order at a stop: the stop's own reply, the dump's reply, and only
+    then is the file let go; it still grows by its tail after both.
+  * a load is answered, and then every client hears `audio-reconfig`,
+    `video-reconfig`, [the dump's reply, on its holder], `end-file` with
+    reason `stop` and the id of the entry that ENDED, `start-file` with
+    the new entry's id, and the new file's own events (`audio-reconfig`
+    twice, `file-loaded`, `video-reconfig`, `playback-restart`). The stream's
+    end is `end-file` reason `eof` and a quit `end-file` reason `quit`,
+    each after the dump's `success`, and then the socket closes.
+  * `playlist/0/id` is new at every load, the same address included.
+  * the file grows in whole blocks of 262,144 bytes while the dump runs.
+  * an asynchronous command ends with its connection: when the holder
+    closes, the dump ends, the file is let go, and nobody is told.
+  * a write that FAILS is silence: no reply, no event, the file stands
+    and stays open, and a later stop answers `success` twice. A write
+    that BLOCKS stops the whole player: no reply on any connection until
+    it returns, and then every owed reply arrives.
+  * while nothing is read (a pause past the forward quota), the cache's
+    end, the total and the file stand still and `raw-input-rate` is
+    absent from `demuxer-cache-state`.
+
+What was NOT measured, and is this stub's own answer (each is listed under
+`unmeasured` in the fixture, so nobody reads it as mpv's): a stop with no
+dump running (`success`, the manual's reading; K46 will measure it); a
+start that is not asynchronous, a relative name, an end other than `no`,
+an extension other than `.ts` and a start on an idle player (all refused:
+the helper sends none of them, and a helper that did would be red here);
+`playlist/0/id` on an idle player (`property unavailable`); the `error`
+and `idle` endings (K27, K28); that the first load of an idle player
+sends no `end-file`; a start whose position is no number (`invalid
+parameter`); the lines of a SIGTERM beyond the dump's `success` (the
+stub sends a quit's); and the word for a command or an event outside
+the surface table (`invalid parameter`).
+
+Levers, by word: `Stub.lever()` in a test's own process, STUB_LEVERS (a
+comma list read at start) and STUB_CONTROL (a file read line by line
+while the stub runs) for a stub in a process of its own. `eof`, `error`,
+`idle`, `quit` and `kill` end the file or the player; `track` ends the
+dump as a newly selected track does; `write-fail`, `write-stall` and
+`write-resume` are the writer's faults (pulled before the dump: a write
+that never starts); `input-stop` and `input-resume` stop and start the
+reading; `no-range` and `range` empty the seekable ranges; `refuse-dump`
+and `accept-dump` refuse a start; `hold-close` and `release-close` hold
+the file open past the replies; `withhold <command>` and `answer
+<command>` leave a command unanswered and unrun; `rate <bytes a second>`
+sets the stream's rate. STUB_BYTE_RATE sets it at start. SIGTERM to a
+stub in a process of its own is the `quit` lever: a real player that
+was sent SIGTERM answered its dump `success` (measured), where a
+process that just died would answer nothing.
+
+THE SURFACE TABLE (docs/ARCHITECTURE-RECORDING.md 10.4, J977).
+tests/fixtures/mpv-ipc-surface.json lists every command, property and
+event name the helper sends. A request that reaches this stub over its
+SOCKET with a name outside the table is refused (`invalid parameter` for
+a command or an event, `property not found` for a property) and never
+run, and every name received is recorded: in `Stub.seen`, and one JSON
+line a name in the file STUB_SURFACE names. `dispatch()` itself knows
+nothing of the table, which is how the self-test still replays what mpv
+answers to names the helper never sends.
+
 THE PIN READ-BACK (D-SINK-43, D-SINK-44, 2026-10-29). Since the pin block the
 helper refuses to load unless it can read, off the player, every OTHER TLS
 pin: `demuxer-lavf-o` (its TLS keys), `load-auto-profiles` (False, mpv's
@@ -199,6 +273,7 @@ runs inside the plugin, and it never touches a path it was not given.
 
 import json
 import os
+import signal
 import socket
 import sys
 import threading
@@ -290,6 +365,33 @@ ERR_FORMAT = "unsupported format for accessing property"
 ERR_ACCESS = "error accessing property"
 ERR_NOT_FOUND = "property not found"
 ERR_COMMAND = "error running command"
+ERR_PARAMETER = "invalid parameter"
+# The recording (`dump-cache`), as mpv 0.42.0 answered the recording spike of
+# 2026-12-27; the header's DUMP-CACHE section says what was measured and
+# what was not. The file grows in whole blocks of this many bytes (66 of 66
+# sizes read while a dump ran) and gets its tail when the dump ends.
+DUMP_BLOCK = 262144
+# The writer picks its container from the name's extension and refuses a
+# name with none (measured once). `.ts` is the one extension the spike
+# wrote and the one the helper sends; any other is refused here, measured
+# or not, so a helper that sends one is red.
+DUMP_EXTENSIONS = (".ts",)
+# What mpv sends every client around a file's end and start (measured at a
+# load, at the stream's end and at a quit, on the connection that held a
+# dump and on two others).
+EVENTS_BEFORE_END = ("audio-reconfig", "video-reconfig")
+EVENTS_AFTER_START = ("audio-reconfig", "audio-reconfig", "file-loaded", "video-reconfig", "playback-restart")
+END_REASONS = ("eof", "stop", "quit", "error", "redirect", "unknown")
+# The table of every command and property name the helper sends
+# (tests/fixtures/mpv-ipc-surface.json). A request that reaches this stub
+# over its socket with a name outside it is refused and recorded.
+SURFACE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+                            "tests", "fixtures", "mpv-ipc-surface.json")
+NAME_AT = {"get_property": 1, "get_property_string": 1, "set_property": 1, "set_property_string": 1,
+           "change-list": 1, "observe_property": 2, "observe_property_string": 2}
+EVENT_VERBS = ("enable_event", "disable_event")
+# What a dump writes: MPEG-TS's sync byte every 188 bytes and nothing else.
+DUMP_BYTES = ((b"G" + b"\0" * 187) * (DUMP_BLOCK // 188 + 1))[:DUMP_BLOCK]
 # mpv 0.41.0's built-in profiles, as `profile-list` lists them on a player
 # started with --no-config (measured): the order, the names and the options.
 BUILTIN_PROFILES = (
@@ -323,6 +425,59 @@ BUILTIN_PROFILES = (
     ('pseudo-gui', (('player-operation-mode', 'pseudo-gui'),)),
     ('default', ()),
 )
+
+
+def load_surface(path=None):
+    """The surface table as three sets: the command names, the property
+    names and the event names a request may carry. The file is the one
+    STUB_SURFACE_TABLE names, else the tree's own beside this script, and a
+    file that is there and cannot be read raises: a stub that lost its
+    table without a word would refuse nothing. None only when no file was
+    named and the tree's own is not there, which is a COPY of this script
+    run from another folder (scripts/qa-player-scenarios.sh makes one):
+    that stub checks no name, and is then as forgiving as mpv itself."""
+    named = path or os.environ.get("STUB_SURFACE_TABLE", "")
+    if not named and not os.path.exists(SURFACE_PATH):
+        return None
+    with open(named or SURFACE_PATH, encoding="ascii") as handle:
+        table = json.load(handle)
+    return {"commands": frozenset(str(n) for n in table["commands"]),
+            "properties": frozenset(str(n) for n in table["properties"]),
+            "events": frozenset(str(n) for n in table["events"])}
+
+
+def surface_names(req):
+    """The names one request carries, as (kind, name) pairs: its command,
+    the property it reads, writes, observes or changes, and the event it
+    enables or disables. A request with no command names nothing."""
+    cmd = req.get("command") if isinstance(req, dict) else None
+    if not isinstance(cmd, list) or not cmd:
+        return []
+    verb = str(cmd[0])
+    names = [("command", verb)]
+    at = NAME_AT.get(verb)
+    if at is not None and len(cmd) > at:
+        names.append(("property", str(cmd[at])))
+    if verb in EVENT_VERBS and len(cmd) > 1:
+        names.append(("event", str(cmd[1])))
+    return names
+
+
+def surface_refusal(table, req):
+    """None when every name `req` carries is in the table, else mpv's word
+    for the first that is not: `invalid parameter` for a command (what mpv
+    says of a command it does not know; READ in its client API, not
+    measured) or an event, `property not found` for a property (measured
+    for a name mpv does not have). The stub is stricter than mpv here on
+    purpose: mpv would run a command the helper never sends. With no
+    table (load_surface) nothing is refused."""
+    kinds = {"command": "commands", "property": "properties", "event": "events"}
+    if table is None:
+        return None
+    for kind, name in surface_names(req):
+        if name not in table[kinds[kind]]:
+            return ERR_NOT_FOUND if kind == "property" else ERR_PARAMETER
+    return None
 
 
 def copy_value(value):
@@ -632,6 +787,7 @@ class Stub(object):
         self.path = path
         self.clock = clock
         self.lock = threading.RLock()
+        self.wire = threading.Lock()
         self.loads = []
         self.clients = 0
         # Live connections, and the subset that asked for log messages. Real
@@ -656,8 +812,36 @@ class Stub(object):
         self.window_s = _env_float("STUB_WINDOW_S", 60.0)
         self.lead_s = _env_float("STUB_LEAD_S", 3.6)
         self.startup_s = _env_float("STUB_STARTUP_S", 0.0)
-        self.byte_rate = 170.0 * 1024.0      # B/s, the harness stream's measured rate
+        self.byte_rate = _env_float("STUB_BYTE_RATE", 170.0 * 1024.0)   # B/s; default the harness stream's measured rate
         self.loaded_at = None
+        # The recording. `dump` is the one running dump (mpv has one writer:
+        # a second dump ends the first, measured), held by the connection
+        # that sent it. `entry_id` is the playlist entry that plays, new at
+        # every load (measured: 13 loads, 13 ids). The input can be switched
+        # off (nothing is read: the cache's end and the file stand, and the
+        # state carries no input rate), the write made to fail or to stall,
+        # a start refused, a command left unanswered and the file's release
+        # held back: lever() says how, and each is in the header.
+        self.dump = None
+        self.entry_id = 0
+        self.input_off_total = 0.0
+        self.input_off_since = None
+        self.write_mode = "ok"
+        self.refuse_dump = False
+        self.hold_close = False
+        self.no_range = False
+        self.held_files = []
+        self.withhold = set()
+        self.stalled = []
+        self.quiet = {}
+        self.ended = False
+        self.exit = None
+        self.surface = load_surface()
+        self.surface_path = os.environ.get("STUB_SURFACE", "")
+        self.seen = set()
+        self.outside = []
+        self.control_path = os.environ.get("STUB_CONTROL", "")
+        self.control_at = 0
         self.seek_offset = 0.0
         self.paused_total = 0.0
         self.paused_since = None
@@ -707,6 +891,9 @@ class Stub(object):
         # from a test at all; see the header on what is and is not measured here.
         self.refuse = set(
             name for name in os.environ.get("STUB_REFUSE_PROPS", "").split(",") if name)
+        for line in os.environ.get("STUB_LEVERS", "").split(","):
+            if line.strip():
+                self.lever(line)
 
     def log(self, line):
         if not self.log_path:
@@ -730,15 +917,41 @@ class Stub(object):
             total += max(0.0, self.clock() - self.paused_since)
         return total
 
+    def _input_off_for(self):
+        total = self.input_off_total
+        if self.input_off_since is not None:
+            total += max(0.0, self.clock() - self.input_off_since)
+        return total
+
+    def input_on(self):
+        return self.input_off_since is None
+
+    def set_input(self, on):
+        """Whether the player reads its input. Off is what a full forward
+        cache during a pause and a provider that stops sending have in
+        common (measured for the first: the cache's end, the total and the
+        file stand still together and `raw-input-rate` leaves the state):
+        `pause` tells the two apart, and that is the caller's to set."""
+        if not on and self.input_off_since is None:
+            self.pump()
+            self.input_off_since = self.clock()
+        elif on and self.input_off_since is not None:
+            self.input_off_total += max(0.0, self.clock() - self.input_off_since)
+            self.input_off_since = None
+
     def cache_end(self):
         e = self._elapsed()
-        return None if e is None else round(e + self.lead_s, 3)
+        return None if e is None else round(max(0.0, e - self._input_off_for()) + self.lead_s, 3)
 
     def time_pos(self):
         e = self._elapsed()
         if e is None or e < self.startup_s:
             return None
-        return round(max(0.0, e - self._paused_for() - self.seek_offset), 3)
+        pos = max(0.0, e - self._paused_for() - self.seek_offset)
+        if self._input_off_for() > 0.0:
+            # Nothing plays past what was read.
+            pos = min(pos, self.cache_end())
+        return round(pos, 3)
 
     def floor(self):
         end = self.cache_end()
@@ -747,14 +960,28 @@ class Stub(object):
         return round(max(0.0, end - self.lead_s - self.window_s), 3)
 
     def cache_state(self):
-        """Only the twelve leaves the helper forwards (M1). Nothing here is a
-        string and nothing comes from the stream."""
+        """Only the twelve leaves the helper forwards (M1), and the input
+        rate the recording's keeper reads. Nothing here is a string and
+        nothing comes from the stream."""
         end, floor, pos = self.cache_end(), self.floor(), self.time_pos()
         if end is None:
             return {"seekable-ranges": [], "cache-end": None, "reader-pts": None,
                     "cache-duration": None, "fw-bytes": 0, "total-bytes": 0, "underrun": False,
                     "idle": True, "eof": False, "eof-cached": False, "bof-cached": False}
         reader = pos if pos is not None else floor
+        state = self._cache_leaves(end, floor, reader)
+        if self.no_range:
+            # The no-range lever: a cache with nothing to seek in. The
+            # shape (an empty list) is the manual's, not a measurement.
+            state["seekable-ranges"] = []
+        if self.input_on():
+            # mpv's own key for the bytes a second it reads, absent while it
+            # reads nothing (measured through a pause past the forward
+            # quota: 487,035, then no key, then 336,021).
+            state["raw-input-rate"] = int(self.byte_rate)
+        return state
+
+    def _cache_leaves(self, end, floor, reader):
         return {
             "seekable-ranges": [{"start": floor, "end": end}],
             "cache-end": end,
@@ -839,6 +1066,12 @@ class Stub(object):
                 return (pos, None) if pos is not None else (None, "property unavailable")
             if name == "demuxer-cache-state":
                 return (self.cache_state(), None)
+            if name == "playlist/0/id":
+                # The entry that plays (the helper loads with `replace`, so
+                # it is entry 0): new at every load, the same address
+                # included (measured). Before the first load there is no
+                # entry 0; what mpv says then was not measured.
+                return (self.entry_id, None) if self.entry_id else (None, "property unavailable")
             if name in self.props:
                 return (self.props[name], None)
             if name.startswith("user-data/"):
@@ -955,6 +1188,7 @@ class Stub(object):
                 for i, u in enumerate(self.loads)
             ]
             self.props["playlist/current/id"] = n
+            self.entry_id = n
             self.props["idle-active"] = False
             self.unset.discard("path")
             self.props["path"] = url
@@ -964,7 +1198,366 @@ class Stub(object):
             self.seek_offset = 0.0
             self.paused_total = 0.0
             self.paused_since = self.clock() if self.props.get("pause") else None
+            self.input_off_total = 0.0
+            self.input_off_since = None if self.input_off_since is None else self.clock()
             return {"playlist_entry_id": n}
+
+    # ---- the recording: dump-cache, as mpv 0.42.0 was measured (the header)
+
+    def send(self, conn, message):
+        """One line to one connection, whole; False when it is gone."""
+        payload = (json.dumps(message) + "\n").encode("utf-8")
+        with self.wire:
+            try:
+                conn.sendall(payload)
+                return True
+            except (OSError, ValueError):
+                return False
+
+    def set_event(self, conn, name, on):
+        """`enable_event` and `disable_event` are per client, and `all` is
+        every event. A client that never asked hears every event."""
+        with self.lock:
+            state = self.quiet.setdefault(conn, {"base": True, "flip": set()})
+            if name == "all":
+                state["base"], state["flip"] = on, set()
+            elif on == state["base"]:
+                state["flip"].discard(name)
+            else:
+                state["flip"].add(name)
+
+    def hears(self, conn, name):
+        state = self.quiet.get(conn)
+        return True if state is None else state["base"] != (name in state["flip"])
+
+    def emit(self, event, issuing=None):
+        """An unsolicited line to whoever mpv sends it to (followup_targets)
+        and has not disabled it. False when `issuing` was owed it and is
+        gone."""
+        with self.lock:
+            targets = [c for c in self.followup_targets(event, issuing, self.conns, self.log_conns)
+                       if self.hears(c, str(event.get("event")))]
+        alive = True
+        for target in targets:
+            if not self.send(target, event) and target is issuing:
+                alive = False
+        return alive
+
+    def _input_time(self):
+        e = self._elapsed()
+        return 0.0 if e is None else max(0.0, e - self._input_off_for())
+
+    def dump_due(self, d):
+        """The bytes a dump has been handed by now: what the cache held from
+        its start point to its end when it began (written at once: a start
+        300 s behind had those 300 s in the file within half a second), and
+        the input since."""
+        return int(d["backlog"] + self.byte_rate * max(0.0, self._input_time() - d["began"]))
+
+    def _write_to(self, d, target):
+        while d["written"] < target and not d["dead"]:
+            piece = min(DUMP_BLOCK, target - d["written"])
+            try:
+                os.write(d["fd"], DUMP_BYTES[:piece])
+            except OSError:
+                d["dead"] = True
+                return
+            d["written"] += piece
+
+    def pump(self):
+        """Let the running dump's file grow to where the stub's clock puts
+        it, in whole blocks: nothing while the write fails or stalls, and
+        never again once it has failed (freed space did not revive it)."""
+        with self.lock:
+            d = self.dump
+            if d is None or d["dead"] or self.write_mode != "ok":
+                return
+            self._write_to(d, (self.dump_due(d) // DUMP_BLOCK) * DUMP_BLOCK)
+
+    def take_dump(self):
+        """The running dump, taken out: from here its file grows by no more
+        blocks, only by its tail when it is let go. None when none runs."""
+        with self.lock:
+            self.pump()
+            d, self.dump = self.dump, None
+            if d is not None:
+                d["final"] = d["written"] if d["dead"] or self.write_mode != "ok" else max(d["written"], self.dump_due(d))
+            return d
+
+    def release(self, d, tail=True):
+        """Let a dump's file go: its tail, then the descriptor. Always AFTER
+        the replies (measured: the reply 0.3 to 0.6 ms after the stop, the
+        file let go 0.7 to 1.1 ms after it, and the size still moving after
+        both). With the hold-close lever the file stays open, short of its
+        tail, until release-close."""
+        with self.lock:
+            if d is None or d["fd"] < 0:
+                return
+            if tail and self.hold_close:
+                self.held_files.append(d)
+                return
+            if tail:
+                self._write_to(d, d["final"])
+            try:
+                os.close(d["fd"])
+            except OSError:
+                pass
+            d["fd"] = -1
+
+    def finish_dump(self, d, error="success"):
+        """What mpv does when a dump is over: the dump's OWN reply goes to
+        the connection that holds it, and then the file is let go. The word
+        is `success` for a stop, a superseding dump, a load, the stream's
+        end and a quit alike, and `error running command` for a newly
+        selected track (measured; both lines carry `"data":null`)."""
+        if d is None:
+            return
+        self.send(d["conn"], {"request_id": d["rid"], "error": error, "data": None})
+        self.release(d)
+
+    def file_turn(self, d, ended, reason, started):
+        """The lines around a file's end, in the measured order: the two
+        reconfig events, the running dump's reply, `end-file` with its
+        reason and the id of the entry that ENDED, and when another entry
+        follows, `start-file` with ITS id and the new file's own events
+        (two more `audio-reconfig`, `file-loaded`, `video-reconfig`,
+        `playback-restart`, as the spike's stream sent them). The first load of an idle player ends nothing
+        (INFERRED: the spike measured loads over a playing file only)."""
+        if ended:
+            for name in EVENTS_BEFORE_END:
+                self.emit({"event": name})
+        self.finish_dump(d, "success")
+        if ended:
+            self.emit({"event": "end-file", "reason": reason, "playlist_entry_id": ended})
+        if started:
+            self.emit({"event": "start-file", "playlist_entry_id": started})
+            for name in EVENTS_AFTER_START:
+                self.emit({"event": name})
+
+    def unload(self):
+        """The player goes idle: no file, no entry."""
+        with self.lock:
+            ended = self.entry_id if self.loaded_at is not None else 0
+            self.loaded_at = None
+            self.entry_id = 0
+            self.props["idle-active"] = True
+            return ended
+
+    def leave(self, code=0, at_once=False):
+        """The player is gone: every connection closes. In a process of its
+        own the stub exits (`exit`, set by main); inside a test's process it
+        only stops serving."""
+        with self.lock:
+            self.ended = True
+            conns = list(self.conns)
+        if self.exit is not None:
+            self.exit(code, at_once)
+            return
+        for conn in conns:
+            try:
+                conn.shutdown(socket.SHUT_RDWR)
+            except (OSError, AttributeError):
+                pass
+            try:
+                conn.close()
+            except (OSError, AttributeError):
+                pass
+
+    def dump_refusal(self, req, start, end, name):
+        """Why a dump's start is refused at once, or None. Measured: a
+        target whose folder is not there, and a name with no extension
+        (`error running command`, nothing made). The rest are this stub's
+        own strictness, marked unmeasured in the fixture: a start that is
+        not asynchronous (mpv would run it and hold that connection; the
+        stub refuses so that a helper which forgets the field is red), an
+        end other than `no`, a start that is no number, an idle player, a
+        name that is not absolute (mpv writes it into its working folder
+        and expands `~/`), and an extension other than `.ts`."""
+        if req.get("async") is not True:
+            return ERR_COMMAND
+        try:
+            float(start)
+        except (TypeError, ValueError):
+            return ERR_PARAMETER
+        if isinstance(start, bool) or end != "no" or self.loaded_at is None or self.refuse_dump:
+            return ERR_COMMAND
+        if not isinstance(name, str) or not name.startswith("/"):
+            return ERR_COMMAND
+        if os.path.splitext(os.path.basename(name))[1] not in DUMP_EXTENSIONS:
+            return ERR_COMMAND
+        return None
+
+    def dump_cache(self, req, conn, out):
+        """`dump-cache <start> <end> <file>`. An empty file name stops the
+        running dump: `success` to the sender, then the dump's own reply to
+        its holder, then the file is let go; with no dump running it is
+        `success` and nothing else (the manual's reading, NOT measured). A
+        start that is refused answers at once and makes nothing. A start
+        that runs gets NO reply until the dump is over, and a dump already
+        running ends first, with `success` to its holder."""
+        cmd = req.get("command") or []
+        if len(cmd) != 4:
+            out["error"] = ERR_PARAMETER
+            return out
+        start, end, name = cmd[1], cmd[2], cmd[3]
+        with self.lock:
+            if name == "":
+                d = self.take_dump()
+                if d is not None:
+                    out["_after"] = [lambda: self.finish_dump(d, "success")]
+                return out
+            refusal = self.dump_refusal(req, start, end, name)
+            fd = -1
+            if refusal is None:
+                try:
+                    # As mpv opens it (measured): through links, truncating,
+                    # created with the player's own umask.
+                    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+                except OSError:
+                    refusal = ERR_COMMAND
+            if refusal is not None:
+                out["error"] = refusal
+                return out
+            old = self.take_dump()
+            floor, cache_end = self.floor(), self.cache_end()
+            at = min(max(float(start), floor), cache_end)
+            self.dump = {"conn": conn, "rid": req.get("request_id", 0), "fd": fd, "path": name,
+                         "written": 0, "final": 0, "dead": self.write_mode == "fail",
+                         "backlog": max(0.0, cache_end - at) * self.byte_rate, "began": self._input_time(),
+                         "tracks": {"aid": self.props.get("aid", "auto"), "sid": self.props.get("sid", "auto")}}
+            self.pump()
+            out["_silent"] = True
+            out["_after"] = [lambda: self.finish_dump(old, "success")]
+            return out
+
+    def selects_new_track(self, name, value):
+        """Whether writing `aid` or `sid` selects a track the running dump's
+        file does not hold: mpv then ends the dump with `error running
+        command` (measured, 5 of 5), and does not when a track is
+        deselected or one the file began with is selected again."""
+        d = self.dump
+        if d is None or name not in d["tracks"] or value in ("no", False):
+            return False
+        return value != d["tracks"][name]
+
+    def lever(self, line):
+        """Pull one lever, by its word: what a test, STUB_LEVERS and the
+        control file all call. True when the word is known. Each is one
+        ending of the recording's lifecycle table, or one fault of the
+        writer, that no command of the helper's makes."""
+        words = str(line).split()
+        if not words:
+            return False
+        word, rest = words[0], words[1:]
+        with self.lock:
+            if word in ("eof", "error"):
+                # The stream ends, or fails: the file's end, and the
+                # `--idle=once` player quits (measured for eof: the socket
+                # closed 1 ms after the event; `error` was never measured).
+                d, ended = self.take_dump(), self.unload()
+                self.file_turn(d, ended, word, 0)
+                self.leave(0)
+            elif word == "idle":
+                # mpv's own `stop`: the file ends and nothing follows.
+                # Whether an `--idle=once` player then quits: not measured.
+                d, ended = self.take_dump(), self.unload()
+                self.file_turn(d, ended, "stop", 0)
+            elif word == "quit":
+                d, ended = self.take_dump(), self.unload()
+                self.file_turn(d, ended, "quit", 0)
+                self.leave(0)
+            elif word == "kill":
+                # SIGKILL: no word to anyone, and the last partial block is
+                # lost (measured: no reply; sizes stay whole blocks).
+                self.release(self.take_dump(), tail=False)
+                self.leave(137, at_once=True)
+            elif word == "track":
+                self.finish_dump(self.take_dump(), ERR_COMMAND)
+            elif word == "write-fail":
+                self.pump()
+                self.write_mode = "fail"
+                if self.dump is not None:
+                    self.dump["dead"] = True
+            elif word == "write-stall":
+                self.pump()
+                self.write_mode = "stall"
+            elif word in ("write-resume", "write-ok"):
+                self.write_mode = "ok"
+                held, self.stalled = self.stalled, []
+                for conn, req in held:
+                    self.handle(conn, req, resumed=True)
+            elif word in ("input-stop", "input-resume"):
+                self.set_input(word == "input-resume")
+            elif word in ("refuse-dump", "accept-dump"):
+                self.refuse_dump = word == "refuse-dump"
+            elif word in ("no-range", "range"):
+                self.no_range = word == "no-range"
+            elif word == "hold-close":
+                self.hold_close = True
+            elif word == "release-close":
+                self.hold_close = False
+                held, self.held_files = self.held_files, []
+                for d in held:
+                    self.release(d)
+            elif word in ("withhold", "answer") and rest:
+                (self.withhold.add if word == "withhold" else self.withhold.discard)(rest[0])
+            elif word == "rate" and rest:
+                try:
+                    rate = float(rest[0])
+                except ValueError:
+                    return False
+                self.pump()
+                if self.dump is not None:
+                    self.dump["backlog"], self.dump["began"] = self.dump_due(self.dump), self._input_time()
+                self.byte_rate = max(0.0, rate)
+            else:
+                return False
+            return True
+
+    def read_control(self):
+        """The control file (STUB_CONTROL): one lever a line, each whole
+        line read once."""
+        if not self.control_path:
+            return
+        try:
+            with open(self.control_path, "rb") as handle:
+                handle.seek(self.control_at)
+                data = handle.read()
+        except OSError:
+            return
+        end = data.rfind(b"\n")
+        if end < 0:
+            return
+        self.control_at += end + 1
+        for line in data[:end].decode("utf-8", "replace").split("\n"):
+            if line.strip():
+                self.log("LEVER %s%s" % (line.strip(), "" if self.lever(line) else " (unknown)"))
+
+    def note_surface(self, req):
+        """Record the names a request carries, each once: in `seen`, in
+        `outside` when the table does not hold it, and as one JSON line in
+        the STUB_SURFACE file, which is how a test reads what a stub in
+        another process received."""
+        fresh = []
+        with self.lock:
+            for kind, name in surface_names(req):
+                if (kind, name) in self.seen:
+                    continue
+                self.seen.add((kind, name))
+                inside = self.surface is None or name in self.surface[
+                    {"command": "commands", "property": "properties", "event": "events"}[kind]]
+                if not inside:
+                    self.outside.append((kind, name))
+                fresh.append({"kind": kind, "name": name, "inside": inside})
+        if fresh and self.surface_path:
+            try:
+                fd = os.open(self.surface_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+                try:
+                    os.write(fd, "".join(json.dumps(row) + "\n" for row in fresh).encode("ascii"))
+                finally:
+                    os.close(fd)
+            except OSError:
+                pass
 
     # ---- the gate: hold the first connection until the scenario releases it
 
@@ -995,11 +1588,23 @@ class Stub(object):
         try:
             self.serve_loop(conn, first)
         finally:
-            with self.lock:
-                if conn in self.conns:
-                    self.conns.remove(conn)
-                if conn in self.log_conns:
-                    self.log_conns.remove(conn)
+            self.forget(conn)
+
+    def forget(self, conn):
+        """A connection is over. An asynchronous command ends with the
+        connection that sent it (measured: the file's last growth 0.03 s
+        after its holder closed or was killed, the file let go, the picture
+        playing on, a second dump from another client clean), and nobody is
+        left to tell."""
+        with self.lock:
+            if conn in self.conns:
+                self.conns.remove(conn)
+            if conn in self.log_conns:
+                self.log_conns.remove(conn)
+            self.quiet.pop(conn, None)
+            self.stalled = [(c, r) for c, r in self.stalled if c is not conn]
+            if self.dump is not None and self.dump["conn"] is conn:
+                self.release(self.take_dump())
 
     def serve_loop(self, conn, first):
         buf = b""
@@ -1021,39 +1626,66 @@ class Stub(object):
                     continue
                 self.log("REQ " + line.decode("utf-8", "replace"))
                 self.hold(first)
-                # mpv tracks the subscription per CLIENT; so does this.
-                if (req.get("command") or [None])[0] == "request_log_messages":
-                    with self.lock:
-                        if conn not in self.log_conns:
-                            self.log_conns.append(conn)
-                reply = self.dispatch(req)
-                if reply is None:
+                if not self.handle(conn, req):
                     return
-                followup = reply.pop("_followup", [])
-                apply = reply.pop("_apply", None)
-                try:
-                    # The REPLY is point to point, as mpv answers the client
-                    # that asked.
-                    conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
-                except OSError:
-                    return
-                # mpv's order: the reply says queued; the playloop moves the
-                # position and sends the event afterwards.
-                if apply is not None:
-                    apply()
-                for event in followup:
-                    with self.lock:
-                        targets = self.followup_targets(event, conn, self.conns, self.log_conns)
-                    payload = (json.dumps(event) + "\n").encode("utf-8")
-                    for target in targets:
-                        try:
-                            target.sendall(payload)
-                        except OSError:
-                            if target is conn:
-                                return
-                self.log("REP " + json.dumps(reply))
 
-    def dispatch(self, req):
+    def handle(self, conn, req, resumed=False):
+        """One request from one connection, and every line mpv writes
+        because of it, in mpv's order: the reply to the client that asked,
+        the deferred move (a seek's), the events, and then what the command
+        ended (a dump's own reply to its holder, the lines around a file's
+        end). False when this connection is over.
+
+        Three things come before the reply. The names the request carries
+        are recorded, and a name outside the surface table is refused
+        without being run. While a write of the dump is stalled nothing is
+        answered on ANY connection (measured: a stop from another
+        connection got no reply in 10 s, and every pending reply arrived
+        when the write returned): the request waits for the write-resume
+        lever. And a command the withhold lever names is never answered."""
+        self.pump()
+        cmd = req.get("command") if isinstance(req, dict) else None
+        verb = str(cmd[0]) if isinstance(cmd, list) and cmd else ""
+        if not resumed:
+            self.note_surface(req)
+            with self.lock:
+                if self.dump is not None and self.write_mode == "stall":
+                    self.stalled.append((conn, req))
+                    return True
+        if verb in self.withhold:
+            return True
+        # mpv tracks the subscription per CLIENT; so does this.
+        if verb == "request_log_messages":
+            with self.lock:
+                if conn not in self.log_conns:
+                    self.log_conns.append(conn)
+        refusal = surface_refusal(self.surface, req)
+        if refusal is not None:
+            reply = {"error": refusal, "request_id": req.get("request_id", 0), "data": None}
+        else:
+            reply = self.dispatch(req, conn)
+        if reply is None:
+            return False
+        followup = reply.pop("_followup", [])
+        apply = reply.pop("_apply", None)
+        after = reply.pop("_after", [])
+        alive = True
+        if not reply.pop("_silent", False):
+            # The REPLY is point to point, as mpv answers the client that
+            # asked.
+            alive = self.send(conn, reply)
+        # mpv's order: the reply says queued; the playloop moves the
+        # position and sends the event afterwards.
+        if apply is not None and alive:
+            apply()
+        for event in followup if alive else []:
+            alive = self.emit(event, conn) and alive
+        for act in after:
+            act()
+        self.log("REP " + json.dumps(reply))
+        return alive and not self.ended
+
+    def dispatch(self, req, conn=None):
         """One reply for one request, and WHAT follows it. Who RECEIVES the
         followups is followup_targets(), which the self-test calls directly;
         a seek's move is deferred into `_apply` and its followups into
@@ -1082,16 +1714,31 @@ class Stub(object):
             # D-SINK-16: a set_property can now ANSWER an error, because a
             # caller that must refuse to load when a property cannot be made
             # safe needs that reply to exist before its refusal is testable.
-            err = self.put(cmd[1], cmd[2])
-            if err:
-                out["error"] = err
+            with self.lock:
+                new_track = self.selects_new_track(cmd[1], cmd[2])
+                err = self.put(cmd[1], cmd[2])
+                if err:
+                    out["error"] = err
+                elif new_track:
+                    d = self.take_dump()
+                    out["_after"] = [lambda: self.finish_dump(d, ERR_COMMAND)]
         elif verb == "change-list":
             err = self.change_list(cmd[1] if len(cmd) > 1 else "", cmd[2] if len(cmd) > 2 else "",
                                    cmd[3] if len(cmd) > 3 else "")
             if err:
                 out["error"] = err
         elif verb == "loadfile":
-            out["data"] = self.loadfile(cmd[1], cmd[4] if len(cmd) > 4 and isinstance(cmd[4], dict) else None)
+            # A load ends a running dump, whoever holds it and whoever
+            # loads (measured): the dump is over at the load, the loader is
+            # answered, and then come the lines around the file's end.
+            with self.lock:
+                d = self.take_dump()
+                ended = self.entry_id if self.loaded_at is not None else 0
+                out["data"] = self.loadfile(cmd[1], cmd[4] if len(cmd) > 4 and isinstance(cmd[4], dict) else None)
+                started = self.entry_id
+            out["_after"] = [lambda: self.file_turn(d, ended, "stop", started)]
+        elif verb == "dump-cache":
+            return self.dump_cache(req, conn, out)
         elif verb == "seek":
             # Success whether or not anything moved: that is what mpv says.
             # What follows the reply is what mpv sends next (F-RWD-15): the
@@ -1110,13 +1757,17 @@ class Stub(object):
                 {"event": "log-message", "prefix": "cplayer", "level": "error",
                  "text": "Cannot seek in this stream. You can force it with '--force-seekable=yes'.\n"}]
         elif verb == "quit":
-            try:
-                return out
-            finally:
-                threading.Timer(0.05, lambda: os._exit(0)).start()
+            # The quitter is answered; then the file's end (reason `quit`,
+            # after the dump's own `success`), and every connection closes
+            # (measured from another connection than the dump's holder).
+            with self.lock:
+                d, ended = self.take_dump(), self.unload()
+            out["_after"] = [lambda: self.file_turn(d, ended, "quit", 0), lambda: self.leave(0)]
+        elif verb in EVENT_VERBS:
+            if conn is not None and len(cmd) > 1:
+                self.set_event(conn, str(cmd[1]), verb == "enable_event")
         elif verb in ("observe_property", "unobserve_property",
-                      "request_log_messages", "client_name", "enable_event",
-                      "disable_event", "script-message", "ignore"):
+                      "request_log_messages", "client_name", "script-message", "ignore"):
             pass
         else:
             # Unknown verbs succeed rather than erroring: the helper treats an
@@ -1261,7 +1912,12 @@ def self_test():
                 with stub.lock:
                     self.assertEqual(len(stub.conns), 2, "both clients must be registered before anything is sent")
                 send(a, "loadfile", "http://127.0.0.1:9/x.m3u8", "replace")
-                lines(a, 1)
+                # The load's reply, and what every client hears of a first
+                # load (the header's DUMP-CACHE section): both are read to
+                # the last of it, so what B hears below is the seek's alone.
+                first_load = ["start-file", "audio-reconfig", "audio-reconfig", "file-loaded", "video-reconfig", "playback-restart"]
+                self.assertEqual([m.get("event") for m in lines(a, 7)], [None] + first_load)
+                self.assertEqual([m.get("event") for m in lines(b, 6)], first_load)
                 # Just enough for time-pos to EXIST. A backward seek from a
                 # young position is clamped to 0 by the stub (as mpv does
                 # while the start is still cached), so it lands either way;
@@ -1475,9 +2131,12 @@ def self_test():
         def test_cache_state_has_only_the_twelve_allowlisted_leaves_and_no_strings(self):
             self.load_and_play(10.0)
             state, _ = self.get("demuxer-cache-state")
+            # ... and `raw-input-rate`, which the recording's keeper reads and
+            # the helper's status reply drops: a number, there while the
+            # player reads its input.
             self.assertEqual(sorted(state.keys()), sorted([
                 "seekable-ranges", "cache-end", "reader-pts", "cache-duration", "fw-bytes",
-                "total-bytes", "underrun", "idle", "eof", "eof-cached", "bof-cached"]))
+                "total-bytes", "underrun", "idle", "eof", "eof-cached", "bof-cached", "raw-input-rate"]))
             self.assertEqual(sorted(state["seekable-ranges"][0].keys()), ["end", "start"])
             for value in list(state.values()) + list(state["seekable-ranges"][0].values()):
                 self.assertNotIsInstance(value, str)
@@ -1922,10 +2581,473 @@ def self_test():
             self.assertEqual(self.reply(stub, "set_property", "pause", True)["error"], "success")
             self.assertEqual(self.reply(stub, "get_property", "pause"), {"error": "success", "data": True})
 
+    class FakeConn(object):
+        """A connection that keeps what the stub writes to it. `on_send` is
+        called with each line as it is written, so a case can read the
+        stub's state at that very moment."""
+
+        def __init__(self, on_send=None):
+            self.data = b""
+            self.closed = False
+            self.on_send = on_send
+
+        def sendall(self, payload):
+            if self.closed:
+                raise OSError("closed")
+            if self.on_send is not None:
+                self.on_send(json.loads(payload.decode("utf-8")))
+            self.data += payload
+
+        def take(self):
+            raw, self.data = self.data, b""
+            return [json.loads(line.decode("utf-8")) for line in raw.split(b"\n") if line]
+
+        def shutdown(self, how):
+            self.closed = True
+
+        def close(self):
+            self.closed = True
+
+    class DumpCase(unittest.TestCase):
+        """A stub with a stepped clock, connections that keep their lines,
+        and a scratch folder for the dump's files. Everything goes through
+        `handle`, the function the socket loop calls for each request."""
+
+        FIXTURE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "tests", "fixtures", "stub-mpv-ipc.json")
+
+        def setUp(self):
+            for name in ("STUB_WINDOW_S", "STUB_SURFACE", "STUB_SURFACE_TABLE", "STUB_CONTROL", "STUB_LEVERS",
+                         "STUB_BYTE_RATE", "STUB_LEAD_S", "STUB_STARTUP_S"):
+                os.environ.pop(name, None)
+            self.fresh()
+
+        def fresh(self):
+            import shutil
+            import tempfile
+            self.let_go()
+            self.clock = FakeClock()
+            self.dir = os.path.realpath(tempfile.mkdtemp(prefix="stub-dump-"))
+            self.addCleanup(shutil.rmtree, self.dir, True)
+            self.stub = Stub("/nonexistent/stub.sock", clock=self.clock)
+            self.stub.window_s, self.stub.lead_s, self.stub.startup_s = 30.0, 3.6, 0.0
+            self.conns = {}
+            self.sizes = {}
+            self.addCleanup(self.let_go)
+
+        def let_go(self):
+            # No descriptor of a case that failed half way outlives it.
+            stub = getattr(self, "stub", None)
+            if stub is None:
+                return
+            stub.hold_close = False
+            for d in list(stub.held_files) + [stub.take_dump()]:
+                stub.release(d, tail=False)
+            stub.held_files = []
+
+        def conn(self, name, on_send=None):
+            if name not in self.conns:
+                self.conns[name] = FakeConn(on_send)
+                self.stub.conns.append(self.conns[name])
+            return self.conns[name]
+
+        def playing(self, seconds=20.0):
+            self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/a.m3u8", "replace"], "request_id": 1})
+            self.clock.tick(seconds)
+
+        def ask(self, name, rid, *command, **more):
+            req = {"command": list(command), "request_id": rid}
+            req.update(more)
+            return self.stub.handle(self.conn(name), req)
+
+        def dump(self, name, rid, target, at="18.0"):
+            return self.ask(name, rid, "dump-cache", at, "no", os.path.join(self.dir, target), **{"async": True})
+
+        def stop(self, name, rid):
+            return self.ask(name, rid, "dump-cache", "0", "no", "", **{"async": True})
+
+        def advance(self, seconds):
+            self.clock.tick(seconds)
+            self.stub.pump()
+
+        def size(self, target):
+            return os.path.getsize(os.path.join(self.dir, target))
+
+        def is_open(self, path):
+            # What the helper will ask of a real player: its descriptor list.
+            for fd in os.listdir("/proc/self/fd"):
+                try:
+                    if os.readlink("/proc/self/fd/" + fd) == path:
+                        return True
+                except OSError:
+                    pass
+            return False
+
+        def file_facts(self, step, where):
+            path = os.path.join(self.dir, step["file"])
+            size = os.path.getsize(path) if os.path.exists(path) else None
+            before = self.sizes.get(path)
+            held = self.is_open(path)
+            facts = {
+                "absent": size is None, "exists": size is not None,
+                "open": held, "released": not held,
+                "empty": size == 0,
+                "blocks": bool(size) and size % DUMP_BLOCK == 0,
+                "tail": bool(size) and size % DUMP_BLOCK != 0,
+                "grew": size is not None and before is not None and size > before,
+                "same": size is not None and size == before,
+            }
+            for fact in step["is"]:
+                self.assertIn(fact, facts, where)
+                self.assertTrue(facts[fact], "%s: not `%s` (size %r, before %r)" % (where, fact, size, before))
+            self.sizes[path] = size
+
+        def replay(self, name, steps):
+            for index, step in enumerate(steps):
+                where = "%s, step %d: %s" % (name, index, json.dumps(step, sort_keys=True))
+                if "setup" in step:
+                    self.assertEqual(step["setup"], "playing", where)
+                    self.playing()
+                elif "send" in step:
+                    command = [c.replace("@DIR@", self.dir) if isinstance(c, str) else c for c in step["command"]]
+                    more = {"async": True} if step.get("async") else {}
+                    self.ask(step["send"], step["id"], *command, **more)
+                elif "expect" in step:
+                    self.assertEqual(self.conn(step["expect"]).take(), step["lines"], where)
+                elif "quiet" in step:
+                    self.assertEqual(self.conn(step["quiet"]).take(), [], where)
+                elif "advance" in step:
+                    self.advance(step["advance"])
+                elif "lever" in step:
+                    self.assertTrue(self.stub.lever(step["lever"]), where)
+                elif "close" in step:
+                    self.stub.forget(self.conn(step["close"]))
+                elif "closed" in step:
+                    self.assertEqual(self.conn(step["closed"]).closed, step.get("is", True), where)
+                elif "file" in step:
+                    self.file_facts(step, where)
+                else:
+                    self.fail("a step this replay does not know: " + where)
+
+    class DumpCache(DumpCase):
+        """The recording. The measured transcripts are replayed line for
+        line; the cases after them hold what a transcript cannot say."""
+
+        MEASURED = [
+            "a-load-ends-the-dump", "a-newly-selected-track-ends-the-dump", "a-quit-ends-the-dump",
+            "a-second-dump-from-another-connection", "a-start-that-cannot-open-its-target",
+            "a-stop-from-another-connection", "a-stop-from-the-holder", "a-write-that-blocks", "a-write-that-fails",
+            "the-entry-id-is-new-at-every-load", "the-holder-closes", "the-streams-end-ends-the-dump"]
+        UNMEASURED = [
+            "a-kill-of-the-player", "a-name-that-is-not-absolute", "a-start-on-an-idle-player",
+            "a-start-that-is-not-asynchronous", "a-start-whose-position-is-no-number", "a-stop-with-no-dump-running",
+            "an-end-other-than-no",
+            "an-extension-other-than-ts", "the-entry-id-of-an-idle-player", "the-error-ending",
+            "the-first-load-of-an-idle-player", "the-idle-ending"]
+
+        def section(self):
+            with open(self.FIXTURE, encoding="ascii") as handle:
+                return json.load(handle)["dumpCache"]
+
+        def replay_all(self, rows):
+            steps = 0
+            for row in rows:
+                self.fresh()
+                self.replay(row["name"], row["steps"])
+                steps += len(row["steps"])
+            return steps
+
+        def test_the_measured_dump_transcripts_replay_line_for_line(self):
+            section = self.section()
+            self.assertEqual(section["mpv"], "mpv v0.42.0")
+            self.assertEqual(section["measured"], "2026-12-27")
+            # Every transcript, by name: one that left the fixture would
+            # otherwise leave the replay green and shorter.
+            self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
+            self.assertEqual(self.replay_all(section["transcripts"]), 158)
+
+        def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
+            section = self.section()
+            self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
+            for row in section["unmeasured"]:
+                self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
+            self.assertEqual(self.replay_all(section["unmeasured"]), 65)
+
+        def test_both_replies_are_written_before_the_file_is_let_go(self):
+            # Measured: the stop's reply after 0.3 ms, the dump's own after
+            # 0.3 to 0.6 ms, the file let go after 0.7 to 1.1 ms. A client
+            # that reads the size at the reply reads it short of its tail.
+            self.playing()
+            path = os.path.join(self.dir, "a.ts")
+            seen = []
+            self.conn("keeper", lambda line: seen.append(
+                (line.get("request_id"), self.is_open(path), os.path.getsize(path) % DUMP_BLOCK)))
+            self.dump("keeper", 2, "a.ts")
+            self.advance(6.0)
+            self.stop("keeper", 3)
+            self.assertEqual(seen, [(3, True, 0), (2, True, 0)])
+            self.assertFalse(self.is_open(path))
+            self.assertNotEqual(os.path.getsize(path) % DUMP_BLOCK, 0)
+
+        def test_the_hold_close_lever_keeps_the_file_open_past_both_replies(self):
+            self.playing()
+            path = os.path.join(self.dir, "a.ts")
+            self.dump("keeper", 2, "a.ts")
+            self.advance(6.0)
+            self.assertTrue(self.stub.lever("hold-close"))
+            self.stop("keeper", 3)
+            self.assertEqual([line["request_id"] for line in self.conn("keeper").take()], [3, 2])
+            self.advance(5.0)
+            self.assertTrue(self.is_open(path))
+            self.assertEqual(os.path.getsize(path) % DUMP_BLOCK, 0)
+            self.assertTrue(self.stub.lever("release-close"))
+            self.assertFalse(self.is_open(path))
+            self.assertNotEqual(os.path.getsize(path) % DUMP_BLOCK, 0)
+
+        def test_the_file_grows_in_whole_blocks_by_the_clock(self):
+            # 174,080 bytes a second: a block every 1.5 s and never a part
+            # of one while the dump runs. A start at the cache's end has
+            # nothing behind it to write at once.
+            self.playing()
+            self.dump("keeper", 2, "a.ts", at="23.6")
+            self.assertEqual(self.size("a.ts"), 0)
+            self.advance(1.0)
+            self.assertEqual(self.size("a.ts"), 0)
+            self.advance(1.0)
+            self.assertEqual(self.size("a.ts"), DUMP_BLOCK)
+            self.advance(10.0)
+            self.assertEqual(self.size("a.ts"), 7 * DUMP_BLOCK)
+            self.stop("keeper", 3)
+            self.assertEqual(self.size("a.ts"), 12 * 174080)
+
+        def test_a_start_behind_the_picture_writes_what_the_cache_holds_at_once(self):
+            # Measured: a start 300 s behind had those 300 s in the file
+            # within half a second. 5.6 s of cache here: three whole blocks.
+            self.playing()
+            self.dump("keeper", 2, "a.ts", at="18.0")
+            self.assertEqual(self.size("a.ts"), 3 * DUMP_BLOCK)
+            # A start before the cache's floor is clamped, never refused.
+            self.dump("other", 3, "b.ts", at="-500")
+            self.assertEqual(self.size("b.ts"), (int(23.6 * 174080) // DUMP_BLOCK) * DUMP_BLOCK)
+
+        def test_while_nothing_is_read_the_cache_and_the_file_stand_and_the_rate_is_gone(self):
+            self.playing()
+            self.dump("keeper", 2, "a.ts")
+            self.advance(6.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(state["raw-input-rate"], 174080)
+            self.assertTrue(self.stub.lever("input-stop"))
+            end, size = state["cache-end"], self.size("a.ts")
+            self.advance(30.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertNotIn("raw-input-rate", state)
+            self.assertEqual(state["cache-end"], end)
+            self.assertEqual(self.size("a.ts"), size)
+            self.assertEqual(self.conn("keeper").take(), [])
+            self.assertTrue(self.stub.lever("input-resume"))
+            self.advance(6.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(state["raw-input-rate"], 174080)
+            self.assertEqual(state["cache-end"], round(end + 6.0, 3))
+            self.assertGreater(self.size("a.ts"), size)
+
+        def test_the_no_range_lever_empties_the_seekable_ranges_and_nothing_else(self):
+            self.playing()
+            before = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(len(before["seekable-ranges"]), 1)
+            self.assertTrue(self.stub.lever("no-range"))
+            after = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(after["seekable-ranges"], [])
+            self.assertEqual(dict(after, **{"seekable-ranges": before["seekable-ranges"]}), before)
+            self.assertTrue(self.stub.lever("range"))
+            self.assertEqual(self.stub.get("demuxer-cache-state")[0], before)
+
+        def test_a_write_that_never_starts_leaves_an_empty_file_and_no_line(self):
+            self.playing()
+            self.assertTrue(self.stub.lever("write-fail"))
+            self.dump("keeper", 2, "a.ts")
+            self.advance(20.0)
+            self.assertEqual(self.size("a.ts"), 0)
+            self.assertEqual(self.conn("keeper").take(), [])
+            # Freed space does not revive it: the writer is gone for good.
+            self.assertTrue(self.stub.lever("write-ok"))
+            self.advance(20.0)
+            self.assertEqual(self.size("a.ts"), 0)
+            self.stop("keeper", 3)
+            self.assertEqual([(line["request_id"], line["error"]) for line in self.conn("keeper").take()],
+                             [(3, "success"), (2, "success")])
+
+        def test_a_write_stalled_from_the_start_answers_nothing_until_it_returns(self):
+            self.playing()
+            self.assertTrue(self.stub.lever("write-stall"))
+            self.dump("keeper", 2, "a.ts")
+            self.ask("other", 5, "get_property", "pause")
+            self.advance(20.0)
+            self.assertEqual(self.size("a.ts"), 0)
+            self.assertEqual(self.conn("other").take(), [])
+            self.assertTrue(self.stub.lever("write-resume"))
+            self.assertEqual(self.conn("other").take(), [{"request_id": 5, "error": "success", "data": False}])
+            self.assertGreater(self.size("a.ts"), 0)
+
+        def test_a_refused_start_makes_nothing_and_leaves_a_running_dump_alone(self):
+            self.playing()
+            self.dump("keeper", 2, "a.ts")
+            self.assertTrue(self.stub.lever("refuse-dump"))
+            self.dump("other", 5, "b.ts")
+            self.assertEqual(self.conn("other").take(), [{"request_id": 5, "error": ERR_COMMAND, "data": None}])
+            self.assertFalse(os.path.exists(os.path.join(self.dir, "b.ts")))
+            self.assertEqual(self.conn("keeper").take(), [])
+            self.assertTrue(self.is_open(os.path.join(self.dir, "a.ts")))
+            self.assertTrue(self.stub.lever("accept-dump"))
+            self.dump("other", 6, "b.ts")
+            self.assertEqual(self.conn("other").take(), [])
+            self.assertEqual(self.conn("keeper").take(), [{"request_id": 2, "error": "success", "data": None}])
+
+        def test_a_target_is_opened_as_mpv_opens_it(self):
+            # Measured: a file that is already there keeps its inode and its
+            # mode and is truncated, and a link is followed.
+            self.playing()
+            path, link = os.path.join(self.dir, "a.ts"), os.path.join(self.dir, "l.ts")
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o600)
+            os.write(fd, b"x" * 10)
+            os.close(fd)
+            os.symlink(path, link)
+            inode = os.stat(path).st_ino
+            self.dump("keeper", 2, "l.ts", at="23.6")
+            self.assertEqual((os.stat(path).st_ino, os.stat(path).st_mode & 0o777, os.stat(path).st_size), (inode, 0o600, 0))
+            self.assertTrue(os.path.islink(link))
+
+        def test_events_reach_only_a_connection_that_did_not_disable_them(self):
+            self.playing()
+            for rid, verb, name in ((1, "disable_event", "all"), (2, "enable_event", "end-file"), (3, "enable_event", "start-file")):
+                self.ask("keeper", rid, verb, name)
+            self.assertEqual([line["error"] for line in self.conn("keeper").take()], ["success"] * 3)
+            self.conn("other")
+            self.ask("loader", 9, "loadfile", "http://127.0.0.1:9/b.m3u8", "replace")
+            self.assertEqual(self.conn("keeper").take(), [
+                {"event": "end-file", "reason": "stop", "playlist_entry_id": 1},
+                {"event": "start-file", "playlist_entry_id": 2}])
+            self.assertEqual([line["event"] for line in self.conn("other").take()], [
+                "audio-reconfig", "video-reconfig", "end-file", "start-file",
+                "audio-reconfig", "audio-reconfig", "file-loaded", "video-reconfig", "playback-restart"])
+            # And disabling one name silences that name alone.
+            self.ask("other", 4, "disable_event", "end-file")
+            self.conn("other").take()
+            self.ask("loader", 10, "loadfile", "http://127.0.0.1:9/b.m3u8", "replace")
+            self.assertNotIn("end-file", [line["event"] for line in self.conn("other").take()])
+
+        def test_a_withheld_command_is_never_answered_and_the_rest_are(self):
+            self.playing()
+            self.assertTrue(self.stub.lever("withhold show-text"))
+            self.ask("keeper", 1, "show-text", "Recording 0:05", 2000)
+            self.ask("keeper", 2, "get_property", "pause")
+            self.assertEqual(self.conn("keeper").take(), [{"request_id": 2, "error": "success", "data": False}])
+            self.assertTrue(self.stub.lever("answer show-text"))
+            self.ask("keeper", 3, "show-text", "Recording 0:06", 2000)
+            self.assertEqual(self.conn("keeper").take(), [{"request_id": 3, "error": "success", "data": None}])
+
+        def test_the_control_file_is_read_one_whole_line_at_a_time(self):
+            self.playing()
+            control = os.path.join(self.dir, "control")
+            self.stub.control_path = control
+            self.stub.read_control()
+            with open(control, "w") as handle:
+                handle.write("write-fail\ninput-st")
+            self.stub.read_control()
+            self.assertEqual((self.stub.write_mode, self.stub.input_on()), ("fail", True))
+            with open(control, "a") as handle:
+                handle.write("op\nno-such-lever\n")
+            self.stub.read_control()
+            self.stub.read_control()
+            self.assertEqual((self.stub.write_mode, self.stub.input_on()), ("fail", False))
+            self.assertFalse(self.stub.lever("no-such-lever"))
+
+        def test_the_levers_read_at_start_are_pulled_before_the_first_request(self):
+            os.environ["STUB_LEVERS"] = "refuse-dump, withhold show-text"
+            os.environ["STUB_BYTE_RATE"] = "1000"
+            try:
+                stub = Stub("/nonexistent/stub.sock", clock=self.clock)
+            finally:
+                os.environ.pop("STUB_LEVERS", None)
+                os.environ.pop("STUB_BYTE_RATE", None)
+            self.assertEqual((stub.refuse_dump, sorted(stub.withhold), stub.byte_rate), (True, ["show-text"], 1000.0))
+
+    class SurfaceTable(DumpCase):
+        """The table of names the helper sends: refused and recorded where
+        the socket loop hands a request over, and nowhere else."""
+
+        def test_the_tree_s_own_table_loads_and_names_the_recording_s_command(self):
+            table = load_surface()
+            self.assertIsNotNone(table)
+            self.assertIn("dump-cache", table["commands"])
+            self.assertIn("playlist/0/id", table["properties"])
+            self.assertEqual(sorted(table["events"]), ["all", "end-file", "start-file"])
+            self.assertIs(self.stub.surface["commands"] == table["commands"], True)
+
+        def test_a_name_outside_the_table_is_refused_recorded_and_never_run(self):
+            self.playing()
+            self.ask("a", 1, "set_property", "user-data/not-the-helpers", "kept")
+            self.ask("a", 2, "get_property", "volume-max")
+            self.ask("a", 3, "playlist-next")
+            self.ask("a", 4, "enable_event", "tick")
+            self.ask("a", 5, "get_property", "pause")
+            self.assertEqual(self.conn("a").take(), [
+                {"request_id": 1, "error": ERR_NOT_FOUND, "data": None},
+                {"request_id": 2, "error": ERR_NOT_FOUND, "data": None},
+                {"request_id": 3, "error": ERR_PARAMETER, "data": None},
+                {"request_id": 4, "error": ERR_PARAMETER, "data": None},
+                {"request_id": 5, "error": "success", "data": False}])
+            self.assertEqual(self.stub.outside, [("property", "user-data/not-the-helpers"), ("property", "volume-max"),
+                                                 ("command", "playlist-next"), ("event", "tick")])
+            self.assertIn(("command", "get_property"), self.stub.seen)
+            self.assertIn(("property", "pause"), self.stub.seen)
+            # Refused means not run: the write the stub would have stored
+            # (it stores anything under user-data/) is not there.
+            self.assertEqual(self.stub.get("user-data/not-the-helpers")[1], "property unavailable")
+
+        def test_every_name_received_is_written_once_to_the_recording_file(self):
+            self.playing()
+            self.stub.surface_path = os.path.join(self.dir, "surface.jsonl")
+            for rid in (1, 2):
+                self.ask("a", rid, "get_property", "pause")
+            self.ask("a", 3, "get_property", "volume-max")
+            self.ask("a", 4, "disable_event", "all")
+            with open(self.stub.surface_path, encoding="ascii") as handle:
+                rows = [json.loads(line) for line in handle]
+            self.assertEqual(rows, [
+                {"kind": "command", "name": "get_property", "inside": True},
+                {"kind": "property", "name": "pause", "inside": True},
+                {"kind": "property", "name": "volume-max", "inside": False},
+                {"kind": "command", "name": "disable_event", "inside": True},
+                {"kind": "event", "name": "all", "inside": True}])
+            self.assertEqual(os.stat(self.stub.surface_path).st_mode & 0o777, 0o600)
+
+        def test_a_stub_with_no_table_checks_no_name_and_says_so_in_its_record(self):
+            # A copy of this script run from another folder (load_surface).
+            self.stub.surface = None
+            self.assertIsNone(surface_refusal(None, {"command": ["playlist-next"]}))
+            self.ask("a", 1, "set_property", "user-data/not-the-helpers", "kept")
+            self.ask("a", 2, "get_property", "user-data/not-the-helpers")
+            self.assertEqual(self.conn("a").take(), [{"request_id": 1, "error": "success", "data": None},
+                                                     {"request_id": 2, "error": "success", "data": "kept"}])
+            self.assertEqual(self.stub.outside, [])
+
+        def test_the_names_a_request_carries(self):
+            self.assertEqual(surface_names({"command": ["set_property", "pause", True]}), [("command", "set_property"), ("property", "pause")])
+            self.assertEqual(surface_names({"command": ["change-list", "script-opts", "append", "a=b"]}),
+                             [("command", "change-list"), ("property", "script-opts")])
+            self.assertEqual(surface_names({"command": ["observe_property", 1, "pause"]}), [("command", "observe_property"), ("property", "pause")])
+            self.assertEqual(surface_names({"command": ["enable_event", "end-file"]}), [("command", "enable_event"), ("event", "end-file")])
+            self.assertEqual(surface_names({"command": ["dump-cache", "0", "no", ""]}), [("command", "dump-cache")])
+            self.assertEqual(surface_names({"command": []}), [])
+            self.assertEqual(surface_names({}), [])
+
     suite = unittest.TestSuite([
         unittest.defaultTestLoader.loadTestsFromTestCase(SeekSemantics),
         unittest.defaultTestLoader.loadTestsFromTestCase(TlsProperties),
         unittest.defaultTestLoader.loadTestsFromTestCase(PinReadBack),
+        unittest.defaultTestLoader.loadTestsFromTestCase(DumpCache),
+        unittest.defaultTestLoader.loadTestsFromTestCase(SurfaceTable),
     ])
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     return 0 if result.wasSuccessful() else 1
@@ -1950,6 +3072,32 @@ def main(argv):
         time.sleep(float(os.environ.get("STUB_LIFE", "60")))
         return 0
     stub = Stub(path, argv=argv)
+
+    def leave(code, at_once):
+        # The player is gone: at once for a kill, else a moment after the
+        # last line, as mpv closed its socket a moment after its last event.
+        if at_once:
+            os._exit(code)
+        threading.Timer(0.05, lambda: os._exit(code)).start()
+
+    def tick():
+        # The dump's file grows by the clock, not by the requests; and the
+        # control file is read here, one lever a line.
+        while True:
+            time.sleep(0.02)
+            stub.read_control()
+            stub.pump()
+
+    def terminate(signum, frame):
+        # In a thread of its own: the handler runs in the main thread,
+        # which must not wait here for a lock a serving thread holds.
+        threading.Thread(target=stub.lever, args=("quit",)).start()
+
+    stub.exit = leave
+    signal.signal(signal.SIGTERM, terminate)
+    ticker = threading.Thread(target=tick)
+    ticker.daemon = True
+    ticker.start()
     try:
         os.unlink(path)
     except OSError:

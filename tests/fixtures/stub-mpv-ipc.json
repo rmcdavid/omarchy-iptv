@@ -7448,5 +7448,1826 @@
     }
    ]
   }
- ]
+ ],
+ "dumpCache": {
+  "_comment": [
+   "The recording: how mpv answers `dump-cache` (docs/ARCHITECTURE-RECORDING.md 2.1, 2.9, 10.2).",
+   "`transcripts` hold what mpv 0.42.0 was MEASURED to answer in the recording spike of 2026-12-27",
+   "over a real IPC socket; `unmeasured` holds this stub's own answers where the spike measured",
+   "nothing, each saying so in `stub`, so that nobody reads one as mpv's. The stub's --self-test",
+   "replays both lists line for line. A step is one of: `setup` (`playing`: a file was loaded 20 s",
+   "ago and is entry 1), `send` (a request on the named connection, with its request id and, with",
+   "`async`, the async field), `expect` (exactly these lines reached that connection since it was",
+   "last read, in this order), `quiet` (none did), `advance` (seconds of the stub's clock), `lever`",
+   "(a word for Stub.lever), `close` (the named connection closes), `closed` (the stub closed it,",
+   "or with `is` false did not), and `file` (the target `@DIR@/<name>`: `absent`, `exists`, `open`",
+   "or `released` by the stub's process, `empty`, `blocks` for a whole number of 262,144-byte",
+   "blocks, `tail` for a size that is not one, `grew` or `same` against its last reading here).",
+   "Request ids and the stream's address are the fixture's own; the lines are mpv's."
+  ],
+  "mpv": "mpv v0.42.0",
+  "measured": "2026-12-27",
+  "transcripts": [
+   {
+    "name": "a-stop-from-the-holder",
+    "what": "The stop's own reply, then the dump's own reply, both `success`; then the file is let go and has its tail (S6 B0: 0.3 ms, 0.6 ms, 1.0 ms).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail",
+       "grew"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-stop-from-another-connection",
+    "what": "The stop is answered where it was sent; the dump's own reply goes to the connection that holds the dump.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-second-dump-from-another-connection",
+    "what": "The first dump ends with `success` on its holder and no other line; the second runs and is not answered; the first file stops and the second grows.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 5,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/b.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "quiet": "other"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "file": "b.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "other"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "same"
+      ]
+     },
+     {
+      "file": "b.ts",
+      "is": [
+       "open",
+       "blocks",
+       "grew"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-load-ends-the-dump",
+    "what": "A load from any connection: the loader's reply with the new entry's id, and then every client hears the two reconfig events, [the holder: the dump's `success`], `end-file` with reason `stop` and the id of the entry that ENDED, `start-file` with the new id, and the new file's own events (S6 A0, the holder's lines in order).",
+    "inferred": "That the loader's reply comes before its events: S6 loaded through the helper's `play`, whose connection is not in the transcript.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 7,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 7,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 2
+        }
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 8,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 8,
+        "error": "success",
+        "data": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-streams-end-ends-the-dump",
+    "what": "The server ends the stream: the two reconfig events, the dump's `success`, `end-file` with reason `eof`, and the socket closes (the player was started with --idle=once).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "eof"
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "eof",
+        "playlist_entry_id": 1
+       }
+      ]
+     },
+     {
+      "closed": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-quit-ends-the-dump",
+    "what": "`quit` from another connection: it is answered, and the holder hears the two reconfig events, the dump's `success` and `end-file` with reason `quit`; then the socket closes.",
+    "inferred": "The quitter's own lines after its reply: the measurement read the holder's.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 9,
+      "command": [
+       "quit"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 9,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "end-file",
+        "reason": "quit",
+        "playlist_entry_id": 1
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "quit",
+        "playlist_entry_id": 1
+       }
+      ]
+     },
+     {
+      "closed": "keeper"
+     },
+     {
+      "closed": "other"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-newly-selected-track-ends-the-dump",
+    "what": "Deselecting a track ends nothing. Selecting a new one answers `success`, and the dump's own reply is `error running command`; no `end-file` (5 of 5).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 10,
+      "command": [
+       "set_property",
+       "sid",
+       "no"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 10,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "advance": 3.0
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks",
+       "grew"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 11,
+      "command": [
+       "set_property",
+       "aid",
+       2
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 11,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released"
+      ]
+     },
+     {
+      "advance": 3.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "same"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-start-that-cannot-open-its-target",
+    "what": "A target whose folder is not there, and a name with no extension: `error running command` at once, and nothing is made (SP2-4 for the second).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/missing/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "missing/a.ts",
+      "is": [
+       "absent"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a",
+      "is": [
+       "absent"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-write-that-fails",
+    "what": "No reply and no event: the file stands and stays open while the player plays on, and a later stop answers `success` for the stop and for the dump.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "write-fail"
+     },
+     {
+      "advance": 10.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "same"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "same"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-write-that-blocks",
+    "what": "The whole player answers nothing, on any connection, the stop included; when the write returns every owed reply arrives.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "write-stall"
+     },
+     {
+      "send": "other",
+      "id": 20,
+      "command": [
+       "get_property",
+       "pause"
+      ]
+     },
+     {
+      "quiet": "other"
+     },
+     {
+      "send": "other",
+      "id": 21,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "quiet": "other"
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "advance": 10.0
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "same"
+      ]
+     },
+     {
+      "lever": "write-resume"
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 20,
+        "error": "success",
+        "data": false
+       },
+       {
+        "request_id": 21,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-holder-closes",
+    "what": "An asynchronous command ends with its connection: the dump ends, the file is let go with its tail, nobody is told, and a dump from another client starts cleanly.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "close": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "quiet": "other"
+     },
+     {
+      "send": "other",
+      "id": 5,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/c.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "other"
+     },
+     {
+      "file": "c.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-entry-id-is-new-at-every-load",
+    "what": "`playlist/0/id` reads 1 on a started player and a new number after every load, the same address included (13 loads, 13 ids).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": 1
+       }
+      ]
+     },
+     {
+      "send": "other",
+      "id": 2,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 2
+        }
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "send": "other",
+      "id": 3,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": 2
+       }
+      ]
+     },
+     {
+      "send": "other",
+      "id": 4,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 4,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 3
+        }
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 3
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "send": "other",
+      "id": 5,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 5,
+        "error": "success",
+        "data": 3
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "unmeasured": [
+   {
+    "name": "a-stop-with-no-dump-running",
+    "what": "The stop message when no dump runs. Never sent to mpv in the spike.",
+    "stub": "`success`, and no other line: the manual's reading. K46 measures it; correct the stub then.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "quiet": "other"
+     }
+    ]
+   },
+   {
+    "name": "a-start-that-is-not-asynchronous",
+    "what": "A start without the `async` field. mpv would run it and hold that connection; never measured.",
+    "stub": "Refused, `error running command`, nothing made: a helper that forgets the field is red against the stub.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "absent"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-start-whose-position-is-no-number",
+    "what": "A start position that is not a number. The spike sent numbers only (as text, three decimals).",
+    "stub": "Refused, `invalid parameter`, nothing made.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "soon",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "invalid parameter",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "absent"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-name-that-is-not-absolute",
+    "what": "A relative name. mpv writes it into its working folder (the manual); the spike sent absolute names only.",
+    "stub": "Refused, `error running command`, nothing made.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "an-end-other-than-no",
+    "what": "A dump with an end position. The helper never sends one; the spike measured `no` only.",
+    "stub": "Refused, `error running command`, nothing made.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "30.0",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "absent"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "an-extension-other-than-ts",
+    "what": "A name whose extension is not `.ts`. mpv picks the container by the extension; the spike wrote `.ts` only.",
+    "stub": "Refused, `error running command`, nothing made.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.mkv"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.mkv",
+      "is": [
+       "absent"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-start-on-an-idle-player",
+    "what": "A dump with no file loaded. Never measured.",
+    "stub": "Refused, `error running command`, nothing made.",
+    "steps": [
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "absent"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-entry-id-of-an-idle-player",
+    "what": "`playlist/0/id` with no entry. Never measured.",
+    "stub": "`property unavailable`.",
+    "steps": [
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "property unavailable",
+        "data": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-first-load-of-an-idle-player",
+    "what": "The lines of a load that ends no file. The spike measured loads over a playing file only.",
+    "stub": "The reply, `start-file` and the new file's events; no reconfig pair before it and no `end-file`.",
+    "steps": [
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 1
+        }
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-error-ending",
+    "what": "`end-file` with reason `error` (K27). Never produced in the spike.",
+    "stub": "As the stream's end, with the reason `error`: the dump's `success` first, and the socket closes.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "error"
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "error",
+        "playlist_entry_id": 1
+       }
+      ]
+     },
+     {
+      "closed": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-idle-ending",
+    "what": "mpv's own `stop`: the file ends and no entry follows (K28). Never produced in the spike.",
+    "stub": "The dump's `success`, `end-file` with reason `stop`, no `start-file`; the player is idle and its socket stays open.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "idle"
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       }
+      ]
+     },
+     {
+      "closed": "keeper",
+      "is": false
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 4,
+      "command": [
+       "get_property",
+       "idle-active"
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 4,
+        "error": "success",
+        "data": true
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a-kill-of-the-player",
+    "what": "SIGKILL of the player. Measured: no reply to anyone, and the file keeps its flushed blocks. What a client reads of its socket was not written down.",
+    "stub": "Every connection closes with no line, and the file ends on a whole block.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "kill"
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "closed": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "blocks"
+      ]
+     }
+    ]
+   }
+  ]
+ }
 }
