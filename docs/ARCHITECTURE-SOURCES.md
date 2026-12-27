@@ -408,7 +408,7 @@ the later changes made on dev dated where they stand. They are the lead's
 calls J45 to J65 under the owner's standing authority of 2026-11-09, and
 lanes' calls the lead confirms; the repair head's own route (14, 37, 42)
 is the lead's calls J121 to J138 under the same authority (2026-12-18,
-D-SRC-87, on dev, unreleased).
+D-SRC-87, released in 0.23.0).
 **They REPLACE the owner's acceptances of the drop on load of 2026-11-09
 (D-SINK-86's set, the fold's wider set, the guide-URL clear and
 D-SINK-92's folds), 2026-11-16 (round 5's shapes) and 2026-11-17 (the
@@ -1131,7 +1131,7 @@ validators to the same answers.]**
    the rule refuses). Over the audit's 139,332 generated names the split
    moves no verdict in either mirror, and the two mirrors give the same
    reason for every name (15,272 `idna_bidi`, 128 `idna`, OBSERVED).]
-   [2026-12-26, D-SRC-104 (on dev, unreleased; the lead's calls J920 and
+   [2026-12-26, D-SRC-104 (released in 0.23.0; the lead's calls J920 and
    J940 under the owner's standing authority of 2026-11-09): three
    reasons. A bidi refusal whose part is longer than 63 characters in its
    xn-- form is `idna_bidi_long`, whose sentence names no remedy, since

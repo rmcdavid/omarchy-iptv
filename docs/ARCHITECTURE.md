@@ -922,7 +922,7 @@ prints no `pathHost`, D-SINK-114); a channel id
 an older parse made from a credential prints as `[id withheld]` except in the
 replies whose ids the shell matches, restores or compares (D-SINK-111; both
 state readers delete one from state.json on load since the owner's decision of
-2026-11-16 [2026-12-22, D-SINK-151 (on dev, unreleased; the owner's decision of
+2026-11-16 [2026-12-22, D-SINK-151 (released in 0.23.0; the owner's decision of
 2026-12-22 on the lead's recommendation): or one whose credential or URL
 the free-text fold reads, written in an escape or a look-alike in its
 context]); a usage error
@@ -1060,7 +1060,7 @@ withheld. The 54-position fuzz leaks 542 of 3,428,136 inputs at the plain
 sinks, where 0.18.0 leaked 1,142,679. The reading, its costs and its
 eighteen stated residuals are in `ARCHITECTURE-SOURCES.md` 3.1.]**
 **[2026-12-22, D-SINK-137, D-SINK-139, D-SINK-143, D-SINK-147 and
-D-SINK-148 (the free-text round, on dev, unreleased; the lead's calls J271
+D-SINK-148 (the free-text round, released in 0.23.0; the lead's calls J271
 to J315 under the owner's standing authority of 2026-11-09): the free text
 is read twice, as written and with its `/`, `:` and `@` decoded once from
 their escaped spellings and folded from 31 look-alikes in their contexts,
@@ -1071,7 +1071,7 @@ class, its contexts and what it leaves printed (D-SINK-150) are in
 `ARCHITECTURE-SOURCES.md` 3.1, and `tests/fixtures/free-text-fold.json`
 holds both mirrors and, every row since the settle (J305, through a
 generated script), Qt's engine to it.]**
-**[2026-12-23, D-SINK-149 (on dev, unreleased; the lead's calls J360 to
+**[2026-12-23, D-SINK-149 (released in 0.23.0; the lead's calls J360 to
 J382 under the owner's standing authority of 2026-11-09): the helper's
 parse-time cutters ask the free-text fold's reading too. `fold_space`,
 `cut_free_text`, `group_split_protects`, `group_parts` and `parse_attrs`
@@ -1124,7 +1124,7 @@ at the 64 MiB cap INFERRED, beside the EPG watchdog's 180 (J395;
 D-SINK-152). A sink that deletes a control before it redacts could
 still join the text around it into a spelling, or take a slash letter's
 context (D-SINK-156; the bracket below).]**
-**[2026-12-24, D-SINK-156 (on dev, unreleased; the lead's calls J418 to
+**[2026-12-24, D-SINK-156 (released in 0.23.0; the lead's calls J418 to
 J438, and J451 to J472 at the settle of its review, under the owner's
 standing authority of 2026-11-09): a sink that deletes a control before
 it redacts -- `shown_text` and `shown_lines` (`_shown`) in the helper and
@@ -1175,7 +1175,7 @@ inside numeric entities at most about 100 ms at the clipboard's cap of
 settle's 370 ms left out J455's many-URL shape, and its about 18 times
 held only where no `;` is written); text with no control costs what it
 did. Open beside it: D-SINK-158, D-SINK-159 (`STATUS.md`).]**
-**[2026-12-24, D-SINK-154 and D-SINK-157 (on dev, unreleased; the lead's
+**[2026-12-24, D-SINK-154 and D-SINK-157 (released in 0.23.0; the lead's
 calls J600 to J627 under the owner's standing authority of 2026-11-09):
 two cuts of `parse_attrs` are closed. The three readings the cutter asks
 of a bare value -- the narrow mark, the D-SINK-95 reading, the fold's --
@@ -1435,7 +1435,7 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   dropped or cleared on load but kept for repair, never fetched; the
   channel's skip and refusal stand.] One fixture,
   `tests/fixtures/host-grammar.json`, holds both mirrors and Qt's engine.
-  [2026-12-19, D-SINK-136 (on dev, unreleased; the lead's calls J192 to
+  [2026-12-19, D-SINK-136 (released in 0.23.0; the lead's calls J192 to
   J201 under the owner's standing authority of 2026-11-09): and beyond
   ASCII, only a letter, a mark or a digit. The lists above caught what
   FOLDS to a delimiter, and a division slash (U+2215), a fraction slash
@@ -1459,7 +1459,7 @@ playlist, guide or probe fetch was followed to any http(s) host. The policy:
   Real international names are kept: both mirrors accept the same 139,832
   code points in `http://cdn.test<c>q/x`, where e62b0843 accepted
   1,102,661. Still accepted: letters and marks that look like delimiters
-  (D-SINK-142) [2026-12-20, D-SINK-142 (on dev, unreleased; the lead's
+  (D-SINK-142) [2026-12-20, D-SINK-142 (released in 0.23.0; the lead's
   calls J241 to J245, J251, J259, J260 and J264 under the owner's standing
   authority of 2026-11-09): no longer so for a letter whose UTS #39 confusables
   skeleton, its nonspacing marks removed, is a string of the host
