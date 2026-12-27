@@ -170,33 +170,96 @@ module.exports = function slotRows(t) {
   // exit handler proper (a Connections `function onExited`) is not judged.
   // The handler's own text is judged, not the functions it calls.
   const fs = require("fs"), path = require("path")
+  // F-HARNESS-178: the sweep reads the text as the engine's parser would
+  // in the three ways that matter here. `blanked` returns the text twice,
+  // each the length of the original: `code` with every comment written as
+  // spaces, and `shape` with the inside of every string literal written as
+  // spaces too. A `//` inside a string is not a comment, and a brace or a
+  // handler's name inside a string or a comment is not code. It does not
+  // know a regular-expression literal: a quote inside one opens a string
+  // to the end of its line in `shape`, which is used for a handler's name
+  // and its braces only; what is judged is `code`, strings and all.
+  function blanked(text) {
+    const code = [], shape = []
+    const n = text.length
+    let i = 0
+    function put(ch, c2) { code.push(ch); shape.push(c2 === undefined ? ch : c2) }
+    while (i < n) {
+      const c = text[i], d = text[i + 1]
+      if (c === "/" && d === "/") { while (i < n && text[i] !== "\n") { put(" "); i++ } continue }
+      if (c === "/" && d === "*") {
+        const e = text.indexOf("*/", i + 2), j = e === -1 ? n : e + 2
+        for (; i < j; i++) put(text[i] === "\n" ? "\n" : " ")
+        continue
+      }
+      if (c === "\"" || c === "'" || c === "`") {
+        put(c); i++
+        while (i < n && text[i] !== c && (c === "`" || text[i] !== "\n")) {
+          if (text[i] === "\\" && i + 1 < n) { put(text[i], " "); i++ }
+          put(text[i], text[i] === "\n" ? "\n" : " "); i++
+        }
+        if (i < n && text[i] === c) { put(c); i++ }
+        continue
+      }
+      put(c); i++
+    }
+    return { code: code.join(""), shape: shape.join("") }
+  }
+  // The handlers judged: the slot's own stream handlers and an inline
+  // onExited (J889), and the two a start that falls or an end raises from
+  // the event loop, onRunningChanged and any onError... handler. A handler's
+  // text is its first line and every line after it that is indented deeper
+  // than the handler or opens with a brace, and, where a brace opens in
+  // that, everything to the brace that closes it.
   function handlerTexts(text) {
     const out = []
-    const re = /^[ \t]*(onStreamFinished|onRead|onTextChanged|onExited)[ \t]*:/gm
+    const { code, shape } = blanked(text)
+    const re = /^([ \t]*)(onStreamFinished|onRead|onTextChanged|onExited|onRunningChanged|onError[A-Za-z]*)[ \t]*:/gm
     let m
-    while ((m = re.exec(text)) !== null) {
-      let i = re.lastIndex
-      const nl = text.indexOf("\n", i)
-      const line = text.slice(i, nl === -1 ? text.length : nl)
-      const brace = line.indexOf("{")
-      if (brace === -1) { out.push({ kind: m[1], line: text.slice(0, m.index).split("\n").length, body: line }); continue }
-      let depth = 0, j = i + brace
-      for (; j < text.length; j++) { if (text[j] === "{") depth++; else if (text[j] === "}" && --depth === 0) break }
-      out.push({ kind: m[1], line: text.slice(0, m.index).split("\n").length, body: text.slice(i, j + 1) })
+    while ((m = re.exec(shape)) !== null) {
+      const i = re.lastIndex, indent = m[1].length
+      let k = i
+      while (k < shape.length && /\s/.test(shape[k])) k++
+      let end = shape.indexOf("\n", k)
+      if (end === -1) end = shape.length
+      while (end < shape.length) {
+        let nl = shape.indexOf("\n", end + 1)
+        if (nl === -1) nl = shape.length
+        const next = shape.slice(end + 1, nl)
+        const lead = next.length - next.replace(/^[ \t]*/, "").length
+        if (next.trim() !== "" && lead <= indent && next.trim()[0] !== "{") break
+        end = nl
+      }
+      const brace = shape.slice(k, end).indexOf("{")
+      const line = text.slice(0, m.index).split("\n").length
+      let j = end - 1
+      if (brace !== -1) {
+        let depth = 0
+        for (j = k + brace; j < shape.length; j++) { if (shape[j] === "{") depth++; else if (shape[j] === "}" && --depth === 0) break }
+      }
+      out.push({ kind: m[2], line: line, body: code.slice(i, Math.max(end, j + 1)) })
     }
     return out
   }
   function slotHandlerProblems(files, rootProps) {
     const problems = []
+    const ops = "(?:=(?!=)|\\+=|-=|\\+\\+|--)"
+    const plain = new RegExp("(?:\\broot\\.)?\\b([A-Za-z_][A-Za-z0-9_]*)\\s*" + ops, "g")
+    const bracket = new RegExp("\\[\\s*([\"'`])([A-Za-z_][A-Za-z0-9_]*)\\1\\s*\\]\\s*" + ops, "g")
     for (const f of Object.keys(files)) {
       for (const hd of handlerTexts(files[f])) {
-        const code = hd.body.replace(/\/\/[^\n]*/g, "")
+        // Asked of the text with its strings: a name can stand in one, and
+        // the reader's guess at where a string ends must not hide code. So a
+        // write spelled inside a message is refused too, as it always was.
+        const code = hd.body
         const why = []
         if (/\brunning\b/.test(code)) why.push("names running")
-        if (/\brunHelper\s*\(|\.running\s*=(?!=)/.test(code)) why.push("starts a helper")
-        const writes = (code.match(/(?:\broot\.)?\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:=(?!=)|\+=|-=|\+\+|--)/g) || [])
-          .map(w => w.replace(/^root\./, "").replace(/\s*(=|\+=|-=|\+\+|--)$/, ""))
+        if (/\brunHelper\s*\(|\.running\s*=(?!=)|\bexecDetached\s*\(/.test(code)) why.push("starts a helper")
+        if (/\.signal\s*\(/.test(code)) why.push("signals a process")
+        const writes = Array.from(code.matchAll(plain)).map(w => w[1])
+          .concat(Array.from(code.matchAll(bracket)).map(w => w[2]))
           .filter(n => rootProps.indexOf(n) !== -1)
+        if (/\bObject\s*\.\s*assign\s*\(\s*root\b/.test(code)) writes.push("root through Object.assign")
         if (writes.length) why.push("writes " + writes.join(", "))
         if (why.length) problems.push(f + ":" + hd.line + " " + hd.kind + ": " + why.join("; "))
       }
@@ -221,6 +284,28 @@ module.exports = function slotRows(t) {
       "      onRead: function (line) { root.onLogoLine(line) }"].join("\n")
     return slotHandlerProblems({ "bad.qml": bad }, ["probingKey", "probeHeld"])
   }, ["bad.qml:1 onStreamFinished: names running", "bad.qml:2 onRead: starts a helper", "bad.qml:3 onTextChanged: writes probingKey", "bad.qml:4 onExited: writes probeHeld"])
+  checkCall("F-HARNESS-178: the sweep refuses the eight shapes it let through -- a handler whose brace opens on the next line, a write after a string that holds `//`, a detached start, a bracket write, a signal, an onRunningChanged and an onError handler, and an Object.assign onto root -- with a function whose brace opens on the next line, an arrow whose body is on the next line and a write after a quote in a regular expression, and keeps green a handler named only in a comment or a string, a `//` or a brace inside a string, a comparison, and a commented-out write", () => {
+    const shapes = [
+      "      onStreamFinished:\n      {\n        root.probingKey = text\n      }",
+      "      onStreamFinished: { console.warn(\"see http://x\"); root.probingKey = text }",
+      "      onStreamFinished: Quickshell.execDetached([\"omarchy-iptv\", \"x\"])",
+      "      onTextChanged: { root[\"probingKey\"] = text }",
+      "      onStreamFinished: otherProc.signal(9)",
+      "    onRunningChanged: probingKey = \"\"",
+      "    onErrorOccurred: probingKey = \"\"",
+      "      onStreamFinished: Object.assign(root, { probingKey: text })",
+      "      // onExited: probeHeld = false",
+      "      property string note: \"\\n      onExited: probeHeld = false\"",
+      "      onStreamFinished: { console.warn(\"} see http://x {\") }",
+      "      onRead: function (line)\n      {\n        root.probingKey = line\n      }",
+      "      onRead: line =>\n        root.probingKey = line",
+      "      onStreamFinished: { const r = /\"/; root.probingKey = text }",
+      "      onRead: function (line) { if (root.probingKey === line) root.onLogoLine(line) }",
+      "      onStreamFinished: { /* root.probingKey = text */ console.warn(text) // probeHeld = true\n      }"]
+    return shapes.map(s => slotHandlerProblems({ "bad.qml": s }, ["probingKey", "probeHeld"]).map(p => p.replace(/^bad\.qml:1 /, "")).join(" | "))
+  }, ["onStreamFinished: writes probingKey", "onStreamFinished: writes probingKey", "onStreamFinished: starts a helper", "onTextChanged: writes probingKey",
+      "onStreamFinished: signals a process", "onRunningChanged: writes probingKey", "onErrorOccurred: writes probingKey", "onStreamFinished: writes root through Object.assign",
+      "", "", "", "onRead: writes probingKey", "onRead: writes probingKey", "onStreamFinished: writes probingKey", "", ""])
 
   // ---- F-HARNESS-183: the harness's three engine facts, asked of the fake ----
   checkCall("F-HARNESS-183 (J888, rule 10): the harness's Process reads as measured -- a binding on `running` is a turn late at a start and still true inside the exit handler; a start assigned to a running Process is kept and run, with the command assigned last, when the first ends; a no-start reads running at once, falls a turn later, and gives no exit", () => {

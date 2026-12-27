@@ -2451,8 +2451,9 @@ exit handler connected earlier, all with `running` already false: no Timer,
 no `Qt.callLater`, no other Process's handler in 25,682 exits, idle and
 loaded. So a guard on `X.running` is whole at both ends, provided those
 stream handlers start nothing, read no `running` and write no root property;
-a node sweep refuses the shapes it reads (J889) and lets eight through
-(F-HARNESS-178, open). No code assigns `running = true` to a Process that
+a node sweep refuses the shapes it reads (J889), the eight it once let
+through among them (F-HARNESS-178, fixed on dev 2026-12-27; a computed key
+and what a called function does stay unread). No code assigns `running = true` to a Process that
 reads running: the engine keeps the request and starts the Process again
 when the run ends, with the command assigned last (which environment goes
 with it is unmeasured). A command that cannot start reads running at once

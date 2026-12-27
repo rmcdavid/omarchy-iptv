@@ -57541,3 +57541,40 @@ verifier's six were found there. The rest name a tree a run was made on
 ("red on dev", "on dev 2727179"), or dev-only work (F-HARNESS-107 in
 docs/QA-A11Y.md). Not searched: "on `dev`" written as a code span, and
 CLAUDE.md, which the post-cut sweep brought level itself.
+
+## F-HARNESS-178: the slot-handler sweep's holes closed (2026-12-27)
+
+The daily run, test code only (tests/service-slot-rows.js). J889's sweep
+holds the service's slot handlers to three refusals: no `running`, no
+start, no write of a root property. The review of the helper-slot round
+showed eight handler shapes it passed (F-HARNESS-178).
+
+**The change.** A reader that knows a string and a comment (`blanked`)
+gives the text twice: with comments blanked, which is what is judged, and
+with string contents blanked too, which is used only to find a handler's
+name and its braces. A handler's text is its first line, the deeper lines
+after it, and a brace's whole block. Two handler kinds, `execDetached(`,
+`.signal(`, a bracket write and `Object.assign(root, ...)` are new
+refusals.
+
+**Red first (OBSERVED, node; rule 11).** The new row's sixteen shapes,
+fed one at a time to the sweep of 3764201c and to the new one, with the
+row's own wanted answers:
+
+| Sweep | As wanted | Otherwise |
+|---|---|---|
+| 3764201c | 5 of 16 | the eight of the finding and the two next-line bodies pass; a write inside a block comment is refused |
+| this tree | 16 of 16 | none |
+
+The first draft judged plain writes on the text with strings blanked. Its
+own row then showed `const r = /"/; root.probingKey = text` passing,
+which 3764201c refuses: the quote in the regular expression opened a
+string to the line's end. So what is judged keeps its strings.
+
+**The tree.** 13 handlers read in Service.qml (12 before; the player
+socket's `onError`, which calls one root function), none in the four
+code-behinds, no problem. Node: 4,775 checks, 0 failures.
+
+**Still let through (OBSERVED).** `root[k] = line` with a computed `k`;
+`[root.probingKey] = [line]`; a root function the handler calls, which
+J889 leaves to that function's own rows.

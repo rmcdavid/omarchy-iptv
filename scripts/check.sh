@@ -1366,7 +1366,12 @@ QML_SPEC_MIN=${QML_SPEC_MIN:-124}
 # read from the code and held to a class; red on a model copy with a new
 # builder and a service copy with a new slot (docs/QA-RESULTS.md,
 # "F-GATE-54 (2026-12-26)").
-NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4774}
+# 4774 -> 4775 on 2026-12-27 (F-HARNESS-178, the nightly; the lead's call
+# J1001): one row in tests/service-slot-rows.js, the eight handler shapes
+# J889's sweep let through and eight beside them; red on 3764201c's sweep,
+# 11 of its 16 shapes read otherwise (docs/QA-RESULTS.md, "F-HARNESS-178:
+# the slot-handler sweep's holes closed (2026-12-27)").
+NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4775}
 # 1047 -> 1084 and a11y 34 -> 35 on 2026-10-12, D-REL-5: the split model's
 # script and ceiling tests (tests/test_split_model.py, test_release.py), the
 # .mjs byte scans, the ledger's resolver over every part, and the fidelity
