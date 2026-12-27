@@ -323,7 +323,7 @@ intent of this recording behind, which names the next ending the keeper
 cannot name itself.
 
 **`status` is a read, and so is the probe's reading of the record**
-(J966, CK2-3). `status` is documented as a read today ("A read: nothing
+(J966, as the check against the tree corrected it). `status` is documented as a read today ("A read: nothing
 is set and nothing is stopped here", READ
 bin/helper/06-failed.py:942-943) and runs inside the control slot's
 bound (READ bin/helper/07-player.py:2922); it reports the record and the
@@ -1349,9 +1349,11 @@ on `dev` (J995). Every tree fact here was READ at dev 77623ea3.
 ### 10.1 The slices
 
 - **The first slice.** The helper's verbs, the keeper, the folder and
-  name rules, every bound, the record lock and file, the stop before
-  every load and in the ladder, `status` and `player probe` carrying the
-  record; the service's slot, the IPC verb `record`, `status`'s field;
+  name rules, every bound, the record lock, the record file and the
+  intent file, the "say why, then stop" before every load and at the
+  head of every ladder, the stale path, `status` and `player probe`
+  carrying the record; the service's slot, the IPC verb `record`,
+  `status`'s field;
   Ctrl+R in list, search and wall; the state line's words and the passing
   lines; the help row; the bar's glyph, tooltip line and accessible name;
   the inert wheel; the lines on the picture and the one card;
@@ -1370,17 +1372,18 @@ scripts/release.py:154).
 
 | File | Change |
 |---|---|
-| `bin/helper/13-record.py` (new) | the name rule and its reader, the folder rules, the start, the keeper and its loop, the stop, the acknowledge, the stop a load and the ladder call, the record's reader, `record_osd_text`, `recordings list` and `dir`, the word tables |
+| `bin/helper/13-record.py` (new) | the name rule and its reader, the folder rules, the start, the keeper and its loop, the stop and its stale path, the acknowledge, the intent's writer and reader, the one function "say why, then stop" that a load, the ladder and the CLI's `stop` call, the record's reader, `record_osd_text`, `recordings list` and `dir`, the word tables |
 | `bin/omarchy-iptv` (the stub) | one `HELPER_PARTS` row (READ bin/omarchy-iptv:115: twelve parts today), by `--seal` only |
 | `bin/helper/01-core.py` | the constants, the filesystem list |
 | `bin/helper/03-io-playlist.py` | `REPLY_READINGS` rows (READ bin/helper/03-io-playlist.py:1898) for `file`, `folder` and the record's channel; the record's channel id is not added to `REPLY_KEPT` (READ bin/helper/03-io-playlist.py:1929) |
 | `bin/helper/05-ipc-logos.py` | `MpvIpc` (READ bin/helper/05-ipc-logos.py:145): an `async` field on a request (its payload has none today, READ bin/helper/05-ipc-logos.py:287), and the keeper's bounded line reader. D-PLY-113's reader is NOT changed by this build |
-| `bin/helper/06-failed.py` | `record` in the `status` reply; the CLI `stop` stops a recording first |
-| `bin/helper/07-player.py` | `stop_ladder` stops a recording first; the two watchdog sums |
-| `bin/helper/08-player-verbs.py` | `apply_channel` stops a recording before the load; `player probe` returns the record; `player tracks` refuses |
+| `bin/helper/06-failed.py` | `record` in the `status` reply; the CLI `stop` says why and stops a recording first |
+| `bin/helper/07-player.py` | `stop_ladder` says why and stops a recording before its first rung, with the word its caller passes (2.5); the watchdog sums, and `player_verb_bound_ms`, which raises for a verb it does not know (READ bin/helper/07-player.py:2923), learns the record verbs |
+| `bin/helper/08-player-verbs.py` | `apply_channel` says why and stops a recording at J999's place; the ladder's callers pass their word; `player probe` returns the record; `player tracks` refuses `--audio` and `--sub` |
 | `bin/helper/11-cli.py` | the parsers |
 | `model/record.mjs` (new) | the argv builders, the reply reader, the view, the reason and refusal texts, the notice, the bounds from the settings; later the two-press guard |
-| `model/view.mjs`, `rewind.mjs`, `logos.mjs`, `privacy.mjs`, `settings.mjs`, `mpv.mjs`, `build.mjs` | the bar's glyph, tooltip and name; the state line; the help row; the `recordEnded` event and its id; the three settings; `--name` and `--record-dir` as private values; the record glyph; the `BUILD_FILES` rows |
+| `model/view.mjs`, `rewind.mjs`, `logos.mjs`, `state.mjs`, `privacy.mjs`, `settings.mjs`, `mpv.mjs`, `build.mjs` | the bar's glyph, tooltip and name; the state line; the help row and its key text (`WALL_KEY`, READ model/logos.mjs:619, which model/state.mjs reads); the `recordEnded` event, composed in `privacy.mjs`, and its id in `NOTIFY_IDS` (READ model/build.mjs:790); the three settings; `--name` and `--record-dir` as private values; the record glyph in `GLYPHS` (READ model/build.mjs:323); the `BUILD_FILES` rows |
+| `model/player.mjs` | the record slot's watchdog and the re-derived bounds of the control slot and the ladder: `playerWatchdogMs` and `playerVerbBoundMs` (READ model/player.mjs:196, model/player.mjs:210) mirror the helper's `player_verb_bound_ms`; `healthTick` and the play-failure verdicts beside them, which the new codes (`already_recording`, `changed`) pass through |
 | `Model.mjs` | generated: `scripts/split-model.mjs --relink` only |
 | `Service-record.js` (new, imported as `ServiceRecord`) | its build stamp first; the toggle, the start, the stop, the exit handler, the no-start path, the reading of `status`'s record, the IPC verb |
 | `Service.qml` | the slot `recordProc`, its flag and watchdog, `property var recording`, the forwarders, the IPC verb, `ownBuildStamps()` |
@@ -1388,6 +1391,8 @@ scripts/release.py:154).
 | `Guide.qml` | Ctrl+R in `handleSharedKey`; the help row; the tracks sentence |
 | `BarWidget.qml` | passes `recording` to the three composers; the inert wheel |
 | `manifest.json` | three schema entries and their defaults |
+| `tests/fixtures/player-bounds.json`, `tests/fixtures/player-argv.json` | both are held by BOTH mirrors today. The bounds fixture gains the record verbs' sums and the re-derived sums; the argv fixture's `stopLadder`, `playerProbe` and `pendingCensus` sections move with the ladder's new step and the probe's new field |
+| `tests/fixtures/stub-mpv-ipc.json`, `scripts/qa-stub-mpv.py` | the fixture holds the measured transcripts that the stub's `--self-test` replays in the gate ("the stub refuses like mpv"). Teaching the stub `dump-cache` means adding THERE the transcripts the spike measured (the dump's reply for each ending, `error running command` in its two places, the events and their order), so the self-test holds the stub to mpv. `mpv-ipc-surface.json` (10.4) is another thing: the list of names the helper sends. It says nothing of how mpv answers |
 
 **What three new shipped files require** (CLAUDE.md, "Branches"; the
 ALLOWLIST holds 47 entries today, READ scripts/release.py:65, counted;
@@ -1432,14 +1437,25 @@ it becomes 50):
 
 Each lane has a worktree of its own. A file has one writer at a time;
 where a file passes from one lane to the next, the first has merged
-before the second starts (open: RV-5, the plan gave three files to two
-lanes or to none).
+before the second starts (J1005).
+
+**A fixture both mirrors hold moves in one commit.** The bounds fixture
+and the argv fixture are read by the helper's tests and by the node
+suite today, so a commit that changes their rows and only one mirror is
+red on the other side. H1 therefore writes, in the same commit as those
+rows, the model's side of them: the two bound functions of
+`model/player.mjs` and whatever node rows read the two fixtures. That
+file passes to M once H1 has merged. The new shared fixtures
+(`record-words.json`, `record-amounts.json`) have no node reader until M
+writes one, so H1's rows there cannot redden the node suite; M's reader
+lands with M (INFERRED from the shape of the shared-fixture tests, not
+run).
 
 | Lane | Writes | Owes in tests |
 |---|---|---|
-| **H1**, the helper. First, alone, until start and stop answer against the stub player | `bin/helper/13-record.py`, the helper parts of 10.2, the stub (by `--seal`), `scripts/release.py` (the helper part's row), `tests/test_record.py`, the fixtures `record-names.json`, `record-osd.json`, `record-words.json`, `record-amounts.json`, `mpv-ipc-surface.json`, `player-bounds.json`, `scripts/qa-stub-mpv.py` | the unit rows of 10.4, each by calling the shipping function (rule 12), each shown red on a one-decision mutant (rule 11); the stub player taught `dump-cache` as the spike measured it, and never more forgiving (rule 10) |
+| **H1**, the helper. First, alone, until start and stop answer against the stub player | `bin/helper/13-record.py`, the helper parts of 10.2, the stub (by `--seal`), `scripts/release.py` (the helper part's row), `tests/test_record.py`, the fixtures `record-names.json`, `record-osd.json`, `record-words.json`, `record-amounts.json`, `mpv-ipc-surface.json`, `player-bounds.json`, `player-argv.json`, `stub-mpv-ipc.json`, `scripts/qa-stub-mpv.py`; and, for the commit that moves the two shared fixtures only, `model/player.mjs` and the node rows that read them | the unit rows of 10.4, each by calling the shipping function (rule 12), each shown red on a one-decision mutant (rule 11); the stub player taught `dump-cache` from the spike's measured transcripts, and never more forgiving (rule 10) |
 | **R**, the rig. Holds the cage. After H1 | `scripts/dev-harness/record-scenario.sh`, `tests/record_rig.py`, the rig's preflight line in `scripts/check.sh` | the scenario rows of 10.5 on the real player (rule 14: the sink observed); the same rows against the stub, so the two are compared (rule 10) |
-| **M**, the model and the service. Beside R | `model/record.mjs`, the model parts of 10.2, `Model.mjs` (by `--relink`), `Service-record.js`, `Service.qml`, `Service-player.js`, `manifest.json`, `tests/test_manifest.py`, `tests/Model.test.js`, `tests/service-harness.js`, `tests/service-slot-rows.js`, `scripts/release.py` (its two rows, after H1 has merged). Reads H1's fixtures | the node rows of 10.4; the service-harness rows, the row for SV-9 among them |
+| **M**, the model and the service. Beside R | `model/record.mjs`, the model parts of 10.2 (`model/player.mjs` after H1 has merged), `Model.mjs` (by `--relink`), `Service-record.js`, `Service.qml`, `Service-player.js`, `manifest.json`, `tests/test_manifest.py`, `tests/Model.test.js`, `tests/service-harness.js`, `tests/service-slot-rows.js`, `scripts/release.py` (its two rows, after H1 has merged). Reads H1's fixtures | the node rows of 10.4; the service-harness rows, the rows for SV-9 and for the stale path among them |
 | **G**, the guide and the bar. On M's branch, after M; holds the display after R | `Guide.qml`, `BarWidget.qml`, the key-scenario's rows, the accessibility probe's rows | a caged key-scenario live run before it is called done (F-HARNESS-176); the probe's rows for the bar's name and the tracks sentence |
 | **D**, the documents. Beside all; lands last | the list of 10.6 | the README notice join; the ledger; the host citation check |
 
@@ -1461,34 +1477,42 @@ is needed:
 | U2 | the name reader `recordings list` uses; entries read without following links (J971) |
 | U3 | the folder rules, over canned mount tables: the allowlist, the ancestor rule, a base through another owner's link, a default ACL on the base (J963, J975) |
 | U4 | the create: exclusive, no-follow, 0600 before the dump is sent; the record written `creating` before the file exists (J971, J990); the path handed to the player begins `/`, ends `.ts`, holds no control character, and is the real-path join (J963) |
-| U5 | the keeper's loop against the stub with a stepped clock: each sign of 2.8 in its order; the short wait for `end-file`; the final size after two equal reads; the stall rule scaling with the rate; waiting is not a stall (J983, J984, J985) |
+| U5 | the keeper's loop against the stub with a stepped clock: each reading of 2.8 in its order, the table of `end-file` reasons among them (`eof`, `error`, `stop` with and without a new entry, `quit`, an unknown word); the 0.5 s wait for an event; an unasked `success` with and without an intent; a close with and without one; the final size after two equal reads 0.1 s apart, given up at 2 s; the first-bytes and stall formulas at their floors, their caps and between; no clock while paused or with no rate; waiting needs `pause` true; no data after 120 s; the `unanswered` mark (J983, J984, J985, J996, J997, J998, J1004) |
 | U6 | the keeper's reader: a line over 65,536 bytes is dropped to its newline and never buffered (J992) |
 | U7 | no URL: the set of properties the record verbs read equals a list; the functions that resolve a channel's address fail the test if called |
-| U8 | the lock and the record: one writer; `status` and the probe take no lock, send nothing, write nothing; the stale rule with the two clocks stepped apart; the acknowledge by token; a start carrying an unacknowledged ended record (J965, J966) |
-| U9 | the order: the stop message before `loadfile`, before the ladder's quit and before the CLI's quit; `player tracks` refuses; a load with no recording sends no stop message (J971, J987, J988) |
-| U10 | the replies: `REPLY_READINGS` rows; the channel's id withheld (J978) |
-| U11 | `record_osd_text`, from `record-osd.json`: ASCII, no `$`, at most 80 characters |
+| U8 | the lock, the record and the intent: one writer of the record while the keeper lives; `status` takes no lock, sends nothing and writes nothing; the probe's reading of the record takes no lock and writes nothing of the record, whatever else the probe does (2.4); the stale rule with the two clocks stepped apart; the acknowledge by token, by `ack` and by the stop that waited; a start carrying an unacknowledged ended record (J965, J966, J996) |
+| U9 | the order in `apply_channel`: the build gate and the TLS assertion and read-back first, then the intent, then the stop message, then the first property write, the track selection included, then `loadfile` (J999). In the ladder: the intent and the stop message before the first rung, from `quit` and from `term`. In the CLI's `stop`: before its `quit`. `player tracks` refuses `--audio` and `--sub` and still lists. A load or a ladder with no live record writes no intent and sends no stop message (J971, J987, J996) |
+| U10 | the replies: `REPLY_READINGS` rows; the channel's id withheld in replies and written to the record file through the readings (J978; open: ST-7) |
+| U11 | `record_osd_text`, from `record-osd.json`, in Python alone: ASCII, no `$`, at most 80 characters; its amounts equal `record-amounts.json`'s |
 | U12 | usage errors name options, never values |
 | U13 | the plugin folder is untouched by the new verbs |
 | U14 | the start against a zap: the entry id is the tie-breaker; a stash write that fails leaves starts refused until the next load (J973) |
-| U15 | the keeper's hand-over: five descriptors, the pipe's one line, nothing private on its argv or in its environment (J962) |
+| U15 | the keeper's hand-over: five descriptors, the pipe's one line with the file's device and inode, nothing private on its argv, and no name beginning `OMARCHY_IPTV_` in its environment, whatever the start verb's own held (J962) |
+| U16 | the intent rule: each writer's word (`stopped`; `channel_changed`, and `reloaded` when the id loaded is the id the record holds; `player_stopped` and `restarted` by the ladder's caller; none from the orphan check); written only while a live record exists; a token of another recording is ignored; a verb whose stop fails and that does not go on removes its intent; the later of two words stands; an event's own word against an intent's (open: ST-1) |
+| U17 | the stale path (J1002): the stop message first; the kill only of a pid whose start time and command line check, through a pidfd, once; a pid that does not check is left alone and the reply says so; `keeper_lost` once the lock is free; no intent written (open: ST-3) |
+| U18 | what is removed (J1003): a 0-byte file of a start that never reached `recording`, by the party that settles it, only while the name still means the same device and inode; a file that holds a byte never; the tick's check of the path against the inode ends as `file_gone` and touches nothing |
+| U19 | the sizes (J998): one unit in every word, `MiB` and `GiB`; the settings' ranges and the helper's clamps |
 
 Shared by node and Python: `record-words.json`, `record-amounts.json`,
-the bounds fixture's two new sums and the wait before a load, and
+the bounds fixture's new sums, the argv fixture's moved sections, and
 `mpv-ipc-surface.json`, the table of every command and property name the
 helper sends. That table is held by a CALL (J977): the stub player
 records every command and property it receives across the suite, the
 set is compared with the table, and the stub refuses a command outside
-it.
+it. `record-osd.json` is Python's alone (section 6).
 
 Node: the glyph chain, the tooltip line, the accessible name, the footer
-fit, the state line, the `notifyArgv` sweep, the slot and argv sweeps,
-the inert wheel, and the service harness: the toggle, busy, the no-start
-path, the owed exit, told once, the reattach from a probe, the stale
-record settled by the shell's stop verb, and **the row for SV-9**: a
-player whose `status` answers `ipc_error` twice is restarted by the
-ladder while a recording's record is live, and the recording ends as the
-table of section 3 says.
+fit, the state line with its three recording forms, the `notifyArgv`
+sweep, the slot and argv sweeps, the inert wheel, the card by reason
+word (none for `stopped` and `player_stopped`), and the service harness:
+the toggle, busy, the no-start path, the owed exit, told once, the
+reattach from a probe, the stale record settled by the shell's stop
+verb, the stale path asked once for a record token (open: ST-3), and
+**the rows for SV-9**: a player whose `status` answers `ipc_error` twice
+while a recording's record is live, on each branch of `restartPlayer`
+(2.9): the restart from `term` with `relaunched` false, the service's
+own stop with `relaunched` true and for another source's channel, and
+the early returns, where nothing is sent. Each ends as section 3 says.
 
 ### 10.5 The gate's recording scenario
 
@@ -1506,49 +1530,82 @@ channel of every other scheme the plugin plays; the login in both forms,
 as user information and as path segments, with header values; synthetic
 only.
 
+The spike's rig left four traps on record, and lane R reads them before
+it writes a row: SP1-7 (a needle that is a common word matches the
+pinned format list on the player's command line, and ffprobe's JSON
+carries the file's own name; K3's leak search is where it bites), SP2-8
+(a target needs an extension; two runs in one second share a transcript
+stamp), SV-17 (a summary line and the file's record disagreed on an
+error count) and SV-18 (the chain's comma split).
+
 | Row | Observes | Re-observes |
 |---|---|---|
 | K1 | the file exists, 0600, before the dump is sent; same inode and mode after; with a wrapper that sets umask 022 | S4 (a) |
 | K2 | the recording plays; it begins at a keyframe about five seconds before the picture | S2 (d), (e); J986 |
-| K3 | no login anywhere: command lines, environments, the recorded bytes, ffprobe's tags, the record file, every reply. **On a file of every scheme** | S1; J991 (SV-6) |
-| K4 | the keeper: its command line and environment; not readable by the same account after its start-up window; core limit 0 | J962 |
-| K5 | the keeper killed: the file stops growing; `status` shows the stale record; the stop verb settles it as `lost`. The keeper stopped by a signal: the picture is not held, and the stop message ends the dump | S2 (b); S2 (f) (J994, SV-3) |
-| K6 | the player gains one descriptor on a regular file and no socket; the fixture server sees no extra connection | S1, S4 (e) |
-| K7 | a zap: the stop precedes the load; the first file plays and holds no packet of the second channel; the wait stays inside 0.5 s | S6; J988 |
-| K8 | a stop: the reply carries seconds and bytes; the record is removed; the size reported is the size on disk | SV-12 |
+| K3 | no login anywhere: command lines, environments, the recorded bytes, ffprobe's tags, the record file, the intent file, every reply. **On a file of every scheme** | S1; J991 (SV-6) |
+| K4 | the keeper: its command line and environment (no `OMARCHY_IPTV_` name); not readable by the same account after its start-up window; core limit 0; its own process group; **the relay killed: the keeper outlives it and writes `player_gone`** | J962 |
+| K5 | the keeper killed: the file stops growing; `status` shows the stale record; the stop verb settles it as `lost`. **The keeper stopped by a signal: the picture is not held; after 30 s the stop verb's stale path sends the stop message, kills the checked pid and settles `keeper_lost`; a pid that does not check is left alone** | S2 (b); S2 (f) (J994, SV-3); J1002 |
+| K6 | the player gains one descriptor on a regular file and no socket; the fixture server sees no extra connection; the relay is the player's only TCP peer DURING a dump | S1, S4 (e); the rig's proof run |
+| K7 | a zap: the intent, then the stop, then the load; the first file plays and holds no packet of the second channel; the load waits for the stop's reply alone, never for the lock; the record ends `channel_changed` whether the keeper reads the events or the intent; never `tracks_changed` from the load's own track writes | S6; J996, J999 |
+| K8 | a stop: the reply carries seconds and bytes, and the size reported is the size on disk; the record is acknowledged by the same verb; **the keeper settles inside the 3 s under load** | SV-12; J996 |
 | K9 | the size and time bounds, with small numbers, end within one tick | - |
 | K10 | the free-space floor, through `--min-free-bytes`, on a real disk | J964 |
-| K11 | the file unlinked: `file_gone`. The folder renamed | S3 (ii); RV-10 |
-| K12 | a pause past a shrunk forward quota: `waiting`, never `write_failed`; the hole; growth after the resume. **A start while paused** | SP3-5; J994 (SV-1) |
-| K13 | another client's stop message, and its own dump: `stopped` | S2 (c) |
-| K14 | the player SIGKILLed: the file plays to near the cut; `player_gone`; the lock is free | S5 |
+| K11 | the file unlinked: `file_gone`. **The folder renamed, and the file moved or replaced: `file_gone` by the path's check against the inode; the file is kept wherever it went** | S3 (ii); J1003 |
+| K12 | a pause past a shrunk forward quota: `waiting`, never `write_failed` and never `no_data`; the hole; growth after the resume. **A start while paused** | SP3-5; J994 (SV-1) |
+| K13 | another client's stop message, and its own dump: `stopped_elsewhere`, with the card | S2 (c); J997 |
+| K14 | the player SIGKILLed: the file plays to near the cut and is short by at most one 262,144-byte block; `player_gone`; the lock is free | S5; J998 |
 | K15 | another build's player: `outdated`, zero commands | J967 |
 | K16 | the server ends the stream, HLS and raw MPEG-TS, three runs each: `stream_ended` | S2 (c) (J994, SV-3) |
 | K17 | a base with a group-writable ancestor, a base on a memory-backed mount, a subfolder that is a link, a base through another owner's link: each refused, no file made | J963, J975 |
 | K18 | the path: folders named with `:`, `%41`, `#`, `?`, a space, `\|`, `,` and `subfile,x` give exactly the named file | S4 (d); J963 |
 | K19 | a track newly selected: `tracks_changed`; a track deselected: goes on. **DVB subtitles, teletext, audio renditions as separate HLS playlists** | SP3-2; J994 |
-| K20 | timestamps that go back: `write_failed` by the stall rule, or a file that goes on; a forward jump recorded; a low-bitrate audio channel not ended for standing still | SP3-1; J984 |
+| K20 | timestamps that go back: `write_failed` by the stall rule, or a file that goes on; a forward jump recorded; **a low-bitrate audio channel: not ended for standing still between two steps, its first-bytes and stall bounds as the formulas give them** | SP3-1; J984, J998 |
 | K21 | the runtime folder removed under a running keeper: it stops the dump and exits | J970 |
 | K22 | **an event during a long hold**: a pause, a seek and another client's message on a held dump | J994 (SV-7) |
 | K23 | **a deep reach back on raw MPEG-TS** | J994 (SV-4) |
-| K24 | a start crossed by a load on the real player: the entry id decides | J973 |
+| K24 | a start crossed by a load on the real player: the entry id decides; the overtaken file is kept when it holds a byte | J973, J1003 |
 | K25 | the start positions of S2 (e), three runs: nothing is refused by position and no file is empty | J994 (SV-3) |
+| K26 | **a probe over a running dump**: `player probe` on a player of this build, and on one it must migrate; whether the probe's own writes leave the dump alone; the reload it then makes ends the recording as `reloaded` | J999; 2.4 |
+| K27 | **the stream fails**: the server drops the connection mid-stream, and a segment cannot be fetched; which `end-file` reason mpv gives each (`error`, or `eof`); `stream_failed` or `stream_ended`; one card; the service's reload after it is not a second ending | J997 |
+| K28 | **the player goes idle**: another client's `stop` command, and a cleared playlist: `player_idle` | J997 |
+| K29 | **the provider sends nothing** while the channel plays (a server that holds the connection and stops sending): `Recording (no data)`, then `no_data` after 120 s; or mpv's own ending first, and which | J997 |
+| K30 | **a same-channel reload**: `play` and `player start` on the channel already playing: `reloaded`, never `channel_changed` | J996 |
+| K31 | **a restart and a replacement**: `player restart` from `term` and from `quit`, `player start` replacing a player: `restarted` in each, the kill rung included; the stop message's cost on a player that no longer answers | J996 |
+| K32 | **a quit nobody of ours sent**: another client's `quit`, and SIGTERM to the player: `player_stopped` with no card when the keeper reads the quit, `player_gone` when it reads only the close | J997 (open: ST-2) |
+| K33 | **a start that never records**: no first bytes inside the bound: `cannot_record`, the empty file removed and nothing else; the same with a byte in the file: kept | J1003 |
+| K34 | **the intent's corners**: a verb whose stop fails removes its intent; an intent left by a verb that died names the next silent ending (stated in 2.4); two verbs at once | J996 |
 
-Rows in bold type have never been observed (J994). Not in the rig, and
-said so: a write that blocks (it hangs the player; S3 (iii) stays the
-spike's, and SV-9's row is the service harness's); a real filesystem
-that delays (S3 (iv), INFERRED); another writer that fills the disk
-faster than a tick (S3 (i), the spike's only, J964); a real video
-output and everything else on the owner's desk (section 9).
+Rows and clauses in bold type have never been observed (J994, and the
+settle's new behaviours). Not in the rig, and said so: a write that
+blocks (it hangs the player; S3 (iii) stays the spike's, and SV-9's rows
+are the service harness's, as is the `unanswered` mark); a real
+filesystem that delays (S3 (iv), INFERRED); another writer that fills
+the disk faster than a tick, which NOBODY has observed (J964 expected
+the spike to: S3 (i) filled its disk by mpv's own writing, over 60.3 s,
+and no second writer ran); a real video output and everything else on
+the owner's desk (section 9).
 
-Existing guards that are red until they are fed: the slot and argv
-sweeps and D-SINK-48's sweep; the `notifyArgv` sweep; the reply
-readings' test; the build stamp guard and `release.py check`; the
-service split guard; F-GATE-50; the footer fit rows; the glyph test; the
-text-format, colour, metric, theme-name and Qt-revision guards; the
-plugin-folder test; the bounds fixture's sums; the defect ledger. The
-mpv option guard and its fixture do not change. The floors are
-re-levelled at the cut.
+Existing guards that are red until they are fed, by `check.sh`'s own
+steps: `omarchy plugin validate` (the three schema entries); the slot
+and argv sweeps and D-SINK-48's sweep; the `notifyArgv` sweep; the reply
+readings' test; the stub player's `--self-test` (the measured
+transcripts of 10.2); the relay scenario's and the key scenario's
+check-tree preflights; the ASCII check and the control-byte check; the
+marketplace capability scan, which reads shell text into commands
+(`record-scenario.sh` and the preflight line in `check.sh` are new shell
+text); the helper regex guard (any `re` in the new part: the name reader
+uses none, and the mount-table reader is written without one too); the
+trim shape guard and the model regex guard for `model/record.mjs`; the
+model split guard's rule on top-level initializers; qmllint over the new
+code-behind and over Service.qml's inline view; the build stamp guard
+and `release.py check`; the service split guard; F-GATE-50; the footer
+fit rows; the glyph test; the text-format, colour, metric, theme-name
+and Qt-revision guards; the plugin-folder test; the bounds fixture's
+sums; the README notice join; the board staleness check; the defect
+ledger; and the host citation check, which scans every shipped file, so
+a comment in a new part that cites a host line needs its manifest entry
+(D-DOC-45). The mpv option guard and its fixture do not change. The
+floors are re-levelled at the cut.
 
 ### 10.6 Lane D's documents (J978)
 
@@ -1556,9 +1613,10 @@ re-levelled at the cut.
   the told items of section 9 in plain words. `CHANGELOG.md`.
   `contrib/bindings.lua`.
 - `CLAUDE.md`: rule 5 (a new entry, "The recording", and the status-file
-  bracket, which gains the third file), rule 6 (the fourth root and the
-  two runtime files), the allowlist count in "Branches" (47 to 50), the
-  code-behind list in "Verify before you claim".
+  bracket, which gains the third file and the intent file), rule 6 (the
+  fourth root and the three runtime files), the allowlist count in
+  "Branches" (47 to 50), the code-behind list in "Verify before you
+  claim".
 - `docs/PRODUCT.md`: the "No DVR/recording" line (READ
   docs/PRODUCT.md:31), M2-06's text (READ docs/PRODUCT.md:169, which
   says "via ffmpeg"), and the deferral table's row (READ
@@ -1590,7 +1648,7 @@ The lane files, by the names used in this document: SP1 is `sp1.md`
 
 | Item | Verdict | Key numbers | Runs | Lane |
 |---|---|---|---|---|
-| S1 the dump on the real player | keeps | files open; 0 hits of login, headers, host, path, title; one TCP peer, the relay; one regular-file descriptor | 4 of 4, and 4 of 4 by SV | SP1, SV |
+| S1 the dump on the real player | keeps | files open; 0 hits of login, headers, host, path, title; one regular-file descriptor gained and no socket. The relay as the player's only TCP peer (60 of 60 samples) is the rig's proof run, taken before any dump | 4 of 4, and 4 of 4 by SV | SP1, SV |
 | S2 (a) a held connection | keeps | 300 of 300 asks inside 100 ms on HLS over 5 min (slowest 2.4 ms); 120 of 120 on raw MPEG-TS over 2 min; 0 unsolicited lines | one run a shape | SP1 |
 | S2 (b) the dead-man switch | keeps | last growth seen 0.03 to 0.13 s after a close or a kill, at 0.1 s sampling | 6 of 6, and 6 of 6 by SV | SP1, SV |
 | S2 (c) what the reply says | finding SP1-1: `success` for every ending; `end-file` follows by 0 to 85 ms | stop 1 ms; load 0.33 s; stream's end 5.6 s (HLS), 3.1 s (raw); quit 2 ms | once each, HLS (the stream's end on both) | SP1 |
@@ -1598,21 +1656,21 @@ The lane files, by the names used in this document: SP1 is `sp1.md`
 | S2 (e) start positions | keeps, with SP1-2 | every position clamps; a start at the cache's end is not at a keyframe | once each | SP1 |
 | S2 (f) a stuck holder | keeps; SV: unsupported as stated (single runs) | 60 s stopped: the picture moved, other connections answered in under 2 ms | once plain, once flooded | SP1 |
 | SF `stream-record` at runtime | not a fallback; SV: its numbers unsupported as stated | starts at the cache's end, 5.16 s and 33.88 s ahead; the plain form survives a load | once each | SP1 |
-| S3 (i) the disk fills | silence | no reply or event in 60 s; freed space does not revive | once, HLS | SP2 |
+| S3 (i) the disk fills | silence | first run: full after 60.3 s of the dump's own writing, then no reply or event in 60 s; second run: space freed 15 s later does not revive | two runs, once each, HLS | SP2 |
 | S3 (ii) file unlinked, folder renamed | silence | writes the unlinked inode; follows a renamed folder | once each | SP2 |
-| S3 (iii) a reader that stops | the WHOLE player hangs (SP2-1); SV: the figure unsupported as stated, the hang supported in substance | onset 1.2 to 1.6 s (HLS), under 0.15 s (raw); `player stop` 4.42 s on its kill rung | 8 hangs in 4 sessions; 3 cycles a shape | SP2 |
+| S3 (iii) a reader that stops | the WHOLE player hangs (SP2-1); SV: the figure unsupported as stated, the hang supported in substance | onset 1.2 to 1.6 s (HLS, under the gdb wrapper), under 0.15 s (raw MPEG-TS, plain): one shape a format; `player stop` 4.42 s on its kill rung | 8 hangs in 4 sessions; 3 cycles a shape | SP2 |
 | S3 (iii) a reader that dies | the player survives | `Failed writing packet.` per packet, in the log only | twice | SP2 |
 | S3 (iv) a disk that delays | not runnable without root | a FIFO stand-in: the picture held for each sleep | once | SP2 |
 | S4 the path and the mode | as section 2.3 | (a) to (f); 11 of 11 odd names | plain and under gdb agree | SP2 |
 | S6 a load against a dump | the load alone ends any dump | 398 packets each, all of one channel; stop's reply 0.3 to 0.6 ms | A 3 and 3 by SV; B 6 and 6 by SV; C once | SP2, SV |
 | The entry id | new at every load | 13 loads, 13 ids | 13 of 13 | SP2 |
 | S5 the files | keeps | 68 of 68 open; 35 of 35 over five endings and seven inputs; 9 of 9 cut by SIGKILL open | 37 runs | SP3 |
-| Tracks (SP3-2, -3, -4) | a newly selected track ends the dump | 5 of 5; deselecting 2 of 2; one audio track 8 of 8 | 1 to 3 runs a case | SP3 |
+| Tracks (SP3-2, -3, -4) | a newly selected track ends the dump | 5 of 5; deselecting 2 of 2; one audio track 8 of 8; with a WebVTT track in the file, picture and sound start at 1.42 s (7 of 7) | 1 to 3 runs a case | SP3 |
 | A discontinuity (SP3-1) | back: silence and a hole; forward: recorded | about 52 s missing; a 200 s step | 2 of 2 each | SP3 |
 | S7 the other schemes | keeps | udp, rtp, srt, rtsp, rtmp all record; udp and rtp need the five seconds back | 8 of 8 runs | SP3 |
 | A long pause (SP3-5) | waiting, not an ending | a 54 s hole for a 77 s pause past 8 MiB (HLS); none on raw MPEG-TS | once each | SP3 |
 | The file's steps (SP3-7) | 262,144 bytes | 66 of 66 sizes | - | SP3, SV |
-| S8 the long hold | keeps | one line in 3,600 s; memory level (318.4 to 323.8 MB; the control within 0.8 MB); CPU unchanged; file 1.27% over its input; keeper's floor 27.6 MB | single long runs | SP4 |
+| S8 the long hold | keeps | one line in 3,600 s; memory level (318.4 to 323.8 MB, resident plus swapped; the control within 0.8 MB over the dump's first 30 minutes); CPU unchanged; file 1.27% over its input; keeper's floor 27.6 MB | single long runs | SP4 |
 
 **The verifier's count**, in its own words: "Of 27 verdict lines across
 the four files: 12 supported (S1, S2 (a), (b), (c), (d), S3 (iii) in
@@ -1620,50 +1678,93 @@ substance, S6 and RX-6, S5, SP3-1, SP3-2, SP4's three); 3 unsupported as
 stated (S2 (f), SF's numbers, S3 (iii)'s hang figure); 0 wrong; 12 not
 opened by me beyond the lane's own quotes".
 
-**UNVERIFIED** (J994), and where each will be observed:
+**UNVERIFIED** (J994, and the settle), and where each will be observed:
 
 | What | Where |
 |---|---|
 | a start while paused (SV-1) | K12 |
 | repeats of S2 (c), (e) and (f) (SV-3) | K16, K25, K5 |
 | a deep reach back on raw MPEG-TS (SV-4) | K23 |
+| the full disk and the unlinked file on raw MPEG-TS; three runs of the stopped-reader hang (SV-5) | K11 for the unlinked file; the rest nowhere: a write that blocks or fails is not in the rig (10.5) |
 | the leak search on files of the other schemes (SV-6) | K3 |
 | an event during a long hold; a hold past one hour (SV-7) | K22; the hold past an hour stays INFERRED |
-| DVB subtitles, teletext, audio renditions as separate playlists | K19 |
-| what the service does with `ipc_error` from `status` (SV-9) | the service harness's row (10.4) |
-| a real video output (SV-2); S9 | the owner's desk |
+| DVB subtitles, teletext, audio renditions as separate playlists; more than one fragmented MP4 input and more than one HEVC input (SV-8) | K19; the inputs join the rig's fixtures |
+| what the service does with `ipc_error` from `status` (SV-9) | the service harness's rows (10.4) |
+| a real video output (SV-2); S9 | the owner's desk. For S9's provider with a one-connection limit: raw MPEG-TS sent the login once, on one long request, and HLS with every segment (OBSERVED, SV-16) |
 | a real filesystem that delays, S3 (iv) | nowhere: a stated residual (J982) |
+| another writer that fills the disk faster than a tick | nowhere: never observed (10.5) |
 | a real screen reader | nowhere yet |
+| the intent rule: each writer's word, the keeper's reading of it, its corners (J996) | U16; K7, K8, K30, K31, K34 |
+| the stop at J999's place: no `tracks_changed` from a load's own track writes | U9; K7 |
+| `end-file` `error`, and `eof` for a broken connection: `stream_failed` or `stream_ended` (J997) | U5; K27 |
+| `end-file` `stop` with no new entry: `player_idle` (J997) | U5; K28 |
+| a quit with no intent: `player_stopped`, no card (open: ST-2) | U5; K32 |
+| an unasked `success` with no event and no intent: `stopped_elsewhere` (J997) | U5; K13 |
+| no data for 120 s: `no_data`, and whether mpv ends the file first (J997) | U5; K29 |
+| the scaled first-bytes and stall bounds, and their two conditions (J998) | U5; K20 |
+| the keeper settles inside the stop verb's 3 s under load (J996) | K8 |
+| a keeper that stops answering: the stale path, `keeper_lost` (J1002) | U17; K5; a service-harness row |
+| the path's check against the inode: `file_gone` for a rename, a move, a replacement (J1003) | U18; K11 |
+| the one removal: the empty file of a start that never recorded (J1003) | U18; K33 |
+| a probe's own writes over a running dump | K26 |
+| the keeper outliving its relay, and who reaps it | K4 |
+| the `unanswered` mark and the slow-disk sentence (J1004) | U5; a service-harness row |
+| whether SIGTERM ends a player stuck in a write | nowhere: the spike saw only the kill rung, once |
 
-## 12. Open points of this revision
+## 12. Open points of the settle
 
-Places where a call could not be applied as written. Each names what
-this document says meanwhile, which is the most conservative reading.
-The hand-back of the revision, kept outside the tree, gives the detail.
+The thirteen open points of the first writing (RV-1 to RV-13 in its
+hand-back) are settled by the lead's calls J996 to J1005, and their
+marks are gone from this text. The points below are places where a
+settle call could not be applied as written: it met a measurement,
+another call or the tree. Each names what this document says meanwhile,
+which is the most conservative reading; none is decided here. The
+hand-back of the settle, kept outside the tree, gives the detail.
 
-- **RV-4.** `tracks_changed` (J987) has no phrase in the word table the
-  design round settled. Written: "the tracks changed" and "The tracks
-  changed."
-- **RV-5.** The plan gave `scripts/release.py` and the bounds fixture to
-  one lane while another needs them, and `tests/test_manifest.py` to
-  none. Written: one writer at a time, in sequence (10.3).
-- **RV-8.** A player that crashes while recording puts the recording's
-  path into the journal entry's open-file list. No call covers it.
-  Written: a stated residual (section 7).
-- **RV-9.** J984 says the "not growing" bounds scale with the input rate
-  and gives no formula; J983 says "a short bound" and gives no value.
-  Written: twice the 262,144-byte step over the rate, the fixed numbers
-  as floors, the last rate read when none is reported; and 0.5 s
-  (section 4).
-- **RV-10.** A folder renamed under a recording fires none of the calls'
-  signs. Written: the keeper also checks at each tick that its path still
-  names its file, and ends as `file_gone` when it does not.
-- **RV-11.** On a zap the stop is sent before the load, so the keeper can
-  read an unchanged entry id and write `stopped` before the load exists,
-  and the load can only write `channel_changed` once it holds the lock,
-  inside its 0.5 s. Two readers that can disagree, and no call says whose
-  word stands. Written: the table's row says `channel_changed`, with the
-  mark; nothing here decides it.
-- **RV-12.** A keeper stopped by a signal holds the lock, so nobody can
-  settle its record (J966 states the hold). What the user sees meanwhile
-  is not settled. Written: the last numbers stay.
+- **ST-1. An intent against an event the keeper reads itself.** J996 has
+  the keeper read the intent only where its own evidence is silent. A
+  same-channel reload and a restart both cause an event the keeper reads
+  first (a load; a quit), whose own words are `channel_changed` and
+  `player_stopped`, so J996's `reloaded` and `restarted` would be
+  written only when the event came too late. Written: a load takes the
+  word of a load's intent and a quit the word of a ladder's intent;
+  every other event keeps its own word (2.8).
+- **ST-2. A quit.** J997's list of `end-file` readings has no row for
+  `quit`, and "any other reason: `ended`" would give a window close the
+  card that J996 takes away from a stop of the player. J997 also says
+  only the load and the stream's end were measured, where S2 (c)
+  measured the quit, once. Written: `quit` keeps J983's reading,
+  `player_stopped`, which raises no card; another client's `quit` reads
+  the same (2.8, 3.1).
+- **ST-3. The stale path writes no intent, and is asked once.** J996
+  lists every record stop as a writer of `stopped`; on J1002's stale
+  path that word would name a recording nobody asked to stop. And J1002
+  does not say how often the shell asks when the keeper's pid does not
+  check. Written: the stale path writes no intent, and the shell asks
+  once for a record token and then waits (2.4).
+- **ST-4. Ladders that are neither the user's stop nor a restart.** J996
+  names two words for the ladder. The orphan check's ladder (a disabled
+  or removed plugin) is neither: written with no intent, so the keeper
+  names the ending from what it reads. The service's own stop on the
+  health path (its one relaunch spent, or another source's channel) is
+  the same `player stop` the user's stop runs, so it says
+  `player_stopped` and raises no card, although nobody asked for it and
+  the recording ended on a hung disk (2.5, 2.9, 3.2, 3.3).
+- **ST-5. "Before its first write to the player".** J996 says the intent
+  and the stop come before `apply_channel`'s first write; J999 puts the
+  stop after the TLS assertion, which itself writes properties. Written:
+  J999's place, the intent directly before the stop (2.5).
+- **ST-6. Phrases no call words.** The reason words J996, J997 and J1002
+  added, `tracks_changed`, `file_gone`'s "moved or removed", the two
+  added lines of the card's body and one refusal sentence have the
+  phrases of section 6, which are this document's.
+- **ST-7. The channel's id in the record file.** J978 withholds the id
+  in replies; no call says how the record FILE holds it, and J996
+  compares it with the id a load carries. Written: through the id
+  reading, as the other two status files; a withheld id never compares
+  equal, so such a reload reads `channel_changed` (2.4).
+- **ST-8. The unit.** J998 says the plugin's existing size-word unit.
+  The tree's size words count in powers of 1,024, two saying so (`KiB`,
+  `MiB`) and one saying `MB`. Written: powers of 1,024, said `MiB` and
+  `GiB`, and the setting named `recordMaxGiB` where the calls wrote
+  `recordMaxGB` (section 4).
