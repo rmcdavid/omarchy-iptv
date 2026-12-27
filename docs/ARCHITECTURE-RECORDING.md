@@ -16,7 +16,8 @@ with this document.** It is the specification the build works from.
   measurements, one against the tree) and the lead's calls J996 to J999
   and J1002 to J1006, then a pass that tried to break the settled
   protocol by walking its interleavings, and the lead's calls J1007 to
-  J1017, which this text applies. Every call is the lead's
+  J1017, then a second walk of the interleavings and the lead's calls
+  J1018 to J1024, which this text applies. Every call is the lead's
   under the owner's standing authority of 2026-11-09, recorded in
   docs/STATUS.md's decisions log, and the owner can overturn any of them.
 - **What waits for the owner.** Two questions, O7 and O8 (section 9), whose
@@ -55,13 +56,13 @@ of four marks.
   it that the spike did not see is UNVERIFIED until the rig's row for it
   passes.
 
-"open: S2-n" marks a place where the second settle could not apply a
-call as written, because it would contradict a measurement, another
-call or the tree, or because the call leaves a case unsaid, and wrote
+"open: S3-n" marks a place where the third settle could not apply a
+call as written, because it would contradict another call, and wrote
 the most conservative reading; section 12 lists them. The first
 writing's own open points (RV-1 to RV-13) are settled by J996 to J1005,
-and the first settle's (ST-1 to ST-8) by J1007 to J1016; neither
-carries a mark any more.
+the first settle's (ST-1 to ST-8) by J1007 to J1016, and the second
+settle's (S2-1 to S2-6) by J1018 to J1023; none carries a mark any
+more.
 
 ## 1. What the user gets
 
@@ -291,14 +292,16 @@ Three files in the runtime folder, beside the socket `S`:
   `file` (the name), `folder` (as shown, with `~`), `startedAt`,
   `tickAt` (wall time), `tickMono` (a CLOCK_MONOTONIC stamp, renewed at
   each tick, J1002), `keeper` (its `pid` and `startTime`, J1012),
-  `seconds`, `bytes`, `waiting`, `noData`, `gap`, `unanswered` (J1004),
-  `reason`, `detail` (J1013), `channel` (`name`, `hash`; J1015).
+  `seconds`, `bytes`, `unsettled` (J1020), `waiting`, `noData`, `gap`,
+  `unanswered` (J1004), `reason` (from `ending` on, J1019), `detail`
+  (J1013), `channel` (`name`, `hash`; J1015).
 - `S.rec.intent`, the **intent file** (J996, J1007): mode 0600, holding
   two things only: the start token of the recording it speaks of and ONE
   reason word from the fixed table of section 6. It is written whole
   under a temporary name and put in place by a hard link, which fails
   when the name exists: its creation is exclusive, never a rename over
-  another intent.
+  another intent (J1021). The temporary name begins with the intent
+  file's own name.
 
 **The states (J1003, J1009).**
 
@@ -307,8 +310,8 @@ Three files in the runtime folder, beside the socket `S`:
 | `creating` | the start verb | before the file exists (J971) |
 | `starting` | the start verb | with the keeper's pid and start time, before the keeper is handed its line (J1012) |
 | `recording` | the keeper | at the first bytes (J1003) |
-| `ending` | the keeper | the moment it learns the dump is over, before it reads the final size (J1009) |
-| `ended` | the keeper; or a verb that settles a record no keeper holds | with `reason`, the final numbers, and `detail` for a start that failed |
+| `ending` | the keeper | the moment it learns the dump is over, before it reads the final size (J1009), WITH the word it has by then, the intent's or its own reading (J1019) |
+| `ended` | the keeper; or a verb that settles a record no keeper holds | with `reason`, the final numbers (and `unsettled` when the size could not be settled in time, J1020), and `detail` for a start that failed |
 
 A record is **live** while its state is `creating`, `starting` or
 `recording`. `ending` is not live: the dump is over and only the numbers
@@ -342,8 +345,9 @@ alone:
   writes an ending while the keeper lives.
 - The stop verb and the acknowledge verb write only once they hold the
   lock, which they take only when it is free: after the keeper has
-  finished (they print and remove its ended record), or after it died
-  (they settle what it left).
+  released it (they print its ended record and remove it by the rules
+  below), or after it died (the stop verb settles what it left, as a
+  start does).
 - **No load and no ladder touches the record lock** (J996, J1016): none
   takes it, tries it, waits for it or writes the record. J988's wait for
   the lock before a load, and the first writing's same wait before the
@@ -358,39 +362,49 @@ says why BEFORE it acts, by writing the intent file. An intent that
 carries the recording's token ends that recording, with the intent's
 word, whatever else the keeper saw.
 
-The writers, each only while a live record exists:
+The writers:
 
 | Writer | When | The word |
 |---|---|---|
-| `player record stop` | before its stop message | `stopped` |
-| `apply_channel` | at its stop's place (2.5, J999) | `channel_changed`; `reloaded` when the hash of the id it loads is the hash the record holds (J1015) |
-| the stop ladder | before its FIRST rung, whichever rung that is | the word its caller hands it (J1011): `player_stopped` when the caller says the user asked; `restarted` for a restart; `player_ended` for every other ladder and when the caller says nothing (2.5 lists the callers) |
+| `player record stop` | whenever a record exists that is not ended (`creating`, `starting`, `recording` or `ending`), before its stop message (J1018) | `stopped` |
+| `apply_channel` | while the record reads live, at its stop's place (2.5, J999) | `channel_changed`; `reloaded` when the hash of the id it loads is the hash the record holds (J1015) |
+| the stop ladder | while the record reads live, before its FIRST rung, whichever rung that is | the word its caller hands it (J1011, J1023): `player_stopped` when the caller says the user asked; `restarted` for a restart; `channel_changed` when `player start` replaces a running player to play another channel; `player_ended` for every other ladder and when the caller says nothing (2.5 lists the callers) |
 
-- **The first intent stands.** A writer creates the file exclusively.
-  When one with the same token is already there, the writer leaves it
-  alone and goes on: the recording already has its order. **No writer
-  ever removes an intent**, whatever becomes of its own stop message.
-- A file that is there with ANOTHER token is no intent (J996): it speaks
-  of a recording that is over. The start verb removes such a leftover
-  before it creates a record (below), so a writer meets one only when
-  something wrote it after that. Written meanwhile: the writer puts its
-  own intent in the leftover's place by a rename, since leaving it would
-  lose the order (open: S2-1; J1007 says a writer creates exclusively
-  and never removes, and does not name this file).
+- **The first intent stands, and nobody replaces one (J1007, J1021).** A
+  writer creates the file exclusively. When an intent file is already
+  there, the writer leaves it alone, WHATEVER its token, and goes on
+  with its act: there is no rename over an intent, and no writer ever
+  removes one, whatever becomes of its own stop message. The second
+  settle had a writer put its own intent over one that carried another
+  token; that reopened the race the exclusive creation closes (two
+  writers that meet the same leftover, the later winning) and is
+  withdrawn.
+- **A writer that cannot write its intent goes on with its act
+  (J1021)**: a load loads and a ladder runs its rungs when the runtime
+  folder is gone or full, or when a file with another token is in the
+  way. The keeper then names the ending from its own evidence (2.8).
+- **The keeper ignores a token that is not its own (J1021).** A file
+  with another token is no intent to it (J996).
 - **A writer's own stop message is only the fast path.** Having written
-  its intent, or found one, the verb sends the stop message and waits
-  for that command's own reply under the IPC client's ordinary deadline,
-  and for nothing else. The fast path is what lets a load proceed at
-  once. A reply that fails or never comes changes nothing on disk: the
-  intent stays, and the keeper acts on it.
+  its intent, or found one, or failed to write one, the verb sends the
+  stop message and waits for that command's own reply under the IPC
+  client's ordinary deadline, and for nothing else. The fast path is
+  what lets a load proceed at once. A reply that fails or never comes
+  changes nothing on disk: the intent stays, and the keeper acts on it.
 - **The keeper looks for an intent** before it sends the dump (and if it
   finds one it starts nothing); right after the dump has started; at
   every tick; at every ending it observes, before it writes any word;
   and on a signal that asks it to end. When it finds one while the dump
   still runs, it sends the stop message itself.
-- **Who removes an intent.** The keeper, after it has written the ended
-  record. The start verb, which removes any leftover before it writes a
-  new record's `creating`. Nobody else.
+- **Who removes an intent (J1021).** Whoever writes an ended record,
+  the keeper or a verb that settles a record without its keeper alike:
+  it removes the intent file, whatever its token, while it still holds
+  the lock. And the start verb, under the lock, removes any intent file
+  (and any temporary name of one, left by a writer that died before its
+  link) before it writes a new record's `creating`. Nobody else. So an
+  intent that lies beside a live record was written during that
+  recording; when it carries another token, a slow verb that had read
+  the recording before wrote it, and the keeper ignores it.
 
 What that gives, each UNVERIFIED until its row passes (section 10):
 
@@ -404,21 +418,45 @@ What that gives, each UNVERIFIED until its row passes (section 10):
   rename it: the first intent is `stopped`, and the keeper's look at the
   ending it observes finds it (K37).
 - The word is fixed at the keeper's look when it learns the dump is
-  over. An intent that lands after that look is too late: nobody obeys
-  it, and the keeper removes it with the rest once the record reads
-  `ended`. A writer that reads `ending` or `ended` writes none.
+  over, and written with the state `ending` (J1019). An intent that
+  lands after that look is too late: nobody obeys it, and the keeper
+  removes it once the record reads `ended`. A load or a ladder that
+  reads `ending` or `ended` writes none. The stop verb, which writes
+  for any record that is not ended (J1018), can leave one during
+  `ending`, and it is as late.
 
-An intent orders the KEEPER. A record that is settled without its keeper
-(the start verb's own failed start; the settle of a record whose keeper
-died or was ended, below) gets the word of that settle whatever intent
-is on disk, and the intent waits for the next start's sweep (open: S2-2;
-no call says which word stands there, and this is the reading that
-keeps the card).
+**Settling a record without its keeper (J1019, J1021, J1023).** An
+intent orders the KEEPER. When a verb settles a record whose keeper is
+gone (the stop verb or a start that finds the lock free; the start verb
+at its own failed start), the word goes by the record's state and by
+nothing that lies beside it on disk:
+
+| The record reads | The word | Why |
+|---|---|---|
+| `ending` | the word the record already carries, with its detail | the keeper had fixed it (J1019): a keeper lost during its settle does not turn the user's own stop into a lost recorder |
+| `recording` | `keeper_lost`, with the card | whatever intent lies on disk (J1019) |
+| `creating` or `starting` | `start_failed`, detail `no_keeper`, with the card | whatever intent lies on disk (J1019); a keeper that dies before it reports is a start that failed (J1023) |
+
+The settling verb reads the final size by the bounded rule of 2.8,
+applies J1003's rule to the file (5.4), writes the ended record and
+removes the intent (J1021). So a user's stop that raced a keeper's
+death reads `keeper_lost` or `start_failed`, with the card, unless the
+keeper had already written `ending` with the user's word. `starting`
+goes with `creating` here: J1019 names the two ends of a start, and
+this state lies between them. UNVERIFIED (U30, K47).
 
 Stated, not repaired: any process of this account can write an intent
 and so end the recording and pick its word, `stopped` and its missing
 card included. It can already stop the dump (section 7).
 
+Stated and accepted (J1021): a writer reads a record, writes its intent
+for THAT token, and then sends a stop message that stops whatever dump
+runs when it arrives. On a player slow enough to delay the message
+across a whole settle and a new start, it lands on the NEXT recording,
+whose keeper finds no intent of its own and reads another client's stop
+(`stopped_elsewhere`, with the card). A ladder's rungs delayed the same
+way end the player under the next recording, and its keeper reads what
+it sees (`player_quit` or `player_gone`).
 **`status` is a read, and so is the probe's reading of the record**
 (J966, as the check against the tree corrected it). `status` is documented as a read today ("A read: nothing
 is set and nothing is stopped here", READ
@@ -451,72 +489,125 @@ wall time, so a suspend does not make a healthy keeper look dead.
 Duration is CLOCK_BOOTTIME, so a suspend counts toward the time bound.
 
 **An ended record is acknowledged, and seeing it is the card's trigger
-(J1010).** An ended record stays in the record file until a verb that
-names its token removes it: `player record ack`, or `player record
-stop`, which acknowledges the record it waited for. The service acts on
-ANY reply that shows an ended record it has not acknowledged, a
-`status` reply (the ten-second tick), a reply of one of its own verbs,
-or a start's reply that carries a previous recording (2.7):
+(J1010, J1022).** An ended record stays in the record file until a verb
+that names its token removes it: `player record ack`; or `player record
+stop`, which acknowledges ONLY a record whose word is its own,
+`stopped` (J1022). A record with any other word it prints and leaves,
+for the shell to card. A human who runs `player record ack` has read
+the record, and the shell shows no card for it. The service acts on ANY
+reply that shows an ended record it has not acknowledged: a `status`
+reply, a reply of one of its own verbs, or a start's reply that carries
+a previous recording (2.7):
 
 1. it shows the card when the record's word calls for one (section 6),
    once for a token;
 2. it then runs `player record ack` with the token, which removes the
-   record. A reply of `player record stop` that already acknowledged it
-   needs no second verb.
+   record. A reply of `player record stop` that already acknowledged a
+   `stopped` record needs no second verb.
 
 Two shells that both see the record before either has acknowledged it
 each show the card. The acknowledgement is by token, so the record is
-removed once and the later verb answers that there is none.
+removed once and the later verb answers that there is none. `player
+record ack` takes the lock as a start does (2.7, step 2); over a lock
+still held at the end of that wait it answers `busy` and removes
+nothing, and the service's next reading runs it again.
 
-The tick alone does not reach every ending. At this tree the health
-tick runs only while the player is up or something is playing, and
-returns at once after a stop (2.9), which is exactly when a ladder's
-recording ends, its card owed. So while the last record the service saw
-is not acknowledged (live, `ending` or `ended`) the service goes on
-asking `status` at the tick's interval whatever the tick's own
-conditions say, and stops when it has acknowledged the record or
-`status` shows none (open: S2-4; J1010 names the tick as a trigger and
-the tree's tick does not run then). UNVERIFIED; a service-harness row
-and K40.
+**The service watches a recording itself (J1022).** The health tick
+does not reach every ending: at this tree it runs only while the player
+is up or something is playing, and returns at once after a stop (2.9),
+which is exactly when a ladder's recording ends, its card owed. So the
+service does not lean on it. While its last reading shows a record that
+is live or not yet acknowledged (`creating`, `starting`, `recording`,
+`ending` or `ended`), the service asks `status` on a timer of its own,
+whatever the health tick does, and stops the timer once it has
+acknowledged the record or a reading shows none. It also reads the
+record once at a shell's start and after each of its own record verbs,
+whose replies carry it. The timer's interval is the build's to pin;
+this document writes the health tick's 10 s. UNVERIFIED;
+service-harness rows and K40.
+
+**The stop verb picks its path by the lock alone (J1018).** Whoever
+runs it (the user's stop, the shell's settling stop, a human) and
+whatever the record's keeper is doing, `player record stop` does the
+same thing whenever a record exists that is not ended:
+
+1. it writes its intent, `stopped` (or leaves the one it finds, or goes
+   on when it cannot write one, J1021), and sends the stop message;
+2. it tries the record lock, without blocking:
+   - **the lock is held**, by a start in flight or by the keeper: it
+     waits up to `RECORD_STOP_WAIT_S` (3 s) for the holder to finish,
+     and prints the record as it then reads. A record still `creating`
+     or `starting` is so covered: the keeper finds the intent before it
+     sends the dump and starts nothing (J1007);
+   - **the lock is free**: nobody is alive. It takes the lock and
+     settles the record itself, by the table above. That is also what
+     it does when the holder dies during the wait and the lock comes
+     free over a record that is not ended.
+
+The second settle had the verb choose among three paths from what it
+read of the keeper (alive, not alive, a stale stamp), which left a
+record with no keeper yet, one still `creating`, with no path at all.
+That choice is withdrawn: the lock is the test. UNVERIFIED (U29).
+Whether a stop message sent while NO dump runs is harmless on mpv 0.42
+(over a `creating` record, a dead keeper's record, an `ending` one) is
+UNVERIFIED too: the manual says an empty file name stops a running dump
+(READ man:13012) and says nothing of the case with none running; a rig
+row (K46).
 
 **A keeper that died (J1010, J1012).** The lock is free and the record
 is not ended. It is seen at once, not after the stamp has gone stale:
 `status` says the recorded keeper is not alive, and the shell runs the
-stop verb in the record's own slot at that reply. The verb takes the
-free lock and settles the record as `keeper_lost`, under J1003's rule
-for its file (5.4), with the card. A start that meets such a record
-first does the same settle itself and carries the result in its reply
-(2.7). There is one word for a record whose keeper is gone, whoever
-settles it; the first settle's `lost` is that word now.
+stop verb in the record's own slot at that reply. The verb finds the
+lock free and settles the record by its state, with the card. A start
+that meets such a record first does the same settle itself and carries
+the result in its reply (2.7).
 
 **A keeper that stops answering (J1002, J1012).** A live keeper renews
 `tickMono` at each tick. When the stamp is stale past `RECORD_STALE_S`
 (30 s) while the recorded keeper is alive, the shell runs the stop
-verb. The verb's own non-blocking try for the lock is refused, so the
-lock is held, and it takes the stale path:
+verb, once for a record's token. The verb does what it always does: its
+intent, the stop message (the file is whole from then on) and the wait
+for the lock's holder. When the 3 s have passed, the lock is still
+held, the stamp is stale past `RECORD_STALE_S` and the record holds a
+keeper's pid, it goes on to the stale path:
 
-1. it writes no intent, since the word of this ending is `keeper_lost`
-   and that word needs none (J1016), and it sends the stop message: the
-   file is whole from then on;
-2. it ends the keeper the way the ladder ends a player: the pid the
+1. it ends the keeper the way the ladder ends a player: the pid the
    record holds, checked through a pidfd against the start time the
    record holds and against the keeper's command line, then SIGKILL,
    once;
-3. it waits at most `RECORD_KILL_WAIT_S` (2 s) for the lock. With the
-   lock it settles the record as `keeper_lost`, with the card. Without
-   it, it answers `busy` and leaves the record as it is (J1012).
+2. it waits at most `RECORD_KILL_WAIT_S` (2 s) for the lock. With the
+   lock it settles the record by its state (`keeper_lost` for one that
+   was recording), with the card. Without it, it answers `busy` and
+   leaves the record as it is (J1012).
+
+Where the kill sits is not a call's (open: S3-1). J1018 has the verb
+pick its path by the lock alone and names two paths; J1002 and J1012
+give a held lock a third thing to do, and that needs the stamp.
+Written: the lock alone chooses between waiting and settling, and the
+kill is the last step of the waiting path, taken only on a stale stamp
+and never on a keeper that merely settles slowly.
+
+One consequence is not decided here either (open: S3-2). J1016 said the
+stale path's word is `keeper_lost` and needs no intent; J1018 has the
+verb write its intent whenever the record is not ended, so the stale
+path now leaves `stopped` on disk. A keeper that was only slow and
+comes back before the kill (a SIGCONT, a disk that answers again) obeys
+it and ends as `stopped`, with no card, although the shell ran the verb
+and the user asked for nothing (J972). Written: the verb writes its
+intent always, as J1018 says, and this corner is stated. When the
+keeper does not come back the word is the settle's, with the card,
+whatever intent lies on disk (J1019).
 
 A pid that does not check is left alone: the verb answers `busy`, and
 the record is settled once the lock is free. The shell asks once for a
 record's token and then waits for `status` to show the keeper gone, so
-the stale path does not repeat at every tick. A record with no `keeper`
-whose stamp goes stale while the lock is held is a start verb that
-hangs: no pid is recorded for it, nothing ends it, and starts answer
-`already_recording` until it goes. Stated. All of this is UNVERIFIED:
-the spike stopped a holder and saw the picture go on (S2 (f)), nothing
-more; the rig's K5 and K43 and a service-harness row hold it. A keeper
-that is continued before the kill reads its owed lines and settles by
-its own rules.
+the stale path does not repeat at every reading. A record with no
+`keeper` whose stamp goes stale while the lock is held is a start verb
+that hangs: no pid is recorded for it, nothing ends it, and starts
+answer `already_recording` until it goes. Stated. All of this is
+UNVERIFIED: the spike stopped a holder and saw the picture go on (S2
+(f)), nothing more; the rig's K5 and K43 and a service-harness row hold
+it.
 
 **Stated.** A keeper that cannot write its record (the runtime folder is
 gone) stops the dump and exits (J970).
@@ -527,9 +618,9 @@ In a new helper part, `bin/helper/13-record.py`.
 | Verb | Who runs it | What it does |
 |---|---|---|
 | `player record start --socket S --max-seconds N --max-bytes N --min-free-bytes N` | the service's record slot; a human | the checks, the folder, the name, the file, the record, the keeper (2.7) |
-| `player record stop --socket S` | the record slot; a human | reads the record and takes ONE of three paths, chosen from what it reads and never from who ran it. A live record whose keeper is alive and whose stamp is fresh: writes the intent `stopped` (or finds an intent already there), sends the stop message, waits up to `RECORD_STOP_WAIT_S` (3 s) for the keeper to finish, then prints the final numbers and acknowledges the record; on expiry it prints what the record shows and removes nothing. A record whose keeper is not alive: settles it as `keeper_lost` (2.4). A keeper that is alive with a stale stamp: the stale path (2.4). A record that is `ending`: waits the same 3 s and acknowledges. An ended record: acknowledges it |
+| `player record stop --socket S` | the record slot; a human | one path, whoever runs it (J1018, 2.4). No record: it answers that there is none. An ended record: it prints it, and acknowledges it only when its word is `stopped` (J1022). A record that is not ended (`creating`, `starting`, `recording`, `ending`): it writes the intent `stopped` (or leaves the intent it finds), sends the stop message, and then goes by the lock alone. Held: it waits up to `RECORD_STOP_WAIT_S` (3 s) for the holder to finish and prints the record as it then reads, with the final numbers when the keeper finished; it acknowledges that record only when its word is `stopped`, and on expiry it removes nothing. Free: nobody is alive, and it settles the record itself, by its state (2.4). Only after the wait, over a lock still held and a stale stamp: the stale path (2.4; open: S3-1) |
 | `player record toggle ...` (the start's arguments) | the record slot: the record key and the IPC verb | the HELPER chooses between start and stop, from the record as it is then (J1009): a live record means stop; `ending` means wait for the settle inside the start's bound and then start; none, or `ended`, means start. The shell's own picture of the recording, which can be a tick old, never makes the choice |
-| `player record ack --socket S --token T` | the record slot | removes an ended record whose token is T, and prints it; answers that there is none otherwise |
+| `player record ack --socket S --token T` | the record slot; a human | removes an ended record whose token is T, and prints it; answers that there is none otherwise, and `busy` over a lock still held at the end of its wait (2.4) |
 | `player record keep ...` | the start verb only | the keeper; internal, as `player relay` is |
 | `recordings list` | a human | the plugin's own files in the folder, newest first |
 | `recordings dir` | a human | the folder, or which rule it fails, without echoing a typed path |
@@ -544,9 +635,10 @@ cache (J962).
 Existing verbs change in five places. The first three share ONE
 function, "say why, then stop": when a live record exists (read from
 the record file, never from the lock, J1016) it puts its intent in
-place or finds one there, sends the stop message and waits for that
-reply; when none exists it sends nothing. It never removes an intent
-and never waits for the keeper (J1007).
+place, or finds an intent file there and leaves it, or cannot write one
+and goes on (J1021); then it sends the stop message and waits for that
+reply. When no live record exists it sends nothing. It never removes or
+replaces an intent and never waits for the keeper (J1007).
 
 - **`apply_channel`** (READ bin/helper/08-player-verbs.py:1261) calls it
   once for every load it makes: a zap, `player start`'s first load (with
@@ -595,14 +687,14 @@ and never waits for the keeper (J1007).
   - `player restart`, whose default first rung is `term`
     (bin/helper/08-player-verbs.py:2252, bin/helper/11-cli.py:575):
     `restarted`, with the card.
-  - `player start`, where it stops a player it replaces (another
-    build's, bin/helper/08-player-verbs.py:2035; one that no longer
-    answers, bin/helper/08-player-verbs.py:2039): `restarted` when the channel it
-    was asked to play is the one being recorded (equal hashes, J1015),
-    since that replacement is a restart of what was playing, the
-    restart on adoption's own case; `player_ended` when it is asked for
-    another channel, a replacement that is not a restart (open: S2-3;
-    J1011 names both and not how `player start` tells them apart). Where
+  - `player start` over a running player, where it stops a player it
+    replaces (another build's, bin/helper/08-player-verbs.py:2035; one
+    that no longer answers, bin/helper/08-player-verbs.py:2039):
+    `restarted` when the hash of the channel it was asked to play is
+    the record's (J1015), since that replacement is a restart of what
+    was playing, the restart on adoption's own case; `channel_changed`
+    otherwise, since another channel was asked for (J1023). Both carry
+    the card. Where
     it stops a player it has just spawned
     (bin/helper/08-player-verbs.py:2072,
     bin/helper/08-player-verbs.py:2105,
@@ -614,9 +706,8 @@ and never waits for the keeper (J1007).
     function at all. Its own comment says why no `quit` goes there: the
     socket is shared and the message would hit the player being kept
     (READ bin/helper/08-player-verbs.py:2023-2024). A stop message is
-    the same, and it would end the kept player's recording (open: S2-5;
-    J996 has every ladder say why and stop, and the first settle listed
-    this site among the replacements).
+    the same, and it would end the kept player's recording. So this
+    site says nothing and stops no recording (J1023).
   - the orphan check (bin/helper/08-player-verbs.py:2626,
     bin/helper/08-player-verbs.py:2649) says nothing: `player_ended`,
     with the card.
@@ -642,6 +733,7 @@ and never waits for the keeper (J1007).
   `player start`, `player stop`, `player restart`): the record as it
   reads when the verb answers, which is how the service sees an ending
   one of its own verbs caused (J1010).
+
 ### 2.6 What crosses argv, the environment, the pipes and the socket
 
 | Channel | Carries | Never carries |
@@ -663,22 +755,29 @@ no login, no header and no title.
 ### 2.7 The start, step by step
 
 1. Core limit (0, 0).
-2. The record as it is, and the lock (J966, J1009, J1010).
-   - The record reads `ending`: a keeper is settling. Wait for it to
-     read `ended`, or to be gone, for at most the start's settle wait,
-     which is the stop wait, 3 s (longer than a keeper takes to settle;
-     the build pins its value in the bounds fixture).
-   - Take the record lock, non-blocking. Refused: wait and try once
-     more, inside the verb's own bound (J966's one retry). Still
-     refused: `already_recording`.
+2. The lock, and the record as it is (J966, J1009, J1010, J1019,
+   J1020).
+   - Take the record lock, non-blocking.
+   - Refused, and the record reads `creating`, `starting` or
+     `recording`: `already_recording`. That is the only case that
+     answers it (J1020).
+   - Refused over anything else (a record that reads `ending` or
+     `ended`, or none: a keeper at its last writes, a stop or an
+     acknowledge verb at its settle): wait and try again, for at most
+     the start's wait, which is the stop wait, 3 s (the build pins its
+     value in the bounds fixture), inside the verb's own bound. J966's
+     one retry and J1009's wait for a settling keeper are this one
+     wait. Still held when it ends: `busy`.
    - With the lock, look at the record that is there. One that is
      `ended` and not acknowledged is carried in this verb's reply as
      the previous recording. One that is NOT ended while the lock was
      free had a keeper that died, or a start verb that died: it is
-     settled first as `keeper_lost`, under J1003's rule for its file
-     (the empty file of a start that never reached `recording` is
-     removed; any other is kept), written `ended`, and carried in the
-     reply the same way (J1010). The shell shows the card from that
+     settled first, by its state (2.4: `ending` keeps its word,
+     `recording` is `keeper_lost`, `creating` or `starting` is
+     `start_failed`), under J1003's rule for its file (the empty file
+     of a start that never reached `recording` is removed; any other is
+     kept), written `ended`, and carried in the reply the same way
+     (J1010, J1019). The shell shows the card from that
      reply. Only then may the record be replaced (step 6); a start that
      is refused below leaves the settled record for the service to
      acknowledge.
@@ -691,8 +790,9 @@ no login, no header and no title.
    precondition; nothing is refused by scheme or by codec (J991).
 5. The folder and the free space (section 5): `no_folder`,
    `folder_unusable`, `disk_low`.
-6. The name (section 5). Any intent file that is there is a leftover of
-   a recording that is over, and is removed (J1007). The record is
+6. The name (section 5). Any intent file that is there, and any
+   temporary name of one, is a leftover of a recording that is over,
+   and is removed, under the lock (J1007, J1021). The record is
    written, state `creating`, with the entry id of step 4 (J1008) and
    the channel's hash (J1015), naming the file, BEFORE the file is
    created (J971), so a crash between the two leaves a record that
@@ -712,7 +812,10 @@ no login, no header and no title.
 9. The start verb waits up to 8 s on the report pipe and answers
    `recording`, the keeper's word for a start that ended (below), or
    `starting` when the 8 s pass first; the shell then learns the rest
-   from `status`.
+   from `status`. A report pipe that CLOSES with no word is a keeper
+   that died before it reported: this verb, which still holds the lock
+   through the open file it shares with the keeper, settles the start
+   as `start_failed`, detail `no_keeper` (J1023).
 
 Steps 3 to 5 refuse BEFORE a record exists: their codes are refusals of
 the verb, nothing is written and no file is made. From step 6 on a
@@ -723,7 +826,10 @@ The keeper, in order:
 
 1. reads its hand-over line and checks its three descriptors (the file
    is regular, this account's, 0600, empty, link count 1; the name still
-   means the device and inode it was handed);
+   means the device and inode it was handed). A pipe that is closed
+   with no line means the start verb died or gave up: the keeper sends
+   nothing to the player, settles the record as `start_failed`, detail
+   `no_keeper`, when the record is not ended yet, and exits (J1023);
 2. opens its own connection and asks the build gate. No answer:
    `start_failed`, detail `no_player`. Another build's player:
    `start_failed`, detail `outdated`;
@@ -732,16 +838,16 @@ The keeper, in order:
 4. enables `end-file` and `start-file`; reads `time-pos`, the seekable
    range and `playlist/0/id`. **The id is not the one it was handed
    (J1008):** a load overtook the start; it sends no dump and ends as
-   `channel_changed`. No seekable range: `start_failed`, detail
-   `no_range`;
+   `channel_changed`, without another look for an intent (below). No
+   seekable range: `start_failed`, detail `no_range`;
 5. sends the dump with `<start>` = `max(range start, time-pos - 5)`
    (J986). `error running command` at once: `start_failed`, detail
    `dump_refused`;
 6. once the dump has started, which is its first exchange after the
    send, reads `playlist/0/id` AGAIN and looks for an intent again. A
    changed id, or a load's event since step 4: it stops the dump and
-   ends as `channel_changed` (J1008). An intent: it stops the dump and
-   ends with the intent's word (J1007);
+   ends as `channel_changed` (J1008); the id is tested first. Else an
+   intent: it stops the dump and ends with the intent's word (J1007);
 7. shows `Recording`, and ticks.
 
 At the first growth of the file it writes the state `recording` and
@@ -762,28 +868,37 @@ detail outside the table reads as the last row's sentence.
 | `no_range` | no seekable range at the keeper's read | the keeper | There was nothing to record from yet. |
 | `no_file` | the file could not be created | the start verb | The file could not be created. |
 | `dump_refused` | the dump was refused at once (`error running command`) | the keeper | The player refused to write the file. |
-| `no_keeper` | the keeper did not report | the start verb | The recorder did not start. |
+| `no_keeper` | the keeper did not report: no pid line inside the window, a report pipe that closed with no word, a keeper that found its own pipe closed, or a record still `creating` or `starting` whose keeper is gone (J1019, J1023) | the start verb; or whoever holds the lock when the record is settled without its keeper (2.4) | The recorder did not start. |
+| `no_bytes` | the dump started and no first bytes came inside the first-bytes bound (section 4; J1023) | the keeper | This channel cannot be recorded. |
 
 No file is left behind: the file of a failed start is the empty file of
 a start that never recorded, and whoever settles the start removes it
-under J1003's rule (below). When an intent of the recording is on disk
+under J1003's rule (below). J1003 stands over this: a file that holds a
+byte is kept and named, which here can only be the file of a keeper
+that died between the dump's first write and its own `recording`
+write. When an intent of the recording is on disk
 at the keeper's look, the intent's word stands instead, as at every
 ending the keeper observes (J1007, 2.4): a player the user stopped
 during the start reads `player_stopped`, not `start_failed`. The
 details and their sentences are this document's wording of J1013's
-table. UNVERIFIED (U26, K44).
+table and of J1023's seventh row. UNVERIFIED (U26, K44).
 
-**A start that never records** (J1003). When no first bytes arrive
-inside the first-bytes bound (section 4) the keeper stops the dump and
-ends as `cannot_record` (open: S2-6; J1013 has one word for a start
-that fails and its table has no row for this ending, which J984 and
-J998 gave this word). When the keeper cannot be started at all, the
-start verb, which still holds the lock, ends the start itself. Whoever
+**A start that never records** (J1003, J1023). When no first bytes
+arrive inside the first-bytes bound (section 4) the keeper stops the
+dump and ends as `start_failed`, detail `no_bytes`, with the sentence
+the owner was told for this ending. The second settle kept a word of
+its own for it, `cannot_record`, which J984 and J998 had given it;
+J1023 folds it into the one word. `cannot_record` stays what it was
+before: the start verb's REFUSAL when no seekable range holds the
+position (step 4), before any record exists. When the keeper cannot be
+started at all, the start verb, which still holds the lock, ends the
+start itself. Whoever
 settles a start that never reached `recording` removes the file the
 start verb created, and only if it is still empty, the name still means
 the same device and inode, and the player holds no descriptor on it any
 more or is gone (J1014, 2.8). That is the plugin's one removal. A file
 that holds a byte is never removed, whatever the start came to.
+
 **Where a recording starts and ends (J986).** Always five seconds back,
 whether the picture is at live or behind it; there is no "from live"
 branch and no refusal by position.
@@ -834,13 +949,19 @@ been recorded under the old channel's name.
 
 The zap's own `apply_channel` reads the record as live from `creating`
 on, so it also writes the intent `channel_changed`, which the keeper's
-looks find (2.4): the id and the intent give the same word. The stash's
+looks find (2.4): for a zap the id and the intent give the same word.
+For a RELOAD of the channel being recorded they do not: its intent is
+`reloaded`, and when it lands after the keeper's look the id test ends
+the start as `channel_changed` with no second look. Accepted (J1023):
+a reload during a start reads `channel_changed`, and both words carry
+the card. The stash's
 channel id stays the identity check. Both stash writes around a load
 are best effort (READ bin/helper/08-player-verbs.py:1350-1351 and
 bin/helper/08-player-verbs.py:1397-1398), so a stash write that fails
 leaves starts refused (`changed`) on that file until the next load:
 stated, with one unit row. UNVERIFIED (U21, K38): the spike read the
 ids and never ran a keeper.
+
 ### 2.8 How the keeper learns an ending (J983, J996, J997, J1007, J1009, J1011, J1014)
 
 The dump's reply is not enough. OBSERVED, S2 (c) (SP1, once per ending,
@@ -1192,8 +1313,6 @@ marked UNVERIFIED describes a behaviour the spike did not see; section
 | Suspend and resume | The time bound counts the sleep. The stale rule does not fire, because it reads CLOCK_MONOTONIC (J965). No sleep inhibitor is taken (J975); mpv already holds one while a window shows the picture (READ man:4789-4794, `--stop-screensaver` defaults to yes) | INFERRED; a desk item |
 | A seek back inside the cache, and forward again | The dump goes on; the file is continuous | OBSERVED, S5, once |
 | A start whose target cannot be opened | `error running command` at once; no file is made by mpv; the start ends as `start_failed`, detail `dump_refused` (3.2) | OBSERVED, S2 (c), (e), for mpv's answer |
->>>>
-
 | A stop and a bound in the same tick | The keeper looks for an intent first, at every tick and at every ending (2.8). An intent that is there at that look names the ending; one that lands after the look is too late, and the bound's word stands. ONE record either way, and the card goes by its word, once | by construction (2.4, 2.8) |
 | Two verbs say why at once (a record stop during a zap) | The FIRST intent stands: the file is created exclusively, the second writer finds it and leaves it alone, and both go on to send their stop (J1007). So a record stop a moment before a zap reads `stopped`, and a zap a moment before a record stop reads `channel_changed` | by construction (2.4); UNVERIFIED (K37) |
 | An ending after the keeper has learned of one | From `ending` on there is no live record: no intent, no stop message, no second ending. An intent that lands between the keeper's look and its `ending` write is removed unread (2.8) | by construction (2.8) |
