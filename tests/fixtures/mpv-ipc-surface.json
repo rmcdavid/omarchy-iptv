@@ -102,18 +102,8 @@
     "start-file"
   ],
   "notYetSent": {
-    "commands": [
-      "disable_event",
-      "dump-cache",
-      "enable_event"
-    ],
-    "properties": [
-      "playlist/0/id"
-    ],
-    "events": [
-      "all",
-      "end-file",
-      "start-file"
-    ]
+    "commands": [],
+    "properties": [],
+    "events": []
   }
 }

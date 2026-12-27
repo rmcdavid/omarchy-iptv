@@ -23,9 +23,11 @@ No test here waits by sleeping: a reader waits on its socket, a verb is a
 child process that is waited for, and a file is waited for with a bound.
 """
 
+import argparse
 import json
 import os
 import pathlib
+import select
 import shutil
 import signal
 import socket
@@ -493,6 +495,10 @@ os.execv(sys.executable, [sys.executable, "-I", "-B", %r] + sys.argv[1:])
 """
 
 
+def stat_mode(path):
+    return os.stat(path).st_mode & 0o7777
+
+
 class SurfaceTableTest(unittest.TestCase):
     """The table is what the helper sends (10.4, J977), held by a call: the
     shipping verbs, each a process of its own, against the stub player."""
@@ -606,6 +612,12 @@ class SurfaceTableTest(unittest.TestCase):
         self.assertFalse(self.verb("player", "seek", "--socket", self.sock, "--by", "2")["clamped"])
         self.verb("player", "tracks", "--socket", self.sock, "--audio", "1")
         self.verb("player", "probe", "--socket", self.sock)
+        # 4b. A recording (2.7): the shipping start verb, called here so
+        #     that the one thing it cannot have under a temporary filesystem,
+        #     a folder the folder rules accept, is canned; everything else is
+        #     real -- the gate, the spawn, the keeper as a process of its own
+        #     (`player record keep`), the stop verb.
+        self.record_a_little()
         # 5. Another client changes two options at runtime, and the next
         #    probe puts them back: `change-list`, and `path` for the lists.
         #    Every name this client sends is one the helper had sent before
@@ -638,6 +650,52 @@ class SurfaceTableTest(unittest.TestCase):
         # The carry reached the new player: the three names are the helper's.
         self.assertLessEqual({("property", "volume"), ("property", "mute"), ("property", "fullscreen")},
                              {(row["kind"], row["name"]) for row in self.names(self.new_names)})
+
+    def record_a_little(self):
+        base = os.path.join(self.dir, "Videos")
+        os.mkdir(base, 0o700)
+        folder = os.path.join(base, helper.RECORD_SUBDIR)
+
+        class Env(helper.RecordEnv):
+            def folder_facts(self, setting):
+                return {"base": base, "path": folder, "shown": "~/Videos/" + helper.RECORD_SUBDIR,
+                        "device": os.stat(base).st_dev, "baseExists": True, "exists": os.path.isdir(folder)}
+        args = argparse.Namespace(socket=self.sock, ipc_timeout=2.0, max_seconds=None, max_bytes=None,
+                                  min_free_bytes=0, id="t:rec.two", name=None, record_dir=None, reason=None)
+        saved = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        os.environ.update({"OMARCHY_IPTV_ARGS": "[]", "OMARCHY_IPTV_URL": "http://qqqqqq:zzzzzz@cdn.test/a",
+                           "SSLKEYLOGFILE": os.path.join(self.dir, "keys")})
+        # The channel the player's own record names: read by another
+        # client, with two names the helper's `status` had already sent.
+        args.id = self.raw(("get_property", helper.USER_DATA_STASH))[0]["data"]["id"]
+        reply = helper.record_start(args, Env())
+        self.assertEqual(reply["state"], "recording", reply)
+        record = helper.record_read(self.sock)
+        pid = record["keeper"]["pid"]
+        gone = os.pidfd_open(pid)
+        self.addCleanup(os.close, gone)
+        # The keeper: its command line, its environment, its core limit and
+        # its five descriptors (2.2), read from the kernel.
+        self.assertEqual(helper.proc_cmdline(pid)[1:],
+                         ["-I", os.path.realpath(str(HELPER)), "player", "record", "keep", "--socket", self.sock,
+                          "--max-seconds", str(helper.RECORD_MAX_SECONDS_DEFAULT), "--max-bytes",
+                          str(helper.RECORD_MAX_BYTES_DEFAULT), "--min-free-bytes", "0"])
+        # The keeper is not dumpable (the stub's shield), so the kernel
+        # shows this account neither its environment nor its descriptors:
+        # tests/test_record_protocol.py's SpawnTest holds those, by a
+        # stand-in the shipping spawn execs.
+        with self.assertRaises(PermissionError):
+            open("/proc/%d/environ" % pid, "rb").close()
+        path = os.path.join(os.path.realpath(folder), record["file"])
+        self.assertEqual((record["keeper"]["startTime"], stat_mode(path)), (helper.proc_start_time(pid), 0o600))
+        self.assertIsNone(helper.record_lock_grab(self.sock))     # the keeper holds the lock
+        stopped = helper.record_stop(args, Env())
+        self.assertEqual((stopped["state"], stopped["record"]["reason"], stopped["acked"]), ("ended", "stopped", True))
+        self.assertTrue(stopped["record"]["bytes"] > 0)
+        self.assertEqual(os.stat(path).st_size, stopped["record"]["bytes"])
+        self.assertTrue(select.select([gone], [], [], 15)[0], "the keeper did not exit")
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "keys")))
 
     def test_the_table_is_well_formed_and_names_what_the_record_verbs_will_send(self):
         with open(SURFACE, encoding="ascii") as handle:
