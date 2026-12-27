@@ -2186,4 +2186,7 @@ two shells that both read an ended record can each show it once
 sentences, the phrase of `player_ended`, and the refusal sentences of
 `already_recording` and `busy` are this document's (J1013, J1016);
 `RECORD_KILL_WAIT_S` and `RECORD_SIZE_WAIT_S` are names this document
-gives the calls' two seconds.
+gives the calls' two seconds; and the shell asks for the stale path
+once for a record's token and then waits for `status` to show the
+keeper gone, the first settle's reading, which J1012's `busy` answer
+leaves in place (2.4).
