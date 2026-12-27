@@ -863,7 +863,8 @@ normally arrives well inside the 8 s.
 **A start that fails (J1013).** One word, `start_failed`, for every
 start that goes wrong after its record exists and that no intent and no
 load explains. The record's `detail` says which, from a fixed table; a
-detail outside the table reads as the last row's sentence.
+detail outside the table reads as `no_keeper`'s sentence, as it did
+when that row was the table's last.
 
 | `detail` | What happened | Who writes it | The sentence (section 6) |
 |---|---|---|---|
