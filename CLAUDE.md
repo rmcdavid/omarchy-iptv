@@ -2081,12 +2081,13 @@ requests and raise the batch.
      (FFmpeg n9.1 on GnuTLS 3.8.14, the libraries mpv 0.42.0 links; no
      player was run): a credentialed https fetch with the variable set left
      five secrets in the file, 0600 under the player's umask of 077 and
-     0644 under 022 (an existing file keeps its mode and is appended to),
-     and with them a capture of that connection decrypts the request
-     (inferred from TLS 1.3, not decrypted). Only a session that sets the
-     variable was affected. The spawn now drops `SSLKEYLOGFILE` and
-     `GNUTLS_KEYLOGFILE`, which older GnuTLS reads, from the player's
-     environment and its relay's (`PLAYER_KEYLOG_ENV`,
+     0644 under 022 (the rig removed the file first, so what a file that
+     already exists gets was not measured), and with them a capture of
+     that connection decrypts the request (inferred from TLS 1.3, not
+     decrypted). Only a session that sets the variable was affected. The
+     spawn now drops `SSLKEYLOGFILE` and, unmeasured beside it (GnuTLS
+     3.8.14 holds only the first name), `GNUTLS_KEYLOGFILE`, from the
+     player's environment and its relay's (`PLAYER_KEYLOG_ENV`,
      `player_environment`); the helper's own fetches do not read the name
      under `python3 -I` (observed by the verifier). The test asks the
      kernel: the stub player's `/proc/<pid>/environ`, and the relay's names

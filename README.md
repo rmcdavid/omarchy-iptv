@@ -1003,7 +1003,8 @@ version kept on the bar waits there until there is room (Settings above).
 starts refusing a kind of address that a source of yours was saved with, the
 source stays in Sources as `Saved source` (numbered 2, 3 and on when there
 are several), marked `needs repair`, with its address unchanged in the
-plugin's file. It is never fetched or played; its address is shown nowhere
+plugin's file. It is never fetched or played, and its cached channels,
+guide and logos are cleared at the next start; its address is shown nowhere
 but its edit form, where it is drawn as stars until you press `Ctrl+R`, and
 the label it had is shown nowhere at all, so type one when you fix it. It
 counts toward the 50 sources Sources holds. Press `Enter` on the row to fix

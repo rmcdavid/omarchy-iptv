@@ -6107,6 +6107,15 @@ from a LOCAL playlist, the protocols that read only the environment's proxy
 -- mmsh and rtsp's HTTP tunnel -- no longer use a session proxy and connect
 directly.
 
+**[2026-12-26, D-SINK-185 (on dev, unreleased; the lead's call J947 under
+the owner's standing authority of 2026-11-09): the player's environment and
+the relay's also lose `SSLKEYLOGFILE` and `GNUTLS_KEYLOGFILE`
+(`PLAYER_KEYLOG_ENV`). With the first set in the session, FFmpeg's GnuTLS
+under the player wrote each connection's TLS secrets to the file it names
+(MEASURED with ffprobe on FFmpeg n9.1 and GnuTLS 3.8.14, no player run);
+the second is dropped beside it, unmeasured. Cost: a user who set the
+variable to debug TLS gets no key log from the plugin's player.]**
+
 ### 20.5 What each scheme gets, from a playlist that is not local
 
 - **http and https: relayed**, every hop and every nested open. Plain http

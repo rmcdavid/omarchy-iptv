@@ -1746,7 +1746,8 @@ def json_string(text: str) -> str:
 #       (read_local_source), whose isfile check a swap could outrun.
 #   Left as they are, with why:
 #     the player lock's O_CREAT|O_RDWR open (acquire_lock): O_RDWR on
-#       a FIFO does not block on Linux, and its fchmod is gated on S_ISREG;
+#       a FIFO does not block on Linux, and its fchmod is gated on S_ISREG
+#       (since D-PLY-112, 2026-12-26, it carries O_NOFOLLOW too);
 #     the host config shield's open of shell.json: already O_NONBLOCK, and
 #       refused by fstat unless a regular file the euid owns;
 #     the cache walk's directory opens: O_DIRECTORY fails at once on
