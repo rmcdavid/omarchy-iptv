@@ -142,6 +142,17 @@ def verb_deadline(verb: str | None) -> Any:
     return wrap
 
 
+def ipc_request_line(command: list[Any], request_id: int, is_async: bool = False) -> str:
+    """The one line a request is on the wire. The `async` field is written
+    only when it is asked for, so every request that does not ask is the
+    bytes it always was (recording, 2.1 and 10.2: the dump and its stop
+    message are asynchronous commands, and mpv ends an asynchronous command
+    with the connection that sent it)."""
+    if is_async:
+        return '{"command": %s, "request_id": %d, "async": true}\n' % (ipc_json(list(command)), request_id)
+    return '{"command": %s, "request_id": %d}\n' % (ipc_json(list(command)), request_id)
+
+
 class MpvIpc:
     """Minimal client for mpv's JSON IPC: one request at a time, replies
     correlated by request_id, unsolicited events KEPT.
@@ -168,6 +179,13 @@ class MpvIpc:
         # never reads it as a command; a caller that must know whether mpv
         # may hold a command (apply_channel's `loadSent`) asks this.
         self.sent = 0
+        # Recording (J961): ids of requests written by post(), whose replies
+        # nobody is waiting for at the write -- a `dump-cache` answers when
+        # the dump ENDS -- and the replies that have come for them. Both
+        # stay empty for every client that never posts, and request() and
+        # drain_events() then drop a reply to another id as they always did.
+        self.posted: set[int] = set()
+        self.answers: dict[int, dict[str, Any]] = {}
 
     def connect(self) -> None:
         # D-PLY-38 (2026-11-11): the import and the socket are this
@@ -271,11 +289,16 @@ class MpvIpc:
         line, _, self.buffer = self.buffer.partition(b"\n")
         return line
 
-    def request(self, command: list[Any], allow_close: bool = False) -> dict[str, Any]:
+    def request(self, command: list[Any], allow_close: bool = False, is_async: bool = False) -> dict[str, Any]:
         """Send `command` and return mpv's reply object for it.
 
         With allow_close, mpv closing the connection after the request was
         sent counts as `{"error": "success"}` (used by `quit`).
+
+        With is_async the request carries `"async": true` (recording, 2.1:
+        the stop message). mpv then runs the command off its own thread and
+        answers when the command is done; this still waits for that answer.
+        A command whose answer comes much later goes through post().
         """
         assert self.sock is not None
         # D-PLY-39: begun only when its whole bound fits the verb's deadline,
@@ -284,7 +307,7 @@ class MpvIpc:
         ipc_wait_bound(self.timeout)
         request_id = self.next_id
         self.next_id += 1
-        payload = '{"command": %s, "request_id": %d}\n' % (ipc_json(list(command)), request_id)
+        payload = ipc_request_line(command, request_id, is_async)
         deadline = time.monotonic() + self.timeout
         try:
             self.sock.settimeout(max(0.001, deadline - time.monotonic()))
@@ -312,6 +335,8 @@ class MpvIpc:
                 return message
             if "request_id" not in message:
                 self.events.append(message)
+            else:
+                self.keep_answer(message)
 
     def drain_events(self, deadline: float) -> list[dict[str, Any]] | None:
         """Event lines mpv sent unasked, waiting until `deadline` (an absolute
@@ -338,7 +363,54 @@ class MpvIpc:
             return []
         if isinstance(message, dict) and "request_id" not in message:
             return [message]
+        if isinstance(message, dict):
+            self.keep_answer(message)
         return []
+
+    def post(self, command: list[Any], is_async: bool = False) -> int:
+        """Write `command` and return its request id WITHOUT reading a
+        reply: for a command mpv answers when it is DONE, which for a
+        running `dump-cache` is the dump's end (measured on mpv 0.42: no
+        line at all while the dump runs, then one reply). The reply is kept
+        by whichever read meets it -- request() while it waits for another
+        id, or drain_events() -- and handed out once by take_answer().
+
+        Bounded and counted as request()'s own write is (D-PLY-39): it
+        begins only when its whole bound fits the verb's deadline, the send
+        is inside that bound, and `sent` rises only when mpv was handed the
+        whole line. A write that fails posts nothing."""
+        assert self.sock is not None
+        ipc_wait_bound(self.timeout)
+        request_id = self.next_id
+        self.next_id += 1
+        payload = ipc_request_line(command, request_id, is_async)
+        deadline = time.monotonic() + self.timeout
+        try:
+            self.sock.settimeout(max(0.001, deadline - time.monotonic()))
+            self.sock.sendall(payload.encode("utf-8"))
+        except (ConnectionResetError, BrokenPipeError):
+            raise HelperError("ipc_error", "mpv closed the connection")
+        except OSError as error:
+            raise HelperError("ipc_error", "could not write to mpv: %s" % (error.strerror or type(error).__name__))
+        self.sent += 1
+        self.posted.add(request_id)
+        return request_id
+
+    def keep_answer(self, message: dict[str, Any]) -> bool:
+        """Keep `message` when it answers a posted request; True when it
+        did. A reply to an id nobody posted is dropped, as it always was: a
+        late answer to a request this client gave up on names nothing."""
+        request_id = message.get("request_id")
+        if isinstance(request_id, bool) or not isinstance(request_id, int) or request_id not in self.posted:
+            return False
+        self.posted.discard(request_id)
+        self.answers[request_id] = message
+        return True
+
+    def take_answer(self, request_id: int) -> dict[str, Any] | None:
+        """The reply to the posted request `request_id`, once; None while
+        none has come (and for an id that was never posted)."""
+        return self.answers.pop(request_id, None)
 
     def command(self, *args: Any) -> Any:
         """Run a command; an mpv-side error becomes HelperError(ipc_error)."""
@@ -355,6 +427,77 @@ class MpvIpc:
         if reply.get("error") != "success":
             return False, None
         return True, reply.get("data")
+
+
+class MpvIpcBounded(MpvIpc):
+    """MpvIpc with a byte bound on a line: the recording keeper's client
+    (J992, section 4's row "One line from the player").
+
+    The keeper holds one connection for hours and receives every event the
+    player sends (measured: `end-file`, `start-file`, `file-loaded`,
+    `playback-restart`, `audio-reconfig` and `video-reconfig` at a load).
+    MpvIpc.read_line has a deadline and no byte bound (D-PLY-113, open, not
+    this build's): it appends until a newline comes. This reader takes a
+    line of at most `line_bytes` bytes, its newline not counted. A longer
+    line is DROPPED up to its newline and never buffered: once the buffer
+    holds more than `line_bytes` bytes with no newline it is emptied, and
+    what follows is read and thrown away until the newline, in pieces of at
+    most 65,536 bytes. So the buffer never holds more than the larger of
+    `line_bytes` + 1 and 65,536 bytes, whatever the player sends.
+
+    A dropped line is counted in `dropped` and is otherwise as if it had
+    never been sent: a reply that was dropped leaves its request to its
+    deadline, which the keeper marks as an unanswered read (J1004).
+    request(), post() and drain_events() are MpvIpc's own and read through
+    this reader."""
+
+    def __init__(self, path: str, timeout: float, line_bytes: int = RECORD_LINE_BYTES) -> None:
+        super().__init__(path, timeout)
+        self.line_bytes = max(1, int(line_bytes))
+        self.skipping = False
+        self.dropped = 0
+
+    def read_line(self, deadline: float) -> bytes | None:
+        """One JSON line of at most `line_bytes` bytes from mpv, or None
+        once mpv closed the connection. A longer line is dropped to its
+        newline and the next one is read."""
+        assert self.sock is not None
+        while True:
+            newline = self.buffer.find(b"\n")
+            if self.skipping:
+                if newline < 0:
+                    self.buffer = b""
+                else:
+                    self.buffer = self.buffer[newline + 1:]
+                    self.skipping = False
+                    self.dropped += 1
+                    continue
+            elif newline > self.line_bytes:
+                self.buffer = self.buffer[newline + 1:]
+                self.dropped += 1
+                continue
+            elif newline >= 0:
+                line, self.buffer = self.buffer[:newline], self.buffer[newline + 1:]
+                return line
+            elif len(self.buffer) > self.line_bytes:
+                self.buffer = b""
+                self.skipping = True
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise HelperError("ipc_error", "mpv did not answer within %.1f s" % self.timeout)
+            self.sock.settimeout(remaining)
+            want = 65536 if self.skipping else max(1, self.line_bytes + 1 - len(self.buffer))
+            try:
+                chunk = self.sock.recv(want)
+            except TimeoutError:
+                raise HelperError("ipc_error", "mpv did not answer within %.1f s" % self.timeout)
+            except (ConnectionResetError, BrokenPipeError):
+                return None
+            except OSError as error:
+                raise HelperError("ipc_error", "could not read from mpv: %s" % (error.strerror or type(error).__name__))
+            if not chunk:
+                return None
+            self.buffer += chunk
 
 
 # ---- M2-04 logos: the survey that contacts nothing -------------------------

@@ -117,7 +117,7 @@ HELPER_PARTS = (
     ("02-sources.py", 269399, 0x6c71f893),
     ("03-io-playlist.py", 116907, 0x5576a791),
     ("04-epg.py", 91705, 0x115a633e),
-    ("05-ipc-logos.py", 75992, 0x75b3d436),
+    ("05-ipc-logos.py", 83332, 0x03966ef4),
     ("06-failed.py", 55014, 0xefe8995d),
     ("07-player.py", 154400, 0xabb3d33f),
     ("08-player-verbs.py", 190311, 0x9515c63d),
