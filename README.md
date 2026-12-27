@@ -3,7 +3,7 @@
 Live TV that feels like it shipped with Omarchy: one keystroke opens a
 theme-native channel guide, type to find a channel, Enter plays it in mpv.
 
-Status: v0.22.1. Shipped so far: the MVP guide, Sources, the detached player
+Status: v0.23.0. Shipped so far: the MVP guide, Sources, the detached player
 that keeps playing across a shell restart, channel numbers with numeric
 tuning, picture in picture, pausing live TV and winding it back a few
 minutes, a guide that remembers which
@@ -70,7 +70,16 @@ not yet on a running 4.6.0 desktop. 0.22.1 keeps a saved source whose
 address a newer rule refuses in Sources, marked as needing repair, where
 0.22.0 deleted it at its next save -- seen in the test suite and in
 headless test sessions only -- and stops a playlist served from this
-computer from pointing an `srt` channel at its own port number.
+computer from pointing an `srt` channel at its own port number. 0.23.0
+withholds a login whose colon, at sign or slashes are written as an escape
+or a look-alike character wherever a name, a group, a guide text or a
+message is shown, reads a playlist line whole where a quote or a control
+character split a login in two, accepts only letters, marks and digits
+beyond ASCII in a host name, bounds the receive buffer a `udp` or `srt`
+channel may ask the player for and how much of one playlist line is read
+a second time, fixes a saved source that needs repair in place from the
+guide's opening form, and counts the logo dialog's hosts without stalling
+the guide -- seen in the test suite and in headless test sessions only.
 `CHANGELOG.md` has the release notes.
 
 This branch is the install artifact and nothing else: what `omarchy plugin

@@ -3,6 +3,512 @@
 All notable changes to Omarchy IPTV. Versions follow semver; the plugin
 version lives in `manifest.json`.
 
+## 0.23.0 (2026-12-26)
+
+**Tightens what the plugin shows, stores and accepts of text that can hold a
+provider's password, and finishes the repair of saved sources that 0.22.1
+began. A login whose colon, at sign or slashes are written as an escape
+(`%40`, `&#64;`) or as a look-alike character is now withheld wherever a
+channel name, a group, a guide title or a message is shown; a host name may
+hold only letters, marks and digits beyond ASCII; and the guide's opening
+`Your saved source needs repair` form now fixes the saved source in place.**
+The logo consent dialog no longer stalls the guide while it counts, a
+playlist line that hides a login behind a `"` or a control character is read
+whole, and a save can no longer wait for good on a helper that failed to
+start (0.20.0 to 0.22.1). This costs something on upgrade, all of it listed
+under Changed: a saved source whose address a new rule refuses is kept in
+Sources as needing repair, shown as `Saved source` without its label (the
+source is not deleted; its cached channels, guide and logos are cleared at
+the next start until it is fixed; fix or remove it there), a
+few channels take a new id so a favourite on them must be set again, a
+favourite or recent whose saved id read as a login is deleted, and some
+playlist entries that 0.22.1 kept are now skipped. What to do: **restart the
+shell** (`omarchy-restart-shell`); until you do, the bar's tooltip and the
+guide's footer say `Updated` and the shell keeps running the version it
+started with. After the restart the active playlist is downloaded again
+once, and each other playlist at your first switch to it. Then open Sources:
+a row marked `needs repair` is one a new rule refuses. If a channel was
+playing when you updated, expect it to reopen once in a new player window,
+as after 0.22.0 and 0.22.1.
+
+### Fixed
+
+- **On `Your saved source needs repair`, the address you paste or type, or
+  an Xtream login entered through `Use Xtream login instead`, now fixes the
+  saved source in place.** Before, it added a new source beside the saved
+  one, which stayed in Sources, password included. The saved EPG address is
+  kept unless you type one. The button and the footer say `Fix`, the Xtream
+  form is titled `Fix with Xtream login`, and neither is refused when
+  Sources is full. Sources that need repair while another one plays are now
+  counted on the `Sources` row under the group list (`3 · 1 to fix`).
+  (D-SRC-87)
+
+- **Leaving Sources with `Esc` or `o` now returns to the guide once a
+  source is active**, also when Sources was opened from the first-run
+  form. Before, the setup form came back over a guide that had channels.
+  (D-SRC-92)
+
+- **Fixing a source needing repair while no source is active now makes it
+  the active source.** Before, nothing was active afterwards and you had to
+  pick it in Sources. (D-SRC-88)
+
+- **If another program fills Sources while a refused playlist from an old
+  bar setting is being moved in, you are now told once, and only what is
+  true**: `Sources is full`, and after you remove a source, the retry's own
+  notice. Before, a `Bar setting moved` notice went out first and was then
+  contradicted. (D-SRC-90)
+
+- **A saved address refused only for a line break or a tab at its end now
+  opens in the edit form with the reason**: `Saved with a line break or tab
+  at an end; Save removes it`. The same now holds for a saved EPG address
+  beside a source needing repair, and for a saved file path whose last
+  character is a space (`... which names another file; Save removes it`):
+  the first Save stops on that line and saves nothing, the next one stores
+  the trimmed address. Before, the field opened as stars with no reason,
+  and an EPG address or path was trimmed without a word. (D-SRC-89,
+  D-SRC-101)
+
+- **A guide (`epgUrl`) setting from an old bar entry that arrives after its
+  refused playlist was moved into Sources is now kept beside that
+  playlist**, under a `Bar setting moved` notice. 0.22.1 removed it and
+  said it was removed with the playlist. And a notice about a setting that
+  was waiting in the plugin's file while Sources was full now says `from
+  the bar settings, held while Sources was full,` where it said `in the bar
+  settings`. (D-SRC-91, D-DOC-51)
+
+- **A relay's playlist address typed as `0.0.0.0` or `[::]` is now held to
+  the same rules as one typed as `127.0.0.1`**: its channels on this
+  computer must be on the relay's own port and transport, and a redirect to
+  another port of this computer is refused. 0.22.1 listed this as a known
+  limitation. (D-SINK-130)
+
+- **A source's label that an old version took from its address stays an
+  automatic label after you edit the source without changing it.** Before,
+  one edit marked it as typed, so it was no longer re-made from a changed
+  address. (D-SRC-83)
+
+- **When two saved sources hold the same address and the active one is the
+  copy the plugin drops as it reads its file, the other copy is now the
+  active source.** Before, no source was active after the next start. The
+  dropped copy's EPG address is still not carried. (D-STATE-16)
+
+- **A row, a label or a status line no longer names a "host" read out of a
+  source address the plugin refuses.** A refused address names no host at
+  all (`unknown source`), whichever part of the plugin shows it, and a
+  message that quotes such an address shows `[host withheld]`. For an
+  address whose user name and password sit where the plugin does not read
+  them as a login, that "host" could hold them. (D-SINK-133)
+
+- **Text that spells a login's `:`, `@` or `//` as an escape or as a
+  look-alike character is now withheld like the plain spelling.** In a
+  channel name, a group, a guide title or description, a notification and
+  the helper's replies, `user:password@host` written with `%3A`, `%40`,
+  `&#58;`, `&#64;`, `&commat;`, an escaped slash, or a character drawn like
+  a colon, an at sign or one to three slashes (a fullwidth colon or at
+  sign, a ratio sign) between letters or digits now reads `[host
+  withheld]`, in most spellings though not all (Known limitations). A web
+  address whose `//` is written that way is withheld whole, host included.
+  Ordinary titles are shown as before. (D-SINK-137, D-SINK-139, D-SINK-143,
+  D-SINK-147, D-SINK-148)
+
+- **A source label holding an address written with look-alike slashes is
+  now read as an address**: where the label is shown or spoken it names
+  the host or `[host withheld]`, as a label written with plain slashes
+  does. (D-SINK-140)
+
+- **The window title, notifications and the other places that leave
+  control characters out now withhold what the text reads as once they are
+  gone**, as the guide's rows do. A login or address broken up by a control
+  character is withheld, not printed joined. (D-SINK-156)
+
+- **A playlist line or a guide text is no longer cut in the middle of a
+  login written with an escape or a look-alike.** A channel name, a group
+  list, a `tvg-id` or a guide title or description that holds such a login
+  is kept whole across a tab, a `;` or the length limit, so it is withheld
+  whole when shown; before, the cut could leave the user name and the
+  start of the password as a group, an id or a name of its own. The costs
+  are under Changed. (D-SINK-149)
+
+- **The helper's `playlist` and `epg` commands no longer name a "host" in
+  their reply for a typed address over 2,048 characters**: `sourceHost` is
+  empty on every refusal. And an address typed with a byte-order mark
+  before it is now read as the address it is, in the fetch, the reply and
+  the cache alike; before, it was fetched as a web address but cached as a
+  local file, so its channels were judged by a local file's rules at play.
+  Only an address typed on the command line or set in `OMARCHY_IPTV_URL`
+  reached either. (D-SINK-135, D-SINK-138)
+
+- **The helper's `epg` command checks a typed address before it answers
+  from a cached guide**, so a refused address gets its refusal, with no
+  host and no request, and a file path with a space at its end is its own
+  file. And a guide file whose name is not valid UTF-8 can now be read;
+  before, every fetch of one ended in an internal error. (D-EPG-19,
+  D-EPG-20)
+
+- **A typed address of a UDP kind played with the helper's `play --url`
+  (`srt://`, `udp://`, `rtp://`) no longer gives a web connection made
+  under it the freedom of the address you typed**: the relay is told no
+  port for it, so a connection to this computer under that load is judged
+  like any later one. Nothing was seen to use it. (D-SINK-131)
+
+- **The helper's `epg` and `playlist` commands no longer read a local file
+  named by an address the playlist chose.** A guide address taken from a
+  playlist's first line must be a web address: handed a file path or a
+  `file:` address as the playlist's choice, the helper now answers `EPG
+  address the playlist chose is not a web address; not used` and reads
+  nothing, where 0.22.1 read the file. The shell refuses such an address
+  before the helper is asked, in this version and in 0.22.1, so only the
+  helper run by hand reached it. (D-SINK-183)
+
+- **The logo consent dialog (`g` in Sources) no longer stalls the guide
+  while it counts.** The count is now made by the helper, off the shell's
+  main thread, from the same cached channel list the fetch reads: the dialog
+  opens at once, says `Counting the hosts that logos would contact…`
+  and `Nothing is contacted to count them.`, and shows the count when it
+  arrives. `Turn on` does nothing until the count for the source you are
+  using is shown. Where there is nothing to count, or the count cannot be
+  made, the dialog closes with one line and logos stay off: `No channel list
+  to count yet · logos stay off` for a source with no channel list
+  yet or one kept for repair, `Not ready yet · try again in a moment`
+  while the plugin is still starting or moving its cache, and `Could not
+  count the hosts logos would contact · logos stay off` after 30
+  seconds without an answer or for an answer that cannot be read. In 0.20.0
+  to 0.22.1 the guide stalled each time the dialog's text was drawn: about
+  half a second on a 10,000-channel list, and about 2.6 to 2.7 seconds on
+  one with long, distinct logo hosts, measured in Qt's engine. And one host
+  written two ways (`cdn.test` and `cdn.test.`, or one IPv6 address in two
+  spellings) is now counted once, where 0.22.1 counted it twice. (D-LOGO-28,
+  D-LOGO-35)
+
+- **A playlist line that puts a `"` inside a login in a quoted value, or a
+  control character inside an unquoted address, no longer has the rest shown
+  as the channel's name.** 0.22.1 read
+  `tvg-id="user:pa"ss@host.example",Name` as the id `user:pa` and named the
+  channel `ss@host.example",Name`; the value is now read whole, so the
+  channel is `Name` and nothing of the login is stored as its id, and a
+  group written that way is stored whole and shown as `[host withheld]`. An
+  unquoted address broken by a control character, whose rest -- path, user
+  name and password included -- became the channel's name, is now read as
+  one value, and the channel takes its numbered name (`Channel 1`). A guide
+  address in a playlist's first line written with a `"` inside its login,
+  which was stored as the user name and the start of the password, is no
+  longer stored. A channel written either way takes another id when its
+  playlist is next fetched, so star it again; ordinary playlists read
+  exactly as before (none of 101,605 ordinary lines counted reads
+  differently). Not every such line is closed (Known limitations).
+  (D-SINK-154, D-SINK-157)
+
+- **A save can no longer wait for good on a helper that failed to start.**
+  Before each save the plugin runs its helper to make `state.json` private.
+  In 0.20.0 to 0.22.1, if that run could not start at all, every later save
+  waited on it: favourites, hidden groups, sources and repairs made
+  afterwards were lost at the next restart, with no message. Now such a save
+  fails after 15 seconds with the guide's `Could not write state.json
+  · check ~/.local/state/omarchy-iptv` line, and the next change asks
+  again and writes everything the shell holds. (D-STATE-18)
+
+- **Two actions on a source in the instant its check starts can no longer
+  cross.** Switching to a source that has no channel list yet and then to
+  another before the first check's helper had started could record the
+  second as checked with the first's counts and make it active; and `Esc` in
+  the add form in that same instant cancelled nothing, so the source was
+  saved and made active anyway. Both took two keys handled inside one busy
+  moment of the shell, and neither was seen outside the tests. Now the
+  second switch is told the plugin is busy, and a check cancelled that early
+  saves nothing; until its helper ends, at most 180 seconds, other source
+  checks answer busy. In 0.22.1 and earlier. (D-SRC-103)
+
+- **The player's lock file is no longer opened through a link.** A link
+  placed at `player.lock` in the plugin's runtime folder was followed: the
+  file it pointed at was made private to you and written with the lock's
+  record. Now `player start`, `restart` and `stop` answer `could not open
+  the player's lock file` and leave that file as it was. Only a program
+  running as you can place such a link. (D-PLY-112)
+
+### Changed
+
+- **A host name may now hold, beyond ASCII, only letters, combining marks
+  and digits.** An international name is accepted as before; a symbol, an
+  emoji, a division or fraction slash and any other look-alike of `/`, or a
+  private-use or unassigned character is refused, in a source, a guide, a
+  redirect, a logo or a channel address, before anything is looked up. An
+  emoji or an Arabic tatweel in a host name, both of which 0.22.1 accepted,
+  is refused by this rule. The form says `The host holds a character that is
+  not a letter, a mark or a digit. If it stands for /, ?, # or :, type that
+  character itself; otherwise write the name in its xn-- form.` A saved
+  source so written is kept in Sources as needing repair and is not
+  fetched. A saved EPG address so written is kept beside its source, which
+  stays usable and gets no guide until that address is fixed or emptied.
+  Every source kept for repair, under this rule or any other in this list,
+  has its cached channels, guide and logos cleared at the next start,
+  until it is fixed and fetched again; a source that only has its EPG
+  address refused keeps its channel list and logos. (D-SINK-136, D-SRC-95)
+
+- **Twelve letters that are drawn like `/`, `?` or `:` are refused in a
+  host name**, eight of them anywhere and four (katakana NO, the CJK
+  ideograph U+4E3F, the Devanagari and Gujarati visarga) only in a stretch
+  of the name that also holds an ASCII letter or digit, so a Japanese or
+  Hindi name that uses one is kept. The form says `The host holds a letter
+  that looks like /, ? or :` and the same advice. A saved source so written
+  is kept for repair, as above. (D-SINK-142)
+
+- **A source or guide address whose host has an empty part (`cdn..test`), a
+  part longer than 63 characters (an international part counted in its
+  `xn--` form), or an international part that itself starts with `xn--` is
+  refused when it is typed.** So is one with a part in Hebrew, Arabic,
+  Syriac or Thaana letters that does not start and end with such a letter or
+  that holds a left-to-right character (a word followed by a digit, say):
+  the form says so and adds `type that part in its xn-- form`, which is
+  accepted, unless that form is itself longer than 63 characters, and then
+  the form says that instead. 0.22.1's form accepted all of these, and no
+  fetch of one could succeed; one saved by an earlier version is kept for
+  repair. A message that quotes such an address shows `[host withheld]`.
+  (D-SRC-99)
+
+- **A `file:` address is accepted only when its path reads back as
+  itself.** One whose path starts with `//` or ends in a space is refused
+  when typed (`Invalid URL · check the host` in the form; the helper says
+  `file URL path cannot be saved as written: it starts with // or ends in a
+  space`), and a saved path whose last character is a space is kept for
+  repair, because it named another file once trimmed. A path through `..`
+  is now judged where it leads: `/srv/../proc/...` is refused and
+  `/dev/../srv/list.m3u` is accepted. (D-SRC-97, D-SRC-98, D-SRC-96)
+
+- **A `udp://` channel's `fifo_size` and an `srt://` channel's `ffs` may not
+  ask the player for more than 200 MiB of receive buffer.** An entry whose
+  `fifo_size` is above 1,115,506 or whose `ffs` is above 139,810, or is not
+  written as a plain number (`max`, `1e7`), is skipped from every playlist,
+  a file or one on your own network included, and counted in the footer's
+  playlist warning: `N entries skipped: their addresses set the player's
+  receive buffers (udp fifo_size or srt ffs) above 200 MiB, or not as plain
+  numbers`. Values seen in practice, such as `fifo_size=1000000`, are kept.
+  A channel that shared its `tvg-id` or its name with a skipped entry takes
+  another id, so a favourite set on it must be set again. A channel list
+  saved by an earlier version keeps such a channel until its next refresh
+  (and past it where every entry of the playlist is skipped: Known
+  limitations); played from it, it fails with `Unsupported URL`. An address
+  you play
+  yourself with `play --url` is not checked. If a playlist of your own
+  carries a larger number, lower it. (D-SINK-127)
+
+- **A channel whose `tvg-id` reads as a login or a web address once its
+  escapes and look-alikes are decoded is no longer listed under that id.**
+  It takes another id and joins no guide. A favourite, a recent, or the
+  last-played or resume record saved on such an id is deleted, without a
+  notice, when the shell first starts after the update: star the channel
+  again once its playlist has been fetched again. A provider that writes a
+  fullwidth colon and then a fullwidth at sign between letters or digits in
+  an ordinary `tvg-id` loses that channel's id and guide. (D-SINK-151)
+
+- **A few channels take a new id, so a favourite set on one must be set
+  again.** A channel whose `tvg-id` or title is now read differently (see
+  Fixed) changes id, either way between an id taken from its `tvg-id` and
+  one taken from its name or address, and so does a channel that shared its
+  `tvg-id` or its name with an entry now skipped or read differently. A
+  favourite, a recent and the last-played and resume records saved on the
+  old id no longer match: nothing is deleted, the last-played and resume
+  records are replaced at the next play, a recent leaves after ten more
+  plays or `state clear-recents`, and a favourite stays listed under its old
+  id until you remove it with `state favorite remove <id>`. And a playlist
+  line whose values are joined by tabs, without quotes, and hold a colon and
+  a later at sign in any spelling -- as a retina logo's `logo%402x.png`
+  after a `:` can -- loses its logo, group, `tvg-id` and the start of its
+  title, as a line holding a plain `:` and `@` already did. (D-SINK-149)
+
+- **A value in quotes that holds a web address written with escapes (such
+  as `https%3A%2F%2F`), with the next attribute written straight after its
+  closing quote, is read together with that attribute, whose value is
+  lost.** Such a line can lose its group, can lose its `tvg-id` (the
+  channel then takes a new id, as above), and on the playlist's first line
+  can lose the guide address. 0.22.1 read all three, and already read a
+  plain address written that way together with the next attribute. With a
+  space after the closing quote the line reads as before. (D-SINK-186)
+
+- **The player is started without `SSLKEYLOGFILE` and
+  `GNUTLS_KEYLOGFILE`.** With `SSLKEYLOGFILE` set in your session, the
+  player's TLS library wrote each stream connection's secrets to the file
+  it names, which is what lets a capture of that connection be decrypted,
+  login included. The plugin's player and its relay no longer inherit
+  either name. If you set one to debug TLS, the plugin's player writes no
+  key log; a player you start yourself is not affected. (D-SINK-185)
+
+- **The helper measures a typed address before it trims it**: one over
+  2,048 characters whose last character is an emoji is now refused as too
+  long, where the helper's commands accepted it. The guide's form already
+  refused it. (D-SRC-100)
+
+- **The helper's `state` commands read at most fifty entries past the
+  fiftieth source of a state file**, and one line in their error output
+  says how many were not read (`did not read N source records stored after
+  the first 50 past the limit`). 0.22.1 read every entry, which took about
+  a second on a file of 20,000. The shell never writes more than fifty.
+  (D-STATE-17)
+
+- **A playlist line is read a second time, with a `/`, `:` or `@` written
+  as an escape or a look-alike character decoded, for at most 2,097,152
+  characters; a line that needs more is left out of the list and counted
+  in the load's warning.** 0.22.1 listed it. The number is the line's
+  total, not one value's. A value in quotes whose closing quote is followed
+  by a space, a tab or the title's comma is not counted, so a long escaped
+  inline `data:` logo written that way reads as before at any length, and
+  a base64 logo is never counted. The same logo with the next attribute
+  written straight after its closing quote is counted whole and, longer
+  than the number, takes its channel out of the list. A first line past
+  the number gives no guide address, and nothing is added to the warning.
+  Ordinary lines read as before. (D-PERF-20)
+
+### Worth knowing
+
+- **Each playlist and each guide is downloaded once more after the
+  update**: the active playlist at the first start of the shell running
+  this version and each other playlist at your first switch to it, and
+  each guide at its next refresh. Until a playlist has been fetched again,
+  its channel list is the older version's, read by the older rules. A
+  provider that is failing at that moment leaves the old list in place
+  until it answers.
+
+- **Reading a guide whose descriptions are dense with tabs, escapes and
+  look-alike characters takes longer**: about 10.6 s for a 4 MiB guide of the
+  worst shape measured, against about 5.1 s on 0.22.1 (three runs each),
+  and a playlist built to be slow to read can take several seconds per
+  10,000 channels where it took one to two. An ordinary playlist of 50,000
+  channels loads 6 to 8% slower than on 0.22.1; ordinary guides are no
+  slower. Showing a text that is dense
+  with control characters costs more too, at most about 0.4 s for the
+  longest text the guide shows, measured in Qt's engine. (D-SINK-149,
+  D-SINK-152, D-SINK-156, D-PERF-13, D-PERF-15)
+
+- **A title or a notification can withhold a little more than the guide's
+  row does** for the same text, and a label pasted with a control character
+  inside a character reference keeps a `;` where the control was.
+  (D-SINK-156)
+
+- **The `?` keyboard map now lists `fix` for a row that needs repair and
+  the first-run form's keys** (`Enter` load / fix / save, `Esc` close /
+  clear / back). (D-SRC-93)
+
+- For anyone running the helper by hand: after a bare `play --id`, the
+  next `player seek` reply now measures `behindLive` from the file that is
+  playing; it was too large by the time the earlier file had played
+  (D-PLY-109). And the comment in `contrib/bindings.lua` now says how
+  Omarchy 4.6 splits a dotted binding target (D-DOC-47).
+
+- **If the guide's footer or the bar's tooltip says `Loaded mid-update`
+  after the restart, or IPTV is missing from the bar, remove Quickshell's
+  QML cache and restart again**: `rm -rf ~/.cache/quickshell/qmlcache &&
+  omarchy-restart-shell` (the folder is under `$XDG_CACHE_HOME/quickshell/`
+  instead when you set that variable). A shell that starts while the update
+  is still being written can load files of two versions, and Qt's cache can
+  keep that mix. (D-REL-16)
+
+- **Checked against Omarchy 4.6.3** (the system update of 2026-12-25): the
+  plugin needed no change beyond line references in its comments. The
+  headless key scenario and the screen-reader probe passed on that host (149
+  and 491 checks, no failure). The host's new `hideAll` command was read in
+  its source and not tried. (D-HOST-27)
+
+### Known limitations
+
+- **One very long line, or a playlist line or a guide element built for
+  it, can still stop its whole playlist or guide from loading** with
+  `Source too large`, on this version and on 0.22.1 alike: a line of about
+  64 MiB of plain text (D-PERF-22) or of 34 MB of short attributes
+  (D-PERF-26; 0.22.1 measured at 42 MB), a `#KODIPROP` `stream_headers`
+  value of 16.8 MB (D-PERF-24), 66 MB of `#EXTVLCOPT` lines before one
+  channel (D-PERF-25), and in a guide 12.6 MB of elements
+  nested one inside the other (D-EPG-21), 25 MB of attributes on one
+  element (D-EPG-22) or a programme's channel id of 25 MB (D-EPG-23; a
+  channel's own id, a display name and an episode number of that size fail
+  too, measured on this version only); compressed, the nesting, the
+  `stream_headers` value and that channel id are each a download of 16 to
+  25 KB. And, on this version
+  only, a line just under the number above inside a playlist that already
+  needs most of the 512 MiB the helper allows itself, which 0.22.1 loaded
+  (D-PERF-20).
+
+- **A playlist whose every entry is skipped says only `Playlist has no
+  channels`**, with no reason, and the channel list saved before stays in
+  place. That is so for every rule that skips an entry, on 0.22.1 too;
+  this version adds two such rules, both under Changed: the receive
+  buffers and the line that needs more than 2,097,152 characters read a
+  second time. (D-M3U-7)
+
+- **A large playlist of long lines with an emoji in every title can be
+  refused whole** with `Source too large`: on lines of about 1,600
+  characters 17,000 channels were refused where 16,750 loaded, on this
+  version and on 0.22.1 alike. At an ordinary line length 50,000 such
+  channels load. (D-PERF-23)
+
+- **Not every spelling of a login is withheld.** Still shown as written: a
+  look-alike colon or at sign outside the places described under Fixed
+  (beside an invisible character, or a third wide colon in a row), an escape
+  inside an escape, the backslash-x, octal and capital-U spellings,
+  `%u0040`, a look-alike written in percent-encoded UTF-8, and a named
+  entity of a look-alike. A login whose user name holds a `;` in a group
+  list or a `,` in an unquoted value is still cut there. A quoted value with
+  a `"` inside a login is still cut at that quote when a `,` or another
+  `key=` follows it, when the login's host is a single word such as
+  `localhost`, when a space stands between the host and the closing quote,
+  or when no later quote closes the value; an unquoted address is still cut
+  at a tab or a line-control character that ends a first address in it; a
+  value can still be cut after its login's at sign, or at a `;` that follows
+  the host; and a piece cut off in one of these ways can still be stored,
+  and fetched, as a guide hint or a logo address. A password that begins
+  with digits, or is empty, still shows the user name. (D-SINK-150,
+  D-SINK-153, D-SINK-155, D-SINK-170, D-SINK-171, D-SINK-172, D-SINK-173,
+  D-SINK-174, D-SINK-175, D-SINK-34)
+
+- **Some look-alike host names are still accepted**: one of the four
+  context letters in a stretch with no ASCII letter or digit, letters and
+  marks drawn like a delimiter that Unicode's own tables do not list, a
+  name typed in its `xn--` form, and the characters the international-name
+  rules allow only in a stated context. A label whose address is written
+  in another script, or with overlay slashes, is shown whole.
+  (D-SINK-144, D-SINK-145, D-SINK-146, D-SINK-158)
+
+- **The Sources form draws a pasted address it refuses in the clear, with
+  no eye button**, so a login in such an address is on screen while you
+  correct it. The same in 0.22.1. (D-SRC-94)
+
+- **A very large guide built to be slow to read may not finish.** On the
+  worst shape measured, the 64 MiB limit works out at about 170 s, inferred
+  from smaller runs, beside the 180 s after which the guide download is
+  stopped. No ordinary guide comes near it. (D-SINK-152)
+
+- **An `srt://` server can still make the player allocate memory when it
+  answers**: a stock server about 34 MB, one written for the purpose more;
+  the receive-buffer rule above reads the address, not the server's answer.
+  (D-SINK-134)
+
+- **With an HTTP proxy of your own set in the session, the relay hands
+  that proxy a channel's address as the provider spelled it**, not as the
+  relay read it, so a proxy that reads an address differently could connect
+  where the relay did not check; none was tried. The same in 0.22.1.
+  (D-SINK-184)
+
+- **The logo dialog's count can take about 12 s on the largest channel list
+  a playlist can hold** (a 64 MiB playlist of long logo addresses), of the
+  30 seconds after which it says `Could not count the hosts logos would
+  contact` and logos stay off. (D-LOGO-36)
+
+- **The right-to-left rule for host names is the older standard's.** It
+  refuses some names today's international-name rules allow (a Hebrew or
+  Arabic word followed by digits, or ending in a vowel mark): type that part
+  in its `xn--` form, which is accepted. And it accepts some they forbid (a
+  letter of a right-to-left script added to Unicode later, such as NKo or
+  Adlam, beside a Latin letter). Neither decides where a fetch goes.
+  (D-SRC-102)
+
+- **Everything in this release was seen in the test suite and in headless
+  test sessions**: the repair head, the new rows and sentences, the logo
+  dialog while it counts, and what a screen reader is offered were not tried
+  on a running desktop, and typing a correction into a running shell's form
+  was not tried.
+
+- **The limitations listed under 0.22.1 still apply**, except the five
+  this release closes (D-SRC-87, D-SRC-88, D-SRC-89, D-SRC-90,
+  D-SINK-130).
+
 ## 0.22.1 (2026-12-13)
 
 **Keeps your saved sources when an update refuses their address. A saved
