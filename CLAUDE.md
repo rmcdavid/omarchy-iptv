@@ -445,6 +445,7 @@ Read these before changing anything; they outrank your instincts.
 | `docs/UX-SOURCES.md`, `docs/ARCHITECTURE-SOURCES.md` | The Sources feature. The rulings SR1-SR32 at the end of the architecture file override everything earlier |
 | `docs/PLAN-M2.md` | Current milestone plan, lane splits, risks, process rules |
 | `docs/ARCHITECTURE-PLAYER.md` | The detached player (M2-02). Section 12 is my rulings, section 13 is a binding amendment that withdraws part of section 9 |
+| `docs/ARCHITECTURE-RECORDING.md` | Recording the current channel (M2-06). The design the build works from: settled by the lead's calls J961 to J995 and measured on 2026-12-27, not built. Its lifecycle table and its bounds outrank the paper plan; two questions in its section 9 wait for the owner |
 | `docs/SPIKE-QUICKSHELL-SOCKET.md` | Proof of how Quickshell's socket type really behaves. Read before writing socket code; a failed connect is permanent |
 | `docs/M2-03-CHANNEL-NUMBERS.md` | Channel numbers and numeric zap. Section 13 is my rulings CN1-CN14 |
 | `docs/ACCESSIBILITY-INVESTIGATION.md` | Why nothing the guide declares reaches a screen reader. Section 6 settles the cause with measurements; section 8 is what we change regardless; section 9 holds the upstream drafts; section 11 is why the bus shows a hidden item view's delegates (D-A11Y-13), read first when the bus shows something the guide does not |
