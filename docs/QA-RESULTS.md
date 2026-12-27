@@ -57470,3 +57470,31 @@ that carry no "unreleased" and name a release already, beyond the search
 for a state cell dated after 0.22.1's cut that names none. The
 decisions log's closing "Unreleased." sentences were not judged row by
 row: they are history by the earlier sweeps' rule.
+
+**Settled by the lead (2026-12-26).** An independent verifier read the
+sweep against git with its own scripts and found no false release claim:
+each of the 71 ids called released has lines in 5b66fa52 that bd048cd9
+lacks, none was already in 0.22.1, no shipped fix was called dev-only,
+the board's changed rows differ only in the intended words, and
+CLAUDE.md, the decisions-log row and this section agree with git and
+with the lead's reading of GitHub. Its notes, and what the lead did with
+them (calls under the owner's standing authority of 2026-11-09):
+
+- The 13 dev-only rows read "fixed on dev" and name no release, where
+  the 0.22.0 and 0.22.1 sweeps wrote "released in" on rows of that kind.
+  J959: the new form stands from this sweep on, because no release
+  carries such a row's files; the earlier rows are left, and J40 in the
+  decisions log says how to read them.
+- Six sentences in living documents say "on dev" of a fix 0.23.0 ships
+  and name no release, which a search for the word "unreleased" could
+  not find. J960: a living document's bracket that states a release
+  state is state, not history. D-DOC-53 is filed open for those six and
+  the 64 counted above, 70 in all, as a nightly item.
+- The round clauses in the open rows D-SINK-158, D-SINK-159, D-SINK-174
+  and D-SINK-175 said "on dev" where their siblings now name the
+  release. Brought level: the phrase now stands 83 times in 74 rows of
+  the Defects table.
+- Two shipped comments say "in the same unreleased round" of round 5 of
+  the security review, which 0.20.0 carried. Read by the lead: the words
+  give the reason the cache's rule number stayed 6 when a second rule
+  joined that round, a record of the round's state then. Left.
