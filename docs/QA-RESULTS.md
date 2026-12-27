@@ -57267,3 +57267,206 @@ already running when the update lands. D5 was run because Service.qml
 differs from `main` (the save and probe slots among the changes),
 though Service-player.js, Service-pip.js and Service-rewind.js do not;
 no record asked it of this release (the lead's call J956).
+
+## 0.23.0: released, and the post-cut sweep (2026-12-26)
+
+**The release.** 0.23.0 was cut on 2026-12-26 on the owner's word ("Cut
+0.23.0 and file its marketplace ver."). `main` is
+5b66fa521953d487a68c4a82d8fc310d3f3a23d0 ("release: 0.23.0", parent
+bd048cd9, which is 0.22.1; 47 files), exported from dev d76005c4, the
+cut's records commit, whose parent b53bdf18 is the release tree, by
+`scripts/release.py build --gate-already-green`. The annotated tag
+v0.23.0 names it. `dev`, `main` and the tag went in one
+`git push --atomic origin dev main v0.23.0` at about 20:06 CST
+(2026-12-27T02:06Z). The GitHub Release "Omarchy IPTV 0.23.0" was created
+with `--verify-tag --latest` from CHANGELOG.md's 0.23.0 section and
+published at 02:06:12Z; `releases/latest` reads v0.23.0.
+
+The verification request is #19824 on the marketplace's repository
+("[Verify]: IPTV 0.23.0", filed at 02:06:45Z in #18219's body form,
+Target commit 5b66fa52). Its update validation passed at 02:08:21Z
+(source confirmed, plugin set confirmed, Quattro compatibility passed,
+"Ready for verified update review"; labels `validated` and
+`plugin-update`) and its automated security baseline at 02:08:23Z. No
+reply was posted on an older request (the lead's call J957), and we closed
+none (F-M3-4): #19824, #18100, #15671, #14817, #14290, #13611 and #12636
+stay open, as filed. Only #19824 targets our HEAD. No hold on `main`
+follows.
+
+The marketplace's files, read by the lead at 2026-12-27T02:10:15Z, four
+minutes after the push:
+
+| File | Field | Value |
+|---|---|---|
+| `site/catalog.json` | `version` | 0.22.1 |
+| | `verificationCommit` | bd048cd9 |
+| | `verificationCheckedAt` | 2026-12-15T02:09:42.812Z |
+| | `verificationCoverage` | `snapshot-verified` |
+| | `verificationStatus` | `verified` |
+| | `verificationSnapshotStatus` | `verified` |
+| | `upstreamObservedCommit` | bd048cd9 (the new `main` not yet observed) |
+| | `repositoryRelease` | v0.22.1 |
+| `registry.json` | `listingValidatedCommit` | bd048cd9 |
+| | `listingValidatedAt` | 2026-12-15T02:09:42.812Z |
+
+So the verified snapshot is 0.22.1, as F-M3-30 found (#18219 closed
+`approved-and-verified` on 2026-12-15T02:10:55Z, by the marketplace's
+publication), and it stays 0.22.1 until a maintainer approves a request
+that targets our HEAD. The same files read at 02:04:41Z, before the build,
+said the same, and no maintainer had commented on an open request since
+our last comment on each. The gate and the caged runs of the cut are the
+section above this one.
+
+**The sweep's rule.** A fix is released in 0.23.0 only if a file `main`
+ships carries it: a commit of the fix changed one of the 47 files of
+`scripts/release.py`'s `ALLOWLIST`, and the change is in
+`git diff bd048cd9 5b66fa52`. A fix that lives only in tests, scripts,
+the harness or documents is on dev, is not released and will not be. A
+fix with both halves is released. The word used of something else, or
+standing in a dated or quoted record, is left. Each use of "unreleased"
+was decided on its own, from git, never by the word:
+
+```
+git ls-tree -r --name-only 5b66fa52            # the 47 shipped files
+git diff --name-only bd048cd9 5b66fa52         # 32 of them differ
+git rev-list --no-merges 87ffe883..d76005c4    # 275 commits (287 with merges)
+git log 87ffe883..d76005c4 --grep=<id>         # the commits of a fix
+git diff-tree --no-commit-id --name-only -r <commit>   # its files
+git merge-base --is-ancestor 87ffe883 <commit> # 0: after 0.22.1's cut
+git merge-base --is-ancestor <commit> d76005c4 # 0: on dev at this cut
+git diff --quiet 5b66fa52 d76005c4 -- <the 47> # 0: main is dev's files
+```
+
+130 of the 275 commits touch a shipped file and 145 do not. Where a
+commit's message names the id, the commit decided it; where a round's
+commits name the round and not the id, the row's own text names the
+commit or the round, and that commit was read. For every row called
+released, the lines its commit added to a shipped file were counted
+again in 5b66fa52's copy of that file and not in bd048cd9's: none read
+zero (the smallest, five lines, are D-HOST-27's and D-DOC-47's).
+
+**The board (docs/STATUS.md), the Defects table.** The word stood 104
+times in 89 rows before the sweep.
+
+| What | Clauses | Rows |
+|---|---|---|
+| Now "released in 0.23.0 (2026-12-26)": the row's own fix | 57 | 55 |
+| Now "released in 0.23.0 (2026-12-26)": a round's dated clause in another row | 17 | 13 |
+| Both kinds together (three rows hold one of each) | 74 | 65 |
+| Lost the word, and read "fixed on dev": no shipped file carries the fix | 14 | 13 |
+| Left: the word is of something else, or in a dated or quoted record | 16 | 13 |
+| Gained ", released in 0.23.0 (2026-12-26)": never said the word, named no release | 5 | 5 |
+
+- The 55 rows: D-M3U-6, F-EPG-24, D-EPG-19, D-EPG-20, D-LOGO-28,
+  D-LOGO-31, D-LOGO-32, D-LOGO-35, D-PLY-109, D-PLY-112, D-HOST-27,
+  D-SINK-127, D-SINK-130, D-SINK-131, D-DOC-47, D-STATE-16, D-SINK-133,
+  D-SINK-135 to D-SINK-143, D-SINK-147, D-SINK-148, D-SINK-149,
+  D-SINK-151, D-PERF-14, D-PERF-20, D-SINK-154, D-SINK-156, D-SINK-157,
+  D-SINK-160, D-SINK-161, D-SINK-183, D-SINK-185, D-SRC-87, D-SRC-89,
+  D-SRC-90, D-STATE-18, D-SRC-92, D-SRC-93, D-SRC-95 to D-SRC-101,
+  D-SRC-103, D-SRC-104 and F-HARNESS-176.
+- The 17 clauses say where a round stands that shipped: the D-SINK-149
+  round (adba8cfb) and the settle of its review (8f7b814f), the
+  attribute-cutter round (f72cdd80) and the settle of its review
+  (09f23fe7), the D-SINK-156 round (a781583b), D-SINK-151 (2d560d47) and
+  D-SINK-142 (56fe49f0), each a change to a helper part. They stand in
+  the rows of D-SINK-34, D-SINK-110, D-SINK-111, D-SINK-136, D-SINK-150,
+  D-SINK-152, D-PERF-15, D-SINK-153, D-SINK-154, D-SINK-155, D-SINK-157,
+  D-SINK-170 and D-SINK-173. The state of a row that is accepted or open
+  did not change: only the round's clause did, as the 0.22.1 sweep
+  changed D-SRC-78's bracket in ten other rows.
+- The 14 clauses of dev-only work: D-REL-4's bracket for J263 (the
+  release script and its test), F-HARNESS-151 (twice), F-HARNESS-152,
+  F-HARNESS-158, F-HARNESS-159, F-HARNESS-160, F-HARNESS-161,
+  F-HARNESS-175, F-HARNESS-177, F-GATE-43, F-GATE-50, D-HOST-25 and
+  D-DOC-52. Two of these needed reading past the commit's file list.
+  F-HARNESS-161's three commits also change shipped files, for D-SRC-96,
+  D-SRC-95, D-SRC-97 and D-SINK-141; its own fix is the pins and the
+  corpus under tests/. J263's commit, a138cd51, changes CHANGELOG.md, a
+  shipped file, by removing a heading that 252f01f8 had added after
+  0.22.1; nothing of it is in `main`'s diff, and its fix is the release
+  script's.
+- The form for dev-only work, "fixed on dev" with the word gone, is how
+  the dev-only rows that never said the word read, and how the 0.22.0
+  sweep left CLAUDE.md's brackets of dev-only work. It is not what the
+  0.22.0 and 0.22.1 sweeps did on the board, where a harness, test, gate
+  or docs row was marked "released in" (J40: on dev when that release
+  was cut). Those rows are left as they read; whether they should change
+  too is the lead's to decide.
+- F-HARNESS-176 is both, and reads released: its fix is Guide.qml's
+  (761e8f49) beside the stand-in under tests/.
+- The five rows that gained the phrase were fixed on 2026-12-14, the day
+  after 0.22.1's cut, each in a shipped file, and their state cells
+  read "fixed on dev (2026-12-14, the nightly; ...)" with no release
+  and no word to replace: D-SRC-83 (168fb564), D-SRC-88 (add22eac),
+  D-STATE-17 (c84dc1d9), D-DOC-51 (a09c7b2e), D-SRC-91 (6b1a5c5f).
+- The 16 left: D-A11Y-1 and D-GS-3 (of Quickshell); D-SRC-16, D-SRC-17,
+  D-SINK-20, F-M3-26, D-REL-15, D-SRC-12, D-SINK-78, D-SINK-92 and
+  D-SINK-119 (a dated record in the row); four in D-REL-4 (the title's
+  quotation and the name of a CHANGELOG heading); one in D-PERF-20's
+  reproduction cell (what the regression was against when found).
+- No fix that 0.22.1 or an earlier release carries was found still
+  reading unreleased on the board: every commit that decided a row is
+  after 87ffe883.
+
+Every other byte of each row is as it was: the rows were edited by a
+script from a table with one action for each use of the word, and the
+diff of each changed line was read as words.
+
+**The rest of the board.** The decisions log is history as of each
+row's date (the word stood 40 times in 33 of its rows, 16 of them a
+row's closing "Unreleased.") and is unchanged but for a new first row,
+which holds the facts above and these numbers, and a dated bracket at
+the end of the cut row. F-M3-30's row has a dated bracket and stays open. The Board,
+Blockers, Next up and Handoff notes sections name no release state that
+0.23.0 made false and are unchanged.
+
+**CLAUDE.md.** It opens at v0.23.0, with four clauses from the notes'
+opening, carries F-M3-30's bracket after F-M3-29's sentence, and in the
+request chain says the owner's-word bracket in the past tense and adds
+the release's own bracket in 0.22.1's form. 17 dated brackets were
+brought level. 16 read "released in 0.23.0": D-LOGO-28's probe counts,
+D-SINK-133, D-SINK-137 and D-SINK-139, D-SINK-130 and D-SINK-131,
+D-SINK-127 (twice: its own bracket, and the pointer to it under
+D-HOST-23, which had read only "fixed on dev"), the validator round,
+D-SINK-142 and D-SINK-140, D-SINK-143 and D-SINK-147, the free-text
+round, D-SINK-149 and D-SINK-153, the D-SINK-156 round, D-PERF-14, the
+attribute-cutter round, D-SINK-185 and the helper-slot round.
+F-HARNESS-176's says which half is which. No rule, lesson or
+measurement changed. The word stands three times more, in the history of
+the holds of 2026-10-20, 2026-10-21 and 2026-10-25. The brackets of
+dev-only work already read "(on dev)" or "fixed on dev" and are as they
+were.
+
+**The living documents.** Outside the board and this file the word stood
+80 times in nine documents under docs/. No earlier sweep had changed one
+of them; the 0.22.1 sweep left their dated brackets as history. So ten
+brackets, the clearest of the fixes this release ships, now read
+"released in 0.23.0": in ARCHITECTURE.md the free-text round, D-SINK-149,
+D-SINK-151, D-SINK-156, D-SINK-154 and D-SINK-157, D-SINK-136 and
+D-SINK-142; in ARCHITECTURE-PLAYER.md D-SINK-185; in
+ARCHITECTURE-SOURCES.md D-SRC-87 and D-SRC-104. The other 70 are left,
+and are listed with their lines in the sweep's report to the lead:
+
+| Kind | Count |
+|---|---|
+| A fix 0.23.0 ships, in a bracket not among the ten | 21 |
+| A fix 0.20.0, 0.21.0, 0.22.0 or 0.22.1 ships | 43 |
+| Dev-only work (D-DOC-33, in the plugin contract) | 1 |
+| The word of something else, or a dated record (Quickshell; D-SRC-16's history) | 5 |
+
+The 43 were true when written and have been false since the release each
+names by its board row; they are the dated brackets earlier sweeps chose
+to leave, and three of them are sentences of SERVICE-SPLIT.md, whose
+opening still says the split is unreleased.
+
+**Not checked by the sweep.** Nothing was read from the marketplace or
+from GitHub by the sweep: every outward fact above is the lead's
+reading. No test of the plugin was run and no file a release ships was
+changed (`git diff --quiet d76005c4 HEAD` over the 47 files exits 0), so
+nothing here speaks for the code. The sweep did not run
+`scripts/check.sh`; the lead runs the gate. It did not re-read the rows
+that carry no "unreleased" and name a release already, beyond the search
+for a state cell dated after 0.22.1's cut that names none. The
+decisions log's closing "Unreleased." sentences were not judged row by
+row: they are history by the earlier sweeps' rule.
