@@ -1150,12 +1150,12 @@ node and Python.
 | `ended`, and any word a reader does not know | the keeper | - | It ended early. |
 
 The limit phrases print the numbers in force, in the one unit of
-section 4. The phrases of `tracks_changed` and of the words J996, J997
-and J1002 added (`reloaded`, `stream_failed`, `player_idle`,
-`stopped_elsewhere`, `no_data`, `keeper_lost`), `file_gone`'s "moved or
-removed", the two added lines of the card's body and the refusal
-sentence of `spawn_failed` are this document's: no call words them
-(open: ST-6).
+section 4. The phrase of `tracks_changed` is the first writing's, which
+J1005 keeps. The phrases of the words J996, J997 and J1002 added
+(`reloaded`, `stream_failed`, `player_idle`, `stopped_elsewhere`,
+`no_data`, `keeper_lost`), `file_gone`'s "moved or removed", the two
+added lines of the card's body and the refusal sentence of
+`spawn_failed` are this document's: no call words them (open: ST-6).
 
 **The refusals.**
 
@@ -1755,9 +1755,9 @@ hand-back of the settle, kept outside the tree, gives the detail.
   stop after the TLS assertion, which itself writes properties. Written:
   J999's place, the intent directly before the stop (2.5).
 - **ST-6. Phrases no call words.** The reason words J996, J997 and J1002
-  added, `tracks_changed`, `file_gone`'s "moved or removed", the two
-  added lines of the card's body and one refusal sentence have the
-  phrases of section 6, which are this document's.
+  added, `file_gone`'s "moved or removed", the two added lines of the
+  card's body and one refusal sentence have the phrases of section 6,
+  which are this document's.
 - **ST-7. The channel's id in the record file.** J978 withholds the id
   in replies; no call says how the record FILE holds it, and J996
   compares it with the id a load carries. Written: through the id
