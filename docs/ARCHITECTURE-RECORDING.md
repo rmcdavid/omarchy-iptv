@@ -11,9 +11,12 @@ with this document.** It is the specification the build works from.
 - **How it was settled.** A paper design (three architects, two judges, a
   synthesis, a critic), then the lead's calls J961 to J980, then a caged
   spike on the real player (2026-12-27, four lanes and a verifier), then
-  the lead's calls J981 to J995. Every call is the lead's under the owner's
-  standing authority of 2026-11-09, recorded in docs/STATUS.md's decisions
-  log, and the owner can overturn any of them.
+  the lead's calls J981 to J995 and the first writing of this document,
+  then two independent checks of it (one against the calls and the
+  measurements, one against the tree) and the lead's calls J996 to J999
+  and J1002 to J1006, which this text applies. Every call is the lead's
+  under the owner's standing authority of 2026-11-09, recorded in
+  docs/STATUS.md's decisions log, and the owner can overturn any of them.
 - **What waits for the owner.** Two questions, O7 and O8 (section 9), whose
   default is no change. The release of the first slice waits for the
   owner's word, for O7's answer, and for the desk items of sections 9
@@ -36,18 +39,25 @@ of four marks.
   docs/QA-RESULTS.md, "The recording spike (2026-12-27)", holds the
   record, and section 11 here the table. A count is quoted with what it
   was counted over, and a single run is called a single run.
-- **READ**: read in a source, by this revision, at dev 77623ea3: a file
-  and line of the tree, or `man:N`, line N of the installed mpv 0.42.0
-  manual rendered with `MANWIDTH=110 man -l <mpv.1.gz> | col -bx` (19,235
-  lines). For three files whose names the Omarchy host also uses
-  (`Service.qml`, `BarWidget.qml`, `manifest.json`) a declaration is named
-  and not a line.
+- **READ**: read in a source, by this revision or its settle, at dev
+  77623ea3: a file and line of the tree, or `man:N`, line N of the
+  installed mpv 0.42.0 manual rendered with `MANWIDTH=110 man -l
+  <mpv.1.gz> | col -bx` (19,235 lines). For three files whose names the
+  Omarchy host also uses (`Service.qml`, `BarWidget.qml`,
+  `manifest.json`) a declaration is named and not a line.
 - **INFERRED**: reasoned from the two above, not seen.
 - **UNVERIFIED**: nothing has observed it (CLAUDE.md rule 14). Section 11
-  lists every such row and where it will be observed.
+  lists every such row and where it will be observed. The protocol of
+  2.4 to 2.9 (the intent file, the keeper's readings, the bounds'
+  formulas) was settled on paper after the spike, so every behaviour in
+  it that the spike did not see is UNVERIFIED until the rig's row for it
+  passes.
 
-"open: RV-n" marks a place where this revision could not apply a call as
-written and wrote the most conservative reading; section 12 lists them.
+"open: ST-n" marks a place where the settle could not apply a call as
+written, because it would contradict a measurement, another call or the
+tree, and wrote the most conservative reading; section 12 lists them.
+The first writing's own open points (RV-1 to RV-13) are settled by J996
+to J1005 and carry no mark any more.
 
 ## 1. What the user gets
 
@@ -55,25 +65,29 @@ One recording at a time, of the channel that is playing, started and
 stopped by hand.
 
 - **Start.** Ctrl+R in the guide (list, search and wall), or the IPC verb
-  `record`. The state line says `Starting recording`, the picture shows
-  `Recording` for three seconds, and then the state line carries
-  `Recording 0:07, 5 MB` ahead of the channel name. A passing line says
+  `record start`. The state line says `Starting recording`, the picture
+  shows `Recording` for three seconds, and then the state line carries
+  `Recording 0:07, 5 MiB` ahead of the channel name. A passing line says
   where: `Recording to ~/Videos/omarchy-iptv`.
 - **While it runs.** The bar's lead glyph is the record glyph, its tooltip
-  has a line `Recording: 12 min, 840 MB, in ~/Videos/omarchy-iptv`, and
+  has a line `Recording: 12 min, 840 MiB, in ~/Videos/omarchy-iptv`, and
   its accessible name ends `, recording`. The bar's wheel does not change
-  channel, and the plugin's track picker refuses.
+  channel, and the plugin's track picker lists the tracks and refuses to
+  change one.
 - **Stop.** Ctrl+R again, or `record stop`: `Recording saved: 12 min,
-  840 MB`. Changing channel, stopping the player, the stream's end and
-  every bound end it too; the file is kept, the picture says why when the
-  player still answers, and one card says why for every ending the user
-  did not ask for.
+  840 MiB`. Changing channel, stopping the player, the stream's end or
+  failure and every bound end it too; the file is kept, the picture says
+  why when the player still answers, and one card says why for every
+  ending but the two the user asks for by name: the record key (or
+  `record stop`) and a stop of the player.
 - **The file.** `IPTV 2026-12-26 21.05.33 BBC One HD.ts`, MPEG-TS, mode
-  0600, in a 0700 folder. The plugin never deletes, moves or renames a
-  recording.
+  0600, in a 0700 folder. The plugin never removes, moves or renames a
+  file that holds a byte. The one thing it removes is the empty file of
+  a start that never recorded anything (J1003).
 - **What it is not.** A recording does not survive a channel change, does
-  not start again when the provider's stream ends or restarts, holds one
-  audio track, and can have a hole where a long pause was (section 8).
+  not start again when the provider's stream ends, fails or restarts,
+  holds one audio track, and can have a hole where a long pause was
+  (section 8).
 
 ## 2. The mechanism
 
@@ -94,11 +108,15 @@ and one ends it:
   It shares its writer with `--stream-record` (READ man:13009-13010),
   which is libavformat's muxer (READ man:9137-9141).
 - The player makes no second connection to the provider, and no ffmpeg
-  process is started. OBSERVED, S1 (SP1): the relay was mpv's only TCP
-  peer in 60 of 60 samples, and mpv held exactly one descriptor on a
-  regular file, the recording. OBSERVED, S4 (e) (SP2): descriptors 19,
-  then 20, then 19 again; the one new descriptor is the target file;
-  sockets 4 throughout.
+  process is started. OBSERVED during a dump: S1 (SP1), mpv held exactly
+  one descriptor on a regular file, the recording; S4 (e) (SP2),
+  descriptors 19, then 20, then 19 again, the one new descriptor the
+  target file, sockets 4 throughout. OBSERVED before any dump, by the
+  rig's own proof that the relay is in the path (SP1, its `prove` run):
+  the relay was mpv's only TCP peer in 60 of 60 samples. That sample is
+  a fact about the player's connections in general, not about a dump;
+  the build's K6 watches the sockets and the fixture server while a
+  dump runs.
 - The file holds no login. OBSERVED, S1: 8 of 8 files (four by SP1, the
   same four again by SV: HLS and raw MPEG-TS, the login as user
   information and as path segments) open in ffprobe as `video/MP2T`, and a
@@ -140,22 +158,46 @@ That process is the **keeper** (J961, J962).
   `<interpreter> -I <stub> player record keep --socket S --max-seconds N
   --max-bytes N --min-free-bytes N`, an internal verb as `player relay`
   is. The relay is started the same way today (READ
-  bin/helper/07-player.py:2202 `relay_argv`, :2226 `spawn_player`).
-- setsid and a second fork, stdin, stdout and stderr on `/dev/null`, umask
-  0o077, RLIMIT_CORE (0, 0) before the exec, SIGPIPE ignored. The stub's
-  shield makes it non-dumpable before any part is read (READ
+  bin/helper/07-player.py:2202 `relay_argv`, bin/helper/07-player.py:2226
+  `spawn_player`).
+- Its start is the relay's, step for step (READ
+  bin/helper/07-player.py:2226-2390): setsid and a second fork; its own
+  process group (bin/helper/07-player.py:2329); the working folder `/`,
+  never the start verb's, which is the shell's and could hold a mount
+  busy (bin/helper/07-player.py:2332); stdin, stdout and stderr on
+  `/dev/null`; every inherited descriptor closed but the five below
+  (bin/helper/07-player.py:2359); umask 0o077; RLIMIT_CORE (0, 0) before
+  the exec; SIGPIPE ignored. A fork that fails (no descriptor, no
+  process, no memory) is a refusal with a code, `spawn_failed`, as the
+  player's spawn answers it (D-PLY-31), and the start verb settles its
+  own start (2.7).
+- The stub's shield makes it non-dumpable before any part is read (READ
   bin/omarchy-iptv:47 `shield_environment`). An exec, not a fork, so that
   shield is armed again; for the stub's start-up window the keeper holds
   nothing private.
-- Its environment is the player's (READ :2181 `player_environment`) less
-  the URL and private-argument names and the key-log names. Nothing
-  private is on its argv or in its environment (J962).
+- Its environment is the player's (READ bin/helper/07-player.py:2181
+  `player_environment`, which removes the URL name, the
+  private-argument name and the key-log names) **less every name that
+  begins `OMARCHY_IPTV_`**, by a filter of its own: the helper reads
+  seven more such names, and a session that sets one would otherwise
+  hand it on. Nothing private is on its argv or in its environment
+  (J962).
 - It inherits five descriptors: the record lock, the folder, the file, the
   read end of a hand-over pipe and the write end of a report pipe. The
   hand-over pipe carries one JSON line: the file's absolute path, the
+  file's device and inode as the start verb created it (J1003), the
   channel's id and name, the folder as shown, and the start token.
+- It writes its own pid and start time into the record at its first
+  write, so that a keeper that stops answering can be ended by a checked
+  pid and never by a guess (J1002, 2.4).
 - It opens its own connection to the player, asks the build gate (READ
   bin/helper/08-player-verbs.py:1205 `feed_gate`) and sends the dump.
+- Who reaps it: after the double fork, the nearest subreaper above the
+  start verb (INFERRED: the user's service manager on this host). It is
+  in a session of its own, so the relay's death, which kills the relay's
+  own process group and so the player (READ
+  bin/helper/12-relay.py:1294), leaves the keeper alive to read the
+  socket's close and write `player_gone`.
 - Cost. OBSERVED, S8 (SP4-3, stand-ins, since no keeper exists yet): the
   stub with every part compiled and one held connection is 27.6 MB
   resident and ready in 0.31 s (5 starts), with no CPU after its start. A
@@ -167,7 +209,8 @@ That process is the **keeper** (J961, J962).
   answered (slowest 0.3 ms plain, 1.9 ms under a flood of lines), and the
   file grew at 484.4 kB/s. After SIGCONT the holder got its owed lines;
   under the flood, observed property changes were merged, and the
-  command's reply was not lost. UNVERIFIED past one run (J994).
+  command's reply was not lost. UNVERIFIED past one run (J994). What
+  ends a keeper that stays stuck is J1002's rule (2.4).
 
 ### 2.3 The path, and why a path
 
@@ -206,49 +249,135 @@ threat table). So the file is on a local disk and mpv opens it by name.
   the same account can put a link at the name. That is a stated
   same-account residual (section 7).
 
-### 2.4 The record lock and the record file
+### 2.4 The record lock, the record file and the intent file
 
-Two files in the runtime folder, beside the socket `S`:
+Three files in the runtime folder, beside the socket `S`:
 
 - `S.rec`, the **record lock**: an exclusive `flock`, opened as the
   player's lock is (`O_CREAT|O_RDWR|O_NOFOLLOW`, 0600; READ
-  bin/helper/07-player.py:1979 `acquire_lock`, the open on :2002).
-  Liveness is the lock, never a pid.
+  bin/helper/07-player.py:1979 `acquire_lock`, the open on
+  bin/helper/07-player.py:2002). Liveness is the lock, never a pid.
 - `S.rec.json`, the **record file**: mode 0600, written atomically (as
   `write_json_atomic` writes, READ bin/helper/03-io-playlist.py:1699).
   Fields: `schema`, `build`, `token` (the start token), `state`
   (`creating`, `starting`, `recording`, `ended`), `file` (the name),
   `folder` (as shown, with `~`), `startedAt`, `tickAt` (wall time),
-  `tickMono` (CLOCK_MONOTONIC), `seconds`, `bytes`, `waiting`, `gap`,
-  `reason`, `channel` (`id`, `name`).
+  `tickMono` (a CLOCK_MONOTONIC stamp the keeper renews at each tick,
+  J1002), `keeper` (its `pid` and `startTime`, J1002), `seconds`,
+  `bytes`, `waiting`, `noData`, `gap`, `unanswered` (J1004), `reason`,
+  `channel` (`id`, `name`). The state `recording` is the one the keeper
+  writes at the first bytes (J1003).
+- `S.rec.intent`, the **intent file** (J996): mode 0600, written whole by
+  a rename, holding two things only: the start token of the recording it
+  speaks of and ONE reason word from the fixed table of section 6.
 
-The rules (J965, J966):
+**The channel's id in the record file.** The record file is the third
+status file, and it is written as the other two are: through the
+readings, so an old `t:` id that holds a credential is stored as
+`[id withheld]` and no raw one reaches the disk. The one comparison made
+on it, "is the id being loaded the id the record holds" (below), never
+answers yes for a withheld id, so such a load reads as a channel change
+(open: ST-7; no call says whether the file holds the id raw).
 
-- **One writer.** The record file is written only by a process that HOLDS
-  the lock: the keeper; the start, stop and acknowledge verbs; and the
-  stop that a load or the stop ladder makes, which takes the lock
-  non-blocking once it is free.
-- **`status` and `player probe` stay reads.** They report the record and
-  the age of its last tick; they take no lock, send nothing and write
-  nothing. `status` is documented as a read today ("A read: nothing is
-  set and nothing is stopped here", READ bin/helper/06-failed.py:942-943)
-  and runs inside the control slot's bound (READ
-  bin/helper/07-player.py:2922).
-- **Staleness is CLOCK_MONOTONIC**, stored beside the wall time, so a
-  suspend does not make a healthy keeper look dead. Duration is
-  CLOCK_BOOTTIME, so a suspend counts toward the time bound.
-- **A stale or orphaned record is settled by the SHELL**, which runs the
-  stop verb in the record's own slot when `status` shows one. A load and
-  the ladder settle before they act. The start verb retries a refused
-  lock once.
-- **An ended record is acknowledged** by a verb that names its start
-  token. The shell whose acknowledgement removed the record raises the
-  card. A start that finds an unacknowledged ended record carries it in
-  its reply, so its card is still raised.
-- **Stated.** A keeper stopped by a signal and never continued holds the
-  slot until it is continued or killed; its dump is ended by the stop
-  message. A keeper that cannot write its record (the runtime folder is
-  gone) stops the dump and exits (J970).
+**Who writes the record (J966, as J996 narrows it).** Only a process
+that HOLDS the lock, and while a keeper lives that is the keeper alone:
+
+- The start verb takes the lock, writes `creating` and `starting`, and
+  hands the lock to the keeper it starts.
+- The keeper writes every tick, `recording` at the first bytes, and the
+  ended record with its reason. Nobody else writes an ending while the
+  keeper lives.
+- The stop verb and the acknowledge verb write only once the lock is
+  free: after the keeper has finished (they print and remove its ended
+  record), or after it died (the stop verb settles what it left).
+- No load and no ladder takes the lock, waits for it or writes the
+  record. J988's wait for the lock before a load, and the first
+  writing's same wait before the ladder's quit, are withdrawn (J996):
+  the keeper needs at least its 0.5 s wait for an event and its final
+  size reads before it lets the lock go, so that wait could never be met.
+
+**Who says why (J996).** The verb that causes an ending says why BEFORE
+it acts, by writing the intent file. The writers, each only while a live
+record exists (the record's state is not `ended` and the lock is held: a
+non-blocking try that is refused; a try that succeeds is released at
+once and means there is no keeper to tell):
+
+| Writer | When | The word |
+|---|---|---|
+| `player record stop` | before its stop message | `stopped` |
+| `apply_channel` | at its stop's place (2.5, J999) | `channel_changed`; `reloaded` when the id it loads is the id the record holds |
+| the stop ladder | before its FIRST rung, whichever rung that is | `player_stopped` when `player stop` or the CLI's `stop` runs it; `restarted` when a restart or a replacement runs it (2.5 lists the callers) |
+
+Having written its intent, the verb sends the stop message and waits for
+that command's own reply under the IPC client's ordinary deadline, and
+for nothing else. A verb whose stop message fails and that does not go
+on to end the playing file removes its intent. A verb that does go on (a
+ladder whose player no longer answers, a load) leaves it for the keeper.
+
+**Who reads the intent.** The keeper alone, and only for an ending it
+did not cause itself; 2.8 gives the places. An intent whose token is not
+this recording's is no intent. Stated, not repaired: the file is written
+whole, so of two verbs that write at once the later word stands; and a
+verb that dies between writing its intent and sending its stop leaves an
+intent of this recording behind, which names the next ending the keeper
+cannot name itself.
+
+**`status` is a read, and so is the probe's reading of the record**
+(J966, CK2-3). `status` is documented as a read today ("A read: nothing
+is set and nothing is stopped here", READ
+bin/helper/06-failed.py:942-943) and runs inside the control slot's
+bound (READ bin/helper/07-player.py:2922); it reports the record and the
+age of its stamp. `player probe` is NOT a read of the player: its own
+docstring lists a stale-socket unlink, the owner claim and the TLS
+migration (READ bin/helper/08-player-verbs.py:2447), and it sets
+properties, lowers the player's core limit and writes the owner claim
+(bin/helper/08-player-verbs.py:2523, bin/helper/08-player-verbs.py:2534,
+bin/helper/08-player-verbs.py:2555). What holds for both is narrower:
+their reading of the RECORD takes no record lock, sends no recording
+command, and writes neither the record nor the intent. UNVERIFIED: that
+the probe's migration, which writes neutral header values over a playing
+channel (D-PLY-111), leaves a running dump alone; a rig row (K26).
+
+**Two clocks (J965).** Staleness is CLOCK_MONOTONIC, stored beside the
+wall time, so a suspend does not make a healthy keeper look dead.
+Duration is CLOCK_BOOTTIME, so a suspend counts toward the time bound.
+
+**An ended record is acknowledged** by a verb that names its start
+token: `player record ack`, or `player record stop`, which acknowledges
+the record it waited for. The shell that ran the acknowledging verb
+raises the card when the record's reason has one (section 6). A start
+that finds an unacknowledged ended record carries it in its reply, so
+its card is still raised.
+
+**A keeper that died** (the lock is free and the record is not `ended`).
+`status` shows a record whose stamp is stale; the shell runs the stop
+verb in the record's own slot; the verb finds the lock free, takes it
+and settles the record as `lost`.
+
+**A keeper that stops answering (J1002).** A live keeper renews
+`tickMono` at each tick. When the stamp is stale past `RECORD_STALE_S`
+(30 s) WHILE the lock is held, the shell runs the stop verb, and the
+verb takes the stale path:
+
+1. it writes no intent (open: ST-3), and sends the stop message: the
+   file is whole from then on;
+2. it ends the keeper the way the ladder ends a player: the pid the
+   record holds, checked through a pidfd against the start time the
+   record holds and against the keeper's command line, then SIGKILL,
+   once;
+3. the lock is then free; the verb takes it and settles the record as
+   `keeper_lost`, with the card.
+
+A pid that does not check is left alone, and the record is settled when
+the lock frees; the shell asks once for a record's token and then waits
+for the lock, so the stale path does not repeat at every tick (open:
+ST-3). All of this is UNVERIFIED: the spike stopped a holder and saw the
+picture go on (S2 (f)), nothing more; the rig's K5 and a service-harness
+row hold it. A keeper that is continued before the kill reads its owed
+lines and settles by its own rules.
+
+**Stated.** A keeper that cannot write its record (the runtime folder is
+gone) stops the dump and exits (J970).
 
 ### 2.5 The verbs
 
@@ -257,7 +386,7 @@ In a new helper part, `bin/helper/13-record.py`.
 | Verb | Who runs it | What it does |
 |---|---|---|
 | `player record start --socket S --max-seconds N --max-bytes N --min-free-bytes N` | the service's record slot; a human | the checks, the folder, the name, the file, the record, the keeper (2.7) |
-| `player record stop --socket S` | the record slot; a human | sends the stop message when the lock is held, waits up to 3 s for the lock, then settles and prints the record and removes it |
+| `player record stop --socket S` | the record slot; a human | writes the intent `stopped`, sends the stop message, waits up to `RECORD_STOP_WAIT_S` (3 s) for the keeper to finish, then prints the final numbers and acknowledges the record. On expiry it prints what the record shows and removes nothing. With no keeper it settles the record as `lost`; with a keeper that stopped answering it takes the stale path (2.4) |
 | `player record ack --socket S --token T` | the record slot | removes an ended record whose token is T, and prints it |
 | `player record keep ...` | the start verb only | the keeper; internal, as `player relay` is |
 | `recordings list` | a human | the plugin's own files in the folder, newest first |
@@ -265,25 +394,72 @@ In a new helper part, `bin/helper/13-record.py`.
 
 The private values of the start verb (`--id`, `--name`, `--record-dir`)
 travel in `OMARCHY_IPTV_ARGS` through `Model.helperSpawn` (READ
-model/mpv.mjs:826; the private-value table is on :822) and are on no
-argv. The channel's name is handed by the shell as a private value beside
-`--id`, never read from the stash or from the playlist cache (J962).
+model/mpv.mjs:826; the private-value table is on model/mpv.mjs:822) and
+are on no argv. The channel's name is handed by the shell as a private
+value beside `--id`, never read from the stash or from the playlist
+cache (J962).
 
-Existing verbs change in four places:
+Existing verbs change in five places. The first three share ONE
+function, "say why, then stop": when a live record exists it writes the
+intent, sends the stop message and waits for that reply; when none
+exists it sends nothing.
 
-- `apply_channel` (READ bin/helper/08-player-verbs.py:1261) stops a
-  recording before every `loadfile` (:1369): a zap, a reload at reattach,
-  the load of a restart on adoption.
-- `stop_ladder` (READ bin/helper/07-player.py:2810) stops a recording
-  before its quit rung (:2853, which calls `quit_over_ipc`, :2685).
-- The CLI's `stop` sends a bare `quit` today (READ
-  bin/helper/06-failed.py:908) and goes around the ladder. It stops a
-  recording first, through the same function the ladder uses (J971).
-  These are the helper's only two `quit` sites: a search of the stub and
-  the twelve parts for the command finds :908 and 07-player.py:2689 and
-  no third.
-- `player tracks` (READ bin/helper/08-player-verbs.py:2859) refuses while
-  a recording runs (J987).
+- **`apply_channel`** (READ bin/helper/08-player-verbs.py:1261) calls it
+  once for every load it makes: a zap, `player start`'s first load (with
+  `--keep-pause` too), a reload at reattach, the load of a restart on
+  adoption. **Where (J999):** after the gates that can refuse the load
+  without touching the playing file, which are the build gate
+  (bin/helper/08-player-verbs.py:1282 `feed_gate`) and the TLS assertion
+  with its read-back (bin/helper/08-player-verbs.py:1295), and before
+  `pause` (bin/helper/08-player-verbs.py:1304), so before the track
+  properties (bin/helper/08-player-verbs.py:1316-1317), the title, the
+  header properties, the stash (bin/helper/08-player-verbs.py:1350-1351)
+  and the `loadfile` (bin/helper/08-player-verbs.py:1369). Why not later:
+  `aid` and `sid` are set to `auto` before every load, and a track NEWLY
+  selected by anything ends a dump at once as `tracks_changed` (OBSERVED,
+  SP3-2); whether `auto` reselects depends on the file (INFERRED, not
+  measured), so a zap could end as `tracks_changed`, with that card,
+  before a stop placed at the `loadfile` was ever sent. Why not earlier:
+  a gate that refuses must leave the recording running and no intent
+  behind. The intent is written here too, directly before the stop
+  message (open: ST-5: the TLS assertion, which comes first, itself sets
+  properties).
+- **`stop_ladder`** (READ bin/helper/07-player.py:2810) calls it before
+  its loop, so before its first rung whichever that is. The first
+  writing put the stop before the quit rung
+  (bin/helper/07-player.py:2853), and a ladder that starts at `term`
+  never runs that branch (READ `STOP_STAGE_BEFORE`,
+  bin/helper/07-player.py:2807): the automatic restart is exactly such a
+  ladder. The callers, and the word each hands over (READ
+  bin/helper/08-player-verbs.py): `player stop`
+  (bin/helper/08-player-verbs.py:2412): `player_stopped`; `player
+  restart`, whose default first rung is `term`
+  (bin/helper/08-player-verbs.py:2252, bin/helper/11-cli.py:575), and
+  `player start` where it stops a player it replaces or one it has just
+  spawned (bin/helper/08-player-verbs.py:2026,
+  bin/helper/08-player-verbs.py:2035, bin/helper/08-player-verbs.py:2039,
+  bin/helper/08-player-verbs.py:2072, bin/helper/08-player-verbs.py:2105,
+  bin/helper/08-player-verbs.py:2206): `restarted`; the orphan check
+  (bin/helper/08-player-verbs.py:2626,
+  bin/helper/08-player-verbs.py:2649): no call names a word for it, so
+  it writes no intent, sends the stop message all the same, and the
+  keeper names the ending from what it reads, `player_stopped` after
+  the quit and `player_gone` after a kill (open: ST-4). A ladder from
+  `term` exists because the IPC is presumed dead, so its stop message
+  costs one IPC timeout before the first rung; the ladder's bounds are
+  re-derived with it (section 4).
+- **The CLI's `stop`** sends a bare `quit` today (READ
+  bin/helper/06-failed.py:908) and goes around the ladder. It calls the
+  same function first, with `player_stopped` (J971). These are the
+  helper's only two `quit` sites: a search of the stub and the twelve
+  parts for the command finds bin/helper/06-failed.py:908 and
+  bin/helper/07-player.py:2689 and no third.
+- **`player tracks`** (READ bin/helper/08-player-verbs.py:2859) lists the
+  tracks and, when asked, selects one first. While a recording runs it
+  refuses `--audio` and `--sub` only (J987); the plain listing, which is
+  what the tracks panel opens with, still answers.
+- **`status` and `player probe`** carry the record in their replies
+  (2.4).
 
 ### 2.6 What crosses argv, the environment, the pipes and the socket
 
@@ -292,11 +468,12 @@ Existing verbs change in four places:
 | the start verb's argv | the stub, the verb, the socket path, three numbers | the channel's id or name, the folder |
 | the start verb's environment (`OMARCHY_IPTV_ARGS`) | the id, the name, the folder setting; removed from the helper's own environment before anything forks (D-SINK-47's rule) | a URL |
 | the keeper's argv | the stub, the verb, the socket path, three numbers | anything else |
-| the keeper's environment | the player's environment less the private names | any `OMARCHY_IPTV_` name |
-| the hand-over pipe | one JSON line: the path, the id, the name, the folder as shown, the token | a URL, a header |
-| the report pipe | one line: `recording` or `failed` and a word | names |
-| the player's socket (0600) | `dump-cache` with the path; `get_property` of `time-pos`, `demuxer-cache-state`, `pause`, `idle-active`, `playlist/0/id`, the stash; the events the keeper enables; `show-text` with fixed words and numbers | `path`, `stream-open-filename`, `media-title`, a header property: the record verbs never read them |
-| the record file (0600) | the fields of 2.4 | a URL, a header, the absolute path |
+| the keeper's environment | the player's environment less every name that begins `OMARCHY_IPTV_` (2.2) | any `OMARCHY_IPTV_` name, the key-log names |
+| the hand-over pipe | one JSON line: the path, the file's device and inode, the id, the name, the folder as shown, the token | a URL, a header |
+| the report pipe | one line: `recording` (at the first bytes) or `failed` and a word | names |
+| the player's socket (0600) | `dump-cache` with the path; `get_property` of `time-pos`, `demuxer-cache-state` (the cache's end and, inside it, the input rate `raw-input-rate`), `pause`, `idle-active`, `playlist/0/id`, the stash; the two events the keeper enables, `end-file` and `start-file`; `show-text` with fixed words and numbers | `path`, `stream-open-filename`, `media-title`, a header property: the record verbs never read them |
+| the record file (0600) | the fields of 2.4; the channel's id as the readings give it | a URL, a header, the absolute path |
+| the intent file (0600) | a start token and one reason word | anything else |
 | the helper's replies | the record through `REPLY_READINGS` (READ bin/helper/03-io-playlist.py:1898): `file`, `folder` and the channel's name through their readings; the channel's id withheld, as the other status files withhold it (J978) | raw provider text |
 
 OBSERVED, S1: command lines sampled every 50 ms held no part of the URL,
@@ -305,14 +482,19 @@ no login, no header and no title.
 ### 2.7 The start, step by step
 
 1. Core limit (0, 0).
-2. Take the record lock, non-blocking; refused once, retry once; still
-   refused: `already_recording`.
+2. Take the record lock, non-blocking. Refused, and the record shows a
+   keeper that is settling (it already reads `ended`, or an intent with
+   its token exists): wait for the lock and try once more, inside the
+   verb's own bound (J966's one retry, J996). The wait is at most the
+   stop wait, 3 s, which is longer than a keeper takes to settle; its
+   value is the build's to pin in the bounds fixture. Refused otherwise,
+   or still refused: `already_recording`.
 3. Connect, 1 s. No player: `not_running`. Another build's player (the
    build gate): `outdated`, with zero commands sent.
 4. Reads only: the stash (for the channel's id alone), `idle-active`,
-   `time-pos`, `demuxer-cache-state`, and `playlist/0/id`. The id handed
-   over is not the stash's: `changed`. Idle: `not_playing`. No seekable
-   range holds the position: `cannot_record`. That is the only
+   `pause`, `time-pos`, `demuxer-cache-state`, and `playlist/0/id`. The
+   id handed over is not the stash's: `changed`. Idle: `not_playing`. No
+   seekable range holds the position: `cannot_record`. That is the only
    precondition; nothing is refused by scheme or by codec (J991).
 5. The folder and the free space (section 5): `no_folder`,
    `folder_unusable`, `disk_low`.
@@ -320,16 +502,33 @@ no login, no header and no title.
    the file, BEFORE the file is created (J971), so a crash between the
    two leaves a record that names the file, never a file nothing names.
 7. The file is created empty and private (2.3) and checked: regular, this
-   account's, 0600. Then the record reads `starting`.
+   account's, 0600. Its device and inode are kept for the keeper
+   (J1003). Then the record reads `starting`.
 8. The keeper is started. The start verb waits up to 8 s on the report
-   pipe and answers `recording`, the failure word, or `starting`.
+   pipe and answers `recording`, the failure word, or `starting` when
+   the 8 s pass first; the shell then learns the rest from `status`.
 
 The keeper, in order: checks its three descriptors (the file is regular,
-this account's, 0600, empty, link count 1; the name still means that
-inode); opens its own connection and asks the build gate; reads
-`time-pos`, the seekable range and `playlist/0/id`; sends the dump with
-`<start>` = `max(range start, time-pos - 5)` (J986); reads
-`playlist/0/id` AGAIN after the dump is sent (J973); shows `Recording`.
+this account's, 0600, empty, link count 1; the name still means the
+device and inode it was handed); writes its pid and start time into the
+record; opens its own connection and asks the build gate; enables
+`end-file` and `start-file`; reads `time-pos`, the seekable range and
+`playlist/0/id`; sends the dump with `<start>` = `max(range start,
+time-pos - 5)` (J986); reads `playlist/0/id` AGAIN after the dump is
+sent (J973); shows `Recording`. At the first growth of the file it
+writes the state `recording` and says `recording` on the report pipe;
+that moment, not the dump's send, is what "recording" means everywhere
+in this document (J1003). The existing cache is in the file within 0.5 s
+(S2 (d), below), so the word normally arrives well inside the 8 s.
+
+**A start that never records** (J1003). When no first bytes arrive
+inside the first-bytes bound (section 4) the keeper stops the dump and
+ends as `cannot_record`; when the keeper cannot be started at all, the
+start verb, which still holds the lock, ends the start itself. Whoever
+settles that start removes the file the start verb created, and only if
+it is still empty and the name still means the same device and inode.
+That is the plugin's one removal. A file that holds a byte is never
+removed, whatever the start came to.
 
 **Where a recording starts and ends (J986).** Always five seconds back,
 whether the picture is at live or behind it; there is no "from live"
@@ -361,14 +560,19 @@ man:14630-14633), carried by `start-file` (READ man:13160-13161).
 OBSERVED (SP2): 13 loads gave 13 new ids, a reload of the same address
 included; `end-file` carries the old id and `start-file` the new. The
 start verb reads it at its checks and the keeper reads it again after the
-dump is sent; a changed id ends the recording as `channel_changed` and
-removes the file the zap overtook. The stash's channel id stays the
+dump is sent; a changed id means a load overtook the start, and the
+keeper stops the dump and ends as `channel_changed`. The file is kept
+when it holds a byte, and it normally does: the dump writes the whole
+cached range at once, so the overtaken file is named for the channel the
+start was asked for and can hold seconds of the channel the zap loaded
+(J1003; the first writing removed it). The stash's channel id stays the
 identity check. Both stash writes around a load are best effort (READ
-bin/helper/08-player-verbs.py:1350-1351 and :1397-1398), so a stash write
-that fails leaves starts refused (`changed`) on that file until the next
-load: stated, with one unit row.
+bin/helper/08-player-verbs.py:1350-1351 and
+bin/helper/08-player-verbs.py:1397-1398), so a stash write that fails
+leaves starts refused (`changed`) on that file until the next load:
+stated, with one unit row.
 
-### 2.8 How the keeper learns an ending (J983)
+### 2.8 How the keeper learns an ending (J983, J996, J997)
 
 The dump's reply is not enough. OBSERVED, S2 (c) (SP1, once per ending,
 HLS) and S5 (SP3, 35 endings): the reply is `success` for the stop, a
@@ -379,70 +583,158 @@ target cannot be opened, and later for a track newly selected (J987).
 
 So the keeper reads, in this order:
 
-1. **Its own stop.** It sent the stop message (a bound, a signal): the
-   reason is its own.
+1. **Its own stop.** It sent the stop message itself (a bound, a signal,
+   the file's name no longer its file, no data): the reason is its own.
 2. **`error running command`.** At once: the start failed
    (`cannot_record`). Later: `tracks_changed`.
-3. **An `end-file` event** on its own connection, with its reason and the
-   entry id: `stop` with the old id is a load (`channel_changed`), `eof`
-   is the stream's end (`stream_ended`), `quit` is a quit
-   (`player_stopped`). OBSERVED: the event follows the `success` reply by
-   0 to 85 ms (SP1, SV-14). So after a `success` it did not ask for, the
-   keeper waits a short bound for the event and then reads
-   `playlist/0/id`. An unchanged id with no event means another client
-   of the socket stopped or replaced the dump (`stopped`).
-4. **The socket closes** with none of the above: `player_gone`.
-5. **The stall rule** (2.9) for a write that failed: `write_failed`.
+3. **An `end-file` event** on its own connection. OBSERVED: the event
+   follows the `success` reply by 0 to 85 ms (SP1, SV-14), so after a
+   `success` it did not ask for the keeper waits `RECORD_EVENT_WAIT_S`
+   (0.5 s) for it. `end-file` always carries the id of the entry that
+   ENDED, so that id cannot tell a load from a plain stop; what follows
+   the event does (J997):
 
-The keeper enables only the events it reads. Its line reader takes at
-most 65,536 bytes a line; a longer line is dropped up to its newline and
-never buffered (J992). The helper's existing reader has a deadline and no
-byte bound (READ bin/helper/05-ipc-logos.py:252-272: `read_line` appends
-each chunk to its buffer until a newline arrives); that is filed as
-D-PLY-113 and is not part of this build.
+   | `end-file` reason | And then | The word | Mark |
+   |---|---|---|---|
+   | `eof` | - | `stream_ended` | OBSERVED, S2 (c), once each on HLS and raw MPEG-TS |
+   | `error` | - | `stream_failed` | UNVERIFIED (K27) |
+   | `stop` | another entry follows inside the same wait: a `start-file` with another id, or a changed `playlist/0/id` | a load: `channel_changed` | OBSERVED, S6 |
+   | `stop` | no new entry: the player went idle (mpv's own `stop` command, a cleared playlist) | `player_idle` | UNVERIFIED (K28) |
+   | `quit` | - | a quit: `player_stopped` (open: ST-2) | OBSERVED, S2 (c), once |
+   | any other (`redirect`, a word a later mpv adds) | - | `ended` | UNVERIFIED |
 
-The final size is read once the file has stopped changing: two equal
-reads, bounded at 2 s, never at the reply. OBSERVED (SP4-4, SV-12): the
-reply comes 0.3 to 0.6 ms after the stop and mpv lets the file go 0.7 to
-1.1 ms after it, and the size still moved by 30,288 to 179,176 bytes in
-the 2 s after both replies (4 readings).
+4. **An unasked `success` and nothing more**: no event inside the 0.5 s
+   and `playlist/0/id` unchanged. The keeper's own evidence is silent,
+   so it reads the intent (J996): that word, which is `stopped` after a
+   record stop. With no intent, another client of the socket stopped or
+   replaced the dump: `stopped_elsewhere` (J997).
+5. **The connection closes** with none of the above. Silent again: the
+   intent's word when there is one, so a ladder that reached its kill
+   rung is still named; with none, `player_gone`.
+6. **A rule of 2.9** at a tick: `write_failed`, `no_data`, `file_gone`.
 
-### 2.9 A write that fails or stalls, and a pause (J982, J984, J985)
+**The intent against an event the keeper reads itself (open: ST-1).**
+J996 has the keeper read the intent only in places 4 and 5. But two of
+the verbs that write an intent go on to cause an event the keeper reads
+first: a same-channel reload ends the file with a load's `end-file`,
+which place 3 reads as `channel_changed` where the intent says
+`reloaded`; and a restart or a replacement ends the player with a quit
+(the quit rung, or mpv's own answer to SIGTERM), which place 3 reads as
+`player_stopped`, a word with no card, where the intent says
+`restarted`, a word with one. Read to the letter, the word of a reload
+and of a restart would depend on whether the event lands inside the
+keeper's 0.5 s. Written meanwhile, so that the words J996 gives its
+writers are the words the record gets: when the keeper settles a load
+and an intent of this recording says `channel_changed` or `reloaded`,
+the record carries the intent's word; when it settles a quit and an
+intent says `player_stopped` or `restarted`, the same. Every other
+event (`eof`, `error`, idle, any other) keeps its own word whatever an
+intent says, and with no intent every event keeps its own word.
 
-**A failed write tells nobody.** OBSERVED, S3 (i) (SP2, once, HLS, a
-32 MiB tmpfs): when the disk filled, the picture went on, the issuing
-connection got no reply and no event for 60 s, mpv kept the file open,
-and freeing space did not revive the writing. OBSERVED, SP3-1 (2 of 2):
-when an HLS stream's timestamps went BACK, every packet was refused in
-silence and the file stood still (the same size at every 5 s reading for
-60 s) until the new timestamps passed the old maximum; the file then
-went on, with about 52 s missing and continuous timestamps. mpv says
-both only in its log (`recorder`: `Failed writing packet.`).
+**One ending.** The keeper settles the first ending it reads and then
+exits. Once the record reads `ended` there is no live record, so a load
+or a ladder that comes after it (the service's reload after a stream
+that failed, for one) writes no intent, sends no stop message and is not
+a second ending.
 
-**The sign** is the pair: the file does not grow while the cache's end
-moves. The file grows in steps of 262,144 bytes (OBSERVED, SP3-7: 66 of
-66 sizes; SV-15 the same in three more items), so a low-bitrate channel
-stands still between two steps for a long time. Every "not growing"
-bound therefore scales with the input rate the player reports, with the
-old fixed numbers as floors (section 4). A stall past its bound ends the
-recording as `write_failed`, with the card. This covers the full disk
+**The mark for an unanswered tick (J1004).** When one of the keeper's
+own reads at a tick gets no answer inside the IPC deadline, the keeper
+sets `unanswered` in the record, and the ending that follows carries the
+mark, so its card can add that the disk may be slow or stuck (2.9).
+
+**Settling.** The final size is read once the file has stopped changing:
+two equal reads 0.1 s apart, for at most 2 s, never at the reply (J998).
+OBSERVED (SP4-4, SV-12): the reply comes 0.3 to 0.6 ms after the stop
+and mpv lets the file go 0.7 to 1.1 ms after it, and the size still
+moved by 30,288 to 179,176 bytes in the 2 s after both replies (4
+readings). Then the keeper writes the ended record, shows the picture's
+line when the player still answers, and exits; the lock frees with it.
+At the longest that is the 0.5 s wait, the 2 s of size reads and a few
+exchanges, which is why the stop verb waits 3 s (INFERRED; UNVERIFIED
+under load, K8).
+
+The keeper enables only the two events it reads. Its line reader takes
+at most 65,536 bytes a line; a longer line is dropped up to its newline
+and never buffered (J992). The helper's existing reader has a deadline
+and no byte bound (READ bin/helper/05-ipc-logos.py:252-272: `read_line`
+appends each chunk to its buffer until a newline arrives); that is filed
+as D-PLY-113 and is not part of this build.
+
+### 2.9 A write that fails or stalls, a pause, and no data (J982, J984, J985, J997, J998, J1004)
+
+**A failed write tells nobody.** OBSERVED, S3 (i) (SP2, two runs, once
+each, HLS): in the first, a 32 MiB tmpfs filled by the dump itself 60.3 s
+after its start, the picture went on, the issuing connection got no
+reply and no event for 60 s, and mpv kept the file open; in the second,
+space was freed 15 s after the file stopped growing and the writing did
+not revive. OBSERVED, SP3-1 (2 of 2): when an HLS stream's timestamps
+went BACK, every packet was refused in silence and the file stood still
+(the same size at every 5 s reading for 60 s) until the new timestamps
+passed the old maximum; the file then went on, with about 52 s missing
+and continuous timestamps. mpv says both only in its log (`recorder`:
+`Failed writing packet.`).
+
+**What the keeper reads at a tick.** Four things: `pause`; the input
+rate the player reports (`raw-input-rate` inside `demuxer-cache-state`;
+OBSERVED, SP3-5: the key is absent while nothing is read); the cache's
+end; and the file's size. The file grows in steps of 262,144 bytes
+(OBSERVED, SP3-7: 66 of 66 sizes; SV-15 the same in three more items),
+so a low-bitrate channel stands still between two steps for a long time,
+and every "not growing" bound scales with the rate.
+
+| `pause` | Input rate | The cache's end | The file | The keeper reads |
+|---|---|---|---|---|
+| either | reported | moves | grows | recording |
+| false | reported | moves | stands | a stall; its clock runs toward `write_failed` |
+| true | none | stands | stands | waiting; no clock runs but the bounds' |
+| false | none | stands | stands | no data; its clock runs toward `no_data` |
+
+Any other combination runs no clock.
+
+**The stall and the first bytes (J984, J998).** With `rate` the input
+rate reported at that tick, in bytes a second:
+
+- the first bytes are owed within clamp(3 x 262,144 / rate, 20 s, 300 s)
+  of the dump's send, else `cannot_record`;
+- a stall is clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while
+  the cache's end moves, and ends the recording as `write_failed`, with
+  the card;
+- neither clock runs while `pause` is true or no rate is reported.
+
+INFERRED, arithmetic: three steps are 786,432 bytes. At 4 Mbit/s that
+is 1.6 s, so the floors stand, 20 s and 60 s. At 64 kbit/s it is 98 s
+for both. A channel under about 7 kbit/s (874 bytes a second) needs more
+than 300 s for one step and more than 900 s for three, so the caps can
+end it; no fixture is that slow. The stall rule covers the full disk
 (which the free-space floor normally pre-empts), a target that fails,
 and the discontinuity going back. A forward jump is recorded as it is:
 OBSERVED, SP3-1 (2 of 2), the file carries one 200 s step and opens.
+Stated: a write that fails DURING a pause is noticed only after the
+resume, because the stall's clock does not run while paused.
 
-**A pause is not an ending.** OBSERVED, SP3-5 (once each, HLS and raw
-MPEG-TS, with the forward cache shrunk to 8 MiB): once the forward cache
-is full nothing is read and nothing is written, and the writing goes on
-by itself at the resume. The keeper tells waiting from a stall by the
-same pair: while waiting, the cache's end and the file stand still
-TOGETHER (and the player reports no input rate); in a stall the cache's
-end moves on and the file does not. While waiting the state line says
-`Recording (waiting)`, and the bounds go on counting. On HLS a pause
-longer than the buffer leaves a hole in the file: 54 s for a 77 s pause
-past the 8 MiB quota, and nothing in the file says so. At the default
-quota that is a pause of about five minutes at 4 Mbit/s and one at 20
-(INFERRED from the 150 MiB forward cache). The raw MPEG-TS fixture left
-no hole, because its server kept the bytes.
+**A pause is not an ending** (J985). OBSERVED, SP3-5 (once each, HLS and
+raw MPEG-TS, with the forward cache shrunk to 8 MiB): once the forward
+cache is full nothing is read and nothing is written, and the writing
+goes on by itself at the resume. The keeper reads that as waiting ONLY
+while `pause` is true (J997; the first writing dropped that condition,
+so a provider that stopped sending read as waiting too). While waiting
+the state line says `Recording (waiting)`, and the time, size and
+free-space bounds go on counting. On HLS a pause longer than the buffer
+leaves a hole in the file: 54 s for a 77 s pause past the 8 MiB quota,
+and nothing in the file says so. At the default quota that is a pause of
+about five minutes at 4 Mbit/s and one at 20 (INFERRED from the 150 MiB
+forward cache). The raw MPEG-TS fixture left no hole, because its server
+kept the bytes; so the ending's line says the recording MAY have a gap,
+never that it has one.
+
+**No data (J997).** With `pause` false, no input rate reported, and
+neither the cache's end nor the file moving, the provider has stopped
+sending. The state line says `Recording (no data)`. After
+`RECORD_NO_DATA_S` (120 s) of it the keeper stops the dump and ends the
+recording as `no_data`, with the card. UNVERIFIED (K29): the spike never
+stalled a provider, and mpv may end the file itself first, with an
+`end-file` of reason `error` (`stream_failed`); whichever the keeper
+reads first names the ending.
 
 **A write that BLOCKS holds the whole player.** OBSERVED, S3 (iii)
 (SP2-1; a FIFO whose reader was stopped, as the stand-in for a disk that
@@ -451,25 +743,59 @@ nothing answered on any connection; a stop from another connection got
 no reply in 10 s; the `demux` thread sat in `write` and the main thread
 in `futex` (6 of 6). The onset was 1.2 to 1.6 s on HLS and under 0.15 s
 on raw MPEG-TS (3 cycles each; SV calls the figure unsupported as stated
-at that count). The helper's verbs against the hung player, once:
-`status` and `play` answered `ipc_error` after 2.35 s, and `player stop`
-answered after 4.42 s on its kill rung. A reader that was KILLED instead
-did not hang the player (SIGPIPE is ignored; twice). A real filesystem
-that delays could not be run without root; a FIFO reader that read for
-0.5 s and slept 4.5 s (once) held the picture for each sleep, so S3 (iv)
-is INFERRED from that stand-in.
+at that count). Each format was run in one shape only, HLS under the gdb
+wrapper and raw MPEG-TS plain, and SP2 puts the difference down to the
+segment size, so the two figures are two shapes, not two formats. The
+helper's verbs against the hung player, once: `status` and `play`
+answered `ipc_error` after 2.35 s, and `player stop` answered after
+4.42 s on its kill rung. A reader that was KILLED instead did not hang
+the player (SIGPIPE is ignored; twice). A real filesystem that delays
+could not be run without root; a FIFO reader that read for 0.5 s and
+slept 4.5 s (once) held the picture for each sleep, so S3 (iv) is
+INFERRED from that stand-in.
 
-What follows (J982): the filesystem allowlist of section 5 is mandatory,
-not prudent; and a local disk that stops taking writes holds the player
-until the write returns or the stop ladder's kill rung. What the service
-does then is READ, not observed (SV-9): a `status` reply that is neither
-healthy nor "cannot tell" adds a strike (Service-player.js:659), and at
-the second strike the service calls `restartPlayer()`
-(Service-player.js:660; the function is on Service-player.js:338), whose
-ladder reaches the kill rung. The strike count and the ten-second tick
-are the service's own properties, `healthFailuresBeforeRestart` and
-`healthCheckMs`. The build holds this by a service-harness row. No new
-mechanism enters the first slice.
+**What follows (J982, J1004).** The filesystem allowlist of section 5 is
+mandatory, not prudent; and a local disk that stops taking writes holds
+the player until the write returns or a ladder's kill rung. No new
+mechanism enters the first slice. What the service does then is READ in
+full, not observed (SV-9):
+
+- The health tick comes every `healthCheckMs` (10 s), only while the
+  player is up or something is playing, and returns at once while the
+  user has stopped the player or a stop is under way. While a `status`
+  is still in flight it skips the check, and after
+  `HEALTH_SKIPS_BEFORE_RESTART` skipped ticks it restarts instead (READ
+  model/player.mjs:44 `healthTick`).
+- `ipc_error` is not among the "cannot tell" codes (READ
+  model/player.mjs:341) and a healthy status is `ok === true && running
+  !== false` (READ model/settings.mjs:523), so it is a strike
+  (Service-player.js:659); `healthFailuresBeforeRestart` (2) strikes
+  call `restartPlayer()` (Service-player.js:660; the function is on
+  Service-player.js:338).
+- `restartPlayer` does nothing when the player is not up, a stop is
+  under way or nothing is playing (Service-player.js:339-340), or when
+  the channel is no longer in the index (Service-player.js:351-352). It
+  calls the service's own `stop()`, a ladder from the quit rung that
+  spends the IPC timeout first against a hung player, when the player
+  plays another source's channel (Service-player.js:341-349) or when its
+  one relaunch is spent (Service-player.js:353-359). It defers while the
+  player's Process is busy (Service-player.js:361-366). Otherwise it
+  issues `player restart` from `term` (Service-player.js:387).
+- So the time to the kill is about two ticks, one `status` bound, the
+  stop message's one IPC timeout and the ladder's term and kill graces.
+  Whether SIGTERM ends an mpv whose `demux` thread sits in `write` is
+  not measured; the spike saw the kill rung reach it, through `player
+  stop`, once.
+
+What the recording gets: the restart's ladder says `restarted` before
+its first rung, the keeper reads the close and writes that word, and the
+card adds the slow-disk sentence because the keeper's own tick had gone
+unanswered (`unanswered`, 2.8). On the two `stop()` branches the ladder
+is `player stop`'s, so the word is `player_stopped`, which raises no
+card although nobody asked (open: ST-4). On the do-nothing branches the
+player stays hung until the write returns or the user stops it. The
+build holds all of this by a service-harness row that drives both
+branches (`relaunched` false and true) and the early returns.
 
 ## 3. The lifecycle table
 
