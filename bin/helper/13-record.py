@@ -927,8 +927,10 @@ def record_scan(path: str, uid: int, device: int) -> Any:
 def record_live_name(socket: str) -> str | None:
     """The file name a live record names, for `recordings list`'s `live`
     mark: read from the record file beside `socket`, never from the lock.
-    None until a record exists."""
-    return None
+    None when no record there reads live."""
+    record = record_read(socket)
+    name = record.get("file") if record is not None and record_live(record) else None
+    return name if isinstance(name, str) and name else None
 
 
 def cmd_recordings(args: argparse.Namespace) -> int:
@@ -951,4 +953,1758 @@ def cmd_recordings(args: argparse.Namespace) -> int:
         return EXIT_ERROR
     rows, more, other = record_list_rows(entries, uid, record_live_name(socket_path(args.socket)), RECORD_LIST_ROWS)
     emit({"ok": True, "kind": kind, "folder": facts["shown"], "recordings": rows, "more": more, "other": other})
+    return EXIT_OK
+
+
+# ------------------------------------------------------ the protocol (2.4)
+#
+# Three files beside the player's socket S: the record lock S.rec, the
+# record file S.rec.json and the intent file S.rec.intent. Only a process
+# that HOLDS the lock writes the record, and whoever takes the lock reads
+# the record again under it before it writes (J1025). A load and a ladder
+# never touch the lock: they read the record file (record_say_why).
+RECORD_STATES = ("creating", "starting", "recording", "ending", "ended")
+RECORD_LIVE = ("creating", "starting", "recording")
+RECORD_OTHER = "other"
+RECORD_STOP_COMMAND = ("dump-cache", "0", "no", "")
+RECORD_KEEP_VERB = "keep"
+RECORD_START_VERBS = ("start", "toggle")
+# The keeper's five descriptors, by number (2.2): what its spawn puts
+# there and what `player record keep` reads there.
+RECORD_FD_LOCK = 3
+RECORD_FD_FOLDER = 4
+RECORD_FD_FILE = 5
+RECORD_FD_HAND = 6
+RECORD_FD_REPORT = 7
+# The report pipe's words (2.6).
+RECORD_SAID_RECORDING = "recording"
+RECORD_SAID_FAILED = "failed"
+
+
+def record_lock_path(sock_path: str) -> str:
+    return sock_path + ".rec"
+
+
+def record_file_path(sock_path: str) -> str:
+    return sock_path + ".rec.json"
+
+
+def record_intent_path(sock_path: str) -> str:
+    return sock_path + ".rec.intent"
+
+
+class RecordEnv:
+    """Every reading of the world the protocol makes that a test steps or
+    replaces (the brief's item 8): the clocks, the waits, /proc, the pidfd
+    calls, the free space, the keeper's spawn. `hook` does nothing here; a
+    test's subclass holds one party at a named step there, which is how an
+    interleaving is forced and never left to timing."""
+
+    def monotonic(self) -> float:
+        return time.monotonic()
+
+    def boottime(self) -> float:
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+    def wall(self) -> float:
+        return time.time()
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def hook(self, name: str, **facts: Any) -> None:
+        return None
+
+    def start_time(self, pid: int) -> str:
+        return proc_start_time(pid)
+
+    def cmdline(self, pid: int) -> list[str]:
+        return proc_cmdline(pid)
+
+    def holds(self, pid: int, started: str, ident: tuple[int, int]) -> bool | None:
+        """Whether the process `pid`, started at `started`, holds a
+        descriptor on the file `ident` (device, inode): True; False when it
+        holds none or is gone; None when its list cannot be read (J1014)."""
+        if pid <= 0:
+            return False
+        if started and self.start_time(pid) != started:
+            return False
+        try:
+            names = os.listdir("/proc/%d/fd" % pid)
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return None
+        for name in names:
+            try:
+                found = os.stat("/proc/%d/fd/%s" % (pid, name))
+            except OSError:
+                continue
+            if (found.st_dev, found.st_ino) == ident:
+                return True
+        return False
+
+    def pidfd_open(self, pid: int) -> int:
+        return os.pidfd_open(pid)
+
+    def pidfd_kill(self, fd: int) -> None:
+        signal.pidfd_send_signal(fd, signal.SIGKILL)
+
+    def pidfd_close(self, fd: int) -> None:
+        os.close(fd)
+
+    def free_bytes(self, fd: int) -> int:
+        return record_free_bytes(os.fstatvfs(fd))
+
+    def folder_facts(self, setting: Any) -> dict[str, Any]:
+        """The recordings folder a setting names, by the folder rules."""
+        return record_folder_now(setting)
+
+    def connect(self, sock_path: str, timeout: float) -> Any:
+        client = MpvIpcBounded(sock_path, timeout)
+        client.connect()
+        return client
+
+    def wait_events(self, client: Any, seconds: float) -> list[dict[str, Any]] | None:
+        """The player's lines for at most `seconds`: the events one read
+        gave, [] when the time passed or the line was a reply, None once
+        the connection is closed."""
+        return client.drain_events(time.monotonic() + seconds)
+
+    def read_line(self, fd: int, seconds: float) -> bytes | None:
+        """One line of a pipe, without its newline, inside `seconds`: b""
+        when the pipe closed first, None when the time passed first."""
+        return record_pipe_line(fd, seconds)
+
+    def spawn_keeper(self, sock_path: str, limits: tuple[int, int, int], environ: dict[str, str], lock_fd: int,
+                     folder_fd: int, file_fd: int) -> tuple[int, int]:
+        return record_spawn_keeper(sock_path, limits, environ, lock_fd, folder_fd, file_fd)
+
+
+def record_pipe_line(fd: int, seconds: float) -> bytes | None:
+    """RecordEnv.read_line. Read a byte at a time, so nothing past the
+    line's end is taken from the pipe; a line is short (a pid, a word)."""
+    deadline = time.monotonic() + seconds
+    line = b""
+    while len(line) < RECORD_INTENT_BYTES:
+        # A bound already spent is still one look: what is there is read.
+        remaining = max(0.0, deadline - time.monotonic())
+        try:
+            ready, _, _ = select.select([fd], [], [], remaining)
+        except OSError:
+            return b""
+        if not ready:
+            return None
+        try:
+            byte = os.read(fd, 1)
+        except OSError:
+            return b""
+        if not byte:
+            return b""
+        if byte == b"\n":
+            return line
+        line += byte
+    return line
+
+
+def record_read_small(path: str, limit: int) -> bytes | None:
+    """A small file of this account's, read whole without following a
+    link; None when it is not there, is no regular file of this account,
+    or is longer than `limit`."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return None
+    try:
+        found = os.fstat(fd)
+        if not stat.S_ISREG(found.st_mode) or found.st_uid != os.getuid():
+            return None
+        data = os.read(fd, limit + 1)
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+    return data if len(data) <= limit else None
+
+
+def record_read(sock_path: str) -> dict[str, Any] | None:
+    """The record beside `sock_path`, as it reads now: no lock is taken,
+    nothing is sent and nothing is written (2.4). None when there is none.
+    A file this build did not write -- another layout, another build's
+    keeper, text that is no record -- reads as {"state": "other"} and
+    nothing more of it is used (section 7)."""
+    data = record_read_small(record_file_path(sock_path), RECORD_FILE_BYTES)
+    if data is None:
+        return None
+    try:
+        found = json_decode(data.decode("utf-8"))
+    except ValueError:
+        return {"state": RECORD_OTHER}
+    if (not isinstance(found, dict) or found.get("schema") != RECORD_SCHEMA
+            or found.get("build") != player_build() or found.get("state") not in RECORD_STATES
+            or not isinstance(found.get("token"), str) or not found.get("token")):
+        return {"state": RECORD_OTHER}
+    return found
+
+
+def record_state(record: dict[str, Any] | None) -> str:
+    return "" if record is None else str(record.get("state") or "")
+
+
+def record_live(record: dict[str, Any] | None) -> bool:
+    """`creating`, `starting` or `recording` (2.4). `ending` is not live."""
+    return record_state(record) in RECORD_LIVE
+
+
+def record_open(record: dict[str, Any] | None) -> bool:
+    """A record that exists and is not ended: live, or `ending` (J1018)."""
+    return record_state(record) in RECORD_LIVE + ("ending",)
+
+
+def record_write(sock_path: str, record: dict[str, Any]) -> None:
+    """The record file, whole and atomically, 0600 before the write that
+    fills it. Only the lock's holder calls this."""
+    write_json_atomic(record_file_path(sock_path), record)
+
+
+def record_remove(sock_path: str) -> None:
+    try:
+        os.unlink(record_file_path(sock_path))
+    except OSError:
+        pass
+
+
+def record_helper_verb(cmdline: list[str], sock_path: str, verbs: tuple[str, ...]) -> bool:
+    """Whether `cmdline` is this helper's `player record <one of verbs>`
+    on `sock_path`: the keeper's own command line, or the start verb's."""
+    for at in range(len(cmdline) - 3):
+        if (os.path.basename(cmdline[at]) == HELPER_SCRIPT_NAME and cmdline[at + 1] == "player"
+                and cmdline[at + 2] == "record" and cmdline[at + 3] in verbs):
+            try:
+                named = verb_option(cmdline[at + 4:], "--socket")
+            except ValueError:
+                return False
+            return socket_path(named) == sock_path
+    return False
+
+
+def record_keeper_alive(sock_path: str, record: dict[str, Any], env: Any) -> bool | None:
+    """Whether the keeper the record names is alive (J1012): a process with
+    the recorded pid whose start time is the recorded one and whose command
+    line is the keeper's or, for the moment between the fork and the exec,
+    the start verb's own. /proc and nothing else: no lock, no signal. None
+    for a record with no keeper yet, which is a start in flight and is
+    never read as dead."""
+    keeper = record.get("keeper")
+    if not isinstance(keeper, dict):
+        return None
+    pid = keeper.get("pid")
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return False
+    if env.start_time(pid) != str(keeper.get("startTime") or "-"):
+        return False
+    return record_helper_verb(env.cmdline(pid), sock_path, (RECORD_KEEP_VERB,) + RECORD_START_VERBS)
+
+
+def record_stamp_age(record: dict[str, Any], env: Any) -> float:
+    """How old the record's stamp is, by CLOCK_MONOTONIC (J965)."""
+    stamp = record.get("tickMono")
+    if isinstance(stamp, bool) or not isinstance(stamp, (int, float)):
+        return 0.0
+    return max(0.0, env.monotonic() - float(stamp))
+
+
+RECORD_VIEW_FIELDS = ("state", "token", "file", "folder", "startedAt", "seconds", "bytes", "unsettled",
+                      "waiting", "noData", "gap", "unanswered", "reason", "detail")
+
+
+def record_view(sock_path: str, record: dict[str, Any] | None, env: Any = None) -> dict[str, Any] | None:
+    """The record as a reply carries it (2.4, 2.6): its state, its token,
+    the file's name and the folder as shown, the channel's name, the
+    numbers and marks, an ended record's word and detail; and for one that
+    is not ended the age of its stamp, whether that is stale, and whether
+    the recorded keeper is alive. No id of the channel (the record holds
+    none), no entry id, no path."""
+    if record is None:
+        return None
+    if record_state(record) not in RECORD_STATES:
+        return {"state": RECORD_OTHER}
+    env = env or RecordEnv()
+    view = {key: record[key] for key in RECORD_VIEW_FIELDS if record.get(key) is not None}
+    channel = record.get("channel")
+    view["name"] = str(channel.get("name") or "") if isinstance(channel, dict) else ""
+    if record_state(record) != "ended":
+        age = record_stamp_age(record, env)
+        view["age"] = round(age, 1)
+        view["stale"] = age > RECORD_STALE_S
+        view["keeperAlive"] = record_keeper_alive(sock_path, record, env)
+    return view
+
+
+def record_reading(sock_path: str, env: Any = None) -> dict[str, Any] | None:
+    """The record for `status`, the probe and every player verb's reply:
+    a read. No lock, no command, no write (2.4, J966)."""
+    return record_view(sock_path, record_read(sock_path), env)
+
+
+# ---- the lock
+
+def record_lock_open(sock_path: str) -> int:
+    """The record lock's file, opened as the player's lock is: created
+    0600, never through a link."""
+    try:
+        fd = os.open(record_lock_path(sock_path), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError as io_error:
+        raise runtime_unwritable("open the recording's lock file", io_error) from None
+    try:
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            os.fchmod(fd, 0o600)
+    except OSError:
+        pass
+    return fd
+
+
+def record_lock_try(fd: int) -> bool:
+    """One try for the lock on this open file, without blocking. A process
+    that already holds it through this open file is granted it again, so
+    this is also the test "is the lock still mine" (J1025)."""
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+def record_unlock(fd: int) -> None:
+    """Release by an unlock, not by closing: the start verb can hold the
+    same open file while it waits on the report pipe (J1020)."""
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+def record_lock_grab(sock_path: str) -> int | None:
+    """One try: the lock's descriptor, or None while another holds it. A
+    lock file replaced under the try (acquire_lock's inode check) is tried
+    again on the new file."""
+    for _ in range(LOCK_RETRIES):
+        fd = record_lock_open(sock_path)
+        if not record_lock_try(fd):
+            os.close(fd)
+            return None
+        try:
+            same = os.fstat(fd).st_ino == os.stat(record_lock_path(sock_path)).st_ino
+        except OSError:
+            same = False
+        if same:
+            return fd
+        os.close(fd)
+    return None
+
+
+def record_lock_wait(sock_path: str, env: Any, seconds: float, give_up: Any = None) -> int | None:
+    """The lock, tried at once and then every LOCK_POLL_S for at most
+    `seconds` while it is held; None when it is still held at the end, or
+    as soon as `give_up()` says the wait is pointless (a start over a
+    record that reads live, J1020)."""
+    deadline = env.monotonic() + max(0.0, seconds)
+    while True:
+        fd = record_lock_grab(sock_path)
+        if fd is not None:
+            return fd
+        if give_up is not None and give_up():
+            return None
+        if env.monotonic() >= deadline:
+            return None
+        env.sleep(LOCK_POLL_S)
+
+
+# ---- the intent (J996, J1007, J1021)
+
+def record_intent_write(sock_path: str, token: str, word: str) -> str:
+    """Put an intent in place: the recording's token and one reason word,
+    written whole under a temporary name that begins with the intent
+    file's own and linked into place, which fails when the name exists.
+    -> "written"; "found" when an intent file is already there, WHATEVER
+    its token, which is left as it is (the first intent stands, and
+    nothing is ever renamed over one); "failed" when it cannot be written.
+    The caller goes on with its act in all three."""
+    path = record_intent_path(sock_path)
+    temp = "%s.%d.%s" % (path, os.getpid(), os.urandom(4).hex())
+    try:
+        fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError:
+        return "failed"
+    try:
+        try:
+            os.fchmod(fd, 0o600)
+            os.write(fd, (json.dumps({"token": token, "reason": word}, separators=(",", ":")) + "\n").encode("ascii"))
+        finally:
+            os.close(fd)
+        os.link(temp, path)
+        return "written"
+    except FileExistsError:
+        return "found"
+    except (OSError, UnicodeEncodeError):
+        return "failed"
+    finally:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+
+
+def record_intent_read(sock_path: str) -> tuple[str, str] | None:
+    """The intent on disk -> (token, word), or None when there is none or
+    it is not one: the word must be in the fixed table (section 6)."""
+    data = record_read_small(record_intent_path(sock_path), RECORD_INTENT_BYTES)
+    if data is None:
+        return None
+    try:
+        found = json_decode(data.decode("utf-8"))
+    except ValueError:
+        return None
+    if not isinstance(found, dict):
+        return None
+    token, word = found.get("token"), found.get("reason")
+    if not isinstance(token, str) or not isinstance(word, str) or word not in RECORD_REASONS:
+        return None
+    return token, word
+
+
+def record_intent_for(sock_path: str, token: str) -> str:
+    """The word of an intent that carries `token`, or "": a file with
+    another token is no intent to this recording (J1021)."""
+    found = record_intent_read(sock_path)
+    return found[1] if found is not None and found[0] == token else ""
+
+
+def record_intent_remove(sock_path: str) -> None:
+    """Whoever writes an ended record removes the intent file, whatever its
+    token, while it still holds the lock (J1021)."""
+    try:
+        os.unlink(record_intent_path(sock_path))
+    except OSError:
+        pass
+
+
+def record_intent_sweep(sock_path: str) -> None:
+    """The start verb's, under the lock, before a new record's `creating`:
+    the intent file and every temporary name of one, which a writer that
+    died before its link left (J1021)."""
+    folder, name = os.path.split(record_intent_path(sock_path))
+    try:
+        names = os.listdir(folder or ".")
+    except OSError:
+        names = [name]
+    for found in names:
+        if found == name or found.startswith(name + "."):
+            try:
+                os.unlink(os.path.join(folder, found))
+            except OSError:
+                pass
+
+
+# ---- say why, then stop (2.5)
+
+def record_send_stop(client: Any) -> bool:
+    """The stop message, and the wait for that command's own reply under
+    the client's ordinary deadline, and for nothing else."""
+    try:
+        reply = client.request(list(RECORD_STOP_COMMAND), is_async=True)
+    except HelperError:
+        return False
+    return reply.get("error") == "success"
+
+
+def record_order_stop(sock_path: str, token: str, word: str, client: Any = None,
+                      ipc_timeout: float = DEFAULT_IPC_TIMEOUT, env: Any = None) -> dict[str, Any]:
+    """An order to the keeper, and then the fast path: the intent is put
+    in place (or found, or cannot be written: the act goes on in all
+    three), and then the stop message is sent, on `client` or on a
+    connection of this call's own. Nothing here removes or replaces an
+    intent, takes the lock or waits for the keeper (J1007, J1021)."""
+    env = env or RecordEnv()
+    intent = record_intent_write(sock_path, token, word)
+    env.hook("order:intent", word=word, intent=intent)
+    own = None
+    if client is None:
+        try:
+            own = client = MpvIpc(sock_path, ipc_timeout)
+            client.connect()
+        except HelperError:
+            own = client = None
+    stopped = record_send_stop(client) if client is not None else False
+    if own is not None:
+        own.close()
+    env.hook("order:stopped", word=word, stopped=stopped)
+    return {"intent": intent, "stopped": stopped, "word": word}
+
+
+def record_say_why(sock_path: str, word: str = "player_ended", client: Any = None,
+                   ipc_timeout: float = DEFAULT_IPC_TIMEOUT, channel_id: str = "", same_word: str = "",
+                   env: Any = None) -> dict[str, Any]:
+    """The ONE function a load, the stop ladder and the CLI's `stop` call
+    before they act (2.5): "say why, then stop". It reads the record FILE,
+    never the lock (J1016). No live record -- none, `ending`, `ended`,
+    another build's -- and it writes nothing and sends nothing. A live one:
+    the intent, then the stop message (record_order_stop).
+
+    `word` is the caller's (J1011), `player_ended` when it says nothing or
+    names a word outside the table. With `channel_id` and `same_word`, the
+    word is `same_word` when the hash of that id under the record's token
+    is the record's hash (J1015): a load passes `channel_changed` and
+    `reloaded`, a `player start` that replaces a player `channel_changed`
+    and `restarted`."""
+    record = record_read(sock_path)
+    if not record_live(record):
+        return {"live": False}
+    assert record is not None
+    token = str(record.get("token"))
+    channel = record.get("channel")
+    held = channel.get("hash") if isinstance(channel, dict) else None
+    if channel_id and same_word and held and record_channel_hash(token, channel_id) == held:
+        word = same_word
+    if word not in RECORD_REASONS:
+        word = "player_ended"
+    result = record_order_stop(sock_path, token, word, client, ipc_timeout, env)
+    result["live"] = True
+    return result
+
+
+# ---- the final size, the one removal, the settle without a keeper
+
+def record_final_size(env: Any, size_of: Any, ident: tuple[int, int],
+                      player: tuple[int, str] | None) -> tuple[int, bool, bool]:
+    """The bounded final-size step (2.8; J1014, J1020) -> (the size, whether
+    it is settled, whether the player let the file go).
+
+    The size is read once the player `(pid, start time)` holds no
+    descriptor on the file or is gone ((0, "") says gone). `player` None,
+    or a list that cannot be read: two equal reads RECORD_SIZE_STEP_S
+    apart, which settle the size and say nothing of the descriptor. The
+    whole step ends inside RECORD_SIZE_WAIT_S: then the size as last read,
+    not settled. `size_of()` is the file's size now, or None when it
+    cannot be read, which keeps the last one."""
+    deadline = env.monotonic() + RECORD_SIZE_WAIT_S
+    last = size_of() or 0
+    while True:
+        held = None if player is None else env.holds(player[0], player[1], ident)
+        if held is False:
+            now = size_of()
+            return (last if now is None else now), True, True
+        if env.monotonic() + RECORD_SIZE_STEP_S > deadline:
+            return last, False, False
+        env.sleep(RECORD_SIZE_STEP_S)
+        now = size_of()
+        if now is None:
+            now = last
+        if held is None and now == last:
+            return now, True, False
+        last = now
+
+
+def record_remove_empty(folder_fd: int, name: str, ident: tuple[int, int]) -> bool:
+    """The plugin's one removal (J1003): the file `name` in the folder,
+    only while the name still means the device and inode the start verb
+    created and the file is still empty. A file that holds a byte is never
+    removed. The caller has already seen the player let it go."""
+    try:
+        found = os.stat(name, dir_fd=folder_fd, follow_symlinks=False)
+        if not stat.S_ISREG(found.st_mode) or (found.st_dev, found.st_ino) != ident or found.st_size != 0:
+            return False
+        os.unlink(name, dir_fd=folder_fd)
+    except OSError:
+        return False
+    return True
+
+
+def record_ident(record: dict[str, Any]) -> tuple[int, int] | None:
+    found = record.get("fileId")
+    if not isinstance(found, dict):
+        return None
+    device, inode = found.get("dev"), found.get("ino")
+    if isinstance(device, bool) or isinstance(inode, bool) or not isinstance(device, int) or not isinstance(inode, int):
+        return None
+    return device, inode
+
+
+def record_settle_file(record: dict[str, Any], env: Any, player: tuple[int, str] | None,
+                       may_remove: bool, folder_fd: int | None = None) -> tuple[int | None, bool]:
+    """A settling verb's reading of the recording's file, with no keeper
+    and so no descriptor of its own: the folder is found again from the
+    record's `folder` by the folder rules, the file by its name through
+    the folder's descriptor, and it must still be the device and inode the
+    record holds. -> (the final size or None when the file cannot be
+    found, whether the size is settled). With `may_remove`, an empty file
+    the player has let go is removed (record_remove_empty)."""
+    ident = record_ident(record)
+    name = record.get("file")
+    if ident is None:
+        # No file was ever made for this record (it holds no device and
+        # inode): there is nothing to size and nothing to remove.
+        return None, True
+    if not isinstance(name, str) or not name or "/" in name:
+        return None, False
+    uid = os.getuid()
+    own = folder_fd is None
+    if own:
+        try:
+            facts = env.folder_facts(record_folder_setting(record.get("folder")))
+            folder_fd = record_open_subfolder(facts["path"], uid, facts["device"])
+        except (RecordFolderRefused, OSError):
+            return None, False
+    try:
+        def size_of() -> int | None:
+            try:
+                found = os.stat(name, dir_fd=folder_fd, follow_symlinks=False)
+            except OSError:
+                return None
+            return found.st_size if (found.st_dev, found.st_ino) == ident else None
+        if size_of() is None:
+            return None, False
+        size, settled, released = record_final_size(env, size_of, ident, player)
+        if may_remove and settled and released and size == 0:
+            record_remove_empty(folder_fd, name, ident)
+        return size, settled
+    finally:
+        if own:
+            os.close(folder_fd)
+
+
+def record_settle(sock_path: str, record: dict[str, Any], env: Any, player: tuple[int, str] | None,
+                  detail: str = "", folder_fd: int | None = None) -> dict[str, Any]:
+    """Settle a record that is not ended and that no keeper holds: the
+    caller HOLDS the lock and has read `record` under it (J1025). The word
+    goes by the record's state and by nothing that lies beside it on disk
+    (J1019, J1023): `ending` keeps the word and the detail the keeper had
+    fixed; `recording` is `keeper_lost`; `creating` and `starting` are
+    `start_failed`, detail `no_keeper`. The final size by the bounded
+    rule, the one removal for a start that never recorded, the ended
+    record written, the intent removed, whatever its token (J1021).
+    -> the ended record."""
+    state = record_state(record)
+    ended = dict(record)
+    if state == "ending":
+        ended["reason"] = record.get("reason") if record.get("reason") in RECORD_REASONS else RECORD_REASON_UNKNOWN
+    elif state == "recording":
+        ended["reason"] = "keeper_lost"
+        ended.pop("detail", None)
+    else:
+        # `detail` is the start verb's own, for a start it settles itself
+        # (`no_file`); every other settle of a start says `no_keeper`.
+        ended["reason"] = RECORD_REASON_DETAILED
+        ended["detail"] = detail if detail in RECORD_DETAILS else RECORD_DETAIL_UNKNOWN
+    never_recorded = state in ("creating", "starting") or (state == "ending" and not record.get("bytes"))
+    env.hook("settle:size", state=state)
+    size, settled = record_settle_file(record, env, player, never_recorded, folder_fd)
+    if size is not None:
+        ended["bytes"] = size
+    ended["unsettled"] = not settled
+    ended["state"] = "ended"
+    record_write(sock_path, ended)
+    record_intent_remove(sock_path)
+    env.hook("settle:ended", reason=ended["reason"])
+    return ended
+
+
+def record_player_of(client: Any, env: Any) -> tuple[int, str] | None:
+    """The player on `client`, as the final-size step takes it: its pid
+    (the connection's peer) and start time; (0, "") when there is no
+    connection, which reads as a player that is gone; None when the peer
+    cannot be named."""
+    if client is None:
+        return (0, "")
+    try:
+        pid = int(player_peer(client))
+    except (HelperError, OSError, ValueError):
+        return None
+    if pid <= 0:
+        return None
+    return (pid, env.start_time(pid))
+
+
+# ------------------------------------------------------ the keeper (2.2)
+
+def record_keeper_argv(sock_path: str, max_seconds: int, max_bytes: int, min_free: int) -> list[str]:
+    """The keeper's program and arguments (2.2, 2.6): this interpreter,
+    isolated, on this helper's own stub (relay_argv's rule), the verb, the
+    socket and three numbers. Nothing else, ever."""
+    stub = globals().get("__file__") or ""
+    return [sys.executable or "python3", "-I", os.path.realpath(stub), "player", "record", RECORD_KEEP_VERB,
+            "--socket", sock_path, "--max-seconds", str(int(max_seconds)), "--max-bytes", str(int(max_bytes)),
+            "--min-free-bytes", str(int(min_free))]
+
+
+def record_keeper_environment(environ: Any = None) -> dict[str, str]:
+    """The keeper's environment (2.2): the player's (player_environment,
+    which drops the URL name, the private-argument name and the key-log
+    names) less EVERY name that begins OMARCHY_IPTV_, by a filter of its
+    own, whatever the start verb's own environment held."""
+    return {name: value for name, value in player_environment(environ).items()
+            if not name.startswith("OMARCHY_IPTV_")}
+
+
+def record_spawn_keeper(sock_path: str, limits: tuple[int, int, int], environ: dict[str, str], lock_fd: int,
+                        folder_fd: int, file_fd: int) -> tuple[int, int]:
+    """Start the keeper, on the relay's model (spawn_player): setsid and a
+    second fork, its own process group, the working folder `/`, the umask
+    0o077, stdin, stdout and stderr on /dev/null, SIGPIPE ignored, the
+    core limit (0, 0), and every inherited descriptor closed but five: the
+    record lock, the folder, the file, the read end of the hand-over pipe
+    and the write end of the report pipe (RECORD_FD_*). The process writes
+    its pid and start time as the report pipe's first line BEFORE its exec
+    (J1012). -> (the report pipe's read end, the hand-over pipe's write
+    end).
+
+    The pipes and the first fork are this process's own: their failure is
+    the refusal `spawn_failed` (D-PLY-31). Anything that goes wrong later
+    leaves a report pipe that closes with no pid line, which the start
+    verb reads as a keeper that did not start.
+
+    The program is record_keeper_argv's and nobody else's: this function
+    takes the socket and the three numbers, never a command, so the start
+    verb is no arbitrary-exec verb (relay_argv's rule)."""
+    argv = record_keeper_argv(sock_path, limits[0], limits[1], limits[2])
+    opened: list[int] = []
+    try:
+        hand_r, hand_w = os.pipe()
+        opened += [hand_r, hand_w]
+        report_r, report_w = os.pipe()
+        opened += [report_r, report_w]
+        child = os.fork()
+    except OSError:
+        for fd in opened:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        raise HelperError("spawn_failed", record_refusal_sentence("spawn_failed")) from None
+    if child == 0:                                        # pragma: no cover
+        try:
+            os.setsid()
+            if os.fork() > 0:
+                os._exit(0)
+            os.setpgid(0, 0)
+            os.umask(PLAYER_UMASK)
+            os.chdir("/")
+            held = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 10)
+                    for fd in (lock_fd, folder_fd, file_fd, hand_r, report_w)]
+            devnull = fcntl.fcntl(os.open(os.devnull, os.O_RDWR | os.O_CLOEXEC), fcntl.F_DUPFD_CLOEXEC, 10)
+            for low in (0, 1, 2):
+                os.dup2(devnull, low)
+            for high, low in zip(held, (RECORD_FD_LOCK, RECORD_FD_FOLDER, RECORD_FD_FILE, RECORD_FD_HAND,
+                                        RECORD_FD_REPORT)):
+                os.dup2(high, low)
+            signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+            try:
+                limit = int(os.sysconf("SC_OPEN_MAX"))
+            except (ValueError, OSError):
+                limit = 4096
+            os.closerange(RECORD_FD_REPORT + 1, min(limit, 4096))
+            own = os.getpid()
+            os.write(RECORD_FD_REPORT, ("%d %s\n" % (own, proc_start_time(own))).encode("ascii"))
+            disable_core_dumps()
+            os.execve(argv[0], argv, environ)
+        except BaseException:                             # noqa: BLE001 - the pipe's close says it
+            pass
+        os._exit(127)
+    os.close(hand_r)
+    os.close(report_w)
+    try:
+        os.waitpid(child, 0)                              # the intermediate child, never a zombie
+    except OSError:
+        pass
+    return report_r, hand_w
+
+
+def record_path_ok(path: Any) -> bool:
+    """The only path the player is ever handed (2.3, J990): it begins `/`,
+    ends `.ts` and holds no control character."""
+    return (isinstance(path, str) and path.startswith("/") and path.endswith(RECORD_NAME_EXT)
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in path))
+
+
+def record_dump_start(position: Any, cache: Any) -> float | None:
+    """Where a dump starts (J986): max(range start, position -
+    RECORD_BACK_S), in the seekable range that holds the position; None
+    when no range holds it, which is the one precondition (J991)."""
+    if isinstance(position, bool) or not isinstance(position, (int, float)) or not isinstance(cache, dict):
+        return None
+    ranges = cache.get("seekable-ranges")
+    for found in ranges if isinstance(ranges, list) else []:
+        if not isinstance(found, dict):
+            continue
+        low, high = found.get("start"), found.get("end")
+        if (isinstance(low, (int, float)) and isinstance(high, (int, float)) and not isinstance(low, bool)
+                and not isinstance(high, bool) and low <= position <= high):
+            return max(float(low), float(position) - RECORD_BACK_S)
+    return None
+
+
+def record_owed_seconds(rate: Any, low: float, high: float) -> float:
+    """clamp(RECORD_BLOCKS_OWED x RECORD_BLOCK_BYTES / rate, low, high):
+    how long the file may stand still at the input rate the player reports,
+    in bytes a second (J984, J998). No usable rate asks the longest."""
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)) or rate <= 0:
+        return float(high)
+    return float(min(max(RECORD_BLOCKS_OWED * RECORD_BLOCK_BYTES / float(rate), low), high))
+
+
+def record_tick_reading(pause: Any, rate: Any, moved: bool, grew: bool) -> str:
+    """What one tick's four reads say (2.9's table): "recording" when the
+    file grew; "stall" when a rate is reported, the cache's end moves and
+    the file stands, unpaused; "waiting" when nothing is read and nothing
+    moves WHILE `pause` is true; "no_data" when the same is read unpaused;
+    "" for every other combination, which runs no clock."""
+    reported = not isinstance(rate, bool) and isinstance(rate, (int, float)) and rate > 0
+    if grew:
+        return "recording"
+    if reported and moved and pause is False:
+        return "stall"
+    if not reported and not moved:
+        if pause is True:
+            return "waiting"
+        if pause is False:
+            return "no_data"
+    return ""
+
+
+RECORD_END_FILE_WORDS = {"eof": "stream_ended", "error": "stream_failed", "quit": "player_quit"}
+
+
+class RecordKeeperQuit(Exception):
+    """The keeper has nothing left to write: its record was settled by the
+    start verb, or cannot be written at all (J970, J1025)."""
+
+
+class RecordKeeper:
+    """`player record keep` (2.2, 2.7 to 2.9): the process that holds the
+    connection a dump belongs to, and the record lock, for one recording.
+    A test runs it in process against the stub player, with a RecordEnv
+    whose clock it steps."""
+
+    def __init__(self, sock_path: str, env: Any, lock_fd: int, folder_fd: int, file_fd: int, hand_fd: int,
+                 report_fd: int, max_seconds: int, max_bytes: int, min_free: int) -> None:
+        self.sock_path = sock_path
+        self.env = env
+        self.lock_fd = lock_fd
+        self.folder_fd = folder_fd
+        self.file_fd = file_fd
+        self.hand_fd = hand_fd
+        self.report_fd = report_fd
+        self.max_seconds = max_seconds
+        self.max_bytes = max_bytes
+        self.min_free = min_free
+        self.signalled = False
+        self.client: Any = None
+        self.closed = False
+        self.events: list[dict[str, Any]] = []
+        self.player: tuple[int, str] | None = (0, "")
+        self.token = ""
+        self.path = ""
+        self.name = ""
+        self.entry: Any = None
+        self.ident: tuple[int, int] = (0, 0)
+        self.said = False
+        self.dump_id: int | None = None
+        self.dump_over = True
+        self.recorded = False
+        self.unanswered = False
+        self.gap = False
+        self.sent_mono = 0.0
+        self.sent_boot = 0.0
+        self.tick_mono = 0.0
+        self.last_end: Any = None
+        self.last_size = 0
+        self.first_s = 0.0
+        self.stall_s = 0.0
+        self.nodata_s = 0.0
+
+    # ---- the player
+
+    def ask(self, command: tuple[Any, ...], is_async: bool = False) -> tuple[str, Any]:
+        """One exchange under the IPC deadline -> ("ok", data), ("refused",
+        the error word), ("silent", None) when no answer came inside it,
+        ("closed", None). Events read on the way are kept, and so is the
+        dump's own reply (MpvIpc.keep_answer)."""
+        if self.client is None or self.closed:
+            return "closed", None
+        try:
+            request_id = self.client.post(list(command), is_async)
+        except HelperError:
+            self.hung_up()
+            return "closed", None
+        deadline = time.monotonic() + self.client.timeout
+        while True:
+            answer = self.client.take_answer(request_id)
+            if answer is not None:
+                if answer.get("error") == "success":
+                    return "ok", answer.get("data")
+                return "refused", answer.get("error")
+            if time.monotonic() >= deadline:
+                return "silent", None
+            found = self.client.drain_events(deadline)
+            if found is None:
+                self.closed = True
+                return "closed", None
+            self.events.extend(found)
+
+    def hung_up(self) -> None:
+        """A write found the connection closed: what the player wrote
+        before it closed -- an `end-file`, the dump's reply -- is read
+        first, because it says why (2.8)."""
+        deadline = time.monotonic() + self.client.timeout
+        while not self.closed:
+            found = self.client.drain_events(deadline)
+            if found is None or (not found and time.monotonic() >= deadline):
+                self.closed = True
+            else:
+                self.events.extend(found)
+
+    def pull(self, seconds: float) -> None:
+        """Wait on the player's socket for at most `seconds`."""
+        if self.client is None or self.closed:
+            return
+        found = self.env.wait_events(self.client, max(0.0, seconds))
+        if found is None:
+            self.closed = True
+        else:
+            self.events.extend(found)
+
+    def take_event(self, name: str) -> dict[str, Any] | None:
+        for at, found in enumerate(self.events):
+            if found.get("event") == name:
+                return self.events.pop(at)
+        return None
+
+    def wait_event(self, name: str, deadline: float) -> dict[str, Any] | None:
+        found = self.take_event(name)
+        while found is None and not self.closed and self.env.monotonic() < deadline:
+            self.pull(deadline - self.env.monotonic())
+            found = self.take_event(name)
+        return found
+
+    def stop_dump(self) -> None:
+        """The keeper's own stop message, for a dump it started."""
+        if self.dump_id is None or self.dump_over:
+            return
+        self.ask(RECORD_STOP_COMMAND, True)
+        self.dump_over = True
+
+    def show(self, text: str) -> None:
+        """The line on the picture: best effort, one exchange under the
+        IPC deadline, and nothing waits for it (J1020)."""
+        if text:
+            self.ask(("show-text", text, OSD_TEXT_MS))
+
+    # ---- the files
+
+    def size(self) -> int | None:
+        try:
+            return os.fstat(self.file_fd).st_size
+        except OSError:
+            return None
+
+    def same_file(self) -> bool:
+        """The name still means the device and inode the start verb
+        created, and the file is still linked (J1003)."""
+        try:
+            named = os.stat(self.name, dir_fd=self.folder_fd, follow_symlinks=False)
+            held = os.fstat(self.file_fd)
+        except OSError:
+            return False
+        return (named.st_dev, named.st_ino) == self.ident and held.st_nlink > 0
+
+    def look(self) -> str:
+        """The word of an intent that carries this recording's token."""
+        self.env.hook("keeper:look")
+        return record_intent_for(self.sock_path, self.token)
+
+    def write(self, **changes: Any) -> None:
+        """One write of the record, after reading it again (J1025): a
+        record that is gone, ended or under another token was settled by
+        the start verb, and a record that cannot be written means the
+        runtime folder is gone (J970). Either way the dump this keeper
+        started is stopped, nothing is written and the keeper exits."""
+        current = record_read(self.sock_path)
+        if current is None or current.get("token") != self.token or record_state(current) == "ended":
+            self.stop_dump()
+            raise RecordKeeperQuit()
+        for key, value in changes.items():
+            if value is None:
+                current.pop(key, None)
+            else:
+                current[key] = value
+        current["tickAt"] = self.env.wall()
+        current["tickMono"] = self.env.monotonic()
+        try:
+            record_write(self.sock_path, current)
+        except (OSError, HelperError):
+            self.stop_dump()
+            raise RecordKeeperQuit() from None
+
+    def say(self, word: str, detail: str | None = None) -> None:
+        """The report pipe's one word, said once (2.6): `recording`, or
+        `failed`, the word and the detail."""
+        if self.said:
+            return
+        self.said = True
+        text = word if word == RECORD_SAID_RECORDING else "%s %s %s" % (RECORD_SAID_FAILED, word, detail or "-")
+        try:
+            os.write(self.report_fd, (text + "\n").encode("ascii"))
+        except OSError:
+            pass
+
+    def seconds(self) -> int:
+        """The recording's length so far, by CLOCK_BOOTTIME (J965)."""
+        return int(max(0.0, self.env.boottime() - self.sent_boot)) if self.dump_id is not None else 0
+
+    # ---- the ending
+
+    def end(self, word: str, detail: str | None = None, look: bool = True) -> int:
+        """The dump is over, or never began. With `look`, an intent that
+        carries the token stands over the word (J1007). Then, in this
+        order (J1009, J1019, J1020, J1025): `ending` WITH the word; the
+        bounded final size; the one removal, for a start that never
+        recorded; `ended`; the intent removed; the word on the report
+        pipe; the lock released; and only then the line on the picture."""
+        if look:
+            ordered = self.look()
+            if ordered:
+                word, detail = ordered, None
+        self.env.hook("keeper:ending", word=word)
+        self.stop_dump()
+        seconds = self.seconds()
+        size = self.size()
+        self.write(state="ending", reason=word, detail=detail, seconds=seconds, bytes=size or 0,
+                   unanswered=self.unanswered, gap=self.gap, waiting=False, noData=False)
+        self.env.hook("keeper:ending-written", word=word)
+        final, settled, released = record_final_size(self.env, self.size, self.ident, self.player)
+        if not self.recorded and settled and released and final == 0:
+            record_remove_empty(self.folder_fd, self.name, self.ident)
+        self.write(state="ended", bytes=final, unsettled=not settled)
+        record_intent_remove(self.sock_path)
+        self.say(word, detail)
+        self.env.hook("keeper:before-unlock", word=word)
+        record_unlock(self.lock_fd)
+        self.env.hook("keeper:unlocked", word=word)
+        self.show(record_osd_text(word, seconds, final, self.max_seconds, self.max_bytes))
+        return EXIT_OK
+
+    def own(self, word: str, detail: str | None = None) -> int:
+        """An ending for a reason of the keeper's own (2.8, 1): the look
+        for an intent came before this, so the word stands."""
+        return self.end(word, detail, look=False)
+
+    def observe(self) -> str:
+        """The dump is over and no intent says why: the keeper's own
+        evidence (2.8, 3 to 5). An `end-file` is waited for
+        RECORD_EVENT_WAIT_S; its reason names the ending, and for `stop`
+        what follows it does (J997)."""
+        deadline = self.env.monotonic() + RECORD_EVENT_WAIT_S
+        ended = self.wait_event("end-file", deadline)
+        if ended is None:
+            if self.closed:
+                return "player_gone"
+            state, entry = self.ask(("get_property", "playlist/0/id"))
+            if state == "closed":
+                return "player_gone"
+            if state == "ok" and entry != self.entry:
+                return "channel_changed"
+            return "stopped_elsewhere"
+        reason = ended.get("reason")
+        if reason in RECORD_END_FILE_WORDS:
+            return RECORD_END_FILE_WORDS[reason]
+        if reason != "stop":
+            return RECORD_REASON_UNKNOWN
+        started = self.wait_event("start-file", deadline)
+        if started is not None and started.get("playlist_entry_id") != self.entry:
+            return "channel_changed"
+        state, entry = self.ask(("get_property", "playlist/0/id"))
+        if state == "ok" and entry is not None and entry != self.entry:
+            return "channel_changed"
+        return "player_idle"
+
+    def arrived(self) -> int | None:
+        """What the player's lines say since the last look at them: the
+        dump's own reply, an `end-file`, a close. The moment one says the
+        dump is over, the look for an intent is made, once (J1007)."""
+        answer = self.client.take_answer(self.dump_id) if self.dump_id is not None and not self.dump_over else None
+        refused = answer is not None and answer.get("error") != "success"
+        if answer is None and not self.closed and not any(e.get("event") == "end-file" for e in self.events):
+            return None
+        # Only the dump's own reply, or a closed connection, says the dump
+        # is over; after a bare `end-file` the keeper still sends its stop.
+        self.dump_over = answer is not None or self.closed
+        self.env.hook("keeper:over")
+        ordered = self.look()
+        if ordered:
+            return self.end(ordered, look=False)
+        if refused:
+            return self.end("tracks_changed", look=False)
+        return self.end(self.observe(), look=False)
+
+    # ---- the start
+
+    def orphaned(self) -> int:
+        """The hand-over pipe closed with no line: the start verb died or
+        gave up. Nothing is sent to the player. The lock is tested on this
+        process's own open file, the record read under it, and settled as
+        `start_failed`, `no_keeper`, only when it is not ended and names
+        this very process as its keeper (J1023, J1025)."""
+        if not record_lock_try(self.lock_fd):
+            return EXIT_OK
+        current = record_read(self.sock_path)
+        keeper = current.get("keeper") if current is not None and record_open(current) else None
+        own = os.getpid()
+        if isinstance(keeper, dict) and keeper.get("pid") == own and keeper.get("startTime") == self.env.start_time(own):
+            assert current is not None
+            record_settle(self.sock_path, current, self.env, (0, ""), folder_fd=self.folder_fd)
+            record_unlock(self.lock_fd)
+        return EXIT_OK
+
+    def take_hand(self, line: bytes | None) -> bool:
+        """The hand-over line (2.2): the path, the file's device and inode,
+        the entry id, the name, the hash, the folder as shown, the token."""
+        if not line:
+            return False
+        try:
+            hand = json_decode(line.decode("utf-8"))
+        except ValueError:
+            return False
+        if not isinstance(hand, dict) or not isinstance(hand.get("token"), str) or not hand.get("token"):
+            return False
+        if not record_path_ok(hand.get("path")):
+            return False
+        device, inode = hand.get("dev"), hand.get("ino")
+        if isinstance(device, bool) or isinstance(inode, bool) or not isinstance(device, int) or not isinstance(inode, int):
+            return False
+        self.token = hand["token"]
+        self.path = hand["path"]
+        self.name = os.path.basename(self.path)
+        self.entry = hand.get("entryId")
+        self.ident = (device, inode)
+        return True
+
+    def descriptors_ok(self) -> bool:
+        """The file is regular, this account's, 0600, empty, linked once,
+        and the name still means the device and inode handed over."""
+        try:
+            held = os.fstat(self.file_fd)
+        except OSError:
+            return False
+        return (stat.S_ISREG(held.st_mode) and held.st_uid == os.getuid() and stat.S_IMODE(held.st_mode) == 0o600
+                and held.st_size == 0 and held.st_nlink == 1 and (held.st_dev, held.st_ino) == self.ident
+                and self.same_file())
+
+    def run(self) -> int:
+        try:
+            return self.steps()
+        except RecordKeeperQuit:
+            return EXIT_OK
+        finally:
+            if self.client is not None:
+                self.client.close()
+
+    def steps(self) -> int:
+        failed = RECORD_REASON_DETAILED
+        # 1. the hand-over line and the descriptors.
+        if not self.take_hand(self.env.read_line(self.hand_fd, RECORD_START_WINDOW_S)):
+            return self.orphaned()
+        self.env.hook("keeper:handed")
+        if not self.descriptors_ok():
+            return self.end(failed, "no_file")
+        # 2. its own connection, and the build gate before any command.
+        try:
+            self.client = self.env.connect(self.sock_path, DEFAULT_IPC_TIMEOUT)
+        except HelperError:
+            self.client = None
+            return self.end(failed, "no_player")
+        try:
+            peer = int(feed_gate(self.client))
+        except HelperError as refusal:
+            self.client.close()
+            self.client = None
+            return self.end(failed, "outdated" if refusal.extra.get("outdated") else "no_player")
+        self.player = (peer, self.env.start_time(peer)) if peer > 0 else None
+        # 3. an intent that is already there: nothing is started.
+        ordered = self.look()
+        if ordered:
+            return self.end(ordered, look=False)
+        # 4. the two events, and the reads; the entry id against the one
+        # the start verb read (J1008).
+        for command in (("disable_event", "all"), ("enable_event", "end-file"), ("enable_event", "start-file")):
+            if self.ask(command)[0] != "ok":
+                return self.end(failed, "no_player")
+        position = self.ask(("get_property", "time-pos"))
+        cache = self.ask(("get_property", "demuxer-cache-state"))
+        entry = self.ask(("get_property", "playlist/0/id"))
+        if "closed" in (position[0], cache[0], entry[0]) or "silent" in (position[0], cache[0], entry[0]):
+            return self.end(failed, "no_player")
+        if entry[0] != "ok" or entry[1] != self.entry:
+            return self.end("channel_changed", look=False)
+        start = record_dump_start(position[1] if position[0] == "ok" else None, cache[1] if cache[0] == "ok" else None)
+        if start is None:
+            return self.end(failed, "no_range")
+        self.last_end = cache[1].get("cache-end")
+        # 5. the dump, RECORD_BACK_S back (J986).
+        self.env.hook("keeper:before-dump")
+        try:
+            self.dump_id = self.client.post(["dump-cache", "%.3f" % start, "no", self.path], True)
+        except HelperError:
+            self.dump_id = None
+            return self.end(failed, "no_player")
+        self.dump_over = False
+        self.sent_mono = self.tick_mono = self.env.monotonic()
+        self.sent_boot = self.env.boottime()
+        self.env.hook("keeper:dump-sent")
+        # 6. once the dump has started -- the first exchange after the
+        # send -- the entry id again, then an intent (J1007, J1008).
+        entry = self.ask(("get_property", "playlist/0/id"))
+        answer = self.client.take_answer(self.dump_id)
+        if answer is not None and answer.get("error") != "success":
+            self.dump_over = True
+            return self.end(failed, "dump_refused")
+        if answer is not None:
+            # A dump that is already over: the loop reads this reply.
+            self.client.answers[self.dump_id] = answer
+        if (entry[0] == "ok" and entry[1] != self.entry) or any(
+                found.get("event") == "start-file" for found in self.events):
+            return self.end("channel_changed", look=False)
+        ordered = self.look()
+        if ordered:
+            return self.end(ordered, look=False)
+        self.env.hook("keeper:started")
+        if answer is None:
+            self.show(record_osd_text(RECORD_OSD_START_WORD))
+        # 7. the tick.
+        return self.loop()
+
+    def loop(self) -> int:
+        while True:
+            done = self.arrived()
+            if done is not None:
+                return done
+            if self.signalled:
+                # A signal that asks it to end: its own stop, after a look.
+                ordered = self.look()
+                return self.end(ordered or "interrupted", look=False)
+            if not self.recorded:
+                self.first_bytes()
+            now = self.env.monotonic()
+            if now - self.tick_mono >= RECORD_TICK_S:
+                done = self.tick(now)
+                if done is not None:
+                    return done
+                continue
+            self.pull(min(RECORD_POLL_S, RECORD_TICK_S - (now - self.tick_mono)))
+
+    def first_bytes(self) -> None:
+        """At the first growth of the file: the state `recording`, and the
+        word on the report pipe. That moment, not the dump's send, is what
+        "recording" means (J1003)."""
+        size = self.size()
+        if size:
+            self.recorded = True
+            self.last_size = size
+            self.write(state="recording", bytes=size, seconds=self.seconds())
+            self.say(RECORD_SAID_RECORDING)
+            self.env.hook("keeper:recording")
+
+    def tick(self, now: float) -> int | None:
+        """One tick (section 4): first a look for an intent, then the
+        bounds, the four reads of 2.9, the file's name against its inode,
+        the stamp renewed and the record rewritten."""
+        elapsed = now - self.tick_mono
+        self.tick_mono = now
+        self.env.hook("keeper:tick")
+        ordered = self.look()
+        if ordered:
+            return self.end(ordered, look=False)
+        seconds = self.seconds()
+        size = self.size() or 0
+        if seconds >= self.max_seconds:
+            return self.own("limit_time")
+        if size >= self.max_bytes:
+            return self.own("limit_size")
+        try:
+            free = self.env.free_bytes(self.folder_fd)
+        except OSError:
+            return self.own("file_gone")
+        if record_space_low(free, self.min_free):
+            return self.own("disk_low")
+        pause = self.ask(("get_property", "pause"))
+        cache = self.ask(("get_property", "demuxer-cache-state"))
+        reading = ""
+        if "closed" in (pause[0], cache[0]):
+            return None
+        if "silent" in (pause[0], cache[0]):
+            # A read of its own with no answer inside the IPC deadline
+            # (J1004): the mark stays, and no clock runs on this tick.
+            self.unanswered = True
+        elif pause[0] == "ok" and cache[0] == "ok" and isinstance(cache[1], dict):
+            rate = cache[1].get("raw-input-rate")
+            end = cache[1].get("cache-end")
+            reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size)
+            self.last_end = end
+            if reading == "recording":
+                self.stall_s = 0.0
+            elif reading == "stall" and self.recorded:
+                self.stall_s += elapsed
+            self.nodata_s = self.nodata_s + elapsed if reading == "no_data" else 0.0
+            if reading == "waiting":
+                self.gap = True
+            if not self.recorded and pause[1] is False and reading in ("stall", "recording"):
+                self.first_s += elapsed
+            if not self.recorded and self.first_s >= record_owed_seconds(
+                    rate, RECORD_FIRST_BYTES_MIN_S, RECORD_FIRST_BYTES_MAX_S):
+                return self.own(RECORD_REASON_DETAILED, "no_bytes")
+            if self.recorded and self.stall_s >= record_owed_seconds(rate, RECORD_STALL_MIN_S, RECORD_STALL_MAX_S):
+                return self.own("write_failed")
+            if self.nodata_s >= RECORD_NO_DATA_S:
+                return self.own("no_data")
+        self.last_size = size
+        if not self.same_file():
+            return self.own("file_gone")
+        self.write(seconds=seconds, bytes=size, waiting=reading == "waiting", noData=reading == "no_data",
+                   gap=self.gap, unanswered=self.unanswered)
+        return None
+
+
+def record_keep(args: argparse.Namespace) -> int:
+    """`player record keep`: internal, started by the start verb only, as
+    `player relay` is by the player's spawn. It finds its five descriptors
+    by number and refuses to run without them."""
+    disable_core_dumps()
+    for fd in (RECORD_FD_LOCK, RECORD_FD_FOLDER, RECORD_FD_FILE, RECORD_FD_HAND, RECORD_FD_REPORT):
+        try:
+            os.fstat(fd)
+        except OSError:
+            raise HelperError("bad_arguments", "player record keep is started by player record start") from None
+    keeper = RecordKeeper(socket_path(args.socket), RecordEnv(), RECORD_FD_LOCK, RECORD_FD_FOLDER, RECORD_FD_FILE,
+                          RECORD_FD_HAND, RECORD_FD_REPORT, record_clamp("maxSeconds", args.max_seconds),
+                          record_clamp("maxBytes", args.max_bytes), record_clamp("minFreeBytes", args.min_free_bytes))
+
+    def asked(_number: int, _frame: Any) -> None:
+        keeper.signalled = True
+
+    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(number, asked)
+    return keeper.run()
+
+
+# ------------------------------------------------------ the verbs (2.4 to 2.7)
+
+def record_refused(code: str, verb: str = "", **extra: Any) -> HelperError:
+    """A refusal of a recording verb: the code and its fixed sentence."""
+    return HelperError(code, record_refusal_sentence(code, verb), **extra)
+
+
+def record_new_token() -> str:
+    """A recording's token: random, and this recording's alone."""
+    return os.urandom(16).hex()
+
+
+def record_folder_setting(shown: Any) -> str | None:
+    """The base a record's `folder` names, as a setting the folder rules
+    read: the folder as shown, less the plugin's subfolder."""
+    tail = "/" + RECORD_SUBDIR
+    if not isinstance(shown, str) or not shown.endswith(tail):
+        return None
+    return shown[:-len(tail)]
+
+
+def record_folder_now(setting: Any) -> dict[str, Any]:
+    """RecordEnv.folder_facts: the folder rules over the real filesystem."""
+    return record_folder_facts(setting, home_dir(), os.getuid(), record_private_roots(), record_real_fs())
+
+
+def record_player_at(sock_path: str, env: Any) -> tuple[int, str] | None:
+    """The player listening on `sock_path`, for a settle that has no
+    connection: nothing is sent, the kernel names the peer. (0, "") when
+    nothing answers, which reads as a player that is gone."""
+    try:
+        client = env.connect(sock_path, RECORD_CONNECT_S)
+    except HelperError:
+        return (0, "")
+    try:
+        return record_player_of(client, env)
+    finally:
+        client.close()
+
+
+def record_reply(action: str, sock_path: str, env: Any, previous: dict[str, Any] | None = None,
+                 **more: Any) -> dict[str, Any]:
+    """A recording verb's reply: the record as it reads now (2.6)."""
+    record = record_reading(sock_path, env)
+    payload: dict[str, Any] = {"ok": True, "kind": "player-record", "action": action,
+                               "state": record["state"] if record is not None else "none", "record": record}
+    if previous is not None:
+        payload["previous"] = record_view(sock_path, previous, env)
+    payload.update(more)
+    return payload
+
+
+def record_space_fd(path: str) -> int:
+    """A descriptor on `path`, or on the nearest folder above it that is
+    there: where the free space of a folder not yet made is read."""
+    probe = path
+    while True:
+        try:
+            return os.open(probe, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        except FileNotFoundError:
+            above = os.path.dirname(probe)
+            if above == probe:
+                raise
+            probe = above
+
+
+def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
+    """The start verb's step 4: reads only, inside RECORD_CHECKS_S
+    together. -> {"entry", "forward", "name"}; the refusals `changed`,
+    `not_playing` and `cannot_record` (J991)."""
+    end = time.monotonic() + RECORD_CHECKS_S
+    found: dict[str, Any] = {}
+    for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
+        client.timeout = max(0.01, end - time.monotonic())
+        try:
+            ok, data = client.try_command("get_property", name)
+        except HelperError:
+            ok, data = False, None
+        found[name] = data if ok else None
+    stash = found[USER_DATA_STASH] if isinstance(found[USER_DATA_STASH], dict) else {}
+    if not channel_id or stash.get("id") != channel_id:
+        raise record_refused("changed")
+    entry = found["playlist/0/id"]
+    if found["idle-active"] is not False or isinstance(entry, bool) or not isinstance(entry, int):
+        raise record_refused("not_playing")
+    cache = found["demuxer-cache-state"]
+    if record_dump_start(found["time-pos"], cache) is None:
+        raise record_refused("cannot_record")
+    forward = cache.get("fw-bytes")
+    return {"entry": entry, "name": str(stash.get("name") or ""),
+            "forward": forward if isinstance(forward, int) and not isinstance(forward, bool) else 0}
+
+
+def record_pid_line(line: bytes | None) -> tuple[int, str] | None:
+    """The report pipe's first line: the keeper's pid and start time."""
+    parts = (line or b"").decode("ascii", "replace").split(" ")
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit() or int(parts[0]) <= 0:
+        return None
+    return int(parts[0]), parts[1]
+
+
+def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start") -> dict[str, Any]:
+    """`player record start` (2.7), every step in its order. Steps 3 to 5
+    refuse before a record exists: nothing is written and no file is made.
+    From the record's `creating` on, a failure is an ENDING, which this
+    verb or the keeper writes."""
+    env = env or RecordEnv()
+    sock = socket_path(args.socket)
+    max_seconds = record_clamp("maxSeconds", args.max_seconds)
+    max_bytes = record_clamp("maxBytes", args.max_bytes)
+    min_free = record_clamp("minFreeBytes", args.min_free_bytes)
+    # 2. the lock: one try, then tries for RECORD_LOCK_WAIT_S while the
+    # record does not read live (J1020).
+    seen = {"live": False}
+
+    def reads_live() -> bool:
+        seen["live"] = record_live(record_read(sock))
+        return seen["live"]
+
+    lock_fd = record_lock_wait(sock, env, RECORD_LOCK_WAIT_S, reads_live)
+    if lock_fd is None:
+        raise record_refused("already_recording" if seen["live"] else "busy", verb)
+    opened = [lock_fd]
+    previous: dict[str, Any] | None = None
+    client: Any = None
+
+    def refuse(code: str, **extra: Any) -> HelperError:
+        if previous is not None:
+            extra["previous"] = record_view(sock, previous, env)
+        return record_refused(code, verb, **extra)
+
+    try:
+        current = record_read(sock)
+        env.hook("start:locked")
+        if record_state(current) == "ended":
+            previous = current
+        elif record_open(current):
+            assert current is not None
+            previous = record_settle(sock, current, env, record_player_at(sock, env))
+        # 3. the connection, and the build gate before any command.
+        try:
+            client = env.connect(sock, RECORD_CONNECT_S)
+        except HelperError:
+            raise refuse("not_running") from None
+        try:
+            peer = int(feed_gate(client))
+        except HelperError as refusal:
+            raise refuse("outdated" if refusal.extra.get("outdated") else "not_running") from None
+        player = (peer, env.start_time(peer)) if peer > 0 else None
+        # 4. the reads.
+        try:
+            checks = record_start_checks(client, str(args.id or ""))
+        except HelperError as refusal:
+            raise refuse(refusal.code) from None
+        # 5. the folder and its free space.
+        try:
+            facts = env.folder_facts(args.record_dir)
+        except RecordFolderRefused as refusal:
+            raise refuse(refusal.code, rule=refusal.rule, why=refusal.why) from None
+        try:
+            space_fd = record_space_fd(facts["path"])
+            try:
+                free = env.free_bytes(space_fd)
+            finally:
+                os.close(space_fd)
+        except OSError:
+            raise refuse("folder_unusable") from None
+        if record_start_space_refused(free, min_free, checks["forward"]):
+            raise refuse("disk_low")
+        try:
+            folder_fd = record_open_subfolder(facts["path"], os.getuid(), facts["device"], create=True)
+        except RecordFolderRefused as refusal:
+            raise refuse(refusal.code, rule=refusal.rule, why=refusal.why) from None
+        except OSError:
+            raise refuse("folder_unusable") from None
+        opened.append(folder_fd)
+        # 6. the name; the leftovers of an older intent; the record.
+        when = time.localtime(env.wall())
+        shown = str(args.name) if args.name else checks["name"]
+        file_name = ""
+        for counter in range(1, RECORD_NAME_COUNTER_MAX + 1):
+            try:
+                candidate = record_name(when, shown, counter)
+            except ValueError:
+                break
+            try:
+                os.stat(candidate, dir_fd=folder_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                file_name = candidate
+                break
+            except OSError:
+                break
+        path = os.path.join(facts["path"], file_name)
+        if not file_name or not record_path_ok(path):
+            raise refuse("name_taken")
+        token = record_new_token()
+        record: dict[str, Any] = {
+            "schema": RECORD_SCHEMA, "build": player_build(), "token": token, "state": "creating",
+            "entryId": checks["entry"], "file": file_name, "folder": facts["shown"],
+            "startedAt": env.wall(), "tickAt": env.wall(), "tickMono": env.monotonic(),
+            "seconds": 0, "bytes": 0,
+            "channel": {"name": shown_text(shown), "hash": record_channel_hash(token, str(args.id))},
+        }
+        record_intent_sweep(sock)
+        record_write(sock, record)
+        env.hook("start:creating", file=file_name)
+        # 7. the file: made here, empty and private, and never by the
+        # player (J990).
+        ident = None
+        try:
+            file_fd = os.open(file_name, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                              0o600, dir_fd=folder_fd)
+            opened.append(file_fd)
+            made = os.fstat(file_fd)
+            ident = (made.st_dev, made.st_ino)
+            if not (stat.S_ISREG(made.st_mode) and made.st_uid == os.getuid()
+                    and stat.S_IMODE(made.st_mode) == 0o600 and made.st_size == 0):
+                raise OSError(errno.EPERM, "not the file this start made")
+        except OSError:
+            if ident is not None:
+                record_remove_empty(folder_fd, file_name, ident)
+            record_settle(sock, record, env, player, "no_file", folder_fd)
+            return record_reply(verb, sock, env, previous)
+        record["fileId"] = {"dev": ident[0], "ino": ident[1]}
+        env.hook("start:file", file=file_name)
+        # 8. the keeper.
+        window = env.monotonic() + RECORD_START_WINDOW_S
+        try:
+            report_fd, hand_fd = env.spawn_keeper(sock, (max_seconds, max_bytes, min_free),
+                                                  record_keeper_environment(), lock_fd, folder_fd, file_fd)
+        except HelperError:
+            ended = record_settle(sock, record, env, player, folder_fd=folder_fd)
+            raise refuse("spawn_failed", record=record_view(sock, ended, env)) from None
+        opened += [report_fd, hand_fd]
+        keeper = record_pid_line(env.read_line(report_fd, max(0.0, window - env.monotonic())))
+        if keeper is None:
+            os.close(hand_fd)
+            opened.remove(hand_fd)
+            record_settle(sock, record, env, player, folder_fd=folder_fd)
+            return record_reply(verb, sock, env, previous)
+        record.update(state="starting", keeper={"pid": keeper[0], "startTime": keeper[1]},
+                      tickAt=env.wall(), tickMono=env.monotonic())
+        record_write(sock, record)
+        env.hook("start:starting")
+        hand = {"path": path, "dev": ident[0], "ino": ident[1], "entryId": checks["entry"],
+                "name": record["channel"]["name"], "hash": record["channel"]["hash"], "folder": facts["shown"],
+                "token": token}
+        try:
+            os.write(hand_fd, (json.dumps(hand, separators=(",", ":")) + "\n").encode("utf-8"))
+        except OSError:
+            pass
+        os.close(hand_fd)
+        opened.remove(hand_fd)
+        env.hook("start:handed")
+        # 9. the keeper's word, for what is left of the window.
+        said = env.read_line(report_fd, max(0.0, window - env.monotonic()))
+        env.hook("start:said", said=said)
+        if said == b"" and record_lock_try(lock_fd):
+            # The pipe closed with no word: the keeper died before it
+            # reported. Only a record that still carries this start's
+            # token, and is not ended, is this verb's to settle (J1025).
+            current = record_read(sock)
+            if current is not None and current.get("token") == token and record_open(current):
+                record_settle(sock, current, env, player, folder_fd=folder_fd)
+        return record_reply(verb, sock, env, previous)
+    finally:
+        if client is not None:
+            client.close()
+        for fd in opened:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+def record_kill_keeper(sock_path: str, record: dict[str, Any], env: Any) -> bool:
+    """The stale path's one SIGKILL (J1018): through a pidfd, and only
+    once the process it pins has the recorded start time and the keeper's
+    own command line. False, and no signal, for a pid that does not check."""
+    keeper = record.get("keeper")
+    pid = keeper.get("pid") if isinstance(keeper, dict) else None
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return False
+    assert isinstance(keeper, dict)
+    try:
+        fd = env.pidfd_open(pid)
+    except OSError:
+        return False
+    try:
+        if env.start_time(pid) != str(keeper.get("startTime") or "-"):
+            return False
+        if not record_helper_verb(env.cmdline(pid), sock_path, (RECORD_KEEP_VERB,)):
+            return False
+        env.pidfd_kill(fd)
+        return True
+    except OSError:
+        return False
+    finally:
+        env.pidfd_close(fd)
+
+
+def record_ack_under(sock_path: str, current: dict[str, Any] | None, token: str = "") -> bool:
+    """Under the lock: remove an ended record -- the one whose token is
+    `token`, or, with no token, one whose word is `stopped`, which the
+    stop verb acknowledges itself (2.4)."""
+    if record_state(current) != "ended":
+        return False
+    assert current is not None
+    if (token and current.get("token") != token) or (not token and current.get("reason") != "stopped"):
+        return False
+    record_remove(sock_path)
+    return True
+
+
+def record_stop(args: argparse.Namespace, env: Any = None, verb: str = "stop") -> dict[str, Any]:
+    """`player record stop [--reason keeper_lost]` (2.4, 2.5; J1018,
+    J1025): ONE path, by the lock. A record that is not ended, `ending`
+    included, gets the intent and the stop message BEFORE the lock is
+    tried. With the lock: the record is read again under it; an ended one
+    is printed and never settled again; any other is settled by its state.
+    Over a lock still held after RECORD_STOP_WAIT_S the record is printed
+    as it reads -- unless its stamp is stale and its keeper checks, which
+    is the one SIGKILL."""
+    env = env or RecordEnv()
+    sock = socket_path(args.socket)
+    word = "keeper_lost" if getattr(args, "reason", None) == "keeper_lost" else "stopped"
+    record = record_read(sock)
+    if not record_open(record):
+        acked = False
+        view = record_view(sock, record, env)
+        if record_state(record) == "ended":
+            lock_fd = record_lock_grab(sock)
+            if lock_fd is not None:
+                try:
+                    current = record_read(sock)
+                    view = record_view(sock, current, env)
+                    acked = record_ack_under(sock, current)
+                finally:
+                    os.close(lock_fd)
+        return {"ok": True, "kind": "player-record", "action": verb,
+                "state": view["state"] if view is not None else "none", "record": view, "acked": acked}
+    assert record is not None
+    order = record_order_stop(sock, str(record.get("token")), word, None, RECORD_CONNECT_S, env)
+    lock_fd = record_lock_wait(sock, env, RECORD_STOP_WAIT_S)
+    if lock_fd is None:
+        current = record_read(sock)
+        if not record_open(current) or record_stamp_age(current, env) <= RECORD_STALE_S:
+            # Still held, and not stale: the keeper is at work. Nothing is
+            # removed and nothing is settled; the record as it reads.
+            return record_reply(verb, sock, env, None, acked=False, order=order)
+        assert current is not None
+        env.hook("stop:stale")
+        if not record_kill_keeper(sock, current, env):
+            raise record_refused("busy", verb)
+        lock_fd = record_lock_wait(sock, env, RECORD_KILL_WAIT_S)
+        if lock_fd is None:
+            raise record_refused("busy", verb)
+    try:
+        env.hook("stop:locked")
+        current = record_read(sock)
+        if record_open(current):
+            assert current is not None
+            current = record_settle(sock, current, env, record_player_at(sock, env))
+        view = record_view(sock, current, env)
+        acked = record_ack_under(sock, current)
+    finally:
+        os.close(lock_fd)
+    return {"ok": True, "kind": "player-record", "action": verb,
+            "state": view["state"] if view is not None else "none", "record": view, "acked": acked, "order": order}
+
+
+def record_ack(args: argparse.Namespace, env: Any = None) -> dict[str, Any]:
+    """`player record ack --token T` (J1010, J1022): takes the lock as a
+    start does, removes an ended record whose token is T and prints it;
+    any other record, or none, is left and the answer is "none". `busy`
+    over a lock still held at the end of its wait."""
+    env = env or RecordEnv()
+    sock = socket_path(args.socket)
+    lock_fd = record_lock_wait(sock, env, RECORD_LOCK_WAIT_S)
+    if lock_fd is None:
+        raise record_refused("busy", "ack")
+    try:
+        current = record_read(sock)
+        view = record_view(sock, current, env)
+        acked = record_ack_under(sock, current, str(args.token or "-"))
+    finally:
+        os.close(lock_fd)
+    if not acked:
+        return {"ok": True, "kind": "player-record", "action": "ack", "state": "none", "record": None, "acked": False}
+    return {"ok": True, "kind": "player-record", "action": "ack", "state": "ended", "record": view, "acked": True}
+
+
+def record_toggle(args: argparse.Namespace, env: Any = None) -> dict[str, Any]:
+    """`player record toggle` (J1009): the key's one verb. A record that
+    reads live is stopped; anything else is a start, and over an `ending`
+    record that start waits for the settle inside its own lock wait and
+    answers `busy` when the lock is still held at its end (J1020)."""
+    env = env or RecordEnv()
+    if record_live(record_read(socket_path(args.socket))):
+        return record_stop(args, env, "toggle")
+    return record_start(args, env, "toggle")
+
+
+def cmd_player_record(args: argparse.Namespace) -> int:
+    """`player record <start|stop|toggle|ack|keep>`."""
+    action = args.record_action
+    if action == RECORD_KEEP_VERB:
+        return record_keep(args)
+    if action in RECORD_START_VERBS:
+        disable_core_dumps()                              # 2.7, step 1
+    handler = {"start": record_start, "toggle": record_toggle, "stop": record_stop, "ack": record_ack}[action]
+    emit(handler(args))
     return EXIT_OK

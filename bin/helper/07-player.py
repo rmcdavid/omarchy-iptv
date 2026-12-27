@@ -2920,7 +2920,39 @@ def player_verb_bound_ms(verb: str) -> int:
         return lock + player_ladder_ms("") + settle_connect
     if verb in CONTROL_SLOT_VERBS:
         return lookup + 2 * relay_ipc + _bound_ms(CONTROL_IPC_S)
+    recording = record_verb_bound_ms(verb)
+    if recording is not None:
+        return recording
     raise ValueError("no bound for player verb %r" % (verb,))
+
+
+def record_verb_bound_ms(verb: str) -> int | None:
+    """The recording verbs' bounds in ms (recording, section 4), each the
+    sum of every wait its longest path makes; None for any other verb.
+
+    `record-start`: the lock wait; the settle of a record whose keeper
+    died (a connect to name the player, the final-size step); its own
+    connect, its reads, the start window, and the final-size step of a
+    start it settles itself. `record-stop`: the connect and the stop
+    message, the wait for the lock, the stale path's wait after its one
+    kill, the settle. `record-toggle` is whichever of the two it becomes.
+    `record-ack`: the lock wait."""
+    poll = _bound_ms(LOCK_POLL_S)
+    connect = _bound_ms(RECORD_CONNECT_S)
+    size = _bound_ms(RECORD_SIZE_WAIT_S)
+    lock = _bound_ms(RECORD_LOCK_WAIT_S) + poll
+    start = lock + connect + size + connect + _bound_ms(RECORD_CHECKS_S) + _bound_ms(RECORD_START_WINDOW_S) + size
+    stop = (2 * connect + _bound_ms(RECORD_STOP_WAIT_S) + poll + _bound_ms(RECORD_KILL_WAIT_S) + poll
+            + connect + size)
+    if verb == "record-start":
+        return start
+    if verb == "record-stop":
+        return stop
+    if verb == "record-toggle":
+        return max(start, stop)
+    if verb == "record-ack":
+        return lock
+    return None
 
 
 def player_verb_reserve_ms(verb: str) -> int:

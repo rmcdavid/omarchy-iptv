@@ -817,15 +817,18 @@ class BeyondTheImportStatementTest(unittest.TestCase):
 
 class TheProgramsTheHelperStartsTest(unittest.TestCase):
     """Constraint 3's other half, "no new runtime dependency": the helper
-    starts mpv, wl-paste and its own interpreter (the relay), nothing else."""
+    starts mpv, wl-paste and its own interpreter (the relay, and a
+    recording's keeper), nothing else."""
 
     PINNED = ["mpv", "sys.executable or 'python3'", "wl-paste"]
 
     def test_the_helper_starts_mpv_wl_paste_and_its_own_interpreter(self):
         got = programs(ROOT)
         self.assertEqual(got["started"], self.PINNED)
+        # The relay's exec and the keeper's (record_spawn_keeper), mpv's,
+        # and the clipboard's.
         self.assertEqual(sorted(name for _, _, name in got["sites"]),
-                         ["os.execve", "os.execvpe", "subprocess.Popen"])
+                         ["os.execve", "os.execve", "os.execvpe", "subprocess.Popen"])
 
     def mutated(self, part_suffix, old, new, count=1):
         tmp = tempfile.mkdtemp(prefix="stdlib-prog-")
@@ -873,11 +876,23 @@ class TheProgramsTheHelperStartsTest(unittest.TestCase):
 
     def test_the_relays_program_is_read_from_relay_argv(self):
         old = 'return [sys.executable or "python3", "-I",'
+        # The keeper's program is its own function's, so it is still named.
         self.assertEqual(self.mutated("07-player.py", old, 'return ["node", "-I",'),
-                         ["mpv", "node", "wl-paste"])
+                         ["mpv", "node", "sys.executable or 'python3'", "wl-paste"])
         self.assertEqual(self.mutated("07-player.py", "    relay = relay_argv()\n",
                                       "    relay = relay_argv()\n    relay = shlex.split(os.environ['R'])\n"),
-                         ["mpv", "unresolved: relay[0]", "wl-paste"])
+                         ["mpv", "sys.executable or 'python3'", "unresolved: relay[0]", "wl-paste"])
+
+    def test_the_keepers_program_is_read_from_record_keeper_argv(self):
+        old = 'return [sys.executable or "python3", "-I",'
+        self.assertEqual(self.mutated("13-record.py", old, 'return ["node", "-I",'),
+                         ["mpv", "node", "sys.executable or 'python3'", "wl-paste"])
+        made = "    argv = record_keeper_argv(sock_path, limits[0], limits[1], limits[2])\n"
+        self.assertEqual(self.mutated("13-record.py", made, made + "    argv = shlex.split(os.environ['R'])\n"),
+                         ["mpv", "sys.executable or 'python3'", "unresolved: argv[0]", "wl-paste"])
+        # A spawn that is handed its command again is an exec nobody can name.
+        self.assertEqual(self.mutated("13-record.py", made, "    argv = list(limits)\n"),
+                         ["mpv", "sys.executable or 'python3'", "unresolved: argv[0]", "wl-paste"])
 
     def test_the_players_program_is_the_literal(self):
         self.assertEqual(self.mutated("07-player.py", 'os.execvpe("mpv", argv, player_env)',

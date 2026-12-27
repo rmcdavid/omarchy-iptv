@@ -1929,6 +1929,15 @@ REPLY_READINGS = (
     ("folder", "text"),
     ("file", "text"),
     ("recordings[].name", "text"),
+    # The recording verbs' replies (`player record start|stop|toggle|ack`)
+    # carry the record, and a start the one it found ended, as views: the
+    # file's name, the folder as shown, the channel's name.
+    ("record.file", "text"),
+    ("record.folder", "text"),
+    ("record.name", "text"),
+    ("previous.file", "text"),
+    ("previous.folder", "text"),
+    ("previous.name", "text"),
 )
 
 # The paths a kind of reply prints as held (above): the record id of the

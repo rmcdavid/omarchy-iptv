@@ -611,6 +611,21 @@ RECORD_MOUNTS_BYTES = 1024 * 1024
 RECORD_FILESYSTEMS = frozenset(("ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs", "zfs", "bcachefs"))
 # `recordings list`: at most this many rows, the rest counted as `more`.
 RECORD_LIST_ROWS = 500
+
+# The protocol's own numbers (2.4, 2.7, 2.8), which the calls left to the
+# build. A record of another layout reads as `other` (section 7). The start
+# verb connects inside RECORD_CONNECT_S and makes all of its reads inside
+# RECORD_CHECKS_S together, the two 1 s of the record slot's sum (section
+# 4). The keeper waits on the player's socket in slices of RECORD_POLL_S,
+# so a signal that asks it to end is read within one slice. A record file
+# is read up to RECORD_FILE_BYTES and an intent file up to
+# RECORD_INTENT_BYTES: a longer one is not a file this helper wrote.
+RECORD_SCHEMA = 1
+RECORD_CONNECT_S = 1
+RECORD_CHECKS_S = 1
+RECORD_POLL_S = 0.5
+RECORD_FILE_BYTES = 16384
+RECORD_INTENT_BYTES = 512
 EPG_NOW_FILE = "epg-now.json"
 EPG_STATUS_FILE = "epg-status.json"
 # Helper-private programme window (not a QML contract). Line 1 is a JSON

@@ -214,6 +214,18 @@ class BoundaryTest(unittest.TestCase):
                                   "recordings": [{"name": "IPTV 2026-12-26 21.05.33 " + p("News") + ".ts",
                                                   "bytes": 1, "mtime": 2, "live": False}],
                                   "more": 0, "other": 0},
+            # The recording verbs' replies: the record's view, and the view
+            # of the ended record a start found.
+            "record.file": {"ok": True, "kind": "player-record", "record": {
+                "state": "ended", "file": "IPTV 2026-12-26 21.05.33 " + p("News") + ".ts"}},
+            "record.folder": {"ok": True, "kind": "player-record", "record": {
+                "state": "ended", "folder": "~/" + p("Videos") + "/omarchy-iptv"}},
+            "record.name": {"ok": True, "kind": "player-record", "record": {"state": "ended", "name": p("News")}},
+            "previous.file": {"ok": True, "kind": "player-record", "previous": {
+                "state": "ended", "file": "IPTV 2026-12-26 21.05.33 " + p("News") + ".ts"}},
+            "previous.folder": {"ok": True, "kind": "player-record", "previous": {
+                "state": "ended", "folder": "~/" + p("Videos") + "/omarchy-iptv"}},
+            "previous.name": {"ok": True, "kind": "player-record", "previous": {"state": "ended", "name": p("News")}},
         }
 
     def test_every_field_is_read_at_emit(self):

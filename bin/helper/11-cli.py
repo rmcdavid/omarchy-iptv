@@ -600,6 +600,27 @@ def build_parser() -> argparse.ArgumentParser:
     # its two listeners at fds 3 and 4 and the player as its child; it
     # refuses to run otherwise (relay_inherited). Its argv carries the
     # child's pid and nothing else: no token, no URL, no socket path.
+    # Recording (M2-06). The channel's id and name and the `recordDir`
+    # setting are private values: the shell hands them over in the
+    # private-argument variable, and a human types them in their own shell.
+    record = player_actions.add_parser("record", help="record the channel that is playing")
+    record_actions = record.add_subparsers(dest="record_action", required=True)
+    record_limits = argparse.ArgumentParser(add_help=False)
+    record_limits.add_argument("--max-seconds", type=int, default=None, help="end the recording after this long (default 4 h)")
+    record_limits.add_argument("--max-bytes", type=int, default=None, help="end the recording at this size (default 8 GiB)")
+    record_limits.add_argument("--min-free-bytes", type=int, default=None, help="end the recording when the folder's disk has less free (default 2 GiB)")
+    record_channel = argparse.ArgumentParser(add_help=False)
+    record_channel.add_argument("--id", default=None, help="the id of the channel that is playing")
+    record_channel.add_argument("--name", default=None, help="the channel's name, for the file's name")
+    record_channel.add_argument("--record-dir", default=None, help="the base folder (default: ~/Videos); recordings are in its omarchy-iptv folder")
+    record_actions.add_parser("start", parents=[player_socket, record_limits, record_channel], help="start recording the channel that is playing")
+    record_actions.add_parser("toggle", parents=[player_socket, record_limits, record_channel], help="stop the recording that is running, or start one")
+    record_stop_parser = record_actions.add_parser("stop", parents=[player_socket], help="stop the recording")
+    record_stop_parser.add_argument("--reason", choices=("keeper_lost",), default=None, help="say the recording's keeper stopped answering")
+    record_ack_parser = record_actions.add_parser("ack", parents=[player_socket], help="acknowledge a recording that has ended")
+    record_ack_parser.add_argument("--token", required=True, help="the ended recording's token")
+    record_actions.add_parser(RECORD_KEEP_VERB, parents=[player_socket, record_limits], help="internal: a recording's keeper, started by player record start")
+    record.set_defaults(func=cmd_player_record)
     relay = player_actions.add_parser("relay", help="internal: the player's relay, started by the player's spawn")
     relay.add_argument("--child", type=int, required=True, help="the player's pid")
     # D-PLY-66: what the shell asks once a load's open has failed. Two
