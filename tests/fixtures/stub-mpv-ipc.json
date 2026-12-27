@@ -8823,6 +8823,179 @@
     ]
    },
    {
+    "name": "the-tracks-set-to-auto-before-a-load",
+    "what": "Before every load the helper sets `aid` and `sid` to `auto`. Whether `auto` selects a new track depends on the file; it was not measured.",
+    "stub": "`auto` over a dump that began at `auto` ends nothing. `auto` over a dump that began on a chosen track ends it, `error running command`, as a newly selected track does.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 10,
+      "command": [
+       "set_property",
+       "aid",
+       "auto"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 10,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 11,
+      "command": [
+       "set_property",
+       "aid",
+       2
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 11,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 4,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/b.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "b.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 12,
+      "command": [
+       "set_property",
+       "aid",
+       "auto"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 12,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 4,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "b.ts",
+      "is": [
+       "released"
+      ]
+     }
+    ]
+   },
+   {
     "name": "a-name-that-is-not-absolute",
     "what": "A relative name. mpv writes it into its working folder (the manual); the spike sent absolute names only.",
     "stub": "Refused, `error running command`, nothing made.",

@@ -151,7 +151,9 @@ the helper sends none of them, and a helper that did would be red here);
 `playlist/0/id` on an idle player (`property unavailable`); the `error`
 and `idle` endings (K27, K28); that the first load of an idle player
 sends no `end-file`; a start whose position is no number (`invalid
-parameter`); the lines of a SIGTERM beyond the dump's `success` (the
+parameter`); what `auto` selects when the helper writes it to `aid` and
+`sid` before a load (nothing new over a dump that began at `auto`, a new
+track over one that began on a chosen track); the lines of a SIGTERM beyond the dump's `success` (the
 stub sends a quit's); and the word for a command or an event outside
 the surface table (`invalid parameter`).
 
@@ -2743,7 +2745,7 @@ def self_test():
             "a-start-that-is-not-asynchronous", "a-start-whose-position-is-no-number", "a-stop-with-no-dump-running",
             "an-end-other-than-no",
             "an-extension-other-than-ts", "the-entry-id-of-an-idle-player", "the-error-ending",
-            "the-first-load-of-an-idle-player", "the-idle-ending"]
+            "the-first-load-of-an-idle-player", "the-idle-ending", "the-tracks-set-to-auto-before-a-load"]
 
         def section(self):
             with open(self.FIXTURE, encoding="ascii") as handle:
@@ -2771,7 +2773,7 @@ def self_test():
             self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
-            self.assertEqual(self.replay_all(section["unmeasured"]), 65)
+            self.assertEqual(self.replay_all(section["unmeasured"]), 87)
 
         def test_both_replies_are_written_before_the_file_is_let_go(self):
             # Measured: the stop's reply after 0.3 ms, the dump's own after
