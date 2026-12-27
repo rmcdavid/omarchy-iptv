@@ -57498,3 +57498,46 @@ them (calls under the owner's standing authority of 2026-11-09):
   the security review, which 0.20.0 carried. Read by the lead: the words
   give the reason the cache's rule number stayed 6 when a second rule
   joined that round, a record of the round's state then. Left.
+
+## D-DOC-53: the living documents brought level with the releases (2026-12-27)
+
+The daily run, documents only. 0.23.0's post-cut sweep counted 70 uses
+of "unreleased" in the living documents under docs/ and its verifier six
+sentences that say "on dev" of a shipped fix (D-DOC-53, the lead's call
+J960: such a bracket is state, and is kept level with the releases).
+
+**How each was decided (OBSERVED, git).** For every id a sentence names,
+the commits that name it between the release's cut on `dev` and the cut
+before it (cb7ce37f, 5fa737a3, 9e4d88e3, 53f547fc, 87ffe883, d76005c4)
+were listed, and a fix counts as released there when one of them changed
+a file that release's `main` ships and that file differs from the
+release before. All 52 ids and both commits the sentences name by hash
+(7a736f16, 09f23fe7) pass; the smallest count is one commit, for twenty
+of the ids (D-SRC-79, D-SRC-82, D-SRC-91 and D-SINK-131 among them).
+D-DOC-33's bracket in docs/OMARCHY-PLUGIN-CONTRACT.md describes
+tests/test_host_citations.py, which no release ships, so it reads
+"on dev".
+
+**What changed.** 94 lines in nine files, and two lines more in
+docs/SERVICE-SPLIT.md, whose opening gained a dated bracket.
+
+| Kind | Count |
+|---|---|
+| "unreleased" replaced by its release | 63: 0.20.0 11, 0.21.0 2, 0.22.0 13, 0.22.1 16, 0.23.0 21 |
+| docs/SERVICE-SPLIT.md's opening, bracket added (0.21.0) | 1 |
+| the word dropped, dev-only (D-DOC-33) | 1 |
+| left as written (not about our releases, or a dated ruling's record) | 5 |
+| "on dev" or "fixed on dev" replaced by its release | 19: 0.23.0 18, 0.22.0 1 |
+
+The five left: docs/ACCESSIBILITY-INVESTIGATION.md's section 10 heading
+(Quickshell upstream, dated 2026-09-25), and D-SRC-16's lane history in
+docs/ARCHITECTURE-SOURCES.md (twice), docs/ARCHITECTURE.md and
+docs/QA-SOURCES.md.
+
+**Siblings searched (rule 15).** Every `on dev` (any whitespace between
+the words) in the same documents that no "released in" follows within
+its bracket: 87 before the last twelve edits. The thirteen beyond the
+verifier's six were found there. The rest name a tree a run was made on
+("red on dev", "on dev 2727179"), or dev-only work (F-HARNESS-107 in
+docs/QA-A11Y.md). Not searched: "on `dev`" written as a code span, and
+CLAUDE.md, which the post-cut sweep brought level itself.
