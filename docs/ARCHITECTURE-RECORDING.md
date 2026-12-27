@@ -16,8 +16,8 @@ with this document.** It is the specification the build works from.
   log, and the owner can overturn any of them.
 - **What waits for the owner.** Two questions, O7 and O8 (section 9), whose
   default is no change. The release of the first slice waits for the
-  owner's word, for O7's answer, and for the desk items of section 11
-  (S9, and the unmeasured real video output).
+  owner's word, for O7's answer, and for the desk items of sections 9
+  and 11 (S9, and the unmeasured real video output).
 - **What this replaces.** The board's M2-06 row said "Recording via
   ffmpeg ... a second long-lived child process ... writes files of
   unbounded size". None of the three holds: no ffmpeg process is started,
@@ -1244,9 +1244,9 @@ The hand-back of the revision, kept outside the tree, gives the detail.
 - **RV-11.** On a zap the stop is sent before the load, so the keeper can
   read an unchanged entry id and write `stopped` before the load exists,
   and the load can only write `channel_changed` once it holds the lock,
-  inside its 0.5 s. Two readers that can disagree. Written: the stopper's
-  reason wins when it gets the lock; otherwise the keeper's reading
-  stands.
+  inside its 0.5 s. Two readers that can disagree, and no call says whose
+  word stands. Written: the table's row says `channel_changed`, with the
+  mark; nothing here decides it.
 - **RV-12.** A keeper stopped by a signal holds the lock, so nobody can
   settle its record (J966 states the hold). What the user sees meanwhile
   is not settled. Written: the last numbers stay.
