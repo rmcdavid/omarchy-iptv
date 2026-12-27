@@ -393,8 +393,11 @@ class LocalRefusalTest(unittest.TestCase):
                     folder, seen = self.linked_lock(dangling)
                     before = seen()
                     argv = ["player", verb, "--socket", str(folder / "mpv.sock"), "--lock-timeout", "1"]
+                    # Recording (J1010): every reply of these verbs carries
+                    # the record beside the socket, null when there is none.
                     want = {"ok": False, "kind": "player." + verb,
-                            "error": {"code": "runtime_unwritable", "message": self.LINKED_LOCK}, "seq": 0}
+                            "error": {"code": "runtime_unwritable", "message": self.LINKED_LOCK}, "seq": 0,
+                            "record": None}
                     if verb != "stop":
                         cache, first = self.seeded_cache()
                         argv += ["--cache-dir", str(cache), "--id", first, "--seq", "1", "--spawn-timeout", "1",

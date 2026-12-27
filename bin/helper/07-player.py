@@ -2808,8 +2808,24 @@ STOP_STAGE_BEFORE = {"": "", "quit": "", "term": "quit", "kill": "term"}
 
 
 def stop_ladder(sock_path: str, targets: list[dict[str, Any]], from_rung: str = "",
-                ipc_timeout: float = DEFAULT_IPC_TIMEOUT) -> dict[str, Any]:
+                ipc_timeout: float = DEFAULT_IPC_TIMEOUT, reason: str | None = "player_ended",
+                channel_id: str = "", same_reason: str = "") -> dict[str, Any]:
     """The whole D-LIVE-17 ladder inside one process (4.9).
+
+    Recording (ARCHITECTURE-RECORDING.md (dev branch) 2.5; J1011, J1023):
+    before its FIRST rung, whichever rung that is -- a ladder that starts at
+    `term` never reaches the quit rung -- the ladder says why and stops a
+    live recording (record_say_why: the intent on disk, then the stop
+    message on a connection of its own, one exchange under `ipc_timeout`).
+    `reason` is the caller's word: `player_stopped` only where the caller
+    says the user asked, `restarted` for a restart, and `player_ended`,
+    the default, when the caller says nothing. With `channel_id` and
+    `same_reason` (a `player start` that replaces a running player) the
+    word is `same_reason` when that channel is the one being recorded.
+    `reason` None says nothing at all and stops no recording: the one site
+    that KEEPS the player answering the socket and ends the others, where
+    a stop message would end the kept player's recording. With no live
+    record nothing is written, nothing is sent and nothing is waited for.
 
     quit at 0, SIGTERM at 2 s, SIGKILL at 4 s - the same timeline as today,
     but no rung can be starved by a busy control channel, the ladder finishes
@@ -2829,6 +2845,8 @@ def stop_ladder(sock_path: str, targets: list[dict[str, Any]], from_rung: str = 
     """
     result: dict[str, Any] = {"rung": "", "running": True, "deadline": None}
     stage = STOP_STAGE_BEFORE.get(from_rung or "", "")
+    if reason is not None:
+        record_say_why(sock_path, reason, None, ipc_timeout, channel_id=channel_id, same_word=same_reason)
     for _ in range(3):
         step = stop_escalation(stage)
         action = str(step["action"])

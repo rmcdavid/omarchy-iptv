@@ -118,14 +118,14 @@ HELPER_PARTS = (
     ("03-io-playlist.py", 117300, 0x1a0cd850),
     ("04-epg.py", 91705, 0x115a633e),
     ("05-ipc-logos.py", 83332, 0x03966ef4),
-    ("06-failed.py", 55014, 0xefe8995d),
-    ("07-player.py", 155803, 0x5cbbfa7f),
-    ("08-player-verbs.py", 190311, 0x9515c63d),
+    ("06-failed.py", 57080, 0xf804c25f),
+    ("07-player.py", 157058, 0x5c6f2d53),
+    ("08-player-verbs.py", 193545, 0x1fcf6b78),
     ("09-cache.py", 27452, 0x5b4704f4),
     ("10-state.py", 95816, 0x673c4779),
-    ("11-cli.py", 53679, 0x376bf337),
+    ("11-cli.py", 53824, 0x8709cbbf),
     ("12-relay.py", 60232, 0x4f9cb543),
-    ("13-record.py", 121484, 0x500fa945),
+    ("13-record.py", 123498, 0x47714f16),
 )
 
 

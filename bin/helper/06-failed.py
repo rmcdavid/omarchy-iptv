@@ -884,27 +884,48 @@ def cmd_play(args: argparse.Namespace) -> int:
         payload: dict[str, Any] = {"ok": True, "kind": "play", "id": args.id or None, "name": target["shown"]}
         if session:
             # Additive, and tied to the additive flags: without --scope /
-            # --since the reply is byte-identical to v0.2.1's.
+            # --since the reply is v0.2.1's and the recording's `record`
+            # (below), which every reply of this verb carries.
             payload["entryId"] = entry_id
             # D-PLY-66: the load's relay, for the shell's question when this
             # entry's open fails after the reply (relay_handle).
             handle = relay_handle(target)
             if handle is not None:
                 payload["relay"] = handle
+        # Recording (J1010), additive and read last: the record as it reads
+        # when this verb answers -- how the service sees a recording its own
+        # zap ended -- and null when there is none. On every reply, with the
+        # session flags or without: a zap the service drains for a channel
+        # that is no longer the wanted one carries neither (Model.zapArgs)
+        # and ends a recording all the same.
+        payload["record"] = record_for_reply(sock)
         emit(payload)
         return EXIT_OK
     except HelperError as error:
         log("play: %s" % error.message)
-        emit(error_payload("play", error, id=args.id or None))
+        # The same field on a refusal: a zap whose stop message went out and
+        # whose load then failed has still ended the recording (J1016).
+        emit(error_payload("play", error, id=args.id or None, record=record_for_reply(sock)))
         return EXIT_ERROR
     finally:
         client.close()
 
 
 def cmd_stop(args: argparse.Namespace) -> int:
-    client = MpvIpc(socket_path(args.socket), args.ipc_timeout)
+    """The CLI's own stop: a bare `quit`, around the ladder.
+
+    Recording (ARCHITECTURE-RECORDING.md (dev branch) 2.5; J971, J1011): it
+    is the user's own stop command, so before its `quit` it says why with
+    the user's word, `player_stopped`, and stops a live recording
+    (record_say_why, on the connection it already holds). Only once that
+    connection is made: a stop that reaches no player ends no recording
+    and leaves no intent. With no live record nothing is written and
+    nothing but the `quit` is sent."""
+    sock = socket_path(args.socket)
+    client = MpvIpc(sock, args.ipc_timeout)
     try:
         client.connect()
+        record_say_why(sock, "player_stopped", client)
         reply = client.request(["quit"], allow_close=True)
         if reply.get("error") != "success":
             raise HelperError("ipc_error", "mpv refused quit: %s" % reply.get("error"))
@@ -1003,6 +1024,13 @@ def cmd_status(args: argparse.Namespace) -> int:
             # player: whether this build's player still has its relay. true,
             # false, or null when that cannot be said (status_relay).
             "relay": status_relay(client, path),
+            # Recording (J1010, J1012), additive and read last: the record
+            # beside the socket, null when there is none -- an ended one
+            # with its word, detail, numbers and token; one that is not
+            # ended with the age of its stamp and whether the recorded
+            # keeper is alive. A read like the rest of this verb: no record
+            # lock, no recording command, no write (record_for_reply).
+            "record": record_for_reply(path),
         })
         return EXIT_OK
     except HelperError as error:
@@ -1019,8 +1047,12 @@ def cmd_status(args: argparse.Namespace) -> int:
         except HelperError:
             found = []
         log("status: %s" % error.message)
+        # Recording (J1022): and the record, here above all -- after a stop
+        # no player answers, and that is exactly when a ladder's recording
+        # has ended and its card is owed.
         emit(error_payload("status", error, running=False,
-                           process={"found": bool(found), "pid": int(found[0]["pid"]) if found else None}))
+                           process={"found": bool(found), "pid": int(found[0]["pid"]) if found else None},
+                           record=record_for_reply(path)))
         return EXIT_ERROR
     finally:
         client.close()

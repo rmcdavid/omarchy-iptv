@@ -2489,7 +2489,10 @@ class LadderTest(PlayerTestCase):
         listener.close()
         code, payload, _, stderr = run("player", "stop", "--socket", self.sock, "--seq", "7")
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(payload, {"ok": True, "kind": "player.stop", "running": False, "rung": "", "pid": None})
+        # Recording (J1010): every `player stop` reply carries the record
+        # beside the socket, null when there is none.
+        self.assertEqual(payload, {"ok": True, "kind": "player.stop", "running": False, "rung": "", "pid": None,
+                                   "record": None})
         self.assertFalse(os.path.exists(self.sock))
 
     def test_a_recycled_pid_is_never_signalled(self):

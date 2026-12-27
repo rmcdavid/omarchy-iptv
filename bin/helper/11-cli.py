@@ -576,6 +576,7 @@ def build_parser() -> argparse.ArgumentParser:
     stop_player = player_actions.add_parser("stop", parents=[player_socket], help="run the whole quit / SIGTERM / SIGKILL ladder in this process")
     stop_player.add_argument("--seq", type=seq_arg, default=0, help="the service's intent sequence number")
     stop_player.add_argument("--from", dest="from_rung", default="", choices=["", "quit", "term", "kill"], help="first rung (default quit over IPC)")
+    stop_player.add_argument("--asked", action="store_true", help="the user asked for this stop: a recording it ends says so and shows no card")
     stop_player.add_argument("--lock-timeout", type=float, default=DEFAULT_LOCK_TIMEOUT, help="seconds to wait for the player lock (default %.1f)" % DEFAULT_LOCK_TIMEOUT)
     probe = player_actions.add_parser("probe", parents=[player_socket], help="report the player without touching it (the reattach read)")
     probe.add_argument("--owner-pid", type=int, default=0, help="claim the player for this shell pid")

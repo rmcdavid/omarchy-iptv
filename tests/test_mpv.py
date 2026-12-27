@@ -746,7 +746,9 @@ class PlayTest(MpvTestCase):
         server = self.start()
         code, payload, stdout, stderr = self.play("--id", "t:espn.us")
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(payload, {"ok": True, "kind": "play", "id": "t:espn.us", "name": "ESPN"})
+        # Recording (J1010): every `play` reply carries the record beside
+        # the socket, null when there is none.
+        self.assertEqual(payload, {"ok": True, "kind": "play", "id": "t:espn.us", "name": "ESPN", "record": None})
         self.assertEqual(server.plain, TLS_PRELUDE_PRE_PIN + [
             # D-SINK-16: asserted and READ BACK before anything else, because
             # everything below this is the act of telling an unverified process
@@ -874,7 +876,8 @@ class PlayTest(MpvTestCase):
         server = self.start()
         code, payload, stdout, stderr = self.play("--url", "https://user:pw@live.example.test/secret/path.m3u8?token=abc")
         self.assertEqual(code, 0, stderr)
-        self.assertEqual(payload, {"ok": True, "kind": "play", "id": None, "name": "live.example.test"})
+        self.assertEqual(payload, {"ok": True, "kind": "play", "id": None, "name": "live.example.test",
+                                   "record": None})
         self.assertEqual(last_load(server)[:4], ["loadfile", "https://user:pw@live.example.test/secret/path.m3u8?token=abc", "replace", -1])
         self.assertEqual(last_load(server)[4].pairs, load_options(proxy=self.proxy()))
         self.assertEqual(server.commands[-1], MARK_CLEAR)
@@ -2573,6 +2576,9 @@ class StatusTest(MpvTestCase):
             # D-PLY-67: whether this build's player still has its relay. The
             # double here carries no launch argv, so the helper cannot say.
             "relay": None,
+            # Recording (J1010): the status reply carries the record beside
+            # the socket, null when there is none.
+            "record": None,
         })
         self.assertNotIn("path", stdout)
         for secret in ("user:pw", "/live/", "1.m3u8", "provider.example.test"):

@@ -1418,6 +1418,24 @@ def record_send_stop(client: Any) -> bool:
     return reply.get("error") == "success"
 
 
+def record_order_client(sock_path: str, ipc_timeout: float) -> Any:
+    """A connection of the order's own, for a caller that holds none (the
+    stop ladder, the stop verb), or None when it cannot be made. Its
+    request's bound is what the connect left of `ipc_timeout`: the connect
+    and the stop message together are ONE exchange under the IPC deadline
+    (section 4), so a ladder that starts at `term` because the player no
+    longer answers spends one IPC timeout here and never two."""
+    began = time.monotonic()
+    client = MpvIpc(sock_path, ipc_timeout)
+    try:
+        client.connect()
+    except HelperError:
+        client.close()
+        return None
+    client.timeout = max(0.0, ipc_timeout - (time.monotonic() - began))
+    return client
+
+
 def record_order_stop(sock_path: str, token: str, word: str, client: Any = None,
                       ipc_timeout: float = DEFAULT_IPC_TIMEOUT, env: Any = None) -> dict[str, Any]:
     """An order to the keeper, and then the fast path: the intent is put
@@ -1430,11 +1448,7 @@ def record_order_stop(sock_path: str, token: str, word: str, client: Any = None,
     env.hook("order:intent", word=word, intent=intent)
     own = None
     if client is None:
-        try:
-            own = client = MpvIpc(sock_path, ipc_timeout)
-            client.connect()
-        except HelperError:
-            own = client = None
+        own = client = record_order_client(sock_path, ipc_timeout)
     stopped = record_send_stop(client) if client is not None else False
     if own is not None:
         own.close()
@@ -1471,6 +1485,37 @@ def record_say_why(sock_path: str, word: str = "player_ended", client: Any = Non
     result = record_order_stop(sock_path, token, word, client, ipc_timeout, env)
     result["live"] = True
     return result
+
+
+def record_for_reply(sock_path: str) -> dict[str, Any] | None:
+    """The record as a player verb's reply carries it (J1010): `status`,
+    `player probe`, `play`, `player start`, `player restart` and `player
+    stop` each print the record as it reads when the verb answers, which is
+    how the service sees an ending one of its own verbs caused. A read
+    (record_reading), and one that never costs the verb its reply: a
+    record that cannot be read is no record."""
+    try:
+        return record_reading(sock_path)
+    except (OSError, ValueError):
+        return None
+
+
+# `player tracks` while a recording is live (2.5, J987): a track newly
+# selected ends a dump at once, so the plugin's own selection is refused
+# and the plain listing still answers.
+RECORD_TRACKS_CODE = "recording"
+RECORD_TRACKS_REFUSAL = "Stop the recording to change tracks"
+
+
+def record_tracks_refusal(sock_path: str, audio: Any, sub: Any) -> HelperError | None:
+    """The refusal of `player tracks --audio` or `--sub` while the record
+    reads live, or None: nothing was asked to change, or no recording is
+    live (none, `ending`, `ended`, another build's)."""
+    if audio is None and sub is None:
+        return None
+    if not record_live(record_read(sock_path)):
+        return None
+    return HelperError(RECORD_TRACKS_CODE, RECORD_TRACKS_REFUSAL)
 
 
 # ---- the final size, the one removal, the settle without a keeper

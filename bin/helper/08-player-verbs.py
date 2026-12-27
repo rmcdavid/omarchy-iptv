@@ -1264,7 +1264,8 @@ def apply_channel(client: MpvIpc, target: dict[str, Any], stash: dict[str, Any] 
     """The wire sequence of a zap, shared verbatim by `play` and
     `player start` so first play and every later zap are one implementation.
 
-    the build gate -> the TLS assertion -> pause -> title -> force-media-title
+    the build gate -> the TLS assertion -> the recording's "say why, then
+    stop" (only while a record reads live) -> pause -> title -> force-media-title
     -> the three header properties (always all three, so a channel without
     headers actively resets the previous one's, which is requirement 7's
     clearing mechanism) -> the stash -> loadfile -> the stash again with the
@@ -1293,6 +1294,19 @@ def apply_channel(client: MpvIpc, target: dict[str, Any], stash: dict[str, Any] 
     # player that cannot be secured is not even relabelled with a channel it
     # will never load.
     assert_tls_verification(client, label, relay_port)
+    # Recording (ARCHITECTURE-RECORDING.md (dev branch) 2.5; J999, J1015,
+    # J1016): a load ends a recording, so it says why and stops it HERE --
+    # after the two gates that can refuse the load without touching the
+    # playing file (a refused load leaves the recording running and no
+    # intent behind), and before the FIRST property write below: `aid` and
+    # `sid` are set before every load, and a track newly selected by
+    # anything ends a dump at once as `tracks_changed`. The word is
+    # `reloaded` when the id being loaded hashes, under the record's token,
+    # to the hash the record holds, else `channel_changed`. It reads the
+    # record FILE and never the record lock; with no live record it writes
+    # nothing and sends nothing, and the load is the bytes it always was.
+    record_say_why(client.path, "channel_changed", client,
+                   channel_id=str(target.get("id") or ""), same_word="reloaded")
     # PAUSE LIVE TV: mpv keeps `pause` across a loadfile, so tuning a new
     # channel while paused would load it PAUSED while every surface said
     # playing -- a black screen the user has no reason to suspect. Cleared
@@ -1966,7 +1980,8 @@ def apply_carry(client: MpvIpc, carry: dict[str, Any], budget: float) -> None:
 
 def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
                    ipc_timeout: float, warnings: list[str],
-                   dirs: dict[str, str] | None = None, label: str = "player start") -> dict[str, Any]:
+                   dirs: dict[str, str] | None = None, label: str = "player start",
+                   channel_id: str = "") -> dict[str, Any]:
     """Requirement 1, all three layers: the /proc scan is the existence check,
     a live answering player is adopted rather than duplicated, several
     matches collapse to the one that answers, and a spawn whose socket never
@@ -1986,6 +2001,15 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
     -> spawned, client, pid, `vouched` (the pid apply_channel must find on
     the connection: the launched pid, or the adopted current player's),
     `replaced` (how many processes the replace branch stopped) and `carry`.
+
+    Recording (J1011, J1023): the two ladders that end a running player to
+    replace it say why first -- `restarted` when `channel_id`, the channel
+    this start was asked to play, is the one being recorded (the restart
+    on adoption's own case), `channel_changed` otherwise. The ladder that
+    ends the OTHER processes beside a kept player says nothing and stops
+    no recording: its stop message would travel the shared socket to the
+    player being kept. The ladders over a player this call has just
+    spawned pass no word (`player_ended`).
     """
     found = find_player(sock_path)
     replaced = 0
@@ -2023,7 +2047,9 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
                     # Never rung 1 here: `quit` travels over the shared socket and
                     # would hit the player we are keeping. Signal the rest by pid.
                     warnings.append("stopped %d other player process(es) on this socket" % len(others))
-                    stop_ladder(sock_path, others, "term", ipc_timeout)
+                    # Recording (J1023): and no "say why" either, for the
+                    # same reason: reason None.
+                    stop_ladder(sock_path, others, "term", ipc_timeout, reason=None)
                 return {"spawned": False, "client": client, "pid": keep, "vouched": keep, "replaced": 0, "carry": {}}
             # Another build's player, or nothing of ours: replaced, never fed.
             for record in found:
@@ -2032,11 +2058,13 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
             client.close()
             log("%s: %s" % (label, PLAYER_REPLACED_LINE))
             replaced = len(found)
-            stop_ladder(sock_path, found, "", ipc_timeout)
+            stop_ladder(sock_path, found, "", ipc_timeout, reason="channel_changed",
+                        channel_id=channel_id, same_reason="restarted")
         else:
             # Matches found, none answers: wedged. Ladder them down and respawn.
             warnings.append("stopped an unresponsive player")
-            stop_ladder(sock_path, found, "", ipc_timeout)
+            stop_ladder(sock_path, found, "", ipc_timeout, reason="channel_changed",
+                        channel_id=channel_id, same_reason="restarted")
     settle_socket(sock_path)
     where = dirs or player_dirs(sock_path)
     ensure_player_dirs(where, warnings)
@@ -2249,10 +2277,12 @@ def player_start(args: argparse.Namespace, verb: str = "start") -> int:
         check_seq(read_lock_record(lock_fd), seq, verb)
         write_lock_record(lock_fd, seq, verb)
         if verb == "restart":
-            stop_ladder(sock, find_player(sock), args.__dict__.get("from_rung") or "term", args.ipc_timeout)
+            # Recording (J1011): a restart's ladder says `restarted`.
+            stop_ladder(sock, find_player(sock), args.__dict__.get("from_rung") or "term", args.ipc_timeout,
+                        reason="restarted")
             settle_socket(sock)
         outcome = adopt_or_spawn(sock, mpv_args, args.spawn_timeout, args.ipc_timeout, warnings,
-                                 label="player %s" % verb)
+                                 label="player %s" % verb, channel_id=str(target.get("id") or ""))
         client = outcome["client"]
         # D-PLY-65 (2026-11-14): the gate, before anything this verb itself
         # sends on the connection. apply_channel asks it again before its
@@ -2336,7 +2366,7 @@ def player_start(args: argparse.Namespace, verb: str = "start") -> int:
         if lock_fd >= 0:
             release_lock(lock_fd)
         log("player %s: %s" % (verb, error.message))
-        emit(error_payload(kind, error, id=args.id or None, seq=seq))
+        emit(error_payload(kind, error, id=args.id or None, seq=seq, record=record_for_reply(sock)))
         return EXIT_ERROR
     # The lock is deliberately not held across the first-load window, so a
     # `player stop` can interleave (4.4 step 10).
@@ -2359,7 +2389,8 @@ def player_start(args: argparse.Namespace, verb: str = "start") -> int:
     # open (measured), so the relay's count of the load's refusals decides.
     if first_load.get("state") == "failed" and relay_refused_count(sock, target) > 0:
         log("player %s: %s" % (verb, RELAY_LOAD_REFUSAL))
-        emit(error_payload(kind, HelperError("local_address", RELAY_LOAD_REFUSAL), id=args.id or None, seq=seq))
+        emit(error_payload(kind, HelperError("local_address", RELAY_LOAD_REFUSAL), id=args.id or None, seq=seq,
+                           record=record_for_reply(sock)))
         return EXIT_ERROR
     reply = {"ok": True, "kind": kind, "spawned": bool(outcome["spawned"]), "pid": int(outcome["pid"]),
              "id": target["id"] or None, "name": target["shown"], "entryId": entry_id, "seq": seq,
@@ -2390,6 +2421,9 @@ def player_start(args: argparse.Namespace, verb: str = "start") -> int:
     handle = relay_handle(target) if newer is None else None
     if handle is not None:
         reply["relay"] = handle
+    # Recording (J1010), additive and read last: the record as it reads
+    # when this verb answers, null when there is none.
+    reply["record"] = record_for_reply(sock)
     emit(reply)
     return EXIT_OK
 
@@ -2407,9 +2441,15 @@ def player_stop(args: argparse.Namespace) -> int:
         if not found:
             settle_socket(sock)
             unlink_relay_socket(sock)
-            emit({"ok": True, "kind": "player.stop", "running": False, "rung": "", "pid": None})
+            emit({"ok": True, "kind": "player.stop", "running": False, "rung": "", "pid": None,
+                  "record": record_for_reply(sock)})
             return EXIT_OK
-        result = stop_ladder(sock, found, args.from_rung, args.ipc_timeout)
+        # Recording (J1011): `--asked` is the caller saying that the user
+        # asked for this stop (the guide's Stop, the user's stop command);
+        # only then is the word `player_stopped`, which has no card. Every
+        # stop the service makes for itself comes without it.
+        result = stop_ladder(sock, found, args.from_rung, args.ipc_timeout,
+                             reason="player_stopped" if getattr(args, "asked", False) else "player_ended")
         # D-PLY-8. The only settle in the file that gets a deadline, and the
         # only one already inside the player lock - which is what makes an
         # unlink safe across the wait. The deadline is the ladder's own,
@@ -2418,11 +2458,11 @@ def player_stop(args: argparse.Namespace) -> int:
         if not result["running"]:
             unlink_relay_socket(sock)
         emit({"ok": True, "kind": "player.stop", "running": bool(result["running"]),
-              "rung": result["rung"], "pid": int(found[0]["pid"])})
+              "rung": result["rung"], "pid": int(found[0]["pid"]), "record": record_for_reply(sock)})
         return EXIT_OK
     except HelperError as error:
         log("player stop: %s" % error.message)
-        emit(error_payload("player.stop", error, seq=seq))
+        emit(error_payload("player.stop", error, seq=seq, record=record_for_reply(sock)))
         return EXIT_ERROR
     finally:
         if lock_fd >= 0:
@@ -2880,6 +2920,13 @@ def player_tracks(args: argparse.Namespace) -> int:
         return EXIT_OK
     try:
         payload["running"] = True
+        # Recording (J987): while a recording is live the plugin's own
+        # track change is refused, before anything is sent to the player; a
+        # track newly selected would end the dump. The plain listing below
+        # still answers.
+        refusal = record_tracks_refusal(sock, audio, sub)
+        if refusal is not None:
+            raise refusal
         for prop, want in (("aid", audio), ("sid", sub)):
             if want is None:
                 continue
