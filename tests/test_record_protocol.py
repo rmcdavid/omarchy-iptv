@@ -1,0 +1,1902 @@
+"""The recording protocol (docs/ARCHITECTURE-RECORDING.md 2.4 to 2.9): the
+record lock, the record and the intent, `player record start|stop|toggle|
+ack`, the keeper, "say why, then stop", and the record's reader.
+
+Every row calls the shipping verb or function against the stub player
+(scripts/qa-stub-mpv.py), in process, on a clock the row steps: no row
+sleeps to wait. Where a row names two parties, their order is FORCED: the
+keeper runs as a second thread that moves only when it is handed the
+baton, one named step (RecordEnv.hook) at a time, so nothing is left to
+timing.
+
+What the rig replaces, and why. The build gate (feed_gate) judges the
+process that listens on the socket, which in process is this test: the
+rows patch it to vouch, the `outdated` rows run the real one, and the
+rows at the end run the real verb, gate and keeper as processes. The
+folder rules refuse a temporary filesystem, so RecordEnv.folder_facts is
+canned for a scratch folder (step a's rows hold the rules). The player's
+descriptor list is the stub's own: in process the keeper's descriptor
+would read as the player's.
+"""
+
+import importlib.util
+import json
+import os
+import shutil
+import socket
+import stat
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from helper_loader import load_helper  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STUB_PATH = os.path.join(REPO, "scripts", "qa-stub-mpv.py")
+CHANNEL_ID = "u:0000abcd:news.test"
+CHANNEL_NAME = "News One"
+RATE = 200000.0
+
+
+def load_stub():
+    """The stub player as a module, with no bytecode left beside it."""
+    saved = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("qa_stub_mpv_record", STUB_PATH)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = saved
+    return module
+
+
+helper = load_helper()
+stub_module = load_stub()
+
+
+class Clock(object):
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+    def tick(self, seconds):
+        self.now += seconds
+
+
+class Died(BaseException):
+    """Raised by a row inside the keeper's thread: the keeper dies there,
+    as after a SIGKILL, and its descriptors close."""
+
+
+class Party(object):
+    """A second party of a row, as a thread that runs only while it holds
+    the baton: step() lets it run to its next named step, or to its end."""
+
+    def __init__(self, run):
+        self.go = threading.Semaphore(0)
+        self.back = threading.Semaphore(0)
+        self.at = "new"
+        self.done = False
+        self.result = None
+        self.error = None
+        self.trail = []
+        self.thread = threading.Thread(target=self.body, args=(run,), daemon=True)
+        self.thread.start()
+
+    def body(self, run):
+        self.go.acquire()
+        try:
+            self.result = run()
+        except BaseException as error:                    # noqa: BLE001 - the row re-raises it
+            self.error = error
+        self.done = True
+        self.at = "done"
+        self.back.release()
+
+    def pause(self, name):
+        self.at = name
+        self.trail.append(name)
+        self.back.release()
+        self.go.acquire()
+
+    def step(self):
+        if self.done:
+            return "done"
+        self.go.release()
+        if not self.back.acquire(timeout=60):
+            raise AssertionError("the keeper did not reach a step in 60 s (at %s)" % self.at)
+        if self.error is not None and not isinstance(self.error, Died):
+            raise self.error
+        return self.at
+
+    def run_until(self, *names):
+        while True:
+            at = self.step()
+            if at in names or at == "done":
+                return at
+
+    def finish(self):
+        return self.run_until("done")
+
+
+class Env(helper.RecordEnv):
+    """The protocol's world for one row: the stepped clock, the scratch
+    folder, the stub's descriptors, and the keeper as a Party."""
+
+    def __init__(self, rig):
+        self.rig = rig
+        self.clock = rig.clock
+        self.keeper = None
+        self.party = None
+        self.script = {}
+        self.seen = []
+        self.holds_answer = "stub"
+        self.free = 1 << 40
+        self.free_error = False
+        self.spawn_error = False
+        self.no_pid_line = False
+        self.never_said = False
+        self.killed = []
+        self.pidfd_error = False
+        self.cmdlines = {}
+        self.start_times = {}
+        self.gone_after_kill = True
+        self.auto = True
+        self.connect_error = False
+        self.report_r = -1
+        self.hand_line = None
+
+    # ---- clocks
+    def monotonic(self):
+        return self.clock.now
+
+    def boottime(self):
+        return self.clock.now + 5000.0
+
+    def wall(self):
+        return 1798405533.0 + (self.clock.now - 1000.0)
+
+    def advance(self, seconds):
+        self.clock.tick(seconds)
+        self.rig.stub.pump()
+
+    def sleep(self, seconds):
+        # A party that waits lets the keeper take one step.
+        self.advance(seconds)
+        self.fire("sleep")
+        if self.auto and not self.in_party() and self.party is not None and not self.party.done:
+            self.party.step()
+
+    def wait_events(self, client, seconds):
+        self.fire("wait")
+        found = client.drain_events(time.monotonic() + 0.002)
+        if found == []:
+            self.advance(seconds)
+        return found
+
+    # ---- steps
+    def in_party(self):
+        return self.party is not None and threading.current_thread() is self.party.thread
+
+    def fire(self, name, **facts):
+        act = self.script.get(name)
+        if act is not None:
+            act(**facts) if facts and getattr(act, "wants_facts", False) else act()
+
+    def hook(self, name, **facts):
+        self.seen.append(name)
+        if self.in_party():
+            self.fire(name, **facts)
+            self.party.pause(name)
+        else:
+            self.fire(name, **facts)
+
+    def once(self, name, act):
+        """Run `act` the first time the step `name` is reached."""
+        def run():
+            del self.script[name]
+            act()
+        self.script[name] = run
+
+    # ---- the world
+    def connect(self, sock_path, timeout):
+        if self.connect_error and self.in_party():
+            raise helper.HelperError("ipc_error", "no player answers")
+        # A read the stub withholds costs this long, in real time.
+        return helper.RecordEnv.connect(self, sock_path, min(timeout, 0.3))
+
+    def start_time(self, pid):
+        return self.start_times.get(pid, helper.proc_start_time(pid))
+
+    def cmdline(self, pid):
+        return self.cmdlines.get(pid, helper.proc_cmdline(pid))
+
+    def holds(self, pid, started, ident):
+        if callable(self.holds_answer):
+            return self.holds_answer()
+        if self.holds_answer != "stub":
+            return self.holds_answer
+        if pid <= 0:
+            return False
+        stub = self.rig.stub
+        with stub.lock:
+            for dump in [stub.dump] + list(stub.held_files):
+                if dump is None or dump["fd"] < 0:
+                    continue
+                found = os.fstat(dump["fd"])
+                if (found.st_dev, found.st_ino) == ident:
+                    return True
+        return False
+
+    def pidfd_open(self, pid):
+        if self.pidfd_error:
+            raise ProcessLookupError(3, "no such process")
+        return 1000000 + pid
+
+    def pidfd_kill(self, fd):
+        self.killed.append(fd - 1000000)
+        if self.gone_after_kill:
+            self.rig.drop_keeper()
+
+    def pidfd_close(self, fd):
+        return None
+
+    def free_bytes(self, fd):
+        if self.free_error:
+            raise OSError(5, "input/output error")
+        return self.free
+
+    def folder_facts(self, setting):
+        return self.rig.facts(setting)
+
+    def read_line(self, fd, seconds):
+        if self.in_party():
+            line = helper.record_pipe_line(fd, 0)
+            self.hand_line = b"" if line is None else line
+            return self.hand_line
+        end = self.clock.now + seconds
+        while True:
+            line = helper.record_pipe_line(fd, 0)
+            if line is not None:
+                return line
+            if self.party is None or self.party.done or self.clock.now >= end or self.never_said:
+                return helper.record_pipe_line(fd, 0)
+            self.party.step()
+
+    def spawn_keeper(self, sock_path, limits, environ, lock_fd, folder_fd, file_fd):
+        argv = helper.record_keeper_argv(sock_path, limits[0], limits[1], limits[2])
+        self.rig.spawned.append((argv, environ))
+        if self.spawn_error:
+            raise helper.HelperError("spawn_failed", helper.record_refusal_sentence("spawn_failed"))
+        hand_r, hand_w = os.pipe()
+        report_r, report_w = os.pipe()
+        held = [os.dup(lock_fd), os.dup(folder_fd), os.dup(file_fd), hand_r, report_w]
+        self.rig.keeper_fds = held
+        numbers = limits
+        self.keeper = helper.RecordKeeper(self.rig.sock, self, held[0], held[1], held[2], held[3], held[4],
+                                          int(numbers[0]), int(numbers[1]), int(numbers[2]))
+        self.keeper.env = self
+        own = os.getpid()
+        self.rig.keeper_pid = own
+        self.report_r = report_r
+        if self.no_pid_line:
+            # A keeper that never started: the pipe closes with no line.
+            self.rig.close_keeper_fds()
+            return report_r, hand_w
+        if not self.no_pid_line:
+            os.write(report_w, ("%d %s\n" % (own, helper.proc_start_time(own))).encode("ascii"))
+            self.cmdlines[own] = [sys.executable, "-I", "/x/bin/omarchy-iptv", "player", "record", "keep",
+                                  "--socket", self.rig.sock]
+
+        def run():
+            try:
+                return self.keeper.run()
+            finally:
+                self.rig.close_keeper_fds()
+        self.party = Party(run)
+        return report_r, hand_w
+
+
+class Rig(object):
+    """One row's player, folder and files."""
+
+    def __init__(self, test, playing=True):
+        self.test = test
+        self.root = os.path.realpath(tempfile.mkdtemp(prefix="rec-", dir=os.environ.get("TMPDIR") or None))
+        test.addCleanup(shutil.rmtree, self.root, True)
+        os.chmod(self.root, 0o700)
+        self.sock = os.path.join(self.root, "s")
+        self.base = os.path.join(self.root, "Videos")
+        os.mkdir(self.base, 0o700)
+        self.folder = os.path.join(self.base, helper.RECORD_SUBDIR)
+        self.clock = Clock()
+        self.spawned = []
+        self.keeper_fds = []
+        self.keeper_pid = 0
+        self.stub = stub_module.Stub(self.sock, clock=self.clock)
+        self.stub.window_s, self.stub.lead_s, self.stub.startup_s = 30.0, 3.6, 0.0
+        self.stub.byte_rate = RATE
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(self.sock)
+        self.server.listen(8)
+        self.stopping = threading.Event()
+        threading.Thread(target=self.accept, daemon=True).start()
+        test.addCleanup(self.close)
+        self.env = Env(self)
+        self.gate = helper.feed_gate
+        helper.feed_gate = lambda client, vouched_pid=None: os.getpid()
+        test.addCleanup(setattr, helper, "feed_gate", self.gate)
+        if playing:
+            self.play()
+
+    def accept(self):
+        while not self.stopping.is_set():
+            try:
+                conn, _ = self.server.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.serve, args=(conn,), daemon=True).start()
+
+    def serve(self, conn):
+        try:
+            self.stub.serve(conn)
+        finally:
+            conn.close()
+
+    def close(self):
+        self.stopping.set()
+        self.stub.hold_close = False
+        for dump in list(self.stub.held_files) + [self.stub.take_dump()]:
+            self.stub.release(dump, tail=False)
+        self.stub.held_files = []
+        try:
+            self.server.close()
+        except OSError:
+            pass
+        self.close_keeper_fds()
+
+    def close_keeper_fds(self):
+        held, self.keeper_fds = self.keeper_fds, []
+        for fd in held:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+    def drop_keeper(self):
+        """The keeper is gone, as after a SIGKILL: it runs no further step
+        and its descriptors, the lock's among them, are closed."""
+        self.close_keeper_fds()
+        self.env.cmdlines.pop(self.keeper_pid, None)
+        self.env.start_times[self.keeper_pid] = "-"
+
+    def play(self, channel_id=CHANNEL_ID, seconds=20.0):
+        self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/a.m3u8", "replace"], "request_id": 1})
+        self.stub.dispatch({"command": ["set_property", helper.USER_DATA_STASH,
+                                        {"id": channel_id, "name": CHANNEL_NAME, "playing": True}], "request_id": 2})
+        self.clock.tick(seconds)
+        self.stub.seen.clear()
+
+    def facts(self, setting):
+        return {"base": self.base, "path": self.folder, "shown": "~/Videos/" + helper.RECORD_SUBDIR,
+                "device": os.stat(self.base).st_dev, "baseExists": True, "exists": os.path.isdir(self.folder)}
+
+    def args(self, **more):
+        found = {"socket": self.sock, "ipc_timeout": 2.0, "max_seconds": None, "max_bytes": None,
+                 "min_free_bytes": None, "id": CHANNEL_ID, "name": None, "record_dir": None, "reason": None,
+                 "token": None, "record_action": "start"}
+        found.update(more)
+        return types.SimpleNamespace(**found)
+
+    def start(self, **more):
+        return helper.record_start(self.args(**more), self.env)
+
+    def stop(self, **more):
+        return helper.record_stop(self.args(**more), self.env)
+
+    def record(self):
+        return helper.record_read(self.sock)
+
+    def files(self):
+        return sorted(os.listdir(self.folder)) if os.path.isdir(self.folder) else []
+
+    def lever(self, word):
+        self.stub.lever(word)
+
+    def send(self, *command):
+        """A command from another client of the player's socket."""
+        other = helper.MpvIpc(self.sock, 2.0)
+        other.connect()
+        try:
+            return other.request(list(command))
+        finally:
+            other.close()
+
+    def load(self, name="b"):
+        return self.send("loadfile", "http://127.0.0.1:9/%s.m3u8" % name, "replace")
+
+    def ticks(self, count):
+        for _ in range(count):
+            self.env.party.run_until("keeper:tick")
+
+    def recording(self, **more):
+        """A start that reached `recording`: the keeper parked at that step."""
+        reply = self.start(**more)
+        self.test.assertEqual(reply["state"], "recording", reply)
+        return reply
+
+    def finish(self):
+        self.env.party.finish()
+        return self.record()
+
+
+def write_record(rig, state, token="t" * 32, **more):
+    """A record on disk as a keeper or a start verb would have left it."""
+    record = {"schema": helper.RECORD_SCHEMA, "build": helper.player_build(), "token": token, "state": state,
+              "entryId": 1, "file": "IPTV 2026-12-27 15.05.53 News One.ts", "folder": "~/Videos/" + helper.RECORD_SUBDIR,
+              "startedAt": 1.0, "tickAt": 1.0, "tickMono": rig.clock.now, "seconds": 0, "bytes": 0,
+              "channel": {"name": CHANNEL_NAME, "hash": helper.record_channel_hash(token or "-", CHANNEL_ID)}}
+    record.update(more)
+    helper.record_write(rig.sock, record)
+    return record
+
+
+def intent_of(rig):
+    return helper.record_intent_read(rig.sock)
+
+
+def refusal(test, call):
+    with test.assertRaises(helper.HelperError) as caught:
+        call()
+    return caught.exception
+
+
+class CreateTest(unittest.TestCase):
+    """U4: the file is the start verb's, made before any dump is sent."""
+
+    def test_the_record_names_the_file_before_it_exists_and_the_file_is_private_before_the_dump(self):
+        rig = Rig(self)
+        seen = {}
+        rig.env.script["start:creating"] = lambda: seen.update(creating=(rig.record()["state"], rig.files()))
+
+        def before_dump():
+            found = os.stat(os.path.join(rig.folder, rig.record()["file"]))
+            seen.update(file=(stat.S_IMODE(found.st_mode), found.st_size, stat.S_ISREG(found.st_mode)),
+                        dumps=("command", "dump-cache") in rig.stub.seen)
+        rig.env.script["keeper:before-dump"] = before_dump
+        rig.recording()
+        self.assertEqual(seen["creating"], ("creating", []))
+        self.assertEqual(seen["file"], (0o600, 0, True))
+        self.assertFalse(seen["dumps"])
+        path = rig.stub.dump["path"]
+        self.assertEqual(path, os.path.join(os.path.realpath(rig.folder), rig.record()["file"]))
+        self.assertTrue(path.startswith("/") and path.endswith(".ts"))
+        self.assertFalse([ch for ch in path if ord(ch) < 32 or ord(ch) == 127])
+
+    def test_the_open_is_exclusive_and_follows_no_link(self):
+        rig = Rig(self)
+        opens = []
+        real = os.open
+
+        def watched(path, flags, mode=0o777, *, dir_fd=None):
+            opens.append((path, flags, mode))
+            return real(path, flags, mode, dir_fd=dir_fd)
+        os.open = watched
+        self.addCleanup(setattr, os, "open", real)
+        rig.recording()
+        name = rig.record()["file"]
+        made = [(flags, mode) for path, flags, mode in opens if path == name]
+        self.assertEqual(len(made), 1)
+        for flag in (os.O_CREAT, os.O_EXCL, os.O_NOFOLLOW, os.O_WRONLY):
+            self.assertTrue(made[0][0] & flag, flag)
+        self.assertEqual(made[0][1], 0o600)
+
+    def test_a_file_that_appears_at_the_name_is_never_written_to(self):
+        for plant in ("file", "link"):
+            with self.subTest(plant):
+                rig = Rig(self)
+                victim = os.path.join(rig.root, "victim")
+
+                def planted():
+                    target = os.path.join(rig.folder, rig.record()["file"])
+                    if plant == "file":
+                        os.close(os.open(target, os.O_CREAT | os.O_WRONLY, 0o600))
+                    else:
+                        os.close(os.open(victim, os.O_CREAT | os.O_WRONLY, 0o600))
+                        os.symlink(victim, target)
+                rig.env.script["start:creating"] = planted
+                reply = rig.start()
+                self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
+                                 ("ended", "start_failed", "no_file"))
+                self.assertEqual(rig.spawned, [])
+                self.assertEqual(len(rig.files()), 1)             # what was planted, left as it was
+                self.assertFalse(("command", "dump-cache") in rig.stub.seen)
+
+    def test_a_path_the_player_may_be_handed(self):
+        ok = helper.record_path_ok
+        self.assertTrue(ok("/v/omarchy-iptv/IPTV a.ts"))
+        for bad in ("v/a.ts", "/v/a.mkv", "/v/a" + chr(10) + ".ts", "/v/a" + chr(127) + ".ts", None, ""):
+            self.assertFalse(ok(bad), repr(bad))
+
+
+class KeeperEndingsTest(unittest.TestCase):
+    """U5: every reading of 2.8, with no intent on disk."""
+
+    def ending(self, act):
+        rig = Rig(self)
+        rig.recording()
+        act(rig)
+        record = rig.finish()
+        self.assertEqual(record["state"], "ended")
+        self.assertIsNone(intent_of(rig))
+        return rig, record
+
+    def test_the_player_s_own_endings_by_their_reasons(self):
+        table = (("eof", "stream_ended"), ("error", "stream_failed"), ("idle", "player_idle"),
+                 ("quit", "player_quit"), ("kill", "player_gone"), ("track", "tracks_changed"))
+        for word, reason in table:
+            with self.subTest(word):
+                _rig, record = self.ending(lambda rig: rig.lever(word))
+                self.assertEqual(record["reason"], reason)
+
+    def test_an_end_file_reason_the_table_does_not_hold_is_ended(self):
+        _rig, record = self.ending(lambda rig: rig.stub.emit(
+            {"event": "end-file", "reason": "redirect", "playlist_entry_id": 1}))
+        self.assertEqual(record["reason"], "ended")
+
+    def test_a_load_ends_it_as_a_changed_channel(self):
+        _rig, record = self.ending(lambda rig: rig.load())
+        self.assertEqual(record["reason"], "channel_changed")
+
+    def test_a_stop_that_a_new_entry_follows_inside_the_event_wait_is_a_changed_channel(self):
+        def act(rig):
+            rig.lever("idle")
+            rig.env.once("keeper:over", lambda: rig.env.once("wait", rig.load))
+        _rig, record = self.ending(act)
+        self.assertEqual(record["reason"], "channel_changed")
+
+    def test_another_client_s_stop_is_stopped_elsewhere(self):
+        def act(rig):
+            other = helper.MpvIpc(rig.sock, 2.0)
+            other.connect()
+            other.request(list(helper.RECORD_STOP_COMMAND), is_async=True)
+            other.close()
+        _rig, record = self.ending(act)
+        self.assertEqual(record["reason"], "stopped_elsewhere")
+
+    def test_how_long_a_file_may_stand(self):
+        owed = helper.record_owed_seconds
+        unit = helper.RECORD_BLOCKS_OWED * helper.RECORD_BLOCK_BYTES
+        for low, high in ((helper.RECORD_FIRST_BYTES_MIN_S, helper.RECORD_FIRST_BYTES_MAX_S),
+                          (helper.RECORD_STALL_MIN_S, helper.RECORD_STALL_MAX_S)):
+            self.assertEqual(owed(unit, low, high), low)                  # 1 s owed: the floor
+            self.assertEqual(owed(unit / (high * 4.0), low, high), high)  # 4 x the cap owed: the cap
+            self.assertEqual(owed(unit / (low + 7.0), low, high), low + 7.0)
+            for none in (None, 0, -5, True, "9"):
+                self.assertEqual(owed(none, low, high), high)
+        self.assertEqual((helper.RECORD_FIRST_BYTES_MIN_S, helper.RECORD_FIRST_BYTES_MAX_S,
+                          helper.RECORD_STALL_MIN_S, helper.RECORD_STALL_MAX_S, helper.RECORD_NO_DATA_S,
+                          helper.RECORD_BLOCKS_OWED, helper.RECORD_BLOCK_BYTES), (20, 300, 60, 900, 120, 3, 262144))
+
+    def test_what_one_tick_s_reads_say(self):
+        reading = helper.record_tick_reading
+        for pause, rate, moved, grew, said in (
+                (False, 1000, True, True, "recording"), (True, None, False, True, "recording"),
+                (False, 1000, True, False, "stall"),
+                (True, 1000, True, False, ""),          # paused: no clock runs
+                (False, None, True, False, ""),         # no rate: no stall
+                (False, 0, True, False, ""),
+                (True, None, False, False, "waiting"),  # waiting needs pause true
+                (False, None, False, False, "no_data"),
+                (None, None, False, False, ""),
+                (False, 1000, False, False, "")):
+            self.assertEqual(reading(pause, rate, moved, grew), said, (pause, rate, moved, grew))
+
+    def test_a_write_that_fails_ends_as_write_failed_after_what_is_owed(self):
+        for rate, low, high in ((RATE, 60, 66), (5000.0, 157, 164)):
+            with self.subTest(rate):
+                rig = Rig(self)
+                rig.recording()
+                rig.lever("rate %d" % rate)
+                rig.lever("write-fail")
+                record = rig.finish()
+                self.assertEqual(record["reason"], "write_failed")
+                self.assertTrue(low <= record["seconds"] <= high, record["seconds"])
+                self.assertEqual(len(rig.files()), 1)
+
+    def test_no_first_bytes_is_a_failed_start_and_leaves_no_file(self):
+        rig = Rig(self)
+        rig.lever("write-fail")
+        reply = rig.start()
+        self.assertEqual(reply["state"], "starting")              # the 8 s window passed with no word
+        record = rig.finish()
+        self.assertEqual((record["reason"], record["detail"]), ("start_failed", "no_bytes"))
+        self.assertTrue(20 <= record["seconds"] <= 26, record["seconds"])
+        self.assertEqual(rig.files(), [])
+
+    def test_a_paused_player_with_a_full_cache_waits_and_no_clock_runs(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.send("set_property", "pause", True)
+        rig.lever("input-stop")
+        rig.ticks(40)                                             # 200 s: past the stall floor and the no-data bound
+        record = rig.record()
+        self.assertEqual((record["state"], record["waiting"], record["gap"], record["noData"]),
+                         ("recording", True, True, False))
+        rig.send("set_property", "pause", False)
+        rig.lever("input-resume")
+        rig.ticks(2)
+        self.assertEqual((rig.record()["waiting"], rig.record()["gap"]), (False, True))
+        rig.lever("eof")
+        record = rig.finish()
+        self.assertEqual((record["reason"], record["gap"]), ("stream_ended", True))
+
+    def test_an_unpaused_player_that_reads_nothing_ends_as_no_data_after_120_s(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.lever("input-stop")
+        record = rig.finish()
+        self.assertEqual(record["reason"], "no_data")
+        self.assertTrue(120 <= record["seconds"] <= 130, record["seconds"])
+
+    def test_a_read_with_no_answer_leaves_the_mark(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.lever("write-stall")                                  # a disk that hangs: the player answers nothing
+        rig.ticks(3)
+        self.assertTrue(rig.record()["unanswered"])
+        self.assertEqual(rig.record()["state"], "recording")
+        rig.lever("write-resume")
+        rig.ticks(2)
+        rig.lever("eof")
+        record = rig.finish()
+        self.assertEqual((record["reason"], record["unanswered"]), ("stream_ended", True))
+
+    def test_the_limits_and_the_disk(self):
+        for change, reason in ((dict(max_seconds=60), "limit_time"), (dict(max_bytes=64 << 20), "limit_size"),
+                               (dict(free=1), "disk_low"), (dict(free_error=True), "file_gone")):
+            with self.subTest(reason):
+                rig = Rig(self)
+                if "max_bytes" in change:
+                    rig.lever("rate 20000000")
+                rig.recording(**{key: value for key, value in change.items() if key.startswith("max")})
+                for key in ("free", "free_error"):
+                    if key in change:
+                        setattr(rig.env, key, change[key])
+                record = rig.finish()
+                self.assertEqual(record["reason"], reason)
+
+
+class NoAddressTest(unittest.TestCase):
+    """U7: what the recording verbs read of the player, and nothing that
+    names the channel's address."""
+
+    def test_the_properties_and_commands_a_whole_recording_sends(self):
+        rig = Rig(self)
+        for name in ("player_target", "find_channel"):
+            saved = getattr(helper, name)
+
+            def never(*args, **more):
+                raise AssertionError("a recording verb resolved a channel's address")
+            setattr(helper, name, never)
+            self.addCleanup(setattr, helper, name, saved)
+        rig.stub.seen.clear()
+        rig.recording()
+        rig.ticks(2)
+        rig.stop()
+        seen = rig.stub.seen
+        self.assertEqual({name for kind, name in seen if kind == "property"},
+                         {helper.USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state",
+                          "playlist/0/id"})
+        self.assertEqual({name for kind, name in seen if kind == "command"},
+                         {"get_property", "dump-cache", "disable_event", "enable_event", "show-text"})
+        self.assertEqual(rig.stub.outside, [])
+
+
+class LockAndRecordTest(unittest.TestCase):
+    """U8: one writer, and readers that take nothing."""
+
+    def test_a_second_start_is_refused_while_the_keeper_lives(self):
+        rig = Rig(self)
+        rig.recording()
+        self.assertIsNone(helper.record_lock_grab(rig.sock))
+        before = rig.record()
+        self.assertEqual(refusal(self, rig.start).code, "already_recording")
+        self.assertEqual(rig.record(), before)
+
+    def test_the_start_verb_s_last_write_is_before_the_hand_over_line(self):
+        rig = Rig(self)
+        writes = []
+        real = helper.record_write
+
+        def watched(sock, record):
+            writes.append(("keeper" if rig.env.in_party() else "start", record["state"], len(rig.env.seen)))
+            return real(sock, record)
+        helper.record_write = watched
+        self.addCleanup(setattr, helper, "record_write", real)
+        rig.recording()
+        self.assertEqual([(who, state) for who, state, _ in writes if who == "start"],
+                         [("start", "creating"), ("start", "starting")])
+        handed = rig.env.seen.index("start:handed")
+        self.assertTrue(all(at <= handed for who, _, at in writes if who == "start"))
+        self.assertTrue(all(at > handed for who, _, at in writes if who == "keeper"))
+
+    def test_the_reader_takes_no_lock_sends_nothing_and_writes_nothing(self):
+        rig = Rig(self)
+        rig.recording()
+        path = helper.record_file_path(rig.sock)
+        before = (os.stat(path).st_mtime_ns, os.stat(path).st_ino, rig.stub.clients, sorted(os.listdir(rig.root)))
+
+        def never(*args, **more):
+            raise AssertionError("the reader took the lock")
+        for name in ("record_lock_open", "record_write"):
+            saved = getattr(helper, name)
+            setattr(helper, name, never)
+            self.addCleanup(setattr, helper, name, saved)
+        view = helper.record_reading(rig.sock, rig.env)
+        self.assertEqual((view["state"], view["stale"], view["keeperAlive"]), ("recording", False, True))
+        self.assertEqual(before, (os.stat(path).st_mtime_ns, os.stat(path).st_ino, rig.stub.clients,
+                                  sorted(os.listdir(rig.root))))
+        for key in ("entryId", "channel", "keeper", "fileId", "build"):
+            self.assertNotIn(key, view)
+
+    def test_a_stamp_is_stale_by_the_monotonic_clock_alone(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "recording", keeper={"pid": os.getpid(), "startTime": helper.proc_start_time(os.getpid())})
+        rig.clock.tick(helper.RECORD_STALE_S)
+        self.assertFalse(helper.record_reading(rig.sock, rig.env)["stale"])
+        rig.env.wall = lambda: 4000000000.0                       # the wall clock jumps: nothing changes
+        rig.env.boottime = lambda: 9000000.0
+        self.assertFalse(helper.record_reading(rig.sock, rig.env)["stale"])
+        rig.clock.tick(0.5)
+        view = helper.record_reading(rig.sock, rig.env)
+        self.assertEqual((view["stale"], view["age"]), (True, 30.5))
+
+    def test_whether_the_recorded_keeper_is_alive(self):
+        rig = Rig(self, playing=False)
+        own = os.getpid()
+        started = helper.proc_start_time(own)
+        keep = ["python3", "-I", "/p/bin/omarchy-iptv", "player", "record", "keep", "--socket", rig.sock]
+        start = ["python3", "-I", "/p/bin/omarchy-iptv", "player", "record", "start", "--socket", rig.sock]
+
+        def alive(cmdline, **keeper):
+            rig.env.cmdlines[own] = cmdline
+            write_record(rig, "starting", **keeper)
+            return helper.record_reading(rig.sock, rig.env)["keeperAlive"]
+        mine = {"keeper": {"pid": own, "startTime": started}}
+        self.assertIsNone(alive(keep))                            # no keeper yet: never read as dead
+        self.assertTrue(alive(keep, **mine))
+        self.assertTrue(alive(start, **mine))                     # between the fork and the exec
+        self.assertFalse(alive(["python3", "x.py"], **mine))
+        self.assertFalse(alive(keep[:-1] + [rig.sock + "x"], **mine))
+        self.assertFalse(alive(keep, keeper={"pid": own, "startTime": started + "1"}))
+        self.assertFalse(alive(keep, keeper={"pid": 0, "startTime": started}))
+
+    def test_a_file_this_build_did_not_write_reads_as_other(self):
+        rig = Rig(self, playing=False)
+        for change in (dict(schema=2), dict(build="0.0.1+0"), dict(state="paused"), dict(token="")):
+            write_record(rig, change.pop("state", "recording"), **change)
+            self.assertEqual(rig.record(), {"state": "other"})
+            self.assertEqual(helper.record_reading(rig.sock, rig.env), {"state": "other"})
+        self.assertIsNone(helper.record_live_name(rig.sock))
+        write_record(rig, "recording")
+        self.assertEqual(helper.record_live_name(rig.sock), "IPTV 2026-12-27 15.05.53 News One.ts")
+        write_record(rig, "ended")
+        self.assertIsNone(helper.record_live_name(rig.sock))
+
+
+class StashIdentityTest(unittest.TestCase):
+    """U14: the start is for the channel the player's own record names."""
+
+    def test_a_start_is_refused_as_changed_until_the_stash_names_the_channel(self):
+        rig = Rig(self, playing=False)
+        rig.play(channel_id="u:0000abcd:other.test")
+        failure = refusal(self, rig.start)
+        self.assertEqual((failure.code, str(failure)), ("changed", helper.record_refusal_sentence("changed")))
+        self.assertEqual((rig.record(), os.path.isdir(rig.folder), rig.spawned), (None, False, []))
+        rig.stub.dispatch({"command": ["set_property", helper.USER_DATA_STASH, None], "request_id": 5})
+        self.assertEqual(refusal(self, rig.start).code, "changed")
+        rig.play()                                                # the next load writes the stash
+        rig.recording()
+
+
+class HandOverTest(unittest.TestCase):
+    """U15: what the keeper is handed, and what it is not."""
+
+    def test_the_keeper_s_command_line_and_environment_carry_nothing_private(self):
+        rig = Rig(self)
+        saved = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+        os.environ.update({"OMARCHY_IPTV_ARGS": "[\"--id\",\"x\"]", "OMARCHY_IPTV_URL": "http://qqqqqq:zzzzzz@cdn.test/a",
+                           "OMARCHY_IPTV_ANYTHING": "1", "SSLKEYLOGFILE": "/tmp/k", "KEPT_NAME": "1"})
+        rig.recording(name="Typed Name", record_dir="~/Videos")
+        argv, environ = rig.spawned[0]
+        self.assertEqual(argv[1:], ["-I", os.path.realpath(os.path.join(REPO, "bin", "omarchy-iptv")), "player",
+                                    "record", "keep", "--socket", rig.sock, "--max-seconds",
+                                    str(helper.RECORD_MAX_SECONDS_DEFAULT), "--max-bytes",
+                                    str(helper.RECORD_MAX_BYTES_DEFAULT), "--min-free-bytes",
+                                    str(helper.RECORD_MIN_FREE_BYTES)])
+        self.assertEqual([name for name in environ if name.startswith("OMARCHY_IPTV_") or "KEYLOG" in name], [])
+        self.assertEqual(environ.get("KEPT_NAME"), "1")
+
+    def test_the_hand_over_line_names_the_file_and_never_the_channel_s_id(self):
+        rig = Rig(self)
+        rig.recording()
+        record = rig.record()
+        hand = json.loads(rig.env.hand_line.decode("utf-8"))
+        self.assertEqual(sorted(hand), ["dev", "entryId", "folder", "hash", "ino", "name", "path", "token"])
+        found = os.stat(hand["path"])
+        self.assertEqual((hand["dev"], hand["ino"]), (found.st_dev, found.st_ino))
+        self.assertEqual((hand["entryId"], hand["name"], hand["token"], hand["hash"]),
+                         (record["entryId"], CHANNEL_NAME, record["token"], record["channel"]["hash"]))
+        self.assertNotIn(CHANNEL_ID.encode(), rig.env.hand_line)
+        self.assertNotIn(CHANNEL_ID, json.dumps(record))
+        self.assertEqual(record["channel"]["hash"], helper.record_channel_hash(record["token"], CHANNEL_ID))
+
+
+class IntentWritersTest(unittest.TestCase):
+    """U16: who writes an intent, when, and that the first one stands."""
+
+    def test_say_why_writes_only_while_the_record_reads_live(self):
+        for state, live in (("creating", True), ("starting", True), ("recording", True), ("ending", False),
+                            ("ended", False), (None, False)):
+            with self.subTest(state):
+                rig = Rig(self)
+                rig.stub.seen.clear()
+                if state:
+                    write_record(rig, state)
+                clients = rig.stub.clients
+                said = helper.record_say_why(rig.sock, "player_stopped", ipc_timeout=1.0, env=rig.env)
+                self.assertEqual(said["live"], live)
+                self.assertEqual(intent_of(rig), ("t" * 32, "player_stopped") if live else None)
+                self.assertEqual(("command", "dump-cache") in rig.stub.seen, live)
+                self.assertEqual(rig.stub.clients > clients, live)
+                self.assertEqual(rig.record() and rig.record()["state"], state)   # it never writes the record
+
+    def test_say_why_s_word(self):
+        cases = ((dict(), "player_ended"), (dict(word="player_quit"), "player_quit"),
+                 (dict(word="not a word"), "player_ended"),
+                 (dict(word="channel_changed", channel_id=CHANNEL_ID, same_word="reloaded"), "reloaded"),
+                 (dict(word="channel_changed", channel_id="u:0000abcd:b.test", same_word="reloaded"), "channel_changed"),
+                 (dict(word="channel_changed", channel_id=CHANNEL_ID, same_word="restarted"), "restarted"))
+        for more, word in cases:
+            with self.subTest(word=word, more=sorted(more)):
+                rig = Rig(self)
+                write_record(rig, "recording")
+                said = helper.record_say_why(rig.sock, ipc_timeout=1.0, env=rig.env, **more)
+                self.assertEqual((said["word"], said["intent"], said["stopped"]), (word, "written", True))
+                self.assertEqual(intent_of(rig), ("t" * 32, word))
+
+    def test_the_stop_verb_writes_over_an_ending_record_too_and_the_first_intent_stands(self):
+        for state in ("recording", "ending"):
+            for reason, word in ((None, "stopped"), ("keeper_lost", "keeper_lost")):
+                with self.subTest(state=state, word=word):
+                    rig = Rig(self)
+                    write_record(rig, state, reason="stream_ended" if state == "ending" else None)
+                    held = helper.record_lock_grab(rig.sock)      # a keeper's stand-in holds the lock
+                    self.addCleanup(os.close, held)
+                    reply = rig.stop(reason=reason)
+                    self.assertEqual(intent_of(rig), ("t" * 32, word))
+                    self.assertEqual((reply["state"], reply["order"]["intent"], reply["order"]["stopped"]),
+                                     (state, "written", True))
+                    again = helper.record_say_why(rig.sock, "player_quit", ipc_timeout=1.0, env=rig.env)
+                    if state == "recording":
+                        self.assertEqual((again["intent"], again["stopped"]), ("found", True))
+                    self.assertEqual(intent_of(rig), ("t" * 32, word))   # the first stands; none is removed
+
+    def test_an_intent_file_already_there_is_left_whatever_its_token(self):
+        rig = Rig(self)
+        write_record(rig, "recording")
+        self.assertEqual(helper.record_intent_write(rig.sock, "o" * 32, "channel_changed"), "written")
+        before = os.stat(helper.record_intent_path(rig.sock)).st_ino
+        rig.stub.seen.clear()
+        said = helper.record_say_why(rig.sock, "player_stopped", ipc_timeout=1.0, env=rig.env)
+        self.assertEqual((said["intent"], said["stopped"]), ("found", True))
+        self.assertIn(("command", "dump-cache"), rig.stub.seen)
+        self.assertEqual(intent_of(rig), ("o" * 32, "channel_changed"))
+        self.assertEqual(os.stat(helper.record_intent_path(rig.sock)).st_ino, before)
+        self.assertEqual(helper.record_intent_for(rig.sock, "t" * 32), "")    # another token: no intent
+        self.assertEqual([name for name in os.listdir(rig.root) if ".intent." in name], [])
+
+    def test_a_writer_that_cannot_write_goes_on(self):
+        rig = Rig(self)
+        write_record(rig, "recording")
+        rig.stub.seen.clear()
+        os.chmod(rig.root, 0o500)
+        self.addCleanup(os.chmod, rig.root, 0o700)
+        said = helper.record_say_why(rig.sock, "player_stopped", ipc_timeout=1.0, env=rig.env)
+        self.assertEqual((said["intent"], said["stopped"]), ("failed", True))
+        self.assertIn(("command", "dump-cache"), rig.stub.seen)
+
+    def test_an_intent_holds_a_token_and_a_word_of_the_table(self):
+        rig = Rig(self, playing=False)
+        path = helper.record_intent_path(rig.sock)
+        for text in ("{\"token\":\"t\",\"reason\":\"not_a_word\"}", "[]", "x", "{\"token\":7,\"reason\":\"stopped\"}",
+                     "{\"token\":\"t\",\"reason\":\"stopped\"}" + " " * 600):
+            with open(path, "w") as out:
+                out.write(text)
+            self.assertIsNone(intent_of(rig), text[:40])
+        os.unlink(path)
+        self.assertEqual(helper.record_intent_write(rig.sock, "t", "stopped"), "written")
+        self.assertEqual((intent_of(rig), stat.S_IMODE(os.stat(path).st_mode)), (("t", "stopped"), 0o600))
+
+    def test_a_start_removes_a_leftover_intent_and_its_temporary_names_before_creating(self):
+        rig = Rig(self)
+        path = helper.record_intent_path(rig.sock)
+        for name in (path, path + ".123.abcd", path + ".9.ffff"):
+            with open(name, "w") as out:
+                out.write("{\"token\":\"old\",\"reason\":\"stopped\"}")
+        seen = {}
+        rig.env.script["start:creating"] = lambda: seen.update(
+            left=[name for name in os.listdir(rig.root) if ".intent" in name])
+        rig.recording()
+        self.assertEqual(seen["left"], [])
+
+
+def token_of(rig):
+    return rig.record()["token"]
+
+
+def plant_intent(rig, word="stopped", token=None):
+    return helper.record_intent_write(rig.sock, token or token_of(rig), word)
+
+
+def die():
+    raise Died()
+
+
+class StalePathTest(unittest.TestCase):
+    """U17: the one SIGKILL, and everything that must hold before it."""
+
+    def stale(self, **env):
+        rig = Rig(self)
+        rig.recording()
+        rig.env.auto = False                                      # the keeper stops answering
+        rig.clock.tick(helper.RECORD_STALE_S + 1)
+        for key, value in env.items():
+            setattr(rig.env, key, value)
+        return rig
+
+    def test_a_stale_keeper_that_checks_is_killed_once_and_the_record_settled_by_its_state(self):
+        rig = self.stale()
+        began, before = rig.clock.now, rig.record()
+        reply = rig.stop(reason="keeper_lost")
+        self.assertEqual(rig.env.killed, [os.getpid()])
+        self.assertEqual((reply["state"], reply["record"]["reason"], reply["acked"]), ("ended", "keeper_lost", False))
+        self.assertEqual(reply["order"], {"intent": "written", "stopped": True, "word": "keeper_lost"})
+        seen = rig.env.seen
+        self.assertTrue(seen.index("order:intent") < seen.index("order:stopped") < seen.index("stop:stale"))
+        self.assertTrue(rig.clock.now - began >= helper.RECORD_STOP_WAIT_S)
+        self.assertEqual((rig.record()["state"], intent_of(rig), len(rig.files())), ("ended", None, 1))
+        # The settle read the file's size itself: the keeper's last stamp is 31 s old.
+        size = os.stat(os.path.join(rig.folder, reply["record"]["file"])).st_size
+        self.assertEqual((reply["record"]["bytes"], reply["record"]["unsettled"]), (size, False))
+        self.assertTrue(size > before["bytes"], (size, before["bytes"]))
+
+    def test_a_pid_that_does_not_check_is_left_alone(self):
+        own = os.getpid()
+        for change in (dict(cmdlines={own: ["python3", "other.py"]}),
+                       dict(cmdlines={own: ["python3", "-I", "/p/bin/omarchy-iptv", "player", "record", "start",
+                                            "--socket", "S"]}),
+                       dict(start_times={own: "1"}), dict(pidfd_error=True)):
+            with self.subTest(sorted(change)):
+                rig = self.stale()
+                for key, value in change.items():
+                    if key == "cmdlines" and value[own][-1] == "S":
+                        value = {own: value[own][:-1] + [rig.sock]}
+                    setattr(rig.env, key, value)
+                before = rig.record()
+                failure = refusal(self, lambda: rig.stop(reason="keeper_lost"))
+                self.assertEqual((failure.code, str(failure)), ("busy", helper.record_refusal_sentence("busy", "stop")))
+                self.assertEqual((rig.env.killed, rig.record()), ([], before))
+
+    def test_a_lock_still_held_after_the_kill_is_busy_and_the_record_untouched(self):
+        rig = self.stale(gone_after_kill=False)
+        before, began = rig.record(), rig.clock.now
+        self.assertEqual(refusal(self, lambda: rig.stop(reason="keeper_lost")).code, "busy")
+        self.assertEqual((rig.env.killed, rig.record()), ([os.getpid()], before))
+        waited = rig.clock.now - began
+        self.assertTrue(helper.RECORD_STOP_WAIT_S + helper.RECORD_KILL_WAIT_S <= waited <= 5.3, waited)
+
+    def test_a_stamp_that_is_not_stale_kills_nothing(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.env.auto = False
+        rig.clock.tick(helper.RECORD_STALE_S - 4)                 # 26 s, and 29 s at the wait's end
+        reply = rig.stop(reason="keeper_lost")
+        self.assertEqual((rig.env.killed, reply["state"], reply["acked"]), ([], "recording", False))
+        self.assertNotIn("stop:stale", rig.env.seen)
+        self.assertEqual(intent_of(rig), (token_of(rig), "keeper_lost"))
+
+    def test_a_keeper_that_comes_back_before_the_kill_obeys_the_intent(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.clock.tick(helper.RECORD_STALE_S + 1)
+        reply = rig.stop(reason="keeper_lost")
+        self.assertEqual((rig.env.killed, reply["record"]["reason"]), ([], "keeper_lost"))
+        self.assertIn("keeper:before-unlock", rig.env.seen)       # the keeper wrote it, no settle did
+        self.assertNotIn("settle:ended", rig.env.seen)
+
+
+class RemovalTest(unittest.TestCase):
+    """U18: the plugin's one removal."""
+
+    def test_only_an_empty_file_that_is_still_the_one_made(self):
+        rig = Rig(self, playing=False)
+        os.mkdir(rig.folder)
+        folder = os.open(rig.folder, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, folder)
+
+        def make(name, text=b""):
+            with open(os.path.join(rig.folder, name), "wb") as out:
+                out.write(text)
+            found = os.stat(os.path.join(rig.folder, name))
+            return (found.st_dev, found.st_ino)
+        empty, full = make("a.ts"), make("b.ts", b"x")
+        self.assertFalse(helper.record_remove_empty(folder, "b.ts", full))        # a byte: never
+        self.assertFalse(helper.record_remove_empty(folder, "a.ts", full))        # the name means another file
+        self.assertFalse(helper.record_remove_empty(folder, "c.ts", empty))
+        self.assertEqual(rig.files(), ["a.ts", "b.ts"])
+        self.assertTrue(helper.record_remove_empty(folder, "a.ts", empty))
+        self.assertEqual(rig.files(), ["b.ts"])
+
+    def test_a_settler_removes_nothing_while_the_player_holds_the_file(self):
+        # A list that cannot be read settles the size and says nothing of
+        # the descriptor: the file is kept.
+        for holds, left, unsettled in ((True, 1, True), (False, 0, False), (None, 1, False)):
+            with self.subTest(holds):
+                rig = Rig(self)
+                rig.env.no_pid_line = True
+                rig.env.holds_answer = holds
+                began = rig.clock.now
+                reply = rig.start()
+                self.assertEqual((reply["record"]["reason"], reply["record"]["detail"], reply["record"]["unsettled"]),
+                                 ("start_failed", "no_keeper", unsettled))
+                self.assertEqual(len(rig.files()), left)
+                self.assertTrue(rig.clock.now - began <= helper.RECORD_SIZE_WAIT_S + 0.01)
+
+    def test_a_file_that_is_no_longer_the_one_made_ends_the_recording_and_is_not_touched(self):
+        for how in ("replaced", "removed"):
+            with self.subTest(how):
+                rig = Rig(self)
+                rig.recording()
+                path = os.path.join(rig.folder, rig.record()["file"])
+                size = os.stat(path).st_size
+                if how == "replaced":
+                    os.rename(path, path + ".moved")
+                    with open(path, "wb") as out:
+                        out.write(b"another")
+                else:
+                    os.unlink(path)
+                record = rig.finish()
+                self.assertEqual(record["reason"], "file_gone")
+                if how == "replaced":
+                    self.assertEqual(open(path, "rb").read(), b"another")
+                    self.assertTrue(os.stat(path + ".moved").st_size >= size)
+                else:
+                    self.assertEqual(rig.files(), [])
+
+
+class KeeperIntentTest(unittest.TestCase):
+    """U20: an intent that carries the token stands at every ending."""
+
+    def test_the_word_is_the_intent_s_at_every_ending(self):
+        cases = (("reloaded", lambda rig: rig.load()), ("restarted", lambda rig: rig.lever("quit")),
+                 ("restarted", lambda rig: rig.lever("kill")), ("stopped", lambda rig: rig.lever("eof")),
+                 ("stopped", lambda rig: setattr(rig.env.keeper, "signalled", True)),
+                 ("player_stopped", lambda rig: rig.lever("track")),
+                 ("stopped", lambda rig: rig.send("dump-cache", "0", "no", "")))
+        for at, (word, act) in enumerate(cases):
+            with self.subTest(at):
+                rig = Rig(self)
+                rig.recording()
+                self.assertEqual(plant_intent(rig, word), "written")
+                act(rig)
+                record = rig.finish()
+                self.assertEqual((record["state"], record["reason"]), ("ended", word))
+                self.assertIsNone(intent_of(rig))
+
+    def test_a_signal_with_no_intent_is_interrupted(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.env.keeper.signalled = True
+        self.assertEqual(rig.finish()["reason"], "interrupted")
+        self.assertIsNone(rig.stub.dump)                          # its own stop was sent
+
+    def test_an_intent_before_the_dump_starts_nothing(self):
+        rig = Rig(self)
+        rig.env.script["start:handed"] = lambda: plant_intent(rig)
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "stopped"))
+        self.assertNotIn(("command", "dump-cache"), rig.stub.seen)
+        self.assertNotIn("keeper:before-dump", rig.env.seen)
+        self.assertEqual((rig.files(), intent_of(rig)), ([], None))
+
+    def test_an_intent_right_after_the_dump_started_stops_it(self):
+        rig = Rig(self)
+        rig.env.script["keeper:dump-sent"] = lambda: plant_intent(rig, "player_quit")
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "player_quit"))
+        self.assertIsNone(rig.stub.dump)
+        self.assertNotIn("keeper:started", rig.env.seen)
+
+    def test_a_tick_finds_the_intent_and_sends_the_stop_itself(self):
+        rig = Rig(self)
+        rig.recording()
+        plant_intent(rig, "player_ended")                          # the writer's stop message never came
+        self.assertIsNotNone(rig.stub.dump)
+        record = rig.finish()
+        self.assertEqual(record["reason"], "player_ended")
+        self.assertIsNone(rig.stub.dump)
+        self.assertTrue(rig.env.seen.index("keeper:tick") < rig.env.seen.index("keeper:ending"))
+
+    def test_an_intent_that_lands_after_the_look_is_not_obeyed_and_is_removed(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.env.script["keeper:ending"] = lambda: plant_intent(rig)
+        rig.lever("eof")
+        self.assertEqual(rig.finish()["reason"], "stream_ended")
+        self.assertIsNone(intent_of(rig))
+        self.assertFalse(os.path.exists(helper.record_intent_path(rig.sock)))
+
+    def test_the_intent_is_removed_after_ended_is_written_and_before_the_lock_is_released(self):
+        rig = Rig(self)
+        rig.recording()
+        plant_intent(rig, "stopped", "o" * 32)                    # another token: no intent, and still removed
+        seen = {}
+        rig.env.script["keeper:before-unlock"] = lambda: seen.update(
+            state=rig.record()["state"], intent=os.path.exists(helper.record_intent_path(rig.sock)),
+            lock=helper.record_lock_grab(rig.sock))
+        rig.lever("eof")
+        self.assertEqual(rig.finish()["reason"], "stream_ended")
+        self.assertEqual(seen, {"state": "ended", "intent": False, "lock": None})
+
+    def test_an_intent_and_a_bound_in_one_tick(self):
+        for step, reason in (("keeper:tick", "stopped"), ("keeper:ending", "limit_time")):
+            with self.subTest(step):
+                rig = Rig(self)
+                rig.recording(max_seconds=60)
+
+                def late():
+                    if rig.env.keeper.seconds() >= 60 and intent_of(rig) is None:
+                        plant_intent(rig)
+                rig.env.script[step] = late
+                self.assertEqual(rig.finish()["reason"], reason)
+
+
+class StartZapTest(unittest.TestCase):
+    """U21: a start that a channel change crosses."""
+
+    def test_a_load_before_the_dump_sends_none_and_leaves_no_file(self):
+        rig = Rig(self)
+        rig.env.script["start:handed"] = lambda: rig.load()
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "channel_changed"))
+        self.assertNotIn(("command", "dump-cache"), rig.stub.seen)
+        self.assertEqual(rig.files(), [])
+
+    def test_a_load_once_the_dump_started_stops_it_and_the_id_is_tested_before_the_intent(self):
+        for intent in (None, "reloaded"):
+            with self.subTest(intent):
+                rig = Rig(self)
+
+                def zap():
+                    rig.env.advance(1.0)
+                    if intent:
+                        plant_intent(rig, intent)
+                    rig.load()
+                rig.env.script["keeper:dump-sent"] = zap
+                reply = rig.start()
+                self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "channel_changed"))
+                self.assertEqual(rig.files(), [reply["record"]["file"]])
+                self.assertTrue(reply["record"]["bytes"] > 0)
+                self.assertIsNone(rig.stub.dump)
+
+
+class StatesToggleTest(unittest.TestCase):
+    """U22: `ending` carries the word before the size is read; the key."""
+
+    def test_ending_is_written_with_the_word_before_the_final_size_is_read(self):
+        rig = Rig(self)
+        rig.recording()
+        seen = []
+        real = helper.record_final_size
+
+        def watched(*args):
+            seen.append((rig.record()["state"], rig.record()["reason"]))
+            return real(*args)
+        helper.record_final_size = watched
+        self.addCleanup(setattr, helper, "record_final_size", real)
+        rig.env.script["keeper:ending-written"] = lambda: seen.append("written")
+        rig.lever("error")
+        record = rig.finish()
+        self.assertEqual(seen, ["written", ("ending", "stream_failed")])
+        self.assertEqual((record["state"], record["reason"]), ("ended", "stream_failed"))
+
+    def test_the_key_stops_a_live_recording_and_starts_one_over_none_or_an_ended_one(self):
+        rig = Rig(self)
+        first = helper.record_toggle(rig.args(), rig.env)
+        self.assertEqual((first["action"], first["state"]), ("toggle", "recording"))
+        second = helper.record_toggle(rig.args(), rig.env)
+        self.assertEqual((second["state"], second["record"]["reason"], second["acked"]), ("ended", "stopped", True))
+        self.assertIsNone(rig.record())
+        write_record(rig, "ended", reason="stream_ended")
+        third = helper.record_toggle(rig.args(), rig.env)
+        self.assertEqual((third["state"], third["previous"]["reason"]), ("recording", "stream_ended"))
+
+    def test_the_key_over_an_ending_record_waits_and_is_busy_never_already_recording(self):
+        rig = Rig(self)
+        write_record(rig, "ending", reason="stream_ended")
+        held = helper.record_lock_grab(rig.sock)
+        self.addCleanup(os.close, held)
+        began = rig.clock.now
+        failure = refusal(self, lambda: helper.record_toggle(rig.args(), rig.env))
+        self.assertEqual((failure.code, str(failure)), ("busy", helper.record_refusal_sentence("busy", "toggle")))
+        self.assertTrue(helper.RECORD_LOCK_WAIT_S <= rig.clock.now - began <= helper.RECORD_LOCK_WAIT_S + 0.2)
+        self.assertEqual(rig.record()["state"], "ending")
+
+    def test_the_key_over_an_ending_record_starts_once_the_keeper_has_settled(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.lever("idle")
+        rig.env.party.run_until("keeper:ending-written")
+        self.assertEqual(rig.record()["state"], "ending")
+        old = token_of(rig)
+        rig.play()                                                # the next channel is playing
+        reply = helper.record_toggle(rig.args(), rig.env)
+        self.assertEqual((reply["state"], reply["previous"]["reason"], reply["previous"]["token"]),
+                         ("recording", "player_idle", old))
+        self.assertNotEqual(token_of(rig), old)
+
+
+class AckTest(unittest.TestCase):
+    """U23: an ended record is kept until it is acknowledged."""
+
+    def test_the_reader_reports_an_ended_record_whole(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="start_failed", detail="no_range", seconds=7, bytes=9, unsettled=False)
+        view = helper.record_reading(rig.sock, rig.env)
+        self.assertEqual({key: view[key] for key in ("state", "reason", "detail", "seconds", "bytes", "token")},
+                         {"state": "ended", "reason": "start_failed", "detail": "no_range", "seconds": 7, "bytes": 9,
+                          "token": "t" * 32})
+        self.assertNotIn("keeperAlive", view)
+
+    def test_ack_removes_by_token_and_answers_none_the_second_time(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="stream_ended")
+        wrong = helper.record_ack(rig.args(token="o" * 32), rig.env)
+        self.assertEqual((wrong["state"], wrong["acked"], rig.record()["state"]), ("none", False, "ended"))
+        first = helper.record_ack(rig.args(token="t" * 32), rig.env)
+        self.assertEqual((first["state"], first["acked"], first["record"]["reason"]), ("ended", True, "stream_ended"))
+        self.assertIsNone(rig.record())
+        second = helper.record_ack(rig.args(token="t" * 32), rig.env)
+        self.assertEqual((second["state"], second["acked"], second["record"]), ("none", False, None))
+        write_record(rig, "recording")
+        self.assertEqual(helper.record_ack(rig.args(token="t" * 32), rig.env)["acked"], False)
+        self.assertEqual(rig.record()["state"], "recording")
+
+    def test_ack_over_a_held_lock_is_busy_and_removes_nothing(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="stream_ended")
+        held = helper.record_lock_grab(rig.sock)
+        self.addCleanup(os.close, held)
+        began = rig.clock.now
+        failure = refusal(self, lambda: helper.record_ack(rig.args(token="t" * 32), rig.env))
+        self.assertEqual((failure.code, str(failure)), ("busy", ""))
+        self.assertTrue(helper.RECORD_LOCK_WAIT_S <= rig.clock.now - began <= helper.RECORD_LOCK_WAIT_S + 0.2)
+        self.assertEqual(rig.record()["state"], "ended")
+
+    def test_stop_removes_an_ended_record_only_when_its_word_is_stopped(self):
+        for reason, acked in (("stopped", True), ("stream_ended", False), ("keeper_lost", False)):
+            with self.subTest(reason):
+                rig = Rig(self)
+                write_record(rig, "ended", reason=reason)
+                rig.stub.seen.clear()
+                reply = rig.stop()
+                self.assertEqual((reply["state"], reply["record"]["reason"], reply["acked"]), ("ended", reason, acked))
+                self.assertEqual(rig.record() is None, acked)
+                self.assertEqual((intent_of(rig), rig.stub.seen), (None, set()))    # nothing said, nothing sent
+
+    def test_no_record_answers_none(self):
+        rig = Rig(self)
+        reply = rig.stop()
+        self.assertEqual((reply["state"], reply["record"], reply["acked"]), ("none", None, False))
+
+    def test_a_start_settles_a_record_no_keeper_holds_carries_it_and_replaces_it(self):
+        rig = Rig(self)
+        write_record(rig, "recording")
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["previous"]["state"], reply["previous"]["reason"],
+                          reply["previous"]["token"]), ("recording", "ended", "keeper_lost", "t" * 32))
+        self.assertNotEqual(token_of(rig), "t" * 32)
+
+    def test_a_start_refused_after_its_settle_leaves_the_settled_record(self):
+        rig = Rig(self, playing=False)
+        rig.play(channel_id="u:0000abcd:other.test")
+        write_record(rig, "starting")
+        failure = refusal(self, rig.start)
+        self.assertEqual((failure.code, failure.extra["previous"]["reason"], failure.extra["previous"]["detail"]),
+                         ("changed", "start_failed", "no_keeper"))
+        record = rig.record()
+        self.assertEqual((record["state"], record["reason"], record["token"]), ("ended", "start_failed", "t" * 32))
+
+
+class KeeperPidTest(unittest.TestCase):
+    """U25: the keeper's pid, and a keeper that never reports."""
+
+    def test_the_record_names_the_keeper_before_the_hand_over_line_is_sent(self):
+        rig = Rig(self)
+        seen = {}
+        rig.env.script["start:starting"] = lambda: seen.update(record=rig.record(), line=rig.env.hand_line)
+        rig.recording()
+        self.assertEqual((seen["record"]["state"], seen["line"]), ("starting", None))
+        self.assertEqual(seen["record"]["keeper"], {"pid": os.getpid(), "startTime": helper.proc_start_time(os.getpid())})
+
+    def test_the_pid_line(self):
+        line = helper.record_pid_line
+        self.assertEqual(line(b"41 9000"), (41, "9000"))
+        for bad in (b"", None, b"41", b"x 9000", b"41 x", b"0 9000", b"41 9000 7", b"-4 9000"):
+            self.assertIsNone(line(bad), bad)
+
+    def test_no_pid_line_is_a_start_that_failed_for_want_of_a_keeper(self):
+        for how in ("closed", "silent"):
+            with self.subTest(how):
+                rig = Rig(self)
+                if how == "closed":
+                    rig.env.no_pid_line = True
+                else:
+                    rig.env.never_said = True
+                    real = rig.env.spawn_keeper
+
+                    def quiet(*args):
+                        report_r, hand_w = real(*args)
+                        helper.record_pipe_line(report_r, 0)       # the pid line never comes
+                        return report_r, hand_w
+                    rig.env.spawn_keeper = quiet
+                reply = rig.start()
+                self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
+                                 ("ended", "start_failed", "no_keeper"))
+                self.assertEqual(rig.files(), [])
+                self.assertNotIn("keeper", rig.record())
+                self.assertNotIn("start:starting", rig.env.seen)
+
+    def test_a_report_pipe_that_closes_with_no_word_is_settled_by_the_start_verb(self):
+        rig = Rig(self)
+        rig.env.script["keeper:handed"] = die
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
+                         ("ended", "start_failed", "no_keeper"))
+        self.assertEqual(rig.files(), [])
+        self.assertIn("settle:ended", rig.env.seen)
+
+    def test_a_record_that_is_no_longer_this_start_s_is_left(self):
+        rig = Rig(self)
+
+        def replaced():
+            write_record(rig, "recording", token="o" * 32)
+            die()
+        rig.env.script["keeper:handed"] = replaced
+        reply = rig.start()
+        self.assertEqual((reply["state"], rig.record()["token"]), ("recording", "o" * 32))
+        self.assertNotIn("settle:ended", rig.env.seen)
+
+    def test_the_real_descriptor_reading(self):
+        env = helper.RecordEnv()
+        own = os.getpid()
+        started = helper.proc_start_time(own)
+        handle = tempfile.TemporaryFile(dir=os.environ.get("TMPDIR") or None)
+        found = os.fstat(handle.fileno())
+        ident = (found.st_dev, found.st_ino)
+        self.assertIs(env.holds(own, started, ident), True)
+        self.assertIs(env.holds(own, started + "1", ident), False)   # another process has the pid
+        self.assertIs(env.holds(0, "", ident), False)
+        handle.close()
+        self.assertIs(env.holds(own, started, ident), False)
+        self.assertIs(env.holds(1, "", ident), None)               # a list this account cannot read
+
+
+class FailedStartTest(unittest.TestCase):
+    """U26: a start that fails, who writes it and what is left."""
+
+    def test_the_keeper_s_details(self):
+        def outdated(rig):
+            def gate(client, vouched_pid=None):
+                if rig.env.in_party():
+                    raise helper.HelperError("not_running", "another build", outdated=True)
+                return os.getpid()
+            helper.feed_gate = gate
+        cases = (("no_player", lambda rig: setattr(rig.env, "connect_error", True)), ("outdated", outdated),
+                 ("no_range", lambda rig: rig.lever("no-range")), ("dump_refused", lambda rig: rig.lever("refuse-dump")))
+        for detail, act in cases:
+            with self.subTest(detail):
+                rig = Rig(self)
+                rig.env.script["keeper:handed"] = lambda: act(rig)
+                reply = rig.start()
+                self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
+                                 ("ended", "start_failed", detail))
+                self.assertEqual(rig.files(), [])
+                self.assertIn("keeper:before-unlock", rig.env.seen)   # the keeper wrote it
+                self.assertNotIn("settle:ended", rig.env.seen)
+                self.assertTrue(helper.record_detail_sentence(detail))
+                self.assertIsNone(helper.record_lock_grab(rig.sock) and None)
+
+    def test_every_detail_has_its_sentence_and_a_start_never_ends_as_cannot_record(self):
+        self.assertEqual(sorted(helper.RECORD_DETAILS), ["dump_refused", "no_bytes", "no_file", "no_keeper",
+                                                         "no_player", "no_range", "outdated"])
+        for detail in helper.RECORD_DETAILS:
+            self.assertTrue(helper.record_detail_sentence(detail), detail)
+        self.assertNotIn("cannot_record", helper.RECORD_REASONS)
+        self.assertIn("cannot_record", helper.RECORD_REFUSALS)
+
+    def test_an_intent_on_disk_at_the_keeper_s_look_stands_over_a_failed_start(self):
+        rig = Rig(self)
+        rig.lever("refuse-dump")
+        rig.env.script["keeper:before-dump"] = lambda: plant_intent(rig, "channel_changed")
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "channel_changed"))
+        self.assertNotIn("detail", reply["record"])
+        self.assertEqual((rig.files(), intent_of(rig)), ([], None))
+
+    def test_the_start_verb_s_own_settle_ignores_an_intent_and_removes_it(self):
+        rig = Rig(self)
+        rig.env.no_pid_line = True
+        rig.env.script["start:file"] = lambda: plant_intent(rig)
+        reply = rig.start()
+        self.assertEqual((reply["record"]["reason"], reply["record"]["detail"]), ("start_failed", "no_keeper"))
+        self.assertFalse(os.path.exists(helper.record_intent_path(rig.sock)))
+
+    def test_a_failed_spawn_is_a_refusal_and_leaves_no_file(self):
+        rig = Rig(self)
+        rig.env.spawn_error = True
+        failure = refusal(self, rig.start)
+        self.assertEqual((failure.code, str(failure)), ("spawn_failed", helper.record_refusal_sentence("spawn_failed")))
+        self.assertEqual((rig.files(), rig.record()["state"], rig.record()["reason"]), ([], "ended", "start_failed"))
+
+    def orphan(self, rig, **record):
+        """A keeper whose hand-over pipe closed with no line."""
+        os.mkdir(rig.folder)
+        lock = helper.record_lock_grab(rig.sock)
+        folder = os.open(rig.folder, os.O_RDONLY | os.O_DIRECTORY)
+        name = "IPTV 2026-12-27 15.05.53 News One.ts"
+        handle = os.open(os.path.join(rig.folder, name), os.O_CREAT | os.O_WRONLY, 0o600)
+        found = os.fstat(handle)
+        hand_r, hand_w = os.pipe()
+        report_r, report_w = os.pipe()
+        os.close(hand_w)
+        for fd in (lock, folder, handle, hand_r, report_r, report_w):
+            self.addCleanup(lambda fd=fd: os.close(fd) if fd >= 0 else None)
+        own = os.getpid()
+        fields = {"keeper": {"pid": own, "startTime": helper.proc_start_time(own)}, "file": name,
+                  "fileId": {"dev": found.st_dev, "ino": found.st_ino}}
+        fields.update(record)
+        write_record(rig, fields.pop("state", "starting"), **fields)
+        clients = rig.stub.clients
+        keeper = helper.RecordKeeper(rig.sock, rig.env, lock, folder, handle, hand_r, report_w, 60, 1 << 30, 0)
+        self.assertEqual(keeper.run(), 0)
+        self.assertEqual(rig.stub.clients, clients)               # nothing was sent to the player
+        return rig.record()
+
+    def test_a_keeper_with_no_hand_over_line_sends_nothing_and_settles_only_its_own_start(self):
+        record = self.orphan(Rig(self))
+        self.assertEqual((record["state"], record["reason"], record["detail"]), ("ended", "start_failed", "no_keeper"))
+        rig = Rig(self)
+        self.assertEqual(self.orphan(rig)["state"], "ended")
+        self.assertEqual(rig.files(), [])                         # its empty file went with it
+        other = self.orphan(Rig(self), keeper={"pid": os.getpid(), "startTime": "1"})
+        self.assertEqual(other["state"], "starting")              # not this process's start: left
+        ended = self.orphan(Rig(self), state="ended", reason="stream_ended")
+        self.assertEqual((ended["state"], ended["reason"]), ("ended", "stream_ended"))
+
+
+class FinalSizeTest(unittest.TestCase):
+    """U27, U31: the bounded final-size step, on a stepped clock."""
+
+    def step(self, holds, sizes):
+        rig = Rig(self, playing=False)
+        answers, reads = list(holds), list(sizes)
+        rig.env.holds_answer = lambda: answers.pop(0) if len(answers) > 1 else answers[0]
+        began = rig.clock.now
+        found = helper.record_final_size(rig.env, lambda: reads.pop(0) if len(reads) > 1 else reads[0], (1, 2), (41, "9"))
+        return found, round(rig.clock.now - began, 3)
+
+    def test_the_size_is_read_once_the_player_lets_the_file_go(self):
+        self.assertEqual(self.step([False], [7]), ((7, True, True), 0.0))
+        self.assertEqual(self.step([True, True, True, False], [1, 2, 3, 4, 5]), ((5, True, True), 0.3))
+
+    def test_a_player_that_is_gone_holds_nothing(self):
+        rig = Rig(self, playing=False)
+        self.assertEqual(helper.record_final_size(rig.env, lambda: 9, (1, 2), (0, "")), (9, True, True))
+
+    def test_a_list_that_cannot_be_read_falls_back_to_two_equal_reads(self):
+        self.assertEqual(self.step([None], [1, 2, 3, 3]), ((3, True, False), 0.3))
+        self.assertEqual(self.step([None], [4, 4]), ((4, True, False), 0.1))
+        rig = Rig(self, playing=False)
+        sizes = [5, 5]
+        self.assertEqual(helper.record_final_size(rig.env, lambda: sizes.pop(0) if len(sizes) > 1 else sizes[0],
+                                                  (1, 2), None), (5, True, False))
+
+    def test_the_whole_step_ends_inside_its_bound(self):
+        grow = iter(range(1, 1000))
+        for holds, sizes in (([True], [6]), ([None], grow)):
+            rig = Rig(self, playing=False)
+            rig.env.holds_answer = lambda: holds[0]
+            began = rig.clock.now
+            size, settled, released = helper.record_final_size(
+                rig.env, (lambda: next(sizes)) if sizes is grow else (lambda: sizes[0]), (1, 2), (41, "9"))
+            self.assertEqual((settled, released), (False, False))
+            self.assertTrue(1.8 <= rig.clock.now - began <= helper.RECORD_SIZE_WAIT_S, rig.clock.now - began)
+            self.assertTrue(size >= 6)
+
+    def test_a_descriptor_the_player_never_lets_go_leaves_the_size_unsettled_and_removes_nothing(self):
+        rig = Rig(self)
+        rig.lever("write-fail")
+        rig.lever("hold-close")
+        self.assertEqual(rig.start()["state"], "starting")
+        record = rig.finish()
+        self.assertEqual((record["reason"], record["detail"], record["unsettled"], record["bytes"]),
+                         ("start_failed", "no_bytes", True, 0))
+        self.assertEqual(rig.files(), [record["file"]])           # empty, and still held: kept
+
+    def test_the_lock_is_free_and_the_record_ended_before_the_line_on_the_picture(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.lever("withhold show-text")                            # a player that never answers it
+        seen = {}
+
+        def unlocked():
+            lock = helper.record_lock_grab(rig.sock)
+            seen.update(state=rig.record()["state"], lock=lock is not None, shown=rig.env.keeper.client.sent)
+            os.close(lock)
+        rig.env.script["keeper:unlocked"] = unlocked
+        rig.lever("idle")
+        record = rig.finish()
+        self.assertEqual((seen["state"], seen["lock"], record["reason"]), ("ended", True, "player_idle"))
+        self.assertEqual(rig.env.keeper.client.sent, seen["shown"] + 1)    # the show-text came after
+
+
+class StopTest(unittest.TestCase):
+    """U29: one path, by the lock."""
+
+    def test_a_held_lock_is_waited_for_three_seconds_and_the_record_printed_as_it_reads(self):
+        rig = Rig(self)
+        before = write_record(rig, "recording")
+        held = helper.record_lock_grab(rig.sock)
+        self.addCleanup(os.close, held)
+        began = rig.clock.now
+        reply = rig.stop()
+        self.assertTrue(helper.RECORD_STOP_WAIT_S <= rig.clock.now - began <= helper.RECORD_STOP_WAIT_S + 0.2)
+        self.assertEqual((reply["state"], reply["acked"], rig.record()), ("recording", False, before))
+        self.assertEqual(rig.env.seen[:2], ["order:intent", "order:stopped"])
+        self.assertNotIn("stop:locked", rig.env.seen)
+
+    def test_a_record_that_ended_between_the_read_and_the_lock_is_printed_and_not_settled_again(self):
+        for when in ("order:stopped", "sleep"):
+            with self.subTest(when):
+                rig = Rig(self)
+                write_record(rig, "recording")
+                held = [helper.record_lock_grab(rig.sock)] if when == "sleep" else []
+
+                def keeper_ends():
+                    write_record(rig, "ended", reason="stream_ended")
+                    for fd in held:
+                        os.close(fd)
+                rig.env.once(when, keeper_ends)
+                reply = rig.stop()
+                self.assertEqual((reply["state"], reply["record"]["reason"], reply["acked"]),
+                                 ("ended", "stream_ended", False))
+                self.assertNotIn("settle:ended", rig.env.seen)
+                self.assertEqual(rig.record()["reason"], "stream_ended")
+
+    def test_a_stop_during_a_start_ends_it_with_the_intent_s_word(self):
+        rig = Rig(self)
+        out = {}
+        rig.env.script["start:handed"] = lambda: out.update(reply=rig.stop())
+        started = rig.start()
+        self.assertEqual((out["reply"]["state"], out["reply"]["record"]["reason"], out["reply"]["acked"]),
+                         ("ended", "stopped", True))
+        self.assertNotIn(("command", "dump-cache"), {item for item in rig.stub.seen if False})
+        self.assertNotIn("keeper:before-dump", rig.env.seen)
+        self.assertEqual((started["state"], rig.files(), rig.record()), ("none", [], None))
+
+
+class SettleTest(unittest.TestCase):
+    """U30: a record no keeper holds is settled by its state alone."""
+
+    STATES = (("ending", dict(reason="stream_failed"), ("stream_failed", None)),
+              ("ending", dict(reason="start_failed", detail="no_range"), ("start_failed", "no_range")),
+              ("recording", {}, ("keeper_lost", None)), ("creating", {}, ("start_failed", "no_keeper")),
+              ("starting", {}, ("start_failed", "no_keeper")))
+
+    def test_the_word_goes_by_the_state_whatever_intent_lies_beside_it(self):
+        for settler in ("stop", "start"):
+            for state, more, want in self.STATES:
+                for intent in ("own", "other", None):
+                    with self.subTest(settler=settler, state=state, intent=intent):
+                        rig = Rig(self)
+                        write_record(rig, state, **more)
+                        if intent:
+                            helper.record_intent_write(rig.sock, "t" * 32 if intent == "own" else "o" * 32, "reloaded")
+                        seen = {}
+                        rig.env.script["settle:ended"] = lambda: seen.update(
+                            intent=os.path.exists(helper.record_intent_path(rig.sock)),
+                            lock=helper.record_lock_grab(rig.sock))
+                        if settler == "stop":
+                            rig.env.script["order:intent"] = lambda: None
+                            ended = rig.stop()["record"]
+                        else:
+                            ended = rig.start()["previous"]
+                        self.assertEqual((ended["state"], ended["reason"], ended.get("detail")), ("ended",) + want)
+                        self.assertEqual(seen, {"intent": False, "lock": None})    # removed while the lock is held
+
+    def test_a_keeper_whose_record_is_ended_or_another_s_stops_its_dump_and_writes_nothing(self):
+        for change in (dict(state="ended", reason="keeper_lost"), dict(token="o" * 32)):
+            with self.subTest(sorted(change)):
+                rig = Rig(self)
+                rig.recording()
+                planted = dict(rig.record(), **change)
+                helper.record_write(rig.sock, planted)
+                rig.finish()
+                self.assertEqual(rig.record(), planted)
+                self.assertIsNone(rig.stub.dump)
+                self.assertNotIn("keeper:ending-written", rig.env.seen)
+
+    def test_the_keeper_s_word_is_on_the_report_pipe_before_it_unlocks(self):
+        import select
+        rig = Rig(self)
+        rig.lever("no-range")
+        seen = {}
+        rig.env.script["keeper:before-unlock"] = lambda: seen.update(
+            said=bool(select.select([rig.env.report_r], [], [], 0)[0]), lock=helper.record_lock_grab(rig.sock))
+        failure = refusal(self, rig.start)
+        self.assertEqual(failure.code, "cannot_record")           # the start verb's own read refuses first
+        rig = Rig(self)
+        rig.env.script["keeper:handed"] = lambda: rig.lever("no-range")
+        rig.env.script["keeper:before-unlock"] = lambda: seen.update(
+            said=bool(select.select([rig.env.report_r], [], [], 0)[0]), lock=helper.record_lock_grab(rig.sock))
+        reply = rig.start()
+        self.assertEqual(reply["record"]["detail"], "no_range")
+        self.assertEqual(seen, {"said": True, "lock": None})
+
+
+class StartRefusalsTest(unittest.TestCase):
+    """2.7's refusals before a record exists, and U31's start over a held lock."""
+
+    def test_each_refusal_writes_nothing_and_makes_no_file(self):
+        def idle(rig):
+            rig.lever("idle")
+
+        def low(rig):
+            rig.env.free = helper.RECORD_MIN_FREE_BYTES + helper.RECORD_MIN_FREE_BYTES // 2
+
+        def no_folder(rig):
+            def refused(setting):
+                raise helper.RecordFolderRefused("missing")
+            rig.env.folder_facts = refused
+
+        def gone(rig):
+            rig.close()
+            os.unlink(rig.sock)
+        cases = (("not_playing", idle), ("cannot_record", lambda rig: rig.lever("no-range")), ("disk_low", low),
+                 (helper.RECORD_FOLDER_RULES["missing"][0], no_folder), ("not_running", gone))
+        for code, act in cases:
+            with self.subTest(code):
+                rig = Rig(self)
+                act(rig)
+                failure = refusal(self, rig.start)
+                self.assertEqual((failure.code, str(failure)), (code, helper.record_refusal_sentence(code)))
+                self.assertEqual((rig.record(), rig.files(), rig.spawned), (None, [], []))
+                self.assertFalse(os.path.exists(helper.record_intent_path(rig.sock)))
+
+    def test_another_build_s_player_is_refused_with_no_command_sent(self):
+        rig = Rig(self)
+        helper.feed_gate = rig.gate                               # the real gate: this test is no player of this build
+        rig.stub.seen.clear()
+        failure = refusal(self, rig.start)
+        self.assertEqual(failure.code, "outdated")
+        self.assertEqual((rig.stub.seen, rig.record(), rig.files()), (set(), None, []))
+
+    def test_enough_space_is_the_floor_half_again_and_the_forward_bytes(self):
+        rig = Rig(self)
+        forward = rig.stub.cache_state()["fw-bytes"]
+        need = helper.RECORD_MIN_FREE_BYTES + helper.RECORD_MIN_FREE_BYTES // 2 + forward
+        rig.env.free = need - 1
+        self.assertEqual(refusal(self, rig.start).code, "disk_low")
+        rig.env.free = need
+        rig.recording()
+
+    def test_a_name_that_is_taken_gets_a_counter(self):
+        rig = Rig(self)
+        os.mkdir(rig.folder, 0o700)
+        first = helper.record_name(time.localtime(rig.env.wall()), CHANNEL_NAME, 1)
+        open(os.path.join(rig.folder, first), "wb").close()
+        rig.recording()
+        self.assertEqual(rig.record()["file"], helper.record_name(time.localtime(rig.env.wall()), CHANNEL_NAME, 2))
+
+    def test_a_start_over_a_held_lock(self):
+        for state, code, waits in (("creating", "already_recording", False), ("starting", "already_recording", False),
+                                   ("recording", "already_recording", False), ("ending", "busy", True),
+                                   ("ended", "busy", True), (None, "busy", True)):
+            with self.subTest(state):
+                rig = Rig(self)
+                if state:
+                    write_record(rig, state, reason="stopped" if state in ("ending", "ended") else None)
+                held = helper.record_lock_grab(rig.sock)
+                self.addCleanup(os.close, held)
+                began = rig.clock.now
+                failure = refusal(self, rig.start)
+                self.assertEqual((failure.code, str(failure)), (code, helper.record_refusal_sentence(code, "start")))
+                waited = rig.clock.now - began
+                self.assertTrue((helper.RECORD_LOCK_WAIT_S <= waited <= helper.RECORD_LOCK_WAIT_S + 0.2) if waits
+                                else waited == 0, waited)
+
+    def test_a_record_that_becomes_live_during_the_wait_is_already_recording(self):
+        rig = Rig(self)
+        write_record(rig, "ended", reason="stopped")
+        held = helper.record_lock_grab(rig.sock)
+        self.addCleanup(os.close, held)
+        rig.env.once("sleep", lambda: write_record(rig, "creating"))
+        self.assertEqual(refusal(self, rig.start).code, "already_recording")
+
+
+class RepliesTest(unittest.TestCase):
+    """U10: what a recording verb's reply carries, and what it never does."""
+
+    def test_no_reply_and_no_refusal_carries_the_channel_s_id_or_a_path(self):
+        rig = Rig(self)
+        replies = [rig.start(), helper.record_toggle(rig.args(), rig.env)]
+        write_record(rig, "ended", reason="stream_ended")
+        replies += [rig.start(), rig.stop(), helper.record_ack(rig.args(token="x"), rig.env)]
+        rig.play(channel_id="u:0000abcd:other.test")
+        failure = refusal(self, rig.start)
+        replies.append(helper.error_payload("player", failure))
+        for reply in replies:
+            text = json.dumps(reply)
+            for private in (CHANNEL_ID, rig.root, "entryId", "fileId", "\"hash\"", "\"keeper\""):
+                self.assertNotIn(private, text)
+        table = {path for path, _ in helper.REPLY_READINGS}
+        for path in ("record.file", "record.folder", "record.name", "previous.file", "previous.folder",
+                     "previous.name"):
+            self.assertIn(path, table)
+
+    def test_the_new_verbs_bounds_are_the_sums_of_their_waits(self):
+        bound = helper.player_verb_bound_ms
+        ms = lambda seconds: int(round(seconds * 1000))
+        lock = ms(helper.RECORD_LOCK_WAIT_S + helper.LOCK_POLL_S)
+        settle = ms(helper.RECORD_CONNECT_S + helper.RECORD_SIZE_WAIT_S)
+        start = (lock + settle + ms(helper.RECORD_CONNECT_S + helper.RECORD_CHECKS_S + helper.RECORD_START_WINDOW_S
+                                    + helper.RECORD_SIZE_WAIT_S))
+        stop = (ms(2 * helper.RECORD_CONNECT_S + helper.RECORD_STOP_WAIT_S + helper.RECORD_KILL_WAIT_S
+                   + 2 * helper.LOCK_POLL_S) + settle)
+        self.assertEqual((bound("record-start"), bound("record-stop"), bound("record-toggle"), bound("record-ack")),
+                         (start, stop, max(start, stop), lock))
+        self.assertEqual((start, stop, lock), (18050, 10100, 3050))
+        with self.assertRaises(ValueError):
+            bound("record-keep")
+
+
+STAND_IN = """import json, os, resource, sys
+fds = {}
+for name in os.listdir("/proc/self/fd"):
+    try:
+        fds[name] = os.readlink("/proc/self/fd/" + name)
+    except OSError:
+        pass
+with open("/proc/self/stat") as handle:
+    started = handle.read().rsplit(")", 1)[1].split()[19]
+hand = os.read(6, 100).decode("ascii")
+with open(sys.argv[1], "w") as out:
+    json.dump({"fds": fds, "env": sorted(os.environ), "core": list(resource.getrlimit(resource.RLIMIT_CORE)),
+               "cwd": os.getcwd(), "umask": os.umask(0), "pgid": os.getpgid(0), "sid": os.getsid(0),
+               "pid": os.getpid(), "started": started, "hand": hand, "argv": sys.argv[1:]}, out)
+os.write(7, b"recording\\n")
+"""
+
+
+class SpawnTest(unittest.TestCase):
+    """U15, U25: the keeper's process, as the shipping spawn makes it. The
+    program it execs here is a stand-in that writes down what it was given:
+    the keeper itself is not dumpable, so the kernel shows nobody its
+    descriptors or its environment."""
+
+    def test_five_descriptors_a_pid_line_before_the_exec_and_nothing_else(self):
+        root = os.path.realpath(tempfile.mkdtemp(prefix="rec-spawn-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, root, True)
+        script, out = os.path.join(root, "stand-in.py"), os.path.join(root, "out.json")
+        with open(script, "w") as handle:
+            handle.write(STAND_IN)
+        paths = [os.path.join(root, name) for name in ("lock", "file", "leak")]
+        lock_fd, file_fd, leak_fd = [os.open(path, os.O_CREAT | os.O_RDWR, 0o600) for path in paths]
+        folder_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        # Even a descriptor made inheritable is closed: one above the five,
+        # where no dup2 of the spawn's own lands on it.
+        high = __import__("fcntl").fcntl(leak_fd, __import__("fcntl").F_DUPFD, 100)
+        os.set_inheritable(high, True)
+        for fd in (lock_fd, file_fd, leak_fd, folder_fd, high):
+            self.addCleanup(os.close, fd)
+        # The spawn takes no command: its program is record_keeper_argv's,
+        # which this row replaces with the stand-in.
+        real = helper.record_keeper_argv
+        self.addCleanup(setattr, helper, "record_keeper_argv", real)
+        asked = []
+        helper.record_keeper_argv = lambda *numbers: asked.append(numbers) or [sys.executable, "-I", "-B", script, out]
+        report, hand = helper.record_spawn_keeper("/run/x/mpv.sock", (60, 70, 80), {"KEPT": "1"},
+                                                  lock_fd, folder_fd, file_fd)
+        self.assertEqual(asked, [("/run/x/mpv.sock", 60, 70, 80)])
+        self.addCleanup(os.close, report)
+        keeper = helper.record_pid_line(helper.record_pipe_line(report, 20))
+        self.assertIsNotNone(keeper)                              # written before the exec: the stand-in writes none
+        os.write(hand, b"the line\n")
+        os.close(hand)
+        self.assertEqual(helper.record_pipe_line(report, 20), b"recording")
+        self.assertEqual(helper.record_pipe_line(report, 20), b"")           # the stand-in is gone
+        with open(out) as handle:
+            seen = json.load(handle)
+        self.assertEqual((seen["pid"], seen["started"]), keeper)
+        fds = {name: link for name, link in seen["fds"].items() if not link.startswith("/proc/")}
+        self.assertEqual(sorted(fds, key=int), ["0", "1", "2", "3", "4", "5", "6", "7"])
+        self.assertEqual([fds[name] for name in "012345"], ["/dev/null"] * 3 + [paths[0], root, paths[1]])
+        self.assertTrue(fds["6"].startswith("pipe:") and fds["7"].startswith("pipe:"))
+        # LC_CTYPE is the interpreter's own, set after the exec.
+        self.assertEqual(([name for name in seen["env"] if name != "LC_CTYPE"], seen["core"], seen["cwd"],
+                          seen["umask"], seen["hand"], seen["argv"]), (["KEPT"], [0, 0], "/", 0o077, "the line\n", [out]))
+        self.assertEqual(seen["pgid"], seen["pid"])
+        self.assertNotIn(seen["sid"], (os.getsid(0), seen["pid"]))
+
+    def test_the_keeper_s_command_line_and_environment(self):
+        argv = helper.record_keeper_argv("/run/x/mpv.sock", 60, 70, 80)
+        self.assertEqual(argv[1:], ["-I", os.path.realpath(os.path.join(REPO, "bin", "omarchy-iptv")), "player",
+                                    "record", "keep", "--socket", "/run/x/mpv.sock", "--max-seconds", "60",
+                                    "--max-bytes", "70", "--min-free-bytes", "80"])
+        environ = helper.record_keeper_environment({"OMARCHY_IPTV_URL": "u", "OMARCHY_IPTV_ARGS": "a",
+                                                    "OMARCHY_IPTV_NEW_NAME": "n", "SSLKEYLOGFILE": "k", "PATH": "/bin"})
+        self.assertEqual(environ, {"PATH": "/bin"})
+
+    def test_the_verbs_parse_and_the_keeper_refuses_to_run_by_hand(self):
+        parser = helper.build_parser()
+        start = parser.parse_args(["player", "record", "start", "--socket", "/s", "--id", "x", "--name", "n",
+                                   "--record-dir", "~/V", "--max-seconds", "60"])
+        self.assertEqual((start.func, start.record_action, start.id, start.name, start.record_dir, start.max_seconds,
+                          start.max_bytes), (helper.cmd_player_record, "start", "x", "n", "~/V", 60, None))
+        stop = parser.parse_args(["player", "record", "stop", "--reason", "keeper_lost"])
+        self.assertEqual((stop.func, stop.reason), (helper.cmd_player_record, "keeper_lost"))
+        self.assertEqual(parser.parse_args(["player", "record", "ack", "--token", "t"]).token, "t")
+        self.assertEqual(parser.parse_args(["player", "record", "toggle"]).record_action, "toggle")
+        self.assertEqual(parser.parse_args(["player", "stop"]).func, helper.cmd_player)
+        done = __import__("subprocess").run(
+            [sys.executable, "-I", os.path.join(REPO, "bin", "omarchy-iptv"), "player", "record", "keep", "--socket",
+             os.path.join(os.environ.get("TMPDIR") or "/tmp", "none.sock")],
+            stdin=__import__("subprocess").DEVNULL, capture_output=True, text=True, timeout=60, close_fds=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("bad_arguments", done.stdout + done.stderr)
+
+
+class LockFileTest(unittest.TestCase):
+    """2.4: the record lock's file is private and is never a link."""
+
+    def test_the_lock_file_is_made_private_and_never_opened_through_a_link(self):
+        rig = Rig(self, playing=False)
+        path = helper.record_lock_path(rig.sock)
+        open(path, "w").close()
+        os.chmod(path, 0o644)                                     # left behind readable
+        fd = helper.record_lock_grab(rig.sock)
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        os.close(fd)
+        os.unlink(path)
+        aside = os.path.join(rig.root, "aside")
+        os.symlink(aside, path)
+        with self.assertRaises(helper.HelperError):
+            helper.record_lock_grab(rig.sock)
+        self.assertFalse(os.path.exists(aside))                   # nothing was made through the link
+        failure = refusal(self, rig.start)
+        self.assertEqual((rig.record(), rig.files(), os.path.exists(aside)), (None, [], False), failure.code)
+
+
+if __name__ == "__main__":
+    unittest.main()

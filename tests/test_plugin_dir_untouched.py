@@ -146,6 +146,12 @@ class PluginDirUntouchedTest(unittest.TestCase):
             ("player probe", ["player", "probe", "--ipc-timeout", "1"] + sock),
             ("player pause", ["player", "pause", "--ipc-timeout", "1"] + sock),
             ("player stop", ["player", "stop", "--ipc-timeout", "1", "--lock-timeout", "1"] + sock),
+            # The recording's verbs (M2-06), with no player there: the
+            # record lock, the record's reader and the refusals.
+            ("record start", ["player", "record", "start", "--ipc-timeout", "1", "--id", "t:x"] + sock),
+            ("record toggle", ["player", "record", "toggle", "--ipc-timeout", "1", "--id", "t:x"] + sock),
+            ("record stop", ["player", "record", "stop", "--ipc-timeout", "1"] + sock),
+            ("record ack", ["player", "record", "ack", "--ipc-timeout", "1", "--token", "x"] + sock),
             # Recording (M2-06): the two verbs that only read, with the
             # default base and with a base inside the plugin folder itself.
             ("recordings dir", ["recordings", "dir"]),
