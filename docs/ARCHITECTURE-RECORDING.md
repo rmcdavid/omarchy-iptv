@@ -1391,15 +1391,18 @@ A scan of the recordings folder, reading entries WITHOUT following links
 (J971): regular files of this account whose names fit the grammar (a
 hand-written reader, no regular expression), at most 500 rows, newest
 first, each `{name, bytes, mtime, live}`, with a `more` count and an
-`other` count for what it did not list. `live` is true for the file the
-record names while the lock is held.
+`other` count for what it did not list. `live` is true for the file a
+live record names (2.4); the list reads the record and does not touch
+the lock.
 
 **What is ever removed (J1003).** The plugin never removes, moves or
 renames a file that holds a byte. The one removal is a 0-byte file the
 start verb created itself, whose recording never reached the state
 `recording` (which the keeper writes at the first bytes): the party that
 settles that start removes it, after checking that the name still means
-the same device and inode and that the file is still empty (2.7). Every
+the same device and inode, that the file is still empty, and that the
+player holds no descriptor on it any more or is gone, so that a closing
+write cannot land in a file already removed (J1014, 2.8). Every
 other case keeps the file, and the ended record names it (`file`,
 `folder`), so the reply, the state line and `recordings list` say where
 it is; that includes the file of a start a channel change overtook,
@@ -1415,7 +1418,7 @@ Each is named against the sink list of CLAUDE.md rule 5.
 | Surface | What it carries | Sink class, and what it may carry |
 |---|---|---|
 | The key: Ctrl+R in the guide's list, search and wall, in `handleSharedKey` beside Ctrl+G (READ Guide.qml:1946 and Guide.qml:1979). The only other Ctrl+R is the Sources form's reveal (READ Guide.qml:3093), in another mode. No key in the tracks, detail, help, confirm or Sources modes | - | - |
-| The IPC verb `record start`, `record stop`, `record toggle`: always with its argument, as `pip toggle` and `back <seconds>` are. Whether a one-parameter IPC function can be called bare is UNVERIFIED, so no bare form is promised | `{"ok":true,"recording":true,"seconds":0,"bytes":0}` or `{"ok":false,"error":"disk_low"}`, through `Model.ipcJson`; `status` gains `"recording": {seconds, bytes, waiting, noData}` or null | IPC output: numbers, booleans and fixed words. No name, no path |
+| The IPC verb `record start`, `record stop`, `record toggle`: always with its argument, as `pip toggle` and `back <seconds>` are. `record toggle` and the record key run the helper's `player record toggle`, where the choice between start and stop is made from the record as it is then (J1009). Whether a one-parameter IPC function can be called bare is UNVERIFIED, so no bare form is promised | `{"ok":true,"recording":true,"seconds":0,"bytes":0}` or `{"ok":false,"error":"disk_low"}`, through `Model.ipcJson`; `status` gains `"recording": {seconds, bytes, waiting, noData}` or null | IPC output: numbers, booleans and fixed words. No name, no path |
 | The state line (`Model.playbackStateText`, READ model/rewind.mjs:93) | `Recording 12:05, 840 MiB`; `Recording (waiting) 12:05, 840 MiB`; `Recording (no data) 12:05, 840 MiB`; `1:32 behind live, recording 12:05`; the passing lines `Starting recording`, `Recording to <folder as shown>`, `Recording saved: 12 min, 840 MiB`; the refusals | guide text: fixed words, numbers, and the folder as shown. PlainText |
 | The help panel | `Ctrl+R   Record this channel, or stop recording` | the plugin's own string. Footer pairs: none in list mode; the search-mode pair is the second slice's (J976) |
 | The bar (`Model.barGlyph`, READ model/view.mjs:122; the tooltip and the accessible name composers; the wheel handler in `BarWidget.qml`) | the record glyph at the head of the chain, above paused (told, not asked, J976); a tooltip line `Recording: 12 min, 840 MiB, in <folder as shown>`, or `Recording (waiting): ...`, or `Recording (no data): ...`; the accessible name gains `, recording`; the wheel is inert; a right click still stops the player | the tooltip is rendered by the host; the accessible name reaches the accessibility bus. Fixed words, numbers, the folder as shown |
@@ -1435,14 +1438,24 @@ none of those checks. That is the whole reason for the difference. The
 tooltip is drawn by the host and the accessible name reaches the
 accessibility bus; the accessible name carries no folder.
 
-**The card's rule (J972, J996).** The card goes by the reason word:
-none for `stopped` and `player_stopped`, one for every other. Those two
-are what the user asked for: the record key or `record stop`, and a stop
-of the player; later also the confirmed second press of the second
-slice. A zap gets the card in the first slice. The shell that ran the
-acknowledging verb raises it, once: `player record ack`, or the `player
-record stop` that waited for the keeper and found a record that ended
-some other way.
+**The card's rule (J972, J996, J1010, J1011).** The card goes by the
+reason word: none for `stopped`, `player_stopped` and `player_quit`,
+one for every other. Those three are what the user asked for: the
+record key or `record stop`; the user's own stop of the player, which
+the service marks as such when it runs the stop (2.5); and closing the
+player itself. Later also the confirmed second press of the second
+slice. A zap gets the card in the first slice, and so does every stop
+of the player the user did not ask for (`player_ended`).
+
+**The card's trigger (J1010).** Seeing an ended record that this shell
+has not acknowledged, in ANY reply: `status` (the ten-second tick, and
+the asking that goes on while a record is unacknowledged, 2.4), a reply
+of one of the service's own verbs, or a start's reply that carries the
+previous recording. The service shows the card when the word has one,
+once for a token, and then acknowledges the record by its token, which
+removes it. The first settle had the card raised by "the shell that ran
+the acknowledging verb" and never said when a shell runs it, so an
+ending nobody's verb was waiting for had no card until the next start.
 
 **The words.** One fixture, `tests/fixtures/record-words.json`, run by
 node and Python.
@@ -1450,8 +1463,10 @@ node and Python.
 | Reason | Who writes it | On the picture | On the card |
 |---|---|---|---|
 | `stopped` | the keeper, from the record stop's intent | saved (the `Recording saved` line) | none |
-| `player_stopped` | the keeper, from a ladder's intent or from a quit nobody named | the player stopped | none |
-| `channel_changed` | the keeper | channel changed | You changed channel. |
+| `player_stopped` | the keeper, from the intent of a ladder whose caller said the user asked, or of the CLI's `stop` (J1011) | the player stopped | none |
+| `player_quit` | the keeper, from a quit with no intent: the user closed the player (J1011) | - | none |
+| `player_ended` | the keeper, from the intent of any other ladder: the default word (J1011) | the player was stopped | The player was stopped. |
+| `channel_changed` | the keeper, from `apply_channel`'s intent, from a load it reads, or from the entry id at a start (J1008) | channel changed | You changed channel. |
 | `reloaded` | the keeper, from `apply_channel`'s intent | the channel was reloaded | The channel was reloaded. |
 | `restarted` | the keeper, from a ladder's intent | the player was restarted | The player was restarted. |
 | `stream_ended` | the keeper | the stream ended | The stream ended. |
@@ -1466,18 +1481,21 @@ node and Python.
 | `file_gone` | the keeper | its file was moved or removed | Its file was moved or removed. |
 | `write_failed` | the keeper | could not write the file | The player could not write the file. |
 | `tracks_changed` | the keeper | the tracks changed | The tracks changed. |
-| `cannot_record` | the keeper, or the start verb for a keeper that never started | cannot record this channel | This channel cannot be recorded. |
+| `cannot_record` | the keeper, when no first bytes come inside their bound (open: S2-6) | cannot record this channel | This channel cannot be recorded. |
+| `start_failed` | the keeper, or the start verb for the two details that are its own (J1013) | - | the sentence of the record's `detail` (2.7): The player did not answer. / The player is from another version of the plugin. / There was nothing to record from yet. / The file could not be created. / The player refused to write the file. / The recorder did not start. |
 | `interrupted` | the keeper | stopped unexpectedly | The recorder stopped unexpectedly. |
-| `lost`, `keeper_lost` | the stop verb, once the lock is free | - | The recorder stopped unexpectedly. |
+| `keeper_lost` | the stop verb, or a start that meets the record first, once it holds the lock (J1002, J1010, J1012). The first settle's `lost` is this word | - | The recorder stopped unexpectedly. |
 | `ended`, and any word a reader does not know | the keeper | - | It ended early. |
 
 The limit phrases print the numbers in force, in the one unit of
 section 4. The phrase of `tracks_changed` is the first writing's, which
-J1005 keeps. The phrases of the words J996, J997 and J1002 added
-(`reloaded`, `stream_failed`, `player_idle`, `stopped_elsewhere`,
-`no_data`, `keeper_lost`), `file_gone`'s "moved or removed", the two
-added lines of the card's body and the refusal sentence of
-`spawn_failed` are this document's: no call words them (open: ST-6).
+J1005 keeps. The phrases of the words J996, J997, J1002, J1011 and
+J1013 added (`reloaded`, `stream_failed`, `player_idle`,
+`stopped_elsewhere`, `no_data`, `keeper_lost`, `player_ended`, and the
+six sentences of `start_failed`), `file_gone`'s "moved or removed", the
+two added lines of the card's body and the refusal sentences of
+`spawn_failed`, `already_recording` and `busy` are this document's: no
+call words them, and J1016 has them read again at the build.
 
 **The refusals.**
 
@@ -1486,7 +1504,8 @@ added lines of the card's body and the refusal sentence of
 | `not_running`, `not_playing` | Nothing is playing. |
 | `changed` | The channel just changed. Try again. |
 | `outdated` | The player is restarting. Press the key again. (J967) |
-| `already_recording` | the toggle stops; IPC `record start` answers the word |
+| `already_recording` | A recording is already running. The toggle does not meet this for a live record: the helper reads the record and stops (J1009). It is `record start`'s answer, and the toggle's only when the lock is held and the record is not live |
+| `busy` (the stop verb, when a keeper that stopped answering still holds the lock, J1012) | The recording could not be stopped yet. |
 | `no_folder` | The recordings folder does not exist. |
 | `folder_unusable` | The recordings folder cannot be used. |
 | `disk_low` | Not enough free space to record. |
@@ -1513,9 +1532,9 @@ stays" is stated exactly.
 |---|---|---|---|
 | Notifications, tooltips, guide text, console | the state line, the bar's tooltip line, one card | fixed words and numbers; the folder as the user typed it; the card names no channel, file or path (section 6); a node sweep of `notifyArgv` over the new event | the folder setting is the user's own text, shown to the user |
 | IPC output | the `record` verb's replies, `status`'s `recording` field | numbers, booleans, fixed words | nothing |
-| The helper's stdout, status files and stderr | the record verbs' replies; a THIRD status file, the record file; the intent file | `REPLY_READINGS` rows for `file`, `folder` and the record's channel name; the channel's id withheld in replies (J978) and written to the record file through the readings, never raw (2.4; open: ST-7); the intent file holds a token and one fixed word; a usage error names options, never values | rule 5's sentence "every reply and both status files" must name the third (lane D) |
+| The helper's stdout, status files and stderr | the record verbs' replies; a THIRD status file, the record file; the intent file | `REPLY_READINGS` rows for `file`, `folder` and the record's channel name; the record file holds no id of the channel, raw or read, only a SHA-256 over the recording's token and the id, and the replies carry no id of it (J1015, 2.4); the intent file holds a token and one fixed word; a usage error names options, never values | rule 5's sentence "every reply and both status files" must name the third (lane D) |
 | The accessibility bus | the bar's name gains `, recording`; the tracks panel's sentence | fixed words; no editable field is added | a real screen reader is UNVERIFIED |
-| Process argv | the start, stop and acknowledge verbs; the keeper | `--name` and `--record-dir` join the private values (READ model/mpv.mjs:822); the keeper's argv is the stub, the verb, the socket and three numbers; OBSERVED S1: no URL part, login, header or title on any command line sampled | nothing |
+| Process argv | the start, stop, toggle and acknowledge verbs; the keeper | `--name` and `--record-dir` join the private values (READ model/mpv.mjs:822); the keeper's argv is the stub, the verb, the socket and three numbers; OBSERVED S1: no URL part, login, header or title on any command line sampled | nothing |
 | The environment, and the window before the shield | the start verb's environment holds the channel's name and the folder for the stub's start-up window | the same shield and the same window as every private helper run; the keeper's environment holds no private name, and no `OMARCHY_IPTV_` name at all, by its own filter (2.2) | the window itself, as CLAUDE.md states it for the fetch verbs |
 | The MPRIS bus | nothing | not touched | - |
 | Qt text layout | new strings on the state line and in the help panel | PlainText, as the text format guard requires | - |
@@ -1523,7 +1542,7 @@ stays" is stated exactly.
 | Files that outlive the player | **the recording is one, by design** | section 5: the plugin's own subfolder 0700, the file 0600 and private before the first byte, a local disk, bounded | the standing hole of today, unchanged: a `stream-record` line in the user's own mpv.conf, or another client's `stream-record` or `dump-cache`, makes copies the plugin neither bounds nor lists (O8) |
 | A log file the user's own mpv.conf asks for | `--log-file` is reserved on the launch argv (READ bin/helper/07-player.py:122) but, by the owner's earlier decision, a reserved option that is not pinned still applies from the user's own mpv.conf | nothing: the user's own option, the same account | such a log holds the `dump-cache` command with the recording's absolute path, channel letters included, and every `recorder` line. Stated |
 | The TLS peer; the relay; where provider data sends this machine | nothing | no new connection during a dump: OBSERVED S1 (one new descriptor, the file) and S4 (e) (no new socket). That the relay is mpv's only TCP peer was sampled by the rig's proof run before any dump (60 of 60), not during one; the build's K6 watches it during one | - |
-| The player we did not start | a record verb could feed another build's player | the build gate, asked on the start verb's and on the keeper's own connection; `outdated` with zero commands (J967) | a record file left by another build's keeper reads as `state: other` |
+| The player we did not start | a record verb could feed another build's player | the build gate, asked on the start verb's and on the keeper's own connection; `outdated` with zero commands (J967), and from the keeper `start_failed`, detail `outdated` (J1013) | a record file left by another build's keeper reads as `state: other` |
 | The image decoder, and other programs that open media | the recording is a media file a PROVIDER authored, in a folder file managers visit | nothing the plugin can do | a thumbnailer or an indexer parses it, also while it grows (stated) |
 | The clipboard; the XML parser | nothing | not touched | - |
 | The core dump | the keeper | RLIMIT_CORE (0, 0) before its exec and non-dumpable once the stub runs; it holds a path and a channel name, never a URL | **a player that crashes while recording, or a keeper killed by a signal that dumps**: both hold the file's descriptor, and the journal entry's open-file list names the recording's path, which ends in the file name, which carries the channel's letters. No core is stored (both core limits are 0); the journal line is written whatever the limit (CLAUDE.md rule 5, the core dump). A stated residual |
@@ -1536,7 +1555,7 @@ stays" is stated exactly.
 | The TLS key log | nothing | the keeper's environment drops the key-log names, as the player's does (READ bin/helper/07-player.py:2181) | - |
 | **A write that blocks** (new) | a hung disk hangs the whole player | the filesystem allowlist (mandatory, J982) | a local disk that stops taking writes holds the player until the write returns or a ladder's kill rung, 4.42 s in the one measured run (OBSERVED S3 (iii), stand-in; S3 (iv) INFERRED). The service reaches that ladder only on the conditions of 2.9 (READ in full, J1004; SV-9 UNVERIFIED), and on some it does nothing |
 | **A link at the file's name** (new) | mpv opens through links and truncates (OBSERVED S4 (b), (c)) | the helper creates the file exclusively, in a 0700 folder of this account; the keeper checks the name still means its inode | a same-account process can swap the name between the create and mpv's open: it already reads the stream's address from the player |
-| Another client of the player's socket, and any process of the same account | it can end a recording (`stopped_elsewhere`, with the card), or start a dump of its own; a process of the same account can also write the intent file, and so choose the word of an ending it causes, `stopped` and its missing card included | it cannot choose our name or folder, and cannot make the plugin write outside its folder; a rewritten stash makes a start answer `changed`; an intent needs the recording's start token, which only the 0600 record file holds | its own dumps are the standing hole above; the intent's word is as trustworthy as the account |
+| Another client of the player's socket, and any process of the same account | it can end a recording (`stopped_elsewhere`, with the card), or start a dump of its own; a process of the same account can also write the intent file, which since J1007 is an ORDER: the keeper ends the recording at its next look, with the word that process chose, `stopped` and its missing card included. It can already stop the dump; the intent adds the choice of the word | it cannot choose our name or folder, and cannot make the plugin write outside its folder; a rewritten stash makes a start answer `changed`; an intent needs the recording's start token, which only the 0600 record file holds | its own dumps are the standing hole above; the intent's word is as trustworthy as the account |
 | A hostile playlist | the channel's name | the name rule | section 5.2's residual |
 | A hostile stream server | bytes, bitrate, the stream's end or failure, silence, a timestamp reset, a hole | the bounds; the stall rule and the no-data rule; one file, no resume | a file with a hole nothing marks (2.9); a recording ended early, with its card |
 | Another account on this machine | the folder | 0700 and 0600; the ancestor rule; the link rule (J963) | - |
@@ -1619,7 +1638,8 @@ overturn before the build.
   option which is not pinned still applies from the user's own mpv.conf.
 
 **Told, not asked** (J979, as corrected by J985, J986, J987 and J993,
-and by the settle's J996, J997, J998 and J1003).
+by the settle's J996, J997, J998 and J1003, and by the second settle's
+J1009, J1011 and J1013).
 
 - It rests on an mpv command the manual calls experimental; the plugin
   re-checks it at every release and every host update.
@@ -1650,9 +1670,16 @@ and by the settle's J996, J997, J998 and J1003).
 - **Cost.** The player's memory does not grow with the recording's
   length (one hour measured, four inferred). The keeper costs about
   28 MB while a recording runs.
-- **Cards.** One card for every ending but the two the user asks for:
-  the record key and a stop of the player. Closing the player's window
-  counts as stopping it (J996; open: ST-2).
+- **Cards.** One card for every ending but the three the user asks for:
+  the record key, the user's own stop of the player, and closing the
+  player's window or quitting it with its own key (J1011). A stop of
+  the player the user did not ask for, the plugin's own after a hang
+  or a source change among them, gets the card.
+- **One key.** Ctrl+R starts or stops by what the recording is at that
+  moment. Pressed while the last recording is still being finished, it
+  starts the next one (J1009).
+- **A start can fail after it began**, with one card that says which of
+  six things went wrong, and no file left (J1013).
 - **Nothing that holds a byte is removed.** The plugin removes only the
   empty file of a start that recorded nothing (J1003).
 
