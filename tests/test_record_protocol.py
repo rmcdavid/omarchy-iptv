@@ -259,9 +259,30 @@ class Env(helper.RecordEnv):
 
     def read_line(self, fd, seconds):
         if self.in_party():
-            line = helper.record_pipe_line(fd, 0)
-            self.hand_line = b"" if line is None else line
-            return self.hand_line
+            # The keeper's hand-over read (2.7 step 1) blocks for a line or a
+            # real close, up to its window, as record_pipe_line does in a real
+            # keeper (rule 10; J1046). The party parks at "keeper:hand-wait"
+            # and looks again each time it is stepped, until a line or a
+            # close is there or the window has passed on the stepped clock.
+            # A row that steps the keeper on and on with the clock standing
+            # and the pipe open is a row that never hands over: it is told so
+            # rather than left to spin.
+            end = self.clock.now + seconds
+            standing, at = 0, self.clock.now
+            while True:
+                line = helper.record_pipe_line(fd, 0)
+                if line is not None:
+                    self.hand_line = line
+                    return line
+                if self.clock.now >= end:
+                    self.hand_line = None
+                    return None
+                if self.clock.now != at:
+                    standing, at = 0, self.clock.now
+                standing += 1
+                if standing > 20000:
+                    raise AssertionError("the keeper waits for a hand-over line that is never written")
+                self.party.pause("keeper:hand-wait")
         end = self.clock.now + seconds
         while True:
             line = helper.record_pipe_line(fd, 0)
@@ -2314,6 +2335,34 @@ class SpawnTest(unittest.TestCase):
             stdin=__import__("subprocess").DEVNULL, capture_output=True, text=True, timeout=60, close_fds=True)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("bad_arguments", done.stdout + done.stderr)
+
+
+class RigDoubleTest(unittest.TestCase):
+    """J1046 (rule 10): the rig's keeper waits for its hand-over line as a
+    real keeper does, so a party that steps the keeper before the start
+    verb has handed over does not read a closed pipe."""
+
+    def second(self, verb):
+        rig = Rig(self)
+        said = []
+
+        def act():
+            call = {"stop": helper.record_stop, "toggle": helper.record_toggle}[verb]
+            said.append(call(rig.args(), rig.env))
+        rig.env.once("start:starting", act)
+        rig.start()
+        record = rig.finish() if not rig.env.party.done else rig.record()
+        return rig, said, record
+
+    def test_a_stop_while_the_keeper_waits_for_its_hand_over_is_stopped(self):
+        for verb in ("stop", "toggle"):
+            with self.subTest(verb=verb):
+                rig, said, record = self.second(verb)
+                self.assertIn("keeper:hand-wait", rig.env.party.trail)   # the keeper was stepped before the line
+                self.assertEqual((record["state"], record["reason"], record.get("detail")),
+                                 ("ended", "stopped", None), record)
+                self.assertEqual((said[0]["state"], rig.files()), ("starting", []))
+                self.assertIsNotNone(rig.env.hand_line)
 
 
 class LockFileTest(unittest.TestCase):

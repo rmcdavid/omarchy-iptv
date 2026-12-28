@@ -406,8 +406,16 @@ st "a root with no helper at all is refused" 1 qa_helper_parts "$HROOT"
 # reads as a ONE-FILE helper, exit 0 and no parts, so a slow tree would stage
 # the stub alone. The stub itself reads its parts with CRLF as LF (D-REL-11),
 # so the reader now does the same. The real tree's stub and parts, copied
-# with CRLF line endings: the same twelve parts in the same order (eleven
-# until D-SINK-102 added the relay's).
+# with CRLF line endings: the same parts in the same order (eleven until
+# D-SINK-102 added the relay's, twelve until the recording part).
+# The count the checks below expect is the python reader's, never a literal
+# (J1046: the literal twelve went red when the stub took its thirteenth
+# part): scripts/helper_files.py reads the stub with ast, a reader
+# independent of qa_helper_parts, and the first check of this section holds
+# the two to the same list. It must name more than one part, or a "0 0"
+# answer below would read as agreement.
+PARTS_N=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1] + "/scripts"); import helper_files; print(len(helper_files.part_paths(sys.argv[1])))' "$ROOT")
+st "the python reader names more than one part on this tree" 0 test "${PARTS_N:-0}" -gt 1
 HCRLF="$TMP/helper-crlf"
 mkdir -p "$HCRLF/bin/helper"
 sed 's/$/\r/' "$ROOT/bin/omarchy-iptv" >"$HCRLF/bin/omarchy-iptv"
@@ -415,9 +423,9 @@ for hp in "$ROOT"/bin/helper/*.py; do sed 's/$/\r/' "$hp" >"$HCRLF/bin/helper/${
 is "a CRLF copy of the stub yields the same parts as the LF tree, in order" \
    "$(qa_helper_parts "$HCRLF" | sed "s#^$HCRLF/##" | tr '\n' ' ')" \
    "$(qa_helper_parts "$ROOT" | sed "s#^$ROOT/##" | tr '\n' ' ')"
-is "and that is twelve of them, not none" "$(qa_helper_parts "$HCRLF" | wc -l | tr -d ' ')" "12"
+is "and that is all $PARTS_N of them, not none" "$(qa_helper_parts "$HCRLF" | wc -l | tr -d ' ')" "$PARTS_N"
 # The old reader, verbatim from a9d20f9's qa-lib.sh, against the same copy:
-# whichever grep is on PATH, it does not answer the twelve parts.
+# whichever grep is on PATH, it does not answer the parts.
 old_helper_parts() {
   local root=$1 rel
   local -a parts=()
@@ -460,10 +468,10 @@ slow_tr_parts() {   # slow_tr_parts <pipefail 0|1> <reader> <root> -> "<status> 
 }
 is "81853f7's reader under pipefail and the slow writer: a one-file helper, status 0, no parts (the defect)" \
    "$(slow_tr_parts 1 old_helper_parts_pipe "$ROOT")" "0 0"
-is "the same reader and writer without pipefail finds all twelve, so it is the status and not the bytes" \
-   "$(slow_tr_parts 0 old_helper_parts_pipe "$ROOT")" "0 12"
-is "qa_helper_parts under pipefail and the slow writer names all twelve parts, status 0" \
-   "$(slow_tr_parts 1 qa_helper_parts "$ROOT")" "0 12"
+is "the same reader and writer without pipefail finds all $PARTS_N, so it is the status and not the bytes" \
+   "$(slow_tr_parts 0 old_helper_parts_pipe "$ROOT")" "0 $PARTS_N"
+is "qa_helper_parts under pipefail and the slow writer names all $PARTS_N parts, status 0" \
+   "$(slow_tr_parts 1 qa_helper_parts "$ROOT")" "0 $PARTS_N"
 # The same reader's other masked writer failure: a stub that exists and
 # cannot be READ. 81853f7 answered it as a one-file helper too (tr failed,
 # grep saw nothing, `|| return 0`). Root reads a mode-000 file, so there
@@ -5334,7 +5342,11 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # 926 -> 927 on 2026-12-27 (J1040, the recording build's fix lane): P13's
 # poll limit outlasts the start's watchdog in the bounds fixture and the 2 s
 # a play is kept. Red on 6528ba9a's qa-lib.sh: 60000 against 64450.
-EXPECTED=927
+# 927 -> 928 on 2026-12-28 (J1046, the recording build's third fix lane):
+# the part-count checks read the count from scripts/helper_files.py, and one
+# check holds that count above one. Red on 14080247: three checks wanted
+# twelve parts where the stub loads thirteen.
+EXPECTED=928
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then
