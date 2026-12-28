@@ -5,7 +5,7 @@ checks; the rig, the shell and the guide are not built.** No file of the
 plugin changes with this document. It is the specification the build
 works from, and since the helper build it says what that build does
 where the build settled a silence or a wrong number (the lead's calls
-J1026 to J1035, section 12, "What the helper build changed").
+J1026 to J1040, section 12, "What the helper build changed").
 
 - **What started it.** The owner's order of 2026-12-26: "Then let's start on
   recording the current channel." That order overturns docs/PRODUCT.md's
@@ -766,10 +766,16 @@ where `apply_channel` sends it on its own client after the build gate
     otherwise, since another channel was asked for (J1023). Both carry
     the card. Where
     it stops a player it has just spawned
-    (bin/helper/08-player-verbs.py:2072,
-    bin/helper/08-player-verbs.py:2105,
-    bin/helper/08-player-verbs.py:2206) it says nothing, and no record
-    is live on such a player anyway.
+    (bin/helper/08-player-verbs.py:2102, the spawn that never bound its
+    socket; bin/helper/08-player-verbs.py:2139, the spawn whose relay
+    never answered; bin/helper/08-player-verbs.py:2243,
+    `stop_fresh_spawn`, after a refusal before its load) it says nothing
+    (`reason` None, J1038): no intent and no stop message. No record is
+    live on such a player, and what answers the socket there is a
+    process the helper must tell nothing (D-PLY-57), so a stop message
+    could only reach another player's recording and end it as
+    `player_ended`. Built so since J1038; the build first left the
+    default word on all three.
   - `player start`, where it KEEPS the player that answers and ends the
     other processes it found on the socket
     (bin/helper/08-player-verbs.py:2026): that ladder does not call the
@@ -1077,7 +1083,12 @@ been recorded under the old channel's name.
   once, so the file normally holds bytes by then, and they can be
   seconds of the channel the zap loaded under the name of the channel
   the start was asked for. A file that holds a byte is kept, and the
-  card names it (J1003, J1008).
+  card names it (J1003, J1008). Whether a load that lands between the
+  keeper's read of the id and its dump can put the NEW channel's bytes
+  in this file is K51's question (J1036); until K51 has measured it the
+  file is kept as it is, and if it can, the kept file loses its channel
+  part by a rename under the folder's descriptor, decided on that
+  measurement.
 
 The zap's own `apply_channel` reads the record as live from `creating`
 on, so it also writes the intent `channel_changed`, which the keeper's
@@ -1559,8 +1570,8 @@ sums in `tests/fixtures/player-bounds.json`, which both mirrors hold
 | Base folder setting | 1,024 bytes | - | the folder rule | section 5 |
 | The mount table read | 1 MiB | - | the folder rule | section 5 |
 | `recordings list` | 500 rows, with `more` and `other` counts | - | the CLI | section 5 |
-| The record verbs' bounds (`record_verb_bound_ms`) | start and toggle 18.05 s; stop 10.1 s; acknowledge 3.05 s | start: the lock wait 3 s + its poll 0.05 + the settle of a record whose keeper died (a connect 1 + the final size 2) + its own connect 1 + the checks 1 + the start window 8 + the final size of a start it settles itself 2. Stop: two connects 2 + the stop wait 3 + a poll 0.05 + the kill wait 2 + a poll 0.05 + the settle (a connect 1 + the final size 2). Toggle: the larger of the two. Acknowledge: the lock wait and its poll | the helper; the fixture `tests/fixtures/player-bounds.json` names each constant under `helper` (`recordConnectMs`, `recordChecksMs`, `recordStartWindowMs`, `recordStopWaitMs`, `recordLockWaitMs`, `recordSizeWaitMs`, `recordKillWaitMs`) | J1026 (the document's 12 s and 6 s are withdrawn: a 12 s watchdog would signal a start verb inside its own bound) |
-| Record slot watchdog (`playerWatchdogMs`) | `record-start` 23.05 s, `record-toggle` 23.05 s, `record-stop` 15.1 s, `record-ack` 8.05 s | the verb's bound + the 5 s margin every player watchdog has (`marginMs`) | the service; pinned in `tests/fixtures/player-bounds.json` under `watchdogMs`, which the helper and the model both hold | J1026 |
+| The record verbs' bounds (`record_verb_bound_ms`) | start and toggle 19.05 s; stop 10.1 s; acknowledge 3.05 s | start: the lock wait 3 s + its poll 0.05 + the settle of a record whose keeper died (a connect 1 + the final size 2) + its own connect 1 + the build gate's question to the relay 1 (`RELAY_IPC_S`, J1037) + the checks 1 (no read is sent once that second has passed, J1037) + the start window 8 + the final size of a start it settles itself 2. Stop: two connects 2 + the stop wait 3 + a poll 0.05 + the kill wait 2 + a poll 0.05 + the settle (a connect 1 + the final size 2). Toggle: the larger of the two. Acknowledge: the lock wait and its poll | the helper; the fixture `tests/fixtures/player-bounds.json` names each constant under `helper` (`recordConnectMs`, `recordChecksMs`, `recordStartWindowMs`, `recordStopWaitMs`, `recordLockWaitMs`, `recordSizeWaitMs`, `recordKillWaitMs`) | J1026, J1037 (the document's 12 s and 6 s are withdrawn: a 12 s watchdog would signal a start verb inside its own bound) |
+| Record slot watchdog (`playerWatchdogMs`) | `record-start` 24.05 s, `record-toggle` 24.05 s, `record-stop` 15.1 s, `record-ack` 8.05 s | the verb's bound + the 5 s margin every player watchdog has (`marginMs`) | the service; pinned in `tests/fixtures/player-bounds.json` under `watchdogMs`, which the helper and the model both hold | J1026, J1037 |
 | The control slot's and the ladder's bounds | each ladder on a verb's path and each load gains ONE exchange under the IPC deadline, 2 s, the stop message and its reply, and no lock wait, with or without a recording. Watchdogs: `stop` 20.25 s (was 18.25), `start` 62.45 s (was 58.25), `restart` 63.65 s (was 57.45), `play` 17 s (was 15) | a start is its ladder and its load, and its tail's ladder is 5.2 s where it was 5 s (+4.2 s); a restart one ladder more (+6.2 s); a stop +2 s; a play +2 s. The reserve a start keeps for its unwind does not count the exchange (`player_ladder_ms("term", said=False)`). Re-derived from `player_verb_bound_ms` and its mirrors `playerWatchdogMs` and `playerVerbBoundMs` | the service's watchdogs; pinned in `tests/fixtures/player-bounds.json` | J1026. A walk with no record sends no stop message and spends none of it (OBSERVED by the build's walks under a stepped clock: a stop walks 13.25 s, a play 5.0 s); with a live record each exchange costs at most one IPC timeout (OBSERVED, the same walks) |
 
 **One unit for a size (J998, J1016).** The plugin's existing size
@@ -2100,7 +2111,7 @@ scripts/release.py:154).
 | `bin/helper/03-io-playlist.py` | `REPLY_READINGS` rows (READ bin/helper/03-io-playlist.py:1898) for `file`, `folder` and the record's channel name; the record holds no channel id (J1015), so `REPLY_KEPT` (READ bin/helper/03-io-playlist.py:1929) gains nothing |
 | `bin/helper/05-ipc-logos.py` | `MpvIpc` (READ bin/helper/05-ipc-logos.py:145): an `async` field on a request (its payload has none today, READ bin/helper/05-ipc-logos.py:287), and the keeper's bounded line reader. D-PLY-113's reader is NOT changed by this build |
 | `bin/helper/06-failed.py` | `record` in the `status` reply, an ended one with its word, detail, numbers and token, and for one that is not ended whether the recorded keeper is alive (J1010, J1012); the CLI `stop` says why, with the user's word, and stops a recording first |
-| `bin/helper/07-player.py` | `stop_ladder` says why and stops a recording before its first rung, with the word its caller passes and `player_ended` when it passes none (2.5, J1011), and not at all for the caller that keeps the answering player (J1023); the watchdog sums, and `player_verb_bound_ms`, which raises for a verb it does not know (READ bin/helper/07-player.py:2923), learns the record verbs |
+| `bin/helper/07-player.py` | `stop_ladder` says why and stops a recording before its first rung, with the word its caller passes and `player_ended` when it passes none (2.5, J1011), and not at all for the caller that keeps the answering player (J1023) or for the three ladders aimed only at a player a start has just launched (J1038); the watchdog sums, and `player_verb_bound_ms`, which raises for a verb it does not know (READ bin/helper/07-player.py:2923), learns the record verbs |
 | `bin/helper/08-player-verbs.py` | `apply_channel` says why and stops a recording at J999's place, telling a reload from a zap by the hash (J1015); the ladder's callers pass their word, `player start` over a running player `restarted` or `channel_changed` by the channel's hash (J1023); `player stop` learns the flag that says the user asked (J1011); every player verb's reply carries the record (J1010); `player probe` returns the record; `player tracks` refuses `--audio` and `--sub` |
 | `bin/helper/11-cli.py` | the parsers |
 | `model/record.mjs` (new) | the argv builders, the reply reader, the view, the reason and refusal texts, the notice, the bounds from the settings; later the two-press guard |
@@ -2362,12 +2373,13 @@ error count) and SV-18 (the chain's comma split).
 | K48 | **the lock is free before the picture's line** (J1020): with the player's `show-text` reply held back (a stand-in), the record reads `ended` and a start run at once is not answered `already_recording`; a stop right after an ending and the key pressed right after it, under load | J1020 |
 | K49 | **the stub's own answers to what the helper never sends** (J1034), on mpv 0.42, each once: a dump without the `async` field; a start position that is no number; a name that is not absolute; an end other than `no`; an extension other than `.ts`; a dump on an idle player; `playlist/0/id` of an idle player; the first load of an idle player (its lines, and whether an `end-file` comes). Each answer is written down and the stub corrected where it differs | the stub's fixture, `dumpCache.unmeasured` |
 | K50 | **a cache state that cannot be used** (J1029, J1034): whether mpv answers `demuxer-cache-state` with an error, or with a value that is no object, while a file plays and while a dump runs; if it can, the keeper's tick reads it as 2.9 says (judged on the file and `pause`, against the largest bounds) | the stub's levers `cache-error` and `cache-junk` |
+| K51 | **a load after the keeper's read of the id** (J1036): the keeper's read of `playlist/0/id`, then a load on a second connection, then the dump sent 0, 5, 50 and 500 ms after the load; what the file holds each time, by the fixtures' per-channel marks. If another channel's bytes can land with no hold-off, the kept file loses its channel part by a rename under the folder's descriptor (decided on this measurement); if none can, the kept file stays as 2.7 has it | J1008, J1036 |
 
 **The stub's unmeasured answers, and the row that measures each
 (J1034).** The stub player's fixture, `tests/fixtures/stub-mpv-ipc.json`,
-marks fifteen answers under `dumpCache.unmeasured` as its own, never
-measured on mpv: thirteen from the stub's build and two that J1029's
-levers added. Each stays marked there until its row has measured it on
+marks sixteen answers under `dumpCache.unmeasured` as its own, never
+measured on mpv: thirteen from the stub's build, two that J1029's
+levers added and one that J1039 moved there from a measured transcript. Each stays marked there until its row has measured it on
 the real player and the stub is corrected; the release of recording
 waits for them. A keeper row that leans on one of them proves the keeper
 against the stub's reading only.
@@ -2389,10 +2401,20 @@ against the stub's reading only.
 | `a-kill-of-the-player`: every connection closes with no line; the file ends on a whole block | K14 |
 | `the-cache-state-read-that-errors`: `property unavailable` (lever `cache-error`) | K50 |
 | `the-cache-state-that-is-no-object`: an empty list (lever `cache-junk`) | K50 |
+| `the-loaders-own-lines-at-a-load`: a loader that does not hold the dump gets its reply first, then the events (J1039) | K7 |
 
-Two orders inside measured transcripts are INFERRED and marked so in the
-fixture: the loader's and the quitter's own reply before the events on
-their own connection. K7 (a zap) and K42 (a quit) read them. The stub's
+Two orders inside measured transcripts were marked INFERRED in the
+fixture until J1039: the loader's and the quitter's own reply before the
+events on their own connection. The spike's raw log shows the quitter's
+(its run s2c, the quitter `other-2`: the reply, then the events), and
+the events after `start-file` on every connection, so those are cited
+there in each transcript's `evidence`. It never logged a loader that
+does not hold the dump (the S6 loader that held it got its reply first),
+so that expectation is the unmeasured `the-loaders-own-lines-at-a-load`
+above, which K7 (a zap) measures; the measured load transcript reads a
+listener in its place. The stub's levers for a write that fails or
+blocks are pulled before the dump (the stub's own) or while it runs, as
+the measured transcripts pull them. The stub's
 other readings of its own (the word for a name outside the table,
 `enable_event` and `disable_event` per connection, a start position
 outside the cache clamped into it, a file of zero bytes, the tail at an
@@ -2709,3 +2731,19 @@ name's own checks (5.2), the picture's line (section 6), the replies'
 CLI's `stop` (2.5), the hand-over line's checks (2.7), the fixtures
 (10.2) and the surface table's one driver (10.4). Nothing here is
 observed on a real player beyond what section 11 records.
+
+The fix round's four checks were settled by J1036 to J1040, the lead's
+under the same authority. J1036: a load between the keeper's read of
+the id and its dump may put the new channel's bytes in the file named
+for the asked one; the file is kept as 2.7 has it until the new K51
+measures the window (10.5). J1037: the record start's bound charges the
+build gate's question to the relay (start and toggle 19.05 s, watchdogs
+24.05 s; section 4), and the start's checks send no read once their
+second has passed, answering as an unanswered read does. J1038: the
+three ladders aimed only at a player a start has just launched say
+nothing, no intent and no stop message (2.5). J1039: the stub's measured
+load and quit orders are cited from the spike's raw log, the loader's
+own lines move to the unmeasured answers, measured by K7, and the stub's
+note on its write levers says when they are pulled (10.5). J1040: the
+gate's P13 poll outlasts the start's watchdog again, 70 s, a value no
+caged run has used yet.
