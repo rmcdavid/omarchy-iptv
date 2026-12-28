@@ -290,10 +290,18 @@ threat table). So the file is on a local disk and mpv opens it by name.
   and an empty file is removed only through the folder's descriptor and
   its inode check. A base reached through a link of this account that the
   folder rules allow reads the same inode and ends nothing. What remains
-  is the same-account residual one level up (section 7): between the last
-  check and the player's own open of the path, and for up to one tick
-  after, a program of this same account that swaps the folder can make
-  the player write a file no record names.
+  is the same-account residual one level up (section 7; J1052): a
+  program of this same account that swaps the folder between the last
+  check (directly before the send) and the player's own open of the path
+  can make the player write a file no record names. Left swapped, the
+  next tick's check ends it `file_gone`. Swapped back after the player's
+  open, no check sees it, since the path means the inode again: the
+  player writes the other file until the first-bytes bound (20 s to
+  300 s by rate) ends the start `start_failed`, detail `no_bytes`, with
+  the card "This channel cannot be recorded.". A swap after the player's
+  open redirects nothing: the player writes through its own descriptor.
+  No tick checks the player's descriptors: its open is asynchronous,
+  and a false `file_gone` would cost more than this residual.
 
 ### 2.4 The record lock, the record file and the intent file
 
@@ -472,7 +480,12 @@ The writers:
 What that gives, each UNVERIFIED until its row passes (section 10):
 
 - A stop that lands before the dump is sent is not lost: the keeper's
-  first look finds it and starts nothing (K35).
+  first look finds it and starts nothing (K35); one that lands after
+  that look and before the send is found by the look directly before
+  the send, after the path check (J1050), and starts nothing either: the
+  empty file is removed. One that lands after that last look, as the
+  dump is sent, is found by step 6's look: `stopped`, no card, the file
+  kept when it holds a byte and removed when it is empty.
 - A verb that died after writing its intent, and a verb whose stop
   message the player answered late or never, end the recording within
   one tick (5 s): the keeper finds the intent and sends the stop itself.
@@ -657,7 +670,9 @@ keeper's pid, it goes on to the stale path:
    ended, carries the same token and its stamp is still stale past
    `RECORD_STALE_S` is the keeper sent SIGKILL, once (J1043). A keeper
    that ended, or ticked again, between the verb's first reading and its
-   pidfd is not killed;
+   pidfd is not killed. One window remains, and no read closes it
+   (J1052): a keeper that ticks between that second reading and the
+   signal is still killed, a few calls wide;
 2. after a kill it waits at most `RECORD_KILL_WAIT_S` (2 s) for the
    lock. With no kill it tries the lock once more, at once, so a keeper
    that has just ended and released it is read and printed (J1043). With
@@ -1021,7 +1036,12 @@ The keeper, in order:
    `start_failed`, detail `no_range`;
 5. checks the file again, the name and the path (J1041): one that no
    longer means its inode ends the start `start_failed`, detail
-   `no_file`, with no dump sent. Then it sends the dump with `<start>` =
+   `no_file`, with no dump sent (that ending looks for an intent too).
+   Then it **looks for an intent once more**, the last act before the
+   send (J1050): one with its token starts nothing, ends with the
+   intent's word, and the empty file is removed. The user's stop with no
+   load after step 3's look passes step 4's id test, so only this look
+   keeps it from starting a dump. Then it sends the dump with `<start>` =
    `max(range start, time-pos - 5)` (J986). `error running command` at
    once: `start_failed`, detail `dump_refused`;
 6. once the dump has started, which is its first exchange after the
@@ -1029,7 +1049,10 @@ The keeper, in order:
    changed id, or a load's event since step 4: it stops the dump and
    ends with a look: the intent's word when one carries its token, else
    `channel_changed` (J1008, J1042). Else an intent: it stops the dump
-   and ends with the intent's word (J1007). As built, a `start-file`
+   and ends with the intent's word (J1007): a stop that landed after
+   step 5's last look is found here, `stopped`, no card, and the file is
+   kept when it holds a byte (the one removal stays a 0-byte file's,
+   J1050). As built, a `start-file`
    event is the load's event, and every load changes the id, so the two
    tests cannot be told apart (J1035);
 7. shows `Recording`, and ticks.
@@ -1382,7 +1405,11 @@ nothing runs the no-data clock, not the first-bytes clock (section 4's
 row): it ends `no_data` at 120 s, with its card, and the empty file is
 removed (C4-3, as built). Which wins is the reading: no rate and nothing
 moving is `no data`; a rate with the cache's end moving is the
-first-bytes wait.
+first-bytes wait. A tick at which the file grew is the first byte, so
+the first-bytes bound is not judged at it, whatever the clock's sum
+(J1051): of the usable readings only `stall` runs and judges the
+first-bytes clock, and bytes that land inside the tick that crosses the
+bound let the recording go on.
 
 **The stall and the first bytes (J984, J998).** With `rate` the input
 rate reported at that tick, in bytes a second:
@@ -1392,7 +1419,9 @@ rate reported at that tick, in bytes a second:
 - a stall is clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while
   the cache's end moves, and ends the recording as `write_failed`, with
   the card;
-- neither clock runs while `pause` is true or no rate is reported.
+- neither clock runs while `pause` is true, or on a reading that
+  answered usably and reports no rate (J1052); reads answered but not
+  usable run both at their largest bounds (J1029, above).
 
 INFERRED, arithmetic: three steps are 786,432 bytes. At 4 Mbit/s that
 is 1.6 s, so the floors stand, 20 s and 60 s. At 64 kbit/s it is 98 s
@@ -1574,7 +1603,7 @@ marked UNVERIFIED describes a behaviour the spike did not see; section
 | No first bytes inside the first-bytes bound | - | its own stop, judged only at a tick that ran the first-bytes clock (J1045); a player that reports no rate, is not paused and moves nothing runs the no-data clock instead and ends `no_data` at 120 s, the empty file removed (C4-3) | `start_failed`, detail `no_bytes` (J1023). UNVERIFIED (K33) | the card: `This channel cannot be recorded.` | the file is removed if it is still empty, once the player holds no descriptor on it (J1014): the plugin's one removal (J1003); a file that holds a byte is kept |
 | A start that fails after its record exists: the keeper cannot reach the player, the build gate refuses it, no seekable range at its read, the file cannot be created, the dump is refused at once, the keeper does not report or dies before it does (J1023) | for the refused dump: `error running command` at once, and no file is made by mpv (OBSERVED, S2 (c), (e)); the rest not measured | the keeper's own steps, or the start verb's (2.7) | `start_failed`, with a `detail` from the fixed table of 2.7 (J1013). UNVERIFIED (K44) | the card, with the detail's sentence | nothing: the empty file is removed |
 | A start crossed by a zap, or by a reload of the channel being recorded | the load makes a new entry (OBSERVED, 13 of 13 ids) | the keeper's read of `playlist/0/id` before the dump, or once the dump has started, is not the id the start verb handed it, or a load's event comes between; each id test ends with a look, and an intent that carries the token stands over the word (J1008, J1042, 2.7) | `channel_changed` with no intent; the intent's word with one: our reload's `reloaded` (J1042 withdraws J1023's half that a reload during a start reads `channel_changed`), the user's stop that came before the load `stopped`. UNVERIFIED (K38) | the card; it names the file when one is kept | before the dump: nothing, the empty file is removed. After it: the file, when it holds a byte; it is named for the channel the start was asked for and can hold seconds of the channel the zap loaded |
-| A stop that lands before the dump is sent (a record stop, a zap, a stop of the player, while the record reads `creating` or `starting`) | the stop message ends nothing: there is no dump yet | the keeper's first look for an intent, before it sends the dump: it starts nothing (J1007); one that lands after that look and before a load is found by the look that ends the id test (J1042). A record stop meanwhile waits on the held lock and prints the ended record (J1018) | the intent's word. UNVERIFIED (K35, K46) | by that word: no card for `stopped` and `player_stopped`, the card for the rest | nothing: the empty file is removed |
+| A stop that lands before the dump is sent (a record stop, a zap, a stop of the player, while the record reads `creating` or `starting`) | the stop message ends nothing: there is no dump yet | the keeper's first look for an intent, before it sends the dump: it starts nothing (J1007); one that lands after that look and before a load is found by the look that ends the id test (J1042); one with no load after it, by the look directly before the send, after the path check (J1050); one that lands after that last look is found by step 6's look and ends `stopped`, the dump started (J1050). A record stop meanwhile waits on the held lock and prints the ended record (J1018) | the intent's word. UNVERIFIED (K35, K46) | by that word: no card for `stopped` and `player_stopped`, the card for the rest | nothing: the empty file is removed; after step 6's look, the file when it holds a byte (J1050) |
 | A verb's stop message is answered late or never (a slow player), or the verb dies after writing its intent | the dump goes on until somebody stops it | the keeper's look at its next tick finds the intent, and the keeper sends the stop itself (J1007) | the intent's word, within one tick (5 s). UNVERIFIED (K36) | by that word. The user's own stop stays `stopped`, with no card, however slow the player was | the file |
 | Another client sends the stop message, or its own `dump-cache`; or a slow verb's stop message, sent for the recording before, arrives now (J1021, accepted) | reply `success` 1 ms after; the first dump stops growing; the two cannot be told apart on the holding connection (OBSERVED, S2 (c), once each) | an unasked `success`, no event inside 0.5 s, the entry id unchanged, and no intent | `stopped_elsewhere` | the card: `It was stopped.` | the file |
 
@@ -1620,8 +1649,8 @@ sums in `tests/fixtures/player-bounds.json`, which both mirrors hold
 | Start window | 8 s | - | the start verb's wait on the report pipe: first for the keeper's pid line, without which the start is `start_failed` (J1012), then for the keeper's word; then it answers `starting` | plan, kept; J1012 |
 | A start's wait for a lock it may wait for | `RECORD_LOCK_WAIT_S`, 3 s, and its 0.05 s poll | - | the start verb, the toggle and the acknowledge verb, over a lock that is held while the record does not read `creating`, `starting` or `recording` (a keeper that settles, a verb at its settle); when it runs out: `busy` (J1020) | J966, J996, J1009, J1020; UNVERIFIED (U31, K39, K48) |
 | Stop wait (`RECORD_STOP_WAIT_S`) | 3 s | - | the stop verb's wait for the lock's holder, a keeper or a start in flight, to finish (J1018); on expiry it prints what the record shows, and only then, on a stale stamp, goes on to the stale path | J996, J1018 |
-| First bytes | clamp(3 x 262,144 / rate, 20 s, 300 s) | `rate` is the input rate the player reports at that tick, in bytes a second; the clock does not run while `pause` is true or no rate is reported, and the bound is judged only at a tick that ran the clock (J1045) | the keeper: `start_failed`, detail `no_bytes` (J1023) | J984, J998; the step OBSERVED SP3-7; the formula UNVERIFIED (K20) |
-| Stall | clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while the cache's end moves | the same `rate`, the same two conditions, and judged only at a tick that ran the clock (J1045) | the keeper: `write_failed` | J984, J998; UNVERIFIED (K20) |
+| First bytes | clamp(3 x 262,144 / rate, 20 s, 300 s) | `rate` is the input rate the player reports at that tick, in bytes a second; the clock does not run while `pause` is true or on a read that answered usably and reports no rate (J1052; reads answered but not usable run it at 300 s, J1029); it runs, and the bound is judged, only at a tick read `stall`, never at one at which the file grew (J1045, J1051) | the keeper: `start_failed`, detail `no_bytes` (J1023) | J984, J998; the step OBSERVED SP3-7; the formula UNVERIFIED (K20) |
+| Stall | clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while the cache's end moves | the same `rate`, the same two conditions (reads answered but not usable run it at 900 s, J1029), and judged only at a tick that ran the clock (J1045) | the keeper: `write_failed` | J984, J998; UNVERIFIED (K20) |
 | No data (`RECORD_NO_DATA_S`) | 120 s | `pause` false, no rate reported, neither the cache's end nor the file moving | the keeper: `no_data` | J997; UNVERIFIED (K29) |
 | Wait for an event after an unasked `success` (`RECORD_EVENT_WAIT_S`) | 0.5 s | the event followed the reply by 0 to 85 ms (OBSERVED) | the keeper | J983, J997 |
 | Final size (`RECORD_SIZE_WAIT_S`) | 2 s for the whole step: the size is read once the player holds no descriptor on the file, or once the player is gone; when the descriptor list cannot be read, the fallback is two equal reads 0.1 s apart, inside the same 2 s. When the 2 s run out, the size as last read is written and the record is marked `unsettled` (J1020). When the descriptor list cannot be read, the two equal reads settle the size and nothing is removed, so an empty file is kept (J1035) | - | the keeper, before it writes `ended`; a verb that settles a record without its keeper; and whoever makes the one removal, before it removes (nothing is removed when the 2 s run out) | J983, J998, J1014, J1020; UNVERIFIED (U27, U31, K45). The first settle marked two equal reads OBSERVED, and no run observed them |
@@ -2013,7 +2042,7 @@ stays" is stated exactly.
 | The shell's console, through a Process that fails to start | the record slot's argv | the argv holds nothing private; the slot and argv sweeps hold it | - |
 | The TLS key log | nothing | the keeper's environment drops the key-log names, as the player's does (READ bin/helper/07-player.py:2181) | - |
 | **A write that blocks** (new) | a hung disk hangs the whole player | the filesystem allowlist (mandatory, J982) | a local disk that stops taking writes holds the player until the write returns or a ladder's kill rung, 4.42 s in the one measured run (OBSERVED S3 (iii), stand-in; S3 (iv) INFERRED). The service reaches that ladder only on the conditions of 2.9 (READ in full, J1004; SV-9 UNVERIFIED), and on some it does nothing. The same disk can hold the keeper's own reads of it, and then the stale path settles the record, late (2.9, J1023; stated) |
-| **A link at the file's name, or a folder swapped on the path** (new) | mpv opens through links and truncates (OBSERVED S4 (b), (c)); it opens the PATH, so a renamed or swapped recordings folder or base sends its bytes elsewhere | the helper creates the file exclusively, in a 0700 folder of this account; the keeper checks that the name, through the folder's descriptor, AND the path, without following its last link, still mean its inode: after the create, at step 1, directly before the dump (`no_file`, no dump) and at every tick (`file_gone`) (J1041) | a same-account process can swap the name or a folder on the path between the last check and mpv's open, and for up to one tick after: the player then writes a file no record names. Same account only: it already reads the stream's address from the player |
+| **A link at the file's name, or a folder swapped on the path** (new) | mpv opens through links and truncates (OBSERVED S4 (b), (c)); it opens the PATH, so a renamed or swapped recordings folder or base sends its bytes elsewhere | the helper creates the file exclusively, in a 0700 folder of this account; the keeper checks that the name, through the folder's descriptor, AND the path, without following its last link, still mean its inode: after the create, at step 1, directly before the dump (`no_file`, no dump) and at every tick (`file_gone`) (J1041) | a same-account process can swap the name or a folder on the path between the last check, directly before the send, and mpv's open: the player then writes a file no record names. Left swapped, the next tick ends it `file_gone`; swapped back after the open, no check sees it, and the player writes the other file until the first-bytes bound (up to 300 s) ends the start `start_failed`, `no_bytes`, card "This channel cannot be recorded." (J1052). No tick checks the player's descriptors: its open is asynchronous, and a false `file_gone` would cost more. Same account only: it already reads the stream's address from the player |
 | Another client of the player's socket, and any process of the same account | it can end a recording (`stopped_elsewhere`, with the card), or start a dump of its own; a process of the same account can also write the intent file, which since J1007 is an ORDER: the keeper ends the recording at its next look, with the word that process chose, `stopped` and its missing card included. It can already stop the dump; the intent adds the choice of the word | it cannot choose our name or folder, and cannot make the plugin write outside its folder; a rewritten stash makes a start answer `changed`; an intent needs the recording's start token, which only the 0600 record file holds | its own dumps are the standing hole above; the intent's word is as trustworthy as the account; and an intent file with another token left in the way makes the plugin's own writers go on without one, so the keeper reads its own evidence (J1021) |
 | A hostile playlist | the channel's name | the name rule | section 5.2's residual |
 | A hostile stream server | bytes, bitrate, the stream's end or failure, silence, a timestamp reset, a hole | the bounds; the stall rule and the no-data rule; one file, no resume | a file with a hole nothing marks (2.9); a recording ended early, with its card |
@@ -2327,7 +2356,8 @@ against the stub player where a player is needed:
 | U32 | **a record read from disk is printed in its own forms** (J1030): each field foreign in turn (a reason or detail outside the tables, a token not in form, a negative, fractional or text number, a text mark, a name that is no text) is printed as `ended`, left out or truncated as 2.5 says, in `status`, `player probe`, `player stop`, `play` and the record verbs' own replies (`ForeignRecordViewTest`, `ForeignRecordTest`) |
 | U33 | **the bounds** (J1026): the record verbs' bounds are the sums of section 4 and each slot's watchdog that plus the 5 s margin, the helper and the model alike, each held to `player-bounds.json` (`VerbBoundJoinTest`); with a live record each ladder and each load spends one stop message more, at most one IPC timeout, and with none it spends nothing (`RecordingWalkTest`, `OneExchangeTest`) |
 | U34 | **the decisions the mutants named** (J1033): every surviving one-line mutant of `bin/helper/13-record.py` has a row or a written reason (equivalent, or not reachable); the rows are `SurvivorRowsTest` (the folder setting, the live name, the stamp's age, core dumps by verb, the dump's start, the start checks' `not_playing`) and the U15 and U17 clauses above. Sixteen remain with a reason and no row (the build's survivor census) |
-| U35 | **the third fix round's rows** (J1041 to J1047, as built): the path check (`PathCheckTest`: the recordings folder renamed and the base renamed at each of six moments from the create to the dump, the folder swapped for a folder and for a link: `no_file` before the dump with none sent, `file_gone` after, the bytes where they went; a base reached through a link of this account and 200 plain ticks end nothing); the id tests end with a look (`KeeperIdLookTest`: a stop, our zap, our reload and a bare load at step 4 and at step 6: the intent's word over `channel_changed`, no dump after step 4); the stale stop (`StalePathTest`: a keeper that ends at the pidfd, and one that ticks there, is not killed, and the verb answers by the record or `busy`; the truly stale keeper is killed once); the default base made once at 0700 and judged again, a typed base never made, a parent that fails the ancestor rule refused before anything is made (`DefaultBaseTest`); `fileId` in the `creating` record directly after the create (`DiedStartTest`); a name taken before the create takes the next counter (`CreateTest`); a bound judged only at a tick that ran its clock, and no rate, no byte, no pause: `no_data` at 120 s, the empty file removed (`ClockBoundTest`); a hand-over token outside the start verb's form refused (`TakeHandTest`); the rig's own read of the hand-over line waits as the keeper does (`RigDoubleTest`, J1046) |
+| U35 | **the third fix round's rows** (J1041 to J1047, as built): the path check (`PathCheckTest`: the recordings folder renamed and the base renamed mid-recording, and the folder swapped for a folder and for a link at each of six moments from the create to the dump (J1052): `no_file` before the dump with none sent, `file_gone` after, the bytes where they went; a base reached through a link of this account and 200 plain ticks end nothing); the id tests end with a look (`KeeperIdLookTest`: a stop, our zap, our reload and a bare load at step 4 and at step 6: the intent's word over `channel_changed`, no dump after step 4); the stale stop (`StalePathTest`: a keeper that ends at the pidfd, and one that ticks there, is not killed, and the verb answers by the record or `busy`; the truly stale keeper is killed once); the default base made once at 0700 and judged again, a typed base never made, a parent that fails the ancestor rule refused before anything is made (`DefaultBaseTest`); `fileId` in the `creating` record directly after the create (`DiedStartTest`); a name taken before the create takes the next counter (`CreateTest`); a bound judged only at a tick that ran its clock, and no rate, no byte, no pause: `no_data` at 120 s, the empty file removed (`ClockBoundTest`); a hand-over token outside the start verb's form refused (`TakeHandTest`); the rig's own read of the hand-over line waits as the keeper does (`RigDoubleTest`, J1046) |
+| U36 | **the fourth fix round's rows** (J1050 to J1053, as built): the last look before the dump (`KeeperLastLookTest`: the user's stop with no load, landing after step 3's look and before the dump, ends `stopped` with no dump sent and no file left; one landing after that last look, as the dump is sent, is found by step 6's look: `stopped`, the file kept when it holds a byte and removed when it is empty); a growing tick is the first byte (`ClockBoundTest`: bytes that land inside the tick that crosses the first-bytes bound let the recording go on; the true `no_bytes` still ends at the first tick at or past its bound; J1029's unusable reads still run it at the largest bound, `KeeperEndingsTest`); the protocol rig's double held to the shipping code (`RigDoubleTest`: its `holds` against `RecordEnv.holds` for a start time that no longer matches, its folder facts against `record_folder_facts` over the same tree, the base plain and reached through a link) |
 
 Shared by node and Python: `record-words.json`, `record-amounts.json`,
 the bounds fixture's new sums, the argv fixture's moved sections, and
@@ -2855,3 +2885,21 @@ corrected, and `take_hand` refuses a token outside the start verb's
 form. J1048: a shell of the release before driving this helper is
 accepted and stated (section 4). J1049: the earlier rounds' remaining
 findings stand as reported. The rows are U35 (10.4).
+
+The fourth fix round was settled by J1050 to J1054, the lead's under
+the same authority. J1050: the keeper looks for an intent once more
+directly before it sends the dump, after the path check, so the user's
+stop with no load after step 3's look starts nothing and the empty file
+is removed; a stop after that look is found by step 6's look, and the
+file is kept when it holds a byte (2.4, 2.7, 3.2). J1051: a tick at
+which the file grew is the first byte, and only a tick read `stall` runs
+and judges the first-bytes clock (2.9, section 4). J1052: what remains
+is said: a folder swapped after the last check and put back after the
+player's open is seen by no check, and the start ends `no_bytes` at the
+first-bytes bound (2.3, section 7); a keeper that ticks between the
+stale path's second reading and the signal is still killed (2.4); the
+clocks' rows say "no rate reported by a read that answered usably"
+(2.9, section 4); U35 says what its rows test. J1053: the protocol rig's
+`holds` compares the start time first and its folder facts hand the real
+path, as the shipping code does (10.4). J1054: BF3-1, BF3-2 and BF3-3
+stand as reported. The rows are U36 (10.4).
