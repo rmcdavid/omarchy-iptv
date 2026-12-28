@@ -364,6 +364,8 @@ class Env(helper.RecordEnv):
 class Rig(object):
     """One row's player, folder and files."""
 
+    ROOT_NAMES = ("plugin", "cache", "state", "run")
+
     def __init__(self, test, playing=True):
         self.test = test
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="rec-", dir=os.environ.get("TMPDIR") or None))
@@ -373,6 +375,13 @@ class Rig(object):
         self.base = os.path.join(self.root, "Videos")
         os.mkdir(self.base, 0o700)
         self.folder = os.path.join(self.base, helper.RECORD_SUBDIR)
+        # Stand-ins for the folders record_private_roots() lists -- the
+        # plugin folder, the cache, the state folder and the runtime folder
+        # -- handed to the folder rules as the shipping code hands those
+        # (J1061), so the `inside` rule can refuse in the rig.
+        self.roots = [os.path.join(self.root, name) for name in self.ROOT_NAMES]
+        for root in self.roots:
+            os.mkdir(root, 0o700)
         self.clock = Clock()
         self.spawned = []
         self.keeper_fds = []
@@ -459,12 +468,13 @@ class Rig(object):
         # folder is the folder it names, a setting the rules refuse raises
         # RecordFolderRefused, and a missing default base says so. Only the
         # mount table is canned, placing the scratch folder on a local disk.
+        # The private roots are the rig's stand-ins (J1061).
         mounts = self.LOCAL_MOUNTS
 
         class Fs(helper.RecordFs):
             def mounts(fs):
                 return mounts
-        return helper.record_folder_facts(setting, self.root, os.getuid(), [], Fs())
+        return helper.record_folder_facts(setting, self.root, os.getuid(), self.roots, Fs())
 
     def args(self, **more):
         found = {"socket": self.sock, "ipc_timeout": 2.0, "max_seconds": None, "max_bytes": None,
@@ -2481,7 +2491,7 @@ class DefaultBaseTest(unittest.TestCase):
             def mounts(fs):
                 return self.LOCAL
         fs = Fs()
-        rig.env.folder_facts = lambda setting: helper.record_folder_facts(setting, rig.root, os.getuid(), [], fs)
+        rig.env.folder_facts = lambda setting: helper.record_folder_facts(setting, rig.root, os.getuid(), rig.roots, fs)
         os.rmdir(rig.base)
         return rig
 
@@ -3189,7 +3199,7 @@ class RigDoubleTest(unittest.TestCase):
                 class Fs(helper.RecordFs):
                     def mounts(fs):
                         return DefaultBaseTest.LOCAL
-                shipped = helper.record_folder_facts(None, rig.root, os.getuid(), [], Fs())
+                shipped = helper.record_folder_facts(None, rig.root, os.getuid(), rig.roots, Fs())
                 canned = rig.env.folder_facts(None)
                 for key in ("base", "path", "device", "baseExists", "exists", "shown"):
                     self.assertEqual(canned[key], shipped[key], key)
@@ -3219,6 +3229,23 @@ class RigDoubleTest(unittest.TestCase):
         if not rig.env.party.done:
             rig.finish()
 
+
+    def test_folder_facts_refuse_a_folder_inside_a_private_root(self):
+        # J1061 (D4-3): the rig's folder facts are handed private roots of
+        # its own, stand-ins for the plugin folder, the cache, the state
+        # folder and the runtime folder, so a folder inside one is refused
+        # `inside` as the shipping rules refuse it.
+        rig = Rig(self)
+        for name in Rig.ROOT_NAMES:
+            inner = os.path.join(rig.root, name, "Rec")
+            os.makedirs(inner, 0o700, exist_ok=True)
+            for setting in ("~/%s/Rec" % name, inner):
+                with self.subTest(setting=setting):
+                    with self.assertRaises(helper.RecordFolderRefused) as caught:
+                        rig.env.folder_facts(setting)
+                    self.assertEqual(caught.exception.rule, "inside")
+        # The rig's own default is inside none of them.
+        self.assertEqual(rig.env.folder_facts(None)["base"], rig.base)
 
     def test_a_wait_on_a_silent_player_costs_its_deadline_of_the_stepped_clock(self):
         # J1056 (D3-4): an exchange the player does not answer costs the
