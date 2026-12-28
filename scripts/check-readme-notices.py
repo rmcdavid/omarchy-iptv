@@ -28,7 +28,9 @@ WHAT JOINS. A notice joins when it is
             constants -- `Model.sourceErrorMessage(code, {})` over every key
             the sources table declares, run through node against the real
             Model.mjs, so `Sources is full (50) - remove one first` is
-            checked against MAX_SOURCES and not against a copy of it;
+            checked against MAX_SOURCES and not against a copy of it; and
+            `Model.barTooltip` for a bar whose facade hands no service
+            (D-HOST-18), which is a literal joined by the model's separator;
   elided:   ending in `...` (ASCII or U+2026), and the text before the
             ellipsis is the START of a shipped literal or composed string --
             the README's way of quoting a line the plugin completes.
@@ -182,6 +184,12 @@ const out = {};
 for (const k of keys) {
   try { const s = M.sourceErrorMessage(k, {}); if (typeof s === "string" && s) out[k] = s; } catch (e) {}
 }
+// The bar's tooltip on a facade that hands no service (D-HOST-18): composed
+// from a literal and the model's separator, so no literal equals it.
+try {
+  const t = M.barTooltip({ serviceMissing: true, serviceWithheld: true });
+  if (typeof t === "string" && t) out["=barTooltip(serviceWithheld)"] = t;
+} catch (e) {}
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -205,7 +213,8 @@ def composed_strings(root):
     if proc.returncode != 0:
         return {}, "the composer failed: %s" % proc.stderr.decode("utf-8", "replace").strip()[:200]
     table = json.loads(proc.stdout.decode("utf-8"))
-    return {"sourceErrorMessage(%s)" % k: v for k, v in table.items()}, None
+    return {(k[1:] if k.startswith("=") else "sourceErrorMessage(%s)" % k): v
+            for k, v in table.items()}, None
 
 
 def notices_in(text):

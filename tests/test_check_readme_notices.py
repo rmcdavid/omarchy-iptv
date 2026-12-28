@@ -199,8 +199,25 @@ class RealTree(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         summary = [l for l in out.split('\n') if l.startswith('readme notices: ')]
         self.assertEqual(len(summary), 1, out)
-        self.assertIn(' 2 composed, ', summary[0])
+        self.assertIn(' 3 composed, ', summary[0])
         self.assertNotIn(' 0 composed string(s)', summary[0])
+
+    def test_the_withheld_bar_tooltip_is_checked_against_the_model(self):
+        # D-HOST-18: the README quotes the tooltip of a bar whose facade
+        # hands no service. The model composes it from a literal and its
+        # separator, so only the composer joins it; other wording is red.
+        scratch = tempfile.mkdtemp(prefix='readme-notices-bar-')
+        self.addCleanup(shutil.rmtree, scratch, True)
+        path = os.path.join(scratch, 'README.md')
+        sep = ' ' + chr(0xb7) + ' '
+        with io.open(path, 'w', encoding='utf-8') as fh:
+            fh.write('# x\n\nSays `IPTV' + sep + 'click to open the guide` and `IPTV'
+                     + sep + 'click to open a guide`.\n')
+        rc, out = self.run_checker(path)
+        self.assertEqual(rc, 1, out)
+        self.assertIn('click to open a guide` matches no shipped string', out)
+        self.assertIn('1 problem(s)', out)
+        self.assertIn('1 composed, ', out)
 
     def test_the_sources_full_quote_is_checked_against_max_sources(self):
         # The README's `(50)` is MAX_SOURCES through Model.sourceErrorMessage;

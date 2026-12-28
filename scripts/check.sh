@@ -2511,7 +2511,9 @@ NODE_CHECKS_MIN=${NODE_CHECKS_MIN:-4777}
 # 3773 -> 3775 on 2026-12-28 (D-HOST-18, the nightly): the shipping bar
 # widget over the installed host's own facade type, made with and without a
 # service lookup (tests/test_bar_shown_names.py).
-PY_TESTS_MIN=${PY_TESTS_MIN:-3775}
+# 3775 -> 3776 the same day: the README's quote of that bar's tooltip is
+# joined to Model.barTooltip (tests/test_check_readme_notices.py).
+PY_TESTS_MIN=${PY_TESTS_MIN:-3776}
 QMLLINT_FILES_MIN=${QMLLINT_FILES_MIN:-5}
 A11Y_TESTS_MIN=${A11Y_TESTS_MIN:-35}
 # The M2-03 entry preflight: 20 seams plus its own "ran every check" line.
