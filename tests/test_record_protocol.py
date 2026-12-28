@@ -178,7 +178,13 @@ class Env(helper.RecordEnv):
 
     def wait_events(self, client, seconds):
         self.fire("wait")
-        found = client.drain_events(time.monotonic() + 0.002)
+        # This wait is charged on the stepped clock here, by `seconds`, and
+        # not again by the client's own charge below.
+        client.rig_quiet = True
+        try:
+            found = client.drain_events(time.monotonic() + 0.002)
+        finally:
+            client.rig_quiet = False
         if found == []:
             self.advance(seconds)
         return found
@@ -211,8 +217,26 @@ class Env(helper.RecordEnv):
     def connect(self, sock_path, timeout):
         if self.connect_error and self.in_party():
             raise helper.HelperError("ipc_error", "no player answers")
-        # A read the stub withholds costs this long, in real time.
-        return helper.RecordEnv.connect(self, sock_path, min(timeout, 0.3))
+        # A read the stub withholds costs 0.3 s of real time, and the whole
+        # deadline the caller asked for, `timeout`, of the stepped clock the
+        # protocol's own bounds read (J1056, D3-4): in the shipping code a
+        # silent exchange costs its deadline of the same monotonic clock.
+        # Charged once per deadline, when a read ends at it unanswered.
+        client = helper.RecordEnv.connect(self, sock_path, min(timeout, 0.3))
+        client.rig_quiet = False
+        plain = client.read_line
+        charged = set()
+
+        def read_line(deadline):
+            try:
+                return plain(deadline)
+            except helper.HelperError:
+                if not client.rig_quiet and deadline not in charged and time.monotonic() >= deadline:
+                    charged.add(deadline)
+                    self.advance(timeout)
+                raise
+        client.read_line = read_line
+        return client
 
     def start_time(self, pid):
         return self.start_times.get(pid, helper.proc_start_time(pid))
@@ -3046,6 +3070,46 @@ class RigDoubleTest(unittest.TestCase):
         self.assertEqual(reply["state"], "recording", reply)
         self.assertEqual(len(os.listdir(other + "/" + helper.RECORD_SUBDIR)), 1)
         rig.stop()
+        if not rig.env.party.done:
+            rig.finish()
+
+
+    def test_a_wait_on_a_silent_player_costs_its_deadline_of_the_stepped_clock(self):
+        # J1056 (D3-4): an exchange the player does not answer costs the
+        # deadline the caller asked for of the clock the protocol's bounds
+        # read, as in the shipping code; an answered one costs nothing more.
+        rig = Rig(self)
+        client = rig.env.connect(rig.sock, 2.0)
+        self.addCleanup(client.close)
+        before = rig.clock.now
+        self.assertEqual(client.request(["get_property", "pause"]).get("error"), "success")
+        self.assertEqual(rig.clock.now, before)
+        rig.lever("withhold get_property")
+        with self.assertRaises(helper.HelperError):
+            client.request(["get_property", "pause"])
+        self.assertEqual(rig.clock.now, before + 2.0)
+
+
+    def test_a_stop_the_player_does_not_answer_pays_its_deadline_and_reads_unsettled(self):
+        # J1056 (D3-4): the keeper's stop ask to a player that answers no
+        # dump-cache waits its 2 s deadline, then the final-size step its
+        # 2 s with the player still holding the file, so the stop verb's 3 s
+        # wait for the lock runs out: the stop answers the record as it
+        # stands, ended and stopped, with the size as last read `unsettled`
+        # (J1020), and the file is kept.
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(2)
+        rig.lever("withhold dump-cache")
+        before = rig.clock.now
+        said = rig.stop()
+        took = rig.clock.now - before
+        record = said["record"]
+        self.assertEqual((said["state"], record["reason"], record.get("unsettled")), ("ended", "stopped", True), said)
+        self.assertTrue(helper.RECORD_STOP_WAIT_S < took < helper.RECORD_STOP_WAIT_S + 2, took)
+        self.assertEqual(len(rig.files()), 1)
+        self.assertGreater(os.path.getsize(os.path.join(rig.folder, rig.files()[0])), 0)
+        rig.lever("answer dump-cache")
         if not rig.env.party.done:
             rig.finish()
 
