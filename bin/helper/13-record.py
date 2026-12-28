@@ -2384,12 +2384,14 @@ class RecordKeeper:
         if later is not None:
             size = later
         reading = ""
+        silent = False
         if "closed" in (pause[0], cache[0]):
             return None
         if "silent" in (pause[0], cache[0]):
             # A read of its own with no answer inside the IPC deadline
             # (J1004): the mark stays, and no clock runs on this tick.
             self.unanswered = True
+            silent = True
         elif not (pause[0] == "ok" and cache[0] == "ok" and isinstance(cache[1], dict)):
             # Answered, but not usable (an error, a cache state that is no
             # object; J1029): judged on the file and `pause` alone. No rate
@@ -2442,7 +2444,11 @@ class RecordKeeper:
                 return self.own("write_failed")
             if reading == "no_data" and self.nodata_s >= RECORD_NO_DATA_S:
                 return self.own("no_data")
-        self.last_size = size
+        # J1059: a tick whose asks went unanswered judged no growth, so it
+        # does not move the last-seen size up: bytes that landed during it
+        # are growth at the next answered tick (the stall sum set back, or
+        # the first byte). It follows the file down when it shrank (J1060).
+        self.last_size = min(self.last_size, size) if silent else size
         if not self.same_file():
             return self.own("file_gone")
         self.write(seconds=seconds, bytes=size, waiting=reading == "waiting", noData=reading == "no_data",

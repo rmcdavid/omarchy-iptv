@@ -2768,6 +2768,140 @@ class LastSizeReadTest(unittest.TestCase):
                         self.assertEqual(len(rig.files()), 1)
 
 
+class SilentTickSizeTest(unittest.TestCase):
+    """J1059 (D4-1): a tick whose asks of the player go unanswered judges
+    no growth and runs no clock (J1004), so it does not move the keeper's
+    last-seen size up: bytes that land during it are growth at the next
+    answered tick, in the usable branch and in J1029's unusable one, and
+    before a first byte they are the first byte. With no byte landing, the
+    true endings still end at their bounds, and a player silent for good
+    ends only at the time limit."""
+
+    def run_row(self, clock, unusable, silent_at=None, grow_at=None, point="hook", until=None, **more):
+        """A first-bytes wait (`first`) or a stall after the first byte
+        (`stall`) at 39,322 B/s, the stub writing nothing more. The player
+        answers no `get_property` at tick `silent_at` (every tick from it
+        on with `until` None and `silent_at` given as a negative number
+        means for good); with `grow_at`, 262,144 bytes land in the file at
+        that tick, at its hook (`hook`) or during its `pause` ask (`pause`).
+        Ticks run to the end, or to `until`."""
+        rig = Rig(self)
+        count = {"n": 0}
+        grew = []
+        forever = silent_at is not None and silent_at < 0
+
+        def grow():
+            if not grew:
+                grew.append(count["n"])
+                fd = os.open(os.path.join(rig.folder, rig.record()["file"]), os.O_WRONLY | os.O_APPEND)
+                try:
+                    os.write(fd, b"\0" * 262144)
+                finally:
+                    os.close(fd)
+
+        def at_tick():
+            count["n"] += 1
+            if unusable and count["n"] == 1:
+                rig.lever("cache-error")
+            if forever and count["n"] == 1:
+                rig.lever("withhold get_property")
+            if not forever and count["n"] == silent_at:
+                rig.lever("withhold get_property")
+            if not forever and silent_at is not None and count["n"] == silent_at + 1:
+                rig.lever("answer get_property")
+            if count["n"] == grow_at and point == "hook":
+                grow()
+
+        def arm():
+            keeper = rig.env.keeper
+            plain = keeper.ask
+
+            def ask(command, *rest):
+                if count["n"] == grow_at and point == "pause" and tuple(command) == ("get_property", "pause"):
+                    grow()
+                return plain(command, *rest)
+            keeper.ask = ask
+        rig.env.script["keeper:tick"] = at_tick
+        if clock == "first":
+            rig.stub.byte_rate = 39322.0
+            rig.lever("write-fail")
+            rig.env.once("keeper:handed", arm)
+            rig.start(max_seconds=more.get("max_seconds", 7200))
+        else:
+            rig.recording(max_seconds=more.get("max_seconds", 7200))
+            arm()
+            rig.lever("rate 39322")
+            rig.lever("write-fail")
+        while not rig.env.party.done and count["n"] < 400 and (until is None or count["n"] < until):
+            rig.env.party.run_until("keeper:tick", "done")
+        return rig, count["n"], grew
+
+    def close(self, rig):
+        if not rig.env.party.done:
+            rig.stop()
+            if not rig.env.party.done:
+                rig.finish()
+
+    def test_bytes_that_land_at_a_silent_tick_are_growth_at_the_next_answered_tick(self):
+        for unusable in (False, True):
+            _, ends_at, _ = self.run_row("stall", unusable)
+            for point in ("hook", "pause"):
+                with self.subTest(unusable=unusable, point=point):
+                    rig, ticks, grew = self.run_row("stall", unusable, ends_at - 1, ends_at - 1, point,
+                                                    until=ends_at + 2)
+                    self.assertEqual(grew, [ends_at - 1])
+                    self.assertFalse(rig.env.party.done, rig.record())
+                    record = rig.record()
+                    self.assertEqual(helper.record_state(record), "recording", record)
+                    self.assertTrue(record["unanswered"])
+                    # The stall sum was set back at the answered tick after it.
+                    self.assertLess(rig.env.keeper.stall_s, 3 * helper.RECORD_TICK_S + 1, rig.env.keeper.stall_s)
+                    self.close(rig)
+
+    def test_before_a_first_byte_bytes_at_a_silent_tick_are_the_first_byte(self):
+        for unusable in (False, True):
+            _, ends_at, _ = self.run_row("first", unusable)
+            for point in ("hook", "pause"):
+                with self.subTest(unusable=unusable, point=point):
+                    rig, ticks, grew = self.run_row("first", unusable, ends_at - 1, ends_at - 1, point,
+                                                    until=ends_at + 2)
+                    self.assertEqual(grew, [ends_at - 1])
+                    self.assertFalse(rig.env.party.done, rig.record())
+                    record = rig.record()
+                    self.assertEqual(helper.record_state(record), "recording", record)
+                    self.assertTrue(rig.env.keeper.recorded)
+                    self.assertGreaterEqual(record["bytes"], 262144)
+                    self.close(rig)
+
+    def test_with_no_byte_a_silent_tick_moves_no_true_ending_off_its_bound(self):
+        for clock in ("first", "stall"):
+            for unusable in (False, True):
+                with self.subTest(clock=clock, unusable=unusable):
+                    _, ends_at, _ = self.run_row(clock, unusable)
+                    rig, ticks, grew = self.run_row(clock, unusable, ends_at - 1)
+                    record = rig.record()
+                    if clock == "first":
+                        self.assertEqual((record["reason"], record["detail"]), ("start_failed", "no_bytes"))
+                        run = rig.env.keeper.first_s
+                        bound = helper.RECORD_FIRST_BYTES_MAX_S if unusable else 20.0
+                    else:
+                        self.assertEqual(record["reason"], "write_failed")
+                        run = rig.env.keeper.stall_s
+                        bound = helper.RECORD_STALL_MAX_S if unusable else 60.0
+                    # The silent tick ran no clock: the ending is one tick later.
+                    self.assertEqual((grew, ticks), ([], ends_at + 1))
+                    self.assertTrue(bound <= run < bound + helper.RECORD_TICK_S, (run, ticks))
+
+    def test_a_player_silent_for_good_ends_only_at_the_time_limit(self):
+        for clock in ("first", "stall"):
+            with self.subTest(clock=clock):
+                rig, ticks, grew = self.run_row(clock, False, -1, max_seconds=300)
+                record = rig.record()
+                self.assertEqual((record["state"], record["reason"]), ("ended", "limit_time"), record)
+                self.assertTrue(record["unanswered"])
+                self.assertEqual(grew, [])
+
+
 class TakeHandTest(unittest.TestCase):
     """J1047: the keeper refuses a hand-over token that is not in the start
     verb's own form."""
