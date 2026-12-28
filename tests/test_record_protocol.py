@@ -226,6 +226,10 @@ class Env(helper.RecordEnv):
             return self.holds_answer
         if pid <= 0:
             return False
+        # As the shipping RecordEnv.holds: a process whose start time is no
+        # longer `started` is gone, whatever descriptors are open (J1053).
+        if started and self.start_time(pid) != started:
+            return False
         stub = self.rig.stub
         with stub.lock:
             for dump in [stub.dump] + list(stub.held_files):
@@ -411,8 +415,12 @@ class Rig(object):
         self.stub.seen.clear()
 
     def facts(self, setting):
-        return {"base": self.base, "path": self.folder, "shown": "~/Videos/" + helper.RECORD_SUBDIR,
-                "device": os.stat(self.base).st_dev, "baseExists": True, "exists": os.path.isdir(self.folder)}
+        # The base's REAL path, as record_folder_facts hands it: every link
+        # on it followed, the subfolder joined to it (J1053).
+        real = os.path.realpath(self.base)
+        folder = real.rstrip("/") + "/" + helper.RECORD_SUBDIR
+        return {"base": real, "path": folder, "shown": "~/Videos/" + helper.RECORD_SUBDIR,
+                "device": os.stat(real).st_dev, "baseExists": True, "exists": os.path.isdir(folder)}
 
     def args(self, **more):
         found = {"socket": self.sock, "ipc_timeout": 2.0, "max_seconds": None, "max_bytes": None,
@@ -2874,6 +2882,43 @@ class RigDoubleTest(unittest.TestCase):
                                  ("ended", "stopped", None), record)
                 self.assertEqual((said[0]["state"], rig.files()), ("starting", []))
                 self.assertIsNotNone(rig.env.hand_line)
+
+    def test_holds_answers_as_the_shipping_one_for_a_start_time_that_no_longer_matches(self):
+        # J1053: the rig's holds and RecordEnv.holds, asked the same question
+        # about this process, which holds a descriptor on the file.
+        rig = Rig(self)
+        path = os.path.join(rig.root, "held.ts")
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+        self.addCleanup(os.close, fd)
+        found = os.fstat(fd)
+        ident = (found.st_dev, found.st_ino)
+        rig.stub.held_files.append({"fd": fd, "path": path})
+        self.addCleanup(rig.stub.held_files.remove, rig.stub.held_files[-1])
+        own = os.getpid()
+        real = helper.RecordEnv()
+        for started in (helper.proc_start_time(own), "1", ""):
+            with self.subTest(started=started):
+                self.assertEqual(rig.env.holds(own, started, ident), real.holds(own, started, ident))
+        self.assertFalse(rig.env.holds(own, "1", ident))
+
+    def test_folder_facts_hands_the_real_path_as_the_shipping_rules_do(self):
+        # J1053: the rig's canned facts against record_folder_facts over the
+        # same tree, the base plain and reached through a link of this account.
+        for linked in (False, True):
+            with self.subTest(linked=linked):
+                rig = Rig(self)
+                if linked:
+                    real = os.path.join(rig.root, "real")
+                    os.rename(rig.base, real)
+                    os.symlink(real, rig.base)
+
+                class Fs(helper.RecordFs):
+                    def mounts(fs):
+                        return DefaultBaseTest.LOCAL
+                shipped = helper.record_folder_facts(None, rig.root, os.getuid(), [], Fs())
+                canned = rig.env.folder_facts(None)
+                for key in ("base", "path", "device", "baseExists", "exists", "shown"):
+                    self.assertEqual(canned[key], shipped[key], key)
 
 
 class LockFileTest(unittest.TestCase):
