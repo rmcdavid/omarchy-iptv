@@ -1177,6 +1177,82 @@ def die():
     raise Died()
 
 
+class KeeperHandOverRowsTest(unittest.TestCase):
+    """J1033 (BH1C-9): the keeper's first step, by its two functions --
+    the hand-over line, and the descriptors it was handed."""
+
+    def keeper(self):
+        root = os.path.realpath(tempfile.mkdtemp(prefix="hand-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, root, True)
+        os.chmod(root, 0o700)
+        folder = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, folder)
+        path = os.path.join(root, "IPTV 2026-12-27 15.05.53 News One.ts")
+        handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        self.addCleanup(os.close, handle)
+        found = os.fstat(handle)
+        keeper = helper.RecordKeeper(os.path.join(root, "s"), helper.RecordEnv(), -1, folder, handle, -1, -1,
+                                     60, 1 << 30, 0)
+        return keeper, path, found
+
+    def line(self, where, found, **change):
+        hand = {"path": where, "dev": found.st_dev, "ino": found.st_ino, "entryId": 2, "name": "News One",
+                "hash": "h", "folder": "~/Videos/omarchy-iptv", "token": "a" * 32}
+        hand.update(change)
+        for key in [key for key, value in hand.items() if value is Ellipsis]:
+            del hand[key]
+        return json.dumps(hand).encode("utf-8")
+
+    def test_a_malformed_hand_over_line_is_refused_and_takes_nothing(self):
+        keeper, path, found = self.keeper()
+        for line in (None, b"", b"x", b"\xff\xfe", b"[]", b"7", self.line(path, found, token=...),
+                     self.line(path, found, token=""), self.line(path, found, token=7),
+                     self.line(path, found, path="relative.ts"), self.line(path, found, path=7),
+                     self.line(path, found, dev=True), self.line(path, found, ino=False),
+                     self.line(path, found, dev="1"), self.line(path, found, ino=1.0), self.line(path, found, dev=...)):
+            with self.subTest(line=line):
+                self.assertFalse(keeper.take_hand(line))
+                self.assertEqual((keeper.token, keeper.ident), ("", (0, 0)))
+        self.assertTrue(keeper.take_hand(self.line(path, found)))
+        self.assertEqual((keeper.token, keeper.path, keeper.name, keeper.entry, keeper.ident),
+                         ("a" * 32, path, os.path.basename(path), 2, (found.st_dev, found.st_ino)))
+
+    def test_bad_descriptors_are_refused(self):
+        def fresh():
+            keeper, path, found = self.keeper()
+            self.assertTrue(keeper.take_hand(self.line(path, found)))
+            return keeper, path
+        keeper, _path = fresh()
+        self.assertTrue(keeper.descriptors_ok())
+        cases = []
+        keeper, path = fresh()
+        os.chmod(path, 0o644)
+        cases.append(("mode", keeper))
+        keeper, path = fresh()
+        os.write(keeper.file_fd, b"x")
+        cases.append(("size", keeper))
+        keeper, path = fresh()
+        os.link(path, path + ".twin")
+        cases.append(("links", keeper))
+        keeper, path = fresh()
+        keeper.ident = (keeper.ident[0], keeper.ident[1] + 1)
+        cases.append(("ident", keeper))
+        keeper, path = fresh()
+        os.rename(path, path + ".moved")
+        cases.append(("name", keeper))
+        keeper, path = fresh()
+        directory = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, directory)
+        keeper.file_fd = directory
+        cases.append(("directory", keeper))
+        keeper, path = fresh()
+        keeper.file_fd = -1
+        cases.append(("closed", keeper))
+        for why, keeper in cases:
+            with self.subTest(why):
+                self.assertFalse(keeper.descriptors_ok())
+
+
 class StalePathTest(unittest.TestCase):
     """U17: the one SIGKILL, and everything that must hold before it."""
 
@@ -1217,10 +1293,14 @@ class StalePathTest(unittest.TestCase):
                     if key == "cmdlines" and value[own][-1] == "S":
                         value = {own: value[own][:-1] + [rig.sock]}
                     setattr(rig.env, key, value)
-                before = rig.record()
+                before, began = rig.record(), rig.clock.now
                 failure = refusal(self, lambda: rig.stop(reason="keeper_lost"))
                 self.assertEqual((failure.code, str(failure)), ("busy", helper.record_refusal_sentence("busy", "stop")))
                 self.assertEqual((rig.env.killed, rig.record()), ([], before))
+                # J1033: no kill, so no kill wait: the stop's own lock wait alone.
+                waited = rig.clock.now - began
+                self.assertTrue(helper.RECORD_STOP_WAIT_S <= waited < helper.RECORD_STOP_WAIT_S + helper.RECORD_KILL_WAIT_S,
+                                waited)
 
     def test_a_lock_still_held_after_the_kill_is_busy_and_the_record_untouched(self):
         rig = self.stale(gone_after_kill=False)
