@@ -2386,32 +2386,40 @@ class RecordKeeper:
                 self.gap = True
             elif self.recorded:
                 self.stall_s += elapsed
+                # A bound is judged only at a tick whose reading ran its
+                # clock (J1045).
+                if self.stall_s >= RECORD_STALL_MAX_S:
+                    return self.own("write_failed")
             else:
                 self.first_s += elapsed
-            if not self.recorded and self.first_s >= RECORD_FIRST_BYTES_MAX_S:
-                return self.own(RECORD_REASON_DETAILED, "no_bytes")
-            if self.recorded and self.stall_s >= RECORD_STALL_MAX_S:
-                return self.own("write_failed")
+                if self.first_s >= RECORD_FIRST_BYTES_MAX_S:
+                    return self.own(RECORD_REASON_DETAILED, "no_bytes")
         else:
             rate = cache[1].get("raw-input-rate")
             end = cache[1].get("cache-end")
             reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size)
             self.last_end = end
+            # A bound is judged only at a tick whose reading ran its clock
+            # (J1045): a pause, or a tick with another reading, ends nothing
+            # on an older sum, whatever rate this tick reports.
+            stall_ran = first_ran = False
             if reading == "recording":
                 self.stall_s = 0.0
             elif reading == "stall" and self.recorded:
                 self.stall_s += elapsed
+                stall_ran = True
             self.nodata_s = self.nodata_s + elapsed if reading == "no_data" else 0.0
             if reading == "waiting":
                 self.gap = True
             if not self.recorded and pause[1] is False and reading in ("stall", "recording"):
                 self.first_s += elapsed
-            if not self.recorded and self.first_s >= record_owed_seconds(
+                first_ran = True
+            if first_ran and self.first_s >= record_owed_seconds(
                     rate, RECORD_FIRST_BYTES_MIN_S, RECORD_FIRST_BYTES_MAX_S):
                 return self.own(RECORD_REASON_DETAILED, "no_bytes")
-            if self.recorded and self.stall_s >= record_owed_seconds(rate, RECORD_STALL_MIN_S, RECORD_STALL_MAX_S):
+            if stall_ran and self.stall_s >= record_owed_seconds(rate, RECORD_STALL_MIN_S, RECORD_STALL_MAX_S):
                 return self.own("write_failed")
-            if self.nodata_s >= RECORD_NO_DATA_S:
+            if reading == "no_data" and self.nodata_s >= RECORD_NO_DATA_S:
                 return self.own("no_data")
         self.last_size = size
         if not self.same_file():

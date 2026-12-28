@@ -2522,6 +2522,61 @@ class DiedStartTest(unittest.TestCase):
         self.assertEqual(rig.files(), [])
 
 
+class ClockBoundTest(unittest.TestCase):
+    """J1045: a bound is judged only at a tick whose reading ran its clock."""
+
+    def test_a_pause_with_another_rate_ends_no_stall_and_the_stall_still_ends_at_its_bound(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=3600)
+        rig.lever("rate 5000")                                    # stall bound 786432/5000 = 157.3 s
+        rig.lever("write-fail")
+        rig.ticks(24)
+        before = rig.env.keeper.stall_s
+        self.assertTrue(100 <= before < 157, before)
+        rig.send("set_property", "pause", True)
+        rig.lever("rate 200000")                                  # a bound of 60 s at this rate
+        rig.ticks(30)                                             # 150 s of pause
+        self.assertEqual((helper.record_state(rig.record()), rig.env.keeper.stall_s), ("recording", before))
+        rig.send("set_property", "pause", False)
+        rig.lever("rate 5000")
+        record = rig.finish()
+        self.assertEqual(record["reason"], "write_failed")
+        stall = rig.env.keeper.stall_s
+        self.assertTrue(157.2 <= stall < 157.3 + 5.5, stall)      # at the first stall tick past its bound
+
+    def test_a_pause_with_another_rate_ends_no_first_bytes_wait_and_it_still_ends_at_its_bound(self):
+        rig = Rig(self)
+        rig.lever("write-fail")
+        rig.lever("rate 5000")                                    # first-bytes bound 157.3 s
+        rig.start(max_seconds=3600)
+        while rig.env.keeper.first_s < 100:
+            self.assertNotEqual(rig.env.party.run_until("keeper:tick", "done"), "done")
+        before = rig.env.keeper.first_s
+        rig.send("set_property", "pause", True)
+        rig.lever("rate 200000")                                  # a bound of 20 s at this rate
+        rig.ticks(30)
+        self.assertEqual((rig.record()["state"] != "ended", rig.env.keeper.first_s), (True, before))
+        rig.send("set_property", "pause", False)
+        rig.lever("rate 5000")
+        record = rig.finish()
+        self.assertEqual((record["reason"], record["detail"]), ("start_failed", "no_bytes"))
+        first = rig.env.keeper.first_s
+        self.assertTrue(157.2 <= first < 157.3 + 5.5, first)
+        self.assertEqual(rig.files(), [])
+
+    def test_no_rate_no_byte_and_no_pause_before_a_first_byte_is_no_data_at_120_s(self):
+        # C4-3: the no-data clock runs, not the first-bytes clock (section 4's row).
+        rig = Rig(self)
+        rig.lever("write-fail")
+        rig.env.script["keeper:dump-sent"] = lambda: rig.lever("input-stop")
+        rig.start(max_seconds=3600)
+        record = rig.finish()
+        self.assertEqual(record["reason"], "no_data")
+        self.assertTrue(120 <= record["seconds"] <= 130, record["seconds"])
+        self.assertEqual((record["bytes"], rig.files()), (0, []))
+        self.assertEqual(rig.env.keeper.first_s, 0.0)
+
+
 class KeeperIdLookTest(unittest.TestCase):
     """J1042: the keeper's id tests at steps 4 and 6 end with a look, so an
     intent that carries the token stands over `channel_changed`."""
