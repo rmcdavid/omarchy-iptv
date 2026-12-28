@@ -4758,7 +4758,8 @@ is "a restart as recorded presents both keys even when the terminal that runs it
 section "qa_p13_class / D-PLY-28: what a P13 trial saw, on a player and not on \`playing\`"
 
 # The classes lane-ply28m measured: OK observed within 15 s and kept 2 s,
-# SLOW observed later inside the 60 s poll, DROPPED let go, OTHER the rest.
+# SLOW observed later inside the poll (QA_P13_SLOW_MS), DROPPED let go,
+# OTHER the rest.
 # P13 read `playing` before, which the start owed behind the start-up probe
 # made true at once, and then the record on disk, which the play writes
 # within about 2 s and nothing had cleared yet, so the loss it was written
@@ -4778,6 +4779,13 @@ is "qa_p13_class: a play the new shell never accepted, its one reading naming no
 is "qa_p13_class: never observed and never let go is OTHER" "$(qa_p13_class 1 - - 0)" "OTHER"
 is "qa_p13_class: observed, not kept and never let go (another channel named) is OTHER" "$(qa_p13_class 1 1200 - 0)" "OTHER"
 is "qa_p13_class: a reading that is not a number is no observation" "$(qa_p13_class 1 NOSTATE - 1)" "OTHER"
+# J1040: the poll's limit outlasts a start's watchdog (the shared bounds
+# fixture's, so a watchdog that grows turns this red) and the 2 s a play
+# observed at that edge must be kept; P13 is caged and was not run at it.
+P13_START_WATCHDOG=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["watchdogMs"]["start"])' \
+  "$ROOT/tests/fixtures/player-bounds.json")
+is "QA_P13_SLOW_MS outlasts the start's watchdog ($P13_START_WATCHDOG ms) and the 2 s the play is then kept (J1040)" \
+  "$(( QA_P13_SLOW_MS > P13_START_WATCHDOG + 2000 ))" "1"
 
 section "qa_player_verbs / D-PLY-28: the old shell's start and stop, counted before P13 restarts"
 
@@ -5323,7 +5331,10 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # function: the closed dialog reads 200 times there, where it reads once,
 # and each give-up at a one-second bound ten times, where the clock ends
 # it within four.
-EXPECTED=926
+# 926 -> 927 on 2026-12-27 (J1040, the recording build's fix lane): P13's
+# poll limit outlasts the start's watchdog in the bounds fixture and the 2 s
+# a play is kept. Red on 6528ba9a's qa-lib.sh: 60000 against 64450.
+EXPECTED=927
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then
