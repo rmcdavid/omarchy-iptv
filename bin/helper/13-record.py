@@ -958,8 +958,9 @@ def cmd_recordings(args: argparse.Namespace) -> int:
 
 # ------------------------------------------------------ the protocol (2.4)
 #
-# Three files beside the player's socket S: the record lock S.rec, the
-# record file S.rec.json and the intent file S.rec.intent. Only a process
+# Files beside the player's socket S: the record lock S.rec, the record
+# file S.rec.json, and one intent file per start, its name the intent's
+# base followed by that start's token (J1028). Only a process
 # that HOLDS the lock writes the record, and whoever takes the lock reads
 # the record again under it before it writes (J1025). A load and a ladder
 # never touch the lock: they read the record file (record_say_why).
@@ -2195,7 +2196,9 @@ class RecordKeeper:
             hand = json_decode(line.decode("utf-8"))
         except ValueError:
             return False
-        if not isinstance(hand, dict) or not isinstance(hand.get("token"), str) or not hand.get("token"):
+        # A token goes into a name only in the start verb's own form
+        # (J1028, J1047): any other hand-over line is refused.
+        if not isinstance(hand, dict) or not record_token_ok(hand.get("token")):
             return False
         if not record_path_ok(hand.get("path")):
             return False
@@ -2524,8 +2527,10 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     stash's `entryId` is the entry that plays, read in the same batch
     (J1027): a load that wrote no stash (a bare `play`) leaves the stash
     naming the entry before it, and a stash with no entry id is not equal.
-    An idle player reads `not_playing` first, whatever its stash names.
-    Once RECORD_CHECKS_S has passed no further read is sent, and each read
+    In 2.7 step 4's order: `changed` first whenever the stash's id is not
+    the id handed over, idle or not; then `not_playing` for an idle player
+    or no usable entry id; then `changed` for an entry id that is not the
+    stash's; then `cannot_record` (J1047). Once RECORD_CHECKS_S has passed no further read is sent, and each read
     not sent answers as an unanswered read does (J1037)."""
     end = time.monotonic() + RECORD_CHECKS_S
     found: dict[str, Any] = {}

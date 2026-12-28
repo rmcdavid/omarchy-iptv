@@ -2577,6 +2577,23 @@ class ClockBoundTest(unittest.TestCase):
         self.assertEqual(rig.env.keeper.first_s, 0.0)
 
 
+class TakeHandTest(unittest.TestCase):
+    """J1047: the keeper refuses a hand-over token that is not in the start
+    verb's own form."""
+
+    def test_a_token_that_is_not_in_the_start_verb_s_form_is_refused(self):
+        rig = Rig(self)
+        rig.recording()
+        hand = json.loads(rig.env.hand_line.decode("utf-8"))
+        for token, taken in ((hand["token"], True), ("a" * 32, True), ("A" * 32, False), ("a" * 31, False),
+                             ("a" * 33, False), ("../" + "a" * 29, False), ("g" * 32, False), (7, False), ("", False)):
+            with self.subTest(token=token):
+                line = json.dumps(dict(hand, token=token)).encode("utf-8")
+                keeper = types.SimpleNamespace()
+                self.assertEqual(helper.RecordKeeper.take_hand(keeper, line), taken)
+                self.assertEqual(getattr(keeper, "token", None), token if taken else None)
+
+
 class KeeperIdLookTest(unittest.TestCase):
     """J1042: the keeper's id tests at steps 4 and 6 end with a look, so an
     intent that carries the token stands over `channel_changed`."""
