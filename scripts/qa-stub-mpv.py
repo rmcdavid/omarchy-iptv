@@ -123,13 +123,15 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     ends nothing).
   * the order at a stop: the stop's own reply, the dump's reply, and only
     then is the file let go; it still grows by its tail after both.
-  * a load is answered, and then every client hears `audio-reconfig`,
+  * a load: every client hears `audio-reconfig`,
     `video-reconfig`, [the dump's reply, on its holder], `end-file` with
     reason `stop` and the id of the entry that ENDED, `start-file` with
     the new entry's id, and the new file's own events (`audio-reconfig`
     twice, `file-loaded`, `video-reconfig`, `playback-restart`). The stream's
     end is `end-file` reason `eof` and a quit `end-file` reason `quit`,
-    each after the dump's `success`, and then the socket closes.
+    each after the dump's `success`, and then the socket closes. A
+    quitter that does not hold the dump gets its reply first, then the
+    events (J1039: the spike's raw log, cited in the fixture).
   * `playlist/0/id` is new at every load, the same address included.
   * the file grows in whole blocks of 262,144 bytes while the dump runs.
   * an asynchronous command ends with its connection: when the holder
@@ -143,7 +145,9 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     absent from `demuxer-cache-state`.
 
 What was NOT measured, and is this stub's own answer (each is listed under
-`unmeasured` in the fixture, so nobody reads it as mpv's): a stop with no
+`unmeasured` in the fixture, so nobody reads it as mpv's): a loader that
+does not hold the dump gets its reply before the events (a loader that
+held it was measured so; K7 will measure the other, J1039); a stop with no
 dump running (`success`, the manual's reading; K46 will measure it); a
 start that is not asynchronous, a relative name, an end other than `no`,
 an extension other than `.ts` and a start on an idle player (all refused:
@@ -162,8 +166,10 @@ comma list read at start) and STUB_CONTROL (a file read line by line
 while the stub runs) for a stub in a process of its own. `eof`, `error`,
 `idle`, `quit` and `kill` end the file or the player; `track` ends the
 dump as a newly selected track does; `write-fail`, `write-stall` and
-`write-resume` are the writer's faults (pulled before the dump: a write
-that never starts); `input-stop` and `input-resume` stop and start the
+`write-resume` are the writer's faults, pulled either before the dump (a
+write that never starts, the stub's own) or while it runs (the measured
+transcripts `a-write-that-fails` and `a-write-that-blocks` pull them after
+whole blocks are written, J1039); `input-stop` and `input-resume` stop and start the
 reading; `no-range` and `range` empty the seekable ranges; `refuse-dump`
 and `accept-dump` refuse a start; `hold-close` and `release-close` hold
 the file open past the replies; `withhold <command>` and `answer
@@ -2758,7 +2764,8 @@ def self_test():
             "an-end-other-than-no",
             "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-cache-state-that-is-no-object",
             "the-entry-id-of-an-idle-player", "the-error-ending",
-            "the-first-load-of-an-idle-player", "the-idle-ending", "the-tracks-set-to-auto-before-a-load"]
+            "the-first-load-of-an-idle-player", "the-idle-ending", "the-loaders-own-lines-at-a-load",
+            "the-tracks-set-to-auto-before-a-load"]
 
         def section(self):
             with open(self.FIXTURE, encoding="ascii") as handle:
@@ -2779,14 +2786,14 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 158)
+            self.assertEqual(self.replay_all(section["transcripts"]), 159)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()
             self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
-            self.assertEqual(self.replay_all(section["unmeasured"]), 95)
+            self.assertEqual(self.replay_all(section["unmeasured"]), 108)
 
         def test_both_replies_are_written_before_the_file_is_let_go(self):
             # Measured: the stop's reply after 0.3 ms, the dump's own after

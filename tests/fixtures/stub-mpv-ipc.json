@@ -7729,8 +7729,7 @@
    },
    {
     "name": "a-load-ends-the-dump",
-    "what": "A load from any connection: the loader's reply with the new entry's id, and then every client hears the two reconfig events, [the holder: the dump's `success`], `end-file` with reason `stop` and the id of the entry that ENDED, `start-file` with the new id, and the new file's own events (S6 A0, the holder's lines in order).",
-    "inferred": "That the loader's reply comes before its events: S6 loaded through the helper's `play`, whose connection is not in the transcript.",
+    "what": "A load from another connection: every client hears the two reconfig events, [the holder: the dump's `success`], `end-file` with reason `stop` and the id of the entry that ENDED, `start-file` with the new id, and the new file's own events, two `audio-reconfig`, `file-loaded`, `video-reconfig` and `playback-restart` (S6 A0; the holder's and a listener's lines in order). The loader's own lines are `the-loaders-own-lines-at-a-load`, under `unmeasured` (J1039).",
     "steps": [
      {
       "setup": "playing"
@@ -7770,6 +7769,9 @@
       ]
      },
      {
+      "quiet": "listener"
+     },
+     {
       "send": "other",
       "id": 7,
       "command": [
@@ -7779,15 +7781,8 @@
       ]
      },
      {
-      "expect": "other",
+      "expect": "listener",
       "lines": [
-       {
-        "request_id": 7,
-        "error": "success",
-        "data": {
-         "playlist_entry_id": 2
-        }
-       },
        {
         "event": "audio-reconfig"
        },
@@ -7868,7 +7863,7 @@
       ]
      },
      {
-      "send": "other",
+      "send": "listener",
       "id": 8,
       "command": [
        "get_property",
@@ -7876,7 +7871,7 @@
       ]
      },
      {
-      "expect": "other",
+      "expect": "listener",
       "lines": [
        {
         "request_id": 8,
@@ -7885,7 +7880,8 @@
        }
       ]
      }
-    ]
+    ],
+    "evidence": "The spike's raw log workflow-scripts/recording/spike/evidence/s2c-1227-001523-transcript.log lines 66-86: `keeper-load` holds the dump and `other` is a listener; the load was the helper's `play`, whose own connection is not in the log. The same order after `start-file` on three connections: s6-1227-013322-transcript.log lines 510-524."
    },
    {
     "name": "the-streams-end-ends-the-dump",
@@ -7966,8 +7962,7 @@
    },
    {
     "name": "a-quit-ends-the-dump",
-    "what": "`quit` from another connection: it is answered, and the holder hears the two reconfig events, the dump's `success` and `end-file` with reason `quit`; then the socket closes.",
-    "inferred": "The quitter's own lines after its reply: the measurement read the holder's.",
+    "what": "`quit` from another connection: the quitter gets its reply first, then the two reconfig events and `end-file` with reason `quit`; the holder hears the two reconfig events, the dump's `success` and `end-file` with reason `quit`; then both sockets close.",
     "steps": [
      {
       "setup": "playing"
@@ -8068,7 +8063,8 @@
        "tail"
       ]
      }
-    ]
+    ],
+    "evidence": "The spike's raw log workflow-scripts/recording/spike/evidence/s2c-1227-001523-transcript.log lines 135-145: `other-2` is the quitter (the `quit` at 135, its reply at 136, its events at 137, 139 and 144, its close at 145) and `keeper-quit` holds the dump (138, 140 to 143). Shown, where the fixture called the quitter's order inferred until J1039."
    },
    {
     "name": "a-newly-selected-track-ends-the-dump",
@@ -9498,6 +9494,166 @@
         "request_id": 1,
         "error": "success",
         "data": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-loaders-own-lines-at-a-load",
+    "what": "A load from a connection that does not hold the dump: its reply with the new entry's id FIRST, then the events every client hears. The spike logged the holder and a listener, never such a loader (workflow-scripts/recording/spike/evidence/s2c-1227-001523-transcript.log lines 66-86); a loader that HOLDS the dump got its reply first, before the reconfig events (s6-1227-013322-transcript.log lines 495-502).",
+    "stub": "The reply first, then the events, as the loader that held the dump got them. K7 measures it; correct the stub then.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 7,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 7,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 2
+        }
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 8,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 8,
+        "error": "success",
+        "data": 2
        }
       ]
      }
