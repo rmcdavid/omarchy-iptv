@@ -1638,7 +1638,9 @@ class StartZapTest(unittest.TestCase):
         self.assertNotIn(("command", "dump-cache"), rig.stub.seen)
         self.assertEqual(rig.files(), [])
 
-    def test_a_load_once_the_dump_started_stops_it_and_the_id_is_tested_before_the_intent(self):
+    def test_a_load_once_the_dump_started_stops_it_and_an_intent_stands_over_the_changed_id(self):
+        # J1042 withdraws J1023's half: the id test ends with a look, so a
+        # reload's intent that landed before the look reads `reloaded`.
         for intent in (None, "reloaded"):
             with self.subTest(intent):
                 rig = Rig(self)
@@ -1650,7 +1652,7 @@ class StartZapTest(unittest.TestCase):
                     rig.load()
                 rig.env.script["keeper:dump-sent"] = zap
                 reply = rig.start()
-                self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "channel_changed"))
+                self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", intent or "channel_changed"))
                 self.assertEqual(rig.files(), [reply["record"]["file"]])
                 self.assertTrue(reply["record"]["bytes"] > 0)
                 self.assertIsNone(rig.stub.dump)
@@ -2335,6 +2337,65 @@ class SpawnTest(unittest.TestCase):
             stdin=__import__("subprocess").DEVNULL, capture_output=True, text=True, timeout=60, close_fds=True)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("bad_arguments", done.stdout + done.stderr)
+
+
+class KeeperIdLookTest(unittest.TestCase):
+    """J1042: the keeper's id tests at steps 4 and 6 end with a look, so an
+    intent that carries the token stands over `channel_changed`."""
+
+    OTHER = "u:0000abcd:other.test"
+
+    def run_at(self, hook, act):
+        rig = Rig(self)
+        if hook == "step 4":
+            # Between the step-3 look and step 4's reads: the first read of
+            # `time-pos` runs the act, then asks.
+            def wrap():
+                plain = rig.env.keeper.ask
+
+                def ask(command):
+                    if tuple(command) == ("get_property", "time-pos") and not rig.env.seen.count("step 4"):
+                        rig.env.seen.append("step 4")
+                        act(rig)
+                    return plain(command)
+                rig.env.keeper.ask = ask
+            rig.env.once("keeper:look", wrap)
+        else:
+            rig.env.once(hook, lambda: act(rig))
+        rig.start()
+        record = rig.finish() if rig.env.party is not None and not rig.env.party.done else rig.record()
+        return rig, record
+
+    def test_what_a_changed_id_reads_by_the_intent_that_came_before_it(self):
+        def stop_then_load(rig):
+            helper.record_order_stop(rig.sock, rig.record()["token"], "stopped")
+            rig.load()
+
+        def stop_then_our_zap(rig):
+            helper.record_order_stop(rig.sock, rig.record()["token"], "stopped")
+            helper.record_say_why(rig.sock, "channel_changed", None, 2.0, channel_id=self.OTHER, same_word="reloaded")
+            rig.load()
+
+        def reload_same(rig):
+            helper.record_say_why(rig.sock, "channel_changed", None, 2.0, channel_id=CHANNEL_ID, same_word="reloaded")
+            rig.load()
+
+        def bare_load(rig):
+            rig.load()
+        cases = ((stop_then_load, "stopped"), (stop_then_our_zap, "stopped"), (reload_same, "reloaded"),
+                 (bare_load, "channel_changed"))
+        for hook in ("step 4", "keeper:before-dump", "keeper:dump-sent"):
+            for act, word in cases:
+                with self.subTest(hook=hook, act=act.__name__):
+                    rig, record = self.run_at(hook, act)
+                    self.assertEqual((record["state"], record["reason"]), ("ended", word), record)
+                    if word == "stopped":
+                        self.assertEqual(helper.record_card_sentence(word), "")         # no card
+                    self.assertEqual(intent_names(rig), [])
+                    if hook == "step 4":
+                        self.assertIn("step 4", rig.env.seen)
+                        self.assertNotIn("keeper:dump-sent", rig.env.seen)   # a stop order's own message is a dump-cache too
+                        self.assertEqual(rig.files(), [])
 
 
 class PathCheckTest(unittest.TestCase):

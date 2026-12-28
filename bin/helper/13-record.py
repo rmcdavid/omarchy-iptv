@@ -2265,7 +2265,9 @@ class RecordKeeper:
         if "closed" in (position[0], cache[0], entry[0]) or "silent" in (position[0], cache[0], entry[0]):
             return self.end(failed, "no_player")
         if entry[0] != "ok" or entry[1] != self.entry:
-            return self.end("channel_changed", look=False)
+            # J1042: a look ends the id test; an intent that carries the
+            # token (the user's stop, our own reload) stands over the word.
+            return self.end("channel_changed")
         start = record_dump_start(position[1] if position[0] == "ok" else None, cache[1] if cache[0] == "ok" else None)
         if start is None:
             return self.end(failed, "no_range")
@@ -2296,7 +2298,7 @@ class RecordKeeper:
             self.client.answers[self.dump_id] = answer
         if (entry[0] == "ok" and entry[1] != self.entry) or any(
                 found.get("event") == "start-file" for found in self.events):
-            return self.end("channel_changed", look=False)
+            return self.end("channel_changed")                   # with its look (J1042)
         ordered = self.look()
         if ordered:
             return self.end(ordered, look=False)
