@@ -143,6 +143,11 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
   * while nothing is read (a pause past the forward quota), the cache's
     end, the total and the file stand still and `raw-input-rate` is
     absent from `demuxer-cache-state`.
+  * while a provider sends nothing (the connection held, unpaused; step
+    r3's K29, raw MPEG-TS and HLS, mpv 0.42.0), the cache's end and the
+    file stand still, `underrun` reads true, and `raw-input-rate` STAYS,
+    at the last value it read, for as long as the stall lasts (one value
+    over 170 s): the `provider-stop` lever.
 
 What was NOT measured, and is this stub's own answer (each is listed under
 `unmeasured` in the fixture, so nobody reads it as mpv's): the `error`
@@ -173,7 +178,9 @@ dump as a newly selected track does; `write-fail`, `write-stall` and
 write that never starts, the stub's own) or while it runs (the measured
 transcripts `a-write-that-fails` and `a-write-that-blocks` pull them after
 whole blocks are written, J1039); `input-stop` and `input-resume` stop and start the
-reading; `no-range` and `range` empty the seekable ranges; `refuse-dump`
+reading (the pause past the quota); `provider-stop` and `provider-resume`
+stop and start it as a provider that sends nothing does (the rate held,
+`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges; `refuse-dump`
 and `accept-dump` refuse a start; `hold-close` and `release-close` hold
 the file open past the replies; `withhold <command>` and `answer
 <command>` leave a command unanswered and unrun; `cache-error` and
@@ -839,6 +846,7 @@ class Stub(object):
         self.entry_id = 0
         self.input_off_total = 0.0
         self.input_off_since = None
+        self.provider_off = None   # step r3: the rate a stalled provider leaves held, or None
         self.write_mode = "ok"
         self.refuse_dump = False
         self.hold_close = False
@@ -997,6 +1005,11 @@ class Stub(object):
             # reads nothing (measured through a pause past the forward
             # quota: 487,035, then no key, then 336,021).
             state["raw-input-rate"] = int(self.byte_rate)
+        elif self.provider_off is not None:
+            # A provider that sends nothing: mpv 0.42.0 keeps the last rate it
+            # read and reads `underrun` true while unpaused (step r3's K29).
+            state["raw-input-rate"] = self.provider_off
+            state["underrun"] = not self.props.get("pause")
         return state
 
     def _cache_leaves(self, end, floor, reader):
@@ -1543,6 +1556,12 @@ class Stub(object):
                     self.handle(conn, req, resumed=True)
             elif word in ("input-stop", "input-resume"):
                 self.set_input(word == "input-resume")
+            elif word in ("provider-stop", "provider-resume"):
+                if word == "provider-stop" and self.provider_off is None:
+                    self.provider_off = int(self.byte_rate)
+                elif word == "provider-resume":
+                    self.provider_off = None
+                self.set_input(word == "provider-resume")
             elif word in ("refuse-dump", "accept-dump"):
                 self.refuse_dump = word == "refuse-dump"
             elif word in ("no-range", "range"):
@@ -2914,6 +2933,26 @@ def self_test():
             self.advance(6.0)
             state = self.stub.get("demuxer-cache-state")[0]
             self.assertEqual(state["raw-input-rate"], 174080)
+            self.assertEqual(state["cache-end"], round(end + 6.0, 3))
+            self.assertGreater(self.size("a.ts"), size)
+
+        def test_a_provider_that_sends_nothing_holds_the_rate_and_reads_underrun(self):
+            self.playing()
+            self.dump("keeper", 2, "a.ts")
+            self.advance(6.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertTrue(self.stub.lever("provider-stop"))
+            end, size = state["cache-end"], self.size("a.ts")
+            self.advance(30.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(state["raw-input-rate"], 174080)
+            self.assertTrue(state["underrun"])
+            self.assertEqual(state["cache-end"], end)
+            self.assertEqual(self.size("a.ts"), size)
+            self.assertTrue(self.stub.lever("provider-resume"))
+            self.advance(6.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertFalse(state["underrun"])
             self.assertEqual(state["cache-end"], round(end + 6.0, 3))
             self.assertGreater(self.size("a.ts"), size)
 
