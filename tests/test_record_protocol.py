@@ -50,6 +50,40 @@ PLAYER_PID = 4190001
 PLAYER_STARTED = "424242"
 
 
+def initial_user_namespace(text):
+    """Whether a /proc/<pid>/uid_map text is the initial user namespace's:
+    the whole identity map. In any other, one an account made for itself
+    (bwrap's, `unshare -r`'s, or one nested in those), a folder of the real
+    root's has no mapped owner and reads as the kernel's overflow uid."""
+    return any(line.split() == ["0", "0", "4294967295"] for line in text.splitlines())
+
+
+def namespace_facts():
+    """-> (whether this process runs in a user namespace other than the
+    initial one, the kernel's overflow uid), read from /proc."""
+    try:
+        with open("/proc/self/uid_map", encoding="ascii") as table:
+            made = not initial_user_namespace(table.read())
+        with open("/proc/sys/kernel/overflowuid", encoding="ascii") as value:
+            overflow = int(value.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return False, -1
+    return made, overflow
+
+
+class RootOwned(object):
+    """An lstat result whose owner reads as root; every other field is
+    the real one's."""
+
+    st_uid = 0
+
+    def __init__(self, found):
+        self.found = found
+
+    def __getattr__(self, name):
+        return getattr(self.found, name)
+
+
 def load_stub():
     """The stub player as a module, with no bytecode left beside it."""
     saved = sys.dont_write_bytecode
@@ -65,6 +99,36 @@ def load_stub():
 
 helper = load_helper()
 stub_module = load_stub()
+
+
+class RigFs(helper.RecordFs):
+    """The real filesystem as a rig's folder rules read it, with two
+    stand-ins and no more. The mount table is canned, placing the scratch
+    folder on a local disk. And a folder ABOVE the rig's own root whose
+    owner reads as the kernel's overflow uid reads as root's, in a user
+    namespace other than the initial one: the gate runs this suite in one
+    (its bwrap wrap), where `/` and `/tmp` read as owned by nobody and the
+    ancestor rule would refuse every scratch folder for the wrap's sake.
+    Nothing at or below the rig's root is changed, so every folder a row
+    makes is judged as the shipping rules judge it, and in the initial
+    namespace nothing is changed at all (rule 10; J1064)."""
+
+    def __init__(self, root, table, unmapped=None, overflow=None):
+        self.root = root
+        self.table = table
+        found = namespace_facts()
+        self.unmapped = found[0] if unmapped is None else unmapped
+        self.overflow = found[1] if overflow is None else overflow
+
+    def mounts(self):
+        return self.table
+
+    def lstat(self, path):
+        found = os.lstat(path)
+        above = path == "/" or self.root.startswith(path.rstrip("/") + "/")
+        if self.unmapped and above and found.st_uid == self.overflow:
+            return RootOwned(found)
+        return found
 
 
 class Clock(object):
@@ -469,12 +533,10 @@ class Rig(object):
         # RecordFolderRefused, and a missing default base says so. Only the
         # mount table is canned, placing the scratch folder on a local disk.
         # The private roots are the rig's stand-ins (J1061).
-        mounts = self.LOCAL_MOUNTS
-
-        class Fs(helper.RecordFs):
-            def mounts(fs):
-                return mounts
-        return helper.record_folder_facts(setting, self.root, os.getuid(), self.roots, Fs())
+        # Above the rig's root the owner the gate's namespace hides reads as
+        # root's (RigFs).
+        return helper.record_folder_facts(setting, self.root, os.getuid(), self.roots,
+                                          RigFs(self.root, self.LOCAL_MOUNTS))
 
     def args(self, **more):
         found = {"socket": self.sock, "ipc_timeout": 2.0, "max_seconds": None, "max_bytes": None,
@@ -2486,11 +2548,7 @@ class DefaultBaseTest(unittest.TestCase):
 
     def rig(self):
         rig = Rig(self)
-
-        class Fs(helper.RecordFs):
-            def mounts(fs):
-                return self.LOCAL
-        fs = Fs()
+        fs = RigFs(rig.root, self.LOCAL)
         rig.env.folder_facts = lambda setting: helper.record_folder_facts(setting, rig.root, os.getuid(), rig.roots, fs)
         os.rmdir(rig.base)
         return rig
@@ -3195,11 +3253,8 @@ class RigDoubleTest(unittest.TestCase):
                     real = os.path.join(rig.root, "real")
                     os.rename(rig.base, real)
                     os.symlink(real, rig.base)
-
-                class Fs(helper.RecordFs):
-                    def mounts(fs):
-                        return DefaultBaseTest.LOCAL
-                shipped = helper.record_folder_facts(None, rig.root, os.getuid(), rig.roots, Fs())
+                shipped = helper.record_folder_facts(None, rig.root, os.getuid(), rig.roots,
+                                                     RigFs(rig.root, DefaultBaseTest.LOCAL))
                 canned = rig.env.folder_facts(None)
                 for key in ("base", "path", "device", "baseExists", "exists", "shown"):
                     self.assertEqual(canned[key], shipped[key], key)
@@ -3246,6 +3301,46 @@ class RigDoubleTest(unittest.TestCase):
                     self.assertEqual(caught.exception.rule, "inside")
         # The rig's own default is inside none of them.
         self.assertEqual(rig.env.folder_facts(None)["base"], rig.base)
+
+    def test_the_rig_s_filesystem_changes_an_owner_only_above_its_root_in_a_made_namespace(self):
+        # J1064: the gate runs this suite in a user namespace of its wrap's
+        # making, where the real root's folders read as the kernel's overflow
+        # uid. The rig's filesystem reads such a folder ABOVE its own root
+        # as root's, and changes nothing else. This account stands in for
+        # the overflow uid here, so the row needs no namespace.
+        me = os.getuid()
+        top = os.path.realpath(tempfile.mkdtemp(prefix="recfs-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, top, True)
+        root = os.path.join(top, "a", "root")
+        below = os.path.join(root, "Videos")
+        beside = os.path.join(top, "b")
+        plain = os.path.join(top, "a", "file")
+        os.makedirs(below, 0o700)
+        os.mkdir(beside, 0o700)
+        with open(plain, "w", encoding="ascii"):
+            pass
+        made = RigFs(root, Rig.LOCAL_MOUNTS, unmapped=True, overflow=me)
+        for path in (top, os.path.join(top, "a")):
+            with self.subTest(above=path):
+                real = os.lstat(path)
+                found = made.lstat(path)
+                self.assertEqual((found.st_uid, found.st_mode, found.st_dev, found.st_ino),
+                                 (0, real.st_mode, real.st_dev, real.st_ino))
+        for path in (root, below, beside, plain):
+            with self.subTest(kept=path):
+                self.assertIs(type(made.lstat(path)), os.stat_result)
+        # An owner that is not the overflow uid stays, and so does every
+        # owner in the initial namespace.
+        for fs in (RigFs(root, Rig.LOCAL_MOUNTS, unmapped=True, overflow=me + 1),
+                   RigFs(root, Rig.LOCAL_MOUNTS, unmapped=False, overflow=me)):
+            self.assertIs(type(fs.lstat(top)), os.stat_result)
+        self.assertEqual(made.mounts(), Rig.LOCAL_MOUNTS)
+        # Which namespace this is, from the kernel's own table.
+        for text, initial in (("         0          0 4294967295\n", True), ("      1000       1000          1\n", False),
+                              ("         0       1000          1\n", False), ("         0          0          1\n", False),
+                              ("", False)):
+            with self.subTest(table=text):
+                self.assertIs(initial_user_namespace(text), initial)
 
     def test_a_wait_on_a_silent_player_costs_its_deadline_of_the_stepped_clock(self):
         # J1056 (D3-4): an exchange the player does not answer costs the
