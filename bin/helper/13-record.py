@@ -2409,7 +2409,11 @@ def record_space_fd(path: str) -> int:
 def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     """The start verb's step 4: reads only, inside RECORD_CHECKS_S
     together. -> {"entry", "forward", "name"}; the refusals `changed`,
-    `not_playing` and `cannot_record` (J991)."""
+    `not_playing` and `cannot_record` (J991). `changed` also unless the
+    stash's `entryId` is the entry that plays, read in the same batch
+    (J1027): a load that wrote no stash (a bare `play`) leaves the stash
+    naming the entry before it, and a stash with no entry id is not equal.
+    An idle player reads `not_playing` first, whatever its stash names."""
     end = time.monotonic() + RECORD_CHECKS_S
     found: dict[str, Any] = {}
     for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
@@ -2425,6 +2429,9 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     entry = found["playlist/0/id"]
     if found["idle-active"] is not False or isinstance(entry, bool) or not isinstance(entry, int):
         raise record_refused("not_playing")
+    named = stash.get("entryId")
+    if isinstance(named, bool) or not isinstance(named, int) or named != entry:
+        raise record_refused("changed")
     cache = found["demuxer-cache-state"]
     if record_dump_start(found["time-pos"], cache) is None:
         raise record_refused("cannot_record")

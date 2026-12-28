@@ -377,10 +377,14 @@ class Rig(object):
         self.env.cmdlines.pop(self.keeper_pid, None)
         self.env.start_times[self.keeper_pid] = "-"
 
-    def play(self, channel_id=CHANNEL_ID, seconds=20.0):
-        self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/a.m3u8", "replace"], "request_id": 1})
-        self.stub.dispatch({"command": ["set_property", helper.USER_DATA_STASH,
-                                        {"id": channel_id, "name": CHANNEL_NAME, "playing": True}], "request_id": 2})
+    def play(self, channel_id=CHANNEL_ID, seconds=20.0, entry=True):
+        """A load and the stash a load with one writes (apply_channel): the
+        stash names the entry the load made, unless `entry` is False."""
+        loaded = self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/a.m3u8", "replace"], "request_id": 1})
+        stash = {"id": channel_id, "name": CHANNEL_NAME, "playing": True}
+        if entry:
+            stash["entryId"] = loaded["data"]["playlist_entry_id"]
+        self.stub.dispatch({"command": ["set_property", helper.USER_DATA_STASH, stash], "request_id": 2})
         self.clock.tick(seconds)
         self.stub.seen.clear()
 
@@ -805,6 +809,35 @@ class StashIdentityTest(unittest.TestCase):
         self.assertEqual(refusal(self, rig.start).code, "changed")
         rig.play()                                                # the next load writes the stash
         rig.recording()
+
+    def test_a_stash_that_names_an_earlier_entry_is_refused_as_changed(self):
+        # J1027: the stash names the id asked for and entry 1; a load that
+        # wrote no stash (a bare `play`) made entry 2, which plays.
+        rig = Rig(self, playing=False)
+        rig.play()
+        loaded = rig.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/b.m3u8", "replace"], "request_id": 6})
+        rig.clock.tick(20.0)
+        self.assertEqual(loaded["data"]["playlist_entry_id"], 2)
+        failure = refusal(self, rig.start)
+        self.assertEqual((failure.code, str(failure)), ("changed", helper.record_refusal_sentence("changed")))
+        self.assertEqual((rig.record(), os.path.isdir(rig.folder), rig.spawned), (None, False, []))
+
+    def test_a_stash_with_no_entry_id_is_refused_as_changed(self):
+        for entry in (None, "1", True, 1.0):
+            rig = Rig(self, playing=False)
+            rig.play(entry=False)
+            if entry is not None:
+                rig.stub.dispatch({"command": ["set_property", helper.USER_DATA_STASH,
+                                               {"id": CHANNEL_ID, "name": CHANNEL_NAME, "entryId": entry}],
+                                   "request_id": 7})
+            self.assertEqual(refusal(self, rig.start).code, "changed", entry)
+            self.assertEqual((rig.record(), rig.spawned), (None, []))
+
+    def test_an_idle_player_is_not_playing_whatever_its_stash_names(self):
+        rig = Rig(self, playing=False)
+        rig.stub.dispatch({"command": ["set_property", helper.USER_DATA_STASH,
+                                       {"id": CHANNEL_ID, "name": CHANNEL_NAME, "entryId": 1}], "request_id": 8})
+        self.assertEqual(refusal(self, rig.start).code, "not_playing")
 
 
 class HandOverTest(unittest.TestCase):

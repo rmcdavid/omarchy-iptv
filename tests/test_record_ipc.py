@@ -668,7 +668,20 @@ class SurfaceTableTest(unittest.TestCase):
                            "SSLKEYLOGFILE": os.path.join(self.dir, "keys")})
         # The channel the player's own record names: read by another
         # client, with two names the helper's `status` had already sent.
+        # The bare `play` of step 4 wrote no stash, so the stash still names
+        # the start's channel and the entry before it: a start that names
+        # that id is refused (J1027), and nothing is made.
+        stash = self.raw(("get_property", helper.USER_DATA_STASH))[0]["data"]
+        self.assertEqual(stash["id"], "t:rec.one")
+        args.id = stash["id"]
+        with self.assertRaises(helper.HelperError) as caught:
+            helper.record_start(args, Env())
+        self.assertEqual(caught.exception.code, "changed")
+        self.assertEqual((helper.record_read(self.sock), os.path.isdir(folder)), (None, False))
+        # A load with a stash (`play --scope`) names its own entry.
+        self.verb("play", "--socket", self.sock, "--cache-dir", self.cache, "--id", "t:rec.two", "--scope", "all")
         args.id = self.raw(("get_property", helper.USER_DATA_STASH))[0]["data"]["id"]
+        self.assertEqual(args.id, "t:rec.two")
         reply = helper.record_start(args, Env())
         self.assertEqual(reply["state"], "recording", reply)
         record = helper.record_read(self.sock)
