@@ -178,6 +178,15 @@ function makeIds(h) {
     logoSurveyStdout: { text: "" },
     logoSurveyWatchdog: timer("logoSurveyWatchdog"),
     logoSurveyRerun: timer("logoSurveyRerun"),
+    // Recording (M2-06): the record slot. Nothing runs it, as the survey's:
+    // a SIGTERM is recorded and ends nothing; h.recordEnds() is the process
+    // gone with its exit not yet delivered, h.recordExit(code, text) the exit
+    // through the slot's own Connections block, and `recordProc.noStart`
+    // (liveProc) a helper that cannot start. h.elapse drives the watchdog
+    // from its own block, at the interval the tree declares.
+    recordProc: proc("recordProc"),
+    recordStdout: { text: "" },
+    recordWatchdog: timer("recordWatchdog"),
     cacheProc,
     failedProc: proc("failedProc"),
     whichProc: proc("whichProc"),
@@ -1637,7 +1646,7 @@ function bootService(svc, Model, o) {
   // running helper (recorded in playerProc.signals) and flags the exit.
   // D-HOST-20: and playerCardPoll, the waiting player cards' look at the
   // view, which no check that holds no card ever arms.
-  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll", "logoSurveyWatchdog", "logoSurveyRerun"]) h.timed.push(treeTimer(id))
+  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll", "logoSurveyWatchdog", "logoSurveyRerun", "recordWatchdog"]) h.timed.push(treeTimer(id))
   // D-PLY-40: a Timer the clock does not drive by default, put on it by a
   // test that asks -- its interval and onTriggered from its own block, as
   // above, from the moment of the call (a restart() made before it is not
@@ -1721,6 +1730,23 @@ function bootService(svc, Model, o) {
     ids.logoSurveyProc.running = false
     if (text !== undefined) ids.logoSurveyStdout.text = String(text)
     onLogoSurveyExited(code, 0)
+    h.runLater()
+  }
+  // Recording (M2-06): the record slot's end and exit, as the survey's
+  // above. `text` undefined leaves the collector as it was.
+  h.recordEnds = () => {
+    const p = ids.recordProc
+    if (!p.running) return false
+    p.running = false
+    return true
+  }
+  const recordAt = serviceText.indexOf("target: recordProc")
+  const onRecordExited = compile("exitCode, exitStatus",
+    recordAt === -1 ? "" : handlerBlock(serviceText.slice(recordAt), "function onExited(exitCode, exitStatus) {") || "", "onRecordExited")
+  h.recordExit = (code, text) => {
+    ids.recordProc.running = false
+    if (text !== undefined) ids.recordStdout.text = String(text)
+    onRecordExited(code, 0)
     h.runLater()
   }
   // J732: the slot's stderr collector, from its own onStreamFinished line --

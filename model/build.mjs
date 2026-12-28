@@ -134,6 +134,7 @@ var BUILD_FILES = {
   "Model.mjs": "0.23.0",
   "Service-pip.js": "0.21.0",
   "Service-player.js": "0.22.0",
+  "Service-record.js": "0.23.0",
   "Service-rewind.js": "0.21.0",
   "Service-sources.js": "0.23.0",
   "model/text.mjs": "0.21.0",

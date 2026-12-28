@@ -441,6 +441,65 @@ function ipcRecordReply(text) {
   return { ok: true, recording: recordLive(view), seconds: recordCount(view ? view.seconds : 0), bytes: recordCount(view ? view.bytes : 0) }
 }
 
+// What the service keeps of a reply's record (`root.recording`, rebuilt from
+// the player's side and never saved, 10.2): `keep` false when the reply
+// carries no `record` key at all (a helper of a release before recording,
+// or a refusal that printed none), which leaves the kept record as it was;
+// else the record read by recordView, or null when there is none or the
+// reply says it acknowledged (removed) it (`acked`, the record verbs' own
+// field). Takes the reply as text or as the object parseHelperStatus or
+// parsePlayerProbe made; never throws.
+function recordKept(reply) {
+  var doc = reply
+  if (typeof reply === "string") {
+    try { doc = JSON.parse(reply) } catch (e) { doc = null }
+  }
+  var read = recordFromReply(doc)
+  if (!read.present) return { keep: false, record: null }
+  if (doc.acked === true) return { keep: true, record: null }
+  return { keep: true, record: read.record }
+}
+
+// What the service says once at the end of one of its record verbs (section
+// 6), from the reply parseHelperStatus made of it: a refusal's sentence by
+// the verb that asked (`busy` by verb, the acknowledge's saying nothing, and
+// a code the refusal table does not hold saying nothing); for an answer,
+// `Recording to <folder as shown>` when the record now reads live after a
+// start or a toggle, `Recording saved: ...` when it reads ended by the
+// record verb's own word (`stopped`) after a stop or a toggle; "" otherwise:
+// an ended record with any other word is the card's (J1010).
+function recordReplyLine(verb, reply) {
+  var r = reply && typeof reply === "object" ? reply : {}
+  var v = str(verb)
+  if (r.ok !== true) {
+    var code = r.error && typeof r.error === "object" ? str(r.error.code) : ""
+    return recordRefusalSentence(code, v)
+  }
+  var view = recordView(r.record)
+  if (recordLive(view)) return v === "start" || v === "toggle" ? recordToLine(view) : ""
+  if (view && view.state === "ended" && view.reason === "stopped" && (v === "stop" || v === "toggle")) return recordSavedLine(view)
+  return ""
+}
+
+// The IPC verb `record <mode>` (section 6), answered when it is asked: the
+// helper's own answer is one process away, so an accepted request says
+// `applying` and no more, as `pip` does, and `status`'s `recording` field is
+// where the outcome is read. `why` is the service's own refusal: "" for a
+// run started, "busy" for a slot that holds one. A mode other than start,
+// stop or toggle is `bad_mode` (the service starts nothing for it).
+function recordIpcAsk(mode, why) {
+  var m = str(mode).trim()
+  if (m !== "start" && m !== "stop" && m !== "toggle") return { ok: false, kind: "record", error: "bad_mode" }
+  if (str(why) !== "") return { ok: false, kind: "record", requested: m, error: str(why) }
+  return { ok: true, kind: "record", requested: m, state: "applying" }
+}
+
+// Whether the IPC verb's mode is one the service runs.
+function recordIpcMode(mode) {
+  var m = str(mode).trim()
+  return m === "start" || m === "stop" || m === "toggle" ? m : ""
+}
+
 // ---- the card
 
 // The notice for an ended record (section 6, J1010): null when it is not an
@@ -559,7 +618,8 @@ export {
   recordTokenOk, recordViewValue, recordView, recordFromReply, recordLive,
   recordEndedUnacked, recordPhase, recordAmountText, recordStateText,
   recordToLine, recordSavedLine, recordTooltipLine, barWheelZaps,
-  ipcRecording, ipcRecordReply, recordEndedNotice, recordCardText,
-  recordLimitArgs, recordChannelArgs, recordStartArgv, recordToggleArgv,
-  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
+  ipcRecording, ipcRecordReply, recordKept, recordReplyLine, recordIpcAsk,
+  recordIpcMode, recordEndedNotice, recordCardText, recordLimitArgs,
+  recordChannelArgs, recordStartArgv, recordToggleArgv, recordStopArgv,
+  recordAckArgv, recordingsListArgv, recordingsDirArgv
 }

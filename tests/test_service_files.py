@@ -91,11 +91,13 @@ class ThisTree(unittest.TestCase):
     # D-REL-14 C3 moved the M5-01 region's functions, rewind's 15 and
     # sources' 21; C4 pip's 23, player's 54, rewind's togglePause and sources'
     # other 44, appended after C3's.
+    # Recording (M2-06, 2026-12-28): Service-record.js, the record slot's.
     CODE_BEHINDS = (("Service-pip.js", "ServicePip"), ("Service-player.js", "ServicePlayer"),
+                    ("Service-record.js", "ServiceRecord"),
                     ("Service-rewind.js", "ServiceRewind"), ("Service-sources.js", "ServiceSources"))
 
-    def test_the_files_are_service_qml_and_its_four_code_behinds(self):
-        names = ["Service.qml", "Service-pip.js", "Service-player.js", "Service-rewind.js", "Service-sources.js"]
+    def test_the_files_are_service_qml_and_its_five_code_behinds(self):
+        names = ["Service.qml", "Service-pip.js", "Service-player.js", "Service-record.js", "Service-rewind.js", "Service-sources.js"]
         self.assertEqual(service_files.service_files(ROOT), [os.path.join(ROOT, n) for n in names])
         self.assertEqual(service_files.service_names(ROOT), names)
 
@@ -129,7 +131,8 @@ class ThisTree(unittest.TestCase):
         # D-LOGO-28 (2026-12-24): their 71st to 76th, requestLogoSurvey,
         # startLogoSurvey, cancelLogoSurvey, handleLogoSurveyExit,
         # logoSurveyGaveUp and confirmLogoConsent.
-        self.assertEqual(counts, [24, 60, 17, 76])
+        # Recording (M2-06, 2026-12-28): record's eight, its stamp first.
+        self.assertEqual(counts, [24, 60, 8, 17, 76])
 
     def test_a_service_qml_path_reads_the_same_as_its_root(self):
         self.assertEqual(service_files.service_text(os.path.join(ROOT, "Service.qml")), service_files.service_text(ROOT))
@@ -260,7 +263,7 @@ class Origins(unittest.TestCase):
     def test_on_this_tree_each_code_behind_line_is_placed_in_its_file(self):
         origins = self.assert_placed(*self.texts(ROOT))
         self.assertEqual(sorted(set(f for f, _l in origins if f)),
-                         ["Service-pip.js", "Service-player.js", "Service-rewind.js", "Service-sources.js"])
+                         ["Service-pip.js", "Service-player.js", "Service-record.js", "Service-rewind.js", "Service-sources.js"])
 
     def test_on_the_fixture(self):
         origins = self.assert_placed(*self.texts(FIXTURE))

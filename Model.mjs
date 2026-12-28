@@ -304,7 +304,8 @@ export {
   recordCardSentence, recordRefusalSentence, recordTokenOk, recordView,
   recordFromReply, recordLive, recordEndedUnacked, recordPhase,
   recordStateText, recordToLine, recordSavedLine, recordTooltipLine,
-  barWheelZaps, ipcRecording, ipcRecordReply, recordEndedNotice,
-  recordCardText, recordStartArgv, recordToggleArgv, recordStopArgv,
-  recordAckArgv, recordingsListArgv, recordingsDirArgv
+  barWheelZaps, ipcRecording, ipcRecordReply, recordKept, recordReplyLine,
+  recordIpcAsk, recordIpcMode, recordEndedNotice, recordCardText,
+  recordStartArgv, recordToggleArgv, recordStopArgv, recordAckArgv,
+  recordingsListArgv, recordingsDirArgv
 } from "./model/record.mjs"

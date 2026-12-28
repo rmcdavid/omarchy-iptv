@@ -225,10 +225,17 @@ function playerStartArgv(socket, cacheDir, id, seq, scope, since, mpvArgs, owner
 // `from` picks the first rung: "" or "quit" starts at `quit` over IPC,
 // "term" skips straight to SIGTERM (the health verdict, where IPC is by
 // definition not answering), "kill" to SIGKILL.
-function playerStopArgv(socket, seq, from) {
+// Recording (J1011, J1035): `asked` true -- and only true -- adds `--asked`,
+// which says the USER asked for this stop, so a recording it ends reads
+// `player_stopped` with no card. The service passes it for the user's own
+// stop alone (the guide's Stop, the bar's stop click, the IPC `stop`); every
+// stop it makes for itself leaves it off, and the recording it ends reads
+// `player_ended`, with the card.
+function playerStopArgv(socket, seq, from, asked) {
   var argv = ["player", "stop", "--socket", str(socket), "--seq", seqArg(seq)]
   var rung = str(from)
   if (rung === "quit" || rung === "term" || rung === "kill") argv = argv.concat(["--from", rung])
+  if (asked === true) argv.push("--asked")
   return argv
 }
 

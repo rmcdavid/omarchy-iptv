@@ -895,11 +895,11 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
     return { status: r.status, stdout: r.stdout }
   }
 
-  checkCall("D-REL-14 C4: on this tree the service is Service.qml and its four code-behinds, pip's, player's, rewind's and sources', and its one text cut again by the code-behinds' own spans is Service.qml, byte for byte, read from the root or from Service.qml's own path", () => {
+  checkCall("D-REL-14 C4: on this tree the service is Service.qml and its five code-behinds, pip's, player's, record's (M2-06), rewind's and sources', and its one text cut again by the code-behinds' own spans is Service.qml, byte for byte, read from the root or from Service.qml's own path", () => {
     const view = SF.serviceText(ROOT), whole = SF.functionSpans(view, "the view")
     let cut = view
     const moved = [], own = []
-    for (const [file, q] of [["Service-pip.js", "ServicePip"], ["Service-player.js", "ServicePlayer"], ["Service-rewind.js", "ServiceRewind"], ["Service-sources.js", "ServiceSources"]]) {
+    for (const [file, q] of [["Service-pip.js", "ServicePip"], ["Service-player.js", "ServicePlayer"], ["Service-record.js", "ServiceRecord"], ["Service-rewind.js", "ServiceRewind"], ["Service-sources.js", "ServiceSources"]]) {
       const spans = SF.functionSpans(raw(path.join(ROOT, file)), file)
       moved.push(spans.size)
       for (const [name, span] of spans) {
@@ -910,12 +910,12 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
     }
     const anchor = 'import "Model.mjs" as Model\n'
     const anchored = cut.split(anchor).length === 2
-    cut = cut.split(anchor).join(anchor + 'import "Service-pip.js" as ServicePip\nimport "Service-player.js" as ServicePlayer\nimport "Service-rewind.js" as ServiceRewind\nimport "Service-sources.js" as ServiceSources\n')
+    cut = cut.split(anchor).join(anchor + 'import "Service-pip.js" as ServicePip\nimport "Service-player.js" as ServicePlayer\nimport "Service-record.js" as ServiceRecord\nimport "Service-rewind.js" as ServiceRewind\nimport "Service-sources.js" as ServiceSources\n')
     return { files: SF.serviceFiles(ROOT).map(f => path.relative(ROOT, f)), names: SF.serviceNames(ROOT),
              moved, own: own.length > 0 && own.every(Boolean), anchored, closes: cut === raw(path.join(ROOT, "Service.qml")),
              viaPath: SF.serviceText(path.join(ROOT, "Service.qml")) === serviceSource }
-  }, { files: ["Service.qml", "Service-pip.js", "Service-player.js", "Service-rewind.js", "Service-sources.js"],
-       names: ["Service.qml", "Service-pip.js", "Service-player.js", "Service-rewind.js", "Service-sources.js"],
+  }, { files: ["Service.qml", "Service-pip.js", "Service-player.js", "Service-record.js", "Service-rewind.js", "Service-sources.js"],
+       names: ["Service.qml", "Service-pip.js", "Service-player.js", "Service-record.js", "Service-rewind.js", "Service-sources.js"],
        // D-REL-16 (2026-11-25): each code-behind's first function is its build stamp.
        // D-PLY-28 (2026-11-28): the player's 56th, startQueuedBehindProbe.
        // D-PLY-80 (2026-11-28): and four more, settleOlderStop, holdForForeign,
@@ -926,12 +926,13 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
        // D-LOGO-28 (2026-12-24): their 71st to 76th, requestLogoSurvey,
        // startLogoSurvey, cancelLogoSurvey, handleLogoSurveyExit,
        // logoSurveyGaveUp and confirmLogoConsent.
-       moved: [24, 60, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
+       // Recording (M2-06, 2026-12-28): record's eight, its stamp first.
+       moved: [24, 60, 8, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
     return { names: [n.status, n.stdout], text: [t.status, t.stdout === SF.serviceText(ROOT)] }
-  }, { names: [0, "Service.qml\nService-pip.js\nService-player.js\nService-rewind.js\nService-sources.js\n"], text: [0, true] })
+  }, { names: [0, "Service.qml\nService-pip.js\nService-player.js\nService-record.js\nService-rewind.js\nService-sources.js\n"], text: [0, true] })
 
   checkCall("D-REL-14 (fixture): the service is Service.qml and its one code-behind, and its one text is inline.txt, byte for byte, from the root or from Service.qml's own path", () => {
     const inline = raw(path.join(FIX, "inline.txt"))
@@ -10101,6 +10102,9 @@ check("playerStartArgv: the optional owner claim rides the same call", Model.pla
   ["player", "start", "--socket", "/s", "--cache-dir", "/c", "--id", "t:x", "--seq", "5", "--owner-pid", "301706"])
 check("playerStopArgv", Model.playerStopArgv("/s", 42), ["player", "stop", "--socket", "/s", "--seq", "42"])
 check("playerStopArgv --from picks the first rung", [Model.playerStopArgv("/s", 42, "term"), Model.playerStopArgv("/s", 42, "bogus")], [["player", "stop", "--socket", "/s", "--seq", "42", "--from", "term"], ["player", "stop", "--socket", "/s", "--seq", "42"]])
+// Recording (J1011, J1035): `--asked` only for an `asked` that is true.
+check("playerStopArgv --asked only when the user asked (true), never for another truthy value", [Model.playerStopArgv("/s", 42, "", true), Model.playerStopArgv("/s", 42, "term", true), Model.playerStopArgv("/s", 42, "", 1), Model.playerStopArgv("/s", 42, "", "yes"), Model.playerStopArgv("/s", 42)],
+  [["player", "stop", "--socket", "/s", "--seq", "42", "--asked"], ["player", "stop", "--socket", "/s", "--seq", "42", "--from", "term", "--asked"], ["player", "stop", "--socket", "/s", "--seq", "42"], ["player", "stop", "--socket", "/s", "--seq", "42"], ["player", "stop", "--socket", "/s", "--seq", "42"]])
 check("playerRestartArgv is start plus the rung, under one lock", Model.playerRestartArgv("/s", "/c", "t:x", 7, "g:uk", 0, ["--cache=yes"], "term"),
   ["player", "restart", "--socket", "/s", "--cache-dir", "/c", "--id", "t:x", "--seq", "7", "--scope", "g:uk", "--mpv-arg=--cache=yes", "--from", "term"])
 check("playerProbeArgv with and without an owner claim", [Model.playerProbeArgv("/s", 301706), Model.playerProbeArgv("/s", 0)], [["player", "probe", "--socket", "/s", "--owner-pid", "301706"], ["player", "probe", "--socket", "/s"]])
@@ -34147,11 +34151,12 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // answering C1 controls (the side-effecting ones made inert), and no
     // reply may carry one raw. The second half names the verbs that answer
     // JSON, which is what makes the first half non-vacuous.
-    checkCall("F-SINK-16 (service): every IPC verb, called with what it reports answering C1 controls, prints none of them raw -- and the verbs that answer JSON (back, build, channel, forward, live, pip, status) carry them escaped", () => {
+    checkCall("F-SINK-16 (service): every IPC verb, called with what it reports answering C1 controls, prints none of them raw -- and the verbs that answer JSON (back, build, channel, forward, live, pip, record, status) carry them escaped", () => {
       const h = bootPlayer()
       const loud = () => ({ ok: false, text: C1, nested: { name: C1, list: [C1] } })
-      // D-REL-16 adds `build`, which reports through buildReply.
-      for (const fn of ["statusSummary", "tuneByNumber", "requestPip", "seekBy", "seekLive", "seekRefuse", "buildReply"]) h.root[fn] = loud
+      // D-REL-16 adds `build`, which reports through buildReply; recording
+      // (M2-06) adds `record`, which reports through recordIpc.
+      for (const fn of ["statusSummary", "tuneByNumber", "requestPip", "seekBy", "seekLive", "seekRefuse", "buildReply", "recordIpc"]) h.root[fn] = loud
       h.root.play = () => false
       h.root.stop = () => {}
       h.root.zap = () => false
@@ -34161,7 +34166,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       const replies = verbs.map(v => [v, String(h.ipc[v]("1"))])
       return [verbs.length, replies.filter(r => /[\u007f-\u009f\u2028\u2029]/.test(r[1])).map(r => r[0]),
               replies.filter(r => r[1].indexOf("\\u009b") !== -1).map(r => r[0])]
-    }, [14, [], ["back", "build", "channel", "forward", "live", "pip", "status"]])
+    }, [15, [], ["back", "build", "channel", "forward", "live", "pip", "record", "status"]])
   }
 })()
 
@@ -36596,8 +36601,9 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
              through,
              bypassFed: Object.keys(SLOT_BYPASS).filter(id => JSON.stringify(fedBy(id)) !== JSON.stringify([SLOT_BYPASS[id]])),
              otherFed: SLOT_OTHER.filter(id => fedBy(id).some(b => Object.prototype.hasOwnProperty.call(ARGV_HELPER, b) || ARGV_VERB.indexOf(b) !== -1)) }
-  }, { count: 24, unclassified: [], stale: [], twice: [], repeated: [],
-       through: ["cacheProc", "controlProc", "epgProc", "failedProc", "logoFetchProc", "logoSurveyProc", "playerProc", "playlistProc", "relayAskProc", "sourceProbeProc"],
+  }, { count: 25, unclassified: [], stale: [], twice: [], repeated: [],
+       // Recording (M2-06, step m2): recordProc, the record slot, through runHelper.
+       through: ["cacheProc", "controlProc", "epgProc", "failedProc", "logoFetchProc", "logoSurveyProc", "playerProc", "playlistProc", "recordProc", "relayAskProc", "sourceProbeProc"],
        bypassFed: [], otherFed: [] })
   // D-SINK-50: `python3 -I`, from the one builder, everywhere. [F-GATE-54:
   // the builders are ARGV_HELPER's, which the check above holds to the
@@ -36678,7 +36684,8 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
   // the first.
   checkCall("D-SINK-48 (service): no spawn's command carries a source key, a channel id, a scope or a user token -- the zap, the player start and restart, the playlist and guide runs, the probe, the dead-channel mark, the logo run, the logo survey and the cache jobs -- and each still reaches the helper whole", () => {
     const SCOPE = "g:Sports http://u:s3cret@cdn.test/x", ID = "u:1a2b3c4d", TOKEN = "--ytdl-raw-options=proxy=http://alice:S3cretPw@proxy.test:3128"
-    const h = H.bootService(svcSet, M, { entry: { sourceKey: keyOf(PL), showLogos: true, mpvArgs: TOKEN + " --volume=50" },
+    // Recording (M2-06, step m2): and a folder setting, a private value.
+    const h = H.bootService(svcSet, M, { entry: { sourceKey: keyOf(PL), showLogos: true, mpvArgs: TOKEN + " --volume=50", recordDir: "/home/u/Private Videos" },
                                           stateText: stateText([rec(PL)], keyOf(PL)), host: "lag" })
     const runs = []
     const watch = (name) => {
@@ -36717,15 +36724,18 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
     h.ids.relayAskProc.running = false
     h.root.relayAskReport = null
     h.root.askRelayThenRaise({ notify: true, card: "streamFailed", target: { id: ID, name: "X", relay: { pid: 4243, load: 2 } } })
+    // Recording (M2-06, step m2): the record key's run of the toggle, which
+    // names the channel's id and name and the folder setting.
+    h.root.toggleRecording()
     // Not the active source's folder, which no cache job takes (D-SRC-70).
     h.root.queueCacheJob(["remove", "--key", "0badf00d"], null)
     h.drain()
     const key = keyOf(PL)
-    const secrets = [key, ID, SCOPE, "S3cretPw", "--mpv-arg", "--cache-dir", "--id", "--scope"]
+    const secrets = [key, ID, SCOPE, "S3cretPw", "--mpv-arg", "--cache-dir", "--id", "--scope", "--name", "--record-dir", "Private Videos"]
     const onCommand = runs.map(r => [r[0], secrets.filter(x => r[1].some(a => a.indexOf(x) !== -1))])
     // The relay's question names no cache folder: its handle's pid is what
     // must reach the helper.
-    const reached = runs.map(r => [r[0], r[2].some(a => a.indexOf(r[0] === "relayAskProc" ? "--relay-pid" : "--cache-dir") === 0)])
+    const reached = runs.map(r => [r[0], r[2].some(a => a.indexOf(r[0] === "relayAskProc" ? "--relay-pid" : r[0] === "recordProc" ? "--id" : "--cache-dir") === 0)])
     const cache = h.cacheRuns.slice(cacheBefore)
     return { names: runs.map(r => r[0] + ":" + (r[1].indexOf("player") !== -1 ? r[1][r[1].indexOf("player") + 1] : r[1][3])),
              onCommand: onCommand.filter(x => x[1].length > 0), reached: reached.filter(x => !x[1]).map(x => x[0]),
@@ -36738,7 +36748,7 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
              undriven: watched.filter(name => !runs.some(r => r[0] === name)),
              compileErrors: h.compileErrors }
   }, { names: ["controlProc:play", "playerProc:start", "playerProc:restart", "playlistProc:playlist", "epgProc:epg", "failedProc:failed",
-               "logoFetchProc:logos", "logoSurveyProc:logos", "sourceProbeProc:playlist", "relayAskProc:refused"],
+               "logoFetchProc:logos", "logoSurveyProc:logos", "sourceProbeProc:playlist", "relayAskProc:refused", "recordProc:record"],
        onCommand: [], reached: [], tokenReached: [true, true], scopeReached: [true], cacheKeys: [true],
        cacheCommand: [-1, ["cache", "remove", "--args-from-env"]], undriven: [], compileErrors: [] })
   // D-SINK-47: the player's half. No user token on the launch argv; the
