@@ -9479,14 +9479,14 @@ checkCall("D-PLY-37: notifyArgv outputFailed -- its own id 74023, a headline nam
     return [h.lockMs + h.lockPollMs + h.ipcMs + Math.max(h.quitGraceMs, 2 * h.ipcMs) + h.killGraceMs + 2 * h.settleMs + h.settleConnectMs,
             (h.ipcMs + h.killGraceMs + 2 * h.settleMs) + h.settleConnectMs - 2 * h.ipcMs]
   })())
-  checkCall("recording: the record slot's verbs are their own sums -- start the lock wait, a dead keeper's settle, its connect, its reads, the start window and a final-size step; stop two connects, the lock wait, the wait after the kill, each with a poll, and the settle; toggle the longer; acknowledge the lock wait -- and each watchdog its bound and the margin", () => {
+  checkCall("recording: the record slot's verbs are their own sums -- start the lock wait, a dead keeper's settle, its connect, the build gate's question to the relay, its reads, the start window and a final-size step; stop two connects, the lock wait, the wait after the kill, each with a poll, and the settle; toggle the longer; acknowledge the lock wait -- and each watchdog its bound and the margin", () => {
     const names = ["record-start", "record-stop", "record-toggle", "record-ack"]
     return [names.map(k => typeof Model.playerVerbBoundMs === "function" ? Model.playerVerbBoundMs(k) : "none"),
             names.map(k => Model.playerWatchdogMs(k) - Model.PLAYER_WATCHDOG_MARGIN_MS)]
   }, (() => {
     const h = PB.helper
     const lock = h.recordLockWaitMs + h.lockPollMs
-    const start = lock + h.recordConnectMs + h.recordSizeWaitMs + h.recordConnectMs + h.recordChecksMs + h.recordStartWindowMs + h.recordSizeWaitMs
+    const start = lock + h.recordConnectMs + h.recordSizeWaitMs + h.recordConnectMs + h.relayIpcMs + h.recordChecksMs + h.recordStartWindowMs + h.recordSizeWaitMs
     const stop = 2 * h.recordConnectMs + h.recordStopWaitMs + h.lockPollMs + h.recordKillWaitMs + h.lockPollMs + h.recordConnectMs + h.recordSizeWaitMs
     const sums = [start, stop, Math.max(start, stop), lock]
     return [sums, sums]

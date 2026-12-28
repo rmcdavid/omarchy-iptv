@@ -132,9 +132,9 @@ var RELAY_GONE_LINE = "omarchy-iptv: the player's relay does not answer, checkin
 //   the recording verbs (the same section): each the sum of every wait its
 //     longest path makes (the helper's record_verb_bound_ms) --
 //     `record-start` the lock wait, the settle of a record whose keeper
-//     died (a connect, the final-size step), its own connect, its reads,
-//     the start window and the final-size step of a start it settles
-//     itself; `record-stop` two connects with the stop message, the wait
+//     died (a connect, the final-size step), its own connect, the build
+//     gate's question to the relay (relayIpcMs, J1037), its reads, the
+//     start window and the final-size step of a start it settles itself; `record-stop` two connects with the stop message, the wait
 //     for the lock, the stale path's wait after its one kill, each with a
 //     poll, and the settle (a connect, the final-size step);
 //     `record-toggle` whichever of the two it becomes; `record-ack` the
@@ -268,7 +268,7 @@ function playerVerbBoundMs(kind) {
   if (k === "play") return b.lookupMs + 2 * b.relayIpcMs + b.controlIpcMs + say
   if (k === "stop") return lock + playerLadderMs("") + b.settleConnectMs
   var recordLock = b.recordLockWaitMs + b.lockPollMs
-  var recordStart = recordLock + b.recordConnectMs + b.recordSizeWaitMs + b.recordConnectMs + b.recordChecksMs + b.recordStartWindowMs + b.recordSizeWaitMs
+  var recordStart = recordLock + b.recordConnectMs + b.recordSizeWaitMs + b.recordConnectMs + b.relayIpcMs + b.recordChecksMs + b.recordStartWindowMs + b.recordSizeWaitMs
   var recordStop = 2 * b.recordConnectMs + b.recordStopWaitMs + b.lockPollMs + b.recordKillWaitMs + b.lockPollMs + b.recordConnectMs + b.recordSizeWaitMs
   if (k === "record-start") return recordStart
   if (k === "record-stop") return recordStop

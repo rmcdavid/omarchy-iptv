@@ -1322,6 +1322,47 @@ class SurvivorRowsTest(unittest.TestCase):
                 self.assertEqual(caught.exception.code, "not_playing")
 
 
+    def test_no_read_is_sent_once_the_checks_bound_has_passed(self):
+        """J1037 (V2-2): a read that ends past RECORD_CHECKS_S leaves the
+        rest unsent, and the start answers as it does when they go
+        unanswered (here `not_playing`: the entry was never read)."""
+        clock = [100.0]
+
+        class Client:
+            timeout = 1.0
+
+            def __init__(self, slow_at, unanswered=()):
+                self.sent = []
+                self.timeouts = []
+                self.slow_at = slow_at
+                self.unanswered = unanswered
+                self.found = {helper.USER_DATA_STASH: {"id": CHANNEL_ID, "entryId": 2, "name": "N"},
+                              "idle-active": False, "pause": False, "time-pos": 50.0, "playlist/0/id": 2,
+                              "demuxer-cache-state": {"seekable-ranges": [{"start": 10.0, "end": 100.0}]}}
+
+            def try_command(self, *command):
+                self.sent.append(command[1])
+                self.timeouts.append(self.timeout)
+                if len(self.sent) == self.slow_at:
+                    clock[0] += helper.RECORD_CHECKS_S + 0.25
+                if command[1] in self.unanswered:
+                    raise helper.HelperError("ipc_error", "no answer")
+                return True, self.found[command[1]]
+
+        names = [helper.USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"]
+        with mock.patch.object(helper, "time", types.SimpleNamespace(monotonic=lambda: clock[0])):
+            late = Client(slow_at=3)
+            with self.assertRaises(helper.HelperError) as caught:
+                helper.record_start_checks(late, CHANNEL_ID)
+            unread = Client(slow_at=0, unanswered=names[3:])
+            with self.assertRaises(helper.HelperError) as answered:
+                helper.record_start_checks(unread, CHANNEL_ID)
+        self.assertEqual(late.sent, names[:3])
+        self.assertTrue(all(0 < t <= helper.RECORD_CHECKS_S for t in late.timeouts), late.timeouts)
+        self.assertEqual(caught.exception.code, answered.exception.code)
+        self.assertEqual(caught.exception.code, "not_playing")
+
+
 class StalePathTest(unittest.TestCase):
     """U17: the one SIGKILL, and everything that must hold before it."""
 
@@ -2166,13 +2207,15 @@ class RepliesTest(unittest.TestCase):
         ms = lambda seconds: int(round(seconds * 1000))
         lock = ms(helper.RECORD_LOCK_WAIT_S + helper.LOCK_POLL_S)
         settle = ms(helper.RECORD_CONNECT_S + helper.RECORD_SIZE_WAIT_S)
-        start = (lock + settle + ms(helper.RECORD_CONNECT_S + helper.RECORD_CHECKS_S + helper.RECORD_START_WINDOW_S
-                                    + helper.RECORD_SIZE_WAIT_S))
+        # J1037: the start's build gate asks the relay (feed_gate's
+        # player_verdict, RELAY_IPC_S) between its connect and its reads.
+        start = (lock + settle + ms(helper.RECORD_CONNECT_S + helper.RELAY_IPC_S + helper.RECORD_CHECKS_S
+                                    + helper.RECORD_START_WINDOW_S + helper.RECORD_SIZE_WAIT_S))
         stop = (ms(2 * helper.RECORD_CONNECT_S + helper.RECORD_STOP_WAIT_S + helper.RECORD_KILL_WAIT_S
                    + 2 * helper.LOCK_POLL_S) + settle)
         self.assertEqual((bound("record-start"), bound("record-stop"), bound("record-toggle"), bound("record-ack")),
                          (start, stop, max(start, stop), lock))
-        self.assertEqual((start, stop, lock), (18050, 10100, 3050))
+        self.assertEqual((start, stop, lock), (19050, 10100, 3050))
         with self.assertRaises(ValueError):
             bound("record-keep")
 

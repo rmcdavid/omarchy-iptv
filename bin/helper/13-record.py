@@ -2506,11 +2506,17 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     stash's `entryId` is the entry that plays, read in the same batch
     (J1027): a load that wrote no stash (a bare `play`) leaves the stash
     naming the entry before it, and a stash with no entry id is not equal.
-    An idle player reads `not_playing` first, whatever its stash names."""
+    An idle player reads `not_playing` first, whatever its stash names.
+    Once RECORD_CHECKS_S has passed no further read is sent, and each read
+    not sent answers as an unanswered read does (J1037)."""
     end = time.monotonic() + RECORD_CHECKS_S
     found: dict[str, Any] = {}
     for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
-        client.timeout = max(0.01, end - time.monotonic())
+        found[name] = None
+        left = end - time.monotonic()
+        if left <= 0:
+            continue
+        client.timeout = left
         try:
             ok, data = client.try_command("get_property", name)
         except HelperError:

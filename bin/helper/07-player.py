@@ -2962,8 +2962,9 @@ def record_verb_bound_ms(verb: str) -> int | None:
 
     `record-start`: the lock wait; the settle of a record whose keeper
     died (a connect to name the player, the final-size step); its own
-    connect, its reads, the start window, and the final-size step of a
-    start it settles itself. `record-stop`: the connect and the stop
+    connect, the build gate's question to the relay (feed_gate's
+    player_verdict, RELAY_IPC_S: J1037), its reads, the start window, and
+    the final-size step of a start it settles itself. `record-stop`: the connect and the stop
     message, the wait for the lock, the stale path's wait after its one
     kill, the settle. `record-toggle` is whichever of the two it becomes.
     `record-ack`: the lock wait."""
@@ -2971,7 +2972,8 @@ def record_verb_bound_ms(verb: str) -> int | None:
     connect = _bound_ms(RECORD_CONNECT_S)
     size = _bound_ms(RECORD_SIZE_WAIT_S)
     lock = _bound_ms(RECORD_LOCK_WAIT_S) + poll
-    start = lock + connect + size + connect + _bound_ms(RECORD_CHECKS_S) + _bound_ms(RECORD_START_WINDOW_S) + size
+    start = (lock + connect + size + connect + _bound_ms(RELAY_IPC_S) + _bound_ms(RECORD_CHECKS_S)
+             + _bound_ms(RECORD_START_WINDOW_S) + size)
     stop = (2 * connect + _bound_ms(RECORD_STOP_WAIT_S) + poll + _bound_ms(RECORD_KILL_WAIT_S) + poll
             + connect + size)
     if verb == "record-start":
