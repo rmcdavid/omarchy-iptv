@@ -6149,6 +6149,13 @@ Manual QA on the live shell (QA role, machine of record):
    (`Bar.qml:402-406`, README "Widgets rendered by a third-party replacement
    bar"); there the bar shows the glyph only and click still toggles the
    overlay. Accepted limitation; mention in README.
+   **[2026-12-28, D-HOST-18: "the glyph only" was not all the widget showed
+   there. Its tooltip also said `service not loaded` with a restart step,
+   and since 0.21.0 a cache step and the accessible name
+   `IPTV, service not loaded`, none of which changes anything on such a bar.
+   The widget now reads the facade (`Model.barServiceWithheld`: a
+   `serviceFor` beside a `_serviceLookup` that is null) and says
+   `click to open the guide`, with the name `IPTV`. Fixed on dev.]**
 8. Keyboard map conflict (decision 9): if the designer insists on plain `f`
    / `r` / `j` / `k`, implement a "command mode" toggled by `/` or when the
    filter is empty, and document it. Keep `Model.js` untouched.

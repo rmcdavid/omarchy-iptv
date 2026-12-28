@@ -57667,3 +57667,61 @@ recording build: the keeper gets a bounded reader of its own (J992).
 
 **The crash journal** read 7 before the spike and 7 after it, and 7
 before and after the revision that wrote the design document.
+
+## D-HOST-18: the bar on a facade that hands no service (the daily run, 2026-12-28)
+
+**What was wrong.** On a third-party replacement bar Omarchy gives a
+widget a shell facade made with no service lookup, so the widget can never
+hold the plugin's service. The widget read that as a fault: `IPTV ·
+starting…` for its first half second, then `IPTV · service not loaded, run
+omarchy restart shell` with the QML cache step under it and the accessible
+name `IPTV, service not loaded`. Neither step changes anything there, and
+nothing is wrong: a click opens the guide and playback works from it.
+
+**What the host does (READ, omarchy 4.6.3-1, under /usr/share/omarchy/shell).**
+The facade type, services/PluginShellApi.qml, declares `_serviceLookup` as
+null and its `serviceFor` answers null while it is. shell.qml's
+`pluginShellForBarEntry`, which plugins/bar/Bar.qml calls for a
+replacement bar's widget, makes the facade with a summon, a hide, a
+toggle, an is-open and an update-settings callback and no service lookup.
+The facade the built-in bar asks for (`createScopedPluginShell`) is made
+with a `_serviceLookup` function from its creation. So a null there is the
+replacement-bar facade and nothing else the host makes.
+
+**The change (the lead's call J1100).** `Model.barServiceWithheld(shell)`
+answers true for a `serviceFor` function beside a `_serviceLookup` that is
+null, and false for everything else. BarWidget.qml reads it off `bar.shell`
+in a binding and hands it to the two composers as `serviceWithheld`. With
+the service missing and withheld, `Model.barTooltip` answers `IPTV · click
+to open the guide` and `Model.barAccessibleName` answers `IPTV`, before the
+starting reading. Only `=== true` counts, so a widget or a model from
+another build beside this one says what it said (D-REL-16's mixes).
+
+**Observed, offscreen, on the shipping widget** (tests/test_bar_shown_names.py,
+its builder's byte copy of BarWidget.qml, no display, a private HOME; each
+run under gdb while it was written, crash journal 7 before and after). The
+probe makes the INSTALLED services/PluginShellApi.qml as the host does:
+
+| facade made with | handed | after the timer's first miss | then |
+|---|---|---|---|
+| no service lookup | `IPTV · click to open the guide`, name `IPTV`, withheld | the same, one miss counted | handed a shell that has a service: `IPTV · click to open the guide`, name `IPTV, idle` |
+| a lookup that finds none | `IPTV · starting…`, name `IPTV, starting` | `IPTV · service not loaded, run omarchy restart shell` and the cache step, name `IPTV, service not loaded` | - |
+
+On 10ded60d's BarWidget.qml and model both new tests are red: the first
+row reads starting and then service not loaded, which is the defect seen
+on the host's own type; the second differs only in the `withheld` field
+the old widget lacks. The file's six tests pass on the fix.
+
+**Node.** Two checks (4,775 to 4,777): the reading over twelve shell
+shapes, one true; the composers over the withheld readings and every
+reading that is not exactly `true`. Mutants, each red: `== null` for
+`=== null`; no `serviceFor` test; a truthy `serviceWithheld` in the
+tooltip; the same in the name; the tooltip's withheld line without
+`serviceMissing`.
+
+**Not observed.** A real replacement bar; the accessibility bus; the
+reactive path where a running host swaps the facade under a widget that is
+drawn (the probe swaps `bar.shell` on a widget that is loaded, offscreen).
+The reading depends on a property the host names with an underscore: a
+host that renames it gives undefined, the old words come back, and the
+first widget test goes red.
