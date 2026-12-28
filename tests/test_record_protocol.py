@@ -672,6 +672,75 @@ class KeeperEndingsTest(unittest.TestCase):
         record = rig.finish()
         self.assertEqual((record["reason"], record["unanswered"]), ("stream_ended", True))
 
+    # J1029: a tick whose reads are ANSWERED but cannot be used (an error,
+    # a cache state that is no object) is judged on the file and `pause`
+    # alone, against the LARGEST bounds, and leaves the no-data clock be.
+    UNUSABLE = ("cache-error", "cache-junk")
+
+    def test_unusable_reads_and_a_standing_file_end_as_write_failed_at_the_largest_stall_bound(self):
+        for fault in self.UNUSABLE:
+            with self.subTest(fault):
+                rig = Rig(self)
+                rig.recording(max_seconds=1800)
+                rig.lever(fault)
+                rig.lever("input-stop")                           # the file stands; `pause` false
+                record = rig.finish()
+                self.assertEqual(record["reason"], "write_failed")
+                self.assertTrue(helper.RECORD_STALL_MAX_S <= record["seconds"] <= helper.RECORD_STALL_MAX_S + 15,
+                                record["seconds"])
+                self.assertFalse(record["noData"])
+
+    def test_unusable_reads_before_a_first_byte_end_as_no_bytes_at_the_largest_first_bytes_bound(self):
+        for fault in self.UNUSABLE:
+            with self.subTest(fault):
+                rig = Rig(self)
+                rig.lever("write-fail")
+                rig.env.script["keeper:dump-sent"] = lambda: rig.lever(fault)
+                reply = rig.start(max_seconds=1800)
+                self.assertEqual(reply["state"], "starting")
+                record = rig.finish()
+                self.assertEqual((record["reason"], record.get("detail")), ("start_failed", "no_bytes"))
+                self.assertTrue(helper.RECORD_FIRST_BYTES_MAX_S <= record["seconds"]
+                                <= helper.RECORD_FIRST_BYTES_MAX_S + 15, record["seconds"])
+                self.assertEqual(rig.files(), [])
+
+    def test_unusable_reads_and_a_growing_file_go_on_and_set_the_stall_clock_back(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=1800)
+        rig.lever("cache-error")
+        rig.lever("input-stop")
+        rig.ticks(140)                                            # 700 s standing: under the 900 s bound
+        rig.lever("input-resume")
+        rig.ticks(2)                                              # the file grew: the clock is back at zero
+        rig.lever("input-stop")
+        rig.ticks(140)                                            # 700 s more: 1400 s had the clock not gone back
+        self.assertEqual((rig.record()["state"], rig.record()["waiting"]), ("recording", False))
+
+    def test_unusable_reads_while_paused_wait_and_no_clock_runs(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=1800)
+        rig.lever("cache-error")
+        rig.send("set_property", "pause", True)
+        rig.lever("input-stop")
+        rig.ticks(200)                                            # 1000 s: past every stall and first-bytes bound
+        record = rig.record()
+        self.assertEqual((record["state"], record["waiting"], record["gap"], record["noData"]),
+                         ("recording", True, True, False))
+
+    def test_unusable_reads_neither_run_nor_reset_the_no_data_clock(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=1800)
+        rig.lever("input-stop")                                   # usable reads: the no-data clock runs
+        rig.ticks(12)                                             # 60 s of no data
+        self.assertTrue(rig.record()["noData"])
+        rig.lever("cache-error")
+        rig.ticks(20)                                             # 100 s unusable: no run, no reset
+        self.assertEqual((rig.record()["state"], rig.record()["noData"]), ("recording", False))
+        rig.lever("cache-answer")
+        record = rig.finish()                                     # 60 s more of no data reaches the 120 s
+        self.assertEqual(record["reason"], "no_data")
+        self.assertTrue(215 <= record["seconds"] <= 235, record["seconds"])
+
     def test_the_limits_and_the_disk(self):
         for change, reason in ((dict(max_seconds=60), "limit_time"), (dict(max_bytes=64 << 20), "limit_size"),
                                (dict(free=1), "disk_low"), (dict(free_error=True), "file_gone")):

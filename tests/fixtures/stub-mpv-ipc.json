@@ -9440,6 +9440,68 @@
       ]
      }
     ]
+   },
+   {
+    "name": "the-cache-state-read-that-errors",
+    "what": "`demuxer-cache-state` answered with an error while a file plays. Never measured (J1029).",
+    "stub": "`property unavailable`, by the `cache-error` lever.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "lever": "cache-error"
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "get_property",
+       "demuxer-cache-state"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "property unavailable",
+        "data": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the-cache-state-that-is-no-object",
+    "what": "`demuxer-cache-state` answered `success` with a value that is no object. Never measured (J1029).",
+    "stub": "An empty list, by the `cache-junk` lever.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "lever": "cache-junk"
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "get_property",
+       "demuxer-cache-state"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": []
+       }
+      ]
+     }
+    ]
    }
   ]
  }

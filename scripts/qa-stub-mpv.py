@@ -167,8 +167,11 @@ that never starts); `input-stop` and `input-resume` stop and start the
 reading; `no-range` and `range` empty the seekable ranges; `refuse-dump`
 and `accept-dump` refuse a start; `hold-close` and `release-close` hold
 the file open past the replies; `withhold <command>` and `answer
-<command>` leave a command unanswered and unrun; `rate <bytes a second>`
-sets the stream's rate. STUB_BYTE_RATE sets it at start. SIGTERM to a
+<command>` leave a command unanswered and unrun; `cache-error` and
+`cache-junk` make `demuxer-cache-state` answer an error, or answer a value
+that is no object, and `cache-answer` puts it back (both UNMEASURED, the
+lead's J1029: marked so in the fixture); `rate <bytes a second>` sets the
+stream's rate. STUB_BYTE_RATE sets it at start. SIGTERM to a
 stub in a process of its own is the `quit` lever: a real player that
 was sent SIGTERM answered its dump `success` (measured), where a
 process that just died would answer nothing.
@@ -832,6 +835,7 @@ class Stub(object):
         self.refuse_dump = False
         self.hold_close = False
         self.no_range = False
+        self.cache_fault = ""
         self.held_files = []
         self.withhold = set()
         self.stalled = []
@@ -1067,6 +1071,12 @@ class Stub(object):
                 pos = self.time_pos()
                 return (pos, None) if pos is not None else (None, "property unavailable")
             if name == "demuxer-cache-state":
+                # The two faults are this stub's own, UNMEASURED (J1029):
+                # what mpv answers there is a K row's to measure.
+                if self.cache_fault == "error":
+                    return (None, "property unavailable")
+                if self.cache_fault == "junk":
+                    return ([], None)
                 return (self.cache_state(), None)
             if name == "playlist/0/id":
                 # The entry that plays (the helper loads with `replace`, so
@@ -1494,6 +1504,8 @@ class Stub(object):
                 self.refuse_dump = word == "refuse-dump"
             elif word in ("no-range", "range"):
                 self.no_range = word == "no-range"
+            elif word in ("cache-error", "cache-junk", "cache-answer"):
+                self.cache_fault = {"cache-error": "error", "cache-junk": "junk"}.get(word, "")
             elif word == "hold-close":
                 self.hold_close = True
             elif word == "release-close":
@@ -2744,7 +2756,8 @@ def self_test():
             "a-kill-of-the-player", "a-name-that-is-not-absolute", "a-start-on-an-idle-player",
             "a-start-that-is-not-asynchronous", "a-start-whose-position-is-no-number", "a-stop-with-no-dump-running",
             "an-end-other-than-no",
-            "an-extension-other-than-ts", "the-entry-id-of-an-idle-player", "the-error-ending",
+            "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-cache-state-that-is-no-object",
+            "the-entry-id-of-an-idle-player", "the-error-ending",
             "the-first-load-of-an-idle-player", "the-idle-ending", "the-tracks-set-to-auto-before-a-load"]
 
         def section(self):
@@ -2773,7 +2786,7 @@ def self_test():
             self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
-            self.assertEqual(self.replay_all(section["unmeasured"]), 87)
+            self.assertEqual(self.replay_all(section["unmeasured"]), 95)
 
         def test_both_replies_are_written_before_the_file_is_let_go(self):
             # Measured: the stop's reply after 0.3 ms, the dump's own after

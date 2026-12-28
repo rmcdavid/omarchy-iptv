@@ -2293,7 +2293,9 @@ class RecordKeeper:
     def tick(self, now: float) -> int | None:
         """One tick (section 4): first a look for an intent, then the
         bounds, the four reads of 2.9, the file's name against its inode,
-        the stamp renewed and the record rewritten."""
+        the stamp renewed and the record rewritten. A read with no answer
+        leaves the mark and runs no clock (J1004); reads that are answered
+        and cannot be used are judged on the file and `pause` (J1029)."""
         elapsed = now - self.tick_mono
         self.tick_mono = now
         self.env.hook("keeper:tick")
@@ -2321,7 +2323,27 @@ class RecordKeeper:
             # A read of its own with no answer inside the IPC deadline
             # (J1004): the mark stays, and no clock runs on this tick.
             self.unanswered = True
-        elif pause[0] == "ok" and cache[0] == "ok" and isinstance(cache[1], dict):
+        elif not (pause[0] == "ok" and cache[0] == "ok" and isinstance(cache[1], dict)):
+            # Answered, but not usable (an error, a cache state that is no
+            # object; J1029): judged on the file and `pause` alone. No rate
+            # is known, so the clocks run against their LARGEST bounds, and
+            # the no-data clock neither runs nor resets on such a tick.
+            paused = pause[0] == "ok" and pause[1] is True
+            if size > self.last_size:
+                reading = "recording"
+                self.stall_s = 0.0
+            elif paused:
+                reading = "waiting"
+                self.gap = True
+            elif self.recorded:
+                self.stall_s += elapsed
+            else:
+                self.first_s += elapsed
+            if not self.recorded and self.first_s >= RECORD_FIRST_BYTES_MAX_S:
+                return self.own(RECORD_REASON_DETAILED, "no_bytes")
+            if self.recorded and self.stall_s >= RECORD_STALL_MAX_S:
+                return self.own("write_failed")
+        else:
             rate = cache[1].get("raw-input-rate")
             end = cache[1].get("cache-end")
             reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size)
