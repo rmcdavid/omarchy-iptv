@@ -13,8 +13,9 @@ What the rig replaces, and why. The build gate (feed_gate) judges the
 process that listens on the socket, which in process is this test: the
 rows patch it to vouch, the `outdated` rows run the real one, and the
 rows at the end run the real verb, gate and keeper as processes. The
-folder rules refuse a temporary filesystem, so RecordEnv.folder_facts is
-canned for a scratch folder (step a's rows hold the rules). The player's
+folder rules refuse a temporary filesystem, so RecordEnv.folder_facts runs
+the shipping rules with a mount table that places the scratch folder on a
+local disk (J1056; step a's rows hold the table itself). The player's
 descriptor list is the stub's own: in process the keeper's descriptor
 would read as the player's.
 """
@@ -414,13 +415,20 @@ class Rig(object):
         self.clock.tick(seconds)
         self.stub.seen.clear()
 
+    LOCAL_MOUNTS = "1 0 8:1 / / rw,relatime shared:1 - ext4 /dev/x1 rw\n"
+
     def facts(self, setting):
-        # The base's REAL path, as record_folder_facts hands it: every link
-        # on it followed, the subfolder joined to it (J1053).
-        real = os.path.realpath(self.base)
-        folder = real.rstrip("/") + "/" + helper.RECORD_SUBDIR
-        return {"base": real, "path": folder, "shown": "~/Videos/" + helper.RECORD_SUBDIR,
-                "device": os.stat(real).st_dev, "baseExists": True, "exists": os.path.isdir(folder)}
+        # The shipping folder rules over the scratch tree, the rig's root as
+        # home (J1056, D3-3): the setting is judged by every rule, so a typed
+        # folder is the folder it names, a setting the rules refuse raises
+        # RecordFolderRefused, and a missing default base says so. Only the
+        # mount table is canned, placing the scratch folder on a local disk.
+        mounts = self.LOCAL_MOUNTS
+
+        class Fs(helper.RecordFs):
+            def mounts(fs):
+                return mounts
+        return helper.record_folder_facts(setting, self.root, os.getuid(), [], Fs())
 
     def args(self, **more):
         found = {"socket": self.sock, "ipc_timeout": 2.0, "max_seconds": None, "max_bytes": None,
@@ -3015,6 +3023,31 @@ class RigDoubleTest(unittest.TestCase):
                 canned = rig.env.folder_facts(None)
                 for key in ("base", "path", "device", "baseExists", "exists", "shown"):
                     self.assertEqual(canned[key], shipped[key], key)
+
+
+    def test_folder_facts_judge_the_setting_they_are_given(self):
+        # J1056 (D3-3): the rig's folder facts are the shipping rules' for
+        # the setting handed, not the rig's own base whatever it names.
+        rig = Rig(self)
+        other = os.path.join(rig.root, "Other")
+        os.mkdir(other, 0o700)
+        found = rig.env.folder_facts("~/Other")
+        self.assertEqual((found["base"], found["path"], found["shown"]),
+                         (other, other + "/" + helper.RECORD_SUBDIR, "~/Other/" + helper.RECORD_SUBDIR))
+        for refused, rule in (("Videos", "form"), ("~/Missing", "missing")):
+            with self.subTest(refused=refused):
+                with self.assertRaises(helper.RecordFolderRefused) as caught:
+                    rig.env.folder_facts(refused)
+                self.assertEqual(caught.exception.rule, rule)
+        os.rmdir(rig.base)
+        self.assertFalse(rig.env.folder_facts(None)["baseExists"])
+        # A start with a typed folder records into that folder.
+        reply = rig.start(record_dir="~/Other")
+        self.assertEqual(reply["state"], "recording", reply)
+        self.assertEqual(len(os.listdir(other + "/" + helper.RECORD_SUBDIR)), 1)
+        rig.stop()
+        if not rig.env.party.done:
+            rig.finish()
 
 
 class LockFileTest(unittest.TestCase):
