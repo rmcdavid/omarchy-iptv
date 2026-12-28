@@ -606,14 +606,23 @@ def build_parser() -> argparse.ArgumentParser:
     # private-argument variable, and a human types them in their own shell.
     record = player_actions.add_parser("record", help="record the channel that is playing")
     record_actions = record.add_subparsers(dest="record_action", required=True)
+    # Every default a help string names is composed from its constant, so
+    # it cannot drift from the code again (RS-3, J1031).
+    hours, minutes = divmod(RECORD_MAX_MINUTES_DEFAULT, 60)
+    record_time = "%d h" % hours if not minutes else "%d min" % RECORD_MAX_MINUTES_DEFAULT
+    record_base = "the base folder (default: %s); recordings are in its %s folder" % (RECORD_DEFAULT_DIR, RECORD_SUBDIR)
     record_limits = argparse.ArgumentParser(add_help=False)
-    record_limits.add_argument("--max-seconds", type=int, default=None, help="end the recording after this long (default 4 h)")
-    record_limits.add_argument("--max-bytes", type=int, default=None, help="end the recording at this size (default 8 GiB)")
-    record_limits.add_argument("--min-free-bytes", type=int, default=None, help="end the recording when the folder's disk has less free (default 2 GiB)")
+    record_limits.add_argument("--max-seconds", type=int, default=None,
+                               help="end the recording after this long (default %s)" % record_time)
+    record_limits.add_argument("--max-bytes", type=int, default=None,
+                               help="end the recording at this size (default %d GiB)" % RECORD_MAX_GIB_DEFAULT)
+    record_limits.add_argument("--min-free-bytes", type=int, default=None,
+                               help="end the recording when the folder's disk has less free (default %s)"
+                               % record_size_text(RECORD_MIN_FREE_BYTES))
     record_channel = argparse.ArgumentParser(add_help=False)
     record_channel.add_argument("--id", default=None, help="the id of the channel that is playing")
     record_channel.add_argument("--name", default=None, help="the channel's name, for the file's name")
-    record_channel.add_argument("--record-dir", default=None, help="the base folder (default: ~/Videos); recordings are in its omarchy-iptv folder")
+    record_channel.add_argument("--record-dir", default=None, help=record_base)
     record_actions.add_parser("start", parents=[player_socket, record_limits, record_channel], help="start recording the channel that is playing")
     record_actions.add_parser("toggle", parents=[player_socket, record_limits, record_channel], help="stop the recording that is running, or start one")
     record_stop_parser = record_actions.add_parser("stop", parents=[player_socket], help="stop the recording")
@@ -726,8 +735,10 @@ def build_parser() -> argparse.ArgumentParser:
     recordings = sub.add_parser("recordings", help="the recordings folder and the recordings in it (reads only)")
     recordings_actions = recordings.add_subparsers(dest="action", required=True)
     recordings_common = argparse.ArgumentParser(add_help=False)
-    recordings_common.add_argument("--record-dir", default=None, help="the base folder (default: ~/Videos); recordings are in its omarchy-iptv folder")
-    recordings_list = recordings_actions.add_parser("list", parents=[recordings_common], help="the plugin's own recordings, newest first, at most 500, read without following a link")
+    recordings_common.add_argument("--record-dir", default=None, help=record_base)
+    recordings_list = recordings_actions.add_parser(
+        "list", parents=[recordings_common],
+        help="the plugin's own recordings, newest first, at most %d, read without following a link" % RECORD_LIST_ROWS)
     recordings_list.add_argument("--socket", default=None, help="default: $XDG_RUNTIME_DIR/omarchy-iptv/mpv.sock (whose record marks the recording that is running)")
     recordings_actions.add_parser("dir", parents=[recordings_common], help="the recordings folder as shown, or which folder rule it fails; never echoes a typed path")
     recordings.set_defaults(func=cmd_recordings)

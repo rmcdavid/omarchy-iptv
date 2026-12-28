@@ -1130,5 +1130,55 @@ class ChannelHashTest(unittest.TestCase):
                 helper.record_channel_hash(token, ident)
 
 
+
+class HelpDefaultsTest(unittest.TestCase):
+    """J1031 (RS-3): every default a record verb's help names is composed
+    from its constant, so the help moves when the constant does."""
+
+    @staticmethod
+    def help_of(*verb):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                helper.main(list(verb) + ["--help"])
+            except SystemExit:
+                pass
+        return " ".join(out.getvalue().split())
+
+    def test_the_help_says_the_defaults_the_code_has(self):
+        for verb in (("player", "record", "start"), ("player", "record", "toggle")):
+            text = self.help_of(*verb)
+            self.assertIn("(default %d GiB)" % helper.RECORD_MAX_GIB_DEFAULT, text)
+            self.assertIn("(default %d h)" % (helper.RECORD_MAX_MINUTES_DEFAULT // 60), text)
+            self.assertIn("(default %d GiB)" % (helper.RECORD_MIN_FREE_BYTES // helper.RECORD_GIB), text)
+            self.assertIn("(default: %s); recordings are in its %s folder"
+                          % (helper.RECORD_DEFAULT_DIR, helper.RECORD_SUBDIR), text)
+        self.assertIn("at most %d," % helper.RECORD_LIST_ROWS, self.help_of("recordings"))
+
+    def test_the_help_moves_with_each_constant(self):
+        for name, value, verb, said in (
+                ("RECORD_MAX_GIB_DEFAULT", 7, ("player", "record", "start"), "(default 7 GiB)"),
+                ("RECORD_MAX_MINUTES_DEFAULT", 90, ("player", "record", "start"), "(default 90 min)"),
+                ("RECORD_MAX_MINUTES_DEFAULT", 180, ("player", "record", "toggle"), "(default 3 h)"),
+                ("RECORD_MIN_FREE_BYTES", 3 * helper.RECORD_GIB, ("player", "record", "start"), "(default 3 GiB)"),
+                ("RECORD_DEFAULT_DIR", "~/Films", ("player", "record", "start"), "(default: ~/Films)"),
+                ("RECORD_SUBDIR", "elsewhere", ("recordings", "dir"), "in its elsewhere folder"),
+                ("RECORD_LIST_ROWS", 42, ("recordings",), "at most 42,")):
+            with self.subTest(name=name, value=value):
+                with mock.patch.object(helper, name, value):
+                    self.assertIn(said, self.help_of(*verb))
+
+    def test_no_record_help_names_a_number_by_hand(self):
+        # Each number in the record verbs' help is one the constants give.
+        given = {str(helper.RECORD_MAX_GIB_DEFAULT), str(helper.RECORD_MAX_MINUTES_DEFAULT // 60),
+                 str(helper.RECORD_MIN_FREE_BYTES // helper.RECORD_GIB), str(helper.RECORD_LIST_ROWS)}
+        for verb in (("player", "record", "start"), ("player", "record", "toggle"), ("player", "record", "stop"),
+                     ("player", "record", "ack"), ("player", "record", helper.RECORD_KEEP_VERB),
+                     ("player", "record"), ("recordings",), ("recordings", "list"), ("recordings", "dir")):
+            text = self.help_of(*verb).split("options:", 1)[-1]
+            numbers = {word.strip("(),.;") for word in text.split() if word.strip("(),.;").isdigit()}
+            self.assertLessEqual(numbers, given, verb)
+
+
 if __name__ == "__main__":
     unittest.main()
